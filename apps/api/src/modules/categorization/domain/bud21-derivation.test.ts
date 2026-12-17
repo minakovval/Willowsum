@@ -51,7 +51,10 @@ function mixed(...groups: DerivationRow[][]): DerivationRow[] {
 }
 
 const forMerchant = (out: readonly DerivedSuggestion[], merchant: string) =>
-  out.filter((s) => s.conditions[0]?.field === "merchant" && s.conditions[0].value === merchant);
+  out.filter(
+    (s) =>
+      s.conditions[0]?.field === "merchant" && (s.conditions[0] as { value?: unknown }).value === merchant,
+  );
 
 describe("BUD-21@poc FR 12, FR 13: «Мерчант дорівнює» and its score", () => {
   it("BUD-21@poc AC11: 14 «Продукти» and 1 «Дім» of «Сільпо» give a confident suggestion with 15 rows, 14 agreeing, and «Дім» as an exception in the file", () => {
@@ -433,7 +436,8 @@ describe("BUD-21@poc FR 12: «Опис містить <слово або фра�
       ),
     ];
     const out = deriveSuggestions(rows);
-    expect(out.map((s) => s.conditions[0]!.field)).toEqual(["merchant", "merchant"]);
+    // BUD-21@main-flows FR 9: the two merchants of one category are one rule «одне з 2», not two of the same rows.
+    expect(out.map((s) => s.conditions[0]!.field)).toEqual(["merchant"]);
   });
 
   it("BUD-21@poc FR 12: a word shared by rows of two merchants left unexplained gives a suggestion", () => {

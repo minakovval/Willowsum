@@ -50,7 +50,9 @@ function rows(from: number, count: number, merchant: string, pick: (i: number) =
 }
 
 const only = (list: readonly DerivedSuggestion[], merchant: string) =>
-  list.filter((s) => s.conditions.length === 1 && s.conditions[0]!.value === merchant);
+  list.filter(
+    (s) => s.conditions.length === 1 && (s.conditions[0] as { value?: unknown }).value === merchant,
+  );
 
 describe("BUD-21@main-flows FR 6: перевірка на історії 80/20", () => {
   /**

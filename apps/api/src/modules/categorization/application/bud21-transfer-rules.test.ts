@@ -43,7 +43,10 @@ const asRow = (r: HistorySourceRow & { categoryId: string }, merchant: string | 
 });
 const times = <T>(n: number, make: () => T) => Array.from({ length: n }, make);
 const derive = (rows: readonly HistorySourceRow[], merchant: (r: HistorySourceRow) => string | null) =>
-  deriveSuggestions(withTransferCategory(rows, TRANSFER).map((r) => asRow(r, merchant(r))));
+  deriveSuggestions(
+    withTransferCategory(rows, TRANSFER).map((r) => asRow(r, merchant(r))),
+    TRANSFER,
+  );
 
 describe("BUD-21@poc FR 16: the transfer rows through the same engine", () => {
   it("BUD-21@poc FR 16: a transfer row takes «Переказ», a categorised row keeps its category; without «Переказ» the transfer rows are left out", () => {
@@ -59,10 +62,16 @@ describe("BUD-21@poc FR 16: the transfer rows through the same engine", () => {
       ...times(5, () => source({ transfer: false, categoryId: GROCERIES, description: "SILPO" })),
     ];
     const out = derive(rows, (r) => r.description);
-    const own = out.find((s) => s.conditions[0]?.value === "На свою картку");
+    const own = out.find(
+      (s) => (s.conditions[0] as { value?: unknown } | undefined)?.value === "На свою картку",
+    );
     expect(own).toMatchObject({ kind: "confident", categoryId: TRANSFER, matched: 6, agreeing: 6 });
-    expect(out.find((s) => s.conditions[0]?.value === "Скарбничка")).toBeUndefined();
-    expect(out.find((s) => s.conditions[0]?.value === "SILPO")).toMatchObject({ categoryId: GROCERIES });
+    expect(
+      out.find((s) => (s.conditions[0] as { value?: unknown } | undefined)?.value === "Скарбничка"),
+    ).toBeUndefined();
+    expect(
+      out.find((s) => (s.conditions[0] as { value?: unknown } | undefined)?.value === "SILPO"),
+    ).toMatchObject({ categoryId: GROCERIES });
   });
 
   it("BUD-21@poc FR 16: a merchant whose rows are partly transfers is as mixed as with two categories — 4 transfers of 5 are «суперечлива», the other row an exception", () => {

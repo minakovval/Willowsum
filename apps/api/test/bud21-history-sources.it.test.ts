@@ -613,7 +613,11 @@ describe("BUD-21@poc FR 31: the operation-type column", () => {
     const transfer = (await transferDirectory().serviceCategory(space.householdId, "transfer"))!.id;
     const { suggestions } = await derivation(space, done.derivation.id);
     const own = suggestions.filter((s) =>
-      s.conditions.some((c) => JSON.stringify(c.value).toLowerCase().includes("своя")),
+      s.conditions.some((c) =>
+        JSON.stringify(c.value ?? (c as { values?: unknown }).values)
+          .toLowerCase()
+          .includes("своя"),
+      ),
     );
     expect(own.length).toBeGreaterThan(0);
     expect(own.every((s) => s.categoryId === transfer)).toBe(true);

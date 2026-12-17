@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { hasOwnerDecisionLine, hasSizeExceptionDecisionLine } from './decision-lines.mjs';
+import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
@@ -18,6 +18,10 @@ import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confir
  */
 export const SIZE_LIMIT = 800;
 export const SIZE_EXCEPTION_LABEL = 'size-exception';
+/** One-time owner gate exception (owner 2026-12-17): lifts only the truncated files list of `sizeLine` and the third round of `roundsLine`. */
+export const GATE_EXCEPTION_LABEL = 'gate-exception';
+/** The only PRs the one-time gate exception applies to (owner 2026-12-17, «зробити виключення для цього разу»: #1857 alone). */
+export const GATE_EXCEPTION_PRS = Object.freeze([1857]);
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
 /** Weekly review 57, proposal 6 (owner Q1 «б»): these categories need an Opus security review; `pipeline` and the rest do not. */
@@ -182,18 +186,19 @@ export function verdictLine(reviews, kind, head) {
 }
 
 /**
- * The latest `labeled` event of `size-exception` on PR `n` (the issue events API): `{ actor, viaApp }` (the login, and
+ * The latest `labeled` event of `label` on PR `n` (the issue events API): `{ actor, viaApp }` (the login, and
  * whether the event has `performed_via_github_app`: true, false, or null when the field is missing), or `{ actor: null }`
  * when no such event is listed. Throws when the events cannot be read (the caller fails closed).
  */
-export async function sizeExceptionEvent(gh, n) {
+export async function labelEvent(gh, n, label) {
   const events = await paged(gh, `repos/{owner}/{repo}/issues/${n}/events?per_page=100`);
-  const last = events.filter((e) => e.event === 'labeled' && e.label?.name === SIZE_EXCEPTION_LABEL).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1);
+  const last = events.filter((e) => e.event === 'labeled' && e.label?.name === label).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1);
   if (!last) return { actor: null, viaApp: null };
   const app = last.performed_via_github_app;
   return { actor: last.actor?.login ?? null, viaApp: app === null ? false : app && typeof app === 'object' ? true : null };
 }
 
+export const sizeExceptionEvent = (gh, n) => labelEvent(gh, n, SIZE_EXCEPTION_LABEL);
 /** The actor of the latest `labeled` event of `size-exception`: a login, or null when no such event is listed. */
 export const sizeExceptionActor = async (gh, n) => (await sizeExceptionEvent(gh, n)).actor;
 
@@ -229,6 +234,24 @@ export function sizeOfFiles(files) {
   return { a, d, n: a + d, modules };
 }
 
+/**
+ * Does the label count? `ex` = `{ owner, actor, viaApp, body }` or `{ error }` (events unread). It counts when the actor is the owner and
+ * either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions the label. Fails closed.
+ */
+export function labelTrust(label, ex = {}) {
+  const { owner, actor, error, viaApp, body, outOfScope } = ex;
+  const no = (text) => ({ ok: false, text });
+  if (outOfScope) return no(`the label ${label} applies only to PR #${GATE_EXCEPTION_PRS.join(', #')} (one-time owner exception, 2026-12-17)`);
+  if (error) return no(`the label ${label} cannot be verified, issue events unread (${error})`);
+  if (!owner) return no(`the label ${label} cannot be verified, no known repo owner`);
+  if (!actor) return no(`the label ${label} has no «labeled» event in the issue events`);
+  if (actor !== owner) return no(`the label ${label} was put by ${actor}, not the owner ${owner}`);
+  if (viaApp === false) return { ok: true, text: `label ${label} put by the owner ${owner}` };
+  if (viaApp !== true) return no(`the label ${label} cannot be verified, the event does not say whether an app put it (performed_via_github_app unreadable)`);
+  if (!hasExceptionDecisionLine(body, label)) return no(`the label ${label} was put via an app (not by the owner's own hand) and the PR body has no «Рішення власника (YYYY-MM-DD): … ${label} …» line with the owner's verbatim answer`);
+  return { ok: true, text: `label ${label} put via an app on the owner ${owner}'s account, the PR body quotes the owner's decision` };
+}
+
 /** True when the PR needs the `size-exception` label: over `SIZE_LIMIT` counted lines in more than one module (an unreadable list needs it too). */
 export function needsSizeException(files) {
   const s = sizeOfFiles(files);
@@ -241,25 +264,23 @@ export function needsSizeException(files) {
  * contract). The label is no exception by itself: `exception` = `{ owner, actor, viaApp, body }` (the label's last actor,
  * whether it was put via a GitHub app, and the PR body) or `{ error }` (events unread). Counts when the actor is the
  * owner and either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions
- * `size-exception` (AGENTS.md step 5: the lead put the label on the owner's verbatim chat answer). An unreadable or truncated list fails closed.
+ * `size-exception` (AGENTS.md step 5). An unreadable or truncated list fails closed unless both `size-exception` and `gate-exception` count (`gateException`, same shape).
  */
-export function sizeLine(files, labels, exception = {}) {
+export function sizeLine(files, labels, exception = {}, gateException = {}) {
   const s = sizeOfFiles(files);
-  if (!s) return { ok: false, text: 'size: the PR files list is unread, truncated (GitHub caps it at 3000) or has no line counts' };
+  if (!s) {
+    const no = 'size: the PR files list is unread, truncated (GitHub caps it at 3000) or has no line counts';
+    if (!labels.includes(SIZE_EXCEPTION_LABEL) || !labels.includes(GATE_EXCEPTION_LABEL)) return { ok: false, text: no };
+    const [a, b] = [labelTrust(SIZE_EXCEPTION_LABEL, exception), labelTrust(GATE_EXCEPTION_LABEL, gateException)];
+    if (!a.ok || !b.ok) return { ok: false, text: `${no}; ${[a, b].filter((t) => !t.ok).map((t) => t.text).join('; ')}` };
+    return { ok: true, text: `size: the PR files list is truncated (GitHub caps it at 3000), accepted under the labels ${SIZE_EXCEPTION_LABEL} and ${GATE_EXCEPTION_LABEL} (${a.text}; ${b.text})` };
+  }
   const head = `size: ${s.n} lines (+${s.a} −${s.d}) in ${s.modules.size} module(s), tests and generated contract not counted`;
   if (s.n <= SIZE_LIMIT) return { ok: true, text: `${head}, limit ${SIZE_LIMIT}` };
   if (s.modules.size <= 1) return { ok: true, text: `${head}, over ${SIZE_LIMIT} but one module` };
   if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 5 limit of ${SIZE_LIMIT} in more than one module without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
-  const { owner, actor, error } = exception;
-  if (error) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, issue events unread (${error})` };
-  if (!owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, no known repo owner` };
-  if (!actor) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} has no «labeled» event in the issue events` };
-  if (actor !== owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put by ${actor}, not the owner ${owner}` };
-  const { viaApp, body } = exception;
-  if (viaApp === false) return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put by the owner ${owner}` };
-  if (viaApp !== true) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, the event does not say whether an app put it (performed_via_github_app unreadable)` };
-  if (!hasSizeExceptionDecisionLine(body)) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put via an app (not by the owner's own hand) and the PR body has no «Рішення власника (YYYY-MM-DD): … ${SIZE_EXCEPTION_LABEL} …» line with the owner's verbatim answer` };
-  return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put via an app on the owner ${owner}'s account, the PR body quotes the owner's decision` };
+  const t = labelTrust(SIZE_EXCEPTION_LABEL, exception);
+  return { ok: t.ok, text: `${head} over ${SIZE_LIMIT}${t.ok ? ',' : ':'} ${t.text}` };
 }
 
 /** The `Model:` name of a review body (prose only: not code, quotes or comments), or null. */
@@ -291,13 +312,16 @@ export function modelLine(reviews, categories, createdAt) {
  * Review rounds of AGENTS.md step 5: the rounds that ended in «Changes requested», per kind, counted once per
  * reviewed commit. A third one means a third round caused by findings (after round 2 the reviewer supplies the fix).
  */
-export function roundsLine(reviews) {
+export function roundsLine(reviews, gateException) {
   const counted = { review: new Set(), security: new Set() };
   for (const r of reviews) {
     if (r.state === 'DISMISSED' || r.state === 'PENDING' || !r.submitted_at) continue;
     for (const kind of ['review', 'security']) if (verdictOf(r.body ?? '', kind) === 'Changes requested') counted[kind].add(r.commit_id);
   }
   const over = Object.entries(counted).filter(([, set]) => set.size > MAX_CHANGES_REQUESTED_ROUNDS);
+  if (over.length && gateException && labelTrust(GATE_EXCEPTION_LABEL, gateException).ok) {
+    return { ok: true, text: `rounds: «Changes requested» on ${over.map(([k, set]) => `${set.size} ${k} head(s)`).join(', ')}, third round accepted under the label ${GATE_EXCEPTION_LABEL} (${labelTrust(GATE_EXCEPTION_LABEL, gateException).text})` };
+  }
   if (over.length) {
     const what = over.map(([kind, set]) => `${kind === 'security' ? 'Security verdict' : 'Verdict'} «Changes requested» on ${set.size} heads (${[...set].map(short).join(', ')})`).join('; ');
     return { ok: false, text: `rounds: third review round caused by findings: ${what}; AGENTS.md step 5 allows two; close the PR and redo the work in smaller parts (no exception)` };
@@ -362,18 +386,30 @@ export function ownerDecisionLine(pr) {
   return { ok: has, text: has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)' };
 }
 
-/** The size line; reads the `size-exception` label's event only when an exception is needed (fails closed on an API error). */
-export async function sizeCheck(gh, n, pr, prFileObjs, labels, owner) {
-  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
-  let exception = { owner, body: pr.body };
-  if (over) {
-    try {
-      Object.assign(exception, await sizeExceptionEvent(gh, n));
-    } catch (e) {
-      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
-    }
+/** The exception of `label` for the PR: its event and the body, or `{ error }` (fails closed). */
+async function exceptionOf(gh, n, label, owner, body) {
+  if (label === GATE_EXCEPTION_LABEL && !GATE_EXCEPTION_PRS.includes(Number(n))) return { owner, outOfScope: true };
+  try {
+    return { owner, body, ...(await labelEvent(gh, n, label)) };
+  } catch (e) {
+    return { owner, error: String(e.message ?? e).slice(0, 200) };
   }
-  return sizeLine(prFileObjs, labels, exception);
+}
+
+/** The size line; reads a label's event only when the exception is needed (fails closed on an API error). */
+export async function sizeCheck(gh, n, pr, prFileObjs, labels, owner) {
+  const need = (label) => labels.includes(label) && needsSizeException(prFileObjs);
+  const unread = !sizeOfFiles(prFileObjs);
+  const exception = need(SIZE_EXCEPTION_LABEL) ? await exceptionOf(gh, n, SIZE_EXCEPTION_LABEL, owner, pr.body) : { owner, body: pr.body };
+  const gate = unread && need(GATE_EXCEPTION_LABEL) ? await exceptionOf(gh, n, GATE_EXCEPTION_LABEL, owner, pr.body) : { owner, body: pr.body };
+  return sizeLine(prFileObjs, labels, exception, gate);
+}
+
+/** The rounds line; reads the `gate-exception` event only when a third round needs it (fails closed on an API error). */
+export async function roundsCheck(gh, n, pr, labels, owner, reviews) {
+  const plain = roundsLine(reviews);
+  if (plain.ok || !labels.includes(GATE_EXCEPTION_LABEL)) return plain;
+  return roundsLine(reviews, await exceptionOf(gh, n, GATE_EXCEPTION_LABEL, owner, pr.body));
 }
 
 /** The sensitive categories: the `sensitive:<category>` labels and the classified paths. */
@@ -411,7 +447,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   add(size.ok, size.text);
   const model = modelLine(reviews, sensitiveCategories(labels, prFileObjs), pr.created_at);
   if (model) add(model.ok, model.text);
-  const rounds = roundsLine(reviews);
+  const rounds = await roundsCheck(gh, n, pr, labels, owner, reviews);
   add(rounds.ok, rounds.text);
 
   // Comments since the last review: the lead reads them (owner «stop», questions).

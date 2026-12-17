@@ -329,7 +329,10 @@ describe("BUD-21@poc FR 20: the suggestions against the space's rules", () => {
     expect(acceptanceOrder([silpo, atb, shell])).toEqual([shell, atb, silpo]);
     // A tie on N goes by the merchant's name or the word.
     const ab = { conditions: [merchant("Amazon")], matched: 15, categoryId: CAT.home, rows: [4] };
-    expect(acceptanceOrder([silpo, ab]).map((s) => s.conditions[0]!.value)).toEqual(["Amazon", "Сільпо"]);
+    expect(acceptanceOrder([silpo, ab]).map((s) => (s.conditions[0] as { value?: unknown }).value)).toEqual([
+      "Amazon",
+      "Сільпо",
+    ]);
   });
 });
 
