@@ -29567,12 +29567,31 @@ export interface operations {
                             /** @description ISO 4217 code; the account's (subaccount's) currency */
                             currency: string;
                         };
+                        /** Format: uuid */
+                        categoryId?: string;
                         /** @description YYYY-MM-DD; at most the day after today (one-day margin, FR 29) */
                         date?: string;
                         description?: string | null;
                         fingerprint: string;
                         /** @constant */
                         kind: "take";
+                        split?: ({
+                            /** @constant */
+                            mode: "categories";
+                            parts: {
+                                /** @description A signed plain decimal, e.g. -85.00 */
+                                amount: string;
+                                /** Format: uuid */
+                                categoryId: string;
+                            }[];
+                        } | {
+                            /** Format: uuid */
+                            categoryId: string;
+                            /** @constant */
+                            mode: "months";
+                            months: number;
+                            startMonth: string;
+                        }) | null;
                         /** @enum {string} */
                         take: "sheet" | "as-is" | "bank";
                         /** Format: uuid */
