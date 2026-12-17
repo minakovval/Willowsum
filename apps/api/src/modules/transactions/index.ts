@@ -4,7 +4,12 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import type { MergeTransactions, PendingPostings, WalletUsage } from "../accounts/index.ts";
+import {
+  lockAccounts,
+  type MergeTransactions,
+  type PendingPostings,
+  type WalletUsage,
+} from "../accounts/index.ts";
 import type { CategoryUsage } from "../categories/index.ts";
 import { ApiProblem } from "../../platform/http/problem.ts";
 import {
@@ -485,6 +490,26 @@ export function createTransactionMergeTransactions(
     module: "transactions",
     internalTransfers: (householdId, accountIds) =>
       db.inHousehold(householdId, (q) => transfersBetween(q, householdId, accountIds)),
+    async moveWallet(householdId, input) {
+      // IMP-02@main-flows FR 2: only the rows' account changes — their subaccount, so their ledger account and every
+      // journal event, stays. Under the money locks of both accounts, in the order of their ids (as every change of an
+      // account's money), and every row (rolled back ones too) so the wallet's history is on one account.
+      const moved = await db.inHousehold(householdId, async (q) => {
+        const { rows: from } = await q.query<{ account_id: string }>(
+          `SELECT DISTINCT account_id FROM transactions
+            WHERE household_id = $1 AND subaccount_id = $2 AND account_id <> $3`,
+          [householdId, input.subaccountId, input.toAccountId],
+        );
+        await lockAccounts(q, householdId, [input.toAccountId, ...from.map((r) => r.account_id)]);
+        const done = await q.query(
+          `UPDATE transactions SET account_id = $3, version = version + 1, updated_at = now()
+            WHERE household_id = $1 AND subaccount_id = $2 AND account_id <> $3`,
+          [householdId, input.subaccountId, input.toAccountId],
+        );
+        return done.rowCount ?? 0;
+      });
+      return { moved };
+    },
     async move(householdId, input) {
       const result = await db.inHousehold(householdId, (q) =>
         moveAccountTransactions(transactionsTx(q), householdId, input),
