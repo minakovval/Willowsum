@@ -453,7 +453,14 @@ describe("BUD-14@main-flows FR 2, FR 4, AC2: the rules that can be merged, and �
     expect((await groups(space)).count).toBe(0);
     const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id], keepRuleId: a.id });
     expect(merged.statusCode).toBe(409);
-    expect((await listRules(space)).map((r) => r.id)).toEqual([a.id, b.id]);
+    const kept = await listRules(space);
+    expect(kept.map((r) => r.id)).toEqual([a.id, b.id]);
+    // #1633: the working rule «Переказ» is still the service category «Переказ», and the other rule keeps its own.
+    const { rows } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM categories.categories WHERE household_id = $1 AND system_key = 'transfer'`,
+      [space.householdId],
+    );
+    expect(kept.map((r) => r.categoryId)).toEqual([rows[0]!.id, food]);
   });
 
   it("BUD-14@main-flows FR 4: a group that is not (or no longer) offered is refused with nothing written — 409 (404 for a rule that is not in the space)", async () => {
@@ -757,37 +764,87 @@ describe("BUD-14@main-flows FR 2–FR 6: permissions, spaces and the release fla
 });
 
 describe("BUD-14@main-flows FR 6: «Відмінити» under concurrent and later changes (security review)", () => {
-  it("BUD-14@main-flows FR 6: a rule created or deleted after the merge (the kept rule untouched) makes «Відмінити» 409 with nothing written", async () => {
+  it("BUD-14@main-flows FR 6: a rule created, deleted or moved outside the merged group after the merge does not stop «Відмінити» — the rules come back, the unrelated change stays (#1633)", async () => {
     const space = await newSpace();
     const food = await category(space, "Продукти");
+    const cafe = await addCategory(space, "Кафе");
     const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
     const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
-    const cafe = await addCategory(space, "Кафе");
     const c = await createRule(space, { conditions: [merchantEq("Фора")], categoryId: cafe });
+    const d = await createRule(space, { conditions: [merchantEq("Ашан")], categoryId: cafe });
     const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
     expect(merged.statusCode, merged.body).toBe(200);
-    const url = `${BASE}/merges/${merged.json().mergeId}/undo`;
-
-    // Another rule is deleted: the kept rule's version is the same, only the order of the space changed.
+    // After the merge: another rule is deleted, a new one is created, and one is moved to the top.
     expect((await call(space, "DELETE", `${BASE}/${c.id}`)).statusCode).toBeLessThan(300);
-    const afterDelete = shape(await listRules(space));
+    const e = await createRule(space, { conditions: [merchantEq("Метро")], categoryId: cafe });
+    const moved = await call(space, "POST", `${BASE}/${e.id}/move`, { position: 1 });
+    expect(moved.statusCode, moved.body).toBeLessThan(300);
+    const undone = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+    expect(undone.statusCode, undone.body).toBe(200);
+    // «Метро» stays on top (the unrelated move), «АТБ» is back right after «Сільпо», «Ашан» is where it was.
+    expect((await listRules(space)).map((r) => r.id)).toEqual([e.id, a.id, b.id, d.id]);
+  });
+
+  it("BUD-14@main-flows FR 6: a change of the merged rule, or of the order of the rules between the merged ones, still makes «Відмінити» 409 with nothing written (#1633)", async () => {
+    const space = await newSpace();
+    const food = await category(space, "Продукти");
+    const cafe = await addCategory(space, "Кафе");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const x = await createRule(space, { conditions: [merchantEq("Фора")], categoryId: cafe });
+    const y = await createRule(space, { conditions: [merchantEq("Ашан")], categoryId: cafe });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+    expect(merged.statusCode, merged.body).toBe(200);
+    expect((await listRules(space)).map((r) => r.id)).toEqual([a.id, x.id, y.id]);
+    const url = `${BASE}/merges/${merged.json().mergeId}/undo`;
+    // The two rules between the merged ones swap places: the order the merge relied on is gone.
+    expect((await call(space, "POST", `${BASE}/${y.id}/move`, { position: 2 })).statusCode).toBeLessThan(300);
+    const after = shape(await listRules(space));
     const refused = await call(space, "POST", url);
     expect(refused.statusCode, refused.body).toBe(409);
     expect(refused.json().code).toBe("RULE_MERGE_CHANGED");
-    expect(shape(await listRules(space))).toEqual(afterDelete);
+    expect(shape(await listRules(space))).toEqual(after);
+  });
 
-    // A new rule is created after a second merge: the same.
-    const d = await createRule(space, { conditions: [merchantEq("Ашан")], categoryId: food });
-    const e = await createRule(space, { conditions: [merchantEq("Метро")], categoryId: food });
-    const offered = (await groups(space)).items;
-    expect(offered.map((g) => g.ruleIds)).toEqual([[a.id, d.id, e.id]]);
-    const second = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, d.id, e.id] });
-    expect(second.statusCode, second.body).toBe(200);
-    await createRule(space, { conditions: [merchantEq("Велмарт")], categoryId: cafe });
-    const beforeUndo = shape(await listRules(space));
-    const again = await call(space, "POST", `${BASE}/merges/${second.json().mergeId}/undo`);
-    expect(again.statusCode, again.body).toBe(409);
-    expect(shape(await listRules(space))).toEqual(beforeUndo);
+  it("BUD-14@main-flows FR 6: «Відмінити» gives back «за правилом №» of the removed rule to the transactions it was repointed from (#1633)", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    const ta = await purchase(space, account, "Сільпо");
+    const tb = await purchase(space, account, "АТБ");
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, ta)).toMatchObject({ categoryId: food, rule: { id: a.id } });
+    expect(await categoryOf(space, tb)).toMatchObject({ categoryId: food, rule: { id: b.id } });
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+    expect(merged.statusCode, merged.body).toBe(200);
+    expect(await categoryOf(space, tb)).toMatchObject({ categoryId: food, rule: { id: a.id } });
+    const undone = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+    expect(undone.statusCode, undone.body).toBe(200);
+    expect(await categoryOf(space, ta)).toMatchObject({ categoryId: food, rule: { id: a.id } });
+    expect(await categoryOf(space, tb)).toMatchObject({ categoryId: food, rule: { id: b.id } });
+  });
+
+  it("BUD-14@main-flows FR 6: «Відмінити» does not take a transaction back that changed its category after the merge (#1633)", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    const tb = await purchase(space, account, "АТБ");
+    await runWorker(space.householdId);
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+    expect(merged.statusCode, merged.body).toBe(200);
+    // A change by hand after the merge: the transaction names no rule any more.
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET rule_id = NULL, source = 'manual'
+        WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, tb],
+    );
+    const undone = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+    expect(undone.statusCode, undone.body).toBe(200);
+    expect((await categoryOf(space, tb)).rule).toBeUndefined();
   });
 
   it("BUD-14@main-flows FR 6: two simultaneous «Відмінити» of one merge — one restores the rules, the other finds the merge gone (404); the rules come back once", async () => {
