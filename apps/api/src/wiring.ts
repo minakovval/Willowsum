@@ -19,6 +19,7 @@ import {
   createAccountsHandOffRecovery,
   createAccountsWorkerQueue,
   type AccountStatements,
+  type ImportedAccountRollback,
 } from "./modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "./modules/audit/index.ts";
 import {
@@ -616,6 +617,8 @@ export function workerQueues(
   statements?: AccountStatements,
   /** NFR-12 / ACC-07: runs a «clear all data» request. Without it no such job is taken; it waits in the queue. */
   clearData?: ClearDataRunner,
+  /** #1814: module accounts' `removeImportedWallet`, to take back a wallet the restore of skipped rows made when its write failed. */
+  importedAccounts?: Pick<ImportedAccountRollback, "removeImportedWallet">,
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -769,6 +772,7 @@ export function workerQueues(
                   );
                   return account === null ? null : account.subaccounts.map((s) => s.currency);
                 },
+                ...(importedAccounts ? { removeImportedWallet: importedAccounts.removeImportedWallet } : {}),
               },
               now: () => systemClock.now(),
               newId: randomUUID,

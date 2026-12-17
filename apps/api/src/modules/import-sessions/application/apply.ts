@@ -587,10 +587,17 @@ export interface ReadyFile {
   readonly sameFileAppliedIn: string | null;
 }
 
+type ParsedOf = Pick<ReadyFile, "parse">;
+
 interface Checked {
   readonly batch: Batch;
   readonly started: StoredApplication | null;
   readonly files: readonly ReadyFile[];
+  /**
+   * IMP-15 FR 3 (#1635 N2): the files of several accounts whose every account the person skipped — no part is written,
+   * their rows are all counted as excluded.
+   */
+  readonly idle: readonly ParsedOf[];
   /** IMP-08@main-flows FR 8: the accounts this apply makes before it writes. */
   readonly creates: readonly AccountToCreate[];
   /** IMP-08@main-flows FR 9: the categories this apply makes before it writes. */
@@ -651,6 +658,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
   const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
+  const idle: ParsedOf[] = [];
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;
     const parse = parses.get(review.batchFileId);
@@ -659,6 +667,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       // of a skipped account are left out); all parts are of this batch and of this one original.
       if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
       const targets = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
+      if (targets.length === 0) idle.push({ parse });
       for (const [i, accountId] of targets.entries()) {
         files.push({
           review: { ...review, accountId, accountCurrency: madeIn.get(accountId) ?? review.accountCurrency },
@@ -705,6 +714,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     batch,
     started: stored,
     files,
+    idle,
     creates,
     categories: categoriesToCreate(reviews, decisions),
     categoryChoices: fileCategoryChoices(reviews, decisions),
@@ -932,6 +942,12 @@ export async function applyBatch(
   }[] = [];
   const issues: ApplyRowsRefused["rows"][number][] = [];
   let total = 0;
+  // IMP-15 FR 3: the rows of a file with every account skipped are left out as a whole.
+  let idleExcluded = 0;
+  for (const { parse } of checked.idle) {
+    const plain = await ports.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed!);
+    idleExcluded += (JSON.parse(new TextDecoder().decode(plain)) as SealedParse).events.events.length;
+  }
   for (const file of checked.files) {
     const plain = await ports.open(
       parsePurpose(file.parse.batchFileId, file.parse.parseId),
@@ -1261,7 +1277,7 @@ export async function applyBatch(
             }
           }
           const counted: Record<string, number> = { ...outcomeCounts(outcomes) };
-          counted["excluded"] = prepared.reduce((n, p) => n + p.excluded, 0);
+          counted["excluded"] = prepared.reduce((n, p) => n + p.excluded, idleExcluded);
           counted["zero"] = prepared.reduce((n, p) => n + p.zero, 0);
           counted["failed"] = prepared.reduce((n, p) => n + p.failed, 0);
           counted["files"] = prepared.length;

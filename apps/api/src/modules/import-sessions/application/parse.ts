@@ -352,6 +352,15 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
  * 100 000 rows and 100 MiB (IMP-19@main-flows FR 2; measured, `tools/synthetic` large statement: ≤ 131 MiB).
  */
 export const SEALED_ROWS_MAX_BYTES = 256 * 1024 * 1024 - 29;
+
+/** IMP-15@main-flows FR 7 (#1622): the parsed rows do not fit the stored ceiling — a refusal by size, not «Файл пошкоджено». */
+export const ROWS_TOO_LARGE = "ROWS_TOO_LARGE";
+
+/** The parse as the bytes to seal; null — over `max` (the stored ceiling): the file is too large for one import. */
+export function sealedRowsOf(sealed: SealedParse, max = SEALED_ROWS_MAX_BYTES): Uint8Array | null {
+  const plain = new TextEncoder().encode(JSON.stringify(sealed));
+  return plain.length > max ? null : plain;
+}
 /** `history_files.parse_sealed` stays at 32 MiB with the seal's 29 bytes (a history file is read to at most 25 MiB). */
 export const SEALED_HISTORY_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
@@ -475,10 +484,10 @@ export async function runParse(
     analysis: parsed.analysis,
     events: parsed.events,
   };
-  const plain = new TextEncoder().encode(JSON.stringify(sealed));
   // The worker bounds the answer in characters; as UTF-8 it can be three times that. Over the stored ceiling the file
   // is refused for good, never retried (a job that fails on every attempt would keep the batch «в обробці»).
-  if (plain.length > SEALED_ROWS_MAX_BYTES) return refuse("CORRUPTED");
+  const plain = sealedRowsOf(sealed);
+  if (plain === null) return refuse(ROWS_TOO_LARGE);
   const rowsSealed = await ports.seal(householdId, parsePurpose(parse.batchFileId, parse.parseId), plain);
   await tx.upsertParse({
     ...parse,
