@@ -6,6 +6,7 @@ import { AuthApiProvider } from "../../auth/api.ts";
 import { fakeApi, plain, resetAuthState, type Reply } from "../../auth/testing.tsx";
 import { ReimportScreen } from "./ReimportScreen.tsx";
 import type { SheetRowInput } from "./reimportApi.ts";
+import { decisionsOf as decisionsOfShown } from "./reimportModel.ts";
 
 /**
  * G19 part 2 (IMP-04@main-flows FR 3, FR 4, AC5, AC7, AC9; IMP-18@main-flows AC1): the screen of the re-import of a
@@ -273,7 +274,6 @@ describe("IMP-04@main-flows FR 4: the changed rows and the decision «Взяти
       fingerprint: FP(5),
       take: "sheet",
       amount: eur("-185.00"),
-      split: null,
     });
     expect(await screen.findByTestId("reimport-applied")).toBeTruthy();
     expect(plain(screen.getByTestId("reimport-applied").textContent)).toBe("Рішення застосовано: 3.");
@@ -327,7 +327,7 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
         fingerprint: FP(2),
         kind: "changed",
         of: T_SPLIT,
-        field: "amount",
+        field: "category",
         take: "sheet",
         yourChange: false,
       },
@@ -398,7 +398,6 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
       transactionId: T_SPLIT,
       fingerprint: FP(2),
       take: "sheet",
-      amount: eur("-100.00"),
       split: {
         mode: "categories",
         parts: [
@@ -418,6 +417,57 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
     await waitFor(() => expect(sent(api).length).toBe(1));
     const d = decisionsOf(api).find((x) => x["transactionId"] === T_SPLIT)!;
     expect("split" in d).toBe(false);
+  });
+
+  // that describe. On head 526b43b8 it fails (split: null and categoryId are sent); remove `.fails` with the patch.
+  it("IMP-04@main-flows FR 4, BR 1 «ні оновлена таблиця не перезаписують ручних змін»: «З таблиці» of a changed date, amount or description sends no split and no categoryId — a split Willowsum has (a person's own) stays", async () => {
+    const changedField = (row: number, of: string, field: string) => ({
+      row,
+      fingerprint: FP(row),
+      kind: "changed",
+      of,
+      field,
+      take: "sheet",
+      yourChange: false,
+    });
+    const api = space(
+      {
+        [`GET /v1/transactions/${T_UKLON}`]: tx(T_UKLON, "-210.00"),
+        [`GET /v1/transactions/${T_SPLIT}`]: tx(T_SPLIT, "-100.00"),
+      },
+      {
+        rows: [changedField(1, T_UKLON, "date"), changedField(2, T_SPLIT, "description")],
+        missing: [],
+        counts: { all: 2, changed: 2, new: 0, missing: 0, unchanged: 0 },
+      },
+    );
+    show(api, "uk", FILE_ROWS);
+    await screen.findByRole("tablist");
+    await act(async () => screen.getByRole("button", { name: "Застосувати" }).click());
+    await waitFor(() => expect(sent(api).length).toBe(1));
+    expect(decisionsOf(api)).toEqual([
+      { kind: "take", transactionId: T_UKLON, fingerprint: FP(1), take: "sheet", date: "2025-11-22" },
+      { kind: "take", transactionId: T_SPLIT, fingerprint: FP(2), take: "sheet", description: "Сільпо" },
+    ]);
+  });
+});
+
+describe("#1702: the table's split in the decisions of the model", () => {
+  it("IMP-04@main-flows FR 4: «З таблиці» of a category whose split has a part without a category id sends no split, never a partial one", () => {
+    const sheet: SheetRowInput = {
+      ...row(2, "2025-11-23", "-100.00", "Сільпо", null),
+      categoryId: id(41),
+      parts: [
+        { category: "Їжа", categoryId: id(41), amount: eur("-60.00") },
+        { category: "Дім", amount: eur("-40.00") },
+      ],
+    };
+    const shown = [
+      { id: "row:2", group: "changed", sheet, transactionId: id(51), field: "category", fingerprint: FP(2) },
+    ] as const;
+    expect(decisionsOfShown(shown, new Map([["row:2", "sheet"]]))).toEqual([
+      { kind: "take", transactionId: id(51), fingerprint: FP(2), take: "sheet", categoryId: id(41) },
+    ]);
   });
 });
 

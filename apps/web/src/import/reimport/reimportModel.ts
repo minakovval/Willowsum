@@ -82,8 +82,12 @@ export function defaultChoices(shown: readonly ShownRow[]): ReadonlyMap<string, 
   return out;
 }
 
-/** «З таблиці» for a changed category needs the id of the table's category (IMP-04 AC6); without it only Willowsum's value. */
-export const canTakeCategory = (r: ShownRow): boolean => !!r.sheet?.categoryId;
+/**
+ * «З таблиці» for a changed category needs the id of the table's category, or of every part of its split (IMP-04 AC6,
+ * #1702); without them only Willowsum's value.
+ */
+export const canTakeCategory = (r: ShownRow): boolean =>
+  !!r.sheet?.categoryId || (!!r.sheet?.parts?.length && r.sheet.parts.every((p) => !!p.categoryId));
 
 type TakeDecision = Extract<SheetDecision, { kind: "take" }>;
 
@@ -128,7 +132,11 @@ export function decisionsOf(
     if (r.group !== "changed" || !r.transactionId || !r.fingerprint) continue;
     const take: Take = choice === "sheet" || choice === "bank" ? choice : "as-is";
     const sheet = r.sheet;
-    const split = take === "sheet" && sheet ? splitOf(sheet) : undefined;
+    // The category and the split are one field of the comparison (the fingerprint's category part): only a changed
+    // category carries them. A changed date, amount or description has the table's split of before, and sending it would
+    // overwrite a split the person made in Willowsum (BR 1: an updated table never overwrites a change by hand).
+    const takeCategory = take === "sheet" && sheet !== undefined && r.field === "category";
+    const split = takeCategory ? splitOf(sheet) : undefined;
     out.push({
       kind: "take",
       transactionId: r.transactionId,
@@ -137,7 +145,7 @@ export function decisionsOf(
       ...(take === "sheet" && sheet && r.field === "date" ? { date: sheet.date } : {}),
       ...(take === "sheet" && sheet && r.field === "amount" ? { amount: { ...sheet.amount } } : {}),
       ...(take === "sheet" && sheet && r.field === "description" ? { description: sheet.description } : {}),
-      ...(take === "sheet" && sheet?.categoryId ? { categoryId: sheet.categoryId } : {}),
+      ...(takeCategory && sheet.categoryId ? { categoryId: sheet.categoryId } : {}),
       ...(split !== undefined ? { split } : {}),
     });
   }
