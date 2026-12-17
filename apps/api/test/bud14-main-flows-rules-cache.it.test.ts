@@ -163,3 +163,29 @@ describe("BUD-14@main-flows FR 1: the rules are loaded once for the transactions
     expect(asked).toEqual(["rulesForNew"]);
   });
 });
+describe("BUD-14@main-flows FR 1: the digest covers every field of the cached rules (security review #1848)", () => {
+  it.each([
+    ["conditions", `conditions = '[{"field":"merchant","operator":"equals","value":"Метро"}]'::jsonb`],
+    ["enabled", `enabled = NOT enabled`],
+    ["category", `category_id = gen_random_uuid()`],
+    ["accounts", `account_ids = ARRAY[gen_random_uuid()]`],
+    ["tags", `tags = ARRAY['синтетичний']`],
+    ["origin", `origin = 'history'`],
+    ["creation time", `created_at = created_at - interval '1 day'`],
+  ])(
+    "BUD-14@main-flows FR 1: a change of the %s with the version unchanged is loaded again at once",
+    async (_field, set) => {
+      const householdId = await space();
+      await addRule(householdId, oneOf("Сільпо", "АТБ"));
+      const before = await loadsOver(householdId, 1);
+      await db.databases
+        .for("categorization")
+        .inHousehold(householdId, (q) =>
+          q.query(`UPDATE rules SET ${set} WHERE household_id = $1`, [householdId]),
+        );
+      const after = await loadsOver(householdId, 1);
+      expect(after.loads).toBe(1);
+      expect(JSON.stringify(after.seen[0])).not.toBe(JSON.stringify(before.seen[0]));
+    },
+  );
+});
