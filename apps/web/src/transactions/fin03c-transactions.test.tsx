@@ -387,7 +387,7 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     const nameCell = moved.row.querySelector<HTMLElement>('td[data-label="Отримувач / платник"]')!;
     expect(nameCell).toBeTruthy();
     expect(within(nameCell).queryByText("переказ")).toBeNull();
-    // BUD-21 FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
+    // BUD-21@PoC FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
     expect(tagOf(/^Своя картка,/).tag).toBe("переказ");
     expect(tagOf(/^Позначена,/).tag).toBe("витрата");
     // The type is not drawn by colour alone and is read with the row.
