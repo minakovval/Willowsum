@@ -294,12 +294,16 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           title={t(
             block === "forbidden"
               ? "importAccounts.blocked.forbidden.title"
-              : "importAccounts.blocked.plan.title",
+              : block === "member"
+                ? "importAccounts.blocked.member.title"
+                : "importAccounts.blocked.plan.title",
           )}
           text={t(
             block === "forbidden"
               ? "importAccounts.blocked.forbidden.text"
-              : "importAccounts.blocked.plan.text",
+              : block === "member"
+                ? "importAccounts.blocked.member.text"
+                : "importAccounts.blocked.plan.text",
           )}
         />
       ) : null}

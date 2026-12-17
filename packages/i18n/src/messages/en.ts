@@ -3991,6 +3991,9 @@ export const en: Messages = {
   "importAccounts.blocked.forbidden.title": "You cannot create an account here",
   "importAccounts.blocked.forbidden.text":
     "Creating accounts is switched off for this space. Choose an existing account or skip this one.",
+  "importAccounts.blocked.member.title": "You cannot create accounts",
+  "importAccounts.blocked.member.text":
+    "The import permission is not enough to create new accounts: you also need the permission to create accounts. Choose an existing account or skip this one.",
   "importAccounts.blocked.plan.title": "Your plan does not allow creating an account",
   "importAccounts.blocked.plan.text":
     "Your plan has no account creation. Choose an existing account or skip this one.",
