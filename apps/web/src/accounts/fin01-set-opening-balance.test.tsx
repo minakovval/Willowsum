@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
 import { plain, problem, renderAt, resetAuthState, type Reply, withTestSpace } from "../auth/testing.tsx";
@@ -64,7 +64,8 @@ function api(over: Record<string, Reply | ((body: unknown) => Reply)> = {}) {
     sent.push({ method: request.method, path: url.pathname, body });
     const h = handlers[`${request.method} ${url.pathname}`];
     const reply = typeof h === "function" ? h(body) : h;
-    if (reply === undefined || reply === "network") return new Response(null, { status: 599 });
+    if (reply === "network") throw new TypeError("Failed to fetch");
+    if (reply === undefined) return new Response(null, { status: 599 });
     return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
       status: reply.status,
       headers: { "content-type": "application/json", ...reply.headers },
@@ -92,7 +93,7 @@ describe("FIN-01@main-flows FR 2 (web): «Вказати залишок»", () =
     expect(button.closest(".acard-balance")?.querySelector(".accounts-total:not(.ws-muted)")).toBeNull();
   });
 
-  it("FIN-01@main-flows FR 2: an account with the balance set shows the balance and no action; a closed one has no action", async () => {
+  it("FIN-01@main-flows FR 2: an account with the balance set shows the balance and no action", async () => {
     const set = api({ [`GET /v1/accounts/${ID}`]: { status: 200, body: detail({}, true) } });
     renderAt(at, set.client);
     expect(await screen.findByText(/12\s480,15/)).toBeTruthy();
@@ -150,5 +151,60 @@ describe("FIN-01@main-flows FR 2 (web): «Вказати залишок»", () =
     await waitFor(() => expect(plain(dialog.textContent)).toContain("Transactions are still being posted."));
     expect(plain(dialog.textContent)).toContain("Код:");
     expect(screen.getByRole("dialog", { name: "Вказати залишок" })).toBeTruthy();
+  });
+
+  async function submitWith(fake: ReturnType<typeof api>, amount: string) {
+    renderAt(at, fake.client);
+    fireEvent.click(await screen.findByRole("button", { name: "Вказати залишок UAH" }));
+    const dialog = screen.getByRole("dialog", { name: "Вказати залишок" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Залишок на сьогодні/ }), {
+      target: { value: amount },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Вказати залишок" }));
+    return dialog;
+  }
+
+  it("FIN-01@main-flows FR 2: a network failure is shown in the dialog (no code), the dialog stays open", async () => {
+    const fake = api({ [`POST /v1/accounts/${ID}/opening-balance`]: "network" as never });
+    const dialog = await submitWith(fake, "100");
+    await waitFor(() =>
+      expect(plain(dialog.textContent)).toContain("перевірте з’єднання і спробуйте ще раз."),
+    );
+    expect(plain(dialog.textContent)).not.toContain("Код:");
+    expect(screen.getByRole("dialog", { name: "Вказати залишок" })).toBeTruthy();
+  });
+
+  it("FIN-01@main-flows FR 2: NOT_FOUND and ACCOUNT_CLOSED close the dialog and the card reads the account again", async () => {
+    for (const code of ["NOT_FOUND", "ACCOUNT_CLOSED"]) {
+      const status = code === "NOT_FOUND" ? 404 : 409;
+      const fake = api({ [`POST /v1/accounts/${ID}/opening-balance`]: problem(status, code) });
+      await submitWith(fake, "100");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      const reads = fake.sent.filter((s) => s.method === "GET" && s.path === `/v1/accounts/${ID}`);
+      expect(reads.length).toBeGreaterThanOrEqual(2);
+      cleanup();
+      resetAuthState();
+    }
+  });
+
+  it("FIN-01@main-flows FR 2: a 400 on balance.amount marks the field and keeps the dialog; typing clears the mark", async () => {
+    const reply = problem(400, "VALIDATION_FAILED");
+    Object.assign((reply as { body: object }).body, {
+      errors: [{ path: "balance.amount", issue: "invalid" }],
+    });
+    const fake = api({ [`POST /v1/accounts/${ID}/opening-balance`]: reply });
+    const dialog = await submitWith(fake, "100");
+    await waitFor(() => expect(plain(dialog.textContent)).toContain("Помилка. Перевірте суму залишку."));
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Залишок на сьогодні/ }), {
+      target: { value: "101" },
+    });
+    expect(plain(dialog.textContent)).not.toContain("Помилка. Перевірте суму залишку.");
+  });
+
+  it("FIN-01@main-flows FR 2: a decimal comma and kopiyky are sent as a decimal string with a point", async () => {
+    const fake = api();
+    await submitWith(fake, "12 480,15");
+    await waitFor(() => expect(posts(fake.sent)).toHaveLength(1));
+    expect(posts(fake.sent)[0]!.body).toEqual({ balance: uah("12480.15") });
   });
 });
