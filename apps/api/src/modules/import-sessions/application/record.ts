@@ -1,6 +1,8 @@
 import type { StoredApplication } from "./applications.ts";
 import type { ApplyBatchesTx } from "./apply.ts";
 import type { Batch } from "./batches.ts";
+import { CREATED_ACCOUNTS_MAX, type CreatedAccountsTx } from "./created-accounts.ts";
+import { CREATED_CATEGORIES_MAX, type CreatedCategoriesTx } from "./created-categories.ts";
 import type { BalanceChoice } from "./review.ts";
 
 /**
@@ -31,19 +33,48 @@ export interface RecordFile {
   readonly reconciliation: Reconciliation;
 }
 
+/** An account the batch made from its files (IMP-01@main-flows FR 4): ids only, never a name or a number. */
+export interface RecordCreatedAccount {
+  readonly fileId: string;
+  readonly accountId: string;
+}
+
+/** A category the batch made from its files (IMP-01@main-flows FR 4); `groupMade` — the batch made its group too. */
+export interface RecordCreatedCategory {
+  readonly fileId: string;
+  readonly categoryId: string;
+  readonly groupId: string;
+  readonly groupMade: boolean;
+}
+
 export interface BatchRecord {
   readonly batch: Batch;
   readonly application: StoredApplication;
   readonly files: readonly RecordFile[];
+  readonly createdAccounts: readonly RecordCreatedAccount[];
+  readonly createdCategories: readonly RecordCreatedCategory[];
+  /**
+   * BUD-21@main-flows AC2: the number of transactions the import wrote — the counts of the outcomes that write one
+   * (`import`, `repeat`, `merge`, `possible-duplicate`, `replace`), the same figure the history shows as «Імпортовано».
+   */
+  readonly transactions: number;
 }
 
-export type RecordTx = Pick<ApplyBatchesTx, "findBatch" | "files" | "parses" | "reviews" | "decisions"> & {
-  /** Finished applications of the space, newest first, after the position. */
-  finishedApplications(
-    limit: number,
-    after?: { readonly appliedAt: Date; readonly batchId: string },
-  ): Promise<StoredApplication[]>;
-};
+const WRITING_OUTCOMES = ["import", "repeat", "merge", "possible-duplicate", "replace"] as const;
+
+/** The number of transactions an application wrote (BUD-21@main-flows AC2). */
+export const transactionsWritten = (counts: Readonly<Record<string, number>>): number =>
+  WRITING_OUTCOMES.reduce((n, k) => n + (counts[k] ?? 0), 0);
+
+export type RecordTx = Pick<ApplyBatchesTx, "findBatch" | "files" | "parses" | "reviews" | "decisions"> &
+  CreatedAccountsTx &
+  CreatedCategoriesTx & {
+    /** Finished applications of the space, newest first, after the position. */
+    finishedApplications(
+      limit: number,
+      after?: { readonly appliedAt: Date; readonly batchId: string },
+    ): Promise<StoredApplication[]>;
+  };
 
 /** A page of records, newest apply first: `limit + 1` are read so the caller sees whether another page follows. */
 export async function batchRecords(
@@ -55,10 +86,12 @@ export async function batchRecords(
   for (const application of await tx.finishedApplications(limit + 1, after)) {
     const batch = await tx.findBatch(application.batchId);
     if (!batch) continue;
-    const [files, parses, reviews] = await Promise.all([
+    const [files, parses, reviews, madeAccounts, madeCategories] = await Promise.all([
       tx.files(batch.id),
       tx.parses(batch.id),
       tx.reviews(batch.id),
+      tx.createdAccounts(batch.id, CREATED_ACCOUNTS_MAX),
+      tx.createdCategories(batch.id, CREATED_CATEGORIES_MAX),
     ]);
     // Only the files' balance choices: a batch's row decisions can number in the tens of thousands, and a page reads
     // up to PAGE_MAX_LIMIT + 1 batches (security review of #829).
@@ -73,6 +106,14 @@ export async function batchRecords(
     records.push({
       batch,
       application,
+      createdAccounts: madeAccounts.map((a) => ({ fileId: a.fileId, accountId: a.accountId })),
+      createdCategories: madeCategories.map((c) => ({
+        fileId: c.fileId,
+        categoryId: c.categoryId,
+        groupId: c.groupId,
+        groupMade: c.groupMade,
+      })),
+      transactions: transactionsWritten(application.result.counts),
       files: files
         .filter((f) => f.fileId)
         .map((f) => {
