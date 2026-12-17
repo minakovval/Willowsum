@@ -46,7 +46,7 @@ function EmptyRules({ onNew }: { onNew: () => void }) {
   const [noTransactions, setNoTransactions] = useState(false);
   useEffect(() => {
     let live = true;
-    void outcome(api.GET("/v1/transactions", { params: { query: { page: "1", pageSize: "1" } } })).then(
+    void outcome(api.GET("/v1/transactions", { params: { query: { page: "1", pageSize: "25" } } })).then(
       (o) => {
         if (live && o.ok) setNoTransactions(o.data.count === 0);
       },

@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
+import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
 import { resetReviewCount } from "../transactions/reviewCount.ts";
 import type { Rule } from "./api.ts";
@@ -24,13 +24,22 @@ const RULE: Rule = {
   origin: null,
 };
 
-function open(rules: Rule[], transactions: number, pending = 0) {
-  const tx: Reply = { status: 200, body: { items: [], count: transactions, summary: {} } };
+function open(rules: Rule[], transactions: number | Reply | (() => Promise<Reply>), pending = 0) {
+  const tx =
+    typeof transactions === "number"
+      ? ({ status: 200, body: { items: [], count: transactions, summary: {} } } satisfies Reply)
+      : transactions;
   const fake = fakeApi({
     "GET /v1/category-rules": { status: 200, body: { items: rules } },
     "GET /v1/categories": { status: 200, body: { groups: [] } },
     "GET /v1/accounts": { status: 200, body: { items: [], nextCursor: null } },
-    "GET /v1/transactions": tx,
+    // The server takes only the list page sizes 25, 50, 100 (LIST_PAGE_QUERY) and refuses any other with 400.
+    "GET /v1/transactions": (_call, url) =>
+      ["25", "50", "100"].includes(url.searchParams.get("pageSize") ?? "25")
+        ? typeof tx === "function"
+          ? tx()
+          : tx
+        : problem(400, "VALIDATION_FAILED"),
     "GET /v1/category-rule-derivations": { status: 200, body: { items: [], pending } },
   });
   renderAt(PATH, fake.client);
@@ -73,5 +82,31 @@ describe("BUD-14@main-flows / BUD-21@main-flows / IMP-08@main-flows: «Прав�
     const empty = (await screen.findByText("Правил ще немає")).closest("section")!;
     const add = await within(empty).findByRole("link", { name: "Додати дані з файлів" });
     await waitFor(() => expect(add.getAttribute("href")).toBe("#/import"));
+  });
+
+  /** Lets the answered count reach the screen before asserting what it must not show. */
+  const settle = (a: ReturnType<typeof open>) =>
+    waitFor(() =>
+      expect(a.calls.some((c) => c.method === "GET" && c.path === "/v1/transactions")).toBe(true),
+    ).then(() => act(() => new Promise((r) => setTimeout(r, 20))));
+
+  it("IMP-08@main-flows FR1: with transactions in the space and no rules the empty state has no import entry, only «Нове правило»", async () => {
+    const a = open([], 5);
+    const empty = (await screen.findByText("Правил ще немає")).closest("section")!;
+    await settle(a);
+    expect(within(empty).queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
+    expect(within(empty).getByRole("button", { name: "Нове правило" })).toBeTruthy();
+  });
+
+  it("BUD-14@main-flows AC13: while the transaction count is loading, and when it fails, the empty state offers only «Нове правило»", async () => {
+    let answer: (r: Reply) => void = () => undefined;
+    open([], () => new Promise<Reply>((r) => (answer = r)));
+    const empty = (await screen.findByText("Правил ще немає")).closest("section")!;
+    expect(within(empty).queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
+    expect(within(empty).getByRole("button", { name: "Нове правило" })).toBeTruthy();
+    await act(async () => answer(problem(500, "INTERNAL")));
+    await act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(within(empty).queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
+    expect(within(empty).getByRole("button", { name: "Нове правило" })).toBeTruthy();
   });
 });
