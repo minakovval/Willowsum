@@ -460,8 +460,8 @@ fs.appendFileSync(process.argv[2], JSON.stringify({ kind: "agent-run", agentId: 
 1. Вигаданий `SubagentStop`-вхід із `agent_transcript_path` на журнал запуску з трьох записів (один `message.id` повторено, як у
    потоковому журналі). Хук дописав один рядок: `input 28, cacheWrite 3100, cacheRead 170000, output 1400` — збігається з
    `node tools/token-report/index.mjs session <журнал>` (повтор того самого `message.id` порахований один раз).
-2. Те саме значення дав би другий запуск хука: `SubagentStop` може спрацювати кілька разів за один запуск (поле `stop_hook_active`
-   в рядках двійкового файлу `claude` 2.1.351), тож у черзі ключ — `agentId`, остання сума замінює попередню.
+2. Те саме значення дав би другий запуск хука: `SubagentStop` могла б спрацювати кілька разів за один запуск (в рядках двійкового файлу `claude`
+   2.1.351 є `stop_hook_active` для хуків `Stop`/`SubagentStop`; скільки разів — не перевірено), тож у черзі ключ — `agentId`, остання сума замінює попередню.
 3. `batch --body <тіло> --subagents <сесія>/subagents --since <ISO> --dry-run` без `--ledger` і без жодної команди агента побудував
    рядок «PR» з мета-файлу (`description: «… PR #1868»`, модель `sonnet`): `cache read 0,2 млн`, ролі `a`, моделі `sonnet`.
 4. `lead-day <журнал ведучого> --date <дата> --subagents <тека> --dry-run` без агента дав запис `lead-day` з токенами ведучого за
@@ -470,7 +470,7 @@ fs.appendFileSync(process.argv[2], JSON.stringify({ kind: "agent-run", agentId: 
 **Не перевірено** (немає способу в цій сесії без запуску справжнього Claude Code з хуком у налаштуваннях):
 
 - що `SubagentStop` справді спрацьовує в хмарній сесії ведучого з хуком із `.claude/settings.json` репозиторію і справді дає
-  `agent_transcript_path` (імена полів — з документації Claude Code; у двійковому файлі `claude` 2.1.351 знайдено рядки `SubagentStop`
+  `agent_transcript_path` (імена полів — за відомою формою входу, зі словами документації не звірені; у двійковому файлі `claude` 2.1.351 знайдено рядки `SubagentStop`
   і `agent_transcript_path`, форму входу не перевірено);
 - що журнал запуску вже повний у мить `SubagentStop`, і що подія приходить для агентів workflow, запущених у фоні;
 - що `agent-<id>.meta.json` уже записано в цю мить (для прив'язки до PR хук не має на це покладатися: прив'язка — рядки брифу
