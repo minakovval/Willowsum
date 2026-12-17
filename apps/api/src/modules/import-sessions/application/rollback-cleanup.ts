@@ -339,10 +339,9 @@ export async function previewCleanup(
     wallets.length && ports.walletsKeptByAccounts
       ? await ports.walletsKeptByAccounts(wallets)
       : new Set<string>();
-  const ownKeys = own;
   // IMP-16 FR 7 (sec1792): a later batch's skipped rows are written into the account after the cancel.
   const stays = (held: ReadonlySet<string>, w: WalletRef) =>
-    held.has(walletKey(w)) || ownKeys.has(walletKey(w)) || restoring.has(w.accountId.toLowerCase());
+    held.has(walletKey(w)) || own.has(walletKey(w)) || restoring.has(w.accountId.toLowerCase());
   const walletsPlan = (held: ReadonlySet<string>, reason: (w: WalletRef) => StayReason) => ({
     remove: wallets.filter((w) => !stays(held, w)),
     keep: wallets
@@ -350,7 +349,7 @@ export async function previewCleanup(
       .map((w) => ({
         ...w,
         reasons: [
-          restoring.has(w.accountId.toLowerCase()) || ownKeys.has(walletKey(w)) ? "elsewhere" : reason(w),
+          restoring.has(w.accountId.toLowerCase()) || own.has(walletKey(w)) ? "elsewhere" : reason(w),
         ],
       })),
   });
