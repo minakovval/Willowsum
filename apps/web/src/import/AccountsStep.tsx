@@ -27,7 +27,7 @@ import {
   type Shown,
 } from "./accountsModel.ts";
 import { useAccountsStep } from "./useAccountsStep.ts";
-import { neighbour, stepHref, stepperState, stepRow, useHasCategories } from "./useStepRow.ts";
+import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
 
 const SOURCE = {
@@ -68,14 +68,16 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const step = useAccountsStep(batchId);
   const { view, shown, existing, choices, block } = step;
 
-  const row = stepRow(t, useHasCategories(batchId));
+  const { row, steps: rowSteps } = useWizardRow(t, batchId, "accounts");
   const head = (
     <Stepper
       size="page"
-      steps={stepperState(row, "accounts")}
+      steps={rowSteps}
       label={t("import.steps.label")}
       onSelect={(i) => {
         if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+        else if (row[i]?.id === "categories" && rowSteps[i]?.state === "error")
+          window.location.assign(stepHref(batchId, "categories"));
       }}
     />
   );

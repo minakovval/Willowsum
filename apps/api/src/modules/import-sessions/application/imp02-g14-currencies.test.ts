@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 import type { StatementChecks } from "../../file-parsers/index.ts";
+import { accountRowSchema } from "../adapters/http/routes.ts";
 import { accountRows } from "./account-rows.ts";
+import { currenciesToAdd } from "./apply.ts";
 import { maskedChecks } from "./decisions.ts";
 import { ADD_CURRENCIES_MAX, type Decided, type FileReview } from "./review.ts";
 
@@ -121,8 +122,8 @@ describe("IMP-02@main-flows G14: the currencies of an account's rows", () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]!.currencies).toHaveLength(ADD_CURRENCIES_MAX);
-    // The route's response schema allows at most 20 codes (accountRowSchema.currencies).
-    expect(z.array(z.string()).max(ADD_CURRENCIES_MAX).safeParse(rows[0]!.currencies).success).toBe(true);
+    // The route's response schema allows at most 20 codes (accountRowSchema.shape.currencies).
+    expect(accountRowSchema.shape.currencies.safeParse(rows[0]!.currencies).success).toBe(true);
   });
 
   it("IMP-02@main-flows FR 3: two files of one space account, each adding 20 different codes, give exactly 20 in addCurrencies, so the step's GET is not refused", () => {
@@ -152,6 +153,35 @@ describe("IMP-02@main-flows G14: the currencies of an account's rows", () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]!.addCurrencies).toHaveLength(ADD_CURRENCIES_MAX);
-    expect(z.array(z.string()).max(ADD_CURRENCIES_MAX).safeParse(rows[0]!.addCurrencies).success).toBe(true);
+    expect(accountRowSchema.shape.addCurrencies.safeParse(rows[0]!.addCurrencies).success).toBe(true);
+  });
+
+  it("IMP-02@main-flows FR 3: the step's row shows the same currencies the apply adds (the alphabetical cut of 20)", () => {
+    const codes = (from: number) =>
+      Array.from({ length: ADD_CURRENCIES_MAX }, (_, i) => {
+        const n = from + i;
+        return `X${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + (n % 26))}`;
+      });
+    const decided = (fileId: string, addCurrencies: string[]): Decided =>
+      ({
+        slot: `file-account:${fileId}:own`,
+        fileId,
+        decision: {
+          kind: "file-account",
+          fileId,
+          account: "own",
+          action: "existing",
+          accountId: MINE,
+          addCurrencies,
+        },
+        decidedBy: "u",
+        decidedAt: new Date("2026-01-01T00:00:00Z"),
+      }) as unknown as Decided;
+    const reviews = [review(FILE, {}, MINE), review(FILE2, {}, MINE)];
+    const ds = [decided(FILE, codes(0)), decided(FILE2, codes(ADD_CURRENCIES_MAX))];
+    const shown = accountRows(reviews, ds)[0]!.addCurrencies;
+    const applied = currenciesToAdd(reviews, ds)[MINE]!;
+    expect(shown).toHaveLength(ADD_CURRENCIES_MAX);
+    expect(applied).toEqual(shown);
   });
 });
