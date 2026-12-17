@@ -71,6 +71,12 @@ export interface RulesTx {
   lockRules(householdId: string): Promise<void>;
   /** The space's rules in priority order (position 1 first). */
   rules(householdId: string): Promise<StoredRule[]>;
+  /**
+   * The same rules for a read-only caller that runs once per transaction of an import (the job of a new transaction):
+   * the list loaded by an earlier job is reused while the space's rules are unchanged, so the prepared «одне з»
+   * values of a rule are shared by every transaction (#1619). A caller that changes rules uses `rules`. Absent: `rules`.
+   */
+  rulesForNew?(householdId: string): Promise<readonly StoredRule[]>;
   insertRule(householdId: string, rule: StoredRule, key: string): Promise<void>;
   updateRule(householdId: string, rule: StoredRule, key: string): Promise<void>;
   /** Renumbers the rules: `ids[i]` gets the position i + 1; each one whose position changes gets its next version. */
@@ -619,7 +625,7 @@ export async function applyRulesToNew(
   if (!row || !row.eligible) return "none";
   // FR 7: a rule saved after the transaction is not its rule, even when this job runs late (a retry, the daily
   // recovery of a dead job): past transactions change only through «Застосувати до N наявних…».
-  const rules = (await rulesTx.rules(householdId)).filter(
+  const rules = (await (rulesTx.rulesForNew ?? rulesTx.rules).call(rulesTx, householdId)).filter(
     (r) =>
       r.enabled && (r.createdAt === undefined || row.createdAt === undefined || r.createdAt <= row.createdAt),
   );
