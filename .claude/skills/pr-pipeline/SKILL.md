@@ -53,13 +53,12 @@ proposals: [lead communication](references/lead-communication.md).
    branch (`claude/adoring-cray-feh4dh` or `claude/adoring-cray-feh4dh-<task>`, from up-to-date `main`).
    - **Agent types** (`.claude/agents/`): `pr-author` for authors and fix agents, `pr-reviewer` for reviewers and
      confirmations; both carry a short tool list. A session that does not offer them: `general-purpose`.
-   - **Brief**: the ID and slice; the exact files and sections to read; branch, worktree, slot `k` (§3); a
+   - **Brief**: first lines `Роль: <роль>` and `PR: #N` (`Гілка:` before the PR), else `batch` fails; the ID and slice; the exact files and sections to read; branch, worktree, slot `k` (§3); a
      scratchpad prefix unique to the PR and role (`pr153-impl/`); the 5–7 most frequent reviewer findings for
      that module, taken from the reviews of its recent PRs (a test per criterion, a permission check, a `.catch`
      without a test); for a PR that adds a migration, its number (the next free one in the module, counting the
      open PRs); on a rate-limit warning ([restarts](references/restarts.md), «Session names»), a WIP commit
-     after each step. What every author does anyway (PostgreSQL check, typecheck, «old code + new schema», push
-     to its own branch, the report form) is in the skills, not in the brief.
+     after each step. What every author does anyway is in the skills, not in the brief.
    - **Report**: at most 5 lines, in the fixed form the agent's skill gives; everything else is in the PR body or
      the review. Read a verdict with `--jq` (its last line).
    - An agent whose push the permission classifier refuses stops and reports; you ask the owner.
