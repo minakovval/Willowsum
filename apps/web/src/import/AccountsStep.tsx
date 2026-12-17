@@ -27,6 +27,8 @@ import {
   type Shown,
 } from "./accountsModel.ts";
 import { useAccountsStep } from "./useAccountsStep.ts";
+import { useWalletMoves } from "./useWalletMoves.ts";
+import { WalletMoves } from "./WalletMoves.tsx";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
 
@@ -67,6 +69,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
   const step = useAccountsStep(batchId);
   const { view, shown, existing, choices, block } = step;
+  const wallets = useWalletMoves(step.refreshExisting);
 
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "accounts");
   const head = (
@@ -342,6 +345,16 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           />
         </p>
       ) : null}
+      <WalletMoves
+        accounts={existing}
+        busy={wallets.busy}
+        canSplit={step.mayCreate}
+        notice={wallets.notice}
+        moves={wallets.moves}
+        onSplit={(id, code) => void wallets.split(id, code)}
+        onJoin={(target, other, names) => void wallets.join(target, other, names)}
+        onUndo={(m) => void wallets.undo(m)}
+      />
       <p className="imp-note">{t("importAccounts.transfers")}</p>
 
       <WizardBar
