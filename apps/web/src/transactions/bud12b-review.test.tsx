@@ -1558,7 +1558,7 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     expect(screen.queryByText(/Потребують рішення/)).toBeNull();
   });
 
-  it("BUD-21@main-flows AC18: the list «Транзакції» never shows the question and never asks for it", async () => {
+  it("BUD-21@main-flows AC18, FIN-03@main-flows AC14: the list «Транзакції» never shows the question and never asks for it", async () => {
     const { api } = space({
       queue: twelve(),
       groups: groupsOfTwelve(),

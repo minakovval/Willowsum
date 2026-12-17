@@ -541,7 +541,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect((calls.find((c) => c.method === "POST")?.body as { date: string }).date).toBe(TODAY);
   });
 
-  it("FIN-03@PoC FR 1: on an account card the account is filled in", async () => {
+  it("FIN-03@PoC FR 1, FIN-03@main-flows FR 1: on an account card the account is filled in", async () => {
     open(base(), { accountId: ACC2 });
     await waitFor(() => expect(button(/^Рахунок/).textContent).toContain("Кредитна"));
   });
@@ -699,7 +699,7 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
   });
 
-  it("FIN-03@PoC FR 1: «+ Додати → Транзакція» opens the form over the current page, and «Скасувати» gives the focus back to «+ Додати»", async () => {
+  it("FIN-03@PoC FR 1, FIN-03@main-flows FR 1: «+ Додати → Транзакція» opens the form over the current page, and «Скасувати» gives the focus back to «+ Додати»", async () => {
     renderAt("#/planning/budget", app());
     const add = screen.getByRole("button", { name: "Додати" });
     act(() => add.click());

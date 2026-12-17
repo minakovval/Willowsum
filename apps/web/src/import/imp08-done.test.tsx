@@ -205,7 +205,7 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
 });
 
 describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось вирішити»", () => {
-  it("IMP-08@main-flows FR 14: the list holds pairs, doubtful merges and rows without a category, in that order (accounts without a balance wait for the server flag), each with its count", async () => {
+  it("IMP-08@main-flows FR 14, IMP-03@main-flows FR 4: the list holds pairs, doubtful merges and rows without a category, in that order (accounts without a balance wait for the server flag), each with its count", async () => {
     const { client } = api();
     renderAt(at, client);
     await shown();
@@ -222,7 +222,7 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     expect(rows[2]).toContain("9 транзакцій");
   });
 
-  it("IMP-08@main-flows FR 14, ПВ-24: every action leads to its own page and nothing is confirmed on this step", async () => {
+  it("IMP-08@main-flows FR 14, ПВ-24, IMP-03@main-flows FR 4: every action leads to its own page and nothing is confirmed on this step", async () => {
     const { client, calls } = api();
     renderAt(at, client);
     await shown();
@@ -403,7 +403,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     expect(await screen.findByRole("dialog", { name: /^Скасувати імпорт від / })).toBeTruthy();
   });
 
-  it("IMP-16@main-flows FR 6: the dialog has the blocks «Що зникне» and «Що лишиться» — pairs, accounts and categories to remove; the used ones to keep with the reason; the rules stay; «Не скасовувати» closes it", async () => {
+  it("IMP-16@main-flows FR 6, BUD-21@main-flows FR 3: the dialog has the blocks «Що зникне» and «Що лишиться» — pairs, accounts and categories to remove; the used ones to keep with the reason; the rules stay; «Не скасовувати» closes it", async () => {
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
         rollbackReply({
@@ -506,7 +506,7 @@ describe("IMP-08@main-flows FR 14, ПВ-25 — the banner on «Транзакц�
     body: { items: [{ ...batch(), ...over }], nextCursor: null },
   });
 
-  it("IMP-08@main-flows FR 14, AC15, ПВ-25: while items wait, «Транзакції» show the banner with the count and «Продовжити розбір» to the step; it has no «×»", async () => {
+  it("IMP-08@main-flows FR 14, AC15, ПВ-25, FIN-03@main-flows AC12: while items wait, «Транзакції» show the banner with the count and «Продовжити розбір» to the step; it has no «×»", async () => {
     const { client } = api({ "GET /v1/import/batches": () => listReply() });
     withBanner(client);
     const banner = await screen.findByText("Лишилось вирішити після імпорту");
@@ -662,7 +662,7 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
       },
     });
 
-  it("BUD-21@main-flows FR 8, AC10: the first item is «Правила з історії» with the number of rules the learning gave; «Навчити з історії» opens the page of rules with this import as the way back", async () => {
+  it("BUD-21@main-flows FR 8, AC10, IMP-08@main-flows AC14: the first item is «Правила з історії» with the number of rules the learning gave; «Навчити з історії» opens the page of rules with this import as the way back", async () => {
     const { client } = api({ [DERIVATIONS]: derivations(50) });
     renderAt(at, client);
     await shown();
@@ -670,6 +670,7 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
     const rows = within(list()).getAllByRole("listitem");
     expect(rows[0]!.contains(item)).toBe(true);
     expect(plain(rows[0]!.textContent)).toContain("50 правил");
+    expect(screen.queryByText(/Наступний крок/)).toBeNull();
     fireEvent.click(
       within(list()).getByRole("button", { name: "Навчити з історії: Правила з вашої історії: 50" }),
     );

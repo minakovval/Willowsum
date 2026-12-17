@@ -365,7 +365,7 @@ async function stored(householdId: string): Promise<Stored[]> {
 }
 
 describe("BUD-11@PoC: a manual account gets the bank's statement through «Імпорт виписки»", () => {
-  it("BUD-11@PoC AC2: merged where a manual one matches with high confidence (its category kept), «Можливий дубль» in «До розбору» where two could match, a new one categorised by the user's rule", async () => {
+  it("BUD-11@PoC AC2, BUD-11@main-flows FR 3: merged where a manual one matches with high confidence (its category kept), «Можливий дубль» in «До розбору» where two could match, a new one categorised by the user's rule", async () => {
     const space = await newSpace("UAH");
     const cafe = await manual(space, "-42.00", "2026-04-10", "Кафе і ресторани");
     await manual(space, "-30.00", "2026-04-12", "Продукти");

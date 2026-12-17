@@ -160,7 +160,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
-  it("FIN-03@PoC FR 13: a row of S-046 opens the details of its transaction", async () => {
+  it("FIN-03@PoC FR 13, FIN-03@main-flows AC14: a row of S-046 opens the details of its transaction", async () => {
     const row = tx();
     open(
       handlers({
@@ -201,6 +201,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await loaded();
     // The title is set by an effect after the render that shows the heading: wait for it, do not read it at once.
     await waitFor(() => expect(document.title).toContain("Сільпо"));
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
   });
 
   it("GRID-02@PoC FR 3: the address of a transaction (a deep link, a new tab) opens S-047 as a page of its own; «Закрити» goes back to the list (a click in the list opens the panel: DS-01@PoC AC20)", async () => {

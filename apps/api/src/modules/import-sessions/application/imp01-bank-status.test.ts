@@ -95,7 +95,7 @@ describe("IMP-01@PoC AC8, FR 16: the bank's status marks a row and blocks nothin
     expect(out.rows.map((r) => r.row)).toContain(3);
   });
 
-  it("IMP-01@PoC FR 16 «Невдала» part: a row the bank marks «failed» is written as no transaction, a «в обробці» row is written as before", () => {
+  it("IMP-01@PoC FR 16 «Невдала» part, IMP-08@main-flows AC19: a row the bank marks «failed» is written as no transaction, a «в обробці» row is written as before", () => {
     const decided = readiness([review], []);
     const forApply = review as Pick<FileReview, "accountCurrency" | "checks">;
     const plan: FilePlan = { ...decided.files[0]!, fileId: "f" };

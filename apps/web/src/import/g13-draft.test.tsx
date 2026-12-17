@@ -147,7 +147,7 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
     expect(screen.queryByText(/Незавершений імпорт/)).toBeNull();
   });
 
-  it("IMP-08@main-flows AC23: with a draft the header entry is inactive with its hint and the banner opens the saved step", async () => {
+  it("IMP-08@main-flows AC23, FIN-03@main-flows AC10, FLW-17@main-flows FR 3: with a draft the header entry is inactive with its hint and the banner opens the saved step", async () => {
     localStorage.setItem(`ws.import.step.${BATCH}`, "review");
     const api = open({
       "GET /v1/import/draft": { status: 200, body: draftBody({ step: "review" }) },
@@ -168,7 +168,7 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
     expect(opened(api)).toHaveLength(1);
   });
 
-  it("IMP-08@main-flows FR 2: the step is kept on this device: «Продовжити імпорт» opens the step the user was on, and a draft with no saved step opens «Файли»", async () => {
+  it("IMP-08@main-flows FR 2, FIN-03@main-flows AC11: the step is kept on this device: «Продовжити імпорт» opens the step the user was on, and a draft with no saved step opens «Файли»", async () => {
     rememberStep(BATCH, "review");
     expect(savedStep(BATCH)).toBe("review");
     expect(draftPath(BATCH)).toBe(`/import/${BATCH}/review`);
@@ -179,7 +179,7 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
     );
   });
 
-  it("IMP-08@main-flows AC22: the draft opens on the step the server kept, whatever this device remembers", async () => {
+  it("IMP-08@main-flows AC22, FIN-03@main-flows AC11, IMP-08@main-flows AC16: the draft opens on the step the server kept, whatever this device remembers", async () => {
     localStorage.setItem(`ws.import.step.${BATCH}`, "accounts");
     const api = open({
       "GET /v1/import/draft": { status: 200, body: draftBody({ step: "categories" }) },
@@ -257,7 +257,7 @@ describe("G13: «Транзакції» without transactions", () => {
     expect(empty.textContent).toContain("CSV, XLSX, XLS · кілька файлів одразу");
   });
 
-  it("IMP-08@main-flows AC23: an empty list with a draft keeps the inactive header entry with its hint (board «Незавершений імпорт»); the banner is the way in", async () => {
+  it("IMP-08@main-flows AC23, FIN-03@main-flows AC10, FIN-03@main-flows AC11: an empty list with a draft keeps the inactive header entry with its hint (board «Незавершений імпорт»); the banner is the way in", async () => {
     open({ "GET /v1/import/draft": { status: 200, body: draftBody() } }, []);
     const empty = await screen.findByRole("region", { name: "Транзакцій ще немає" });
     await banner();
@@ -268,7 +268,7 @@ describe("G13: «Транзакції» without transactions", () => {
     expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
   });
 
-  it("IMP-01@main-flows FR 9: a one-file draft names the file alone; before the name is read the banner shows the number of files", async () => {
+  it("IMP-01@main-flows FR 9, FIN-03@main-flows AC11: a one-file draft names the file alone; before the name is read the banner shows the number of files", async () => {
     open({
       "GET /v1/import/draft": { status: 200, body: draftBody({}, { files: { accepted: 1, rejected: 0 } }) },
       [`GET /v1/import/batches/${BATCH}`]: { status: 503, body: { code: "MODULE_UNAVAILABLE" } },

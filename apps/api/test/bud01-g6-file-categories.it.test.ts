@@ -348,7 +348,7 @@ async function stored(space: Space) {
 }
 
 describe("BUD-01@main-flows AC1 (G6 part 2): the category of the file", () => {
-  it("BUD-01@main-flows AC1: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1 (part: a row with a category «з файлу»): the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
+  it("BUD-01@main-flows AC1, BUD-21@main-flows FR 1, FLW-17@main-flows FR 4: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1 (part: a row with a category «з файлу»): the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
     const space = await newSpace("UAH");
     const cafes = await categoryId(space, "Кафе і ресторани");
     const rule = await call(space, "POST", "/v1/category-rules", {

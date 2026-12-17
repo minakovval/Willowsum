@@ -273,13 +273,13 @@ describe("UX-09@main-flows FR 1: the start page after sign-in", () => {
     return calls;
   };
 
-  it("UX-09@main-flows FR 1: a space with no transaction opens «Гроші → Транзакції»", async () => {
+  it("UX-09@main-flows FR 1, FLW-01@main-flows FR 1, FLW-01@main-flows AC1: a space with no transaction opens «Гроші → Транзакції»", async () => {
     const calls = await signIn({ status: 200, body: { items: [], count: 0 } });
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
     expect(calls.filter((c) => c.path === "/v1/transactions").map((c) => c.method)).toContain("GET");
   });
 
-  it("UX-09@main-flows FR 1: a space with a transaction opens «Планування → Бюджет»", async () => {
+  it("UX-09@main-flows FR 1, FLW-01@main-flows AC2: a space with a transaction opens «Планування → Бюджет»", async () => {
     await signIn({ status: 200, body: { items: [], count: 1 } });
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
   });
