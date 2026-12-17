@@ -28,6 +28,7 @@ import { createAccountCreationGate, createCategoryCreationGate } from "../src/ac
 import { createFileCategoryCreation } from "../src/modules/categories/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -352,8 +353,8 @@ describe("IMP-01@main-flows FR 4: the record names the accounts and categories t
     expect(item.createdCategories.every((c) => c.fileId === b.file && c.groupMade)).toBe(true);
     expect(item.createdCategories.every((c) => c.groupId === groups[0]!.id)).toBe(true);
     // Only ids leave: no account name or category name is in the record.
-    expect(res.body).not.toContain("Рахунок файлу");
-    expect(res.body).not.toContain("Кав'ярні");
+    expect(leakText(res.body)).not.toContain("Рахунок файлу");
+    expect(leakText(res.body)).not.toContain("Кав'ярні");
   });
 
   it("IMP-01@main-flows FR 4: another space's record never shows the made accounts and categories", async () => {
