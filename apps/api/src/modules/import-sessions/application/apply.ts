@@ -173,6 +173,22 @@ export class ApplyRowsRefused extends Error {
   }
 }
 
+/**
+ * IMP-18@main-flows FR 3: a transaction recorded after the batch was last looked at (parsed, decided, or returned here
+ * before) forms a doubtful pair with a row of the batch. Nothing is written; the pairs go back to «Перевірка» — the same
+ * apply asked again, once the person has seen them, goes through (the refusal itself moves the batch's last action).
+ */
+export class ApplyPairsReturned extends Error {
+  /** Per file: the rows that form a new doubtful pair; row numbers only. */
+  readonly rows: readonly { readonly fileId: string; readonly row: number }[];
+
+  constructor(rows: readonly { readonly fileId: string; readonly row: number }[]) {
+    super(`New doubtful pairs: ${rows.length} rows`);
+    this.name = "ApplyPairsReturned";
+    this.rows = rows.slice(0, ROWS_NAMED);
+  }
+}
+
 /** The ports the apply adds to the batch's transaction. */
 export interface ApplicationTx extends SkippedTx {
   application(batchId: string): Promise<StoredApplication | null>;
@@ -783,6 +799,7 @@ const COUNTED: ReadonlySet<string> = new Set(ROW_OUTCOMES);
 const refusedWrite = (error: unknown) =>
   error instanceof ApplyUnsupported ||
   error instanceof ApplyRowsRefused ||
+  error instanceof ApplyPairsReturned ||
   error instanceof PlanTooLargeError ||
   error instanceof ImportWriteRefused ||
   error instanceof ImportBusy;
@@ -1052,6 +1069,8 @@ export async function applyBatch(
           const pendingAmounts = new Map<string, Money>();
           // IMP-16 FR 7: the import batch each transaction the plan read belongs to (a duplicate of a batch's row).
           const batchOf = new Map<string, string>();
+          // IMP-18@main-flows FR 3: when each transaction the plan read was recorded.
+          const createdOf = new Map<string, string>();
           const candidates: PlanDeps["candidates"] = {
             page: async (householdId, query) => {
               const page = await context.candidates.page(householdId, query);
@@ -1060,6 +1079,7 @@ export async function applyBatch(
                 if (t.status === "pending" || t.bankStatus === "processing")
                   pendingAmounts.set(t.transactionId, t.amount);
                 if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
+                if (t.createdAt !== undefined) createdOf.set(t.transactionId.toLowerCase(), t.createdAt);
               }
               return page;
             },
@@ -1083,6 +1103,18 @@ export async function applyBatch(
                 },
               );
             let planned = await planOf(p.file.sameFileAppliedIn);
+            // IMP-18@main-flows FR 3: a doubtful pair with a transaction recorded after the batch was last looked at
+            // (a manual one, say) goes back to «Перевірка» before anything is written; the confident matches among
+            // them were merged by the plan above. Rows of the batch's own earlier attempt are not «new».
+            const seenAt = checked.batch.lastActionAt.getTime();
+            const fresh = planned.filter((o) =>
+              (o.doubtful ?? []).some((d) => {
+                const id = d.with.toLowerCase();
+                const at = createdOf.get(id);
+                return at !== undefined && Date.parse(at) > seenAt && batchOf.get(id) !== batchId;
+              }),
+            );
+            if (fresh.length > 0) throw new ApplyPairsReturned(fresh.map((o) => ({ fileId, row: o.row })));
             const byRow = new Map(p.rows.map((r) => [r.row, r]));
             const failedByRow = new Map(p.failedRows.map((r) => [r.row, r]));
             // IMP-16 FR 7: the rows skipped as duplicates of another batch's transactions, kept (this module's own

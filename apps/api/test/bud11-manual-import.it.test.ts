@@ -50,8 +50,8 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  * behind the apply as src/main.ts wires it. Synthetic data only; the clock is the test's.
  */
 const WEB = "http://localhost:5173";
-const now = Date.parse("2026-11-20T10:00:00Z");
-const clock = { now: () => now };
+// IMP-18@main-flows FR 3: the apply compares a transaction's `created_at` (the database clock) with the batch's last action, so the clock is the real one.
+const clock = { now: () => Date.now() };
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
 let audit: AuditLog;

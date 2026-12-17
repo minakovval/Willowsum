@@ -387,7 +387,7 @@ describe("G5 the merge plan of a statement with a table", () => {
 });
 
 describe("G5 the re-import of a table", () => {
-  it("IMP-18@main-flows AC2: the same table again is «без змін» for every row, and nothing is created", async () => {
+  it("IMP-18@main-flows AC2, IMP-04@main-flows FR 1: the same table again is «без змін» for every row, and nothing is created", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const rows = [sheetRow(a, "Кава", "-65.00", "2025-11-03"), sheetRow(a, "Кава", "-65.00", "2025-11-03")];
@@ -1338,7 +1338,7 @@ describe("G5 «Взяти» of the table's category and split (#1702)", () => {
     expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
   });
 
-  it("IMP-04@main-flows FR 4: «З таблиці» gives the row the table's category with the source «з файлу»; a category of another space is refused and nothing is written", async () => {
+  it("IMP-04@main-flows AC6, FR 4: «З таблиці» gives the row the table's category with the source «з файлу»; a category of another space is refused and nothing is written", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const a = await createAccount(space);
