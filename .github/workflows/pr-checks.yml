@@ -96,8 +96,10 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -q '^docs/metrics/'; then
-            node tools/token-report/index.mjs journal-check --base "origin/$BASE_REF"
+          # a git failure stops the step (bash -e on the assignment); it never reads as «not changed»
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
+          if grep -q '^docs/metrics/' <<<"$changed"; then
+            node tools/token-report/index.mjs journal-check --base "origin/$BASE_REF" --github
           else
             echo "docs/metrics/ not changed: journal-check skipped"
           fi

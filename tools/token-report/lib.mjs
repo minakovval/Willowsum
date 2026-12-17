@@ -691,7 +691,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs retro --jsonl <file> (--projects <~/.claude/projects> | --cloud <events.json …>) [--lead <id,id>]
       [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--dry-run]   (appends correction lines only; numbers and ids, never transcript text)
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
-  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
+  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>] [--github]   (--github: a GitHub API failure is an error)
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
       [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
       [--coverage <req-check --coverage-json file>] [--confirmed <poc-exit-confirmed.json>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
@@ -1564,7 +1564,13 @@ export function main(argv, io) {
             if (!cache.has(n)) {
               try {
                 cache.set(n, JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${n}`]))?.closed_at ?? null);
-              } catch {
+              } catch (e) {
+                // --github (CI): GitHub must answer; a failure (404, 403, rate limit) is an error, never a skipped rule
+                if (opts.github) {
+                  errs.push(`${path}: record #${n}: GitHub did not return the PR (${String(e?.message ?? e).split("\n")[0]}) — the closed-before-first-day check cannot pass`);
+                  cache.set(n, undefined);
+                  return undefined;
+                }
                 offline = true;
                 io.stderr("warning: GitHub API not available — the closed-before-first-day check is skipped");
                 return undefined;

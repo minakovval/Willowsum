@@ -3,6 +3,7 @@
 // docs/metrics/*.jsonl; старі рядки не перевіряються повторно й не викликають GitHub; у CI для PR, що змінює docs/metrics/.
 // Synthetic journals in a temp dir; `git` and `gh` are fakes. Run: node --test 'tools/token-report/**/*.test.mjs'
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { JOURNALS } from "../journal.mjs";
@@ -16,7 +17,7 @@ const prRec = (pr) => ({ schema: 2, kind: "pr", pr, at: "2026-12-10T10:00:00.000
 const lines = (...rows) => `${rows.map(j).join("\n")}\n`;
 
 /** A repo in a temp dir whose base (origin/main) has `base` and whose working tree has `now`, per journal. */
-function check({ base, now, gh }) {
+function check({ base, now, gh, flags = [] }) {
   const root = fs.mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/an4-`);
   fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });
   const ok = { forecast: "", limits: lines(lim("2026-12-01")), tokens: "" };
@@ -27,7 +28,7 @@ function check({ base, now, gh }) {
   const calls = { gh: [], git: [] };
   const out = [];
   const err = [];
-  const code = main(["journal-check", "--root", root, "--base", "origin/main"], {
+  const code = main(["journal-check", "--root", root, "--base", "origin/main", ...flags], {
     stdout: (s) => out.push(s),
     stderr: (s) => err.push(s),
     git: (args) => {
@@ -104,6 +105,20 @@ describe("АН-4: journal-check --base checks only the lines the PR adds", () =>
     assert.equal(same.calls.gh.length, 0, "no new line: no GitHub request");
   });
 
+  it("with --github (CI) a GitHub failure on a new pr record is an error, not a skipped rule; without it, a warning", () => {
+    const base = { tokens: lines(prRec(3)) };
+    const now = { tokens: base.tokens + lines(prRec(9)) };
+    const failing = () => {
+      throw new Error("HTTP 404: Not Found");
+    };
+    const ci = check({ base, now, gh: failing, flags: ["--github"] });
+    assert.equal(ci.code, 1, "an API failure must not let the CI check pass");
+    assert.match(ci.err, /token-report\.jsonl: record #9: GitHub did not return the PR/);
+    const local = check({ base, now, gh: failing });
+    assert.equal(local.code, 0, local.err);
+    assert.match(local.err, /warning: GitHub API not available/);
+  });
+
   it("a journal missing on the base is new: every line of it is checked", () => {
     const root = fs.mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/an4-`);
     fs.mkdirSync(`${root}/docs/metrics`, { recursive: true });
@@ -125,8 +140,37 @@ describe("АН-4: CI runs journal-check for a PR that changes docs/metrics/", ()
     const step = wf.slice(wf.lastIndexOf("      - name:", i), wf.indexOf("\n      - ", i));
     assert.match(step, /github\.event_name == 'pull_request'/);
     assert.match(step, /docs\/metrics\//);
-    assert.match(step, /journal-check --base "origin\/\$BASE_REF"/);
+    assert.match(step, /journal-check --base "origin\/\$BASE_REF" --github/, "CI: a GitHub failure is an error");
+    assert.doesNotMatch(step, /if git diff[^\n]*\|/, "a git diff failure piped into the `if` reads as «not changed» and skips the check");
     assert.match(step, /BASE_REF: \$\{\{ github\.base_ref \}\}/);
     assert.doesNotMatch(step.slice(step.indexOf("run:")), /\$\{\{/, "event values go through env, not run:");
+  });
+
+  /** Runs the step's own `run:` script in a throwaway repo whose `tools/token-report/index.mjs` is a stub that prints its arguments. */
+  function runStep(changed) {
+    const i = wf.indexOf("index.mjs journal-check");
+    const step = wf.slice(wf.lastIndexOf("      - name:", i), wf.indexOf("\n      - ", i));
+    const script = step.slice(step.indexOf("run: |") + "run: |".length).replace(/^ {10}/gm, "");
+    const root = fs.mkdtempSync(`${process.env.TMPDIR ?? "/tmp"}/an4-ci-`);
+    const git = (...a) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...a], { cwd: root, encoding: "utf8" });
+    git("init", "-q", "-b", "main");
+    fs.mkdirSync(`${root}/tools/token-report`, { recursive: true });
+    fs.writeFileSync(`${root}/tools/token-report/index.mjs`, "console.log('RAN ' + process.argv.slice(2).join(' '));\n");
+    fs.writeFileSync(`${root}/a.txt`, "a");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-q", "-b", "pr");
+    fs.mkdirSync(`${root}/${changed.slice(0, changed.lastIndexOf("/"))}`, { recursive: true });
+    fs.writeFileSync(`${root}/${changed}`, "x");
+    git("add", "-A");
+    git("commit", "-q", "-m", "pr");
+    return execFileSync("bash", ["-e", "-c", script], { cwd: root, encoding: "utf8", env: { ...process.env, BASE_REF: "main" } });
+  }
+  it("the step runs journal-check --base when docs/metrics/ changed, and is skipped when it did not", () => {
+    assert.match(runStep("docs/metrics/x.jsonl"), /RAN journal-check --base origin\/main/);
+    const skipped = runStep("docs/other.md");
+    assert.match(skipped, /journal-check skipped/);
+    assert.doesNotMatch(skipped, /RAN/);
   });
 });
