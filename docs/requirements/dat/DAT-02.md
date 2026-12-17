@@ -1,9 +1,9 @@
 # DAT-02 · Глобальний пошук
 
-**Реліз:** family; mobile-apps (пошук у мобільному застосунку); billing-2 (вимкнена за планом функція повертає 402) · **Пріоритет:** S
+**Реліз:** family; billing-2 (вимкнена за планом функція повертає 402); mobile-apps (пошук у мобільному застосунку) · **Пріоритет:** S
 
 **Зв'язки**
-- Зрізи: DAT-02@family, DAT-02@mobile-apps, DAT-02@billing-2
+- Зрізи: DAT-02@family, DAT-02@billing-2, DAT-02@mobile-apps
 - Модуль: plan-catalog, search
 
 **Мета.** Як користувач, я хочу одним полем знаходити будь-що — актив, контакт, документ за його текстом, транзакцію, щоб не пам'ятати, де саме це збережено.
@@ -13,29 +13,29 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | family | [DAT-02.family.md](DAT-02.family.md) | Палітра пошуку з будь-якого екрана вебу, групи результатів, транслітерація й опечатки, нещодавні, обмеження scope, створення активу з порожнього результату |
-| mobile-apps | [DAT-02.mobile-apps.md](DAT-02.mobile-apps.md) | Пошук за іконкою в мобільному застосунку |
 | billing-2 | [DAT-02.billing-2.md](DAT-02.billing-2.md) | Вимкнена за планом функція повертає 402 PLAN_LIMIT_REACHED, палітра показує пояснення |
+| mobile-apps | [DAT-02.mobile-apps.md](DAT-02.mobile-apps.md) | Пошук за іконкою в мобільному застосунку |
 
 ## Джерело зрізів
 
 [лише family] **Реліз:** family · **Пріоритет:** S
-[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** S
-[billing-2] **Реліз:** billing-2 · **Пріоритет:** S
+[лише billing-2] **Реліз:** billing-2 · **Пріоритет:** S
+[mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** S
 
 **Зв'язки**
 - [лише family] Розширює: —
+- [лише billing-2] Розширює: DAT-02@family
+- [mobile-apps] Розширює: DAT-02@billing-2
 - [лише family] Залежить від: ACC-10@family, DAT-01@family
-- [лише mobile-apps] Розширює: DAT-02@family
-- [лише mobile-apps] Залежить від: ACC-10@family, DAT-01@mobile-apps
-- [billing-2] Розширює: DAT-02@mobile-apps
-- [billing-2] Залежить від: ACC-10@family, DAT-01@mobile-apps, SUB-07@billing
+- [лише billing-2] Залежить від: ACC-10@family, DAT-01@family, SUB-07@billing
+- [mobile-apps] Залежить від: ACC-10@family, DAT-01@mobile-apps, SUB-07@billing
 - Дизайн: S-021, S-022
 - [лише family] Спільні правила: П-5, П-6, П-15, CMP-16
-- [лише family] Сценарії: UC-DAT-05, UC-DAT-06, UC-DAT-07, UC-DAT-08
-- [лише mobile-apps] Спільні правила: П-5, П-6, П-15, CMP-16, NFR-13
-- [billing-2] Спільні правила: П-5, П-6, П-15, П-21, CMP-16, NFR-13
+- [лише billing-2] Спільні правила: П-5, П-6, П-15, П-21, CMP-16
+- [mobile-apps] Спільні правила: П-5, П-6, П-15, П-21, CMP-16, NFR-13
+- [family…billing-2] Сценарії: UC-DAT-05, UC-DAT-06, UC-DAT-07, UC-DAT-08
 - [mobile-apps] Сценарії: UC-DAT-05, UC-DAT-06, UC-DAT-07, UC-DAT-08, UC-DAT-24
-- [family…mobile-apps] Модуль: search
+- [лише family] Модуль: search
 - [billing-2] Модуль: search, plan-catalog
 - Перевіряється: —
 
@@ -74,7 +74,7 @@
 | Створювати актив із порожнього результату пошуку | так | так | так | ні | ні |
 
 **Ліміти плану**
-- [family…mobile-apps] Ключ функції `data.search` (перемикач): стартові значення Free / Plus / Family / Trial — увімкнено. Сервіс прав плану в цьому релізі повертає для цього ключа «доступно, без ліміту».
+- [лише family] Ключ функції `data.search` (перемикач): стартові значення Free / Plus / Family / Trial — увімкнено. Сервіс прав плану в цьому релізі повертає для цього ключа «доступно, без ліміту».
 - [billing-2] Ключ функції `data.search` (перемикач): Free / Plus / Family / Trial — увімкнено. Якщо функцію вимкнено, сервер відповідає 402 PLAN_LIMIT_REACHED, палітра показує коротке пояснення, а переходи на сторінки і дії працюють.
 
 **Стани інтерфейсу**

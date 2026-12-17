@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-10@family, ACC-11@family, ACC-12@mobile-apps, DOC-01@billing-2, DOC-02@capital-4, SUB-01@vault-2, SUB-07@billing
+- Залежить від: ACC-10@family, ACC-11@family, ACC-12@mobile-apps, DOC-01@mobile-apps, DOC-02@capital-4, SUB-01@vault-2, SUB-07@billing
 - Дизайн: S-154
 - Спільні правила: П-5, П-6, П-10, П-17, П-18, П-19, П-21, П-23, NFR-17
 - Сценарії: UC-PLN-07, UC-PLN-12, UC-PLN-13, UC-PLN-14, UC-PLN-15, UC-PLN-16, UC-PLN-17

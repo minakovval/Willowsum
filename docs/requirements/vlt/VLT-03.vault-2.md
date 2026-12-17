@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: VLT-03@mobile-apps
-- Залежить від: DOC-01@billing-2, VLT-02@mobile-apps, VLT-04@mobile-apps, VLT-17@vault-2
+- Залежить від: DOC-01@mobile-apps, VLT-02@mobile-apps, VLT-04@mobile-apps, VLT-17@vault-2
 - Дизайн: S-229, S-281
 - Спільні правила: П-5, П-6, П-10, NFR-01, NFR-02
 - Сценарії: UC-VLT-03, UC-VLT-04, UC-VLT-07, UC-VLT-17

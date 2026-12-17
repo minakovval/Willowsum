@@ -52,7 +52,7 @@ test('NFR-11@poc FR 2: a pull request runs unit, integration and end-to-end test
     assert.ok(checks.includes(command), `pr-checks.yml runs «${command}»`);
   assert.ok(exists('.github/workflows/secret-scan.yml'), 'secret scanning is a workflow of its own');
   // Untranslated strings: `pnpm lint` carries the rule that bans hard-coded interface text (NFR-09 FR 1, П-15).
-  assert.match(read('eslint.config.js'), /NFR-09@poc FR 1[^]*hard-coded strings/);
+  assert.match(read('eslint.config.js'), /NFR-09@PoC FR 1[^]*hard-coded strings/);
   assert.match(pkg.scripts.lint, /^eslint \./);
 });
 

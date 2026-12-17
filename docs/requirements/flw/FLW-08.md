@@ -1,9 +1,9 @@
 # FLW-08 · Швидке додавання активу
 
-**Реліз:** capital-1; mobile-apps (швидка інвентаризація камерою); billing-2 (медіа й фото, ліміт активів плану) · **Пріоритет:** M (критичний для запуску)
+**Реліз:** capital-1; billing-2 (медіа й фото, ліміт активів плану); mobile-apps (швидка інвентаризація камерою) · **Пріоритет:** M (критичний для запуску)
 
 **Зв'язки**
-- Зрізи: FLW-08@capital-1, FLW-08@mobile-apps, FLW-08@billing-2
+- Зрізи: FLW-08@capital-1, FLW-08@billing-2, FLW-08@mobile-apps
 - Модуль: asset-media, asset-registry, usage-limits, valuation
 
 **Мета.** Як Owner, Admin або Editor, я хочу додати будь-який актив за мінімум полів (назва, тип, вартість, валюта) і дозаповнити решту пізніше, щоб актив одразу з'явився в net worth.
@@ -13,30 +13,29 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | capital-1 | [FLW-08.capital-1.md](FLW-08.capital-1.md) | Швидке додавання активу мінімальною формою; без фото і без ліміту активів |
-| mobile-apps | [FLW-08.mobile-apps.md](FLW-08.mobile-apps.md) | Кнопка з камерою і режим «Швидка інвентаризація» в мобільному застосунку |
 | billing-2 | [FLW-08.billing-2.md](FLW-08.billing-2.md) | Фото активу; ліміт активів плану з чернеткою і пропозицією апгрейду |
+| mobile-apps | [FLW-08.mobile-apps.md](FLW-08.mobile-apps.md) | Кнопка з камерою і режим «Швидка інвентаризація» в мобільному застосунку |
 
 ## Джерело зрізів
 
 [лише capital-1] **Реліз:** capital-1 · **Пріоритет:** M
-[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
-[billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[лише billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
+- [лише billing-2] Розширює: FLW-08@capital-1
+- [mobile-apps] Розширює: FLW-08@billing-2
 - [лише capital-1] Залежить від: AST-01@family, AST-02@capital-1, AST-03@capital-1, AST-07@capital-2, UX-08@family, VAL-02@capital-1
-- [лише mobile-apps] Розширює: FLW-08@capital-1
-- [лише mobile-apps] Залежить від: ACC-02@mobile-apps, AST-01@mobile-apps, AST-02@billing, AST-03@mobile-apps, AST-07@capital-2, UX-08@billing, VAL-02@capital-1
-- [billing-2] Розширює: FLW-08@mobile-apps
-- [billing-2] Залежить від: ACC-02@mobile-apps, AST-01@mobile-apps, AST-02@billing, AST-03@mobile-apps, AST-05@billing, AST-07@capital-2, SUB-07@billing, UX-08@billing, VAL-02@capital-1
+- [лише billing-2] Залежить від: AST-01@family, AST-02@billing, AST-03@capital-1, AST-05@billing, AST-07@capital-2, SUB-07@billing, UX-08@billing, VAL-02@capital-1
+- [mobile-apps] Залежить від: ACC-02@mobile-apps, AST-01@mobile-apps, AST-02@billing, AST-03@mobile-apps, AST-05@billing, AST-07@capital-2, SUB-07@billing, UX-08@billing, VAL-02@capital-1
 - Дизайн: S-025, S-030, S-034, S-071, S-072, S-073, S-074, S-075, S-282
-- [capital-1…mobile-apps] Спільні правила: П-10, П-13, SCR-02
-- [лише capital-1] Сценарії: UC-AST-01, UC-AST-02, UC-AST-03, UC-AST-04, UC-AST-05, UC-AST-06, UC-AST-07, UC-AST-08, UC-AST-11, UC-AST-17, UC-AST-22, UC-DAT-07, UC-FIN-48, UC-SUB-32, UC-UX-34, UC-UX-39, UC-UX-40, UC-VAL-07
-- [лише capital-1] Модуль: asset-registry, valuation
-- [лише mobile-apps] Сценарії: UC-AST-01, UC-AST-02, UC-AST-03, UC-AST-04, UC-AST-05, UC-AST-06, UC-AST-07, UC-AST-08, UC-AST-11, UC-AST-17, UC-AST-22, UC-AST-49, UC-DAT-07, UC-FIN-48, UC-SUB-32, UC-UX-34, UC-UX-39, UC-UX-40, UC-VAL-07
-- [лише mobile-apps] Модуль: asset-registry, valuation, asset-media
+- [лише capital-1] Спільні правила: П-10, П-13, SCR-02
 - [billing-2] Спільні правила: П-10, П-13, П-21, SCR-02
-- [billing-2] Сценарії: UC-AST-01, UC-AST-02, UC-AST-03, UC-AST-04, UC-AST-05, UC-AST-06, UC-AST-07, UC-AST-08, UC-AST-11, UC-AST-17, UC-AST-22, UC-AST-47, UC-AST-49, UC-DAT-07, UC-FIN-48, UC-SUB-32, UC-SUB-34, UC-UX-34, UC-UX-39, UC-UX-40, UC-VAL-07
+- [лише capital-1] Сценарії: UC-AST-01, UC-AST-02, UC-AST-03, UC-AST-04, UC-AST-05, UC-AST-06, UC-AST-07, UC-AST-08, UC-AST-11, UC-AST-17, UC-AST-22, UC-DAT-07, UC-FIN-48, UC-SUB-32, UC-UX-34, UC-UX-39, UC-UX-40, UC-VAL-07
+- [лише billing-2] Сценарії: UC-AST-01, UC-AST-02, UC-AST-03, UC-AST-04, UC-AST-05, UC-AST-06, UC-AST-07, UC-AST-08, UC-AST-11, UC-AST-17, UC-AST-22, UC-AST-47, UC-DAT-07, UC-FIN-48, UC-SUB-32, UC-SUB-34, UC-UX-34, UC-UX-39, UC-UX-40, UC-VAL-07
+- [mobile-apps] Сценарії: UC-AST-01, UC-AST-02, UC-AST-03, UC-AST-04, UC-AST-05, UC-AST-06, UC-AST-07, UC-AST-08, UC-AST-11, UC-AST-17, UC-AST-22, UC-AST-47, UC-AST-49, UC-DAT-07, UC-FIN-48, UC-SUB-32, UC-SUB-34, UC-UX-34, UC-UX-39, UC-UX-40, UC-VAL-07
+- [лише capital-1] Модуль: asset-registry, valuation
 - [billing-2] Модуль: asset-registry, valuation, asset-media, usage-limits
 - Перевіряється: —
 

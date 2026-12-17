@@ -68,7 +68,7 @@ test('NFR-07@poc FR 1: the daily check alerts on a stale table and names the req
   const stale = evaluate(input(data(), '2026-12-17T05:41:00Z'));
   assert.equal(stale.summary.stale, 1);
   assert.equal(needsAlert(stale), true);
-  assert.match(render(stale), /### Перевірити\n\n- \*\*таблиця випусків chromium\*\* \(NFR-07@poc FR 1\): /);
+  assert.match(render(stale), /### Перевірити\n\n- \*\*таблиця випусків chromium\*\* \(NFR-07@PoC FR 1\): /);
   // A replayed input without the tables (a fixture) is not judged by today's files.
   assert.equal(needsAlert(evaluate(input(undefined, '2027-06-01T05:41:00Z'))), false);
   // Other findings keep their requirement.

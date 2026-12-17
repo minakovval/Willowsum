@@ -42,7 +42,7 @@
 - [лише mobile-apps] Розширює: FLW-35@family
 - [лише mobile-apps] Залежить від: BUD-03@mobile-apps, BUD-10@mobile-apps, BUD-11@mobile-apps, BUD-12@mobile-apps, BUD-13@billing, FIN-03@billing, NOT-01@mobile-apps, PLT-01@mobile-apps, UX-01@billing
 - [web-2] Розширює: FLW-35@mobile-apps
-- [web-2] Залежить від: BUD-03@mobile-apps, BUD-10@mobile-apps, BUD-11@mobile-apps, BUD-12@mobile-apps, BUD-13@billing, BUD-14@mobile-apps, FIN-03@billing, NOT-01@mobile-apps, PLT-01@billing-2, UX-01@billing
+- [web-2] Залежить від: BUD-03@mobile-apps, BUD-10@mobile-apps, BUD-11@mobile-apps, BUD-12@mobile-apps, BUD-13@billing, BUD-14@mobile-apps, FIN-03@billing, NOT-01@mobile-apps, PLT-01@mobile-apps, UX-01@billing
 - [family] Дизайн: S-040, S-047, S-049, S-058, S-280
 - [family] Спільні правила: П-5, П-6, П-10, П-11, П-17, SCR-02
 - [лише family] Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-14, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35, UC-NOT-01, UC-WGT-14, UC-WGT-17, UC-WGT-18

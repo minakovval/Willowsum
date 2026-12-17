@@ -1,9 +1,9 @@
 # FLW-07 · Невдалий платіж, скасування, перехід на Free
 
-**Реліз:** billing; mobile-apps (повернення коштів через стор); billing-2 (застосування лімітів плану після переходу на Free); reports-2 (призупинення розкладів звітів) · **Пріоритет:** M
+**Реліз:** billing; billing-2 (застосування лімітів плану після переходу на Free); mobile-apps (повернення коштів через стор); reports-2 (призупинення розкладів звітів) · **Пріоритет:** M
 
 **Зв'язки**
-- Зрізи: FLW-07@billing, FLW-07@mobile-apps, FLW-07@billing-2, FLW-07@reports-2
+- Зрізи: FLW-07@billing, FLW-07@billing-2, FLW-07@mobile-apps, FLW-07@reports-2
 - Модуль: billing, usage-limits
 
 **Мета.** Як Owner, я хочу вчасно дізнатися про проблему з оплатою і швидко її виправити, а при скасуванні чесно розуміти, до якої дати діють права і що дані збережуться.
@@ -13,33 +13,33 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | billing | [FLW-07.billing.md](FLW-07.billing.md) | Невдалий платіж, скасування і перехід на Free без застосування лімітів |
-| mobile-apps | [FLW-07.mobile-apps.md](FLW-07.mobile-apps.md) | Повернення коштів через стор за серверним сповіщенням |
 | billing-2 | [FLW-07.billing-2.md](FLW-07.billing-2.md) | Застосування лімітів плану: на Free об'єкти понад ліміти — лише для читання, вибір активних |
+| mobile-apps | [FLW-07.mobile-apps.md](FLW-07.mobile-apps.md) | Повернення коштів через стор за серверним сповіщенням |
 | reports-2 | [FLW-07.reports-2.md](FLW-07.reports-2.md) | Призупинення активних розкладів звітів при переході на Free |
 
 ## Джерело зрізів
 
 [лише billing] **Реліз:** billing · **Пріоритет:** M
-[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 [лише billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 [reports-2] **Реліз:** reports-2 · **Пріоритет:** M
 
 **Зв'язки**
 - [лише billing] Розширює: —
+- [лише billing-2] Розширює: FLW-07@billing
+- [лише mobile-apps] Розширює: FLW-07@billing-2
+- [reports-2] Розширює: FLW-07@mobile-apps
 - [лише billing] Залежить від: ADM-04@billing, NOT-01@family, SUB-01@family, SUB-02@family, SUB-03@billing
-- [лише mobile-apps] Розширює: FLW-07@billing
-- [лише mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, SUB-01@mobile-apps, SUB-02@mobile-apps, SUB-03@mobile-apps
-- [лише billing-2] Розширює: FLW-07@mobile-apps
-- [лише billing-2] Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, SUB-01@billing-2, SUB-02@billing-2, SUB-03@mobile-apps, SUB-07@billing
-- [reports-2] Розширює: FLW-07@billing-2
-- [reports-2] Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, RPT-02@reports-2, SUB-01@vault-2, SUB-02@billing-2, SUB-03@mobile-apps, SUB-07@billing
+- [лише billing-2] Залежить від: ADM-04@billing, NOT-01@family, SUB-01@billing-2, SUB-02@billing-2, SUB-03@billing, SUB-07@billing
+- [лише mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, SUB-01@mobile-apps, SUB-02@mobile-apps, SUB-03@mobile-apps, SUB-07@billing
+- [reports-2] Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, RPT-02@reports-2, SUB-01@vault-2, SUB-02@mobile-apps, SUB-03@mobile-apps, SUB-07@billing
 - Дизайн: S-040, S-157, S-159, S-160, S-161
 - Спільні правила: П-21, SCR-02
 - [лише billing] Сценарії: UC-ADM-16, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16
-- [лише mobile-apps] Сценарії: UC-ACC-13, UC-ADM-16, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16
-- [billing…mobile-apps] Модуль: billing
-- [лише billing-2] Сценарії: UC-ACC-13, UC-ADM-16, UC-BUD-49, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-12, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16
+- [лише billing-2] Сценарії: UC-ADM-16, UC-BUD-49, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-12, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16
+- [лише mobile-apps] Сценарії: UC-ACC-13, UC-ADM-16, UC-BUD-49, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-12, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16
 - [reports-2] Сценарії: UC-ACC-13, UC-ADM-16, UC-BUD-49, UC-RPT-19, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-12, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16
+- [лише billing] Модуль: billing
 - [billing-2] Модуль: billing, usage-limits
 - Перевіряється: —
 
@@ -52,7 +52,7 @@
 #. [billing] Owner натискає «Оновити картку», у Stripe Customer Portal оновлює спосіб оплати; повторне списання успішне — підписка «Активна», банер зникає.
 #. [billing] Скасування: Owner натискає «Скасувати підписку», бачить коротке необов'язкове опитування причини і текст «Права плану діють до <дата>. Ваші дані збережуться», підтверджує. Стан — «Скасовується».
 #. [billing] До кінця оплаченого періоду права зберігаються; у «Плани і підписка» видно «План завершиться <дата>» і кнопку «Відновити» (відновлення без нового списання).
-#. [billing…mobile-apps] Після кінця періоду простір переходить на Free; ліміти плану не застосовуються, усі об'єкти лишаються активними.
+#. [лише billing] Після кінця періоду простір переходить на Free; ліміти плану не застосовуються, усі об'єкти лишаються активними.
 #. [billing-2] Після кінця періоду простір переходить на Free; об'єкти понад ліміти стають лише для читання, Owner може обрати, які лишаються активними (за замовчуванням найстаріші).
 
 **Гілки та помилки**

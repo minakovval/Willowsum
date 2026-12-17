@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: VLT-01@mobile-apps
-- Залежить від: ACC-03@mobile-apps, ACC-08@mobile-apps, ACC-09@mobile-apps, DOC-01@billing-2, INS-01@capital-4, SUB-01@vault-2, SUB-07@billing, VLT-04@mobile-apps
+- Залежить від: ACC-03@mobile-apps, ACC-08@mobile-apps, ACC-09@mobile-apps, DOC-01@mobile-apps, INS-01@capital-4, SUB-01@vault-2, SUB-07@billing, VLT-04@mobile-apps
 - Дизайн: S-109, S-220
 - Спільні правила: П-5, П-6, П-10, П-21, NFR-01, NFR-02
 - Сценарії: UC-VLT-01, UC-VLT-02, UC-VLT-03, UC-VLT-09, UC-VLT-10, UC-VLT-11, UC-VLT-14, UC-VLT-16, UC-VLT-17, UC-VLT-18, UC-VLT-34

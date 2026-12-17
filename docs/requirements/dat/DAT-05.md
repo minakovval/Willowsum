@@ -1,9 +1,9 @@
 # DAT-05 · Стани екранів і віджетів
 
-**Реліз:** poc (без пропозиції звернутися в підтримку після трьох невдалих повторів); accounts (пропозиція звернутися в підтримку з кодом помилки); family (ролі й учасники простору; віджети Головної, екран «Розділ вимкнено» для рівня складності, дві мови інтерфейсу); mobile-apps (офлайн-стан у мобільних застосунках); billing-2 (екран пропозиції апгрейду для функції, недоступної за планом) · **Пріоритет:** M
+**Реліз:** poc (без пропозиції звернутися в підтримку після трьох невдалих повторів); accounts (пропозиція звернутися в підтримку з кодом помилки); family (ролі й учасники простору; віджети Головної, екран «Розділ вимкнено» для рівня складності, дві мови інтерфейсу); billing-2 (екран пропозиції апгрейду для функції, недоступної за планом); mobile-apps (офлайн-стан у мобільних застосунках) · **Пріоритет:** M
 
 **Зв'язки**
-- Зрізи: DAT-05@poc, DAT-05@accounts, DAT-05@family, DAT-05@mobile-apps, DAT-05@billing-2
+- Зрізи: DAT-05@poc, DAT-05@accounts, DAT-05@family, DAT-05@billing-2, DAT-05@mobile-apps
 - Модуль: access-scope, dashboard, feature-flags, onboarding, plan-catalog, support
 
 **Мета.** Як користувач, я хочу завжди розуміти, що відбувається на екрані — немає даних, дані завантажуються чи сталася помилка — і що мені робити далі, щоб не стикатися з порожніми екранами та заглушками.
@@ -15,42 +15,41 @@
 | poc | [DAT-05.poc.md](DAT-05.poc.md) | Стани порожній, завантаження, помилка і «немає доступу», часткові дані, прапорці функцій без «Coming soon», помилки без персональних даних |
 | accounts | [DAT-05.accounts.md](DAT-05.accounts.md) | Після 3 невдалих повторів — пропозиція звернутися в підтримку з підставленим кодом помилки |
 | family | [DAT-05.family.md](DAT-05.family.md) | Віджети Головної в станах, екран «Розділ вимкнено» для рівня «Базовий», дві повні мови і машинний переклад; ролі й учасники простору |
-| mobile-apps | [DAT-05.mobile-apps.md](DAT-05.mobile-apps.md) | Офлайн-стан з кешованими даними в мобільних застосунках |
 | billing-2 | [DAT-05.billing-2.md](DAT-05.billing-2.md) | Екран пропозиції апгрейду для функції, недоступної за планом |
+| mobile-apps | [DAT-05.mobile-apps.md](DAT-05.mobile-apps.md) | Офлайн-стан з кешованими даними в мобільних застосунках |
 
 ## Джерело зрізів
 
 [лише poc] **Реліз:** poc · **Пріоритет:** M
 [лише accounts] **Реліз:** accounts · **Пріоритет:** M
 [лише family] **Реліз:** family · **Пріоритет:** M
-[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
-[billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[лише billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 
 **Зв'язки**
 - [лише poc] Розширює: —
-- [лише poc] Залежить від: —
 - [лише accounts] Розширює: DAT-05@poc
-- [лише accounts] Залежить від: SUP-01@accounts
-- [poc…accounts] Дизайн: S-029
-- [poc…accounts] Спільні правила: П-7, П-8, П-13, П-14, П-24, П-25, П-26, CMP-22, CMP-23, CMP-24
-- [poc…accounts] Сценарії: UC-DAT-20, UC-DAT-21, UC-DAT-23
-- [лише poc] Модуль: feature-flags
-- [лише poc] Перевіряється: apps/api/test/not-found.it.test.ts, apps/api/test/api-flags.test.ts, apps/api/test/telemetry-http.test.ts, apps/api/test/no-coming-soon.test.ts, apps/api/src/modules/feature-flags/feature-flags.it.test.ts, apps/api/test/security-cicd06.test.ts, apps/api/test/security-cicd06-r2.test.ts, packages/ui/src/states/States.test.tsx, apps/web/src/pages/noAccess.test.tsx, apps/web/src/gallery.test.tsx
-- [лише accounts] Модуль: feature-flags, support
 - [лише family] Розширює: DAT-05@accounts
-- [лише mobile-apps] Розширює: DAT-05@family
+- [лише billing-2] Розширює: DAT-05@family
+- [mobile-apps] Розширює: DAT-05@billing-2
+- [лише poc] Залежить від: —
+- [лише accounts] Залежить від: SUP-01@accounts
 - [лише family] Залежить від: ACC-10@family, SUP-01@accounts, UX-01@beta
-- [лише mobile-apps] Залежить від: ACC-10@family, SUP-01@billing, UX-01@billing
-- [billing-2] Розширює: DAT-05@mobile-apps
 - [billing-2] Залежить від: ACC-10@family, SUB-07@billing, SUP-01@billing, UX-01@billing
+- [poc…accounts] Дизайн: S-029
 - [family] Дизайн: S-028, S-029
+- [poc…accounts] Спільні правила: П-7, П-8, П-13, П-14, П-24, П-25, П-26, CMP-22, CMP-23, CMP-24
 - [лише family] Спільні правила: П-7, П-8, П-13, П-14, CMP-22, CMP-23, CMP-24, NFR-09
-- [лише family] Сценарії: UC-DAT-20, UC-DAT-21, UC-DAT-22, UC-DAT-23
-- [лише mobile-apps] Спільні правила: П-7, П-8, П-13, П-14, CMP-22, CMP-23, CMP-24, NFR-09, NFR-13
-- [billing-2] Спільні правила: П-7, П-8, П-13, П-14, П-21, CMP-22, CMP-23, CMP-24, NFR-09, NFR-13
+- [лише billing-2] Спільні правила: П-7, П-8, П-13, П-14, П-21, CMP-22, CMP-23, CMP-24, NFR-09
+- [mobile-apps] Спільні правила: П-7, П-8, П-13, П-14, П-21, CMP-22, CMP-23, CMP-24, NFR-09, NFR-13
+- [poc…accounts] Сценарії: UC-DAT-20, UC-DAT-21, UC-DAT-23
+- [family…billing-2] Сценарії: UC-DAT-20, UC-DAT-21, UC-DAT-22, UC-DAT-23
 - [mobile-apps] Сценарії: UC-DAT-20, UC-DAT-21, UC-DAT-22, UC-DAT-23, UC-DAT-24
-- [family…mobile-apps] Модуль: feature-flags, support, access-scope, onboarding, dashboard
+- [лише poc] Модуль: feature-flags
+- [лише accounts] Модуль: feature-flags, support
+- [лише family] Модуль: feature-flags, support, access-scope, onboarding, dashboard
 - [billing-2] Модуль: feature-flags, support, access-scope, onboarding, dashboard, plan-catalog
+- [лише poc] Перевіряється: apps/api/test/not-found.it.test.ts, apps/api/test/api-flags.test.ts, apps/api/test/telemetry-http.test.ts, apps/api/test/no-coming-soon.test.ts, apps/api/src/modules/feature-flags/feature-flags.it.test.ts, apps/api/test/security-cicd06.test.ts, apps/api/test/security-cicd06-r2.test.ts, packages/ui/src/states/States.test.tsx, apps/web/src/pages/noAccess.test.tsx, apps/web/src/gallery.test.tsx
 - [accounts] Перевіряється: —
 
 **Мета.** Як користувач, я хочу завжди розуміти, що відбувається на екрані — немає даних, дані завантажуються чи сталася помилка — і що мені робити далі, щоб не стикатися з порожніми екранами та заглушками.
@@ -68,7 +67,7 @@
 #. [poc…accounts] «Немає доступу» показується лише для модуля або віджета, недоступного за правами користувача, і ніколи — для окремих записів, їх кількості чи сум. Запис поза правами користувача (зокрема запис іншого простору) поводиться як неіснуючий.
 #. [family] «Немає доступу» показується лише для модуля або віджета, недоступного через роль чи scope, і ніколи — для окремих записів, їх кількості чи сум. Запис поза scope поводиться як неіснуючий.
 #. [family] Розділ, прихований рівнем складності («Базовий»), за прямим посиланням відкриває екран «Розділ «<назва>» вимкнено»: назва розділу, одне речення про нього, «Дані збережено», кнопки «Увімкнути «Розширений»» і «На Головну». Сторінка ніколи не повертає 404 і не перенаправляє мовчки.
-#. [family…mobile-apps] Ліміти планів не застосовуються, і екран пропозиції апгрейду з порівнянням планів не показується.
+#. [лише family] Ліміти планів не застосовуються, і екран пропозиції апгрейду з порівнянням планів не показується.
 #. [billing-2] Функція, недоступна за планом, показує екран пропозиції апгрейду з порівнянням планів.
 #. [poc] Незавершена функція в релізній збірці прихована перемикачем функції (feature flag) і ніколи не показується як «Coming soon» чи «Скоро».
 #. [poc…accounts] Тексти станів проходять через систему локалізації.

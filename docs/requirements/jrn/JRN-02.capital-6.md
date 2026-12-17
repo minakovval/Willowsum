@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: JRN-02@capital-4
-- Залежить від: FLW-08@billing-2, FLW-11@capital-2, FLW-13@capital-2, FLW-15@capital-2, FLW-23@billing-2, FLW-24@capital-6, FLW-25@web-2
+- Залежить від: FLW-08@mobile-apps, FLW-11@capital-2, FLW-13@capital-2, FLW-15@capital-2, FLW-23@mobile-apps, FLW-24@capital-6, FLW-25@web-2
 - Дизайн: S-036, S-070, S-071, S-072, S-075, S-076, S-077, S-082, S-091, S-092, S-112, S-114, S-115, S-116, S-194, S-195
 - Спільні правила: П-17, SCR-02
 - Сценарії: UC-AST-04, UC-AST-07, UC-AST-12, UC-AST-13, UC-AST-25, UC-DAT-01, UC-DAT-09, UC-DAT-14, UC-DOC-01, UC-INS-01, UC-INS-02, UC-INS-04, UC-INS-05, UC-INS-11, UC-INS-15, UC-NOT-03, UC-NOT-10, UC-RPT-06, UC-RPT-08, UC-VAL-01, UC-WGT-22

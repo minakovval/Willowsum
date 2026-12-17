@@ -1,9 +1,9 @@
 # FLW-23 · Завантаження і організація документів
 
-**Реліз:** capital-4; mobile-apps (сканування камерою); billing-2 (ліміт сховища плану) · **Пріоритет:** M
+**Реліз:** capital-4; billing-2 (ліміт сховища плану); mobile-apps (сканування камерою) · **Пріоритет:** M
 
 **Зв'язки**
-- Зрізи: FLW-23@capital-4, FLW-23@mobile-apps, FLW-23@billing-2
+- Зрізи: FLW-23@capital-4, FLW-23@billing-2, FLW-23@mobile-apps
 - Модуль: documents, file-storage, usage-limits
 
 **Мета.** Як учасник із правом редагування, я хочу зберігати документи в одному місці, прив'язаними до активів, людей і полісів, щоб швидко їх знаходити і не пропускати строки дії.
@@ -13,28 +13,28 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | capital-4 | [FLW-23.capital-4.md](FLW-23.capital-4.md) | Завантаження, класифікація і прив'язка документів у веб; без ліміту сховища |
-| mobile-apps | [FLW-23.mobile-apps.md](FLW-23.mobile-apps.md) | Сканування камерою в багатосторінковий PDF, продовження обірваного завантаження |
 | billing-2 | [FLW-23.billing-2.md](FLW-23.billing-2.md) | Застосування лімітів плану: перевищене сховище блокує нові завантаження з пропозицією апгрейду |
+| mobile-apps | [FLW-23.mobile-apps.md](FLW-23.mobile-apps.md) | Сканування камерою в багатосторінковий PDF, продовження обірваного завантаження |
 
 ## Джерело зрізів
 
 [лише capital-4] **Реліз:** capital-4 · **Пріоритет:** M
-[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
-[billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[лише billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 
 **Зв'язки**
 - [лише capital-4] Розширює: —
+- [лише billing-2] Розширює: FLW-23@capital-4
+- [mobile-apps] Розширює: FLW-23@billing-2
 - [лише capital-4] Залежить від: DOC-01@capital-4, DOC-02@capital-4, IMP-13@import
-- [лише mobile-apps] Розширює: FLW-23@capital-4
-- [лише mobile-apps] Залежить від: ACC-02@mobile-apps, DOC-01@mobile-apps, DOC-02@capital-4, IMP-13@import
-- [billing-2] Розширює: FLW-23@mobile-apps
-- [billing-2] Залежить від: ACC-02@mobile-apps, DOC-01@billing-2, DOC-02@capital-4, IMP-13@import, SUB-07@billing
+- [лише billing-2] Залежить від: DOC-01@billing-2, DOC-02@capital-4, IMP-13@import, SUB-07@billing
+- [mobile-apps] Залежить від: ACC-02@mobile-apps, DOC-01@mobile-apps, DOC-02@capital-4, IMP-13@import, SUB-07@billing
 - Дизайн: S-078, S-086, S-109, S-110, S-111, S-281
-- [capital-4…mobile-apps] Спільні правила: П-5, П-6, П-8, П-10, SCR-02
-- [лише capital-4] Сценарії: UC-DOC-01, UC-DOC-02, UC-DOC-03, UC-DOC-04, UC-DOC-05, UC-DOC-06, UC-DOC-07, UC-DOC-08, UC-DOC-09, UC-DOC-10, UC-DOC-11, UC-DOC-12, UC-DOC-13, UC-DOC-14, UC-VAL-04
+- [лише capital-4] Спільні правила: П-5, П-6, П-8, П-10, SCR-02
 - [billing-2] Спільні правила: П-5, П-6, П-8, П-10, П-21, SCR-02
+- [capital-4…billing-2] Сценарії: UC-DOC-01, UC-DOC-02, UC-DOC-03, UC-DOC-04, UC-DOC-05, UC-DOC-06, UC-DOC-07, UC-DOC-08, UC-DOC-09, UC-DOC-10, UC-DOC-11, UC-DOC-12, UC-DOC-13, UC-DOC-14, UC-VAL-04
 - [mobile-apps] Сценарії: UC-DOC-01, UC-DOC-02, UC-DOC-03, UC-DOC-04, UC-DOC-05, UC-DOC-06, UC-DOC-07, UC-DOC-08, UC-DOC-09, UC-DOC-10, UC-DOC-11, UC-DOC-12, UC-DOC-13, UC-DOC-14, UC-DOC-16, UC-VAL-04
-- [capital-4…mobile-apps] Модуль: documents, file-storage
+- [лише capital-4] Модуль: documents, file-storage
 - [billing-2] Модуль: documents, file-storage, usage-limits
 - Перевіряється: —
 

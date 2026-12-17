@@ -4,8 +4,8 @@
 **Реліз:** reports-2 · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: FLW-07@billing-2
-- Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, RPT-02@reports-2, SUB-01@vault-2, SUB-02@billing-2, SUB-03@mobile-apps, SUB-07@billing
+- Розширює: FLW-07@mobile-apps
+- Залежить від: ACC-02@mobile-apps, ADM-04@billing, NOT-01@mobile-apps, RPT-02@reports-2, SUB-01@vault-2, SUB-02@mobile-apps, SUB-03@mobile-apps, SUB-07@billing
 - Дизайн: S-040, S-157, S-159, S-160, S-161
 - Спільні правила: П-21, SCR-02
 - Сценарії: UC-ACC-13, UC-ADM-16, UC-BUD-49, UC-RPT-19, UC-SUB-08, UC-SUB-09, UC-SUB-10, UC-SUB-11, UC-SUB-12, UC-SUB-13, UC-SUB-14, UC-SUB-15, UC-SUB-16

@@ -29,7 +29,7 @@
 - [лише mobile-apps] Розширює: VLT-03@vault
 - [лише mobile-apps] Залежить від: DOC-01@mobile-apps, VLT-02@mobile-apps, VLT-04@mobile-apps
 - [vault-2] Розширює: VLT-03@mobile-apps
-- [vault-2] Залежить від: DOC-01@billing-2, VLT-02@mobile-apps, VLT-04@mobile-apps, VLT-17@vault-2
+- [vault-2] Залежить від: DOC-01@mobile-apps, VLT-02@mobile-apps, VLT-04@mobile-apps, VLT-17@vault-2
 - [mobile-apps] Дизайн: S-229, S-281
 - Спільні правила: П-5, П-6, П-10, NFR-01, NFR-02
 - [лише vault] Сценарії: UC-VLT-03, UC-VLT-04

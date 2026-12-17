@@ -1,9 +1,9 @@
 # FLW-05 · Вибір плану, пробний період і оплата
 
-**Реліз:** billing; mobile-apps (оплата через App Store і Google Play); billing-2 (застосування лімітів плану після пробного періоду); web-2 (промокоди) · **Пріоритет:** M (критичний для запуску)
+**Реліз:** billing; billing-2 (застосування лімітів плану після пробного періоду); mobile-apps (оплата через App Store і Google Play); web-2 (промокоди) · **Пріоритет:** M (критичний для запуску)
 
 **Зв'язки**
-- Зрізи: FLW-05@billing, FLW-05@mobile-apps, FLW-05@billing-2, FLW-05@web-2
+- Зрізи: FLW-05@billing, FLW-05@billing-2, FLW-05@mobile-apps, FLW-05@web-2
 - Модуль: billing, plan-catalog, usage-limits
 
 **Мета.** Як Owner простору, я хочу зрозуміти різницю між Free, Plus і Family, спробувати платний план без ризику і оплатити зручним способом, щоб отримати потрібні функції й ліміти.
@@ -13,33 +13,33 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | billing | [FLW-05.billing.md](FLW-05.billing.md) | Вибір плану, пробний період і оплата у веб; після пробного періоду ліміти не застосовуються |
-| mobile-apps | [FLW-05.mobile-apps.md](FLW-05.mobile-apps.md) | Оплата покупкою в сторі; права вищого плану при двох підписках і підказка про дубль |
 | billing-2 | [FLW-05.billing-2.md](FLW-05.billing-2.md) | Застосування лімітів плану: після пробного періоду об'єкти понад ліміти Free стають лише для читання |
+| mobile-apps | [FLW-05.mobile-apps.md](FLW-05.mobile-apps.md) | Оплата покупкою в сторі; права вищого плану при двох підписках і підказка про дубль |
 | web-2 | [FLW-05.web-2.md](FLW-05.web-2.md) | Промокоди і купони на сторінці оплати |
 
 ## Джерело зрізів
 
 [лише billing] **Реліз:** billing · **Пріоритет:** M
-[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 [лише billing-2] **Реліз:** billing-2 · **Пріоритет:** M
+[лише mobile-apps] **Реліз:** mobile-apps · **Пріоритет:** M
 [web-2] **Реліз:** web-2 · **Пріоритет:** M
 
 **Зв'язки**
 - [лише billing] Розширює: —
+- [лише billing-2] Розширює: FLW-05@billing
+- [лише mobile-apps] Розширює: FLW-05@billing-2
+- [web-2] Розширює: FLW-05@mobile-apps
 - [лише billing] Залежить від: ADM-04@billing, SUB-01@family, SUB-02@family, SUB-03@billing, UX-01@billing
-- [лише mobile-apps] Розширює: FLW-05@billing
-- [лише mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-04@billing, SUB-01@mobile-apps, SUB-02@mobile-apps, SUB-03@mobile-apps, UX-01@billing
-- [лише billing-2] Розширює: FLW-05@mobile-apps
-- [лише billing-2] Залежить від: ACC-02@mobile-apps, ADM-04@billing, SUB-01@billing-2, SUB-02@billing-2, SUB-03@mobile-apps, SUB-07@billing, UX-01@billing
-- [web-2] Розширює: FLW-05@billing-2
-- [web-2] Залежить від: ACC-02@mobile-apps, ADM-04@billing, SUB-01@vault-2, SUB-02@billing-2, SUB-03@mobile-apps, SUB-06@billing, SUB-07@billing, UX-01@billing
+- [лише billing-2] Залежить від: ADM-04@billing, SUB-01@billing-2, SUB-02@billing-2, SUB-03@billing, SUB-07@billing, UX-01@billing
+- [лише mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-04@billing, SUB-01@mobile-apps, SUB-02@mobile-apps, SUB-03@mobile-apps, SUB-07@billing, UX-01@billing
+- [web-2] Залежить від: ACC-02@mobile-apps, ADM-04@billing, SUB-01@vault-2, SUB-02@mobile-apps, SUB-03@mobile-apps, SUB-06@billing, SUB-07@billing, UX-01@billing
 - Дизайн: S-020, S-040, S-157, S-158, S-159, S-279
 - Спільні правила: П-17, П-21, П-23, SCR-02
 - [лише billing] Сценарії: UC-ADM-17, UC-SUB-01, UC-SUB-05, UC-SUB-06, UC-SUB-07, UC-SUB-08, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-16
-- [лише mobile-apps] Сценарії: UC-ACC-10, UC-ACC-11, UC-ACC-12, UC-ACC-14, UC-ADM-08, UC-ADM-17, UC-SUB-01, UC-SUB-05, UC-SUB-06, UC-SUB-07, UC-SUB-08, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-16, UC-SUB-17
-- [billing…mobile-apps] Модуль: billing, plan-catalog
-- [лише billing-2] Сценарії: UC-ACC-10, UC-ACC-11, UC-ACC-12, UC-ACC-14, UC-ADM-08, UC-ADM-17, UC-ADM-28, UC-SUB-01, UC-SUB-05, UC-SUB-06, UC-SUB-07, UC-SUB-08, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-16, UC-SUB-17
+- [лише billing-2] Сценарії: UC-ADM-17, UC-ADM-28, UC-SUB-01, UC-SUB-05, UC-SUB-06, UC-SUB-07, UC-SUB-08, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-16
+- [лише mobile-apps] Сценарії: UC-ACC-10, UC-ACC-11, UC-ACC-12, UC-ACC-14, UC-ADM-08, UC-ADM-17, UC-ADM-28, UC-SUB-01, UC-SUB-05, UC-SUB-06, UC-SUB-07, UC-SUB-08, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-16, UC-SUB-17
 - [web-2] Сценарії: UC-ACC-10, UC-ACC-11, UC-ACC-12, UC-ACC-14, UC-ADM-08, UC-ADM-17, UC-ADM-28, UC-SUB-01, UC-SUB-05, UC-SUB-06, UC-SUB-07, UC-SUB-08, UC-SUB-11, UC-SUB-13, UC-SUB-14, UC-SUB-16, UC-SUB-17, UC-SUB-28
+- [лише billing] Модуль: billing, plan-catalog
 - [billing-2] Модуль: billing, plan-catalog, usage-limits
 - Перевіряється: —
 
@@ -57,7 +57,7 @@
 
 **Гілки та помилки**
 - [billing] Пробний період уже використано цим простором або цим платником — кнопки «Спробувати» немає, пояснення «Пробний період доступний один раз на простір і платника».
-- [billing…mobile-apps] Пробний період закінчився без оплати — простір переходить на Free; дані зберігаються; ліміти плану не застосовуються, усі об'єкти лишаються активними.
+- [лише billing] Пробний період закінчився без оплати — простір переходить на Free; дані зберігаються; ліміти плану не застосовуються, усі об'єкти лишаються активними.
 - [billing-2] Пробний період закінчився без оплати — простір переходить на Free; дані зберігаються; об'єкти понад ліміти стають лише для читання (активними лишаються найстаріші в межах ліміту, Owner може сам обрати, які).
 - [billing] Оплата не пройшла на сторінці Stripe — Owner повертається на «Плани і підписка» з банером «Оплату не завершено. Права не змінено» і кнопкою «Спробувати ще раз»; незавершена оплата прав не дає.
 - [billing] Уже є чинна веб-підписка — повторна оплата заблокована з поясненням «Змінюйте план через «Керувати»».

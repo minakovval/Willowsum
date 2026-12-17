@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ADV-01@advisors, SUB-01@vault-2, SUB-02@billing-2
+- Залежить від: ADV-01@advisors, SUB-01@vault-2, SUB-02@mobile-apps
 - Дизайн: S-248, S-249
 - Спільні правила: П-17, П-21
 - Сценарії: UC-SUB-18, UC-SUB-19, UC-SUB-20

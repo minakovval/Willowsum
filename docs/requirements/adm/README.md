@@ -13,7 +13,7 @@ Shared text of this tab (title, intro, common sections) is kept in [../acc/READM
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
 | [ADM-01](ADM-01.md) | Каталог функцій | cloud | M |
-| [ADM-02](ADM-02.md) | Матриця «план × функція» | cloud; mobile-apps (прив'язка до продуктів App Store і Google Play, кілька каналів оплати); billing-2 (сервіс прав застосовує ліміти матриці) | M |
+| [ADM-02](ADM-02.md) | Матриця «план × функція» | cloud; billing-2 (сервіс прав застосовує ліміти матриці); mobile-apps (прив'язка до продуктів App Store і Google Play, кілька каналів оплати) | M |
 | [ADM-03](ADM-03.md) | Версії й публікація | cloud | M |
 | [ADM-04](ADM-04.md) | Захист існуючих користувачів | cloud (правило захисту в панелі, п. 1); billing (закріплення умов і повідомлення користувачам, п. 2–5) | M |
 | [ADM-05](ADM-05.md) | Ролі та безпека адмін-панелі | cloud | M |
