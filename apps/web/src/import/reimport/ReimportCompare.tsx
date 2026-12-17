@@ -11,6 +11,7 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import {
+  canTakeCategory,
   keepOf,
   pillRows,
   type Books,
@@ -104,13 +105,15 @@ export function ReimportCompare(props: {
 
   function decisionCell(r: ShownRow) {
     if (r.group === "changed") {
-      // A changed category stays with Willowsum's value here: the category is written by categorization (G6).
+      // A changed category can be taken from the table only when its id is known (IMP-04 AC6).
       const keep: SelectOption = {
         value: keepOf(r),
         label: t(keepOf(r) === "bank" ? "reimport.take.bank" : "reimport.take.asIs"),
       };
       const options: SelectOption[] =
-        r.field === "category" ? [keep] : [{ value: "sheet", label: t("reimport.take.sheet") }, keep];
+        r.field === "category" && !canTakeCategory(r)
+          ? [keep]
+          : [{ value: "sheet", label: t("reimport.take.sheet") }, keep];
       return (
         <span className="imp-reimport-decision">
           <Select

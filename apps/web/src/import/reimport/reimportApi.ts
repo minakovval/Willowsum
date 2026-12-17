@@ -32,7 +32,16 @@ export interface SheetRowInput {
   readonly amount: Money;
   readonly description: string | null;
   readonly category: string | null;
-  readonly parts?: readonly { readonly category: string | null; readonly amount: Money }[];
+  /**
+   * The id of `category` in the space, resolved by the caller (the screen shows the name). «Взяти» «З таблиці» sends it
+   * as `categoryId` (IMP-04 AC6, the category «з файлу»); without it no category is sent.
+   */
+  readonly categoryId?: string | null;
+  readonly parts?: readonly {
+    readonly category: string | null;
+    readonly categoryId?: string | null;
+    readonly amount: Money;
+  }[];
 }
 
 const bodyRows = (rows: readonly SheetRowInput[]) =>
