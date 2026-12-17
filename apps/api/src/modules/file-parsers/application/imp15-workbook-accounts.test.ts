@@ -76,7 +76,7 @@ const body = [
 ];
 
 describe("IMP-15@main-flows: accounts of a workbook", () => {
-  it("IMP-15@main-flows AC10: «2023», «2024», «2025» are one table, «Зведення» without transactions is skipped", () => {
+  it("IMP-15@main-flows AC10, IMP-06@main-flows AC2: «2023», «2024», «2025» are one table, «Зведення» without transactions is skipped", () => {
     const found = workbookAccounts(
       book({
         "2023": body,
@@ -111,7 +111,7 @@ describe("IMP-15@main-flows: accounts of a workbook", () => {
     ]);
   });
 
-  it("IMP-15@main-flows FR 8: the file's card tells that «2024» and «2025» continue «2023» and that «Зведення» has no transactions", () => {
+  it("IMP-15@main-flows FR 8, IMP-06@main-flows EC1: the file's card tells that «2024» and «2025» continue «2023» and that «Зведення» has no transactions", () => {
     const bytes = book({
       "2023": body,
       "2024": body,
