@@ -4000,6 +4000,9 @@ export const uk = {
   "importAccounts.blocked.forbidden.title": "Створити рахунок тут не можна",
   "importAccounts.blocked.forbidden.text":
     "Створення рахунків вимкнено для цього простору. Оберіть наявний рахунок або пропустіть цей.",
+  "importAccounts.blocked.member.title": "Немає права створювати рахунки",
+  "importAccounts.blocked.member.text":
+    "Права на імпорт недостатньо, щоб створювати нові рахунки: потрібне ще право створювати рахунки. Оберіть наявний рахунок або пропустіть цей.",
   "importAccounts.blocked.plan.title": "Створити рахунок не дозволяє тариф",
   "importAccounts.blocked.plan.text":
     "У вашому тарифі немає створення рахунків. Оберіть наявний рахунок або пропустіть цей.",

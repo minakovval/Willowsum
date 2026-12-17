@@ -37,6 +37,15 @@ describe("access-scope: one permission check for every module (00-general §0.3,
     },
   );
 
+  it("IMP-08@main-flows FR 8: `accounts.create` — Owner and Admin hold it, Editor (who may import) does not, a scoped member does not", () => {
+    for (const role of ["owner", "admin"] as const)
+      expect(can({ role, scoped: false }, "accounts.create")).toBe(true);
+    for (const role of ["editor", "viewer", "advisor"] as const)
+      expect(can({ role, scoped: false }, "accounts.create")).toBe(false);
+    expect(can({ role: "editor", scoped: true }, "accounts.create")).toBe(false);
+    expect(can({ role: "editor", scoped: false }, "household.data.write")).toBe(true);
+  });
+
   it("an unknown role or permission holds nothing", () => {
     expect(can({ role: "root", scoped: false }, "household.data.read")).toBe(false);
     expect(can({ role: "owner", scoped: false }, "anything")).toBe(false);

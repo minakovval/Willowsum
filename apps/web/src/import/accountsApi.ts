@@ -27,3 +27,13 @@ export const saveAccountDecisions = (
       body: { decisions: [...decisions] },
     }),
   );
+
+/**
+ * IMP-08@main-flows FR 8 (owner, 2026-12-17): whether the member holds `accounts.create` — the import permission alone
+ * does not make accounts within an import. Only a help for the screen (the server is the check, 403): when the read
+ * fails, the option stays and the server's answer decides.
+ */
+export const loadCanCreateAccounts = async (api: ApiClient): Promise<boolean> => {
+  const out = await outcome(api.GET("/v1/me/permissions"));
+  return !out.ok || out.data.permissions.some((p) => p === "accounts.create");
+};
