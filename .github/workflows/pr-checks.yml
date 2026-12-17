@@ -53,6 +53,9 @@ jobs:
   requirements:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # journal-check: the state of the PR of a new `pr` record
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -84,6 +87,22 @@ jobs:
       # second, so they run here, in the job that runs on every PR, instead of behind a path filter.
       - name: Token report unit tests
         run: node --test 'tools/token-report/**/*.test.mjs'
+      # Dev-analytics АН-4 (A3): a PR that changes docs/metrics/ is checked on the lines it adds only (schema, date order,
+      # append-only against the base, the PR of a new `pr` record not closed before its work); the lines already on the
+      # base are not checked again and GitHub is asked about no old record. Event values go through env, never into `run:`.
+      - name: Journal lines added by the PR (journal-check)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a git failure stops the step (bash -e on the assignment); it never reads as «not changed»
+          changed="$(git diff --name-only "origin/$BASE_REF...HEAD")"
+          if grep -q '^docs/metrics/' <<<"$changed"; then
+            node tools/token-report/index.mjs journal-check --base "origin/$BASE_REF" --github
+          else
+            echo "docs/metrics/ not changed: journal-check skipped"
+          fi
       # The progress page's «Ціна пункту вимоги» (owner, 2026-11-28): its calculation block and history.mjs. Offline, instant.
       - name: Progress dashboard unit tests
         run: node --test 'tools/progress-dashboard/**/*.test.mjs'
