@@ -757,7 +757,7 @@ export const decideImportBatchRoute = defineRoute({
     ) {
       const gate = importSessionsServices(ctx).accountCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
-      await gate.require(householdId);
+      await gate.require(householdId, ctx.principal);
     }
     // IMP-08@main-flows FR 9: «Створити категорію» needs the space's `categories.tree` (403 / 402), and its group must be a
     // group of this space (another space's, an unknown and a service group are one answer) — before anything is stored.
@@ -1678,7 +1678,7 @@ export const applyImportBatchRoute = defineRoute({
     if (stored.accounts) {
       const gate = importSessionsServices(ctx).accountCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
-      await gate.require(householdId);
+      await gate.require(householdId, ctx.principal);
     }
     if (stored.categories) {
       const gate = importSessionsServices(ctx).categoryCreation;

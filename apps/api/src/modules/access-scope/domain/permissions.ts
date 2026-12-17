@@ -22,6 +22,11 @@ export const PERMISSIONS = {
   "household.data.read": ALL,
   /** Створення і редагування записів. */
   "household.data.write": OWNER_ADMIN_EDITOR,
+  /**
+   * Створення рахунків під час імпорту (IMP-08@main-flows FR 8; рішення власника 2026-12-17): права на імпорт
+   * (`household.data.write`) недостатньо — потрібне і це право. Варіант від агента, потребує погодження: Editor його не має.
+   */
+  "accounts.create": OWNER_ADMIN,
   /** Вибуття активу. */
   "assets.dispose": OWNER_ADMIN_EDITOR,
   /** Видалення активу в кошик. */

@@ -72756,6 +72756,7 @@
                         "enum": [
                           "household.data.read",
                           "household.data.write",
+                          "accounts.create",
                           "assets.dispose",
                           "assets.trash",
                           "assets.groups.manage",
