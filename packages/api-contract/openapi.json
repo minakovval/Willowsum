@@ -29864,27 +29864,61 @@
                             "items": {
                               "oneOf": [
                                 {
-                                  "type": "object",
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "const": "merchant"
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "equals",
+                                          "x-extensible-enum": true
+                                        },
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
                                     },
-                                    "operator": {
-                                      "type": "string",
-                                      "const": "equals",
-                                      "x-extensible-enum": true
-                                    },
-                                    "value": {
-                                      "type": "string"
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "oneOf",
+                                          "x-extensible-enum": true
+                                        },
+                                        "value": {
+                                          "type": "string"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value",
+                                        "values"
+                                      ],
+                                      "additionalProperties": false
                                     }
-                                  },
-                                  "required": [
-                                    "field",
-                                    "operator",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
                                   "type": "object",

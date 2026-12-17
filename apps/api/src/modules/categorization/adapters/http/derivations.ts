@@ -89,11 +89,23 @@ const runSchema = z.object({
 
 /** ARC-07 FR 3: a later release may add an operator (BUD-21 FR 9 adds «oneOf»); a client shows an unknown one safely. */
 const conditionSchema = z.discriminatedUnion("field", [
-  z.object({
-    field: z.literal("merchant"),
-    operator: extensibleOperator(z.literal("equals")),
-    value: z.string(),
-  }),
+  z.discriminatedUnion("operator", [
+    z.object({
+      field: z.literal("merchant"),
+      operator: extensibleOperator(z.literal("equals")),
+      value: z.string(),
+    }),
+    /**
+     * BUD-21@main-flows FR 9: «Мерчант — одне з N»; the first of `values` is the one with most rows.
+     * `value` stays required (ARC-07 FR 3) and is `values[0]`, so a client that knows only «equals» still reads it.
+     */
+    z.object({
+      field: z.literal("merchant"),
+      operator: extensibleOperator(z.literal("oneOf")),
+      value: z.string(),
+      values: z.array(z.string()),
+    }),
+  ]),
   z.object({
     field: z.literal("description"),
     operator: extensibleOperator(z.literal("contains")),
@@ -272,7 +284,9 @@ function presentSuggestion(
     ordinal: s.ordinal,
     kind: s.kind,
     action: s.transfer ? "transfer" : "category",
-    conditions: s.conditions.map((c) => ({ ...c })),
+    conditions: s.conditions.map((c) =>
+      c.operator === "oneOf" ? { ...c, value: c.values[0] ?? "", values: [...c.values] } : { ...c },
+    ),
     categoryId: s.categoryId,
     matched: s.matched,
     agreeing: s.agreeing,
