@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-10, П-12, П-17, П-24
 - Сценарії: —
 - Модуль: categories, categorization
-- Перевіряється: `apps/api/src/modules/categorization/domain/bud01-main-flows-file-source.test.ts`, `apps/api/test/bud14-rules-apply.it.test.ts`, `apps/api/src/modules/file-parsers/application/bud01-main-flows-user-columns.test.ts`, `apps/api/src/modules/import-sessions/application/bud01-main-flows-file-categories.test.ts`, `apps/api/src/modules/categorization/application/bud01-main-flows-file-category-job.test.ts`, `apps/api/test/bud01-g6-file-categories.it.test.ts`, `apps/api/test/imp16-restore.it.test.ts`, `apps/api/src/modules/import-sessions/application/bud01-restore-file-categories.test.ts`
+- Перевіряється: `apps/api/src/modules/categorization/domain/bud01-main-flows-file-source.test.ts`, `apps/api/test/bud14-rules-apply.it.test.ts`, `apps/api/src/modules/categorization/application/bud01-main-flows-merchant-order.test.ts`, `apps/api/src/modules/file-parsers/application/bud01-main-flows-user-columns.test.ts`, `apps/api/src/modules/import-sessions/application/bud01-main-flows-file-categories.test.ts`, `apps/api/src/modules/categorization/application/bud01-main-flows-file-category-job.test.ts`, `apps/api/test/bud01-g6-file-categories.it.test.ts`, `apps/api/test/imp16-restore.it.test.ts`, `apps/api/src/modules/import-sessions/application/bud01-restore-file-categories.test.ts`
 
 **Мета.** Як власник бюджету, я хочу, щоб транзакції автоматично потрапляли в зрозумілі категорії, а помилку я міг виправити один раз для всіх подібних, щоб бюджет і порівняння витрат були точними без ручної роботи.
 

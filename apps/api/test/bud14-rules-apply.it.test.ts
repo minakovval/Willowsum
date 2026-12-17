@@ -1237,3 +1237,44 @@ describe("Review of #492: a rule's tags create a tag only for a change that is m
     expect(await categoryOf(space, t)).toMatchObject({ categoryId: gifts, source: "manual" });
   });
 });
+
+describe("BUD-01@main-flows FR 3: «Застосувати до всіх транзакцій цього мерчанта» changes the past on the server", () => {
+  it("BUD-01@main-flows FR 3, AC6: 14 more Rozetka — 9 «з файлу» «Дім › Побут» and 5 «за словником»; a category set on one with the box changes 5, the 9 stay, and «Відмінити» gives the 5 back", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const tech = await customCategory(space, "Техніка");
+    const ids = await purchases(space, account, "ROZETKA", 15);
+    const [first, ...others] = ids as [string, ...string[]];
+    const fromFile = others.slice(0, 9);
+    const fromDictionary = others.slice(9);
+    for (const [list, source] of [
+      [fromFile, "file"],
+      [fromDictionary, "dictionary"],
+    ] as const)
+      await db.owner.query(
+        `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+         SELECT $1, t, $3, $4 FROM unnest($2::uuid[]) AS t
+         ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = EXCLUDED.category_id, source = EXCLUDED.source`,
+        [space.householdId, list, home, source],
+      );
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first}/category`, { categoryId: tech })).statusCode,
+    ).toBe(200);
+    const rule = await createRule(space, {
+      conditions: [merchantIs("Rozetka", "contains")],
+      categoryId: tech,
+    });
+    const report = await apply(space, rule.id);
+    expect(report).toMatchObject({ status: "completed", changed: 5, skipped: { manual: 1 } });
+    for (const id of fromDictionary)
+      expect(await categoryOf(space, id), id).toMatchObject({ categoryId: tech, source: "rule" });
+    for (const id of fromFile)
+      expect(await categoryOf(space, id), id).toMatchObject({ categoryId: home, source: "file" });
+    expect(await categoryOf(space, first)).toMatchObject({ categoryId: tech, source: "manual" });
+    const undone = await call(space, "POST", `/v1/category-rule-runs/${report.id}/undo`, {});
+    expect(undone.statusCode, undone.body).toBe(200);
+    for (const id of fromDictionary)
+      expect(await categoryOf(space, id), id).toMatchObject({ categoryId: home, source: "dictionary" });
+  });
+});
