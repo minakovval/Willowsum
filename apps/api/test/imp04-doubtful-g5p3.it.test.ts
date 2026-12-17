@@ -544,6 +544,52 @@ describe("IMP-04@main-flows AC12: doubtful pairs written by the apply", () => {
     expect((await rows(space.householdId)).find((r) => r.id === b)).toMatchObject({ hidden: false });
   });
 
+  it("IMP-04@main-flows FR 7 (#1706, security): «Одну» of a stored doubtful pair whose sides are now in two currencies (another subaccount) is refused — only the amount may differ", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-usd-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99", table);
+    expect(await storedPairs(space)).toBe(1);
+    // Later the account gets a second currency (a USD subaccount), as a multi-currency card does.
+    const usd = { subaccountId: randomUUID(), currency: "USD", ledgerAccountId: randomUUID() };
+    const posting = accountsOf.get(`${space.householdId}/${space.eur}`)!;
+    accountsOf.set(`${space.householdId}/${space.eur}`, {
+      ...posting,
+      subaccounts: [...posting.subaccounts, usd],
+    });
+    await db.owner.query(
+      `INSERT INTO accounts.subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
+       VALUES ($1, $2, $3, 'USD', 1, $4, '2026-01-01')`,
+      [space.householdId, usd.subaccountId, space.eur, usd.ledgerAccountId],
+    );
+    await createLedger(db.databases.for("ledger")).openAccount(
+      space.householdId,
+      { module: "accounts", id: usd.subaccountId },
+      { type: "asset", currency: "USD", id: usd.ledgerAccountId },
+    );
+    // The person moves the table's row to the USD subaccount; the stored pair stays.
+    const moved = await app.inject({
+      method: "PATCH",
+      url: `/v1/transactions/${table}`,
+      headers: {
+        origin: WEB,
+        ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+        "content-type": "application/json",
+      },
+      payload: JSON.stringify({ amount: { amount: "-9.99", currency: "USD" } }),
+    });
+    expect(moved.statusCode, moved.body).toBe(200);
+    await drain(space.householdId);
+    expect(await storedPairs(space)).toBe(1);
+    const merged = await call(space, "POST", `/v1/transactions/${bank.id}/merge`, { duplicateId: table });
+    expect(merged.statusCode, merged.body).toBe(400);
+    expect((await rows(space.householdId)).find((r) => r.id === table)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+    });
+  });
+
   it("IMP-04@main-flows AC12, IMP-16@main-flows FR 3: rolling the batch back takes its doubtful pairs out of the list; the table's transaction stays shown", async () => {
     const space = await newSpace();
     const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");

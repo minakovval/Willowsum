@@ -81,7 +81,10 @@ export async function mergeDuplicate(
     // IMP-04@main-flows FR 7, AC12 (#1706): a pair an import stored as doubtful may differ in amount — «Одну» is the
     // person's answer, as «Обидві» is for `dismissDuplicate`; a pair no import stored keeps the rule.
     const [first, second] = dismissalPair(id, duplicateId);
-    const stored = await tx.hasDoubtful(householdId, first, second);
+    // Only the amount may differ: `amount_mismatch` also stands for another subaccount (currency), which stays refused.
+    const amountOnly =
+      kept.subaccountId === duplicate.subaccountId && kept.amount.currency === duplicate.amount.currency;
+    const stored = amountOnly && (await tx.hasDoubtful(householdId, first, second));
     const issues = mergeIssues(kept, duplicate, nested).filter(
       (i) => !(waits && i.issue === "pending") && !(stored && i.issue === "amount_mismatch"),
     );
