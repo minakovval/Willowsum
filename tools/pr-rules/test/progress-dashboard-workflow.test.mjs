@@ -37,11 +37,11 @@ test('PRC-02: progress dashboard workflow (#621): `publish` runs only copy-and-p
   assert.ok(run.trim(), 'the push step has a run block');
   assert.equal([...pub.matchAll(/^\s*(?:- )?run:/gm)].length, 1, 'one shell step');
   const allowed = [
-    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json|legacy\.html|state\.json)"$/,
-    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" "\$RUNNER_TEMP\/site\/legacy\.html" "\$RUNNER_TEMP\/site\/state\.json" pages\/$/,
+    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json|legacy\.html|state\.json|next\.html|levels-view\.mjs|today\.json|week\.json|review\.json|meta\.json)"$/,
+    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" "\$RUNNER_TEMP\/site\/legacy\.html" "\$RUNNER_TEMP\/site\/state\.json" "\$RUNNER_TEMP\/site\/next\.html" "\$RUNNER_TEMP\/site\/levels-view\.mjs" "\$RUNNER_TEMP\/site\/today\.json" "\$RUNNER_TEMP\/site\/week\.json" "\$RUNNER_TEMP\/site\/review\.json" "\$RUNNER_TEMP\/site\/meta\.json" pages\/$/,
     /^cd pages$/,
     /^git config user\.(name|email) "[^"$`]+"$/,
-    /^git add index\.html coverage\.json history\.json dashboard\.json legacy\.html state\.json$/,
+    /^git add index\.html coverage\.json history\.json dashboard\.json legacy\.html state\.json next\.html levels-view\.mjs today\.json week\.json review\.json meta\.json$/,
     /^if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi$/,
     /^git commit -q -m "Progress dashboard: coverage on main \$GITHUB_SHA"$/,
     /^AUTH="\$\(printf 'x-access-token:%s' "\$GH_TOKEN" \| base64 -w0\)"$/,
@@ -93,6 +93,10 @@ test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as d
   // owner, 2026-12-06: the forecast history is carried over from the published state.json, read as data
   assert.match(uses[1], /^ {10}node tools\/progress-dashboard\/state\.mjs --dashboard "\$RUNNER_TEMP\/site\/dashboard\.json" --prev published\/state\.json --out "\$RUNNER_TEMP\/site\/state\.json"$/);
   assert.doesNotMatch(build, /contents: write|git push/);
+  // D1 of the dev dashboard: the level files read the published gh-pages directory as JSON data, without a token and without an agent.
+  const lv = build.split('\n').filter((l) => /levels\.mjs/.test(l));
+  assert.equal(lv.length, 1);
+  assert.match(lv[0], /^ {8}run: node tools\/progress-dashboard\/levels\.mjs --state "\$RUNNER_TEMP\/site\/state\.json" --prev-dir published --out-dir "\$RUNNER_TEMP\/site"$/);
 });
 
 test('PRC-02: progress dashboard workflow (#1284 security review N1): the token is read-only in `build`, write only for contents in `publish`, none at the top', () => {
