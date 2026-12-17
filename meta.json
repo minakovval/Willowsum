@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "builtAt": "2026-12-17T19:45:10.526Z",
+  "lastGoodAt": "2026-12-17T19:45:10.526Z",
+  "ok": true,
+  "sources": [
+    {
+      "id": "github",
+      "at": "2026-12-17T19:43:48.000Z",
+      "ageMin": 1,
+      "maxAgeMin": 120,
+      "known": true,
+      "stale": false
+    },
+    {
+      "id": "limit",
+      "at": "2026-12-16T09:47:56.000Z",
+      "ageMin": 2037,
+      "maxAgeMin": 1560,
+      "known": true,
+      "stale": true
+    }
+  ],
+  "anyStale": true,
+  "pageMaxAgeMin": 130,
+  "publishBudgetMin": 10
+}
