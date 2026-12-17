@@ -44,6 +44,7 @@ export function parseLog(content) {
   const checks = [];
   const errors = [];
   const lines = String(content ?? '').split('\n').slice(0, MAX_LINES);
+  const seen = new Map();
   lines.forEach((raw, i) => {
     if (raw.trim() === '') return;
     let obj;
@@ -56,7 +57,11 @@ export function parseLog(content) {
     }
     const bad = lineProblems(obj);
     if (bad.length) errors.push({ line: i + 1, message: bad.join('; ') });
-    else (obj.check !== undefined ? checks : events).push(obj);
+    else if (obj.check === undefined && seen.has(obj.id)) errors.push({ line: i + 1, message: `«id» repeats line ${seen.get(obj.id)}` });
+    else {
+      if (obj.check === undefined) seen.set(obj.id, i + 1);
+      (obj.check !== undefined ? checks : events).push(obj);
+    }
   });
   return { events, checks, errors };
 }
@@ -68,14 +73,23 @@ export function processFiles(files) {
     .filter((n) => typeof n === 'string' && n !== LOG_FILE && PROCESS_FILE.test(n));
 }
 
-/** Lines the PR adds to the log, read from its patch. */
-function addedLines(file) {
+/** Lines of the log's patch with one prefix: '+' added, '-' removed, ' ' context. */
+function patchLines(file, prefix) {
   return String(file.patch ?? '')
     .split('\n')
-    .filter((l) => l.startsWith('+') && !l.startsWith('+++'))
+    .filter((l) => l.startsWith(prefix) && !l.startsWith(`${prefix}${prefix}${prefix} `))
     .map((l) => l.slice(1))
     .filter((l) => l.trim() !== '');
 }
+const addedLines = (file) => patchLines(file, '+');
+const idOf = (l) => {
+  try {
+    const o = JSON.parse(l);
+    return o && typeof o === 'object' && o.check === undefined ? o.id : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * Problems of a PR: it changes `AGENTS.md`, `.claude/` or `docs/process/` but adds no valid new event to the
@@ -84,8 +98,18 @@ function addedLines(file) {
  */
 export function processChangeProblems(files, { truncated = false } = {}) {
   const changed = processFiles(files);
-  const logFile = (files ?? []).find((f) => f.filename === LOG_FILE && f.status !== 'removed');
   const problems = [];
+  // The log is append-only: removing or renaming it, or changing or removing a line, would drop or rewrite an
+  // event (and an edited old line would otherwise count as a new event).
+  const gone = (files ?? []).some(
+    (f) => (f.filename === LOG_FILE && f.status === 'removed') || (f.previous_filename === LOG_FILE && f.filename !== LOG_FILE),
+  );
+  if (gone) problems.push(`${LOG_FILE} is append-only: the PR removes or renames it.`);
+  const logFile = gone ? undefined : (files ?? []).find((f) => f.filename === LOG_FILE);
+  const removed = logFile ? patchLines(logFile, '-') : [];
+  if (removed.length) problems.push(`${LOG_FILE} is append-only: the PR changes or removes ${removed.length} existing line(s); add new lines instead.`);
+  // Ids the log already has, as far as the patch shows them: an event with one of them is not new.
+  const known = new Set(logFile ? [...removed, ...patchLines(logFile, ' ')].map(idOf).filter(Boolean) : []);
   if (logFile) {
     for (const [i, line] of addedLines(logFile).entries()) {
       let obj;
@@ -99,11 +123,14 @@ export function processChangeProblems(files, { truncated = false } = {}) {
       if (bad.length) problems.push(`${LOG_FILE}: added line ${i + 1}: ${bad.join('; ')}.`);
     }
   }
-  if (changed.length === 0) return problems;
+  // A truncated file list may hide a process file: without a new event it fails closed.
+  if (changed.length === 0 && !truncated) return problems;
   const hasEvent = logFile && addedLines(logFile).some((l) => {
     try {
       const o = JSON.parse(l);
-      return o && o.check === undefined && lineProblems(o).length === 0;
+      if (!(o && o.check === undefined && lineProblems(o).length === 0) || known.has(o.id)) return false;
+      known.add(o.id);
+      return true;
     } catch {
       return false;
     }
@@ -111,7 +138,7 @@ export function processChangeProblems(files, { truncated = false } = {}) {
   if (!hasEvent) {
     const what = truncated || (logFile && !logFile.patch) ? ' (the file list or the log patch is incomplete: it cannot be read)' : '';
     problems.push(
-      `The PR changes the process (${[...new Set(changed)].slice(0, 3).join(', ')}) but adds no new event to ${LOG_FILE}: ` +
+      `The PR changes the process (${[...new Set(changed)].slice(0, 3).join(', ') || 'unknown: the file list is truncated'}) but adds no new event to ${LOG_FILE}: ` +
         `record the change, its expected effect, the metric and the date to check${what}.`,
     );
   }
@@ -127,12 +154,15 @@ export function dueEvents(content, today) {
 
 /** Daily-check findings for the reminders and for a broken log (same shape as `evaluate` findings). */
 export function reminderFindings(content, today) {
+  if (typeof content !== 'string') {
+    return [{ severity: 'violation', rule: 'АН-11', subject: LOG_FILE, message: 'журнал не вдалося прочитати: нагадування не перевірено' }];
+  }
   const findings = [];
   for (const e of dueEvents(content, today)) {
     findings.push({
       severity: 'stale',
       rule: 'АН-11',
-      subject: `зміна процесу ${e.id}`,
+      subject: `зміна процесу ${e.id.slice(0, 80)}`,
       message: `настала дата перевірки ${e.checkOn}: «${e.change.slice(0, 80)}»; очікування «${e.effect.slice(0, 80)}», показник «${e.metric.slice(0, 80)}» — додайте рядок {"check":"${e.id}",…} з результатом`,
     });
   }
@@ -142,10 +172,11 @@ export function reminderFindings(content, today) {
   return findings;
 }
 
+/** The log's text, or null when it cannot be read (the daily check reports that: fail closed). */
 export function readLog(root, fs, path) {
   try {
     return fs.readFileSync(path.join(root, LOG_FILE), 'utf8');
   } catch {
-    return '';
+    return null;
   }
 }

@@ -371,7 +371,7 @@ export function evaluate(input) {
   if (input.browserTables !== undefined) findings.push(...browserTableFindings(input.browserTables, now));
 
   // АН-11: process changes whose check date has come (only when the caller read the log: a live run).
-  if (typeof input.processChanges === 'string') findings.push(...reminderFindings(input.processChanges, new Date(now).toISOString().slice(0, 10)));
+  if (input.processChanges !== undefined) findings.push(...reminderFindings(input.processChanges, new Date(now).toISOString().slice(0, 10)));
 
   const count = (s) => findings.filter((f) => f.severity === s).length;
   return {
