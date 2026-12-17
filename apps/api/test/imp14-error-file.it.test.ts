@@ -386,8 +386,14 @@ describe("IMP-14@poc the error file of an import", () => {
       .filter((l) => l.length > 0);
     expect(lines).toHaveLength(13);
     expect(lines[0]!.split(",").slice(8, 13)).toEqual(["Залишок", "Рахунок", "Категорія", "Нотатка", "Теги"]);
+    // The reason's text may hold a comma (then it is quoted): it is taken out before the cells are split.
     for (const l of lines.slice(1))
-      expect(l.split(",").slice(9, 13)).toEqual(["Моно", "Продукти", "", "сім'я"]);
+      expect(
+        l
+          .replace(/"[^"]*"/u, "reason")
+          .split(",")
+          .slice(9, 13),
+      ).toEqual(["Моно", "Продукти", "", "сім'я"]);
     expect(lines.join("\n")).not.toContain("Кава");
   }
 
