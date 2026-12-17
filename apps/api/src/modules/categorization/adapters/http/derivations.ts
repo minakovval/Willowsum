@@ -87,19 +87,41 @@ const runSchema = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 
+const extensibleEnum = { "x-extensible-enum": true } as const;
+
 const conditionSchema = z.discriminatedUnion("field", [
   z.discriminatedUnion("operator", [
-    z.object({ field: z.literal("merchant"), operator: z.literal("equals"), value: z.string() }),
-    /** BUD-21@main-flows FR 9: «Мерчант — одне з N»; the first of `values` is the one with most rows. */
-    z.object({ field: z.literal("merchant"), operator: z.literal("oneOf"), values: z.array(z.string()) }),
+    z.object({
+      field: z.literal("merchant"),
+      operator: z.literal("equals").meta(extensibleEnum),
+      value: z.string(),
+    }),
+    /**
+     * BUD-21@main-flows FR 9: «Мерчант — одне з N»; the first of `values` is the one with most rows.
+     * `value` stays required (ARC-07 FR 3) and is `values[0]`, so a client that knows only «equals» still reads it.
+     */
+    z.object({
+      field: z.literal("merchant"),
+      operator: z.literal("oneOf").meta(extensibleEnum),
+      value: z.string(),
+      values: z.array(z.string()),
+    }),
   ]),
-  z.object({ field: z.literal("description"), operator: z.literal("contains"), value: z.string() }),
+  z.object({
+    field: z.literal("description"),
+    operator: z.literal("contains").meta(extensibleEnum),
+    value: z.string(),
+  }),
   z.object({
     field: z.literal("amount"),
-    operator: z.enum(["greater", "less"]),
+    operator: z.enum(["greater", "less"]).meta(extensibleEnum),
     value: z.object({ amount: z.string(), currency: z.string() }),
   }),
-  z.object({ field: z.literal("account"), operator: z.literal("equals"), value: z.uuid() }),
+  z.object({
+    field: z.literal("account"),
+    operator: z.literal("equals").meta(extensibleEnum),
+    value: z.uuid(),
+  }),
 ]);
 
 const fileRowSchema = z.object({
@@ -264,7 +286,7 @@ function presentSuggestion(
     kind: s.kind,
     action: s.transfer ? "transfer" : "category",
     conditions: s.conditions.map((c) =>
-      c.operator === "oneOf" ? { ...c, values: [...c.values] } : { ...c },
+      c.operator === "oneOf" ? { ...c, value: c.values[0] ?? "", values: [...c.values] } : { ...c },
     ),
     categoryId: s.categoryId,
     matched: s.matched,

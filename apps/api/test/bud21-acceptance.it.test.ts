@@ -794,7 +794,10 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(got.suggestions).toHaveLength(1);
     const [one] = got.suggestions;
     expect(one).toMatchObject({ kind: "confident", matched: 11, conditions: [{ operator: "oneOf" }] });
-    expect((one!.conditions[0] as unknown as { values: string[] }).values).toHaveLength(2);
+    const oneOf = one!.conditions[0] as unknown as { value: string; values: string[] };
+    expect(oneOf.values).toHaveLength(2);
+    // ARC-07 FR 3: «oneOf» keeps the required `value`, the merchant with the most rows (values[0]).
+    expect(oneOf.value).toBe(oneOf.values[0]);
     const res = await accept(space, derivationId, { suggestions: [{ ordinal: one!.ordinal }] });
     expect(res.statusCode, res.body).toBe(201);
     const rules = await listRules(space);

@@ -13519,6 +13519,7 @@ export interface operations {
                                 field: "merchant";
                                 /** @constant */
                                 operator: "oneOf";
+                                value: string;
                                 values: string[];
                             }) | {
                                 /** @constant */
