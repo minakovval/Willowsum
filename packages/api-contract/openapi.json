@@ -26975,7 +26975,8 @@
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "const": "equals"
+                                      "const": "equals",
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string"
@@ -26997,7 +26998,8 @@
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "const": "contains"
+                                      "const": "contains",
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string"
@@ -27022,7 +27024,8 @@
                                       "enum": [
                                         "greater",
                                         "less"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "object",
@@ -27057,7 +27060,8 @@
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "const": "equals"
+                                      "const": "equals",
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
