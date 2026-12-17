@@ -46,4 +46,4 @@ personal data. **Перевірити, коли буде сервер:** where t
 Code rolls back to the previous version without rolling back the schema (migrations stay compatible with the
 previous code, CICD-05 FR5); target ≤ 5 min. Rolling back is an allowlisted action run by the pipeline after
 owner approval (CICD-08 FR3), never by hand on the server. **Перевірити, коли буде сервер:** the command or
-workflow. The DB restore point and the off-site copies (separate Madrid buckets for now; Frankfurt is not subscribed) are for data loss, not for a code rollback.
+workflow. The DB restore point and the separate backup copies (a Madrid bucket for now; Frankfurt is not subscribed) are for data loss, not for a code rollback.

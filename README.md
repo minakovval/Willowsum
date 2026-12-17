@@ -29,7 +29,7 @@ written). The PoC shell code already in `main` (PRs #46, #47, #52, #54, #55) is 
   Chrome — step by step in [infra/local/README.md](infra/local/README.md#the-whole-app-pnpm-localdev).
 - Infrastructure (real state since 2026-12-10): one Oracle Cloud tenancy (Pay As You Go, home region Madrid), one
   manual server `willowsum`, one environment, production (no staging); the application is not deployed yet. Budget:
-  1 EUR per month. Frankfurt is not subscribed: the copies are in separate Madrid buckets. Facts and owner steps:
+  1 EUR per month. Frankfurt is not subscribed: the copies are planned in a separate Madrid bucket (`infra/start/storage.tf`, not applied yet). Facts and owner steps:
   [infra/start/owner-setup.md](infra/start/owner-setup.md), [docs/ops/integrations.md](docs/ops/integrations.md),
   [docs/plans/release-cloud.md](docs/plans/release-cloud.md).
 - Agent skills: `.claude/skills/implement-requirement`, `.claude/skills/review-pr`.

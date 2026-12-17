@@ -22,12 +22,12 @@ CICD-12 in `docs/requirements/cicd/`, ADR-0008, `docs/ops/integrations.md`. App 
 1. The owner's OCI account is ready (owner: «акаунт OCI готовий», real state since 2026-12-10: Pay As You Go,
    Individual, home region Madrid `eu-madrid-3`, MFA). The manual server `willowsum` exists (Q-064 «в») and
    the budget is **1 EUR per month** (`willowsum-monthly`; the quota `willowsum-always-free-only`). **Frankfurt
-   is not subscribed** (Q-065 «а»): the copies are in separate Madrid buckets until users outside the family
+   is not subscribed** (Q-065 «а»): the copies are planned in a separate Madrid bucket (`infra/start/storage.tf`, not applied yet) until users outside the family
    (`infra/start/owner-setup.md` §5). There is no staging (Q-068 «а»). If the account is not ready, stop and
    tell the owner; do not create or touch the account.
 2. The bootstrap of `infra/start/README.md` is done by the owner: state bucket `willowsum-tofu-state`, the
    state passphrase in the secrets store, the OIDC trust between GitHub and the cloud for `main` (CICD-12).
-   Without it there is no plan/apply pipeline. **Перевірити, коли буде сервер:** how the pipeline runs
+   Without it there is no plan/apply pipeline. **Перевірити, коли буде конвеєр:** how the pipeline runs
    `tofu plan` / `apply` (not in the repo yet).
 3. The change is merged to `main` with CI green: deployment is for an image from `main` that passed all checks
    (CICD-05@PoC FR1).
