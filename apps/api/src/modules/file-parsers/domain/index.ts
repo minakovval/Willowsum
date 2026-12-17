@@ -128,6 +128,7 @@ export type {
   MismatchReason,
   Severity,
   StatementChecks,
+  FileCard,
 } from "./review.ts";
 export type { AccountBindingKind, AccountMatch } from "./account.ts";
 export {
