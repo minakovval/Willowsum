@@ -1,5 +1,5 @@
 import { currencyInfo, Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
-import { RULE_TAGS_MAX } from "./rule.ts";
+import { RULE_ONE_OF_MAX, RULE_TAGS_MAX } from "./rule.ts";
 
 /**
  * The derivation of category rules from a history file (BUD-21@PoC FR 11–15, FR 17; wave 2 row 235). Pure and
@@ -55,6 +55,8 @@ export interface DerivationRow {
 
 export type SuggestionCondition =
   | { readonly field: "merchant"; readonly operator: "equals"; readonly value: string }
+  /** BUD-21@main-flows FR 9: the merchants of one category (two or more) as one rule «Мерчант — одне з N». */
+  | { readonly field: "merchant"; readonly operator: "oneOf"; readonly values: readonly string[] }
   | { readonly field: "description"; readonly operator: "contains"; readonly value: string }
   | {
       readonly field: "amount";
@@ -270,6 +272,58 @@ function suggestionOf(
     exceptions: score.window.filter((r) => r.categoryId !== score.categoryId).map((r) => r.row),
     totals: totalsOf(score.window),
   };
+}
+
+/**
+ * BUD-21@main-flows FR 9: merchants whose rows are confident for one category are one rule «Мерчант — одне з N»
+ * (the values by the number of rows, then by name; at most `RULE_ONE_OF_MAX` in one rule); one merchant stays
+ * «Мерчант дорівнює». The joined suggestion is scored on the rows of all its merchants.
+ */
+function joinMerchants(
+  lone: readonly { readonly name: string; readonly score: Score }[],
+  transferCategoryId: string | null,
+): DerivedSuggestion[] {
+  const byCategory = new Map<string, { name: string; score: Score }[]>();
+  for (const l of lone) push(byCategory, l.score.categoryId, { ...l });
+  const out: DerivedSuggestion[] = [];
+  for (const [, group] of [...byCategory].sort((a, b) => byCodePoints(a[0], b[0]))) {
+    group.sort(
+      (a, b) => b.score.window.length - a.score.window.length || byCodePoints(fold(a.name), fold(b.name)),
+    );
+    // The rules «Переказ» stay one per merchant: they only flag (FR 16), they are not a list of merchants.
+    const size = group[0]!.score.categoryId === transferCategoryId ? 1 : RULE_ONE_OF_MAX;
+    for (let i = 0; i < group.length; i += size) {
+      const part = group.slice(i, i + size);
+      const first = part[0]!;
+      if (part.length === 1) {
+        out.push(
+          suggestionOf(
+            "confident",
+            [{ field: "merchant", operator: "equals", value: first.name }],
+            first.score,
+          ),
+        );
+        continue;
+      }
+      const window = part.flatMap((p) => p.score.window).sort(byDate);
+      const categoryId = first.score.categoryId;
+      out.push(
+        suggestionOf(
+          "confident",
+          [{ field: "merchant", operator: "oneOf", values: part.map((p) => p.name) }],
+          {
+            // Each merchant is confident alone with no change of habit, so the joined rows keep the category.
+            verdict: "confident",
+            categoryId,
+            since: null,
+            window,
+            agreeing: window.filter((r) => r.categoryId === categoryId).length,
+          },
+        ),
+      );
+    }
+  }
+  return out;
 }
 
 /** The sum over groups of each group's most frequent category: how pure a split of the rows is (FR 12). */
@@ -540,6 +594,8 @@ export function deriveSuggestions(
     .map((r, index) => ({ ...r, index }));
   const explained = new Uint8Array(rows.length);
   const out: DerivedSuggestion[] = [];
+  // FR 9: the «Мерчант дорівнює» suggestions that are confident on all their rows, to be joined by category.
+  const lone: { readonly name: string; readonly score: Score }[] = [];
   const explain = (rs: readonly Prepared[]) => rs.forEach((r) => (explained[r.index] = 1));
 
   // FR 12, first: «Мерчант дорівнює X» for every merchant of the array (merchants are disjoint: their order is moot).
@@ -555,7 +611,8 @@ export function deriveSuggestions(
     };
     const alone = scoreOf(merchantRows, mixedFromPercent);
     if (alone.verdict === "confident") {
-      out.push(suggestionOf("confident", [merchant], alone));
+      if (alone.since === null) lone.push({ name: merchant.value as string, score: alone });
+      else out.push(suggestionOf("confident", [merchant], alone));
       explain(merchantRows);
       continue;
     }
@@ -582,6 +639,8 @@ export function deriveSuggestions(
       }
     }
   }
+
+  out.push(...joinMerchants(lone, transferCategoryId));
 
   // FR 12, third: «Опис містить <слово>» — words shared by rows without a merchant or by rows of two merchants or more
   // (each row without a merchant counts as a source of its own).
