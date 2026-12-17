@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Decimal } from "@willowsum/domain-kernel";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
@@ -283,6 +284,48 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect(await count("transactions.duplicate_dismissals WHERE household_id = $1", space.householdId)).toBe(
       1,
     );
+  });
+
+  it("IMP-04@main-flows AC12 (#1706): «Відмінити» gives back the doubtful pairs an import stored — the ones whose other transaction is still there, and only those", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const t = await add(space, a, "-10.00");
+    const kept = await add(space, a, "-11.00");
+    const gone = await add(space, a, "-12.00");
+    const batch = randomUUID();
+    const pair = async (other: string, reason: string, difference: string | null) => {
+      const [first, second] = [t.id, other].sort();
+      await db.owner.query(
+        `INSERT INTO transactions.doubtful_pairs (household_id, first_id, second_id, reason, amount_difference, import_batch_id)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [space.householdId, first, second, reason, difference, batch],
+      );
+    };
+    await pair(kept.id, "amount", "-1.00");
+    await pair(gone.id, "date", null);
+    const pairs = () =>
+      db.owner.query(
+        `SELECT first_id, second_id, reason, amount_difference::text AS difference, import_batch_id
+           FROM transactions.doubtful_pairs WHERE household_id = $1 ORDER BY first_id, second_id`,
+        [space.householdId],
+      );
+    expect((await call(space, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(200);
+    expect((await pairs()).rows).toEqual([]);
+    // The other transaction of one pair is deleted while the toast is open: that pair is gone with it.
+    expect((await call(space, "DELETE", `/v1/transactions/${gone.id}`)).statusCode).toBe(200);
+    expect((await restore(space, t.id)).statusCode).toBe(200);
+    const back = (await pairs()).rows;
+    expect(back).toHaveLength(1);
+    const [first, second] = [t.id, kept.id].sort();
+    expect(back[0]).toMatchObject({
+      first_id: first,
+      second_id: second,
+      reason: "amount",
+      import_batch_id: batch,
+    });
+    expect(new Decimal(back[0].difference).toFixed(2)).toBe("-1.00");
+    // Another space's pair is never touched by a restore here.
+    expect(await count("transactions.doubtful_pairs WHERE household_id <> $1", space.householdId)).toBe(0);
   });
 
   it("DS-03@PoC AC10: after the window, twice, or for a transaction never deleted — 404; nothing changes", async () => {
