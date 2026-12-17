@@ -22,8 +22,8 @@ const folders = readdirSync(modulesDir, { withFileTypes: true })
   .map((d) => d.name)
   .sort();
 const pocCatalogue = readReleaseCatalogue(repoRoot, "poc");
-// The release in development (wave 5 builds PoC v2): its catalogue holds every PoC module and the modules PoC v2 adds.
-const builtCatalogue = readReleaseCatalogue(repoRoot, "poc-v2");
+// The release in development (accounts, formerly «PoC v2»): its catalogue holds every PoC module and the modules accounts adds.
+const builtCatalogue = readReleaseCatalogue(repoRoot, "accounts");
 const fullCatalogue = readCatalogue(repoRoot);
 
 describe("ARC-01@poc FR 1: the modules of the PoC catalogue are the modules in code", () => {
