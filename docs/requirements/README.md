@@ -48,6 +48,9 @@ release keys of `docs/plans/releases.md` in several PRs, without changing the te
 file `docs/requirements/release-map.json` (decided slices, items that go to another key than their slice, open
 slices); `node tools/req-check/index.mjs --release-map` counts it and checks it against the plan, and `--show`
 prints the plan release of a slice. A slice with no decision is **open**: it is a question to the owner, not a default.
+After `migrate-releases.mjs --write` the slices carry plan keys: an entry «ID@old value» then holds when the requirement has a
+slice with the mapped key, so `--release-map` keeps passing. `migrate-releases.mjs` re-resolves every «Залежить від: ID@key» to the
+slice in effect (`--reresolve-weak`: also a reference to a later slice) and maps the journeys' «Реліз етапу:» and `| Реліз |` rows.
 
 **Link header.** Right after the «Реліз» line, one field per line, fields in this fixed order; values are
 comma-separated IDs, `—` for an empty list:

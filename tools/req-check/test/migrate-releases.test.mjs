@@ -315,7 +315,7 @@ test('migrate-releases: current documents outside the requirement files follow t
   const { unrecognised } = planMigration(root, MAP);
   const has = (re) => assert.ok(unrecognised.some((u) => re.test(u)), `expected ${re} in:\n${unrecognised.join('\n')}`);
   has(/^docs\/ux\/use-cases\/UC-BUD\.md:1: BUD-91@v1 has no map entry$/);
-  has(/^docs\/ux\/journeys\/UJ-90\.md:3: «Реліз етапу:» names an old release value; give it a key by hand$/);
+  has(/^docs\/ux\/journeys\/UJ-90\.md:3: «Реліз етапу:» «MVP» has no scenario of that release with a map entry in this stage; give it a key by hand$/);
   has(/^docs\/requirements\/00-general\.md:\d+: names the old release value «MVP» outside the П-rules; edit it by hand$/);
   assert.equal(run(root, MAP, '--write').code, 0);
   assert.equal(

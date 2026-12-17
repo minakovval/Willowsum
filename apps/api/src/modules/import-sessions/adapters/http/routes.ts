@@ -1070,7 +1070,8 @@ export const importBatchReadinessRoute = defineRoute({
   },
 });
 
-const accountRowSchema = z.object({
+/** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
+export const accountRowSchema = z.object({
   parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
   name: z.string().nullable(),
   /** «колонка» for an account column and for the columns of the wide format (AC7); «виписка» — a file's own account. */
