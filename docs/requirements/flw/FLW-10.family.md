@@ -1,11 +1,11 @@
-# FLW-10@import · Імпорт і міграція з іншого сервісу
+# FLW-10@family · Імпорт і міграція з іншого сервісу
 > Згенеровано з [FLW-10.md](FLW-10.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** import · **Пріоритет:** M
+**Реліз:** family · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: FLW-10@accounts
-- Залежить від: DAT-04@import, FIN-01@accounts, IMP-01@import, IMP-04@import, IMP-08@import, IMP-14@import, IMP-16@import, UX-09@accounts
+- Залежить від: DAT-04@family, FIN-01@family, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, UX-09@accounts
 - Дизайн: S-025, S-046, S-162, S-163, S-164, S-165, S-166, S-167, S-168, S-169
 - Спільні правила: П-10, П-12, NFR-12, SCR-02
 - Сценарії: UC-BUD-58, UC-BUD-85, UC-DAT-14, UC-DAT-15, UC-DAT-16, UC-DAT-17, UC-DAT-19, UC-FIN-55, UC-IMP-01, UC-IMP-21, UC-IMP-22, UC-UX-41

@@ -22,9 +22,9 @@
 
 **Зв'язки**
 - [лише import] Розширює: —
-- [лише import] Залежить від: BUD-02@poc, BUD-16@poc, DAT-04@import, IMP-01@import, IMP-08@import
+- [лише import] Залежить від: BUD-02@poc, BUD-16@poc, IMP-01@import, IMP-08@import
 - [family] Розширює: FLW-49@import
-- [family] Залежить від: BUD-02@family, BUD-16@family, DAT-04@import, FIN-02@family, FIN-13@family, IMP-01@import, IMP-08@family
+- [family] Залежить від: BUD-02@family, BUD-16@family, DAT-04@family, FIN-02@family, FIN-13@family, IMP-01@import, IMP-08@family
 - Дизайн: S-121, S-162, S-165, S-168, S-175, S-176, S-177, S-178, S-179
 - Спільні правила: П-10, П-12, SCR-02
 - Сценарії: UC-BUD-87, UC-DAT-15

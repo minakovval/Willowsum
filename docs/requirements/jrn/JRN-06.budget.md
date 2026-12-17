@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: JRN-06@poc
-- Залежить від: FLW-10@import, FLW-17@main-flows, FLW-34@budget, FLW-38@budget, FLW-41@accounts, FLW-43@budget
+- Залежить від: FLW-10@accounts, FLW-17@main-flows, FLW-34@budget, FLW-38@budget, FLW-41@accounts, FLW-43@budget
 - Дизайн: S-121, S-125, S-129, S-132, S-134, S-163, S-170, S-171, S-174, S-197, S-198
 - Спільні правила: П-17, П-24, П-25, П-26, SCR-02
 - Сценарії: —

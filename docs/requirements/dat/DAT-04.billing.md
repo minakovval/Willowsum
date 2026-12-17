@@ -4,7 +4,7 @@
 **Реліз:** billing · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: DAT-04@import
+- Розширює: DAT-04@family
 - Залежить від: AST-01@family, AST-11@family, DOC-01@capital-4, FIN-01@billing, FIN-03@billing, FIN-05@billing, IMP-04@family, NOT-01@family, SUB-07@billing
 - Дизайн: S-162, S-166, S-175, S-176, S-177, S-179, S-163, S-164, S-165, S-167, S-168, S-169
 - Спільні правила: П-10, П-12, П-21, NFR-01

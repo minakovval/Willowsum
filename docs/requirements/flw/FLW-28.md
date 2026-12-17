@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише beta] Розширює: —
-- [лише beta] Залежить від: ACC-03@family, ACC-07@beta, ACC-08@family, DAT-04@import
+- [лише beta] Залежить від: ACC-03@family, ACC-07@beta, ACC-08@family, DAT-04@family
 - [mobile-apps] Розширює: FLW-28@beta
 - [mobile-apps] Залежить від: ACC-02@mobile-apps, ACC-03@mobile-apps, ACC-07@mobile-apps, ACC-08@mobile-apps, DAT-04@billing
 - Дизайн: S-008, S-032, S-200, S-201, S-210, S-211, S-212

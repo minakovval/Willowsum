@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-03@family, ACC-07@beta, ACC-08@family, DAT-04@import
+- Залежить від: ACC-03@family, ACC-07@beta, ACC-08@family, DAT-04@family
 - Дизайн: S-008, S-032, S-200, S-201, S-210, S-211, S-212
 - Спільні правила: П-8, П-10, SCR-02
 - Сценарії: UC-ACC-21, UC-ACC-35, UC-ACC-36, UC-ACC-37, UC-ACC-38, UC-ACC-39, UC-ACC-44, UC-ACC-45, UC-ACC-46, UC-DOC-15, UC-IMP-24, UC-LEG-05, UC-LEG-07, UC-UX-10

@@ -4,7 +4,7 @@
 **Реліз:** billing · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: FLW-10@import
+- Розширює: FLW-10@family
 - Залежить від: AST-01@family, AST-11@family, DAT-04@billing, FIN-01@billing, FIN-05@billing, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, SUB-07@billing, UX-09@billing
 - Дизайн: S-025, S-046, S-162, S-163, S-164, S-165, S-166, S-167, S-168, S-169
 - Спільні правила: П-10, П-12, П-21, NFR-12, SCR-02
