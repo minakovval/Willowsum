@@ -98,15 +98,17 @@ export function publicProblems(files) {
       const own = v.replace(/https:\/\/(?:github\.com\/minakovval\/Willowsum|minakovval\.github\.io\/Willowsum)\//gu, '');
       for (const [re, what] of FORBIDDEN) if (re.test(own)) out.push(`${path}: ${what}`);
     } else if (Array.isArray(v)) v.forEach((x, i) => text(x, `${path}[${i}]`));
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) text(x, `${path}.${k}`);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { text(k, `${path}[key]`); text(x, `${path}.${k}`); }
   };
+  // A block field is a primitive or a list of primitives: a nested object would carry keys outside PUBLIC_KEYS.
+  const flat = (b, path) => { for (const [k, x] of Object.entries(b ?? {})) for (const y of Array.isArray(x) ? x : [x]) if (y && typeof y === 'object') out.push(`${path}.${k}: nested object`); };
   for (const [name, f] of Object.entries(files)) {
     if (!(name in FILES)) { out.push(`${name}: not a public file`); continue; }
     if (!f || typeof f !== 'object') { out.push(`${name}: not an object`); continue; }
     keys(f, name === 'meta' ? PUBLIC_KEYS.meta : PUBLIC_KEYS.file, name);
     if (f.numbers) keys(f.numbers, PUBLIC_KEYS.numbers, `${name}.numbers`);
     (f.sources ?? []).forEach((s, i) => keys(s, PUBLIC_KEYS.source, `${name}.sources[${i}]`));
-    (name === 'meta' ? [] : f.blocks ?? []).forEach((b, i) => keys(b, PUBLIC_KEYS.block, `${name}.blocks[${i}]`));
+    (name === 'meta' ? [] : f.blocks ?? []).forEach((b, i) => { keys(b, PUBLIC_KEYS.block, `${name}.blocks[${i}]`); flat(b, `${name}.blocks[${i}]`); });
     text(f, name);
   }
   return out;
