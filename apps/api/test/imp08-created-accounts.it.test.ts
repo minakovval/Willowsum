@@ -890,3 +890,21 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): the gate of «Створи
     }
   });
 });
+
+describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {
+  it("IMP-05@main-flows AC4: a statement of the card ··5678 with «Створити рахунок» on the accounts step — «Перевірка» has no question about another's account, the batch is ready", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "kartka-5678.csv", bytes: SINGLE }], false);
+    const file = batch.fileIds[0]!;
+    const readiness = async () =>
+      (await call(space, "GET", `/v1/import/batches/${batch.batchId}/readiness`)).json() as {
+        ready: boolean;
+        refusals: { code: string }[];
+      };
+    // Before the choice the file has no account: that is the only question.
+    expect((await readiness()).refusals.map((r) => r.code)).toEqual(["confirm-account"]);
+    const res = await decide(space, batch.batchId, [create(file, "own", { name: "Картка ··5678" })]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await readiness()).toMatchObject({ ready: true, refusals: [] });
+  });
+});

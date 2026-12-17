@@ -706,3 +706,46 @@ describe("IMP-16@main-flows FR 1, FR 3: who may cancel, and twice", () => {
     expect((await accountRows(space.householdId))[0]).toMatchObject({ status: "active" });
   });
 });
+
+describe("BUD-21@main-flows AC3 (main-flows PR 2): the cancel leaves the rules taken from the history", () => {
+  it("BUD-21@main-flows AC3: 37 rules accepted from a history table — the cancel of the import removes its transactions and all 37 rules stay", async () => {
+    const space = await newSpace();
+    const batchId = await appliedBatch(space);
+    const { rows: seeded } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM categories.categories WHERE household_id = $1 AND name = 'Продукти'`,
+      [space.householdId],
+    );
+    expect(seeded).toHaveLength(1);
+    // As the acceptance of the history's rules writes them (origin «history»), not tied to any batch of statements.
+    await db.owner.query(
+      `INSERT INTO categorization.rules (household_id, id, position, conditions, category_id, condition_key, origin)
+       SELECT $1, gen_random_uuid(), n, '[]'::jsonb, $2, 'k' || n, 'history' FROM generate_series(1, 37) AS n`,
+      [space.householdId, seeded[0]!.id],
+    );
+    const rulesOf = async () =>
+      Number(
+        (
+          await db.owner.query<{ n: string }>(
+            `SELECT count(*) AS n FROM categorization.rules WHERE household_id = $1`,
+            [space.householdId],
+          )
+        ).rows[0]!.n,
+      );
+    const importedLive = async () =>
+      Number(
+        (
+          await db.owner.query<{ n: string }>(
+            `SELECT count(*) AS n FROM transactions.transactions
+              WHERE household_id = $1 AND import_batch_id = $2 AND NOT hidden AND status = 'posted'`,
+            [space.householdId, batchId],
+          )
+        ).rows[0]!.n,
+      );
+    expect(await importedLive()).toBe(2);
+    const res = await cancel(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts).toMatchObject({ rolledBack: 2 });
+    expect(await importedLive()).toBe(0);
+    expect(await rulesOf()).toBe(37);
+  });
+});
