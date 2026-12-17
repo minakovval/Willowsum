@@ -110,7 +110,7 @@ of them.
 
 ### 4.4. Code and board differ
 
-17. How the reviewer treats a difference between page and board is defined by [review-pr](../skills/review-pr/SKILL.md) §3
+17. How the reviewer treats a difference between page and board is defined by [review-pr checklist](../skills/review-pr/references/hard-rules-checklist.md)
     «UI screenshot»: a visible layout break blocks, any other difference is a non-blocking follow-up. Once S1 exists, it
     runs in CI on PRs that touch pages.
 18. A difference found later (by the owner or an audit) is a defect against the reference of §2 it breaks. If the owner

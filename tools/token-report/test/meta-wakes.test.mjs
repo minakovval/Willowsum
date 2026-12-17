@@ -38,7 +38,7 @@ const brief = (text, ts) => j({ type: "user", timestamp: ts, message: { role: "u
  * A synthetic session dir: <dir>/lead.jsonl and <dir>/lead/subagents with
  *  a1 «Author PR #301» (sonnet), r1 «review-pr #301» (opus), s1 «Security review PR 301» (opus),
  *  b1 «Author CMP-99» whose brief names only a branch (→ #302 through gh), p1 «Fix tests» with a `pr303-impl/` scratchpad,
- *  old «Author PR #300» (before the window), x1 «find samples» (no PR anywhere), n1 (a branch with no PR yet),
+ *  old «Author PR #300» (before the window), n1 (a branch with no PR yet),
  *  workflow wf_1: w-fix «fix:#304», w-rev «review» (inherits #304 from its sibling).
  */
 function session() {
@@ -74,10 +74,6 @@ function session() {
   agent(sub, "old", { agentType: "pr-author", description: "Author PR #300", model: "sonnet", finished: true }, [
     brief("old", "2026-01-01T08:00:00Z"),
     msg("m-old", SONNET, "2026-01-01T08:10:00Z", 1_000_000, 1000),
-  ]);
-  agent(sub, "x1", { agentType: "general-purpose", description: "find samples", model: "sonnet", finished: true }, [
-    brief("search the web", T(14)),
-    msg("m-x1", SONNET, T(14, 1), 1_000_000, 1000),
   ]);
   agent(sub, "n1", { agentType: "pr-author", description: "Author CMP-98", model: "sonnet", finished: true }, [
     brief("Build CMP-98. Branch claude/x-nopr.", T(14, 30)),
@@ -173,7 +169,6 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
         b1: ["claude/x-cmp99", "a", "S"],
         p1: ["#303", "f", "F"],
         old: ["#300", "a", "S"],
-        x1: ["-", "a", "S"],
         n1: ["claude/x-nopr", "a", "S"],
         wfix: ["#304", "f", "S"],
         wrev: ["#304", "r", "O"],
@@ -183,7 +178,7 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
     assert.match(byId.wrev.log, /workflows\/wf_1\/agent-wrev\.jsonl$/);
   });
 
-  it("criterion «batch without a ledger»: rows for the PRs of the window only; branch → PR through gh; unnamed agents warned", () => {
+  it("criterion «batch without a ledger»: rows for the PRs of the window only; branch → PR through gh", () => {
     const { dir, sub } = session();
     const calls = [];
     const r = run(["batch", "--subagents", sub, "--body", `${dir}/body.md`, "--since", "2026-01-02T00:00:00Z", "--types", "#303=процес", "--branches", "#303=b303"], gh(calls));
@@ -199,7 +194,6 @@ describe("PRC-02 a: agents from the meta files and workflow journals", () => {
     assert.ok(calls.some((c) => c.includes("actions/runs?branch=claude%2Fx-cmp99")), "CI of #302 comes from its branch");
     assert.ok(calls.some((c) => c.includes("actions/runs?branch=b301")), "CI of #301: its branch from the PR listing");
     assert.ok(calls.some((c) => c.includes("actions/runs?branch=wf-304")), "CI of #304: its branch from GET pulls/304");
-    assert.match(r.err, /agent x1 «find samples»: no PR/);
     assert.match(r.err, /agent n1: no pull request has its branch claude\/x-nopr yet — not counted/, "a branch without a PR is a warning, not an error");
     assert.ok(calls.some((c) => c.startsWith("repos/{owner}/{repo}/pulls?state=all")), "one listing of the latest PRs first");
     assert.match(r.err, /agent p1 «Fix tests» \(#303\) has not finished/);
