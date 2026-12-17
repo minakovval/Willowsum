@@ -433,6 +433,38 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(group(/Щоденне › Продукти/).textContent)).not.toMatch(/ 0 |₴/);
   });
 
+  it("BUD-21@main-flows FR 9, AC9: a rule «Мерчант — одне з 4: Сільпо, АТБ, …» shows 412 transactions and 187 720 ₴, and there is no warning above the rules", async () => {
+    const oneOf = { field: "merchant", operator: "oneOf", values: ["Сільпо", "АТБ", "Novus", "Варус"] };
+    const a = fake(
+      serve([
+        suggestion(1, {
+          conditions: [oneOf],
+          matched: 412,
+          agreeing: 412,
+          totals: [{ currency: "UAH", amount: "187720.00" }],
+        }),
+      ]),
+    );
+    open(a);
+    await ready();
+    const row = await findRow("одне з 4");
+    expect(plain(row.textContent)).toContain("Мерчант — одне з 4: Сільпо, АТБ, Novus…");
+    expect(plain(row.textContent)).toContain("412");
+    expect(plain(within(row).getByLabelText("Загальна сума").textContent)).toBe("187 720,00 ₴");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("BUD-21@main-flows FR 9, AC12: Uklon and Bolt of one category are one row «Мерчант — одне з 2: Uklon, Bolt» in their group", async () => {
+    const oneOf = { field: "merchant", operator: "oneOf", values: ["Uklon", "Bolt"] };
+    const a = fake(serve([suggestion(1, { conditions: [oneOf], matched: 11, agreeing: 11 })]));
+    open(a);
+    await ready();
+    await findRow("одне з 2");
+    const rows = within(group(/Щоденне › Продукти/)).getAllByRole("listitem");
+    expect(rows.filter((li) => li.classList.contains("sug-row"))).toHaveLength(1);
+    expect(plain(rowOf("одне з 2").textContent)).toContain("Мерчант — одне з 2: Uklon, Bolt");
+  });
+
   it("BUD-21@main-flows FR 8: the search finds a rule by a word of its conditions or by its category and says when nothing is found", async () => {
     const a = fake(
       serve([

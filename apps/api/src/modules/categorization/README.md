@@ -332,7 +332,6 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
 Питання про невпевнене правило під рядком «До розбору» (BUD-21@main-flows п. 13, п. 14; прапорці `transactions.review` і
 `categorization.rules`; читання — `household.data.read`, відповідь — `household.data.write`; учасник з областю — 404 на
 читанні, 403 на записі; нічого не зберігається, окремого лічильника немає):
-
 - `GET /v1/transaction-review/transactions/{transactionId}/rule-question` (`getTransactionReviewRuleQuestion`) → 200
   `{ transactionId, merchant, categoryId, agreeing, matched }` («в agreeing з matched») або 404, коли питання немає: транзакція
   не в черзі, не категоризована (переказ, розбита, злита), мерчант не «невпевнений» (рушій `deriveSuggestions` з порогом 40 %
@@ -350,10 +349,9 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
 «Запам'ятати» з «До розбору» (BUD-12@PoC п. 14, п. 6, AC8, AC12; прапорці `transactions.review` і `categorization.rules`,
 ключ функції `categorization.rules`; дозвіл `household.data.write` (читання запуску — `household.data.read`); учасник з
 областю — 404 на читанні, 403 на записі; ліміту плану немає):
-
 - `POST /v1/transaction-review/merchant-groups/{groupId}/remember` (`rememberTransactionReviewGroupRule`; `{ categoryId }`)
   → 201 `{ id, status, rule: { id, created, removed }, categoryId, confirmed, categorized, restored, notRestored, createdAt,
-undo: { available, until } }`. Група — за `ReviewGroupDirectory` модуля merchants (чужа чи злита — 404); категорія не
+  undo: { available, until } }`. Група — за `ReviewGroupDirectory` модуля merchants (чужа чи злита — 404); категорія не
   службова і з простору, інакше 400 `categoryId: not_found`. Усе в транзакції підтвердження `ReviewConfirmations.confirmGroup`
   модуля transactions (рядки черги заблоковано): правило «Мерчант дорівнює <назва>» → категорія (є таке саме ввімкнене без
   тегів — береться воно, `created: false`; ліміт `RULES_MAX` — 422 `LIMIT_REACHED`), категорія `rule` на рядках без ручної
@@ -364,9 +362,9 @@ undo: { available, until } }`. Група — за `ReviewGroupDirectory` мод
   (категорія — лише якщо її запис не змінено після запуску); решта — `notRestored`; правило видаляється, лише якщо його
   зробив цей запуск і ніхто не змінював (версія 1).
 - `GET /v1/transaction-review/rule-runs/{runId}` (`getTransactionReviewRuleRun`) → той самий запуск, `undo.available`.
-  Таблиці `review_rule_runs`, `review_rule_run_items` (`0013_review_rule_runs.sql`); аудит — сутність
-  `categorization.rule-run` (кількість, змінено, категорія, правило; один запис на запуск, ідентифікатори — в рядках запуску).
-  Порти: `createCategorizationServices({ reviewRule: { groups, confirmations } })` (`main.ts`).
+Таблиці `review_rule_runs`, `review_rule_run_items` (`0013_review_rule_runs.sql`); аудит — сутність
+`categorization.rule-run` (кількість, змінено, категорія, правило; один запис на запуск, ідентифікатори — в рядках запуску).
+Порти: `createCategorizationServices({ reviewRule: { groups, confirmations } })` (`main.ts`).
 
 `categoriesInUse(householdId, ids, ignoring?)` — `ignoring` (необов'язково): транзакції, що відкочуються (IMP-16@main-flows, G4), не рахуються як використання категорії.
 
@@ -412,11 +410,11 @@ transactions; повтор нічого не додає; запис аудиту
 | `jobs`, `outbox_events`                      | Черга модуля (ARC-04; `0002_queue.sql`, дослівно `queue-tables.sql`); подій модуль не публікує                                                                                                                                                                                                                                                                                                                                                       |
 | `carried_categories`                         | FIN-03 п. 11, крайній випадок 4: пара (банківська транзакція, злита в неї ручна) — чи злита зараз, версія рядка ручної останньої застосованої події, версія рядка категорії банківської після перенесення і її категорія до нього (категорія, джерело, правило), версія після зняття при «Роз'єднати»; лише ідентифікатори й версії (`0007_carried_categories.sql`)                                                                                  |
 | `rule_runs`, `rule_run_items`                | BUD-14 п. 7: запуск «Застосувати до N наявних…» (правило, автор, категорія й теги на початку, стан — один `running` / `undoing` на простір, кількість, час початку, кінця, відміни) і його записи по порядку (результат, категорія й теги до / після, версія після, результат «Відмінити») (`0004_rule_runs.sql`); `rules.tags`, `transaction_categories.tag_rule_id` — теги правила і правило, що задало теги                                       |
-| `review_rule_runs`, `review_rule_run_items`  | BUD-12 п. 14: запуск «Запам'ятати» з «До розбору» (мерчант, правило і чи його зробив запуск, категорія, стан `completed` / `undone`, кількість підтверджених, зі зміненою категорією, повернених, не повернених, автор і час) і його рядки (версія транзакції після підтвердження, категорія й джерело до, версія запису категорії після) (`0013_review_rule_runs.sql`)                                                                              |
+| `review_rule_runs`, `review_rule_run_items` | BUD-12 п. 14: запуск «Запам'ятати» з «До розбору» (мерчант, правило і чи його зробив запуск, категорія, стан `completed` / `undone`, кількість підтверджених, зі зміненою категорією, повернених, не повернених, автор і час) і його рядки (версія транзакції після підтвердження, категорія й джерело до, версія запису категорії після) (`0013_review_rule_runs.sql`) |
 | `history_derivations`, `history_suggestions` | BUD-21 c: виведення правил з партії файлу історії модуля import-sessions (за ідентифікатором; хто, стан — одне `running` на партію, N, «оброблено X» і коли воно змінилось — `progress_at`, п. 30, `0009_derivation_progress_at.sql` —, час) і його пропозиції по порядку (вид, умови, категорія, N, скільки збігаються, дата зміни звички, теги, номери рядків файлу — доказів і винятків; самих рядків тут немає) (`0005_history_derivations.sql`) |
 | `history_rejections`                         | BUD-21 e, п. 23: відхилені пропозиції простору — канонічний ключ умов і категорія, хто, коли; не залежать від файлу (`0006_history_acceptance.sql`); також `history_derivations.history_check` (п. 18), `rules.origin` (`history` — прийнята пропозиція), `rule_runs.derivation_id` і `rule_run_items.rule_id`, `category_id`, `tag_rule_id`, `tags` — запуск кількох правил прийняття                                                               |
-| `history_acceptances`                        | BUD-21@main-flows FR 11: прийняття «з історії» (правила, запуск) для відміни; міграція 0017                                                                                                                                                                                                                                                                                                                                                          |
-| `rule_merge_dismissals`, `rule_merges`       | BUD-14@main-flows п. 5, 6: закриті групи «Можна об'єднати» (ключ групи, правила, підпис) і знімки об'єднань для «Відмінити» (JSON: правила до, порядок до і після, версія і вміст залишеного, транзакції, яким змінено «за правилом №») (`0014_rule_merge.sql`)                                                                                                                                                                                      |
+| `history_acceptances`                        | BUD-21@main-flows FR 11: прийняття «з історії» (правила, запуск) для відміни; міграція 0017 |
+| `rule_merge_dismissals`, `rule_merges`       | BUD-14@main-flows п. 5, 6: закриті групи «Можна об'єднати» (ключ групи, правила, підпис) і знімки об'єднань для «Відмінити» (JSON: правила до, порядок до і після, версія і вміст залишеного, транзакції, яким змінено «за правилом №») (`0014_rule_merge.sql`) |
 | `rules`                                      | Правило категорії: позиція (пріоритет, 1…n без пропусків, унікальна — перевіряється при коміті), умови (JSON), «Лише для рахунків», категорія, «Увімкнено», канонічний ключ умов (п. 11), версія (`0003_rules.sql`); `transaction_categories.rule_id` — правило, що задало категорію                                                                                                                                                                 |
 
 Синтетичні дані: `synthetic.ts` (4 категорії транзакцій — серед них «Без категорії», 2 виконані задачі передачі й 1
@@ -428,23 +426,22 @@ transactions; повтор нічого не додає; запис аудиту
 правила, логіка яких не зміниться (рішення власника 2026-12-12): увімкнені, з тими самими умовами крім значень одного
 поля (`дорівнює` / `одне з`), категорією, тегами і «Лише для рахунків», а правило між ними з іншою категорією чи тегами не
 перетинається за значеннями. Об'єднане правило посідає місце найвищого.
-
-- `GET /v1/category-rules/merge-groups` (`listCategoryRuleMergeGroups`) → `count`, `items` (`id`, `kind`: `mergeable` /
-  `duplicate` / `conflict` — `x-extensible-enum`, `ruleIds`, `keepRuleId`, `resultConditions`, `categoryId`,
-  `transactionCount`), `truncated` (лічильник за вікном `scanMax`).
-- `POST …/merge-groups/dismiss` (`dismissCategoryRuleMergeGroup`) — «×»: група закрита, доки правила тими самими (підпис
-  умов, категорії, вмикання і тегів; зміна порядку підпис не міняє); `404`, якщо групи немає.
-- `POST …/merge` (`mergeCategoryRules`) — `{ ruleIds, keepRuleId? }` → `mergedCount`, `rule`, `mergeId`; `404` — немає
-  правила, `409 RULE_MERGE_CHANGED` — групу вже не пропонують, `400` — для конфлікту не вказано `keepRuleId`. Транзакції
-  видалених правил «за правилом №» переносяться на залишене (категорія не змінюється).
-- `POST …/merges/{mergeId}/undo` (`undoCategoryRuleMerge`) — «Відмінити»: повертає правила з тим самим порядком, «Увімкнено»,
-  «Лише для рахунків», і «за правилом №» тим транзакціям, яких перепризначено (до 5 000 на об'єднання); `409`, якщо змінено
-  залишене правило або порядок правил між об'єднаними (інші правила простору не заважають; зберігається 20 останніх на простір).
-- Правила нової транзакції (задача `transactions.created`) читаються через `rulesForNew`: перелік, завантажений раніше,
-  використовується, доки відбиток усіх правил простору той самий (#1619) — «одне з» згортається один раз на правило.
-- `POST …/merge-offer` (`offerCategoryRuleMerge`, п. 3) — умови нового правила → `{ offer }`: пропозиція «Додати до правила»
-  лише коли правила різняться значенням одного поля; однакові умови — лишається попередження про дубль.
-- `POST …/{ruleId}/add-values` (`addValuesToCategoryRule`) — додає значення до існуючого правила.
+  - `GET /v1/category-rules/merge-groups` (`listCategoryRuleMergeGroups`) → `count`, `items` (`id`, `kind`: `mergeable` /
+    `duplicate` / `conflict` — `x-extensible-enum`, `ruleIds`, `keepRuleId`, `resultConditions`, `categoryId`,
+    `transactionCount`), `truncated` (лічильник за вікном `scanMax`).
+  - `POST …/merge-groups/dismiss` (`dismissCategoryRuleMergeGroup`) — «×»: група закрита, доки правила тими самими (підпис
+    умов, категорії, вмикання і тегів; зміна порядку підпис не міняє); `404`, якщо групи немає.
+  - `POST …/merge` (`mergeCategoryRules`) — `{ ruleIds, keepRuleId? }` → `mergedCount`, `rule`, `mergeId`; `404` — немає
+    правила, `409 RULE_MERGE_CHANGED` — групу вже не пропонують, `400` — для конфлікту не вказано `keepRuleId`. Транзакції
+    видалених правил «за правилом №» переносяться на залишене (категорія не змінюється).
+  - `POST …/merges/{mergeId}/undo` (`undoCategoryRuleMerge`) — «Відмінити»: повертає правила з тим самим порядком, «Увімкнено»,
+    «Лише для рахунків», і «за правилом №» тим транзакціям, яких перепризначено (до 5 000 на об'єднання); `409`, якщо змінено
+    залишене правило або порядок правил між об'єднаними (інші правила простору не заважають; зберігається 20 останніх на простір).
+  - Правила нової транзакції (задача `transactions.created`) читаються через `rulesForNew`: перелік, завантажений раніше,
+    використовується, доки відбиток усіх правил простору той самий (#1619) — «одне з» згортається один раз на правило.
+  - `POST …/merge-offer` (`offerCategoryRuleMerge`, п. 3) — умови нового правила → `{ offer }`: пропозиція «Додати до правила»
+    лише коли правила різняться значенням одного поля; однакові умови — лишається попередження про дубль.
+  - `POST …/{ruleId}/add-values` (`addValuesToCategoryRule`) — додає значення до існуючого правила.
 
 Запуск «Застосувати до N наявних…» (BUD-14 b2, `application/runs.ts`): запуск і його записи по порядку та задача першої
 частини — одна транзакція модуля під блокуванням правил; кожна частина (100 записів) — транзакція модуля з рядком запуску

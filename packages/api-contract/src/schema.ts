@@ -13508,13 +13508,19 @@ export interface operations {
                             categoryDeleted: boolean;
                             /** Format: uuid */
                             categoryId: string;
-                            conditions: ({
+                            conditions: (({
                                 /** @constant */
                                 field: "merchant";
                                 /** @constant */
                                 operator: "equals";
                                 value: string;
                             } | {
+                                /** @constant */
+                                field: "merchant";
+                                /** @constant */
+                                operator: "oneOf";
+                                values: string[];
+                            }) | {
                                 /** @constant */
                                 field: "description";
                                 /** @constant */

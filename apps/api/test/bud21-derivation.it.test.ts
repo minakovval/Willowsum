@@ -479,24 +479,30 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
       );
     const { confirm } = await confirmed(space, Buffer.from(out.join("\r\n") + "\r\n", "utf8"));
     const { suggestions } = await derivation(space, confirm.derivation.id);
-    const merchantsOf = suggestions.flatMap((s) =>
-      s.conditions.flatMap((c) => (c.field === "merchant" ? [String(c.value)] : [])),
+    const merchantsOf: string[] = suggestions.flatMap((s) =>
+      s.conditions.flatMap((c) =>
+        c.field === "merchant" ? ((c as { values?: string[] }).values ?? [String(c.value)]) : [],
+      ),
     );
 
-    // Each of the 12 names of «Деталі» is a merchant of its own rows (3 or 4 each, one category).
-    for (const shop of shops) {
-      const name = normalizeDescription(shop)!.name;
+    // Each of the 12 names of «Деталі» is a merchant of its own rows (3 or 4 each); the merchants of one category are
+    // one rule «одне з N» (BUD-21@main-flows FR 9): 8 of «Продукти», 2 of «Здоров'я», 2 of «Кав'ярні».
+    for (const category of ["Продукти", "Здоров'я", "Кав'ярні"]) {
+      const inCategory = shops.filter((shop) => categoryOf(shop) === category);
+      const names = inCategory.map((shop) => normalizeDescription(shop)!.name);
       const one = suggestions.find(
         (s) =>
           s.conditions.length === 1 &&
           s.conditions[0]!.field === "merchant" &&
-          s.conditions[0]!.value === name,
+          s.conditions[0]!.operator === "oneOf" &&
+          names.every((name) => (s.conditions[0] as unknown as { values: string[] }).values.includes(name)),
       );
-      expect(one, shop).toMatchObject({
+      expect(one, category).toMatchObject({
         kind: "confident",
-        matched: shops.indexOf(shop) < 4 ? 4 : 3,
-        categoryId: await categoryNamed(space.householdId, categoryOf(shop)),
+        matched: inCategory.reduce((n, shop) => n + (shops.indexOf(shop) < 4 ? 4 : 3), 0),
+        categoryId: await categoryNamed(space.householdId, category),
       });
+      expect((one!.conditions[0] as unknown as { values: string[] }).values).toHaveLength(names.length);
     }
     // The 6 rows with a bank reference: «ACME ENERGY» (no «D», no number).
     const acme = normalizeDescription("ACME ENERGY")!.name;

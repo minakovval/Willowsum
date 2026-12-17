@@ -479,8 +479,9 @@ beforeEach(() => {
 function fortyAndSix(): Line[] {
   const words = merchantWords(46);
   const lines: Line[] = [];
-  for (const w of [...words.slice(0, 39), "SILPO"])
-    lines.push(...times(3, { description: w, category: "Продукти" }));
+  // One category per merchant: merchants of one category are one rule «одне з N» (BUD-21@main-flows FR 9).
+  for (const [i, w] of [...words.slice(0, 39), "SILPO"].entries())
+    lines.push(...times(3, { description: w, category: i < 39 ? `Група ${i + 1}` : "Продукти" }));
   for (const w of words.slice(40, 46))
     lines.push(
       { description: w, category: "Дім" },
@@ -757,7 +758,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       space,
       history([
         ...times(15, { description: "SILPO", category: "Продукти" }),
-        ...times(40, { description: "ATB", category: "Продукти" }),
+        ...times(40, { description: "ATB", category: "Ринок" }),
         ...times(15, { description: "AMAZON", category: "Дім" }),
       ]),
     );
@@ -778,6 +779,37 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       "silpo",
     ]);
     expect(rules.map((r) => r.position)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("BUD-21@main-flows FR 9, AC12: two merchants of one category are one suggestion «Мерчант — одне з 2»; accepting it creates one rule «одне з» that sets the category for either merchant", async () => {
+    const space = await newSpace();
+    const { derivationId } = await confirmed(
+      space,
+      history([
+        ...times(6, { description: "UKLON", category: "Пальне" }),
+        ...times(5, { description: "BOLT", category: "Пальне" }),
+      ]),
+    );
+    const got = await derivation(space, derivationId);
+    expect(got.suggestions).toHaveLength(1);
+    const [one] = got.suggestions;
+    expect(one).toMatchObject({ kind: "confident", matched: 11, conditions: [{ operator: "oneOf" }] });
+    expect((one!.conditions[0] as unknown as { values: string[] }).values).toHaveLength(2);
+    const res = await accept(space, derivationId, { suggestions: [{ ordinal: one!.ordinal }] });
+    expect(res.statusCode, res.body).toBe(201);
+    const rules = await listRules(space);
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatchObject({
+      origin: "history",
+      conditions: [{ field: "merchant", operator: "oneOf" }],
+    });
+    const account = await createAccount(space);
+    const taxi = await categoryNamed(space.householdId, "Пальне");
+    for (const merchant of ["UKLON", "BOLT"]) {
+      const id = await add(space, account, merchant);
+      await runWorker(space.householdId);
+      expect(await categoryOf(space, id), merchant).toMatchObject({ categoryId: taxi, source: "rule" });
+    }
   });
 
   it("BUD-21@PoC FR 20: a suggestion with two conditions stands above those with one; the pencil's change is written as changed", async () => {
@@ -885,7 +917,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       space,
       history([
         ...times(5, { description: "SILPO", category: "Продукти" }),
-        ...times(5, { description: "ATB", category: "Продукти" }),
+        ...times(5, { description: "ATB", category: "Ринок" }),
       ]),
     );
     const list = async () => (await call(space, "GET", "/v1/category-rule-derivations")).json();

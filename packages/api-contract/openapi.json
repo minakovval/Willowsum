@@ -26967,26 +26967,55 @@
                             "items": {
                               "oneOf": [
                                 {
-                                  "type": "object",
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "const": "merchant"
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "equals"
+                                        },
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
                                     },
-                                    "operator": {
-                                      "type": "string",
-                                      "const": "equals"
-                                    },
-                                    "value": {
-                                      "type": "string"
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "oneOf"
+                                        },
+                                        "values": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "values"
+                                      ],
+                                      "additionalProperties": false
                                     }
-                                  },
-                                  "required": [
-                                    "field",
-                                    "operator",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
                                   "type": "object",
