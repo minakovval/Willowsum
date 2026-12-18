@@ -103,6 +103,11 @@ export interface ParseJob {
   readonly batchId: string;
   readonly batchFileId: string;
   readonly parseId: string;
+  /**
+   * IMP-08 FR 4: the file's first parse, with no answer to the category question yet — a bank statement with a column of
+   * categories is then read by its default («категорії банку»). Absent on every later parse: the stored choice stands.
+   */
+  readonly initial?: boolean | undefined;
 }
 
 export interface ParseTx {
@@ -198,7 +203,13 @@ export async function requestParse(
   });
   if ((await tx.parsesInLastHour()) + accepted.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
   const at = deps.now();
-  const before = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p.asStatement ?? false]));
+  const stored = await tx.parses(batchId);
+  const before = new Map(stored.map((p) => [p.batchFileId, p.asStatement ?? false]));
+  // IMP-08 FR 4: a file never parsed yet — no parse, or one that failed or is still pending with the default not taken —
+  // has no answer to keep, so its next parse takes the default.
+  const unread = new Set(
+    stored.filter((p) => p.state !== "parsed" && p.asStatement !== true).map((p) => p.batchFileId),
+  );
   await tx.dropReview(batchId);
   for (const f of accepted) {
     const r = chosen.get(f.id);
@@ -221,7 +232,12 @@ export async function requestParse(
       asStatement: r?.asStatement ?? before.get(f.id) ?? false,
     };
     await tx.upsertParse(parse);
-    await tx.enqueueParse({ batchId, batchFileId: f.id, parseId: parse.parseId });
+    await tx.enqueueParse({
+      batchId,
+      batchFileId: f.id,
+      parseId: parse.parseId,
+      ...(r?.asStatement === undefined && (!before.has(f.id) || unread.has(f.id)) ? { initial: true } : {}),
+    });
   }
   const processing = await tx.updateBatch(batchId, move(batch.state, "processing"), at);
   const h = await handOff(tx, deps, {
@@ -438,8 +454,9 @@ export async function runParse(
   const chosen = parse.accountId ? await ports.account(householdId, parse.accountId) : null;
   const institutions = ports.institutions?.() ?? [];
   const legacy = (await ports.legacyCurrencies?.(householdId)) ?? false;
+  let asStatement = parse.asStatement ?? false;
   const statementFor = (account: ParseAccount | null): StatementOptions =>
-    statementOptionsFor(deps, ports, account, parse.asStatement ?? false, legacy);
+    statementOptionsFor(deps, ports, account, asStatement, legacy);
   let account = chosen;
   let accountId = chosen ? parse.accountId : null;
   let read: Read;
@@ -462,6 +479,12 @@ export async function runParse(
           read = await readFile(ports, householdId, parse, bytes, statementFor(found), accountId);
         } else match = { kind: "none" };
       }
+    }
+    // IMP-08 FR 4: before the person answers, the choice is the default and the parse uses it — a bank statement with a
+    // column of categories is read as a statement (the bank's categories); the answer, once given, is stored and wins.
+    if (job.initial === true && !asStatement && read.parsed.checks.card?.categoryQuestion === true) {
+      asStatement = true;
+      read = await readFile(ports, householdId, parse, bytes, statementFor(account), accountId);
     }
   } catch (error) {
     if (error instanceof ParseRefused) return refuse(error.code);
@@ -499,6 +522,7 @@ export async function runParse(
     fileFormat: keptSignature(read.signature),
     correctsBatchId: corrects?.id ?? null,
     accountId,
+    asStatement,
     state: "parsed",
     rowsSealed,
     rowCount: parsed.events.events.length,
