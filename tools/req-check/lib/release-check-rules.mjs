@@ -14,6 +14,8 @@ export const UNIT_STEMS = [
   'користувач', 'транзакц', 'рахунк', 'категор', 'підкатегор', 'мітк', 'тег', 'бюджет', 'простор', 'пристр', 'сесі', 'токен', 'ряд', 'клітин', 'карт', 'блок', 'кадр',
 ];
 const unitRe = new RegExp(`^\\s?(?:(?:${UNITS.map((u) => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])|(?:${UNIT_STEMS.join('|')})[\\p{L}]*)`, 'iu');
+/** A ratio after the number («4,5 : 1», «3:1»): the number has its unit. */
+const RATIO_RE = /^\s?:\s?\d/u;
 /** Words that make a number a bound; «до N» and «більше N» without ≤, < and a unit are blocked. */
 const BOUND_WORDS = ['понад', 'більше', 'менше', 'до'];
 const NUM = '\\d+(?:[.,]\\d+)?(?:\\s?[–-]\\s?\\d+(?:[.,]\\d+)?)?';
@@ -24,7 +26,8 @@ export function numbersWithoutUnit(text) {
   const out = [];
   for (const m of text.matchAll(boundRe)) {
     const rest = text.slice(m.index + m[0].length);
-    if (/^-[\p{L}]/u.test(rest) || unitRe.test(rest)) continue;
+    // «5-го» is an ordinal; «4,5 : 1» is a ratio (contrast), its unit is «: N».
+    if (/^-[\p{L}]/u.test(rest) || RATIO_RE.test(rest) || unitRe.test(rest)) continue;
     out.push(m[0]);
   }
   return out;
@@ -32,6 +35,7 @@ export function numbersWithoutUnit(text) {
 
 const EVAL_WORDS = ['коректно', 'правильно', 'зрозуміло', 'належним чином'].map((w) => ({ w, re: wordRe(w) }));
 const THEN_RE = /(?<![\p{L}\p{N}])Then(?![\p{L}\p{N}])/u;
+const NOT_APPLICABLE_RE = /^не стосується\s*(?:[—–:-]\s*)?\.?$/iu;
 const RIGHTS_RE = /^(?:\[[^\]]*\]\s*)?\*\*Права доступу\.?\*\*\.?\s*(.*)$/u;
 const NEXT_HEADING_RE = /^(?:\[[^\]]*\]\s*)?\*\*[^*]+\*\*\s*$|^#{1,6}\s/u;
 
@@ -86,7 +90,7 @@ export function releaseRuleErrors({ views, sources = new Map() }) {
     const rights = rightsText(lines);
     const file = srcPath ?? v.rel;
     if (rights === null || rights === '') out.push({ file, line: 1, criterion: 13, message: 'немає «Права доступу»' });
-    else if (/^не стосується\.?$/iu.test(rights)) out.push({ file, line: 1, criterion: 13, message: '«не стосується» без причини' });
+    else if (NOT_APPLICABLE_RE.test(rights)) out.push({ file, line: 1, criterion: 13, message: '«не стосується» без причини' });
   }
   return out;
 }

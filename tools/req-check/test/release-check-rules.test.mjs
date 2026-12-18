@@ -93,3 +93,37 @@ test('ПРЛ-12 AC2: no section is «критерій 13: немає «Прав�
   assert.match(one({ rights: '**Права доступу.** не стосується' }).text, /без причини/);
   assert.equal(rightsText(['текст']), null);
 });
+test('ПРЛ-10: a contrast ratio «4,5 : 1» has its unit; «до 5 систем» and a bound inside a word are checked by whole words', () => {
+  assert.deepEqual(numbersWithoutUnit('контраст не менше 4,5 : 1, рамки — не менше 3:1'), []);
+  assert.deepEqual(numbersWithoutUnit('понад 3 рамки, контраст 4:1'), ['понад 3']);
+  assert.deepEqual(numbersWithoutUnit('до 5 систем'), ['до 5']);
+  assert.deepEqual(numbersWithoutUnit('кредо 5, понад 2 роки'), []);
+});
+
+test('ПРЛ-10: the error points to the source line, not the view line', () => {
+  const src = ['# BUD-01 · Назва', '', '## Джерело зрізів', '', '**Критерії приймання**', '#. [poc] **Given** триває понад 3 **When** b **Then** c. (FR 1)', ''].join('\n');
+  const r = run({ 'docs/requirements/bud/BUD-01.md': src, 'docs/requirements/bud/BUD-01.poc.md': view('BUD-01', 'poc', { ac: '**Given** триває понад 3 **When** b **Then** c.' }) }, 'poc');
+  assert.equal(r.code, 1);
+  assert.match(r.text, /^docs\/requirements\/bud\/BUD-01\.md:6 критерій 6: число без одиниці: «понад 3»$/m);
+});
+
+test('ПРЛ-11: an AC over two lines is read from Then on, across the line break; FR and EC are not checked', () => {
+  const multi = (ac) => run({ 'docs/requirements/bud/BUD-01.x.md': view('BUD-01', 'x', { ac }).replace(' (FR 1)\n', '\n   (FR 1)\n') });
+  const after = multi('**Given** a **When** b **Then** запис\n   показано коректно.');
+  assert.equal(after.code, 1, after.text);
+  assert.match(after.text, /критерій 9: «коректно» в Then/);
+  assert.equal(multi('**Given** a\n   **When** все коректно **Then** c.').code, 0);
+  assert.equal(one({ ec: '**Given** x **When** y **Then** показано коректно.' }).code, 0);
+});
+
+test('ПРЛ-12: components and design-system files in cmp/ and ds/ need the section; a bold mention inside a line is not the section', () => {
+  for (const dir of ['cmp', 'ds']) {
+    const id = dir === 'cmp' ? 'CMP-22' : 'DS-24';
+    const r = run({ [`docs/requirements/${dir}/${id}.x.md`]: view(id, 'x', { rights: null }) });
+    assert.equal(r.code, 1, dir);
+    assert.match(r.text, new RegExp(`${id}\\.md:1 критерій 13: немає «Права доступу»`));
+  }
+  assert.equal(one({ rights: null, fr: 'Система зберігає запис; **Права доступу** задає BUD-02.' }).code, 1);
+  assert.equal(one({ rights: '**Права доступу.** Бачить Owner; для Viewer не стосується' }).code, 0);
+  for (const bad of ['не стосується —', 'Не стосується:', 'не стосується – .']) assert.match(one({ rights: `**Права доступу.** ${bad}` }).text, /без причини/, bad);
+});
