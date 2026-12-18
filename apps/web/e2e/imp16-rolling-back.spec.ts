@@ -73,6 +73,6 @@ test("IMP-16@poc FR 3, IMP-04@poc FR 8: a batch still rolling back shows «Па�
   });
   pending = 0;
   await note.getByRole("button", { name: "Оновити" }).click();
-  await expect(page.getByRole("heading", { name: "Партію відкочено" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Імпорт скасовано" })).toBeVisible();
   await expect(note.getByRole("button", { name: "Оновити" })).toHaveCount(0);
 });

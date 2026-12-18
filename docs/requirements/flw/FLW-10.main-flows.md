@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-12, П-24, NFR-12, SCR-02
 - Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - Модуль: import-sessions, file-parsers, import-recipes, transactions
-- Перевіряється: `apps/api/test/imp14-error-file.it.test.ts`, `apps/web/e2e/acc-main-flows-01-new-user-table.spec.ts`
+- Перевіряється: `apps/api/test/imp14-error-file.it.test.ts`, `apps/web/e2e/acc-main-flows-01-new-user-table.spec.ts`, `apps/web/src/importHistory/mf11-history.test.tsx`
 
 **Мета.** Як Owner, я хочу перенести транзакції з банківських виписок і таблиць CSV чи Excel за один сеанс і без ризику зіпсувати облік, щоб не вводити їх вручну.
 

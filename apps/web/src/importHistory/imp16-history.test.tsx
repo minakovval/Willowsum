@@ -30,6 +30,9 @@ const record = (
   appliedAt: new Date(Date.now() - 2 * DAY).toISOString(),
   author: "you",
   counts: { import: 80, failed: 0 },
+  createdAccounts: [],
+  createdCategories: [],
+  transactions: 80,
   files: [
     {
       fileId,
@@ -45,11 +48,25 @@ const record = (
   ...over,
 });
 
+const SIDE = {
+  accounts: { keep: [], remove: [] },
+  categories: { keep: [], remove: [] },
+  groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
+};
 const rollbackCounts = (over: Record<string, number> = {}): Reply => ({
   status: 200,
   body: {
     batch: { id: BATCH },
-    rollback: { transactions: 78, changed: 2, transfers: 0, skippedLater: 0, ...over },
+    rollback: {
+      transactions: 78,
+      changed: 2,
+      transfers: 0,
+      skippedLater: 0,
+      pairs: 0,
+      removal: { keepChanged: SIDE, all: SIDE },
+      ...over,
+    },
   },
 });
 
@@ -80,10 +97,10 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
   it("IMP-16@poc FR 1: an applied batch inside the 7 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
     renderAt(AT, api([record(BATCH, FILE, "mono.csv")]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
-    expect(within(table).queryByRole("button", { name: /^Відкотити/ })).toBeNull();
+    expect(within(table).queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
     const detail = await expand();
-    expect(within(detail).getByRole("button", { name: /^Відкотити партію від / })).toBeTruthy();
-    expect(within(detail).getByText(/^Відкотити можна до /)).toBeTruthy();
+    expect(within(detail).getByRole("button", { name: /^Скасувати імпорт/ })).toBeTruthy();
+    expect(within(detail).getByText(/^Імпорт можна скасувати до /)).toBeTruthy();
   });
 
   it("IMP-16@poc AC4: a batch applied 8 days ago has no «Відкотити» action; nor has a rolled-back one", async () => {
@@ -102,8 +119,8 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     await screen.findByRole("table", { name: "Історія імпорту" });
     for (const toggle of screen.getAllByRole("button", { name: /^Подробиці партії від / }))
       fireEvent.click(toggle);
-    expect(screen.queryByRole("button", { name: /^Відкотити/ })).toBeNull();
-    expect(screen.getAllByText("Відкочено").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
+    expect(screen.getAllByText("Імпорт скасовано").length).toBeGreaterThan(0);
   });
 
   it("IMP-16@poc FR 4, AC2: the dialog shows the counts, the box «Залишити змінені вручну» is on, and the confirmation sends keep-changed; the row becomes «Відкочено» without the action", async () => {
@@ -118,18 +135,18 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     });
     renderAt(AT, client);
     const detail = await expand();
-    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Скасувати імпорт/ }));
     const dialog = await screen.findByRole("dialog");
     const box = within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }) as HTMLInputElement;
     expect(box.checked).toBe(true);
-    expect(await within(dialog).findByText(/78/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    expect((await within(dialog).findAllByText(/78/)).length).toBeGreaterThan(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await waitFor(() => expect(posts(calls, "/rollback")).toHaveLength(1));
     expect(posts(calls, "/rollback")[0]!.body).toEqual({ mode: "keep-changed" });
-    expect((await screen.findByText("Партію відкочено.")).getAttribute("role")).toBe("status");
+    expect((await screen.findByText("Імпорт скасовано.")).getAttribute("role")).toBe("status");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Відкотити партію від / })).toBeNull();
-    expect(screen.getAllByText("Відкочено").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
+    expect(screen.getAllByText("Імпорт скасовано").length).toBeGreaterThan(0);
   });
 
   it("IMP-16@poc FR 4: with the box off the confirmation sends mode all", async () => {
@@ -144,11 +161,11 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     });
     renderAt(AT, client);
     const detail = await expand();
-    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Скасувати імпорт/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
-    await within(dialog).findByText(/80/);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    await within(dialog).findAllByText(/80/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await waitFor(() => expect(posts(calls, "/rollback")).toHaveLength(1));
     expect(posts(calls, "/rollback")[0]!.body).toEqual({ mode: "all" });
   });
@@ -161,17 +178,17 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     });
     renderAt(AT, client);
     const detail = await expand();
-    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Скасувати імпорт/ }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Рахуємо, скільки транзакцій буде відкочено…")).toBeTruthy();
-    const confirm = within(dialog).getByRole("button", { name: "Відкотити" });
+    const confirm = within(dialog).getByRole("button", { name: "Скасувати імпорт" });
     expect(confirm.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(confirm);
     expect(posts(calls, "/rollback")).toHaveLength(0);
     release(rollbackCounts());
-    await within(dialog).findByText(/78/);
+    await within(dialog).findAllByText(/78/);
     expect(
-      within(dialog).getByRole("button", { name: "Відкотити" }).getAttribute("aria-disabled"),
+      within(dialog).getByRole("button", { name: "Скасувати імпорт" }).getAttribute("aria-disabled"),
     ).toBeNull();
   });
 
@@ -183,17 +200,17 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     });
     renderAt(AT, client);
     const detail = await expand();
-    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Скасувати імпорт/ }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/78/);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    await within(dialog).findAllByText(/78/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     const busy = await within(dialog).findByRole("button", { name: "Відкочуємо…" });
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(dialog.getAttribute("aria-busy")).toBe("true");
     expect(posts(calls, "/rollback")).toHaveLength(1);
     // Nothing closes it while the request runs, and a second press sends nothing.
     fireEvent.keyDown(dialog, { key: "Escape" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Закрити" }));
     fireEvent.click(busy);
     expect(screen.getByRole("dialog")).toBe(dialog);
@@ -203,10 +220,10 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     expect(within(dialog).getByText(/Код: /)).toBeTruthy();
     expect(dialog.getAttribute("aria-busy")).toBeNull();
     // The batch is still on the list and can be rolled back again; Escape works again.
-    expect(within(dialog).getByRole("button", { name: "Відкотити" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(within(detail).getByRole("button", { name: /^Відкотити партію від / })).toBeTruthy();
+    expect(within(detail).getByRole("button", { name: /^Скасувати імпорт/ })).toBeTruthy();
   });
 
   it("IMP-16@poc FR 1: a rollback refused because the time has passed (IMPORT_ROLLBACK_EXPIRED) says so in the dialog and the batch stays in the history as it was", async () => {
@@ -215,14 +232,14 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     });
     renderAt(AT, client);
     const detail = await expand();
-    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Скасувати імпорт/ }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/78/);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    await within(dialog).findAllByText(/78/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     expect(await within(dialog).findByText(/Помилка\. Строк відкату минув\./)).toBeTruthy();
     expect(posts(calls, "/rollback")).toHaveLength(1);
-    expect(screen.queryByText("Партію відкочено.")).toBeNull();
-    expect(screen.queryByText("Відкочено")).toBeNull();
+    expect(screen.queryByText("Імпорт скасовано.")).toBeNull();
+    expect(screen.queryByText("Імпорт скасовано")).toBeNull();
   });
 
   it("IMP-16@poc FR 1: a rollback refused because the batch changed (BATCH_STATE_CONFLICT) asks to refresh the page and does not mark the batch rolled back", async () => {
@@ -231,27 +248,27 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     });
     renderAt(AT, client);
     const detail = await expand();
-    fireEvent.click(within(detail).getByRole("button", { name: /^Відкотити партію від / }));
+    fireEvent.click(within(detail).getByRole("button", { name: /^Скасувати імпорт/ }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByText(/78/);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    await within(dialog).findAllByText(/78/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     expect(
       await within(dialog).findByText(/Помилка\. Стан партії змінився: оновіть сторінку\./),
     ).toBeTruthy();
     expect(posts(calls, "/rollback")).toHaveLength(1);
-    expect(screen.queryByText("Партію відкочено.")).toBeNull();
-    expect(screen.queryByText("Відкочено")).toBeNull();
+    expect(screen.queryByText("Імпорт скасовано.")).toBeNull();
+    expect(screen.queryByText("Імпорт скасовано")).toBeNull();
   });
 
   it("IMP-16@poc FR 1: «Скасувати» and Escape close the dialog without sending a rollback, and focus returns to «Відкотити» of the row", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")]);
     renderAt(AT, client);
     const detail = await expand();
-    const opener = within(detail).getByRole("button", { name: /^Відкотити партію від / });
+    const opener = within(detail).getByRole("button", { name: /^Скасувати імпорт/ });
     opener.focus();
     fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts(calls, "/rollback")).toHaveLength(0);
     await waitFor(() => expect(document.activeElement).toBe(opener));
@@ -272,7 +289,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
       ]).client,
     );
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
-    expect(within(within(table).getAllByRole("row")[1]!).getAllByText("Відкочено").length).toBe(1);
+    expect(within(within(table).getAllByRole("row")[1]!).getAllByText("Імпорт скасовано").length).toBe(1);
     expect(within(table).getByText("back.csv")).toBeTruthy();
   });
 });
@@ -341,7 +358,7 @@ describe("IMP-14@poc FR 3 — the error file from the history", () => {
     );
     const detail = await expand(/^Details of the batch from /);
     expect(within(detail).getByText(/a negative amount starts with an apostrophe/)).toBeTruthy();
-    expect(within(detail).getByRole("button", { name: /^Roll back the batch from / })).toBeTruthy();
+    expect(within(detail).getByRole("button", { name: /^Cancel import/ })).toBeTruthy();
     fireEvent.click(within(detail).getByRole("button", { name: "Error file mono.csv" }));
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     expect(String(opened.mock.calls[0]![0])).toMatch(/\?locale=en$/);
