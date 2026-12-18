@@ -7,6 +7,8 @@ export const STR = {
   missing: 'Дані рівня недоступні.',
   partial: (have, of) => `є для ${have} із ${of}`,
   stale: (id, age) => `джерело «${id}» старіше за поріг (${age === null ? 'час невідомий' : `${age} хв`})`,
+  noData: 'немає даних',
+  prs: (list) => `PR ${list.map((n) => `#${n}`).join(', ')}`,
   notUpdated: (at) => `дані не оновлено з ${at ?? 'невідомо коли'}`,
   updated: (at) => `оновлено ${at}`,
   periods: { day: 'День', week: 'Тиждень' },
@@ -72,7 +74,10 @@ export function viewModel(level, file, meta, now) {
   }
   if (!file || !Array.isArray(file.blocks)) return { state: 'missing', rows: [], banners, updated: null };
   const rows = file.blocks.map((b) => ({ title: String(b.title ?? b.id ?? ''), value: b.value ?? null, unit: b.unit ?? '',
-    mark: b.of > 0 ? STR.partial(b.have ?? 0, b.of) : null, partial: b.of > 0 && (b.have ?? 0) < b.of }));
+    mark: b.of > 0 ? STR.partial(b.have ?? 0, b.of) : null, partial: b.of > 0 && (b.have ?? 0) < b.of,
+    // D4: a missing fact reads «немає даних», never 0 or a dash; details are plain lines under the row.
+    noData: b.value === null || b.value === undefined,
+    details: [b.state, b.spread, ...(Array.isArray(b.parts) ? b.parts : []), Array.isArray(b.prs) && b.prs.length ? STR.prs(b.prs) : null].filter((x) => typeof x === 'string' && x) }));
   const state = !rows.length && !file.resources ? 'empty' : rows.some((r) => r.partial) ? 'partial' : 'ok';
   return { state, rows, banners, updated: shortAt(file.builtAt) };
 }

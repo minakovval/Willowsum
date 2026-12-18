@@ -63,9 +63,10 @@ function draw() {
     }
     for (const r of v.rows) {
       const row = el('div', 'row');
-      row.append(el('span', '', r.title), el('span', '', `${r.value ?? '—'} ${r.unit}`.trim()));
+      row.append(el('span', '', r.title), el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
       box.append(row);
       if (r.mark) box.append(el('p', 'mark', r.mark));
+      for (const d of r.details) box.append(el('p', 'mark', d));
     }
     if (v.updated) box.append(el('p', 'updated', STR.updated(v.updated)));
   }

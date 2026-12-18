@@ -71,7 +71,7 @@ test('PRC-02: progress dashboard workflow (#621): the job token reaches only the
 test('PRC-02 (owner, 2026-12-04): in `build` the read-only job token reaches only the token-report dashboard step, by env', () => {
   const build = code(job(read(), 'build'));
   const steps = build.split(/\n(?= {6}- )/);
-  const withToken = steps.filter((s) => /token/i.test(s.replace(/name: [^\n]*/, '').replace(/node tools\/token-report\//g, '')));
+  const withToken = steps.filter((s) => /token/i.test(s.replace(/name: [^\n]*/, '').replace(/node tools\/token-report\//g, '').replace(/docs\/metrics\/(token-report|github-facts)\.jsonl/g, '')));
   assert.equal(withToken.length, 1, withToken.join('\n---\n'));
   const step = withToken[0];
   assert.match(step, /env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {10}GH_REPO: \$\{\{ github\.repository \}\}\n {8}run: \|/);
@@ -96,7 +96,9 @@ test('PRC-02 (owner, 2026-11-28): `build` reads the published gh-pages only as d
   // D1 of the dev dashboard: the level files read the published gh-pages directory as JSON data, without a token and without an agent.
   const lv = build.split('\n').filter((l) => /levels\.mjs/.test(l));
   assert.equal(lv.length, 1);
-  assert.match(lv[0], /^ {8}run: node tools\/progress-dashboard\/levels\.mjs --state "\$RUNNER_TEMP\/site\/state\.json" --prev-dir published --out-dir "\$RUNNER_TEMP\/site"$/);
+  assert.match(lv[0], /^ {8}run: node tools\/progress-dashboard\/levels\.mjs --state "\$RUNNER_TEMP\/site\/state\.json" --prev-dir published --out-dir "\$RUNNER_TEMP\/site" \\$/);
+  // D4 (Д-21…Д-25): the journal and the A6 facts are files of the checkout, passed as paths; no token reaches this step.
+  assert.match(build, /\n {10}--journal docs\/metrics\/token-report\.jsonl --facts docs\/metrics\/github-facts\.jsonl\n/);
 });
 
 test('PRC-02: progress dashboard workflow (#1284 security review N1): the token is read-only in `build`, write only for contents in `publish`, none at the top', () => {
