@@ -105,4 +105,12 @@ describe("АН-5: запуск прив'язаний до PR і ролі", () =>
     const r2 = batch(fix.dir, fix.sub, ["--branches", "#301=b301"]);
     assert.match(r2.out.split("\n").find((l) => l.startsWith("| #301")), /^\| #301 \| код \| 2 \|/);
   });
+
+  it("criterion «syncs і dur з прапорців batch потрапляють у журнал»: --syncs і --dur дають поля запису PR", () => {
+    const { dir, sub } = session([["a1", "Author", "Роль: автор\nPR: #301"]]);
+    const r = batch(dir, sub, ["--branches", "#301=b301", "--syncs", "#301=2", "--dur", "#301=340", "--jsonl", `${dir}/j.jsonl`]);
+    assert.equal(r.code, 0, r.err);
+    const rec = JSON.parse(`${r.out}\n${fs.existsSync(`${dir}/j.jsonl`) ? fs.readFileSync(`${dir}/j.jsonl`, "utf8") : ""}`.split("\n").find((l) => l.startsWith("{") && l.includes('"pr"')));
+    assert.deepEqual([rec.syncs, rec.dur], [2, 340]);
+  });
 });
