@@ -4,6 +4,7 @@
 // Pure functions; README.md, «JSONL-записи (схема 2)». Zero dependencies, Node 22.
 import { readSp, spOfLines } from "../pr-rules/lib/sp-line.mjs";
 import { readWorkKind as readWorkKindLine, WORK_KINDS as LINE_KINDS } from "../pr-rules/lib/work-kind.mjs";
+import { columnOf, directionNames, sessionDirectionNames } from "../pr-rules/lib/directions.mjs";
 import { findMentions } from "../req-check/lib/coverage.mjs";
 
 export const RECORD_SCHEMA = 2;
@@ -13,14 +14,14 @@ export const WORK_KINDS = LINE_KINDS;
 export const REQUIREMENTS_CATEGORY = "Вимоги";
 export const OWNER_CATEGORIES = [REQUIREMENTS_CATEGORY, ...LINE_KINDS];
 /**
- * Categories of a step (owner, 2026-12-11, docs/decisions/log/2026-12-11-session-step-split.md): what a session's cost
- * is split into. «Вимоги» is the one above; the rest are the names of the lead's own words (`steps.mjs`).
+ * A `split` key is a direction of the directory (`docs/process/directions.json`, АН-1), the work-axis key «Дефекти» (`steps.mjs`),
+ * a key of an old record (before 2026-12-17: the four step categories «Розробка», «Процеси», «Ведучий» and the old owner categories).
  */
-export const STEP_CATEGORIES = ["Розробка", "Дефекти", REQUIREMENTS_CATEGORY, "Процеси", "Ведучий"];
-/** A `split` key is a step category or an old owner category. */
-export const SPLIT_KEYS = [...new Set([...STEP_CATEGORIES, ...OWNER_CATEGORIES])];
-/** Dashboard column (`work`, `overhead`, `scope`, `requirements`) of every split key. */
-export const SPLIT_COLUMN = Object.freeze({ Розробка: "work", Дефекти: "work", Вимоги: "requirements", Процеси: "overhead", Ведучий: "overhead", робота: "work", дефект: "work", накладні: "overhead", "зміна обсягу": "scope" });
+const OLD_COLUMN = { Розробка: "work", Дефекти: "work", Вимоги: "requirements", Процеси: "overhead", Ведучий: "overhead", робота: "work", дефект: "work", накладні: "overhead", "зміна обсягу": "scope" };
+export const SPLIT_KEYS = [...new Set([...Object.keys(OLD_COLUMN), ...directionNames(), ...sessionDirectionNames()])];
+/** Dashboard column (`work`, `overhead`, `scope`, `requirements`) of every split key: a direction's by its group (АН-1; Q-090). */
+const COLUMN_OF = { dev: "work", req: "requirements", proc: "overhead", lead: "overhead" };
+export const SPLIT_COLUMN = Object.freeze({ ...OLD_COLUMN, ...Object.fromEntries([...directionNames(), ...sessionDirectionNames()].map((n) => [n, COLUMN_OF[columnOf(n)]])) });
 
 /** A split as stored: known keys, positive whole percents adding up to 100 (the journal is public: nothing else gets in). */
 export const validSplit = (s) => Boolean(s) && typeof s === "object" && !Array.isArray(s) && Object.keys(s).length > 0 && Object.entries(s).every(([k, v]) => Object.hasOwn(SPLIT_COLUMN, k) && Number.isInteger(v) && v > 0) && Object.values(s).reduce((a, b) => a + b, 0) === 100;

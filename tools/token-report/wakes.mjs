@@ -3,6 +3,7 @@
 // proposal 17 on 2026-12-03). A turn starts when the lead, idle (its last model call made no tool call), gets a new
 // non-tool-result message; messages queued before its first model call belong to the same turn, the first one is
 // its cause. Pure functions; the transcript is the lead's own JSONL.
+import { linesOf } from "./lib.mjs";
 import { prInLabel } from "./meta.mjs";
 import { percents } from "./steps.mjs";
 
@@ -91,7 +92,7 @@ export function leadTurns(text, { since, until, agentPr, all = false } = {}) {
   const turns = [];
   let idle = true;
   let cur;
-  for (const line of text.split("\n")) {
+  for (const line of linesOf(text)) {
     if (!line.trim()) continue;
     let rec;
     try {

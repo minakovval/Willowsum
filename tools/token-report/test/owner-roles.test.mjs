@@ -44,8 +44,8 @@ const total = (r) => r.tokens.reduce((a, t) => a + t.output, 0);
 describe("owner session: subagent cost in the per-step split (a)", () => {
   it("the subagent's cost goes to the step that started it, with that step's category", () => {
     const [r] = records(session());
-    // A 1000 → Вимоги; B 1000 + its subagent 2000 → Розробка: 25 / 75 (without the link the subagent would take the nearest step's kinds)
-    assert.deepEqual(r.split, { Розробка: 75, Вимоги: 25 });
+    // A 1000 → Вимоги; B 1000 + its subagent 2000 → «Інтерфейс (екрани продукту)»: 25 / 75 (without the link the subagent would take the nearest step's kinds)
+    assert.deepEqual(r.split, { "Інтерфейс (екрани продукту)": 75, "Вимоги (лише коли більше нічого немає)": 25 });
   });
 
   it("a subagent started from another subagent counts for the step of the session that started the first one", () => {
@@ -54,7 +54,7 @@ describe("owner session: subagent cost in the per-step split (a)", () => {
     fs.writeFileSync(f, [step("s1", `${DAY}T10:10:00Z`, [agentCall("tu2", "inner")], 1000, true), result("tu2", "ag2")].join("\n"));
     fs.writeFileSync(path.join(dir, S1, "subagents", "agent-ag2.jsonl"), `${step("s2", `${DAY}T10:20:00Z`, [], 1000, true)}\n`);
     const [r] = records(dir);
-    assert.deepEqual(r.split, { Розробка: 75, Вимоги: 25 });
+    assert.deepEqual(r.split, { "Інтерфейс (екрани продукту)": 75, "Вимоги (лише коли більше нічого немає)": 25 });
     assert.equal(total(r), 3000 + 1000);
   });
 
@@ -68,7 +68,7 @@ describe("owner session: subagent cost in the per-step split (a)", () => {
 
   it("a result without the agent id still links the agent by its description", () => {
     const [r] = records(session({ link: false }));
-    assert.deepEqual(r.split, { Розробка: 75, Вимоги: 25 });
+    assert.deepEqual(r.split, { "Інтерфейс (екрани продукту)": 75, "Вимоги (лише коли більше нічого немає)": 25 });
   });
 });
 
@@ -176,7 +176,7 @@ describe("retro: roles and the PR link of existing owner records", () => {
     assert.equal(eff.usd, old.usd);
     assert.deepEqual(eff.tokens.map((x) => x.role).sort(), ["O", "r"]);
     assert.deepEqual(eff.prs, [1509]);
-    assert.deepEqual(eff.split, { Розробка: 75, Вимоги: 25 });
+    assert.deepEqual(eff.split, { "Інтерфейс (екрани продукту)": 75, "Вимоги (лише коли більше нічого немає)": 25 });
     const again = run(["retro", "--projects", t.root, "--jsonl", t.j]);
     assert.equal(lines(t.j).length, 2);
     assert.match(again.err, /nothing to append/);
