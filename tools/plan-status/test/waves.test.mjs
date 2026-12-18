@@ -99,6 +99,17 @@ test('rowStatus: a plan row marked done whose PR left main is shown as partial, 
   assert.equal(rowStatus({ prs: [1, 2], done: true }, [], M(1), 'злито (#1, #2)'), 'частково: злито #1');
 });
 
+test('rowStatus: a hand cell «зроблено: злито #…» (or «PR #…») with no «лишилось» tail stays closed', () => {
+  assert.equal(rowStatus(undefined, [], M(1, 2), 'зроблено: злито #1, #2'), 'злито (#1, #2)');
+  assert.equal(rowStatus(undefined, [], M(1860), 'PR #1860'), 'злито (#1860)');
+  assert.equal(rowStatus(undefined, [{ pr: 3, closes: true }], M(1, 2, 3), 'зроблено: злито #1, #2'), 'злито (#1, #2, #3)');
+});
+test('rowStatus: a done hand cell becomes partial only for a new part that is not the last, or a tail, or a PR off main', () => {
+  assert.equal(rowStatus(undefined, [{ pr: 3, closes: false }], M(1, 3), 'зроблено: злито #1'), 'частково: злито #1, #3');
+  assert.equal(rowStatus(undefined, [], M(1), 'зроблено: злито #1; лишилось #9'), 'частково: злито #1; лишилось #9');
+  assert.equal(rowStatus(undefined, [], M(1), 'зроблено: злито #1, #2'), 'частково: злито #1');
+});
+
 // ---- the plan text ----
 const PLAN = `# wave
 | # | PR | Що | Статус | Клас |

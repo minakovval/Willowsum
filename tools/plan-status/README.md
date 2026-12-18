@@ -39,7 +39,8 @@ turns it on:
   waves 1–7, `poc-wave-N.md` and release cards are not managed here (their tables: the blocks above).
 - A row with merge history shows `злито (#a, #b)` when a PR closes it (no «частина», or the last part), else
   `частково: злито #a, #b; лишилось …`; the hand tail «лишилось …» stays, minus the PRs of it that have merged; when all of
-  them are on main the row closes. A row with no merge history keeps its hand wording («не почато»). `waves` in
+  them are on main the row closes. A hand cell that says it is done («зроблено: злито #…», «PR #…») with no «лишилось» tail stays closed as
+  `злито (#…)` while its PRs are on main; only a new PR line «(частина k з n)» with k < n, or a tail, makes it «частково». A row with no merge history keeps its hand wording («не почато»). `waves` in
   `docs/plans/status-sources.json` is the one-off list of PRs merged before the line was required (wave 8 as of #1816).
 - `--write --prs-file …` rewrites the cells; without `--write` every divergence is a `::warning` and the exit stays 0:
   a cell marked «злито»/«частково» with no merged PR, a PR on main that names a row whose status does not list it, a

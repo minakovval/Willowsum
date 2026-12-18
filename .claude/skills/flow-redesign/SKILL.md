@@ -5,13 +5,11 @@ description: Analyse one Willowsum user flow end to end and redesign it with the
 
 # Redesign a flow
 
-**Створено:** 2026-12-11
+**Створено:** 2026-12-11 · **Оновлено:** 2026-12-18
 
-Built from the first-import redesign session of 2026-12-11 (canvas «Willowsum · Перший імпорт: ідеальний флоу», PR
-#1480; what worked and what did not: [retro](../../../docs/design/flow-redesign-retro-2026-12-11.md)). The skill adds no
-process of its own: it runs inside [canvas process](../../references/canvas-process.md),
+The skill runs inside [canvas process](../../references/canvas-process.md),
 [design before code](../../references/design-before-code.md) and the UI texts rules of
-[ARTIFACTS.md](../../../docs/design/ARTIFACTS.md). Where they say more or say otherwise, they win.
+[ARTIFACTS.md](../../../docs/design/ARTIFACTS.md); where they say more or otherwise, they win.
 
 Input: a flow named by the owner (e.g. «перший імпорт», «додати рахунок», «розбір транзакцій»). Output:
 
@@ -21,12 +19,10 @@ Input: a flow named by the owner (e.g. «перший імпорт», «дода
   the decision-log files;
 - a hand-over to the lead: release planning (`plan-release`) and the requirement batch (`change-requirement`).
 
-This skill never edits `docs/requirements/` and never writes code. It never sets a board to «Затверджено» (that needs
-the rules in the requirements, canvas process rule 9). The design session proposes; the owner decides; the lead plans
-and assigns.
+This skill never edits `docs/requirements/`, never writes code and never sets a board to «Затверджено» (canvas
+process rule 9). The design session proposes; the owner decides; the lead plans and assigns.
 
-**IDs used in this skill** (so they do not clash with the П-rules of `00-general.md` or a batch's board numbers):
-scenarios `С1`, `С2`…; problems `ПР-С1-1` (per scenario) and `ПР-0-1` (shared); principles `ПП-1`…; hypotheses `Г-1`…;
+**IDs used in this skill**: scenarios `С1`, `С2`…; problems `ПР-С1-1` (per scenario) and `ПР-0-1` (shared); principles `ПП-1`…; hypotheses `Г-1`…;
 questions to the owner `ПВ-1`…; variants of one board `А`, `Б`, `В`.
 
 ## 0. Frame the work (before anything is drawn)
@@ -35,15 +31,14 @@ Ask the owner, in one message, with a recommendation for each (question format: 
 
 1. **Scenarios.** Two or three concrete situations, «С1. Користувач має… і хоче…». The flow is judged against them.
 2. **Target release.** Which release the new flow goes into (current, a later one, a new micro-release). It decides what
-   may change: a built and tested slice changes only if the owner says so. In the first-import session this came last
-   and reopened several questions.
+   may change: a built and tested slice changes only if the owner says so.
 3. **Bounds.** What may change (screens, components, behaviour, data model) and what is out (mobile widths, dark theme,
    roles). A scenario left out is written down as «поза межами» with the owner's decision, not silently dropped.
 4. **Where to draw.** By canvas process rule 8 the boards go on the page «Пропозиції» of the main canvas, as one batch
-   with its number in the board titles. A separate canvas only if the owner asks for one (the first-import session used
-   one); then record that as an owner decision.
-5. **Success measures.** How we will know the flow is better: e.g. time to the first useful screen, share of decisions
-   the system makes, share of finished drafts. They go into the design note and later into the flow requirement.
+   with its number in the board titles. A separate canvas only if the owner asks for one; then record that as an
+   owner decision.
+5. **Success measures.** How we will know the flow is better (e.g. time to the first useful screen). They go into the
+   design note and later into the flow requirement.
 6. **Real data.** Agents never read real bank files (AGENTS «Privacy»). If a hypothesis depends on the shape of real
    files, list which anonymized samples the owner would have to prepare; until then the hypothesis stays «не перевірено».
 
@@ -75,8 +70,7 @@ sentence each that a screen can be tested against), the flow as a table «Кро
 Give three reviewers (Agent tool, at least two different models) the scenarios, the problems, the flow table and the
 hypotheses — not your conclusions or preferences. Ask each for a verdict per hypothesis (підтверджено / частково /
 хибна) with the reason, for scenarios the flow misses, and for steps that contradict a principle. Write the verdicts
-into the design note, change the flow (version 2), list what stays open. In the first-import session two of seven
-hypotheses turned out wrong before anything was drawn.
+into the design note, change the flow (version 2), list what stays open.
 
 ## 4. Prototype on the canvas
 
@@ -126,8 +120,7 @@ card is archived like a board, deleted only on the owner's word.
 
 Every question carries, in this order: **where to see it** (board), **what the requirement says now** (ID, item, short
 quote), **what the canvas does**, **options** (а, б, в) with what each costs, and **your recommendation with the
-reason**. Number them (`ПВ-1`…) so answers can be short («1. б, 2. згоден»). A bare question costs a second round: in
-the first-import session the owner asked for more context every time it was missing. Do not ask about a requirement
+reason**. Number them (`ПВ-1`…) so answers can be short («1. б, 2. згоден»). Do not ask about a requirement
 change that only follows from a board the owner has already chosen (canvas process rule 12б); list it in the draft.
 
 ## 8. Requirements draft and impact
@@ -149,7 +142,7 @@ When the boards and rule cards are decided, write `design/canvas-proposals/<batc
 
 1. **The PR**, one, docs-only, draft:
    - title `<ID>: …` — the flow requirement (FLW-n); if there is none or several, the requirement the flow changes most;
-   - body per `.github/pull_request_template.md`, «Вид роботи: накладні», the SP line (owner decision 2026-12-11), «Owner decision» filled per
+   - body per `.github/pull_request_template.md`, «Вид роботи: накладні», the SP line, «Owner decision» filled per
      [merge rules](../../references/merge-rules.md) when the PR carries decision-log files;
    - files: `design/canvas-proposals/<batch>/` (snapshot of the live canvas, taken with `list_files` + `read_file` as
      ARTIFACTS.md «Як оновити знімок» says; README with the board list; `requirements-draft.md`),
