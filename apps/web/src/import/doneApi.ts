@@ -1,6 +1,7 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { Json } from "./api.ts";
+import { errorFilesOf } from "./useErrorFiles.ts";
 
 /**
  * IMP-08@main-flows FR 14 (G17): what the step «Готово» reads beyond the result — the accounts and categories this
@@ -27,6 +28,17 @@ export const loadCreatedCategories = (
 /** The pairs stored as doubtful by this batch's apply (IMP-04@main-flows AC12): the proposals of the batch with a `reason`. */
 export const loadBatchProposals = (api: ApiClient, batchId: string): Promise<Outcome<DoubtfulProposals>> =>
   outcome(api.GET("/v1/duplicate-proposals", { params: { query: { batchId } } }));
+
+/**
+ * IMP-14@main-flows AC1: the rows of this batch that are in the error files — `errorRows` of its files in the record of
+ * `GET /v1/import/history`, found the same way as the buttons «Завантажити файл помилок» of this step (`errorFilesOf`:
+ * up to three pages). `null`: the record is not found, so the count is not known.
+ */
+export async function loadErrorRows(api: ApiClient, batchId: string): Promise<number | null> {
+  const files = await errorFilesOf(api, batchId);
+  if (files.some((f) => f.rows === null)) return null;
+  return files.reduce((n, f) => n + (f.rows ?? 0), 0);
+}
 
 export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operations["listAccounts"]>>> =>
   outcome(api.GET("/v1/accounts", { params: { query: { limit: 100 } } }));

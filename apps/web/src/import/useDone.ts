@@ -4,6 +4,7 @@ import {
   loadBatchProposals,
   loadCreatedAccounts,
   loadCreatedCategories,
+  loadErrorRows,
   loadHistoryPending,
   loadSpaceAccounts,
   type CreatedAccounts,
@@ -23,6 +24,8 @@ export interface DoneData {
   readonly followUp: FollowUp;
   /** BUD-21@main-flows FR 8: rules from the import's history left to accept; `null` — the import has none, `undefined` — unread. */
   readonly historyPending: number | null | undefined;
+  /** IMP-14@main-flows AC1: rows of the batch in the error files; `null` — not found in the history, `undefined` — unread. */
+  readonly errorRows: number | null | undefined;
 }
 
 export interface DoneState {
@@ -34,7 +37,7 @@ export interface DoneState {
   readonly reload: () => void;
 }
 
-const ZERO: ItemCounts = { history: 0, pairs: 0, doubtful: 0, balances: 0, uncategorized: 0 };
+const ZERO: ItemCounts = { history: 0, pairs: 0, doubtful: 0, errors: 0, balances: 0, uncategorized: 0 };
 
 export function countsOf(data: DoneData): ItemCounts {
   const pairs = pairFigures(data.followUp, data.proposals);
@@ -42,6 +45,7 @@ export function countsOf(data: DoneData): ItemCounts {
     history: data.historyPending ?? 0,
     pairs: pairs.toConfirm,
     doubtful: pairs.doubtful,
+    errors: data.errorRows ?? 0,
     // The API has no «no opening balance» flag (the balance includes the imported rows): 0 until it exists, FR 14.
     balances: 0,
     uncategorized: data.followUp.uncategorized,
@@ -65,7 +69,7 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
     if (!followUp) return;
     const mine = ++latest.current;
     void (async () => {
-      const [r, a, c, p, s, h] = await Promise.all([
+      const [r, a, c, p, s, h, e] = await Promise.all([
         // The result is read again too: «Пари» and «Без категорії» change on other pages (round 0 has it from the step).
         round === 0 ? Promise.resolve(null) : loadResult(api, batchId).catch(() => null),
         loadCreatedAccounts(api, batchId).catch(() => null),
@@ -73,6 +77,7 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
         loadBatchProposals(api, batchId).catch(() => null),
         loadSpaceAccounts(api).catch(() => null),
         loadHistoryPending(api, batchId).catch(() => undefined),
+        loadErrorRows(api, batchId).catch(() => undefined),
       ]);
       if (mine !== latest.current) return;
       const made =
@@ -85,6 +90,7 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
         proposals: p?.ok ? p.data : null,
         followUp: (r?.ok ? r.data.followUp : null) ?? followUp,
         historyPending: h,
+        errorRows: e,
       };
       const counts = countsOf(next);
       setSeen((old) => {
