@@ -67,13 +67,17 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
     },
     async manualAmong(householdId, ids) {
       if (ids.length === 0) return [];
-      const { rows } = await q.query<{ transaction_id: string; category_id: string }>(
-        `SELECT transaction_id, category_id FROM transaction_categories
+      const { rows } = await q.query<{ transaction_id: string; category_id: string; updated_at: Date }>(
+        `SELECT transaction_id, category_id, updated_at FROM transaction_categories
           WHERE household_id = $1 AND transaction_id = ANY($2::uuid[]) AND source IN ('manual', 'file') AND category_id IS NOT NULL
           ORDER BY updated_at DESC, transaction_id`,
         [householdId, ids],
       );
-      return rows.map((r) => ({ transactionId: r.transaction_id, categoryId: r.category_id }));
+      return rows.map((r) => ({
+        transactionId: r.transaction_id,
+        categoryId: r.category_id,
+        setAt: r.updated_at.getTime(),
+      }));
     },
     async withCategories(householdId, categoryIds) {
       if (categoryIds.length === 0) return new Map();
@@ -204,6 +208,26 @@ export async function transactionsWithCategories(
       WHERE household_id = $1 AND category_id IS NOT NULL AND category_id = ANY($2::uuid[])
       LIMIT $3::int`,
     [householdId, categoryIds, limit],
+  );
+  return rows.map((r) => r.transaction_id);
+}
+
+/**
+ * BUD-14@main-flows AC 12: one page of the space's transactions whose category is «з файлу» (the table import's own
+ * category), in id order after `after` — on the primary key. A row stays when its transaction is rolled back with its
+ * batch, so the caller checks the transactions exist (application `hasFileCategories`).
+ */
+export async function fileCategoryPage(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  after: string | null,
+  limit: number,
+): Promise<string[]> {
+  const { rows } = await q.query<{ transaction_id: string }>(
+    `SELECT transaction_id FROM transaction_categories
+      WHERE household_id = $1 AND source = 'file' AND ($2::uuid IS NULL OR transaction_id > $2::uuid)
+      ORDER BY transaction_id LIMIT $3`,
+    [householdId, after, limit],
   );
   return rows.map((r) => r.transaction_id);
 }

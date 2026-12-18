@@ -32,6 +32,8 @@ import {
   type Filter,
 } from "./categoriesModel.ts";
 import { useCategoriesStep, type Choice, type Section } from "./useCategoriesStep.ts";
+import { armApply } from "./applyIntent.ts";
+import { useReviewQuiet } from "./useStepOutcomes.ts";
 import { neighbour, stepHref, stepperState, stepRow, useWizardRow, type WizardStep } from "./useStepRow.ts";
 import "./import.css";
 
@@ -160,6 +162,7 @@ function NewCategory({
 export function CategoriesStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
   const step = useCategoriesStep(batchId);
+  const quiet = useReviewQuiet(batchId);
   const { view } = step;
   const [filter, setFilter] = useState<Filter>("all");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -426,8 +429,14 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
           disabled: allNone || step.busy,
         }}
         primary={{
-          label: t("import.footer.nextTo", { step: nextLabel }),
-          onClick: go,
+          // IMP-08@main-flows AC 6: «Перевірка» has no questions — this is the last step before «Готово», and its button is «Застосувати».
+          label: quiet ? t("importReview.apply") : t("import.footer.nextTo", { step: nextLabel }),
+          onClick: quiet
+            ? () => {
+                armApply(batchId);
+                window.location.assign(stepHref(batchId, "result"));
+              }
+            : go,
           disabled: problems > 0 || step.busy,
           reason: t("importCat.next.fix"),
         }}

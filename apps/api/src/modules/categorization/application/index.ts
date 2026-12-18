@@ -8,6 +8,7 @@ export {
   categoriesInUse,
   categoryOf,
   countWithCategory,
+  hasFileCategories,
   checkChange,
   setCategory,
   writeCategory,
