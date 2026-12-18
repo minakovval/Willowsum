@@ -4548,7 +4548,7 @@ export const en: Messages = {
   "importDone.item.balances.action": "Set balance",
   "importDone.item.errors": "Rows not imported · {count}",
   "importDone.item.errors.short": "Rows not imported",
-  "importDone.item.errors.action": "Error file",
+  "importDone.item.errors.action": "Download",
   "importDone.errorRows.one": "{count} row",
   "importDone.errorRows.few": "{count} rows",
   "importDone.errorRows.many": "{count} rows",

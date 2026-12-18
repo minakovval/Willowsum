@@ -1,6 +1,7 @@
 import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, type Outcome } from "../auth/api.ts";
 import type { Json } from "./api.ts";
+import { errorFilesOf } from "./useErrorFiles.ts";
 
 /**
  * IMP-08@main-flows FR 14 (G17): what the step «Готово» reads beyond the result — the accounts and categories this
@@ -30,13 +31,13 @@ export const loadBatchProposals = (api: ApiClient, batchId: string): Promise<Out
 
 /**
  * IMP-14@main-flows AC1: the rows of this batch that are in the error files — `errorRows` of its files in the record of
- * `GET /v1/import/history` (the newest page; a batch of «Готово» was applied just now). `null`: the record is not there.
+ * `GET /v1/import/history`, found the same way as the buttons «Завантажити файл помилок» of this step (`errorFilesOf`:
+ * up to three pages). `null`: the record is not found, so the count is not known.
  */
 export async function loadErrorRows(api: ApiClient, batchId: string): Promise<number | null> {
-  const o = await outcome(api.GET("/v1/import/history", { params: { query: { limit: 20 } } }));
-  if (!o.ok) throw new Error("history unreadable");
-  const own = o.data.items.find((r) => r.batch.id === batchId);
-  return own ? own.files.reduce((n, f) => n + f.errorRows, 0) : null;
+  const files = await errorFilesOf(api, batchId);
+  if (files.some((f) => f.rows === null)) return null;
+  return files.reduce((n, f) => n + (f.rows ?? 0), 0);
 }
 
 export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operations["listAccounts"]>>> =>

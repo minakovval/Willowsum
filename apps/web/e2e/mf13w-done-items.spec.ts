@@ -98,7 +98,18 @@ test("main-flows PR 13w: «Готово» lists «Рядки, які не імп
               engineVersion: "2",
               profileSetVersion: "7",
               reconciliation: "agrees",
-              errorRows: 12,
+              errorRows: 5,
+            },
+            {
+              fileId: "b4000000-0000-4000-8000-0000000000f2",
+              fileName:
+                "vypysky_z_rakhunku_kredytnoi_kartky_za_chotyry_roky_z_pomylkamy_formatu_dat_ostatochna_versiia.csv",
+              accountId: null,
+              recipe: null,
+              engineVersion: "2",
+              profileSetVersion: "7",
+              reconciliation: "agrees",
+              errorRows: 7,
             },
           ],
         },
@@ -121,6 +132,7 @@ test("main-flows PR 13w: «Готово» lists «Рядки, які не імп
   const list = page.getByRole("region", { name: /^Лишилось вирішити/ });
   await expect(list).toContainText("Рядки, які не імпортовано · 12");
   await expect(list).toContainText("Без категорії: 164");
+  await expect(page.getByRole("button", { name: /^Далі:/ })).toHaveText("Далі: без категорії · 164");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBe(0);

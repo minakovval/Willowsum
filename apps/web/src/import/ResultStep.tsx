@@ -7,10 +7,10 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
-import { DoneSummary, ITEM_TITLE_KEY, nextPath } from "./DoneSummary.tsx";
+import { DoneSummary, downloadErrors, ITEM_TITLE_KEY, nextPath } from "./DoneSummary.tsx";
 import { ITEM_ORDER } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
-import { useErrorFiles } from "./useErrorFiles.ts";
+import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
@@ -296,6 +296,7 @@ function Done({
   const tiles = tilesOf(result.result.counts);
   const files = plural(t, locale, "importResult.files", batch.files.accepted, num(batch.files.accepted));
   const done = useDone(batchId, gone ? null : followUp);
+  const errorFiles = useErrorFiles(batchId, locale, !gone);
   const left = ITEM_ORDER.filter((id) => done.counts[id] > 0);
   // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address.
   const finished =
@@ -333,7 +334,7 @@ function Done({
         <RolledBackNote rolledBack={shown} pending={pending} onRefresh={onRefresh} />
       ) : (
         <>
-          <DoneSummary result={result} done={done} />
+          <DoneSummary result={result} done={done} errorFiles={errorFiles} />
           <ul className="imp-result-tiles imp-done-extra" aria-label={t("importResult.counts.label")}>
             {(
               [
@@ -350,7 +351,7 @@ function Done({
             ))}
           </ul>
 
-          <ErrorFiles batchId={batchId} />
+          <ErrorFiles errors={errorFiles} />
 
           {followUp?.pairingFailed ? <PairingFailed pairing={pairing} /> : null}
 
@@ -406,7 +407,11 @@ function Done({
               count: num(done.counts[left[0]]),
             })}
             variant="primary"
-            onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, batchId)))}
+            onClick={() =>
+              left[0] === "errors"
+                ? downloadErrors(errorFiles)
+                : window.location.assign(hrefFor(nextPath(left[0]!, batchId)))
+            }
           />
         ) : null}
       </footer>
@@ -418,9 +423,8 @@ function Done({
  * FLW-10@PoC AC2, IMP-14@PoC FR 3: after «Застосувати» the result offers «Завантажити файл помилок» for each file with
  * error rows (the board S-174: «Завантажити файл помилок»; several files — one button each, named by its file).
  */
-function ErrorFiles({ batchId }: { batchId: string }) {
+function ErrorFiles({ errors }: { errors: ErrorFilesState }) {
   const { t, locale } = useI18n();
-  const errors = useErrorFiles(batchId, locale, true);
   if (errors.files.length === 0) return null;
   const many = errors.files.length > 1;
   return (

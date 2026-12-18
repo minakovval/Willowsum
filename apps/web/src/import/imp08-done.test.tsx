@@ -769,13 +769,18 @@ const HISTORY = (errorRows: number[]) => ({
 });
 
 describe("IMP-14@main-flows AC1 — «Рядки, які не імпортовано» in «Лишилось вирішити»", () => {
-  it("IMP-14@main-flows AC1: 12 rows without an amount give the item «Рядки, які не імпортовано · 12» that leads to the error file of the import history", async () => {
-    const { client } = api(
+  it("IMP-14@main-flows AC1: 12 rows without an amount give the item «Рядки, які не імпортовано · 12» whose «Завантажити» opens the error file", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const { client, calls } = api(
       {
         "GET /v1/import/history": () => HISTORY([12]),
         "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+        [`POST /v1/import/batches/${BATCH}/files/00000000-0000-4000-8000-0000000000f0/errors/link`]: () => ({
+          status: 200,
+          body: { token: "ef-12", expiresAt: FUTURE, rows: 12 },
+        }),
       },
-      followUp({ transferProposals: { count: 0, more: false } }),
+      followUp({ transferProposals: { count: 0, more: false }, uncategorized: 0 }),
     );
     renderAt(at, client);
     await shown();
@@ -784,9 +789,25 @@ describe("IMP-14@main-flows AC1 — «Рядки, які не імпортова
     // The button «Далі» names the first open item once: «… · 12», not «… · 12 · 12».
     expect(await screen.findByRole("button", { name: "Далі: рядки, які не імпортовано · 12" })).toBeTruthy();
     fireEvent.click(
-      within(list()).getByRole("button", { name: "Файл помилок: Рядки, які не імпортовано · 12" }),
+      within(list()).getByRole("button", { name: "Завантажити: Рядки, які не імпортовано · 12" }),
     );
-    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/import"));
+    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    expect(String(opened.mock.calls[0]![0])).toMatch(/\/v1\/import\/error-files\/ef-12\?locale=uk$/);
+    expect(calls.filter((c) => c.path.endsWith("/errors/link"))).toHaveLength(1);
+    expect(window.location.hash).toBe(at);
+    opened.mockRestore();
+  });
+
+  it("IMP-08@main-flows FR 14, IMP-14@main-flows AC1: «Рядки, які не імпортовано» is the last item, after «Без категорії»", async () => {
+    const { client } = api({ "GET /v1/import/history": () => HISTORY([12]) });
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Рядки, які не імпортовано · 12");
+    const rows = within(list())
+      .getAllByRole("listitem")
+      .map((li) => plain(li.textContent));
+    expect(rows.at(-2)).toContain("Без категорії: 9");
+    expect(rows.at(-1)).toContain("Рядки, які не імпортовано · 12");
   });
 
   it("IMP-14@main-flows AC1: the error rows of all files of the batch are added up in one item", async () => {
