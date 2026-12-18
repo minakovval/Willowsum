@@ -4517,6 +4517,7 @@ export const uk = {
   "importDone.item.balances": "Рахунки без залишку",
   "importDone.item.balances.action": "Вказати залишок",
   "importDone.item.errors": "Рядки, які не імпортовано · {count}",
+  "importDone.item.errors.short": "Рядки, які не імпортовано",
   "importDone.item.errors.action": "Файл помилок",
   "importDone.errorRows.one": "{count} рядок",
   "importDone.errorRows.few": "{count} рядки",

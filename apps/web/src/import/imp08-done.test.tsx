@@ -770,11 +770,19 @@ const HISTORY = (errorRows: number[]) => ({
 
 describe("IMP-14@main-flows AC1 — «Рядки, які не імпортовано» in «Лишилось вирішити»", () => {
   it("IMP-14@main-flows AC1: 12 rows without an amount give the item «Рядки, які не імпортовано · 12» that leads to the error file of the import history", async () => {
-    const { client } = api({ "GET /v1/import/history": () => HISTORY([12]) });
+    const { client } = api(
+      {
+        "GET /v1/import/history": () => HISTORY([12]),
+        "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+      },
+      followUp({ transferProposals: { count: 0, more: false } }),
+    );
     renderAt(at, client);
     await shown();
     const item = await within(list()).findByText("Рядки, які не імпортовано · 12");
     expect(plain(item.closest("li")!.textContent)).toContain("12 рядків");
+    // The button «Далі» names the first open item once: «… · 12», not «… · 12 · 12».
+    expect(await screen.findByRole("button", { name: "Далі: рядки, які не імпортовано · 12" })).toBeTruthy();
     fireEvent.click(
       within(list()).getByRole("button", { name: "Файл помилок: Рядки, які не імпортовано · 12" }),
     );

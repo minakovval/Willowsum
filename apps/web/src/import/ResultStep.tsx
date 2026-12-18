@@ -392,9 +392,13 @@ function Done({
         {left[0] && !gone ? (
           <Button
             label={t("importDone.next", {
-              // The title of «Без категорії» carries its own count: the short form avoids «… · 9 · 9».
+              // The titles of «Без категорії» and «Рядки, які не імпортовано» carry their own count: the short form avoids «… · 9 · 9».
               item: t(
-                left[0] === "uncategorized" ? "importDone.item.uncategorized.short" : ITEM_TITLE_KEY[left[0]],
+                left[0] === "uncategorized"
+                  ? "importDone.item.uncategorized.short"
+                  : left[0] === "errors"
+                    ? "importDone.item.errors.short"
+                    : ITEM_TITLE_KEY[left[0]],
                 {
                   count: num(done.counts[left[0]]),
                 },
