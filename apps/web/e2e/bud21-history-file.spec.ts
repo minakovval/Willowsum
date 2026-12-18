@@ -35,7 +35,7 @@ test("BUD-21@poc h) e2e: a 600-row history file (CSV) goes through to the step �
   const world = await World.create(browser);
   try {
     const { page } = world;
-    await page.goto("/#/money/transactions/rules");
+    await page.goto("/#/money/transactions/rules/suggestions");
     await page.getByRole("button", { name: "Завантажити файл історії" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Завантажити файл історії" });
     await dialog.locator('input[type="file"]').setInputFiles({

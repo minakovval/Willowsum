@@ -13,10 +13,9 @@ import {
   Link,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
-import { childPath } from "../routing/routes.ts";
+import { IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { categoryOf, codeOf, counted, ruleText, useRules, type Refs, type Rule, type Run } from "./api.ts";
-import { HistoryUploadDialog } from "./history/HistoryUploadDialog.tsx";
 import { usePendingSuggestions } from "./suggestions/api.ts";
 import { MergeOffer } from "./merge/MergeOffer.tsx";
 import { RuleDialog, type Saved } from "./RuleDialog.tsx";
@@ -36,9 +35,48 @@ export function RulesPanel() {
   return <RulesBody {...useRules()} title={t("rules.title")} />;
 }
 
+/**
+ * BUD-14@main-flows AC13, IMP-08@main-flows FR1: no rules and no transactions in the space → «Додати дані з файлів»
+ * (the one entry of the import wizard) as the primary action and «Нове правило» as the secondary. While the count is
+ * unknown, or when there are transactions, «Нове правило» stays the only action (the «з файлу» state is a follow-up).
+ */
+function EmptyRules({ onNew }: { onNew: () => void }) {
+  const t = useT();
+  const api = useAuthApi();
+  const [noTransactions, setNoTransactions] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void outcome(api.GET("/v1/transactions", { params: { query: { page: "1", pageSize: "25" } } })).then(
+      (o) => {
+        if (live && o.ok) setNoTransactions(o.data.count === 0);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  return (
+    <>
+      <p>{t("rules.empty")}</p>
+      {noTransactions ? (
+        <div className="app-page-actions">
+          <Button
+            variant="primary"
+            icon="upload"
+            label={t("action.importStatement")}
+            href={hrefFor(IMPORT_WIZARD_PATH)}
+          />
+          <Button label={t("rules.new")} onClick={onNew} />
+        </div>
+      ) : (
+        <Button variant="primary" label={t("rules.new")} onClick={onNew} />
+      )}
+    </>
+  );
+}
+
 type Open =
   | { readonly kind: "none" }
-  | { readonly kind: "history" }
   | { readonly kind: "edit"; readonly rule: Rule | null }
   | { readonly kind: "delete"; readonly rule: Rule };
 
@@ -183,31 +221,18 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
       <div className="rules-head">
         <p className="ws-muted rules-head-text">{t("rules.subtitle")}</p>
         {rules.kind === "off" ? null : (
-          <div
-            className="rules-head-actions"
-            role="group"
-            aria-label={title}
-            aria-describedby="rules-history-hint"
-          >
+          <div className="rules-head-actions" role="group" aria-label={title}>
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
               {pending !== null && pending > 0
                 ? t("rules.suggestions.link", { count: pending })
                 : t("suggestions.crumb")}
             </a>
-            <Button
-              icon="upload"
-              label={t("history.action.upload")}
-              onClick={() => setOpen({ kind: "history" })}
-            />
             <Button label={t("rules.applyUncategorized")} onClick={() => void applyUncategorized()} />
             <Button
               variant="primary"
               label={t("rules.new")}
               onClick={() => setOpen({ kind: "edit", rule: null })}
             />
-            <span id="rules-history-hint" className="ws-visually-hidden">
-              {t("history.action.uploadHint")}
-            </span>
           </div>
         )}
       </div>
@@ -224,12 +249,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
         </section>
       ) : list.length === 0 ? (
         <section className="ws-card rules-state">
-          <p>{t("rules.empty")}</p>
-          <Button
-            variant="primary"
-            label={t("rules.new")}
-            onClick={() => setOpen({ kind: "edit", rule: null })}
-          />
+          <EmptyRules onNew={() => setOpen({ kind: "edit", rule: null })} />
         </section>
       ) : (
         <>
@@ -330,7 +350,6 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
         </>
       )}
 
-      {open.kind === "history" ? <HistoryUploadDialog onClose={() => setOpen({ kind: "none" })} /> : null}
       {open.kind === "edit" ? (
         <RuleDialog rule={open.rule} refs={refs} onClose={() => setOpen({ kind: "none" })} onSaved={saved} />
       ) : null}

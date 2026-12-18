@@ -4768,7 +4768,6 @@ export const uk = {
 
   // BUD-21@PoC g) (wave 2 row 239): S-197 upload, S-298, S-299 (texts: canvas PocMoneyRulesHistoryTexts, PocMoneyHistoryUploadTexts, PocMoneyHistoryReviewTexts).
   "history.action.upload": "Завантажити файл історії",
-  "history.action.uploadHint": "Виведемо правила категорій з вашої таблиці з історією транзакцій і розбором.",
   "history.upload.title": "Завантажити файл історії",
   "history.upload.text":
     "Завантажте свою таблицю з історією транзакцій, у якій ви вже розібрали їх за категоріями. Ми виведемо з неї правила категорій. Транзакції з цього файлу не імпортуються: рахунки, бюджет і звіти не зміняться.",
