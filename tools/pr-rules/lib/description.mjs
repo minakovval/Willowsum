@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { decisionProblems } from './decision-lines.mjs';
 import { dependencyProblems } from './dependencies.mjs';
+import { processChangeProblems } from './process-changes.mjs';
 import { isFingerprintFile, OWNER_DECISION_LABEL, ownerDecisionFiles } from './paths.mjs';
 import { spProblems } from './sp-line.mjs';
 import { workKindProblems } from './work-kind.mjs';
@@ -118,6 +119,8 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   problems.push(...dependencyProblems(files, secs, { truncated: filesTruncated }));
   // PRC-02: the SP line (malformed or missing: an error for every PR, owner decision 2026-12-11).
   problems.push(...spProblems(body).problems);
+  // АН-11: a PR that changes AGENTS.md, .claude/ or docs/process/ adds an event to the process change log.
+  if (files) problems.push(...processChangeProblems(files, { truncated: filesTruncated }));
   // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
   problems.push(...workKindProblems(body));
   // Owner decision 2026-12-11: `owner-decision` needs the owner's line; a technical decision cites the approving review.

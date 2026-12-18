@@ -32710,10 +32710,14 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "hasFileCategories": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "hasFileCategories"
                   ],
                   "additionalProperties": false
                 }

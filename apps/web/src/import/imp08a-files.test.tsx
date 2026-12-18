@@ -216,7 +216,7 @@ describe("IMP-08@poc FR 1 — the address of the step", () => {
     expect(resolveRoute("/import/x").kind).toBe("notFound");
   });
 
-  it("IMP-08@poc FR 1: «Додати дані з файлів» opens `/import` in focus mode: no navigation, the step list names «Файли»", async () => {
+  it("IMP-08@poc FR 1, FLW-17@main-flows FR 3: «Додати дані з файлів» opens `/import` in focus mode: no navigation, the step list names «Файли»", async () => {
     const { client } = api();
     renderAt("#/import", client);
     expect(await screen.findByText("Перетягніть файли виписок сюди або оберіть їх")).toBeTruthy();
@@ -422,7 +422,7 @@ describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => 
 });
 
 describe("UX-09@main-flows AC1 — «×» keeps the draft", () => {
-  it("UX-09@main-flows FR 2, UX-09@main-flows AC1: «×» asks nothing, writes nothing and returns to where the user came from; the step is remembered for «Продовжити імпорт»", async () => {
+  it("UX-09@main-flows FR 2, UX-09@main-flows AC1, FLW-17@main-flows FR 3: «×» asks nothing, writes nothing and returns to where the user came from; the step is remembered for «Продовжити імпорт»", async () => {
     const { client, sent } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1068,7 +1068,7 @@ describe("FLW-17@poc FR 3 — the wizard opened from an account card", () => {
 });
 
 describe("IMP-08@poc FR 3 — the template of each file", () => {
-  it("IMP-08@poc FR 3: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@poc FR 2)", async () => {
+  it("IMP-08@poc FR 3, IMP-08@main-flows EC1: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@poc FR 2)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1110,7 +1110,7 @@ describe("IMP-08@poc FR 3 — the template of each file", () => {
       },
     });
 
-  it("FLW-10@poc AC6: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
+  it("FLW-10@poc AC6, IMP-08@main-flows EC1: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
     const { client } = changedFormat(["privat-new-format.csv"]);
     renderAt(`#/import/${BATCH}`, client);
     const banner = await screen.findByRole("region", { name: /Формат змінився — перегляньте/ });

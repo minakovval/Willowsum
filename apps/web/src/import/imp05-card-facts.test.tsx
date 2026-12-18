@@ -114,7 +114,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("IMP-05@main-flows FR 4 — the marks on the file card", () => {
-  it("IMP-05@main-flows FR 4: «клітинки з формулами» and «приховані аркуші» stand on the card of a statement as facts, with «залишок не перевірявся»", async () => {
+  it("IMP-05@main-flows FR 4, IMP-17@main-flows FR 3: «клітинки з формулами» and «приховані аркуші» stand on the card of a statement as facts, with «залишок не перевірявся»", async () => {
     page({
       checks: {
         currency: "EUR",
@@ -134,7 +134,7 @@ describe("IMP-05@main-flows FR 4 — the marks on the file card", () => {
     expect(card.getByText("Підсумки виписки збігаються")).toBeTruthy();
   });
 
-  it("IMP-05@main-flows AC3: a table of the user's own with no balance shows «залишок не перевірявся» neither on the card nor as a question", async () => {
+  it("IMP-05@main-flows AC3, IMP-17@main-flows FR 3: a table of the user's own with no balance shows «залишок не перевірявся» neither on the card nor as a question", async () => {
     page({ checks: { currency: null, flags: [flag("balance-not-checked")] }, table: true });
     const card = within((await screen.findByText(NAME)).closest("li")!);
     expect(card.queryByText("Залишок не перевірявся.")).toBeNull();
