@@ -438,7 +438,7 @@ describe("IMP-08@poc — the address of the step", () => {
     });
   });
 
-  it("IMP-08@poc AC8: the same address after a reload opens the same step with the panel on the question tab", async () => {
+  it("IMP-08@poc AC8, IMP-08@main-flows AC16: the same address after a reload opens the same step with the panel on the question tab", async () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     expect(await screen.findByRole("heading", { name: "Перевірка розпізнавання" })).toBeTruthy();
