@@ -93,23 +93,39 @@ export function checkUntestable(model, out) {
 
 /**
  * AC and EC (by coverage key) whose «(FR n)» names different FR in different release views of the same source: the
- * link is by number and the views number FR differently, so the link cannot be trusted in any view.
+ * link is by number, and an FR added or removed before FR n shifts the numbers, so the link cannot be trusted in any
+ * view. An FR replaced by its own variant at the same number («[лише poc]» line, then «[ds]» line) is not a shift:
+ * the link names the variant of its view. So a link is ambiguous when its FR in one view is missing in the other
+ * view, or is there under a different number.
  * @param {ReturnType<import('./model.mjs').buildModel>} model
  * @returns {Map<string, {rel: string, line: number, item: string, sids: string[]}>}
  */
 export function ambiguousFrLinks(model) {
-  const first = new Map();
+  const seen = new Map();
   const out = new Map();
+  // FR n of view a, read in view b: missing there, or the same FR line under another number in b. A link to an FR
+  // that view a does not have is fr-link-no-item, not a shift.
+  const shifted = (a, b, n) => {
+    const k = a.frKey.get(n);
+    if (k === undefined) return false;
+    if (!b.frKey.has(n)) return true;
+    return k !== b.frKey.get(n) && b.frNum.has(k);
+  };
   for (const s of model.slices.values()) {
     if (!s.explicit) continue;
     const items = sliceItemsOf(s);
-    const frKey = new Map(items.filter((x) => x.kind === 'FR').map((x) => [x.n, x.key]));
+    const frs = items.filter((x) => x.kind === 'FR');
+    const view = { sid: s.sid, frKey: new Map(frs.map((x) => [x.n, x.key])), frNum: new Map(frs.map((x) => [x.key, x.n])) };
     for (const it of items) {
       if (it.kind === 'FR' || !it.frLinks.length) continue;
-      const targets = it.frLinks.map((n) => frKey.get(n) ?? `missing:${n}`).sort().join('\n');
-      const f = first.get(it.key);
-      if (!f) first.set(it.key, { targets, sid: s.sid, rel: s.doc.rel, line: it.index + 1, item: `${it.kind} ${it.n}` });
-      else if (f.targets !== targets && !out.has(it.key)) out.set(it.key, { rel: f.rel, line: f.line, item: f.item, sids: [f.sid, s.sid] });
+      const v = { ...view, rel: s.doc.rel, line: it.index + 1, item: `${it.kind} ${it.n}`, links: it.frLinks };
+      const prev = seen.get(it.key) ?? [];
+      if (!out.has(it.key)) {
+        // One source line: the same links in every view.
+        const f = prev.find((p) => v.links.some((n) => shifted(p, v, n) || shifted(v, p, n)));
+        if (f) out.set(it.key, { rel: f.rel, line: f.line, item: f.item, sids: [f.sid, v.sid] });
+      }
+      seen.set(it.key, [...prev, v]);
     }
   }
   return out;

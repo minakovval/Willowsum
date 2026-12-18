@@ -79,3 +79,31 @@ test('sec1919: the trailing-link pattern stays linear on a long run of spaces af
   assert.ok(performance.now() - t0 < 500, `took ${Math.round(performance.now() - t0)} ms`);
   assert.deepEqual(frLinksOf(['1. Текст. (FR 1) .']), [1]);
 });
+
+// CI on 612f965f (CMP-33, DS-06): an FR replaced by its own variant at the same number keeps the link valid.
+function variantFixture(frs) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'req-check-sec1919v-'));
+  const put = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  put('docs/requirements/tst/TST-18.md', source.replace(/(\*\*Функціональні вимоги\*\*\n)[\s\S]*?\n\n/, `$1${frs}\n\n`));
+  put('docs/requirements/tst/README.md', readme('TST', [['TST-18', 'Назва', 'PoC', 'S']]));
+  put('apps/web/budget.test.ts', 'it("TST-18@PoC AC 1", () => {});\nit("TST-18@PoC EC 1", () => {});\n');
+  main(['--root', root, '--no-baseline', '--quiet', '--views'], () => {});
+  return { root, done: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+test('sec1919: an FR replaced by its MVP variant at the same number is not an ambiguous link', () => {
+  const f = variantFixture('#. [PoC] Перша вимога.\n#. [лише PoC] Друга вимога.\n#. [MVP] Друга вимога, варіант MVP.\n#. [PoC] Третя вимога.');
+  const r = run(f.root);
+  assert.doesNotMatch(r.out, /fr-link-ambiguous/, r.out);
+  f.done();
+});
+
+test('sec1919: an FR removed in MVP shifts the later numbers, and the link is ambiguous', () => {
+  const f = variantFixture('#. [лише PoC] Перша вимога.\n#. [PoC] Друга вимога.\n#. [PoC] Третя вимога.');
+  const r = run(f.root);
+  assert.match(r.out, /AC 1: «\(FR …\)» names different FR in TST-18@PoC and TST-18@MVP/, r.out);
+  f.done();
+});
