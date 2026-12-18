@@ -76,7 +76,10 @@ export function rowStatus(legacy, found, merged, oldCell) {
   if (!prs.length) return null;
   // a cell this tool wrote as closed stays closed while its PRs are on main
   const was = (legacy?.done === true && had.every((n) => merged.has(n))) || (/^злито/u.test(oldCell) && shown.length > 0 && shown.every((n) => merged.has(n)));
-  const done = was || (tail.nums.length ? tail.nums.every((n) => merged.has(n)) : fresh.some((f) => f.closes));
+  // a hand cell that says it is done («зроблено: злито #…», «PR #…») with no «лишилось» tail and all its PRs on main stays closed,
+  // unless a new PR line says it is a part that is not the last one
+  const hand = tail.none && /^(зроблено|PR\s)/u.test(oldCell) && shown.length > 0 && shown.every((n) => merged.has(n)) && !fresh.some((f) => !f.closes);
+  const done = was || hand || (tail.nums.length ? tail.nums.every((n) => merged.has(n)) : fresh.some((f) => f.closes));
   const list = prs.map((n) => `#${n}`).join(', ');
   if (done) return `злито (${list})`;
   const left = tail.nums.filter((n) => !merged.has(n));

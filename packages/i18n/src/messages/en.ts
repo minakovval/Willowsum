@@ -4801,8 +4801,6 @@ export const en: Messages = {
 
   // BUD-21@PoC g) (wave 2 row 239): S-197 upload, S-298, S-299 (texts: canvas PocMoneyRulesHistoryTexts, PocMoneyHistoryUploadTexts, PocMoneyHistoryReviewTexts).
   "history.action.upload": "Upload history file",
-  "history.action.uploadHint":
-    "We will derive category rules from your spreadsheet of transactions with your own categorisation.",
   "history.upload.title": "Upload history file",
   "history.upload.text":
     "Upload your spreadsheet of transaction history in which you have already sorted them into categories. We will derive category rules from it. The transactions in this file are not imported: accounts, the budget and reports do not change.",
