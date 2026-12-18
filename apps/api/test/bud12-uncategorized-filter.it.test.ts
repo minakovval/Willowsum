@@ -152,6 +152,7 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const lookup = createTransactionLookup(db.databases.for("transactions"));
+  const fxRates = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
   const ledger = createLedger(db.databases.for("ledger"));
   app = buildServer({
     readiness: async () => ({ ready: true }),
@@ -175,14 +176,13 @@ beforeAll(async () => {
         transactions: createTransactionsServices({
           accounts: createAccountDirectory(db.databases.for("accounts")),
           ledger,
-          totals: createListTotals({
-            rates: officialDatedRates(createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW })),
-            now: () => NOW,
-          }),
+          totals: createListTotals({ rates: officialDatedRates(fxRates), now: () => NOW }),
           audit,
           clock: { now: () => NOW },
           newId: randomUUID,
           categories: directory,
+          // The transfer between two own accounts (BUD-01 FR 7) is recorded with its rates.
+          rates: (requests) => fxRates.rates(requests),
           categoryTransactions: createCategoryTransactions(db.databases.for("categorization")),
         }),
         categories: createCategoriesServices({
@@ -233,6 +233,25 @@ describe("BUD-12@main-flows AC1 (server part): «Без категорії: N» 
     expect((await list(space, ["category.eq:none", "amount.gte:1"])).json().count).toBe(5);
   });
 
+  it("BUD-12@main-flows AC1: a side of a transfer is not «без категорії» (its category is «Переказ»), as the import's `uncategorized` leaves it out", async () => {
+    const space = await newSpace();
+    const from = await createAccount(space, "Синтетичний рахунок 1");
+    const to = await createAccount(space, "Синтетичний рахунок 2");
+    const bare = await purchase(space, from, "Синтетичний кіоск");
+    const moved = await call(space, "POST", "/v1/transactions/transfers", {
+      fromAccountId: from,
+      toAccountId: to,
+      amount: { amount: "120.00", currency: "EUR" },
+      date: "2026-10-14",
+      counterparty: "Синтетичний переказ",
+    });
+    expect(moved.statusCode, moved.body).toBe(201);
+    expect((await list(space, ["transfer.eq:true"])).json().count).toBe(2);
+    const res = await list(space, ["category.eq:none"]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(ids(res.json())).toEqual([bare]);
+  });
+
   it("BUD-12@main-flows AC1: another space's transactions are not listed, and a scoped member is refused as for the whole list", async () => {
     const space = await newSpace();
     const other = await newSpace();
@@ -241,7 +260,8 @@ describe("BUD-12@main-flows AC1 (server part): «Без категорії: N» 
     const res = await list(space, ["category.eq:none"]);
     expect(ids(res.json())).toEqual([mine]);
     const scoped = await list(space, ["category.eq:none"], { scoped: true });
-    expect(scoped.statusCode, scoped.body).toBeGreaterThanOrEqual(400);
+    expect(scoped.statusCode, scoped.body).toBe(403);
+    expect(scoped.json()).toMatchObject({ code: "FORBIDDEN" });
     expect(scoped.json()).not.toHaveProperty("items");
   });
 
@@ -249,6 +269,38 @@ describe("BUD-12@main-flows AC1 (server part): «Без категорії: N» 
     const space = await newSpace();
     const coffee = await addCategory(space, "Кава");
     for (const f of [`category.in:none,${coffee.id}`, "category.in:none", "category.gte:none"]) {
+      const res = await list(space, [f]);
+      expect(res.statusCode, f).toBe(400);
+    }
+  });
+});
+describe("BUD-12@main-flows AC1 (security, PR 1910): the «без категорії» read stays in the caller's space", () => {
+  it("BUD-12@main-flows AC1: the categorized ids read for `category.eq:none` are only the caller's space's, even when another space has more", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const mine = await bought(space, await createAccount(space), (await category(space, "Продукти")).id);
+    const otherAccount = await createAccount(other);
+    const theirs = await bought(other, otherAccount, (await category(other, "Продукти")).id);
+    const port = createCategoryTransactions(db.databases.for("categorization"));
+    expect(await port.withAnyCategory(space.householdId, 10)).toEqual([mine]);
+    expect(await port.withAnyCategory(other.householdId, 10)).toEqual([theirs]);
+  });
+
+  it("BUD-12@main-flows AC1: `category.eq:none` with a search keeps both conditions and their parameters apart", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const groceries = await category(space, "Продукти");
+    await bought(space, account, groceries.id);
+    const bare = await purchase(space, account, "Синтетичний кіоск");
+    await purchase(space, account, "Інша назва");
+    const res = await list(space, ["category.eq:none", "search.has:кіоск"]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(ids(res.json())).toEqual([bare]);
+  });
+
+  it("BUD-12@main-flows AC1: `none` in another spelling is not the flag and is refused", async () => {
+    const space = await newSpace();
+    for (const f of ["category.eq:NONE", "category.eq: none", "category.eq:none,none", `category.eq:none;`]) {
       const res = await list(space, [f]);
       expect(res.statusCode, f).toBe(400);
     }

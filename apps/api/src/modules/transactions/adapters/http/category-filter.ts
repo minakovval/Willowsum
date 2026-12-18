@@ -25,9 +25,10 @@ export const CATEGORY_FILTER_MAX = 20_000;
 /**
  * BUD-12@main-flows AC 1: `filter=category.eq:none` — «без категорії», the item «Без категорії: N» of «Готово» after an
  * import. Same grammar as the other values (`eq` of one value; `none` is no id, so it never clashes with a category);
- * a transaction is without a category when it is not split and has no own category — the definition of
- * `uncategorized` in the import result (`categoriesOf`: an absent id or a null category), a split one is in the
- * categories of its parts. Bounded like the category sets: more than `CATEGORY_FILTER_MAX` categorized transactions
+ * a transaction is without a category when it is not split, is no side of a transfer (its category is «Переказ») and
+ * has no own category — the definition of `uncategorized` in the import result (`IMPORT_BATCH_TRANSACTIONS_SQL`:
+ * `split_mode IS NULL AND transfer_id IS NULL`; `categoriesOf`: an absent id or a null category), a split one is in
+ * the categories of its parts. Bounded like the category sets: more than `CATEGORY_FILTER_MAX` categorized transactions
  * in the space is 422 LIMIT_REACHED, never a partial list. Not allowed inside `category.in`.
  */
 export const NO_CATEGORY = "none";
@@ -133,7 +134,8 @@ export async function categoryCondition(
     requireWithinLimit(total, CATEGORY_FILTER_MAX);
     sets.push({ own: own[i] ?? [], split });
   }
-  const noneAt = (firstParam: number) => `(NOT "is_split" AND NOT ("id" = ANY($${firstParam}::uuid[])))`;
+  const noneAt = (firstParam: number) =>
+    `(NOT "is_split" AND NOT "is_transfer" AND NOT ("id" = ANY($${firstParam}::uuid[])))`;
   return (firstParam) => ({
     sql: [
       ...sets.map(
