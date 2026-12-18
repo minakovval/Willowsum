@@ -43,8 +43,8 @@ export const pairFigures = (
   };
 };
 
-/** The items of the list in the recommended order (IMP-08@main-flows FR 14; «Правила з історії» first, BUD-21@main-flows FR 8); an item is in the list while it has a count. */
-export const ITEM_ORDER = ["history", "pairs", "doubtful", "balances", "uncategorized"] as const;
+/** The items of the list in the recommended order (IMP-08@main-flows FR 14; «Правила з історії» first, BUD-21@main-flows FR 8; «Рядки, які не імпортовано», IMP-14@main-flows AC1, last as in FR 14); an item is in the list while it has a count. */
+export const ITEM_ORDER = ["history", "pairs", "doubtful", "balances", "uncategorized", "errors"] as const;
 export type ItemId = (typeof ITEM_ORDER)[number];
 export type ItemCounts = Readonly<Record<ItemId, number>>;
 
