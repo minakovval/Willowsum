@@ -95,7 +95,7 @@ const median = (xs) => { if (!xs.length) return null; const a = [...xs].sort((x,
 const quant = (xs, q) => { const a = [...xs].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(q * a.length))]; };
 const r1 = (x) => Math.round(x * 10) / 10;
 const topPrs = (items, key, n) => items.filter((i) => i[key] !== null).sort((a, b) => b[key] - a[key] || a.pr - b.pr).slice(0, n).map((i) => i.pr);
-const fmtSpread = (xs, unit) => (xs.length ? `від ${r1(Math.min(...xs))} до ${r1(Math.max(...xs))} ${unit}; середина ${r1(quant(xs, 0.25))}–${r1(quant(xs, 0.75))}` : null);
+const fmtSpread = (xs, unit) => (xs.length ? `від ${r1(xs.reduce((m, x) => Math.min(m, x), Infinity))} до ${r1(xs.reduce((m, x) => Math.max(m, x), -Infinity))} ${unit}; середина ${r1(quant(xs, 0.25))}–${r1(quant(xs, 0.75))}` : null);
 
 // The PRs of the period: merge time from the GitHub facts, else the journal's first-brief time. [from, to] by `now` and days.
 export function weekPrs({ now, journal, facts, days }) {
