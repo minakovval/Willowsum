@@ -658,6 +658,8 @@ export const uk = {
   "txDetail.category.error": "Не вдалося зберегти категорію. Спробуйте ще раз.",
   "txDetail.category.ruleError":
     "Категорію цієї транзакції збережено, але правило для мерчанта не створено. Створіть його в «Правила категорій».",
+  "txDetail.category.applyError":
+    "Категорію й правило збережено, але правило не застосовано до минулих транзакцій. Застосуйте його в «Правила категорій».",
   "txDetail.save": "Зберегти",
   "txDetail.bankDescription": "Опис у банку",
   "txDetail.statement.title": "З виписки",
@@ -5500,7 +5502,7 @@ export const uk = {
   "txDetail.category.edit": "Змінити категорію",
   "txDetail.category.remember": "Запам’ятати: {merchant} → {category}",
   "txDetail.category.reviewed": "Змінити й у {count} уже розібраних",
-  "txDetail.category.reviewedHint": "Правило вже розібраних не чіпає",
+  "txDetail.category.reviewedHint": "Крім ручних і «з файлу»; скасувати можна протягом 7 днів",
   "txDetail.category.noRule": "Правила для {merchant} немає",
   "txDetail.category.openRule": "Відкрити правило",
   "txDetail.type.change": "Змінити тип",

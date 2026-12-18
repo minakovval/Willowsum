@@ -439,7 +439,6 @@ export function Card({
           merchant={merchant}
           currentId={data.categoryId}
           rulesOn={data.rulesOn}
-          reviewedCount={null}
           onClose={() => setOpen("none")}
           onSaved={() => {
             setOpen("none");

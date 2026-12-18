@@ -239,15 +239,14 @@ export function MerchantDialog({
 
 /**
  * «Змінити категорію» (BUD-01@PoC FR 5, BUD-14@PoC FR 13; rule 6): the picker of «До розбору» with «Запам'ятати» (the
- * rule for this merchant, for new transactions) and the switched-off «Змінити й у N уже розібраних» — a rule does not touch
- * the reviewed ones, so that box is shown, not offered.
+ * rule for this merchant, for new transactions) and «Змінити й у N уже розібраних» (BUD-01@main-flows FR 3: the rule is applied to the past too,
+ * the server skips the manual and «з файлу» ones; undo in 7 days).
  */
 export function CategoryChangeDialog({
   transaction,
   merchant,
   currentId,
   rulesOn,
-  reviewedCount,
   onClose,
   onSaved,
 }: {
@@ -255,8 +254,6 @@ export function CategoryChangeDialog({
   merchant: string;
   currentId: string | null;
   rulesOn: boolean;
-  /** The other transactions of the merchant, `null` while not known. */
-  reviewedCount: number | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -268,8 +265,26 @@ export function CategoryChangeDialog({
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<"save" | "rule" | null>(null);
+  const [error, setError] = useState<"save" | "rule" | "apply" | null>(null);
   const [stamp, setStamp] = useState(0);
+  const [past, setPast] = useState(false);
+  /** The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3), `null` while not known. */
+  const [others, setOthers] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!rulesOn || !merchant) return;
+    let live = true;
+    void outcome(
+      api.POST("/v1/category-rules/matches", {
+        body: { conditions: [{ field: "merchant", operator: "contains", value: merchant }] },
+      }),
+    ).then((r) => {
+      if (live && r.ok) setOthers(Math.max(0, r.data.count - 1));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, rulesOn, merchant]);
 
   useEffect(() => {
     let live = true;
@@ -326,6 +341,21 @@ export function CategoryChangeDialog({
         onSaved();
         return;
       }
+      if (past) {
+        // BUD-01@main-flows FR 3: the explicit «Застосувати до минулих» — the server skips «вручну», «з файлу», transfers and splits.
+        const run = await outcome(
+          api.POST("/v1/category-rules/{ruleId}/apply", {
+            params: { path: { ruleId: rule.data.id } },
+            body: {},
+          }),
+        );
+        if (!run.ok) {
+          setBusy(false);
+          setError("apply");
+          onSaved();
+          return;
+        }
+      }
     }
     setBusy(false);
     onSaved();
@@ -353,7 +383,15 @@ export function CategoryChangeDialog({
       busy={busy}
       error={
         error ? (
-          <p>{t(error === "save" ? "txDetail.category.error" : "txDetail.category.ruleError")}</p>
+          <p>
+            {t(
+              error === "save"
+                ? "txDetail.category.error"
+                : error === "rule"
+                  ? "txDetail.category.ruleError"
+                  : "txDetail.category.applyError",
+            )}
+          </p>
         ) : undefined
       }
       actions={[
@@ -393,14 +431,17 @@ export function CategoryChangeDialog({
             label={t("txDetail.category.remember", { merchant, category: name ?? "…" })}
             checked={remember}
             disabled={busy || chosen === null}
-            onChange={setRemember}
+            onChange={(on) => {
+              setRemember(on);
+              if (!on) setPast(false);
+            }}
           />
           <Checkbox
-            label={t("txDetail.category.reviewed", { count: String(reviewedCount ?? "…") })}
+            label={t("txDetail.category.reviewed", { count: String(others ?? "…") })}
             hint={t("txDetail.category.reviewedHint")}
-            checked={false}
-            disabled
-            onChange={() => undefined}
+            checked={past}
+            disabled={busy || chosen === null || !remember || !others}
+            onChange={setPast}
           />
         </div>
       ) : null}
