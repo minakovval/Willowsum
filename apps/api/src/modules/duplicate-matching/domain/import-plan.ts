@@ -125,6 +125,8 @@ export interface KnownTransaction {
   readonly sheetFingerprint?: string | null;
   /** An imported one with a statement source; false with a fingerprint — a table row no statement is merged into. */
   readonly statementSource?: boolean;
+  /** IMP-18@main-flows FR 3: when the transaction was recorded (ISO instant); absent — unknown. */
+  readonly createdAt?: string;
 }
 
 /** IMP-04@main-flows FR 5: from the user's table only — judged by the merge of a statement with a table, not the key. */
