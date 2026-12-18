@@ -90,3 +90,31 @@ test("BUD-02@PoC AC27: «Змінити порядок» — the last group goes
   await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
   await expect.poll(async () => (await groupNames()).slice(0, expected.length)).toEqual(expected);
 });
+
+test("BUD-02@PoC FR 26: in «Змінити порядок» the keyboard focus stays on «Вниз» of the moved group, so Enter can move it again", async () => {
+  await p.goto(`/#/planning/budget`);
+  await p.reload();
+  await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
+  const before = (await groupNames()).filter((n) => !n.startsWith("Поза планом"));
+  expect(before.length).toBeGreaterThanOrEqual(2);
+  await p.getByRole("button", { name: `Ще дії: ${before[0]}` }).click();
+  await p.getByRole("menuitem", { name: "Змінити порядок" }).click();
+  const dialog = p.getByRole("dialog", { name: "Порядок груп" });
+  const items = dialog.getByRole("listitem");
+  const order = await items.allTextContents();
+  const i = order.findIndex((t) => t.includes(before[0]!));
+  expect(i).toBeGreaterThanOrEqual(0);
+  expect(i).toBeLessThan(order.length - 1);
+  const down = dialog.getByRole("button", { name: `Вниз: ${before[0]}` });
+  await down.focus();
+  await p.keyboard.press("Enter");
+  await expect(down).toBeFocused();
+  const swapped = [...order];
+  [swapped[i], swapped[i + 1]] = [swapped[i + 1]!, swapped[i]!];
+  await expect.poll(() => items.allTextContents()).toEqual(swapped);
+  await expect(down).toBeFocused();
+  // The focused «Вниз» shows its tooltip: the first Esc closes the tooltip, the second one the dialog.
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

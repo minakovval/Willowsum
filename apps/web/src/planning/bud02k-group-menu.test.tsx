@@ -300,3 +300,147 @@ describe("BUD-02@PoC AC29: «Поза планом»", () => {
     // The direct request is refused by the server (GROUP_OUTSIDE_PLAN_FIXED, 409): apps/api `BUD-02@PoC AC29`.
   });
 });
+
+/** AC24 «…і на кроці лімітів майстра»; Escape and the focus of the new dialogs (reviewer, #1931). */
+const W1 = "9a000000-0000-4000-8000-000000000001";
+const W2 = "9a000000-0000-4000-8000-000000000002";
+const WC1 = "c0000000-0000-4000-8000-000000000001";
+const WC2 = "c0000000-0000-4000-8000-000000000002";
+
+function mountWizard() {
+  const state = { names: { [W1]: "Харчування", [W2]: "Транспорт" } as Record<string, string> };
+  const cat = (id: string, groupId: string, name: string) => ({
+    id,
+    groupId,
+    systemKey: null,
+    kind: "expense",
+    name,
+    renamed: false,
+    icon: "tag",
+    color: "#112233",
+    iconTone: "white",
+    essential: null,
+    hidden: false,
+    deletable: true,
+  });
+  const tree = () => ({
+    groups: [
+      {
+        id: W1,
+        systemKey: null,
+        kind: "expense",
+        name: state.names[W1],
+        renamed: false,
+        tone: "x",
+        categories: [cat(WC1, W1, "Продукти")],
+      },
+      {
+        id: W2,
+        systemKey: null,
+        kind: "expense",
+        name: state.names[W2],
+        renamed: false,
+        tone: "x",
+        categories: [cat(WC2, W2, "Пальне")],
+      },
+    ],
+  });
+  const f = fakeApi({
+    "GET /v1/budget": { status: 200, body: { budget: null } },
+    "GET /v1/budget/wizard": {
+      status: 200,
+      body: {
+        today: "2026-11-01",
+        midPeriod: false,
+        starts: [
+          {
+            start: "period-start",
+            firstPeriod: "2026-11",
+            from: "2026-11-01",
+            to: "2026-11-30",
+            days: null,
+            daysInPeriod: null,
+          },
+        ],
+        fromSpending: {
+          available: false,
+          historyMonths: 0,
+          incomePlan: money("0.00"),
+          incomeIrregular: false,
+          categories: [],
+          incomes: [],
+        },
+      },
+    },
+    "GET /v1/categories": () => ({ status: 200, body: tree() }),
+    "GET /v1/space": { status: 200, body: { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR" } },
+    "POST /v1/budget/allocation": {
+      status: 200,
+      body: {
+        period: "2026-11",
+        incomePlan: money("0.00"),
+        limits: money("0.00"),
+        balance: {
+          recurringOutsideLimits: money("0.00"),
+          unallocated: money("0.00"),
+          debtMinimums: money("0.00"),
+          difference: money("0.00"),
+          kind: "surplus",
+          amount: money("0.00"),
+        },
+        choice: null,
+        spendable: { period: "2026-11", amount: money("0.00"), missing: [] },
+      },
+    },
+    "GET /v1/goals": { status: 200, body: { goals: [] } },
+    "GET /v1/debts": { status: 200, body: { debts: [] } },
+    "GET /v1/accounts": { status: 200, body: { items: [], nextCursor: null } },
+    "GET /v1/me/features": { status: 200, body: { features: ["budget.period", "budget.plan"] } },
+    [`PATCH /v1/category-groups/${W1}`]: (call) => {
+      state.names[W1] = (call.body as { name: string }).name;
+      return { status: 200, body: {} };
+    },
+  });
+  return { ...f, state };
+}
+
+const toWizardLimits = async (m: ReturnType<typeof mountWizard>) => {
+  renderAt("#/planning/budget/new", m.client);
+  await screen.findByRole("heading", { name: "Як створити бюджет?" });
+  fireEvent.click(screen.getByRole("button", { name: /Далі/ }));
+  await screen.findByRole("heading", { name: "Період бюджету" });
+  fireEvent.click(screen.getByRole("button", { name: /Далі/ }));
+  await screen.findByRole("heading", { name: "Ліміти категорій" });
+};
+
+describe("BUD-02@PoC FR 26: the limits step of the wizard", () => {
+  it("BUD-02@PoC AC24: the limits step of the wizard — «Перейменувати групу» renames «Харчування» to «Їжа», its category stays", async () => {
+    const m = mountWizard();
+    await toWizardLimits(m);
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії: Харчування" }));
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Перейменувати групу" }));
+    const dialog = await screen.findByRole("dialog", { name: "Перейменувати «Харчування»" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), { target: { value: "Їжа" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await screen.findByRole("button", { name: "Ще дії: Їжа" });
+    expect(screen.queryByRole("button", { name: "Ще дії: Харчування" })).toBeNull();
+    expect(screen.getByRole("rowheader", { name: (n) => n.startsWith("Продукти") })).toBeTruthy();
+    expect(m.calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ name: "Їжа" }]);
+  });
+
+  it.each([
+    ["Змінити порядок", "Порядок груп"],
+    ["Перейменувати групу", "Перейменувати «Транспорт»"],
+  ])("BUD-02@PoC FR 26: «%s» closed with Escape returns focus to the group's «…»", async (item, title) => {
+    const m = mountWizard();
+    await toWizardLimits(m);
+    const more = screen.getByRole("button", { name: "Ще дії: Транспорт" });
+    more.focus();
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("menuitem", { name: item }));
+    const dialog = await screen.findByRole("dialog", { name: title });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+});

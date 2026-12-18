@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
 import { Dialog, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
@@ -41,13 +41,21 @@ function GroupOrderForm({
   const [order, setOrder] = useState(() => groups.filter((g) => g.kind === "expense"));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const move = (index: number, by: -1 | 1) =>
+  // A moved row is re-inserted in the DOM, and a browser drops the focus of a node it moves: give it back to the button pressed.
+  const list = useRef<HTMLOListElement>(null);
+  const [pressed, setPressed] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (pressed) list.current?.querySelector<HTMLElement>(`[data-move="${pressed}"]`)?.focus();
+  }, [pressed, order]);
+  const move = (index: number, by: -1 | 1) => {
+    setPressed(`${order[index]!.id}:${by}`);
     setOrder((list) => {
       const next = [...list];
       const [item] = next.splice(index, 1);
       next.splice(index + by, 0, item!);
       return next;
     });
+  };
   const save = async () => {
     if (busy) return;
     setBusy(true);
@@ -80,19 +88,21 @@ function GroupOrderForm({
       ]}
       bar="form"
     >
-      <ol className="bud-group-order">
+      <ol className="bud-group-order" ref={list}>
         {order.map((g, i) => (
           <li key={g.id}>
             <span>{g.name}</span>
             <span className="bud-group-order-buttons">
               <IconButton
                 icon="chevron-up"
+                data-move={`${g.id}:-1`}
                 label={t("planning.budget.group.reorder.up", { group: g.name })}
                 aria-disabled={i === 0 ? true : undefined}
                 onClick={() => (i === 0 ? undefined : move(i, -1))}
               />
               <IconButton
                 icon="chevron-down"
+                data-move={`${g.id}:1`}
                 label={t("planning.budget.group.reorder.down", { group: g.name })}
                 aria-disabled={i === order.length - 1 ? true : undefined}
                 onClick={() => (i === order.length - 1 ? undefined : move(i, 1))}
