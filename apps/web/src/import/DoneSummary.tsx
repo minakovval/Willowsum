@@ -2,9 +2,11 @@ import { useMemo } from "react";
 import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, DecisionList, KpiTileRow, Table, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
 import { ACCOUNTS, suggestionsPath, TRANSACTIONS } from "../routing/routes.ts";
+import { filteredTransactionsPath } from "../transactions/filters.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { categoryFigures, listedItems, pairFigures, type ItemId } from "./doneModel.ts";
 import type { DoneState } from "./useDone.ts";
+import type { ErrorFiles } from "./useErrorFiles.ts";
 import type { BatchResult } from "./resultApi.ts";
 import { plural, tilesOf } from "./resultModel.ts";
 
@@ -12,6 +14,7 @@ export const ITEM_TITLE_KEY = {
   history: "importDone.item.history",
   pairs: "importDone.item.pairs",
   doubtful: "importDone.item.doubtful",
+  errors: "importDone.item.errors",
   balances: "importDone.item.balances",
   uncategorized: "importDone.item.uncategorized",
 } as const satisfies Record<ItemId, MessageKey>;
@@ -19,6 +22,7 @@ const ITEM_ACTION = {
   history: "importDone.item.history.action",
   pairs: "importDone.item.pairs.action",
   doubtful: "importDone.item.doubtful.action",
+  errors: "importDone.item.errors.action",
   balances: "importDone.item.balances.action",
   uncategorized: "importDone.item.uncategorized.action",
 } as const satisfies Record<ItemId, MessageKey>;
@@ -26,6 +30,7 @@ const COUNT_BASE = {
   history: "importDone.rules",
   pairs: "importDone.pairs",
   doubtful: "importDone.pairs",
+  errors: "importDone.errorRows",
   balances: "importDone.accountsCount",
   uncategorized: "importDone.transactions",
 } as const;
@@ -45,7 +50,15 @@ const KIND = {
  * category. The first item «Правила з історії» (BUD-21@main-flows FR 8, AC10) is drawn while the import has a finished learning:
  * «Навчити з історії» opens the page of rules with this import as the way back.
  */
-export function DoneSummary({ result, done }: { result: BatchResult; done: DoneState }) {
+export function DoneSummary({
+  result,
+  done,
+  errorFiles,
+}: {
+  result: BatchResult;
+  done: DoneState;
+  errorFiles: ErrorFiles;
+}) {
   const { t, locale } = useI18n();
   const num = (n: number) => formatNumber(locale, String(n));
   const { data, counts } = done;
@@ -141,7 +154,11 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
         <DecisionList
           items={items}
           loading={done.loading && !data}
-          onAction={(id) => window.location.assign(hrefFor(nextPath(id as ItemId, result.batch.id)))}
+          onAction={(id) =>
+            id === "errors"
+              ? downloadErrors(errorFiles)
+              : window.location.assign(hrefFor(nextPath(id as ItemId, result.batch.id)))
+          }
         />
         <p className="imp-note">{t("importDone.list.hint")}</p>
       </div>
@@ -149,7 +166,7 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
   );
 }
 
-/** Where an item leads: each to its own page (FR 14); «Без категорії» to the list of transactions (ПВ-36), not «До розбору». */
+/** Where an item leads: each to its own page (FR 14); «Без категорії» to the list of transactions with the filter «без категорії» (ПВ-36, BUD-12@main-flows AC1), not «До розбору»; «Рядки, які не імпортовано» is not a page: its action downloads (`downloadErrors`). */
 export const nextPath = (id: ItemId, batchId: string): string =>
   id === "history"
     ? suggestionsPath(batchId)
@@ -157,9 +174,21 @@ export const nextPath = (id: ItemId, batchId: string): string =>
       ? `${TRANSACTIONS.path}/pairs`
       : id === "doubtful"
         ? `${TRANSACTIONS.path}/review`
-        : id === "balances"
-          ? ACCOUNTS.path
-          : TRANSACTIONS.path;
+        : id === "errors"
+          ? `${TRANSACTIONS.path}/import`
+          : id === "balances"
+            ? ACCOUNTS.path
+            : filteredTransactionsPath({ uncategorized: true });
+
+/**
+ * IMP-14@main-flows FR 2, IMP-08@main-flows FR 14: «Завантажити» of «Рядки, які не імпортовано» — one file with error
+ * rows opens its error file (signed link); several files — the focus goes to their buttons on this step, one per file.
+ */
+export function downloadErrors(errors: ErrorFiles): void {
+  const [only, ...rest] = errors.files;
+  if (only && rest.length === 0) void errors.open(only);
+  else document.querySelector<HTMLElement>(".imp-result-errors button")?.focus();
+}
 
 /** «Рахунки» tile detail: the accounts this import made; the balance is always shown. */
 function MadeAccountsTable({ made }: { made: NonNullable<DoneState["data"]>["accounts"] & object }) {
