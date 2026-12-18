@@ -203,7 +203,13 @@ export async function requestParse(
   });
   if ((await tx.parsesInLastHour()) + accepted.length > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
   const at = deps.now();
-  const before = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p.asStatement ?? false]));
+  const stored = await tx.parses(batchId);
+  const before = new Map(stored.map((p) => [p.batchFileId, p.asStatement ?? false]));
+  // IMP-08 FR 4: a file never parsed yet — no parse, or one that failed or is still pending with the default not taken —
+  // has no answer to keep, so its next parse takes the default.
+  const unread = new Set(
+    stored.filter((p) => p.state !== "parsed" && p.asStatement !== true).map((p) => p.batchFileId),
+  );
   await tx.dropReview(batchId);
   for (const f of accepted) {
     const r = chosen.get(f.id);
@@ -230,7 +236,7 @@ export async function requestParse(
       batchId,
       batchFileId: f.id,
       parseId: parse.parseId,
-      ...(r?.asStatement === undefined && !before.has(f.id) ? { initial: true } : {}),
+      ...(r?.asStatement === undefined && (!before.has(f.id) || unread.has(f.id)) ? { initial: true } : {}),
     });
   }
   const processing = await tx.updateBatch(batchId, move(batch.state, "processing"), at);
