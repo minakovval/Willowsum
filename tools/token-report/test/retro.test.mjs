@@ -56,7 +56,7 @@ describe("retro", () => {
     const d9 = eff.find((x) => x.date === "2026-12-09");
     assert.equal(d8.tokens[0].output, 2000); // 01:30+02:00 on the 9th is 23:30Z on the 8th
     assert.equal(d9.tokens[0].output, 1000);
-    assert.deepEqual(d8.split, { Розробка: 50, Вимоги: 50 });
+    assert.deepEqual(d8.split, { "Інтерфейс (екрани продукту)": 50, "Вимоги (лише коли більше нічого немає)": 50 });
     assert.equal(rows.filter((x) => x.kind === "correction" && x.record === null).length, 1);
   });
 
@@ -139,7 +139,7 @@ describe("retro", () => {
     assert.ok(!lines(t.j).some((x) => x.kind === "correction" && x.target.endsWith("2026-12-08 " + S1)));
   });
 
-  it("the lead's days: steps by their own day, coordination stays «Ведучий» even when it names a PR; own file edits take the file category", () => {
+  it("the lead's days: steps by their own day, coordination stays «Координація без PR» even when it names a PR; own file edits take their direction", () => {
     const t = setup();
     fs.writeFileSync(
       path.join(t.proj, `${LEAD}.jsonl`),
@@ -154,9 +154,9 @@ describe("retro", () => {
     assert.equal(r.code, 0);
     const eff = applyCorrections(lines(t.j));
     const day = (d) => eff.find((x) => x.kind === "lead-day" && x.date === d);
-    assert.deepEqual(day("2026-12-08").split, { Ведучий: 100 });
-    assert.deepEqual(day("2026-12-09").split, { Вимоги: 100 });
-    assert.deepEqual(day("2026-12-10").split, { Ведучий: 100 });
+    assert.deepEqual(day("2026-12-08").split, { "Координація без PR": 100 });
+    assert.deepEqual(day("2026-12-09").split, { "Журнал рішень (лише коли більше нічого немає)": 100 });
+    assert.deepEqual(day("2026-12-10").split, { "Координація без PR": 100 });
     assert.equal(day("2026-12-10").tokens[0].output, 1000);
     const again = fs.readFileSync(t.j, "utf8");
     run(["retro", "--projects", t.root, "--jsonl", t.j, "--lead", LEAD]);

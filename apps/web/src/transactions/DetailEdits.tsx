@@ -12,6 +12,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { changeFailure, type Transaction } from "./api.ts";
+import type { CategorySource } from "./detail.ts";
 import { editBody, EDIT_DESCRIPTION_MAX, typeChoices, type EditType } from "./edit.ts";
 import { Candidate, Difference } from "./ManualPairDialog.tsx";
 import { markPair, useCounterparts } from "./pairs.ts";
@@ -239,24 +240,24 @@ export function MerchantDialog({
 
 /**
  * «Змінити категорію» (BUD-01@PoC FR 5, BUD-14@PoC FR 13; rule 6): the picker of «До розбору» with «Запам'ятати» (the
- * rule for this merchant, for new transactions) and the switched-off «Змінити й у N уже розібраних» — a rule does not touch
- * the reviewed ones, so that box is shown, not offered.
+ * rule for this merchant, for new transactions) and «Змінити й у N уже розібраних» (BUD-01@main-flows FR 3: the rule is applied to the past too,
+ * the server skips the manual and «з файлу» ones; undo in 7 days).
  */
 export function CategoryChangeDialog({
   transaction,
   merchant,
   currentId,
+  currentSource,
   rulesOn,
-  reviewedCount,
   onClose,
   onSaved,
 }: {
   transaction: Transaction;
   merchant: string;
   currentId: string | null;
+  /** The source of this transaction's category: counted in `applicable` unless «вручну» or «з файлу». */
+  currentSource: CategorySource;
   rulesOn: boolean;
-  /** The other transactions of the merchant, `null` while not known. */
-  reviewedCount: number | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -268,8 +269,31 @@ export function CategoryChangeDialog({
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [error, setError] = useState<"save" | "rule" | null>(null);
+  const [error, setError] = useState<"save" | "rule" | "apply" | null>(null);
   const [stamp, setStamp] = useState(0);
+  const [past, setPast] = useState(false);
+  /** The category is saved but the past was not changed: the dialog shows why, closing it reloads the page. */
+  const [saved, setSaved] = useState(false);
+  const close = saved ? onSaved : onClose;
+  /** The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3), `null` while not known. */
+  const [others, setOthers] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!rulesOn || !merchant) return;
+    let live = true;
+    void outcome(
+      api.POST("/v1/category-rules/matches", {
+        body: { conditions: [{ field: "merchant", operator: "contains", value: merchant }] },
+      }),
+    ).then((r) => {
+      // N = the ones the run will change (the server leaves «вручну» and «з файлу»), without this transaction.
+      const self = currentSource === "manual" || currentSource === "file" ? 0 : 1;
+      if (live && r.ok) setOthers(Math.max(0, r.data.applicable - self));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, rulesOn, merchant, currentSource]);
 
   useEffect(() => {
     let live = true;
@@ -326,6 +350,22 @@ export function CategoryChangeDialog({
         onSaved();
         return;
       }
+      if (past) {
+        // BUD-01@main-flows FR 3: the explicit «Застосувати до минулих» — the server skips «вручну», «з файлу», transfers and splits.
+        const run = await outcome(
+          api.POST("/v1/category-rules/{ruleId}/apply", {
+            params: { path: { ruleId: rule.data.id } },
+            body: {},
+          }),
+        );
+        if (!run.ok) {
+          // The category and the rule are saved: the dialog stays open with the message; closing it reloads the page.
+          setBusy(false);
+          setError("apply");
+          setSaved(true);
+          return;
+        }
+      }
     }
     setBusy(false);
     onSaved();
@@ -346,24 +386,32 @@ export function CategoryChangeDialog({
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title={t("txDetail.category.change")}
       closeLabel={t("shell.close")}
       align="start"
       busy={busy}
       error={
         error ? (
-          <p>{t(error === "save" ? "txDetail.category.error" : "txDetail.category.ruleError")}</p>
+          <p>
+            {t(
+              error === "save"
+                ? "txDetail.category.error"
+                : error === "rule"
+                  ? "txDetail.category.ruleError"
+                  : "txDetail.category.applyError",
+            )}
+          </p>
         ) : undefined
       }
       actions={[
-        { label: t("newTx.cancel"), onClick: onClose, variant: "secondary" },
+        { label: t("newTx.cancel"), onClick: close, variant: "secondary" },
         {
           label: t("txDetail.save"),
           busyLabel: t("tx.saving"),
           variant: "primary",
           onClick: () => void save(),
-          disabled: chosen === null,
+          disabled: chosen === null || saved,
         },
       ]}
     >
@@ -393,14 +441,17 @@ export function CategoryChangeDialog({
             label={t("txDetail.category.remember", { merchant, category: name ?? "…" })}
             checked={remember}
             disabled={busy || chosen === null}
-            onChange={setRemember}
+            onChange={(on) => {
+              setRemember(on);
+              if (!on) setPast(false);
+            }}
           />
           <Checkbox
-            label={t("txDetail.category.reviewed", { count: String(reviewedCount ?? "…") })}
+            label={t("txDetail.category.reviewed", { count: String(others ?? "…") })}
             hint={t("txDetail.category.reviewedHint")}
-            checked={false}
-            disabled
-            onChange={() => undefined}
+            checked={past}
+            disabled={busy || chosen === null || !remember || !others}
+            onChange={setPast}
           />
         </div>
       ) : null}

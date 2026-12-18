@@ -133,10 +133,16 @@ export function createCategoryDirectory(options: {
     serviceCategory: (householdId, key) => read(householdId, (tx) => tx.bySystemKey(householdId, key)),
     async categories(householdId) {
       await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
-      const rows = await options.db.inHousehold(householdId, (q) =>
-        categoriesTx(q).categories(householdId, { withRetired: true }),
-      );
-      return rows.map(ref);
+      const { groups, rows } = await options.db.inHousehold(householdId, async (q) => ({
+        groups: await categoriesTx(q).groups(householdId),
+        rows: await categoriesTx(q).categories(householdId, { withRetired: true }),
+      }));
+      // BUD-02 FR 26: the groups come in the space's order (one for everybody), the categories in each by position.
+      const place = new Map(groups.map((g, i) => [g.id, i]));
+      return rows
+        .map((c, i) => ({ c, i }))
+        .sort((a, b) => (place.get(a.c.groupId) ?? 1e9) - (place.get(b.c.groupId) ?? 1e9) || a.i - b.i)
+        .map(({ c }) => ref(c));
     },
   };
 }

@@ -33,7 +33,9 @@ import {
   type RuleGroup,
   type RuleWarning,
 } from "../domain/index.ts";
+import { fileCard } from "./file-card.ts";
 import { sheetNotes } from "./sheet-notes.ts";
+import { isExcelPackage } from "./xlsx.ts";
 import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
 
 /**
@@ -218,6 +220,16 @@ export function parseStatement(
       ...(userColumns.length > 0 ? { userColumns } : {}),
       ...(multi.summary ? { accounts: multi.summary } : {}),
       ...(sheets.length > 0 ? { sheets } : {}),
+      card: fileCard({
+        workbook: isExcelPackage(bytes),
+        encoding: reading.encoding.chosen.encoding,
+        delimiter: reading.delimiter.chosen.delimiter,
+        events: events.events,
+        dataRows: analysis.table.dataRows,
+        userColumns,
+        multiAccount: multi.wide !== null || multi.byRow.size > 0,
+        bank: detected.bank !== undefined,
+      }),
     },
     recipe: rules
       ? recipeReport(

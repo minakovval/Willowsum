@@ -66,6 +66,25 @@ export interface AccountEvidence {
   readonly reasons: readonly MismatchReason[];
 }
 
+/**
+ * FLW-10@main-flows AC1, IMP-08@main-flows FR 4, AC27 (main-flows PR 7): the facts the file's card shows besides the
+ * checks — what kind of data the file is, how it was read, the period of its rows, the share parsed and whether the
+ * card asks «категорії банку чи ваш розбір». Never a value of the file.
+ */
+export interface FileCard {
+  /** `statement` — a bank statement; `table` — the user's own table (a history file, several accounts, the wide format). */
+  readonly kind: "statement" | "table";
+  /** The chosen encoding and delimiter (the card's «Кодування»); null — not known (a workbook has none). */
+  readonly encoding: string | null;
+  readonly delimiter: string | null;
+  /** First and last date (ISO) of the file's rows; null — no row has a date. */
+  readonly period: { readonly from: string; readonly to: string } | null;
+  /** Rows parsed of the rows the table has (`inTable` is never below `parsed`). */
+  readonly rows: { readonly parsed: number; readonly inTable: number };
+  /** A statement with a column of categories: the card asks whose categories they are (FR 4). */
+  readonly categoryQuestion: boolean;
+}
+
 export interface StatementChecks {
   readonly currency: string | null;
   /**
@@ -106,6 +125,8 @@ export interface StatementChecks {
     readonly sheet: string;
     readonly reason: "continuation" | "no-transactions";
   }[];
+  /** FLW-10@main-flows AC1, IMP-08@main-flows FR 4, AC27: the facts of the file's card; absent in checks recorded before. */
+  readonly card?: FileCard;
 }
 
 export interface ReviewInput {
