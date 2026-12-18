@@ -129,4 +129,9 @@ describe('ПРЛ-16: row 3 of «Перед стартом» blocks while `--rele
     const r = await releaseGateProblems({ body: 'Рядок плану: wave-8.md №3', files: CODE, createdAt: NEW, readFile: repo(FILES(PASSED)), isMerged: async () => false, qualityErrors: async () => 0 });
     assert.match(r.join(), /names #100, which is not merged/);
   });
+  it('ПРЛ-16 (security review #1965): one error is enough; a count that is not a number fails closed', async () => {
+    assert.equal((await gate(() => 1)).problems.length, 1);
+    for (const bad of [NaN, null, -1, '0', 1.5]) assert.equal((await gate(() => bad)).problems.length, 1, String(bad));
+  });
+
 });

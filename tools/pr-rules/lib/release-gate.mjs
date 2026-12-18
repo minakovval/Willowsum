@@ -68,7 +68,11 @@ export async function releaseGateProblems({ body, files, createdAt, readFile, is
         continue;
       }
       if (count === undefined) notice(`Release ${key}: \`req-check --release ${key}\` was not run here; CI runs it.`);
-      else if (count > 0) {
+      else if (!Number.isSafeInteger(count) || count < 0) {
+        // Fail closed: anything but a whole count of errors is «cannot run», never «0 errors».
+        out.push(`Release ${key}: \`req-check --release ${key}\` gave no error count: a code PR of this release waits (${SEE}). / Реліз ${key}: \`req-check --release ${key}\` не дав кількості помилок: PR з кодом цього релізу чекає (${SEE}).`);
+        continue;
+      } else if (count > 0) {
         out.push(`Release ${key}: row 3 of «Перед стартом» says «так», but \`req-check --release ${key}\` finds ${count} errors: a code PR of this release waits until they are fixed (${SEE}). / Реліз ${key}: рядок 3 «Перед стартом» «так», але \`req-check --release ${key}\` знаходить помилок: ${count}; PR з кодом цього релізу чекає, доки їх не виправлено (${SEE}).`);
         continue;
       }
