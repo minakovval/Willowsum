@@ -188,7 +188,7 @@ function NameForm({
       busyLabel={renaming ? t("categories.form.saving") : t("categories.form.adding")}
       busy={busy}
       editing={renaming}
-      error={failure ? <FailureText failure={failure} /> : undefined}
+      error={failure && failure.kind !== "nameTaken" ? <FailureText failure={failure} /> : undefined}
       onSubmit={submit}
     >
       {(form) => (
@@ -199,7 +199,7 @@ function NameForm({
             value={name}
             onChange={setName}
             onBlur={form.leave("name")}
-            error={form.errorOf("name")}
+            error={failure?.kind === "nameTaken" ? t("categories.form.nameTaken") : form.errorOf("name")}
             autoComplete="off"
           />
           {target.kind === "newGroup" ? (
@@ -308,7 +308,7 @@ function AppearanceForm({
       size="wide"
       closeLabel={t("shell.close")}
       busy={busy}
-      error={failure ? <FailureText failure={failure} /> : undefined}
+      error={failure && failure.kind !== "nameTaken" ? <FailureText failure={failure} /> : undefined}
       bar="form"
       actions={[
         { label: t("categories.form.cancel"), onClick: onClose },
@@ -434,7 +434,7 @@ function MergeForm({
       closeLabel={t("shell.close")}
       busy={busy}
       note={note}
-      error={failure ? <FailureText failure={failure} /> : undefined}
+      error={failure && failure.kind !== "nameTaken" ? <FailureText failure={failure} /> : undefined}
       actions={[
         { label: t("categories.form.cancel"), onClick: onClose },
         {
