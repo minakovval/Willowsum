@@ -54,7 +54,7 @@ export function reviewTables(input) {
 /** `n` records of the week for the manual check: the order is by a hash of the week start and the PR number, shown by PR number. */
 export function sampleRecords({ now, wth, journal, facts, n }) {
   const from = new Date(+now - wth.periodDays * DAYMS).toISOString().slice(0, 10);
-  const key = (pr) => createHash('sha1').update(`${from}:${pr}`).digest('hex');
+  const key = (pr) => createHash('sha256').update(`${from}:${pr}`).digest('hex');
   return weekPrs({ now, journal, facts, days: wth.periodDays })
     .sort((a, b) => (key(a.pr) < key(b.pr) ? -1 : key(a.pr) > key(b.pr) ? 1 : a.pr - b.pr))
     .slice(0, n).sort((a, b) => a.pr - b.pr)
