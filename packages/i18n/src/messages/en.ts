@@ -4598,7 +4598,6 @@ export const en: Messages = {
   "importResult.toTransactions": "To transactions",
   "importResult.rollback.note": "The batch can be rolled back within 7 days.",
   "importResult.rollback.until": "You can roll it back until {date}.",
-  "importResult.rollback.action": "Roll back the batch",
   "importResult.rollback.expired": "The time to cancel the import has passed.",
   "importResult.rollback.dialog.title": "Roll back the batch?",
   "importResult.rollback.dialog.text":
@@ -5224,8 +5223,6 @@ export const en: Messages = {
   "importHistory.loading": "Loading the import history",
   "importHistory.more": "Show more",
   "importHistory.more.failed": "Could not load the next records.",
-  "importHistory.rollback.action": "Roll back the batch from {date}",
-  "importHistory.rollback.until": "You can roll it back until {date}.",
   "importHistory.rollback.done": "Import cancelled.",
   "importHistory.errorFile": "Error file {name}",
   "importHistory.errorFile.hint":

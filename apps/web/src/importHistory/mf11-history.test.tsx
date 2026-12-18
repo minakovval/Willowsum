@@ -10,8 +10,10 @@ import { resetNavigationSession } from "../routing/session.ts";
 const BATCH = "00000000-0000-4000-8000-000000000201";
 const FILE = "00000000-0000-4000-8000-000000000301";
 const AT = "#/money/transactions/import";
-const DAY = 24 * 60 * 60 * 1000;
-const ahead = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+/** The clock is fixed once (BUD-21@main-flows AC2: imported 11 Dec 2026, cancellable until 18 Dec 2026). */
+const NOW = Date.parse("2026-12-13T12:00:00Z");
+const APPLIED = "2026-12-11T12:00:00Z";
+const UNTIL = "2026-12-18T12:00:00Z";
 
 const record = (
   id: string,
@@ -20,8 +22,8 @@ const record = (
   over: Record<string, unknown> = {},
   errorRows = 0,
 ) => ({
-  batch: { id, name: null, state: "applied", rollbackUntil: ahead(5) },
-  appliedAt: new Date(Date.now() - 2 * DAY).toISOString(),
+  batch: { id, name: null, state: "applied", rollbackUntil: UNTIL },
+  appliedAt: APPLIED,
   author: "you",
   counts: { import: 80, failed: 0 },
   createdAccounts: [],
@@ -77,11 +79,16 @@ async function expand() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("main-flows PR 11 — the history of imports", () => {
   it("IMP-01@main-flows FR 5: a cancelled import is «Імпорт скасовано» in the history, not «Відкочено»", async () => {
@@ -103,7 +110,7 @@ describe("main-flows PR 11 — the history of imports", () => {
     const detail = await expand();
     fireEvent.click(within(detail).getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/^Скасувати імпорт від /)).toBeTruthy();
+    expect(within(dialog).getByText(/^Скасувати імпорт від 11 груд\. 2026/)).toBeTruthy();
     expect(await within(dialog).findByText("Що зникне")).toBeTruthy();
     expect(within(dialog).getByText("Що лишиться")).toBeTruthy();
   });
@@ -113,8 +120,8 @@ describe("main-flows PR 11 — the history of imports", () => {
       AT,
       api([
         record(BATCH, FILE, "old.csv", {
-          appliedAt: new Date(Date.now() - 8 * DAY).toISOString(),
-          batch: { id: BATCH, name: null, state: "applied", rollbackUntil: ahead(-1) },
+          appliedAt: "2026-12-05T12:00:00Z",
+          batch: { id: BATCH, name: null, state: "applied", rollbackUntil: "2026-12-12T12:00:00Z" },
         }),
       ]).client,
     );
@@ -129,6 +136,6 @@ describe("main-flows PR 11 — the history of imports", () => {
     const row = within(detail).getByText("Транзакцій в імпорті").closest("div")!;
     expect(within(row).getByText("37")).toBeTruthy();
     expect(within(detail).getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
-    expect(within(detail).getByText(/^Імпорт можна скасувати до /)).toBeTruthy();
+    expect(within(detail).getByText(/^Імпорт можна скасувати до 18 груд\. 2026/)).toBeTruthy();
   });
 });

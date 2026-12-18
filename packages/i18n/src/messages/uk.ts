@@ -4569,7 +4569,6 @@ export const uk = {
   "importResult.toTransactions": "До транзакцій",
   "importResult.rollback.note": "Партію можна відкотити протягом 7 днів.",
   "importResult.rollback.until": "Відкотити можна до {date}.",
-  "importResult.rollback.action": "Відкотити партію",
   "importResult.rollback.expired": "Строк скасування минув.",
   "importResult.rollback.dialog.title": "Відкотити партію?",
   "importResult.rollback.dialog.text":
@@ -5183,8 +5182,6 @@ export const uk = {
   "importHistory.loading": "Завантажуємо історію імпорту",
   "importHistory.more": "Показати ще",
   "importHistory.more.failed": "Не вдалося завантажити наступні записи.",
-  "importHistory.rollback.action": "Відкотити партію від {date}",
-  "importHistory.rollback.until": "Відкотити можна до {date}.",
   "importHistory.rollback.done": "Імпорт скасовано.",
   "importHistory.errorFile": "Файл помилок {name}",
   "importHistory.errorFile.hint":
