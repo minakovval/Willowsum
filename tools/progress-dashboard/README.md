@@ -66,6 +66,7 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `levels-lib.mjs`, `levels.mjs` | ~130, ~30 | Pure functions of the level files (source ages, fallback, numbers shared with the reviewer queries, `assertPublic`) and the CLI that writes `today.json`, `week.json`, `review.json`, `meta.json`. |
 | `thresholds.json` | | Age thresholds of the sources and the build budget (Д-55: change here, not in code). |
 | `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
+| `test/levels-week.test.mjs` | ~190 | One test group per Д-item of row D4 (Д-21, Д-23, Д-24, Д-25), the public-data test of the new fields. |
 | `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
 | `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
@@ -84,6 +85,8 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 - If the build of the level files fails, the previous files stay and `meta.json` says `ok:false` with `lastGoodAt`; the page shows «дані не оновлено з …». The page also says it when `meta.json` is older than `pageMaxAgeMin` (hourly schedule plus slack).
 - What may be published (Д-57, П8): `assertPublic` in `levels-lib.mjs` — a list of keys per place, a scan of every string (e-mail, service token, OCID, IP, local path, session log, foreign URL, repository name, text over 120 characters). The test plants each of them. A new field is added to `PUBLIC_KEYS` on purpose.
 - `levels-lib.mjs` has no file or network access; only `levels.mjs` reads and writes.
+- D4 («Тиждень», результат і якість; `weekQualityBlocks` in `levels-lib.mjs`, a separate section so it merges with D3): inputs are the journal `docs/metrics/token-report.jsonl` (`kind:"pr"`: tokens by role, `diff`, `dir`, `work`) and the A6 facts `docs/metrics/github-facts.jsonl` (`gh-facts`: times, `rounds`, `syncs`, `remarks`, `ciMin`), both optional files for `levels.mjs --journal --facts`. The period is `week.periodDays` of `thresholds.json` back from the passed `now` (a PR counts by its merge time, else the journal time). Blocks: Д-21 tokens per actual SP (product group of `directions.json`; SP from the changed lines, `docs/process/sp.md`, Q-092) and tokens per PR for the rest, median and spread, the most expensive PRs; Д-23 median hours to the first review and to the merge, CI minutes, the slowest PRs, the lead's waiting; Д-24 share of PRs with a second round (threshold `secondRoundShareMax`), remarks by kind, PRs labelled «дефект», syncs per PR; Д-25 tokens of roles `f` and `c` as a share of PR tokens (threshold `reworkShareMax`).
+- A fact without a source shows «немає даних», never 0: the lead's waiting (no source yet), the tokens of syncs (no journal role), a PR without A6 facts; a block carries `have` of `of` PRs. «Дефекти після злиття» is approximated by the PRs of the period with «Вид роботи: дефект»; the PR with the fault is not recorded. New public block fields: `spread`, `parts`; a broken or `null` journal line is skipped.
 - Limits of GitHub for a build within 10 minutes (Q-086): see the body of the D1 PR and the card's «Не перевірено».
 
 ## 4. Inputs of state.mjs

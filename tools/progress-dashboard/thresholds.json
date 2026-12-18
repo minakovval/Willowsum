@@ -2,5 +2,6 @@
   "_note": "Д-55: thresholds of the level files; a change here needs no change of code. Minutes.",
   "sourceMaxAgeMin": { "github": 120, "limit": 1560 },
   "pageMaxAgeMin": 130,
-  "publishBudgetMin": 10
+  "publishBudgetMin": 10,
+  "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5 }
 }
