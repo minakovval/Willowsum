@@ -23,7 +23,8 @@ function* walk(dir) {
 test('CICD-02@poc FR 1: a red check blocks the merge: no job is allowed to fail, and the api gate job fails unless every part passed', () => {
   assert.doesNotMatch(wf, /continue-on-error:\s*true/);
   assert.match(job('api'), /test "\$PARTS" = "success"/);
-  assert.match(job('api'), /needs: \[changes, api-parts\]/);
+  assert.match(job('api'), /needs: \[changes, api-parts, api-integration\]/);
+  assert.match(job('api'), /test "\$INTEGRATION" = "success"/);
   for (const name of ['requirements', 'secrets', 'security', 'changes']) assert.ok(job(name).length > 0, name);
 });
 
@@ -47,7 +48,7 @@ test('CICD-02@poc FR 2: no test is disabled to get a green status: no unconditio
 });
 
 test('CICD-02@poc FR 2: the pipeline does not mask a failing test step with «|| true»', () => {
-  for (const name of ['web', 'api-parts', 'e2e', 'requirements', 'security', 'local-env', 'infra']) {
+  for (const name of ['web', 'api-parts', 'api-integration', 'e2e', 'requirements', 'security', 'local-env', 'infra']) {
     const runs = [...job(name).matchAll(/^\s+(?:- )?run: (.+)$/gm)].map((m) => m[1]);
     for (const r of runs) assert.doesNotMatch(r, /(?:test|typecheck|lint|audit|check)[^|]*\|\| true/, `${name}: ${r}`);
   }
@@ -70,9 +71,10 @@ test('CICD-02@poc FR 4: module boundaries and forbidden imports are checked by a
 });
 
 test('CICD-02@poc FR 7: integration tests run on a real PostgreSQL 17, in shards, and the gate waits for all of them', () => {
-  const parts = job('api-parts');
-  assert.match(parts, /image: postgres:17\.\d+/);
-  assert.match(parts, /test:integration --shard="\$WS_SHARD"/);
+  const shards = job('api-integration');
+  assert.match(shards, /image: postgres:17\.\d+/);
+  assert.match(shards, /test:integration --shard="\$WS_SHARD"/);
+  assert.match(job('api'), /^ {10}INTEGRATION: \$\{\{ needs\.api-integration\.result \}\}$/m);
 });
 
 test('CICD-02@poc FR 8: the contract is checked and compared with main: both steps are in the api job', () => {
