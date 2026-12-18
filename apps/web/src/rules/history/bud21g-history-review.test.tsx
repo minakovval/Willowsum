@@ -25,6 +25,7 @@ const FOOD = "00000000-0000-4000-8000-0000000000c1";
 const MONO = "00000000-0000-4000-8000-0000000000a1";
 const CASH = "00000000-0000-4000-8000-0000000000a2";
 const PATH = `#/money/transactions/rules/history/${BATCH}`;
+const SUGGESTIONS = "#/money/transactions/rules/suggestions";
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | "network";
 type Sent = { method: string; path: string; body: unknown; parts: number };
@@ -838,18 +839,15 @@ describe("BUD-21@poc g) S-197 and S-298 «Завантажити файл іст
     return f;
   };
   const openDialog = async (a: Fake, strict = false) => {
-    open(a, "#/money/transactions/rules", strict);
-    fireEvent.click(await screen.findByRole("button", { name: "Завантажити файл історії" }));
+    open(a, SUGGESTIONS, strict);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Завантажити файл історії" }))[0]!);
     return screen.findByRole("dialog", { name: "Завантажити файл історії" });
   };
 
-  it("S-197 (the Rules-page half of BUD-21@poc g, not the wizard entry): «Правила категорій» has the action «Завантажити файл історії» with its hint; it opens the dialog with the drop zone, formats and ceilings", async () => {
+  it("S-197 (BUD-21@main-flows FR2): the action «Завантажити файл історії» is on «Пропозиції правил», not on «Правила категорій»; it opens the dialog with the drop zone, formats and ceilings", async () => {
     const a = rulesPage();
-    open(a, "#/money/transactions/rules");
-    const button = await screen.findByRole("button", { name: "Завантажити файл історії" });
-    expect(
-      document.getElementById(button.closest("[role=group]")!.getAttribute("aria-describedby")!)!.textContent,
-    ).toBe("Виведемо правила категорій з вашої таблиці з історією транзакцій і розбором.");
+    open(a, SUGGESTIONS);
+    const button = (await screen.findAllByRole("button", { name: "Завантажити файл історії" }))[0]!;
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: "Завантажити файл історії" });
     expect(within(dialog).getByText("Перетягніть файл сюди або оберіть його")).toBeTruthy();
@@ -909,7 +907,7 @@ describe("BUD-21@poc g) S-197 and S-298 «Завантажити файл іст
         headers: { "content-type": "application/problem+json" },
       },
     });
-    window.location.hash = "#/money/transactions/rules";
+    window.location.hash = "#/money/transactions/rules/suggestions";
     const dialog = await openDialog(a);
     pick(new File(["x"], "macros.xlsm"));
     expect(
@@ -919,7 +917,7 @@ describe("BUD-21@poc g) S-197 and S-298 «Завантажити файл іст
     ).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Обрати інший файл" })).toBeTruthy();
     expect(within(dialog).getAllByRole("button", { name: "Закрити" })).toHaveLength(2);
-    expect(window.location.hash).toBe("#/money/transactions/rules");
+    expect(window.location.hash).toBe("#/money/transactions/rules/suggestions");
   });
 
   it("BUD-21@poc FR 3: a file over 25 MB is refused before sending; an unreadable file gets the general text", async () => {
@@ -1033,7 +1031,7 @@ describe("BUD-21@poc FR 30: the read and the derivation never stay without a vis
     expect(screen.queryByText("Невдала")).toBeNull();
   });
 
-  it("BUD-21@poc AC37: «Видалити файл» of the failed read asks first, deletes, and the same file can be uploaded again from «Правила категорій»", async () => {
+  it("BUD-21@poc AC37: «Видалити файл» of the failed read asks first, deletes, and the same file can be uploaded again from «Пропозиції правил»", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(failedView("READ_FAILED")),
       [`DELETE /v1/import/history-files/${BATCH}`]: reply({ deleted: true }),
@@ -1048,7 +1046,8 @@ describe("BUD-21@poc FR 30: the read and the derivation never stay without a vis
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити файл" }));
     await waitFor(() => expect(a.of("DELETE", `/v1/import/history-files/${BATCH}`)).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/rules"));
-    fireEvent.click(await screen.findByRole("button", { name: "Завантажити файл історії" }));
+    window.location.hash = SUGGESTIONS;
+    fireEvent.click((await screen.findAllByRole("button", { name: "Завантажити файл історії" }))[0]!);
     await screen.findByRole("dialog", { name: "Завантажити файл історії" });
     fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
       target: { files: [new File(["x"], "istoriya-2025.xlsx")] },
@@ -1215,8 +1214,8 @@ describe("BUD-21@poc FR 30: the read and the derivation never stay without a vis
             }
           : reply({ batch: batch("processing"), parseId: PARSE, existing: false }, 201),
     });
-    open(a, "#/money/transactions/rules");
-    fireEvent.click(await screen.findByRole("button", { name: "Завантажити файл історії" }));
+    open(a, SUGGESTIONS);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Завантажити файл історії" }))[0]!);
     const dialog = await screen.findByRole("dialog", { name: "Завантажити файл історії" });
     fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
       target: { files: [new File(["x"], "istoriya-2025.xlsx")] },

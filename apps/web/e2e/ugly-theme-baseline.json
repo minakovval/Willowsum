@@ -188,7 +188,6 @@
   "/money/transactions/rules": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
-    "div.rules-head > div.rules-head-actions > span.ws-visually-hidden|margin-*",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/money/transactions/rules/suggestions": [
