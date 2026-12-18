@@ -48,8 +48,8 @@ describe("sec1506: a stored or shown split holds only known categories and whole
   });
   it("a malformed usage field weighs nothing: no share above 100 (fails before the patch)", () => {
     const rec = (i, file, out) => JSON.parse(line(i, [edit(i, file)], out));
-    const split = splitSession(readSteps([rec(1, "tools/a.mjs", 3000), rec(2, "apps/b.ts", -1000), rec(3, "apps/c.ts", "100")]), { mode: "lead" });
-    assert.deepEqual(split, { Процеси: 100 });
+    const split = splitSession(readSteps([rec(1, "tools/pr-rules/a.mjs", 3000), rec(2, "apps/web/b.ts", -1000), rec(3, "apps/web/c.ts", "100")]), { mode: "lead" });
+    assert.deepEqual(split, { "Перевірки процесу й CI": 100 });
   });
   it("the dashboard and the view ignore a journal split with unknown keys or a wrong sum", () => {
     assert.deepEqual(effectiveSplit({ category: "Вимоги", split: { "x | y": 100 } }), { Вимоги: 100 });
