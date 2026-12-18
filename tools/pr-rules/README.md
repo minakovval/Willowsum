@@ -38,6 +38,14 @@
 `size-exception` — лише від власника, або від ведучого з рядком «Рішення власника (…): … size-exception …» (`labelTrust` у `merge-ready`).
 Рядки файлів для `local` — `git diff --numstat` (`additions`, `deletions`, як у API).
 
+## Ворота старту релізу (plan-release §4a)
+
+`lib/release-gate.mjs` (у перевірці опису й у `local`; з `RELEASE_GATE_START`, відповідь власника «а) Нові PR чекають»).
+PR з кодом (файл поза `docs/` і `design/`), чий `Рядок плану` називає `wave-N.md`, блокується, коли реліз хвилі (ключ після «реліз»
+чи «позначка» в першому рядку `docs/plans/wave-N.md`) не пройшов таблицю «Перед стартом» у `docs/plans/release-<ключ>.md`
+(розбір — `tools/req-check/lib/release-start.mjs`) або PR з рядка 3 не злито. CI читає хвилю й картку з базового коміту через API
+(PR не засвідчує сам себе); `local` — з робочого дерева, злиття #N — через `gh api`, без нього пропускає з повідомленням.
+
 ## Журнал змін процесу (АН-11)
 
 `docs/process/change-log.jsonl` — по одному JSON-об'єкту в рядку. Подія: `id`, `date`, `change` (що змінено), `effect`

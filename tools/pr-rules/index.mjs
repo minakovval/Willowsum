@@ -6,8 +6,9 @@
 //                  `<job>=true|false` to $GITHUB_OUTPUT (lib/ci-paths.mjs). Any error runs every job.
 //   e2e-main     — job `decide` of e2e-main.yml: run the e2e only when app code changed since the last successful run
 //                  (lib/e2e-main.mjs); writes `needed`, `base` (the last green SHA) and `reason` to $GITHUB_OUTPUT. Any error runs it.
-//   local        — run by an agent before pushing or PATCHing a PR body (no network, no token): the
-//                  `description` check and the `label` decision on the branch's diff against the base.
+//   local        — run by an agent before pushing or PATCHing a PR body (no token needed): the
+//                  `description` check and the `label` decision on the branch's diff against the base (the release
+//                  gate reads the working tree and asks `gh api` whether the row 3 PR is merged, skipped without it).
 //                  Flags: --title <PR title> (or --title-file <file>), --body-file <file> (the body to send),
 //                  --base <ref> (default origin/main), --root <dir> (default this repository). Exit 1 when the description would fail CI.
 //   pre-commit   — the git hook (.githooks/pre-commit): Prettier and ESLint on the staged content of staged files.
@@ -33,6 +34,7 @@ import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
+import { releaseGateProblems } from './lib/release-gate.mjs';
 import { spProblems } from './lib/sp-line.mjs';
 import { preCommit } from './lib/pre-commit.mjs';
 import {
@@ -152,6 +154,13 @@ async function description() {
   });
   // АН-2: the PRs named by «PR-продовження:» exist.
   problems.push(...(await continuationProblems(pr.body, async (n) => (await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data !== null, { self: pr.number, createdAt: pr.created_at })));
+  // plan-release §4a: the release of the PR's wave has passed «Перед стартом» — read at the BASE ref, not this PR's tree.
+  const readBase = async (p) => {
+    const { data } = await gh.request('GET', `/{repo}/contents/${encodeURI(p)}?ref=${pr.base.sha}`, undefined, { allow404: true });
+    return data?.encoding === 'base64' && typeof data.content === 'string' ? Buffer.from(data.content, 'base64').toString('utf8') : null;
+  };
+  const isMerged = async (n) => Boolean((await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data?.merged_at);
+  problems.push(...(await releaseGateProblems({ body: pr.body, files, createdAt: pr.created_at, readFile: readBase, isMerged })));
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2.');
@@ -321,6 +330,16 @@ async function local() {
   }
   const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt: new Date().toISOString() });
   if (readContinuation(body).numbers.length) console.log('«PR-продовження» is not looked up locally (no network): CI checks that the named PRs exist.');
+  // plan-release §4a: the working tree's release card; whether the row 3 PR is merged — through `gh api` when it works.
+  const readTree = async (p) => (fs.existsSync(path.join(root, p)) ? fs.readFileSync(path.join(root, p), 'utf8') : null);
+  const isMerged = async (n) => {
+    try {
+      return execFileSync('gh', ['api', `repos/{owner}/{repo}/pulls/${n}`, '--jq', '.merged_at != null'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
+    } catch {
+      return undefined;
+    }
+  };
+  problems.push(...(await releaseGateProblems({ body, files, createdAt: new Date().toISOString(), readFile: readTree, isMerged })));
   for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2 (the CI job `traceability` will pass on them).');
