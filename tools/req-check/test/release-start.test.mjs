@@ -77,6 +77,8 @@ test('--release-ready: one key fails on «ні»; all fails only on contradictio
   fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
   fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
+  fs.mkdirSync(path.join(root, 'docs/ux'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/ux/screen-map.md'), '| ID | Вимоги |\n| --- | --- |\n| S-001 | Z-01 |\n'); // ПРЛ-15: row 5 «так» needs a screen map
   fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
   fs.writeFileSync(path.join(root, 'docs/plans/release-wait.md'), card(['так', 'ні', 'ні', 'так', 'так', 'не стосується — x']));
   fs.writeFileSync(path.join(root, 'docs/plans/release-old.md'), '# Реліз без чек-листа\n');
@@ -111,7 +113,8 @@ test('ПРЛ-16: row 3 «так» only while `--release <key>` gives 0 errors; t
   fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
   fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
-  fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
+  // Row 5 is not «так» here: ПРЛ-15 (check 27) would otherwise need docs/ux/screen-map.md, which this fixture does not model.
+  fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card(['так', 'так', 'так', 'так', 'не стосується — немає екранів', 'не стосується — немає умов']));
   fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK.replace("c. (FR 1)", "c зазвичай. (FR 1)"));
   const out = [];
   assert.equal(main(['--root', root, '--release-ready', 'ok'], (l) => out.push(l)), 1);

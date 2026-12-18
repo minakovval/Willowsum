@@ -74,6 +74,8 @@ import { findMentions, computeCoverage, renderCoverage, danglingMentions, untest
 import { SLICE_FILE_KEYS_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { releaseErrors, formatError } from './lib/release-check.mjs';
+import { laterErrors } from './lib/release-check-later.mjs';
+import { releaseBoardErrors } from './lib/release-check-boards.mjs';
 import { releaseRuleErrors } from './lib/release-check-rules.mjs';
 import { buildModel } from './lib/model.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
@@ -338,7 +340,7 @@ function releaseCheckErrors(root, key) {
   const g = path.resolve(root, 'docs/requirements/00-general.md');
   if (!fs.existsSync(g)) throw new Error('--release: docs/requirements/00-general.md not found (glossary of check 5)');
   const sources = viewSources(root, views);
-  return { views, errors: [...releaseErrors({ views, sources, general: fs.readFileSync(g, 'utf8') }), ...releaseRuleErrors({ views, sources })] };
+  return { views, errors: [...releaseErrors({ views, sources, general: fs.readFileSync(g, 'utf8') }), ...releaseRuleErrors({ views, sources }), ...laterErrors(root, key, views, sources)] };
 }
 
 /** Number of errors of `--release <key>` for the tree at `root` (public entry for tools/pr-rules; new checks count at once). */
@@ -370,7 +372,9 @@ export function releaseReady(root, which, log, quiet = false) {
       continue;
     }
     const { rows, errors } = parseStartTable(card);
-    const problems = [...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: rows.find((r) => r.n === 3)?.state === 'так' ? releaseCheckErrors(root, key).errors.length : 0 }).map((p) => `${rel}: ${p}`))];
+    // ПРЛ-15: row 5 «так» is backed by check 27 (an approved board for every screen of the release).
+    const boardProblems = !errors.length && rows.find((r) => r.n === 5)?.state === 'так' ? releaseBoardErrors(root, releaseViews(root, key)).map((e) => `${rel}: row 5 says «так», but ${formatError(e)}`) : [];
+    const problems = [...boardProblems, ...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: rows.find((r) => r.n === 3)?.state === 'так' ? releaseCheckErrors(root, key).errors.length : 0 }).map((p) => `${rel}: ${p}`))];
     const passed = !problems.length && releasePassed(rows);
     if (!quiet) for (const r of rows) log(`  ${key} ${r.n} ${r.item}: ${r.state === 'не стосується' ? `не стосується — ${r.reason}` : r.state}${r.evidence ? ` (${r.evidence})` : ''}`);
     for (const p of problems) log(`ERROR ${p}`);

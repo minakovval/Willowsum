@@ -13,7 +13,7 @@ const RIGHTS = '**Права доступу.** Бачить і змінює Owne
 
 /** A view of requirement `id` with one FR, AC (`ac` is the whole AC text) and EC; `rights` null drops the section. */
 const view = (id, key, { fr = 'Система зберігає запис.', ac = '**Given** a **When** b **Then** запис збережено.', ec = 'Порожньо.', rights = RIGHTS } = {}) =>
-  [`# ${id}@${key} · Назва`, `> Згенеровано з [${id}.md](${id}.md) командою \`node tools/req-check/index.mjs --views\`. Не редагувати: змінюйте джерело.`, '', `**Реліз:** ${key}`, '', "**Зв'язки**", '- Сценарії: UC-X-1', '', '**Мета.** Як користувач.', '', '**Функціональні вимоги**', `1. ${fr}`, '', '**Критерії приймання**', `1. ${ac} (FR 1)`, '', '**Граничні випадки**', `- ${ec} (FR 1)`, '', ...(rights === null ? [] : [rights, '']), ''].join('\n');
+  [`# ${id}@${key} · Назва`, `> Згенеровано з [${id}.md](${id}.md) командою \`node tools/req-check/index.mjs --views\`. Не редагувати: змінюйте джерело.`, '', `**Реліз:** ${key}`, '', "**Зв'язки**", '- Спільні правила: П-10', '', '**Мета.** Як користувач.', '', '**Функціональні вимоги**', `1. ${fr}`, '', '**Критерії приймання**', `1. ${ac} (FR 1)`, '', '**Граничні випадки**', `- ${ec} (FR 1)`, '', ...(rights === null ? [] : [rights, '']), ''].join('\n');
 
 function run(files, key = 'x') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prl-rules-'));
