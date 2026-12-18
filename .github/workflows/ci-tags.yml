@@ -8,7 +8,9 @@ name: CI tags
 # Two jobs, so the write token never runs repository code (the same split as tag-notes.yml):
 # - `decide` (read-only) runs the script and hands over the validated tag names;
 # - `create` (contents: write, the job token only; no checkout) creates each missing tag through the REST API.
-# A tag made with the job token does not start tag-notes.yml (GitHub does not trigger workflows from the job token).
+# A tag made with the job token does not start tag-notes.yml (GitHub does not trigger workflows from the job token), so
+# `create` dispatches tag-notes.yml on each tag it created (workflow_dispatch is the one event the job token may start):
+# `release-<ключ>` keeps its GitHub Release (AGENTS.md «Tag»), `wave-N` its notes.
 # The file name avoids «release»: NFR-11@poc keeps deploy/release names for workflows that act on an environment.
 
 on:
@@ -49,11 +51,9 @@ jobs:
     if: needs.decide.outputs.tags != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    concurrency:
-      group: release-tags
-      cancel-in-progress: false
     permissions:
       contents: write # create the tag refs of this commit; nothing else
+      actions: write # dispatch tag-notes.yml on each created tag; nothing else
     steps:
       - name: Create the missing tags
         env:
@@ -66,6 +66,7 @@ jobs:
             # POST creates a ref and fails with 422 when it exists: an existing tag is never moved.
             if gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --silent 2> "$RUNNER_TEMP/err"; then
               echo "created $tag" >> "$GITHUB_STEP_SUMMARY"
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/tag-notes.yml/dispatches" -f ref="refs/tags/$tag" --silent
             elif grep -q 'already exists' "$RUNNER_TEMP/err"; then
               echo "kept $tag (exists)" >> "$GITHUB_STEP_SUMMARY"
             else

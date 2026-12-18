@@ -17,11 +17,13 @@ name: Tag notes
 on:
   push:
     tags: ["wave-*", "release-*"]
+  workflow_dispatch: # ci-tags.yml starts it on the tags it creates: a job-token tag push starts no workflow
 
 permissions: {}
 
 jobs:
   notes:
+    if: github.ref_type == 'tag' # a dispatch on a branch writes no notes and publishes no release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
