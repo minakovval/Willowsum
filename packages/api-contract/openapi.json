@@ -58116,6 +58116,41 @@
                               "type": "string"
                             }
                           },
+                          "balanceWarnings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "difference": {
+                                  "type": "string"
+                                },
+                                "row": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "breaks": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "name",
+                                "difference",
+                                "row",
+                                "breaks"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "history": {
                             "type": "object",
                             "properties": {
@@ -58192,6 +58227,7 @@
                           "balance",
                           "system",
                           "openFlags",
+                          "balanceWarnings",
                           "history"
                         ],
                         "additionalProperties": false

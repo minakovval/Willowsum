@@ -13,7 +13,7 @@ import {
 
 /**
  * IMP-15@main-flows FR 4 (G2 part 4): the balance of a file with several accounts is reconciled for each account on
- * its own, and one account's mismatch blocks the whole batch with the account named. Pure; synthetic rows.
+ * its own, and one account's mismatch is a warning naming the account (owner decision 2026-12-18). Pure; synthetic rows.
  */
 const FILE = "00000000-0000-4000-8000-000000000001";
 const MINE = "00000000-0000-4000-8000-0000000000a1";
@@ -171,44 +171,25 @@ describe("IMP-15@main-flows FR 4: the balance of each account on its own", () =>
     expect(withAccountBalances(one, rows("ok"))).toBe(one);
   });
 
-  it("IMP-15@main-flows FR 4: a mismatch of one account blocks the whole batch, naming the account", () => {
+  it("IMP-15@main-flows FR 4: a mismatch of one account is only a warning naming the account — no choice, nothing blocks (owner decision 2026-12-18, «6. в»)", () => {
     const f = fileWith("broken");
     const r = readiness([f], decided(f, [existing("a0", MINE), existing("a1", CASH)]));
-    expect(r.ready).toBe(false);
-    expect(r.refusals).toMatchObject([
-      {
-        code: "flags",
-        files: [
-          {
-            fileId: FILE,
-            flags: [
-              {
-                code: "checksum-mismatch",
-                choices: ["keep"],
-                accounts: [{ key: "a1", name: "Готівка", difference: "5.00", row: 4, breaks: 1 }],
-              },
-            ],
-          },
-        ],
-      },
+    expect(r.ready).toBe(true);
+    expect(r.refusals).toEqual([]);
+    expect(r.files[0]!.balanceWarnings).toEqual([
+      { key: "a1", name: "Готівка", difference: "5.00", row: 4, breaks: 1 },
     ]);
   });
 
-  it("IMP-15@main-flows FR 4: skipping the mismatched account, or the person's choice, lets the batch go on; agreeing accounts never block", () => {
+  it("IMP-15@main-flows FR 4: skipping the mismatched account clears its warning; agreeing accounts never warn", () => {
     const f = fileWith("broken");
-    expect(readiness([f], decided(f, [existing("a0", MINE), skip("a1")])).ready).toBe(true);
     expect(
-      readiness(
-        [f],
-        decided(f, [
-          existing("a0", MINE),
-          existing("a1", CASH),
-          { kind: "balance", fileId: FILE, choice: "keep" },
-        ]),
-      ).ready,
-    ).toBe(true);
+      readiness([f], decided(f, [existing("a0", MINE), skip("a1")])).files[0]!.balanceWarnings,
+    ).toBeUndefined();
     const ok = fileWith("ok");
-    expect(readiness([ok], decided(ok, [existing("a0", MINE), existing("a1", CASH)])).ready).toBe(true);
+    const r = readiness([ok], decided(ok, [existing("a0", MINE), existing("a1", CASH)]));
+    expect(r.ready).toBe(true);
+    expect(r.files[0]!.balanceWarnings).toBeUndefined();
   });
 
   it("IMP-15@main-flows FR 4: the recorded per-account results are re-read at the boundary", () => {

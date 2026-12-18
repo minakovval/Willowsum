@@ -62,6 +62,8 @@ let cardPayments: CardPaymentTransfers;
 const accountsOf = new Map<string, PostingAccount>();
 /** The IBANs the test's accounts port keeps, by `household/account`. */
 const numbersOf = new Map<string, string>();
+/** IMP-15@main-flows FR 4: the last 4 characters of an account's IBAN and of the IBAN pinned to its import setting, by account id. */
+const tailsOf = new Map<string, { own: string | null; pinned: string | null }>();
 const accounts: AccountDirectory = {
   postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
 };
@@ -301,6 +303,10 @@ beforeAll(async () => {
             recipes: createImportRecipesReader(db.databases.for("import-recipes")),
             accounts,
             keys,
+            // IMP-15@main-flows FR 4: the tails of the account's IBAN and of the one pinned to its import setting.
+            ibanTails: {
+              tails: async (_household, accountId) => tailsOf.get(accountId) ?? { own: null, pinned: null },
+            },
             reparse: createImportParsePorts({
               files,
               keys,
@@ -357,6 +363,15 @@ const FILE = text([
 
 /** The same, the cash account's second balance is 5.00 off. */
 const BROKEN = text(FILE.toString("utf8").replace("170.00", "175.00").split("\r\n"));
+
+/** Two accounts named by an IBAN each (shown as «…4821» and «…9999»). */
+const IBANS = text([
+  "Дата;Рахунок;Опис;Сума;Валюта",
+  "13.10.2026;UA00 0000 0000 0000 0000 0000 4821;Кава;-5.00;EUR",
+  "13.10.2026;UA00 0000 0000 0000 0000 0000 9999;Кава;-5.00;EUR",
+  "14.10.2026;UA00 0000 0000 0000 0000 0000 4821;Хліб;-3.00;EUR",
+  "14.10.2026;UA00 0000 0000 0000 0000 0000 9999;Хліб;-3.00;EUR",
+]);
 
 /** A transfer between two accounts of the file, not marked as one (AC5). */
 const TRANSFER = text([
@@ -460,38 +475,22 @@ describe("IMP-15@main-flows AC2, FR 4: one batch for all accounts of a file, eac
     expect((await result(b.space, b.batchId)).json()).toMatchObject({ batch: { state: "applied" } });
   });
 
-  it("IMP-15@main-flows FR 4: a balance that does not add up in one account blocks the whole batch and names that account; nothing is written", async () => {
+  it("IMP-15@main-flows FR 4: a balance that does not add up in one account is only a warning naming that account (owner decision 2026-12-18, «6. в»); the batch applies with no choice", async () => {
     const b = await parsed(BROKEN);
     await decide(b.space, b.batchId, allThree(b, [b.mono, b.deposit, b.cash]));
     const ready = await readiness(b.space, b.batchId);
     expect(ready.json()).toMatchObject({
-      ready: false,
-      refusals: [
+      ready: true,
+      refusals: [],
+      files: [
         {
-          code: "flags",
-          files: [
-            {
-              fileId: b.file,
-              flags: [
-                {
-                  code: "checksum-mismatch",
-                  accounts: [{ key: "a2", name: "Готівка", difference: "5.00", row: 7, breaks: 1 }],
-                },
-              ],
-            },
-          ],
+          fileId: b.file,
+          balanceWarnings: [{ key: "a2", name: "Готівка", difference: "5.00", row: 7, breaks: 1 }],
         },
       ],
     });
-    const refused = await apply(b.space, b.batchId);
-    expect(refused.statusCode, refused.body).toBe(409);
-    expect(refused.json().code).toBe("IMPORT_NOT_READY");
-    expect(await written(b.space.householdId)).toEqual([]);
-    // The person's own choice lets it through, once, for the whole batch.
-    expect(
-      (await decide(b.space, b.batchId, [{ kind: "balance", fileId: b.file, choice: "keep" }])).statusCode,
-    ).toBe(200);
-    expect((await apply(b.space, b.batchId)).statusCode).toBe(200);
+    const done = await apply(b.space, b.batchId);
+    expect(done.statusCode, done.body).toBe(200);
     expect(await written(b.space.householdId)).toHaveLength(6);
   });
 
@@ -653,8 +652,35 @@ describe("IMP-15@main-flows FR 4: more than 200 accounts in a file", () => {
   });
 });
 
+describe("IMP-15@main-flows FR 4: the IBAN of an account of a file with several accounts", () => {
+  it("IMP-15@main-flows FR 4: an account whose IBAN is another one is refused for that file account; the account's own IBAN first, the pinned one when it has none, nothing when neither", async () => {
+    const b = await parsed(IBANS);
+    const names = (await call(b.space, "GET", `/v1/import/batches/${b.batchId}/accounts`)).json()
+      .accounts as {
+      name: string;
+    }[];
+    expect(names.map((n) => n.name).sort()).toEqual(["...4821", "...9999"]);
+    // The own IBAN differs: refused, whatever the pin says.
+    tailsOf.set(b.mono, { own: "1190", pinned: "4821" });
+    const refused = await decide(b.space, b.batchId, [choose(b.file, "a0", b.mono)]);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(JSON.stringify(refused.json())).toContain("ACCOUNT_IBAN_MISMATCH");
+    // The own IBAN equals the file's: accepted.
+    tailsOf.set(b.mono, { own: "4821", pinned: "1190" });
+    expect((await decide(b.space, b.batchId, [choose(b.file, "a0", b.mono)])).statusCode).toBe(200);
+    // No own IBAN: the pinned one decides.
+    tailsOf.set(b.cash, { own: null, pinned: "1190" });
+    expect((await decide(b.space, b.batchId, [choose(b.file, "a1", b.cash)])).statusCode).toBe(422);
+    tailsOf.set(b.cash, { own: null, pinned: "9999" });
+    expect((await decide(b.space, b.batchId, [choose(b.file, "a1", b.cash)])).statusCode).toBe(200);
+    // Neither: nothing to compare.
+    tailsOf.set(b.deposit, { own: null, pinned: null });
+    expect((await decide(b.space, b.batchId, [choose(b.file, "a1", b.deposit)])).statusCode).toBe(200);
+  });
+});
+
 describe("IMP-15@main-flows FR 4: a re-parse of a file with several accounts", () => {
-  it("IMP-15@main-flows FR 4: read again, each account is still reconciled on its own — the mismatch names the account, the mixed balances never block", async () => {
+  it("IMP-15@main-flows FR 4: read again, each account is still reconciled on its own — the warning names the account, the mixed balances never warn", async () => {
     const b = await parsed(BROKEN);
     const again = await call(b.space, "POST", `/v1/import/batches/${b.batchId}/files/${b.file}/reparse`, {
       recipe: { schemaVersion: 1, file: { delimiter: ";" } },
@@ -664,15 +690,10 @@ describe("IMP-15@main-flows FR 4: a re-parse of a file with several accounts", (
     expect(again.statusCode, again.body).toBe(200);
     await decide(b.space, b.batchId, allThree(b, [b.mono, b.deposit, b.cash]));
     const ready = (await readiness(b.space, b.batchId)).json();
-    expect(ready).toMatchObject({ ready: false, refusals: [{ code: "flags" }] });
-    const flags = ready.refusals[0].files[0].flags as { code: string; accounts?: unknown[] }[];
-    // One flag, the account's own: no file-level mismatch of the three accounts' mixed balances.
-    expect(flags).toEqual([
-      expect.objectContaining({
-        code: "checksum-mismatch",
-        accounts: [{ key: "a2", name: "Готівка", difference: "5.00", row: 7, breaks: 1 }],
-      }),
+    // One warning, the account's own: no file-level mismatch of the three accounts' mixed balances, nothing blocks.
+    expect(ready).toMatchObject({ ready: true, refusals: [] });
+    expect(ready.files[0].balanceWarnings).toEqual([
+      { key: "a2", name: "Готівка", difference: "5.00", row: 7, breaks: 1 },
     ]);
-    expect(await written(b.space.householdId)).toEqual([]);
   });
 });

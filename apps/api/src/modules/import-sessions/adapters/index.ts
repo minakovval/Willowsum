@@ -20,6 +20,8 @@ export const importSessionsRoutes = [
 ];
 export {
   batchesAudit,
+  createAccountIbanTails,
+  type AccountIbanTailsReader,
   createImportSessionsServices,
   fileOriginals,
   type ApplyServices,

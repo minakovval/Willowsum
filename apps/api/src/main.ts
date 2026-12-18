@@ -62,6 +62,7 @@ import {
   createHistoryDerivationRows,
   createImportBatchDirectory,
   createImportParsePorts,
+  createAccountIbanTails,
   createImportSessionsServices,
   createOriginalService,
   createImportSessionsCategoryUsage,
@@ -926,6 +927,12 @@ const server = buildServer({
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
                       accounts: createAccountDirectory(databases.for("accounts")),
                       keys: createSpaceKeys(databases.for("household"), audit, kms),
+                      // IMP-15@main-flows FR 4: the IBAN of an account of a file with several, against the account's own
+                      // and the one pinned to its saved import setting (owner decision 2026-12-18, «5. в»).
+                      ibanTails: createAccountIbanTails({
+                        candidates: createAccountCandidates(databases.for("accounts")),
+                        recipes: createImportRecipesReader(databases.for("import-recipes")),
+                      }),
                       // IMP-08 FR 4: the pages of the original, read in the isolated parse worker.
                       original: createOriginalService({
                         files,

@@ -132,6 +132,11 @@ export interface ImportRecipesReader {
    * counts once; another space's or an unknown template is left alone.
    */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
+  /**
+   * IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of the IBAN pinned to the saved import
+   * setting of this account of the space (a template of scope «рахунок» bound by `iban`); null — none. Never the whole value.
+   */
+  pinnedIbanTail(householdId: string, accountId: string): Promise<string | null>;
 }
 
 /** IMP-07 FR 7: the header similarity from which a template is reported as «формат змінився». */
@@ -218,6 +223,10 @@ export function createImportRecipesReader(
           best = { recipeId: t.id, similarity };
       }
       return best;
+    },
+    async pinnedIbanTail(householdId, accountId) {
+      if (!UUID.test(householdId) || !UUID.test(accountId)) return null;
+      return spaceTx(db, householdId)((tx) => tx.pinnedIbanTail(accountId));
     },
     async recordUse(householdId, recipeId, parseId, at) {
       if (!UUID.test(recipeId) || !UUID.test(householdId) || !UUID.test(parseId)) return;
