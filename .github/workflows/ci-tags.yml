@@ -1,0 +1,76 @@
+name: CI tags
+
+# ПРЛ-17 (docs/plans/release-dev-rules.md, row R8 of wave 16): CI sets `req-baseline-<ключ>`, `wave-N` and
+# `release-<ключ>` after a push to `main`; there is no manual step. The decision is tools/req-check/release-tags.mjs
+# (tools/req-check/lib/release-tags.mjs): an existing tag is never set again, and the tag names are checked against
+# ^(req-baseline|release)-[a-z0-9-]+$ and ^wave-[0-9]+$ before anything is written.
+# Push to `main` only: never `pull_request`, so no PR text, title or branch name reaches this workflow.
+# Two jobs, so the write token never runs repository code (the same split as tag-notes.yml):
+# - `decide` (read-only) runs the script and hands over the validated tag names;
+# - `create` (contents: write, the job token only; no checkout) creates each missing tag through the REST API.
+# A tag made with the job token does not start tag-notes.yml (GitHub does not trigger workflows from the job token), so
+# `create` dispatches tag-notes.yml on each tag it created (workflow_dispatch is the one event the job token may start):
+# `release-<ключ>` keeps its GitHub Release (AGENTS.md «Tag»), `wave-N` its notes.
+# The file name avoids «release»: NFR-11@poc keeps deploy/release names for workflows that act on an environment.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tags: ${{ steps.decide.outputs.tags }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # every commit and tag: the script lists existing tags and the files of the push
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Decide the tags
+        id: decide
+        env:
+          SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          node tools/req-check/release-tags.mjs --sha "$SHA" --before "$BEFORE" > "$RUNNER_TEMP/tags.tsv"
+          cat "$RUNNER_TEMP/tags.tsv" >> "$GITHUB_STEP_SUMMARY"
+          tags=$(cut -f1 "$RUNNER_TEMP/tags.tsv" | grep -E '^((req-baseline|release)-[a-z0-9-]+|wave-[0-9]+)$' | tr '\n' ' ' || true)
+          echo "tags=${tags% }" >> "$GITHUB_OUTPUT"
+
+  create:
+    needs: decide
+    if: needs.decide.outputs.tags != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the tag refs of this commit; nothing else
+      actions: write # dispatch tag-notes.yml on each created tag; nothing else
+    steps:
+      - name: Create the missing tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          TAGS: ${{ needs.decide.outputs.tags }}
+        run: |
+          for tag in $TAGS; do
+            printf '%s' "$tag" | grep -Eq '^((req-baseline|release)-[a-z0-9-]+|wave-[0-9]+)$'
+            # POST creates a ref and fails with 422 when it exists: an existing tag is never moved.
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --silent 2> "$RUNNER_TEMP/err"; then
+              echo "created $tag" >> "$GITHUB_STEP_SUMMARY"
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/tag-notes.yml/dispatches" -f ref="refs/tags/$tag" --silent
+            elif grep -q 'already exists' "$RUNNER_TEMP/err"; then
+              echo "kept $tag (exists)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              cat "$RUNNER_TEMP/err" >&2
+              exit 1
+            fi
+          done
