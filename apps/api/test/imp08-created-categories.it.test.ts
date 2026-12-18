@@ -455,7 +455,7 @@ describe("IMP-08@main-flows FR 9, FR 10: categories made within the batch", () =
     expect((await call(space, "GET", url, undefined, true)).statusCode).toBe(404);
   });
 
-  it("IMP-08@main-flows FR 9: a name the space has already (or a group it has) stops the apply — nothing of the batch is written, the existing category is not changed", async () => {
+  it("IMP-08@main-flows FR 9, IMP-01@main-flows FR 1: a name the space has already (or a group it has) stops the apply — nothing of the batch is written, the existing category is not changed", async () => {
     const space = await newSpace();
     const group = await systemGroup(space, "expense");
     const existing = randomUUID();

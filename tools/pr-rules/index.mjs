@@ -21,6 +21,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readLog } from './lib/process-changes.mjs';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { apiIntegrationNeeded, jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { selectE2e } from './lib/e2e-select.mjs';
@@ -249,6 +250,7 @@ async function daily() {
     // NFR-07@PoC FR 1: the web app's browser release tables, judged against the end of the window (not in a
     // replayed `--input`, which carries its own).
     input.browserTables = readBrowserTables(ROOT);
+    input.processChanges = readLog(ROOT, fs, path);
   }
   if (flag('--save-input')) fs.writeFileSync(flag('--save-input'), `${JSON.stringify(input, null, 2)}\n`);
   const result = evaluate(input);

@@ -509,7 +509,7 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     );
   });
 
-  it("IMP-08@main-flows FR 12: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
+  it("IMP-08@main-flows FR 12, IMP-05@main-flows FR 1, IMP-17@main-flows FR 2: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
     const { client, calls } = api({
       rows: 100,
       flags: [{ code: "checksum-mismatch", severity: "block", difference: "12.50" }],
