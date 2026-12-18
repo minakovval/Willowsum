@@ -75,6 +75,7 @@ import { SLICE_FILE_KEYS_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { releaseErrors, formatError } from './lib/release-check.mjs';
 import { releaseBoardErrors } from './lib/release-check-boards.mjs';
+import { releaseRuleErrors } from './lib/release-check-rules.mjs';
 import { buildModel } from './lib/model.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
 import { loadReleaseMap, validateReleaseMap, keyOfSlice, describeKey, renderReleaseMap, planKeysOf } from './lib/release-map.mjs';
@@ -337,7 +338,8 @@ function releaseCheckErrors(root, key) {
   const views = releaseViews(root, key);
   const g = path.resolve(root, 'docs/requirements/00-general.md');
   if (!fs.existsSync(g)) throw new Error('--release: docs/requirements/00-general.md not found (glossary of check 5)');
-  return { views, errors: releaseErrors({ views, sources: viewSources(root, views), general: fs.readFileSync(g, 'utf8') }) };
+  const sources = viewSources(root, views);
+  return { views, errors: [...releaseErrors({ views, sources, general: fs.readFileSync(g, 'utf8') }), ...releaseRuleErrors({ views, sources })] };
 }
 
 /** Number of errors of `--release <key>` for the tree at `root` (public entry for tools/pr-rules; new checks count at once). */
