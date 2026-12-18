@@ -29,7 +29,9 @@ function run(files, key = 'x', { card = true, argv } = {}) {
   }
 }
 const R = 'docs/requirements/';
-const gen = (banned) => ({ [`${R}00-general.md`]: GLOSSARY(banned) });
+/** The catalogue of UC-X-1, the scenario every view names: its «Вимоги:» line covers the steps (check 26, ПРЛ-14). */
+const UC_X = ['# Сценарії', '', '## UC-X-1 · Назва', '- **Основний сценарій:**', '  1. Олена додає запис.', '- **Вимоги:** BUD-01, BUD-02, BUD-11, BUD-12, BUD-21, DAT-01.', ''].join('\n');
+const gen = (banned) => ({ [`${R}00-general.md`]: GLOSSARY(banned), 'docs/ux/use-cases/UC-X.md': UC_X });
 
 test('ПРЛ-5 AC1: only the views of the release are checked, other releases are not mentioned', () => {
   const { code, out } = run({ ...gen(), [`${R}bud/BUD-01.x.md`]: view('BUD-01', 'x', { fr: 'Це зазвичай так.' }), [`${R}bud/BUD-02.y.md`]: view('BUD-02', 'y', { fr: 'Це зазвичай так.' }) });
