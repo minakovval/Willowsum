@@ -41,6 +41,7 @@ import {
   setCategoryAction,
   TRANSACTION_CREATED_JOB,
   transactionsCategoryTarget,
+  transactionsWithAnyCategory,
   transactionsWithCategories,
   transferCategoryOf,
   ruleCount,
@@ -503,6 +504,8 @@ export function createCategoryTransactions(db: ModuleDatabase): CategoryTransact
   return {
     withCategories: (householdId, categoryIds, limit) =>
       db.inHousehold(householdId, (q) => transactionsWithCategories(q, householdId, categoryIds, limit)),
+    withAnyCategory: (householdId, limit) =>
+      db.inHousehold(householdId, (q) => transactionsWithAnyCategory(q, householdId, limit)),
   };
 }
 
