@@ -152,6 +152,8 @@ export const PROBLEMS = {
   CATEGORY_KINDS_DIFFER: { status: 409, title: "Categories of different types cannot be merged" },
   /** BUD-01@PoC FR 3: «Переказ» and «Коригування» are never hidden or merged; nothing was written. */
   CATEGORY_SERVICE_FIXED: { status: 409, title: "A service category cannot be hidden or merged" },
+  /** BUD-02@PoC FR 26: «Поза планом» is not renamed and not moved, and no group is put after it; nothing was written. */
+  GROUP_OUTSIDE_PLAN_FIXED: { status: 409, title: "The group «Поза планом» cannot be renamed or moved" },
   /** BUD-01@PoC FR 12, FR 3: a system category is never deleted, only hidden; nothing was written. */
   CATEGORY_SYSTEM_FIXED: { status: 409, title: "A system category cannot be deleted; it can be hidden" },
   /**
