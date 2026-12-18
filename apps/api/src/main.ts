@@ -321,6 +321,9 @@ const files =
             ? directoryObjectStorage(config.files.dir)
             : memoryObjectStorage(),
         linkKey: linkKey(config.files.linkKey ?? randomBytes(32)),
+        ...(config.files.uploadMemoryMib !== undefined
+          ? { uploadMemoryBytes: config.files.uploadMemoryMib * 1024 * 1024 }
+          : {}),
       })
     : undefined;
 
