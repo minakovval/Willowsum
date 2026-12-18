@@ -57,6 +57,12 @@ export const COLUMN_ROLES = [
   "mcc",
   // IMP-06@main-flows FR 1, IMP-15@main-flows FR 1: the column that names the account of a row.
   "account",
+  // IMP-09@main-flows FR 2: the person's own columns — read into the row as printed, never into the figures.
+  "category",
+  "subcategory",
+  "transfer-flag",
+  "note",
+  "tags",
   "ignore",
 ] as const;
 

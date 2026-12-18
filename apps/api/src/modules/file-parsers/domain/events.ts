@@ -147,6 +147,8 @@ export interface StatementEvent {
   readonly transferMark?: string | null;
   /** IMP-14@main-flows FR 1: the user's own «теги» column as printed, same rules as `category`. */
   readonly tags?: string | null;
+  /** IMP-09@main-flows FR 2: the column the recipe gave the role «нотатка», as printed, same rules as `category`. */
+  readonly note?: string | null;
   /**
    * IMP-01 FR 16: the bank's status of the row when it says the operation is still «в обробці» (`processing`) or
    * «невдалий» (`failed`); null or absent — none. Informational: it blocks nothing and flags nothing.
@@ -285,12 +287,14 @@ export function readEvents(
       subcategory?: string | null;
       transferMark?: string | null;
       tags?: string | null;
+      note?: string | null;
     } = {};
     for (const [key, role] of [
       ["category", "category"],
       ["subcategory", "subcategory"],
       ["transferMark", "transfer-flag"],
       ["tags", "tags"],
+      ["note", "note"],
     ] as const) {
       const c = userColumn(role);
       if (c !== null) out[key] = cut(row[c - 1] ?? "");

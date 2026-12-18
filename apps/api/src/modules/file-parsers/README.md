@@ -119,7 +119,7 @@ BUD-01@poc (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   `PARSE_ENGINE_VERSION` — версія рушія, яку партія зберігає з кожним файлом (IMP-01 п. 9).
 - `HistoryParser.parseHistory(bytes, options?, corrections?)` → `HistoryParse` (BUD-21@poc п. 4–6; той самий ізольований
   воркер, стелі й черга, що в `parse`; `isolatedStatementParser()` реалізує обидва): ролі виписки й ролі колонок
-  користувача (`HISTORY_ROLES`: `category`, `subcategory`, `transfer-flag`, `tags`, `account`) з причинами (`header-word`,
+  користувача (`HISTORY_ROLES`: `category`, `subcategory`, `transfer-flag`, `tags`, `account`, `note` — остання лише за вибором людини) з причинами (`header-word`,
   `transfer-values`, `user-choice`) і альтернативами, формати дат, чисел і знака, рядки (`HistoryRow`), значення колонки
   переказу з лічильниками й підказкою, `missing` (`HISTORY_MISSING`: `date`, `amount`, `description`, `categories`).
   `HistoryReadOptions` — виправлення користувача (ролі колонок, порядок дати, десятковий роздільник, знак, `dateSource` —
@@ -220,3 +220,5 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `domain/imp15-multi-account.test.ts`, `application/imp15-workbook-accounts.test.ts` (IMP-15 частина 1: колонка, блок, широкий формат, аркуші).
 `application/imp15-file-accounts.test.ts` (IMP-15 частина 2: мітка рядка, роль «рахунок», широкий формат, маска).
 `application/imp15-sheets-per-account.test.ts` (IMP-15 FR 1, дефекти #1723, #1730: книга «аркуш на рахунок» читається вся; `application/workbook-delimited.ts` додає колонку «Рахунок» з назвою аркуша; таблиці з різними колонками з’єднуються за назвами заголовків, клітинка без колонки в аркуші порожня).
+
+- IMP-09@main-flows FR 2: рецепт приймає ролі `category`, `subcategory`, `transfer-flag`, `note`, `tags` (`RECIPE_USER_ROLES`); `applyRules` ігнорує такі колонки для цифр і дає `RuleStatement.userCells`, `parseStatement` читає їх у `StatementEvent` як надруковано (також для файлу «як виписка»). Тест: `application/imp09-main-flows-roles.test.ts`.
