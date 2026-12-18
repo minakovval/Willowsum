@@ -397,4 +397,25 @@ export async function countWithCategory(
   }
 }
 
+/**
+ * BUD-14@main-flows AC 12: whether an existing transaction of the space (hidden ones too, not rolled back) has the
+ * category «з файлу». `page` reads the rows with that source in id order; a row of a rolled-back transaction is not
+ * one. Stops at the first page with an existing transaction; pages of `COUNT_PAGE`.
+ */
+export async function hasFileCategories(
+  page: (after: string | null, limit: number) => Promise<readonly string[]>,
+  transactions: TransactionFactsPort,
+  householdId: string,
+): Promise<boolean> {
+  let after: string | null = null;
+  for (;;) {
+    const ids = await page(after, COUNT_PAGE);
+    if (ids.length === 0) return false;
+    const facts = await transactions.facts(householdId, ids);
+    if (ids.some((id) => facts.has(id))) return true;
+    if (ids.length < COUNT_PAGE) return false;
+    after = ids[ids.length - 1]!;
+  }
+}
+
 export type { CategorySource };
