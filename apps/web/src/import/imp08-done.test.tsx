@@ -735,7 +735,72 @@ describe("IMP-03@main-flows AC5, IMP-08@main-flows FR 15 — what «Готово
     expect(rows.find((r) => r.includes("Перекази на підтвердження"))).toContain("2 пари");
     expect(rows.find((r) => r.includes("Без категорії: 120"))).toContain("120 транзакцій");
     fireEvent.click(within(list()).getByRole("button", { name: "Показати: Без категорії: 120" }));
-    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions?uncategorized=1"));
     expect(calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/apply"))).toEqual([]);
+  });
+});
+
+const HISTORY = (errorRows: number[]) => ({
+  status: 200,
+  body: {
+    items: [
+      {
+        batch: { id: BATCH, name: null, state: "applied", rollbackUntil: null },
+        appliedAt: "2026-11-02T11:00:00Z",
+        author: "you",
+        counts: { import: 80, failed: 0 },
+        createdAccounts: [],
+        createdCategories: [],
+        transactions: 80,
+        files: errorRows.map((n, i) => ({
+          fileId: `00000000-0000-4000-8000-0000000000f${i}`,
+          fileName: `f${i}.csv`,
+          accountId: null,
+          recipe: null,
+          engineVersion: "2",
+          profileSetVersion: "7",
+          reconciliation: "agrees",
+          errorRows: n,
+        })),
+      },
+    ],
+    nextCursor: null,
+  },
+});
+
+describe("IMP-14@main-flows AC1 — «Рядки, які не імпортовано» in «Лишилось вирішити»", () => {
+  it("IMP-14@main-flows AC1: 12 rows without an amount give the item «Рядки, які не імпортовано · 12» that leads to the error file of the import history", async () => {
+    const { client } = api({ "GET /v1/import/history": () => HISTORY([12]) });
+    renderAt(at, client);
+    await shown();
+    const item = await within(list()).findByText("Рядки, які не імпортовано · 12");
+    expect(plain(item.closest("li")!.textContent)).toContain("12 рядків");
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Файл помилок: Рядки, які не імпортовано · 12" }),
+    );
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/import"));
+  });
+
+  it("IMP-14@main-flows AC1: the error rows of all files of the batch are added up in one item", async () => {
+    const { client } = api({ "GET /v1/import/history": () => HISTORY([5, 7]) });
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Рядки, які не імпортовано · 12");
+  });
+
+  it("IMP-14@main-flows AC1: a batch without error rows has no item", async () => {
+    const { client } = api({ "GET /v1/import/history": () => HISTORY([0]) });
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    expect(within(list()).queryByText(/Рядки, які не імпортовано/)).toBeNull();
+  });
+
+  it("IMP-14@main-flows AC1: an unreadable history leaves the item out; the other items stay", async () => {
+    const { client } = api({ "GET /v1/import/history": () => ({ status: 500, body: undefined }) });
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    expect(within(list()).queryByText(/Рядки, які не імпортовано/)).toBeNull();
   });
 });

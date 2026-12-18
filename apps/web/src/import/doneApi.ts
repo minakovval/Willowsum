@@ -28,6 +28,17 @@ export const loadCreatedCategories = (
 export const loadBatchProposals = (api: ApiClient, batchId: string): Promise<Outcome<DoubtfulProposals>> =>
   outcome(api.GET("/v1/duplicate-proposals", { params: { query: { batchId } } }));
 
+/**
+ * IMP-14@main-flows AC1: the rows of this batch that are in the error files — `errorRows` of its files in the record of
+ * `GET /v1/import/history` (the newest page; a batch of «Готово» was applied just now). `null`: the record is not there.
+ */
+export async function loadErrorRows(api: ApiClient, batchId: string): Promise<number | null> {
+  const o = await outcome(api.GET("/v1/import/history", { params: { query: { limit: 20 } } }));
+  if (!o.ok) throw new Error("history unreadable");
+  const own = o.data.items.find((r) => r.batch.id === batchId);
+  return own ? own.files.reduce((n, f) => n + f.errorRows, 0) : null;
+}
+
 export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operations["listAccounts"]>>> =>
   outcome(api.GET("/v1/accounts", { params: { query: { limit: 100 } } }));
 

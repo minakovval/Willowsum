@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, DecisionList, KpiTileRow, Table, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
 import { ACCOUNTS, suggestionsPath, TRANSACTIONS } from "../routing/routes.ts";
+import { filteredTransactionsPath } from "../transactions/filters.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { categoryFigures, listedItems, pairFigures, type ItemId } from "./doneModel.ts";
 import type { DoneState } from "./useDone.ts";
@@ -12,6 +13,7 @@ export const ITEM_TITLE_KEY = {
   history: "importDone.item.history",
   pairs: "importDone.item.pairs",
   doubtful: "importDone.item.doubtful",
+  errors: "importDone.item.errors",
   balances: "importDone.item.balances",
   uncategorized: "importDone.item.uncategorized",
 } as const satisfies Record<ItemId, MessageKey>;
@@ -19,6 +21,7 @@ const ITEM_ACTION = {
   history: "importDone.item.history.action",
   pairs: "importDone.item.pairs.action",
   doubtful: "importDone.item.doubtful.action",
+  errors: "importDone.item.errors.action",
   balances: "importDone.item.balances.action",
   uncategorized: "importDone.item.uncategorized.action",
 } as const satisfies Record<ItemId, MessageKey>;
@@ -26,6 +29,7 @@ const COUNT_BASE = {
   history: "importDone.rules",
   pairs: "importDone.pairs",
   doubtful: "importDone.pairs",
+  errors: "importDone.errorRows",
   balances: "importDone.accountsCount",
   uncategorized: "importDone.transactions",
 } as const;
@@ -149,7 +153,7 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
   );
 }
 
-/** Where an item leads: each to its own page (FR 14); «Без категорії» to the list of transactions (ПВ-36), not «До розбору». */
+/** Where an item leads: each to its own page (FR 14); «Без категорії» to the list of transactions with the filter «без категорії» (ПВ-36, BUD-12@main-flows AC1), not «До розбору»; «Рядки, які не імпортовано» to the history with the error files (IMP-14@main-flows AC1). */
 export const nextPath = (id: ItemId, batchId: string): string =>
   id === "history"
     ? suggestionsPath(batchId)
@@ -157,9 +161,11 @@ export const nextPath = (id: ItemId, batchId: string): string =>
       ? `${TRANSACTIONS.path}/pairs`
       : id === "doubtful"
         ? `${TRANSACTIONS.path}/review`
-        : id === "balances"
-          ? ACCOUNTS.path
-          : TRANSACTIONS.path;
+        : id === "errors"
+          ? `${TRANSACTIONS.path}/import`
+          : id === "balances"
+            ? ACCOUNTS.path
+            : filteredTransactionsPath({ uncategorized: true });
 
 /** «Рахунки» tile detail: the accounts this import made; the balance is always shown. */
 function MadeAccountsTable({ made }: { made: NonNullable<DoneState["data"]>["accounts"] & object }) {

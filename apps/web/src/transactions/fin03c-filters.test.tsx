@@ -462,6 +462,15 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
 });
 
 describe("FIN-03@poc FR 34, DAT-01@poc FR 7: filters from a link and back", () => {
+  it("BUD-12@main-flows AC1: «Без категорії: 164» of «Готово» opens this page with the filter «без категорії» (`category.eq:none`) as a chip; the link's query is dropped from the address", async () => {
+    expect(filteredTransactionsPath({ uncategorized: true })).toBe("/money/transactions?uncategorized=1");
+    const { lastFilters } = open(`#${filteredTransactionsPath({ uncategorized: true })}`);
+    await waitFor(() => expect(lastFilters()).toEqual(["category.eq:none"]));
+    await waitFor(() => expect(chips()).toEqual(["Стан: без категорії"]));
+    expect(filtersButton().textContent).toBe("Фільтри · 1");
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+  });
+
   it("FIN-03@poc FR 34, GRID-02@poc AC10: «Усі N транзакцій рахунку» opens this page with the active filter «Рахунок: <назва>» as a chip with «×»; the link's query is dropped from the address", async () => {
     expect(filteredTransactionsPath({ account: ACC })).toBe(`/money/transactions?account=${ACC}`);
     const { lists, lastFilters } = open(`#${filteredTransactionsPath({ account: ACC })}`);
