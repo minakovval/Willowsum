@@ -31,12 +31,16 @@ export function DuplicatesCompare(props: {
   batchId: string;
   fileId: string;
   items: readonly Duplicate[];
+  /** IMP-18@main-flows FR 3: the rows whose pair the apply returned as new — marked «Нова пара», with their own filter «Нові N». */
+  fresh?: ReadonlySet<number>;
   onClose: () => void;
 }) {
   const { batchId, fileId, items, onClose } = props;
   const { t, locale } = useI18n();
   const api = useAuthApi();
-  const [pill, setPill] = useState<"all" | "doubtful">("all");
+  const [pill, setPill] = useState<"all" | "doubtful" | "fresh">(
+    props.fresh && props.fresh.size > 0 ? "fresh" : "all",
+  );
   const [round, setRound] = useState(0);
   const [result, setData] = useState<Loaded>({ kind: "loading" });
   const pairs = useMemo(
@@ -44,7 +48,9 @@ export function DuplicatesCompare(props: {
     [items],
   );
   const doubtful = pairs.filter((d) => d.kind === "possible-duplicate");
-  const shown = (pill === "doubtful" ? doubtful : pairs).slice(0, SHOWN);
+  const fresh = pairs.filter((d) => props.fresh?.has(d.row));
+  const listed = pill === "fresh" ? fresh : pill === "doubtful" ? doubtful : pairs;
+  const shown = listed.slice(0, SHOWN);
 
   const key = shown.map((d) => d.row).join(",");
   const at = `${key}|${round}`;
@@ -125,7 +131,9 @@ export function DuplicatesCompare(props: {
                 tDate: day(x.date),
                 tText: txText,
                 tAmount: txAmount,
-                kind: t(`importReview.duplicate.${d.kind}` as "importReview.duplicate.duplicate"),
+                kind: props.fresh?.has(d.row)
+                  ? t("importQ.compare.freshMark")
+                  : t(`importReview.duplicate.${d.kind}` as "importReview.duplicate.duplicate"),
               },
             },
           ];
@@ -138,8 +146,11 @@ export function DuplicatesCompare(props: {
         <Segmented
           legend={t("importQ.compare.filter")}
           value={pill}
-          onChange={(v) => setPill(v === "doubtful" ? "doubtful" : "all")}
+          onChange={(v) => setPill(v === "doubtful" || v === "fresh" ? v : "all")}
           options={[
+            ...(fresh.length > 0
+              ? [{ value: "fresh", label: t("importQ.compare.fresh", { count: fresh.length }) }]
+              : []),
             { value: "all", label: t("importQ.compare.all", { count: pairs.length }) },
             { value: "doubtful", label: t("importQ.compare.doubtful", { count: doubtful.length }) },
           ]}
@@ -183,7 +194,7 @@ export function DuplicatesCompare(props: {
             ]}
             rows={rows}
           />
-          {(pill === "doubtful" ? doubtful : pairs).length > SHOWN ? (
+          {listed.length > SHOWN ? (
             <p className="imp-note">{t("importQ.compare.first", { shown: rowsText(t, locale, SHOWN) })}</p>
           ) : null}
         </>

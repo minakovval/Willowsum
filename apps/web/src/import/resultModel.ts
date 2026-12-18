@@ -57,6 +57,22 @@ export function refusedRows(errors: readonly { path: string; issue: string }[] |
   });
 }
 
+/**
+ * IMP-18@main-flows FR 3: `BATCH_STATE_CONFLICT` with `errors: [{ path: "files[<id>].rows[<n>]", issue: "new-pair" }]` — the rows
+ * whose new doubtful pair the apply sent back to «Перевірка». Other errors of the conflict are not pairs and are left out.
+ */
+export function newPairRows(
+  errors: readonly { path: string; issue: string }[] | undefined,
+): (RefusedRow & { fileId: string; row: number })[] {
+  const rows: (RefusedRow & { fileId: string; row: number })[] = [];
+  for (const e of errors ?? []) {
+    const m = PATH.exec(e.path);
+    if (e.issue === "new-pair" && m && m[2] !== undefined)
+      rows.push({ fileId: m[1]!, row: Number(m[2]), issue: e.issue });
+  }
+  return rows;
+}
+
 /** When the batch was applied, in the browser's time zone; the raw text when it cannot be formatted. */
 export function whenText(locale: Locale, instant: string): string {
   try {

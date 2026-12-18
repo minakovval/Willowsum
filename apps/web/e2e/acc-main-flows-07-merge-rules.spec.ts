@@ -70,3 +70,38 @@ test("BUD-14@main-flows FR 4, FR 6, AC2, AC7: three rules of one category are of
     await world.close();
   }
 });
+
+test("BUD-14@main-flows scenario 7, AC5: two rules that conflict show both and are not offered for joining, keeping one removes the other", async ({
+  browser,
+}) => {
+  test.setTimeout(100_000);
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    await world.api(
+      "POST",
+      "/v1/category-rules",
+      rule(await world.categoryId("Продукти"), ["Synthetic Market"]),
+    );
+    await world.api(
+      "POST",
+      "/v1/category-rules",
+      rule(await world.categoryId("Кафе і ресторани"), ["Synthetic Market"]),
+    );
+    await page.goto("/#/money/transactions/rules");
+    await expect(page.getByText("Можна об'єднати: 1 група правил")).toBeVisible({ timeout: 25_000 });
+    await page.getByRole("button", { name: "Переглянути" }).click();
+    const dialog = page.getByRole("dialog", { name: "Правила, які можна об'єднати" });
+    await expect(dialog.getByText("Конфлікт: та сама умова, різні категорії")).toBeVisible();
+    await expect(dialog.getByText(/^№ 1: .*Synthetic Market/)).toBeVisible();
+    await expect(dialog.getByText(/^№ 2: .*Synthetic Market/)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /^Об'єднати:/ })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Лишити правило № 1, друге видалити" }).click();
+    await expect(page.getByText("Можна об'єднати: 1 група правил")).toHaveCount(0);
+    await expect(page.getByText("1 правило · порядок = пріоритет")).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Продукти" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Кафе і ресторани" })).toHaveCount(0);
+  } finally {
+    await world.close();
+  }
+});

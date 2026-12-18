@@ -311,9 +311,14 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         <OriginalPane
           batchId={batchId}
           fileId={file.fileId}
-          selected={active}
-          known={new Set(step.listing.items.map((r) => r.row))}
-          onPick={setPicked}
+          selected={
+            active === null ? null : (step.listing.items.find((r) => r.row === active)?.fileRow ?? active)
+          }
+          known={new Set(step.listing.items.map((r) => r.fileRow ?? r.row))}
+          onPick={(fileRow) =>
+            // IMP-15@main-flows FR 7: the original is numbered by the file's rows; the list by the events of the wide format.
+            setPicked(step.listing.items.find((r) => (r.fileRow ?? r.row) === fileRow)?.row ?? fileRow)
+          }
         />
         <Panel
           step={step}
@@ -897,6 +902,9 @@ function RowItem({
         </span>
         <span className="imp-r-marks">
           {badge ? <Badge tone={badge.tone} label={t(badge.key)} /> : null}
+          {row.fileRow !== null ? (
+            <Badge tone="neutral" label={t("importReview.row.fileRow", { row: String(row.fileRow) })} />
+          ) : null}
           {row.changed ? <Badge tone="info" label={t("importReview.state.changed")} /> : null}
           {row.bankStatus ? (
             <Badge

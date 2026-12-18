@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
+import { armNewPairs } from "./newPairs.ts";
 import { loadBatch, type BatchDetail } from "./api.ts";
 import {
   applyBatch,
@@ -13,7 +14,7 @@ import {
   type RolledBack,
   type RollbackMode,
 } from "./resultApi.ts";
-import { refusedRows, type RefusedRow } from "./resultModel.ts";
+import { newPairRows, refusedRows, type RefusedRow } from "./resultModel.ts";
 import { failureOf, type Failure } from "./useReviewStep.ts";
 
 type Api = ReturnType<typeof useAuthApi>;
@@ -32,6 +33,12 @@ export type ResultView =
   | {
       readonly kind: "refused";
       readonly failure: Failure;
+      readonly rows: readonly RefusedRow[];
+      readonly names: ReadonlyMap<string, string>;
+    }
+  /** IMP-18@main-flows FR 3: the apply came back with 409 `new-pair` — nothing is written; the rows wait on «Перевірка». */
+  | {
+      readonly kind: "new-pairs";
       readonly rows: readonly RefusedRow[];
       readonly names: ReadonlyMap<string, string>;
     }
@@ -102,6 +109,15 @@ function refusal(o: Failed, batch: BatchDetail): ResultView {
       rows: refusedRows(p.errors),
       names: new Map(batch.fileList.map((f) => [f.id, f.fileName])),
     };
+  const pairs = p?.code === "BATCH_STATE_CONFLICT" ? newPairRows(p.errors) : [];
+  if (pairs.length > 0) {
+    // The review step shows these pairs; its «Застосувати» applies again.
+    armNewPairs(
+      batch.id,
+      pairs.map((r) => ({ fileId: r.fileId!, row: r.row! })),
+    );
+    return { kind: "new-pairs", rows: pairs, names: new Map(batch.fileList.map((f) => [f.id, f.fileName])) };
+  }
   if (p?.code === "NOT_FOUND") return { kind: "missing" };
   return { kind: "error", where: "apply", failure };
 }

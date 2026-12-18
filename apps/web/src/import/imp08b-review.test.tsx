@@ -66,6 +66,8 @@ interface Row {
   issue: string | null;
   issueDetail?: string | null;
   bankStatus?: "processing" | "failed" | null;
+  /** IMP-15 FR 7: the file's row of an event of the wide format; absent — `row` is the file's row. */
+  fileRow?: number | null;
   text: string;
   amount: string;
 }
@@ -132,7 +134,7 @@ class Server {
   /** IMP-08 FR 4: the original of the file — a row at its own number, 50 lines a page. */
   original(u: URL) {
     const page = Number(u.searchParams.get("page") ?? "1");
-    const last = Math.max(1, ...this.rows.map((r) => r.row));
+    const last = Math.max(1, ...this.rows.map((r) => r.fileRow ?? r.row));
     return {
       status: 200,
       body: {
@@ -144,7 +146,7 @@ class Server {
         width: 2,
         rows: Array.from({ length: Math.max(0, Math.min(50, last - (page - 1) * 50)) }, (_, i) => {
           const n = (page - 1) * 50 + i + 1;
-          const r = this.rows.find((x) => x.row === n);
+          const r = this.rows.find((x) => (x.fileRow ?? x.row) === n);
           return { row: n, cells: [`№${n}`, `файл: ${r?.text ?? n}`] };
         }),
       },
@@ -199,6 +201,7 @@ class Server {
           issue: r.issue,
           issueDetail: r.issueDetail ?? null,
           bankStatus: r.bankStatus ?? null,
+          fileRow: r.fileRow ?? null,
         })),
         nextCursor: more ? String(page.at(-1)!.row) : null,
       },
@@ -1380,4 +1383,44 @@ describe("IMP-08@poc FR 4, AC2, AC15 (the step with the pane «оригінал�
       expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 15")]),
     );
   });
+});
+
+describe("IMP-15@main-flows FR 7 — the file's row of the wide format (#1622)", () => {
+  // Three events of a wide file: events 1 and 2 stand in file row 10, event 3 in file row 11.
+  const wide = () =>
+    new Server([
+      row(1, { fileRow: 10 }),
+      ambiguous(2, { fileRow: 10, text: "WIDE B" }),
+      ambiguous(3, { fileRow: 11, text: "WIDE C" }),
+      ...Array.from({ length: 9 }, (_, i) => row(i + 4, { fileRow: i + 12, text: `WIDE ${i + 4}` })),
+    ]);
+
+  it("IMP-15@main-flows FR 7: a row of the wide format says «Рядок файлу 10» in «Рядки»; a row of another format has no such mark", async () => {
+    const { client } = api(wide());
+    renderAt(at(), client);
+    const line = (await screen.findByRole("button", { name: /WIDE B/ })).closest("li") as HTMLElement;
+    expect(within(line).getByText("Рядок файлу 10")).toBeTruthy();
+    cleanup();
+    const plainFile = api(new Server([ambiguous(2, { text: "FLAT B" }), row(3)]));
+    renderAt(at(), plainFile.client);
+    const flat = (await screen.findByRole("button", { name: /FLAT B/ })).closest("li") as HTMLElement;
+    expect(within(flat).queryByText(/Рядок файлу/)).toBeNull();
+  });
+
+  it("IMP-15@main-flows FR 7: the original marks the file's row 10 for the open event 2 (not row 2), and a click on file row 11 opens event 3", async () => {
+    const { client } = api(wide());
+    renderAt(at(), client);
+    const grid = await screen.findByRole("table");
+    const current = () =>
+      within(grid)
+        .queryAllByRole("row")
+        .filter((r) => r.getAttribute("aria-current") === "true");
+    const numbers = () => current().map((r) => within(r).getByRole("rowheader").textContent);
+    await waitFor(() => expect(numbers()).toEqual(["10"]));
+    fireEvent.click(within(grid).getByRole("radio", { name: "Рядок 11: показати у переліку" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /WIDE C/ }).getAttribute("aria-expanded")).toBe("true"),
+    );
+    await waitFor(() => expect(numbers()).toEqual(["11"]));
+  }, 30_000);
 });
