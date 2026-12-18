@@ -125,7 +125,7 @@ test("IMP-16@main-flows FR 6: «Скасувати імпорт» removes the im
       path: process.env["WS_SHOT"] ?? "test-results/acc-main-flows-06-cancel-1280.png",
     });
     await dialog.getByRole("button", { name: "Скасувати імпорт" }).click();
-    await expect(page.getByRole("heading", { name: "Партію відкочено" })).toBeVisible({ timeout: 40_000 });
+    await expect(page.getByRole("heading", { name: "Імпорт скасовано" })).toBeVisible({ timeout: 40_000 });
     // Only the person's own transaction is left, in the account the dialog said stays; the two unused accounts are gone.
     await expect.poll(count, { timeout: 40_000 }).toBe(1);
     const left = (await accounts()).map((a) => a.name).sort();
