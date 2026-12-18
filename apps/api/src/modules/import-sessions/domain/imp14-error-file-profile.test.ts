@@ -13,6 +13,10 @@ const rows: ErrorRow[] = [
     currency: "EUR",
     description: "=Кава, дві",
     balance: "100.00",
+    account: "Картка",
+    category: "Продукти",
+    note: null,
+    tags: null,
   },
   {
     row: 5,
@@ -22,6 +26,10 @@ const rows: ErrorRow[] = [
     currency: null,
     description: "Хліб",
     balance: null,
+    account: null,
+    category: null,
+    note: null,
+    tags: null,
   },
 ];
 const BOM = new RegExp("^\\uFEFF", "u");
@@ -61,5 +69,14 @@ describe("IMP-14@import FR 4: a corrected error file is recognised by its header
     const mixed = base.replace(BATCH, "00000000-0000-4000-8000-0000000000b2");
     expect(readCorrectedErrorFile(bytes(mixed))?.batchId).toBeNull();
     expect(readCorrectedErrorFile(bytes(mixed))?.statement.length).toBeGreaterThan(0);
+  });
+});
+
+describe("IMP-14@main-flows FR 1: the file with the four added columns", () => {
+  it("IMP-14@main-flows FR 1: a file saved with the 10 columns of before is still read, with the batch id of its last column", () => {
+    const old = `\uFEFFНомер рядка,Поле,Код причини,Причина,Дата,Сума,Валюта,Опис,Залишок,Ідентифікатор партії\r\n3,amount,unreadable,x,2026-04-15,-1.00,EUR,Кава,5.00,${BATCH}\r\n`;
+    const read = readCorrectedErrorFile(new TextEncoder().encode(old));
+    expect(read?.batchId).toBe(BATCH);
+    expect(text(read!.statement)).toBe("Дата,Сума,Валюта,Опис,Залишок\r\n2026-04-15,-1.00,EUR,Кава,5.00\r\n");
   });
 });

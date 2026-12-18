@@ -1278,3 +1278,33 @@ describe("BUD-01@main-flows AC6 (server part; the toggle in the transaction deta
       expect(await categoryOf(space, id), id).toMatchObject({ categoryId: home, source: "dictionary" });
   });
 });
+
+describe("BUD-01@main-flows FR 3 (review of #1905): the N of «Змінити й у N уже розібраних» is what the run changes", () => {
+  it("BUD-01@main-flows AC6: 14 more Rozetka — 9 «з файлу», 5 «за словником» — and one set «вручну»: the matches say count 15, applicable 5, and the run changes exactly those 5", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const tech = await customCategory(space, "Техніка");
+    const ids = await purchases(space, account, "ROZETKA", 15);
+    const [first, ...others] = ids as [string, ...string[]];
+    for (const [list, source] of [
+      [others.slice(0, 9), "file"],
+      [others.slice(9), "dictionary"],
+    ] as const)
+      await db.owner.query(
+        `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+         SELECT $1, t, $3, $4 FROM unnest($2::uuid[]) AS t
+         ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = EXCLUDED.category_id, source = EXCLUDED.source`,
+        [space.householdId, list, home, source],
+      );
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first}/category`, { categoryId: tech })).statusCode,
+    ).toBe(200);
+    const conditions = [merchantIs("Rozetka", "contains")];
+    const shown = await call(space, "POST", "/v1/category-rules/matches", { conditions });
+    expect(shown.statusCode, shown.body).toBe(200);
+    expect(shown.json()).toMatchObject({ count: 15, applicable: 5 });
+    const rule = await createRule(space, { conditions, categoryId: tech });
+    expect(await apply(space, rule.id)).toMatchObject({ status: "completed", changed: 5 });
+  });
+});

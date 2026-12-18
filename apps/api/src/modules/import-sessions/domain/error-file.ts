@@ -3,8 +3,8 @@
  * because of an error, to correct and import again. Pure: the rows come in, the bytes go out.
  *
  * UTF-8 with a BOM, comma, CRLF (FR 2). Columns: the row number in the original, the field with the error, the reason's
- * code and its text in the interface language, then date, amount, currency, description and balance as the parse holds
- * them, and the batch's id. Every cell is escaped against spreadsheet formula injection (NFR-15@PoC item 19): a cell
+ * code and its text in the interface language, then date, amount, currency, description, balance, account, category, note and tags as the
+ * parse holds them (IMP-14@main-flows FR 1), and the batch's id. Every cell is escaped against spreadsheet formula injection (NFR-15@PoC item 19): a cell
  * that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe, and a cell with a comma, a
  * quote or a line break is quoted with its quotes doubled. Nothing here logs or throws a value of a row.
  */
@@ -48,6 +48,11 @@ export interface ErrorRow {
   readonly currency: string | null;
   readonly description: string | null;
   readonly balance: string | null;
+  /** IMP-14@main-flows FR 1: the row's account, category, note and tags as read; null — the file has none for the row. */
+  readonly account: string | null;
+  readonly category: string | null;
+  readonly note: string | null;
+  readonly tags: string | null;
 }
 
 export class ErrorFileTooLarge extends Error {
@@ -68,6 +73,10 @@ export const ERROR_FILE_HEADER: Readonly<Record<ErrorFileLocale, readonly string
     "Валюта",
     "Опис",
     "Залишок",
+    "Рахунок",
+    "Категорія",
+    "Нотатка",
+    "Теги",
     "Ідентифікатор партії",
   ],
   en: [
@@ -80,6 +89,10 @@ export const ERROR_FILE_HEADER: Readonly<Record<ErrorFileLocale, readonly string
     "Currency",
     "Description",
     "Balance",
+    "Account",
+    "Category",
+    "Note",
+    "Tags",
     "Batch id",
   ],
 };
@@ -114,6 +127,10 @@ export function errorFileCsv(
         r.currency,
         r.description,
         r.balance,
+        r.account,
+        r.category,
+        r.note,
+        r.tags,
         options.batchId,
       ]
         .map(csvCell)

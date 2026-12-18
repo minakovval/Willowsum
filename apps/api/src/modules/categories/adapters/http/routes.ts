@@ -12,6 +12,7 @@ import {
   mergeCategory,
   readTree,
   renameGroup,
+  reorderGroups,
   categoryUsage,
   sweepBudgetEntries,
   updateCategory,
@@ -20,7 +21,7 @@ import {
   type StoredCategory,
   type StoredGroup,
 } from "../../application/index.ts";
-import { CATEGORY_KINDS, iconTone, NAME_MAX } from "../../domain/index.ts";
+import { CATEGORY_KINDS, iconTone, NAME_MAX, OUTSIDE_PLAN_KEY } from "../../domain/index.ts";
 import { categoriesTx } from "../db/store.ts";
 import { categoriesServices } from "./services.ts";
 
@@ -129,6 +130,8 @@ function value<T>(result: Result<T>): T {
       throw new ApiProblem("CATEGORY_LIMIT_CONFIRM", {
         extensions: { categoryUsage: presentUsage(result.usage) },
       });
+    case "outside-plan":
+      throw new ApiProblem("GROUP_OUTSIDE_PLAN_FIXED");
     case "not-found":
       throw new ApiProblem("NOT_FOUND");
   }
@@ -186,7 +189,8 @@ const caller = (ctx: ProtectedContext) => ({
 
 const nameInput = z.string().max(NAME_MAX * 4);
 const categoryParams = z.object({ categoryId: z.uuid() });
-const groupParams = z.object({ groupId: z.uuid() });
+/** BUD-02 FR 26: «Поза планом» has no row; naming it is a refusal of its own, not «not found». */
+const groupParams = z.object({ groupId: z.union([z.uuid(), z.literal(OUTSIDE_PLAN_KEY)]) });
 const BODY_LIMIT = 4 * 1024;
 
 export const listCategoriesRoute = defineRoute({
@@ -298,14 +302,16 @@ export const renameGroupRoute = defineRoute({
   summary: "«Перейменувати» a group; a system group shows its new name (FR 2, FR 3)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: BODY_LIMIT,
-  problems: ["CATEGORY_NAME_TAKEN"],
+  problems: ["CATEGORY_NAME_TAKEN", "GROUP_OUTSIDE_PLAN_FIXED"],
   request: { params: groupParams, body: z.object({ name: nameInput }).strict() },
   response: { status: 200, description: "The group with its categories", schema: groupSchema },
   handler: async ({ params, body }, ctx) => {
     refuseScoped(ctx);
+    if (params.groupId === OUTSIDE_PLAN_KEY) throw new ApiProblem("GROUP_OUTSIDE_PLAN_FIXED");
+    const groupId = params.groupId;
     const { group, categories, free } = await inTree(ctx, async (q, deps) => {
       const tx = categoriesTx(q);
-      const renamed = value(await renameGroup(deps, tx, caller(ctx), params.groupId, body));
+      const renamed = value(await renameGroup(deps, tx, caller(ctx), groupId, body));
       const all = await tx.categories(ctx.principal.householdId);
       const categories = all.filter((c) => c.groupId === renamed.id);
       return {
@@ -315,6 +321,54 @@ export const renameGroupRoute = defineRoute({
       };
     });
     return presentGroup(group, categories, free);
+  },
+});
+
+export const reorderGroupsRoute = defineRoute({
+  module: MODULE,
+  method: "PUT",
+  path: "/v1/category-groups/order",
+  operationId: "reorderCategoryGroups",
+  summary:
+    "«Змінити порядок» of the groups of one type: one order for the whole space; «Поза планом» stays last (BUD-02 FR 26)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: BODY_LIMIT,
+  problems: ["CATEGORY_SERVICE_FIXED", "GROUP_OUTSIDE_PLAN_FIXED"],
+  request: {
+    body: z
+      .object({
+        groupIds: z
+          .array(z.union([z.uuid(), z.literal(OUTSIDE_PLAN_KEY)]))
+          .max(200)
+          .meta({
+            description:
+              "Every group of one type (expense or income) in the new order; may end with `outside-plan`, which stays last. Naming it anywhere else is refused.",
+          }),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "The space's groups with their categories in the new order",
+    schema: z.object({ groups: z.array(groupSchema) }),
+  },
+  handler: async ({ body }, ctx) => {
+    refuseScoped(ctx);
+    const { groups, categories, free } = await inTree(ctx, async (q, deps) => {
+      const tx = categoriesTx(q);
+      const groups = value(await reorderGroups(deps, tx, caller(ctx), body.groupIds));
+      const categories = await tx.categories(ctx.principal.householdId);
+      return { groups, categories, free: await deletable(q, deps, ctx.principal.householdId, categories) };
+    });
+    return {
+      groups: groups.map((g) =>
+        presentGroup(
+          g,
+          categories.filter((c) => c.groupId === g.id),
+          free,
+        ),
+      ),
+    };
   },
 });
 
@@ -471,4 +525,5 @@ export const categoriesRoutes = [
   deleteCategoryRoute,
   createGroupRoute,
   renameGroupRoute,
+  reorderGroupsRoute,
 ];

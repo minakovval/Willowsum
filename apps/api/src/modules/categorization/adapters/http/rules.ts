@@ -19,6 +19,7 @@ import {
 } from "../../application/index.ts";
 import {
   AMOUNT_OPERATORS,
+  isProtectedSource,
   isTransferCategory,
   RULE_ACCOUNTS_MAX,
   RULE_CONDITIONS_MAX,
@@ -31,7 +32,7 @@ import {
   type RuleCondition,
 } from "../../domain/index.ts";
 import { rulesTx } from "../db/rules.ts";
-import { fileCategoryPage } from "../db/store.ts";
+import { categorizationTx, fileCategoryPage } from "../db/store.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
 
 /**
@@ -481,6 +482,11 @@ export const matchCategoryRuleRoute = defineRoute({
     schema: z.object({
       /** N of «Застосувати до N наявних транзакцій, що підходять». */
       count: z.number().int(),
+      /**
+       * BUD-01@main-flows FR 3: how many of them a run would change — those whose category is «вручну» or «з файлу» stay
+       * (the same `isProtectedSource` the run skips by).
+       */
+      applicable: z.number().int(),
       /** The sum of their signed amounts per currency (no conversion). */
       totals: z.array(moneySchema.extend({ amount: z.string() })),
       /** The newest of them (at most 100): the list «Показати» opens. */
@@ -507,8 +513,12 @@ export const matchCategoryRuleRoute = defineRoute({
       { conditions: conditionsIn(body.conditions), accountIds: body.accountIds },
       services.scanMax,
     );
+    const householdId = ctx.principal.householdId;
+    const current = await ctx.inHousehold((q) => categorizationTx(q).read(householdId, matches.ids));
+    const kept = [...current.values()].filter((c) => isProtectedSource(c.source)).length;
     return {
       count: matches.count,
+      applicable: matches.count - kept,
       totals: matches.totals.map(moneyOut),
       items: matches.items.map((r) => ({
         transactionId: r.id,
