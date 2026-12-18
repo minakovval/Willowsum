@@ -669,6 +669,13 @@ export function applyTx(
     ...addedWalletsTx(q),
     ...createdCategoriesTx(q),
     ...openingBalancesTx(q),
+    async databaseClockAhead(appNow) {
+      const { rows } = await q.query<{ ahead: number }>(
+        `SELECT (extract(epoch FROM clock_timestamp()) * 1000 - $1::float8)::float8 AS ahead`,
+        [appNow.getTime()],
+      );
+      return Math.round(rows[0]!.ahead);
+    },
     // IMP-14@PoC FR 3: the batch of a file a signed link names (the space's own rows only: row-level security).
     async batchOfFile(batchFileId) {
       const { rows } = await q.query<{ batch_id: string }>(

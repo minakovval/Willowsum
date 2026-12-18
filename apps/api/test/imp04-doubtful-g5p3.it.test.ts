@@ -54,7 +54,8 @@ testTelemetryForFile();
  */
 const WEB = "http://localhost:5173";
 // IMP-18@main-flows FR 3: the apply compares a transaction's `created_at` (the database clock) with the batch's last action, so the clock is the real one.
-const clock = { now: () => Date.now() };
+let skewMs = 0;
+const clock = { now: () => Date.now() + skewMs };
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
@@ -986,6 +987,48 @@ describe("IMP-18@main-flows FR 3: the apply checks again against what appeared a
     const listed = await proposals(space, batch.batchId);
     expect(listed.count).toBe(1);
     expect(JSON.stringify(listed.items)).toContain(typed);
+  });
+});
+
+describe("IMP-18@main-flows FR 3 (#1873): «seen» is told by one clock, and by the space", () => {
+  it("IMP-18@main-flows FR 3: a transaction of another space recorded after the parse is no new pair — the apply goes through and names nothing", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    await manual(other, "-9.99", "2026-04-05", "Spotify");
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 2 });
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+  });
+
+  it("IMP-18@main-flows FR 3: a transaction recorded before the parse is not «new» even when the application clock runs an hour behind the database clock", async () => {
+    skewMs = -3_600_000;
+    try {
+      const space = await newSpace();
+      await manual(space, "-9.99", "2026-04-05", "Spotify");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+      const res = await apply(space, batch.batchId);
+      expect(res.statusCode, res.body).toBe(200);
+      expect((await proposals(space, batch.batchId)).count).toBe(1);
+    } finally {
+      skewMs = 0;
+    }
+  });
+
+  it("IMP-18@main-flows FR 3: a transaction recorded after the parse is «new» even when the application clock runs an hour ahead of the database clock", async () => {
+    skewMs = 3_600_000;
+    try {
+      const space = await newSpace();
+      const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await manual(space, "-9.99", "2026-04-05", "Spotify");
+      const res = await apply(space, batch.batchId);
+      expect(res.statusCode, res.body).toBe(409);
+    } finally {
+      skewMs = 0;
+    }
   });
 });
 

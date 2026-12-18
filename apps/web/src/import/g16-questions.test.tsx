@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { takeApplyIntent } from "./applyIntent.ts";
+import { armNewPairs, peekNewPairs, resetNewPairs } from "./newPairs.ts";
 import { QuestionsStep } from "./QuestionsStep.tsx";
 import { POLLING } from "./useImportStep.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -311,6 +312,7 @@ beforeEach(() => {
   resetAuthState();
   resetNavigationSession();
   POLLING.ms = 5;
+  resetNewPairs();
 });
 afterEach(cleanup);
 
@@ -712,5 +714,62 @@ describe("IMP-08@main-flows AC26 (#1793) — «Застосувати» waits fo
     expect(mark.getAttribute("data-state")).toBe("error");
     expect(isDisabled(applyButton())).toBe(true);
     expect(screen.getByText(/Відкрийте крок «Категорії»/)).toBeTruthy();
+  });
+});
+
+describe("IMP-18@main-flows FR 3 — the new pairs after a 409 (web, #1872)", () => {
+  const items = [
+    ...Array.from({ length: 166 }, (_, i) => ({ row: i + 1, kind: "duplicate" })),
+    ...Array.from({ length: 5 }, (_, i) => ({ row: 170 + i, kind: "possible-duplicate" })),
+  ];
+  const NEW = [
+    { fileId: F1, row: 3 },
+    { fileId: F1, row: 170 },
+  ];
+
+  it("IMP-18@main-flows FR 3: the pairs the apply returned open in «Порівняння пар» at once, marked «Нова пара» and filtered by «Нові 2»; «Усі 171» shows the rest", async () => {
+    armNewPairs(BATCH, NEW);
+    const { client } = api({ rows: 400, duplicates: items });
+    show(client);
+    const region = await screen.findByRole("region", { name: "Порівняння пар" });
+    expect(screen.getByText("Нові пари: 2")).toBeTruthy();
+    expect(within(region).getByRole("radio", { name: "Нові 2" })).toHaveProperty("checked", true);
+    expect(await within(region).findAllByText("Нова пара")).toHaveLength(2);
+    expect(within(region).queryAllByText("Можливий дубль")).toHaveLength(0);
+    fireEvent.click(within(region).getByRole("radio", { name: "Усі 171" }));
+    // «Усі» draws the first 100 pairs: row 3 is among them and still marked, row 170 is past them.
+    expect(await within(region).findAllByText("Нова пара")).toHaveLength(1);
+    expect(within(region).getAllByText("Дубль").length).toBeGreaterThan(0);
+  });
+
+  it("IMP-18@main-flows FR 3: deciding is the usual answer and «Застосувати» applies again: the intent is armed and the returned pairs are spent", async () => {
+    armNewPairs(BATCH, NEW);
+    const { client } = api({ rows: 400, duplicates: items });
+    show(client);
+    await screen.findByRole("region", { name: "Порівняння пар" });
+    expect(peekNewPairs(BATCH)).toEqual(NEW);
+    fireEvent.click(applyButton());
+    expect(takeApplyIntent(BATCH)).toBe(true);
+    expect(peekNewPairs(BATCH)).toEqual([]);
+  });
+
+  it("IMP-18@main-flows FR 3: without a return from the apply there is no banner and the comparison stays closed", async () => {
+    const { client } = api({ rows: 400, duplicates: items });
+    show(client);
+    await screen.findByRole("radiogroup", { name: /171\s+дублів/ });
+    expect(screen.queryByText(/Нові пари/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Порівняння пар" })).toBeNull();
+  });
+
+  it("IMP-18@main-flows FR 3: the banner and the comparison read in English; a comparison that cannot load says so and offers «Retry»", async () => {
+    armNewPairs(BATCH, NEW);
+    const { client } = api(
+      { rows: 400, duplicates: items },
+      { [`GET /v1/transactions/${TX}`]: () => problem(500, "INTERNAL") },
+    );
+    show(client, "en");
+    expect(await screen.findByText("New pairs: 2")).toBeTruthy();
+    expect(await screen.findByText("Could not load the pairs.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });

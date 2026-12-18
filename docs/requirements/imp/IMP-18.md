@@ -37,7 +37,7 @@
 - Сценарії: UC-IMP-12, UC-IMP-17
 - Модуль: duplicate-matching, import-sessions
 - [лише poc] Перевіряється: apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts, apps/api/src/modules/import-sessions/application/imp02-bank-fields.test.ts, apps/api/test/imp02-bank-fields.it.test.ts, apps/api/test/imp04-apply-c.it.test.ts
-- [лише main-flows] Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp18-sheet-fingerprint.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport.test.tsx`
+- [лише main-flows] Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp18-sheet-fingerprint.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport.test.tsx`, `apps/web/src/import/g16-questions.test.tsx`, `apps/web/src/import/imp08c-result.test.tsx`
 - [import] Перевіряється: —
 
 [лише poc] **Мета.** Як користувач, я хочу імпортувати виписки з перекритими періодами в будь-якому порядку, щоб операції не дублювались і не зникали.
