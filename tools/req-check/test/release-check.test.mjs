@@ -191,3 +191,7 @@ test('ПРЛ-5: --release-ready row 3 «не стосується» fails while 
   assert.equal(code, 1);
   assert.match(out.join('\n'), /row 3 says «не стосується», but the release has 1 \*\.x\.md views/);
 });
+
+test('ПРЛ-8: a section «0.6 Глосарій» without a table fails, so check 5 never passes silently', () => {
+  assert.throws(() => glossaryBanned('## 0.6 Глосарій\n\nТаблицю перенесено.\n\n## 0.7 Далі\n'), /no glossary table/);
+});
