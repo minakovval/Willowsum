@@ -375,6 +375,24 @@ describe("BUD-02@PoC FR 26: the order of the groups", () => {
     expect(new Set(now).size).toBe(all.length);
   });
 
+  it("BUD-02@PoC FR 26: two reorders that wait on the same groups leave one whole order, never both half-applied", async () => {
+    const space = await newSpace();
+    const all = await expenseIds(space);
+    expect(all.length).toBeGreaterThanOrEqual(4);
+    const swapFirst = [all[1]!, all[0]!, ...all.slice(2)];
+    const swapNext = [all[0]!, all[1]!, all[3]!, all[2]!, ...all.slice(4)];
+    // Hold every group of the space, so both requests read the order before either writes unless the read locks.
+    await db.owner.query("BEGIN");
+    await db.owner.query(`SELECT id FROM categories.category_groups WHERE household_id = $1 FOR UPDATE`, [
+      space.householdId,
+    ]);
+    const both = Promise.all([reorder(space, swapFirst), reorder(space, swapNext)]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await db.owner.query("COMMIT");
+    expect((await both).map((r) => r.statusCode)).toEqual([200, 200]);
+    expect([swapFirst, swapNext]).toContainEqual(await expenseIds(space));
+  });
+
   it("BUD-02@PoC FR 26: a custom group created later takes the place after the groups of its type, and may be moved", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/category-groups", { name: "Хобі", kind: "expense" });
