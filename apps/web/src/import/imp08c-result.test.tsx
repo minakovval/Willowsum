@@ -809,7 +809,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
-    expect(await screen.findByRole("heading", { name: "Партію відкочено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/rollback").map((c) => c.body)).toEqual([{ mode: "keep-changed" }]);
     expect(screen.getByText("Відкочено транзакцій: 175")).toBeTruthy();
     expect(screen.getByText("Залишено змінених: 1")).toBeTruthy();
@@ -872,7 +872,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
       }),
     });
     const a = renderAt(at, expired.client);
-    expect(await screen.findByText("Строк відкату минув.")).toBeTruthy();
+    expect(await screen.findByText("Строк скасування минув.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
     a.unmount();
 
@@ -908,7 +908,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
       "rolled-back",
     );
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Партію відкочено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(0);
     expect(screen.queryByRole("region", { name: /^Транзакцій записано/ })).toBeNull();
     expect(screen.queryByText(/Партію вже застосовано/)).toBeNull();
@@ -1011,7 +1011,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       "rolled-back",
     );
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Партію відкочено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     const list = screen.getByRole("list", { name: "Залишені змінені транзакції" });
     expect(within(list).getAllByRole("link")).toHaveLength(200);
     expect(within(list).getByRole("link", { name: "Змінена транзакція 1" }).getAttribute("href")).toContain(
@@ -1036,7 +1036,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       "rolled-back",
     );
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Партію відкочено" });
+    await screen.findByRole("heading", { name: "Імпорт скасовано" });
     expect(screen.getAllByRole("link", { name: /Змінена транзакція/ })).toHaveLength(2);
     expect(screen.queryByText(/^і ще/)).toBeNull();
   });
@@ -1065,7 +1065,7 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
       expect(results(calls)).toHaveLength(1);
       pending = 0;
       await act(() => vi.advanceTimersByTimeAsync(3_000));
-      expect(await screen.findByRole("heading", { name: "Партію відкочено" })).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Імпорт скасовано" })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

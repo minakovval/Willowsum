@@ -10,7 +10,7 @@ export { spaceHistoryIds } from "./db/space-history.ts";
 export { eraseHouseholdCategorization } from "./db/erasure.ts";
 export { presentRun, startAndDerive } from "./http/derivations.ts";
 export { ruleCount, rulesTx } from "./db/rules.ts";
-export { categorizationTx, transactionsWithCategories } from "./db/store.ts";
+export { categorizationTx, transactionsWithAnyCategory, transactionsWithCategories } from "./db/store.ts";
 export { categorizationRoutes } from "./http/routes.ts";
 export {
   categorizationAudit,
