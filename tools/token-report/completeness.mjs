@@ -4,7 +4,9 @@
 // `mergedFromLog`) and a thin CLI (`main`). Reads only: the journal, git history, the register, prices and the rule
 // files. No clock (the run day is an argument) and no GitHub call: a merged PR is a squash commit whose subject ends
 // with «(#N)» (so the workflow needs `contents: read` only). A rule acts from the merge day of its PR (Q-080): an
-// older gap is not a violation. Thresholds come from `completeness.config.json`. README.md, «Щоденна перевірка повноти».
+// older gap is not a violation. The thresholds come only from the one thresholds file (АН-12, A10:
+// `tools/progress-dashboard/thresholds.json`, read by the dashboard too); `completeness.config.json` keeps the rule start
+// PRs and the lists. README.md, «Щоденна перевірка повноти».
 // Zero dependencies, Node 22.
 import { groupOf } from "../pr-rules/lib/directions.mjs";
 import { costOf, parseRecords } from "./records.mjs";
@@ -12,6 +14,24 @@ import { costOf, parseRecords } from "./records.mjs";
 /** The rules of АН-8; each is a key of `config.rules` with the PR whose merge day starts it (Q-080). */
 export const RULE_IDS = ["author-record", "lead-day", "owner-session", "register-header", "price-age", "rules-volume", "process-share", "rule-start"];
 
+/** The thresholds file the check and the dashboard share (АН-12). */
+export const THRESHOLDS_PATH = "tools/progress-dashboard/thresholds.json";
+
+/**
+ * The thresholds of the daily check from the one thresholds file: `completeness.*` and `resources.processSharePctMax`
+ * (the same limit the dashboard shows). A missing or non-positive value is an error: no threshold has a default in code.
+ */
+export function completenessThresholds(raw) {
+  const t = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const c = t?.completeness;
+  const pctMax = t?.resources?.processSharePctMax;
+  for (const [name, v] of [...["lagDays", "priceMaxAgeDays", "rulesLimit", "shareWindowDays"].map((k) => [`completeness.${k}`, c?.[k]]), ["resources.processSharePctMax", pctMax]]) {
+    if (!(typeof v === "number" && v > 0)) throw new Error(`thresholds: ${name} must be a positive number`);
+  }
+  return { lagDays: c.lagDays, priceMaxAgeDays: c.priceMaxAgeDays, rulesLimit: c.rulesLimit, shareWindowDays: c.shareWindowDays, processShareMax: pctMax / PERCENT };
+}
+
+const PERCENT = 100; // the unit of `processSharePctMax`, not a threshold
 const DAY = 86400000;
 const dayOf = (epochSec) => new Date(epochSec * 1000).toISOString().slice(0, 10);
 const toMs = (day) => Date.parse(`${day}T00:00:00Z`);
@@ -151,12 +171,13 @@ export function rulesGrowth({ baseChars, headChars, limit }) {
 const flag = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 
 /**
- * CLI. `completeness [--today D] [--config F] [--report F] [--journal-out F]` — the daily check; always exit 0 when it
+ * CLI. `completeness [--today D] [--config F] [--thresholds F] [--report F] [--journal-out F]` — the daily check; always exit 0 when it
  * ran (violations go to GITHUB_OUTPUT `violations=N`). `completeness rules-growth --base <ref>` — the PR check, exit 1
  * on growth over the limit. `io`: { stdout, stderr, git(args), readFile(path)|null, writeFile, appendFile, output(line) }.
  */
 export function main(args, io) {
   const configPath = flag(args, "--config") ?? "tools/token-report/completeness.config.json";
+  const thresholdsPath = flag(args, "--thresholds") ?? THRESHOLDS_PATH;
   const volume = (cfg, read) => cfg.rulesFiles.reduce((s, f) => s + [...(read(f) ?? "")].length, 0);
   if (args[0] === "rules-growth") {
     const base = flag(args, "--base");
@@ -166,11 +187,14 @@ export function main(args, io) {
     // An unresolvable base throws here (red step), so the head-config fallback below never applies to a missing ref.
     io.git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
     const cfg = JSON.parse(io.git(["show", `${base}:${configPath}`]) || io.readFile(configPath));
-    const r = rulesGrowth({ baseChars: volume(cfg, (f) => io.git(["show", `${base}:${f}`])), headChars: volume(cfg, io.readFile), limit: cfg.rulesLimit });
+    // The same for the limit in the thresholds file: the base's, while the base has no `completeness` section (the PR adding it).
+    const baseThresholds = io.git(["show", `${base}:${thresholdsPath}`]);
+    const { rulesLimit } = completenessThresholds(baseThresholds.includes('"completeness"') ? baseThresholds : io.readFile(thresholdsPath));
+    const r = rulesGrowth({ baseChars: volume(cfg, (f) => io.git(["show", `${base}:${f}`])), headChars: volume(cfg, io.readFile), limit: rulesLimit });
     (r.ok ? io.stdout : io.stderr)(r.message);
     return r.ok ? 0 : 1;
   }
-  const config = JSON.parse(io.readFile(configPath));
+  const config = { ...JSON.parse(io.readFile(configPath)), ...completenessThresholds(io.readFile(thresholdsPath)) };
   const today = flag(args, "--today") ?? new Date().toISOString().slice(0, 10);
   const records = parseRecords(io.readFile("docs/metrics/token-report.jsonl") ?? "");
   const result = checkCompleteness({

@@ -31,7 +31,7 @@ import { checkDescription, requirementIds } from './lib/description.mjs';
 import { continuationProblems, readContinuation } from './lib/direction-line.mjs';
 import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
-import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
+import { DAILY_CHECK, baseMapFor, closeAlertIssue, closeAlertOnDone, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
 import { releaseErrorCount } from '../req-check/index.mjs';
@@ -296,16 +296,28 @@ async function daily() {
 }
 
 /**
- * main-check alert --check NAME [--title T]: a red scheduled run of check NAME (text from $ALERT_TEXT): one open
- * issue per check, opened or commented on. An error fails the step, so the red run is not lost silently.
+ * main-check alert --check NAME [--title T] [--close-by-line]: a red scheduled run of check NAME (text from $ALERT_TEXT): one open
+ * issue per check, opened or commented on (--close-by-line: only a «Що зроблено:» line closes it, АН-10); `main-check done
+ * --check NAME` closes that issue when such a line is there. An error fails the step, so the red run is not lost silently.
  */
 async function mainCheck() {
   const [action] = args;
   const check = flag('--check');
-  if (action !== 'alert' || !/^[a-z0-9-]+$/.test(check ?? '')) throw new Error('Usage: main-check alert --check <name> [--title <text>]');
+  if (!['alert', 'done'].includes(action) || !/^[a-z0-9-]+$/.test(check ?? '')) throw new Error('Usage: main-check alert|done --check <name> [--title <text>] [--close-by-line]');
+  // АН-10/АН-12: the reaction term, the form of the line and who may write it come from the one thresholds file.
+  const { reaction } = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/progress-dashboard/thresholds.json'), 'utf8'));
+  if (action === 'done') {
+    const closed = await closeAlertOnDone(client(), { check, prefix: reaction.doneLinePrefix, allowed: reaction.doneBy });
+    console.log(closed ? `Closed issue #${closed} by a «${reaction.doneLinePrefix}» line.` : 'No «done» line: the issue stays open (or there is none).');
+    return;
+  }
   const text = process.env.ALERT_TEXT;
   if (!text) throw new Error('ALERT_TEXT is empty: nothing to report');
-  const url = await upsertAlertIssue(client(), text, { until: new Date().toISOString() }, { check, ...(flag('--title') ? { title: flag('--title') } : {}) });
+  const url = await upsertAlertIssue(client(), text, { until: new Date().toISOString() }, {
+    check,
+    ...(flag('--title') ? { title: flag('--title') } : {}),
+    ...(flag('--close-by-line') ? { doneLine: reaction.doneLinePrefix, reaction: { now: Date.now(), hours: reaction.reactionHours, prefix: reaction.doneLinePrefix } } : {}),
+  });
   console.log(`Alert issue: ${url}`);
 }
 

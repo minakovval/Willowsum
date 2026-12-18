@@ -98,9 +98,8 @@ questions and proposals: [lead communication](references/lead-communication.md).
    once a day ([token accounting](references/token-accounting.md)).
 8. **Report to the owner**: «Мовчання в чаті»; questions: §2.
 9. **Follow-ups**: an open follow-up about money or data loss gets a plan row (next wave's queue; urgent: `plan-wave`
-   §4a); the rest are sorted once into closed or the MVP list. A sweep (row `R`) runs only when the lead proposes it
-   and the owner agrees. Small process changes: [lead communication](references/lead-communication.md), «Batching
-   process changes».
+   §4a); the rest go once to closed or the MVP list. A `main-check` issue gets the lead's comment «Що зроблено: …»
+   by the end of the next day; only it closes the issue (Q-083). [Process changes](references/lead-communication.md).
 
 **Workflow trial**: [workflow trial](references/workflow-trial.md) (read when a PR runs as one Workflow-tool script).
 
