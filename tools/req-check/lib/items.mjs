@@ -111,3 +111,28 @@ export function untestableOf(lines) {
   if (!/[\p{L}\p{N}]/u.test(reason)) return { error: `the «не тестується» note needs a reason after «(${type}):», ${UNTESTABLE_FORM}` };
   return { type, reason };
 }
+
+/** The trailing «(FR n, …)» of an AC or EC: «(FR 1)», «(FR 1, 2)», «(FR 1, FR 3)», «(FR 2–4)»; before it only text, after it at most the «не тестується» note. */
+const FR_LINK_RE = /\(\s*FR\s?(\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?(?:\s*,\s*(?:FR\s?)?\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?)*)\s*\)\s*\.?\s*$/u;
+
+/**
+ * The FR numbers an AC or EC names in its trailing «(FR n, …)» (the format of TEMPLATE.md: every AC and EC ends with it).
+ * A link elsewhere in the text is not read. Ranges are expanded (at most 50 numbers).
+ * @param {string[]} lines  the item's lines (first line and continuation lines)
+ * @returns {number[]}  empty when the item has no trailing link
+ */
+export function frLinksOf(lines) {
+  let last = '';
+  for (let i = lines.length - 1; i >= 0; i--) if (lines[i].trim() !== '') { last = lines[i]; break; }
+  // The «не тестується» note may follow the link: it is not part of the link position.
+  const text = last.replace(UNTESTABLE_NOTE_RE, '').trimEnd();
+  const m = FR_LINK_RE.exec(text);
+  if (!m) return [];
+  const out = new Set();
+  for (const part of m[1].split(',')) {
+    const nums = part.match(/\d+/g).map(Number);
+    const [a, b] = [nums[0], nums[1] ?? nums[0]];
+    for (let n = a; n <= Math.min(b, a + 50); n++) out.add(n);
+  }
+  return [...out];
+}

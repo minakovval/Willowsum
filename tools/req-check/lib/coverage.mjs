@@ -3,7 +3,7 @@
 // against FR 3 of the PoC view also covers that item in every later view that keeps the line, whatever its
 // number there.
 import { MODEL_RELEASES, PLAN_KEYS_ALT, releaseIndex, canonicalRelease } from './config.mjs';
-import { itemsOfSlice, untestableOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
+import { itemsOfSlice, untestableOf, frLinksOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
 import { hashItem } from './fingerprints.mjs';
 
 export { ITEMS_NONE_MARKER };
@@ -64,7 +64,7 @@ export function itemCoverageKey(s, it) {
  * reason}, {error} for a malformed one, or null).
  */
 export function sliceItemsOf(s) {
-  return itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it), untestable: untestableOf(s.doc.lines.slice(it.index, it.end)) }));
+  return itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it), untestable: untestableOf(s.doc.lines.slice(it.index, it.end)), frLinks: it.kind === 'FR' ? [] : frLinksOf(s.doc.lines.slice(it.index, it.end)) }));
 }
 
 /** A well-formed «не тестується» marker: the item is out of the coverage count. */
@@ -87,6 +87,28 @@ export function checkUntestable(model, out) {
       if (!it.untestable?.error || seen.has(it.key)) continue;
       seen.add(it.key);
       out.add({ check: 'criteria', rule: 'untestable-marker', file: s.doc.rel, line: it.index + 1, key: `${it.kind}${it.n}`, message: `${it.kind} ${it.n}: ${it.untestable.error}` });
+    }
+  }
+}
+
+/**
+ * A «(FR n)» at the end of an AC or EC that names an FR the slice does not have: the link guards nothing, and the
+ * FR it should cover would silently stay uncovered. Reported once per source line, under the criteria check.
+ * @param {ReturnType<import('./model.mjs').buildModel>} model
+ * @param {import('./findings.mjs').Findings} out
+ */
+export function checkFrLinks(model, out) {
+  const seen = new Set();
+  for (const s of model.slices.values()) {
+    if (!s.explicit) continue;
+    const items = sliceItemsOf(s);
+    const frs = new Set(items.filter((x) => x.kind === 'FR').map((x) => x.n));
+    for (const it of items) {
+      if (seen.has(it.key)) continue;
+      const bad = it.frLinks.filter((n) => !frs.has(n));
+      if (!bad.length) continue;
+      seen.add(it.key);
+      out.add({ check: 'criteria', rule: 'fr-link-no-item', file: s.doc.rel, line: it.index + 1, key: `${it.kind}${it.n}`, message: `${it.kind} ${it.n}: «(FR ${bad.join(', ')})» names ${bad.length > 1 ? 'items' : 'an item'} the requirement does not have` });
     }
   }
 }
@@ -133,12 +155,22 @@ export function computeCoverage(model, mentions) {
   const rows = [];
   for (const [sid, items] of sliceItems) {
     const s = model.slices.get(sid);
+    // Owner decision 2026-12-18 (docs/decisions/log/2026-12-18-fr-coverage-from-ac.md): an FR no test names is
+    // covered when it has AC/EC that name it in their trailing «(FR n)», every such AC/EC that tests can check is
+    // covered, and at least one is. Derived items are NOT put in `covered` (the map that fingerprints read): no
+    // fingerprint is required for a derived-only FR, since the fingerprints of its AC/EC already guard the text.
+    const linked = (fr) => items.filter((x) => x.kind !== 'FR' && x.frLinks.includes(fr.n) && !isUntestable(x));
+    const derivedFR = new Set(items.filter((x) => x.kind === 'FR' && !isUntestable(x) && !covered.has(x.key)).filter((fr) => {
+      const ls = linked(fr);
+      return ls.length > 0 && ls.every((x) => covered.has(x.key));
+    }).map((x) => x.key));
     const count = (kind) => {
       const xs = items.filter((x) => x.kind === kind && !isUntestable(x));
-      return { total: xs.length, covered: xs.filter((x) => covered.has(x.key)).length, missing: xs.filter((x) => !covered.has(x.key)).map((x) => `${kind}${x.n}`) };
+      const isCov = (x) => covered.has(x.key) || derivedFR.has(x.key);
+      return { total: xs.length, covered: xs.filter(isCov).length, missing: xs.filter((x) => !isCov(x)).map((x) => `${kind}${x.n}`) };
     };
     const untestable = items.filter(isUntestable).map((x) => ({ item: `${x.kind}${x.n}`, ...x.untestable }));
-    rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), AC: count('AC'), EC: count('EC'), untestable });
+    rows.push({ sid, id: s.id, release: s.release, FR: count('FR'), frDerived: derivedFR.size, AC: count('AC'), EC: count('EC'), untestable });
   }
   rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : releaseIndex(a.release) - releaseIndex(b.release)));
   return { rows, unresolved, contradictions, covered, itemKeys, mentions: mentions.length, items: covered.size };
@@ -208,6 +240,14 @@ export function renderCoverage(cov) {
     if (!rs.length) continue;
     const u = untestableCount(rs);
     L.push(`${r} — не тестується: ${u.total}${u.total ? ` (${untestableByTypeText(u.byType)})` : ''}`);
+  }
+  // FR counted as covered through the AC and EC that name them «(FR n)» (included in the FR column above); only when there are some.
+  L.push('');
+  for (const r of MODEL_RELEASES) {
+    const rs = cov.rows.filter((x) => x.release === r);
+    if (!rs.length) continue;
+    const d = rs.reduce((a, x) => a + x.frDerived, 0);
+    if (d) L.push(`${r} — FR покрито через AC/EC: ${d}`);
   }
   L.push('', '## Slices with tests', '', '| Slice | FR | AC | EC | Not covered |', '| --- | ---: | ---: | ---: | --- |');
   for (const x of cov.rows.filter((y) => y.FR.covered + y.AC.covered + y.EC.covered > 0)) {
