@@ -780,6 +780,8 @@ function LimitsStep({
                     creating.current = "expense";
                     actions.addTo(g.id);
                   }}
+                  onRename={() => actions.renameGroup(g.id, g.name)}
+                  onReorder={actions.reorderGroups}
                 />
               </td>
             </tr>
