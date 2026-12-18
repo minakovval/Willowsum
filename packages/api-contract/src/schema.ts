@@ -16693,6 +16693,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        applicable: number;
                         count: number;
                         items: {
                             /** Format: uuid */
