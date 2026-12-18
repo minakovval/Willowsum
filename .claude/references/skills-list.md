@@ -1,11 +1,24 @@
-# Skills (full list with descriptions)
+# Skills
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-11
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
-Moved out of AGENTS.md without change. Read when you look for the skill that fits a task, or add a skill (the list must name it with its description).
+Read when you look for the skill that fits a task, or add a skill (add it here with one line).
 
-**Skills** (`.claude/skills/`): `implement-requirement` (author), `review-pr` (reviewer),
-`security-review` (security reviewer of `sensitive` PRs), `fix-review-findings` (author, after reviews),
-`pr-pipeline` (the lead's loop over these), `browser-task` (instructions for the owner's local Claude session
-with a browser), `sync-branch` (merge `origin/main` into a working branch: merge only, checks, confirmation on the new
-head), `flow-redesign` (analyse and redesign one user flow with the owner: e2e walk, problems, independent review of hypotheses, canvas prototype, owner comments, rule gaps board, requirements draft with impact analysis, hand-over to the lead; never edits requirements or code), `change-requirement` (changing requirements, screens or П-rules without code: decisions collected first, ambiguity sweep of new or reworded items, impact, `--move` in the source, views regenerated, one batch PR, lighter review), `deploy` (deploying to Oracle Cloud; the server exists (manual) but the app is not deployed, so unverified steps are marked), `screen-from-canvas` (author of a design-system component or screen: requirement view, card, board and tokens; tests by criteria, states, gallery entry, uk and en strings, accessibility, a 1280 px screenshot check), `plan-wave` (the lead's plan of the next delivery wave: uncovered PoC slices ordered by dependency, grouped into reviewable PRs, sized in SP with P10/P50/P90 to fit one weekly-limit week, a goal sentence, owner questions marked, `docs/plans/wave-N.md`; scope changes, wave-end report and `wave-N` tag), `plan-release` (the lead's release plan and the stepwise preparation of the next release: uncovered items per release in SP, order by dependencies, design and external conditions, release card, owner questions in the register, `docs/plans/releases.md`, `release-<key>` tags), `investigate-ci-failure` (a red or blocked CI run: reproduce locally, compare with `main`, at most one re-run, root cause, the failing run and the same check green after the fix). Token economy (owner request, 2026-11-12): pick each agent's model by risk, give every confirmation to a fresh `pr-reviewer` agent with the earlier findings in the task, let reviewers rely on CI — rules in `pr-pipeline`, «Token economy».
+Skills in `.claude/skills/`:
+
+- `implement-requirement` — author of one requirement: tests first, code, checks, one PR.
+- `screen-from-canvas` — author of a design-system component or screen from its board and card.
+- `review-pr` — reviewer of a PR against its requirement and AGENTS.md.
+- `security-review` — security reviewer of a `sensitive` PR.
+- `fix-review-findings` — author, applies the review findings in one fix commit.
+- `sync-branch` — merges `origin/main` into a working branch (merge only), checks, confirmation on the new head.
+- `investigate-ci-failure` — a red or blocked CI run: reproduce, compare with `main`, at most one re-run, root cause.
+- `change-requirement` — requirements, screens or П-rules without code: decisions first, impact, `--move`, views, one
+  batch PR.
+- `flow-redesign` — analyses and redesigns one user flow with the owner up to a requirements draft; never edits
+  requirements or code.
+- `pr-pipeline` — the lead's loop over the PR skills.
+- `plan-wave` — the lead's plan of the next delivery wave (`docs/plans/wave-N.md`).
+- `plan-release` — the lead's release plan and the preparation of the next release (`docs/plans/releases.md`).
+- `browser-task` — an instruction for the owner's local Claude session with a browser.
+- `deploy` — deploying to Oracle Cloud; unverified steps are marked.
