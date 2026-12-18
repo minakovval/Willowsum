@@ -56,7 +56,7 @@ function run(root, args) {
 
 const EVENT = `${JSON.stringify({ id: 'PC-1', date: '2026-12-17', change: 'c', effect: 'e', metric: 'm', checkOn: '2027-01-17' })}\n`;
 const LOG = 'docs/process/change-log.jsonl';
-const BODY = 'Вид роботи: накладні\nSP: 2 (P10 100 · P50 200 · P90 400 рядків)\n## Requirement\nx\n## Owner decision\nРішення власника (2026-12-11): схвалено x\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
+const BODY = 'Вид роботи: накладні\nНапрям: Правила й навички агентів\nРядок плану: поза планом\nSP: 2 (P10 100 · P50 200 · P90 400 рядків)\n## Requirement\nx\n## Owner decision\nРішення власника (2026-12-11): схвалено x\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
 
 test('local: a sensitive branch needs the box ticked; labels and the owner-decision label are named; no network', () => {
   const root = repo({ '.github/workflows/x.yml': 'on: push\n', '.claude/skills/a/SKILL.md': 'x\n', [LOG]: EVENT });
@@ -109,12 +109,12 @@ test('local: a fingerprints file with a test that names its requirement passes a
     return p;
   };
   // The test names PRC-02: the diff shows the re-check, no section needed.
-  let root = repo({ [fp]: '{}\n', 'tools/x/a.test.mjs': 'test("PRC-02 FR 1", () => {});\n' });
+  let root = repo({ [fp]: '{}\n', 'tools/pr-rules/x.test.mjs': 'test("PRC-02 FR 1", () => {});\n' });
   let r = run(root, ['--title', 'PRC-02: x', '--body-file', body(root)]);
   assert.equal(r.code, 0, r.stdout);
   fs.rmSync(root, { recursive: true, force: true });
   // A test that names another requirement does not stand in for the section.
-  root = repo({ [fp]: '{}\n', 'tools/x/a.test.mjs': 'test("ACC-01 FR 1", () => {});\n' });
+  root = repo({ [fp]: '{}\n', 'tools/pr-rules/x.test.mjs': 'test("ACC-01 FR 1", () => {});\n' });
   r = run(root, ['--title', 'PRC-02: x', '--body-file', body(root)]);
   assert.equal(r.code, 1, r.stdout);
   assert.match(r.stdout, /changes only text fingerprints/);
