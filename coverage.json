@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T12:35:30.219Z",
-  "sha": "982bcf7150abd5c9f5644d76f7d282f212218b93",
+  "generatedAt": "2026-12-18T12:48:55.149Z",
+  "sha": "e26eb8d82120da7d98211e7dd94b9c359c935c5a",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1144,
+        "covered": 1148,
         "total": 1151
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2521,
+        "covered": 2525,
         "total": 2529
       }
     },
@@ -68,7 +68,7 @@
       "release": "accounts",
       "slices": 66,
       "FR": {
-        "covered": 364,
+        "covered": 367,
         "total": 518
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 84
       },
       "items": {
-        "covered": 809,
+        "covered": 812,
         "total": 1153
       }
     },
@@ -128,7 +128,7 @@
       "release": "ds",
       "slices": 5,
       "FR": {
-        "covered": 12,
+        "covered": 15,
         "total": 41
       },
       "AC": {
@@ -140,7 +140,7 @@
         "total": 8
       },
       "items": {
-        "covered": 35,
+        "covered": 38,
         "total": 96
       }
     },
@@ -861,7 +861,7 @@
   ],
   "distinct": {
     "covered": 3077,
-    "mentions": 15925
+    "mentions": 15931
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -5530,7 +5530,7 @@
       "sectionName": "Компоненти інтерфейсу",
       "block": "screens",
       "FR": {
-        "covered": 0,
+        "covered": 4,
         "total": 7
       },
       "AC": {
@@ -5542,7 +5542,7 @@
         "total": 0
       },
       "items": {
-        "covered": 5,
+        "covered": 9,
         "total": 12
       },
       "fingerprintErrors": 0,
@@ -7805,7 +7805,7 @@
     "slice": "accounts",
     "slices": 66,
     "FR": {
-      "covered": 364,
+      "covered": 367,
       "total": 518
     },
     "AC": {
@@ -7817,7 +7817,7 @@
       "total": 84
     },
     "items": {
-      "covered": 809,
+      "covered": 812,
       "total": 1153
     },
     "features": [
@@ -8328,7 +8328,7 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 3,
           "total": 7
         },
         "AC": {
@@ -8340,7 +8340,7 @@
           "total": 0
         },
         "items": {
-          "covered": 5,
+          "covered": 8,
           "total": 13
         },
         "fingerprintErrors": 0,
