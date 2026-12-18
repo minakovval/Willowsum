@@ -99,9 +99,9 @@ function jrnStages(text) {
  * @param {{views: {rel: string, text: string}[], order: string[], key: string, slices: Map<string, string[]>,
  *   ucFiles: Map<string, string>, jrnFiles: Map<string, string>}} input
  *   `slices`: requirement ID → release keys of its slices; `ucFiles`: rel path → text of a UC catalogue;
- *   `jrnFiles`: JRN id → text of its source file
+ *   `jrnFiles`: JRN id → text of its slice (or source); `jrnRel`: JRN id → rel path of that file
  */
-export function scenarioErrors({ views, order, key, slices, ucFiles, jrnFiles }) {
+export function scenarioErrors({ views, order, key, slices, ucFiles, jrnFiles, jrnRel = new Map() }) {
   const ord = orderOf(order, key);
   const here = ord.indexOf(key);
   const named = { uc: new Set(), jrn: new Set() };
@@ -121,8 +121,8 @@ export function scenarioErrors({ views, order, key, slices, ucFiles, jrnFiles })
     const ok = ids.some((id) => slices.get(id).some((r) => ord.indexOf(r) >= 0 && ord.indexOf(r) <= here));
     return ok ? null : `${ids.join(', ')} — лише пізніший реліз`;
   };
-  // A tree without any UC catalogue (a synthetic one) has nothing to check; a real one always has them.
-  for (const id of ucFiles.size ? [...named.uc].sort() : []) {
+  // A named UC or JRN without its catalogue or source is an error: a moved or missing directory never skips check 26.
+  for (const id of [...named.uc].sort()) {
     const catalogue = `docs/ux/use-cases/UC-${id.split('-')[1]}.md`;
     const sec = ucFiles.has(catalogue) ? ucSection(ucFiles.get(catalogue), id) : null;
     if (!sec) { out.push({ file: catalogue, line: 1, criterion: 26, message: `${id}: сценарій не знайдено в каталозі` }); continue; }
@@ -132,8 +132,8 @@ export function scenarioErrors({ views, order, key, slices, ucFiles, jrnFiles })
     }
     if (!sec.steps.length) out.push({ file: catalogue, line: sec.line, criterion: 26, message: `${id}: у «Основний сценарій» немає кроків` });
   }
-  for (const id of jrnFiles.size ? [...named.jrn].sort() : []) {
-    const rel = `docs/requirements/jrn/${id}.md`;
+  for (const id of [...named.jrn].sort()) {
+    const rel = jrnRel.get(id) ?? `docs/requirements/jrn/${id}.md`;
     const text = jrnFiles.get(id);
     if (text === undefined) { out.push({ file: rel, line: 1, criterion: 26, message: `${id}: шлях не знайдено` }); continue; }
     const deps = lineSplit(text).filter((l) => /Залежить від:/u.test(l)).join('\n');
@@ -147,10 +147,16 @@ export function scenarioErrors({ views, order, key, slices, ucFiles, jrnFiles })
   return out;
 }
 
-/** Slices of every requirement under docs/requirements: ID → release keys (`ID.<key>.md`), plus UC and JRN files. */
-export function loadLaterInput(root, views) {
+/**
+ * Slices of every requirement under docs/requirements: ID → release keys (`ID.<key>.md`), plus UC and JRN files.
+ * A JRN is read from its slice of release `key` or the latest earlier one (untagged rows, this release's
+ * «Залежить від»); the source only when it has no such slice.
+ */
+export function loadLaterInput(root, views, key) {
   const slices = new Map();
   const jrnFiles = new Map();
+  const jrnSlices = new Map();
+  const jrnRel = new Map();
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
@@ -159,7 +165,9 @@ export function loadLaterInput(root, views) {
       if (!e.isFile() || !m) continue;
       if (!slices.has(m[1])) slices.set(m[1], []);
       if (m[2]) slices.get(m[1]).push(m[2]);
-      else if (/^JRN-/.test(m[1])) jrnFiles.set(m[1], fs.readFileSync(p, 'utf8'));
+      if (!/^JRN-/.test(m[1])) continue;
+      if (m[2]) jrnSlices.set(`${m[1]}.${m[2]}`, p);
+      else jrnFiles.set(m[1], fs.readFileSync(p, 'utf8'));
     }
   };
   const req = path.resolve(root, 'docs/requirements');
@@ -170,11 +178,22 @@ export function loadLaterInput(root, views) {
     for (const f of fs.readdirSync(ucDir)) if (/^UC-[A-Z0-9]+\.md$/.test(f)) ucFiles.set(`docs/ux/use-cases/${f}`, fs.readFileSync(path.join(ucDir, f), 'utf8'));
   }
   const planned = fs.existsSync(path.resolve(root, RELEASE_PLAN_PATH));
-  return { views, order: planned ? readReleasePlan(root) : [], slices, ucFiles, jrnFiles };
+  const order = planned ? readReleasePlan(root) : [];
+  if (key !== undefined) {
+    const ord = orderOf(order, key);
+    for (const id of jrnFiles.keys()) {
+      const at = ord.slice(0, ord.indexOf(key) + 1).reverse().find((k) => jrnSlices.has(`${id}.${k}`));
+      if (!at) continue;
+      const p = jrnSlices.get(`${id}.${at}`);
+      jrnFiles.set(id, fs.readFileSync(p, 'utf8'));
+      jrnRel.set(id, path.relative(root, p).split(path.sep).join('/'));
+    }
+  }
+  return { views, order, slices, ucFiles, jrnFiles, jrnRel };
 }
 
 /** Errors of checks 23 and 26 for one release (the call of index.mjs). */
 export function laterErrors(root, key, views, sources) {
-  const input = { ...loadLaterInput(root, views), key };
+  const input = { ...loadLaterInput(root, views, key), key };
   return [...dependencyErrors({ ...input, sources }), ...scenarioErrors(input)];
 }

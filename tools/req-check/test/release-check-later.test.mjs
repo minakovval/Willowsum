@@ -13,7 +13,7 @@ const PLAN = (keys) => ['# Релізи', '', '| № | Ключ | Реліз |',
 const KEYS = ['poc', 'main-flows', 'accounts', 'family'];
 
 const view = (id, key, { deps = '—', scenarios = 'UC-BUD-56' } = {}) =>
-  [`# ${id}@${key} · Назва`, `> Згенеровано з [${id}.md](${id}.md) командою \`node tools/req-check/index.mjs --views\`. Не редагувати: змінюйте джерело.`, '', `**Реліз:** ${key}`, '', "**Зв'язки**", `- Залежить від: ${deps}`, `- Сценарії: ${scenarios}`, '- Спільні правила: П-10', '', '**Функціональні вимоги**', '1. Система зберігає запис.', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** запис збережено. (FR 1)', '', '**Граничні випадки**', '- Порожньо. (FR 1)', ''].join('\n');
+  [`# ${id}@${key} · Назва`, `> Згенеровано з [${id}.md](${id}.md) командою \`node tools/req-check/index.mjs --views\`. Не редагувати: змінюйте джерело.`, '', `**Реліз:** ${key}`, '', "**Зв'язки**", `- Залежить від: ${deps}`, `- Сценарії: ${scenarios}`, '- Спільні правила: П-10', '', '**Функціональні вимоги**', '1. Система зберігає запис.', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** запис збережено. (FR 1)', '', '**Граничні випадки**', '- Порожньо. (FR 1)', '', '**Права доступу.** Бачить і змінює Owner.', ''].join('\n');
 
 const uc = (id, { steps = ['Олена натискає «+».', 'Система зберігає витрату.'], reqs = '- **Вимоги:** BUD-11 п. 2, 3.' } = {}) =>
   [`## ${id} · Назва`, '- **Актор:** Owner.', '- **Основний сценарій (клас «Чутливі»):**', ...steps.map((s, i) => `  ${i + 1}. ${s}`), '- **Альтернативні сценарії й винятки:**', '  - 1а. Нічого.', ...(reqs ? [reqs] : []), '- **Екрани:** S-025.', ''].join('\n');
@@ -94,4 +94,68 @@ test('ПРЛ-14: a JRN stage is covered by its own ID or the «Залежить 
   const bad = run({ ...base, [`${R}jrn/JRN-05.md`]: jrn(['| 1. Тригер | Мета | Сайт |'], '- Залежить від: —') }, 'main-flows');
   assert.match(bad.out, /JRN-05\.md:7 критерій 26: етап 1 без вимоги \(JRN-05\)/);
   assert.match(run({ ...base, [`${R}jrn/JRN-06.md`]: jrn(['| 1. Тригер | Мета | BUD-11 |']) }, 'main-flows').out, /критерій 26: JRN-05: шлях не знайдено/);
+});
+
+// Security review #1967: each test kills a mutant that weakens a guard of checks 23 and 26.
+test('ПРЛ-14: a requirement of the next release (accounts for main-flows) is still a later one', () => {
+  const { out } = run(files(uc('UC-BUD-56', { reqs: '- **Вимоги:** NOT-01 п. 1.' }), req('NOT-01', 'accounts')), 'main-flows');
+  assert.match(out, /критерій 26: крок 1 NOT-01 — лише пізніший реліз \(UC-BUD-56\)/);
+});
+
+test('ПРЛ-14: only the «Вимоги:» field of a UC covers its steps, not «Потоки й шляхи» or another field', () => {
+  const { code, out } = run(files(uc('UC-BUD-56', { reqs: '- **Потоки й шляхи:** BUD-11, JRN-05.' })), 'main-flows');
+  assert.equal(code, 1);
+  assert.match(out, /критерій 26: крок 1 без вимоги \(UC-BUD-56\)/);
+});
+
+test('ПРЛ-14: an ID-shaped token without a requirement file does not cover a step', () => {
+  const { code, out } = run(files(uc('UC-BUD-56', { reqs: '', steps: ['Система перевіряє код мови ISO-639.'] })), 'main-flows');
+  assert.equal(code, 1);
+  assert.match(out, /критерій 26: крок 1 без вимоги \(UC-BUD-56\)/);
+});
+
+test('ПРЛ-14: UC-BUD-5 is not found in the heading of UC-BUD-56', () => {
+  const { out } = run({ ...files(uc('UC-BUD-56')), [`${R}bud/BUD-11.main-flows.md`]: view('BUD-11', 'main-flows', { scenarios: 'UC-BUD-5' }) }, 'main-flows');
+  assert.match(out, /UC-BUD\.md:1 критерій 26: UC-BUD-5: сценарій не знайдено в каталозі/);
+});
+
+test('ПРЛ-14: a JRN whose «Етап» table has no stages is an error', () => {
+  const base = { ...req('BUD-11', 'main-flows'), [`${R}bud/BUD-11.main-flows.md`]: view('BUD-11', 'main-flows', { scenarios: 'JRN-05' }) };
+  assert.match(run({ ...base, [`${R}jrn/JRN-05.md`]: jrn([]) }, 'main-flows').out, /JRN-05\.md:1 критерій 26: JRN-05: у таблиці «Етап» немає етапів/);
+});
+
+test('ПРЛ-14: only the table headed «Етап» holds stages', () => {
+  const base = { ...req('BUD-11', 'main-flows'), [`${R}bud/BUD-11.main-flows.md`]: view('BUD-11', 'main-flows', { scenarios: 'JRN-05' }) };
+  const text = `${jrn(['| 1. Тригер | Мета | BUD-11 |'], '- Залежить від: —')}\n| Етапи впровадження | Хто |\n| --- | --- |\n| 1. Пілот | Команда |\n`;
+  assert.doesNotMatch(run({ ...base, [`${R}jrn/JRN-05.md`]: text }, 'main-flows').out, /критерій 26/);
+});
+
+test('ПРЛ-14: a stray copy of a slice file (NOT-01.main-flows.md.orig) is not a slice', () => {
+  const stray = { [`${R}not/NOT-01.main-flows.md.orig`]: view('NOT-01', 'main-flows') };
+  const { out } = run(files(uc('UC-BUD-56', { reqs: '- **Вимоги:** NOT-01 п. 1.' }), { ...req('NOT-01', 'family'), ...stray }), 'main-flows');
+  assert.match(out, /критерій 26: крок 1 NOT-01 — лише пізніший реліз \(UC-BUD-56\)/);
+});
+
+test('ПРЛ-13, ПРЛ-14: only the «Залежить від» and «Сценарії» fields of «Зв\'язки» count, not a quote in the text', () => {
+  const text = view('BUD-11', 'main-flows', { scenarios: '—' }).replace('1. Система зберігає запис.', '1. Система зберігає запис; поле Залежить від: NOT-01@family і поле Сценарії: UC-BUD-99 — приклад.');
+  const { code, out } = run({ ...req('BUD-11', 'main-flows'), [`${R}bud/BUD-11.main-flows.md`]: text, ...req('NOT-01', 'family'), [`${U}UC-BUD.md`]: `# Сценарії\n\n${uc('UC-BUD-56')}` }, 'main-flows');
+  assert.doesNotMatch(out, /критерій 2[36]/);
+  assert.equal(code, 0);
+});
+
+test('ПРЛ-14: a tree without any UC catalogue or JRN source fails closed instead of skipping check 26', () => {
+  const { code, out } = run({ ...req('BUD-11', 'main-flows'), [`${R}bud/BUD-11.main-flows.md`]: view('BUD-11', 'main-flows', { scenarios: 'UC-BUD-56, JRN-05' }) }, 'main-flows');
+  assert.equal(code, 1);
+  assert.match(out, /UC-BUD\.md:1 критерій 26: UC-BUD-56: сценарій не знайдено в каталозі/);
+  assert.match(out, /JRN-05\.md:1 критерій 26: JRN-05: шлях не знайдено/);
+});
+
+test('ПРЛ-14: a JRN is judged by its slice of the release, not by the tagged rows of its source', () => {
+  const base = { ...req('BUD-11', 'main-flows'), [`${R}bud/BUD-11.main-flows.md`]: view('BUD-11', 'main-flows', { scenarios: 'JRN-05' }) };
+  const src = ['# JRN-05', '', '- [лише main-flows] Залежить від: BUD-11@main-flows', '- [family] Залежить від: —', '', '| Етап | Мета | Продукт |', '| --- | --- | --- |', '| [лише main-flows] 1. Тригер | Мета | Сайт |', '| [family] 1. Тригер | Мета | Сайт |', ''].join('\n');
+  const slice = (deps) => jrn(['| 1. Тригер | Мета | Сайт |'], `- Залежить від: ${deps}`);
+  const ok = run({ ...base, [`${R}jrn/JRN-05.md`]: src, [`${R}jrn/JRN-05.main-flows.md`]: slice('BUD-11@main-flows'), [`${R}jrn/JRN-05.family.md`]: slice('—') }, 'main-flows');
+  assert.doesNotMatch(ok.out, /критерій 26/);
+  const bad = run({ ...base, [`${R}jrn/JRN-05.md`]: src, [`${R}jrn/JRN-05.main-flows.md`]: slice('—'), [`${R}jrn/JRN-05.family.md`]: slice('BUD-11@main-flows') }, 'main-flows');
+  assert.match(bad.out, /JRN-05\.main-flows\.md:7 критерій 26: етап 1 без вимоги \(JRN-05\)/);
 });
