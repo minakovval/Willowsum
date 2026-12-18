@@ -341,6 +341,9 @@ function releaseCheckErrors(root, key) {
   return { views, errors: [...releaseErrors({ views, sources, general: fs.readFileSync(g, 'utf8') }), ...releaseRuleErrors({ views, sources })] };
 }
 
+/** Number of errors of `--release <key>` for the tree at `root` (public entry for tools/pr-rules; new checks count at once). */
+export const releaseErrorCount = (root, key) => releaseCheckErrors(root, key).errors.length;
+
 /** --release <key>: prints `file:line критерій N: …` per error; exit code 1 when there is one. */
 export function releaseCheck(root, key, log) {
   const { views, errors } = releaseCheckErrors(root, key);
