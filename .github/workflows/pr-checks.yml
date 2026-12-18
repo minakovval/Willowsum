@@ -105,6 +105,13 @@ jobs:
           else
             echo "docs/metrics/ not changed: journal-check skipped"
           fi
+      # Dev-analytics АН-8 (A7, Q-089, Б5): a PR may not grow the rule volume (the ten counted files, 105 000 characters)
+      # while it is over the limit. The base branch comes through env, never into `run:` text.
+      - name: Rules volume does not grow over the limit
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/token-report/index.mjs completeness rules-growth --base "origin/$BASE_REF"
       # The progress page's «Ціна пункту вимоги» (owner, 2026-11-28): its calculation block and history.mjs. Offline, instant.
       - name: Progress dashboard unit tests
         run: node --test 'tools/progress-dashboard/**/*.test.mjs'

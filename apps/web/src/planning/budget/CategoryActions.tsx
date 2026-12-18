@@ -5,6 +5,7 @@ import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category, Tree } from "../../categories/api.ts";
 import { DeleteCategoryDialog } from "../../categories/DeleteCategoryDialog.tsx";
 import { MergeDialog, NameDialog, type NameTarget } from "../../categories/dialogs.tsx";
+import { GroupOrderDialog } from "./GroupOrderDialog.tsx";
 
 /**
  * BUD-02@PoC FR 7, FR 22, FR 23 (owner, 2026-11-21, «3 а»): the actions of a category on the budget screens — the wizard
@@ -19,7 +20,8 @@ type Open =
   | { readonly kind: "none" }
   | { readonly kind: "name"; readonly target: NameTarget; readonly groupKind?: "expense" | "income" }
   | { readonly kind: "delete"; readonly category: Category }
-  | { readonly kind: "merge"; readonly category: Category };
+  | { readonly kind: "merge"; readonly category: Category }
+  | { readonly kind: "order" };
 
 export interface CategoryActions {
   readonly rename: (category: Category) => void;
@@ -28,6 +30,9 @@ export interface CategoryActions {
   readonly addTo: (groupId: string) => void;
   /** «Нова категорія доходу…». */
   readonly addIncome: () => void;
+  /** BUD-02@PoC FR 26: «Перейменувати групу» and «Змінити порядок» of the group menu. */
+  readonly renameGroup: (groupId: string, name: string) => void;
+  readonly reorderGroups: () => void;
   readonly dialogs: ReactNode;
 }
 
@@ -54,8 +59,11 @@ export function useCategoryActions({
     addTo: (groupId) =>
       setOpen({ kind: "name", target: { kind: "newCategory", groupId }, groupKind: "expense" }),
     addIncome: () => setOpen({ kind: "name", target: { kind: "newCategory" }, groupKind: "income" }),
+    renameGroup: (id, name) => setOpen({ kind: "name", target: { kind: "renameGroup", id, name } }),
+    reorderGroups: () => setOpen({ kind: "order" }),
     dialogs: (
       <>
+        <GroupOrderDialog groups={tree.groups} open={open.kind === "order"} onClose={close} onDone={done} />
         <NameDialog
           target={open.kind === "name" ? open.target : null}
           groups={tree.groups}
@@ -258,9 +266,40 @@ function MandatoryPopover({
   );
 }
 
-/** The «…» («Ще дії: {group}») of a group heading (CMP-01 / DS-01 «Рідкі дії з групою»): «Додати категорію» is its item. */
-export function GroupMenu({ group, onAdd }: { group: string; onAdd: () => void }) {
+/**
+ * The «…» («Ще дії: {group}») of a group heading (CMP-01 / DS-01 «Рідкі дії з групою»): «Додати категорію», and
+ * «Перейменувати групу» and «Змінити порядок» (BUD-02@PoC FR 26) when the screen passes them. «Поза планом» has no menu.
+ */
+export function GroupMenu({
+  group,
+  onAdd,
+  onRename,
+  onReorder,
+}: {
+  group: string;
+  onAdd: () => void;
+  onRename?: (() => void) | undefined;
+  onReorder?: (() => void) | undefined;
+}) {
   const t = useT();
+  const items: MenuItem[] = [
+    {
+      id: "add",
+      label: t("planning.budget.cat.add"),
+      // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+      icon: "plus",
+      onSelect: onAdd,
+    },
+  ];
+  if (onRename)
+    items.push({ id: "rename", label: t("planning.budget.group.rename"), icon: "edit", onSelect: onRename });
+  if (onReorder)
+    items.push({
+      id: "reorder",
+      label: t("planning.budget.group.reorder"),
+      icon: "chevrons-up-down",
+      onSelect: onReorder,
+    });
   return (
     <MenuButton
       menuLabel={t("planning.budget.group.menu", { group })}
@@ -269,15 +308,7 @@ export function GroupMenu({ group, onAdd }: { group: string; onAdd: () => void }
       placement="down"
       align="end"
       className="ws-icon-button"
-      items={[
-        {
-          id: "add",
-          label: t("planning.budget.cat.add"),
-          // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-          icon: "plus",
-          onSelect: onAdd,
-        },
-      ]}
+      items={items}
     >
       <Icon name="more" size={20} inButton />
     </MenuButton>

@@ -1,0 +1,60 @@
+name: Daily completeness check
+
+# Dev-analytics АН-8 (A7, docs/plans/release-dev-analytics.md; tools/token-report/README.md, «Щоденна перевірка повноти»):
+# once a day this checks the journal and the repository state against the completeness rules — author record and tokens of
+# every merged PR, `lead-day` and owner-session record of every day, the register header, the age of the model prices,
+# the rules volume, the process-group share, a start date for every rule — and writes the number of violations of the day
+# as one journal line (uploaded as the artifact `main-check-journal`; the repository is not written from CI, Q-088).
+# A run with violations opens the issue labelled `main-check` (marker `completeness`), or comments on it while it is open,
+# and ends red. A green run does NOT close it: the closing rule is A10 (АН-10, Q-083). Only gaps after the day the rule's
+# PR merged count (Q-080). Reads the git history of `main` (no GitHub API read), no secret beyond GITHUB_TOKEN.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: daily-completeness
+  cancel-in-progress: false
+
+jobs:
+  completeness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the checkout: git history, the journal, the rule files
+      issues: write # the `main-check` issue
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the merge commits of every PR (their subjects end with «(#N)»)
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Unit tests of the check
+        run: node --test 'tools/token-report/test/an8-*.test.mjs'
+      - name: Check completeness
+        id: check
+        run: node tools/token-report/index.mjs completeness --report "$RUNNER_TEMP/completeness.md" --journal-out "$RUNNER_TEMP/journal/main-check.jsonl"
+      - name: Journal line of the day
+        if: always() && steps.check.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: main-check-journal
+          path: ${{ runner.temp }}/journal/main-check.jsonl
+          retention-days: 90
+      - name: Open or update the main-check issue
+        if: steps.check.outcome == 'success' && steps.check.outputs.violations != '0'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ALERT_TEXT="$(cat "$RUNNER_TEMP/completeness.md")" node tools/pr-rules/index.mjs main-check alert --check completeness --title "Щоденна перевірка повноти (АН-8): знайдено порушення"
+      - name: Fail the run when there are violations
+        if: steps.check.outcome == 'success' && steps.check.outputs.violations != '0'
+        run: |
+          echo "::error::The daily completeness check found violations: see the issue labelled main-check."
+          exit 1

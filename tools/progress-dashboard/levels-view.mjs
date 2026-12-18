@@ -9,7 +9,55 @@ export const STR = {
   stale: (id, age) => `джерело «${id}» старіше за поріг (${age === null ? 'час невідомий' : `${age} хв`})`,
   notUpdated: (at) => `дані не оновлено з ${at ?? 'невідомо коли'}`,
   updated: (at) => `оновлено ${at}`,
+  periods: { day: 'День', week: 'Тиждень' },
+  res: {
+    where: 'Куди пішли ресурси?', undistributed: 'не розподілено', few: 'мало даних', prs: (n) => `PR: ${n}`,
+    limitTitle: 'Чи тримаємо межу на процес?', processShare: 'Частка групи «Процес розробки»', limit: (v) => `поріг ${fmtPct(v)}`,
+    over: 'вище порога', ok: 'у межах', micro: 'Мікрореліз dev-analytics і dev-dashboard (поза межею)', coord: 'Координація без PR',
+    leadTitle: 'Скільки коштує ведучий?', byPr: 'За PR', byCause: 'За причинами', byDir: 'За напрямами', compactions: 'Стискань контексту', restarts: 'Перезапусків', unknown: 'невідомо',
+    days: 'За днями', noData: 'Дані про ресурси недоступні.', total: 'Разом',
+  },
 };
+const fmtNum = (n) => String(n).replace('.', ',');
+export const fmtPct = (v) => `${fmtNum(Math.round(v * 10) / 10)} %`;
+export function fmtTokens(n) {
+  const a = Math.abs(n);
+  if (a >= 1e9) return `${fmtNum(Math.round(n / 1e8) / 10)} млрд`;
+  if (a >= 1e6) return `${fmtNum(Math.round(n / 1e5) / 10)} млн`;
+  if (a >= 1e3) return `${fmtNum(Math.round(n / 100) / 10)} тис.`;
+  return String(n);
+}
+const fmtUsd = (x) => `≈ $${fmtNum(x.toFixed(2))}`;
+const num = (tokens, usd, share) => `${fmtTokens(tokens)} · ${fmtPct(share)} · ${fmtUsd(usd)}`;
+
+// D3 (Д-20, Д-22, Д-30, Д-35): the rows of the «Тиждень» resource part for one period; strings only, no arithmetic on data.
+// → { periods: [{ id, label, on }], rows: [{ cls: 'head' | 'group' | 'dir' | 'row', title, value, mark }] }
+export function resourcesView(res, periodId) {
+  if (!res || !Array.isArray(res.periods) || !res.periods.length) return { periods: [], rows: [], missing: STR.res.noData };
+  const p = res.periods.find((x) => x.id === periodId) ?? res.periods[res.periods.length - 1];
+  const R = STR.res, rows = [];
+  const row = (cls, title, value = '', mark = null) => rows.push({ cls, title, value, mark });
+  row('head', `${R.where} ${p.from === p.to ? p.from : `${p.from} — ${p.to}`}`, `${R.total}: ${fmtTokens(p.tokens)} · ${fmtUsd(p.usd)}`);
+  for (const g of p.groups) {
+    row('group', g.name, num(g.tokens, g.usd, g.share));
+    for (const d of g.directions) row('dir', d.name, num(d.tokens, d.usd, d.share), d.fewData ? `${R.few} (${R.prs(d.prs)})` : R.prs(d.prs));
+  }
+  row('group', R.undistributed, `${fmtTokens(p.undistributed.tokens)} · ${fmtPct(p.undistributed.share)} · ${fmtUsd(p.undistributed.usd)}`);
+  const pr = p.process;
+  row('head', R.limitTitle, `${fmtPct(pr.share)} (${R.limit(pr.limit)}) · ${pr.over ? R.over : R.ok}`, R.processShare);
+  row('row', R.micro, `${fmtTokens(pr.microTokens)} · ${fmtPct(pr.microShare)}`);
+  row('row', R.coord, `${fmtTokens(pr.coordTokens)} · ${fmtPct(pr.coordShare)}`);
+  if (p.id === 'week') for (const d of pr.days) row('dir', d.date, `${fmtPct(d.share)} · ${d.over ? R.over : R.ok}`, `${R.days}: ${fmtTokens(d.processTokens)} із ${fmtTokens(d.tokens)}`);
+  const l = p.lead;
+  row('head', R.leadTitle, `${fmtTokens(l.tokens)} · ${fmtPct(l.share)} · ${fmtUsd(l.usd)}`);
+  for (const [title, list] of [[R.byPr, l.byPr], [R.byCause, l.byCause], [R.byDir, l.byDirection]]) {
+    row('group', title);
+    for (const x of list) row('dir', x.name, `${fmtTokens(x.tokens)} · ${fmtPct(x.share)}`);
+  }
+  row('row', R.compactions, l.compactions ?? R.unknown);
+  row('row', R.restarts, l.restarts ?? R.unknown);
+  return { periods: res.periods.map((x) => ({ id: x.id, label: STR.periods[x.id] ?? x.id, on: x.id === p.id })), rows, missing: null };
+}
 const shortAt = (iso) => (iso ? String(iso).replace('T', ' ').slice(0, 16) + ' UTC' : null);
 
 // → { state: 'missing' | 'empty' | 'partial' | 'ok', rows, banners, updated }
@@ -25,6 +73,6 @@ export function viewModel(level, file, meta, now) {
   if (!file || !Array.isArray(file.blocks)) return { state: 'missing', rows: [], banners, updated: null };
   const rows = file.blocks.map((b) => ({ title: String(b.title ?? b.id ?? ''), value: b.value ?? null, unit: b.unit ?? '',
     mark: b.of > 0 ? STR.partial(b.have ?? 0, b.of) : null, partial: b.of > 0 && (b.have ?? 0) < b.of }));
-  const state = !rows.length ? 'empty' : rows.some((r) => r.partial) ? 'partial' : 'ok';
+  const state = !rows.length && !file.resources ? 'empty' : rows.some((r) => r.partial) ? 'partial' : 'ok';
   return { state, rows, banners, updated: shortAt(file.builtAt) };
 }

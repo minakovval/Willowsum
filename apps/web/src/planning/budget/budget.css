@@ -754,3 +754,24 @@
 .cmp-subtitle {
   margin-block: 0 var(--ws-space-3);
 }
+
+/* BUD-02@PoC FR 26: the dialog «Змінити порядок» — the groups of one type with «Вгору» / «Вниз», «Поза планом» last and fixed. */
+.bud-group-order {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bud-group-order li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+  overflow-wrap: anywhere;
+}
+.bud-group-order-buttons {
+  display: flex;
+  gap: var(--ws-space-1);
+}
