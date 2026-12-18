@@ -6,6 +6,7 @@
 // Agents from the session meta files instead of a hand-kept ledger, and `wakes` (PRC-02, owner, 2026-12-03): meta.mjs, wakes.mjs.
 // Pure functions plus `main` with injected I/O, so the tests need no network. Zero dependencies, Node 22.
 import fs from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
 import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
 import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
@@ -47,16 +48,56 @@ const FIELDS = [
  * Throws UsageError on a line that is not JSON and on a log with no usage at all.
  * @returns {{ records: number, sidechainSkipped: number }}
  */
+/**
+ * Large transcripts (a lead's is hundreds of MB, over Node's string limit): the lines of a file, read in chunks and never
+ * as one string. Re-iterable (each loop reads the file again); the file is opened once here, so a missing file throws at once.
+ * A multi-byte character split by a chunk boundary stays whole; the last line counts without its `\n`; `\r` is kept as in `split("\n")`.
+ * @returns {Iterable<string>}
+ */
+export function fileLines(file, { chunk = 1 << 20 } = {}) {
+  fs.closeSync(fs.openSync(file, "r"));
+  return {
+    *[Symbol.iterator]() {
+      const fd = fs.openSync(file, "r");
+      try {
+        const buf = Buffer.alloc(chunk);
+        const dec = new StringDecoder("utf8");
+        let tail = "";
+        for (;;) {
+          const n = fs.readSync(fd, buf, 0, chunk, null);
+          if (n === 0) break;
+          const parts = (tail + dec.write(buf.subarray(0, n))).split("\n");
+          tail = parts.pop();
+          yield* parts;
+        }
+        tail += dec.end();
+        if (tail !== "") yield tail;
+      } finally {
+        fs.closeSync(fd);
+      }
+    },
+  };
+}
+
+/** The lines of a transcript given as text or as `fileLines`. */
+export const linesOf = (text) => (typeof text === "string" ? text.split("\n") : text);
+
+/** A small file (meta, journal) read through a reader that may return lines: the text. */
+export const textOf = (x) => (typeof x === "string" ? x : [...x].join("\n"));
+
 export function collectUsage(text, { path, seen, skipSidechain = false, since, until }) {
   const from = since ? Date.parse(since) : -Infinity;
   const to = until ? Date.parse(until) : Infinity;
   let records = 0;
   let sidechainSkipped = 0;
   let anonymous = 0;
-  const lines = text.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
+  let i = -1;
+  let nonEmpty = 0;
+  for (const raw of linesOf(text)) {
+    i++;
+    const line = raw.trim();
     if (!line) continue;
+    nonEmpty++;
     let rec;
     try {
       rec = JSON.parse(line);
@@ -80,7 +121,7 @@ export function collectUsage(text, { path, seen, skipSidechain = false, since, u
   }
   if (records === 0) {
     throw new UsageError(
-      `${path}: no \`usage\` fields in ${lines.filter((l) => l.trim()).length} lines — the log format may have ` +
+      `${path}: no \`usage\` fields in ${nonEmpty} lines — the log format may have ` +
         "changed or this is not an agent log; refusing to count zero",
     );
   }
@@ -527,13 +568,17 @@ const LEDGER_ROLES = { a: "author", r: "review", s: "security", f: "fix", c: "co
 export const ROUND_REASONS = ["тест", "правило", "безпека", "інше"];
 
 /** A ledger key that is a PR number (`612`, `#612`); any other key is a branch name that `batch` resolves to a PR. */
+/** The ledger key of an agent that belongs to no PR (planning, release map, daily accounting). */
+export const NO_PR_KEY = "-";
+
 export const isPrNumber = (key) => /^#?\d+$/.test(key);
 
 /**
  * The ledger TSV: `key<TAB>role<TAB>model<TAB>agentId[<TAB>reason]` per line; empty lines and lines starting with «# »
  * are skipped. The key is a PR number or, until the PR exists, a branch name (any non-numeric key; `batch` resolves
  * it). The 5th column is optional and may be empty; when given it is one of ROUND_REASONS. The lead's own
- * confirmation (`c<TAB>L`) has no agent log: its agentId column may be anything (`-`) or absent.
+ * confirmation (`c<TAB>L`) has no agent log: its agentId column may be anything (`-`) or absent. The key `-` names an
+ * agent of the window that belongs to no PR (`batch` counts it in «Агенти без PR», not in a «PR» row).
  */
 export function parseLedger(text, path = "ledger") {
   const rows = [];
@@ -561,7 +606,7 @@ export function parseLedger(text, path = "ledger") {
 export function logSpan(text) {
   let first = Infinity;
   let last = -Infinity;
-  for (const line of text.split("\n")) {
+  for (const line of linesOf(text)) {
     if (!line.trim()) continue;
     let rec;
     try {
@@ -618,7 +663,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       }
       const path = e.log ?? `${(tasksDir ?? "").replace(/\/$/, "")}/${e.agentId}.output`;
       let text;
-      if (io.exists(path)) text = io.readFile(path);
+      if (io.exists(path)) text = (io.readLog ?? io.readFile)(path);
       if (text === undefined) {
         missing.push(`${e.role}:${e.agentId}`);
         out.warnings.push(`${pr}: log ${path} is missing — the row has no numbers of ${e.role} ${e.agentId}`);
@@ -882,6 +927,15 @@ export function main(argv, io) {
       throw new UsageError(`${p}: cannot read the file (${e.code ?? e.message})`);
     }
   };
+  // transcripts and agent logs: lines from the file, never one string (tests inject `io.readFile`: text)
+  const readLog = (p) => {
+    if (io.readFile) return readFile(p);
+    try {
+      return fileLines(p);
+    } catch (e) {
+      throw new UsageError(`${p}: cannot read the file (${e.code ?? e.message})`);
+    }
+  };
   try {
     const [mode, ...rest] = argv;
     const opts = options(rest);
@@ -889,7 +943,7 @@ export function main(argv, io) {
       const file = opts.positional[0];
       if (!file) throw new UsageError(USAGE);
       const seen = new Map();
-      const { sidechainSkipped } = collectUsage(readFile(file), {
+      const { sidechainSkipped } = collectUsage(readLog(file), {
         path: file,
         seen,
         skipSidechain: true,
@@ -929,7 +983,7 @@ export function main(argv, io) {
             ? []
             : opts.prs.split(",").map((p) => `#${p.trim().replace(/^#/, "")}`).filter((p) => p !== "#");
         const [start, end] = [snap(opts.start), snap(opts.end)];
-        const lead = opts.lead ? leadCacheRead(readFile(opts.lead), opts.lead, start, end) : undefined;
+        const lead = opts.lead ? leadCacheRead(readLog(opts.lead), opts.lead, start, end) : undefined;
         row = sessionRow(body, { segment: opts.segment, start, end, prs, note: opts.note, lead });
         io.stdout(row);
       }
@@ -986,20 +1040,23 @@ export function main(argv, io) {
       const [start, end] = sessions.length ? [snap(opts.start), snap(opts.end)] : [];
       let ledger = [];
       const unbound = [];
+      const windowAgents = new Map(); // agentId → the agent of the window (for «-» ledger lines)
+      const noPr = new Map(); // agentId → agent named in --ledger with the key «-»: it belongs to no PR
       if (subagents) {
         const since = opts.since ?? start?.at.toISOString();
         const until = opts.until ?? end?.at.toISOString();
         if (!since && !opts.prs) {
           throw new UsageError("batch without --ledger needs --since <ISO>, --start <snapshot> or --prs: else every PR of the session's history gets a row");
         }
-        const fsx = { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, exists };
+        const fsx = { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, readLog, exists };
         const inWindow = (a) => {
           if (!since) return true;
-          const t = a.log ? logStart(readFile(a.log)) : NaN;
+          const t = a.log ? logStart(readLog(a.log)) : NaN;
           return t >= Date.parse(since) && (!until || t < Date.parse(until));
         };
         for (const a of readAgents(subagents, fsx)) {
           const recent = inWindow(a);
+          if (recent) windowAgents.set(a.agentId, a);
           let pr = a.pr ?? a.branch;
           if (!pr) {
             if (recent) unbound.push(a); // АН-5: an error after the --ledger lines are read, not a warning
@@ -1012,6 +1069,15 @@ export function main(argv, io) {
       if (opts.ledger) {
         // The override: a ledger line replaces the meta entry of its agentId (PR, role, model, reason) or adds a run.
         for (const l of parseLedger(readFile(opts.ledger), opts.ledger)) {
+          if (l.pr === NO_PR_KEY) {
+            const a = l.noLog ? undefined : windowAgents.get(l.agentId);
+            if (!a) io.stderr(`warning: ledger: «${NO_PR_KEY}» line for agent ${l.agentId}, which is not an agent of the window — ignored`);
+            else {
+              noPr.set(l.agentId, a);
+              ledger = ledger.filter((m) => m.agentId !== l.agentId);
+            }
+            continue;
+          }
           const i = ledger.findIndex((m) => m.agentId === l.agentId && !l.noLog);
           const log = i >= 0 ? ledger[i].log : opts.tasks ? undefined : `${subagents.replace(/\/$/, "")}/agent-${l.agentId}.jsonl`;
           const entry = { ...l, log, recent: true };
@@ -1019,7 +1085,7 @@ export function main(argv, io) {
           else ledger.push(entry);
         }
       }
-      const lost = unbound.filter((a) => !ledger.some((l) => l.agentId === a.agentId));
+      const lost = unbound.filter((a) => !noPr.has(a.agentId) && !ledger.some((l) => l.agentId === a.agentId));
       if (lost.length) {
         throw new UsageError(`${lost.map((a) => `agent ${a.agentId} «${a.description}»`).join("; ")}: the brief has no «PR: #N» (an author before the PR: «Гілка: <назва>») — add the lines to the brief, or name the agent in --ledger`);
       }
@@ -1104,7 +1170,7 @@ export function main(argv, io) {
         types,
         branchOf,
         ciOf,
-        io: { readFile, exists },
+        io: { readFile, readLog, exists },
       });
       for (const w of result.warnings) io.stderr(`warning: ${w}`);
       for (const pr of result.skipped) io.stderr(`skipped ${pr}: already has a row`);
@@ -1118,6 +1184,21 @@ export function main(argv, io) {
       const events = wantRecords ? readEvents(readFile, opts.events) : [];
       const records = [];
       let updated = body;
+      let noPrLine;
+      if (noPr.size) {
+        const seenNoPr = new Map();
+        for (const a of noPr.values()) {
+          const log = a.log ?? `${subagents.replace(/\/$/, "")}/agent-${a.agentId}.jsonl`;
+          try {
+            collectUsage(readLog(log), { path: log, seen: seenNoPr });
+          } catch (e) {
+            if (!(e instanceof UsageError)) throw e;
+            io.stderr(`warning: agent ${a.agentId} (no PR): ${e.message} — counted as zero`);
+          }
+        }
+        const sum = addUp(seenNoPr);
+        noPrLine = `Агенти без PR: ${noPr.size}, cache read ${oneDecimal(sum.cacheRead / 1e6)} млн, output ${grouped(sum.output / 1000)} тис.`;
+      }
       for (const r of result.rows) {
         let row = r.row;
         if (wantRecords) {
@@ -1136,9 +1217,10 @@ export function main(argv, io) {
         for (const l of r.lines) io.stdout(l);
       }
       for (const rec of records) io.stdout(JSON.stringify(rec));
+      if (noPrLine) io.stdout(noPrLine);
       if (sessions.length) {
-        const lead = opts.lead ? leadCacheRead(readFile(opts.lead), opts.lead, start, end) : undefined;
-        const row = sessionRow(updated, { segment: opts.segment, start, end, prs: scope, note: opts.note, lead });
+        const lead = opts.lead ? leadCacheRead(readLog(opts.lead), opts.lead, start, end) : undefined;
+        const row = sessionRow(updated, { segment: opts.segment, start, end, prs: scope, note: [opts.note, noPrLine].filter(Boolean).join("; "), lead });
         updated = appendRow(updated, row, { table: "sessions" });
         io.stdout(row);
         // #1496: the day's total = lead + agents («Сесії») + owner sessions; the owner part from the journal, else from the body table
@@ -1176,10 +1258,10 @@ export function main(argv, io) {
       const since = `${opts.date}T00:00:00Z`;
       const until = new Date(Date.parse(since) + 86_400_000).toISOString();
       const seen = new Map();
-      collectUsage(readFile(file), { path: file, seen, skipSidechain: true, since, until });
+      collectUsage(readLog(file), { path: file, seen, skipSidechain: true, since, until });
       if (seen.size === 0) io.stderr(`warning: no lead calls on ${opts.date}`);
       // owner, 2026-12-11: the day's cost split by step into categories (the lead's coordination is «Ведучий», his own file edits take the file category)
-      const inDay = parseLines(readFile(file)).filter((r) => r.timestamp && Date.parse(r.timestamp) >= Date.parse(since) && Date.parse(r.timestamp) < Date.parse(until));
+      const inDay = parseLines(readLog(file)).filter((r) => r.timestamp && Date.parse(r.timestamp) >= Date.parse(since) && Date.parse(r.timestamp) < Date.parse(until));
       const prices = readPrices(readFile, opts.prices);
       const steps = readSteps(inDay, { skipSidechain: true });
       const split = splitSession(steps, { mode: "lead", prices });
@@ -1188,12 +1270,12 @@ export function main(argv, io) {
       const subagents = opts.subagents ?? `${file.replace(/\.jsonl$/, "")}/subagents`;
       const prOf = new Map();
       if (exists(subagents)) {
-        for (const a of readAgents(subagents, { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, exists })) if (a.pr) prOf.set(a.agentId, a.pr);
+        for (const a of readAgents(subagents, { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, readLog, exists })) if (a.pr) prOf.set(a.agentId, a.pr);
       } else if (opts.subagents) throw new UsageError(`${subagents}: no such subagents directory`);
       const weights = steps.map((s) => stepWeight(s, prices));
       const byUsd = weights.every((w) => w.usd !== null);
       const cost = new Map(steps.map((s, i) => [s.id, byUsd ? weights[i].usd : weights[i].tokens]));
-      const coord = coordOf(leadTurns(readFile(file), { agentPr: (id) => prOf.get(id), all: true }), cost);
+      const coord = coordOf(leadTurns(readLog(file), { agentPr: (id) => prOf.get(id), all: true }), cost);
       const record = leadDayRecord(opts.date, [...seen.values()], split, coord);
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
@@ -1201,7 +1283,7 @@ export function main(argv, io) {
     }
     if (mode === "retro") {
       // one-off retroactive recompute of the per-step split and of each step's day (owner, 2026-12-11; #1505); README.md, «retro»
-      return runRetro(opts, { ...io, readFile: rawRead }, { prices: readPrices(readFile, opts.prices) });
+      return runRetro(opts, { ...io, readFile: rawRead, readLog }, { prices: readPrices(readFile, opts.prices) });
     }
     if (mode === "owner-day") {
       // Owner sessions (owner, 2026-12-11): numbers and opaque ids only, never transcript text. README.md, «Сесії власника».
@@ -1230,7 +1312,7 @@ export function main(argv, io) {
         } catch {
           throw new UsageError("--local: cannot read the directory");
         }
-        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, headOf, readFile: rawRead, warn: io.stderr }));
+        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, headOf, readFile: io.readFile ? rawRead : readLog, warn: io.stderr }));
       }
       cloudFiles.forEach((f, i) => {
         let json;
@@ -1603,9 +1685,9 @@ export function main(argv, io) {
       const exists = io.exists ?? ((p) => fs.existsSync(p));
       const prOf = new Map();
       if (exists(subagents)) {
-        for (const a of readAgents(subagents, { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, exists })) if (a.pr) prOf.set(a.agentId, a.pr);
+        for (const a of readAgents(subagents, { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, readLog, exists })) if (a.pr) prOf.set(a.agentId, a.pr);
       } else if (opts.subagents) throw new UsageError(`${subagents}: no such subagents directory`);
-      const turns = leadTurns(readFile(file), { since: opts.since, until: opts.until, agentPr: (id) => prOf.get(id) });
+      const turns = leadTurns(readLog(file), { since: opts.since, until: opts.until, agentPr: (id) => prOf.get(id) });
       if (turns.length === 0) io.stderr("warning: no lead turns in the window --since/--until");
       const label = `Разом${opts.since || opts.until ? ` ${opts.since ?? "…"} – ${opts.until ?? "…"}` : ""}`;
       for (const line of wakesTable(turns, { label })) io.stdout(line);
@@ -1641,7 +1723,7 @@ export function main(argv, io) {
     if (noLog.length) opts.note = [opts.note, `журнал втрачено: ${noLog.join(", ")}`].filter(Boolean).join("; ");
     const seen = new Map();
     for (const log of new Set(runs.map((r) => r.log).filter(Boolean))) {
-      collectUsage(readFile(log), { path: log, seen });
+      collectUsage(readLog(log), { path: log, seen });
     }
     let parsed;
     if (opts["ci-runs"]) {

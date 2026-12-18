@@ -154,7 +154,7 @@ export function readSteps(records, { skipSidechain = false, into = new Map(), ta
 /** Transcript text (JSON lines; a line that is not JSON is skipped) → records. */
 export function parseLines(text) {
   const out = [];
-  for (const line of String(text).split("\n")) {
+  for (const line of typeof text === "string" ? text.split("\n") : text) {
     if (!line.trim().startsWith("{")) continue;
     try {
       out.push(JSON.parse(line));

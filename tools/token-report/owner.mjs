@@ -9,7 +9,7 @@
 // Pure functions with injected I/O; README.md, «Сесії власника». Zero dependencies, Node 22.
 import fs from "node:fs";
 import path from "node:path";
-import { collectUsage, grouped, oneDecimal, readSnapshot, UsageError } from "./lib.mjs";
+import { collectUsage, fileLines, grouped, linesOf, oneDecimal, readSnapshot, UsageError } from "./lib.mjs";
 import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, SPLIT_KEYS, UNKNOWN_MODEL, OWNER_CATEGORIES, REQUIREMENTS_CATEGORY } from "./records.mjs";
 import { readSteps, splitByDay, splitSession } from "./steps.mjs";
 import { cleanPrs, OWNER_ROLE, readOwnerSession, TOKEN_ROLES } from "./owner-agents.mjs";
@@ -115,7 +115,7 @@ export function sessionMeta(text) {
   let named = null;
   const prompts = [];
   const branches = [];
-  for (const line of text.split("\n")) {
+  for (const line of linesOf(text)) {
     if (!line.trim().startsWith("{")) continue;
     let rec;
     try {
@@ -184,7 +184,7 @@ function record({ date, source, session, title = null, purpose = "", category, s
  * together). `date` limits it to that day; `prices` gives the USD (null when a model has no price).
  * Nothing is read from a file but numbers, model names and times.
  */
-export function localSessionRecords(files, id, { date, prices, defects, headOf, readFile = (p) => fs.readFileSync(p, "utf8"), warn = () => {} }) {
+export function localSessionRecords(files, id, { date, prices, defects, headOf, readFile = (p) => fileLines(p), warn = () => {} }) {
   const seen = new Map();
   let meta = { title: null, purpose: "" };
   const roles = new Map(); // message.id → role letter of the subagent whose log it was read from
