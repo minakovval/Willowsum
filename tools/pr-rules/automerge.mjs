@@ -8,6 +8,13 @@
 // clone and the worktree to the new origin/main. Prints `MERGED …` and the lead's open PR count
 // (`LEAD open PRs: N of 7`), or the failing checks and `NOT MERGED`.
 // Exit 0: merged and reset; 1: not merged or a reset failed; 2: usage. Needs `gh` (REST only).
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { main } from './lib/automerge.mjs';
 
-process.exitCode = await main(process.argv.slice(2));
+// АН-7 (A6): after a merge the facts of the PR are counted locally (read-only on GitHub, Q-088) from the repository root.
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const facts = (n) => execFileSync('node', ['tools/token-report/index.mjs', 'gh-facts', '--prs', String(n)], { cwd: root, encoding: 'utf8', timeout: 180_000 });
+
+process.exitCode = await main(process.argv.slice(2), { facts });
