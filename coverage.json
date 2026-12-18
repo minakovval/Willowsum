@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T12:29:23.015Z",
-  "sha": "94c58db239dad0e8c36e429e9e00337041254df1",
+  "generatedAt": "2026-12-18T12:35:30.219Z",
+  "sha": "982bcf7150abd5c9f5644d76f7d282f212218b93",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "cloud",
       "slices": 23,
       "FR": {
-        "covered": 43,
+        "covered": 42,
         "total": 160
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 25
       },
       "items": {
-        "covered": 43,
+        "covered": 42,
         "total": 263
       }
     },
