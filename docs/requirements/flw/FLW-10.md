@@ -57,7 +57,7 @@
 - [billing] Сценарії: UC-BUD-58, UC-BUD-85, UC-CRY-01, UC-DAT-14, UC-DAT-15, UC-DAT-16, UC-DAT-17, UC-DAT-18, UC-DAT-19, UC-FIN-55, UC-IMP-01, UC-IMP-21, UC-IMP-22, UC-INV-01, UC-INV-05, UC-SUB-37, UC-UX-41
 - [billing] Модуль: import-sessions, file-parsers, import-recipes, transactions, asset-registry, ocr, usage-limits
 - [лише poc] Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts`, `apps/web/src/import/imp08b-review.test.tsx`, `apps/api/test/imp01-parse-step.it.test.ts`, `apps/web/src/import/imp08a-files.test.tsx`, `apps/web/src/import/imp08c-result.test.tsx`, `apps/web/src/importHistory/imp16-history.test.tsx`, `apps/web/e2e/flw10-error-file.spec.ts`
-- [лише main-flows] Перевіряється: `apps/api/test/imp14-error-file.it.test.ts`, `apps/web/e2e/acc-main-flows-01-new-user-table.spec.ts`, `apps/web/src/importHistory/mf11-history.test.tsx`
+- [лише main-flows] Перевіряється: `apps/api/test/imp14-error-file.it.test.ts`, `apps/web/e2e/acc-main-flows-01-new-user-table.spec.ts`, `apps/web/src/importHistory/mf11-history.test.tsx`, `apps/api/src/modules/file-parsers/application/flw10-file-card.test.ts`, `apps/api/src/modules/import-sessions/application/flw10-card-boundary.test.ts`, `apps/api/test/flw10-file-card.it.test.ts`
 - [accounts] Перевіряється: —
 
 [лише poc, лише accounts] **Мета.** Як Owner, я хочу перенести транзакції з банківських виписок і таблиць CSV чи Excel за один сеанс і без ризику зіпсувати облік, щоб не вводити їх вручну.

@@ -1332,6 +1332,26 @@ const parseFileSchema = z.object({
       asStatement: z.boolean(),
     })
     .optional(),
+  /**
+   * FLW-10@main-flows AC1, IMP-08@main-flows FR 4, AC27 (main-flows PR 7): the facts of the file's card — `kind`
+   * (`statement` — a bank statement, `table` — the user's own table), the encoding and delimiter the parse chose (null
+   * for a workbook), the period of the rows, the rows parsed of the table's rows, the workbook's sheets the card
+   * explains (`continuation` — read as one table with the earlier sheet, `no-transactions` — skipped), and
+   * `categoryQuestion` — the only question a statement with a column of categories asks: whose categories they are
+   * (`default` `bank`: not carried over and not learned from; `choice`: the person's answer, the default until
+   * changed). Absent until the file is parsed, and for a file parsed before the card was kept.
+   */
+  card: z
+    .object({
+      kind: z.enum(["statement", "table"]),
+      encoding: z.string().nullable(),
+      delimiter: z.string().nullable(),
+      period: z.object({ from: z.iso.date(), to: z.iso.date() }).nullable(),
+      rows: z.object({ parsed: z.number().int().min(0), inTable: z.number().int().min(0) }),
+      sheets: z.array(z.object({ sheet: z.string(), reason: z.enum(["continuation", "no-transactions"]) })),
+      categoryQuestion: z.object({ default: z.literal("bank"), choice: z.enum(["bank", "user"]) }).nullable(),
+    })
+    .optional(),
 });
 
 /** BUD-21 FR 2 (row 243): the file's columns of the user's analysis as stored (checked again by `maskedChecks`). */
@@ -1364,10 +1384,28 @@ function presentDetected(
   };
 }
 
+/** FLW-10 AC1, IMP-08 FR 4, AC27: the card of a parsed file; none for checks recorded before it was kept. */
+function presentCard(
+  checks: FileReview["checks"],
+  asStatement: boolean,
+): NonNullable<z.input<typeof parseFileSchema>["card"]> | undefined {
+  const c = checks.card;
+  if (!c) return undefined;
+  return {
+    kind: c.kind,
+    encoding: c.encoding,
+    delimiter: c.delimiter,
+    period: c.period ? { ...c.period } : null,
+    rows: { ...c.rows },
+    sheets: (checks.sheets ?? []).map((s) => ({ ...s })),
+    categoryQuestion: c.categoryQuestion ? { default: "bank", choice: asStatement ? "bank" : "user" } : null,
+  };
+}
+
 /** The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). */
 function checksWithout(checks: FileReview["checks"]): unknown {
   return Object.fromEntries(
-    Object.entries(checks).filter(([key]) => key !== "detected" && key !== "userColumns"),
+    Object.entries(checks).filter(([key]) => key !== "detected" && key !== "userColumns" && key !== "card"),
   );
 }
 
@@ -1417,6 +1455,7 @@ function presentParse(
     previousFileId: review?.previousFileId ?? null,
     ...(review ? { detected: presentDetected(review.checks) } : {}),
     ...(review ? { historyFile: presentHistoryFile(review.checks, p?.asStatement ?? false) } : {}),
+    ...(review && review.checks.card ? { card: presentCard(review.checks, p?.asStatement ?? false)! } : {}),
   };
 }
 
