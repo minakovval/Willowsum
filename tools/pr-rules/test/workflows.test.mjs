@@ -76,29 +76,37 @@ test('jobNames: a matrix job is covered only by an aggregate job that compares n
 });
 
 // Owner, 2026-11-14 (#178 comment 6883729022 item 2): integration tests in shards; 5 shards since the owner's
-// decision of 2026-11-27 (3 on 2026-11-21). `api` stays the one required check and fails unless every part (checks,
-// integration 1/5 … 5/5) passed.
+// decision of 2026-11-27 (3 on 2026-11-21). `api` stays the one required check and fails unless the part `checks` and
+// the shards (integration 1/5 … 5/5) passed; since 2026-12-17 (owner, option 2, narrowed by the lead) the shards are a
+// job of their own, `api-integration`, that the path filter may skip.
 test('CICD-02: the api integration tests run in 5 vitest shards behind the aggregate check `api`', () => {
   const wf = read('.github/workflows/pr-checks.yml');
   const block = (job) => new RegExp(`^ {2}${job}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)?.[1] ?? '';
   const parts = block('api-parts');
-  assert.match(parts, /^ {4}name: api \$\{\{ matrix\.part \}\}$/m);
-  assert.match(parts, /fail-fast: false/);
-  const shards = [...parts.matchAll(/^ {12}shard: (\S+)$/gm)].map((m) => m[1]);
+  const integ = block('api-integration');
+  for (const b of [parts, integ]) {
+    assert.match(b, /^ {4}name: api \$\{\{ matrix\.part \}\}$/m);
+    assert.match(b, /fail-fast: false/);
+    // Every part has its own PostgreSQL service (cluster-wide roles never meet another part's).
+    assert.match(b, /^ {4}services:\n {6}postgres:\n/m);
+  }
+  assert.deepEqual([...parts.matchAll(/^ {10}- part: (.+)$/gm)].map((m) => m[1]), ['checks']);
+  assert.doesNotMatch(parts, /test:integration/);
+  const shards = [...integ.matchAll(/^ {12}shard: (\S+)$/gm)].map((m) => m[1]);
   assert.deepEqual(shards, ['1/5', '2/5', '3/5', '4/5', '5/5']);
-  assert.match(parts, /^ {10}- part: checks$/m);
-  // Every part has its own PostgreSQL service (cluster-wide roles never meet another part's).
-  assert.match(parts, /^ {4}services:\n {6}postgres:\n/m);
-  // The integration step runs only in a shard, and with that shard; every other step only in `checks`.
-  assert.match(parts, /- name: Integration tests on PostgreSQL 17 \(shard \$\{\{ matrix\.shard \}\}\)\n {8}if: matrix\.shard\n {8}env:\n {10}WS_SHARD: \$\{\{ matrix\.shard \}\}\n {8}run: pnpm --filter @willowsum\/api test:integration --shard="\$WS_SHARD"\n/);
-  const steps = parts.split(/^ {6}- /m).slice(1).filter((s) => !/^(uses: actions\/(checkout|setup-node)|name: (Enable pnpm|pnpm store path|Cache the pnpm store|Integration tests)|run: pnpm install)/.test(s));
+  // The integration step runs in every shard, with that shard, unconditionally.
+  assert.match(integ, /- name: Integration tests on PostgreSQL 17 \(shard \$\{\{ matrix\.shard \}\}\)\n {8}env:\n {10}WS_SHARD: \$\{\{ matrix\.shard \}\}\n {8}run: pnpm --filter @willowsum\/api test:integration --shard="\$WS_SHARD"\n/);
+  assert.doesNotMatch(integ, /^ {8}if:/m);
+  const steps = parts.split(/^ {6}- /m).slice(1).filter((s) => !/^(uses: actions\/(checkout|setup-node)|name: (Enable pnpm|pnpm store path|Cache the pnpm store)|run: pnpm install)/.test(s));
   assert.ok(steps.length >= 9, String(steps.length));
   for (const s of steps) assert.match(s, /^ {8}if: matrix\.part == 'checks'$/m, s.split('\n')[0]);
   const api = block('api');
-  assert.match(api, /^ {4}needs: \[changes, api-parts\]$/m);
+  assert.match(api, /^ {4}needs: \[changes, api-parts, api-integration\]$/m);
   assert.match(api, /^ {10}PARTS: \$\{\{ needs\.api-parts\.result \}\}$/m);
   assert.match(api, /test "\$PARTS" = "success"/);
   assert.doesNotMatch(api, /continue-on-error/);
+  // Both jobs are covered by the gate, so neither is a required check by name.
+  assert.deepEqual(jobNames(wf).filter((n) => /^api/.test(n)), ['api']);
 });
 
 test('CICD-01 FR 3: the required CI jobs are exactly the ones AGENTS.md lists', () => {

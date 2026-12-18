@@ -53,8 +53,8 @@ testTelemetryForFile();
  * gone with a rollback — on a real PostgreSQL through the real API. Synthetic data only; the clock is the test's.
  */
 const WEB = "http://localhost:5173";
-const now = Date.parse("2026-11-20T10:00:00Z");
-const clock = { now: () => now };
+// IMP-18@main-flows FR 3: the apply compares a transaction's `created_at` (the database clock) with the batch's last action, so the clock is the real one.
+const clock = { now: () => Date.now() };
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
@@ -101,7 +101,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
   principal: { role?: string; scoped?: boolean } = {},
@@ -908,5 +908,124 @@ describe("PR #1704 security: the write of a doubtful pair stores only a pair of 
     );
     expect(stored[0]!.reason).toBe("amount");
     expect(new Decimal(stored[0]!.d).abs().toFixed(2)).toBe("1.00");
+  });
+});
+
+const money = (amount: string) => ({ amount, currency: "EUR" });
+const manual = async (space: Space, amount: string, date: string, counterparty: string) => {
+  const res = await call(space, "POST", "/v1/transactions", {
+    accountId: space.eur,
+    amount: money(amount),
+    date,
+    counterparty,
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json().id as string;
+};
+const batchState = async (space: Space, batchId: string) =>
+  (await call(space, "GET", `/v1/import/batches/${batchId}`)).json().state as string;
+
+/** A table of the user's own: a category column makes its rows «таблиця» rows. */
+const tableFile = (
+  lines: readonly { date: string; amount: string; description: string; category: string }[],
+) =>
+  text([
+    "Дата;Сума;Опис;Категорія",
+    ...lines.map((l) => `${l.date};${l.amount};${l.description};${l.category}`),
+  ]);
+
+describe("IMP-18@main-flows FR 3: the apply checks again against what appeared after the parse", () => {
+  it("IMP-18@main-flows AC3: a table row «Таксі» −146,00 and a manual «Таксі» −146,00 of the same day added before «Застосувати» — one merged transaction, no second «Таксі»", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(
+      space,
+      "taxi.csv",
+      tableFile([{ date: "02.11.2025", amount: "-146.00", description: "Таксі", category: "Транспорт" }]),
+    );
+    const typed = await manual(space, "-146.00", "2025-11-02", "Таксі");
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ merge: 1 });
+    const shown = (await rows(space.householdId)).filter((r) => !r.hidden && r.amount === "-146");
+    expect(shown).toHaveLength(1);
+    const twin = (await rows(space.householdId)).filter((r) => r.hidden && r.merged_into !== null);
+    expect(twin).toHaveLength(1);
+    expect([shown[0]!.id, twin[0]!.id]).toContain(typed);
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+  });
+
+  it("IMP-18@main-flows FR 3: a doubtful pair with a transaction recorded after the parse goes back to «Перевірка» — nothing is written; asked again after it, the apply stores the pair", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    const typed = await manual(space, "-9.99", "2026-04-05", "Spotify");
+    const before = (await rows(space.householdId)).length;
+
+    const first = await apply(space, batch.batchId);
+    expect(first.statusCode, first.body).toBe(409);
+    expect(first.json().errors).toEqual([
+      { in: "path", path: expect.stringMatching(/^files\[[^\]]+\]\.rows\[\d+\]$/), issue: "new-pair" },
+    ]);
+    expect((await rows(space.householdId)).length).toBe(before);
+    expect(await batchState(space, batch.batchId)).not.toBe("applied");
+
+    const again = await apply(space, batch.batchId);
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json().result.counts).toMatchObject({ import: 2 });
+    const listed = await proposals(space, batch.batchId);
+    expect(listed.count).toBe(1);
+    expect(JSON.stringify(listed.items)).toContain(typed);
+  });
+
+  it("IMP-18@main-flows FR 3: a doubtful pair with a transaction that was there before the parse is not «new» — one apply stores it", async () => {
+    const space = await newSpace();
+    const typed = await manual(space, "-9.99", "2026-04-05", "Spotify");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const listed = await proposals(space, batch.batchId);
+    expect(listed.count).toBe(1);
+    expect(JSON.stringify(listed.items)).toContain(typed);
+  });
+});
+
+describe("IMP-04@main-flows AC2: a manual change survives a new statement", () => {
+  it("IMP-04@main-flows AC2: a merged transaction whose date the person set to 1 лист. stays on it when a statement with the same bank row is imported again — its row is a duplicate and only the new row is created", async () => {
+    const space = await newSpace();
+    const sheet = {
+      accountId: space.eur,
+      date: "2025-11-02",
+      amount: Money.of("-65.00", "EUR"),
+      description: "Сільпо",
+      category: "Їжа",
+    };
+    const table = await tableRow(space, "-65.00", "2025-11-02", fingerprintRows([sheet])[0]!);
+    const first = await parsedBatch(
+      space,
+      "silpo.csv",
+      rowsFile([{ date: "03.11.2025", amount: "-65.00", description: "SILPO KYIV" }]),
+    );
+    expect((await apply(space, first.batchId)).json().result.counts).toMatchObject({ merge: 1 });
+    const merged = (await rows(space.householdId)).find((r) => !r.hidden && r.bank_description !== null)!;
+    expect(merged.id).not.toBe(table);
+
+    const edit = await call(space, "PATCH", `/v1/transactions/${merged.id}`, { date: "2025-11-01" });
+    expect(edit.statusCode, edit.body).toBe(200);
+    const count = (await rows(space.householdId)).length;
+
+    const second = await parsedBatch(
+      space,
+      "silpo-2.csv",
+      rowsFile([
+        { date: "03.11.2025", amount: "-65.00", description: "SILPO KYIV" },
+        { date: "20.11.2025", amount: "-5.00", description: "OTHER" },
+      ]),
+    );
+    const res = await apply(space, second.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ duplicate: 1, import: 1 });
+    const all = await rows(space.householdId);
+    expect(all.length).toBe(count + 1);
+    expect(all.find((r) => r.id === merged.id)).toMatchObject({ occurred_on: "2025-11-01" });
   });
 });

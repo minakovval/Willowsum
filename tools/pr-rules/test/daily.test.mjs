@@ -397,3 +397,25 @@ test('CI minutes: a path-skipped job passes only when the PR did not need it', (
   // Web app only: local-env and infra may be skipped, api may not.
   assert.deepEqual(findings(input({ pulls: [pr({ checkRuns: skip(['local-env', 'infra']) })] })), []);
 });
+
+// Owner decision 2026-12-17 (option 2), narrowed by the lead: the integration shards of `api` may be skipped by the path
+// filter; the daily check accepts a skipped shard only when ci-paths.mjs `apiIntegrationNeeded` says the PR did not need it.
+test('CI minutes 2026-12-17: a skipped api integration shard passes only when the PR did not need the shards', () => {
+  const shard = (name, conclusion, id = 200) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, completed_at: '2026-11-12T09:50:00Z' });
+  const skipped = [shard('api integration 1/5', 'skipped'), shard('api ${{ matrix.part }}', 'skipped', 201)];
+  // Only the CI finding: an apps/api file also asks for the security review (another rule).
+  const ci = (i) => findings(i).filter((f) => /^CI /.test(f.message));
+  const web = [{ filename: 'apps/web/src/App.tsx', status: 'modified' }];
+  const tools = [{ filename: 'tools/screenshots/test/x.test.mjs', status: 'modified' }];
+  const server = [{ filename: 'apps/api/src/main.ts', status: 'modified' }];
+  for (const files of [web, tools]) assert.deepEqual(ci(input({ pulls: [pr({ files, checkRuns: [...green(), ...skipped] })] })), []);
+  // The shards were needed: each skipped one is named.
+  const msg = ci(input({ pulls: [pr({ files: server, checkRuns: [...green(), ...skipped] })] }))[0]?.message ?? '';
+  assert.match(msg, /api integration 1\/5: skipped/);
+  assert.match(msg, /api \$\{\{ matrix\.part \}\}: skipped/);
+  // Fail closed: a truncated list needs them; a later green re-run before the merge decides; a run after the merge does not.
+  assert.match(ci(input({ pulls: [pr({ files: web, filesTruncated: true, checkRuns: [...green(), skipped[0]] })] }))[0]?.message ?? '', /api integration 1\/5: skipped/);
+  assert.deepEqual(ci(input({ pulls: [pr({ files: server, checkRuns: [...green(), skipped[0], shard('api integration 1/5', 'success', 300)] })] })), []);
+  const late = { ...shard('api integration 1/5', 'skipped', 400), completed_at: '2026-11-12T10:30:00Z' };
+  assert.deepEqual(ci(input({ pulls: [pr({ files: server, checkRuns: [...green(), late] })] })), []);
+});
