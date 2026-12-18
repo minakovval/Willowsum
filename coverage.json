@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T11:01:04.820Z",
-  "sha": "c967c1a1f9d87d3c23995cf339845d6f7b9700f7",
+  "generatedAt": "2026-12-18T11:34:25.119Z",
+  "sha": "ea3b67cf17e51b0149678b76d29fb8cf6082835e",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 136,
+        "covered": 138,
         "total": 142
       },
       "AC": {
-        "covered": 199,
+        "covered": 201,
         "total": 207
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 342,
+        "covered": 346,
         "total": 356
       }
     },
@@ -860,8 +860,8 @@
     }
   ],
   "distinct": {
-    "covered": 3073,
-    "mentions": 15910
+    "covered": 3077,
+    "mentions": 15922
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1440,6 +1440,7 @@
     "BUD-14:539c0da581d89f98",
     "BUD-14:578b3bd227cccd8a",
     "BUD-14:59cee5d383ffb43f",
+    "BUD-14:5c4ad0c7957313a3",
     "BUD-14:5e590746d64e3509",
     "BUD-14:63f54534f44dce0b",
     "BUD-14:6585b287f64ba0af",
@@ -1473,6 +1474,7 @@
     "BUD-14:daf08a9d767d7d4a",
     "BUD-14:e24c00e73c137101",
     "BUD-14:e277b8858c5b20e6",
+    "BUD-14:e29e28e8c87540b3",
     "BUD-14:e51f0aa7809279ee",
     "BUD-14:e6c72bb3540747bd",
     "BUD-14:e8d501724d2f2860",
@@ -1567,6 +1569,7 @@
     "BUD-21:363843815d0fa977",
     "BUD-21:377d80fe98c4a395",
     "BUD-21:3be70552c4fdd4d7",
+    "BUD-21:3d0dd7a17454e9f1",
     "BUD-21:3f750c311e568fdc",
     "BUD-21:409b7e4af3fba676",
     "BUD-21:438a8b1d44a365b2",
@@ -3454,6 +3457,7 @@
     "IMP-08:63fec9381b0682ec",
     "IMP-08:645d43122a573441",
     "IMP-08:64603562bb655b86",
+    "IMP-08:67f9a22488dd05af",
     "IMP-08:6877189bc43d575b",
     "IMP-08:703aff6f2cba3515",
     "IMP-08:70e956450b4457c3",
