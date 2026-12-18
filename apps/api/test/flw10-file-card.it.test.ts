@@ -263,24 +263,70 @@ describe("FLW-10@main-flows AC1: the card of a parsed file", () => {
 });
 
 describe("IMP-08@main-flows FR 4: the one question of a bank statement with a column of categories", () => {
-  it("IMP-08@main-flows FR 4: the default is the bank's categories, until the person answers «ваш розбір» — then the answer is kept", async () => {
+  // «The parse uses it»: the read of the file ignores the user's columns exactly when `as_statement` is stored true
+  // (BUD-21 FR 2; the rows view does not show a category).
+  const storedAsStatement = async (space: Space, fileId: string) =>
+    (
+      await db.owner.query<{ as_statement: boolean }>(
+        `SELECT as_statement FROM import_sessions.file_parses WHERE household_id = $1 AND batch_file_id = $2`,
+        [space.householdId, fileId],
+      )
+    ).rows[0]!.as_statement;
+  const answer = async (space: Space, batchId: string, fileId: string, asStatement: boolean) => {
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+      files: [{ fileId, asStatement }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+  };
+
+  it("IMP-08@main-flows FR 4: before any answer the choice is the default, the bank's categories, and the parse uses it", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [
       { name: "vypyska.csv", bytes: Buffer.from(BANK_STATEMENT) },
     ]);
     expect((await cardsOf(space, batchId))[0]!.card!.categoryQuestion).toEqual({
       default: "bank",
-      choice: "user",
+      choice: "bank",
     });
-    const res = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
-      files: [{ fileId: fileIds[0], asStatement: true }],
-    });
+    expect(await storedAsStatement(space, fileIds[0]!)).toBe(true);
+    // A later parse without an answer keeps the default.
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {});
     expect(res.statusCode, res.body).toBe(200);
     await work(space.householdId);
+    expect((await cardsOf(space, batchId))[0]!.card!.categoryQuestion!.choice).toBe("bank");
+  });
+
+  it("IMP-08@main-flows FR 4: the answer «ваш розбір» is kept and the file's categories are carried over", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, [
+      { name: "vypyska.csv", bytes: Buffer.from(BANK_STATEMENT) },
+    ]);
+    await answer(space, batchId, fileIds[0]!, false);
+    expect((await cardsOf(space, batchId))[0]!.card!.categoryQuestion).toEqual({
+      default: "bank",
+      choice: "user",
+    });
+    expect(await storedAsStatement(space, fileIds[0]!)).toBe(false);
+    // A later parse without an answer keeps it.
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {});
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    expect((await cardsOf(space, batchId))[0]!.card!.categoryQuestion!.choice).toBe("user");
+  });
+
+  it("IMP-08@main-flows FR 4: the answer «категорії банку» is kept and the file's categories are not carried over", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, [
+      { name: "vypyska.csv", bytes: Buffer.from(BANK_STATEMENT) },
+    ]);
+    await answer(space, batchId, fileIds[0]!, false);
+    await answer(space, batchId, fileIds[0]!, true);
     expect((await cardsOf(space, batchId))[0]!.card!.categoryQuestion).toEqual({
       default: "bank",
       choice: "bank",
     });
+    expect(await storedAsStatement(space, fileIds[0]!)).toBe(true);
   });
 
   it("IMP-08@main-flows FR 4: a statement with no column of categories asks nothing", async () => {
