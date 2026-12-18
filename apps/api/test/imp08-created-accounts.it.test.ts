@@ -17,7 +17,10 @@ import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
-import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import {
+  createImportRecipesReader,
+  createImportRecipesServices,
+} from "../src/modules/import-recipes/index.ts";
 import {
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
@@ -260,6 +263,7 @@ beforeAll(async () => {
             accounts: fileAccounts,
           },
         }),
+        importRecipes: createImportRecipesServices({ keys, audit, clock, newId: randomUUID }),
         allowedOrigins: new Set([WEB]),
       }),
   });
@@ -888,5 +892,43 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): the gate of «Створи
     } finally {
       offFor.clear();
     }
+  });
+});
+
+describe("IMP-05@main-flows AC4 (main-flows PR 2): «Створити рахунок» has no comparison with another's account", () => {
+  it("IMP-05@main-flows AC4: a statement whose account ends in 5678 and differs from the recipe's, «Створити рахунок» on the accounts step — «Перевірка» has no question about another's account", async () => {
+    const space = await newSpace();
+    // The file names an account ending in 5678; the recipe is bound to another one, so «Це мій наявний» would compare.
+    const mine = ["UA", "00", "000000", "0000000", "123456", "987654"].join("");
+    const foreign = ["UA", "00", "111111", "0000000", "222222", "335678"].join("");
+    const saved = await call(space, "POST", "/v1/import/recipes", {
+      name: "Синтетичний банк",
+      recipe: { schemaVersion: 1, account: { by: "iban", value: mine } },
+    });
+    expect(saved.statusCode, saved.body).toBe(201);
+    const batch = await batchWith(space, [
+      {
+        name: "kartka-5678.csv",
+        bytes: text([`IBAN;${foreign}`, "Дата;Сума;Опис", "15.03.2026;500.00;Зарплата"]),
+      },
+    ]);
+    const file = batch.fileIds[0]!;
+    const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+      files: [{ fileId: file, recipeId: saved.json().id }],
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const shown = (await call(space, "GET", `/v1/import/batches/${batch.batchId}/parse`)).json();
+    expect(shown.files[0].checks.account.status).toBe("mismatch");
+    const readiness = async () =>
+      (await call(space, "GET", `/v1/import/batches/${batch.batchId}/readiness`)).json() as {
+        ready: boolean;
+        refusals: { code: string }[];
+      };
+    const res = await decide(space, batch.batchId, [
+      create(file, "own", { name: "Рахунок ··5678", currency: "UAH" }),
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await readiness()).refusals.map((r) => r.code)).not.toContain("confirm-account");
   });
 });
