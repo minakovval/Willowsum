@@ -1,9 +1,9 @@
 # Canvas boards: mechanics
 
-**Створено:** 2026-12-11
+**Створено:** 2026-12-11 · **Оновлено:** 2026-12-18
 
 Read when you create or change boards on a Design canvas artifact. The artifact tools (`mcp__claude-artifacts__*`)
-describe themselves; this page holds what they do not say and what cost rounds in the first-import session.
+describe themselves; this page holds what they do not say.
 
 ## Files
 
@@ -71,5 +71,4 @@ DS-04. Neither check catches a wrong component: compare with the component requi
 
 Write each component once per session as a CSS snippet taken from its requirement (sizes, tokens, states) and reuse it
 on every board. Read the values from the requirement and `/gallery/` at the start of the session; do not carry values
-from an earlier session (they change: row heights, tile sizes). In the first-import session a checkbox drawn three ways
-(text «✓», SVG, borderless) cost two rounds.
+from an earlier session.
