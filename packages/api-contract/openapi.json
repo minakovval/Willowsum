@@ -33945,6 +33945,11 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "applicable": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "totals": {
                       "type": "array",
                       "items": {
@@ -34023,6 +34028,7 @@
                   },
                   "required": [
                     "count",
+                    "applicable",
                     "totals",
                     "items",
                     "truncated"

@@ -5502,7 +5502,7 @@ export const uk = {
   "txDetail.category.edit": "Змінити категорію",
   "txDetail.category.remember": "Запам’ятати: {merchant} → {category}",
   "txDetail.category.reviewed": "Змінити й у {count} уже розібраних",
-  "txDetail.category.reviewedHint": "Крім ручних і «з файлу»; скасувати можна протягом 7 днів",
+  "txDetail.category.reviewedHint": "Правило вже розібраних не чіпає",
   "txDetail.category.noRule": "Правила для {merchant} немає",
   "txDetail.category.openRule": "Відкрити правило",
   "txDetail.type.change": "Змінити тип",

@@ -122,7 +122,7 @@ function show(data: DetailData, over: Record<string, Reply> = {}) {
     "GET /v1/categories": { status: 200, body: { groups: GROUPS } },
     "POST /v1/category-rules/matches": {
       status: 200,
-      body: { count: 15, totals: [], items: [], truncated: false },
+      body: { count: 15, applicable: 15, totals: [], items: [], truncated: false },
     },
     "POST /v1/category-rules": { status: 201, body: { id: RULE, duplicateOf: null } },
     [`POST /v1/category-rules/${RULE}/apply`]: { status: 201, body: run },
@@ -222,7 +222,7 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
     expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
   });
 
-  it("BUD-01@main-flows FR 3: when the rule cannot be applied to the past the category and the rule stay saved", async () => {
+  it("BUD-01@main-flows FR 3: when the rule cannot be applied to the past the category and the rule stay saved, the dialog says so and closing it reloads", async () => {
     const { fake, reload } = show(detail(), { [`POST /v1/category-rules/${RULE}/apply`]: { status: 500 } });
     const dialog = await openDialog();
     await pickFood(dialog);
@@ -230,9 +230,43 @@ describe("BUD-01@main-flows FR 3: «Змінити й у N уже розібра
     fireEvent.click(remember(dialog));
     fireEvent.click(box(dialog));
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(
+      await within(dialog).findByText(
+        "Категорію й правило збережено, але правило не застосовано до минулих транзакцій. Застосуйте його в «Правила категорій».",
+      ),
+    ).toBeTruthy();
     expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)).toHaveLength(1);
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(1);
+    expect(reload).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+  });
+
+  it("BUD-01@main-flows AC6 (box in the details): N counts only what the run changes — of the 14 others of the merchant, 9 «з файлу» stay, so the box says 5", async () => {
+    show(detail(), {
+      "POST /v1/category-rules/matches": {
+        status: 200,
+        body: { count: 15, applicable: 6, totals: [], items: [], truncated: false },
+      },
+    });
+    const dialog = await openDialog();
+    await pickFood(dialog);
+    await waitFor(() => expect(box(dialog).labels![0]!.textContent).toMatch(/Змінити й у 5\sуже розібраних/));
+  });
+
+  it("BUD-01@main-flows FR 3: a transaction whose own category is «вручну» is not in `applicable`, so nothing is taken off it", async () => {
+    show(detail({ categorySource: "manual" } as Partial<DetailData>), {
+      "POST /v1/category-rules/matches": {
+        status: 200,
+        body: { count: 15, applicable: 5, totals: [], items: [], truncated: false },
+      },
+    });
+    const dialog = await openDialog();
+    await pickFood(dialog);
+    await waitFor(() => expect(box(dialog).labels![0]!.textContent).toMatch(/Змінити й у 5\sуже розібраних/));
   });
 
   it("BUD-01@main-flows FR 3: while the count is not known (the request failed) the box stays off", async () => {

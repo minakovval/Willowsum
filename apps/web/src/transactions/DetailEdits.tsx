@@ -12,6 +12,7 @@ import {
 } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { changeFailure, type Transaction } from "./api.ts";
+import type { CategorySource } from "./detail.ts";
 import { editBody, EDIT_DESCRIPTION_MAX, typeChoices, type EditType } from "./edit.ts";
 import { Candidate, Difference } from "./ManualPairDialog.tsx";
 import { markPair, useCounterparts } from "./pairs.ts";
@@ -246,6 +247,7 @@ export function CategoryChangeDialog({
   transaction,
   merchant,
   currentId,
+  currentSource,
   rulesOn,
   onClose,
   onSaved,
@@ -253,6 +255,8 @@ export function CategoryChangeDialog({
   transaction: Transaction;
   merchant: string;
   currentId: string | null;
+  /** The source of this transaction's category: counted in `applicable` unless «вручну» or «з файлу». */
+  currentSource: CategorySource;
   rulesOn: boolean;
   onClose: () => void;
   onSaved: () => void;
@@ -268,6 +272,9 @@ export function CategoryChangeDialog({
   const [error, setError] = useState<"save" | "rule" | "apply" | null>(null);
   const [stamp, setStamp] = useState(0);
   const [past, setPast] = useState(false);
+  /** The category is saved but the past was not changed: the dialog shows why, closing it reloads the page. */
+  const [saved, setSaved] = useState(false);
+  const close = saved ? onSaved : onClose;
   /** The other transactions of the merchant the rule matches (BUD-01@main-flows FR 3), `null` while not known. */
   const [others, setOthers] = useState<number | null>(null);
 
@@ -279,12 +286,14 @@ export function CategoryChangeDialog({
         body: { conditions: [{ field: "merchant", operator: "contains", value: merchant }] },
       }),
     ).then((r) => {
-      if (live && r.ok) setOthers(Math.max(0, r.data.count - 1));
+      // N = the ones the run will change (the server leaves «вручну» and «з файлу»), without this transaction.
+      const self = currentSource === "manual" || currentSource === "file" ? 0 : 1;
+      if (live && r.ok) setOthers(Math.max(0, r.data.applicable - self));
     });
     return () => {
       live = false;
     };
-  }, [api, rulesOn, merchant]);
+  }, [api, rulesOn, merchant, currentSource]);
 
   useEffect(() => {
     let live = true;
@@ -350,9 +359,10 @@ export function CategoryChangeDialog({
           }),
         );
         if (!run.ok) {
+          // The category and the rule are saved: the dialog stays open with the message; closing it reloads the page.
           setBusy(false);
           setError("apply");
-          onSaved();
+          setSaved(true);
           return;
         }
       }
@@ -376,7 +386,7 @@ export function CategoryChangeDialog({
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={close}
       title={t("txDetail.category.change")}
       closeLabel={t("shell.close")}
       align="start"
@@ -395,13 +405,13 @@ export function CategoryChangeDialog({
         ) : undefined
       }
       actions={[
-        { label: t("newTx.cancel"), onClick: onClose, variant: "secondary" },
+        { label: t("newTx.cancel"), onClick: close, variant: "secondary" },
         {
           label: t("txDetail.save"),
           busyLabel: t("tx.saving"),
           variant: "primary",
           onClick: () => void save(),
-          disabled: chosen === null,
+          disabled: chosen === null || saved,
         },
       ]}
     >

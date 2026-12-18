@@ -5545,7 +5545,7 @@ export const en: Messages = {
   "txDetail.category.edit": "Change category",
   "txDetail.category.remember": "Remember: {merchant} → {category}",
   "txDetail.category.reviewed": "Change in {count} already reviewed too",
-  "txDetail.category.reviewedHint": "Except manual and «from file» ones; can be undone within 7 days",
+  "txDetail.category.reviewedHint": "A rule does not touch the reviewed ones",
   "txDetail.category.noRule": "There is no rule for {merchant}",
   "txDetail.category.openRule": "Open the rule",
   "txDetail.type.change": "Change type",
