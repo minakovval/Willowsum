@@ -79,7 +79,7 @@ test("BUD-21@poc FR 4, FR 5, FR 27, FR 31 e2e: «Як прочитано фай�
   const world = await World.create(browser);
   try {
     const { page } = world;
-    await page.goto("/#/money/transactions/rules");
+    await page.goto("/#/money/transactions/rules/suggestions");
     await page.getByRole("button", { name: "Завантажити файл історії" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Завантажити файл історії" });
     await dialog.locator('input[type="file"]').setInputFiles({
