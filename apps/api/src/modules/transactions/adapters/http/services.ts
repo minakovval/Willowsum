@@ -57,6 +57,11 @@ export interface CategoryTransactions {
     categoryIds: readonly string[],
     limit: number,
   ): Promise<readonly string[]>;
+  /**
+   * BUD-12@main-flows AC 1 (`category.eq:none`): the ids of the space's transactions that have an own category, whatever
+   * it is — the list takes the unsplit ones that are not among them. At most `limit` ids, as `withCategories`.
+   */
+  withAnyCategory(householdId: string, limit: number): Promise<readonly string[]>;
 }
 
 /** Module transfer-matching's `CardPaymentTransfers` by shape (BUD-01 FR 7): how many pairs it marked. */

@@ -1,6 +1,7 @@
 import { Decimal, Money, isCurrencyCode } from "@willowsum/domain-kernel";
 import {
   CATEGORY_FILTER_MAX,
+  categorizedTransactions,
   categoryCondition,
   ownCategoryTransactions,
   takeCategoryFilters,
@@ -963,7 +964,7 @@ export const listTransactionsRoute = defineRoute({
           "Filter `<field>.<operator>:<value>` (repeatable; all must hold): `accountId` eq/in, `date` gte/lte, `type` eq " +
           "(in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has (also in the shown name), `status` eq/in, `split` eq, " +
           "`hidden` eq, `transfer` eq, `tag` eq/in, `review` eq/in, `category` eq/in — FIN-03 FR 22 «Категорії»: the " +
-          "exact categories (no others); an unsplit transaction by its own category, a split one by its parts; " +
+          "exact categories (no others), or `category.eq:none` — BUD-12@main-flows AC 1 «без категорії» (not split, no transfer side, no own category); an unsplit transaction by its own category, a split one by its parts; " +
           `more than ${CATEGORY_FILTER_MAX} transactions in all category filters of a request is 422 LIMIT_REACHED`,
       }),
     }),
@@ -1008,10 +1009,13 @@ export const listTransactionsRoute = defineRoute({
     const today = await deps.today(ctx.principal.householdId);
     const oneOffOn = await oneOffEnabled(ctx.principal.householdId);
     // FIN-03 FR 22 «Категорії»: the own categories are module categorization's, read before this module's transaction.
-    const { rest: afterCategory, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
+    const { rest: afterCategory, categories, none } = takeCategoryFilters(shownUnlessAsked(query.filter));
     // FIN-03@PoC FR 13: the search also looks in the shown name (`search.has` is taken out of the whitelisted filters).
     const { rest, terms } = takeSearchFilters(afterCategory);
     const own = await ownCategoryTransactions(categoryTransactions, ctx.principal.householdId, categories);
+    const categorized = none
+      ? await categorizedTransactions(categoryTransactions, ctx.principal.householdId, none)
+      : null;
     const householdId = ctx.principal.householdId;
     // Step 1 (own short transaction): what the shown name and the space-currency amount take from other modules.
     const byName = terms.length > 0 || usesShownSort(query.sort, SHOWN_NAME_SORT);
@@ -1026,7 +1030,13 @@ export const listTransactionsRoute = defineRoute({
     }));
     const searchCondition = shownSearchCondition(shown, terms);
     const { page, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
-      const categoryOnly = await categoryCondition(q, ctx.principal.householdId, categories, own);
+      const categoryOnly = await categoryCondition(
+        q,
+        ctx.principal.householdId,
+        categories,
+        own,
+        categorized,
+      );
       const condition: ListCondition | null =
         categoryOnly && searchCondition
           ? (first) => {

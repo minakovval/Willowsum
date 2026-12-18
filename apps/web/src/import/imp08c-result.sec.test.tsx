@@ -294,7 +294,7 @@ describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () =>
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
-    await screen.findByRole("heading", { name: "Партію відкочено" });
+    await screen.findByRole("heading", { name: "Імпорт скасовано" });
     const link = within(screen.getByRole("list", { name: "Залишені змінені транзакції" })).getByRole("link");
     expect(link.getAttribute("href")).toContain(K);
   });

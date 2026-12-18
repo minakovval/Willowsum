@@ -28,6 +28,16 @@ export function parseNameStatus(text) {
   return files;
 }
 
+/** Parse `git diff --numstat -z --no-renames` into path → { additions, deletions } (a binary file counts 0). */
+export function parseNumstat(text) {
+  const out = new Map();
+  for (const rec of text.split('\0')) {
+    const m = /^(\d+|-)\t(\d+|-)\t([\s\S]+)$/.exec(rec);
+    if (m) out.set(m[3], { additions: m[1] === '-' ? 0 : Number(m[1]), deletions: m[2] === '-' ? 0 : Number(m[2]) });
+  }
+  return out;
+}
+
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
 /**
@@ -37,6 +47,9 @@ const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'ut
 export function changedFilesLocal(root, base) {
   const range = `${base}...HEAD`;
   const files = parseNameStatus(git(root, ['diff', '--name-status', '-z', '-M', range]));
+  // Line counts as the API's `additions` / `deletions` (the direction line is checked against them); a renamed file counts under its new name.
+  const counts = parseNumstat(git(root, ['diff', '--numstat', '-z', '--no-renames', range]));
+  for (const f of files) Object.assign(f, counts.get(f.filename) ?? {});
   // With a fingerprints file, the description check reads which requirements the test and code patches name.
   const fingerprints = files.some((f) => [f.filename, f.previous_filename].some((n) => n && isFingerprintFile(n)));
   for (const f of files) {
