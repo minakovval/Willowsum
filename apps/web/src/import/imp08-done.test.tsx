@@ -348,33 +348,38 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
 
 describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the import", () => {
   it("IMP-08@main-flows AC13: an import applied on 11 Dec 2026 says «Імпорт можна скасувати до 18 груд. 2026 р.» with the action «Скасувати імпорт» and has no «Відкотити»", async () => {
-    const until = "2026-12-18T10:00:00Z";
-    const later = { ...batch(), rollbackUntil: until };
-    const { client } = api({
-      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
-        status: 200,
-        body: { ...resultOf(followUp()), batch: later },
-      }),
-      [`GET /v1/import/batches/${BATCH}/rollback`]: () => ({
-        status: 200,
-        body: {
-          batch: later,
-          rollback: {
-            transactions: 170,
-            changed: 0,
-            transfers: 0,
-            skippedLater: 0,
-            pairs: 0,
-            removal: { keepChanged: SIDE, all: SIDE },
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-11T10:00:00Z") });
+    try {
+      const until = "2026-12-18T10:00:00Z";
+      const later = { ...batch(), rollbackUntil: until };
+      const { client } = api({
+        [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+          status: 200,
+          body: { ...resultOf(followUp()), batch: later },
+        }),
+        [`GET /v1/import/batches/${BATCH}/rollback`]: () => ({
+          status: 200,
+          body: {
+            batch: later,
+            rollback: {
+              transactions: 170,
+              changed: 0,
+              transfers: 0,
+              skippedLater: 0,
+              pairs: 0,
+              removal: { keepChanged: SIDE, all: SIDE },
+            },
           },
-        },
-      }),
-    });
-    renderAt(at, client);
-    await shown();
-    expect(await screen.findByText(/Імпорт можна скасувати до 18 груд\. 2026 р\./)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Відкотити/ })).toBeNull();
+        }),
+      });
+      renderAt(at, client);
+      await shown();
+      expect(await screen.findByText(/Імпорт можна скасувати до 18 груд\. 2026 р\./)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Відкотити/ })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("IMP-08@main-flows AC13, IMP-16@main-flows FR 6: the line names the date and what will vanish, with the counts; «Скасувати імпорт» opens the dialog", async () => {
