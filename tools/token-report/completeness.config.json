@@ -8,7 +8,7 @@
   "shareWindowDays": 7,
   "processGroup": "Процес розробки",
   "microReleaseTitle": "^PRC-02: (A|D)\\d+\\b",
-  "exemptTitles": ["^PRC-02: облік токенів", "^PRC-02: plan-status"],
+  "exemptTitles": ["^PRC-02: облік токенів", "^PRC-02: plan-status", "^PRC-02: release plan", "^PRC-02: canvas board generators", "^PRC-02: ui-base"],
   "exemptDays": { "owner-session": [] },
   "rulesFiles": [
     "AGENTS.md",

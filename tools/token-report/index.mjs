@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Створено: 2026-11-14 · Оновлено: 2026-12-03
+// Створено: 2026-11-14 · Оновлено: 2026-12-18
 //
 // Token and time accounting for the issue «Облік токенів» (#180) — owner, 2026-11-14 (#178, comment 6873950124).
 //
@@ -68,7 +68,15 @@ if (process.argv[2] === "gh-facts") {
   process.exitCode = completeness(process.argv.slice(3), {
     stdout: out,
     stderr: err,
-    git: (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+    // `git show <base>:<file>` of a file absent in the base (a new or renamed counted file) counts as empty, not a crash.
+    git: (args) => {
+      try {
+        return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", args[0] === "show" ? "ignore" : "inherit"] });
+      } catch (e) {
+        if (args[0] === "show") return "";
+        throw e;
+      }
+    },
     readFile: (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null),
     writeFile: (p, text) => (fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true }), fs.writeFileSync(p, text)),
     output: (line) => process.env.GITHUB_OUTPUT && fs.appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`),

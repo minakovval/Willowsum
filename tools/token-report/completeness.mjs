@@ -156,15 +156,19 @@ const flag = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1]
  * on growth over the limit. `io`: { stdout, stderr, git(args), readFile(path)|null, writeFile, appendFile, output(line) }.
  */
 export function main(args, io) {
-  const config = JSON.parse(io.readFile(flag(args, "--config") ?? "tools/token-report/completeness.config.json"));
-  const volume = (read) => config.rulesFiles.reduce((s, f) => s + [...(read(f) ?? "")].length, 0);
+  const configPath = flag(args, "--config") ?? "tools/token-report/completeness.config.json";
+  const volume = (cfg, read) => cfg.rulesFiles.reduce((s, f) => s + [...(read(f) ?? "")].length, 0);
   if (args[0] === "rules-growth") {
     const base = flag(args, "--base");
     if (!base) return (io.stderr("Usage: completeness rules-growth --base <ref>"), 2);
-    const r = rulesGrowth({ baseChars: volume((f) => io.git(["show", `${base}:${f}`])), headChars: volume(io.readFile), limit: config.rulesLimit });
+    // The limit and the counted files come from the BASE config, so a PR cannot raise its own limit or drop a file
+    // from the list (security-review #1934). The head config is used only while the base has none (the PR adding it).
+    const cfg = JSON.parse(io.git(["show", `${base}:${configPath}`]) || io.readFile(configPath));
+    const r = rulesGrowth({ baseChars: volume(cfg, (f) => io.git(["show", `${base}:${f}`])), headChars: volume(cfg, io.readFile), limit: cfg.rulesLimit });
     (r.ok ? io.stdout : io.stderr)(r.message);
     return r.ok ? 0 : 1;
   }
+  const config = JSON.parse(io.readFile(configPath));
   const today = flag(args, "--today") ?? new Date().toISOString().slice(0, 10);
   const records = parseRecords(io.readFile("docs/metrics/token-report.jsonl") ?? "");
   const result = checkCompleteness({
@@ -174,7 +178,7 @@ export function main(args, io) {
     merged: mergedFromLog(io.git(["log", "--format=%ct%x09%s"])),
     registerText: io.readFile("docs/plans/owner-questions-later.md") ?? "",
     prices: JSON.parse(io.readFile("tools/token-report/prices.json")),
-    rulesChars: volume(io.readFile),
+    rulesChars: volume(config, io.readFile),
   });
   const report = renderReport(result, today);
   io.stdout(report);

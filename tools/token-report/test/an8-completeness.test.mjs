@@ -241,3 +241,31 @@ test("АН-8: rules-growth exits 1 on growth over the limit and 0 otherwise; no 
   assert.equal(main(["rules-growth", "--base", "origin/main"], same.io), 0);
   assert.equal(main(["rules-growth"], same.io), 2);
 });
+
+test("АН-8: rules-growth takes the limit and the counted files from the base config, so a PR raising its own limit still fails", () => {
+  const baseCfg = JSON.stringify({ ...CONFIG, rulesLimit: 5, rulesFiles: ["a.md"] });
+  const headCfg = JSON.stringify({ ...CONFIG, rulesLimit: 1000, rulesFiles: [] });
+  const raised = fakeIo({ "base:tools/token-report/completeness.config.json": baseCfg, "tools/token-report/completeness.config.json": headCfg, "a.md": "123456", "base:a.md": "12345" }, "");
+  assert.equal(main(["rules-growth", "--base", "origin/main"], raised.io), 1);
+  assert.match(raised.out.stderr.join("\n"), /\b5\b/);
+});
+
+test("АН-8: rules-growth counts a rule file absent in the base as empty instead of crashing (the CLI's git)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "an8-growth-"));
+  try {
+    const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, stdio: "ignore" });
+    git("init", "-q");
+    fs.mkdirSync(path.join(dir, "tools/token-report"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "tools/token-report/completeness.config.json"), JSON.stringify({ ...CONFIG, rulesLimit: 5, rulesFiles: ["new.md"] }));
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    fs.writeFileSync(path.join(dir, "new.md"), "123");
+    const cli = `${ROOT}tools/token-report/index.mjs`;
+    execFileSync(process.execPath, [cli, "completeness", "rules-growth", "--base", "HEAD"], { cwd: dir, stdio: "pipe" });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
