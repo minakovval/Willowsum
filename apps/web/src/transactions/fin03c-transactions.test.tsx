@@ -609,7 +609,7 @@ describe("FIN-03@poc c): header, tabs and toolbar", () => {
     expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@poc FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@poc FR 1)", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@poc FR 21, FIN-03@main-flows AC9: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@poc FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;

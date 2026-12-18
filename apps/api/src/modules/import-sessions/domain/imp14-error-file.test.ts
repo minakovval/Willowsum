@@ -10,6 +10,10 @@ const row = (n: number, over: Partial<ErrorRow> = {}): ErrorRow => ({
   currency: "EUR",
   description: `Синтетичний рядок ${n}`,
   balance: "100.00",
+  account: null,
+  category: null,
+  note: null,
+  tags: null,
   ...over,
 });
 const lines = (b: Buffer) => b.subarray(3).toString("utf8").split("\r\n");
@@ -21,11 +25,37 @@ describe("IMP-14@poc error file CSV", () => {
     const [head, first] = lines(bytes);
     expect(head).toBe(ERROR_FILE_HEADER.uk.join(","));
     expect(first).toBe(
-      `7,amount,unreadable,сума не є числом,2026-03-15,,EUR,Синтетичний рядок 7,100.00,${BATCH}`,
+      `7,amount,unreadable,сума не є числом,2026-03-15,,EUR,Синтетичний рядок 7,100.00,,,,,${BATCH}`,
     );
     expect(lines(errorFileCsv([row(7)], { locale: "en", batchId: BATCH }))[1]).toContain(
       "the amount is not a number",
     );
+  });
+
+  it("IMP-14@main-flows FR 1: the columns account, category, note and tags follow the balance, before the batch id, in both languages", () => {
+    const full = row(2, {
+      account: "Картка, основна",
+      category: "Продукти",
+      note: "до свят",
+      tags: "сім'я;їжа",
+    });
+    const uk = errorFileCsv([full], { locale: "uk", batchId: BATCH });
+    expect(lines(uk)[0]!.split(",").slice(8)).toEqual([
+      "Залишок",
+      "Рахунок",
+      "Категорія",
+      "Нотатка",
+      "Теги",
+      "Ідентифікатор партії",
+    ]);
+    expect(lines(uk)[1]).toBe(
+      `2,amount,unreadable,сума не є числом,2026-03-15,,EUR,Синтетичний рядок 2,100.00,"Картка, основна",Продукти,до свят,сім'я;їжа,${BATCH}`,
+    );
+    expect(
+      lines(errorFileCsv([full], { locale: "en", batchId: BATCH }))[0]!
+        .split(",")
+        .slice(8),
+    ).toEqual(["Balance", "Account", "Category", "Note", "Tags", "Batch id"]);
   });
 
   it("IMP-14@poc AC1: the rows come with their numbers in the original, in order, and nothing else", () => {

@@ -710,7 +710,7 @@ export function ownerIssues(labelled, ownRecent, marker) {
 
 // Stuck PRs: waiting for the owner (label owner-decision and no recorded decision), waiting for the lead (owner-decision
 // with «Рішення власника (YYYY-MM-DD)» in the body: the label stays after the owner decides, and such a PR waits for the
-// lead's one docs PR a day, pr-pipeline lead-communication), a red check, or no movement for STUCK_IDLE_H hours.
+// lead), a red check, or no movement for STUCK_IDLE_H hours.
 export const OWNER_DECIDED = /^[ \t]*(?:[-*][ \t]*)?Рішення власника \(\d{4}-\d\d-\d\d\)/mu;
 export const STUCK_IDLE_H = 48;
 const RED = ['failure', 'timed_out', 'cancelled', 'action_required'];

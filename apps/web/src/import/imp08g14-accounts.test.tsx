@@ -134,7 +134,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     expect(screen.getByRole("button", { name: "Назад" })).toBeTruthy();
   });
 
-  it("IMP-08@main-flows AC32: six values with 1 420, 790, 610, 9, 8 and 3 rows — six rows, each «Створити рахунок», and the status line counts six accounts", async () => {
+  it("IMP-08@main-flows AC32, IMP-01@main-flows AC1: six values with 1 420, 790, 610, 9, 8 and 3 rows — six rows, each «Створити рахунок», and the status line counts six accounts", async () => {
     const { client, calls } = api(SIX);
     renderAt(at, client);
     await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
@@ -174,7 +174,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     expect(body().getByText("Старий")).toBeTruthy();
   });
 
-  it("IMP-08@main-flows AC28: two statements whose accounts are in the space — two rows with «Це мій наявний» and the account chosen", async () => {
+  it("IMP-08@main-flows AC28, IMP-01@main-flows FR 2: two statements whose accounts are in the space — two rows with «Це мій наявний» and the account chosen", async () => {
     const rows = [
       row(null, "··4417", null, { source: "statement" }),
       { ...row(null, "··9021", null, { source: "statement" }), parts: [{ fileId: F2, key: null }] },
@@ -202,7 +202,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     expect(screen.getByText("Нових рахунків не буде")).toBeTruthy();
   });
 
-  it("IMP-08@main-flows FR 7: the account of the file that matches an open one gets «Це мій наявний», the rest «Створити рахунок»", async () => {
+  it("IMP-08@main-flows FR 7, IMP-01@main-flows FR 2: the account of the file that matches an open one gets «Це мій наявний», the rest «Створити рахунок»", async () => {
     const rows = [row(null, "··4417", 5, { source: "statement" }), row("a1", "Нова картка", 3)];
     const { client } = api(rows, {}, [account(ACC1, "Моно чорна", "4417")]);
     renderAt(at, client);

@@ -4,6 +4,8 @@ import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platf
 import { defineRoute } from "../../../../platform/http/route.ts";
 import { batchRecords, errorRowCounts, RECONCILIATIONS, type BatchRecord } from "../../application/index.ts";
 import { applicationsTx } from "../db/applications.ts";
+import { createdAccountsTx } from "../db/created-accounts.ts";
+import { createdCategoriesTx } from "../db/created-categories.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { batchSchema, owner, presentBatch } from "./routes.ts";
 import { importSessionsServices } from "./services.ts";
@@ -24,6 +26,14 @@ const recordSchema = z.object({
   author: z.enum(["you", "member"]),
   /** The same counts as the apply's response (IMP-04 outcomes, `excluded`, `zero`, `failed`). */
   counts: z.record(z.string(), z.number().int()),
+  /** BUD-21@main-flows AC2: how many transactions the import wrote (its own number, shown with «Скасувати імпорт»). */
+  transactions: z.number().int().min(0),
+  /** IMP-01@main-flows FR 4: the accounts the import made from its files (ids; «Створити рахунок» decisions). */
+  createdAccounts: z.array(z.object({ fileId: z.uuid(), accountId: z.uuid() })),
+  /** IMP-01@main-flows FR 4: the categories the import made from its files; `groupMade` — its group is new too. */
+  createdCategories: z.array(
+    z.object({ fileId: z.uuid(), categoryId: z.uuid(), groupId: z.uuid(), groupMade: z.boolean() }),
+  ),
   files: z.array(
     z.object({
       /** The batch file's id: the original's signed link is asked for by it. */
@@ -56,6 +66,9 @@ const present = (
   appliedAt: r.application.appliedAt.toISOString(),
   author: r.application.appliedBy === userId ? "you" : "member",
   counts: { ...r.application.result.counts },
+  transactions: r.transactions,
+  createdAccounts: r.createdAccounts.map((a) => ({ ...a })),
+  createdCategories: r.createdCategories.map((c) => ({ ...c })),
   files: r.files.map((f) => ({
     ...f,
     recipe: f.recipe && { ...f.recipe },
@@ -79,7 +92,7 @@ export const listImportHistoryRoute = defineRoute({
     const after = query.cursor ? decodeCursor(query.cursor, position) : null;
     const rows = await inSpace(ctx, (q) =>
       batchRecords(
-        { ...batchesTx(q), ...applicationsTx(q) },
+        { ...batchesTx(q), ...applicationsTx(q), ...createdAccountsTx(q), ...createdCategoriesTx(q) },
         query.limit,
         after ? { appliedAt: new Date(after.a), batchId: after.i } : undefined,
       ),

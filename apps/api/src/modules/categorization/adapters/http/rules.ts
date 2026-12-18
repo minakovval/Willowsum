@@ -7,6 +7,7 @@ import {
   checkRule,
   createRule,
   deleteRule,
+  hasFileCategories,
   listRules,
   matchingTransactions,
   moveRule,
@@ -18,6 +19,7 @@ import {
 } from "../../application/index.ts";
 import {
   AMOUNT_OPERATORS,
+  isProtectedSource,
   isTransferCategory,
   RULE_ACCOUNTS_MAX,
   RULE_CONDITIONS_MAX,
@@ -30,6 +32,7 @@ import {
   type RuleCondition,
 } from "../../domain/index.ts";
 import { rulesTx } from "../db/rules.ts";
+import { categorizationTx, fileCategoryPage } from "../db/store.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
 
 /**
@@ -278,14 +281,23 @@ export const listCategoryRulesRoute = defineRoute({
   response: {
     status: 200,
     description: "The rules, the highest priority first",
-    schema: z.object({ items: z.array(ruleSchema) }),
+    schema: z.object({
+      items: z.array(ruleSchema),
+      /** BUD-14@main-flows AC 12: the space has transactions with the category «з файлу» (empty state: «Навчити з історії»). */
+      hasFileCategories: z.boolean(),
+    }),
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
     const { deps } = rulesDeps(ctx);
     const householdId = ctx.principal.householdId;
     const listed = await ctx.inHousehold((q) => listRules(rulesTx(q), deps, householdId));
-    return { items: listed.map(present) };
+    const fromFile = await hasFileCategories(
+      (after, limit) => ctx.inHousehold((q) => fileCategoryPage(q, householdId, after, limit)),
+      categorizationServices(ctx).deps.transactions,
+      householdId,
+    );
+    return { items: listed.map(present), hasFileCategories: fromFile };
   },
 });
 
@@ -470,6 +482,11 @@ export const matchCategoryRuleRoute = defineRoute({
     schema: z.object({
       /** N of «Застосувати до N наявних транзакцій, що підходять». */
       count: z.number().int(),
+      /**
+       * BUD-01@main-flows FR 3: how many of them a run would change — those whose category is «вручну» or «з файлу» stay
+       * (the same `isProtectedSource` the run skips by).
+       */
+      applicable: z.number().int(),
       /** The sum of their signed amounts per currency (no conversion). */
       totals: z.array(moneySchema.extend({ amount: z.string() })),
       /** The newest of them (at most 100): the list «Показати» opens. */
@@ -496,8 +513,12 @@ export const matchCategoryRuleRoute = defineRoute({
       { conditions: conditionsIn(body.conditions), accountIds: body.accountIds },
       services.scanMax,
     );
+    const householdId = ctx.principal.householdId;
+    const current = await ctx.inHousehold((q) => categorizationTx(q).read(householdId, matches.ids));
+    const kept = [...current.values()].filter((c) => isProtectedSource(c.source)).length;
     return {
       count: matches.count,
+      applicable: matches.count - kept,
       totals: matches.totals.map(moneyOut),
       items: matches.items.map((r) => ({
         transactionId: r.id,
