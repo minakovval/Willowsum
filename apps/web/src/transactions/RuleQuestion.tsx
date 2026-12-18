@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Button, IconButton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
@@ -34,30 +34,19 @@ export async function loadRuleQuestion(
 
 export function RuleQuestion({
   transactionId,
+  question,
   categories,
   onClose,
 }: {
   transactionId: string;
+  question: Question;
   categories: Categories;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const api = useAuthApi();
-  const [question, setQuestion] = useState<Question | null>(null);
   const [state, setState] = useState<"asking" | "busy" | "created" | "exists" | "error">("asking");
 
-  useEffect(() => {
-    let live = true;
-    void loadRuleQuestion(api, transactionId).then(
-      (q) => live && setQuestion(q),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, transactionId]);
-
-  if (!question) return null;
   const category = categories.byId.get(question.categoryId)?.name ?? "";
   const names = { merchant: question.merchant, category };
   const create = async () => {

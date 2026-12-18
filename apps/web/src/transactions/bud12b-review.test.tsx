@@ -1509,14 +1509,20 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
   };
 
   it("BUD-21@main-flows FR 13, AC18: after the person decides the row, the question «в 11 з 26» asks whether to put the category for the merchant always, with «Створити правило» and a close; «Створити правило» creates it once", async () => {
-    const { api } = space({
+    let held: () => { state: { queue: { id: string }[] } } = () => ({ state: { queue: [] } });
+    const { api, state } = space({
       queue: twelve(),
       groups: groupsOfTwelve(),
       over: {
-        [QUESTION]: { status: 200, body: question },
+        // Like the server: the question exists only for a transaction still queued (404 once it is confirmed).
+        [QUESTION]: () =>
+          held().state.queue.some((q) => q.id === txId(1))
+            ? { status: 200, body: question }
+            : { status: 404, body: { type: "about:blank", title: "n", status: 404, code: "NOT_FOUND" } },
         [CREATE]: { status: 200, body: { ruleId: RULE, created: true } },
       },
     });
+    held = () => ({ state });
     await decide(api);
     const asked = await screen.findByRole("region", { name: "Питання про правило" });
     expect(within(asked).getByText("Ставити «Дім» для Rozetka завжди?")).toBeTruthy();
