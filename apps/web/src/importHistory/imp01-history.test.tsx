@@ -28,6 +28,9 @@ const record = (over: Record<string, unknown> = {}) => ({
   appliedAt: "2026-11-03T09:14:00Z",
   author: "you",
   counts: { import: 128, duplicate: 3, "already-imported": 2, excluded: 4, zero: 1, failed: 0, files: 2 },
+  createdAccounts: [],
+  createdCategories: [],
+  transactions: 128,
   files: [
     {
       fileId: FILE_A,
@@ -165,7 +168,7 @@ describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     const rows = within(table).getAllByRole("row");
     expect(within(rows[1]!).getAllByRole("cell")[6]!.textContent).toBe("2");
-    expect(within(table).getByText("Відкочено")).toBeTruthy();
+    expect(within(table).getByText("Імпорт скасовано")).toBeTruthy();
     fireEvent.click(within(rows[1]!).getByRole("button", { name: /^Подробиці партії від / }));
     expect(within(table).getByText("Інший учасник")).toBeTruthy();
     expect(within(table).getByText("З помилками")).toBeTruthy();

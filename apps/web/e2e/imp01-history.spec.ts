@@ -44,6 +44,7 @@ test("IMP-01@poc FR 9: the history of imports shows a batch's record with long n
       },
       appliedAt: `2026-11-0${n}T09:14:00Z`,
       author: "you",
+      transactions: 128,
       counts: { import: 128, duplicate: 3, "already-imported": 2, excluded: 4, failed: n === 2 ? 3 : 0 },
       files: [file(n), file(n === 1 ? 2 : 1, { fileId: `00000000-0000-4000-8000-00000000031${n}` })],
       ...over,
@@ -86,7 +87,7 @@ test("IMP-01@poc FR 9: the history of imports shows a batch's record with long n
       "Стан звірки",
     ]);
     await expect(table).toContainText("Розбіжність, залишок без змін");
-    await expect(table).toContainText("Відкочено");
+    await expect(table).toContainText("Імпорт скасовано");
     // The expandable row opens from the keyboard (Enter, then Space closes it) and shows the extra fields.
     const toggle = table.getByRole("button", { name: /^Подробиці партії від / }).first();
     await toggle.focus();

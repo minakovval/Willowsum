@@ -3,6 +3,7 @@
 // `test "$PARTS" = "success" || true`, `skipped` accepted as success, `continue-on-error` on the matrix job or on one of
 // its steps, the gate no longer depending on `api-parts`, and the gate reading something other than its result.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -12,6 +13,7 @@ const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/pr-checks.yml'), '
 const job = (name) => new RegExp(`^ {2}${name}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)?.[1] ?? '';
 const gate = job('api');
 const parts = job('api-parts');
+const shards = job('api-integration');
 
 /** The shell lines of the gate's run step, comments and blanks dropped. */
 const runLines = () => {
@@ -20,36 +22,73 @@ const runLines = () => {
 };
 
 test('sec241: the gate `api` needs the parts and runs unless cancelled, so a failed or skipped part cannot pass it unseen', () => {
-  assert.ok(gate.length > 0 && parts.length > 0);
-  assert.match(gate, /^ {4}needs: \[changes, api-parts\]$/m);
+  assert.ok(gate.length > 0 && parts.length > 0 && shards.length > 0);
+  assert.match(gate, /^ {4}needs: \[changes, api-parts, api-integration\]$/m);
   assert.match(gate, /^ {4}if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.api != 'false' \}\}$/m);
 });
 
 test('sec241: the gate compares the result of the parts with `success` and nothing else decides', () => {
-  assert.match(gate, /^ {8}env:\n {10}PARTS: \$\{\{ needs\.api-parts\.result \}\}$/m);
+  assert.match(
+    gate,
+    /^ {8}env:\n {10}PARTS: \$\{\{ needs\.api-parts\.result \}\}\n {10}INTEGRATION: \$\{\{ needs\.api-integration\.result \}\}\n {10}INTEGRATION_NEEDED: \$\{\{ needs\.changes\.outputs\.api_integration \}\}$/m,
+  );
   const lines = runLines();
-  // Exactly the echo and the one test; the last command is the test and its exit code is the job's.
-  assert.deepEqual(lines, ['echo "api-parts: $PARTS"', 'test "$PARTS" = "success"']);
+  // The echo, the test of `checks`, the one filtered skip (owner and lead, 2026-12-17), and the test of the shards last.
+  assert.deepEqual(lines, [
+    'echo "api-parts: $PARTS; api-integration: $INTEGRATION (needed: $INTEGRATION_NEEDED)"',
+    'test "$PARTS" = "success"',
+    'if [ "$INTEGRATION" = "skipped" ] && [ "$INTEGRATION_NEEDED" = "false" ]; then exit 0; fi',
+    'test "$INTEGRATION" = "success"',
+  ]);
 });
 
-test('sec241: no `|| true`, `skipped`, `continue-on-error` or `always()` loosens the gate', () => {
-  assert.doesNotMatch(gate, /\|\|\s*true|;\s*true\b|\bskipped\b.*=|=.*\bskipped\b|continue-on-error|always\(\)|set \+e/);
+// The gate's script run as GitHub runs it (bash -eo pipefail): it passes only when `checks` passed and the shards
+// passed, or were skipped while `changes` said exactly `false` for them. Kills: the filtered skip no longer accepted, a
+// skip accepted while needed or without an answer (`changes` failed: empty output), a cancelled or failed shard accepted.
+test('sec241 (2026-12-17): the gate accepts a skipped shard job only when the path filter said it was not needed', () => {
+  const script = runLines().join('\n');
+  const gateExit = (PARTS, INTEGRATION, INTEGRATION_NEEDED) =>
+    spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
+      env: { PATH: process.env.PATH, PARTS, INTEGRATION, INTEGRATION_NEEDED },
+    }).status;
+  const results = ['success', 'failure', 'cancelled', 'skipped', ''];
+  for (const parts of results)
+    for (const integ of results)
+      for (const needed of ['true', 'false', '', 'False', 'false ']) {
+        const pass = parts === 'success' && (integ === 'success' || (integ === 'skipped' && needed === 'false'));
+        assert.equal(gateExit(parts, integ, needed) === 0, pass, `checks=${parts} integration=${integ} needed=«${needed}»`);
+      }
+});
+
+test('sec241: no `|| true`, `continue-on-error` or `always()` loosens the gate; `skipped` appears only in the filtered skip', () => {
+  const rest = gate.replace('if [ "$INTEGRATION" = "skipped" ] && [ "$INTEGRATION_NEEDED" = "false" ]; then exit 0; fi', '');
+  assert.doesNotMatch(rest, /\bskipped\b.*=|=.*\bskipped\b/);
+  assert.doesNotMatch(gate, /\|\|\s*true|;\s*true\b|continue-on-error|always\(\)|set \+e/);
   assert.doesNotMatch(gate, /^ {4}continue-on-error:/m);
   // One step only: no second step can turn the result around.
   assert.equal((gate.match(/^ {6}- /gm) ?? []).length, 1);
 });
 
-test('sec241: neither the matrix job `api-parts` nor any of its steps may fail without failing the job', () => {
-  // A failing shard must fail the part (and so the gate): no `continue-on-error`, at job or step level.
-  assert.doesNotMatch(parts, /continue-on-error:\s*(?!false\b)/);
-  // `fail-fast: false` only lets the other shards report; it does not make a failed shard pass.
-  assert.match(parts, /^ {6}fail-fast: false/m);
-  // Every part runs the checks it is named for: the integration tests are a step of the shards, not conditional on `||`.
-  assert.match(parts, /run: pnpm --filter @willowsum\/api test:integration --shard="\$WS_SHARD"/);
-  assert.doesNotMatch(parts, /test:integration[^\n]*\|\|/);
+test('sec241: neither the matrix jobs `api-parts` and `api-integration` nor any of their steps may fail without failing the job', () => {
+  for (const b of [parts, shards]) {
+    // A failing shard must fail its job (and so the gate): no `continue-on-error`, at job or step level.
+    assert.doesNotMatch(b, /continue-on-error:\s*(?!false\b)/);
+    // `fail-fast: false` only lets the other shards report; it does not make a failed shard pass.
+    assert.match(b, /^ {6}fail-fast: false/m);
+  }
+  // Every shard runs the integration tests, unconditionally and not behind `||`.
+  assert.match(shards, /run: pnpm --filter @willowsum\/api test:integration --shard="\$WS_SHARD"/);
+  assert.doesNotMatch(shards, /test:integration[^\n]*\|\||^ {8}if:/m);
+  // The shards are skipped only by the filter: `api` needed and `api_integration` not exactly `false`, unless cancelled.
+  assert.match(shards, /^ {4}needs: changes$/m);
+  assert.match(
+    shards,
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.api != 'false' && needs\.changes\.outputs\.api_integration != 'false' \}\}$/m,
+  );
 });
 
-test('sec241: the part job `api-parts` is not a required check by name, the gate is', () => {
+test('sec241: the part jobs `api-parts` and `api-integration` are not required checks by name, the gate is', () => {
   assert.match(parts, /^ {4}name: api \$\{\{ matrix\.part \}\}$/m);
+  assert.match(shards, /^ {4}name: api \$\{\{ matrix\.part \}\}$/m);
   assert.match(gate, /runs-on: ubuntu-latest/);
 });
