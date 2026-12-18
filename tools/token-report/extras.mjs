@@ -7,8 +7,12 @@ import { countedLines, directionNames, repoPath, sessionDirectionNames } from ".
 
 /** Closed list of the reasons of a second round (`round2` of a PR record). */
 export const ROUND2_REASONS = ["review", "security", "ci", "conflict", "owner"];
-/** A rule file an agent may read: the only paths `rulesRead` stores (the journal is public: no other path gets in). */
-export const RULE_FILE = /^(?:AGENTS\.md|CLAUDE\.md|\.claude\/[A-Za-z0-9_./-]{1,120}|docs\/process\/[A-Za-z0-9_.-]{1,80})$/;
+/**
+ * A rule file an agent may read: the only paths `rulesRead` stores (the journal is public: no other path gets in). Every
+ * segment starts with a letter, digit, `_` or `-` (no `.`/`..` segment), and `.claude/` is limited to its rule folders
+ * (never `.claude/projects/…`, whose names carry the local home path).
+ */
+export const RULE_FILE = /^(?:AGENTS\.md|CLAUDE\.md|\.claude\/(?:settings\.json|(?:agents|references|skills|workflows)(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}){1,6})|docs\/process\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80})$/;
 
 const int = (max) => (v) => Number.isInteger(v) && v >= 0 && v <= max;
 const oneOf = (list) => (v) => list.includes(v);
@@ -103,7 +107,8 @@ const records = (text) => {
   for (const line of typeof text === "string" ? text.split("\n") : (text ?? [])) {
     if (!line.trim()) continue;
     try {
-      out.push(JSON.parse(line));
+      const rec = JSON.parse(line);
+      if (rec && typeof rec === "object" && !Array.isArray(rec)) out.push(rec); // `null`, numbers, arrays: not a record
     } catch {
       // not JSON: the usage reader reports it; the facts skip it
     }
@@ -114,7 +119,7 @@ const blocks = (rec) => (Array.isArray(rec.message?.content) ? rec.message.conte
 const isToolResult = (rec) => blocks(rec).some((b) => b?.type === "tool_result");
 const textLength = (rec) => {
   const c = rec.message?.content;
-  return typeof c === "string" ? c.length : blocks(rec).filter((b) => b?.type === "text").reduce((n, b) => n + String(b.text ?? "").length, 0);
+  return typeof c === "string" ? c.length : blocks(rec).filter((b) => b?.type === "text").reduce((n, b) => n + (typeof b.text === "string" ? b.text.length : 0), 0);
 };
 
 /**
@@ -144,7 +149,7 @@ export function runFacts(text) {
     }
     last = rec;
   }
-  const answered = last ? blocks(last).some((b) => b?.type === "text" && String(b.text ?? "").trim() !== "") : false;
+  const answered = last ? blocks(last).some((b) => b?.type === "text" && typeof b.text === "string" && b.text.trim() !== "") : false;
   return { turns: ids.size, ctx, brief: brief ?? 0, empty: !answered, rulesRead: [...read].sort() };
 }
 
