@@ -64,8 +64,9 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `state-lib.mjs` | ~490 | Pure functions: parsing, SP, categories, spend split, forecasts, `publicState`. Everything here is unit-tested. |
 | `levels.html`, `levels-view.mjs` | ~90, ~30 | New «Дашборд розробки» shell (D1): three level frames «Сьогодні», «Тиждень», «Розбір». Published as `next.html`; the view model is a pure function. |
 | `levels-lib.mjs`, `levels.mjs` | ~130, ~30 | Pure functions of the level files (source ages, fallback, numbers shared with the reviewer queries, `assertPublic`) and the CLI that writes `today.json`, `week.json`, `review.json`, `meta.json`. |
-| `thresholds.json` | | Age thresholds of the sources and the build budget (Д-55: change here, not in code). |
+| `thresholds.json` | | Age thresholds of the sources and the build budget; `resources`: the process-share limit, the «мало даних» count, the week length, the lead's PR list length, the micro-release plan prefixes (Д-55: change here, not in code). |
 | `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
+| `test/levels-resources.test.mjs` | ~190 | One test per Д-item of row D3 (Д-20, Д-22, Д-30, Д-34, Д-35) and the public-data test of every new field. |
 | `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
 | `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
@@ -84,6 +85,13 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 - If the build of the level files fails, the previous files stay and `meta.json` says `ok:false` with `lastGoodAt`; the page shows «дані не оновлено з …». The page also says it when `meta.json` is older than `pageMaxAgeMin` (hourly schedule plus slack).
 - What may be published (Д-57, П8): `assertPublic` in `levels-lib.mjs` — a list of keys per place, a scan of every string (e-mail, service token, OCID, IP, local path, session log, foreign URL, repository name, text over 120 characters). The test plants each of them. A new field is added to `PUBLIC_KEYS` on purpose.
 - `levels-lib.mjs` has no file or network access; only `levels.mjs` reads and writes.
+- **«Тиждень», ресурси (D3).** `levels.mjs` reads the public journal `docs/metrics/token-report.jsonl` (after corrections), `docs/process/directions.json` and `tools/token-report/prices.json` (options `--journal`, `--directions`, `--prices`) and `resourcesData` in `levels-lib.mjs` puts `resources` into `week.json` (only that file may carry it; `RESOURCE_KEYS` lists every field). Two periods: `day` is the anchor day, the latest day with records up to the build time (the daily records arrive a day late), and `week` is `resources.weekDays` days ending on it. Per period:
+  - Д-20: tokens (input + cache write + cache read + output, the main number), share and dollars (a hint) by the 5 groups of the directory and, inside a group, by direction; a PR is split by `dirLines` (else `dir`), a lead day and an owner session by `split` (else `dir` or `category`). Lead and session directions with no group («Координація без PR», …) form the row group «Координація й сесії».
+  - Д-34: the period total is counted straight from the records; groups plus the row «не розподілено» (records without a known direction, e.g. old records before A1) equal it.
+  - Д-22: share of the group «Процес розробки» without the PRs whose `plan` starts with a prefix of `resources.microReleasePlans`, per day and for the period, against `resources.processSharePctMax`; the micro-release share and «Координація без PR» are separate rows. The share is of the period total, which includes the micro-release PRs.
+  - Д-30: the lead's tokens by PR and by reason (the `coord` of `lead-day`, top `resources.leadTopPrs` PRs and «інші PR»), by direction (`split`), and the sums of `compactions` and `restarts` (`null`, «невідомо», when no record has them).
+  - Д-35: a file direction with fewer than `resources.minPrsPerDirection` PRs in the period is marked «мало даних»; the page shows numbers only (no medians or comparisons are built yet; those come with D4).
+  The page (`levels-view.mjs` `resourcesView`) has the day / week switch and draws strings only. No texts, e-mails, session or agent IDs are published; the test plants a field in every kind of object.
 - Limits of GitHub for a build within 10 minutes (Q-086): see the body of the D1 PR and the card's «Не перевірено».
 
 ## 4. Inputs of state.mjs
