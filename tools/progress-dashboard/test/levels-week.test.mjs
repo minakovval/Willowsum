@@ -152,15 +152,15 @@ describe('Д-57 for D4: only numbers and PR numbers are public', () => {
     for (const k of keys) assert.ok(L.PUBLIC_KEYS.block.includes(k), k);
   });
   it('a journal or a facts record with text, e-mail or session ids does not reach the files', () => {
-    const j = journal.map((r) => ({ ...r, title: 'Секрет a@b.com', session: 'sess-123', agentId: 'agent-9', text: '/home/user/x' }));
-    const f = facts.map((r) => ({ ...r, body: 'review text ghp_abcdef123456', author: 'someone@x.org', files: ['apps/api/x.ts'], jobSec: { ci: 4 } }));
+    const j = journal.map((r) => ({ ...r, title: 'Секрет a@b.test', session: 'sess-123', agentId: 'agent-9', text: '/home/user/x' }));
+    const f = facts.map((r) => ({ ...r, body: 'review text ghp_abcdef123456', author: 'someone@x.test', files: ['apps/api/x.ts'], jobSec: { ci: 4 } }));
     const out = JSON.stringify(run(j, f));
-    for (const bad of ['Секрет', 'a@b.com', 'sess-123', 'agent-9', '/home/user', 'ghp_', 'someone@x.org', 'apps/api']) assert.ok(!out.includes(bad), bad);
+    for (const bad of ['Секрет', 'a@b.test', 'sess-123', 'agent-9', '/home/user', 'ghp_', 'someone@x.test', 'apps/api']) assert.ok(!out.includes(bad), bad);
     assert.doesNotThrow(() => L.assertPublic({ week: L.levelFile('week', { now: NOW, blocks: run(j, f) }) }));
   });
   it('a planted forbidden string in the new fields is caught', () => {
     for (const k of ['spread', 'parts']) {
-      const b = { ...run()[0], [k]: k === 'parts' ? ['a@b.com'] : 'a@b.com' };
+      const b = { ...run()[0], [k]: k === 'parts' ? ['a@b.test'] : 'a@b.test' };
       assert.ok(L.publicProblems({ week: L.levelFile('week', { now: NOW, blocks: [b] }) }).some((p) => p.includes('e-mail')), k);
     }
     assert.ok(L.publicProblems({ week: L.levelFile('week', { now: NOW, blocks: [{ ...run()[0], parts: [{ x: 1 }] }] }) }).some((p) => p.includes('nested')));
