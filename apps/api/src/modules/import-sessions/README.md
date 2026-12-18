@@ -301,6 +301,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 - `BATCH_LIMITS` (50 файлів — рядків партії, прийнятих і відхилених; 600 МіБ), `BATCH_STATES`, `canMove`,
   `UNAPPLIED_RETENTION_DAYS`; тип `BatchState`.
 
+`GET …/parse` → `card { kind, encoding, delimiter, period, rows { parsed, inTable }, sheets, categoryQuestion }` — факти картки файлу (FLW-10 main-flows AC1, IMP-08 main-flows FR 4, AC27): тип (`statement` / `table`), кодування й роздільник (для книги — `null`), період рядків, розібрано з рядків таблиці, аркуші, які картка пояснює (`continuation` — прочитано як одна таблиця, `no-transactions` — пропущено), і єдине питання виписки з колонкою категорій — `{ default: "bank", choice }` (`choice` — `user`, доки людина не відповіла `asStatement`). Воркер кладе `card` у перевірки (`file-parsers` `fileCard`), межа `maskedChecks` перевіряє його заново; у перевірках, записаних раніше, поля немає.
+
 Залишок виписки після застосування (IMP-17@poc п. 3, п. 4; раунд 1 рев'ю #876): крок C застосування в тій самій транзакції
 зберігає з партією кінцевий залишок кожного файлу (`statementBalances`: кінець і залишок з перевірок, вибір «update» / «keep» /
 немає; таблиця `statement_steps`, 0019) і ставить завдання `import-sessions.statement-balance` (`STATEMENT_JOB`, ключ

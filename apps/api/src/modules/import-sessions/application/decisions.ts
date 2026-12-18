@@ -2,9 +2,11 @@ import {
   ACCOUNT_SOURCES,
   accountDisplayName,
   bankName,
+  ENCODINGS,
   USER_ANALYSIS_ROLES,
   type FileAccount,
   type FileAccounts,
+  type FileCard,
   type StatementBounds,
   type StatementChecks,
   type UserAnalysisColumn,
@@ -156,7 +158,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, accountBalances, currencies, ...rest } = checks as FileChecks;
+  const { userColumns, accounts, sheets, accountBalances, currencies, card, ...rest } = checks as FileChecks;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
@@ -205,6 +207,45 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     ...own,
     // IMP-15 FR 8: the same for the notes on skipped sheets.
     ...sheetNotesOf(sheets),
+    // FLW-10 AC1, IMP-08 FR 4, AC27: the card's facts, each checked again.
+    ...cardOf(card),
+  };
+}
+
+const CARD_DELIMITERS: readonly string[] = [",", ";", "\t", "|"];
+
+/**
+ * FLW-10@main-flows AC1, IMP-08@main-flows FR 4, AC27: the worker's card facts as the boundary keeps them — a known
+ * encoding and delimiter, ISO dates, whole counts (parsed never above inTable); anything else — no card.
+ */
+function cardOf(given: unknown): { readonly card: FileCard } | Record<string, never> {
+  if (typeof given !== "object" || given === null) return {};
+  const c = given as Record<string, unknown>;
+  const count = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
+  const iso = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const rows = c.rows as { parsed?: unknown; inTable?: unknown } | null | undefined;
+  const parsed = count(rows?.parsed);
+  const inTable = count(rows?.inTable);
+  if (
+    (c.kind !== "statement" && c.kind !== "table") ||
+    parsed === null ||
+    inTable === null ||
+    parsed > inTable
+  ) {
+    return {};
+  }
+  const period = c.period as { from?: unknown; to?: unknown } | null | undefined;
+  const from = iso(period?.from);
+  const to = iso(period?.to);
+  return {
+    card: {
+      kind: c.kind,
+      encoding: (ENCODINGS as readonly unknown[]).includes(c.encoding) ? (c.encoding as string) : null,
+      delimiter: CARD_DELIMITERS.includes(c.delimiter as string) ? (c.delimiter as string) : null,
+      period: from !== null && to !== null && from <= to ? { from, to } : null,
+      rows: { parsed, inTable },
+      categoryQuestion: c.categoryQuestion === true,
+    },
   };
 }
 
