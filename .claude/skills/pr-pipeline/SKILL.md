@@ -34,9 +34,7 @@ questions and proposals: [lead communication](references/lead-communication.md).
 
 ## 1. Per requirement part
 
-0. **Requirements sweep before a section**: before the first PR of a plan section (money, import, planning, screens),
-   one `change-requirement` PR (row `<X>0`) removes the contradictions between the section's slices, cards and canvas
-   boards, or lists them as owner questions; the section's code PRs start after it is merged.
+0. **Release start**: no code PR of a release before it passes the checklist `plan-release` §4a.
 1. **Pick** the next part from the wave plan and `docs/traceability/release-poc.md` (not committed:
    `node tools/req-check/index.mjs --quiet --traceability`, or the `traceability` artifact of the latest run on `main`).
    One review round per PR: split backend and UI (a UI row whose server part is merged may run in parallel, §3), large

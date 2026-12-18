@@ -22,6 +22,11 @@
 //   node tools/req-check/index.mjs --releases            the release keys of docs/plans/releases.md in plan order
 //                                                        (`1 poc`, `2 accounts`…); a malformed release table is an
 //                                                        error, which the plain check run reports too
+//   node tools/req-check/index.mjs --release-ready <key|all>  the checklist «Перед стартом» of docs/plans/release-<key>.md
+//                                                        (plan-release §4a): each row and the contradictions with the
+//                                                        views and the register; exit 1 on a contradiction, a malformed
+//                                                        table or (one key) a row not passed. `all`: every card with the
+//                                                        section, exit 1 only on contradictions and malformed tables (CI)
 //   node tools/req-check/index.mjs --show <ID@release>   one slice: its view, dependencies, the decisions that cite
 //                                                        it and its coverage line (instead of reading whole folders)
 //   node tools/req-check/index.mjs --check-decisions [base]  fail (exit 1) when a decision-log file added or changed since
@@ -71,6 +76,7 @@ import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { buildModel } from './lib/model.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
 import { loadReleaseMap, validateReleaseMap, keyOfSlice, describeKey, renderReleaseMap, planKeysOf } from './lib/release-map.mjs';
+import { hasStartSection, parseStartTable, releasePassed, startProblems } from './lib/release-start.mjs';
 import { FINGERPRINT_FILE_RE, fingerprintFileName, fingerprintable, checkFingerprints, updateFingerprints, parseFingerprints, renderFingerprints } from './lib/fingerprints.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -155,6 +161,7 @@ export function parseArgs(argv) {
     else if (a === '--migrated-base') opts.migratedBase = next();
     else if (a === '--releases') opts.releases = true;
     else if (a === '--release-map') opts.releaseMap = true;
+    else if (a === '--release-ready') opts.releaseReady = next();
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
@@ -286,6 +293,49 @@ function loadBlocks() {
   return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
 }
 
+/** Files under docs/requirements/ named `<ID>.<key>.md` (the release's views), as {rel, text}. */
+function releaseViews(root, key) {
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory() && !e.isSymbolicLink()) walk(p);
+      else if (e.isFile() && e.name.endsWith(`.${key}.md`) && /^[A-Z][A-Z0-9]*-\d{2}[a-z]?\./.test(e.name)) out.push({ rel: path.relative(root, p).split(path.sep).join('/'), text: fs.readFileSync(p, 'utf8') });
+    }
+  };
+  walk(path.resolve(root, 'docs/requirements'));
+  return out;
+}
+
+/** --release-ready <key|all> (plan-release §4a). */
+export function releaseReady(root, which, log, quiet = false) {
+  const plans = path.resolve(root, 'docs/plans');
+  const register = fs.existsSync(path.join(plans, 'owner-questions-later.md')) ? fs.readFileSync(path.join(plans, 'owner-questions-later.md'), 'utf8') : '';
+  const keys = which === 'all' ? fs.readdirSync(plans).flatMap((n) => /^release-([a-z0-9-]+)\.md$/.exec(n)?.[1] ?? []).sort() : [which];
+  let failed = false;
+  for (const key of keys) {
+    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key)) throw new Error(`--release-ready: «${key}» is not a release key`);
+    const rel = `docs/plans/release-${key}.md`;
+    const card = fs.existsSync(path.resolve(root, rel)) ? fs.readFileSync(path.resolve(root, rel), 'utf8') : null;
+    if (which === 'all' && !hasStartSection(card)) continue;
+    if (card === null) {
+      log(`ERROR ${rel}: no release card`);
+      failed = true;
+      continue;
+    }
+    const { rows, errors } = parseStartTable(card);
+    const problems = [...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key }).map((p) => `${rel}: ${p}`))];
+    const passed = !problems.length && releasePassed(rows);
+    if (!quiet) for (const r of rows) log(`  ${key} ${r.n} ${r.item}: ${r.state === 'не стосується' ? `не стосується — ${r.reason}` : r.state}${r.evidence ? ` (${r.evidence})` : ''}`);
+    for (const p of problems) log(`ERROR ${p}`);
+    const notPassed = rows.filter((r) => r.state !== 'так' && r.state !== 'не стосується').map((r) => r.n);
+    const why = [notPassed.length ? `rows ${notPassed.join(', ')} «ні»` : '', problems.length ? `${problems.length} problems` : ''].filter(Boolean).join('; ');
+    log(`req-check: release ${key} ${passed ? 'passed «Перед стартом»' : `has not passed «Перед стартом» (${why})`}.`);
+    if (problems.length || (which !== 'all' && !passed)) failed = true;
+  }
+  return failed ? 1 : 0;
+}
+
 export function main(argv = process.argv.slice(2), log = console.log) {
   if (argv.includes('--check-decisions')) {
     const root = argv.includes('--root') ? path.resolve(argv[argv.indexOf('--root') + 1]) : process.cwd();
@@ -299,6 +349,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release-map] [--root dir]');
     return 0;
   }
+  if (opts.releaseReady) return releaseReady(opts.root, opts.releaseReady, log, opts.quiet);
   if (opts.releases) {
     readReleasePlan(opts.root).forEach((key, i) => log(`${i + 1} ${key}`));
     return 0;

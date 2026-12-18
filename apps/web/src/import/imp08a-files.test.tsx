@@ -404,11 +404,11 @@ describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => 
     renderAt(`#/import/${BATCH}`, client);
     expect(await screen.findByText(/Ваша таблиця з розбором · 3412 транзакцій/)).toBeTruthy();
     expect(stateOf("privat.csv").getByText(/^Виписка банку · картка ··4417 · 62 транзакції/)).toBeTruthy();
-    expect(stateOf("accounts.xlsx").getByText("Потрібна відповідь")).toBeTruthy();
+    expect(stateOf("accounts.xlsx").getByText("Готовий")).toBeTruthy();
     expect(stateOf("later.csv").getByText("Розбираємо…")).toBeTruthy();
     expect(
       screen.getByText(
-        "Готових: 1 · потребує відповіді: 1 · розбирається: 1 — «Далі» стане доступним, коли розберемо всі файли",
+        "Готових: 2 · потребує відповіді: 0 · розбирається: 1 — «Далі» стане доступним, коли розберемо всі файли",
       ),
     ).toBeTruthy();
     expect(disabled(nextButton())).toBe(true);
@@ -417,7 +417,169 @@ describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => 
   it("IMP-08@main-flows FR 5: once the third file is parsed the status line has no parsing file", async () => {
     const { client } = files3({ rowCount: 5 });
     renderAt(`#/import/${BATCH}`, client);
-    expect(await screen.findByText("Готових: 2 · потребує відповіді: 1 · розбирається: 0")).toBeTruthy();
+    expect(await screen.findByText("Готових: 3 · потребує відповіді: 0 · розбирається: 0")).toBeTruthy();
+  });
+});
+
+describe("main-flows PR 8 — the card of a file says what was found, and asks only what changes the result", () => {
+  const TABLE_CARD = {
+    kind: "table",
+    encoding: null,
+    delimiter: null,
+    period: { from: "2023-01-03", to: "2025-12-30" },
+    rows: { parsed: 3400, inTable: 3412 },
+    sheets: [
+      { sheet: "2024", reason: "continuation" },
+      { sheet: "2025", reason: "continuation" },
+      { sheet: "Зведення", reason: "no-transactions" },
+    ],
+    categoryQuestion: null,
+  };
+  const STATEMENT_CARD = {
+    kind: "statement",
+    encoding: "windows-1251",
+    delimiter: ";",
+    period: { from: "2026-10-01", to: "2026-10-31" },
+    rows: { parsed: 62, inTable: 64 },
+    sheets: [],
+    categoryQuestion: { default: "bank", choice: "bank" },
+  };
+  const page = (files: Record<string, unknown>[], extra: Record<string, Handler> = {}) =>
+    api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: {
+          ...batch("parsed", files.length),
+          fileList: files.map((f, i) => file(`f${i}`, String(f.name))),
+        },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view(files.map((f, i) => parsed(`f${i}`, { ...f, name: undefined }))),
+      },
+      ...extra,
+    });
+
+  it("BUD-21@main-flows AC1, IMP-01@main-flows FR 3, AC2: an XLSX table with no bank is typed «Ваша таблиця з розбором» as a fact — no question, no dialog, «Далі» is open", async () => {
+    const { client } = page([
+      {
+        name: "tablytsia.xlsx",
+        rowCount: 600,
+        historyFile: { looksLikeHistory: true, columns: [], asStatement: false },
+        card: TABLE_CARD,
+      },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    expect(await screen.findByText(/Ваша таблиця з розбором · 600 транзакцій/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Схоже, це історія з розбором")).toBeNull();
+    expect(stateOf("tablytsia.xlsx").getByText("Готовий")).toBeTruthy();
+    expect(stateOf("tablytsia.xlsx").queryByRole("radio")).toBeNull();
+    expect(disabled(nextButton())).toBe(false);
+  });
+
+  it("IMP-01@main-flows AC2: a bank CSV with a column «Категорія» is «Виписка банку» with the one question, and the XLSX of a table next to it is «Ваша таблиця з розбором» with none", async () => {
+    const { client } = page([
+      {
+        name: "vypyska.csv",
+        rowCount: 62,
+        card: STATEMENT_CARD,
+        detected: { bank: "ПриватБанк", currency: "UAH", mask: "…4417", accountMatch: "picked" },
+      },
+      { name: "tablytsia.xlsx", rowCount: 3412, card: TABLE_CARD },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    expect(stateOf("vypyska.csv").getByText(/^Виписка банку/)).toBeTruthy();
+    expect(stateOf("vypyska.csv").getAllByRole("radio")).toHaveLength(2);
+    expect(stateOf("tablytsia.xlsx").getByText(/^Ваша таблиця з розбором/)).toBeTruthy();
+    expect(stateOf("tablytsia.xlsx").queryByRole("radio")).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 4: the question is only «категорії банку чи ваш розбір», the default marked with its ground, and the answer parses the file again with `asStatement`", async () => {
+    const { client, of } = page([
+      {
+        name: "vypyska.csv",
+        rowCount: 62,
+        card: { ...STATEMENT_CARD, categoryQuestion: { default: "bank", choice: "user" } },
+        detected: { bank: "ПриватБанк", currency: "UAH", mask: "…4417", accountMatch: "picked" },
+      },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    const card = stateOf("vypyska.csv");
+    expect(card.getByText("Чиї категорії в колонці файлу?")).toBeTruthy();
+    expect(card.getByText("Типово: не переносяться і не навчають правил.")).toBeTruthy();
+    expect(card.getByText("Категорії переносяться з транзакціями.")).toBeTruthy();
+    expect((card.getByRole("radio", { name: /Ваш розбір/ }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(card.getByRole("radio", { name: /Категорії банку/ }));
+    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(1));
+    expect(of("POST", "/v1/import/batches/{b}/parse")[0]!.body).toEqual({
+      files: [{ fileId: "f0", accountId: CURRENT, asStatement: true }],
+    });
+  });
+
+  it("IMP-08@main-flows FR 4: a failed answer says so on the card and keeps the question", async () => {
+    const { client } = page(
+      [
+        {
+          name: "vypyska.csv",
+          rowCount: 62,
+          card: STATEMENT_CARD,
+          detected: { bank: "ПриватБанк", currency: "UAH", mask: "…4417", accountMatch: "picked" },
+        },
+      ],
+      {
+        "POST /v1/import/batches/{b}/parse": {
+          status: 500,
+          body: { code: "INTERNAL", title: "x", status: 500 },
+        },
+      },
+    );
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    fireEvent.click(stateOf("vypyska.csv").getByRole("radio", { name: /Ваш розбір/ }));
+    expect(
+      await screen.findByText("Не вдалося зберегти відповідь про файл vypyska.csv. Спробуйте ще раз."),
+    ).toBeTruthy();
+    expect(stateOf("vypyska.csv").getAllByRole("radio")).toHaveLength(2);
+  });
+
+  it("FLW-10@main-flows AC1: the card of a Windows-1251 CSV shows the encoding and delimiter, the period and the share of rows parsed", async () => {
+    const { client } = page([
+      {
+        name: "vypyska.csv",
+        rowCount: 62,
+        card: STATEMENT_CARD,
+        detected: { bank: "ПриватБанк", currency: "UAH", mask: "…4417", accountMatch: "picked" },
+      },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    const card = stateOf("vypyska.csv");
+    expect(card.getByText("Кодування: windows-1251, роздільник «;»")).toBeTruthy();
+    expect(plain(card.getByText(/^Період: /).textContent)).toBe("Період: 1 жовт. 2026 р. – 31 жовт. 2026 р.");
+    expect(card.getByText("Розібрано рядків: 62 з 64")).toBeTruthy();
+  });
+
+  it("FLW-10@main-flows AC1: a file parsed before the card was kept shows no card lines and no invented ones", async () => {
+    const { client } = page([{ name: "old.csv", rowCount: 5 }]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("old.csv");
+    expect(stateOf("old.csv").queryByText(/Кодування|Період|Розібрано рядків/)).toBeNull();
+  });
+
+  it("IMP-08@main-flows AC27: the workbook's card says the year sheets were read as one table and the summary was skipped, with the action «Змінити, як читати файл»", async () => {
+    const { client } = page([{ name: "tablytsia.xlsx", rowCount: 3412, card: TABLE_CARD }]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("tablytsia.xlsx");
+    const card = stateOf("tablytsia.xlsx");
+    expect(card.getByText("Аркуші «2024», «2025» прочитано як одну таблицю")).toBeTruthy();
+    expect(card.getByText("Пропущено аркуші «Зведення»: у них немає транзакцій")).toBeTruthy();
+    expect(card.getByRole("link", { name: "Змінити, як читати файл" }).getAttribute("href")).toContain(
+      `/import/${BATCH}/rules/f0`,
+    );
+    expect(card.queryByText(/Кодування/)).toBeNull();
   });
 });
 

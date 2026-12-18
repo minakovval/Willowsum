@@ -72,6 +72,22 @@ const isCompanion = (p, d) => d.companion === true || COMPANION_FILES.some((re) 
  * @returns {{ direction: string | null, group: string | null, share: number, by: 'files' | 'author' | 'none' }}
  */
 export function mainDirection(files, { authorLine } = {}) {
+  const counted = countedLines(files);
+  const total = [...counted.values()].reduce((a, b) => a + b, 0);
+  const [top, topLines] = [...counted].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+  const share = total ? topLines / total : 0;
+  if (top && share >= SHARE) return { direction: top, group: groupOf(top), share, by: 'files' };
+  const named = directionNames().includes(authorLine) ? authorLine : null;
+  if (named) return { direction: named, group: groupOf(named), share, by: 'author' };
+  return { direction: null, group: null, share, by: 'none' };
+}
+
+/**
+ * Rules 3 and 4: the counted lines of `files` `[{ path, lines }]` by direction (АН-6, `dirLines` of a PR record): tests and
+ * generated files are not counted; companion files count only when nothing else is left.
+ * @returns {Map<string, number>}
+ */
+export function countedLines(files) {
   const own = new Map();
   const companion = new Map();
   for (const { path, lines } of files) {
@@ -81,12 +97,5 @@ export function mainDirection(files, { authorLine } = {}) {
     const bucket = isCompanion(p, d) ? companion : own;
     bucket.set(d.name, (bucket.get(d.name) ?? 0) + lines);
   }
-  const counted = own.size ? own : companion;
-  const total = [...counted.values()].reduce((a, b) => a + b, 0);
-  const [top, topLines] = [...counted].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
-  const share = total ? topLines / total : 0;
-  if (top && share >= SHARE) return { direction: top, group: groupOf(top), share, by: 'files' };
-  const named = directionNames().includes(authorLine) ? authorLine : null;
-  if (named) return { direction: named, group: groupOf(named), share, by: 'author' };
-  return { direction: null, group: null, share, by: 'none' };
+  return own.size ? own : companion;
 }

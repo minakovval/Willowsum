@@ -6,6 +6,7 @@ import { readSp, spOfLines } from "../pr-rules/lib/sp-line.mjs";
 import { readWorkKind as readWorkKindLine, WORK_KINDS as LINE_KINDS } from "../pr-rules/lib/work-kind.mjs";
 import { columnOf, directionNames, sessionDirectionNames } from "../pr-rules/lib/directions.mjs";
 import { findMentions } from "../req-check/lib/coverage.mjs";
+import { cleanExtra, extraErrors, prDirection } from "./extras.mjs";
 
 export const RECORD_SCHEMA = 2;
 /** The «Вид роботи» values (owner decision 2026-12-07 added «дефект»); one list with the description check. */
@@ -151,7 +152,7 @@ export function splitTokens(calls) {
 }
 
 /** The PR record (schema 2). `meta`: { body, files } from GitHub, or nothing when they could not be read. */
-export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta }) {
+export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta, extra }) {
   const warnings = [];
   const { tokens, days } = splitTokens(calls);
   const sp = meta ? readSp(meta.body) : { value: null, warning: "the PR body could not be read" };
@@ -165,7 +166,6 @@ export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta }
       kind: "pr",
       pr: Number(String(pr).replace(/^#/, "")),
       at: Number.isFinite(at) ? new Date(at).toISOString() : null,
-      type,
       work: kind,
       process: Number.isFinite(at) ? processVersion(events, new Date(at).toISOString()) : null,
       plan,
@@ -176,17 +176,19 @@ export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta }
       ci: Math.round(ci * 10) / 10,
       tokens,
       days,
+      // АН-6: the new optional fields (schema stays 2); `type` is no longer written (the direction replaces it)
+      ...cleanExtra("pr", { ...(meta ? prDirection(meta.files) : {}), ...extra }),
     },
     warnings,
   };
 }
 
 /** The lead's own day (owner, 2026-12-03, «щоденний рядок сам ведучий»): tokens by model of the lead transcript. */
-export function leadDayRecord(date, calls, split = null, coord = null) {
+export function leadDayRecord(date, calls, split = null, coord = null, extra = null) {
   const { tokens } = splitTokens(calls.map((c) => ({ ...c, role: "L" })));
   // `split` (owner, 2026-12-11): { category: percent } of the day's cost by step; an old record has none (all overhead)
   // `coord` (owner, 2026-12-16): what the coordination went to — ‰ by the PR of each lead turn and by what woke the lead
-  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}), ...(validCoord(coord) ? { coord } : {}) };
+  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}), ...(validCoord(coord) ? { coord } : {}), ...cleanExtra("lead-day", extra ?? {}) };
 }
 
 /** The kinds of a journal line: a record, or a correction line that supersedes the record it names (append-only, #1502/#1505). */
@@ -214,6 +216,7 @@ export function correctionErrors(r) {
   else if (recordKey(rec) !== r.target) errs.push("record: its key is not the target");
   if (rec.split !== undefined && !validSplit(rec.split)) errs.push("record.split: known categories, whole percents, sum 100");
   if (rec.coord !== undefined && (rec.kind !== "lead-day" || !validCoord(rec.coord))) errs.push("record.coord: lead-day only, { pr, cause } per mille, sum 1000 each");
+  for (const e of extraErrors(rec)) errs.push(`record.${e}`);
   const ok = Array.isArray(rec.tokens) && rec.tokens.every((t) => t && typeof t.model === "string" && ["input", "cacheWrite", "cacheRead", "output"].every((f) => isNumber(t[f])));
   if (!ok) errs.push("record.tokens: model and four non-negative numbers each");
   const roleOk = Array.isArray(rec.tokens) && rec.tokens.every((t) => t?.role === undefined || ["O", "a", "f", "r", "s", "c", "y"].includes(t.role));

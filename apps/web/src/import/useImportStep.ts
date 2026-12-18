@@ -10,7 +10,6 @@ import {
   loadParse,
   loadReadiness,
   MAX_FILE_BYTES,
-  moveToHistory,
   problemRejection,
   startParse,
   uploadFiles,
@@ -21,7 +20,7 @@ import {
 } from "./api.ts";
 import { draftPath, openDraft, sha256Hex } from "./draft.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { rowsOf, type FileRow, type Local, type Moved } from "./model.ts";
+import { rowsOf, type FileRow, type Local } from "./model.ts";
 
 /** How often the parse is read while a file is pending; tests set it low. */
 export const POLLING = { ms: 1000 };
@@ -65,8 +64,7 @@ export function useImportStep(
   const [locals, setLocals] = useState<readonly Local[]>([]);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState<string | null>(null);
-  const [moved, setMoved] = useState<readonly Moved[]>([]);
-  /** BUD-21@PoC FR 2: the file whose answer to «що з ним зробити?» could not be saved. */
+  /** IMP-08@main-flows FR 4: the file whose answer about the categories could not be saved. */
   const [answerFailed, setAnswerFailed] = useState<string | null>(null);
 
   const batchId = useRef<string | null>(null);
@@ -349,53 +347,29 @@ export function useImportStep(
   );
 
   /**
-   * BUD-21@PoC FR 2, AC 2; IMP-08@PoC FR 17: the answer for a file that looks like a history file. «Вивести правила» —
-   * the server moves the stored original into a history batch of its own and the file leaves this batch; «імпортувати як
-   * виписку» — the file is parsed again with `asStatement`, so the columns of the person's own analysis are not read.
+   * IMP-08@main-flows FR 4: the one question of a card — a bank statement with a column of categories: «категорії банку»
+   * (`asStatement`, the columns of the person's own analysis are not read) or «ваш розбір» (they are). The file is
+   * parsed again with the answer; the answer can be changed until «Застосувати».
    */
-  const answerHistory = useCallback(
-    async (fileId: string, answer: "rules" | "statement"): Promise<boolean> => {
+  const answerCategories = useCallback(
+    async (fileId: string, answer: "bank" | "user"): Promise<boolean> => {
       const id = batchId.current;
       if (!id) return false;
       setAnswerFailed(null);
-      const fail = () => {
+      const accountId = parse.get(fileId)?.accountId ?? undefined;
+      const s = await startParse(api, id, [
+        { fileId, ...(accountId ? { accountId } : {}), asStatement: answer === "bank" },
+      ]);
+      if (!alive.current || batchId.current !== id) return false;
+      if (!s.ok) {
         setAnswerFailed(fileId);
         return false;
-      };
-      if (answer === "statement") {
-        const accountId = parse.get(fileId)?.accountId ?? undefined;
-        const s = await startParse(api, id, [
-          { fileId, ...(accountId ? { accountId } : {}), asStatement: true },
-        ]);
-        if (!alive.current || batchId.current !== id) return false;
-        if (!s.ok) return fail();
-        setParse((old) => new Map([...old, [fileId, pendingOf(fileId)]]));
-        await poll(id);
-        return true;
       }
-      const m = await moveToHistory(api, id, fileId);
-      if (!alive.current || batchId.current !== id) return false;
-      if (!m.ok) return fail();
-      const own = files.find((f) => f.id === fileId);
-      setMoved((old) => [
-        ...old,
-        {
-          fileId,
-          name: own?.fileName ?? m.data.batch.fileName,
-          sizeBytes: own?.sizeBytes ?? m.data.batch.sizeBytes,
-          rowCount: parse.get(fileId)?.rowCount ?? null,
-          historyBatchId: m.data.batch.id,
-        },
-      ]);
-      setFiles((old) => old.filter((f) => f.id !== fileId));
-      setRefusals((old) => {
-        const next = new Map(old);
-        next.delete(fileId);
-        return next;
-      });
+      setParse((old) => new Map([...old, [fileId, pendingOf(fileId)]]));
+      await poll(id);
       return true;
     },
-    [api, files, parse, poll],
+    [api, parse, poll],
   );
 
   /** «Скасувати»: the open batch closes without writing anything; a failure does not keep the user here. */
@@ -413,8 +387,8 @@ export function useImportStep(
   }, [api]);
 
   const rows: FileRow[] = useMemo(
-    () => rowsOf({ files, parse, refusals, locals, moved }),
-    [files, parse, refusals, locals, moved],
+    () => rowsOf({ files, parse, refusals, locals }),
+    [files, parse, refusals, locals],
   );
 
   return {
@@ -432,7 +406,7 @@ export function useImportStep(
     dismiss,
     retryParse,
     choose,
-    answerHistory,
+    answerCategories,
     answerFailed,
     cancel,
     remove,
