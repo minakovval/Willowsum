@@ -11,7 +11,7 @@ import { parseLines, readSteps, SUBAGENT_TOOLS } from "./steps.mjs";
 /** Role of the owner's own calls in a token row (a row without `role` is the owner's too: old records). */
 export const OWNER_ROLE = "O";
 /** The roles of a token row of an owner-session record: the owner's own and the ledger roles of subagents. */
-export const TOKEN_ROLES = [OWNER_ROLE, "a", "f", "r", "s", "c"];
+export const TOKEN_ROLES = [OWNER_ROLE, "a", "f", "r", "s", "c", "y"];
 export const PRS_MAX = 10;
 const AGENT_FILE = /(?:^|[/\\])agent-([\w-]{1,80})\.jsonl$/;
 const dayOf = (at) => (Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null);
