@@ -1,14 +1,11 @@
 # Module map
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04 (модуль `product-analytics` і код ANL — рішення власника 2026-12-03 про ANL-01)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
-Moved out of AGENTS.md without change. Read when you need to know which module owns a capability or which modules implement a requirement code.
+Read when you need to know which module owns a capability or which modules implement a requirement code.
 
-The full module catalogue (80 modules, what each one owns) and the modularity rules are in
-`docs/requirements/arc/ARC-01.md`; the ledger rules are in `docs/requirements/arc/ARC-11.md`.
-Modules are small: one business capability each. Every asset type and every bank provider is its own
-module behind a common interface. Transactions, recognition (merchants, categorization, duplicates,
-transfers), the accounting ledger, bank sync and import are separate modules linked by events.
+Full catalogue (what each module owns) and modularity rules: `docs/requirements/arc/ARC-01.md`; ledger rules:
+`docs/requirements/arc/ARC-11.md`.
 
 | Domain | Modules |
 | --- | --- |

@@ -1,12 +1,10 @@
 # Requirements draft and impact analysis
 
-**Створено:** 2026-12-11
+**Створено:** 2026-12-11 · **Оновлено:** 2026-12-18
 
 Read when you write the requirements draft or the impact table.
 
-The design session prepares the texts; it does not edit `docs/requirements/`. The executor the lead assigns carries
-them in with `change-requirement`. Example of a finished draft:
-`design/canvas-proposals/2026-12-11/requirements-draft.md` (in PR #1480; on `main` once that PR is merged).
+The design session prepares the texts; the executor the lead assigns carries them in with `change-requirement`.
 
 ## File
 
@@ -31,9 +29,7 @@ Run the text lint on the draft (`lint-texts.py` works on markdown too).
 ## Impact analysis
 
 Start early (skill §1.4: `node tools/req-check/index.mjs --impact <target>` for each requirement and screen of the
-map) and finish when the texts are written. The sweep must cover every module, not only the one
-the flow lives in: in the first-import session the largest conflicts were outside `imp/` (BUD-21 said the history
-file creates no transactions; FIN-01 sent the first account into budget creation; UX-09 blocked exit with a dialog).
+map) and finish when the texts are written. The sweep covers every module, not only the one the flow lives in.
 
 1. Give one subagent per area (the flow's own module; everything else) the flow summary, the decided texts and the
    action definitions below. Ask for one row per affected FR / AC / state, with a ≤ 15-word quote, and for the tests.

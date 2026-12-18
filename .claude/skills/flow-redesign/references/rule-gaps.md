@@ -1,11 +1,10 @@
 # Rule gaps board
 
-**Створено:** 2026-12-11
+**Створено:** 2026-12-11 · **Оновлено:** 2026-12-18
 
 Read when you build the rule gaps board or record a decision on one of its cards.
 
-A prototype uses patterns that no CMP/SCR/DS rule covers yet. Without a rule they get built three different ways. The
-rule gaps board makes the owner decide each one while the context is fresh.
+The rule gaps board makes the owner decide each pattern of the prototype that no CMP/SCR/DS rule covers yet.
 
 ## Board
 
@@ -33,7 +32,7 @@ what it says now).
 ## Rules about the rules
 
 - Generalize. «Rozetka: Дім › Побут завжди?» is an example; «якщо вибір у рядку можна зробити сталим, під рядком
-  відкривається питання…» is a rule. The owner rejected example-shaped cards twice.
+  відкривається питання…» is a rule.
 - A card does not set the look of a component it uses (the checkbox look is CMP-04's). It may say «вигляд — CMP-04».
 - When a card conflicts with an existing rule (CMP-73 puts the selection bar above the table), the card names the
   conflict and the options; the owner chooses.
