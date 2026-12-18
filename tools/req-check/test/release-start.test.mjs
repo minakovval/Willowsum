@@ -76,6 +76,7 @@ test('--release-ready: one key fails on «ні»; all fails only on contradictio
   fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
   fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
+  fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
   fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
   fs.writeFileSync(path.join(root, 'docs/plans/release-wait.md'), card(['так', 'ні', 'ні', 'так', 'так', 'не стосується — x']));
   fs.writeFileSync(path.join(root, 'docs/plans/release-old.md'), '# Реліз без чек-листа\n');

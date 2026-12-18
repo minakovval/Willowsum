@@ -14,15 +14,15 @@ const GLOSSARY = (banned = '') => ['# Загальне', '', '## 0.6 Глоса�
 const view = (id, key, { fr = 'Система зберігає запис.', ac = 'Запис збережено.', ec = 'Порожньо.', links = ['- Сценарії: UC-X-1', '- Спільні правила: П-10'], extra = [] } = {}) =>
   [`# ${id}@${key} · Назва`, `> Згенеровано з [${id}.md](${id}.md) командою \`node tools/req-check/index.mjs --views\`. Не редагувати: змінюйте джерело.`, '', `**Реліз:** ${key}`, '', "**Зв'язки**", ...links, '', '**Мета.** Як користувач.', '', '**Функціональні вимоги**', `1. ${fr}`, '', '**Критерії приймання**', `1. **Given** a **When** b **Then** ${ac} (FR 1)`, '', '**Граничні випадки**', `- ${ec} (FR 1)`, ...extra, ''].join('\n');
 
-function run(files, key = 'x') {
+function run(files, key = 'x', { card = true, argv } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prl-'));
   try {
-    for (const [rel, text] of Object.entries(files)) {
+    for (const [rel, text] of Object.entries({ ...(card ? { [`docs/plans/release-${key}.md`]: `# Реліз ${key}\n` } : {}), ...files })) {
       fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       fs.writeFileSync(path.join(root, rel), text);
     }
     const out = [];
-    const code = main(['--root', root, '--release', key], (l) => out.push(l));
+    const code = main(['--root', root, ...(argv ?? ['--release', key])], (l) => out.push(l));
     return { code, out };
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -65,6 +65,13 @@ test('ПРЛ-6 AC2: no source is an error on the heading line; a «Джерел�
   assert.equal(b.code, 0);
   const c = run({ ...gen(), [`${R}bud/BUD-12.x.md`]: bare, [`${R}bud/BUD-12.md`]: '# BUD-12 · Назва\n\n**Рішення власника (2026-12-11):** так.\n\n## Джерело зрізів\n' });
   assert.equal(c.code, 0);
+});
+
+test('ПРЛ-6 AC2: the «Зв\'язки» item forms of TEMPLATE.md («- Джерело: …», «- Рішення власника …») are a source', () => {
+  for (const line of ['- Джерело: рішення власника (2026-12-03, журнал рішень)', '- Рішення власника (2026-12-10; журнал): так.']) {
+    const { code, out } = run({ ...gen(), [`${R}bud/BUD-12.x.md`]: view('BUD-12', 'x', { links: ['- Сценарії: —', '- Спільні правила: —', line] }) });
+    assert.equal(code, 0, `${line}: ${out.join('\n')}`);
+  }
 });
 
 test('ПРЛ-7 AC1: «зазвичай» in an FR is an error with its line', () => {
@@ -110,7 +117,7 @@ test('ПРЛ-8 AC2: an empty «Не вживати» column gives no criterion 5
   const { code } = run({ ...gen(''), [`${R}bud/BUD-11.x.md`]: view('BUD-11', 'x', { ac: 'домогосподарство бачить запис.' }) });
   assert.equal(code, 0);
   assert.deepEqual(glossaryBanned(GLOSSARY('')), []);
-  assert.deepEqual(glossaryBanned('## 0.6 Глосарій\n\n| Термін | Визначення |\n| --- | --- |\n| А | б |\n'), []);
+  assert.throws(() => glossaryBanned('## 0.6 Глосарій\n\n| Термін | Визначення |\n| --- | --- |\n| А | б |\n'), /Не вживати/);
 });
 
 test('ПРЛ-9 AC1: «TBD» in quotes or code is data', () => {
@@ -127,6 +134,15 @@ test('ПРЛ-9 AC2: «TBD» and «уточнити» are errors; a number with a
   assert.equal(good.code, 0);
 });
 
+test('ПРЛ-9: «TBD» and «уточнити» are blocked in the whole requirement text, not only in FR, AC, EC', () => {
+  const bad = run({ ...gen(), [`${R}bud/BUD-21.x.md`]: view('BUD-21', 'x', { extra: ['', '**Примітки.** Ліміт TBD, треба уточнити.'] }) });
+  assert.equal(bad.code, 1);
+  assert.match(bad.out.join('\n'), /BUD-21\.x\.md:\d+ критерій 17: «TBD»/);
+  assert.match(bad.out.join('\n'), /критерій 17: «уточнити»/);
+  const ok = run({ ...gen(), [`${R}bud/BUD-21.x.md`]: view('BUD-21', 'x', { extra: ['', '```', 'TBD', '```', 'Позначка «TBD» і `уточнити`.'] }) });
+  assert.equal(ok.code, 0);
+});
+
 test('ПРЛ-5: --release-ready row 3 «так» fails while --release finds errors', () => {
   const card = ['# Реліз x', '', '## Перед стартом', '', '| № | Пункт | Стан | Доказ |', '|---|---|---|---|', '| 1 | a | ні | |', '| 2 | b | ні | |', '| 3 | c | так | #1 |', '| 4 | d | ні | |', '| 5 | e | ні | |', '| 6 | f | не стосується — x | |', ''].join('\n');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'prl-'));
@@ -141,4 +157,37 @@ test('ПРЛ-5: --release-ready row 3 «так» fails while --release finds err
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// Security review #1961: the gate fails closed on an unknown key, an empty release, a missing glossary and a source
+// link that leaves docs/requirements; row 3 «не стосується» cannot hide a release that has views.
+test('ПРЛ-5: an unknown release key fails instead of «0 помилок»', () => {
+  assert.throws(() => run({ ...gen(), [`${R}bud/BUD-01.x.md`]: view('BUD-01', 'x') }, 'nosuch', { card: false }), /is not in .*releases\.md/);
+});
+
+test('ПРЛ-5: a release with no views exits 1', () => {
+  const { code, out } = run({ ...gen() });
+  assert.equal(code, 1);
+  assert.match(out.join('\n'), /немає жодного зрізу \*\.x\.md/);
+});
+
+test('ПРЛ-8: a missing 00-general.md or a glossary without «Не вживати» fails', () => {
+  assert.throws(() => run({ [`${R}bud/BUD-01.x.md`]: view('BUD-01', 'x') }), /00-general\.md not found/);
+  const renamed = GLOSSARY('домогосподарство').replace('Не вживати', 'Не вживайте');
+  assert.throws(() => run({ [`${R}00-general.md`]: renamed, [`${R}bud/BUD-01.x.md`]: view('BUD-01', 'x') }), /Не вживати/);
+  assert.throws(() => glossaryBanned('# Загальне\n'), /0\.6/);
+});
+
+test('ПРЛ-6: a source link outside docs/requirements is not read, so check 1 still fails', () => {
+  const bare = view('BUD-12', 'x', { links: ['- Сценарії: —', '- Спільні правила: —'] }).replace(/\[BUD-12\.md\]\(BUD-12\.md\)/, '[../../../outside.md](../../../outside.md)');
+  const { code, out } = run({ ...gen(), 'outside.md': '# x\n\n**Джерело:** будь-що.\n\n## Джерело зрізів\n', [`${R}bud/BUD-12.x.md`]: bare });
+  assert.equal(code, 1);
+  assert.match(out.join('\n'), /критерій 1: немає джерела/);
+});
+
+test('ПРЛ-5: --release-ready row 3 «не стосується» fails while the release has views', () => {
+  const card = ['# Реліз x', '', '## Перед стартом', '', '| № | Пункт | Стан | Доказ |', '|---|---|---|---|', '| 1 | a | ні | |', '| 2 | b | ні | |', '| 3 | c | не стосується — немає | |', '| 4 | d | ні | |', '| 5 | e | ні | |', '| 6 | f | не стосується — x | |', ''].join('\n');
+  const { code, out } = run({ 'docs/plans/release-x.md': card, ...gen(), [`${R}bud/BUD-01.x.md`]: view('BUD-01', 'x', { fr: 'Це зазвичай так.' }) }, 'x', { card: false, argv: ['--release-ready', 'x'] });
+  assert.equal(code, 1);
+  assert.match(out.join('\n'), /row 3 says «не стосується», but the release has 1 \*\.x\.md views/);
 });

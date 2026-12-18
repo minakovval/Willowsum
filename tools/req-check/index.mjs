@@ -312,12 +312,17 @@ function releaseViews(root, key) {
 /** Source files named by the header line of the views, rel path → text (a missing file is skipped). */
 function viewSources(root, views) {
   const out = new Map();
+  const reqDir = path.resolve(root, 'docs/requirements');
   for (const v of views) {
     const m = /^>\s*Згенеровано з \[([^\]]+\.md)\]/u.exec(v.text.split('\n')[1] ?? '');
     if (!m) continue;
     const rel = v.rel.slice(0, v.rel.lastIndexOf('/') + 1) + m[1];
     const p = path.resolve(root, rel);
-    if (!out.has(rel) && fs.existsSync(p) && fs.lstatSync(p).isFile()) out.set(rel, fs.readFileSync(p, 'utf8'));
+    // Only a file inside docs/requirements (after symlinks); a link outside it is ignored, so check 1 fails closed.
+    if (out.has(rel) || !fs.existsSync(p) || !fs.lstatSync(p).isFile()) continue;
+    const inside = path.relative(fs.realpathSync(reqDir), fs.realpathSync(p));
+    if (inside.startsWith('..') || path.isAbsolute(inside)) continue;
+    out.set(rel, fs.readFileSync(p, 'utf8'));
   }
   return out;
 }
@@ -325,9 +330,13 @@ function viewSources(root, views) {
 /** Errors of checks 1, 4, 5 and 17 for the requirements of one release (ПРЛ-5…ПРЛ-9). */
 function releaseCheckErrors(root, key) {
   if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key)) throw new Error(`--release: «${key}» is not a release key`);
+  // A key that is neither in the release plan nor has a card is a typo: fail, never «0 помилок».
+  const planned = fs.existsSync(path.resolve(root, RELEASE_PLAN_PATH)) && readReleasePlan(root).includes(key);
+  if (!planned && !fs.existsSync(path.resolve(root, `docs/plans/release-${key}.md`))) throw new Error(`--release: «${key}» is not in ${RELEASE_PLAN_PATH} and has no docs/plans/release-${key}.md`);
   const views = releaseViews(root, key);
   const g = path.resolve(root, 'docs/requirements/00-general.md');
-  return { views, errors: releaseErrors({ views, sources: viewSources(root, views), general: fs.existsSync(g) ? fs.readFileSync(g, 'utf8') : '' }) };
+  if (!fs.existsSync(g)) throw new Error('--release: docs/requirements/00-general.md not found (glossary of check 5)');
+  return { views, errors: releaseErrors({ views, sources: viewSources(root, views), general: fs.readFileSync(g, 'utf8') }) };
 }
 
 /** --release <key>: prints `file:line критерій N: …` per error; exit code 1 when there is one. */
@@ -335,7 +344,8 @@ export function releaseCheck(root, key, log) {
   const { views, errors } = releaseCheckErrors(root, key);
   for (const e of errors) log(formatError(e));
   log(`req-check: реліз ${key}: ${errors.length} помилок (зрізів: ${views.length}).`);
-  return errors.length ? 1 : 0;
+  if (!views.length) log(`ERROR немає жодного зрізу *.${key}.md: перевіряти нічого, тож перевірка не пройдена.`);
+  return errors.length || !views.length ? 1 : 0;
 }
 
 /** --release-ready <key|all> (plan-release §4a). */
@@ -355,7 +365,7 @@ export function releaseReady(root, which, log, quiet = false) {
       continue;
     }
     const { rows, errors } = parseStartTable(card);
-    const problems = [...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: releaseCheckErrors(root, key).errors.length }).map((p) => `${rel}: ${p}`))];
+    const problems = [...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: rows.find((r) => r.n === 3)?.state === 'так' ? releaseCheckErrors(root, key).errors.length : 0 }).map((p) => `${rel}: ${p}`))];
     const passed = !problems.length && releasePassed(rows);
     if (!quiet) for (const r of rows) log(`  ${key} ${r.n} ${r.item}: ${r.state === 'не стосується' ? `не стосується — ${r.reason}` : r.state}${r.evidence ? ` (${r.evidence})` : ''}`);
     for (const p of problems) log(`ERROR ${p}`);

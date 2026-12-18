@@ -102,6 +102,7 @@ export function startProblems({ rows, views, register, key, qualityErrors = 0 })
   if (row(3)?.state === 'так' && row(3).evidence && !/#\d+/.test(row(3).evidence)) out.push('row 3 says «так», but its «Доказ» names no merged PR «#N»');
   // ПРЛ-5: row 3 «Вичищення вимог злито» is backed by `--release <key>` (checks 1, 4, 5, 17).
   if (row(3)?.state === 'так' && qualityErrors) out.push(`row 3 says «так», but \`--release ${key}\` finds ${qualityErrors} errors`);
+  if (row(3)?.state === 'не стосується' && views.length) out.push(`row 3 says «не стосується», but the release has ${views.length} *.${key}.md views for \`--release ${key}\``);
   const { total, gaps } = frRefGaps(views);
   if (row(2)?.state === 'так' && gaps.length) {
     out.push(`row 2 says «так», but ${gaps.length} of ${total} AC/EC in *.${key}.md do not end with «(FR n)»: ${gaps.slice(0, 5).join(', ')}${gaps.length > 5 ? ', …' : ''}`);

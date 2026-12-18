@@ -22,12 +22,13 @@ export function stripData(line) {
 
 /**
  * Glossary pairs from the section «0.6 Глосарій» of 00-general.md: the table column «Не вживати» (empty today).
+ * A missing section, table or column throws: check 5 must not pass silently.
  * @returns {{bad: string, use: string}[]}
  */
 export function glossaryBanned(generalText) {
   const lines = (generalText ?? '').replace(/\r\n?/g, '\n').split('\n');
   const start = lines.findIndex((l) => /^##\s+0\.6\b/u.test(l));
-  if (start < 0) return [];
+  if (start < 0) throw new Error('00-general.md: no section «0.6 Глосарій» (check 5)');
   const out = [];
   let col = -1;
   for (let i = start + 1; i < lines.length; i++) {
@@ -37,13 +38,14 @@ export function glossaryBanned(generalText) {
     const cells = l.replace(/^\|/, '').replace(/\|\s*$/, '').split('|').map((c) => c.trim());
     if (col < 0) {
       col = cells.findIndex((c) => /^Не вживати$/iu.test(c));
-      if (col < 0) return [];
+      if (col < 0) throw new Error('00-general.md 0.6: the glossary table has no column «Не вживати» (check 5)');
       continue;
     }
     if (cells.every((c) => /^:?-+:?$/.test(c))) continue;
     const use = cells[0].replace(/\s*\([^)]*\)\s*/g, ' ').replace(/[«»]/g, '').trim().toLowerCase();
     for (const bad of (cells[col] ?? '').split(/[;,]/).map((x) => x.replace(/[«»]/g, '').trim()).filter(Boolean)) out.push({ bad, use });
   }
+  if (col < 0) throw new Error('00-general.md 0.6: no glossary table (check 5)');
   return out;
 }
 
@@ -61,9 +63,10 @@ function sourceLineOf(sourceLines, viewLine) {
 
 const HAS_SOURCE = [
   /^-\s*(?:\[[^\]]*\]\s*)?Сценарії:\s*(?!—\s*$)\S/mu,
-  /^\*{0,2}Рішення власника(?!\p{L})/mu,
+  // «Рішення власника» and «Джерело:» stand alone (bold or not) or as an item of «Зв'язки» (TEMPLATE.md: `- Джерело: …`).
+  /^(?:-\s*)?(?:\[[^\]]*\]\s*)?\*{0,2}Рішення власника(?!\p{L})/mu,
   /^-\s*(?:\[[^\]]*\]\s*)?Спільні правила:[^\n]*(?:П-\d+|NFR-\d+)/mu,
-  /^\*{0,2}Джерело(?:\*\*)?:/mu,
+  /^(?:-\s*)?(?:\[[^\]]*\]\s*)?\*{0,2}Джерело(?:\*\*)?:/mu,
 ];
 
 /**
@@ -72,7 +75,7 @@ const HAS_SOURCE = [
  *   `sources`: rel path → text of the source files named by the views' header line
  * @returns {{file: string, line: number, criterion: number, message: string}[]}
  */
-export function releaseErrors({ views, sources = new Map(), general = '' }) {
+export function releaseErrors({ views, sources = new Map(), general }) {
   const banned = glossaryBanned(general).map((b) => ({ ...b, re: wordRe(b.bad) }));
   const vague = VAGUE_WORDS.map((w) => ({ w, re: wordRe(w) }));
   const tbd = [{ w: 'TBD', re: wordRe('TBD', 'u') }, { w: 'уточнити', re: wordRe('уточнити') }];
@@ -98,9 +101,16 @@ export function releaseErrors({ views, sources = new Map(), general = '' }) {
         const where = () => at(i);
         for (const { w, re } of vague) if (re.test(text)) out.push({ ...where(), criterion: 4, message: `«${w}»` });
         for (const b of banned) if (b.re.test(text)) out.push({ ...where(), criterion: 5, message: `«${b.bad}» → «${b.use}»` });
-        for (const { w, re } of tbd) if (re.test(text)) out.push({ ...where(), criterion: 17, message: `«${w}»` });
       }
     }
+    // ПРЛ-9: check 17 covers the whole text of the requirement (not only FR, AC, EC), outside «…», `…` and fenced code.
+    let fence = false;
+    lines.forEach((l, i) => {
+      if (/^\s*```/.test(l)) fence = !fence;
+      if (fence || i === 1) return;
+      const text = stripData(l);
+      for (const { w, re } of tbd) if (re.test(text)) out.push({ ...at(i), criterion: 17, message: `«${w}»` });
+    });
   }
   return out;
 }
