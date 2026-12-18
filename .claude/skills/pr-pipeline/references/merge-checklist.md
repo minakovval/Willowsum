@@ -36,6 +36,11 @@ prints `no sync needed` → merge, even with `behind_by` > 0, no confirmation; `
 the lead updates itself, otherwise an agent; when a fix round is due anyway, the fix agent syncs. **A red `main` is
 the top priority**: stop merging, start `investigate-ci-failure` on `main`, merge again only when `main` is green.
 
+**Batch merge** (owner, 2026-12-17): the lead may check 4–5 Ready PRs with disjoint files in one test branch from
+the current `main` (a draft PR, never merged, closed afterwards). When its CI is green and `main` has not moved since
+the batch was built, each PR is squash-merged on its own head without a sync, as long as `merge-ready` shows no
+failure other than the sync line. Any other failure, a moved `main` or a changed head → the normal path above.
+
 **The lead confirms a sync itself**, with no agent, only when `merge-ready.mjs --sync-check <old> <new>` prints
 `unchanged` (a `sensitive` PR: with `--sensitive`, also `ok`) and CI is green on `new`: it posts a PR **review**
 (`Reviewed head: <new>`, both SHAs, the output, `Verdict: Ready` last; for `sensitive` two reviews and one body line).
