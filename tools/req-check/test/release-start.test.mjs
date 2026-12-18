@@ -13,7 +13,7 @@ const ITEMS = ['Картка затверджена', 'AC і EC з «(FR n)»', 
 const EVIDENCE = ['#10', 'авто', '#11', 'авто', 'борд S-1', ''];
 const card = (states = ['так', 'так', 'так', 'так', 'так', 'не стосується — немає умов'], evidence = EVIDENCE) =>
   ['# Реліз x', '', '## Перед стартом', '', '| № | Пункт | Стан | Доказ |', '|---|---|---|---|', ...states.map((s, i) => `| ${i + 1} | ${ITEMS[i]} | ${s} | ${evidence[i]} |`), '', '## Навіщо', ''].join('\n');
-const VIEW_OK = ['# X-01', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** c. (FR 1)', '2. **Given** a **When** b **Then** c (FR 1, 2).', '', '**Граничні випадки**', '- [порожньо] Нуль рядків. (FR 2)', ''].join('\n');
+const VIEW_OK = ['# X-01', '', 'Джерело: журнал рішень.', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** c. (FR 1)', '2. **Given** a **When** b **Then** c (FR 1, 2).', '', '**Граничні випадки**', '- [порожньо] Нуль рядків. (FR 2)', ''].join('\n');
 const VIEW_BAD = ['# X-02', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** c.', '', '**Граничні випадки**', '- Без посилання.', '- Перенесений рядок', '  (FR 3)', ''].join('\n');
 const REGISTER = (status, type = 'Р', rel = 'x') => `| Q | Тип | Реліз | Вимоги | Питання | Варіанти | Потрібна до | Статус |\n|---|---|---|---|---|---|---|---|\n| Q-001 | ${type} | ${rel} | X-01 | ? | а) | старту | ${status} |\n`;
 const views = (...texts) => texts.map((text, i) => ({ rel: `docs/requirements/x/X-0${i + 1}.x.md`, text }));
@@ -76,6 +76,7 @@ test('--release-ready: one key fails on «ні»; all fails only on contradictio
   fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
   fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
+  fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
   fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
   fs.writeFileSync(path.join(root, 'docs/plans/release-wait.md'), card(['так', 'ні', 'ні', 'так', 'так', 'не стосується — x']));
   fs.writeFileSync(path.join(root, 'docs/plans/release-old.md'), '# Реліз без чек-листа\n');
