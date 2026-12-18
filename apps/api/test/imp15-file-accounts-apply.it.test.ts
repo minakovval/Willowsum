@@ -292,7 +292,7 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
   });
 
   // IMP-05@main-flows AC3: a table with an account column has no «залишок не перевірявся» to confirm.
-  it("IMP-15@main-flows FR 3: each account's rows go to the account chosen for it; the row with no account and the skipped account are not written", async () => {
+  it("IMP-15@main-flows FR 3, IMP-01@main-flows FR 1: each account's rows go to the account chosen for it; the row with no account and the skipped account are not written", async () => {
     const space = await newSpace();
     const cash = await extraAccount(space);
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);

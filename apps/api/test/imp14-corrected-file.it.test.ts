@@ -337,7 +337,8 @@ describe("IMP-14@import the corrected error file", () => {
     // The rows keep the balances of the original, which no longer chain: the bank's balance is not the file's business.
     const lines = (await correctedFileOf(space, bad)).toString("utf8").split("\r\n");
     const balances = ["9999.00", "1.00", "2.00"];
-    for (const i of [1, 2, 3]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1`);
+    for (const i of [1, 2, 3])
+      lines[i] = lines[i]!.replace(/,,((?:[^,]*,){4})([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1$2`);
     expect(lines[1]).toContain(",9999.00,");
     const batch = await parsedBatch(space, [
       { name: "vypravleno.csv", bytes: Buffer.from(lines.join("\r\n")) },
@@ -395,9 +396,10 @@ describe("IMP-14@import the corrected error file", () => {
     const bad = await appliedWithErrors(space);
     const lines = (await correctedFileOf(space, bad)).toString("utf8").split("\r\n");
     const balances = ["9999.00", "1.00", "2.00"];
-    // The balances do not chain, and the batch column is blank: the file corrects no batch of the space.
-    for (const i of [1, 2, 3]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},`);
-    expect(lines[1]).toMatch(/,9999\.00,$/u);
+    // The balances (the 5th cell before the batch id: account, category, note and tags follow it) do not chain, and the batch column is blank: the file corrects no batch of the space.
+    for (const i of [1, 2, 3])
+      lines[i] = lines[i]!.replace(/,,((?:[^,]*,){4})([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1`);
+    expect(lines[1]).toMatch(/,9999\.00,(?:[^,]*,){4}$/u);
     const batch = await parsedBatch(space, [
       { name: "bez-partii.csv", bytes: Buffer.from(lines.join("\r\n")) },
     ]);

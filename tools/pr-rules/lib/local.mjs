@@ -41,7 +41,7 @@ export function changedFilesLocal(root, base) {
   const fingerprints = files.some((f) => [f.filename, f.previous_filename].some((n) => n && isFingerprintFile(n)));
   for (const f of files) {
     const needsPatch =
-      /^(AGENTS\.md|CLAUDE\.md|\.claude\/|docs\/requirements\/|\.github\/workflows\/|infra\/)/.test(f.filename) ||
+      /^(AGENTS\.md|CLAUDE\.md|\.claude\/|docs\/requirements\/|docs\/process\/change-log\.jsonl$|\.github\/workflows\/|infra\/)/.test(f.filename) ||
       (fingerprints && /^(apps|packages|tools)\//.test(f.filename)) ||
       // NFR-15 FR 22: the description check reads the new dependencies from these diffs.
       /(^|\/)(package\.json|pnpm-lock\.yaml)$/.test(f.filename);

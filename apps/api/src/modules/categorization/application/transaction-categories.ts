@@ -67,12 +67,16 @@ export interface CategorizationTx {
   update(householdId: string, transactionId: string, next: NextCategory, version: number): Promise<void>;
   /**
    * BUD-01 FR 4, AC10 «як раніше»: the categories set by hand (`manual`, a category present) among the transactions
-   * `ids`, the latest change first: transaction id and category id.
+   * `ids`, the latest change first: transaction id, category id and the time the category was set (epoch ms; for a
+   * category «з файлу» the time its import was applied). BUD-01@main-flows AC4: rows set at the same instant (one
+   * import) come in no meaningful order here — the caller breaks the tie by the transaction's date.
    */
   manualAmong(
     householdId: string,
     ids: readonly string[],
-  ): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]>;
+  ): Promise<
+    readonly { readonly transactionId: string; readonly categoryId: string; readonly setAt: number }[]
+  >;
   /** The rows that have any of `categoryIds`: transaction id → category id. */
   withCategories(householdId: string, categoryIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
@@ -393,6 +397,27 @@ export async function countWithCategory(
     const facts = await transactions.facts(householdId, ids);
     for (const id of ids) if (facts.get(id)?.split === false) count++;
     if (ids.length < COUNT_PAGE) return count;
+    after = ids[ids.length - 1]!;
+  }
+}
+
+/**
+ * BUD-14@main-flows AC 12: whether an existing transaction of the space (hidden ones too, not rolled back) has the
+ * category «з файлу». `page` reads the rows with that source in id order; a row of a rolled-back transaction is not
+ * one. Stops at the first page with an existing transaction; pages of `COUNT_PAGE`.
+ */
+export async function hasFileCategories(
+  page: (after: string | null, limit: number) => Promise<readonly string[]>,
+  transactions: TransactionFactsPort,
+  householdId: string,
+): Promise<boolean> {
+  let after: string | null = null;
+  for (;;) {
+    const ids = await page(after, COUNT_PAGE);
+    if (ids.length === 0) return false;
+    const facts = await transactions.facts(householdId, ids);
+    if (ids.some((id) => facts.has(id))) return true;
+    if (ids.length < COUNT_PAGE) return false;
     after = ids[ids.length - 1]!;
   }
 }
