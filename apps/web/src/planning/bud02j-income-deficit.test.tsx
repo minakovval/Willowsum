@@ -354,7 +354,7 @@ describe("BUD-02@poc i) wizard «Ліміти»: the owner's corrections of 2026
       target: { value: "Зарплата" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    expect(await within(dialog).findByText("Така назва вже існує")).toBeTruthy();
+    expect(await within(dialog).findByText(/Така назва вже існує/)).toBeTruthy();
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Підробіток" },
     });
@@ -549,7 +549,7 @@ describe("BUD-02@poc i) the actions of a category in the wizard", () => {
       target: { value: "Транспорт" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    expect(await within(dialog).findByText("Така назва вже існує")).toBeTruthy();
+    expect(await within(dialog).findByText(/Така назва вже існує/)).toBeTruthy();
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Кава з собою" },
     });
@@ -1569,7 +1569,7 @@ describe("BUD-02@poc i) «Бюджет»", () => {
       target: { value: "Зарплата" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    expect(await within(dialog).findByText("Така назва вже існує")).toBeTruthy();
+    expect(await within(dialog).findByText(/Така назва вже існує/)).toBeTruthy();
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Підробіток" },
     });

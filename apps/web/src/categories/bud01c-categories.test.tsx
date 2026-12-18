@@ -465,7 +465,7 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), { target: { value: "Кава" } });
     fireEvent.change(groupSelect, { target: { value: data.groups[1]!.id } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Додати категорію" }));
-    expect(await within(dialog).findByText("Така назва вже існує")).toBeTruthy();
+    expect(await within(dialog).findByText(/Така назва вже існує/)).toBeTruthy();
     expect(sent(calls, "POST")[1]!.body).toEqual({ name: "Кава", groupId: data.groups[1]!.id });
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

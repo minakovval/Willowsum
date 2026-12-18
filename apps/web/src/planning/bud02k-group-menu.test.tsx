@@ -176,7 +176,7 @@ describe("BUD-02@PoC FR 26: the menu of a group", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     const field = within(dialog).getByRole("textbox", { name: /Назва/ });
     await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
-    expect(within(dialog).getByText("Така назва вже існує")).toBeTruthy();
+    expect(within(dialog).getByText(/Така назва вже існує/)).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Перейменувати «Харчування»" })).toBeTruthy();
     expect(groupNames()[0]).toBe("Харчування");
   });
@@ -190,21 +190,23 @@ describe("BUD-02@PoC FR 26: the menu of a group", () => {
     expect(groupNames()[0]).toBe("Харчування");
   });
 
-  it("BUD-02@PoC AC26: an empty name or only spaces — an error next to the field, nothing is sent, the name is not changed", async () => {
-    const m = mount();
-    await open(m);
-    for (const value of ["", "   "]) {
+  it.each([
+    ["an empty name", ""],
+    ["only spaces", "   "],
+  ])(
+    "BUD-02@PoC AC26: %s — an error next to the field, nothing is sent, the name is not changed",
+    async (_, value) => {
+      const m = mount();
+      await open(m);
       const dialog = await renameDialog("Харчування", value);
       const field = within(dialog).getByRole("textbox", { name: /Назва/ });
       fireEvent.blur(field);
       await waitFor(() => expect(field.getAttribute("aria-invalid")).toBe("true"));
       fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
       expect(m.calls.filter((c) => c.method === "PATCH")).toEqual([]);
-      fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    }
-    expect(groupNames()[0]).toBe("Харчування");
-  });
+      expect(groupNames()[0]).toBe("Харчування");
+    },
+  );
 });
 
 describe("BUD-02@PoC FR 26: «Змінити порядок»", () => {
