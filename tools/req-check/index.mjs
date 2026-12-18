@@ -73,6 +73,7 @@ import { moveItems } from './lib/move.mjs';
 import { findMentions, computeCoverage, renderCoverage, danglingMentions, untestableMentions, coverageSummary } from './lib/coverage.mjs';
 import { SLICE_FILE_KEYS_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
+import { releaseErrors, formatError } from './lib/release-check.mjs';
 import { buildModel } from './lib/model.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
 import { loadReleaseMap, validateReleaseMap, keyOfSlice, describeKey, renderReleaseMap, planKeysOf } from './lib/release-map.mjs';
@@ -162,6 +163,7 @@ export function parseArgs(argv) {
     else if (a === '--releases') opts.releases = true;
     else if (a === '--release-map') opts.releaseMap = true;
     else if (a === '--release-ready') opts.releaseReady = next();
+    else if (a === '--release') opts.release = next();
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
@@ -307,6 +309,35 @@ function releaseViews(root, key) {
   return out;
 }
 
+/** Source files named by the header line of the views, rel path → text (a missing file is skipped). */
+function viewSources(root, views) {
+  const out = new Map();
+  for (const v of views) {
+    const m = /^>\s*Згенеровано з \[([^\]]+\.md)\]/u.exec(v.text.split('\n')[1] ?? '');
+    if (!m) continue;
+    const rel = v.rel.slice(0, v.rel.lastIndexOf('/') + 1) + m[1];
+    const p = path.resolve(root, rel);
+    if (!out.has(rel) && fs.existsSync(p) && fs.lstatSync(p).isFile()) out.set(rel, fs.readFileSync(p, 'utf8'));
+  }
+  return out;
+}
+
+/** Errors of checks 1, 4, 5 and 17 for the requirements of one release (ПРЛ-5…ПРЛ-9). */
+function releaseCheckErrors(root, key) {
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(key)) throw new Error(`--release: «${key}» is not a release key`);
+  const views = releaseViews(root, key);
+  const g = path.resolve(root, 'docs/requirements/00-general.md');
+  return { views, errors: releaseErrors({ views, sources: viewSources(root, views), general: fs.existsSync(g) ? fs.readFileSync(g, 'utf8') : '' }) };
+}
+
+/** --release <key>: prints `file:line критерій N: …` per error; exit code 1 when there is one. */
+export function releaseCheck(root, key, log) {
+  const { views, errors } = releaseCheckErrors(root, key);
+  for (const e of errors) log(formatError(e));
+  log(`req-check: реліз ${key}: ${errors.length} помилок (зрізів: ${views.length}).`);
+  return errors.length ? 1 : 0;
+}
+
 /** --release-ready <key|all> (plan-release §4a). */
 export function releaseReady(root, which, log, quiet = false) {
   const plans = path.resolve(root, 'docs/plans');
@@ -324,7 +355,7 @@ export function releaseReady(root, which, log, quiet = false) {
       continue;
     }
     const { rows, errors } = parseStartTable(card);
-    const problems = [...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key }).map((p) => `${rel}: ${p}`))];
+    const problems = [...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: releaseCheckErrors(root, key).errors.length }).map((p) => `${rel}: ${p}`))];
     const passed = !problems.length && releasePassed(rows);
     if (!quiet) for (const r of rows) log(`  ${key} ${r.n} ${r.item}: ${r.state === 'не стосується' ? `не стосується — ${r.reason}` : r.state}${r.evidence ? ` (${r.evidence})` : ''}`);
     for (const p of problems) log(`ERROR ${p}`);
@@ -346,9 +377,10 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   }
   const opts = parseArgs(argv);
   if (opts.help) {
-    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release-map] [--root dir]');
+    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release <key>] [--release-map] [--root dir]');
     return 0;
   }
+  if (opts.release) return releaseCheck(opts.root, opts.release, log);
   if (opts.releaseReady) return releaseReady(opts.root, opts.releaseReady, log, opts.quiet);
   if (opts.releases) {
     readReleasePlan(opts.root).forEach((key, i) => log(`${i + 1} ${key}`));

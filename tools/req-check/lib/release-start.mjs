@@ -95,11 +95,13 @@ export function openQuestions(register, key) {
  * Contradictions between the table and the repository: rows 2 and 4 are checked against the views and the register;
  * a `так` needs a «Доказ» (row 3: a PR `#N`). `views`: [{rel, text}] of `*.<key>.md`; `register`: its text.
  */
-export function startProblems({ rows, views, register, key }) {
+export function startProblems({ rows, views, register, key, qualityErrors = 0 }) {
   const out = [];
   const row = (n) => rows.find((r) => r.n === n);
   for (const r of rows) if (r.state === 'так' && !r.evidence) out.push(`row ${r.n} says «так» without a «Доказ»`);
   if (row(3)?.state === 'так' && row(3).evidence && !/#\d+/.test(row(3).evidence)) out.push('row 3 says «так», but its «Доказ» names no merged PR «#N»');
+  // ПРЛ-5: row 3 «Вичищення вимог злито» is backed by `--release <key>` (checks 1, 4, 5, 17).
+  if (row(3)?.state === 'так' && qualityErrors) out.push(`row 3 says «так», but \`--release ${key}\` finds ${qualityErrors} errors`);
   const { total, gaps } = frRefGaps(views);
   if (row(2)?.state === 'так' && gaps.length) {
     out.push(`row 2 says «так», but ${gaps.length} of ${total} AC/EC in *.${key}.md do not end with «(FR n)»: ${gaps.slice(0, 5).join(', ')}${gaps.length > 5 ? ', …' : ''}`);
