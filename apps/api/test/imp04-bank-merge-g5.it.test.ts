@@ -1513,8 +1513,8 @@ describe("BUD-12@main-flows AC2 (main-flows PR 2): a statement merged with a tab
   });
 });
 
-describe("FIN-03@main-flows, the second acceptance criterion — split part only (partial): «Роз'єднати» gives each row its split back", () => {
-  it("FIN-03@main-flows, split part of the second acceptance criterion: a merged «LIDL 0412» −85,00 € with the table's split 60,00 + 25,00 — «Роз'єднати» leaves the bank's row with no split and gives the table's row its split again", async () => {
+describe("FIN-03@main-flows AC2: «Роз'єднати» gives each row its split and its category back", () => {
+  it("FIN-03@main-flows AC2: a merged «LIDL 0412» −85,00 € with the table's split 60,00 + 25,00 — «Роз'єднати» leaves the bank's row with no split and gives the table's row its split again", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const cats = (await call(space, "GET", "/v1/categories")).json().groups as {
