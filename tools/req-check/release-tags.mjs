@@ -33,14 +33,15 @@ export function run({ root, sha, before }) {
   if (base.endsWith('^') && !git(root, 'rev-list', '--parents', '-n', '1', sha).trim().includes(' ')) base = EMPTY_TREE; // root commit
   const existingTags = git(root, 'tag', '--list').split('\n').filter(Boolean);
   const changedFiles = git(root, 'diff', '--name-only', base, sha).split('\n').filter(Boolean);
-  const read = (file) => {
+  const show = (rev) => (file) => {
     try {
-      return git(root, 'show', `${sha}:${file}`);
+      return git(root, 'show', `${rev}:${file}`);
     } catch {
       return null;
     }
   };
-  return decideTags({ existingTags, changedFiles, read, readyKeys: passingKeys(root) });
+  const readBefore = base === EMPTY_TREE ? () => null : show(base);
+  return decideTags({ existingTags, changedFiles, read: show(sha), readBefore, readyKeys: passingKeys(root) });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

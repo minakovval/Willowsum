@@ -7,7 +7,9 @@
 //                        (plan-wave §7 «Report»; the same section name the closed waves use: owner log 2026-12-04);
 //   release-<ключ>       the push changed docs/plans/release-<ключ>.md and it holds the owner's acceptance line:
 //                        a line that starts «Приймання власником:» and says «так», without any «ні» answer
-//                        (plan-release §7 п. 4 and release-acceptance.md §3: the tag only after «так» on every scenario).
+//                        (plan-release §7 п. 4 and release-acceptance.md §3: the tag only after «так» on every scenario);
+//                        the line must be new in this push (absent before it), so an edit of a card that already
+//                        carries the line — e.g. its generated status table — sets no tag.
 //
 // An existing tag is never set again (ПРЛ-17 AC1): the answer holds only the tags that do not exist yet.
 
@@ -29,11 +31,11 @@ export const hasOwnerAcceptance = (text) =>
     .some((l) => ACCEPT_LINE_RE.test(l.trim()) && l.includes('«так»') && !NO_ANSWER_RE.test(l));
 
 /**
- * @param {{existingTags: Iterable<string>, changedFiles: string[], read: (path: string) => string | null, readyKeys: string[]}} input
- *   `read` gives the file at the pushed commit (null: absent); `readyKeys` are the cards whose `--release-ready` passed.
+ * @param {{existingTags: Iterable<string>, changedFiles: string[], read: (path: string) => string | null, readBefore?: (path: string) => string | null, readyKeys: string[]}} input
+ *   `read` gives the file at the pushed commit, `readBefore` before the push (null: absent); `readyKeys` are the cards whose `--release-ready` passed.
  * @returns {{tag: string, why: string}[]} the tags to create, in a fixed order, each valid against TAG_RE.
  */
-export function decideTags({ existingTags, changedFiles, read, readyKeys }) {
+export function decideTags({ existingTags, changedFiles, read, readBefore = () => null, readyKeys }) {
   const have = new Set(existingTags);
   const out = [];
   const add = (tag, why) => {
@@ -44,7 +46,7 @@ export function decideTags({ existingTags, changedFiles, read, readyKeys }) {
     const w = WAVE_FILE_RE.exec(file);
     if (w && hasWaveReport(read(file), w[1])) add(`wave-${Number(w[1])}`, `${file} has «Звіт хвилі ${w[1]}»`);
     const c = CARD_FILE_RE.exec(file);
-    if (c && KEY_RE.test(c[1]) && hasOwnerAcceptance(read(file))) add(`release-${c[1]}`, `${file} has the owner's «так»`);
+    if (c && KEY_RE.test(c[1]) && hasOwnerAcceptance(read(file)) && !hasOwnerAcceptance(readBefore(file))) add(`release-${c[1]}`, `${file} has the owner's «так»`);
   }
   return out;
 }

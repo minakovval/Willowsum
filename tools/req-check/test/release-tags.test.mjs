@@ -46,6 +46,8 @@ test('ПРЛ-17 AC3: the owner\'s «так» in a merged card sets release-<кл
   assert.deepEqual(one(null), []);
   assert.deepEqual(tagsOf({ changedFiles: ['docs/plans/release-x.md'], read: () => yes, existingTags: ['release-x'] }), []);
   assert.deepEqual(tagsOf({ changedFiles: [], read: () => yes }), []);
+  assert.deepEqual(tagsOf({ changedFiles: ['docs/plans/release-x.md'], read: () => yes + 'зміна\n', readBefore: () => yes }), [], 'the line was already there');
+  assert.deepEqual(tagsOf({ changedFiles: ['docs/plans/release-x.md'], read: () => yes, readBefore: () => none }), ['release-x']);
   assert.equal(hasOwnerAcceptance('Приймання власником: сценарії 1–8 — «так», 9 — «ні, бо…».'), false);
 });
 
