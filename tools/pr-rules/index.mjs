@@ -34,6 +34,7 @@ import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
 import { changedFilesLocal, localClassification } from './lib/local.mjs';
+import { releaseErrorCount } from '../req-check/index.mjs';
 import { releaseGateProblems } from './lib/release-gate.mjs';
 import { spProblems } from './lib/sp-line.mjs';
 import { preCommit } from './lib/pre-commit.mjs';
@@ -163,7 +164,9 @@ async function description() {
     return data?.encoding === 'base64' && typeof data.content === 'string' ? Buffer.from(data.content, 'base64').toString('utf8') : null;
   };
   const isMerged = async (n) => Boolean((await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data?.merged_at);
-  problems.push(...(await releaseGateProblems({ body: pr.body, files, createdAt: pr.created_at, readFile: readBase, isMerged })));
+  // ПРЛ-16: `req-check --release <key>` on the checked-out tree (the PR's merge with the base in CI).
+  const qualityErrors = async (key) => releaseErrorCount(ROOT, key);
+  problems.push(...(await releaseGateProblems({ body: pr.body, files, createdAt: pr.created_at, readFile: readBase, isMerged, qualityErrors })));
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2.');
@@ -342,7 +345,8 @@ async function local() {
       return undefined;
     }
   };
-  problems.push(...(await releaseGateProblems({ body, files, createdAt: new Date().toISOString(), readFile: readTree, isMerged })));
+  const qualityErrors = async (key) => releaseErrorCount(root, key);
+  problems.push(...(await releaseGateProblems({ body, files, createdAt: new Date().toISOString(), readFile: readTree, isMerged, qualityErrors })));
   for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2 (the CI job `traceability` will pass on them).');

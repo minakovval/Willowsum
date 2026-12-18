@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { parseStartTable, releasePassed, startProblems } from '../lib/release-start.mjs';
-import { main } from '../index.mjs';
+import { main, releaseErrorCount } from '../index.mjs';
 
 const ITEMS = ['Картка затверджена', 'AC і EC з «(FR n)»', 'Вичищення вимог злито', 'Питання власнику', 'Дизайн', 'Юридичне і зовнішнє'];
 const EVIDENCE = ['#10', 'авто', '#11', 'авто', 'борд S-1', ''];
@@ -104,3 +104,55 @@ test('--release-ready: one key fails on «ні»; all fails only on contradictio
   assert.doesNotMatch(all.out, /bad 1 Картка/);
   assert.throws(() => run('../x'), /not a release key/);
 });
+
+test('ПРЛ-16: row 3 «так» only while `--release <key>` gives 0 errors; the count comes from the public entry', () => {
+  const { rows } = parseStartTable(card());
+  assert.deepEqual(startProblems({ rows, views: [], register: '', key: 'x', qualityErrors: 0 }), []);
+  assert.deepEqual(startProblems({ rows, views: [], register: '', key: 'x', qualityErrors: 2 }), ['row 3 says «так», but `--release x` finds 2 errors']);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-start-r7-'));
+  fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
+  fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK.replace("c. (FR 1)", "c зазвичай. (FR 1)"));
+  const out = [];
+  assert.equal(main(['--root', root, '--release-ready', 'ok'], (l) => out.push(l)), 1);
+  assert.match(out.join('\n'), /row 3 says «так», but `--release ok` finds 1 errors/);
+  // ПРЛ-16 AC1: the public entry the description check calls gives the same count as `--release ok` prints.
+  const printed = [];
+  assert.equal(main(['--root', root, '--release', 'ok'], (l) => printed.push(l)), 1);
+  assert.match(printed.join('\n'), /реліз ok: 1 помилок/);
+  assert.equal(releaseErrorCount(root, 'ok'), 1);
+  assert.throws(() => releaseErrorCount(root, 'nope'), /not in .* and has no docs\/plans\/release-nope\.md/);
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
+  assert.equal(main(['--root', root, '--release-ready', 'ok'], () => {}), 0);
+  assert.equal(releaseErrorCount(root, 'ok'), 0);
+});
+
+test('ПРЛ-16 AC1: the description check (CI and `local`) passes `releaseErrorCount` to the release gate', () => {
+  const src = fs.readFileSync(new URL('../../pr-rules/index.mjs', import.meta.url), 'utf8');
+  assert.match(src, /^import \{ releaseErrorCount \} from '\.\.\/req-check\/index\.mjs';$/m);
+  const calls = [...src.matchAll(/releaseGateProblems\(\{[^}]*\}\)/g)].map((m) => m[0]);
+  assert.equal(calls.length, 2, 'description() and local()');
+  for (const c of calls) assert.match(c, /\bqualityErrors\b/, c);
+  assert.equal([...src.matchAll(/const qualityErrors = async \(key\) => releaseErrorCount\((ROOT|root), key\);/g)].length, 2);
+});
+
+test('ПРЛ-16 (security review #1965): releaseErrorCount counts the errors of `--release` and throws when it cannot run', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-count-'));
+  fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
+  fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK.replace('c. (FR 1)', 'c зазвичай. (FR 1)'));
+  const out = [];
+  assert.equal(main(['--root', root, '--release', 'ok'], (l) => out.push(l)), 1);
+  assert.equal(releaseErrorCount(root, 'ok'), 1); // the same count `--release ok` prints
+  assert.match(out.join('\n'), /реліз ok: 1 помилок/);
+  assert.throws(() => releaseErrorCount(root, 'nope'), /not in .* and has no docs\/plans\/release-nope\.md/);
+  assert.throws(() => releaseErrorCount(root, '../x'), /not a release key/);
+  fs.rmSync(path.join(root, 'docs/requirements/00-general.md'));
+  assert.throws(() => releaseErrorCount(root, 'ok'), /00-general\.md not found/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
