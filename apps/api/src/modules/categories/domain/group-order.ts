@@ -46,5 +46,7 @@ export function reorderGroups(
   if (chosen.some((g) => g.kind !== kind) || chosen.length !== groups.filter((g) => g.kind === kind).length)
     return { problem: "invalid" };
   const slots = chosen.map((g) => g.position).sort((a, b) => a - b);
+  // Two groups created at once may share a place: the new order needs distinct places, or the tie hides it.
+  for (let i = 1; i < slots.length; i++) if (slots[i]! <= slots[i - 1]!) slots[i] = slots[i - 1]! + 1;
   return { positions: new Map(ids.map((id, i) => [id, slots[i]!])) };
 }
