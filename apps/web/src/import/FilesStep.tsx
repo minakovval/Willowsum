@@ -41,6 +41,7 @@ import type { FileParse } from "./api.ts";
 import "./import.css";
 import { useImportStep } from "./useImportStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
+import { useAccountsPassed } from "./useStepOutcomes.ts";
 
 const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
@@ -120,8 +121,14 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         .filter((r) => r.fileId !== null && ["ready", "needs-account", "question"].includes(r.phase))
         .map((r) => r.fileId!)
     : [];
-  const { row, steps } = useWizardRow(t, batchId, "files", parsed);
-  const nextStep = row[1]?.label ?? "";
+  const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
+  // IMP-08@main-flows AC 29: one account that is already in the space — «Рахунки» is passed and «Далі» goes past it.
+  const accountsPassed = useAccountsPassed(batchId, parsed.length > 0 && parsed.length === rows.length);
+  const steps = rowSteps.map((s, i) =>
+    accountsPassed && row[i]?.id === "accounts" ? { ...s, state: "done" as const } : s,
+  );
+  const afterFiles = accountsPassed ? row.filter((r) => r.id !== "accounts") : row;
+  const nextStep = afterFiles[1]?.label ?? "";
   const head = (
     <Stepper
       size="page"
@@ -132,6 +139,8 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         const r = row[i];
         if (batchId && r?.id === "categories" && steps[i]?.state === "error")
           window.location.assign(stepHref(batchId, "categories"));
+        else if (batchId && r?.id === "accounts" && accountsPassed)
+          window.location.assign(stepHref(batchId, "accounts"));
       }}
     />
   );
@@ -371,7 +380,8 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         }
         primary={{
           label: t("import.footer.nextTo", { step: nextStep.toLocaleLowerCase(locale) }),
-          onClick: () => batchId && window.location.assign(hrefFor(importPath(batchId, "accounts"))),
+          onClick: () =>
+            batchId && window.location.assign(stepHref(batchId, afterFiles[1]?.id ?? "accounts")),
           disabled: block !== null || !batchId,
           reason: t(NEXT_REASON[block ?? "busy"]),
         }}
