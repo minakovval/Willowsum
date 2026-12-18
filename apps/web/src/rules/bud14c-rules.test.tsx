@@ -831,3 +831,21 @@ describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
     });
   });
 });
+
+describe("BUD-14@main-flows FR 9: a rule accepted on «Правила з вашої історії»", () => {
+  it("BUD-14@main-flows FR 9: is an ordinary rule of the table with the mark «з історії» in the column «Умова»; a rule made by hand has no mark", async () => {
+    const a = api([
+      rule(1, [merchant("Netflix")], SUBS, { origin: "history" }),
+      rule(2, [merchant("Сільпо")], FOOD, { origin: null }),
+    ]);
+    open(a);
+    await loaded();
+    const learned = rowOf("Netflix");
+    const mark = within(learned.querySelector<HTMLElement>(".rules-condition")!).getByText("з історії");
+    expect(mark).toBeTruthy();
+    // The same row as any other rule: category, switch and the edit pencil.
+    expect(learned.textContent).toContain("Підписки");
+    expect(within(learned).getByRole("switch")).toBeTruthy();
+    expect(within(rowOf("Сільпо")).queryByText("з історії")).toBeNull();
+  });
+});
