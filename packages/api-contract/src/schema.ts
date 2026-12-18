@@ -15396,6 +15396,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        hasFileCategories: boolean;
                         items: {
                             accountIds: string[];
                             appliedCount: number;
