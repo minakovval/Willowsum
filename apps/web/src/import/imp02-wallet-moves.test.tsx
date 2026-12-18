@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
@@ -15,6 +15,8 @@ const WISE_PLN = "00000000-0000-4000-8000-0000000000a2";
 const MONO = "00000000-0000-4000-8000-0000000000a3";
 const MOVE = "00000000-0000-4000-8000-0000000000c1";
 const at = `#${importPath(BATCH, "accounts")}`;
+// The clock is frozen (beforeEach) three days before the undo deadline, so the tests do not depend on today.
+const NOW = "2026-12-21T10:00:00.000Z";
 const UNTIL = "2026-12-24T10:00:00.000Z";
 
 const batch = {
@@ -82,11 +84,16 @@ const ready = () => screen.findByRole("heading", { name: "Наявні раху�
 const splitButton = () => screen.findByRole("button", { name: /Винести в окремий рахунок гаманець PLN/ });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(NOW));
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("IMP-02@main-flows FR 2: split, join, undo in the step «Рахунки»", () => {
   it("IMP-02@main-flows AC2: «Винести в окремий рахунок» PLN of «Wise» asks the server once, the list is read again and the new account «Wise · PLN» is named with the undo date", async () => {

@@ -32,7 +32,7 @@ import { TRANSACTIONS, transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Loaded, TransactionItem } from "./list.ts";
 import { QuickCategory } from "./NewTransactionDialog.tsx";
-import { RuleQuestion } from "./RuleQuestion.tsx";
+import { loadRuleQuestion, RuleQuestion, type Question } from "./RuleQuestion.tsx";
 import { refreshReviewCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
 import {
   confirmCard,
@@ -112,7 +112,8 @@ export function ReviewQueue() {
   const [done, setDone] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
   /** BUD-21@main-flows FR 13: the transaction just decided; its question (if the server has one) is shown under the queue. */
-  const [decided, setDecided] = useState<string | null>(null);
+  const [decided, setDecided] = useState<{ id: string; question: Question } | null>(null);
+  const decide = (id: string, question: Question | null) => setDecided(question ? { id, question } : null);
   const modeId = useId();
 
   useEffect(() => {
@@ -222,6 +223,17 @@ export function ReviewQueue() {
     />
   ) : null;
 
+  /** FR 13: the question stays under the queue — and under «Усе розібрано» when the decided row was the last one. */
+  const questionView = decided ? (
+    <RuleQuestion
+      key={decided.id}
+      transactionId={decided.id}
+      question={decided.question}
+      categories={categories}
+      onClose={() => setDecided(null)}
+    />
+  ) : null;
+
   if (left === 0)
     return (
       <div className="review">
@@ -240,6 +252,7 @@ export function ReviewQueue() {
           </p>
           <Button label={t("review.empty.back")} href={hrefFor(TRANSACTIONS.path)} />
         </section>
+        {questionView}
         {toastView}
       </div>
     );
@@ -296,7 +309,7 @@ export function ReviewQueue() {
           ungrouped={ungrouped}
           categories={categories}
           onCardConfirmed={confirmed}
-          onDecided={setDecided}
+          onDecided={decide}
           show={show}
           reloadCount={reloadCount}
           onConfirmed={async (n, reports) => {
@@ -361,20 +374,13 @@ export function ReviewQueue() {
         <CardsView
           categories={categories}
           onConfirmed={confirmed}
-          onDecided={setDecided}
+          onDecided={decide}
           show={show}
           reloadCategories={reloadCategories}
           reloadCount={reloadCount}
         />
       )}
-      {decided ? (
-        <RuleQuestion
-          key={decided}
-          transactionId={decided}
-          categories={categories}
-          onClose={() => setDecided(null)}
-        />
-      ) : null}
+      {questionView}
       {toastView}
     </div>
   );
@@ -512,7 +518,7 @@ function GroupsView({
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   onCardConfirmed: (n: number) => void;
-  onDecided: (transactionId: string) => void;
+  onDecided: (transactionId: string, question: Question | null) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCount: () => void;
   reloadCategories: () => Promise<void>;
@@ -609,7 +615,7 @@ function GroupItem({
   truncated: boolean;
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
-  onDecided: (transactionId: string) => void;
+  onDecided: (transactionId: string, question: Question | null) => void;
   reloadCategories: () => Promise<void>;
   onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
 }) {
@@ -656,11 +662,13 @@ function GroupItem({
       if (!set.ok) return fail(set);
       setReports = set.data;
     }
+    // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
+    const question = await loadRuleQuestion(api, ids[0]!);
     const confirmedAll = await runBulk(api, "transactions.confirm-category", ids, {});
     if (!confirmedAll.ok) return fail(confirmedAll);
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
     await onConfirmed(changed, [...setReports, ...confirmedAll.data]);
-    onDecided(ids[0]!);
+    onDecided(ids[0]!, question);
     setBusy(false);
   };
 
@@ -981,7 +989,7 @@ function CardsView({
   source?: { count: number };
   categories: Categories;
   onConfirmed: (n: number) => void;
-  onDecided: (transactionId: string) => void;
+  onDecided: (transactionId: string, question: Question | null) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCategories: () => Promise<void>;
   reloadCount: () => void;
@@ -1087,12 +1095,14 @@ function CardsView({
         return setError(failureText(t, set));
       }
     }
+    // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
+    const question = await loadRuleQuestion(api, card.item.id);
     const o = await confirmCard(api, card.item, categoryId);
     setBusy(false);
     if (o.ok) {
       put(rest);
       onConfirmed(1);
-      onDecided(card.item.id);
+      onDecided(card.item.id, question);
       reloadCount();
       const after = o.data as TransactionItem;
       const was: ReviewCard = {

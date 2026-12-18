@@ -604,6 +604,18 @@ describe("BUD-21@main-flows FR 13: the checks before the question", () => {
     expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(404);
     expect(await ruleList(space)).toEqual([]);
   });
+
+  it("BUD-21@main-flows FR 13, SEC: a hidden transaction, confirmed or not, has no question and no answer", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET hidden = true, review = 'confirmed' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+    expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(404);
+    expect(await ruleList(space)).toEqual([]);
+  });
 });
 
 describe("BUD-21@main-flows FR 14: no hint waits for a decision", () => {
@@ -634,6 +646,26 @@ describe("BUD-21@main-flows FR 13: «Створити правило»", () => {
     expect(await ruleList(space)).toHaveLength(1);
     // The question is answered: it is not asked again.
     expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+  });
+
+  it("BUD-21@main-flows FR 13, AC18: the answer works for a transaction just confirmed (out of the queue); another space's or one with no question still gets 404", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { account, id } = await unsure(space);
+    // «Підтвердити» was pressed after the question was read: the transaction left «До розбору».
+    await db.owner.query(`UPDATE transactions.transactions SET review = 'confirmed' WHERE id = $1`, [id]);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+    expect((await call(other, "POST", ANSWER(id), {})).statusCode).toBe(404);
+    expect(await ruleList(space)).toEqual([]);
+    const answer = await call(space, "POST", ANSWER(id), {});
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json().created).toBe(true);
+    expect(await ruleList(space)).toHaveLength(1);
+    // A confident merchant has no question, confirmed or not.
+    const calm = await queued(space, account, "SILPO 1099");
+    await db.owner.query(`UPDATE transactions.transactions SET review = 'confirmed' WHERE id = $1`, [calm]);
+    expect((await call(space, "POST", ANSWER(calm), {})).statusCode).toBe(404);
+    expect(await ruleList(space)).toHaveLength(1);
   });
 
   it("BUD-21@main-flows FR 13: two answers at the same time make one rule, and a rule made at the same time by hand does not block them", async () => {
