@@ -191,6 +191,18 @@ export function categoriesTx(q: HouseholdQueryRunner): CategoriesTx {
       );
       return rows[0]!;
     },
+    lockGroups: (householdId) =>
+      groups(`SELECT ${GROUP_COLUMNS} FROM category_groups WHERE household_id = $1 ORDER BY id FOR UPDATE`, [
+        householdId,
+      ]),
+    async moveGroup(householdId, id, position) {
+      const rows = await groups(
+        `UPDATE category_groups SET position = $3, version = version + 1, updated_at = now()
+          WHERE household_id = $1 AND id = $2 RETURNING ${GROUP_COLUMNS}`,
+        [householdId, id, position],
+      );
+      return rows[0]!;
+    },
     async insertCategory(householdId, c) {
       return (
         await categories(`${INSERT_CATEGORY} RETURNING ${CATEGORY_COLUMNS}`, categoryParams(householdId, c))

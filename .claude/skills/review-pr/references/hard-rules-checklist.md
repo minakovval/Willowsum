@@ -1,6 +1,6 @@
 # Hard-rules checklist («3. Check the hard rules», full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
 
 Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when you review a PR: go through every item that the diff touches.
 
@@ -34,7 +34,7 @@ Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when 
   `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, owner, 2026-11-13); a new entry appended to the archive
   `docs/decisions/state-2026-11-05.md` instead is a finding.
   Exemption (AGENTS.md step 7, owner, 2026-11-13): a mechanical sync of an AGENTS.md list that a test
-  requires (a CI job name in the job list, a skill's name with its own `description` line in «Skills») needs
+  requires (a CI job name in the job list) needs
   no owner decision, only a note in the body. Confirm from the diff that a claimed mechanical sync changes
   only those list names or entries; anything else needs the owner's decision (blocking otherwise).
 - Screen change: the PR body lists the e2e specs it ran or updated, or says why none apply
@@ -61,3 +61,22 @@ Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when 
   (`git diff origin/main -- '<module>/<ID>.*.md'`). A security review is needed only for moved or reworded
   lines that state a protection, and covers only those lines.
 - New dependencies or services without justification.
+- UI texts (a PR that changes `packages/i18n/src/messages/uk.ts`, `apps/web` or `packages/ui`): each new or changed
+  `uk.ts` string of a screen **not yet built** equals, word for word, the chosen text of its proposal's «Тексти» block
+  (live, or the snapshot the PR body names); a text the author added is listed in the PR body (no approval mark is
+  expected). A mismatch breaks the shared rule (`docs/design/ARTIFACTS.md`, «Тексти інтерфейсу») and is blocking. For a
+  screen already built, `uk.ts` is the source ([canvas-process.md](../../../references/canvas-process.md) §1 and rule
+  12а): check only that the change has before/after screenshots, stays within the small-change boundary and the PR body
+  links the owner's agreement — one of: a comment or issue by `minakovval` with no `performed_via_github_app`
+  (`gh api repos/minakovval/Willowsum/issues/comments/<id> --jq '.user.login, .performed_via_github_app'`; an issue:
+  `issues/<n>`); a `docs/decisions/log/` entry on `main` or in the PR quoting the owner's chat words verbatim with the
+  date, written the same day and linked from a lead comment on the PR (rule 12а (b)); a decision-log entry quoting the
+  owner's own words verbatim, with the date, choosing this exact change (then the after screenshots show the chosen
+  variant and nothing more; an element that variant adds or removes, named in the entry, is within the boundary). A PR
+  review or an agent's comment does not count by itself. In both cases `en.ts` translates `uk.ts` and the PR adds no UI
+  text to requirement sources.
+- UI screenshot (a PR that changes a screen or a shared UI component; rule: `screen-from-canvas` §6): open the 1280 px
+  screenshot whose path the PR body gives and compare it with the canvas board named in the requirement or card: long
+  names and texts wrap or truncate as on the board, nothing is one letter per line, overlapped or cut off. Blocking: a
+  missing screenshot (no path in the body, a file that does not open, not made by the Playwright step, or without long
+  texts) and a layout break visible in it.

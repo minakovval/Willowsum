@@ -216,7 +216,7 @@ describe("IMP-08@poc FR 1 — the address of the step", () => {
     expect(resolveRoute("/import/x").kind).toBe("notFound");
   });
 
-  it("IMP-08@poc FR 1: «Додати дані з файлів» opens `/import` in focus mode: no navigation, the step list names «Файли»", async () => {
+  it("IMP-08@poc FR 1, FLW-17@main-flows FR 3: «Додати дані з файлів» opens `/import` in focus mode: no navigation, the step list names «Файли»", async () => {
     const { client } = api();
     renderAt("#/import", client);
     expect(await screen.findByText("Перетягніть файли виписок сюди або оберіть їх")).toBeTruthy();
@@ -422,7 +422,7 @@ describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => 
 });
 
 describe("UX-09@main-flows AC1 — «×» keeps the draft", () => {
-  it("UX-09@main-flows FR 2, UX-09@main-flows AC1: «×» asks nothing, writes nothing and returns to where the user came from; the step is remembered for «Продовжити імпорт»", async () => {
+  it("UX-09@main-flows FR 2, UX-09@main-flows AC1, FLW-17@main-flows FR 3: «×» asks nothing, writes nothing and returns to where the user came from; the step is remembered for «Продовжити імпорт»", async () => {
     const { client, sent } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1068,7 +1068,7 @@ describe("FLW-17@poc FR 3 — the wizard opened from an account card", () => {
 });
 
 describe("IMP-08@poc FR 3 — the template of each file", () => {
-  it("IMP-08@poc FR 3: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@poc FR 2)", async () => {
+  it("IMP-08@poc FR 3, IMP-08@main-flows EC1: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@poc FR 2)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1110,7 +1110,7 @@ describe("IMP-08@poc FR 3 — the template of each file", () => {
       },
     });
 
-  it("FLW-10@poc AC6: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
+  it("FLW-10@poc AC6, IMP-08@main-flows EC1: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
     const { client } = changedFormat(["privat-new-format.csv"]);
     renderAt(`#/import/${BATCH}`, client);
     const banner = await screen.findByRole("region", { name: /Формат змінився — перегляньте/ });
@@ -1750,5 +1750,56 @@ describe("IMP-08@main-flows AC 17 — the step «Файли» from the keyboard"
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.queryByText("macro.xlsx")).toBeNull());
     expect(of("POST", "/v1/import/batches/{b}/files")).toHaveLength(1);
+  });
+});
+
+describe("IMP-08@main-flows AC29: «Рахунки» is passed when the one account of the files is already in the space", () => {
+  const accountRow = (over: Record<string, unknown> = {}) => ({
+    parts: [{ fileId: F1, key: null }],
+    name: "··4417",
+    source: "statement",
+    currency: "UAH",
+    period: { from: "2025-01-10", to: "2025-11-20" },
+    rowCount: 186,
+    decision: null,
+    accountId: null,
+    into: null,
+    awaitsConfirmation: false,
+    ...over,
+  });
+  const draft = (rows: unknown[]) =>
+    api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "a.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1)]) },
+      "GET /v1/import/batches/{b}/accounts": { status: 200, body: { accounts: rows } },
+    });
+  it("IMP-08@main-flows AC29: one card ··4417 that is in the space — «Це мій наявний» is saved, «Рахунки» is passed and «Далі» goes past it", async () => {
+    const { client, of } = draft([accountRow()]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("a.csv");
+    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/decisions")).toHaveLength(1));
+    expect(of("POST", "/v1/import/batches/{b}/decisions")[0]!.body).toEqual({
+      decisions: [
+        { kind: "file-account", fileId: F1, account: "own", action: "existing", accountId: CURRENT },
+      ],
+    });
+    const next = await screen.findByText("Далі: перевірка");
+    fireEvent.click(next.closest("a, button")!);
+    expect(window.location.hash).toBe(`#${importPath(BATCH, "review")}`);
+    expect(screen.getByText("Крок 2: Рахунки — заповнено")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC29: a card that is not in the space, or two accounts, leave «Рахунки» to the person", async () => {
+    const { client, of } = draft([accountRow({ name: "··5555" })]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("a.csv");
+    const next = await screen.findByText("Далі: рахунки");
+    expect(of("POST", "/v1/import/batches/{b}/decisions")).toHaveLength(0);
+    expect(screen.queryByText("Крок 2: Рахунки — заповнено")).toBeNull();
+    fireEvent.click(next.closest("a, button")!);
+    expect(window.location.hash).toBe(`#${importPath(BATCH, "accounts")}`);
   });
 });
