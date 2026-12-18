@@ -108,7 +108,7 @@ export async function registerLiability(
   householdId: string,
   input: { readonly actorAccountId: string; readonly accountId: string; readonly terms: LiabilityTermsInput },
 ): Promise<Handed<RegisterResult>> {
-  // Checked on its day by the accounts' create (ACC-06@PoC v2 AC6): the hand-off registers what was accepted.
+  // Checked on its day by the accounts' create (ACC-06@accounts AC6): the hand-off registers what was accepted.
   const checked = checkTerms(input.terms, null);
   if ("issues" in checked) return { result: { kind: "invalid", issues: checked.issues }, handOff: null };
   const liability: Liability = { id: deps.newId(), accountId: input.accountId, ...checked.terms };

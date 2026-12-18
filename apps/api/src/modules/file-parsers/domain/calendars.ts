@@ -1,5 +1,5 @@
 /**
- * Non-Gregorian calendars of a date cell (IMP-06@PoC v2 FR 10): the Persian (Jalali) and the Hijri calendar by their
+ * Non-Gregorian calendars of a date cell (IMP-06@import FR 10): the Persian (Jalali) and the Hijri calendar by their
  * year, the Buddhist (Thai) year, and the Minguo and Japanese-era years. Pure arithmetic and fixed tables: no clock, no
  * `Intl` (its calendar data changes with the runtime, and a statement read twice must read the same, FR 9).
  */

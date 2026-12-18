@@ -23,7 +23,7 @@ export interface PageHeaderTemplateProps {
 }
 
 /**
- * DS-24@PoC v2 FR 1 (R1) page header template: the title, the actions in the same row (at least `space-5` from the
+ * DS-24@ui-base FR 1 (R1) page header template: the title, the actions in the same row (at least `space-5` from the
  * title), «…» last, and under them the tab row. A page builds its head only from this template.
  */
 export function PageHeaderTemplate({

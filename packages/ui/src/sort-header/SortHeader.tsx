@@ -33,7 +33,7 @@ const iconOf = (direction: SortDirection | undefined) =>
   direction === "asc" ? "chevron-up" : direction === "desc" ? "chevron-down" : "chevrons-up-down";
 
 /**
- * CMP-77@PoC v2 SortHeader: the column heading cell of a table that sorts. A `<th scope="col" aria-sort>` with a
+ * CMP-77@ui-base SortHeader: the column heading cell of a table that sorts. A `<th scope="col" aria-sort>` with a
  * `<button type="button">` (the column's text) and a 12 px direction indicator (`aria-hidden`; the direction is
  * spoken by `aria-sort` on the `<th>`). Enter and Space are the native button's. Only the page's table has columns
  * that do not sort: those get a plain `<th>` and no `aria-sort`. The order of the rows is the page's job; the

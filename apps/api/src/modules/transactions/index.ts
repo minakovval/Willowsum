@@ -273,7 +273,7 @@ export interface TransferCandidates {
     }[]
   >;
   /**
-   * IMP-03@PoC v2 FR 24, AC24: one half of «Поєднати вручну» — the free transactions of one direction (in no transfer, not
+   * IMP-03@import FR 24, AC24: one half of «Поєднати вручну» — the free transactions of one direction (in no transfer, not
    * marked «Це переказ», posted, shown, not split, not merged, not zero) by the half's filters, without `exclude`;
    * newest first, at most `limit`. Read only.
    */

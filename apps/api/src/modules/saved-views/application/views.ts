@@ -1,7 +1,7 @@
 import { checkName, nameKey, type Column, type ListKey, type ViewState } from "../domain/index.ts";
 
 /**
- * Saved views (DAT-01@PoC v2 FR 7) and the user's columns of a list (FR 9). Every use case works for one caller — a
+ * Saved views (DAT-01@accounts FR 7) and the user's columns of a list (FR 9). Every use case works for one caller — a
  * user in a space — and sees only that user's rows: another user's view is «not found», as if it did not exist
  * (ARC-07, 00-general «Область доступу»), and another space's rows are hidden by the row policy too (ARC-03).
  * Each change writes its audit entry inside the module's transaction, before the commit (П-10).

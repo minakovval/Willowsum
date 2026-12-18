@@ -731,7 +731,7 @@ const unsignedAmount = z
   .meta({ description: "An amount without its sign, e.g. 1900.00" });
 
 /**
- * IMP-03@PoC v2 FR 8, FR 24, AC24 — one half of «Поєднати вручну»: «Звідки · списання» (`direction=outflow`) or «Куди ·
+ * IMP-03@import FR 8, FR 24, AC24 — one half of «Поєднати вручну»: «Звідки · списання» (`direction=outflow`) or «Куди ·
  * надходження» (`inflow`) lists only the free transactions of its direction — never a side of a transfer or of a
  * confirmed refund or hold pair, never one marked «Це переказ». «Поєднати в пару» is POST
  * /v1/transactions/{transactionId}/transfer (at most 30 days between the sides, both free again under the rows' locks).
