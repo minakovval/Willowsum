@@ -247,6 +247,8 @@ export interface ImportCandidateRow {
   readonly merged: boolean;
   /** IMP-01 FR 16 (0022_bank_status.sql): the bank's status it was written with; absent — none. */
   readonly bankStatus?: "processing" | "failed";
+  /** IMP-18@main-flows FR 3: when it was recorded (ISO instant). */
+  readonly createdAt?: string;
 }
 
 export interface ImportWriteInput {
