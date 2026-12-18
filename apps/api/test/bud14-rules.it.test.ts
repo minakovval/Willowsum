@@ -1200,4 +1200,67 @@ describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
     expect(entries).toHaveLength(1);
     expect(JSON.stringify(entries)).not.toContain("Таємний");
   });
+
+  /**
+   * The category of transaction `transactionId` with the given source, as the table import and the rules write it (a
+   * synthetic id: a row without a transaction).
+   */
+  async function setSource(
+    space: Space,
+    source: string,
+    transactionId: string = randomUUID(),
+    categoryId: string | null = randomUUID(),
+  ) {
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = $3, source = $4`,
+      [space.householdId, transactionId, categoryId, source],
+    );
+  }
+
+  async function fileFlag(space: Space, principal: Principal = {}) {
+    const res = await call(space, "GET", "/v1/category-rules", undefined, principal);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().hasFileCategories as boolean;
+  }
+
+  it("BUD-14@main-flows AC 12 (server part): the rules list says whether the space has transactions with the category «з файлу»", async () => {
+    const space = await newSpace();
+    const accountId = await createAccount(space);
+    expect(await listRules(space)).toEqual([]);
+    expect(await fileFlag(space)).toBe(false);
+    await setSource(space, "manual", await purchase(space, accountId, "Сільпо"));
+    await setSource(space, "rule", await purchase(space, accountId, "АТБ"));
+    await setSource(space, "none", await purchase(space, accountId, "Novus"), null);
+    expect(await fileFlag(space)).toBe(false);
+    await setSource(space, "file", await purchase(space, accountId, "Netflix"));
+    expect(await listRules(space)).toEqual([]);
+    expect(await fileFlag(space)).toBe(true);
+    // A viewer reads it like the list.
+    expect(await fileFlag(space, { role: "viewer" })).toBe(true);
+  });
+
+  it("BUD-14@main-flows AC 12 (server part): «з файлу» of a rolled-back or missing transaction does not count", async () => {
+    const space = await newSpace();
+    const accountId = await createAccount(space);
+    await setSource(space, "file");
+    expect(await fileFlag(space)).toBe(false);
+    const imported = await purchase(space, accountId, "Netflix");
+    await setSource(space, "file", imported);
+    expect(await fileFlag(space)).toBe(true);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET rolled_back_at = now() WHERE household_id = $1 AND id = $2`,
+      [space.householdId, imported],
+    );
+    expect(await fileFlag(space)).toBe(false);
+  });
+
+  it("BUD-14@main-flows AC 12 (server part): «з файлу» of another space does not show in this one", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    await setSource(other, "file", await purchase(other, await createAccount(other), "Netflix"));
+    expect(await fileFlag(space)).toBe(false);
+    expect(await fileFlag(other)).toBe(true);
+  });
 });

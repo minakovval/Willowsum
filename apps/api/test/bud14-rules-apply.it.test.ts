@@ -1176,7 +1176,7 @@ describe("Review of #492: a rule's tags create a tag only for a change that is m
     );
   }
 
-  it("BUD-14@main-flows FR 7, AC9: a transaction with the category «з файлу» keeps it when the rule is applied to the existing ones, yet the rule's tag is added", async () => {
+  it("BUD-14@main-flows FR 7, AC9, FLW-17@main-flows FR 4: a transaction with the category «з файлу» keeps it when the rule is applied to the existing ones, yet the rule's tag is added", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const subscriptions = await category(space, "Підписки");
