@@ -94,3 +94,39 @@ describe('plan-release §4a: the release gate of the description check', () => {
     assert.deepEqual((await run('<!-- Рядок плану: wave-8.md №3 -->\n```\nРядок плану: wave-8.md №3\n```')).problems, []);
   });
 });
+
+describe('ПРЛ-16: row 3 of «Перед стартом» blocks while `--release <key>` finds errors', () => {
+  const gate = (qualityErrors, release = PASSED, body = 'Рядок плану: wave-8.md №3') => {
+    const notices = [];
+    const asked = [];
+    return releaseGateProblems({ body, files: CODE, createdAt: NEW, readFile: repo(FILES(release)), isMerged: async () => true, qualityErrors: async (k) => (asked.push(k), qualityErrors(k)), notice: (m) => notices.push(m) }).then((problems) => ({ problems, asked, notices }));
+  };
+  it('ПРЛ-16 AC1: an error in the requirements of the release turns a code PR of its wave red (EN / UK)', async () => {
+    const r = await gate(() => 3);
+    assert.deepEqual(r.asked, ['main-flows']);
+    assert.equal(r.problems.length, 1);
+    assert.match(r.problems[0], /Release main-flows: row 3 of «Перед стартом» says «так», but `req-check --release main-flows` finds 3 errors/);
+    assert.match(r.problems[0], /Реліз main-flows: рядок 3 .* помилок: 3/);
+  });
+  it('ПРЛ-16 AC2: with the errors fixed the same check is green', async () => {
+    let errors = 2;
+    assert.equal((await gate(() => errors)).problems.length, 1);
+    errors = 0;
+    assert.deepEqual((await gate(() => errors)).problems, []);
+  });
+  it('ПРЛ-16: the check cannot run → red; unknown count → notice; docs-only and row 3 «не стосується» ask nothing', async () => {
+    const boom = await gate(() => { throw new Error('no views'); });
+    assert.match(boom.problems[0], /`req-check --release main-flows` cannot run \(no views\)/);
+    const unknown = await gate(() => undefined);
+    assert.deepEqual(unknown.problems, []);
+    assert.match(unknown.notices.join(), /was not run here/);
+    const na = await releaseGateProblems({ body: 'Рядок плану: wave-13.md №5', files: CODE, createdAt: NEW, readFile: repo(FILES(PASSED)), isMerged: async () => true, qualityErrors: async () => { throw new Error('asked'); } });
+    assert.deepEqual(na, []);
+    const docs = await releaseGateProblems({ body: 'Рядок плану: wave-8.md №3', files: DOCS, createdAt: NEW, readFile: repo(FILES(PASSED)), isMerged: async () => true, qualityErrors: async () => 5 });
+    assert.deepEqual(docs, []);
+  });
+  it('ПРЛ-16: evidence «PR вичищення #N злито» stays: 0 errors with an unmerged PR still blocks', async () => {
+    const r = await releaseGateProblems({ body: 'Рядок плану: wave-8.md №3', files: CODE, createdAt: NEW, readFile: repo(FILES(PASSED)), isMerged: async () => false, qualityErrors: async () => 0 });
+    assert.match(r.join(), /names #100, which is not merged/);
+  });
+});

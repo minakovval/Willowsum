@@ -1,6 +1,6 @@
 // Створено: 2026-12-18
-// plan-release §4a, plan-wave «Format» item 1: every wave plan from wave 7 on names its release key after «реліз» or
-// «позначка» in the first line and that release has a card, so the release gate sees it; wave 12 is outside a release.
+// plan-release §4a, plan-wave §5 item 1 (the first line of a wave plan): every wave plan from wave 7 on names its release key
+// after «реліз» or «позначка» and that release has a card, so the release gate sees it; wave 12 is outside a release.
 // Run: node --test tools/pr-rules
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

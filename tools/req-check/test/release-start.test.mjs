@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { parseStartTable, releasePassed, startProblems } from '../lib/release-start.mjs';
-import { main } from '../index.mjs';
+import { main, releaseErrorCount } from '../index.mjs';
 
 const ITEMS = ['Картка затверджена', 'AC і EC з «(FR n)»', 'Вичищення вимог злито', 'Питання власнику', 'Дизайн', 'Юридичне і зовнішнє'];
 const EVIDENCE = ['#10', 'авто', '#11', 'авто', 'борд S-1', ''];
@@ -101,4 +101,22 @@ test('--release-ready: one key fails on «ні»; all fails only on contradictio
   assert.match(all.out, /ERROR docs\/plans\/release-bad\.md: row 2 says «не стосується»/);
   assert.doesNotMatch(all.out, /bad 1 Картка/);
   assert.throws(() => run('../x'), /not a release key/);
+});
+
+test('ПРЛ-16: row 3 «так» only while `--release <key>` gives 0 errors; the count comes from the public entry', () => {
+  const { rows } = parseStartTable(card());
+  assert.deepEqual(startProblems({ rows, views: [], register: '', key: 'x', qualityErrors: 0 }), []);
+  assert.deepEqual(startProblems({ rows, views: [], register: '', key: 'x', qualityErrors: 2 }), ['row 3 says «так», but `--release x` finds 2 errors']);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-start-r7-'));
+  fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
+  fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK.replace("c. (FR 1)", "c зазвичай. (FR 1)"));
+  const out = [];
+  assert.equal(main(['--root', root, '--release-ready', 'ok'], (l) => out.push(l)), 1);
+  assert.match(out.join('\n'), /row 3 says «так», but `--release ok` finds 1 errors/);
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
+  assert.equal(main(['--root', root, '--release-ready', 'ok'], () => {}), 0);
+  assert.equal(releaseErrorCount(root, 'ok'), 0);
 });
