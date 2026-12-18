@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import {
   CATEGORY_FILTER_MAX,
+  categorizedTransactions,
   categoryCondition,
   ownCategoryTransactions,
   takeCategoryFilters,
@@ -64,6 +65,7 @@ describe("FIN-03@poc FR 22 «Категорії»: the category filters of the l
         asked.push(limit);
         return Array.from({ length: Math.min(15_000, limit) }, () => A);
       },
+      withAnyCategory: async () => [],
     };
     const refused = await ownCategoryTransactions(port, A, [[A], [B]]).catch((e: unknown) => e);
     expect(refused).toMatchObject({ code: "LIMIT_REACHED" });
@@ -103,5 +105,50 @@ describe("FIN-03@poc FR 22 «Категорії»: the category filters of the l
       `(("id" = ANY($4::uuid[]) AND NOT "is_split") OR ("id" = ANY($5::uuid[]) AND "is_split"))`,
     );
     expect(built.params).toEqual([[A], [B]]);
+  });
+});
+
+describe("BUD-12@main-flows AC1: the filter «без категорії» of the list «Транзакції»", () => {
+  it("BUD-12@main-flows AC1: `category.eq:none` is taken out as the flag `none`, not as a category set; `category.in:none` is refused", () => {
+    const taken = takeCategoryFilters(["category.eq:none", `category.eq:${A}`, "hidden.eq:false"]);
+    expect(taken).toEqual({ rest: ["hidden.eq:false"], categories: [[A]], none: true });
+    expect(takeCategoryFilters([`category.eq:${A}`]).none).toBe(false);
+    expect(problem(() => takeCategoryFilters(["category.in:none"])).code).toBe("VALIDATION_FAILED");
+  });
+
+  it("BUD-12@main-flows AC1: more categorized transactions than the bound is 422 LIMIT_REACHED, the port is asked for one more than the bound", async () => {
+    const asked: number[] = [];
+    const port = {
+      withCategories: async () => [],
+      withAnyCategory: async (_h: string, limit: number) => {
+        asked.push(limit);
+        return Array.from({ length: limit }, () => A);
+      },
+    };
+    expect(await categorizedTransactions(port, A, false)).toEqual([]);
+    const refused = await categorizedTransactions(port, A, true).catch((e: unknown) => e);
+    expect(refused).toMatchObject({ code: "LIMIT_REACHED" });
+    expect(asked).toEqual([CATEGORY_FILTER_MAX + 1]);
+  });
+
+  it("BUD-12@main-flows AC1: `category.eq:none` keeps only the unsplit transactions that are no transfer side and are not categorized, numbered after the category sets", async () => {
+    const q = { query: async () => ({ rows: [{ id: B }] }) } as never;
+    const built = (await categoryCondition(q, A, [[A]], [[A]], [B]))!(4);
+    expect(built.sql).toBe(
+      `(("id" = ANY($4::uuid[]) AND NOT "is_split") OR ("id" = ANY($5::uuid[]) AND "is_split"))` +
+        ` AND (NOT "is_split" AND NOT "is_transfer" AND NOT ("id" = ANY($6::uuid[])))`,
+    );
+    expect(built.params).toEqual([[A], [B], [B]]);
+    const alone = (await categoryCondition(q, A, [], [], []))!(1);
+    expect(alone).toEqual({
+      sql: `(NOT "is_split" AND NOT "is_transfer" AND NOT ("id" = ANY($1::uuid[])))`,
+      params: [[]],
+    });
+  });
+});
+describe("BUD-12@main-flows AC1 (security, PR 1910): the filter «без категорії» fails closed", () => {
+  it("BUD-12@main-flows AC1: unwired, `category.eq:none` is 500, never the whole list", async () => {
+    await expect(categorizedTransactions(null, A, true)).rejects.toMatchObject({ code: "INTERNAL" });
+    expect(await categorizedTransactions(null, A, false)).toEqual([]);
   });
 });

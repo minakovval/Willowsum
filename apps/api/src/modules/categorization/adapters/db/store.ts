@@ -213,6 +213,24 @@ export async function transactionsWithCategories(
 }
 
 /**
+ * BUD-12@main-flows AC 1: the transactions of the space that have an own category (any), at most `limit`; the rest —
+ * «Без категорії», the same definition as `categoriesOf` (a row with `category_id` null is none). Read only.
+ */
+export async function transactionsWithAnyCategory(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  limit: number,
+): Promise<string[]> {
+  const { rows } = await q.query<{ transaction_id: string }>(
+    `SELECT transaction_id FROM transaction_categories
+      WHERE household_id = $1 AND category_id IS NOT NULL
+      LIMIT $2::int`,
+    [householdId, limit],
+  );
+  return rows.map((r) => r.transaction_id);
+}
+
+/**
  * BUD-14@main-flows AC 12: one page of the space's transactions whose category is «з файлу» (the table import's own
  * category), in id order after `after` — on the primary key. A row stays when its transaction is rolled back with its
  * batch, so the caller checks the transactions exist (application `hasFileCategories`).
