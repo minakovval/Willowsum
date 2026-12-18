@@ -7,7 +7,7 @@ import type { Goal } from "./goals/model.ts";
 import { cushionTarget } from "./goals/newGoal.ts";
 
 /**
- * BUD-05@PoC FR 10, AC 3 (#553): «Нова ціль» with the template «Подушка безпеки» shows the average monthly expenses the
+ * BUD-05@poc FR 10, AC 3 (#553): «Нова ціль» with the template «Подушка безпеки» shows the average monthly expenses the
  * API sums (`GET /v1/goals/emergency-average`) and makes the target «Місяців витрат» × the average, as the board
  * PocPlanGoalNewCushion shows: a − N + stepper and the target read-only «12 600,00 € = 3 × 4 200,00 €». The dialog is
  * rendered alone. Synthetic data; today is 2026-11-15.
@@ -68,8 +68,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-05@PoC FR 10: «Подушка безпеки» shows the average monthly expenses from the API", () => {
-  it("BUD-05@PoC AC3: 3 months × 4 200,00 € — the target is 12 600,00 €, read-only, with the average line under it, and it goes to the API", async () => {
+describe("BUD-05@poc FR 10: «Подушка безпеки» shows the average monthly expenses from the API", () => {
+  it("BUD-05@poc AC3: 3 months × 4 200,00 € — the target is 12 600,00 €, read-only, with the average line under it, and it goes to the API", async () => {
     const fake = api();
     const saved = open(fake);
     const months = (await within(await opened()).findByRole("textbox", {
@@ -98,7 +98,7 @@ describe("BUD-05@PoC FR 10: «Подушка безпеки» shows the average 
     await waitFor(() => expect(saved).toHaveBeenCalled());
   });
 
-  it("BUD-05@PoC FR 10: «Менше» and «Більше» change the months and the target with them, within 1–120", async () => {
+  it("BUD-05@poc FR 10: «Менше» and «Більше» change the months and the target with them, within 1–120", async () => {
     open(api());
     await within(await opened()).findByRole("textbox", { name: /^Місяців витрат/ });
     fireEvent.click(button("Більше"));
@@ -115,7 +115,7 @@ describe("BUD-05@PoC FR 10: «Подушка безпеки» shows the average 
     expect(disabled(button("Створити ціль"))).toBe(true);
   });
 
-  it("BUD-05@PoC FR 10: an approximate average says so; without an average or when it cannot be read the target is typed", async () => {
+  it("BUD-05@poc FR 10: an approximate average says so; without an average or when it cannot be read the target is typed", async () => {
     open(api({ status: 200, body: { ...AVERAGE, approximate: true, unavailableCount: 1 } }));
     expect(
       plain((await within(await opened()).findByText(/^середні витрати — приблизно/)).textContent),
@@ -134,7 +134,7 @@ describe("BUD-05@PoC FR 10: «Подушка безпеки» shows the average 
     expect(within(dialog()).getByRole("textbox", { name: /^Цільова сума/ })).toBeTruthy();
   });
 
-  it("BUD-05@PoC FR 10: the target is months × average, exact (no float)", () => {
+  it("BUD-05@poc FR 10: the target is months × average, exact (no float)", () => {
     expect(cushionTarget({ ...AVERAGE, average: eur("1234.57") }, "3")).toBe("3703.71");
     expect(cushionTarget({ ...AVERAGE, average: eur("0.1") }, "3")).toBe("0.3");
     expect(cushionTarget({ ...AVERAGE, average: null }, "3")).toBeNull();

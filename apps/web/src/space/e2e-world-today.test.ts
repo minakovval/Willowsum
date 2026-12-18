@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SPACE_DEFAULT_TIME_ZONE, spaceToday } from "../../../api/src/modules/household/domain/spaces.ts";
 
-describe("ARC-03@PoC FR 7: the date of the e2e world is the API's «today» (#1010)", () => {
+describe("ARC-03@poc FR 7: the date of the e2e world is the API's «today» (#1010)", () => {
   afterEach(() => vi.useRealTimers());
 
   it("at 23:00 UTC the world's date equals the API's date, not Europe/Kyiv's next day", () => {

@@ -1,4 +1,4 @@
-// Security review of PR #496 (IMP-01@PoC a, file-storage): books with macros, external links or DDE that the type
+// Security review of PR #496 (IMP-01@poc a, file-storage): books with macros, external links or DDE that the type
 // check accepts because it trusts conventional part names, double-quoted attributes and the order of records.
 // Synthetic files only. Each test was an `it.fails` on the reviewed head; the fix round made them pass.
 import { describe, expect, it } from "vitest";
@@ -61,12 +61,12 @@ const plain =
 // A VBA project is a compound file whatever its part is called.
 const vba = Buffer.concat([Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), Buffer.alloc(504)]);
 
-describe("sec496: XLSX with macros, links or DDE under unconventional spellings (IMP-01@PoC FR 14, NFR-15@PoC FR 18)", () => {
+describe("sec496: XLSX with macros, links or DDE under unconventional spellings (IMP-01@poc FR 14, NFR-15@poc FR 18)", () => {
   it("control: the hand-written plain book is accepted", async () => {
     expect(await outcome(book(plain))).toBe("accepted");
   });
 
-  it("IMP-01@PoC FR 14: an XLSM whose content types use single quotes and whose VBA part has another name is refused", async () => {
+  it("IMP-01@poc FR 14: an XLSM whose content types use single quotes and whose VBA part has another name is refused", async () => {
     const types =
       `<!-- <Override PartName="/xl/workbook.xml" ContentType="${SHEET_MAIN}"/> -->` +
       `<Override PartName='/xl/workbook.xml' ContentType='application/vnd.ms-excel.sheet.macroEnabled.main+xml'/>` +
@@ -75,7 +75,7 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     expect(await outcome(book(types, [{ name: "xl/code.bin", data: vba }]))).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 14: a VBA content type written with character references is refused", async () => {
+  it("IMP-01@poc FR 14: a VBA content type written with character references is refused", async () => {
     const types =
       plain + `<Override PartName="/xl/code.bin" ContentType="application/vnd.ms-office.vba&#80;roject"/>`;
     expect(await outcome(book(types, [{ name: "xl/code.bin", data: Buffer.from("synthetic") }]))).toBe(
@@ -83,13 +83,13 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     );
   });
 
-  it("IMP-01@PoC FR 14: a compound file (VBA project, OLE object) inside the package is refused whatever it is called", async () => {
+  it("IMP-01@poc FR 14: a compound file (VBA project, OLE object) inside the package is refused whatever it is called", async () => {
     expect(await outcome(book(plain, [{ name: "xl/media/image1.bin", data: vba }]))).toBe(
       "UNSUPPORTED_FORMAT",
     );
   });
 
-  it("IMP-01@PoC FR 14: two elements of one name (a second [Content_Types].xml) are refused", async () => {
+  it("IMP-01@poc FR 14: two elements of one name (a second [Content_Types].xml) are refused", async () => {
     const macro =
       `<?xml version="1.0"?><Types xmlns="${NS}/package/2006/content-types">` +
       `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/>` +
@@ -102,7 +102,7 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     expect(await outcome(twice)).not.toBe("accepted");
   });
 
-  it("IMP-01@PoC FR 14: an Excel 4.0 macro sheet is refused", async () => {
+  it("IMP-01@poc FR 14: an Excel 4.0 macro sheet is refused", async () => {
     const types =
       plain +
       `<Override PartName="/xl/macrosheets/sheet1.xml" ContentType="application/vnd.ms-excel.macrosheet+xml"/>`;
@@ -111,7 +111,7 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     );
   });
 
-  it("IMP-01@PoC FR 14: an external link (DDE) part outside xl/externalLinks/ is refused", async () => {
+  it("IMP-01@poc FR 14: an external link (DDE) part outside xl/externalLinks/ is refused", async () => {
     const types =
       plain +
       `<Override PartName="/xl/links/l1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.externalLink+xml"/>`;
@@ -119,7 +119,7 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     expect(await outcome(book(types, [{ name: "xl/links/l1.xml", data: link }]))).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 13, FR 14: a worksheet outside xl/worksheets/ is not skipped (DDE formula, 25 001 rows)", async () => {
+  it("IMP-01@poc FR 13, FR 14: a worksheet outside xl/worksheets/ is not skipped (DDE formula, 25 001 rows)", async () => {
     const types = plain + `<Override PartName="/xl/data/s2.xml" ContentType="${WORKSHEET}"/>`;
     const dde = sheet(`<row r="1"><c r="A1"><f>cmd|' /C calc'!A0</f></c></row>`);
     expect(await outcome(book(types, [{ name: "xl/data/s2.xml", data: dde }]))).not.toBe("accepted");
@@ -127,7 +127,7 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     expect(await outcome(book(types, [{ name: "xl/data/s2.xml", data: many }]))).not.toBe("accepted");
   });
 
-  it("IMP-01@PoC FR 14: XML in an encoding the check does not read (UTF-32, a declared code page) is refused", async () => {
+  it("IMP-01@poc FR 14: XML in an encoding the check does not read (UTF-32, a declared code page) is refused", async () => {
     const dtd = `<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x>&a;</x>`;
     const utf32 = Buffer.concat([
       Buffer.from([0xff, 0xfe, 0, 0]),
@@ -138,7 +138,7 @@ describe("sec496: XLSX with macros, links or DDE under unconventional spellings 
     expect(await outcome(book(plain, [{ name: "xl/styles.xml", data: ebcdic }]))).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 14: an XML part under a non-XML name is still checked for DOCTYPE", async () => {
+  it("IMP-01@poc FR 14: an XML part under a non-XML name is still checked for DOCTYPE", async () => {
     const types =
       `<Override PartName="/xl/workbook.dat" ContentType="${SHEET_MAIN}"/>` +
       `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${WORKSHEET}"/>`;
@@ -185,7 +185,7 @@ function xlsOf(stream: Buffer, extra: { name: string; data?: Buffer }[] = []): B
   return cfb([...extra, { name: "Workbook", data }]);
 }
 
-describe("sec496: XLS with macros or links past where the record scan stops (IMP-01@PoC FR 14)", () => {
+describe("sec496: XLS with macros or links past where the record scan stops (IMP-01@poc FR 14)", () => {
   it("control: the hand-written plain XLS is accepted, the same with a macro sheet is refused", async () => {
     expect(await outcome(xlsOf(Buffer.concat([bof(5), boundSheet(0), EOF, sheetStream()])))).toBe("accepted");
     expect(
@@ -193,7 +193,7 @@ describe("sec496: XLS with macros or links past where the record scan stops (IMP
     ).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 14: a stray BOF in the globals does not hide a macro sheet, an external link or FILEPASS", async () => {
+  it("IMP-01@poc FR 14: a stray BOF in the globals does not hide a macro sheet, an external link or FILEPASS", async () => {
     const hidden = (r: Buffer) =>
       xlsOf(Buffer.concat([bof(5), boundSheet(0), bof(5), cell(0), r, EOF, sheetStream()]));
     expect(await outcome(hidden(boundSheet(1)))).not.toBe("accepted");
@@ -201,14 +201,14 @@ describe("sec496: XLS with macros or links past where the record scan stops (IMP
     expect(await outcome(hidden(rec(0x002f, Buffer.alloc(54))))).not.toBe("accepted");
   });
 
-  it("IMP-01@PoC FR 14: a sheet whose own BOF says macro sheet or VBA module is refused", async () => {
+  it("IMP-01@poc FR 14: a sheet whose own BOF says macro sheet or VBA module is refused", async () => {
     for (const kind of [0x0040, 0x0006])
       expect(await outcome(xlsOf(Buffer.concat([bof(5), boundSheet(0), EOF, sheetStream(kind)])))).toBe(
         "UNSUPPORTED_FORMAT",
       );
   });
 
-  it("IMP-01@PoC FR 14: a second «Workbook» stream is not left unchecked", async () => {
+  it("IMP-01@poc FR 14: a second «Workbook» stream is not left unchecked", async () => {
     const clean = workbookStream();
     const macro = Buffer.concat([bof(5), boundSheet(0), boundSheet(1), EOF, sheetStream(), sheetStream()]);
     const pad = (s: Buffer) => Buffer.concat([s, Buffer.alloc(Math.max(0, 4096 - s.length))]);

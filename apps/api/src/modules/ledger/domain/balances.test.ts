@@ -2,7 +2,7 @@ import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { balanceMovements } from "./index.ts";
 
-/** ARC-11@PoC «Баланси і продуктивність»: what an entry adds to the daily balance cache of each of its accounts. */
+/** ARC-11@poc «Баланси і продуктивність»: what an entry adds to the daily balance cache of each of its accounts. */
 
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";

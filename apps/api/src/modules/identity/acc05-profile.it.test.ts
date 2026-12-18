@@ -9,9 +9,9 @@ import { createAuditLog } from "../audit/index.ts";
 import { argon2Hasher, createIdentityServices } from "./index.ts";
 
 /**
- * ACC-05@PoC part a (server) on a real PostgreSQL through the real API: the profile (name, read-only email, the
+ * ACC-05@poc part a (server) on a real PostgreSQL through the real API: the profile (name, read-only email, the
  * format and time zone taken from the browser at sign-up) and the password change with step-up by the current
- * password (NFR-01@PoC FR 11, FR 12; NFR-15@PoC FR 4, AC2, AC5; ACC-04@PoC FR 6). The clock is the test's own (`t`).
+ * password (NFR-01@poc FR 11, FR 12; NFR-15@poc FR 4, AC2, AC5; ACC-04@poc FR 6). The clock is the test's own (`t`).
  */
 const WEB = "http://localhost:5173";
 const SECOND = 1000;
@@ -209,7 +209,7 @@ beforeEach(() => {
   profileFlagOn = true;
 });
 
-describe("ACC-05@PoC FR 1: the profile shows the name and the email (read only); no avatar and no phone", () => {
+describe("ACC-05@poc FR 1: the profile shows the name and the email (read only); no avatar and no phone", () => {
   it("GET /v1/profile answers the session's account: name, email, format and time zone — nothing else", async () => {
     const { email, browser } = await signedIn("fr1", { locale: "uk-UA", timeZone: "Europe/Kyiv" });
     const res = await browser.profile();
@@ -243,7 +243,7 @@ describe("ACC-05@PoC FR 1: the profile shows the name and the email (read only);
   });
 });
 
-describe("ACC-05@PoC AC1: the name is saved, and another tab or device shows it when it loads again", () => {
+describe("ACC-05@poc AC1: the name is saved, and another tab or device shows it when it loads again", () => {
   it("a new name is saved; the other device's next load (GET /v1/session, GET /v1/profile) shows it; audit without the name", async () => {
     const { email, browser } = await signedIn("ac1");
     const other = new Browser(FIREFOX_LINUX);
@@ -280,7 +280,7 @@ describe("ACC-05@PoC AC1: the name is saved, and another tab or device shows it 
   });
 });
 
-describe("ACC-05@PoC FR 2: another tab or device shows a profile change when it loads or regains focus", () => {
+describe("ACC-05@poc FR 2: another tab or device shows a profile change when it loads or regains focus", () => {
   it("every read answers the stored profile (no cache): a reload after the change shows it", async () => {
     const { email, browser } = await signedIn("fr2");
     const other = new Browser(FIREFOX_LINUX);
@@ -293,7 +293,7 @@ describe("ACC-05@PoC FR 2: another tab or device shows a profile change when it 
   });
 });
 
-describe("ACC-05@PoC AC3: the format of dates and numbers and the time zone come from the browser at sign-up", () => {
+describe("ACC-05@poc AC3: the format of dates and numbers and the time zone come from the browser at sign-up", () => {
   it("the locale and time zone the browser sends are stored with the new account (locale in its canonical form)", async () => {
     const { browser } = await signedIn("ac3", { locale: "en-gb", timeZone: "America/New_York" });
     expect((await browser.profile()).json()).toMatchObject({ locale: "en-GB", timeZone: "America/New_York" });
@@ -315,7 +315,7 @@ describe("ACC-05@PoC AC3: the format of dates and numbers and the time zone come
   });
 });
 
-describe("ACC-05@PoC FR 3: at sign-up the format and the time zone are taken from the browser's locale; one interface language", () => {
+describe("ACC-05@poc FR 3: at sign-up the format and the time zone are taken from the browser's locale; one interface language", () => {
   it("a client that sends none leaves them empty (the web falls back to the browser's own)", async () => {
     const { browser } = await signedIn("fr3-none");
     expect((await browser.profile()).json()).toMatchObject({ locale: null, timeZone: null });
@@ -365,7 +365,7 @@ describe("ACC-05@PoC FR 3: at sign-up the format and the time zone are taken fro
   });
 });
 
-describe("ACC-05@PoC FR 4: no email change in this release; the server refuses a request to change it", () => {
+describe("ACC-05@poc FR 4: no email change in this release; the server refuses a request to change it", () => {
   it("there is no route that changes the email: POST /v1/profile/email → 404", async () => {
     const { browser } = await signedIn("fr4");
     expect(
@@ -374,7 +374,7 @@ describe("ACC-05@PoC FR 4: no email change in this release; the server refuses a
   });
 });
 
-describe("ACC-05@PoC AC6: the email is read only and a direct request to change it is refused without changing the address", () => {
+describe("ACC-05@poc AC6: the email is read only and a direct request to change it is refused without changing the address", () => {
   it("PATCH /v1/profile with an email (alone or with a name) → 400; the address and the name stay", async () => {
     const { email, browser } = await signedIn("ac6");
     const target = nextEmail("ac6-new");
@@ -390,7 +390,7 @@ describe("ACC-05@PoC AC6: the email is read only and a direct request to change 
   });
 });
 
-describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one is saved only with the right current password; the other sessions end, the current one stays; a security letter", () => {
+describe("ACC-05@poc AC5: a password under 12 characters is refused; a valid one is saved only with the right current password; the other sessions end, the current one stays; a security letter", () => {
   it("under 12 characters → 400 with the reason (too_small); the password is not changed", async () => {
     const { email, browser } = await signedIn("ac5-short");
     const res = await browser.changePassword("short pass1");
@@ -549,7 +549,7 @@ describe("ACC-05@PoC AC5: a password under 12 characters is refused; a valid one
   });
 });
 
-describe("ACC-05@PoC FR 5: the password change needs the new password (≥ 12) and the current one in the same request; the other sessions end; a security letter", () => {
+describe("ACC-05@poc FR 5: the password change needs the new password (≥ 12) and the current one in the same request; the other sessions end; a security letter", () => {
   it("the step-up (used by «clear all data») asks only the current password; a wrong one is refused with a general message and changes nothing", async () => {
     const { email, browser } = await signedIn("fr5");
     const wrong = await browser.stepUp(WRONG);
@@ -565,7 +565,7 @@ describe("ACC-05@PoC FR 5: the password change needs the new password (≥ 12) a
   });
 });
 
-describe("ACC-04@PoC FR 6: after a password change in the profile every other session of the account ends", () => {
+describe("ACC-04@poc FR 6: after a password change in the profile every other session of the account ends", () => {
   it("the other sessions cannot make a single request after the change, also on protected routes; the current one can", async () => {
     const { email, browser } = await signedIn("acc04-fr6");
     const other = new Browser(FIREFOX_LINUX);
@@ -584,7 +584,7 @@ describe("ACC-04@PoC FR 6: after a password change in the profile every other se
   });
 });
 
-describe("NFR-01@PoC FR 11: a password change in the profile revokes every other session within 60 s", () => {
+describe("NFR-01@poc FR 11: a password change in the profile revokes every other session within 60 s", () => {
   it("a session revoked by the change is refused at its very next request (no waiting)", async () => {
     const { email, browser } = await signedIn("nfr01-12");
     const other = new Browser(FIREFOX_LINUX);
@@ -594,7 +594,7 @@ describe("NFR-01@PoC FR 11: a password change in the profile revokes every other
   });
 });
 
-describe("NFR-01@PoC AC5: once every session is revoked (reset or change of the password), after 60 s none of them can make a request", () => {
+describe("NFR-01@poc AC5: once every session is revoked (reset or change of the password), after 60 s none of them can make a request", () => {
   it("60 s after the change in the profile the other sessions are refused; the current one works", async () => {
     const { email, browser } = await signedIn("nfr01-ac5");
     const other = new Browser(FIREFOX_LINUX);
@@ -606,7 +606,7 @@ describe("NFR-01@PoC AC5: once every session is revoked (reset or change of the 
   });
 });
 
-describe("NFR-01@PoC AC7: the password change asks only the current password in its own request; no code by email", () => {
+describe("NFR-01@poc AC7: the password change asks only the current password in its own request; no code by email", () => {
   it("the change takes the current password alone, sends no code letter (only the security letter after the change)", async () => {
     const { email, browser } = await signedIn("nfr01-ac7");
     await flush();
@@ -617,7 +617,7 @@ describe("NFR-01@PoC AC7: the password change asks only the current password in 
   });
 });
 
-describe("NFR-15@PoC AC5, NFR-01@PoC AC8: the step-up confirmation (kept for «clear all data») neither replaces the current password nor is spent by the change", () => {
+describe("NFR-15@poc AC5, NFR-01@poc AC8: the step-up confirmation (kept for «clear all data») neither replaces the current password nor is spent by the change", () => {
   it("a step-up token of this or another session, expired or newer one never changes the password without the current one", async () => {
     const { email, browser } = await signedIn("nfr15-ac5-no-replace");
     const token = await stepUpToken(browser);
@@ -638,7 +638,7 @@ describe("NFR-15@PoC AC5, NFR-01@PoC AC8: the step-up confirmation (kept for «c
   });
 });
 
-/** NFR-15@PoC AC2 and NFR-01@PoC AC6 share this scenario: 3 failed sign-ins, then 2 wrong step-up passwords. */
+/** NFR-15@poc AC2 and NFR-01@poc AC6 share this scenario: 3 failed sign-ins, then 2 wrong step-up passwords. */
 async function lockedDuringStepUp(label: string) {
   const { email, browser } = await signedIn(label);
   const elsewhere = new Browser(FIREFOX_LINUX);
@@ -652,7 +652,7 @@ async function lockedDuringStepUp(label: string) {
   return { email, browser, first, second, cookie, from };
 }
 
-describe("NFR-15@PoC AC2: with 3 failed sign-ins in 15 min, two wrong step-up passwords end the session, lock sign-in, require a CAPTCHA and send a security letter", () => {
+describe("NFR-15@poc AC2: with 3 failed sign-ins in 15 min, two wrong step-up passwords end the session, lock sign-in, require a CAPTCHA and send a security letter", () => {
   it("the first wrong password: a general message; the second (5th in the counter): the session ends, no change, locked with the time, a letter", async () => {
     const { email, browser, first, second, cookie, from } = await lockedDuringStepUp("nfr15-ac2");
     expect(first.statusCode).toBe(403);
@@ -678,7 +678,7 @@ describe("NFR-15@PoC AC2: with 3 failed sign-ins in 15 min, two wrong step-up pa
   });
 });
 
-describe("NFR-01@PoC AC6: 3 failed sign-ins, then two wrong step-up passwords → the general message, then the session ends and sign-in locks", () => {
+describe("NFR-01@poc AC6: 3 failed sign-ins, then two wrong step-up passwords → the general message, then the session ends and sign-in locks", () => {
   it("the first answer has no hint (no attempts left); the second ends this session for every tab of the browser", async () => {
     const { first, second, cookie } = await lockedDuringStepUp("nfr01-ac6");
     expect(JSON.stringify(first.json())).not.toMatch(/attempt|remaining|left/i);
@@ -689,7 +689,7 @@ describe("NFR-01@PoC AC6: 3 failed sign-ins, then two wrong step-up passwords �
   });
 });
 
-describe("ACC-05@PoC business rule, NFR-01@PoC FR 12: a wrong current password in the change counts with the failed sign-ins (5 in 15 min per account), against PostgreSQL", () => {
+describe("ACC-05@poc business rule, NFR-01@poc FR 12: a wrong current password in the change counts with the failed sign-ins (5 in 15 min per account), against PostgreSQL", () => {
   it("3 failed sign-ins, then 2 wrong current passwords: the first is the general 403, the second (5th) changes nothing, ends the session, locks sign-in, a CAPTCHA follows, a letter goes", async () => {
     const { email, browser } = await signedIn("acc05-change-lock");
     const elsewhere = new Browser(FIREFOX_LINUX);
@@ -756,7 +756,7 @@ describe("ACC-05@PoC business rule, NFR-01@PoC FR 12: a wrong current password i
   });
 });
 
-describe("NFR-01@PoC FR 12: a wrong step-up password counts with the failed sign-ins (5 in 15 min per account)", () => {
+describe("NFR-01@poc FR 12: a wrong step-up password counts with the failed sign-ins (5 in 15 min per account)", () => {
   it("4 wrong step-ups and 1 failed sign-in lock it as well; a right step-up password clears the counter", async () => {
     const { email, browser } = await signedIn("nfr01-13");
     for (let i = 0; i < 4; i++) expect((await browser.stepUp(WRONG)).statusCode).toBe(403);
@@ -771,7 +771,7 @@ describe("NFR-01@PoC FR 12: a wrong step-up password counts with the failed sign
   });
 });
 
-describe("NFR-15@PoC FR 4: step-up is the current password right before the action, one-time, bound to the session and the action, 5 min", () => {
+describe("NFR-15@poc FR 4: step-up is the current password right before the action, one-time, bound to the session and the action, 5 min", () => {
   it("the confirmation is stored as a digest bound to the session and the action, and goes with the session", async () => {
     const { email, browser } = await signedIn("nfr15-4");
     const token = await stepUpToken(browser);
@@ -794,7 +794,7 @@ describe("NFR-15@PoC FR 4: step-up is the current password right before the acti
   });
 });
 
-describe("ACC-05@PoC FR 5: two simultaneous changes with the same current password end in one stored password", () => {
+describe("ACC-05@poc FR 5: two simultaneous changes with the same current password end in one stored password", () => {
   it("one wins (200); the other meets the new password as the current one and is refused (403), counted; the winner's password is the one that signs in", async () => {
     const { email, browser } = await signedIn("sec204-parallel");
     const results = await Promise.all([
@@ -814,7 +814,7 @@ describe("ACC-05@PoC FR 5: two simultaneous changes with the same current passwo
   });
 });
 
-describe("ACC-05@PoC FR 1: the password route is behind the release flag identity.profile", () => {
+describe("ACC-05@poc FR 1: the password route is behind the release flag identity.profile", () => {
   it("POST /v1/profile/password answers 404 as an unknown path while the flag is off, and changes nothing", async () => {
     const { email, browser } = await signedIn("sec204-flag");
     profileFlagOn = false;
@@ -825,7 +825,7 @@ describe("ACC-05@PoC FR 1: the password route is behind the release flag identit
   });
 });
 
-describe("ACC-05@PoC FR 1, FR 4: the profile takes the name only", () => {
+describe("ACC-05@poc FR 1, FR 4: the profile takes the name only", () => {
   it("PATCH /v1/profile with locale, timeZone, passwordHash or email is a 400 and changes nothing", async () => {
     const { email, browser } = await signedIn("sec204-strict", { locale: "uk-UA", timeZone: "Europe/Kyiv" });
     for (const extra of [
@@ -847,8 +847,8 @@ describe("ACC-05@PoC FR 1, FR 4: the profile takes the name only", () => {
   });
 });
 
-describe("ACC-05@PoC FR 5: step-up while sign-in is locked elsewhere", () => {
-  it("ACC-05@PoC FR 5: a step-up while sign-in is locked by failures elsewhere: 429 with the time to wait, the session stays, no letter", async () => {
+describe("ACC-05@poc FR 5: step-up while sign-in is locked elsewhere", () => {
+  it("ACC-05@poc FR 5: a step-up while sign-in is locked by failures elsewhere: 429 with the time to wait, the session stays, no letter", async () => {
     const { email, browser } = await signedIn("sec204-locked");
     const elsewhere = new Browser(FIREFOX_LINUX);
     for (let i = 0; i < 5; i++) await elsewhere.signIn(email, WRONG);
@@ -865,7 +865,7 @@ describe("ACC-05@PoC FR 5: step-up while sign-in is locked elsewhere", () => {
   });
 });
 
-describe("ACC-05@PoC business rule, NFR-01@PoC FR 12 (security review #1400): parallel wrong current passwords from several sessions cannot pass the counter; the work is the same for a wrong and a right one", () => {
+describe("ACC-05@poc business rule, NFR-01@poc FR 12 (security review #1400): parallel wrong current passwords from several sessions cannot pass the counter; the work is the same for a wrong and a right one", () => {
   it("10 sessions of one account send a wrong current password at once: four 403, six 429, exactly one session ended, sign-in locked, one letter, nothing changed", async () => {
     const { email } = await signedIn("sec1400-race");
     const browsers = Array.from({ length: 10 }, () => new Browser(FIREFOX_LINUX));

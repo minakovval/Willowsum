@@ -4,13 +4,13 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: BUD-21@PoC
-- Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-13@PoC, BUD-14@main-flows, IMP-01@main-flows, IMP-03@main-flows, IMP-06@main-flows, IMP-08@main-flows
+- Розширює: BUD-21@poc
+- Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-13@poc, BUD-14@main-flows, IMP-01@main-flows, IMP-03@main-flows, IMP-06@main-flows, IMP-08@main-flows
 - Дизайн: Files, Result, RulesStep1, RulesStep2, RulesEdit, ContextualTable2
 - Спільні правила: П-8, П-10, П-12, П-16, П-17, П-24
 - Сценарії: —
 - Модуль: categorization, categories, import-recipes, import-sessions, merchants, transfer-matching
-- Перевіряється: apps/api/src/modules/categorization/application/bud21-main-flows-split.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-split-sec.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-history.test.ts, apps/api/test/bud21-main-flows-history.it.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-undo.test.ts, apps/api/test/bud21-main-flows-undo.it.test.ts, apps/web/src/rules/suggestions/bud21i-suggestions.test.tsx, apps/web/src/import/imp08-done.test.tsx, apps/web/src/transactions/bud12b-review.test.tsx, apps/api/test/bud21-main-flows-unsure-question.it.test.ts, apps/api/test/bud21-main-flows-learning-set.it.test.ts
+- Перевіряється: apps/api/src/modules/categorization/domain/bud21-merchant-one-of.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-split.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-split-sec.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-history.test.ts, apps/api/test/bud21-main-flows-history.it.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-undo.test.ts, apps/api/test/bud21-main-flows-undo.it.test.ts, apps/web/src/rules/suggestions/bud21i-suggestions.test.tsx, apps/web/src/import/imp08-done.test.tsx, apps/web/src/transactions/bud12b-review.test.tsx, apps/api/test/bud21-main-flows-unsure-question.it.test.ts, apps/api/test/bud21-main-flows-learning-set.it.test.ts, apps/api/test/imp01-main-flows-record.it.test.ts
 
 **Мета.** Як власник бюджету, який уже вів облік у власній таблиці, я хочу завантажити свою історію транзакцій разом із тим, як я їх розібрав (категорії, підкатегорії, перекази, теги), щоб сервіс вивів із неї правила і далі розбирав нові виписки так, як я розбирав їх сам.
 

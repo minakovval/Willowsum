@@ -1,11 +1,11 @@
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
- * ACC-05@PoC FR 5, AC5 and CMP-21@PoC AC26 at 1280 px with the real API: the dialog «Змінити пароль» (current password
+ * ACC-05@poc FR 5, AC5 and CMP-21@poc AC26 at 1280 px with the real API: the dialog «Змінити пароль» (current password
  * first, new password second, both with «Показати»), the general error under the current field, and the lockout
  * text. `WS_SHOT_DIR` names the folder of the screenshots.
  */
-test("ACC-05@PoC FR 5: «Змінити пароль» dialog at 1280 px — fields, wrong current password, lockout", async ({
+test("ACC-05@poc FR 5: «Змінити пароль» dialog at 1280 px — fields, wrong current password, lockout", async ({
   page,
   stack,
 }) => {

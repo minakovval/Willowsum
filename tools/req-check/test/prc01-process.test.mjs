@@ -14,6 +14,9 @@ import { releasesOf } from '../lib/links.mjs';
 import { makeRegistries } from '../lib/registries.mjs';
 import { corpus, req, card, slice, generalAndArc, collect, rules } from './helpers.mjs';
 
+/** Every release value a view heading may carry: the old values and the plan keys (after the migration, the keys). */
+const REL_ALT = RELEASES.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+
 const ROOT = new URL('../../../', import.meta.url).pathname;
 const REQ_DIR = path.join(ROOT, 'docs/requirements');
 
@@ -73,9 +76,9 @@ test('PRC-01@PoC FR 6: every generated view has the heading with the card title,
   for (const p of checked) {
     const lines = fs.readFileSync(p, 'utf8').split('\n');
     const id = path.basename(p).split('.')[0];
-    assert.match(lines[0], new RegExp(`^# ${id}@(PoC|PoC v2|MVP|v1-mobile|v1|v2) · .+`), p);
+    assert.match(lines[0], new RegExp(`^# ${id}@(${REL_ALT}) · .+`), p);
     assert.equal(lines[1], viewHeader(id), p);
-    assert.match(lines[3], /^\*\*Реліз:\*\* (PoC|PoC v2|MVP|v1-mobile|v1|v2)( · \*\*Пріоритет:\*\* [MSC])?$/, p);
+    assert.match(lines[3], new RegExp(`^\\*\\*Реліз:\\*\\* (${REL_ALT})( · \\*\\*Пріоритет:\\*\\* [MSC])?$`), p);
     assert.equal(lines[5], "**Зв'язки**", p);
   }
 });

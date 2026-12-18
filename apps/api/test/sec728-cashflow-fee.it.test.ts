@@ -45,7 +45,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-08@PoC b) (wave 2 row 37, gap before plan row 134), the rest of `GET /v1/cashflow`: contributions to goals (FR 5),
+ * BUD-08@poc b) (wave 2 row 37, gap before plan row 134), the rest of `GET /v1/cashflow`: contributions to goals (FR 5),
  * the loan payment's interest and «Погашення боргу» (FR 7), «Залишилось на рахунках» (FR 4) and the layer «з цілей»
  * (FR 10), through the real API on a real PostgreSQL with the real goals, accounts, liabilities, ledger and transactions
  * modules. Every name and amount is synthetic; the clock is the test's own.
@@ -223,7 +223,7 @@ beforeAll(async () => {
             db.databases.for("budget"),
             createAccountList(db.databases.for("accounts")),
           ),
-          // As main.ts wires it (FIN-03@PoC FR 8): the fee of a transfer is an expense «Комісії банку».
+          // As main.ts wires it (FIN-03@poc FR 8): the fee of a transfer is an expense «Комісії банку».
           transactions: createBudgetTransactions(db.databases.for("transactions"), {
             feeCategory: async (householdId) =>
               (await directory.categories(householdId)).find((c) => c.systemKey === FEE_CATEGORY_KEY)?.id ??
@@ -280,11 +280,11 @@ async function goal(space: Space, name: string, part?: Record<string, unknown>):
 }
 
 /**
- * Security review of PR #728 (money): with the fee of a transfer counted as spending (FIN-03@PoC FR 8), «Грошовий потік»
- * must not take it a second time inside the contribution to a goal (BUD-08@PoC FR 4, FR 5).
+ * Security review of PR #728 (money): with the fee of a transfer counted as spending (FIN-03@poc FR 8), «Грошовий потік»
+ * must not take it a second time inside the contribution to a goal (BUD-08@poc FR 4, FR 5).
  */
-describe("BUD-08@PoC FR 4: the fee of a transfer to a goal is counted once (security review #728)", () => {
-  it("BUD-08@PoC FR 4, FIN-03@PoC FR 8: −300,00 € to a goal's own account, +298,00 € received — 2,00 € is spending, 298,00 € the contribution; what is left on the accounts is what the account really kept", async () => {
+describe("BUD-08@poc FR 4: the fee of a transfer to a goal is counted once (security review #728)", () => {
+  it("BUD-08@poc FR 4, FIN-03@poc FR 8: −300,00 € to a goal's own account, +298,00 € received — 2,00 € is spending, 298,00 € the contribution; what is left on the accounts is what the account really kept", async () => {
     const space = await newSpace();
     const current = await account(space);
     const tripAccount = await account(space, "savings");

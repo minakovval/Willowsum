@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createFxReportingReader } from "./reporting.ts";
 
 /**
- * Security review of PR #203 (VAL-04@PoC EC2): a dated amount is never counted as a stale «today» amount, whatever
+ * Security review of PR #203 (VAL-04@poc EC2): a dated amount is never counted as a stale «today» amount, whatever
  * the age of the rate it used. Fake rates: every UAH → EUR rate is the one of 2026-11-04, 0.025; now is Monday
  * 2026-11-16 (the space's `today`, passed by the caller).
  */
@@ -24,8 +24,8 @@ const reader = createFxReportingReader({
   },
 });
 
-describe("VAL-04@PoC EC2: only «today» amounts are counted as stale", () => {
-  it("VAL-04@PoC EC2: a dated amount at a rate older than 3 days is a nearest-rate amount, never a stale «today» one", async () => {
+describe("VAL-04@poc EC2: only «today» amounts are counted as stale", () => {
+  it("VAL-04@poc EC2: a dated amount at a rate older than 3 days is a nearest-rate amount, never a stale «today» one", async () => {
     const total = await reader.total(
       [
         { amount: Money.of("400", "UAH"), date: "2026-11-12" },

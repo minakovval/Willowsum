@@ -3,7 +3,7 @@ import { motion } from "../tokens/index.ts";
 import { Toast } from "./Toast.tsx";
 
 /**
- * The toast the review queue uses for «Відмінити» (BUD-12@PoC FR 6; the CMP-20 subset it needs: one message with one
+ * The toast the review queue uses for «Відмінити» (BUD-12@poc FR 6; the CMP-20 subset it needs: one message with one
  * action and «×», read as a status without taking the focus, closing itself on the token timers).
  */
 afterEach(() => {
@@ -11,8 +11,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Toast (BUD-12@PoC FR 6)", () => {
-  it("BUD-12@PoC FR 6: «Відмінити» is the one action, the message is a status that does not take the focus", () => {
+describe("Toast (BUD-12@poc FR 6)", () => {
+  it("BUD-12@poc FR 6: «Відмінити» is the one action, the message is a status that does not take the focus", () => {
     const onAction = vi.fn();
     const before = document.activeElement;
     render(
@@ -33,7 +33,7 @@ describe("Toast (BUD-12@PoC FR 6)", () => {
     expect(status.querySelector(".ws-toast-marker")!.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("BUD-12@PoC FR 6: with «Відмінити» it closes itself after `duration-toast-undo`, the pointer over it stops the timer", () => {
+  it("BUD-12@poc FR 6: with «Відмінити» it closes itself after `duration-toast-undo`, the pointer over it stops the timer", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(
@@ -54,7 +54,7 @@ describe("Toast (BUD-12@PoC FR 6)", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("BUD-12@PoC FR 6: the focus inside the message stops the timer; it runs on when the focus leaves", () => {
+  it("BUD-12@poc FR 6: the focus inside the message stops the timer; it runs on when the focus leaves", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(<Toast text="Транзакцію пропущено" closeLabel="Закрити" onDismiss={onDismiss} />);
@@ -67,7 +67,7 @@ describe("Toast (BUD-12@PoC FR 6)", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("BUD-12@PoC FR 6: without an action it closes after `duration-toast`; an error stays; Esc inside and «×» close it", () => {
+  it("BUD-12@poc FR 6: without an action it closes after `duration-toast`; an error stays; Esc inside and «×» close it", () => {
     vi.useFakeTimers();
     const done = vi.fn();
     const { rerender } = render(<Toast text="Готово" closeLabel="Закрити" onDismiss={done} />);
@@ -85,8 +85,8 @@ describe("Toast (BUD-12@PoC FR 6)", () => {
   });
 });
 
-describe("Toast action keyboard hooks (DS-03@PoC AC10, #1134)", () => {
-  it("DS-03@PoC AC10: the action takes a ref and announces its shortcut with aria-keyshortcuts", () => {
+describe("Toast action keyboard hooks (DS-03@poc AC10, #1134)", () => {
+  it("DS-03@poc AC10: the action takes a ref and announces its shortcut with aria-keyshortcuts", () => {
     const ref = { current: null as HTMLButtonElement | null };
     render(
       <Toast

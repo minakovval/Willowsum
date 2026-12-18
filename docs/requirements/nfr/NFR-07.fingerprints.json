@@ -1,15 +1,15 @@
 {
-  "PoC/FR 1": "9820fec779ad862f",
-  "PoC/FR 2": "1a3f2c3c683b8440",
-  "PoC/FR 3": "d36b9a1478b45a65",
-  "PoC/AC 1": "9874ecae419ed08f",
-  "PoC/EC 1": "4371cd379000b962",
-  "PoC v2/FR 2": "1a3f2c3c683b8440",
-  "PoC v2/FR 3": "d36b9a1478b45a65",
-  "PoC v2/AC 1": "9874ecae419ed08f",
-  "PoC v2/EC 1": "4371cd379000b962",
-  "MVP/AC 2": "9874ecae419ed08f",
-  "MVP/EC 1": "4371cd379000b962",
-  "v1-mobile/AC 2": "9874ecae419ed08f",
-  "v1-mobile/EC 1": "4371cd379000b962"
+  "poc/FR 1": "9820fec779ad862f",
+  "poc/FR 2": "1a3f2c3c683b8440",
+  "poc/FR 3": "d36b9a1478b45a65",
+  "poc/AC 1": "9874ecae419ed08f",
+  "poc/EC 1": "4371cd379000b962",
+  "accounts/FR 2": "1a3f2c3c683b8440",
+  "accounts/FR 3": "d36b9a1478b45a65",
+  "accounts/AC 1": "9874ecae419ed08f",
+  "accounts/EC 1": "4371cd379000b962",
+  "web-mobile/AC 2": "9874ecae419ed08f",
+  "web-mobile/EC 1": "4371cd379000b962",
+  "mobile-apps/AC 2": "9874ecae419ed08f",
+  "mobile-apps/EC 1": "4371cd379000b962"
 }

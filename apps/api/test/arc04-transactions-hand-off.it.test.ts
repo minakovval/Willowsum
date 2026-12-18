@@ -18,7 +18,7 @@ import { createAccountDirectory, createAccountsServices } from "../src/modules/a
 import { createTransactionsErasure, createTransactionsServices } from "../src/modules/transactions/index.ts";
 
 /**
- * ARC-04@PoC FR 2, FR 3 for transactions (issue #240 item 4, #252 items 1 and 2; ADR-0015): «Нова транзакція», its
+ * ARC-04@poc FR 2, FR 3 for transactions (issue #240 item 4, #252 items 1 and 2; ADR-0015): «Нова транзакція», its
  * edit and «Видалити» write the transactions row and the hand-off job in one transactions transaction; the journal
  * event and the audit entry follow only after it commits, each idempotent, right away and — if that fails — from the
  * worker. A failure injected at each step leaves no journal event or audit entry without its transaction, and a create
@@ -233,12 +233,12 @@ afterAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("ARC-04@PoC FR 2: «Нова транзакція» hands its journal event and audit entry over atomically", () => {
+describe("ARC-04@poc FR 2: «Нова транзакція» hands its journal event and audit entry over atomically", () => {
   it.each([
     ["the transaction", /^\s*INSERT INTO transactions\b/],
     ["the hand-off job", /^\s*INSERT INTO jobs\b/],
   ])(
-    "ARC-04@PoC FR 2: a failure at %s rolls the create back and leaves nothing in the journal or the audit log",
+    "ARC-04@poc FR 2: a failure at %s rolls the create back and leaves nothing in the journal or the audit log",
     async (_step, sql) => {
       const space = await newSpace();
       const accountId = await account(space);
@@ -255,7 +255,7 @@ describe("ARC-04@PoC FR 2: «Нова транзакція» hands its journal e
     ["ledger.post", () => void vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"))],
     ["audit.record", failTransactionAudit],
   ])(
-    "ARC-04@PoC FR 2: a failure at %s after the commit leaves the transaction whole once the worker hands it over",
+    "ARC-04@poc FR 2: a failure at %s after the commit leaves the transaction whole once the worker hands it over",
     async (_step, inject) => {
       const space = await newSpace();
       const accountId = await account(space);
@@ -275,7 +275,7 @@ describe("ARC-04@PoC FR 2: «Нова транзакція» hands its journal e
     },
   );
 
-  it("ARC-04@PoC FR 3: the hand-off done right away and again by the worker writes everything once", async () => {
+  it("ARC-04@poc FR 3: the hand-off done right away and again by the worker writes everything once", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const res = await call(space, "POST", "/v1/transactions", purchase(accountId));
@@ -288,7 +288,7 @@ describe("ARC-04@PoC FR 2: «Нова транзакція» hands its journal e
     expect(await written(space.householdId)).toEqual(before);
   });
 
-  it("ARC-04@PoC FR 3: a create retried with its Idempotency-Key after a failure publishes its journal event once", async () => {
+  it("ARC-04@poc FR 3: a create retried with its Idempotency-Key after a failure publishes its journal event once", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const key = randomUUID();
@@ -312,7 +312,7 @@ describe("ARC-04@PoC FR 2: «Нова транзакція» hands its journal e
     expect(await balance(space, accountId)).toBe("954.5");
   });
 
-  it("ARC-04@PoC FR 2: the hand-off's journal event waits for the account's own hand-off (ledger account not opened yet)", async () => {
+  it("ARC-04@poc FR 2: the hand-off's journal event waits for the account's own hand-off (ledger account not opened yet)", async () => {
     const space = await newSpace();
     // The account's hand-off fails right away: its ledger account is not opened until the worker runs.
     vi.spyOn(ledger, "openAccount").mockRejectedValueOnce(new Error("injected"));
@@ -341,14 +341,14 @@ describe("ARC-04@PoC FR 2: «Нова транзакція» hands its journal e
   });
 });
 
-describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction hand their journal change and audit entry over atomically", () => {
+describe("ARC-04@poc FR 2: the edit and «Видалити» of a transaction hand their journal change and audit entry over atomically", () => {
   async function created(space: Space, accountId: string) {
     const res = await call(space, "POST", "/v1/transactions", purchase(accountId));
     expect(res.statusCode).toBe(201);
     return res.json().id as string;
   }
 
-  it("ARC-04@PoC FR 2: a failure in the transactions transaction of an edit leaves the journal and the audit log as they were", async () => {
+  it("ARC-04@poc FR 2: a failure in the transactions transaction of an edit leaves the journal and the audit log as they were", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const id = await created(space, accountId);
@@ -364,7 +364,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect((await call(space, "GET", `/v1/transactions/${id}`)).json().amount.amount).toBe("-45.5");
   });
 
-  it("ARC-04@PoC FR 2: a failure of the correction after the commit is finished by the worker", async () => {
+  it("ARC-04@poc FR 2: a failure of the correction after the commit is finished by the worker", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const id = await created(space, accountId);
@@ -383,7 +383,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect(await written(space.householdId)).toEqual({ transactions: 1, entries: 3, events: 3, audit: 2 });
   });
 
-  it("ARC-04@PoC FR 3: a late hand-off of an earlier edit never undoes a later one", async () => {
+  it("ARC-04@poc FR 3: a late hand-off of an earlier edit never undoes a later one", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const id = await created(space, accountId);
@@ -408,7 +408,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect((await written(space.householdId)).audit).toBe(3);
   });
 
-  it("ARC-04@PoC FR 2: a failure of the reversal after «Видалити» is finished by the worker; the balance is as before", async () => {
+  it("ARC-04@poc FR 2: a failure of the reversal after «Видалити» is finished by the worker; the balance is as before", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const id = await created(space, accountId);
@@ -426,7 +426,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect(await written(space.householdId)).toMatchObject({ transactions: 0, entries: 2, audit: 2 });
   });
 
-  it("ARC-04@PoC FR 3: a deferred create whose transaction is deleted first never posts its journal event", async () => {
+  it("ARC-04@poc FR 3: a deferred create whose transaction is deleted first never posts its journal event", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -439,7 +439,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect(await written(space.householdId)).toMatchObject({ transactions: 0, entries: 0, audit: 2 });
   });
 
-  it("ARC-04@PoC FR 2: the hand-off's audit entries carry the masked texts only; the job's payload holds no free text", async () => {
+  it("ARC-04@poc FR 2: the hand-off's audit entries carry the masked texts only; the job's payload holds no free text", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const id = await created(space, accountId);
@@ -460,7 +460,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect(entry!.changes).toContainEqual({ field: "amount", before: null, after: "-45.5", masked: false });
   });
 
-  it("ARC-04@PoC FR 2: the space's erasure takes the transactions queue's rows with its transactions", async () => {
+  it("ARC-04@poc FR 2: the space's erasure takes the transactions queue's rows with its transactions", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     await created(space, accountId);
@@ -471,7 +471,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
     expect(await n("transactions.jobs WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 4: a hand-off the worker gave up on goes back to the transactions queue with the daily recovery", async () => {
+  it("ARC-04@poc FR 4: a hand-off the worker gave up on goes back to the transactions queue with the daily recovery", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -500,7 +500,7 @@ describe("ARC-04@PoC FR 2: the edit and «Видалити» of a transaction ha
   });
 });
 
-describe("ARC-04@PoC FR 3 (#252 item 2): an audit key is one entry — of one entity and one action", () => {
+describe("ARC-04@poc FR 3 (#252 item 2): an audit key is one entry — of one entity and one action", () => {
   const entry = (space: Space, entityId: string, key: string) => ({
     actor: { kind: "user" as const, id: space.accountId },
     channel: "web" as const,
@@ -510,7 +510,7 @@ describe("ARC-04@PoC FR 3 (#252 item 2): an audit key is one entry — of one en
     key,
   });
 
-  it("ARC-04@PoC FR 3: an identical replay of a keyed entry appends nothing and returns the entry made", async () => {
+  it("ARC-04@poc FR 3: an identical replay of a keyed entry appends nothing and returns the entry made", async () => {
     const space = await newSpace();
     const id = randomUUID();
     const first = await audit.record(space.householdId, entry(space, id, `transactions.create:${id}:1`));
@@ -521,7 +521,7 @@ describe("ARC-04@PoC FR 3 (#252 item 2): an audit key is one entry — of one en
     );
   });
 
-  it("ARC-04@PoC FR 3: the same key for another entity or another action fails loudly and appends nothing", async () => {
+  it("ARC-04@poc FR 3: the same key for another entity or another action fails loudly and appends nothing", async () => {
     const space = await newSpace();
     const id = randomUUID();
     const key = `transactions.create:${id}:1`;

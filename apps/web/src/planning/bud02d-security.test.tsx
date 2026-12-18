@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { optionalLimits, overspend, periodFromHash, stateOf, type Row } from "./budget/model.ts";
 
-/** Security probes of PR 545 (BUD-02@PoC d)): what S-121 asks the API, what it shows on a refusal, text not HTML, money. */
+/** Security probes of PR 545 (BUD-02@poc d)): what S-121 asks the API, what it shows on a refusal, text not HTML, money. */
 const G = "9a000000-0000-4000-8000-000000000001";
 const C1 = "c0000000-0000-4000-8000-000000000001";
 const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>`;
@@ -106,8 +106,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("BUD-02@PoC d) security probes PR545", () => {
-  it("BUD-02@PoC П-5: the page only sends body-less GETs to the budget, period and categories paths — no space id, no query", async () => {
+describe("BUD-02@poc d) security probes PR545", () => {
+  it("BUD-02@poc П-5: the page only sends body-less GETs to the budget, period and categories paths — no space id, no query", async () => {
     const seen: string[] = [];
     const record = (reply: Reply) =>
       ((_c: unknown, url: URL) => (seen.push(url.pathname + url.search), reply)) as never;
@@ -135,7 +135,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     expect(seen.sort()).toEqual(["/v1/budget", "/v1/budget/periods/2026-11", "/v1/categories"]);
   });
 
-  it("BUD-02@PoC FR 16: a period of the address that is not YYYY-MM never reaches the request path", async () => {
+  it("BUD-02@poc FR 16: a period of the address that is not YYYY-MM never reaches the request path", async () => {
     for (const bad of [
       "../../space",
       "2026-13",
@@ -162,7 +162,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     ["for a scoped member or with the flag off", 404, "NOT_FOUND"],
     ["without the permission", 403, "FORBIDDEN"],
   ])(
-    "BUD-02@PoC П-5: a refusal of the budget %s shows only the error card and asks nothing more",
+    "BUD-02@poc П-5: a refusal of the budget %s shows only the error card and asks nothing more",
     async (_n, status, code) => {
       const { client, calls } = ok({ "GET /v1/budget": problem(status, code) });
       renderAt("#/planning/budget", client);
@@ -180,14 +180,14 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     },
   );
 
-  it("BUD-02@PoC П-5: a refused period after a readable budget shows no amounts of it", async () => {
+  it("BUD-02@poc П-5: a refused period after a readable budget shows no amounts of it", async () => {
     const { client } = ok({ "GET /v1/budget/periods/2026-11": problem(404, "NOT_FOUND") });
     renderAt("#/planning/budget", client);
     expect(await screen.findByText("Помилка. Не вдалося завантажити бюджет")).toBeTruthy();
     expect(document.body.textContent).not.toContain("€");
   });
 
-  it("BUD-02@PoC FR 9: a category or group name with markup is shown as text — in the table, the menu and the chip", async () => {
+  it("BUD-02@poc FR 9: a category or group name with markup is shown as text — in the table, the menu and the chip", async () => {
     const { client } = ok();
     renderAt("#/planning/budget", client);
     await screen.findByRole("table");
@@ -205,7 +205,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
   });
 
-  it("BUD-02@PoC FR 19: the overspend is an exact decimal sum — no JS number on the way", () => {
+  it("BUD-02@poc FR 19: the overspend is an exact decimal sum — no JS number on the way", () => {
     expect(
       overspend([row(eur("-0.10")), row(eur("-0.20")), row(eur("0.00")), row(eur("5.00")), row(null)]),
     ).toEqual({
@@ -219,7 +219,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     expect(overspend([row(eur("0.00")), row(eur("1.00"))])).toBeNull();
   });
 
-  it("BUD-02@PoC FR 19 (DS-23 FR 4): the base of the overspend shade sums only the limits of optional categories, exactly", () => {
+  it("BUD-02@poc FR 19 (DS-23 FR 4): the base of the overspend shade sums only the limits of optional categories, exactly", () => {
     expect(
       optionalLimits([
         row(null, { limit: eur("0.10") }),
@@ -231,13 +231,13 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     ).toBe("9007199254740993.3");
   });
 
-  // BUD-02@PoC FR 1: one budget — one currency. The API holds it today; the client must not add across currencies.
-  it("BUD-02@PoC FR 1, FR 19: remainders in two currencies are never added into one amount", () => {
+  // BUD-02@poc FR 1: one budget — one currency. The API holds it today; the client must not add across currencies.
+  it("BUD-02@poc FR 1, FR 19: remainders in two currencies are never added into one amount", () => {
     const mixed = overspend([row(eur("-10.00")), row({ amount: "-400.00", currency: "UAH" })]);
     expect(mixed === null || mixed.amount !== "410").toBe(true);
   });
 
-  it("BUD-02@PoC FR 1 (DS-23 FR 4): limits in two currencies are never added into the base of the overspend shade", () => {
+  it("BUD-02@poc FR 1 (DS-23 FR 4): limits in two currencies are never added into the base of the overspend shade", () => {
     const limits = [
       row(null, { limit: eur("10.00") }),
       row(null, { limit: { amount: "400.00", currency: "UAH" } }),
@@ -245,7 +245,7 @@ describe("BUD-02@PoC d) security probes PR545", () => {
     expect(optionalLimits(limits)).not.toBe("410");
   });
 
-  it("BUD-02@PoC FR 9 (owner 2026-11-18): a limit of 0 is «перевищено» only with spending", () => {
+  it("BUD-02@poc FR 9 (owner 2026-11-18): a limit of 0 is «перевищено» only with spending", () => {
     expect(stateOf(eur("150.00"), eur("0.00"), false)).toBe("over");
     expect(stateOf(eur("0.00"), eur("0.00"), false)).toBe("notStarted");
   });

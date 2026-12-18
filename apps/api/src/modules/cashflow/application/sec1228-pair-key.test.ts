@@ -12,7 +12,7 @@ import {
 } from "./index.ts";
 
 /**
- * Security review #1228: pair-key kill test. Issue #656 (follow-ups of BUD-08@PoC b) over fake reads: a flow with no rate, the 15-digit cap on a loan payment's
+ * Security review #1228: pair-key kill test. Issue #656 (follow-ups of BUD-08@poc b) over fake reads: a flow with no rate, the 15-digit cap on a loan payment's
  * interest and principal, a payment from outside the budget, `empty`, a closed loan. Synthetic data.
  */
 const eur = (a: string) => Money.of(a, "EUR");
@@ -86,10 +86,10 @@ const income = (id: string, amount: string, date: string): CashflowTransaction =
   parts: null,
 });
 
-describe("sec1228: BUD-08@PoC FR 7 — the pair key of payments after the first one in a month", () => {
+describe("sec1228: BUD-08@poc FR 7 — the pair key of payments after the first one in a month", () => {
   const principalOnly = (m: Money) => m.amount.toFixed() === "100";
 
-  it("BUD-08@PoC FR 7: two interest-free payments on one day are two pairs — dropping one keeps the other", async () => {
+  it("BUD-08@poc FR 7: two interest-free payments on one day are two pairs — dropping one keeps the other", async () => {
     // p1 carries the month's interest (420, principal 230); p2 and p3 are all principal, so no interest line sits
     // between them. A key counted from the spending lines would give p2 and p3 one key and drop both.
     const report = await cashflowReport(

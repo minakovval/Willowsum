@@ -17,9 +17,9 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC b) (wave 2 row 16a), through the real API on a real PostgreSQL: «Очікує» (no journal event until posted),
- * hidden transactions (out of the list, the budget and the reports, the balance unchanged) and «Розділити» (BUD-01@PoC
- * FR 6, BUD-13@PoC FR 6, FR 8: the budget's view only — no new transaction, the journal unchanged). Every name and amount is
+ * FIN-03@poc b) (wave 2 row 16a), through the real API on a real PostgreSQL: «Очікує» (no journal event until posted),
+ * hidden transactions (out of the list, the budget and the reports, the balance unchanged) and «Розділити» (BUD-01@poc
+ * FR 6, BUD-13@poc FR 6, FR 8: the budget's view only — no new transaction, the journal unchanged). Every name and amount is
  * synthetic; the session is the test's principal header; the clock is fixed.
  */
 const WEB = "http://localhost:5173";
@@ -218,8 +218,8 @@ afterAll(async () => {
 
 beforeEach(() => off.clear());
 
-describe("FIN-03@PoC FR 4, FR 24: «Очікує» changes the balance only once posted", () => {
-  it("FIN-03@PoC FR 4: a pending transaction has no journal event; posting it moves the balance, back to «Очікує» reverses it (FLW-19@PoC EC1)", async () => {
+describe("FIN-03@poc FR 4, FR 24: «Очікує» changes the balance only once posted", () => {
+  it("FIN-03@poc FR 4: a pending transaction has no journal event; posting it moves the balance, back to «Очікує» reverses it (FLW-19@poc EC1)", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "1000.00");
     const t = await add(space, tx(account, "-45.50", { status: "pending" }));
@@ -244,7 +244,7 @@ describe("FIN-03@PoC FR 4, FR 24: «Очікує» changes the balance only once
     expect(await liveEvents(space.householdId)).toEqual([t.id]);
   });
 
-  it("FIN-03@PoC FR 24: the state is «Проведена» or «Очікує»; deleting a pending one writes nothing to the journal", async () => {
+  it("FIN-03@poc FR 24: the state is «Проведена» or «Очікує»; deleting a pending one writes nothing to the journal", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "100.00");
     const pending = await add(space, tx(account, "-10.00", { status: "pending" }));
@@ -256,7 +256,7 @@ describe("FIN-03@PoC FR 4, FR 24: «Очікує» changes the balance only once
     expect(await transactionRows(space.householdId)).toBe(0);
   });
 
-  it("FIN-03@PoC FR 29: «Статус» is «Проведена» by default; «Очікує» only with the flag `transactions.states` on", async () => {
+  it("FIN-03@poc FR 29: «Статус» is «Проведена» by default; «Очікує» only with the flag `transactions.states` on", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "100.00");
     expect((await add(space, tx(account, "-1.00"))).status).toBe("posted");
@@ -273,8 +273,8 @@ describe("FIN-03@PoC FR 4, FR 24: «Очікує» changes the balance only once
   });
 });
 
-describe("FIN-03@PoC FR 16, FR 17: «Приховати транзакцію» takes it out of the list and its totals; a manual duplicate leaves the balance", () => {
-  it("FIN-03@PoC FR 17: a hidden manual duplicate leaves the balance (owner, 2026-11-15), is not listed or totalled, and is found by «Стан: приховані»", async () => {
+describe("FIN-03@poc FR 16, FR 17: «Приховати транзакцію» takes it out of the list and its totals; a manual duplicate leaves the balance", () => {
+  it("FIN-03@poc FR 17: a hidden manual duplicate leaves the balance (owner, 2026-11-15), is not listed or totalled, and is found by «Стан: приховані»", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "1000.00");
     const kept = await add(space, tx(account, "-10.00"));
@@ -297,7 +297,7 @@ describe("FIN-03@PoC FR 16, FR 17: «Приховати транзакцію» t
     expect((await call(space, "GET", `/v1/transactions/${t.id}`)).json().hidden).toBe(true);
   });
 
-  it("FIN-03@PoC FR 16: a hidden transaction can be shown again; hiding twice changes nothing", async () => {
+  it("FIN-03@poc FR 16: a hidden transaction can be shown again; hiding twice changes nothing", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "100.00");
     const t = await add(space, tx(account, "-5.00"));
@@ -315,7 +315,7 @@ describe("FIN-03@PoC FR 16, FR 17: «Приховати транзакцію» t
     ]);
   });
 
-  it("FIN-03@PoC FR 16: hiding is behind the flag `transactions.states` — off, the routes are not there", async () => {
+  it("FIN-03@poc FR 16: hiding is behind the flag `transactions.states` — off, the routes are not there", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "100.00");
     const t = await add(space, tx(account, "-5.00"));
@@ -325,8 +325,8 @@ describe("FIN-03@PoC FR 16, FR 17: «Приховати транзакцію» t
   });
 });
 
-describe("FIN-03@PoC FR 22, FR 23: «Стан» filters and the split in the list", () => {
-  it("FIN-03@PoC FR 22: «Стан» — очікує, розділені, приховані — each a filter of the list", async () => {
+describe("FIN-03@poc FR 22, FR 23: «Стан» filters and the split in the list", () => {
+  it("FIN-03@poc FR 22: «Стан» — очікує, розділені, приховані — each a filter of the list", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "1000.00");
     const c = await pick(space);
@@ -351,7 +351,7 @@ describe("FIN-03@PoC FR 22, FR 23: «Стан» filters and the split in the lis
     expect((await call(space, "GET", "/v1/transactions?filter=status.eq:reviewed")).statusCode).toBe(400);
   });
 
-  it("FIN-03@PoC FR 23: a transaction split by categories lists its parts in order — «Категорія» shows the first", async () => {
+  it("FIN-03@poc FR 23: a transaction split by categories lists its parts in order — «Категорія» shows the first", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "1000.00");
     const c = await pick(space);
@@ -374,7 +374,7 @@ describe("FIN-03@PoC FR 22, FR 23: «Стан» filters and the split in the lis
         { categoryId: c.pharmacy, month: null, amount: { amount: "-12.4", currency: "EUR" } },
       ],
     });
-    // The list's rows also carry what only the list reads (FIN-03@PoC v2 FR 13); the rest is the card's.
+    // The list's rows also carry what only the list reads (FIN-03@accounts FR 13); the rest is the card's.
     const { merchantName, pairAccount, baseAmount, ...row } = item;
     expect([merchantName, pairAccount]).toEqual([null, null]);
     expect(baseAmount).toMatchObject({ amount: { amount: "-132.4", currency: "EUR" }, converted: false });
@@ -382,8 +382,8 @@ describe("FIN-03@PoC FR 22, FR 23: «Стан» filters and the split in the lis
   });
 });
 
-describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the budget's view only", () => {
-  it("BUD-13@PoC AC2: −1 200,00 € on 6 months from March — no new transaction, six shares of −200,00 €, the balance and the journal unchanged", async () => {
+describe("BUD-13@poc FR 6, FR 8 / BUD-01@poc FR 6: «Розділити» is the budget's view only", () => {
+  it("BUD-13@poc AC2: −1 200,00 € on 6 months from March — no new transaction, six shares of −200,00 €, the balance and the journal unchanged", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "5000.00");
     const c = await pick(space);
@@ -410,7 +410,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect(listed.summary.expense.total).toEqual({ amount: "-1200", currency: "EUR" });
   });
 
-  it("BUD-13@PoC FR 8: «Об'єднати назад» makes the transaction whole again; the journal is untouched", async () => {
+  it("BUD-13@poc FR 8: «Об'єднати назад» makes the transaction whole again; the journal is untouched", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "500.00");
     const c = await pick(space);
@@ -430,7 +430,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect((await list(space, "?filter=split.eq:true")).count).toBe(0);
   });
 
-  it("BUD-13@PoC AC3: the parts must sum to the amount exactly — «Залишилось 12,40 €» is refused, with «Аптека» 12,40 € saved", async () => {
+  it("BUD-13@poc AC3: the parts must sum to the amount exactly — «Залишилось 12,40 €» is refused, with «Аптека» 12,40 € saved", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "500.00");
     const c = await pick(space);
@@ -456,7 +456,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect(full.statusCode, full.body).toBe(200);
   });
 
-  it("BUD-01@PoC FR 6: a change of the amount keeps the split, «потребує перегляду»; saving it again clears that; no parts cancel it", async () => {
+  it("BUD-01@poc FR 6: a change of the amount keeps the split, «потребує перегляду»; saving it again clears that; no parts cancel it", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "500.00");
     const c = await pick(space);
@@ -488,7 +488,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect(cancelled.json().split).toBeNull();
   });
 
-  it("BUD-01@PoC FR 6: a split never outlives a change of the transaction's currency — the edit is refused, nothing is written", async () => {
+  it("BUD-01@poc FR 6: a split never outlives a change of the transaction's currency — the edit is refused, nothing is written", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "500.00");
     const usd = await createAccount(space, "500.00", "USD");
@@ -523,7 +523,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect(free.statusCode, free.body).toBe(200);
   });
 
-  it("BUD-01@PoC FR 6: a split never outlives a change of the amount's sign — the edit is refused, nothing is written", async () => {
+  it("BUD-01@poc FR 6: a split never outlives a change of the amount's sign — the edit is refused, nothing is written", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "500.00");
     const c = await pick(space);
@@ -559,7 +559,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect(await balance(space, account)).toBe("200");
   });
 
-  it("BUD-01@PoC FR 6: a part's category is of the space's tree, not a service one, and of the transaction's type", async () => {
+  it("BUD-01@poc FR 6: a part's category is of the space's tree, not a service one, and of the transaction's type", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space, "500.00");
@@ -592,7 +592,7 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
     expect((await call(space, "GET", `/v1/transactions/${t.id}`)).json().split).toBeNull();
   });
 
-  it("BUD-13@PoC FR 6: every split is in the audit log, its parts by category and amount; the flag `transactions.attributes` hides it", async () => {
+  it("BUD-13@poc FR 6: every split is in the audit log, its parts by category and amount; the flag `transactions.attributes` hides it", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "500.00");
     const c = await pick(space);
@@ -619,8 +619,8 @@ describe("BUD-13@PoC FR 6, FR 8 / BUD-01@PoC FR 6: «Розділити» is the
   });
 });
 
-describe("FIN-03@PoC «Права доступу» / BUD-13@PoC AC7: splitting and hiding are the space's own", () => {
-  it("BUD-13@PoC AC7: a split or a hide from a user outside the space is «not found», like an unknown id; nothing changes", async () => {
+describe("FIN-03@poc «Права доступу» / BUD-13@poc AC7: splitting and hiding are the space's own", () => {
+  it("BUD-13@poc AC7: a split or a hide from a user outside the space is «not found», like an unknown id; nothing changes", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a, "100.00");
@@ -653,7 +653,7 @@ describe("FIN-03@PoC «Права доступу» / BUD-13@PoC AC7: splitting a
     });
   });
 
-  it("FIN-03@PoC «Права доступу»: the parts of a split are bound to the space by the row policy alone (no household filter in SQL)", async () => {
+  it("FIN-03@poc «Права доступу»: the parts of a split are bound to the space by the row policy alone (no household filter in SQL)", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a, "100.00");
@@ -676,7 +676,7 @@ describe("FIN-03@PoC «Права доступу» / BUD-13@PoC AC7: splitting a
   });
 
   it.each(["owner", "admin", "editor"])(
-    "FIN-03@PoC «Права доступу»: a %s splits, hides and shows",
+    "FIN-03@poc «Права доступу»: a %s splits, hides and shows",
     async (role) => {
       const space = await newSpace();
       const account = await createAccount(space, "100.00");
@@ -708,7 +708,7 @@ describe("FIN-03@PoC «Права доступу» / BUD-13@PoC AC7: splitting a
     ["advisor", {}],
     ["editor", { scoped: true }],
   ] as const)(
-    "FIN-03@PoC «Права доступу»: a %s %o may not split or hide (403); nothing written",
+    "FIN-03@poc «Права доступу»: a %s %o may not split or hide (403); nothing written",
     async (role, extra) => {
       const space = await newSpace();
       const account = await createAccount(space, "100.00");
@@ -738,7 +738,7 @@ describe("FIN-03@PoC «Права доступу» / BUD-13@PoC AC7: splitting a
     },
   );
 
-  it("FIN-03@PoC «Права доступу»: on a closed account a transaction is read only — no split, hiding or «Очікує» (409)", async () => {
+  it("FIN-03@poc «Права доступу»: on a closed account a transaction is read only — no split, hiding or «Очікує» (409)", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "10.00");
     const c = await pick(space);

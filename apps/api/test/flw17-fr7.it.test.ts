@@ -44,7 +44,7 @@ import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FLW-17@PoC FR 7 and AC7 end to end (wave 2 row 146), on a real PostgreSQL through the real API, the real parse
+ * FLW-17@poc FR 7 and AC7 end to end (wave 2 row 146), on a real PostgreSQL through the real API, the real parse
  * worker and the worker of the categorization queue, wired as bud11-manual-import.it.test.ts: one statement file goes
  * through the import, its rows get their category in the order «вручну > правило користувача > категорія з файлу >
  * Без категорії» and show up in «Транзакції», «До розбору» and what the budget reads; the same file imported again —
@@ -438,8 +438,8 @@ async function categoriesOfFile(space: Space) {
   );
 }
 
-describe("FLW-17@PoC: an imported statement — categories, where its rows show up, and the same file again", () => {
-  it("FLW-17@PoC FR 7: imported rows get the manual category, else the user's rule, else the file's category, else «Без категорії», and show up in «Транзакції», «До розбору» and the budget", async () => {
+describe("FLW-17@poc: an imported statement — categories, where its rows show up, and the same file again", () => {
+  it("FLW-17@poc FR 7: imported rows get the manual category, else the user's rule, else the file's category, else «Без категорії», and show up in «Транзакції», «До розбору» and the budget", async () => {
     const space = await flowSpace();
     const counts = await importedMore(space, FILE);
     expect(counts).toMatchObject({ import: 3, merge: 1, "possible-duplicate": 0 });
@@ -474,7 +474,7 @@ describe("FLW-17@PoC: an imported statement — categories, where its rows show 
     );
   });
 
-  it("FLW-17@PoC AC7: the same file imported a second time creates no transaction and keeps every category, the one set by hand meanwhile too (FR 7)", async () => {
+  it("FLW-17@poc AC7: the same file imported a second time creates no transaction and keeps every category, the one set by hand meanwhile too (FR 7)", async () => {
     const space = await flowSpace();
     await importedMore(space, FILE);
     // A category set by hand after the first import.
@@ -495,7 +495,7 @@ describe("FLW-17@PoC: an imported statement — categories, where its rows show 
     expect(await reviewQueue(space)).toEqual(queued);
   });
 
-  it("FLW-17@PoC AC7: the same file in two batches applied at once — each row is written once, the budget counts it once", async () => {
+  it("FLW-17@poc AC7: the same file in two batches applied at once — each row is written once, the budget counts it once", async () => {
     const space = await flowSpace();
     const one = await parsed(space, "card.csv", statement(FILE));
     const two = await parsed(space, "card-again.csv", statement(FILE));

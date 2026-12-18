@@ -25,8 +25,8 @@ const line = (month: string, categoryId: string | null, amount: string): Counted
   amount: eur(amount),
 });
 
-describe("BUD-08@PoC: period types and months", () => {
-  it("BUD-08@PoC FR 1: month, quarter, year to date and year; «Власний» is not a type", () => {
+describe("BUD-08@poc: period types and months", () => {
+  it("BUD-08@poc FR 1: month, quarter, year to date and year; «Власний» is not a type", () => {
     const today = "2026-11-19";
     expect(monthsOf("month", "2026-09", today)).toEqual(["2026-09"]);
     expect(monthsOf("quarter", "2026-Q3", today)).toEqual(["2026-07", "2026-08", "2026-09"]);
@@ -48,8 +48,8 @@ describe("BUD-08@PoC: period types and months", () => {
   });
 });
 
-describe("BUD-08@PoC: income, spending, net flow, savings rate", () => {
-  it("BUD-08@PoC FR 3: net flow = income − spending; the rate in per cent with one digit, half to even", () => {
+describe("BUD-08@poc: income, spending, net flow, savings rate", () => {
+  it("BUD-08@poc FR 3: net flow = income − spending; the rate in per cent with one digit, half to even", () => {
     const [m] = monthFigures(
       ["2026-09"],
       [line("2026-09", "salary", "6000"), line("2026-09", "food", "-4500")],
@@ -66,7 +66,7 @@ describe("BUD-08@PoC: income, spending, net flow, savings rate", () => {
     expect(ratePercent(savingsRate(eur("2000"), eur("1995")))).toBe("0.2"); // 0.25 → 0.2 (even)
   });
 
-  it("BUD-08@PoC AC3, EC1: no income — the rate is «–» (null), net flow −800 €", () => {
+  it("BUD-08@poc AC3, EC1: no income — the rate is «–» (null), net flow −800 €", () => {
     const [m] = monthFigures(["2026-10"], [line("2026-10", "food", "-800")], cats, "EUR");
     expect(m!.savingsRate).toBeNull();
     expect(ratePercent(m!.savingsRate)).toBeNull();
@@ -75,7 +75,7 @@ describe("BUD-08@PoC: income, spending, net flow, savings rate", () => {
     expect(savingsRate(eur("-50"), eur("800"))).toBeNull();
   });
 
-  it("BUD-08@PoC FR 8: «Переказ» (service) is neither income nor spending; a merged category counts in its target", () => {
+  it("BUD-08@poc FR 8: «Переказ» (service) is neither income nor spending; a merged category counts in its target", () => {
     const [m] = monthFigures(
       ["2026-09"],
       [
@@ -94,7 +94,7 @@ describe("BUD-08@PoC: income, spending, net flow, savings rate", () => {
     expect(merged!.uncategorizedInflows.count).toBe(0);
   });
 
-  it("BUD-08@PoC FR 9: an uncategorized inflow lowers spending, not income, and is counted for the hint", () => {
+  it("BUD-08@poc FR 9: an uncategorized inflow lowers spending, not income, and is counted for the hint", () => {
     const [m] = monthFigures(
       ["2026-09"],
       [line("2026-09", "food", "-100"), line("2026-09", null, "30"), line("2026-09", null, "-10")],
@@ -107,7 +107,7 @@ describe("BUD-08@PoC: income, spending, net flow, savings rate", () => {
     expect(m!.uncategorizedInflows.amount.equals(eur("30"))).toBe(true);
   });
 
-  it("BUD-08@PoC FR 11, AC6: the period's rate is over the sums; the mean of monthly rates is over months with income", () => {
+  it("BUD-08@poc FR 11, AC6: the period's rate is over the sums; the mean of monthly rates is over months with income", () => {
     const months = monthFigures(
       ["2026-07", "2026-08", "2026-09"],
       [

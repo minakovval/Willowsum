@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig, requireVault } from "./config.ts";
 
-/** ARC-06@MVP FR 1, CICD-12@MVP FR 4: the vault's settings, and that configuration alone cannot select the live KMS. */
+/** ARC-06@beta FR 1, CICD-12@cloud FR 4: the vault's settings, and that configuration alone cannot select the live KMS. */
 const BASE = {
   WS_DB_HOST: "localhost",
   WS_DB_NAME: "willowsum",
@@ -33,8 +33,8 @@ const problems = (env: Record<string, string>, role = "api"): string[] => {
   }
 };
 
-describe("ARC-06@MVP FR 1: the vault's settings in the configuration", () => {
-  it("ARC-06@MVP FR 1: a production process in live mode takes the key's id and the two endpoints, and nothing else", () => {
+describe("ARC-06@beta FR 1: the vault's settings in the configuration", () => {
+  it("ARC-06@beta FR 1: a production process in live mode takes the key's id and the two endpoints, and nothing else", () => {
     for (const role of ["api", "worker", "scheduler"]) {
       expect(problems({ ...PRODUCTION, ...VAULT }, role), role).toEqual([]);
     }
@@ -45,7 +45,7 @@ describe("ARC-06@MVP FR 1: the vault's settings in the configuration", () => {
     });
   });
 
-  it("ARC-06@MVP FR 1: the three come all together; a deployed live process without them does not start, naming the variables only", () => {
+  it("ARC-06@beta FR 1: the three come all together; a deployed live process without them does not start, naming the variables only", () => {
     for (const name of Object.keys(VAULT)) {
       const rest = Object.fromEntries(Object.entries(VAULT).filter(([key]) => key !== name));
       expect(problems({ ...PRODUCTION, ...rest }), name).toEqual([name]);
@@ -62,7 +62,7 @@ describe("ARC-06@MVP FR 1: the vault's settings in the configuration", () => {
     expect(requireVault(loadConfig({ ...PRODUCTION, ...VAULT }, "api", [])).keyId).toBe(VAULT.WS_KMS_KEY_ID);
   });
 
-  it("ARC-06@MVP FR 1: config cannot select the live KMS outside a deployed process: local and CI refuse the vault's settings", () => {
+  it("ARC-06@beta FR 1: config cannot select the live KMS outside a deployed process: local and CI refuse the vault's settings", () => {
     for (const env of [BASE, { ...BASE, WS_PROVIDER_MODE: "test" }, { ...BASE, ...LIVE }]) {
       expect(problems({ ...env, ...VAULT }), JSON.stringify(Object.keys(env))).toEqual(
         Object.keys(VAULT).sort(),
@@ -71,13 +71,13 @@ describe("ARC-06@MVP FR 1: the vault's settings in the configuration", () => {
     expect(loadConfig(BASE, "api", []).kms.vault).toBeUndefined();
   });
 
-  it("ARC-06@MVP FR 1: a deployed process that is not in live mode is refused by the provider-mode rule and takes no vault", () => {
+  it("ARC-06@beta FR 1: a deployed process that is not in live mode is refused by the provider-mode rule and takes no vault", () => {
     const env = { ...PRODUCTION, WS_PROVIDER_MODE: "test", ...VAULT };
     expect(problems(env)).toEqual(expect.arrayContaining(["WS_PROVIDER_MODE", "WS_KMS_KEY_ID"]));
     expect(problems(env, "worker")).toEqual(expect.arrayContaining(["WS_KMS_KEY_ID"]));
   });
 
-  it("CICD-12@MVP FR 4: the endpoints are https hosts of Oracle Cloud and the key id is a key OCID; anything else is refused", () => {
+  it("CICD-12@cloud FR 4: the endpoints are https hosts of Oracle Cloud and the key id is a key OCID; anything else is refused", () => {
     const bad: Record<string, string>[] = [
       { WS_KMS_CRYPTO_ENDPOINT: "http://abc-crypto.kms.eu-test-1.oraclecloud.com" },
       { WS_KMS_CRYPTO_ENDPOINT: "https://evil.example.test" },
@@ -96,7 +96,7 @@ describe("ARC-06@MVP FR 1: the vault's settings in the configuration", () => {
     }
   });
 
-  it("CICD-12@MVP FR 4: no variable of the configuration holds a credential for the cloud: an API key is not accepted", () => {
+  it("CICD-12@cloud FR 4: no variable of the configuration holds a credential for the cloud: an API key is not accepted", () => {
     // The vault is reached as the instance principal; a key given by the environment is simply not read.
     const config = loadConfig(
       { ...PRODUCTION, ...VAULT, WS_OCI_API_KEY: "-----BEGIN PRIVATE KEY-----", WS_OCI_PRIVATE_KEY: "x" },

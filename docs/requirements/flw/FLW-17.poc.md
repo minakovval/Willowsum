@@ -1,11 +1,11 @@
-# FLW-17@PoC · Додавання рахунків: ручний рахунок, імпорт виписки, підключення банку
+# FLW-17@poc · Додавання рахунків: ручний рахунок, імпорт виписки, підключення банку
 > Згенеровано з [FLW-17.md](FLW-17.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** PoC · **Пріоритет:** M
+**Реліз:** poc · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: FIN-01@PoC, FIN-03@PoC, FIN-12@PoC, IMP-04@PoC, IMP-08@PoC
+- Залежить від: FIN-01@poc, FIN-03@poc, FIN-12@poc, IMP-04@poc, IMP-08@poc
 - Дизайн: S-050, S-051, S-052, S-163, S-170, S-171, S-172, S-174
 - Спільні правила: П-10, П-12, П-18, П-24, П-25, П-26, NFR-12, SCR-02, CMP-74
 - Сценарії: UC-BUD-01, UC-BUD-58, UC-BUD-62, UC-FIN-01, UC-FIN-02, UC-FIN-03, UC-FIN-04, UC-FIN-05, UC-FIN-06, UC-FIN-13, UC-IMP-01, UC-IMP-02, UC-IMP-07, UC-IMP-08, UC-IMP-11, UC-IMP-12, UC-IMP-14, UC-IMP-15, UC-IMP-17, UC-IMP-19, UC-IMP-26, UC-IMP-27, UC-IMP-30, UC-IMP-31, UC-IMP-35, UC-UX-39, UC-UX-41

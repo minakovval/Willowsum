@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { proposalOf, type PairCandidate } from "./matching.ts";
 import { chooseProposals, scored, type ScoredProposal } from "./scoring.ts";
 
-/** IMP-03@PoC b) (wave 2 row 48): the score, the confidence and the one-to-one choice of proposals, without I/O. */
+/** IMP-03@poc b) (wave 2 row 48): the score, the confidence and the one-to-one choice of proposals, without I/O. */
 const CURRENT = "11111111-1111-4111-8111-111111111111";
 const SAVINGS = "22222222-2222-4222-8222-222222222222";
 

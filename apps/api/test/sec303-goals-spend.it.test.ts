@@ -28,7 +28,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-05@PoC b) (wave 2 row 28), the server part: «Витратити» from a goal, «Скасувати витрату», the automatic cancel when
+ * BUD-05@poc b) (wave 2 row 28), the server part: «Витратити» from a goal, «Скасувати витрату», the automatic cancel when
  * the spent transaction is changed or deleted (through the journal's reversal of its event, ARC-11), and closing a goal
  * — through the real API on a real PostgreSQL with the real transactions, accounts and ledger modules. Every name and
  * amount is synthetic; the clock is the test's own (October 2026, Kyiv).

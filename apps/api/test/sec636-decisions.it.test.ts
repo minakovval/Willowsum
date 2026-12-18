@@ -20,7 +20,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-05@PoC part 2 (wave 2 row 42), the module `import-sessions` on a real PostgreSQL through the real API: each file's
+ * IMP-05@poc part 2 (wave 2 row 42), the module `import-sessions` on a real PostgreSQL through the real API: each file's
  * checks stored with the history gap against the last applied statement of the same account (FR 3, AC2), the decisions
  * (FR 10, FR 4, FR 2, FR 7, AC6, AC7) and the readiness to apply (FR 11, AC1, AC3, AC8, AC9); the space's boundary, the
  * batch's states, the audit entries and two decisions at once. The parse step is not a route yet: the test records the
@@ -214,7 +214,7 @@ afterAll(async () => {
 });
 
 /**
- * Security review of PR #636 (IMP-05@PoC part 2) at 3a669065: the properties the PR's own tests leave open — the file
+ * Security review of PR #636 (IMP-05@poc part 2) at 3a669065: the properties the PR's own tests leave open — the file
  * of another batch or space in a decision, the roles, the request's bounds, the batch's states, the 30-day cleanup, the
  * row policies of the new tables and the audit entries. The harness above is the PR's own (imp05-batch-decisions).
  */
@@ -227,7 +227,7 @@ const mismatch = (): StatementChecks =>
     ],
   });
 
-describe("SEC-636 IMP-05@PoC FR 10: a decision names only files of its own batch", () => {
+describe("SEC-636 IMP-05@poc FR 10: a decision names only files of its own batch", () => {
   it("a file of another batch of the space and a file of another space are refused alike (422 UNKNOWN_FILE); nothing is written and neither batch gets ready", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
@@ -303,7 +303,7 @@ describe("SEC-636 IMP-05@PoC FR 10: a decision names only files of its own batch
   });
 });
 
-describe("SEC-636 IMP-05@PoC: roles and states", () => {
+describe("SEC-636 IMP-05@poc: roles and states", () => {
   it("a viewer of the space never decides (403) and does not read another user's draft (404, IMP-01@main-flows FR 9); nothing is written", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
@@ -352,7 +352,7 @@ describe("SEC-636 IMP-05@PoC: roles and states", () => {
   });
 });
 
-describe("SEC-636 IMP-05@PoC: the request's bounds", () => {
+describe("SEC-636 IMP-05@poc: the request's bounds", () => {
   it("201 decisions, an unknown key, a row out of range, an overlong reading, a body over 64 KiB and a deep JSON are refused; nothing is written", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
@@ -423,7 +423,7 @@ describe("SEC-636 IMP-05@PoC: the request's bounds", () => {
   });
 });
 
-describe("SEC-636 IMP-05@PoC: the schema of `file_checks` and `decisions`", () => {
+describe("SEC-636 IMP-05@poc: the schema of `file_checks` and `decisions`", () => {
   it("both tables have forced row-level security on household_id, and the module's role sees and writes only the bound space", async () => {
     const { rows } = await db.owner.query<{
       relname: string;
@@ -500,7 +500,7 @@ describe("SEC-636 IMP-05@PoC: the schema of `file_checks` and `decisions`", () =
   });
 });
 
-describe("SEC-636 IMP-05@PoC: masked values only", () => {
+describe("SEC-636 IMP-05@poc: masked values only", () => {
   it("the answers and the audit entries of the checks and decisions carry the masked reasons only — never a reading, a row's cell or an account number", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
@@ -557,7 +557,7 @@ describe("SEC-636 IMP-05@PoC: masked values only", () => {
   });
 });
 
-describe("SEC-636 IMP-05@PoC FR 10: the checks are recorded only for the batch's own file while it is «в обробці»", () => {
+describe("SEC-636 IMP-05@poc FR 10: the checks are recorded only for the batch's own file while it is «в обробці»", () => {
   const input = (space: Space, batchId: string, batchFileId: string) => ({
     actorId: space.accountId,
     batchId,

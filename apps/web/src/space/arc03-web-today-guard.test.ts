@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * ARC-03@PoC FR 7, П-27 (web part; the server's guard is apps/api/test/arc03-space-today-guard.test.ts of #965): no
+ * ARC-03@poc FR 7, П-27 (web part; the server's guard is apps/api/test/arc03-space-today-guard.test.ts of #965): no
  * screen of the web computes «сьогодні» by itself — no `Europe/Kyiv` (or `Europe/Kiev`) literal, no Kyiv date helper
  * (`kyivToday`, `kyivDate`), no date read off the device's clock (`new Date().toISOString()`, `.getDate()` and the like)
  * and no device zone. The one place that turns a moment into a space's date is `spaceToday` in space/today.tsx, fed with
@@ -66,8 +66,8 @@ const offenders = (): string[] =>
     )
     .sort();
 
-describe("ARC-03@PoC FR 7: no web screen computes «сьогодні» by itself", () => {
-  it("ARC-03@PoC FR 7: the check flags a Kyiv date, the device's date and zone, and not a comment or a space's zone", () => {
+describe("ARC-03@poc FR 7: no web screen computes «сьогодні» by itself", () => {
+  it("ARC-03@poc FR 7: the check flags a Kyiv date, the device's date and zone, and not a comment or a space's zone", () => {
     // The old code of the screens, and the shapes a new screen could take.
     expect(computesOwnToday(`export function RecurringPage({ today = kyivToday() }) {`)).toBe(true);
     expect(computesOwnToday(`const d = kyivDate(now);`)).toBe(true);
@@ -90,12 +90,12 @@ describe("ARC-03@PoC FR 7: no web screen computes «сьогодні» by itself
     );
   });
 
-  it("ARC-03@PoC FR 7: only space/today.tsx turns a moment into a date; recurring/data.ts has no kyivToday any more", () => {
+  it("ARC-03@poc FR 7: only space/today.tsx turns a moment into a date; recurring/data.ts has no kyivToday any more", () => {
     expect(offenders()).toEqual(Object.keys(NOT_A_SPACE_DAY).sort());
     expect(readFileSync(join(SRC, "recurring/data.ts"), "utf8")).not.toMatch(/kyivToday/);
   });
 
-  it("ARC-03@PoC FR 7: the recurring, transactions and goals screens take «сьогодні» from space/today.tsx", () => {
+  it("ARC-03@poc FR 7: the recurring, transactions and goals screens take «сьогодні» from space/today.tsx", () => {
     for (const file of [
       "recurring/RecurringPage.tsx",
       "recurring/NewRecurringPaymentPage.tsx",

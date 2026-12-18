@@ -4,7 +4,7 @@ import { BatchNotFoundError, BatchStateErrorFor, type Batch, type BatchHandOff }
 import { pairAndRecord, rerunPairing, type PairingPorts, type PairingTx } from "./pairing.ts";
 
 /**
- * IMP-03@PoC FR 16, AC12 (the application layer; the routes on PostgreSQL: test/imp03-pairing-failure.it.test.ts): the
+ * IMP-03@poc FR 16, AC12 (the application layer; the routes on PostgreSQL: test/imp03-pairing-failure.it.test.ts): the
  * outcome of the pairing after an apply recorded on the batch — a failure, a success after one, a batch rolled back
  * meanwhile, a failure to record — and «Шукати пари знову» only for an applied batch of the space. Synthetic ids only.
  */
@@ -66,8 +66,8 @@ const broken = async () => {
   throw new Error("pairing down");
 };
 
-describe("IMP-03@PoC FR 16: the outcome of the pairing after the apply is recorded on the batch", () => {
-  it("IMP-03@PoC FR 16: a failure — recorded at now on the batch's apply, one audit change «pairing → failed» by the actor, its class given to the log", async () => {
+describe("IMP-03@poc FR 16: the outcome of the pairing after the apply is recorded on the batch", () => {
+  it("IMP-03@poc FR 16: a failure — recorded at now on the batch's apply, one audit change «pairing → failed» by the actor, its class given to the log", async () => {
     const s = space();
     const logged: unknown[] = [];
     const { result, handOffs } = await pairAndRecord(
@@ -90,21 +90,21 @@ describe("IMP-03@PoC FR 16: the outcome of the pairing after the apply is record
     expect(logged).toHaveLength(1);
   });
 
-  it("IMP-03@PoC FR 16: a success with no failure before — nothing recorded, no audit change", async () => {
+  it("IMP-03@poc FR 16: a success with no failure before — nothing recorded, no audit change", async () => {
     const s = space();
     expect((await pairAndRecord(deps, ports(s.tx, ok), ACTOR, BATCH)).result).toEqual({ failed: false });
     expect(s.recorded).toEqual([]);
     expect(s.handOffs).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 16: a success after a recorded failure — cleared, audit change «failed → done»", async () => {
+  it("IMP-03@poc FR 16: a success after a recorded failure — cleared, audit change «failed → done»", async () => {
     const s = space({ failedAt: new Date("2026-10-19T08:00:00Z") });
     await pairAndRecord(deps, ports(s.tx, ok), ACTOR, BATCH);
     expect(s.current().pairingFailedAt).toBeNull();
     expect(s.handOffs).toMatchObject([{ changes: [{ field: "pairing", before: "failed", after: "done" }] }]);
   });
 
-  it("IMP-03@PoC FR 16: a batch rolled back or gone meanwhile — the failure is not recorded on it", async () => {
+  it("IMP-03@poc FR 16: a batch rolled back or gone meanwhile — the failure is not recorded on it", async () => {
     for (const s of [space({ state: "rolled-back" }), space({ none: true }), space({ inProgress: true })]) {
       const { result } = await pairAndRecord(deps, ports(s.tx, broken), ACTOR, BATCH);
       expect(result).toEqual({ failed: true });
@@ -113,7 +113,7 @@ describe("IMP-03@PoC FR 16: the outcome of the pairing after the apply is record
     }
   });
 
-  it("IMP-03@PoC FR 16: after the apply, a failure to record the outcome is given to `unrecorded` and the call resolves (the apply's answer stands)", async () => {
+  it("IMP-03@poc FR 16: after the apply, a failure to record the outcome is given to `unrecorded` and the call resolves (the apply's answer stands)", async () => {
     const s = space();
     const failing: PairingTx = {
       ...s.tx,
@@ -134,8 +134,8 @@ describe("IMP-03@PoC FR 16: the outcome of the pairing after the apply is record
   });
 });
 
-describe("IMP-03@PoC AC12: «Шукати пари знову» for the batch", () => {
-  it("IMP-03@PoC AC12: an applied batch with a recorded failure — the pairing runs again and the failure is cleared", async () => {
+describe("IMP-03@poc AC12: «Шукати пари знову» for the batch", () => {
+  it("IMP-03@poc AC12: an applied batch with a recorded failure — the pairing runs again and the failure is cleared", async () => {
     const s = space({ failedAt: NOW });
     let runs = 0;
     const { result } = await rerunPairing(
@@ -151,7 +151,7 @@ describe("IMP-03@PoC AC12: «Шукати пари знову» for the batch", 
     expect(s.current().pairingFailedAt).toBeNull();
   });
 
-  it("IMP-03@PoC AC12: no batch of the space — `BatchNotFoundError`; not applied, applying or rolled back — `BatchStateErrorFor`; the pairing never runs", async () => {
+  it("IMP-03@poc AC12: no batch of the space — `BatchNotFoundError`; not applied, applying or rolled back — `BatchStateErrorFor`; the pairing never runs", async () => {
     let runs = 0;
     const pair = async () => {
       runs++;
@@ -170,7 +170,7 @@ describe("IMP-03@PoC AC12: «Шукати пари знову» for the batch", 
     expect(runs).toBe(0);
   });
 
-  it("IMP-03@PoC AC12: a failure to record the search's outcome is thrown (the route answers it), not swallowed", async () => {
+  it("IMP-03@poc AC12: a failure to record the search's outcome is thrown (the route answers it), not swallowed", async () => {
     const s = space();
     const failing: PairingTx = {
       ...s.tx,

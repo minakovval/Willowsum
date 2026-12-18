@@ -24,7 +24,7 @@ import {
 } from "../src/modules/import-sessions/application/statements.ts";
 
 /**
- * FIN-12@PoC a) and FIN-04@PoC AC5, AC7 (wave 2 row 13), through the real API on a real PostgreSQL: closing an account
+ * FIN-12@poc a) and FIN-04@poc AC5, AC7 (wave 2 row 13), through the real API on a real PostgreSQL: closing an account
  * with its balance moved or written off, reopening it, «Оновити залишок» with one adjustment per currency against
  * «Коригування», deleting the adjustment, and the recount of a temporary adjustment by a statement. Every name and
  * amount is synthetic; the session is the test's principal header.
@@ -175,8 +175,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
-  it("FIN-12@PoC AC3, FIN-01@PoC AC6: a zero balance with 120 transactions over 2 years closes on 2026-09-30; out of the active list and «Гроші разом», shown with «Показати закриті», its history kept", async () => {
+describe("FIN-12@poc FR 7, FR 8, FIN-01@poc FR 15: closing an account", () => {
+  it("FIN-12@poc AC3, FIN-01@poc AC6: a zero balance with 120 transactions over 2 years closes on 2026-09-30; out of the active list and «Гроші разом», shown with «Показати закриті», its history kept", async () => {
     const space = await newSpace();
     const deposit = await createAccount(space, {
       kind: "savings",
@@ -236,7 +236,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     ]);
   });
 
-  it("FIN-12@PoC AC4, FIN-01@PoC EC5: 430 EUR on the closing date — the dialog shows 430 EUR; «Перенести на інший рахунок» to «Ощадний» makes a 430 EUR transfer and closes at zero", async () => {
+  it("FIN-12@poc AC4, FIN-01@poc EC5: 430 EUR on the closing date — the dialog shows 430 EUR; «Перенести на інший рахунок» to «Ощадний» makes a 430 EUR transfer and closes at zero", async () => {
     const space = await newSpace();
     const current = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
     const savings = await createAccount(space, { kind: "savings", name: "Ощадний", amount: "1000.00" });
@@ -279,7 +279,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     );
   });
 
-  it("FIN-12@PoC FR 7 (#501 item 2): «Перенести на інший рахунок» named in upper case — the closing's audit entry keeps the account's id in lower case", async () => {
+  it("FIN-12@poc FR 7 (#501 item 2): «Перенести на інший рахунок» named in upper case — the closing's audit entry keeps the account's id in lower case", async () => {
     const space = await newSpace();
     const current = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
     const savings = await createAccount(space, { kind: "savings", name: "Ощадний", amount: "1000.00" });
@@ -296,7 +296,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     expect(to?.after).toBe(savings.id.toLowerCase());
   });
 
-  it("FIN-12@PoC FR 7: «Списати коригуванням» writes the balance off against «Коригування» on the closing date; a loan's debt too", async () => {
+  it("FIN-12@poc FR 7: «Списати коригуванням» writes the balance off against «Коригування» on the closing date; a loan's debt too", async () => {
     const space = await newSpace();
     const cash = await createAccount(space, { kind: "cash", name: "Готівка", amount: "75.00" });
     const res = await call(space, "POST", `/v1/accounts/${cash.id}/close`, {
@@ -318,7 +318,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     expect(closed.json().loan.debt).toEqual({ amount: "0", currency: "EUR" });
   });
 
-  it("FIN-12@PoC FR 7: the transfer goes to another active account of the space in the same currency, opened by the closing date; the date is from the opening to today", async () => {
+  it("FIN-12@poc FR 7: the transfer goes to another active account of the space in the same currency, opened by the closing date; the date is from the opening to today", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const eur = await createAccount(space, { kind: "current", name: "Поточний", amount: "50.00" });
@@ -375,7 +375,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     ]);
   });
 
-  it("FIN-01@PoC EC4: a closing date before the account's latest transaction is refused, even when the movements after it net to zero", async () => {
+  it("FIN-01@poc EC4: a closing date before the account's latest transaction is refused, even when the movements after it net to zero", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, {
       kind: "current",
@@ -414,7 +414,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     expect([preview.statusCode, preview.json().code]).toEqual([409, "ACCOUNT_ACTIVITY_AFTER_CLOSE"]);
   });
 
-  it("FIN-12@PoC FR 8: the adjustment that closed an account cannot be deleted from it — 409 ACCOUNT_CLOSED, the entry stays", async () => {
+  it("FIN-12@poc FR 8: the adjustment that closed an account cannot be deleted from it — 409 ACCOUNT_CLOSED, the entry stays", async () => {
     const space = await newSpace();
     const cash = await createAccount(space, { kind: "cash", name: "Готівка", amount: "75.00" });
     const closed = await call(space, "POST", `/v1/accounts/${cash.id}/close`, {
@@ -429,7 +429,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     expect(await entries(space.householdId)).toEqual(before);
   });
 
-  it("FIN-12@PoC FR 8: a closed account is read-only — no second closing, no «Оновити залишок», no transfer to it", async () => {
+  it("FIN-12@poc FR 8: a closed account is read-only — no second closing, no «Оновити залишок», no transfer to it", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "cash", name: "Готівка", amount: "0.00" });
     const source = await createAccount(space, { kind: "cash", name: "Гаманець", amount: "5.00" });
@@ -452,7 +452,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     expect(toClosed.statusCode).toBe(400);
   });
 
-  it("FIN-12@PoC FR 9: «Відкрити знову» makes a closed account active again, with its history and an audit entry", async () => {
+  it("FIN-12@poc FR 9: «Відкрити знову» makes a closed account active again, with its history and an audit entry", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "cash", name: "Готівка", amount: "0.00" });
     await call(space, "POST", `/v1/accounts/${acc.id}/close`, { closedOn: TODAY });
@@ -479,7 +479,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     );
   });
 
-  it("FIN-12@PoC AC7: an account without transactions for 90 days has no «Неактивний» mark and is listed as an ordinary active account (FR 10)", async () => {
+  it("FIN-12@poc AC7: an account without transactions for 90 days has no «Неактивний» mark and is listed as an ordinary active account (FR 10)", async () => {
     const space = await newSpace();
     const quiet = await createAccount(space, {
       kind: "current",
@@ -493,7 +493,7 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
     expect((await call(space, "GET", `/v1/accounts/${quiet.id}`)).json().status).toBe("active");
   });
 
-  it("FIN-12@PoC AC6: closing from a user outside the space is «not found» and tells nothing about the space", async () => {
+  it("FIN-12@poc AC6: closing from a user outside the space is «not found» and tells nothing about the space", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
@@ -541,8 +541,8 @@ describe("FIN-12@PoC FR 7, FR 8, FIN-01@PoC FR 15: closing an account", () => {
   });
 });
 
-describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залишок»", () => {
-  it("FIN-12@PoC AC13: an imported account at 5 200,00 €, 5 150,00 € entered — «Коригування залишку» −50,00 € against «Коригування», the balance 5 150,00 €, no income or spending", async () => {
+describe("FIN-12@poc FR 14, FIN-04@poc FR 10, FR 11: «Оновити залишок»", () => {
+  it("FIN-12@poc AC13: an imported account at 5 200,00 €, 5 150,00 € entered — «Коригування залишку» −50,00 € against «Коригування», the balance 5 150,00 €, no income or spending", async () => {
     const space = await newSpace();
     const mono = await createAccount(space, { kind: "current", name: "monobank", amount: "5200.00" });
     await markImported(space, mono.id);
@@ -572,7 +572,7 @@ describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залиш
     ]);
   });
 
-  it("FIN-12@PoC AC14: «Готівка» at 300,00 € with an adjustment of −20,00 € — 250,00 € makes the same adjustment −70,00 €, no new one (IMP-17@PoC FR 3, AC6)", async () => {
+  it("FIN-12@poc AC14: «Готівка» at 300,00 € with an adjustment of −20,00 € — 250,00 € makes the same adjustment −70,00 €, no new one (IMP-17@poc FR 3, AC6)", async () => {
     const space = await newSpace();
     const cash = await createAccount(space, { kind: "cash", name: "Готівка", amount: "320.00" });
     const first = (
@@ -606,7 +606,7 @@ describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залиш
     ).toEqual(["create", "update"]);
   });
 
-  it("FIN-12@PoC AC16: 5 200,00 € entered on a balance of 5 200,00 € — no transaction", async () => {
+  it("FIN-12@poc AC16: 5 200,00 € entered on a balance of 5 200,00 € — no transaction", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", amount: "5200.00" });
     const res = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, {
@@ -624,7 +624,7 @@ describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залиш
     ).toEqual([]);
   });
 
-  it("FIN-12@PoC FR 15: «Кредит» — the debt is updated the same way; an unknown currency or a bad amount is refused", async () => {
+  it("FIN-12@poc FR 15: «Кредит» — the debt is updated the same way; an unknown currency or a bad amount is refused", async () => {
     const space = await newSpace();
     const loan = await createAccount(space, { kind: "loan", name: "Кредит", amount: "1200.00" });
     const res = await call(space, "POST", `/v1/accounts/${loan.id}/balance`, {
@@ -644,7 +644,7 @@ describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залиш
     }
   });
 
-  it("FIN-12@PoC AC17: «Оновити залишок» from a user outside the space is «not found» and tells nothing", async () => {
+  it("FIN-12@poc AC17: «Оновити залишок» from a user outside the space is «not found» and tells nothing", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", amount: "5200.00" });
@@ -667,8 +667,8 @@ describe("FIN-12@PoC FR 14, FIN-04@PoC FR 10, FR 11: «Оновити залиш
   });
 });
 
-describe("FIN-04@PoC FR 10, FR 11: the adjustment of «Оновити залишок» on a manual account", () => {
-  it("FIN-04@PoC AC5: a manual account at 3 150 EUR, 3 100 EUR entered — a −50 EUR «Коригування» transaction outside budget spending, the balance 3 100 EUR", async () => {
+describe("FIN-04@poc FR 10, FR 11: the adjustment of «Оновити залишок» on a manual account", () => {
+  it("FIN-04@poc AC5: a manual account at 3 150 EUR, 3 100 EUR entered — a −50 EUR «Коригування» transaction outside budget spending, the balance 3 100 EUR", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Ручний", amount: "3150.00" });
     const res = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, {
@@ -682,7 +682,7 @@ describe("FIN-04@PoC FR 10, FR 11: the adjustment of «Оновити залиш
     expect(await serviceSides(space.householdId, entry.id)).toEqual(["adjustment"]);
   });
 
-  it("FIN-04@PoC AC7: deleting the −50 EUR adjustment reverses its posting, the balance is 3 150 EUR again, and the audit log has its creation and deletion (IMP-17@PoC FR 3)", async () => {
+  it("FIN-04@poc AC7: deleting the −50 EUR adjustment reverses its posting, the balance is 3 150 EUR again, and the audit log has its creation and deletion (IMP-17@poc FR 3)", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Ручний", amount: "3150.00" });
     const made = (
@@ -728,8 +728,8 @@ describe("FIN-04@PoC FR 10, FR 11: the adjustment of «Оновити залиш
   });
 });
 
-describe("FIN-12@PoC FR 15: the statement recounts a temporary adjustment", () => {
-  it("FIN-12@PoC AC15: 1 000,00 € without the adjustment, +40,00 €, a statement ending at 1 040,00 € with no new transactions — +40,00 € dated the statement's end (IMP-17@PoC FR 3)", async () => {
+describe("FIN-12@poc FR 15: the statement recounts a temporary adjustment", () => {
+  it("FIN-12@poc AC15: 1 000,00 € without the adjustment, +40,00 €, a statement ending at 1 040,00 € with no new transactions — +40,00 € dated the statement's end (IMP-17@poc FR 3)", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
     await markImported(space, acc.id);
@@ -759,7 +759,7 @@ describe("FIN-12@PoC FR 15: the statement recounts a temporary adjustment", () =
     expect(recount).toMatchObject({ action: "update", channel: "import", actorKind: "system" });
   });
 
-  it("FIN-12@PoC FR 15: a zero difference removes it; a manual account's adjustment is permanent (IMP-17@PoC AC5)", async () => {
+  it("FIN-12@poc FR 15: a zero difference removes it; a manual account's adjustment is permanent (IMP-17@poc AC5)", async () => {
     const space = await newSpace();
     const imported = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
     await markImported(space, imported.id);
@@ -790,8 +790,8 @@ describe("FIN-12@PoC FR 15: the statement recounts a temporary adjustment", () =
   });
 });
 
-describe("FIN-12@PoC FR 15 (#228): the statement's end is a date from the account's opening to today", () => {
-  it("FIN-12@PoC FR 15: an end in the future, before the opening or not a date changes nothing — «bad-date»", async () => {
+describe("FIN-12@poc FR 15 (#228): the statement's end is a date from the account's opening to today", () => {
+  it("FIN-12@poc FR 15: an end in the future, before the opening or not a date changes nothing — «bad-date»", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Імпорт", amount: "1000.00" });
     await markImported(space, acc.id);
@@ -813,8 +813,8 @@ describe("FIN-12@PoC FR 15 (#228): the statement's end is a date from the accoun
   });
 });
 
-describe("FIN-12@PoC FR 14: the ledger's reads for managing an account stay in the space", () => {
-  it("FIN-12@PoC FR 14: liveEntries and latestOperationDate see only the space's own entries; an unknown event type is refused", async () => {
+describe("FIN-12@poc FR 14: the ledger's reads for managing an account stay in the space", () => {
+  it("FIN-12@poc FR 14: liveEntries and latestOperationDate see only the space's own entries; an unknown event type is refused", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const acc = await createAccount(space, { kind: "cash", name: "Готівка", amount: "300.00" });
@@ -838,7 +838,7 @@ describe("FIN-12@PoC FR 14: the ledger's reads for managing an account stay in t
   });
 });
 
-describe("FIN-12@PoC d) close and balance guards (PR #445 security review)", () => {
+describe("FIN-12@poc d) close and balance guards (PR #445 security review)", () => {
   it("unscoped viewer and advisor get 403 on closing, close and balance; nothing changes", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
@@ -921,8 +921,8 @@ async function statementAccount(space: Space) {
   return acc;
 }
 
-describe("IMP-17@PoC: the balance a statement leaves behind", () => {
-  it("IMP-17@PoC AC2: «Застосувати й оновити залишок до виписки» — one −10,00 € «Коригування» dated the statement's end, the balance 640,00 €, the budget's spending only 350,00 €", async () => {
+describe("IMP-17@poc: the balance a statement leaves behind", () => {
+  it("IMP-17@poc AC2: «Застосувати й оновити залишок до виписки» — one −10,00 € «Коригування» dated the statement's end, the balance 640,00 €, the budget's spending only 350,00 €", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     expect(await balance(space, acc.id)).toEqual({ amount: "650", currency: "EUR" });
@@ -953,7 +953,7 @@ describe("IMP-17@PoC: the balance a statement leaves behind", () => {
     expect(created).toMatchObject({ action: "create", channel: "import", actorKind: "user" });
   });
 
-  it("IMP-17@PoC AC3 (server part: the account read model): «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
+  it("IMP-17@poc AC3 (server part: the account read model): «Застосувати без оновлення залишку» — the balance stays 650,00 €, the card shows the difference 10,00 € and 640,00 € for «Оновити залишок»", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
 
@@ -983,7 +983,7 @@ describe("IMP-17@PoC: the balance a statement leaves behind", () => {
     expect((await call(space, "GET", `/v1/accounts/${acc.id}`)).json().currencies[0].statement).toBeNull();
   });
 
-  it("IMP-17@PoC FR 4 (server part, the account read model; the card UI is a follow-up): a statement that reconciles closes the difference the card showed; another account's card never shows it", async () => {
+  it("IMP-17@poc FR 4 (server part, the account read model; the card UI is a follow-up): a statement that reconciles closes the difference the card showed; another account's card never shows it", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const other = await statementAccount(space);
@@ -1011,7 +1011,7 @@ describe("IMP-17@PoC: the balance a statement leaves behind", () => {
     expect((await call(stranger, "GET", `/v1/accounts/${acc.id}`)).statusCode).toBe(404);
   });
 
-  it("IMP-17@PoC AC4: an adjustment of −10,00 € (650,00 € without it), a statement of −100,00 € ending at 530,00 € — the same adjustment, −20,00 € dated the new end, the balance 530,00 €, the change audited", async () => {
+  it("IMP-17@poc AC4: an adjustment of −10,00 € (650,00 € without it), a statement of −100,00 € ending at 530,00 € — the same adjustment, −20,00 € dated the new end, the balance 530,00 €, the change audited", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     await statements.reconcile(space.householdId, {
@@ -1160,7 +1160,7 @@ function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep;
   return tx;
 }
 
-describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => {
+describe("IMP-17@poc FR 3: a batch's rollback gives the adjustment back", () => {
   const JOB = (space: Space, direction: "apply" | "rollback") => ({
     batchId: randomUUID(),
     batchFileId: randomUUID(),
@@ -1192,7 +1192,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
   });
   const shown = async (space: Space, id: string) => (await call(space, "GET", `/v1/accounts/${id}`)).json();
 
-  it("IMP-17@PoC FR 3: apply with «update», then roll the batch back — the balance is 650,00 € again, no adjustment, the budget's spending unchanged, the create and the delete audited as the person's", async () => {
+  it("IMP-17@poc FR 3: apply with «update», then roll the batch back — the balance is 650,00 € again, no adjustment, the budget's spending unchanged, the create and the delete audited as the person's", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const tx = memoryStep(stepOf(space, acc.id));
@@ -1220,7 +1220,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
   });
 
-  it("IMP-17@PoC FR 3: the step run again (a retry after a crash) leaves one adjustment of the same amount", async () => {
+  it("IMP-17@poc FR 3: the step run again (a retry after a crash) leaves one adjustment of the same amount", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const tx = memoryStep(stepOf(space, acc.id));
@@ -1241,7 +1241,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "650", currency: "EUR" });
   });
 
-  it("IMP-17@PoC FR 3: a batch that changed an existing adjustment gives back its previous amount and date", async () => {
+  it("IMP-17@poc FR 3: a batch that changed an existing adjustment gives back its previous amount and date", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     await statements.reconcile(space.householdId, {
@@ -1267,7 +1267,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     ]);
   });
 
-  it("IMP-17@PoC FR 3: an adjustment the person changed after the batch stays; the step says it was skipped", async () => {
+  it("IMP-17@poc FR 3: an adjustment the person changed after the batch stays; the step says it was skipped", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const tx = memoryStep(stepOf(space, acc.id));
@@ -1281,7 +1281,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     expect((await shown(space, acc.id)).currencies[0].balance).toEqual({ amount: "630", currency: "EUR" });
   });
 
-  it("IMP-17@PoC FR 3: «Застосувати без оновлення» then the rollback — the card's difference is gone", async () => {
+  it("IMP-17@poc FR 3: «Застосувати без оновлення» then the rollback — the card's difference is gone", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const tx = memoryStep(stepOf(space, acc.id, { choice: "keep" }));
@@ -1292,7 +1292,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     expect((await shown(space, acc.id)).adjustments).toEqual([]);
   });
 
-  it("IMP-17@PoC FR 4: rolling back a «keep» batch leaves the difference a later «keep» statement put on the card", async () => {
+  it("IMP-17@poc FR 4: rolling back a «keep» batch leaves the difference a later «keep» statement put on the card", async () => {
     const space = await newSpace();
     const acc = await statementAccount(space);
     const first = memoryStep(stepOf(space, acc.id, { choice: "keep" }));

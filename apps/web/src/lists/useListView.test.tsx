@@ -6,7 +6,7 @@ import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, problem, type Reply } from "../auth/testing.tsx";
 import { useListView } from "./useListView.ts";
 
-/** DAT-01@PoC v2 FR 2, FR 7, FR 9, EC2 on `/v1/saved-views` and `/v1/list-columns` (synthetic fake server). */
+/** DAT-01@accounts FR 2, FR 7, FR 9, EC2 on `/v1/saved-views` and `/v1/list-columns` (synthetic fake server). */
 const fields: DataListField[] = [
   { key: "name", label: "Назва", sortable: true, required: true },
   { key: "kind", label: "Вид", filter: [{ value: "loan", label: "Кредит" }] },
@@ -46,8 +46,8 @@ const plain = (status: number, body: unknown): Reply => ({ status, body });
 
 beforeEach(() => window.localStorage.clear());
 
-describe("DAT-01@PoC v2 useListView", () => {
-  it("DAT-01@PoC v2 FR 2: «Картки» is the default and the chosen mode is remembered for this list", async () => {
+describe("DAT-01@accounts useListView", () => {
+  it("DAT-01@accounts FR 2: «Картки» is the default and the chosen mode is remembered for this list", async () => {
     const a = setup({ "GET /v1/saved-views": plain(404, {}) });
     expect(a.result.current.state.mode).toBe("cards");
     act(() => a.result.current.setState({ ...a.result.current.state, mode: "table" }));
@@ -57,13 +57,13 @@ describe("DAT-01@PoC v2 useListView", () => {
     expect(b.result.current.state.mode).toBe("table");
   });
 
-  it("DAT-01@PoC v2 FR 7: without the function (404) the list has no saved views", async () => {
+  it("DAT-01@accounts FR 7: without the function (404) the list has no saved views", async () => {
     const h = setup({ "GET /v1/saved-views": problem(404, "NOT_FOUND") });
     await waitFor(() => expect(h.calls.some((c) => c.path === "/v1/saved-views")).toBe(true));
     expect(h.result.current.savedViews).toBeUndefined();
   });
 
-  it("DAT-01@PoC v2 FR 7: the default view opens first and an unknown column and filter are reported (EC2)", async () => {
+  it("DAT-01@accounts FR 7: the default view opens first and an unknown column and filter are reported (EC2)", async () => {
     const view = wire({
       isDefault: true,
       state: {
@@ -83,7 +83,7 @@ describe("DAT-01@PoC v2 useListView", () => {
     expect(h.result.current.dropped.sort()).toEqual(["color", "gone"]);
   });
 
-  it("DAT-01@PoC v2 AC1: saving a view posts the state with an Idempotency-Key and the view appears, active", async () => {
+  it("DAT-01@accounts AC1: saving a view posts the state with an Idempotency-Key and the view appears, active", async () => {
     let created = false;
     const h = setup({
       "GET /v1/saved-views": () => plain(200, { views: created ? [wire({ name: "Вина до продажу" })] : [] }),
@@ -103,7 +103,7 @@ describe("DAT-01@PoC v2 useListView", () => {
     expect(h.result.current.savedViews!.active?.name).toBe("Вина до продажу");
   });
 
-  it("DAT-01@PoC v2 FR 7: a taken name, the limit and a failure come back as results, not as errors", async () => {
+  it("DAT-01@accounts FR 7: a taken name, the limit and a failure come back as results, not as errors", async () => {
     const codes: [Reply, string][] = [
       [problem(409, "SAVED_VIEW_NAME_TAKEN"), "taken"],
       [problem(422, "LIMIT_REACHED"), "limit"],
@@ -121,7 +121,7 @@ describe("DAT-01@PoC v2 useListView", () => {
     }
   });
 
-  it("DAT-01@PoC v2 FR 7: rename, make default and update send the version the list read; delete clears the open view", async () => {
+  it("DAT-01@accounts FR 7: rename, make default and update send the version the list read; delete clears the open view", async () => {
     let gone = false;
     const h = setup({
       "GET /v1/saved-views": () => plain(200, { views: gone ? [] : [wire()] }),
@@ -152,7 +152,7 @@ describe("DAT-01@PoC v2 useListView", () => {
     expect(c().active).toBeNull();
   });
 
-  it("DAT-01@PoC v2 FR 9: the columns the user chose are read from and written to the server", async () => {
+  it("DAT-01@accounts FR 9: the columns the user chose are read from and written to the server", async () => {
     const h = setup({
       "GET /v1/saved-views": problem(404, "NOT_FOUND"),
       "GET /v1/list-columns/liabilities": plain(200, {
@@ -169,7 +169,7 @@ describe("DAT-01@PoC v2 useListView", () => {
     expect(window.localStorage.getItem("ws.columns.liabilities")).toBe('["note"]');
   });
 
-  it("DAT-01@PoC v2 FR 9: a failed read of the columns keeps the local ones; unreadable local storage gives the defaults", async () => {
+  it("DAT-01@accounts FR 9: a failed read of the columns keeps the local ones; unreadable local storage gives the defaults", async () => {
     window.localStorage.setItem("ws.columns.liabilities", "{broken");
     const h = setup({
       "GET /v1/saved-views": plain(200, { views: [] }),

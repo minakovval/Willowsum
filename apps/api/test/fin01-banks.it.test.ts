@@ -13,7 +13,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-01@PoC FR 4 (wave 2 row 37a, #215), through the real API on a real PostgreSQL: the search of the built-in
+ * FIN-01@poc FR 4 (wave 2 row 37a, #215), through the real API on a real PostgreSQL: the search of the built-in
  * directory of NBU banks, an account created with a bank picked from it (country «Україна») and with «Інша установа»
  * typed by hand, which leaves the directory as it was. Every name and amount is synthetic.
  */
@@ -120,8 +120,8 @@ afterAll(async () => {
 
 beforeEach(() => off.clear());
 
-describe("FIN-01@PoC FR 4: «Банк або установа» — the directory of NBU banks or «Інша установа»", () => {
-  it("FIN-01@PoC AC22: «Приват» finds «ПриватБанк» with the country «Україна»; the account is created with it; «Інша установа» Revolut, Литва, leaves the directory unchanged", async () => {
+describe("FIN-01@poc FR 4: «Банк або установа» — the directory of NBU banks or «Інша установа»", () => {
+  it("FIN-01@poc AC22: «Приват» finds «ПриватБанк» with the country «Україна»; the account is created with it; «Інша установа» Revolut, Литва, leaves the directory unchanged", async () => {
     const space = await newSpace();
     const before = await allBanks(space);
 
@@ -152,7 +152,7 @@ describe("FIN-01@PoC FR 4: «Банк або установа» — the director
     expect(await allBanks(space)).toEqual(before);
   });
 
-  it("FIN-01@PoC FR 4: the directory pages through every bank once, each with the country «Україна»", async () => {
+  it("FIN-01@poc FR 4: the directory pages through every bank once, each with the country «Україна»", async () => {
     const space = await newSpace();
     const all = await allBanks(space);
     expect(all.length).toBeGreaterThan(5);
@@ -161,7 +161,7 @@ describe("FIN-01@PoC FR 4: «Банк або установа» — the director
     expect((await banks(space, "?cursor=bm90LWEtY3Vyc29y")).statusCode).toBe(400);
   });
 
-  it("FIN-01@PoC FR 4: the same right as creating an account — a viewer and a scoped member get 403; behind the flag accounts.manual", async () => {
+  it("FIN-01@poc FR 4: the same right as creating an account — a viewer and a scoped member get 403; behind the flag accounts.manual", async () => {
     const space = await newSpace();
     expect((await banks(space, "", { role: "viewer" })).statusCode).toBe(403);
     expect((await banks(space, "", { role: "editor", scoped: true })).statusCode).toBe(403);

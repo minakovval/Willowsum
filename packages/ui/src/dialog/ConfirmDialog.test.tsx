@@ -3,7 +3,7 @@ import { I18nProvider } from "@willowsum/i18n";
 import { useState } from "react";
 import { ConfirmDialog, type ConfirmDialogProps } from "./ConfirmDialog.tsx";
 
-/** CMP-21@PoC the dangerous-action confirmation (wave 2 row 90), with and without a typed word. Synthetic texts. */
+/** CMP-21@poc the dangerous-action confirmation (wave 2 row 90), with and without a typed word. Synthetic texts. */
 afterEach(() => {
   cleanup();
 });
@@ -39,8 +39,8 @@ const openIt = () => act(() => screen.getByRole("button", { name: "Закрит�
 const dialog = () => screen.getByRole("alertdialog");
 const confirm = () => within(dialog()).getByRole("button", { name: "Закрити акаунт" });
 
-describe("CMP-21@PoC ConfirmDialog", () => {
-  it("CMP-21@PoC AC4: until «ВИДАЛИТИ» is typed the main action is inactive and says why; then it confirms", () => {
+describe("CMP-21@poc ConfirmDialog", () => {
+  it("CMP-21@poc AC4: until «ВИДАЛИТИ» is typed the main action is inactive and says why; then it confirms", () => {
     const onConfirm = vi.fn();
     render(<Host confirmWord={WORD} onConfirm={onConfirm} />);
     openIt();
@@ -63,7 +63,7 @@ describe("CMP-21@PoC ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-21@PoC AC4: opening again starts with the field empty and the action inactive", () => {
+  it("CMP-21@poc AC4: opening again starts with the field empty and the action inactive", () => {
     render(<Host confirmWord={WORD} />);
     openIt();
     fireEvent.change(within(dialog()).getByLabelText(WORD.label), { target: { value: "ВИДАЛИТИ" } });
@@ -75,7 +75,7 @@ describe("CMP-21@PoC ConfirmDialog", () => {
     expect(confirm().getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("CMP-21@PoC AC1: without a word focus is on «Скасувати», never on the danger action; the dialog is an alertdialog, centred", () => {
+  it("CMP-21@poc AC1: without a word focus is on «Скасувати», never on the danger action; the dialog is an alertdialog, centred", () => {
     render(<Host />);
     openIt();
     expect(document.activeElement).toBe(within(dialog()).getByRole("button", { name: "Скасувати" }));

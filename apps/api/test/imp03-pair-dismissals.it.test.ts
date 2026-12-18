@@ -27,7 +27,7 @@ import { createTransferMatchingErasure } from "../src/modules/transfer-matching/
 import { leakText } from "./leak-text.ts";
 
 /**
- * IMP-03@PoC FR 10, FR 11, FR 12, FR 18, FR 19: «Не пара» for a refund pair and a hold pair (never proposed again, even
+ * IMP-03@poc FR 10, FR 11, FR 12, FR 18, FR 19: «Не пара» for a refund pair and a hold pair (never proposed again, even
  * after «Роз'єднати»; audited; the space's own) and the confirmed refund and hold pairs in «Підтверджені».
  * Synthetic data; the clock is fixed.
  */
@@ -264,8 +264,8 @@ const dismissalAudits = async (householdId: string, type: string, entityId: stri
     ).rows[0].n,
   );
 
-describe("IMP-03@PoC FR 10, FR 12, FR 19: «Не пара» for a refund pair", () => {
-  it("IMP-03@PoC FR 10 AC8: «Не пара» of a refund proposal removes it from «Пропозиції», keeps both transactions untouched and writes an audit entry", async () => {
+describe("IMP-03@poc FR 10, FR 12, FR 19: «Не пара» for a refund pair", () => {
+  it("IMP-03@poc FR 10 AC8: «Не пара» of a refund proposal removes it from «Пропозиції», keeps both transactions untouched and writes an audit entry", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -279,7 +279,7 @@ describe("IMP-03@PoC FR 10, FR 12, FR 19: «Не пара» for a refund pair", 
     expect(await dismissalAudits(space.householdId, "transfer-matching.refund-pair-dismissal", r.id)).toBe(1);
   });
 
-  it("IMP-03@PoC FR 12: a dismissed refund pair stays dismissed after it is confirmed and unpaired; twice changes nothing (one audit entry)", async () => {
+  it("IMP-03@poc FR 12: a dismissed refund pair stays dismissed after it is confirmed and unpaired; twice changes nothing (one audit entry)", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -293,7 +293,7 @@ describe("IMP-03@PoC FR 10, FR 12, FR 19: «Не пара» for a refund pair", 
     expect(await proposals(space)).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 10: dismissing one refund pair leaves the other candidate of the purchase proposed", async () => {
+  it("IMP-03@poc FR 10: dismissing one refund pair leaves the other candidate of the purchase proposed", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -304,7 +304,7 @@ describe("IMP-03@PoC FR 10, FR 12, FR 19: «Не пара» for a refund pair", 
     expect(left.map((i) => [i.outflow.transactionId, i.inflow.transactionId])).toEqual([[p.id, r2.id]]);
   });
 
-  it("IMP-03@PoC FR 10, FR 12: a pair outside the rule is refused (400 not_a_refund_pair), a paired side too (400 already_paired), nothing stored", async () => {
+  it("IMP-03@poc FR 10, FR 12: a pair outside the rule is refused (400 not_a_refund_pair), a paired side too (400 already_paired), nothing stored", async () => {
     const space = await newSpace();
     const card = await account(space);
     const other = await account(space, "Інша картка");
@@ -321,7 +321,7 @@ describe("IMP-03@PoC FR 10, FR 12, FR 19: «Не пара» for a refund pair", 
     expect(await dismissalRows(space.householdId)).toBe(0);
   });
 
-  it("IMP-03@PoC FR 10: a viewer, an advisor and a scoped member are refused (403); another space's pair is 404 and leaks nothing", async () => {
+  it("IMP-03@poc FR 10: a viewer, an advisor and a scoped member are refused (403); another space's pair is 404 and leaks nothing", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -340,8 +340,8 @@ describe("IMP-03@PoC FR 10, FR 12, FR 19: «Не пара» for a refund pair", 
   });
 });
 
-describe("IMP-03@PoC FR 11, FR 12, FR 19: «Не пара» for a hold pair", () => {
-  it("IMP-03@PoC FR 11 AC7: «Не пара» of a hold proposal removes it, leaves the hold shown and writes an audit entry; it stays dismissed after «Роз'єднати»", async () => {
+describe("IMP-03@poc FR 11, FR 12, FR 19: «Не пара» for a hold pair", () => {
+  it("IMP-03@poc FR 11 AC7: «Не пара» of a hold proposal removes it, leaves the hold shown and writes an audit entry; it stays dismissed after «Роз'єднати»", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -360,7 +360,7 @@ describe("IMP-03@PoC FR 11, FR 12, FR 19: «Не пара» for a hold pair", ()
     expect(await proposals(space)).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 11, FR 12: a pair outside the rule is 400 not_a_hold_pair, a paired side 400 already_paired; a viewer, an advisor and a scoped member 403; another space 404", async () => {
+  it("IMP-03@poc FR 11, FR 12: a pair outside the rule is 400 not_a_hold_pair, a paired side 400 already_paired; a viewer, an advisor and a scoped member 403; another space 404", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-50.00", "2026-11-10");
@@ -383,8 +383,8 @@ describe("IMP-03@PoC FR 11, FR 12, FR 19: «Не пара» for a hold pair", ()
   });
 });
 
-describe("IMP-03@PoC FR 18: «Підтверджені» lists the confirmed refund and hold pairs", () => {
-  it("IMP-03@PoC FR 18: GET /v1/transfer-pairs has the refund and hold pairs with pairKind next to the transfers, counted, and they leave it once unpaired", async () => {
+describe("IMP-03@poc FR 18: «Підтверджені» lists the confirmed refund and hold pairs", () => {
+  it("IMP-03@poc FR 18: GET /v1/transfer-pairs has the refund and hold pairs with pairKind next to the transfers, counted, and they leave it once unpaired", async () => {
     const space = await newSpace();
     const card = await account(space);
     const savings = await account(space, "Ощадний");
@@ -421,7 +421,7 @@ describe("IMP-03@PoC FR 18: «Підтверджені» lists the confirmed ref
     expect((await confirmedList(space)).items.map((i) => i.pairKind)).toEqual(["transfer"]);
   });
 
-  it("IMP-03@PoC FR 18: another space sees none of them; a scoped member is refused", async () => {
+  it("IMP-03@poc FR 18: another space sees none of them; a scoped member is refused", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -438,8 +438,8 @@ describe("IMP-03@PoC FR 18: «Підтверджені» lists the confirmed ref
   });
 });
 
-describe("IMP-03@PoC FR 10, FR 11: erasure of the dismissals (NFR-12@PoC FR 3)", () => {
-  it("IMP-03@PoC FR 12: erasure removes the space's dismissals and only them", async () => {
+describe("IMP-03@poc FR 10, FR 11: erasure of the dismissals (NFR-12@poc FR 3)", () => {
+  it("IMP-03@poc FR 12: erasure removes the space's dismissals and only them", async () => {
     const one = await newSpace();
     const two = await newSpace();
     for (const s of [one, two]) {

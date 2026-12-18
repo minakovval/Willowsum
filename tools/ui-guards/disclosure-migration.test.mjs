@@ -5,13 +5,13 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-/** CMP-76@PoC v2 FR 3, FR 4, AC6: the 5 disclosure elements moved onto `Disclosure`; their baseline entries are gone. */
+/** CMP-76@ui-base FR 3, FR 4, AC6: the 5 disclosure elements moved onto `Disclosure`; their baseline entries are gone. */
 const REPO = join(fileURLToPath(import.meta.url), "../../..");
 const baseline = JSON.parse(readFileSync(join(REPO, "tools/ui-guards/baseline.json"), "utf8")).violations;
 const read = (f) => readFileSync(join(REPO, f), "utf8");
 const CLASSES = ["cat-group-toggle", "imh-toggle", "plan-fold", "imp-r-line", "per-more"];
 
-test("CMP-76@PoC v2 AC6: no «button» entry of the five disclosure classes is left in baseline.json and the guard is green", () => {
+test("CMP-76@ui-base AC6: no «button» entry of the five disclosure classes is left in baseline.json and the guard is green", () => {
   const left = Object.keys(baseline).filter(
     (k) => k.startsWith("button | ") && CLASSES.some((c) => k.split(" | ")[2].split(" ").includes(c)),
   );
@@ -20,7 +20,7 @@ test("CMP-76@PoC v2 AC6: no «button» entry of the five disclosure classes is l
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
 
-test("CMP-76@PoC v2 FR 4: the five pages render the elements with Disclosure, none as a raw <button> with those classes", () => {
+test("CMP-76@ui-base FR 4: the five pages render the elements with Disclosure, none as a raw <button> with those classes", () => {
   const sites = {
     "apps/web/src/categories/CategoriesPage.tsx": "cat-group-toggle",
     "apps/web/src/importHistory/HistoryTab.tsx": "imh-toggle",

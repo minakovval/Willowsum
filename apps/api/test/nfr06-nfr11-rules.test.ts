@@ -40,8 +40,8 @@ const migrations = () => {
   return readMigrations({ modules: topologicalOrder(rules), modulesDir: join(API, "src/modules") });
 };
 
-describe("NFR-06@PoC FR 7: migrations are versioned, backward compatible and tested on a synthetic copy", () => {
-  it("NFR-06@PoC FR 7: every migration is NNNN_slug.sql, numbered from 0001 without gaps in its module, and has a checksum", () => {
+describe("NFR-06@poc FR 7: migrations are versioned, backward compatible and tested on a synthetic copy", () => {
+  it("NFR-06@poc FR 7: every migration is NNNN_slug.sql, numbered from 0001 without gaps in its module, and has a checksum", () => {
     const all = migrations();
     expect(all.length).toBeGreaterThan(50);
     // readMigrations itself throws on a bad name or a gap; the checksums pin each released file.
@@ -55,11 +55,11 @@ describe("NFR-06@PoC FR 7: migrations are versioned, backward compatible and tes
     for (const [module, numbers] of byModule) expect(numbers, module).toEqual(numbers.map((_, i) => i + 1));
   });
 
-  it("NFR-06@PoC FR 7: the migrations as written are compatible with the previous code (expand, then contract)", () => {
+  it("NFR-06@poc FR 7: the migrations as written are compatible with the previous code (expand, then contract)", () => {
     expect(migrationCompatProblems(migrations())).toEqual([]);
   });
 
-  it("NFR-06@PoC FR 7: a destructive step without a contract mark is refused, so a released schema cannot break the old code", () => {
+  it("NFR-06@poc FR 7: a destructive step without a contract mark is refused, so a released schema cannot break the old code", () => {
     const files = [
       {
         module: "demo",
@@ -72,7 +72,7 @@ describe("NFR-06@PoC FR 7: migrations are versioned, backward compatible and tes
     expect(migrationCompatProblems(files).length).toBeGreaterThan(0);
   });
 
-  it("NFR-06@PoC FR 7: CI applies the PR's migrations under the previous code and tests them on the synthetic family, never on real data", () => {
+  it("NFR-06@poc FR 7: CI applies the PR's migrations under the previous code and tests them on the synthetic family, never on real data", () => {
     const checks = read(".github/workflows/pr-checks.yml");
     expect(checks).toMatch(/Old code \+ new schema/);
     expect(checks).toMatch(/pnpm --filter @willowsum\/api check:migrations/);
@@ -81,20 +81,20 @@ describe("NFR-06@PoC FR 7: migrations are versioned, backward compatible and tes
   });
 });
 
-describe("NFR-06@PoC FR 8: no hard-coded plan names or limits in code; limits block only creating, and come from the plan's configuration", () => {
+describe("NFR-06@poc FR 8: no hard-coded plan names or limits in code; limits block only creating, and come from the plan's configuration", () => {
   const eslint = new ESLint({ cwd: ROOT });
   const messages = async (code: string, file: string) => {
     const [result] = await eslint.lintText(code, { filePath: join(ROOT, file) });
     return (result?.messages ?? []).filter((m) => m.ruleId === "no-restricted-syntax").map((m) => m.message);
   };
 
-  it("NFR-06@PoC FR 8: a plan name in the API's or the web's code is a lint error", async () => {
+  it("NFR-06@poc FR 8: a plan name in the API's or the web's code is a lint error", async () => {
     const code = `export const p = "family"; export const q = \`free\`; export const r = "Trial";`;
     for (const file of ["apps/api/src/modules/accounts/probe.ts", "apps/web/src/accounts/probe.ts"])
       expect((await messages(code, file)).filter((m) => m.includes("No plan names in code"))).toHaveLength(3);
   });
 
-  it("NFR-06@PoC FR 8: the plan stub answers by feature key only: every key of the catalogue is on, and a key outside it is an error", async () => {
+  it("NFR-06@poc FR 8: the plan stub answers by feature key only: every key of the catalogue is on, and a key outside it is an error", async () => {
     const entitlements = createEntitlements("all-enabled");
     for (const key of FEATURE_KEYS) expect(await entitlements.isEnabled(household, key), key).toBe(true);
     await expect(entitlements.isEnabled(household, "family")).rejects.toThrow(/Unknown feature key/);
@@ -102,7 +102,7 @@ describe("NFR-06@PoC FR 8: no hard-coded plan names or limits in code; limits bl
     expect(createEntitlements.length).toBe(1);
   });
 
-  it("NFR-06@PoC FR 8: a plan's limit is a 402 PLAN_LIMIT_REACHED of the plan catalogue; the technical limits are another code and never the plan's", () => {
+  it("NFR-06@poc FR 8: a plan's limit is a 402 PLAN_LIMIT_REACHED of the plan catalogue; the technical limits are another code and never the plan's", () => {
     expect(PROBLEM_CODES).toContain("PLAN_LIMIT_REACHED");
     expect(PROBLEM_CODES).toContain("LIMIT_REACHED");
     const text = readFileSync(join(API, "src/platform/http/limits.ts"), "utf8");
@@ -110,7 +110,7 @@ describe("NFR-06@PoC FR 8: no hard-coded plan names or limits in code; limits bl
     expect(Object.keys(TECHNICAL_LIMITS).filter((k) => /plan|free|family|trial/i.test(k))).toEqual([]);
   });
 
-  it("NFR-06@PoC FR 8: the limit blocks only the new thing — the plan stub and the flags never delete or hide existing data", async () => {
+  it("NFR-06@poc FR 8: the limit blocks only the new thing — the plan stub and the flags never delete or hide existing data", async () => {
     const entitlements = createEntitlements("all-enabled");
     expect(Object.keys(entitlements)).toEqual(["isEnabled"]);
     const runtime = createFlagRuntime(memoryFlagStore(), { now: () => 1_000_000 });
@@ -118,7 +118,7 @@ describe("NFR-06@PoC FR 8: no hard-coded plan names or limits in code; limits bl
   });
 });
 
-describe("NFR-06@PoC EC1: no rate for the date — the nearest earlier rate is used and the display says its date", () => {
+describe("NFR-06@poc EC1: no rate for the date — the nearest earlier rate is used and the display says its date", () => {
   /** An in-memory history: UAH per unit, by date (all NBU). */
   function history(days: Record<string, Record<string, string>>): FxRateStore {
     const dates = Object.keys(days).sort();
@@ -146,7 +146,7 @@ describe("NFR-06@PoC EC1: no rate for the date — the nearest earlier rate is u
   }
   const reader = (store: FxRateStore) => createFxRateReader({ store, now: () => Date.UTC(2026, 10, 20, 13) });
 
-  it("NFR-06@PoC EC1: 100 EUR on Thursday 12 Nov, with rates of 5 Nov and 20 Nov, converts at the rate of 5 Nov — approximate, never the later one", async () => {
+  it("NFR-06@poc EC1: 100 EUR on Thursday 12 Nov, with rates of 5 Nov and 20 Nov, converts at the rate of 5 Nov — approximate, never the later one", async () => {
     const fx = reader(history({ "2026-11-05": { EUR: "45.00" }, "2026-11-20": { EUR: "50.00" } }));
     const { conversion } = await fx.convert(Money.of("100", "EUR"), "UAH", "2026-11-12");
     expect(conversion.rateDate).toBe("2026-11-05");
@@ -158,7 +158,7 @@ describe("NFR-06@PoC EC1: no rate for the date — the nearest earlier rate is u
     expect(conversion.from.toDecimalString()).toBe("100");
   });
 
-  it("NFR-06@PoC EC1: a date that has its rate uses it and is not marked approximate", async () => {
+  it("NFR-06@poc EC1: a date that has its rate uses it and is not marked approximate", async () => {
     const fx = reader(history({ "2026-11-05": { EUR: "45.00" }, "2026-11-12": { EUR: "46.00" } }));
     const { conversion } = await fx.convert(Money.of("100", "EUR"), "UAH", "2026-11-12");
     expect([conversion.rateDate, conversion.approximate, conversion.to.toDecimalString()]).toEqual([
@@ -168,13 +168,13 @@ describe("NFR-06@PoC EC1: no rate for the date — the nearest earlier rate is u
     ]);
   });
 
-  it("NFR-06@PoC EC1: with no earlier rate at all there is no rate — an error, never zero and never a later date's rate", async () => {
+  it("NFR-06@poc EC1: with no earlier rate at all there is no rate — an error, never zero and never a later date's rate", async () => {
     const fx = reader(history({ "2026-11-20": { EUR: "50.00" } }));
     await expect(fx.rate("EUR", "UAH", "2026-11-12")).rejects.toBeInstanceOf(RateUnavailableError);
     expect(await fx.rates([{ from: "EUR", to: "UAH", date: "2026-11-12" }])).toEqual([null]);
   });
 
-  it("NFR-06@PoC EC1: many dated rates at once each take their own nearest earlier day", async () => {
+  it("NFR-06@poc EC1: many dated rates at once each take their own nearest earlier day", async () => {
     const fx = reader(history({ "2026-11-02": { EUR: "40.00" }, "2026-11-09": { EUR: "42.00" } }));
     const rates = await fx.rates([
       { from: "EUR", to: "UAH", date: "2026-11-04" },
@@ -187,10 +187,10 @@ describe("NFR-06@PoC EC1: no rate for the date — the nearest earlier rate is u
   });
 });
 
-describe("NFR-11@PoC FR 8: a function is available when its flag is on; the plan check is the all-enabled stub; a function key is immutable and never deleted", () => {
+describe("NFR-11@poc FR 8: a function is available when its flag is on; the plan check is the all-enabled stub; a function key is immutable and never deleted", () => {
   const store = () => memoryFlagStore();
 
-  it("NFR-11@PoC FR 8: a function is available only while its flag is on, for any plan (the plan stub says yes to every key)", async () => {
+  it("NFR-11@poc FR 8: a function is available only while its flag is on, for any plan (the plan stub says yes to every key)", async () => {
     const key = "accounts.manual";
     const s = store();
     const runtime = createFlagRuntime(s, { now: () => 1_000_000 });
@@ -209,7 +209,7 @@ describe("NFR-11@PoC FR 8: a function is available when its flag is on; the plan
     expect(await runtime.isEnabled(household, key)).toBe(false);
   });
 
-  it("NFR-11@PoC FR 8: the key of a function is the key of the plan catalogue, and it has one shape for ever", () => {
+  it("NFR-11@poc FR 8: the key of a function is the key of the plan catalogue, and it has one shape for ever", () => {
     for (const key of FLAG_KEYS) {
       expect(key, key).toMatch(FLAG_KEY_PATTERN);
       expect(FEATURE_KEYS as readonly string[], `${key} is a feature key of the plan catalogue`).toContain(
@@ -223,7 +223,7 @@ describe("NFR-11@PoC FR 8: a function is available when its flag is on; the plan
     }
   });
 
-  it("NFR-11@PoC FR 8: the flag administration can switch a function but has no way to rename or delete one", () => {
+  it("NFR-11@poc FR 8: the flag administration can switch a function but has no way to rename or delete one", () => {
     const admin = createFlagAdmin({
       store: store(),
       audit: { record: async () => ({}) as never, recordPlatform: async () => ({}) as never },
@@ -239,7 +239,7 @@ describe("NFR-11@PoC FR 8: a function is available when its flag is on; the plan
     expect(Object.keys(admin).filter((k) => /delete|remove|rename|drop|purge/i.test(k))).toEqual([]);
   });
 
-  it("NFR-11@PoC FR 8: an unknown key is a programming error, not a silent «off» that would hide a deleted function", async () => {
+  it("NFR-11@poc FR 8: an unknown key is a programming error, not a silent «off» that would hide a deleted function", async () => {
     const runtime = createFlagRuntime(store(), { now: () => 1_000_000 });
     await expect(runtime.isEnabled(household, "no.such-function")).rejects.toThrow(/Unknown flag/);
     await expect(createEntitlements("all-enabled").isEnabled(household, "no.such-function")).rejects.toThrow(

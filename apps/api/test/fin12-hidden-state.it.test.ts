@@ -13,7 +13,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-12@PoC v2 FR 10, FR 11, AC8, AC9 and FIN-01@PoC v2 FR 22, FR 25 (wave 5 row 12; FIN-01 FR 22 is a reference to
+ * FIN-12@accounts FR 10, FR 11, AC8, AC9 and FIN-01@accounts FR 22, FR 25 (wave 5 row 12; FIN-01 FR 22 is a reference to
  * FIN-12 FR 10, FR 11 since the owner decision of 2026-12-04, item 6 а) through the real API on a real PostgreSQL:
  * «Приховати» and «Враховувати в net worth» in «Показ» (`PATCH /v1/accounts/{id}/display`), the state «Активний /
  * Прихований / Закритий» only the user sets, net worth and «Приховані · N» of the summary, the hidden filter of the
@@ -134,8 +134,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC v2 AC9: a hidden account is out of the list, in net worth until its switch is off", () => {
-  it("FIN-12@PoC v2 AC9: hidden «Заначка» with 1 000 EUR and «Враховувати в net worth» on — not in the group, in net worth; switching it off lowers net worth by 1 000 EUR", async () => {
+describe("FIN-12@accounts AC9: a hidden account is out of the list, in net worth until its switch is off", () => {
+  it("FIN-12@accounts AC9: hidden «Заначка» with 1 000 EUR and «Враховувати в net worth» on — not in the group, in net worth; switching it off lowers net worth by 1 000 EUR", async () => {
     const space = await newSpace();
     const daily = await create(space, cash("Щоденний", "2500.00"));
     const stash = await create(space, cash("Заначка", "1000.00"));
@@ -163,8 +163,8 @@ describe("FIN-12@PoC v2 AC9: a hidden account is out of the list, in net worth u
   });
 });
 
-describe("FIN-12@PoC v2 FR 10: «Приховати», «Враховувати в net worth» and the totals", () => {
-  it("FIN-12@PoC v2 FR 10: a hidden card's debt leaves «Гроші разом» and the «Кредитні» header but still lowers net worth; showing it again restores both", async () => {
+describe("FIN-12@accounts FR 10: «Приховати», «Враховувати в net worth» and the totals", () => {
+  it("FIN-12@accounts FR 10: a hidden card's debt leaves «Гроші разом» and the «Кредитні» header but still lowers net worth; showing it again restores both", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "2000.00"));
     const visa = await create(space, card("Віза", "300.00"));
@@ -184,7 +184,7 @@ describe("FIN-12@PoC v2 FR 10: «Приховати», «Враховувати 
     expect(back.hidden).toEqual({ cash: 0, credit: 0 });
   });
 
-  it("FIN-12@PoC v2 FR 10: «Враховувати в net worth» off on a shown account takes it out of net worth only; the list by default still has every account", async () => {
+  it("FIN-12@accounts FR 10: «Враховувати в net worth» off on a shown account takes it out of net worth only; the list by default still has every account", async () => {
     const space = await newSpace();
     const a = await create(space, cash("Щоденний", "100.00"));
     const b = await create(space, cash("Ощадний", "40.00"));
@@ -198,7 +198,7 @@ describe("FIN-12@PoC v2 FR 10: «Приховати», «Враховувати 
     ]);
   });
 
-  it("FIN-12@PoC v2 FR 10: each change of «Показ» has one audit entry with each changed field; the same values again write nothing", async () => {
+  it("FIN-12@accounts FR 10: each change of «Показ» has one audit entry with each changed field; the same values again write nothing", async () => {
     const space = await newSpace();
     const id = await create(space, cash("Щоденний", "100.00"));
     expect((await display(space, id, { hidden: true, includeInNetWorth: false })).statusCode).toBe(200);
@@ -211,7 +211,7 @@ describe("FIN-12@PoC v2 FR 10: «Приховати», «Враховувати 
     ]);
   });
 
-  it("FIN-12@PoC v2 FR 10: two simultaneous changes of different flags on one account — both kept, no lost update", async () => {
+  it("FIN-12@accounts FR 10: two simultaneous changes of different flags on one account — both kept, no lost update", async () => {
     const space = await newSpace();
     const id = await create(space, cash("Щоденний", "100.00"));
     const both = await Promise.all([
@@ -227,7 +227,7 @@ describe("FIN-12@PoC v2 FR 10: «Приховати», «Враховувати 
     ]);
   });
 
-  it("FIN-12@PoC v2 FR 10: the body names at least one flag, each a boolean; anything else is 400 and nothing changes", async () => {
+  it("FIN-12@accounts FR 10: the body names at least one flag, each a boolean; anything else is 400 and nothing changes", async () => {
     const space = await newSpace();
     const id = await create(space, cash("Щоденний", "100.00"));
     for (const body of [
@@ -248,8 +248,8 @@ describe("FIN-12@PoC v2 FR 10: «Приховати», «Враховувати 
   });
 });
 
-describe("FIN-12@PoC v2 FR 11, FIN-01@PoC v2 FR 22: «Активний / Прихований / Закритий» only from the user", () => {
-  it("FIN-12@PoC v2 FR 11: an account without transactions for over 90 days stays «Активний» — no «Неактивний»", async () => {
+describe("FIN-12@accounts FR 11, FIN-01@accounts FR 22: «Активний / Прихований / Закритий» only from the user", () => {
+  it("FIN-12@accounts FR 11: an account without transactions for over 90 days stays «Активний» — no «Неактивний»", async () => {
     const space = await newSpace();
     const id = await create(space, { ...cash("Стара картка", "50.00"), balanceDate: "2026-06-01" });
     expect((await call(space, "GET", `/v1/accounts/${id}`)).json()).toMatchObject({
@@ -259,7 +259,7 @@ describe("FIN-12@PoC v2 FR 11, FIN-01@PoC v2 FR 22: «Активний / При�
     expect((await listed(space)).map((i) => i.state)).toEqual(["active"]);
   });
 
-  it("FIN-12@PoC v2 FR 11, FIN-01@PoC v2 FR 22: hiding, closing and reopening are the only ways the state changes; a closed hidden account is «Закритий», shown only with «Показати закриті», and comes back hidden", async () => {
+  it("FIN-12@accounts FR 11, FIN-01@accounts FR 22: hiding, closing and reopening are the only ways the state changes; a closed hidden account is «Закритий», shown only with «Показати закриті», and comes back hidden", async () => {
     const space = await newSpace();
     const id = await create(space, cash("Старий", "0.00"));
     expect((await display(space, id, { hidden: true })).json().state).toBe("hidden");
@@ -286,8 +286,8 @@ describe("FIN-12@PoC v2 FR 11, FIN-01@PoC v2 FR 22: «Активний / При�
   });
 });
 
-describe("FIN-12@PoC v2 AC8: hiding or closing from outside the space", () => {
-  it("FIN-12@PoC v2 AC8: a user of another space hiding or closing the account gets «не знайдено» — the same answer as for an account that does not exist — and nothing changes", async () => {
+describe("FIN-12@accounts AC8: hiding or closing from outside the space", () => {
+  it("FIN-12@accounts AC8: a user of another space hiding or closing the account gets «не знайдено» — the same answer as for an account that does not exist — and nothing changes", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const id = await create(space, cash("Щоденний", "0.00"));
@@ -323,7 +323,7 @@ describe("FIN-12@PoC v2 AC8: hiding or closing from outside the space", () => {
     ["advisor", false],
     ["editor", true],
   ])(
-    "FIN-12@PoC v2 AC8: a %s (scoped: %s) of the space may neither hide nor close an account (403); nothing changes",
+    "FIN-12@accounts AC8: a %s (scoped: %s) of the space may neither hide nor close an account (403); nothing changes",
     async (role, scoped) => {
       const space = await newSpace();
       const id = await create(space, cash("Щоденний", "0.00"));
@@ -341,7 +341,7 @@ describe("FIN-12@PoC v2 AC8: hiding or closing from outside the space", () => {
     },
   );
 
-  it("FIN-12@PoC v2 AC8: the Owner hides and closes", async () => {
+  it("FIN-12@accounts AC8: the Owner hides and closes", async () => {
     const space = await newSpace();
     const id = await create(space, cash("Щоденний", "0.00"));
     expect((await display(space, id, { hidden: true }, { role: "owner" })).statusCode).toBe(200);
@@ -352,7 +352,7 @@ describe("FIN-12@PoC v2 AC8: hiding or closing from outside the space", () => {
   });
 });
 
-describe("FIN-01@PoC v2 FR 25: a manual account that duplicates one in the space is not created", () => {
+describe("FIN-01@accounts FR 25: a manual account that duplicates one in the space is not created", () => {
   const privat = (name: string, currency = "UAH") => ({
     kind: "current",
     name,
@@ -361,7 +361,7 @@ describe("FIN-01@PoC v2 FR 25: a manual account that duplicates one in the space
     number: IBAN,
   });
 
-  it("FIN-01@PoC v2 FR 25: the same institution, IBAN and currency — 409, nothing written; the check names «ПриватБанк ••1234» and the account to open, a hidden or closed one too", async () => {
+  it("FIN-01@accounts FR 25: the same institution, IBAN and currency — 409, nothing written; the check names «ПриватБанк ••1234» and the account to open, a hidden or closed one too", async () => {
     const space = await newSpace();
     const existing = await create(space, privat("Гривневий"));
     expect((await display(space, existing, { hidden: true })).statusCode).toBe(200);
@@ -384,7 +384,7 @@ describe("FIN-01@PoC v2 FR 25: a manual account that duplicates one in the space
     await create(space, privat("Євровий", "EUR"));
   });
 
-  it("FIN-01@PoC v2 FR 25: two simultaneous creates of the same account — one account and one refusal (creations of a space are serialised in the database)", async () => {
+  it("FIN-01@accounts FR 25: two simultaneous creates of the same account — one account and one refusal (creations of a space are serialised in the database)", async () => {
     const space = await newSpace();
     const body = { balanceDate: "2026-10-01", ...privat("Гривневий") };
     const results = await Promise.all([
@@ -396,8 +396,8 @@ describe("FIN-01@PoC v2 FR 25: a manual account that duplicates one in the space
   });
 });
 
-describe("FIN-12@PoC v2 FR 10, FR 11: the hidden filter follows the state", () => {
-  it("FIN-12@PoC v2 FR 11: an account hidden before closing is «Закритий» — with «Показати закриті» it is in its group, never under «Приховані · N»", async () => {
+describe("FIN-12@accounts FR 10, FR 11: the hidden filter follows the state", () => {
+  it("FIN-12@accounts FR 11: an account hidden before closing is «Закритий» — with «Показати закриті» it is in its group, never under «Приховані · N»", async () => {
     const space = await newSpace();
     const id = await create(space, cash("Старий", "0.00"));
     expect((await display(space, id, { hidden: true })).statusCode).toBe(200);

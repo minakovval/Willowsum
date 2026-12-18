@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * DS-01@PoC FR 11 in a real browser at 1280 × 720 px: the keyboard shortcuts of the app shell over «Цілі» (synthetic
+ * DS-01@poc FR 11 in a real browser at 1280 × 720 px: the keyboard shortcuts of the app shell over «Цілі» (synthetic
  * data, a long account name). Real keys for the English layout; the Ukrainian layout is a keydown with the same
  * physical `code` and the Cyrillic `key`, as the browser sends it. The screenshot of the «?» list goes to `WS_SHOT`.
  */
@@ -43,7 +43,7 @@ const cyrillic = (page: Page, code: string, key: string) =>
     [code, key] as const,
   );
 
-test("DS-01@PoC FR 11: «?» lists every shortcut in a window; Esc closes it (screenshot at 1280 px)", async ({
+test("DS-01@poc FR 11: «?» lists every shortcut in a window; Esc closes it (screenshot at 1280 px)", async ({
   page,
 }) => {
   await openGoals(page);
@@ -67,7 +67,7 @@ test("DS-01@PoC FR 11: «?» lists every shortcut in a window; Esc closes it (sc
   await expect(dialog).toBeHidden();
 });
 
-test("DS-01@PoC FR 11: «N» opens «Додати» with the focus on its first item", async ({ page }) => {
+test("DS-01@poc FR 11: «N» opens «Додати» with the focus on its first item", async ({ page }) => {
   await openGoals(page);
   await page.keyboard.press("n");
   const menu = page.getByRole("menu", { name: "Додати" });
@@ -75,7 +75,7 @@ test("DS-01@PoC FR 11: «N» opens «Додати» with the focus on its first 
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
 });
 
-test("DS-01@PoC FR 11: Cyrillic layout — code KeyG with key «п», then KeyT with «е» opens «Транзакції»", async ({
+test("DS-01@poc FR 11: Cyrillic layout — code KeyG with key «п», then KeyT with «е» opens «Транзакції»", async ({
   page,
 }) => {
   await openGoals(page);
@@ -84,7 +84,7 @@ test("DS-01@PoC FR 11: Cyrillic layout — code KeyG with key «п», then KeyT 
   await expect(page).toHaveURL(/#\/money\/transactions$/);
 });
 
-test("DS-01@PoC FR 11: with the focus in a field «G» «T» and «N» are typed, nothing opens", async ({
+test("DS-01@poc FR 11: with the focus in a field «G» «T» and «N» are typed, nothing opens", async ({
   page,
 }) => {
   await openGoals(page);

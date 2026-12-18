@@ -9,10 +9,10 @@ import { formatCompactAmount, formatCompactNumber } from "./compact.ts";
 import { chooseFit, FIT_FULL_MIN, FIT_MIN } from "./fit.ts";
 
 /**
- * DS-05@PoC items 1–11 and criteria 1, 2, 5, 6 and the edge cases, checked on the pure fitting
+ * DS-05@poc items 1–11 and criteria 1, 2, 5, 6 and the edge cases, checked on the pure fitting
  * and abbreviation functions and on the stylesheets (what a browser measures is covered by the CMP-07 and
- * CMP-25 component tests; the 40-character name counter is in `CMP-02@PoC AC1`, the sub-pixel behaviour of
- * item 4 needs a browser). The ladder numbers are copied from the DS-05@PoC view.
+ * CMP-25 component tests; the 40-character name counter is in `CMP-02@poc AC1`, the sub-pixel behaviour of
+ * item 4 needs a browser). The ladder numbers are copied from the DS-05@poc view.
  */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
@@ -30,8 +30,8 @@ const box = (width: number) => (text: string, scale: number) => text.length * 10
 const FULL = "4 512 300 000,00 €";
 const SHORT = formatCompactAmount({ value: "4512300000.00", currency: "€", locale: "uk" });
 
-describe("DS-05@PoC long texts and big numbers", () => {
-  it("DS-05@PoC FR 1: nothing that may not fit wraps unpredictably: amounts never wrap, one-line text is cut with an ellipsis, not overlapped", () => {
+describe("DS-05@poc long texts and big numbers", () => {
+  it("DS-05@poc FR 1: nothing that may not fit wraps unpredictably: amounts never wrap, one-line text is cut with an ellipsis, not overlapped", () => {
     expect(rule(".ws-amount")).toMatch(/white-space:\s*nowrap/);
     expect(rule(".ws-amount-fit")).toMatch(/white-space:\s*nowrap/);
     expect(rule(".ws-amount-fit")).toMatch(/max-width:\s*100%/);
@@ -42,7 +42,7 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(truncate).toMatch(/white-space:\s*nowrap/);
   });
 
-  it("DS-05@PoC FR 2: the name ladder — one line, one line at 85 %, two lines, then an ellipsis after at most two lines", () => {
+  it("DS-05@poc FR 2: the name ladder — one line, one line at 85 %, two lines, then an ellipsis after at most two lines", () => {
     expect(rule('.ws-truncate--name[data-fit="smaller"],\n.ws-truncate--name[data-fit="two"]')).toMatch(
       /font-size:\s*85%/,
     );
@@ -54,7 +54,7 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(rule(".ws-truncate")).toMatch(/text-overflow:\s*ellipsis/);
   });
 
-  it("DS-05@PoC FR 3: the amount ladder — full, full at 80 %, abbreviated at 80 %, abbreviated shrinking to 55 %; never an ellipsis and never a break", () => {
+  it("DS-05@poc FR 3: the amount ladder — full, full at 80 %, abbreviated at 80 %, abbreviated shrinking to 55 %; never an ellipsis and never a break", () => {
     expect(FIT_FULL_MIN).toBe(0.8);
     expect(FIT_MIN).toBe(0.55);
     expect(chooseFit(FULL, SHORT, box(1000))).toEqual({ text: FULL, scale: 1, abbreviated: false });
@@ -75,7 +75,7 @@ describe("DS-05@PoC long texts and big numbers", () => {
     }
   });
 
-  it("DS-05@PoC FR 4: abbreviation is automatic (only when the value does not fit); «always» mode (list rows, chart labels) is the abbreviation function; there is no mode that cuts an amount with an ellipsis", () => {
+  it("DS-05@poc FR 4: abbreviation is automatic (only when the value does not fit); «always» mode (list rows, chart labels) is the abbreviation function; there is no mode that cuts an amount with an ellipsis", () => {
     // Automatic: a value that fits is never abbreviated, whatever the abbreviated form is.
     expect(chooseFit(FULL, SHORT, () => true).abbreviated).toBe(false);
     // Always: the function gives the abbreviation for any amount from 1 000, and nothing below.
@@ -92,12 +92,12 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(small.scale).toBeGreaterThanOrEqual(FIT_MIN);
   });
 
-  it("DS-05@PoC FR 5: a tooltip is only for what is not fully visible — a full or merely shrunk amount is not abbreviated, so it has no tooltip and no focus", () => {
+  it("DS-05@poc FR 5: a tooltip is only for what is not fully visible — a full or merely shrunk amount is not abbreviated, so it has no tooltip and no focus", () => {
     for (const width of [1000, 400, 150]) expect(chooseFit(FULL, SHORT, box(width)).abbreviated).toBe(false);
     for (const width of [90, 40, 1]) expect(chooseFit(FULL, SHORT, box(width)).abbreviated).toBe(true);
   });
 
-  it("DS-05@PoC FR 6: the tooltip is at most 320 px wide, a white surface-200 panel with a 1 px line border, radius 8 px, shadow-popover, padding 6 × 10 px, 13/18 px ink, text only", () => {
+  it("DS-05@poc FR 6: the tooltip is at most 320 px wide, a white surface-200 panel with a 1 px line border, radius 8 px, shadow-popover, padding 6 × 10 px, 13/18 px ink, text only", () => {
     const tip = rule(".ws-tooltip");
     expect(space["space-8"] * 5).toBe(320);
     expect(tip).toMatch(/max-inline-size:\s*min\(calc\(var\(--ws-space-8\) \* 5\)/);
@@ -117,7 +117,7 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(tip).not.toMatch(/cursor:\s*pointer/);
   });
 
-  it("DS-05@PoC FR 7: an input is 40 px tall visibly and never grows with its content; an abbreviated field shows «123,5 квдрлн» and gets the full value on focus", () => {
+  it("DS-05@poc FR 7: an input is 40 px tall visibly and never grows with its content; an abbreviated field shows «123,5 квдрлн» and gets the full value on focus", () => {
     expect(layout["touch-target"] - space["space-1"]).toBe(40);
     expect(rule(".ws-field-box")).toMatch(
       /block-size:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-1\)\)/,
@@ -140,13 +140,13 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(displayAmount("uk", "0.33", 2).approx).toBe(false);
   });
 
-  it("DS-05@PoC FR 8: a text field with a value wider than the field cuts it with an ellipsis", () => {
+  it("DS-05@poc FR 8: a text field with a value wider than the field cuts it with an ellipsis", () => {
     const input = rule(".ws-field-input");
     expect(input).toMatch(/overflow:\s*hidden/);
     expect(input).toMatch(/text-overflow:\s*ellipsis/);
   });
 
-  it("DS-05@PoC FR 9: a status badge is 20 px tall, never wraps and never grows in height (the ellipsis and tooltip for a long label wait for the full Badge, CMP-18)", () => {
+  it("DS-05@poc FR 9: a status badge is 20 px tall, never wraps and never grows in height (the ellipsis and tooltip for a long label wait for the full Badge, CMP-18)", () => {
     const badge = rule(".ws-badge");
     expect(badge).toMatch(/white-space:\s*nowrap/);
     expect(badge).toMatch(/block-size:\s*calc\(var\(--ws-space-4\) \+ var\(--ws-space-1\)\)/);
@@ -154,26 +154,26 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(badge).toMatch(/flex:\s*none/);
   });
 
-  it("DS-05@PoC FR 11: running text is 45 to 75 characters per line (70ch)", () => {
+  it("DS-05@poc FR 11: running text is 45 to 75 characters per line (70ch)", () => {
     const measure = Number(/\.ws-prose\s*\{[^}]*max-width:\s*(\d+)ch/.exec(base)![1]);
     expect(measure).toBeGreaterThanOrEqual(45);
     expect(measure).toBeLessThanOrEqual(75);
   });
 
-  it("DS-05@PoC FR 10: a category label on a chart and a legend name is one line with an ellipsis", () => {
+  it("DS-05@poc FR 10: a category label on a chart and a legend name is one line with an ellipsis", () => {
     const legend = rule(".ws-chart-legend-item > .ws-muted,\n.ws-chart-legend-button > span");
     expect(legend).toMatch(/text-overflow:\s*ellipsis/);
     expect(legend).toMatch(/white-space:\s*nowrap/);
   });
 
-  it("DS-05@PoC AC1: a card 280 px wide with 4 512 300 000,00 €: the amount first shrinks to 80 %, then «4,51 млрд €» is shown", () => {
+  it("DS-05@poc AC1: a card 280 px wide with 4 512 300 000,00 €: the amount first shrinks to 80 %, then «4,51 млрд €» is shown", () => {
     expect(norm(SHORT!)).toBe("4,51 млрд €");
     // A card whose box holds 170 px: the 18-character full value (10 px per character) fits at 80 %, not at 100 %.
     expect(chooseFit(FULL, SHORT, box(170))).toEqual({ text: FULL, scale: 0.8, abbreviated: false });
     expect(chooseFit(FULL, SHORT, box(130))).toEqual({ text: SHORT, scale: 0.8, abbreviated: true });
   });
 
-  it("DS-05@PoC AC2: the abbreviated «12,35 трлн €» carries the full value «12 345 678 901 234,00 €» for the tooltip, and the tooltip is placed above the amount", () => {
+  it("DS-05@poc AC2: the abbreviated «12,35 трлн €» carries the full value «12 345 678 901 234,00 €» for the tooltip, and the tooltip is placed above the amount", () => {
     expect(norm(formatCompactAmount({ value: "12345678901234.00", currency: "€", locale: "uk" })!)).toBe(
       "12,35 трлн €",
     );
@@ -186,18 +186,18 @@ describe("DS-05@PoC long texts and big numbers", () => {
     expect(place.placement).toBe("top");
   });
 
-  it("DS-05@PoC AC5: 123 456 789 012 345 678,00 in a number field is «123,5 квдрлн» when not focused and in full when focused", () => {
+  it("DS-05@poc AC5: 123 456 789 012 345 678,00 in a number field is «123,5 квдрлн» when not focused and in full when focused", () => {
     expect(norm(formatCompactNumber({ value: "123456789012345678.00", locale: "uk" })!)).toBe("123,5 квдрлн");
     expect(norm(editAmount("uk", "123456789012345678.00", 2))).toContain("123 456 789 012 345 678");
   });
 
-  it("DS-05@PoC AC6: when the container grows and the full value fits again, the amount is shown in full without abbreviation", () => {
+  it("DS-05@poc AC6: when the container grows and the full value fits again, the amount is shown in full without abbreviation", () => {
     expect(chooseFit(FULL, SHORT, box(90)).abbreviated).toBe(true);
     expect(chooseFit(FULL, SHORT, box(150))).toEqual({ text: FULL, scale: 0.8, abbreviated: false });
     expect(chooseFit(FULL, SHORT, box(400))).toEqual({ text: FULL, scale: 1, abbreviated: false });
   });
 
-  it("DS-05@PoC EC1: a value above 999 quintillion is «999+ квінтлн»", () => {
+  it("DS-05@poc EC1: a value above 999 quintillion is «999+ квінтлн»", () => {
     expect(norm(formatCompactNumber({ value: "1000000000000000000000", locale: "uk" })!)).toBe(
       "999+ квінтлн",
     );
@@ -206,7 +206,7 @@ describe("DS-05@PoC long texts and big numbers", () => {
     );
   });
 
-  it("DS-05@PoC EC2: a tooltip near the edge of the window is moved inside it and never leaves the screen", () => {
+  it("DS-05@poc EC2: a tooltip near the edge of the window is moved inside it and never leaves the screen", () => {
     const view = { width: 1280, height: 800 };
     const tip = { width: 200, height: 30 };
     const right = placeTooltip({ left: 1250, top: 300, width: 20, bottom: 320 }, tip, view);

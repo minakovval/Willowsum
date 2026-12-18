@@ -1,13 +1,13 @@
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
- * FLW-01@PoC «Реєстрація та онбординг» and FLW-02@PoC «Вхід» end to end (wave 2, row 145, the criteria no other test
+ * FLW-01@poc «Реєстрація та онбординг» and FLW-02@poc «Вхід» end to end (wave 2, row 145, the criteria no other test
  * names yet): the sign-up form and the neutral «Перевірте пошту» screen (FR 1, FR 2), the reporting currency under any
  * browser locale (AC4) and the sign-in page without the sign-in ways the product does not have (FLW-02 AC6). The real
  * API process and database behind the web app's origin, Chromium at 1280 px. Synthetic people only (`example.test`).
  */
-test.describe("FLW-01@PoC: the sign-up form and the screen «Перевірте пошту»", () => {
-  test("FLW-01@PoC FR 1: «Реєстрація» is a narrow card with «Ім'я», «Email» and «Пароль» (strength, «Показати пароль») and the CAPTCHA — email and password only", async ({
+test.describe("FLW-01@poc: the sign-up form and the screen «Перевірте пошту»", () => {
+  test("FLW-01@poc FR 1: «Реєстрація» is a narrow card with «Ім'я», «Email» and «Пароль» (strength, «Показати пароль») and the CAPTCHA — email and password only", async ({
     page,
   }) => {
     await page.goto("/#/signup");
@@ -48,7 +48,7 @@ test.describe("FLW-01@PoC: the sign-up form and the screen «Перевірте 
     await expect(page.getByRole("link", { name: /Google|Apple/ })).toHaveCount(0);
   });
 
-  test("FLW-01@PoC FR 2: «Створити акаунт» always answers «Перевірте пошту» — the address, 24 hours, «Увійти можна лише після підтвердження email» and «Змінити email» that returns to the filled form", async ({
+  test("FLW-01@poc FR 2: «Створити акаунт» always answers «Перевірте пошту» — the address, 24 hours, «Увійти можна лише після підтвердження email» and «Змінити email» that returns to the filled form", async ({
     page,
     stack,
   }) => {
@@ -72,10 +72,10 @@ test.describe("FLW-01@PoC: the sign-up form and the screen «Перевірте 
 });
 
 for (const locale of ["en-US", "de-DE", "ja-JP"]) {
-  test.describe(`FLW-01@PoC AC4: the browser locale ${locale}`, () => {
+  test.describe(`FLW-01@poc AC4: the browser locale ${locale}`, () => {
     test.use({ locale });
 
-    test(`FLW-01@PoC AC4: the first opening under ${locale} — sums in EUR and no choice of the reporting currency`, async ({
+    test(`FLW-01@poc AC4: the first opening under ${locale} — sums in EUR and no choice of the reporting currency`, async ({
       page,
       stack,
     }) => {
@@ -115,8 +115,8 @@ for (const locale of ["en-US", "de-DE", "ja-JP"]) {
   });
 }
 
-test.describe("FLW-02@PoC: the sign-in page", () => {
-  test("FLW-02@PoC AC6: «Вхід» has email, password with «Показати пароль» and «Забули пароль?» — no Google, no Apple, no sign-in by a link and no «Не вдається увійти?»", async ({
+test.describe("FLW-02@poc: the sign-in page", () => {
+  test("FLW-02@poc AC6: «Вхід» has email, password with «Показати пароль» and «Забули пароль?» — no Google, no Apple, no sign-in by a link and no «Не вдається увійти?»", async ({
     page,
   }) => {
     await page.goto("/#/login");

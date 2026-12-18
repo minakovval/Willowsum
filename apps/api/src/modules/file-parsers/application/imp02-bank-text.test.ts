@@ -3,7 +3,7 @@ import { EVENT_LIMITS, type StatementOptions } from "../domain/index.ts";
 import { parseStatement } from "./index.ts";
 
 /**
- * IMP-02@PoC FR 4 (S-047 data): the bank's description is kept as the statement printed it — every description column
+ * IMP-02@poc FR 4 (S-047 data): the bank's description is kept as the statement printed it — every description column
  * of the row and the free-text notes column, joined with « · », empty values and repeats left out. Synthetic rows only.
  */
 const enc = (lines: readonly string[]) => new TextEncoder().encode(lines.join("\r\n"));
@@ -19,8 +19,8 @@ const BBVA = [
   "15/03/2026;14/03/2026;Bizum enviado;Bizum enviado;-10,00;EUR;1.464,60;EUR;Cena amigos",
 ];
 
-describe("IMP-02@PoC FR 4: the bank's description as printed, from every description column", () => {
-  it("IMP-02@PoC FR 4: the BBVA-like headers take their roles — «Concepto», «Movimiento» and «Observaciones» are all description", () => {
+describe("IMP-02@poc FR 4: the bank's description as printed, from every description column", () => {
+  it("IMP-02@poc FR 4: the BBVA-like headers take their roles — «Concepto», «Movimiento» and «Observaciones» are all description", () => {
     const { analysis } = parse(BBVA, EUR);
     const role = (header: string) =>
       analysis.columns.find((c) => c.header === header)?.role.chosen.value ?? null;
@@ -33,7 +33,7 @@ describe("IMP-02@PoC FR 4: the bank's description as printed, from every descrip
     expect(analysis.columns.find((c) => c.column === 7)?.role.chosen.value).toBe("balance");
   });
 
-  it("IMP-02@PoC FR 4: the description columns and the notes column are joined with « · », an empty value and a repeat left out", () => {
+  it("IMP-02@poc FR 4: the description columns and the notes column are joined with « · », an empty value and a repeat left out", () => {
     const { events } = parse(BBVA, EUR).events;
     expect(events.map((e) => e.description)).toEqual([
       "Pago con tarjeta en SUPERMERCADO SINTETICO · Pago con tarjeta · Tarjeta 4111 1111 1111 1234",
@@ -51,7 +51,7 @@ describe("IMP-02@PoC FR 4: the bank's description as printed, from every descrip
     expect(events.every((e) => !e.flags.includes("text-cut"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 4: an integer «Código» is no figure and «Referencia» is the reference — never a fee or a rate (#696, #698)", () => {
+  it("IMP-02@poc FR 4: an integer «Código» is no figure and «Referencia» is the reference — never a fee or a rate (#696, #698)", () => {
     const lines = [
       `${BBVA[0]};Código;Referencia`,
       ...BBVA.slice(1).map((l, i) => `${l};${1234 + i};2026030100${i + 1}`),
@@ -69,12 +69,12 @@ describe("IMP-02@PoC FR 4: the bank's description as printed, from every descrip
     expect(events.events.every((e) => e.flags.length === 0)).toBe(true);
   });
 
-  it("IMP-02@PoC FR 4: one description column keeps its cell untouched, as printed", () => {
+  it("IMP-02@poc FR 4: one description column keeps its cell untouched, as printed", () => {
     const { events } = parse(["Дата;Сума;Опис", "01.03.2026;-5,00;  Хліб  "], EUR).events;
     expect(events[0]!.description).toBe("  Хліб  ");
   });
 
-  it("IMP-02@PoC FR 4: the joined text keeps the length bound — cut at it and flagged «text-cut»", () => {
+  it("IMP-02@poc FR 4: the joined text keeps the length bound — cut at it and flagged «text-cut»", () => {
     const long = "Д".repeat(EVENT_LIMITS.textChars - 5);
     const { events } = parse(
       ["Дата;Сума;Опис;Примітка", `01.03.2026;-5,00;${long};Синтетична примітка`],
@@ -85,7 +85,7 @@ describe("IMP-02@PoC FR 4: the bank's description as printed, from every descrip
     expect(events[0]!.flags).toContain("text-cut");
   });
 
-  it("IMP-02@PoC FR 4: a monobank-like file keeps its one «Деталі операції» text, the original amount and the rate", () => {
+  it("IMP-02@poc FR 4: a monobank-like file keeps its one «Деталі операції» text, the original amount and the rate", () => {
     const { events } = parse(
       [
         "Дата i час операції;Деталі операції;MCC;Сума в валюті картки (UAH);Сума в валюті операції;Валюта;Курс;Сума комісій (UAH);Сума кешбеку (UAH);Залишок після операції",

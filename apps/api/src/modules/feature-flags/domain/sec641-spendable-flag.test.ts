@@ -15,12 +15,12 @@ const snap = (on: readonly string[]): FlagSnapshot => ({
 });
 const never = async () => false;
 
-describe("BUD-03@PoC «Права доступу»: the flag of «Можна витратити» follows the budget's flag", () => {
-  it("BUD-03@PoC «Права доступу»: budget.spendable is a release flag that requires budget.period", () => {
+describe("BUD-03@poc «Права доступу»: the flag of «Можна витратити» follows the budget's flag", () => {
+  it("BUD-03@poc «Права доступу»: budget.spendable is a release flag that requires budget.period", () => {
     expect(FLAGS["budget.spendable"]).toMatchObject({ kind: "release", requires: "budget.period" });
   });
 
-  it("BUD-03@PoC «Права доступу»: off for a space while the budget is off, on only when both are on; off by default", async () => {
+  it("BUD-03@poc «Права доступу»: off for a space while the budget is off, on only when both are on; off by default", async () => {
     expect(await flagOn(snap([]), "budget.spendable", "h", never)).toBe(false);
     expect(await flagOn(snap(["budget.spendable"]), "budget.spendable", "h", never)).toBe(false);
     expect(await flagOn(snap(["budget.period"]), "budget.spendable", "h", never)).toBe(false);

@@ -7,7 +7,7 @@ import { transform, walk } from "./icon-sizes.mjs";
 
 const wrap = (body) => `import { Icon } from "@willowsum/ui";\nexport const X = () => (\n  <div>\n    ${body}\n  </div>\n);\n`;
 
-test("DS-12@PoC FR 3: a 20 px or 24 px icon inside a button becomes 16 px", () => {
+test("DS-12@poc FR 3: a 20 px or 24 px icon inside a button becomes 16 px", () => {
   for (const tag of ["button", "Button", "IconButton", "MenuButton"]) {
     for (const from of ["20", "24"]) {
       const r = transform(wrap(`<${tag} onClick={f}><Icon name="plus" size={${from}} /></${tag}>`));
@@ -17,12 +17,12 @@ test("DS-12@PoC FR 3: a 20 px or 24 px icon inside a button becomes 16 px", () =
   }
 });
 
-test("DS-12@PoC FR 3: an icon marked inButton is 16 px wherever its parent is", () => {
+test("DS-12@poc FR 3: an icon marked inButton is 16 px wherever its parent is", () => {
   const r = transform(wrap(`<span><Icon name="more" size={20} inButton /></span>`));
   assert.match(r.output, /size=\{16\} inButton/);
 });
 
-test("DS-12@PoC FR 3: navigation, empty-state and other icons stay and are reported with the reason", () => {
+test("DS-12@poc FR 3: navigation, empty-state and other icons stay and are reported with the reason", () => {
   const r = transform(
     wrap(
       `<a href="/x"><Icon name="home" size={20} /></a><span><Icon name="info" size={24} /></span><Icon name="debts" size={40} />`,
@@ -35,7 +35,7 @@ test("DS-12@PoC FR 3: navigation, empty-state and other icons stay and are repor
   assert.match(r.skipped[1].reason, /inside <span>/);
 });
 
-test("DS-12@PoC FR 3: sizes that are already 16, computed sizes and other components are not touched", () => {
+test("DS-12@poc FR 3: sizes that are already 16, computed sizes and other components are not touched", () => {
   const src = wrap(
     `<button><Icon name="a" size={16} /><Icon name="b" size={inline ? 16 : 20} /><Icon name="c" size={size} /><Icon name="d" /><Other size={20} /></button>`,
   );
@@ -44,7 +44,7 @@ test("DS-12@PoC FR 3: sizes that are already 16, computed sizes and other compon
   assert.equal(r.skipped.length, 0);
 });
 
-test("DS-12@PoC FR 3: the codemod is idempotent — a second run changes nothing", () => {
+test("DS-12@poc FR 3: the codemod is idempotent — a second run changes nothing", () => {
   const once = transform(wrap(`<button><Icon name="plus" size={20} /></button><button><Icon name="x" size={24} inButton /></button>`));
   assert.equal(once.changed.length, 2);
   const twice = transform(once.output);
@@ -52,12 +52,12 @@ test("DS-12@PoC FR 3: the codemod is idempotent — a second run changes nothing
   assert.equal(twice.changed.length, 0);
 });
 
-test("DS-12@PoC FR 3: the report names the line of every change", () => {
+test("DS-12@poc FR 3: the report names the line of every change", () => {
   const r = transform(wrap(`<button><Icon name="plus" size={20} /></button>`));
   assert.equal(r.changed[0].line, 4);
 });
 
-test("DS-12@PoC FR 3: the walk skips symlinks, so --write never reaches files outside the scanned tree", () => {
+test("DS-12@poc FR 3: the walk skips symlinks, so --write never reaches files outside the scanned tree", () => {
   const base = mkdtempSync(join(tmpdir(), "icon-sizes-"));
   try {
     const outside = join(base, "outside");

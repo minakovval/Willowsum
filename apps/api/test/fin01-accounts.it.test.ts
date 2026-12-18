@@ -14,7 +14,7 @@ import { createAccountsServices } from "../src/modules/accounts/index.ts";
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-01@PoC, server side (wave 2 row 11), through the real API on a real PostgreSQL: «Новий рахунок» creates the
+ * FIN-01@poc, server side (wave 2 row 11), through the real API on a real PostgreSQL: «Новий рахунок» creates the
  * account with one ledger event «Початковий залишок» per currency, the Owner with 100 %, a loan's and a card's terms
  * in `liabilities`, the number sealed and shown by its last 4 characters, the duplicate rule, the audit entry, and only
  * the session's own space. The session is the test's principal header; every name, number and amount is synthetic.
@@ -132,8 +132,8 @@ afterAll(async () => {
 beforeEach(() => off.clear());
 afterEach(() => vi.restoreAllMocks());
 
-describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «Початковий залишок»", () => {
-  it("FLW-17@main-flows FR 1, FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@PoC FR 2, AC2)", async () => {
+describe("FIN-01@poc FR 1, FR 7: an account is created with one ledger event «Початковий залишок»", () => {
+  it("FLW-17@main-flows FR 1, FIN-01@poc AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@poc FR 2, AC2)", async () => {
     const space = await newSpace();
     const res = await create(space, current);
     expect(res.statusCode).toBe(201);
@@ -171,7 +171,7 @@ describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «�
     expect(read.json()).toEqual(account);
   });
 
-  it("FIN-01@PoC FR 7: a zero opening balance writes no ledger event; the balance is 0", async () => {
+  it("FIN-01@poc FR 7: a zero opening balance writes no ledger event; the balance is 0", async () => {
     const space = await newSpace();
     const res = await create(space, { ...current, balance: { amount: "0.00", currency: "EUR" } });
     expect(res.statusCode).toBe(201);
@@ -179,7 +179,7 @@ describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «�
     expect(await openingEntries(space.householdId)).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 7: a repeated create with the same Idempotency-Key creates one account", async () => {
+  it("FIN-01@poc FR 7: a repeated create with the same Idempotency-Key creates one account", async () => {
     const space = await newSpace();
     const key = randomUUID();
     const first = await call(space, "POST", "/v1/accounts", current, {}, { "idempotency-key": key });
@@ -193,7 +193,7 @@ describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «�
 });
 
 describe("#210 follow-up: a balance dated past the П-27 (6) margin never makes an account with a balance of 0", () => {
-  it("FIN-01@PoC FR 7: «На дату» more than one day after today (Kyiv 2026-10-17) is refused — the main currency and «+ додати ще валюту»; nothing written", async () => {
+  it("FIN-01@poc FR 7: «На дату» more than one day after today (Kyiv 2026-10-17) is refused — the main currency and «+ додати ще валюту»; nothing written", async () => {
     const space = await newSpace();
     const main = await create(space, { ...current, balanceDate: "2026-10-19" });
     expect(main.statusCode, main.body).toBe(400);
@@ -210,7 +210,7 @@ describe("#210 follow-up: a balance dated past the П-27 (6) margin never makes 
     expect(await openingEntries(space.householdId)).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 7: «На дату» today is accepted and the balance today is the one entered", async () => {
+  it("FIN-01@poc FR 7: «На дату» today is accepted and the balance today is the one entered", async () => {
     const space = await newSpace();
     const res = await create(space, { ...current, balanceDate: "2026-10-17" });
     expect(res.statusCode, res.body).toBe(201);
@@ -225,7 +225,7 @@ describe("#210 follow-up: a balance dated past the П-27 (6) margin never makes 
     ]);
   });
 
-  it("FIN-01@PoC FR 7: «На дату» tomorrow is accepted (П-27 (6): one day of margin) — the main currency and «+ додати ще валюту»", async () => {
+  it("FIN-01@poc FR 7: «На дату» tomorrow is accepted (П-27 (6): one day of margin) — the main currency and «+ додати ще валюту»", async () => {
     const space = await newSpace();
     const res = await create(space, {
       ...current,
@@ -245,7 +245,7 @@ describe("#210 follow-up: a balance dated past the П-27 (6) margin never makes 
 });
 
 describe("#290 item 7: a currency code of more than 3 letters (a crypto-asset) goes through the hand-off", () => {
-  it("FIN-01@PoC «Бізнес-правила»: an account in USDT (and a wallet in BTC) is created with its opening events — the hand-off job takes every code of the registry", async () => {
+  it("FIN-01@poc «Бізнес-правила»: an account in USDT (and a wallet in BTC) is created with its opening events — the hand-off job takes every code of the registry", async () => {
     const space = await newSpace();
     const res = await create(space, {
       ...current,
@@ -279,8 +279,8 @@ describe("#290 item 7: a currency code of more than 3 letters (a crypto-asset) g
   });
 });
 
-describe("FIN-01@PoC FR 5: «Додати рахунок» is refused until the required fields are filled", () => {
-  it("FIN-01@PoC AC2: without a name or a currency no account is created (400; nothing written)", async () => {
+describe("FIN-01@poc FR 5: «Додати рахунок» is refused until the required fields are filled", () => {
+  it("FIN-01@poc AC2: without a name or a currency no account is created (400; nothing written)", async () => {
     const space = await newSpace();
     for (const body of [
       { ...current, name: "" },
@@ -296,7 +296,7 @@ describe("FIN-01@PoC FR 5: «Додати рахунок» is refused until the 
     expect(await openingEntries(space.householdId)).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 5: a loan without its rate or monthly payment is refused; nothing in accounts, ledger or liabilities", async () => {
+  it("FIN-01@poc FR 5: a loan without its rate or monthly payment is refused; nothing in accounts, ledger or liabilities", async () => {
     const space = await newSpace();
     const res = await create(space, {
       kind: "loan",
@@ -315,8 +315,8 @@ describe("FIN-01@PoC FR 5: «Додати рахунок» is refused until the 
   });
 });
 
-describe("FIN-01@PoC FR 6: the Owner of the space owns every new account with 100 %", () => {
-  it("FIN-01@PoC AC17: no «Власники» in the form; the account has one owner, the Owner, with 100 % from its opening date", async () => {
+describe("FIN-01@poc FR 6: the Owner of the space owns every new account with 100 %", () => {
+  it("FIN-01@poc AC17: no «Власники» in the form; the account has one owner, the Owner, with 100 % from its opening date", async () => {
     const space = await newSpace();
     const withOwners = await create(space, {
       ...current,
@@ -329,7 +329,7 @@ describe("FIN-01@PoC FR 6: the Owner of the space owns every new account with 10
     ]);
   });
 
-  it("FIN-01@PoC FR 6: the database refuses owners' shares above 100 % on any date", async () => {
+  it("FIN-01@poc FR 6: the database refuses owners' shares above 100 % on any date", async () => {
     const space = await newSpace();
     const { id } = (await create(space, current)).json();
     const extra = db.databases.for("accounts").inHousehold(space.householdId, (q) =>
@@ -343,8 +343,8 @@ describe("FIN-01@PoC FR 6: the Owner of the space owns every new account with 10
   });
 });
 
-describe("FIN-01@PoC FR 2, FR 16: credit cards and loans are «Кредитні» liabilities", () => {
-  it("FIN-01@PoC AC24: the list returns the stored grace period of a card (55 days) as a number, and null when none is set; nothing is computed from it", async () => {
+describe("FIN-01@poc FR 2, FR 16: credit cards and loans are «Кредитні» liabilities", () => {
+  it("FIN-01@poc AC24: the list returns the stored grace period of a card (55 days) as a number, and null when none is set; nothing is computed from it", async () => {
     const space = await newSpace();
     const base = {
       kind: "credit-card",
@@ -368,7 +368,7 @@ describe("FIN-01@PoC FR 2, FR 16: credit cards and loans are «Кредитні�
     expect(byName.get("Без пільгового")).toMatchObject({ gracePeriodDays: null });
   });
 
-  it("FIN-01@PoC AC8: a card with a debt of 1 200 EUR and a limit of 5 000 EUR: debt −1 200, limit 5 000, available 3 800; the ledger holds a liability of 1 200", async () => {
+  it("FIN-01@poc AC8: a card with a debt of 1 200 EUR and a limit of 5 000 EUR: debt −1 200, limit 5 000, available 3 800; the ledger holds a liability of 1 200", async () => {
     const space = await newSpace();
     const res = await create(space, {
       kind: "credit-card",
@@ -403,7 +403,7 @@ describe("FIN-01@PoC FR 2, FR 16: credit cards and loans are «Кредитні�
     expect(await count("liabilities.liabilities", space.householdId)).toBe(1);
   });
 
-  it("FIN-01@PoC AC18: «Іпотека» with a debt of 120 000,00 €, 4,2 % and 650,00 € a month is a «Кредитні» loan with its terms", async () => {
+  it("FIN-01@poc AC18: «Іпотека» with a debt of 120 000,00 €, 4,2 % and 650,00 € a month is a «Кредитні» loan with its terms", async () => {
     const space = await newSpace();
     const res = await create(space, {
       kind: "loan",
@@ -442,8 +442,8 @@ describe("FIN-01@PoC FR 2, FR 16: credit cards and loans are «Кредитні�
   });
 });
 
-describe("FIN-01@PoC FR 8, FR 9: a deposit and its interest «розрахунково»", () => {
-  it("FIN-01@PoC AC3: 10 000 EUR from 2026-01-01 at 3,5 % to 2027-01-01, today 2026-10-17: 277,12 EUR accrued and 76 days left (FLW-17@PoC EC2)", async () => {
+describe("FIN-01@poc FR 8, FR 9: a deposit and its interest «розрахунково»", () => {
+  it("FIN-01@poc AC3: 10 000 EUR from 2026-01-01 at 3,5 % to 2027-01-01, today 2026-10-17: 277,12 EUR accrued and 76 days left (FLW-17@poc EC2)", async () => {
     const space = await newSpace();
     const res = await create(space, {
       kind: "deposit",
@@ -466,8 +466,8 @@ describe("FIN-01@PoC FR 8, FR 9: a deposit and its interest «розрахунк
   });
 });
 
-describe("FIN-01@PoC FR 12: a multi-currency current account has a subaccount per currency", () => {
-  it("FIN-01@PoC FR 12: 1 000 EUR and «+ додати ще валюту» 4 300 UAH: two subaccounts, each with its ledger account and opening event", async () => {
+describe("FIN-01@poc FR 12: a multi-currency current account has a subaccount per currency", () => {
+  it("FIN-01@poc FR 12: 1 000 EUR and «+ додати ще валюту» 4 300 UAH: two subaccounts, each with its ledger account and opening event", async () => {
     const space = await newSpace();
     const res = await create(space, {
       ...current,
@@ -498,8 +498,8 @@ describe("FIN-01@PoC FR 12: a multi-currency current account has a subaccount pe
   });
 });
 
-describe("FIN-01@PoC business rule: the IBAN is kept sealed and shown only by its last 4 characters", () => {
-  it("FIN-01@PoC AC7: the card of the account and the audit log show only «••1234»; the full IBAN is in no answer, row or log", async () => {
+describe("FIN-01@poc business rule: the IBAN is kept sealed and shown only by its last 4 characters", () => {
+  it("FIN-01@poc AC7: the card of the account and the audit log show only «••1234»; the full IBAN is in no answer, row or log", async () => {
     const space = await newSpace();
     const written: string[] = [];
     for (const stream of [process.stdout, process.stderr])
@@ -547,7 +547,7 @@ describe("FIN-01@PoC business rule: the IBAN is kept sealed and shown only by it
     expect(JSON.stringify(entry)).not.toContain("26007233561234");
   });
 
-  it("FIN-01@PoC AC7: a full payment card number is refused and stored nowhere", async () => {
+  it("FIN-01@poc AC7: a full payment card number is refused and stored nowhere", async () => {
     const space = await newSpace();
     const res = await create(space, { ...current, kind: "credit-card", number: "4111 1111 1111 1111" });
     expect(res.statusCode).toBe(400);
@@ -557,8 +557,8 @@ describe("FIN-01@PoC business rule: the IBAN is kept sealed and shown only by it
   });
 });
 
-describe("FIN-01@PoC FR 17: creating an account is written to the audit log", () => {
-  it("FIN-01@PoC FR 17: the entry has the Owner as actor and every field's new value", async () => {
+describe("FIN-01@poc FR 17: creating an account is written to the audit log", () => {
+  it("FIN-01@poc FR 17: the entry has the Owner as actor and every field's new value", async () => {
     const space = await newSpace();
     const { id } = (await create(space, { ...current, note: "Синтетична нотатка" })).json();
     const entries = await audit.entriesFor(space.householdId, { type: "accounts.account", id });
@@ -578,7 +578,7 @@ describe("FIN-01@PoC FR 17: creating an account is written to the audit log", ()
   });
 });
 
-describe("FIN-01@PoC FR 25: an account that duplicates one in the space cannot be created", () => {
+describe("FIN-01@poc FR 25: an account that duplicates one in the space cannot be created", () => {
   const privat = (body: object = {}) => ({
     ...current,
     name: "Гривневий",
@@ -587,7 +587,7 @@ describe("FIN-01@PoC FR 25: an account that duplicates one in the space cannot b
     ...body,
   });
 
-  it("FIN-01@PoC AC15: «ПриватБанк» with an IBAN ending in 1234 in UAH: the check names «ПриватБанк ••1234», creating it again is refused", async () => {
+  it("FIN-01@poc AC15: «ПриватБанк» with an IBAN ending in 1234 in UAH: the check names «ПриватБанк ••1234», creating it again is refused", async () => {
     const space = await newSpace();
     const existing = (await create(space, privat())).json();
     const check = await duplicateCheck(space, {
@@ -607,7 +607,7 @@ describe("FIN-01@PoC FR 25: an account that duplicates one in the space cannot b
     expect(await openingEntries(space.householdId)).toHaveLength(1);
   });
 
-  it("FIN-01@PoC FR 25: another currency, another IBAN with the same last 4 or another institution is not a duplicate; the last 4 alone match a kept IBAN", async () => {
+  it("FIN-01@poc FR 25: another currency, another IBAN with the same last 4 or another institution is not a duplicate; the last 4 alone match a kept IBAN", async () => {
     const space = await newSpace();
     await create(space, privat());
     const probe = (body: object) =>
@@ -630,7 +630,7 @@ describe("FIN-01@PoC FR 25: an account that duplicates one in the space cannot b
     expect((await create(space, privat({ number: OTHER_IBAN_1234 }))).statusCode).toBe(201);
   });
 
-  it("FIN-01@PoC FR 25: two simultaneous creates of the same account give one account and one refusal", async () => {
+  it("FIN-01@poc FR 25: two simultaneous creates of the same account give one account and one refusal", async () => {
     const space = await newSpace();
     const results = await Promise.all([create(space, privat()), create(space, privat())]);
     expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
@@ -638,8 +638,8 @@ describe("FIN-01@PoC FR 25: an account that duplicates one in the space cannot b
   });
 });
 
-describe("FIN-01@PoC «Права доступу»: the Owner works with accounts; nobody else learns about them", () => {
-  it("FIN-01@PoC AC9: the Owner creates and reads accounts", async () => {
+describe("FIN-01@poc «Права доступу»: the Owner works with accounts; nobody else learns about them", () => {
+  it("FIN-01@poc AC9: the Owner creates and reads accounts", async () => {
     const space = await newSpace();
     const res = await create(space, current, { role: "owner" });
     expect(res.statusCode).toBe(201);
@@ -649,7 +649,7 @@ describe("FIN-01@PoC «Права доступу»: the Owner works with account
   });
 
   it.each(["viewer", "advisor"])(
-    "FIN-01@PoC AC9: a %s may not create an account (403); nothing written",
+    "FIN-01@poc AC9: a %s may not create an account (403); nothing written",
     async (role) => {
       const space = await newSpace();
       expect((await create(space, current, { role })).statusCode).toBe(403);
@@ -672,7 +672,7 @@ describe("FIN-01@PoC «Права доступу»: the Owner works with account
     },
   );
 
-  it("FIN-01@PoC AC9: a scoped member may neither create nor probe for duplicates (403)", async () => {
+  it("FIN-01@poc AC9: a scoped member may neither create nor probe for duplicates (403)", async () => {
     const space = await newSpace();
     expect((await create(space, current, { role: "editor", scoped: true })).statusCode).toBe(403);
     const probe = await call(
@@ -685,7 +685,7 @@ describe("FIN-01@PoC «Права доступу»: the Owner works with account
     expect(probe.statusCode).toBe(403);
   });
 
-  it("FIN-01@PoC AC10: an account of another space is «not found», like an id that does not exist", async () => {
+  it("FIN-01@poc AC10: an account of another space is «not found», like an id that does not exist", async () => {
     const a = await newSpace();
     const b = await newSpace("Петро Інший");
     const { id } = (await create(a, current)).json();
@@ -698,7 +698,7 @@ describe("FIN-01@PoC «Права доступу»: the Owner works with account
     expect(leakText(foreign.body)).not.toContain("Щоденний");
   });
 
-  it("FIN-01@PoC AC11: creating from another space writes only into that space and its duplicate check never sees this one's accounts", async () => {
+  it("FIN-01@poc AC11: creating from another space writes only into that space and its duplicate check never sees this one's accounts", async () => {
     const a = await newSpace();
     const b = await newSpace("Петро Інший");
     const created = (
@@ -717,7 +717,7 @@ describe("FIN-01@PoC «Права доступу»: the Owner works with account
     expect(await count("accounts.accounts", b.householdId)).toBe(1);
   });
 
-  it("FIN-01@PoC «Ліміти плану»: the flag accounts.manual off: every route answers 404 as if absent; nothing written", async () => {
+  it("FIN-01@poc «Ліміти плану»: the flag accounts.manual off: every route answers 404 as if absent; nothing written", async () => {
     const space = await newSpace();
     off.add("accounts.manual");
     expect((await create(space, current)).statusCode).toBe(404);

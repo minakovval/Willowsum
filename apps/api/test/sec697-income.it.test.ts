@@ -71,7 +71,7 @@ const goals = new Map<
     goalId: string;
     requiredMonthly: Money | null;
     targetDate: string | null;
-    /** BUD-03@PoC FR 6 (#641): contributed this month; left out — 0. */
+    /** BUD-03@poc FR 6 (#641): contributed this month; left out — 0. */
     contributedThisMonth?: Money;
   }[]
 >();

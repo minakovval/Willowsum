@@ -22,7 +22,10 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
     return { name, rows, summary: summarizeSheet({ name, rows }) };
   });
   const plan = planFromSummaries(read.map((s) => s.summary));
-  if (plan.tables.length < 2) return null;
+  // IMP-08@main-flows AC27: one table over several sheets (years or months with the same columns) is read whole too —
+  // the rows of its sheets one after another, with no account column: it is one account.
+  const joined = plan.tables.length === 1 && plan.tables[0]!.sheets.length > 1;
+  if (plan.tables.length < 2 && !joined) return null;
   const byName = new Map(read.map((s) => [s.name, s]));
   const columns: { key: string; label: string }[] = [];
   const out: { cells: Map<string, string>; account: string }[] = [];
@@ -33,14 +36,19 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
       const at = findHeaderRow(rows, 0);
       if (at === null) return null;
       const raw = (rows[at] ?? []).map((c) => c.trim());
-      if (raw.includes(SHEET_ACCOUNT_HEADER)) return null;
+      // The joined table adds no account column, so its own «Рахунок» column stays a column of the table.
+      if (!joined && raw.includes(SHEET_ACCOUNT_HEADER)) return null;
       // A blank or repeated header is keyed by its name and its n-th occurrence, so equal headers still join column by column.
       const seen = new Map<string, number>();
-      const names = raw.map((c) => {
-        const k = seen.get(c) ?? 0;
-        seen.set(c, k + 1);
-        return k === 0 && c !== "" ? c : `${c}\u0000${k}`;
-      });
+      // Sheets of one joined table have the same header signature, column by column: join them by position, so
+      // headers that differ only as the signature ignores (letter case, digits, currency codes) stay one column.
+      const names = joined
+        ? raw.map((_, i) => `${i}`)
+        : raw.map((c) => {
+            const k = seen.get(c) ?? 0;
+            seen.set(c, k + 1);
+            return k === 0 && c !== "" ? c : `${c}\u0000${k}`;
+          });
       for (const [i, c] of names.entries())
         if (!columns.some((x) => x.key === c)) columns.push({ key: c, label: raw[i]! });
       for (const row of rows.slice(at + 1)) {
@@ -49,9 +57,10 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
       }
     }
   }
-  const header = [...columns.map((c) => c.label), SHEET_ACCOUNT_HEADER];
+  const own = (r: { account: string }) => (joined ? [] : [r.account]);
+  const header = [...columns.map((c) => c.label), ...(joined ? [] : [SHEET_ACCOUNT_HEADER])];
   return rowsAsDelimited([
     header,
-    ...out.map((r) => [...columns.map((c) => r.cells.get(c.key) ?? ""), r.account]),
+    ...out.map((r) => [...columns.map((c) => r.cells.get(c.key) ?? ""), ...own(r)]),
   ]);
 }

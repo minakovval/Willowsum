@@ -33,7 +33,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a
@@ -455,7 +455,7 @@ describe("IMP-08@main-flows FR 9, FR 10: categories made within the batch", () =
     expect((await call(space, "GET", url, undefined, true)).statusCode).toBe(404);
   });
 
-  it("IMP-08@main-flows FR 9: a name the space has already (or a group it has) stops the apply — nothing of the batch is written, the existing category is not changed", async () => {
+  it("IMP-08@main-flows FR 9, IMP-01@main-flows FR 1: a name the space has already (or a group it has) stops the apply — nothing of the batch is written, the existing category is not changed", async () => {
     const space = await newSpace();
     const group = await systemGroup(space, "expense");
     const existing = randomUUID();
@@ -620,7 +620,7 @@ describe("IMP-08@main-flows FR 9, FR 10: categories made within the batch", () =
     expect(await categoriesOf(space.householdId)).toHaveLength(1);
   });
 
-  it("NFR-12@PoC FR 3, IMP-08@main-flows FR 9: erasure of the space empties the batch's record of made categories (and leaves another space's)", async () => {
+  it("NFR-12@poc FR 3, IMP-08@main-flows FR 9: erasure of the space empties the batch's record of made categories (and leaves another space's)", async () => {
     const space = await newSpace();
     const other = await newSpace();
     for (const sp of [space, other]) {
@@ -638,7 +638,7 @@ describe("IMP-08@main-flows FR 9, FR 10: categories made within the batch", () =
     expect(await recorded(other.householdId)).toHaveLength(1);
   });
 
-  it("BUD-01@PoC FR 12, IMP-08@main-flows FR 9: the batch's record of made categories never holds a category (its deletion is not blocked)", async () => {
+  it("BUD-01@poc FR 12, IMP-08@main-flows FR 9: the batch's record of made categories never holds a category (its deletion is not blocked)", async () => {
     const space = await newSpace();
     const b = await readyBatch(space);
     await decide(space, b.batchId, [

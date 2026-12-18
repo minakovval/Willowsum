@@ -24,7 +24,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC FR 10 and AC8, the refund part only (holds are a later part), through the real API on a real PostgreSQL: the
+ * IMP-03@poc FR 10 and AC8, the refund part only (holds are a later part), through the real API on a real PostgreSQL: the
  * refund pair is in the same «Пропозиції» list as the transfers; confirmed, the refund is no income, takes the purchase's
  * category if it had an income category or none, and the ledger does not change; «Роз'єднати» restores the category. Every
  * name and amount is synthetic; the clock is fixed.
@@ -222,8 +222,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-03@PoC FR 10 and AC8, refund part: the pair in «Пропозиції» and what confirming does", () => {
-  it("IMP-03@PoC AC8 refund part: −80,00 EUR purchase and +80,00 EUR refund from the same shop after 20 days, confirmed — not income, takes the purchase's category", async () => {
+describe("IMP-03@poc FR 10 and AC8, refund part: the pair in «Пропозиції» and what confirming does", () => {
+  it("IMP-03@poc AC8 refund part: −80,00 EUR purchase and +80,00 EUR refund from the same shop after 20 days, confirmed — not income, takes the purchase's category", async () => {
     const space = await newSpace();
     const card = await account(space);
     const groceries = await categoryOfKind(space, "expense");
@@ -261,7 +261,7 @@ describe("IMP-03@PoC FR 10 and AC8, refund part: the pair in «Пропозиц�
     expect(await refundsOf(space)).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 10 refund part: a refund without any category takes the purchase's; one with its own expense category keeps it", async () => {
+  it("IMP-03@poc FR 10 refund part: a refund without any category takes the purchase's; one with its own expense category keeps it", async () => {
     const space = await newSpace();
     const card = await account(space);
     const groceries = await categoryOfKind(space, "expense");
@@ -279,7 +279,7 @@ describe("IMP-03@PoC FR 10 and AC8, refund part: the pair in «Пропозиц�
     expect((await categoryOf(space, r2.id)).categoryId).toBe(other.id);
   });
 
-  it("IMP-03@PoC FR 10 refund part: «Роз'єднати» restores the refund's previous category; a category changed since is kept", async () => {
+  it("IMP-03@poc FR 10 refund part: «Роз'єднати» restores the refund's previous category; a category changed since is kept", async () => {
     const space = await newSpace();
     const card = await account(space);
     const groceries = await categoryOfKind(space, "expense");
@@ -308,7 +308,7 @@ describe("IMP-03@PoC FR 10 and AC8, refund part: the pair in «Пропозиц�
     expect((await categoryOf(space, r2.id)).categoryId).toBe(salary.id);
     expect((await call(space, "DELETE", `/v1/refund-pairs/${r2.id}`)).statusCode).toBe(404);
   });
-  it("IMP-03@PoC FR 10 refund part: a refund with an income category and a purchase without one is no income once confirmed (no category); unpair restores it", async () => {
+  it("IMP-03@poc FR 10 refund part: a refund with an income category and a purchase without one is no income once confirmed (no category); unpair restores it", async () => {
     const space = await newSpace();
     const card = await account(space);
     const salary = await categoryOfKind(space, "income");
@@ -324,8 +324,8 @@ describe("IMP-03@PoC FR 10 and AC8, refund part: the pair in «Пропозиц�
   });
 });
 
-describe("IMP-03@PoC FR 10 refund part: the audit of a pair (П-10)", () => {
-  it("IMP-03@PoC FR 10 refund part: confirming and unpairing write an audit entry each — who, the pair's ids, no amounts or texts", async () => {
+describe("IMP-03@poc FR 10 refund part: the audit of a pair (П-10)", () => {
+  it("IMP-03@poc FR 10 refund part: confirming and unpairing write an audit entry each — who, the pair's ids, no amounts or texts", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -344,8 +344,8 @@ describe("IMP-03@PoC FR 10 refund part: the audit of a pair (П-10)", () => {
   });
 });
 
-describe("IMP-03@PoC FR 5 refund part: which pairs are proposed", () => {
-  it("IMP-03@PoC FR 5 refund part: 120 days after the purchase is proposed, 121 days is not; a partial refund is proposed with its shortfall; another shop is not", async () => {
+describe("IMP-03@poc FR 5 refund part: which pairs are proposed", () => {
+  it("IMP-03@poc FR 5 refund part: 120 days after the purchase is proposed, 121 days is not; a partial refund is proposed with its shortfall; another shop is not", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-01-01");
@@ -364,7 +364,7 @@ describe("IMP-03@PoC FR 5 refund part: which pairs are proposed", () => {
     expect(late.id).not.toBe(ok.id);
   });
 
-  it("IMP-03@PoC FR 10 refund part: a pair that is no refund (another shop, a bigger credit) is refused with 400 not_a_refund_pair; another space's transaction is 404", async () => {
+  it("IMP-03@poc FR 10 refund part: a pair that is no refund (another shop, a bigger credit) is refused with 400 not_a_refund_pair; another space's transaction is 404", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -380,8 +380,8 @@ describe("IMP-03@PoC FR 5 refund part: which pairs are proposed", () => {
   });
 });
 
-describe("IMP-03@PoC FR 10 refund part: rights, one pair per transaction, concurrency", () => {
-  it("IMP-03@PoC FR 10 refund part: a viewer, an advisor and a scoped member cannot confirm or unpair (403)", async () => {
+describe("IMP-03@poc FR 10 refund part: rights, one pair per transaction, concurrency", () => {
+  it("IMP-03@poc FR 10 refund part: a viewer, an advisor and a scoped member cannot confirm or unpair (403)", async () => {
     const space = await newSpace();
     const card = await account(space);
     const p = await add(space, card, "-80.00", "2026-10-01");
@@ -398,7 +398,7 @@ describe("IMP-03@PoC FR 10 refund part: rights, one pair per transaction, concur
     );
   });
 
-  it("IMP-03@PoC FR 10 refund part: two simultaneous confirmations of one refund leave one pair — the other is refused, the category written once", async () => {
+  it("IMP-03@poc FR 10 refund part: two simultaneous confirmations of one refund leave one pair — the other is refused, the category written once", async () => {
     const space = await newSpace();
     const card = await account(space);
     const groceries = await categoryOfKind(space, "expense");

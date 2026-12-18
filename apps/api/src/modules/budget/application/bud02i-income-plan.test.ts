@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BudgetCategory } from "../domain/index.ts";
 import { checkIncome } from "./budget.ts";
 
-/** BUD-02@PoC FR 21: «План доходу» of a request — income categories of the space, the income plan their sum. */
+/** BUD-02@poc FR 21: «План доходу» of a request — income categories of the space, the income plan their sum. */
 const eur = (amount: string) => Money.of(amount, "EUR");
 const money = (amount: string) => ({ amount, currency: "EUR" });
 const cat = (
@@ -30,8 +30,8 @@ const categories = new Map(
   ].map((c) => [c.id, c]),
 );
 
-describe("BUD-02@PoC FR 21: the income plan is the sum of the categories' plans", () => {
-  it("BUD-02@PoC FR 21: a plan by category sums its lines; a category must be an active income one of the space, once; not with `incomePlan`", () => {
+describe("BUD-02@poc FR 21: the income plan is the sum of the categories' plans", () => {
+  it("BUD-02@poc FR 21: a plan by category sums its lines; a category must be an active income one of the space, once; not with `incomePlan`", () => {
     const ok = checkIncome(
       {
         incomePlans: [

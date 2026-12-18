@@ -14,12 +14,12 @@ const snap = (on: readonly string[]): FlagSnapshot => ({
 });
 const never = async () => false;
 
-describe("BUD-16@PoC «Права доступу»: the trend's flag follows the budget's flag", () => {
-  it("BUD-16@PoC «Права доступу»: budget.trend requires budget.period", () => {
+describe("BUD-16@poc «Права доступу»: the trend's flag follows the budget's flag", () => {
+  it("BUD-16@poc «Права доступу»: budget.trend requires budget.period", () => {
     expect((FLAGS["budget.trend"] as { requires?: string }).requires).toBe("budget.period");
   });
 
-  it("BUD-16@PoC «Права доступу»: the trend is off for a space while the budget is off, on when both are on", async () => {
+  it("BUD-16@poc «Права доступу»: the trend is off for a space while the budget is off, on when both are on", async () => {
     expect(await flagOn(snap(["budget.trend"]), "budget.trend", "h", never)).toBe(false);
     expect(await flagOn(snap(["budget.trend", "budget.period"]), "budget.trend", "h", never)).toBe(true);
   });

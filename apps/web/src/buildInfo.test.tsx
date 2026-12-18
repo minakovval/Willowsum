@@ -10,7 +10,7 @@ import { resetNavigationSession } from "./routing/session.ts";
 
 /**
  * Owner decision 2026-12-03 (docs/decisions/log/2026-12-03-owner-versioning-and-waves.md): the version and the
- * commit of the build (since 2026-12-07 only in «Налаштування → Про застосунок», UX-09@PoC FR 15), from WS_VERSION / WS_COMMIT of the build, else package.json and «dev».
+ * commit of the build (since 2026-12-07 only in «Налаштування → Про застосунок», UX-09@poc FR 15), from WS_VERSION / WS_COMMIT of the build, else package.json and «dev».
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (file: string) => readFileSync(join(here, file), "utf8");
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("owner decision 2026-12-03: version and commit in the web app's footer", () => {
-  it("UX-09@PoC FR 15, AC7 (owner 2026-12-07): no app page has a footer with the version and the commit", () => {
+  it("UX-09@poc FR 15, AC7 (owner 2026-12-07): no app page has a footer with the version and the commit", () => {
     for (const hash of ["#/", "#/money/transactions", "#/settings"]) {
       window.history.replaceState(null, "", `/${hash}`);
       const { container, unmount } = render(<App />);

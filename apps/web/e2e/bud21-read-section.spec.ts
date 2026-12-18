@@ -3,7 +3,7 @@ import { World } from "./world.ts";
 import { xlsx } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
- * BUD-21@PoC FR 4, FR 5, FR 27, FR 31 in a real browser at 1280 px: the block «Як прочитано файл» of S-299 for a bank's
+ * BUD-21@poc FR 4, FR 5, FR 27, FR 31 in a real browser at 1280 px: the block «Як прочитано файл» of S-299 for a bank's
  * history book of 21 columns (XLSX) — the date in separate day, month and year columns and in a column of dates and
  * times (a time only in every fourth row), an operation number, an MCC, a rate, a fee, a balance, the operation's
  * currency, one column empty in every row and a «Тип» column whose expense value is misspelt «Expence». Every card names
@@ -72,7 +72,7 @@ function bankBook(): Buffer {
   return xlsx({ rows });
 }
 
-test("BUD-21@PoC FR 4, FR 5, FR 27, FR 31 e2e: «Як прочитано файл» of a 21-column bank book names every column and role, the date's parts show «Дата», nothing is cut at 1280 px", async ({
+test("BUD-21@poc FR 4, FR 5, FR 27, FR 31 e2e: «Як прочитано файл» of a 21-column bank book names every column and role, the date's parts show «Дата», nothing is cut at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(90_000);

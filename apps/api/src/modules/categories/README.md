@@ -15,14 +15,14 @@
 
 ## Вимоги
 
-BUD-01@PoC a) (хвиля 2, рядок 19 — серверна частина): п. 1 (системне дерево з підказками), 2 (власні групи з типом і
+BUD-01@poc a) (хвиля 2, рядок 19 — серверна частина): п. 1 (системне дерево з підказками), 2 (власні групи з типом і
 категорії, перейменування, приховування, об'єднання; назва унікальна в просторі), 3 (системні не видаляються;
 «Переказ» і «Коригування» не приховуються), 8 (об'єднання лише одного типу, аудит; перенесення записів — подією), 9
 (довідник для інших модулів), 10 (іконка, колір, тон іконки), 11 (атрибут «обов'язкова»), 12 (видалення порожньої
 власної категорії; #260); AC5 (серверна частина), AC6, AC7 (серверна частина), AC12, AC15, AC16, AC17, AC18 і AC19
 (серверна частина), граничний випадок 5. Далі: категорія транзакції, правила, розділення,
 пари переказів (BUD-01 b, рядок 20 і `transfer-matching`), бюджет (BUD-02), UI «Категорії» (BUD-01 c, рядок 119).
-FLW-34@PoC лише читає дерево («типові групи без сум»).
+FLW-34@poc лише читає дерево («типові групи без сум»).
 
 ## Публічний інтерфейс
 
@@ -40,14 +40,21 @@ FLW-34@PoC лише читає дерево («типові групи без с
     категорією).
   - `GET /v1/categories/{categoryId}` (`getCategory`) — одна категорія; виведена з ужитку — 404.
   - `GET /v1/categories/{categoryId}/usage` (`getCategoryUsage`) — точна причина діалогу «Видалити категорію…»
-    (BUD-01@PoC п. 12, 13, AC 19, 22, 23; BUD-02@PoC п. 23): `transactions` (сума `CategoryUsage.transactions`),
+    (BUD-01@poc п. 12, 13, AC 19, 22, 23; BUD-02@poc п. 23): `transactions` (сума `CategoryUsage.transactions`),
     `rules`, `recurringPayments` (суми `CategoryUsage.holds`), `mergedCategories` (об'єднані в неї), `budget` —
     `{ limit, stored, planCells }` (ліміт поточного періоду десятковим рядком, чи є ліміт або план доходу, кількість
     місяців «План» із власним значенням; видаляються разом із категорією) і `deletable`; інший простір, невідома чи
     виведена з ужитку — 404.
   - `POST /v1/category-groups` (`createCategoryGroup`, `Idempotency-Key`) — `name` (1–60, один рядок), `kind`
     (`expense` / `income`); тон — тони свого типу по черзі. → 201 група.
-  - `PATCH /v1/category-groups/{groupId}` (`renameCategoryGroup`) — `name`. → 200 група з категоріями.
+  - `PATCH /v1/category-groups/{groupId}` (`renameCategoryGroup`) — `name`. → 200 група з категоріями. `groupId` =
+    `outside-plan` («Поза планом», рядка в таблиці немає) — 409 `GROUP_OUTSIDE_PLAN_FIXED`.
+  - `PUT /v1/category-groups/order` (`reorderCategoryGroups`, BUD-02@PoC п. 26) — `groupIds`: усі групи одного типу
+    (`expense` або `income`) у новому порядку, можна завершити `outside-plan` (лишається останньою, нічого не міняє);
+    групи типу займають місця, які мали, інші типи не рухаються. `outside-plan` не в кінці чи сам — 409
+    `GROUP_OUTSIDE_PLAN_FIXED`; службова група — 409 `CATEGORY_SERVICE_FIXED`; неповний, подвоєний, змішаний чи чужий
+    список — 400 `groupIds: invalid`. Право `household.data.write`, як у змін категорій. Порядок один для простору:
+    `CategoryDirectory.categories` повертає категорії за порядком груп, тож бюджет (період, «План», порівняння) показує його.
   - `POST /v1/categories` (`createCategory`, `Idempotency-Key`) — `groupId` (не службова група: 400 `groupId: service`;
     іншого простору — `groupId: not_found`), `name`, `icon` (за замовчуванням `shapes`), `color` (за замовчуванням тон
     групи), `essential` (лише витрати: інакше 400 `essential: not_expense`). → 201 категорія.
@@ -81,7 +88,7 @@ FLW-34@PoC лише читає дерево («типові групи без с
   `src/main.ts` у тому ж PR**, інакше категорію з його записами можна буде видалити.
 - `CategoryUsage` — тип цього порту. Необов'язковий `transactions(householdId, categoryId)` → кількість транзакцій
   простору в категорії відповідають лише модулі, що зберігають категорію транзакції (`categorization` — власна категорія
-  нерозділеної, `transactions` — розділені за частинами); одна транзакція рахується одним модулем (BUD-02@PoC п. 23).
+  нерозділеної, `transactions` — розділені за частинами); одна транзакція рахується одним модулем (BUD-02@poc п. 23).
   Необов'язковий `holds(householdId, categoryId)` → `{ rules?, recurringPayments? }` — кількості для причини (AC 23).
   Необов'язковий `limits` (лише `budget`) — `CategoryLimits`: `held(householdId, ids)`, `entries(householdId, id)` →
   `{ limit, stored, planCells }`, `release(caller, id)` — видаляє їх і повертає видалене (AC 22).
@@ -95,8 +102,8 @@ FLW-34@PoC лише читає дерево («типові групи без с
   `import-sessions` (apply): `create(householdId, actorAccountId, { id, name, group })` під блокуванням дерева створює категорію (і нову групу з наданим id) під id,
   який дає партія: наявний id → `exists` (не змінюється), назва зайнята → `duplicate`, службова чи чужа група → `invalid`; `groupUsable(householdId, groupId)` — чи група
   цього простору, не службова. Шлюз `categories.tree` перевіряє виклик (import-sessions).
-  `match(householdId, labels, ids)` (G15 частина 1, IMP-08@main-flows FR 9, FR 11, AC35, AC39, AC40) — лише читає: для кожної мітки файлу — `same` (одна наявна категорія з тією самою назвою без регістру, діакритики й зайвих пробілів — `labelKey`, правила BUD-21@PoC п. 7), `similar` (кілька однакових назв або схожа назва того самого типу — `similarCategories`; перша за назвою, потім за id) чи `none`; `transfer` — збіг із службовою «Переказ»; `named` — категорії простору за переданими id (для рішення «зіставити»); `spaceCategories` — число неслужбових категорій простору. Службові й вилучені не беруть участі.
-- `createHistoryLabels({ db, audit, newId, clock? })` → `HistoryLabels` (BUD-21@PoC п. 7, 8, 25, EC 1–5, 12; хвиля 2,
+  `match(householdId, labels, ids)` (G15 частина 1, IMP-08@main-flows FR 9, FR 11, AC35, AC39, AC40) — лише читає: для кожної мітки файлу — `same` (одна наявна категорія з тією самою назвою без регістру, діакритики й зайвих пробілів — `labelKey`, правила BUD-21@poc п. 7), `similar` (кілька однакових назв або схожа назва того самого типу — `similarCategories`; перша за назвою, потім за id) чи `none`; `transfer` — збіг із службовою «Переказ»; `named` — категорії простору за переданими id (для рішення «зіставити»); `spaceCategories` — число неслужбових категорій простору. Службові й вилучені не беруть участі.
+- `createHistoryLabels({ db, audit, newId, clock? })` → `HistoryLabels` (BUD-21@poc п. 7, 8, 25, EC 1–5, 12; хвиля 2,
   рядок 234) — для `import-sessions` (файл історії): `plan(householdId, counts, choices)` — мітки файлу (як надруковано, зі
   знаками рядків) проти дерева простору, нічого не пише; `confirm({ householdId, actorId }, batchId, counts, choices)` —
   під блокуванням дерева план складається знову, створює групи (категорія файлу з підкатегоріями; група для категорій з
@@ -110,8 +117,8 @@ FLW-34@PoC лише читає дерево («типові групи без с
   з назвою групи в дужках, далі номер; `HISTORY_GROUP_NAMES`.
 - `createCategoriesErasure(db)` → `eraseHousehold(householdId)` → `{ categories, groups, idempotencyKeys, events, jobs,
 labelMappings }`
-  — видалення простору (NFR-12@PoC п. 3); викликає лише `data-erasure` (крок `categories.records`).
-- `categoryMerged`, `CATEGORY_KINDS`, `CATEGORY_STATES`, `SERVICE_CATEGORY_KEYS` і їхні типи; `FEE_CATEGORY_KEY` (`bank-fees`, «Комісії банку») — категорія, в якій бюджет рахує комісію переказу і валютну різницю (FIN-03@PoC п. 8, рішення власника 2026-11-26, № 11).
+  — видалення простору (NFR-12@poc п. 3); викликає лише `data-erasure` (крок `categories.records`).
+- `categoryMerged`, `CATEGORY_KINDS`, `CATEGORY_STATES`, `SERVICE_CATEGORY_KEYS` і їхні типи; `FEE_CATEGORY_KEY` (`bank-fees`, «Комісії банку») — категорія, в якій бюджет рахує комісію переказу і валютну різницю (FIN-03@poc п. 8, рішення власника 2026-11-26, № 11).
 
 Порядок однієї зміни (`application/categories.ts`): у транзакції модуля з рядками під блокуванням — перевірки → рядки →
 для об'єднання подія в outbox модуля → запис аудиту (`categories.group` / `categories.category`, `create` · `update` ·

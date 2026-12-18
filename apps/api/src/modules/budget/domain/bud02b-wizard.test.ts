@@ -14,7 +14,7 @@ import {
   type MonthHistory,
 } from "./index.ts";
 
-/** BUD-02@PoC b) on the pure rules of the budget wizard: the start, the proportional period, the proposal. Synthetic data. */
+/** BUD-02@poc b) on the pure rules of the budget wizard: the start, the proportional period, the proposal. Synthetic data. */
 
 const eur = (amount: string) => Money.of(amount, "EUR");
 const uah = (amount: string) => Money.of(amount, "UAH");
@@ -59,8 +59,8 @@ const none = (period: string): MonthHistory => ({
   spent: new Map(),
 });
 
-describe("BUD-02@PoC: the start of the first period", () => {
-  it("BUD-02@PoC AC15: on 18 November — «З 1 листопада», «З наступного місяця (1 грудня)», «Пропорційно на 18–30 листопада (13/30)», none chosen", () => {
+describe("BUD-02@poc: the start of the first period", () => {
+  it("BUD-02@poc AC15: on 18 November — «З 1 листопада», «З наступного місяця (1 грудня)», «Пропорційно на 18–30 листопада (13/30)», none chosen", () => {
     const { midPeriod, choices } = startChoices("2026-11-18");
     expect(midPeriod).toBe(true);
     expect(choices).toEqual([
@@ -94,7 +94,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
       expect(Object.keys(c).sort()).toEqual(["days", "daysInPeriod", "firstPeriod", "from", "start", "to"]);
   });
 
-  it("BUD-02@PoC FR 5: on the 1st of a month the first period is the current one — no mid-period block (FLW-34@PoC FR 5)", () => {
+  it("BUD-02@poc FR 5: on the 1st of a month the first period is the current one — no mid-period block (FLW-34@poc FR 5)", () => {
     expect(startChoices("2026-12-01")).toEqual({
       midPeriod: false,
       choices: [
@@ -110,7 +110,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
     });
   });
 
-  it("BUD-02@PoC FR 14: the share is the days left, today included, of the days in the period — February too", () => {
+  it("BUD-02@poc FR 14: the share is the days left, today included, of the days in the period — February too", () => {
     expect(shareFrom("2026-11-18")).toEqual({
       from: "2026-11-18",
       to: "2026-11-30",
@@ -126,7 +126,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
     expect(shareFrom("2026-12-31")).toMatchObject({ days: 1, daysInPeriod: 31 });
   });
 
-  it("BUD-02@PoC FR 14: a proportional first period multiplies the limits, the income plan and the planned savings by 13/30 (FLW-34@PoC FR 5, AC3)", () => {
+  it("BUD-02@poc FR 14: a proportional first period multiplies the limits, the income plan and the planned savings by 13/30 (FLW-34@poc FR 5, AC3)", () => {
     const scaled = scalePlan(
       {
         incomePlan: eur("3000"),
@@ -153,8 +153,8 @@ describe("BUD-02@PoC: the start of the first period", () => {
   });
 });
 
-describe("BUD-02@PoC: «Створити за моїми витратами»", () => {
-  it("BUD-02@PoC FR 3: a limit is rounded to tens, an exact half to the even ten (405 → 400, 415 → 420) — in any reporting currency (UAH to 10 грн) (FLW-34@PoC FR 4, AC1)", () => {
+describe("BUD-02@poc: «Створити за моїми витратами»", () => {
+  it("BUD-02@poc FR 3: a limit is rounded to tens, an exact half to the even ten (405 → 400, 415 → 420) — in any reporting currency (UAH to 10 грн) (FLW-34@poc FR 4, AC1)", () => {
     expect(roundToTen(new Decimal("405"), "EUR")).toEqual(eur("400"));
     expect(roundToTen(new Decimal("415"), "EUR")).toEqual(eur("420"));
     expect(roundToTen(new Decimal("405.01"), "EUR")).toEqual(eur("410"));
@@ -166,7 +166,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     expect(roundToTen(new Decimal("1235"), "UAH")).toEqual(uah("1240"));
   });
 
-  it("BUD-02@PoC AC1: limits = the 3-month average by category rounded to 10 €, the income category's plan = its average income rounded to 10 €, the income plan = their sum", () => {
+  it("BUD-02@poc AC1: limits = the 3-month average by category rounded to 10 €, the income category's plan = its average income rounded to 10 €, the income plan = their sum", () => {
     const p = proposeFromSpending("EUR", [
       month("2026-10", "3000", { groceries: "610", cafes: "300.10" }),
       month("2026-09", "3100", { groceries: "580", cafes: "250" }),
@@ -189,7 +189,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     ]);
   });
 
-  it("BUD-02@PoC FR 3: only the last 3 full months count; an average under 5 € proposes no limit (lead decision)", () => {
+  it("BUD-02@poc FR 3: only the last 3 full months count; an average under 5 € proposes no limit (lead decision)", () => {
     const p = proposeFromSpending("EUR", [
       month("2026-10", "100", { groceries: "10", cafes: "3" }),
       month("2026-09", "100", { groceries: "20" }),
@@ -205,7 +205,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     ]);
   });
 
-  it("BUD-02@PoC FR 2: «Створити за моїми витратами» needs 3 full months of categorized transactions without a gap", () => {
+  it("BUD-02@poc FR 2: «Створити за моїми витратами» needs 3 full months of categorized transactions without a gap", () => {
     const two = [
       month("2026-10", "1"),
       month("2026-09", "1"),
@@ -225,12 +225,12 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     });
   });
 
-  it("BUD-02@PoC EC2: without history only «Почати з нуля» — no proposal", () => {
+  it("BUD-02@poc EC2: without history only «Почати з нуля» — no proposal", () => {
     const p = proposeFromSpending("EUR", historyPeriods("2026-11-18").map(none));
     expect(p).toMatchObject({ available: false, historyMonths: 0, incomePlan: null, limits: [] });
   });
 
-  it("BUD-02@PoC EC1: an irregular income (2 of 6 months off the 6-month average by more than 30 %) plans the lowest month", () => {
+  it("BUD-02@poc EC1: an irregular income (2 of 6 months off the 6-month average by more than 30 %) plans the lowest month", () => {
     // Average 2000; 1300 and 2700 are 35 % off; the plan is the lowest month, 1300.
     const irregular = ["2000", "1300", "2000", "2700", "2000", "2000"].map((i, n) =>
       month(`2026-${String(10 - n).padStart(2, "0")}`, i),
@@ -255,7 +255,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     expect(incomeIrregular(edge, "salary")).toBe(false);
   });
 
-  it("BUD-02@PoC EC1: with fewer than 6 months of history the income counts as regular (lead decision)", () => {
+  it("BUD-02@poc EC1: with fewer than 6 months of history the income counts as regular (lead decision)", () => {
     const five = [
       month("2026-10", "3000"),
       month("2026-09", "100"),
@@ -269,7 +269,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     expect(proposeFromSpending("EUR", five).incomePlan).toEqual(eur("2030"));
   });
 
-  it("BUD-02@PoC FR 3: a month counts like a period — merged categories in their target, hidden and service ones and income out", () => {
+  it("BUD-02@poc FR 3: a month counts like a period — merged categories in their target, hidden and service ones and income out", () => {
     const m = monthHistory("2026-10", "EUR", categories, [
       { categoryId: "groceries", amount: eur("-100") },
       { categoryId: "groceries", amount: eur("20") },

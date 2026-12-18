@@ -25,7 +25,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The server part of the rule editor's checks of an unsaved recipe (IMP-09@PoC FR 6, FR 7, AC4, EC3) on a real
+ * The server part of the rule editor's checks of an unsaved recipe (IMP-09@poc FR 6, FR 7, AC4, EC3) on a real
  * PostgreSQL through the real API and the real isolated parse worker: a window of rows read with the recipe (live
  * preview) and the whole-file check before a save (the re-parse's preview, IMP-07 FR 8). Neither writes; an IBAN keeps
  * its last 4 characters; another space, a scoped member and an invalid recipe are refused. Synthetic data only.
@@ -270,8 +270,8 @@ interface Rows {
 const rowsOf = (space: Space, b: { batchId: string; fileId: string }, body: unknown, scoped = false) =>
   call(space, "POST", url(b, "reparse/rows"), body, scoped);
 
-describe("IMP-09@PoC FR 6: the live preview of an unsaved recipe", () => {
-  it("IMP-09@PoC FR 6: a window of rows is read with the recipe from the request — nothing is saved and the batch is as it was", async () => {
+describe("IMP-09@poc FR 6: the live preview of an unsaved recipe", () => {
+  it("IMP-09@poc FR 6: a window of rows is read with the recipe from the request — nothing is saved and the batch is as it was", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const templates = (await call(space, "GET", "/v1/import/recipes")).json();
@@ -299,7 +299,7 @@ describe("IMP-09@PoC FR 6: the live preview of an unsaved recipe", () => {
     expect((await call(space, "GET", "/v1/import/recipes")).json()).toEqual(templates);
   });
 
-  it("IMP-09@PoC FR 6: the window goes on from a row, at most 500 rows a request; an IBAN in a description keeps its last 4 characters", async () => {
+  it("IMP-09@poc FR 6: the window goes on from a row, at most 500 rows a request; an IBAN in a description keeps its last 4 characters", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const next = (await rowsOf(space, b, { recipe: OTHER_TEMPLATE, from: 100, rows: 500 })).json() as Rows;
@@ -312,7 +312,7 @@ describe("IMP-09@PoC FR 6: the live preview of an unsaved recipe", () => {
     expect((await rowsOf(space, b, { recipe: OTHER_TEMPLATE, from: 0 })).statusCode).toBe(400);
   });
 
-  it("IMP-09@PoC FR 6: an invalid recipe is 422 RECIPE_INVALID with the field's path; no recipe is refused", async () => {
+  it("IMP-09@poc FR 6: an invalid recipe is 422 RECIPE_INVALID with the field's path; no recipe is refused", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const bad = await rowsOf(space, b, { recipe: { schemaVersion: 1, columns: "x" } });
@@ -321,7 +321,7 @@ describe("IMP-09@PoC FR 6: the live preview of an unsaved recipe", () => {
     expect((await rowsOf(space, b, {})).statusCode).toBeGreaterThanOrEqual(400);
   });
 
-  it("IMP-09@PoC FR 6: another space's batch is «not found», a scoped member is refused, an unparsed file is 409 — without a row's value", async () => {
+  it("IMP-09@poc FR 6: another space's batch is «not found», a scoped member is refused, an unparsed file is 409 — without a row's value", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const b = await parsed(space);
@@ -336,8 +336,8 @@ describe("IMP-09@PoC FR 6: the live preview of an unsaved recipe", () => {
   });
 });
 
-describe("IMP-09@PoC FR 7, AC4, EC3: the check of an edited recipe on the whole file before the save", () => {
-  it("IMP-09@PoC FR 7, AC4: the counts of changed, added and removed rows and the changes by row — and the batch is not changed", async () => {
+describe("IMP-09@poc FR 7, AC4, EC3: the check of an edited recipe on the whole file before the save", () => {
+  it("IMP-09@poc FR 7, AC4: the counts of changed, added and removed rows and the changes by row — and the batch is not changed", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const before = await snapshot(b.batchId);
@@ -349,7 +349,7 @@ describe("IMP-09@PoC FR 7, AC4, EC3: the check of an edited recipe on the whole 
     expect(await snapshot(b.batchId)).toEqual(before);
   });
 
-  it("IMP-09@PoC EC3: a check that changes rows with decisions shows them as «рішення під загрозою»", async () => {
+  it("IMP-09@poc EC3: a check that changes rows with decisions shows them as «рішення під загрозою»", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await exclude(space, b, [5, 31])).statusCode).toBe(200);
@@ -358,8 +358,8 @@ describe("IMP-09@PoC FR 7, AC4, EC3: the check of an edited recipe on the whole 
   });
 });
 
-/** IMP-09@PoC FR 6 (IMP-05 business rule): the preview masks the counterparty too, after removing invisible characters and before the 200-character cut. */
-describe("IMP-09@PoC FR 6: the live preview masks every text column", () => {
+/** IMP-09@poc FR 6 (IMP-05 business rule): the preview masks the counterparty too, after removing invisible characters and before the 200-character cut. */
+describe("IMP-09@poc FR 6: the live preview masks every text column", () => {
   // Synthetic IBAN pieces, joined at runtime (no real-looking literal in the source).
   const head = ["UA", "00", "111111"].join("");
   const tail = ["0000000", "222222", "334821"].join("");
@@ -375,7 +375,7 @@ describe("IMP-09@PoC FR 6: the live preview masks every text column", () => {
     `04.03.2026;-4.00;${padCut}${["UA00", "ABCDEFGH", "0000000", "222222", "334821"].join("")};`,
   ]);
 
-  it("IMP-09@PoC FR 6: an IBAN in the counterparty, one split by a zero-width space, and one at the 200-character cut keep only their last 4 characters", async () => {
+  it("IMP-09@poc FR 6: an IBAN in the counterparty, one split by a zero-width space, and one at the 200-character cut keep only their last 4 characters", async () => {
     const space = await newSpace();
     const b = await batchWith(space, SEC_FILE);
     const res0 = await call(space, "POST", `/v1/import/batches/${b.batchId}/parse`, {

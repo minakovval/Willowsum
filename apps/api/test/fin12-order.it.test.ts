@@ -13,7 +13,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-12@PoC v2 FR 3, AC1 (wave 5 row 13, server part; dragging on the page is row 15) through the real API on a real
+ * FIN-12@accounts FR 3, AC1 (wave 5 row 13, server part; dragging on the page is row 15) through the real API on a real
  * PostgreSQL: «Власний порядок» of a group — `PUT /v1/accounts/order` — is kept on the server, so every device lists the
  * same; the list keeps it whatever else changes; a request built on an out-of-date list, an id outside the group and two
  * reorders at once; who may reorder. Every name and amount is synthetic; the clock is the test's (all in EUR).
@@ -139,8 +139,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC v2 AC1: «Власний порядок» is kept on the server", () => {
-  it("FIN-12@PoC v2 AC1: 8 accounts, «ПриватБанк Ощадний» dragged to the first place of «Готівкові» — another device lists the same order; reading the list again (after a temporary sort on the page) gives the saved order", async () => {
+describe("FIN-12@accounts AC1: «Власний порядок» is kept on the server", () => {
+  it("FIN-12@accounts AC1: 8 accounts, «ПриватБанк Ощадний» dragged to the first place of «Готівкові» — another device lists the same order; reading the list again (after a temporary sort on the page) gives the saved order", async () => {
     const space = await newSpace();
     const { cash, credit, savings } = await eightAccounts(space);
     expect(await listed(space, "?group=cash")).toEqual(cash);
@@ -168,8 +168,8 @@ describe("FIN-12@PoC v2 AC1: «Власний порядок» is kept on the se
   });
 });
 
-describe("FIN-12@PoC v2 FR 3: the custom order on the server", () => {
-  it("FIN-12@PoC v2 FR 3: the order stays through a rename, «Обране», «Приховати» and closing; a new account comes last; the same order again writes nothing", async () => {
+describe("FIN-12@accounts FR 3: the custom order on the server", () => {
+  it("FIN-12@accounts FR 3: the order stays through a rename, «Обране», «Приховати» and closing; a new account comes last; the same order again writes nothing", async () => {
     const space = await newSpace();
     const a = await create(space, "current", "Поточний А");
     const b = await create(space, "current", "Поточний Б");
@@ -207,7 +207,7 @@ describe("FIN-12@PoC v2 FR 3: the custom order on the server", () => {
     expect((await positionChanges(space, a)).length).toBe(before);
   });
 
-  it("FIN-12@PoC v2 FR 3: pages of the list follow the custom order with no account twice or left out", async () => {
+  it("FIN-12@accounts FR 3: pages of the list follow the custom order with no account twice or left out", async () => {
     const space = await newSpace();
     const ids = [];
     for (let i = 1; i <= 7; i++) ids.push(await create(space, "current", `Рахунок ${i}`));
@@ -231,7 +231,7 @@ describe("FIN-12@PoC v2 FR 3: the custom order on the server", () => {
     expect(paged).toEqual(expected);
   });
 
-  it("FIN-12@PoC v2 FR 3: a repeated id, an account of the other group and a merged account are refused (400); a list missing an account is out of date (409); nothing changes", async () => {
+  it("FIN-12@accounts FR 3: a repeated id, an account of the other group and a merged account are refused (400); a list missing an account is out of date (409); nothing changes", async () => {
     const space = await newSpace();
     const a = await create(space, "current", "Поточний");
     const b = await create(space, "cash", "Готівка");
@@ -267,7 +267,7 @@ describe("FIN-12@PoC v2 FR 3: the custom order on the server", () => {
     expect(await positionChanges(space, b)).toEqual([]);
   });
 
-  it("FIN-12@PoC v2 FR 3: two reorders of one group at once — each answered 200, and the stored order is one of the two whole, never a mix", async () => {
+  it("FIN-12@accounts FR 3: two reorders of one group at once — each answered 200, and the stored order is one of the two whole, never a mix", async () => {
     for (let round = 0; round < 5; round++) {
       const space = await newSpace();
       const ids = [];
@@ -286,7 +286,7 @@ describe("FIN-12@PoC v2 FR 3: the custom order on the server", () => {
     }
   });
 
-  it("FIN-12@PoC v2 FR 3: a reorder racing a new account — either the reorder is out of date (409) or the new account is listed after the ordered ones", async () => {
+  it("FIN-12@accounts FR 3: a reorder racing a new account — either the reorder is out of date (409) or the new account is listed after the ordered ones", async () => {
     const space = await newSpace();
     const a = await create(space, "current", "Поточний");
     const b = await create(space, "cash", "Готівка");
@@ -309,8 +309,8 @@ describe("FIN-12@PoC v2 FR 3: the custom order on the server", () => {
   });
 });
 
-describe("FIN-12@PoC v2 FR 3: who may change the order", () => {
-  it("FIN-12@PoC v2 FR 3: a user of another space naming this space's accounts gets the same 400 as for unknown ids; neither space changes", async () => {
+describe("FIN-12@accounts FR 3: who may change the order", () => {
+  it("FIN-12@accounts FR 3: a user of another space naming this space's accounts gets the same 400 as for unknown ids; neither space changes", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const a = await create(space, "current", "Поточний");
@@ -334,7 +334,7 @@ describe("FIN-12@PoC v2 FR 3: who may change the order", () => {
     ["advisor", false],
     ["editor", true],
   ])(
-    "FIN-12@PoC v2 FR 3: a %s (scoped: %s) of the space may not change the order (403); nothing changes",
+    "FIN-12@accounts FR 3: a %s (scoped: %s) of the space may not change the order (403); nothing changes",
     async (role, scoped) => {
       const space = await newSpace();
       const a = await create(space, "current", "Поточний");
@@ -345,7 +345,7 @@ describe("FIN-12@PoC v2 FR 3: who may change the order", () => {
     },
   );
 
-  it("FIN-12@PoC v2 FR 3: the Owner changes the order", async () => {
+  it("FIN-12@accounts FR 3: the Owner changes the order", async () => {
     const space = await newSpace();
     const a = await create(space, "current", "Поточний");
     const b = await create(space, "cash", "Готівка");

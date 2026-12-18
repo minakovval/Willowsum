@@ -111,8 +111,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Е-1 «Бюджет»: card heading row (DS-01@PoC FR 22, board rule 1, note 3)", () => {
-  it("DS-01@PoC FR 22 (Е-1 note 3): «Можна витратити» has the title and the «›» in one 32 px row and the subtitle under the row", async () => {
+describe("Е-1 «Бюджет»: card heading row (DS-01@poc FR 22, board rule 1, note 3)", () => {
+  it("DS-01@poc FR 22 (Е-1 note 3): «Можна витратити» has the title and the «›» in one 32 px row and the subtitle under the row", async () => {
     renderAt(PAGE, api().client);
     const title = await screen.findByRole("heading", { name: "Можна витратити" });
     const row = title.parentElement!;
@@ -123,7 +123,7 @@ describe("Е-1 «Бюджет»: card heading row (DS-01@PoC FR 22, board rule 1
     expect(sub.contains(title)).toBe(false);
   });
 
-  it("DS-01@PoC FR 22 (Е-1 note 3): the heading row is 32 px and centres its «›» without a negative margin", () => {
+  it("DS-01@poc FR 22 (Е-1 note 3): the heading row is 32 px and centres its «›» without a negative margin", () => {
     const budget = css("budget/budget.css");
     const head = rule(budget, ".bud-card-head");
     expect(head).toMatch(/align-items:\s*center/);
@@ -133,7 +133,7 @@ describe("Е-1 «Бюджет»: card heading row (DS-01@PoC FR 22, board rule 1
     expect(rule(spend, ".bud-spend-head")).toMatch(/display:\s*grid/);
   });
 
-  it("DS-01@PoC FR 22 (Е-1 rule 2, note 6): the titles of the cards of the last month are in regular case, and the cards of a row stretch to one height", () => {
+  it("DS-01@poc FR 22 (Е-1 rule 2, note 6): the titles of the cards of the last month are in regular case, and the cards of a row stretch to one height", () => {
     const per = css("period/period.css");
     expect(rule(per, ".per-title")).not.toMatch(/text-transform|letter-spacing/);
     expect(rule(per, ".per-head")).toMatch(/min-block-size:\s*var\(--ws-space-6\)/);
@@ -141,8 +141,8 @@ describe("Е-1 «Бюджет»: card heading row (DS-01@PoC FR 22, board rule 1
   });
 });
 
-describe("Е-1 «Бюджет»: skeleton in the layout of the page (DS-01@PoC FR 7, issue #1488 rule 4)", () => {
-  it("DS-01@PoC FR 7 (Е-1 skeleton): while the month is read, the three cards of the top row and the table card show a skeleton with a heading row", async () => {
+describe("Е-1 «Бюджет»: skeleton in the layout of the page (DS-01@poc FR 7, issue #1488 rule 4)", () => {
+  it("DS-01@poc FR 7 (Е-1 skeleton): while the month is read, the three cards of the top row and the table card show a skeleton with a heading row", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     renderAt(
@@ -170,7 +170,7 @@ describe("Е-1 «Бюджет»: plan grid, limit cell and add row (board № 10
   const budget = css("budget/budget.css");
   const ui = readFileSync(join(here, "../../../../packages/ui/src/styles/components.css"), "utf8");
 
-  it("BUD-17@PoC FR 1 (Е-1 № 13, row geometry): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and uppercase", () => {
+  it("BUD-17@poc FR 1 (Е-1 № 13, row geometry): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and uppercase", () => {
     const cells = rule(plan, ".plan-table td");
     expect(cells).toContain("block-size: calc(var(--ws-space-1) * 9)");
     expect(cells).toContain("padding: calc(var(--ws-space-1) / 2)");
@@ -181,7 +181,7 @@ describe("Е-1 «Бюджет»: plan grid, limit cell and add row (board № 10
     expect(rule(plan, ".plan-cell")).toContain("padding: 0 var(--ws-space-2)");
   });
 
-  it("BUD-02@PoC FR 7 (Е-1 № 10): the limit field of a cell is 32 px, the place of ✓ and ✕ is kept in every row and the pencil shows on hover or focus", () => {
+  it("BUD-02@poc FR 7 (Е-1 № 10): the limit field of a cell is 32 px, the place of ✓ and ✕ is kept in every row and the pencil shows on hover or focus", () => {
     expect(rule(ui, '.ws-field-box[data-size="cell"]')).toContain("block-size: var(--ws-space-6)");
     expect(rule(budget, ".bud-limit-slot")).toContain(
       "inline-size: calc(var(--ws-space-6) * 2 + var(--ws-space-1))",
@@ -191,7 +191,7 @@ describe("Е-1 «Бюджет»: plan grid, limit cell and add row (board № 10
     expect(rule(budget, ".bud-limit-value")).toContain("text-decoration: underline dotted");
   });
 
-  it("BUD-02@PoC FR 7 (Е-1 № 12): the add row is one 44 px row, its list is 32 px and the limit field stands right-aligned under «Ліміт»", () => {
+  it("BUD-02@poc FR 7 (Е-1 № 12): the add row is one 44 px row, its list is 32 px and the limit field stands right-aligned under «Ліміт»", () => {
     expect(rule(budget, ".bud-add-row td")).toContain("block-size: var(--ws-touch-target)");
     expect(rule(budget, ".bud-add-category .ws-select-control")).toContain("block-size: var(--ws-space-6)");
     expect(rule(budget, ".bud-add-limit .ws-field")).toContain("margin-inline-start: auto");

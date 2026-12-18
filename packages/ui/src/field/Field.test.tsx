@@ -6,7 +6,7 @@ import { Icon } from "../icons/Icon.tsx";
 import { AmountField, Field, type AmountFieldProps, type FieldProps } from "./Field.tsx";
 
 /**
- * CMP-02@PoC Field: markup, ARIA, states and behaviour. Sizes and colours are checked on the stylesheet in
+ * CMP-02@poc Field: markup, ARIA, states and behaviour. Sizes and colours are checked on the stylesheet in
  * `Field.css.test.ts`; the amount text in `amount.test.ts`.
  */
 
@@ -78,13 +78,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("CMP-02@PoC Field", () => {
-  it("CMP-02@PoC AC1: the 41st character of «Назва цілі» is not added and the counter shows «40 / 40»", () => {
+describe("CMP-02@poc Field", () => {
+  it("CMP-02@poc AC1: the 41st character of «Назва цілі» is not added and the counter shows «40 / 40»", () => {
     render(wrap(<Controlled label="Назва цілі" maxLength={40} counter initial={"а".repeat(32)} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва цілі" });
     const counter = () => norm(fieldOf(input).querySelector(".ws-field-counter")!.textContent);
     expect(counter()).toBe("32 / 40");
-    // No `maxlength` attribute: the limit counts grapheme clusters, not UTF-16 units (DS-03@PoC FR 13).
+    // No `maxlength` attribute: the limit counts grapheme clusters, not UTF-16 units (DS-03@poc FR 13).
     expect(input.hasAttribute("maxlength")).toBe(false);
     fireEvent.change(input, { target: { value: "б".repeat(40) } });
     expect(counter()).toBe("40 / 40");
@@ -97,7 +97,7 @@ describe("CMP-02@PoC Field", () => {
     expect(description(input)).toContain("40 / 40");
   });
 
-  it("CMP-02@PoC AC2: «12,345» in a euro field shows on leaving an error that starts with «Помилка» and asks for up to 2 decimals, with the loss border and aria-invalid", () => {
+  it("CMP-02@poc AC2: «12,345» in a euro field shows on leaving an error that starts with «Помилка» and asks for up to 2 decimals, with the loss border and aria-invalid", () => {
     const spy = vi.fn();
     render(wrap(<Amount label="Сума" currency="EUR" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
@@ -119,7 +119,7 @@ describe("CMP-02@PoC Field", () => {
     expect(spy).toHaveBeenLastCalledWith(null, "places");
   });
 
-  it("CMP-02@PoC AC13: «12» in a euro field is only padded with zeros on leaving — «12,00», no error, the value «12.00»; «12,345» is never rounded to «12,35» and never saved", () => {
+  it("CMP-02@poc AC13: «12» in a euro field is only padded with zeros on leaving — «12,00», no error, the value «12.00»; «12,345» is never rounded to «12,35» and never saved", () => {
     const spy = vi.fn();
     render(wrap(<Amount label="Сума" currency="EUR" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
@@ -138,7 +138,7 @@ describe("CMP-02@PoC Field", () => {
     expect(spy).not.toHaveBeenCalledWith("12.35", null);
   });
 
-  it("CMP-02@PoC AC2: a new currency checks the amount again — «1200,5» is refused for JPY, «1,234» refused for EUR is valid for KWD; `places` overrides the digits of `Intl`", () => {
+  it("CMP-02@poc AC2: a new currency checks the amount again — «1200,5» is refused for JPY, «1,234» refused for EUR is valid for KWD; `places` overrides the digits of `Intl`", () => {
     const spy = vi.fn();
     const { rerender } = render(wrap(<Amount label="Сума" currency="EUR" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
@@ -174,7 +174,7 @@ describe("CMP-02@PoC Field", () => {
     expect(spy).toHaveBeenLastCalledWith("100.50", null);
   });
 
-  it("CMP-02@PoC AC2: a field in error forgets its draft when the value changes from outside while it is not focused (#392 N3: a form reset)", () => {
+  it("CMP-02@poc AC2: a field in error forgets its draft when the value changes from outside while it is not focused (#392 N3: a form reset)", () => {
     function Resettable() {
       const [value, setValue] = useState<string | null>("10.00");
       return (
@@ -202,7 +202,7 @@ describe("CMP-02@PoC Field", () => {
     expect(fieldOf(input).querySelector(".ws-field-error")).toBeNull();
   });
 
-  it("CMP-02@PoC AC2: a value changed from outside while the field is focused keeps what the user is typing", () => {
+  it("CMP-02@poc AC2: a value changed from outside while the field is focused keeps what the user is typing", () => {
     function Live() {
       const [value, setValue] = useState<string | null>("10.00");
       return (
@@ -222,7 +222,7 @@ describe("CMP-02@PoC Field", () => {
     expect(input.value).toBe("12,3");
   });
 
-  it("CMP-02@PoC AC3: 4 512 300 000,00 in a 120 px amount field shows «4,51 млрд» underlined, the full value on hover and for editing on focus", () => {
+  it("CMP-02@poc AC3: 4 512 300 000,00 in a 120 px amount field shows «4,51 млрд» underlined, the full value on hover and for editing on focus", () => {
     widths(120);
     render(wrap(<Amount label="Сума" currency="EUR" initial="4512300000.00" />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
@@ -247,7 +247,7 @@ describe("CMP-02@PoC Field", () => {
     expect(screen.getByTestId("state").textContent).toBe("4512300000.00");
   });
 
-  it("CMP-02@PoC AC3: an abbreviated amount is shown whole again once its field is wide enough", () => {
+  it("CMP-02@poc AC3: an abbreviated amount is shown whole again once its field is wide enough", () => {
     let room = 120;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const w = this.classList.contains("ws-field-probe") ? (this.textContent ?? "").length * 8 : 0;
@@ -293,7 +293,7 @@ describe("CMP-02@PoC Field", () => {
     vi.unstubAllGlobals();
   });
 
-  it("CMP-02@PoC AC4: a field in error is announced with its label, value and error text", () => {
+  it("CMP-02@poc AC4: a field in error is announced with its label, value and error text", () => {
     render(
       wrap(
         <Field
@@ -315,7 +315,7 @@ describe("CMP-02@PoC Field", () => {
     expect(fieldOf(input).querySelector("label")!.htmlFor).toBe(input.id);
   });
 
-  it("CMP-02@PoC AC4: the error is announced at once after the check: it fills a live region that was there before", () => {
+  it("CMP-02@poc AC4: the error is announced at once after the check: it fills a live region that was there before", () => {
     const { rerender } = render(wrap(<Field label="Сума" value="" hint="Підказка" onChange={() => {}} />));
     const input = screen.getByRole("textbox", { name: "Сума" });
     const live = fieldOf(input).querySelector<HTMLElement>(".ws-field-live")!;
@@ -327,7 +327,7 @@ describe("CMP-02@PoC Field", () => {
     expect(norm(live.textContent)).toBe("Помилка. Вкажіть суму.");
   });
 
-  it("CMP-02@PoC AC5: a disabled field is disabled, keeps its label and has its reason beside it", () => {
+  it("CMP-02@poc AC5: a disabled field is disabled, keeps its label and has its reason beside it", () => {
     render(wrap(<Field label="Валюта" value="EUR" disabled hint="Валюту рахунку не можна змінити." />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Валюта" });
     expect(input.disabled).toBe(true);
@@ -335,7 +335,7 @@ describe("CMP-02@PoC Field", () => {
     expect(description(input)).toBe("Валюту рахунку не можна змінити.");
   });
 
-  it("CMP-02@PoC AC6: the placeholder is the same element and font as the entered text", () => {
+  it("CMP-02@poc AC6: the placeholder is the same element and font as the entered text", () => {
     render(wrap(<Controlled label="Назва" placeholder="Наприклад, Відпустка" />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва" });
     expect(input.placeholder).toBe("Наприклад, Відпустка");
@@ -346,7 +346,7 @@ describe("CMP-02@PoC Field", () => {
     expect(input.value).toBe("Відп");
   });
 
-  it("CMP-02@PoC AC7: «Назва» has its label above the field, outside it, and the field is one input in a box", () => {
+  it("CMP-02@poc AC7: «Назва» has its label above the field, outside it, and the field is one input in a box", () => {
     render(wrap(<Controlled label="Назва" />));
     const input = screen.getByRole("textbox", { name: "Назва" });
     const field = fieldOf(input);
@@ -357,7 +357,7 @@ describe("CMP-02@PoC Field", () => {
     expect(label!.contains(input)).toBe(false);
   });
 
-  it("CMP-02@PoC FR «Клавіатура і екранний читач»: a required field has «*» and the word, and aria-required", () => {
+  it("CMP-02@poc FR «Клавіатура і екранний читач»: a required field has «*» and the word, and aria-required", () => {
     render(wrap(<Controlled label="Назва" required />));
     const input = screen.getByRole("textbox", { name: "Назва, обов’язкове поле" });
     expect(input.getAttribute("aria-required")).toBe("true");
@@ -366,7 +366,7 @@ describe("CMP-02@PoC Field", () => {
     expect(star.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("CMP-02@PoC FR «Стани»: read-only keeps its value and border state; empty shows the placeholder and the hint", () => {
+  it("CMP-02@poc FR «Стани»: read-only keeps its value and border state; empty shows the placeholder and the hint", () => {
     render(
       wrap(
         <>
@@ -384,7 +384,7 @@ describe("CMP-02@PoC Field", () => {
     expect(norm(fieldOf(empty).querySelector(".ws-field-hint")!.textContent)).toBe("До 200 символів");
   });
 
-  it("CMP-60@PoC FR «Будова»: the search field of a list toolbar keeps its label for the reader and shows none", () => {
+  it("CMP-60@poc FR «Будова»: the search field of a list toolbar keeps its label for the reader and shows none", () => {
     render(
       wrap(
         <Field
@@ -403,7 +403,7 @@ describe("CMP-02@PoC Field", () => {
     expect(label.className).toBe("ws-visually-hidden");
   });
 
-  it("CMP-02@PoC FR «Розміри і стиль»: the unit is inside on the right and read with the field; the search field has a 36 px size and a decorative magnifier", () => {
+  it("CMP-02@poc FR «Розміри і стиль»: the unit is inside on the right and read with the field; the search field has a 36 px size and a decorative magnifier", () => {
     render(
       wrap(
         <>
@@ -432,7 +432,7 @@ describe("CMP-02@PoC Field", () => {
     expect(prefix.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("CMP-02@PoC FR «Довгі значення»: a text wider than the field is cut off and only then has a tooltip with the full text", () => {
+  it("CMP-02@poc FR «Довгі значення»: a text wider than the field is cut off and only then has a tooltip with the full text", () => {
     widths(120);
     const long = "Відпустка в Карпатах з родиною";
     const { rerender } = render(wrap(<Field label="Назва" value={long} onChange={() => {}} />));
@@ -448,7 +448,7 @@ describe("CMP-02@PoC Field", () => {
     expect(input.getAttribute("aria-describedby")).toBeNull();
   });
 
-  it("CMP-02@PoC FR «Довгі значення»: a value with more digits than the currency is shown rounded with «≈», the full value on focus, unchanged on leaving", () => {
+  it("CMP-02@poc FR «Довгі значення»: a value with more digits than the currency is shown rounded with «≈», the full value on focus, unchanged on leaving", () => {
     const spy = vi.fn();
     render(wrap(<Amount label="Частка" currency="EUR" initial="0.3333" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Частка" });
@@ -461,7 +461,7 @@ describe("CMP-02@PoC Field", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("CMP-02@PoC FR «Вміст»: leaving an amount pads it to the currency's digits; text that is not a number says what to enter", () => {
+  it("CMP-02@poc FR «Вміст»: leaving an amount pads it to the currency's digits; text that is not a number says what to enter", () => {
     const spy = vi.fn();
     render(wrap(<Amount label="Сума" currency="UAH" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
@@ -485,7 +485,7 @@ describe("CMP-02@PoC Field", () => {
     expect(input.getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("CMP-02@PoC FR «Вміст»: in English the error and the number follow the language", () => {
+  it("CMP-02@poc FR «Вміст»: in English the error and the number follow the language", () => {
     render(
       <I18nProvider initialLocale="en">
         <Amount label="Amount" currency="EUR" />

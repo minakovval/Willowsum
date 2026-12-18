@@ -10,7 +10,7 @@ import {
 } from "./index.ts";
 
 /**
- * JRN-05@PoC FR 2 (the second moment): a «bad» month does not punish — a limit acts only in its own month; nothing
+ * JRN-05@poc FR 2 (the second moment): a «bad» month does not punish — a limit acts only in its own month; nothing
  * of an overspent month moves into the next one (no carry-over in PoC; it is PoC v2). Synthetic data; the wording
  * half of the item is in packages/i18n/src/jrn05-neutral-texts.test.ts.
  */
@@ -47,8 +47,8 @@ const input = (period: string, today: string, spent: string): SpendableInput => 
   plannedSavings: zero,
 });
 
-describe("JRN-05@PoC: a «bad» month does not punish", () => {
-  it("JRN-05@PoC FR 2: the limit of an overspent month is overspent only there — the next month starts with its full limit", () => {
+describe("JRN-05@poc: a «bad» month does not punish", () => {
+  it("JRN-05@poc FR 2: the limit of an overspent month is overspent only there — the next month starts with its full limit", () => {
     const october = periodFigures(plan, categories, [{ categoryId: "cafes", amount: eur("-450") }]);
     expect(october.lines[0]?.remaining).toEqual(eur("-150"));
     const november = periodFigures(plan, categories, [{ categoryId: "cafes", amount: eur("-20") }]);
@@ -56,7 +56,7 @@ describe("JRN-05@PoC: a «bad» month does not punish", () => {
     expect(november.totals.limits).toEqual(eur("300"));
   });
 
-  it("JRN-05@PoC FR 2: «Можна витратити» of the next month does not depend on the overspend of the previous one", () => {
+  it("JRN-05@poc FR 2: «Можна витратити» of the next month does not depend on the overspend of the previous one", () => {
     const bad = spendable(input("2026-10", "2026-10-20", "450"));
     expect(bad.overspend?.amount).toEqual(eur("150"));
     const fresh = spendable(input("2026-11", "2026-11-01", "0"));
@@ -69,7 +69,7 @@ describe("JRN-05@PoC: a «bad» month does not punish", () => {
     ).toEqual([]);
   });
 
-  it("JRN-05@PoC FR 2: an overspent month shows a plain overspend sum and a zero daily limit, not a negative one", () => {
+  it("JRN-05@poc FR 2: an overspent month shows a plain overspend sum and a zero daily limit, not a negative one", () => {
     const bad = spendable(input("2026-10", "2026-10-20", "450"));
     expect(bad.daily).toEqual(zero);
     expect(bad.overspend).not.toBeNull();

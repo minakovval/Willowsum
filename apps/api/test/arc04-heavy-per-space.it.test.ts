@@ -30,7 +30,7 @@ import {
 import { createRealModulesDatabase, migrateRealModules } from "./real-modules.ts";
 
 /**
- * ARC-04@PoC v2 FR 5 on a real PostgreSQL: the heavy jobs (an import) of one space have their own limit — in one worker
+ * ARC-04@accounts FR 5 on a real PostgreSQL: the heavy jobs (an import) of one space have their own limit — in one worker
  * and across worker instances on one module's queue — so one space's imports never take every heavy slot; a crashed
  * worker's import, a failed one and a dead one give the space's place back, and the daily recovery puts the dead one
  * back in the queue. The fixture module `queue-consumer` ships the platform's queue migration verbatim.
@@ -106,8 +106,8 @@ afterAll(async () => {
   await db?.drop();
 });
 
-describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit on the shared queue", () => {
-  it("ARC-04@PoC v2 FR 5: two worker instances on one queue run one import of a space at a time; the other space's import runs beside it", async () => {
+describe("ARC-04@accounts FR 5: a space's heavy jobs have their own limit on the shared queue", () => {
+  it("ARC-04@accounts FR 5: two worker instances on one queue run one import of a space at a time; the other space's import runs beside it", async () => {
     let open!: () => void;
     b.hold = new Promise<void>((resolve) => (open = resolve));
     await imports(spaceA, ["a1", "a2", "a3"]);
@@ -135,7 +135,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit on the s
     expect(await rows("SELECT count(*)::int AS n FROM queue_consumer.effects")).toEqual([{ n: 4 }]);
   });
 
-  it("ARC-04@PoC v2 FR 5: the space's count never sees another space — B's running import leaves A's place free", async () => {
+  it("ARC-04@accounts FR 5: the space's count never sees another space — B's running import leaves A's place free", async () => {
     await imports(spaceA, ["a1"]);
     await imports(spaceB, ["b1", "b2"]);
     const store = postgresJobStore(databases.for(CONSUMER));
@@ -146,7 +146,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit on the s
     expect((await store.claim(spaceB, claimRequest(randomUUID(), 60_000))).claimed).toEqual([]);
   });
 
-  it("ARC-04@PoC v2 FR 5, worker crash: an import whose worker died holds the space's place only until its lease ends; another instance then takes it over", async () => {
+  it("ARC-04@accounts FR 5, worker crash: an import whose worker died holds the space's place only until its lease ends; another instance then takes it over", async () => {
     await imports(spaceA, ["a1"]);
     const store = postgresJobStore(databases.for(CONSUMER));
     const crashed = await store.claim(spaceA, claimRequest(randomUUID(), 300));
@@ -164,7 +164,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit on the s
     expect(next.claimed.map((j) => j.key)).toEqual(["a2"]);
   });
 
-  it("ARC-04@PoC v2 FR 5 with FR 4: a failing import is retried, dead after 8 attempts with an «error» event, frees the space's place, and the daily recovery puts it back", async () => {
+  it("ARC-04@accounts FR 5 with FR 4: a failing import is retried, dead after 8 attempts with an «error» event, frees the space's place, and the daily recovery puts it back", async () => {
     await imports(spaceA, ["doomed"]);
     let fail = true;
     class SyntheticImportError extends Error {}

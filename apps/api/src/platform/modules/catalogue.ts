@@ -50,7 +50,46 @@ export function readReleaseCatalogue(repoRoot: string, releaseKey: string): Map<
   return parseCatalogue([readFileSync(file, "utf8")]);
 }
 
-const SLICE_ORDER = ["poc", "poc-v2", "mvp", "v1-mobile", "v1", "v2"];
+// Release keys in build order (docs/plans/releases.md; tools/req-check/lib/config.mjs MODEL_RELEASES without the old values).
+const SLICE_ORDER = [
+  "poc",
+  "main-flows",
+  "cloud",
+  "accounts",
+  "import",
+  "ui-base",
+  "ds",
+  "screens",
+  "budget",
+  // eslint-disable-next-line no-restricted-syntax -- "family" is the release key of ARC-01.family.md (docs/plans/releases.md), not a plan name (NFR-06).
+  "family",
+  "shop-orders",
+  "web-mobile",
+  "capital-1",
+  "capital-2",
+  "capital-3",
+  "capital-4",
+  "capital-5",
+  "analytics",
+  "beta",
+  "ocr-ltr",
+  "ocr-rtl-cjk",
+  "aggregators",
+  "billing",
+  "vault",
+  "billing-2",
+  "mobile-apps",
+  "vault-2",
+  "ai",
+  "web-2",
+  "capital-6",
+  "reports-2",
+  "advisors",
+  "planning",
+  "doc-ai",
+  "open-api",
+  "languages",
+];
 
 function sliceOrder(file: string): number {
   const key = /^ARC-01\.([a-z0-9-]+)\.md$/.exec(file)?.[1];

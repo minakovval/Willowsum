@@ -38,7 +38,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-01@PoC FR 7, AC4 (owner, 2026-11-26, decision 2; #722 D), through the real API on a real PostgreSQL: the one
+ * BUD-01@poc FR 7, AC4 (owner, 2026-11-26, decision 2; #722 D), through the real API on a real PostgreSQL: the one
  * exception to «лише пропозиція» — a payment to a credit card from a known own account of the space is a transfer at
  * once, without confirmation: after an import batch's apply and after «Нова транзакція» the pair «списання з рахунку
  * простору — зарахування на кредитну картку простору» gets the transfer mark (category «Переказ»), leaves the budget's
@@ -389,8 +389,8 @@ beforeEach(() => {
   markFails = false;
 });
 
-describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account is a transfer at once", () => {
-  it("BUD-01@PoC AC4: −1 200 € on the current account and +1 200 € on the card of the space 2 days later — both «Переказ» at once, without confirmation; out of the budget's expenses and income, «Грошовий потік» and the journal's income and expenses", async () => {
+describe("BUD-01@poc FR 7: a payment to a credit card from a known own account is a transfer at once", () => {
+  it("BUD-01@poc AC4: −1 200 € on the current account and +1 200 € on the card of the space 2 days later — both «Переказ» at once, without confirmation; out of the budget's expenses and income, «Грошовий потік» and the journal's income and expenses", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -414,7 +414,7 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
     expect(await externalFlow(space.householdId)).toBeNull();
   });
 
-  it("BUD-01@PoC FR 7: the payment is marked at once also when its two sides come in two imports — the card's statement first, the current account's later", async () => {
+  it("BUD-01@poc FR 7: the payment is marked at once also when its two sides come in two imports — the card's statement first, the current account's later", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -430,7 +430,7 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
     expect(await budget(space.householdId, [current, card])).toEqual([]);
   });
 
-  it("BUD-01@PoC FR 7: «Нова транзакція» +1 200 € on the card with the debit of the current account in the space — the answer is already a transfer", async () => {
+  it("BUD-01@poc FR 7: «Нова транзакція» +1 200 € on the card with the debit of the current account in the space — the answer is already a transfer", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -456,7 +456,7 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
     expect(await liveEvents(space.householdId)).toEqual(["transfer"]);
   });
 
-  it("BUD-01@PoC FR 7: a payment to the card with no debit of the space that fits it (the source unknown) stays an income until the person confirms a transfer", async () => {
+  it("BUD-01@poc FR 7: a payment to the card with no debit of the space that fits it (the source unknown) stays an income until the person confirms a transfer", async () => {
     const space = await newSpace();
     const card = await account(space, "credit-card");
     await imported(space, [cardFile(card, "600.00")]);
@@ -469,7 +469,7 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
     expect(await externalFlow(space.householdId)).not.toBeNull();
   });
 
-  it("BUD-01@PoC FR 7: a pair between two current accounts is not the exception — it stays a proposal in «Пари» (AC22)", async () => {
+  it("BUD-01@poc FR 7: a pair between two current accounts is not the exception — it stays a proposal in «Пари» (AC22)", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space);
@@ -479,7 +479,7 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
     expect((await proposals(space)).count).toBe(1);
   });
 
-  it("BUD-01@PoC FR 7: a debit that fits payments to two cards is ambiguous — both stay proposals for the person", async () => {
+  it("BUD-01@poc FR 7: a debit that fits payments to two cards is ambiguous — both stay proposals for the person", async () => {
     const space = await newSpace();
     const current = await account(space);
     const one = await account(space, "credit-card");
@@ -496,7 +496,7 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
     expect(open.items[0]!.ambiguousWith).toHaveLength(1);
   });
 
-  it("BUD-01@PoC FR 7: while transfers (`transactions.transfers`) are off for the space, nothing is marked", async () => {
+  it("BUD-01@poc FR 7: while transfers (`transactions.transfers`) are off for the space, nothing is marked", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -506,8 +506,8 @@ describe("BUD-01@PoC FR 7: a payment to a credit card from a known own account i
   });
 });
 
-describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in its space", () => {
-  it("BUD-01@PoC FR 7: the same statements imported again and the apply repeated mark nothing again — one transfer, the journal unchanged", async () => {
+describe("BUD-01@poc FR 7: the card payment's mark is idempotent and stays in its space", () => {
+  it("BUD-01@poc FR 7: the same statements imported again and the apply repeated mark nothing again — one transfer, the journal unchanged", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -533,7 +533,7 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
     expect(await liveEvents(space.householdId)).toEqual(events);
   });
 
-  it("BUD-01@PoC FR 7: a card payment the person unmarked (FIN-03 FR 9) is not marked again by a later import of something else", async () => {
+  it("BUD-01@poc FR 7: a card payment the person unmarked (FIN-03 FR 9) is not marked again by a later import of something else", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -553,7 +553,7 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
     expect((await proposals(space)).count).toBe(1);
   });
 
-  it("BUD-01@PoC FR 7: a card payment the person unmarked is not marked again when the apply of its own batch is repeated (the stored result, `first: false`; #731 item 3)", async () => {
+  it("BUD-01@poc FR 7: a card payment the person unmarked is not marked again when the apply of its own batch is repeated (the stored result, `first: false`; #731 item 3)", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -570,7 +570,7 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
     expect(await liveEvents(space.householdId)).toEqual(events);
   });
 
-  it("BUD-01@PoC FR 7: two runs at once on the same card payment (two requests, or the mark and «Підтвердити») — one transfer, one journal event", async () => {
+  it("BUD-01@poc FR 7: two runs at once on the same card payment (two requests, or the mark and «Підтвердити») — one transfer, one journal event", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -598,7 +598,7 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
     expect(await liveEvents(space.householdId)).toEqual(["transfer"]);
   });
 
-  it("BUD-01@PoC FR 7: another space's account never matches — a debit in one space and a card's credit in another stay an expense and an income, and nothing of one shows in the other", async () => {
+  it("BUD-01@poc FR 7: another space's account never matches — a debit in one space and a card's credit in another stay an expense and an income, and nothing of one shows in the other", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const current = await account(a);
@@ -621,9 +621,9 @@ describe("BUD-01@PoC FR 7: the card payment's mark is idempotent and stays in it
   });
 });
 
-describe("BUD-01@PoC FR 7 with IMP-03@PoC FR 15: only a credit that reads as the card's repayment is marked (#731 item 2)", () => {
+describe("BUD-01@poc FR 7 with IMP-03@poc FR 15: only a credit that reads as the card's repayment is marked (#731 item 2)", () => {
   for (const text of ["Refund - Example Shop", "Cashback", "Interest credit", "Сторно покупки"])
-    it(`BUD-01@PoC FR 7: a card credit «${text}» that fits a debit of the space is no card payment — it stays a proposal in «Пари» and an income`, async () => {
+    it(`BUD-01@poc FR 7: a card credit «${text}» that fits a debit of the space is no card payment — it stays a proposal in «Пари» and an income`, async () => {
       const space = await newSpace();
       const current = await account(space);
       const card = await account(space, "credit-card");
@@ -635,7 +635,7 @@ describe("BUD-01@PoC FR 7 with IMP-03@PoC FR 15: only a credit that reads as the
       expect((await proposals(space)).count).toBe(1);
     });
 
-  it("BUD-01@PoC FR 7: a card credit with no words of a repayment («Надходження») stays a proposal — the exception needs the reading of IMP-03@PoC FR 15", async () => {
+  it("BUD-01@poc FR 7: a card credit with no words of a repayment («Надходження») stays a proposal — the exception needs the reading of IMP-03@poc FR 15", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -644,7 +644,7 @@ describe("BUD-01@PoC FR 7 with IMP-03@PoC FR 15: only a credit that reads as the
     expect((await proposals(space)).count).toBe(1);
   });
 
-  it("BUD-01@PoC FR 7: the texts read for the check stay in their space — another space's transaction is absent", async () => {
+  it("BUD-01@poc FR 7: the texts read for the check stay in their space — another space's transaction is absent", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const card = await account(a, "credit-card");
@@ -658,8 +658,8 @@ describe("BUD-01@PoC FR 7 with IMP-03@PoC FR 15: only a credit that reads as the
   });
 });
 
-describe("BUD-01@PoC FR 7: a failed mark never undoes the import or the new transaction (#731 item 3)", () => {
-  it("BUD-01@PoC FR 7: «Нова транзакція» on the card while the mark fails — the transaction is created (201), an income, and the pair stays a proposal", async () => {
+describe("BUD-01@poc FR 7: a failed mark never undoes the import or the new transaction (#731 item 3)", () => {
+  it("BUD-01@poc FR 7: «Нова транзакція» on the card while the mark fails — the transaction is created (201), an income, and the pair stays a proposal", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");
@@ -683,7 +683,7 @@ describe("BUD-01@PoC FR 7: a failed mark never undoes the import or the new tran
     expect((await proposals(space)).count).toBe(1);
   });
 
-  it("BUD-01@PoC FR 7: an import apply while the mark fails — the apply is kept (200, both rows written) and the pair stays a proposal", async () => {
+  it("BUD-01@poc FR 7: an import apply while the mark fails — the apply is kept (200, both rows written) and the pair stays a proposal", async () => {
     const space = await newSpace();
     const current = await account(space);
     const card = await account(space, "credit-card");

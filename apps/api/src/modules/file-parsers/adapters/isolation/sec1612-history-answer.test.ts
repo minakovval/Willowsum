@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isolatedStatementParser, StatementParseError } from "./run.ts";
 
 /**
- * Security review of #1612 (BUD-21@PoC: a history file stays 25 MiB, 20 000 rows, 32 MiB sealed): the statement's
+ * Security review of #1612 (BUD-21@poc: a history file stays 25 MiB, 20 000 rows, 32 MiB sealed): the statement's
  * answer grew to 256 Mi characters with IMP-19, a history file's answer keeps its 16 Mi bound. Synthetic rows only.
  */
 const MiB = 1024 * 1024;
@@ -17,7 +17,7 @@ function historyFile(): Uint8Array {
 }
 
 describe("Security review of #1612: a history file's answer keeps its bound", () => {
-  it("BUD-21@PoC: a history file under 25 MiB whose answer passes 16 Mi characters is refused, not returned", async () => {
+  it("BUD-21@poc: a history file under 25 MiB whose answer passes 16 Mi characters is refused, not returned", async () => {
     const bytes = historyFile();
     expect(bytes.length).toBeLessThan(25 * MiB);
     const result = await isolatedStatementParser()

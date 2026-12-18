@@ -30,7 +30,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a
@@ -324,7 +324,7 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     manual.plan = true;
   });
 
-  it("FIN-01@main-flows AC1: a created account with a balance for today gets «Початковий залишок» back-calculated (today − sum of its rows), and the balance is the one given", async () => {
+  it("FIN-01@main-flows AC1, IMP-17@main-flows FR 1, IMP-17@main-flows AC1: a created account with a balance for today gets «Початковий залишок» back-calculated (today − sum of its rows), and the balance is the one given", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
     const file = batch.fileIds[0]!;
@@ -337,6 +337,13 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     const [made] = await accountsOfSpace(space.householdId);
     expect(await balancesOf(space, made!.id)).toEqual({ EUR: { amount: 1000.25, set: true } });
     expect(await openingEntries(made!.id)).toBe(1);
+    // IMP-17 AC1: the balance is reached by the opening balance, no «Коригування» entry is made.
+    const adjustments = await db.owner.query(
+      `SELECT 1 FROM ledger.entries e JOIN accounts.subaccounts s ON s.id = e.source_id
+        WHERE s.account_id = $1 AND e.event_type = 'balance-adjustment'`,
+      [made!.id],
+    );
+    expect(adjustments.rowCount).toBe(0);
     const counts = await resultCounts(space, batch.batchId);
     expect(counts["balances-set"]).toBe(1);
     expect(counts["accounts-without-balance"]).toBeUndefined();

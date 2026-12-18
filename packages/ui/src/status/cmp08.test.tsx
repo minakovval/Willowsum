@@ -9,7 +9,7 @@ import { ListRow } from "../list/ListRow.tsx";
 import { DeviationMark } from "./DeviationMark.tsx";
 
 /**
- * CMP-08@PoC «Зміна»: the coloured change is the deviation mark of DS-23 family Б (colour says better or
+ * CMP-08@poc «Зміна»: the coloured change is the deviation mark of DS-23 family Б (colour says better or
  * worse, the arrow the direction, two steps at 10 %). View: docs/requirements/cmp/CMP-08.poc.md.
  */
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,8 +40,8 @@ const inkOf = (c: HTMLElement) => c.querySelector(".ws-deviation-amount")!.getAt
 
 afterEach(cleanup);
 
-describe("CMP-08@PoC: the change", () => {
-  it("CMP-08@PoC AC3: a list row with an amount carries exactly one change", () => {
+describe("CMP-08@poc: the change", () => {
+  it("CMP-08@poc AC3: a list row with an amount carries exactly one change", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <HideAmountsProvider initialHidden={false}>
@@ -59,7 +59,7 @@ describe("CMP-08@PoC: the change", () => {
     expect(container.querySelectorAll(".ws-delta")).toHaveLength(1);
   });
 
-  it("CMP-08@PoC AC4: liabilities down by 500 € (4,17 %) are «▼ 500,00 € · 4,2 %» without «−», in the soft `gain-soft`", () => {
+  it("CMP-08@poc AC4: liabilities down by 500 € (4,17 %) are «▼ 500,00 € · 4,2 %» without «−», in the soft `gain-soft`", () => {
     const { container } = mark({
       value: "11500",
       base: "12000",
@@ -76,7 +76,7 @@ describe("CMP-08@PoC: the change", () => {
     );
   });
 
-  it("CMP-08@PoC AC5: no change over the period is «—» in `brand` 0B2545, announced «без змін»", () => {
+  it("CMP-08@poc AC5: no change over the period is «—» in `brand` 0B2545, announced «без змін»", () => {
     const { container } = mark({ value: "5600", base: "5600", kind: "income", amount: "0,00 €" });
     expect(shown(container)).toBe("—");
     expect(container.querySelector(".ws-status")!.getAttribute("data-ink")).toBe("brand");
@@ -85,7 +85,7 @@ describe("CMP-08@PoC: the change", () => {
     expect(norm(container.querySelector(".ws-visually-hidden")!.textContent)).toContain("без змін");
   });
 
-  it("CMP-08@PoC AC6: value +12,5 % is saturated `gain` 27704C; spending +10,0 % is still the soft `loss-soft` C34A48", () => {
+  it("CMP-08@poc AC6: value +12,5 % is saturated `gain` 27704C; spending +10,0 % is still the soft `loss-soft` C34A48", () => {
     const value = mark({ value: "11250", base: "10000", kind: "income", amount: "12,5 %" });
     expect(shown(value.container)).toBe("▲ 12,5 %");
     expect(inkOf(value.container)).toBe("gain");
@@ -97,7 +97,7 @@ describe("CMP-08@PoC: the change", () => {
     expect(light("loss-soft")).toBe("#C34A48");
   });
 
-  it("CMP-08@PoC AC7: the step follows the shown percent: 10,04 % is «▲ 10,0 %» `loss-soft`, 10,06 % is «▲ 10,1 %» `loss`", () => {
+  it("CMP-08@poc AC7: the step follows the shown percent: 10,04 % is «▲ 10,0 %» `loss-soft`, 10,06 % is «▲ 10,1 %» `loss`", () => {
     const first = mark({ value: "11004", base: "10000", kind: "expense", amount: "10,0 %" });
     expect(shown(first.container)).toBe("▲ 10,0 %");
     expect(inkOf(first.container)).toBe("loss-soft");

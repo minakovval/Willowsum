@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_KINDS, accountName, fieldsForKind, groupOf, kindChange } from "./index.ts";
 
-/** FIN-12@PoC FR 4–6 on the pure rules of «Основне»: the name, and the kind only within its group. */
+/** FIN-12@poc FR 4–6 on the pure rules of «Основне»: the name, and the kind only within its group. */
 
-describe("FIN-12@PoC FR 5: the kind changes only within its group", () => {
-  it("FIN-12@PoC FR 5: every pair of kinds — the same group changes, another group is refused", () => {
+describe("FIN-12@poc FR 5: the kind changes only within its group", () => {
+  it("FIN-12@poc FR 5: every pair of kinds — the same group changes, another group is refused", () => {
     for (const from of ACCOUNT_KINDS)
       for (const to of ACCOUNT_KINDS) {
         const change = kindChange(from, to, 1).kind;
@@ -14,18 +14,18 @@ describe("FIN-12@PoC FR 5: the kind changes only within its group", () => {
       }
   });
 
-  it("FIN-12@PoC AC2: «Поточний» → «Кредитна картка» is refused as another group", () => {
+  it("FIN-12@poc AC2: «Поточний» → «Кредитна картка» is refused as another group", () => {
     expect(kindChange("current", "credit-card", 1)).toEqual({ kind: "other-group" });
     expect(kindChange("loan", "savings", 1)).toEqual({ kind: "other-group" });
   });
 
-  it("FIN-12@PoC FR 5: a multi-currency current account keeps its kind; one with a single currency changes", () => {
+  it("FIN-12@poc FR 5: a multi-currency current account keeps its kind; one with a single currency changes", () => {
     expect(kindChange("current", "savings", 2)).toEqual({ kind: "multi-currency" });
     expect(kindChange("current", "savings", 1)).toEqual({ kind: "cash" });
     expect(kindChange("credit-card", "loan", 1)).toEqual({ kind: "credit", to: "loan" });
   });
 
-  it("FIN-12@PoC FR 6: the kind's own fields — kept where the new kind has them, dropped elsewhere", () => {
+  it("FIN-12@poc FR 6: the kind's own fields — kept where the new kind has them, dropped elsewhere", () => {
     const deposit = { annualRate: "3.5", depositOpenedOn: "2025-01-01", depositMaturesOn: "2027-01-01" };
     expect(fieldsForKind("savings", deposit)).toEqual({
       annualRate: "3.5",
@@ -41,8 +41,8 @@ describe("FIN-12@PoC FR 5: the kind changes only within its group", () => {
   });
 });
 
-describe("FIN-12@PoC AC1: the new «Назва» as in «Новий рахунок»", () => {
-  it("FIN-12@PoC AC1: the new name is trimmed, one line of 1–80 characters", () => {
+describe("FIN-12@poc AC1: the new «Назва» as in «Новий рахунок»", () => {
+  it("FIN-12@poc AC1: the new name is trimmed, one line of 1–80 characters", () => {
     expect(accountName("  Сімейний поточний ")).toBe("Сімейний поточний");
     expect(accountName("")).toBeNull();
     expect(accountName("a\nb")).toBeNull();

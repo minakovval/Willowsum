@@ -10,7 +10,7 @@ import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import type { Account } from "./newTransaction.ts";
 
 /**
- * DS-14@PoC AC1: the Tab walk through «додати витрату» (S-048 «Нова транзакція»). Only the dialog is rendered. jsdom
+ * DS-14@poc AC1: the Tab walk through «додати витрату» (S-048 «Нова транзакція»). Only the dialog is rendered. jsdom
  * draws no ring, so the ring is checked on the real stylesheets: every stop is a visible control inside the dialog,
  * and no rule removes the shared 3 px ring from it (the one exception is the inner input of a field, whose whole
  * box draws the ring). Synthetic data only.
@@ -85,8 +85,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("DS-14@PoC «додати витрату»", () => {
-  it("DS-14@PoC AC1: every Tab stop of the «Нова транзакція» form is a visible control inside the dialog that keeps the shared focus ring, with nothing in the dialog pinned over it", async () => {
+describe("DS-14@poc «додати витрату»", () => {
+  it("DS-14@poc AC1: every Tab stop of the «Нова транзакція» form is a visible control inside the dialog that keeps the shared focus ring, with nothing in the dialog pinned over it", async () => {
     const api = fakeApi({
       "GET /v1/accounts": { status: 200, body: { items: [account], nextCursor: null } },
       "GET /v1/merchants": { status: 200, body: { items: [] } },

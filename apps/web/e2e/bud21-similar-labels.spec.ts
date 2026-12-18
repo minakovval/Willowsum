@@ -3,7 +3,7 @@ import { World } from "./world.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
- * BUD-21@PoC FR 7, FR 8, AC 49, AC 52 in a real browser at 1280 px: the block «Категорії файлу» of S-299 for a synthetic
+ * BUD-21@poc FR 7, FR 8, AC 49, AC 52 in a real browser at 1280 px: the block «Категорії файлу» of S-299 for a synthetic
  * history file whose labels are written in another language or with a typo («Cafe», «Subscriptions», «Продукти» with a
  * mistake) and whose rows marked «Transfer» carry the label «Savings» (a few rows of it are expenses, so the label is listed and the person marks it «Це переказ»). A similar label shows «Схоже на …» and creates
  * nothing; a transfer row says its label becomes a tag. The real API, worker and PostgreSQL; the file is synthetic.
@@ -38,7 +38,7 @@ function historyFile(): Buffer {
   return csv(rows);
 }
 
-test("BUD-21@PoC FR 7, FR 8 e2e: «Категорії файлу» shows «Схоже на …» for a similar label and the tag of a transfer row at 1280 px", async ({
+test("BUD-21@poc FR 7, FR 8 e2e: «Категорії файлу» shows «Схоже на …» for a similar label and the tag of a transfer row at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(90_000);

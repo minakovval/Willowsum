@@ -10,7 +10,7 @@ import {
   type MergeSide,
 } from "./index.ts";
 
-/** FIN-12@PoC FR 12 on the pure rules of «Об'єднати з іншим рахунком». */
+/** FIN-12@poc FR 12 on the pure rules of «Об'єднати з іншим рахунком». */
 
 const eur = (amount: string) => Money.of(amount, "EUR");
 const side = (over: Partial<MergeSide> & Pick<MergeSide, "id">): MergeSide => ({
@@ -27,12 +27,12 @@ const imported = side({
   currencies: [{ currency: "EUR", opening: eur("1200"), date: "2025-12-01" }],
 });
 
-describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
-  it("FIN-12@PoC FR 12: different openings without a choice — refused, nothing is merged", () => {
+describe("FIN-12@poc FR 12: which opening balance stays after a merge", () => {
+  it("FIN-12@poc FR 12: different openings without a choice — refused, nothing is merged", () => {
     expect(mergePlan(manual, imported, null)).toEqual({ kind: "opening-choice-required" });
   });
 
-  it("FIN-12@PoC AC20: 1 000,00 € by hand and 1 200,00 € imported — 1 000, 1 200 or 2 200 by the choice", () => {
+  it("FIN-12@poc AC20: 1 000,00 € by hand and 1 200,00 € imported — 1 000, 1 200 or 2 200 by the choice", () => {
     const opening = (choice: "manual" | "import" | "sum") => {
       const plan = mergePlan(manual, imported, choice);
       if (plan.kind !== "plan") throw new Error(plan.kind);
@@ -44,7 +44,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     expect(kept.kind === "plan" && kept.openings[0]!.opening.toDecimalString()).toBe("1000");
   });
 
-  it("FIN-12@PoC FR 12: equal openings need no choice; the date is the earlier one", () => {
+  it("FIN-12@poc FR 12: equal openings need no choice; the date is the earlier one", () => {
     const same = side({
       id: "c",
       source: "import",
@@ -56,7 +56,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     });
   });
 
-  it("FIN-12@PoC FR 12: only one kind — a loan is not merged with a credit card", () => {
+  it("FIN-12@poc FR 12: only one kind — a loan is not merged with a credit card", () => {
     const loan = side({ id: "l", kind: "loan" });
     const card = side({ id: "k", kind: "credit-card" });
     expect(mergePlan(loan, card, "sum")).toEqual({
@@ -66,7 +66,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     });
   });
 
-  it("FIN-12@PoC FR 12: the same account, a closed one, a currency the kept one lacks — refused", () => {
+  it("FIN-12@poc FR 12: the same account, a closed one, a currency the kept one lacks — refused", () => {
     expect(mergePlan(manual, manual, null)).toMatchObject({ issue: "same_account" });
     expect(mergePlan(manual, side({ id: "z", status: "closed" }), null)).toMatchObject({ issue: "closed" });
     const usd = side({
@@ -76,7 +76,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     expect(mergePlan(manual, usd, null)).toMatchObject({ issue: "currency_missing" });
   });
 
-  it("FIN-12@PoC FR 12: two manual accounts with different openings — the kept one's, the merged one's or the sum", () => {
+  it("FIN-12@poc FR 12: two manual accounts with different openings — the kept one's, the merged one's or the sum", () => {
     const other = side({
       id: "m2",
       currencies: [{ currency: "EUR", opening: eur("5"), date: "2026-01-01" }],
@@ -100,7 +100,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     });
   });
 
-  it("FIN-12@PoC FR 12: the choices offered — by source for a mixed pair, by role for one source; the first is the default", () => {
+  it("FIN-12@poc FR 12: the choices offered — by source for a mixed pair, by role for one source; the first is the default", () => {
     expect(openingChoicesFor({ source: "manual" }, { source: "import" })).toEqual([
       "manual",
       "import",
@@ -123,7 +123,7 @@ describe("FIN-12@PoC FR 12: which opening balance stays after a merge", () => {
     expect(plan.kind === "plan" && plan.openings[0]!.opening.toDecimalString()).toBe("1200");
   });
 
-  it("FIN-12@PoC FR 12: transfers move; only entries the merge cannot move refuse it (other_entries)", () => {
+  it("FIN-12@poc FR 12: transfers move; only entries the merge cannot move refuse it (other_entries)", () => {
     expect(MERGE_MOVED_EVENTS).toEqual(
       expect.arrayContaining([
         "transfer",

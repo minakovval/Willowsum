@@ -13,7 +13,7 @@ import {
 import type { AuditHandOff } from "./rules.ts";
 
 /**
- * BUD-21@PoC FR 30 (AC38, AC45, AC46, EC17): a derivation never stays without a visible state. An internal error ends
+ * BUD-21@poc FR 30 (AC38, AC45, AC46, EC17): a derivation never stays without a visible state. An internal error ends
  * the run failed at once with no suggestions; a run whose «оброблено X з N рядків» has not changed for 5 minutes is
  * failed when looked at; duration alone never is. The clock is a fake one moved by the test, never real waiting. The
  * space's derivations live in memory here; every row and merchant is synthetic.
@@ -105,16 +105,16 @@ function deps(over: Partial<DerivationDeps> & { clock: { at: number } }): Deriva
 const start = (d: DerivationDeps, m: ReturnType<typeof memory>) =>
   startDerivation(d, m.inSpace, { householdId: SPACE, actorAccountId: ACTOR, batchId: BATCH });
 
-describe("BUD-21@PoC FR 30: the 5-minute rule on a fake clock", () => {
-  it("BUD-21@PoC FR 30: progress unchanged for 5 minutes in a row is a stall; 4 min 59 s is not", () => {
+describe("BUD-21@poc FR 30: the 5-minute rule on a fake clock", () => {
+  it("BUD-21@poc FR 30: progress unchanged for 5 minutes in a row is a stall; 4 min 59 s is not", () => {
     expect(DERIVATION_STALL_MS).toBe(5 * MINUTE);
     expect(derivationStalled(0, 5 * MINUTE - 1000)).toBe(false);
     expect(derivationStalled(0, 5 * MINUTE)).toBe(true);
   });
 });
 
-describe("BUD-21@PoC AC38: an internal error ends the derivation failed at once", () => {
-  it("BUD-21@PoC AC38: a merchants' error stops the run — failed at once, no suggestions, an audit entry; a retry starts a new run that completes", async () => {
+describe("BUD-21@poc AC38: an internal error ends the derivation failed at once", () => {
+  it("BUD-21@poc AC38: a merchants' error stops the run — failed at once, no suggestions, an audit entry; a retry starts a new run that completes", async () => {
     const clock = { at: Date.parse("2026-11-30T10:00:00Z") };
     const m = memory();
     let broken = true;
@@ -153,7 +153,7 @@ describe("BUD-21@PoC AC38: an internal error ends the derivation failed at once"
     expect(m.suggestions.get(first.run.id) ?? []).toEqual([]);
   });
 
-  it("BUD-21@PoC AC38: when even the failure cannot be written the error goes on (the job is retried), the run is not shown completed", async () => {
+  it("BUD-21@poc AC38: when even the failure cannot be written the error goes on (the job is retried), the run is not shown completed", async () => {
     const clock = { at: Date.parse("2026-11-30T10:00:00Z") };
     const m = memory();
     const d = deps({
@@ -173,8 +173,8 @@ describe("BUD-21@PoC AC38: an internal error ends the derivation failed at once"
   });
 });
 
-describe("BUD-21@PoC AC45, AC46, EC17: progress, not duration", () => {
-  it("BUD-21@PoC AC45: 20 000 rows whose progress changes every 4 minutes run 80 minutes and are never failed; the run completes", async () => {
+describe("BUD-21@poc AC45, AC46, EC17: progress, not duration", () => {
+  it("BUD-21@poc AC45: 20 000 rows whose progress changes every 4 minutes run 80 minutes and are never failed; the run completes", async () => {
     const clock = { at: Date.parse("2026-11-30T10:00:00Z") };
     const m = memory();
     const seen: string[] = [];
@@ -200,7 +200,7 @@ describe("BUD-21@PoC AC45, AC46, EC17: progress, not duration", () => {
     expect(m.suggestions.get(first.run.id)?.length).toBeGreaterThan(0);
   });
 
-  it("BUD-21@PoC AC46: a run whose progress has not changed for 5 minutes is failed when looked at — not at 4 min 59 s; with an audit entry", async () => {
+  it("BUD-21@poc AC46: a run whose progress has not changed for 5 minutes is failed when looked at — not at 4 min 59 s; with an audit entry", async () => {
     const clock = { at: Date.parse("2026-11-30T10:00:00Z") };
     const m = memory();
     const d = deps({ clock, source: { rows: async () => rowsOf(5000), existing: async () => new Set() } });
@@ -218,7 +218,7 @@ describe("BUD-21@PoC AC45, AC46, EC17: progress, not duration", () => {
     });
   });
 
-  it("BUD-21@PoC EC17: the run ends after it was shown failed for lack of progress — it stays «Невдала», its late result is not kept", async () => {
+  it("BUD-21@poc EC17: the run ends after it was shown failed for lack of progress — it stays «Невдала», its late result is not kept", async () => {
     const clock = { at: Date.parse("2026-11-30T10:00:00Z") };
     const m = memory();
     const d = deps({ clock, source: { rows: async () => rowsOf(5000), existing: async () => new Set() } });
@@ -230,7 +230,7 @@ describe("BUD-21@PoC AC45, AC46, EC17: progress, not duration", () => {
     expect(m.suggestions.get(first.run.id) ?? []).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 30: a stalled run does not hold a new start (EC10 holds only for a run that moves)", async () => {
+  it("BUD-21@poc FR 30: a stalled run does not hold a new start (EC10 holds only for a run that moves)", async () => {
     const clock = { at: Date.parse("2026-11-30T10:00:00Z") };
     const m = memory();
     const d = deps({ clock, source: { rows: async () => rowsOf(5000), existing: async () => new Set() } });

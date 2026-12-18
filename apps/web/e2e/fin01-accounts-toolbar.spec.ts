@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * FIN-01@PoC FR 23 and FIN-12@PoC AC18 in a real browser at 1280 × 880 px: the list toolbar of «Рахунки» with
+ * FIN-01@poc FR 23 and FIN-12@poc AC18 in a real browser at 1280 × 880 px: the list toolbar of «Рахунки» with
  * «Фільтри · 1», the chip «Валюта: UAH ×» and «Параметри» on one row, long names, no horizontal scroll. Synthetic data.
  */
 test.use({ viewport: { width: 1280, height: 880 } });
@@ -60,7 +60,7 @@ async function answer(page: Page) {
   );
 }
 
-test("FIN-12@PoC AC18: «Валюта: UAH» and sort by «Баланс» in a real browser; the toolbar stays on one row at 1280 px", async ({
+test("FIN-12@poc AC18: «Валюта: UAH» and sort by «Баланс» in a real browser; the toolbar stays on one row at 1280 px", async ({
   page,
 }) => {
   await answer(page);
@@ -77,7 +77,7 @@ test("FIN-12@PoC AC18: «Валюта: UAH» and sort by «Баланс» in a r
   await expect(page.getByRole("columnheader", { name: /Баланс/ })).toHaveAttribute("aria-sort", "ascending");
   const m = await page.evaluate(() => {
     const r = (el: Element) => el.getBoundingClientRect();
-    // CMP-32@PoC AC4: the chips of the active filter stand in a row of their own under the toolbar (ListPanelTemplate).
+    // CMP-32@poc AC4: the chips of the active filter stand in a row of their own under the toolbar (ListPanelTemplate).
     const bar = document.querySelector(".accounts-toolbar [role=toolbar]")!;
     return {
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,

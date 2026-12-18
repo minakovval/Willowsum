@@ -4,13 +4,13 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: FLW-10@PoC
+- Розширює: FLW-10@poc
 - Залежить від: BUD-21@main-flows, FIN-01@main-flows, IMP-01@main-flows, IMP-04@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@main-flows, IMP-16@main-flows, IMP-18@main-flows
 - Дизайн: Entry, Files, Unfinished, Accounts, Categories, CategoriesScaleZh, CategoriesPicker, Review, ReviewDupes5, Result, ResultA, UnfinishedUndo
 - Спільні правила: П-10, П-12, П-24, NFR-12, SCR-02
 - Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - Модуль: import-sessions, file-parsers, import-recipes, transactions
-- Перевіряється: `apps/api/test/imp14-error-file.it.test.ts`, `apps/web/e2e/acc-main-flows-01-new-user-table.spec.ts`
+- Перевіряється: `apps/api/test/imp14-error-file.it.test.ts`, `apps/web/e2e/acc-main-flows-01-new-user-table.spec.ts`, `apps/api/src/modules/file-parsers/application/flw10-file-card.test.ts`, `apps/api/src/modules/import-sessions/application/flw10-card-boundary.test.ts`, `apps/api/test/flw10-file-card.it.test.ts`
 
 **Мета.** Як Owner, я хочу перенести транзакції з банківських виписок і таблиць CSV чи Excel за один сеанс і без ризику зіпсувати облік, щоб не вводити їх вручну.
 

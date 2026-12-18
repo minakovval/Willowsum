@@ -12,7 +12,7 @@ import {
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * FIN-03@PoC d): S-047 «Деталь транзакції» with the menu «…» and «Історія змін» (canvas PocMoneyTxDetail,
+ * FIN-03@poc d): S-047 «Деталь транзакції» with the menu «…» and «Історія змін» (canvas PocMoneyTxDetail,
  * PocMoneyTxDetailNoReceipt; «Тексти» PocMoneyTxDetailTexts). Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -23,7 +23,7 @@ const DETAIL = `#/money/transactions/${TX}`;
 const HISTORY = `${DETAIL}/history`;
 
 /**
- * «Історія змін» is a page of its own (CMP-21@PoC «Призначення»: much content is a separate page; a modal never
+ * «Історія змін» is a page of its own (CMP-21@poc «Призначення»: much content is a separate page; a modal never
  * scrolls): no dialog, its own heading, breadcrumbs up to the transaction and a link back to it.
  */
 async function historyPage() {
@@ -159,8 +159,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
-  it("FIN-03@PoC FR 13: a row of S-046 opens the details of its transaction", async () => {
+describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
+  it("FIN-03@poc FR 13, FIN-03@main-flows AC14: a row of S-046 opens the details of its transaction", async () => {
     const row = tx();
     open(
       handlers({
@@ -201,9 +201,10 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await loaded();
     // The title is set by an effect after the render that shows the heading: wait for it, do not read it at once.
     await waitFor(() => expect(document.title).toContain("Сільпо"));
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
   });
 
-  it("GRID-02@PoC FR 3: the address of a transaction (a deep link, a new tab) opens S-047 as a page of its own; «Закрити» goes back to the list (a click in the list opens the panel: DS-01@PoC AC20)", async () => {
+  it("GRID-02@poc FR 3: the address of a transaction (a deep link, a new tab) opens S-047 as a page of its own; «Закрити» goes back to the list (a click in the list opens the panel: DS-01@poc AC20)", async () => {
     const row = tx();
     open(
       handlers({
@@ -257,7 +258,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Транзакції" })).toBeTruthy();
   });
 
-  it("FIN-03@PoC FR 27: the heading — initials, the counterparty, «дата, час · рахунок · Проведена» and the amount; «Категорія» with its source, «Опис»; breadcrumbs and «Закрити» back to the list", async () => {
+  it("FIN-03@poc FR 27: the heading — initials, the counterparty, «дата, час · рахунок · Проведена» and the amount; «Категорія» with its source, «Опис»; breadcrumbs and «Закрити» back to the list", async () => {
     open();
     await loaded();
     const c = card();
@@ -266,7 +267,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(line).toMatch(/^2 лист\. 2026.*, \d\d:\d\d · Поточний ··4417 · Проведена$/);
     expect(plain(c.querySelector(".txd-amount")?.textContent)).toContain("−42,80 €");
     const facts = c.querySelector(".txd-facts")!;
-    // «Теги» and «Нотатка» follow (BUD-13@PoC FR 1, row 117; canvas PocMoneyTxDetail).
+    // «Теги» and «Нотатка» follow (BUD-13@poc FR 1, row 117; canvas PocMoneyTxDetail).
     expect([...facts.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
       "Категорія",
       "Тип",
@@ -286,7 +287,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     );
   });
 
-  it("FIN-03@PoC FR 27: the menu «…» of a manual transaction that is no «Можливий дубль» — «Позначити як переказ» (IMP-03 FR 24), «Історія змін» and «Видалити» (last, a danger item); nothing to hide (FIN-03 FR 18)", async () => {
+  it("FIN-03@poc FR 27: the menu «…» of a manual transaction that is no «Можливий дубль» — «Позначити як переказ» (IMP-03 FR 24), «Історія змін» and «Видалити» (last, a danger item); nothing to hide (FIN-03 FR 18)", async () => {
     open();
     await loaded();
     const items = await menuItems();
@@ -296,7 +297,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(screen.getByRole("menu").querySelector("[role='separator']")).toBeTruthy();
   });
 
-  it("FIN-03@PoC FR 18: a «Можливий дубль» of two manual transactions — «Приховати транзакцію» (POST …/hide); hidden, it shows «Приховано» and «Показати транзакцію» (FR 16)", async () => {
+  it("FIN-03@poc FR 18: a «Можливий дубль» of two manual transactions — «Приховати транзакцію» (POST …/hide); hidden, it shows «Приховано» and «Показати транзакцію» (FR 16)", async () => {
     let row = tx();
     const api = open(
       handlers({
@@ -325,7 +326,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(api.calls.some((c) => c.method === "POST" && c.path.endsWith("/show"))).toBe(true);
   });
 
-  it("FIN-03@PoC FR 18: a side of a transfer is never hidden, even in a «Можливий дубль» pair", async () => {
+  it("FIN-03@poc FR 18: a side of a transfer is never hidden, even in a «Можливий дубль» pair", async () => {
     open(
       handlers(
         { "GET /v1/duplicate-proposals": { status: 200, body: { items: [PAIR], count: 1, more: false } } },
@@ -346,7 +347,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(labels(await menuItems())).toEqual(["Схожі транзакції", "Історія змін", "Видалити"]);
   });
 
-  it("FIN-03@PoC AC10: «Видалити» asks to confirm; «Видалити транзакцію» sends DELETE and goes back to the list", async () => {
+  it("FIN-03@poc AC10: «Видалити» asks to confirm; «Видалити транзакцію» sends DELETE and goes back to the list", async () => {
     const api = open(
       handlers({ [`DELETE /v1/transactions/${TX}`]: { status: 200, body: { deleted: true } } }),
     );
@@ -355,7 +356,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     const confirm = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
     expect(confirm.textContent).toContain("залишок рахунку повернеться до попереднього значення");
     expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
-    // The safe way out has the focus, never the dangerous action (CMP-21@PoC AC1).
+    // The safe way out has the focus, never the dangerous action (CMP-21@poc AC1).
     expect(document.activeElement?.textContent).toBe("Скасувати");
     await act(async () => within(confirm).getByRole("button", { name: "Видалити транзакцію" }).click());
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
@@ -364,20 +365,20 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     ]);
   });
 
-  it("FIN-03@PoC FR 16: a failed delete stays in the dialog with «Код: …»; nothing else changes", async () => {
+  it("FIN-03@poc FR 16: a failed delete stays in the dialog with «Код: …»; nothing else changes", async () => {
     open(handlers({ [`DELETE /v1/transactions/${TX}`]: problem(409, "TRANSACTION_IN_TRANSFER") }));
     await loaded();
     await pick("Видалити");
     const confirm = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
     await act(async () => within(confirm).getByRole("button", { name: "Видалити транзакцію" }).click());
     await waitFor(() => expect(confirm.textContent).toContain("Не вдалося виконати дію"));
-    // CMP-21@PoC «Стани»: a failed action inside the dialog says «Помилка».
+    // CMP-21@poc «Стани»: a failed action inside the dialog says «Помилка».
     expect(plain(confirm.textContent)).toContain("Помилка. Не вдалося виконати дію. Спробуйте ще раз.");
     expect(confirm.textContent).toContain(`Код: ${SUPPORT_ID}`);
     expect(window.location.hash).toBe(DETAIL);
   });
 
-  it("FIN-03@PoC FR 11: a merged record shows «Об’єднано» and «Роз’єднати», which sends DELETE …/merge", async () => {
+  it("FIN-03@poc FR 11: a merged record shows «Об’єднано» and «Роз’єднати», which sends DELETE …/merge", async () => {
     let row = tx({ mergedDuplicates: [OTHER] });
     const api = open(
       handlers({
@@ -397,7 +398,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(api.calls.some((c) => c.method === "DELETE" && c.path.endsWith("/merge"))).toBe(true);
   });
 
-  it("FIN-03@PoC FR 20: «Історія змін» — the audit entries oldest first: when, who, what; amounts, dates and names shown, free text only «змінено» (П-10)", async () => {
+  it("FIN-03@poc FR 20: «Історія змін» — the audit entries oldest first: when, who, what; amounts, dates and names shown, free text only «змінено» (П-10)", async () => {
     const history = {
       items: [
         {
@@ -460,7 +461,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(dialog.textContent).not.toContain(OTHER);
   });
 
-  it("BUD-01@PoC AC13 (the details): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", async () => {
+  it("BUD-01@poc AC13 (the details): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", async () => {
     open();
     await loaded();
     await waitFor(() => expect(card().querySelector(".ws-tx-category-dot")).not.toBeNull());
@@ -470,7 +471,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(chip.querySelector(".ws-tx-category-dot svg")).not.toBeNull();
   });
 
-  it("BUD-01@PoC AC13 (the details): a transaction without a category shows the dashed «Без категорії» chip with no icon", async () => {
+  it("BUD-01@poc AC13 (the details): a transaction without a category shows the dashed «Без категорії» chip with no icon", async () => {
     open(
       handlers({
         [`GET /v1/transactions/${TX}/category`]: {
@@ -486,7 +487,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     expect(chip.querySelector("svg")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає.»", async () => {
+  it("FIN-03@poc FR 27: «Історія змін» — over the server's cap «Показано лише останні N змін»; none yet — «Змін ще немає.»", async () => {
     const entry = (n: number) => ({
       id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
       occurredAt: "2026-11-03T10:00:00Z",
@@ -511,7 +512,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає."));
   });
 
-  it("FIN-03@PoC FR 27: «Історія змін» that failed — «Не вдалося завантажити історію змін.», «Код: …» and «Спробувати ще раз»", async () => {
+  it("FIN-03@poc FR 27: «Історія змін» that failed — «Не вдалося завантажити історію змін.», «Код: …» and «Спробувати ще раз»", async () => {
     let fail = true;
     open(
       handlers({
@@ -529,7 +530,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await waitFor(() => expect(dialog.textContent).toContain("Змін ще немає."));
   });
 
-  it("FIN-03@PoC AC12: a transaction of another space (404) is «Сторінку не знайдено», nothing of it shown", async () => {
+  it("FIN-03@poc AC12: a transaction of another space (404) is «Сторінку не знайдено», nothing of it shown", async () => {
     open(handlers({ [`GET /v1/transactions/${TX}`]: problem(404, "NOT_FOUND") }));
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Сторінку не знайдено"),
@@ -584,7 +585,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
   });
 });
 
-describe("FIN-03@PoC FR 17, FR 39: «Об'єднати» of a «Можливий дубль» in the details (owner, 2026-11-28)", () => {
+describe("FIN-03@poc FR 17, FR 39: «Об'єднати» of a «Можливий дубль» in the details (owner, 2026-11-28)", () => {
   const withPair = (other: Record<string, unknown>, over: Handlers = {}, row = tx()) =>
     handlers(
       {
@@ -599,7 +600,7 @@ describe("FIN-03@PoC FR 17, FR 39: «Об'єднати» of a «Можливий
     return within(screen.getByRole("menu")).queryByRole("menuitem", { name: "Об’єднати" });
   };
 
-  it("FIN-03@PoC AC26: a manual one and the bank's posted one — «Об’єднати» sends POST …/merge with the other as the duplicate and opens the record that stays; no «Приховати транзакцію»", async () => {
+  it("FIN-03@poc AC26: a manual one and the bank's posted one — «Об’єднати» sends POST …/merge with the other as the duplicate and opens the record that stays; no «Приховати транзакцію»", async () => {
     const api = open(
       withPair(
         { source: "imported" },
@@ -620,7 +621,7 @@ describe("FIN-03@PoC FR 17, FR 39: «Об'єднати» of a «Можливий
     expect(merge).toMatchObject({ path: `/v1/transactions/${TX}/merge`, body: { duplicateId: OTHER } });
   });
 
-  it("FIN-03@PoC AC34: the bank's one «Очікує» — «Очікує проведення» instead of «Об’єднати»; nothing is sent", async () => {
+  it("FIN-03@poc AC34: the bank's one «Очікує» — «Очікує проведення» instead of «Об’єднати»; nothing is sent", async () => {
     const api = open(withPair({ source: "imported", status: "pending" }));
     await loaded();
     await waitFor(() => expect(within(card()).getByText("Очікує проведення")).toBeTruthy());
@@ -629,21 +630,21 @@ describe("FIN-03@PoC FR 17, FR 39: «Об'єднати» of a «Можливий
     expect(api.calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("FIN-03@PoC AC34: opened on the bank's «Очікує» one itself — the same hint, no «Об’єднати»", async () => {
+  it("FIN-03@poc AC34: opened on the bank's «Очікує» one itself — the same hint, no «Об’єднати»", async () => {
     open(withPair({ source: "manual" }, {}, tx({ source: "imported", status: "pending" })));
     await loaded();
     await waitFor(() => expect(within(card()).getByText("Очікує проведення")).toBeTruthy());
     expect(await mergeButton()).toBeNull();
   });
 
-  it("FIN-03@PoC FR 39: once the bank has posted it the hint is gone and «Об’єднати» is there", async () => {
+  it("FIN-03@poc FR 39: once the bank has posted it the hint is gone and «Об’єднати» is there", async () => {
     open(withPair({ source: "imported", status: "posted" }));
     await loaded();
     await waitFor(async () => expect(await mergeButton()).not.toBeNull());
     expect(within(card()).queryByText("Очікує проведення")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 11: two manual ones — «Об’єднати» keeps this one (reloaded in place); «Приховати транзакцію» stays in the menu (FR 18)", async () => {
+  it("FIN-03@poc FR 11: two manual ones — «Об’єднати» keeps this one (reloaded in place); «Приховати транзакцію» stays in the menu (FR 18)", async () => {
     let row = tx();
     const api = open(
       withPair(
@@ -666,7 +667,7 @@ describe("FIN-03@PoC FR 17, FR 39: «Об'єднати» of a «Можливий
     expect(api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/merge"))).toHaveLength(1);
   });
 
-  it("FIN-03@PoC FR 39: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося виконати дію» with «Код: …»", async () => {
+  it("FIN-03@poc FR 39: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося виконати дію» with «Код: …»", async () => {
     open(
       withPair(
         { source: "imported" },

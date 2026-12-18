@@ -10,7 +10,7 @@ import {
 } from "./index.ts";
 
 /**
- * FIN-01@PoC FR 26 (security review of #849): «Оновити залишок» on the very day of a payment — the adjustment holds that
+ * FIN-01@poc FR 26 (security review of #849): «Оновити залишок» on the very day of a payment — the adjustment holds that
  * payment and the interest before it, so nothing calculated on or before it is added to the debt again, and the next
  * month's interest is still on the debt that includes the earlier months' interest (the journal before a same-day
  * adjustment does not hold it yet). Amounts in cents; synthetic data.
@@ -63,13 +63,13 @@ const op = (id: string, cents: number, date: string): CashflowLoanOperation => (
 
 const operations = [op("september", 65_000, "2026-09-05"), op("october", 65_000, "2026-10-05")];
 
-describe("FIN-01@PoC FR 26: «Оновити залишок» on the day of a payment", () => {
-  it("FIN-01@PoC FR 26: a payment on the adjustment's own date is in the adjustment — its interest is not added to the debt again", async () => {
+describe("FIN-01@poc FR 26: «Оновити залишок» on the day of a payment", () => {
+  it("FIN-01@poc FR 26: a payment on the adjustment's own date is in the adjustment — its interest is not added to the debt again", async () => {
     const carried = await carriedLoanInterest(reads(operations, "2026-10-05"), "space-1", "2026-11-19");
     expect(carried.get("loan-wallet")).toBeUndefined();
   });
 
-  it("FIN-01@PoC FR 26: the month's interest on the adjustment's own date is on the journal before it plus the earlier months' interest — (12 000,00 + 60,00) × 6 % ÷ 12 = 60,30 €", async () => {
+  it("FIN-01@poc FR 26: the month's interest on the adjustment's own date is on the journal before it plus the earlier months' interest — (12 000,00 + 60,00) × 6 % ÷ 12 = 60,30 €", async () => {
     const split = await loanAmounts(
       reads(operations, "2026-10-05"),
       "space-1",

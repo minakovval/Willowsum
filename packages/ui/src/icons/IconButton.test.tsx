@@ -2,7 +2,7 @@ import { createRef } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { IconButton } from "./IconButton.tsx";
 
-/** CMP-33@PoC / DS-12@PoC: icon-only buttons have a name and a tooltip with the same name (CMP-25@PoC Tooltip). */
+/** CMP-33@poc / DS-12@poc: icon-only buttons have a name and a tooltip with the same name (CMP-25@poc Tooltip). */
 
 const tooltipOf = (button: HTMLElement) => {
   const id = button.getAttribute("aria-describedby");
@@ -10,8 +10,8 @@ const tooltipOf = (button: HTMLElement) => {
   return document.getElementById(id!)!;
 };
 
-describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
-  it("CMP-33@PoC AC3: on keyboard focus «Фільтр» is announced, and the pointer shows the tooltip «Фільтр»", () => {
+describe("IconButton (CMP-33@poc, DS-12@poc)", () => {
+  it("CMP-33@poc AC3: on keyboard focus «Фільтр» is announced, and the pointer shows the tooltip «Фільтр»", () => {
     render(<IconButton icon="filter" label="Фільтр" />);
     const button = screen.getByRole("button", { name: "Фільтр" });
     expect(button.textContent).toBe("");
@@ -32,7 +32,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(tip.hidden).toBe(true);
   });
 
-  it("DS-12@PoC AC2, CMP-59@PoC AC2: an icon-only button has an accessible name and a tooltip with the same name", () => {
+  it("DS-12@poc AC2, CMP-59@poc AC2: an icon-only button has an accessible name and a tooltip with the same name", () => {
     for (const [icon, label] of [
       ["options", "Параметри"],
       ["columns", "Колонки"],
@@ -48,7 +48,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     }
   });
 
-  it("DS-12@PoC FR 7: the icon inside is decorative and 16 px; no native title doubles the tooltip", () => {
+  it("DS-12@poc FR 7: the icon inside is decorative and 16 px; no native title doubles the tooltip", () => {
     render(<IconButton icon="plus" label="Додати" />);
     const button = screen.getByRole("button", { name: "Додати" });
     expect(button.getAttribute("title")).toBeNull();
@@ -56,11 +56,11 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(icon.getAttribute("aria-hidden")).toBe("true");
     const svg = icon.querySelector("svg")!;
     expect(svg.getAttribute("width")).toBe("16");
-    // «+» inside a button draws 1.5 px (CMP-33@PoC «Стиль»).
+    // «+» inside a button draws 1.5 px (CMP-33@poc «Стиль»).
     expect(Number(svg.getAttribute("stroke-width")) * (16 / 24)).toBeCloseTo(1.5, 2);
   });
 
-  it("CMP-33@PoC «Стани»: the icon takes its state from the button — Enter and Space act, a toggle reports aria-pressed", () => {
+  it("CMP-33@poc «Стани»: the icon takes its state from the button — Enter and Space act, a toggle reports aria-pressed", () => {
     const onClick = vi.fn();
     const { rerender } = render(<IconButton icon="eye" label="Показати" onClick={onClick} pressed={false} />);
     const button = screen.getByRole("button", { name: "Показати" });
@@ -75,7 +75,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(screen.getByRole("button", { name: "Закрити" }).hasAttribute("aria-pressed")).toBe(false);
   });
 
-  it("Esc closes the tooltip without moving the focus (CMP-25@PoC, WCAG 1.4.13)", () => {
+  it("Esc closes the tooltip without moving the focus (CMP-25@poc, WCAG 1.4.13)", () => {
     render(<IconButton icon="filter" label="Фільтр" />);
     const button = screen.getByRole("button", { name: "Фільтр" });
     act(() => button.focus());
@@ -86,14 +86,14 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("DS-24@PoC v2 FR 4: `tooltip` is a longer text for the hover and focus tooltip; the accessible name stays the label", () => {
+  it("DS-24@ui-base FR 4: `tooltip` is a longer text for the hover and focus tooltip; the accessible name stays the label", () => {
     render(<IconButton icon="info" label="Що це" tooltip="Сума, яку можна витратити" />);
     const button = screen.getByRole("button", { name: "Що це" });
     fireEvent.mouseEnter(button);
     expect(tooltipOf(button).textContent).toBe("Сума, яку можна витратити");
   });
 
-  it("DS-24@PoC v2 FR 2, CMP-59@PoC «Розміри і стиль»: `compact` is a class; the default is the 32 px button with a 16 px glyph", () => {
+  it("DS-24@ui-base FR 2, CMP-59@poc «Розміри і стиль»: `compact` is a class; the default is the 32 px button with a 16 px glyph", () => {
     const { rerender } = render(<IconButton icon="filter" label="Фільтр" />);
     const button = screen.getByRole("button", { name: "Фільтр" });
     expect(button.className).toBe("ws-icon-button");
@@ -102,7 +102,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(button.querySelector("svg")!.getAttribute("width")).toBe("16");
   });
 
-  it("DS-24@PoC v2 FR 2: `onMouseDown` reaches the button, and preventDefault there keeps the focus in the field", () => {
+  it("DS-24@ui-base FR 2: `onMouseDown` reaches the button, and preventDefault there keeps the focus in the field", () => {
     const onMouseDown = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
     render(
       <>
@@ -118,7 +118,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(document.activeElement).toBe(input);
   });
 
-  it("DS-24@PoC v2 FR 2: `ref` is the button and `data-*` attributes are passed on", () => {
+  it("DS-24@ui-base FR 2: `ref` is the button and `data-*` attributes are passed on", () => {
     const ref = createRef<HTMLButtonElement>();
     render(<IconButton icon="close" label="Закрити" ref={ref} data-case="close" />);
     const button = screen.getByRole("button", { name: "Закрити" });
@@ -126,7 +126,7 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(button.getAttribute("data-case")).toBe("close");
   });
 
-  it("DS-24@PoC v2 FR 2: `controls` stays on a pressed toggle and is left out only while a disclosure is closed", () => {
+  it("DS-24@ui-base FR 2: `controls` stays on a pressed toggle and is left out only while a disclosure is closed", () => {
     const { rerender } = render(<IconButton icon="eye" label="Показати" pressed controls="pw" />);
     expect(screen.getByRole("button", { name: "Показати" }).getAttribute("aria-controls")).toBe("pw");
     rerender(<IconButton icon="eye" label="Показати" expanded={false} controls="pw" />);

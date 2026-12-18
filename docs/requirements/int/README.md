@@ -12,4 +12,4 @@ Shared text of this tab (title, intro, common sections) is kept in [../ai/README
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [INT-01](INT-01.md) | Відкритий доступ до даних | v2 | C |
+| [INT-01](INT-01.md) | Відкритий доступ до даних | open-api | C |

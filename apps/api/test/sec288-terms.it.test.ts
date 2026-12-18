@@ -13,7 +13,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-12@PoC FR 4, AC10 (#244 item 7; owner decision 2026-11-13) through the real API on a real PostgreSQL: in
+ * FIN-12@poc FR 4, AC10 (#244 item 7; owner decision 2026-11-13) through the real API on a real PostgreSQL: in
  * «Реквізити» a loan's rate and monthly payment and a credit card's credit limit change, and the new terms apply from
  * the date of the change — the liability's dated history of terms (`liabilities`, migrations/0004_terms_history.sql),
  * with the terms before kept for the dates before. Every name and amount is synthetic; the clock is the test's.

@@ -31,7 +31,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-07@PoC a2) (wave 2 row 25): the decisions on the proposals and the payments through the real API on a real
+ * BUD-07@poc a2) (wave 2 row 25): the decisions on the proposals and the payments through the real API on a real
  * PostgreSQL — a proposal confirmed with edits or rejected «Не регулярний» (FR 4, AC1), the freshness of a series
  * (FR 2, EC3), a payment added by hand (FR 6), the category in use and merged (BUD-01 FR 8, FR 12), the audit hand-off
  * with its daily recovery (ARC-04, #249), the space's erasure, another space, a scoped member and the release flag. Every
@@ -248,8 +248,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edited) or rejects it", () => {
-  it("BUD-07@PoC AC1: confirmed with edits — a regular payment with them; its merchant is proposed no more", async () => {
+describe("BUD-07@poc FR 4, AC1: the user confirms a proposal (fields may be edited) or rejects it", () => {
+  it("BUD-07@poc AC1: confirmed with edits — a regular payment with them; its merchant is proposed no more", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
@@ -291,7 +291,7 @@ describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edit
     expect(one.json()).toEqual(res.json());
   });
 
-  it("BUD-07@PoC FR 4: confirmed as proposed — the merchant's name, frequency, expected amount, anchor date and account", async () => {
+  it("BUD-07@poc FR 4: confirmed as proposed — the merchant's name, frequency, expected amount, anchor date and account", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
@@ -309,7 +309,7 @@ describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edit
     });
   });
 
-  it("BUD-07@PoC FR 4: «Не регулярний» — the series is not proposed again, also once its key changed (#315, п. 8)", async () => {
+  it("BUD-07@poc FR 4: «Не регулярний» — the series is not proposed again, also once its key changed (#315, п. 8)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids = await streaming(space, account);
@@ -334,7 +334,7 @@ describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edit
     expect((await proposals(space)).map((x) => x.expectedAmount.amount)).toEqual(["4.99"]);
   });
 
-  it("BUD-07@PoC FR 6: confirming when the latest charge's account is closed — 201 with no account, not 400 (#328 item 3)", async () => {
+  it("BUD-07@poc FR 6: confirming when the latest charge's account is closed — 201 with no account, not 400 (#328 item 3)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
@@ -349,7 +349,7 @@ describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edit
     expect(res.json().accountId).toBeNull();
   });
 
-  it("BUD-07@PoC FR 4: a proposal no longer offered — 409 RECURRING_PROPOSAL_GONE, nothing written", async () => {
+  it("BUD-07@poc FR 4: a proposal no longer offered — 409 RECURRING_PROPOSAL_GONE, nothing written", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
@@ -371,7 +371,7 @@ describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edit
     expect(await n("recurring.rejections WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("BUD-07@PoC FR 4: two confirmations of one proposal at once — one payment, the other 409; a confirm and a reject at once — one wins", async () => {
+  it("BUD-07@poc FR 4: two confirmations of one proposal at once — one payment, the other 409; a confirm and a reject at once — one wins", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
@@ -400,8 +400,8 @@ describe("BUD-07@PoC FR 4, AC1: the user confirms a proposal (fields may be edit
   });
 });
 
-describe("BUD-07@PoC FR 2, EC3: a series whose latest charge is older than one interval + 3 days is not proposed", () => {
-  it("BUD-07@PoC EC3: the monthly gym charged last on 12 October — proposed until 15 November, not on 16 November", async () => {
+describe("BUD-07@poc FR 2, EC3: a series whose latest charge is older than one interval + 3 days is not proposed", () => {
+  it("BUD-07@poc EC3: the monthly gym charged last on 12 October — proposed until 15 November, not on 16 November", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (const date of ["2026-08-12", "2026-09-12", "2026-10-12"])
@@ -412,8 +412,8 @@ describe("BUD-07@PoC FR 2, EC3: a series whose latest charge is older than one i
   });
 });
 
-describe("BUD-07@PoC FR 6: «Додати вручну»", () => {
-  it("BUD-07@PoC FR 6: name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
+describe("BUD-07@poc FR 6: «Додати вручну»", () => {
+  it("BUD-07@poc FR 6: name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const category = await categoryId(space, "Оренда");
@@ -471,7 +471,7 @@ describe("BUD-07@PoC FR 6: «Додати вручну»", () => {
     expect(await n("recurring.payments WHERE household_id = $1", space.householdId)).toBe(3);
   });
 
-  it("BUD-07@PoC FR 6: the fields are checked — another space's category or account, the other type's category, a «Кредит» account, an end before the date", async () => {
+  it("BUD-07@poc FR 6: the fields are checked — another space's category or account, the other type's category, a «Кредит» account, an end before the date", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const theirs = await createAccount(stranger);
@@ -506,8 +506,8 @@ describe("BUD-07@PoC FR 6: «Додати вручну»", () => {
   });
 });
 
-describe("BUD-01@PoC FR 8, FR 12: the category of a regular payment", () => {
-  it("BUD-01@PoC FR 12: a custom category used by a regular payment is not deleted", async () => {
+describe("BUD-01@poc FR 8, FR 12: the category of a regular payment", () => {
+  it("BUD-01@poc FR 12: a custom category used by a regular payment is not deleted", async () => {
     const space = await newSpace();
     const list = await call(space, "GET", "/v1/categories");
     const group = (list.json().groups as { id: string; name: string }[]).find((g) => g.name === "Житло")!;
@@ -525,7 +525,7 @@ describe("BUD-01@PoC FR 8, FR 12: the category of a regular payment", () => {
     expect([res.statusCode, res.json().code]).toEqual([409, "CATEGORY_NOT_EMPTY"]);
   });
 
-  it("BUD-01@PoC FR 8: merging the category moves the payment to the target, with an audit entry from the system", async () => {
+  it("BUD-01@poc FR 8: merging the category moves the payment to the target, with an audit entry from the system", async () => {
     const space = await newSpace();
     const list = await call(space, "GET", "/v1/categories");
     const group = (list.json().groups as { id: string; name: string }[]).find((g) => g.name === "Житло")!;
@@ -556,8 +556,8 @@ describe("BUD-01@PoC FR 8, FR 12: the category of a regular payment", () => {
   });
 });
 
-describe("BUD-07@PoC AC9, «Права доступу»: the space's boundary", () => {
-  it("BUD-07@PoC AC9: a user of another space gets «not found» — no records, counts or sums", async () => {
+describe("BUD-07@poc AC9, «Права доступу»: the space's boundary", () => {
+  it("BUD-07@poc AC9: a user of another space gets «not found» — no records, counts or sums", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const account = await createAccount(owner);
@@ -577,7 +577,7 @@ describe("BUD-07@PoC AC9, «Права доступу»: the space's boundary", 
     expect(await n("recurring.payments WHERE household_id = $1", owner.householdId)).toBe(1);
   });
 
-  it("BUD-07@PoC «Права доступу»: a scoped member — not found on reads, refused on changes; the flag off — not found", async () => {
+  it("BUD-07@poc «Права доступу»: a scoped member — not found on reads, refused on changes; the flag off — not found", async () => {
     const space = await newSpace();
     const scoped = { role: "viewer", scoped: true };
     expect((await call(space, "GET", "/v1/recurring/payments", undefined, scoped)).statusCode).toBe(404);
@@ -596,8 +596,8 @@ describe("BUD-07@PoC AC9, «Права доступу»: the space's boundary", 
   });
 });
 
-describe("BUD-07@PoC «Кожна зміна пишеться в журнал аудиту»: the recurring queue (ARC-04, ADR-0015)", () => {
-  it("ARC-04@PoC FR 4: a recurring audit job in state dead goes back to the queue with the daily recovery", async () => {
+describe("BUD-07@poc «Кожна зміна пишеться в журнал аудиту»: the recurring queue (ARC-04, ADR-0015)", () => {
+  it("ARC-04@poc FR 4: a recurring audit job in state dead goes back to the queue with the daily recovery", async () => {
     const space = await newSpace();
     const original = audit.record.bind(audit);
     vi.spyOn(audit, "record").mockImplementation(async (householdId, entry) => {
@@ -637,7 +637,7 @@ describe("BUD-07@PoC «Кожна зміна пишеться в журнал а
     expect(await entries(space.householdId, "recurring.payment")).toBe(1);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes its payments, rejected series and queue rows", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes its payments, rejected series and queue rows", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);

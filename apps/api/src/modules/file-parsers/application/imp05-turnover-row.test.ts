@@ -5,7 +5,7 @@ import { parseStatement } from "./parse-statement.ts";
 /**
  * #1124 (acceptance pass #1122, S2): a Raiffeisen Україна statement read without its library template ended with the
  * summary row «Обороти;;;<debits>;<credits>;» read as an operation — «1 відхилено» with a foreign amount, 110 rows
- * against the file's 109. IMP-05@PoC FR 1: the debit and credit totals come from a «Разом» row or from the debit and
+ * against the file's 109. IMP-05@poc FR 1: the debit and credit totals come from a «Разом» row or from the debit and
  * credit columns of the summary row, and a row that holds a figure is not an operation. «Обороти» (turnover) is that
  * summary row in Ukrainian bank statements. Every row and number below is synthetic.
  */
@@ -36,8 +36,8 @@ const parse = (footer: readonly (readonly string[])[]) =>
 const control = (p: ReturnType<typeof parse>, kind: string) =>
   p.checks.controls.find((c) => c.kind === kind)!;
 
-describe("IMP-05@PoC FR 1: the summary row «Обороти» is a figure, not an operation (#1124)", () => {
-  it("IMP-05@PoC FR 1: «Обороти» and «Вихідний залишок» after the table — 11 operations read, the totals and the closing balance verified", () => {
+describe("IMP-05@poc FR 1: the summary row «Обороти» is a figure, not an operation (#1124)", () => {
+  it("IMP-05@poc FR 1: «Обороти» and «Вихідний залишок» after the table — 11 operations read, the totals and the closing balance verified", () => {
     const p = parse([
       ["Обороти", "", "", "280,00", "2 500,00", ""],
       ["Вихідний залишок", "", "", "", "", "3 220,00"],
@@ -52,7 +52,7 @@ describe("IMP-05@PoC FR 1: the summary row «Обороти» is a figure, not a
     expect(p.checks.flags.map((f) => f.code)).not.toContain("checksum-mismatch");
   });
 
-  it("IMP-05@PoC FR 1: «Оборот» and «Обороти за період» are read the same way; a total that disagrees is a mismatch, never an operation", () => {
+  it("IMP-05@poc FR 1: «Оборот» and «Обороти за період» are read the same way; a total that disagrees is a mismatch, never an operation", () => {
     for (const label of ["Оборот", "Обороти за період", "ОБОРОТИ:"]) {
       const p = parse([[label, "", "", "280,00", "2 500,00", ""]]);
       expect(
@@ -70,7 +70,7 @@ describe("IMP-05@PoC FR 1: the summary row «Обороти» is a figure, not a
     });
   });
 
-  it("IMP-05@PoC FR 1: an operation whose description starts with «Оборот» stays an operation (it has a date)", () => {
+  it("IMP-05@poc FR 1: an operation whose description starts with «Оборот» stays an operation (it has a date)", () => {
     const p = parseStatement(
       csv([
         ...PREAMBLE,
@@ -83,7 +83,7 @@ describe("IMP-05@PoC FR 1: the summary row «Обороти» is a figure, not a
     );
     expect(p.events.events.map((e) => e.row)).toEqual([...ROWS, 17]);
   });
-  it("IMP-05@PoC FR 1: an undated row whose text only starts with «Оборот» («Оборотні кошти…») is no figure: it stays a row of the statement, never a silently dropped total", () => {
+  it("IMP-05@poc FR 1: an undated row whose text only starts with «Оборот» («Оборотні кошти…») is no figure: it stays a row of the statement, never a silently dropped total", () => {
     const p = parse([
       ["Оборотні кошти ФОП Тест", "", "", "", "100,00", ""],
       ["Обороти", "", "", "280,00", "2 500,00", ""],

@@ -30,8 +30,8 @@ const lineOf = (c: HTMLElement, id: string) => c.querySelector(`[data-series="${
 
 afterEach(cleanup);
 
-describe("CMP-42@PoC LineChart", () => {
-  it("CMP-42@PoC AC1: 3 series get a solid, a dashed and a dotted line with a circle, a square and a diamond, and the legend shows the last values (DS-07@PoC AC3)", () => {
+describe("CMP-42@poc LineChart", () => {
+  it("CMP-42@poc AC1: 3 series get a solid, a dashed and a dotted line with a circle, a square and a diamond, and the legend shows the last values (DS-07@poc AC3)", () => {
     const { container } = chart({
       series: [make("a", "Основний", 1000), make("b", "Заощадження", 3000), make("c", "Готівка", 500)],
     });
@@ -55,7 +55,7 @@ describe("CMP-42@PoC LineChart", () => {
     );
   });
 
-  it("GRID-02@PoC FR 16: `legend={false}` leaves the one balance line without a legend and gives the plot the whole width", () => {
+  it("GRID-02@poc FR 16: `legend={false}` leaves the one balance line without a legend and gives the plot the whole width", () => {
     const { container } = chart({ width: 700, legend: false });
     expect(container.querySelector(".ws-chart-legend")).toBeNull();
     expect(container.querySelector("svg.ws-chart-svg")!.getAttribute("width")).toBe("700");
@@ -67,7 +67,7 @@ describe("CMP-42@PoC LineChart", () => {
     );
   });
 
-  it("CMP-42@PoC AC2: with 6 series choosing the third in the legend makes it 3 px in brand-2 and the others thin grey (DS-07@PoC AC4)", () => {
+  it("CMP-42@poc AC2: with 6 series choosing the third in the legend makes it 3 px in brand-2 and the others thin grey (DS-07@poc AC4)", () => {
     const series = Array.from({ length: 6 }, (_, i) => make(`s${i}`, `Рахунок ${i + 1}`, 1000 + i * 50));
     const { container } = chart({ series });
     const group = screen.getByRole("radiogroup", { name: "Виділити лінію" });
@@ -88,7 +88,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(chosen.slice(0, chosen.indexOf("}"))).toContain("border-color: var(--ws-border-control)");
   });
 
-  it("CMP-42@PoC AC3: a goal's target line is dashed 4 / 4 in chart-reference with its label (DS-07@PoC FR 8)", () => {
+  it("CMP-42@poc AC3: a goal's target line is dashed 4 / 4 in chart-reference with its label (DS-07@poc FR 8)", () => {
     const { container } = chart({ target: { value: "5000", label: "Ціль 5 000 €" } });
     const line = container.querySelector("line[stroke='var(--ws-chart-reference)']")!;
     expect(line.getAttribute("stroke-dasharray")).toBe("4 4");
@@ -96,7 +96,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(container.innerHTML).not.toMatch(/amber|warning/);
   });
 
-  it("CMP-42@PoC AC4: every chart has one value axis: the ticks are one column of labels on the right (DS-15@PoC FR 2, AC2)", () => {
+  it("CMP-42@poc AC4: every chart has one value axis: the ticks are one column of labels on the right (DS-15@poc FR 2, AC2)", () => {
     const { container } = chart({ series: [make("a", "Основний", 1000), make("b", "Заощадження", 90000)] });
     const labels = container.querySelectorAll("text.ws-chart-axis.ws-tabular");
     const xs = new Set([...labels].map((l) => l.getAttribute("x")));
@@ -104,7 +104,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(Number(1)).toBe(1);
   });
 
-  it("CMP-42@PoC scale: the scale is adaptive and does not start at zero for data far from zero; the zero line shows only across zero (DS-15@PoC FR 5)", () => {
+  it("CMP-42@poc scale: the scale is adaptive and does not start at zero for data far from zero; the zero line shows only across zero (DS-15@poc FR 5)", () => {
     const { container } = chart();
     const ticks = [...container.querySelectorAll("text.ws-chart-axis.ws-tabular")].map((t) =>
       norm(t.textContent),
@@ -127,7 +127,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(across.container.querySelector(".ws-chart-zero")).not.toBeNull();
   });
 
-  it("CMP-42@PoC states: a series with one point shows the point and the value without a line, no history shows «Ще немає історії» (DS-15@PoC EC1)", () => {
+  it("CMP-42@poc states: a series with one point shows the point and the value without a line, no history shows «Ще немає історії» (DS-15@poc EC1)", () => {
     const { container } = chart({
       series: [{ id: "a", name: "Основний", points: [{ date: "2026-10-31", value: "1250.50" }] }],
     });
@@ -139,7 +139,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(within(empty.container).getByText("Ще немає історії")).toBeTruthy();
   });
 
-  it("DS-15@PoC EC 2: all values zero draw the zero line and the summary «Значення не змінювалися»; the English text is «Values did not change»", () => {
+  it("DS-15@poc EC 2: all values zero draw the zero line and the summary «Значення не змінювалися»; the English text is «Values did not change»", () => {
     const zero = (id: string, name: string): LineSeries => ({
       id,
       name,
@@ -161,7 +161,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(changing.container.querySelector(".ws-chart-flat")).toBeNull();
   });
 
-  it("CMP-42@PoC states: loading is a skeleton, an error offers a retry", () => {
+  it("CMP-42@poc states: loading is a skeleton, an error offers a retry", () => {
     const retry = vi.fn();
     const loading = chart({ loading: true });
     expect(loading.container.querySelector(".ws-skeleton")).not.toBeNull();
@@ -172,7 +172,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-42@PoC states: hover or arrow keys on a step show a dotted line, a marker per series and a table «на <дата>», «Δ м/м», «%»; Esc closes it", () => {
+  it("CMP-42@poc states: hover or arrow keys on a step show a dotted line, a marker per series and a table «на <дата>», «Δ м/м», «%»; Esc closes it", () => {
     // 130 weekly points: more than 120 per week, so the step is a month.
     const weekly = (id: string, name: string, base: number, extra: Partial<LineSeries> = {}): LineSeries => ({
       id,
@@ -202,7 +202,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CMP-42@PoC FR events: an event mark sits on the time axis with a short label and its details in the tooltip on focus", () => {
+  it("CMP-42@poc FR events: an event mark sits on the time axis with a short label and its details in the tooltip on focus", () => {
     chart({
       events: [{ id: "e1", date: "2026-09-15", label: "Взято кредит", detail: "12 000,00 € · Автокредит" }],
     });
@@ -213,7 +213,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CMP-42@PoC FR area: the area under the first series is brand-2 at 14 % and steps are drawn without smoothing", () => {
+  it("CMP-42@poc FR area: the area under the first series is brand-2 at 14 % and steps are drawn without smoothing", () => {
     const { container } = chart({ area: true });
     const area = container.querySelector("path[fill='var(--ws-brand-2)']")!;
     expect(area.getAttribute("fill-opacity")).toBe("var(--ws-chart-area-opacity)");
@@ -222,20 +222,20 @@ describe("CMP-42@PoC LineChart", () => {
     expect(d).not.toMatch(/[CQ]/);
   });
 
-  it("CHT-00@PoC FR 7: the chart fills the width of the container it is given and keeps the height", () => {
+  it("CHT-00@poc FR 7: the chart fills the width of the container it is given and keeps the height", () => {
     const { container } = chart({ width: 380, height: 376 });
     const svg = container.querySelector("svg.ws-chart-svg")!;
     expect(svg.getAttribute("width")).toBe("380");
     expect(svg.getAttribute("height")).toBe("376");
   });
 
-  it("CHT-00@PoC FR 6: the legend sits to the right of a chart wider than 520 px", () => {
+  it("CHT-00@poc FR 6: the legend sits to the right of a chart wider than 520 px", () => {
     const { container } = chart({ width: 900 });
     // Measuring is not possible in jsdom, so the fallback width is what the chart uses.
     expect(container.querySelector(".ws-chart")!.classList.contains("ws-chart--wide")).toBe(true);
   });
 
-  it("CMP-42@PoC AC6: an account balance that changes only on transaction dates is drawn in steps: it holds between events and jumps on the date of an event", () => {
+  it("CMP-42@poc AC6: an account balance that changes only on transaction dates is drawn in steps: it holds between events and jumps on the date of an event", () => {
     const { container } = chart({
       series: [
         {
@@ -255,7 +255,7 @@ describe("CMP-42@PoC LineChart", () => {
     expect(d).not.toContain("L");
   });
 
-  it("CMP-42@PoC AC7: with a week step, a hover on 10–16 August 2026 shows the dotted line, a marker on each of three series and the table «на <дата>», «Δ т/т», «%»", () => {
+  it("CMP-42@poc AC7: with a week step, a hover on 10–16 August 2026 shows the dotted line, a marker on each of three series and the table «на <дата>», «Δ т/т», «%»", () => {
     const daily = (id: string, name: string, base: number): LineSeries => ({
       id,
       name,
@@ -289,7 +289,7 @@ describe("CMP-42@PoC LineChart", () => {
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it("CMP-42@PoC AC1: a series name of 60+ characters cut off in the legend shows in full in a tooltip on hover, and a non-decimal value shows the error state", () => {
+  it("CMP-42@poc AC1: a series name of 60+ characters cut off in the legend shows in full in a tooltip on hover, and a non-decimal value shows the error state", () => {
     const name = "Рахунок із дуже довгою назвою, що не вміщується в легенду графіка";
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(600);

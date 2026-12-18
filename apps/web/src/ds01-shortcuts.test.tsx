@@ -7,7 +7,7 @@ import { resetNavigationSession } from "./routing/session.ts";
 import { SHORTCUTS } from "./routing/shortcuts.ts";
 
 /**
- * DS-01@PoC FR 11 on the real app shell: «?» lists the shortcuts, «N» opens «Додати», «G» then «T» / «B» / «G» / «A»
+ * DS-01@poc FR 11 on the real app shell: «?» lists the shortcuts, «N» opens «Додати», «G» then «T» / «B» / «G» / «A»
  * open the pages. They act on the physical key (`KeyboardEvent.code`), so the Ukrainian layout works too, and never
  * while the focus is in a field (input, textarea, select, contenteditable) or a window is open.
  */
@@ -38,8 +38,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("DS-01@PoC FR 11: single-key shortcuts", () => {
-  it("DS-01@PoC FR 11: «?» opens the list of every shortcut; Esc closes it", () => {
+describe("DS-01@poc FR 11: single-key shortcuts", () => {
+  it("DS-01@poc FR 11: «?» opens the list of every shortcut; Esc closes it", () => {
     render(<App />);
     press("Slash", "?", document.body, true);
     const dialog = help()!;
@@ -59,7 +59,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     expect(help()).toBeNull();
   });
 
-  it("DS-01@PoC FR 11: in the Ukrainian layout the physical keys work — Shift + «.» key («,») lists, «т» (KeyN) adds", () => {
+  it("DS-01@poc FR 11: in the Ukrainian layout the physical keys work — Shift + «.» key («,») lists, «т» (KeyN) adds", () => {
     render(<App />);
     press("Slash", ",", document.body, true);
     expect(help()).not.toBeNull();
@@ -70,7 +70,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     expect(addMenu()).not.toBeNull();
   });
 
-  it("DS-01@PoC FR 11: «N» opens the «Додати» menu with the focus on its first item; «T» there opens «Нова транзакція»", () => {
+  it("DS-01@poc FR 11: «N» opens the «Додати» menu with the focus on its first item; «T» there opens «Нова транзакція»", () => {
     render(<App />);
     press("KeyN", "n");
     const menu = addMenu()!;
@@ -86,7 +86,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     ["KeyG", "п", "Цілі"],
     ["KeyA", "ф", "Рахунки"],
   ])(
-    "DS-01@PoC FR 11: Cyrillic layout — code KeyG with key «п», then %s («%s») opens «%s»",
+    "DS-01@poc FR 11: Cyrillic layout — code KeyG with key «п», then %s («%s») opens «%s»",
     (code, key, title) => {
       render(<App />);
       press("KeyG", "п");
@@ -96,7 +96,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     },
   );
 
-  it("DS-01@PoC FR 11: «G» followed by a key that is not a page drops the sequence; that key acts on its own", () => {
+  it("DS-01@poc FR 11: «G» followed by a key that is not a page drops the sequence; that key acts on its own", () => {
     render(<App />);
     press("KeyG", "g");
     press("KeyN", "n");
@@ -104,7 +104,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     expect(addMenu()).not.toBeNull();
   });
 
-  it("DS-01@PoC FR 11: a held «G» (key repeat) is one key, not «G» «G»", () => {
+  it("DS-01@poc FR 11: a held «G» (key repeat) is one key, not «G» «G»", () => {
     render(<App />);
     act(() => {
       fireEvent.keyDown(document.body, { code: "KeyG", key: "g" });
@@ -113,7 +113,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     expect(window.location.hash).toBe("#/settings");
   });
 
-  it("DS-01@PoC FR 11: with Ctrl, Alt or Cmd the keys are left to the browser", () => {
+  it("DS-01@poc FR 11: with Ctrl, Alt or Cmd the keys are left to the browser", () => {
     render(<App />);
     act(() => {
       fireEvent.keyDown(document.body, { code: "KeyN", key: "n", ctrlKey: true });
@@ -144,7 +144,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
         return d;
       }),
     ],
-  ])("DS-01@PoC FR 11: with the focus in a %s no shortcut acts", (_name, make) => {
+  ])("DS-01@poc FR 11: with the focus in a %s no shortcut acts", (_name, make) => {
     render(<App />);
     const el = make();
     press("Slash", "?", el, true);
@@ -157,7 +157,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     el.remove();
   });
 
-  it("DS-01@PoC FR 11: with a window open no shortcut acts — not «?», not «N», not «G» «T»", () => {
+  it("DS-01@poc FR 11: with a window open no shortcut acts — not «?», not «N», not «G» «T»", () => {
     render(<App />);
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
@@ -173,7 +173,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     dialog.remove();
   });
 
-  it("DS-01@PoC FR 11: while the list is open, its own keys do not stack a second window or navigate", () => {
+  it("DS-01@poc FR 11: while the list is open, its own keys do not stack a second window or navigate", () => {
     render(<App />);
     press("Slash", "?", document.body, true);
     press("KeyG", "g");
@@ -183,7 +183,7 @@ describe("DS-01@PoC FR 11: single-key shortcuts", () => {
     expect(window.location.hash).toBe("#/settings");
   });
 
-  it("DS-01@PoC FR 11: the list is built from the same registry that handles the keys, in uk and en", () => {
+  it("DS-01@poc FR 11: the list is built from the same registry that handles the keys, in uk and en", () => {
     expect(SHORTCUTS.map((s) => s.keys.join(" "))).toEqual(["?", "N", "G T", "G B", "G G", "G A"]);
     render(
       <I18nProvider initialLocale="en">

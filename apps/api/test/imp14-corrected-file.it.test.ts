@@ -21,7 +21,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-14@PoC v2 FR 4, FR 5, AC2, AC3 on a real PostgreSQL through the real API and the real parse worker: the error file of
+ * IMP-14@import FR 4, FR 5, AC2, AC3 on a real PostgreSQL through the real API and the real parse worker: the error file of
  * an applied batch, corrected and imported as an ordinary file — recognised by its header, linked to the batch, its
  * account offered, its balance not reconciled, duplicates found the second time. Synthetic data only; the clock is the
  * test's.
@@ -294,8 +294,8 @@ async function applyCorrection(space: Space, batch: { batchId: string; fileIds: 
   return apply(space, batch.batchId);
 }
 
-describe("IMP-14@PoC v2 the corrected error file", () => {
-  it("IMP-14@PoC v2 FR 4, AC2: a corrected error file of either language is recognised by its header — the account of the corrected batch is offered, not chosen, and the new batch is linked to it; 3 rows are imported", async () => {
+describe("IMP-14@import the corrected error file", () => {
+  it("IMP-14@import FR 4, AC2: a corrected error file of either language is recognised by its header — the account of the corrected batch is offered, not chosen, and the new batch is linked to it; 3 rows are imported", async () => {
     for (const locale of ["uk", "en"]) {
       const space = await newSpace();
       const bad = await appliedWithErrors(space);
@@ -320,7 +320,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     }
   });
 
-  it("IMP-14@PoC v2 FR 4, AC2: no template «Файл помилок» is among the space's templates, and an ordinary file of the same space has no correction", async () => {
+  it("IMP-14@import FR 4, AC2: no template «Файл помилок» is among the space's templates, and an ordinary file of the same space has no correction", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const view = await parseView(space, batch.batchId);
@@ -331,13 +331,14 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     expect(JSON.stringify(recipes.json())).not.toContain("Файл помилок");
   });
 
-  it("IMP-14@PoC v2 FR 5: the balance of a corrected file is not reconciled — its balance checks are «not-checked» and none flags a mismatch", async () => {
+  it("IMP-14@import FR 5: the balance of a corrected file is not reconciled — its balance checks are «not-checked» and none flags a mismatch", async () => {
     const space = await newSpace();
     const bad = await appliedWithErrors(space);
     // The rows keep the balances of the original, which no longer chain: the bank's balance is not the file's business.
     const lines = (await correctedFileOf(space, bad)).toString("utf8").split("\r\n");
     const balances = ["9999.00", "1.00", "2.00"];
-    for (const i of [1, 2, 3]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1`);
+    for (const i of [1, 2, 3])
+      lines[i] = lines[i]!.replace(/,,((?:[^,]*,){4})([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1$2`);
     expect(lines[1]).toContain(",9999.00,");
     const batch = await parsedBatch(space, [
       { name: "vypravleno.csv", bytes: Buffer.from(lines.join("\r\n")) },
@@ -352,7 +353,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     expect(view.checks!.flags.map((f) => f.code)).not.toContain("checksum-mismatch");
   });
 
-  it("IMP-14@PoC v2 FR 5, AC3: the same corrected file a second time — its 3 rows are not written again; the same rows in another file are marked duplicates; nothing new is created", async () => {
+  it("IMP-14@import FR 5, AC3: the same corrected file a second time — its 3 rows are not written again; the same rows in another file are marked duplicates; nothing new is created", async () => {
     const space = await newSpace();
     const bad = await appliedWithErrors(space);
     const fixed = await correctedFileOf(space, bad);
@@ -376,7 +377,7 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     expect(await transactionsOf(space)).toBe(after);
   });
 
-  it("IMP-14@PoC v2 FR 4 (space isolation): an error file that names another space's batch is read by the profile but links to nothing and offers no account", async () => {
+  it("IMP-14@import FR 4 (space isolation): an error file that names another space's batch is read by the profile but links to nothing and offers no account", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     const theirs = await appliedWithErrors(other);
@@ -390,14 +391,15 @@ describe("IMP-14@PoC v2 the corrected error file", () => {
     expect(JSON.stringify(view)).not.toContain(other.eur);
   });
 
-  it("IMP-14@PoC v2 FR 5 (money): a file with the error file's header that names no batch of this space is reconciled like any file — a balance that does not chain is flagged", async () => {
+  it("IMP-14@import FR 5 (money): a file with the error file's header that names no batch of this space is reconciled like any file — a balance that does not chain is flagged", async () => {
     const space = await newSpace();
     const bad = await appliedWithErrors(space);
     const lines = (await correctedFileOf(space, bad)).toString("utf8").split("\r\n");
     const balances = ["9999.00", "1.00", "2.00"];
-    // The balances do not chain, and the batch column is blank: the file corrects no batch of the space.
-    for (const i of [1, 2, 3]) lines[i] = lines[i]!.replace(/,,([0-9a-f-]{36})$/u, `,${balances[i - 1]},`);
-    expect(lines[1]).toMatch(/,9999\.00,$/u);
+    // The balances (the 5th cell before the batch id: account, category, note and tags follow it) do not chain, and the batch column is blank: the file corrects no batch of the space.
+    for (const i of [1, 2, 3])
+      lines[i] = lines[i]!.replace(/,,((?:[^,]*,){4})([0-9a-f-]{36})$/u, `,${balances[i - 1]},$1`);
+    expect(lines[1]).toMatch(/,9999\.00,(?:[^,]*,){4}$/u);
     const batch = await parsedBatch(space, [
       { name: "bez-partii.csv", bytes: Buffer.from(lines.join("\r\n")) },
     ]);

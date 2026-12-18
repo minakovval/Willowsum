@@ -39,7 +39,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ACC-06@PoC v2 AC6, owner decision 2026-12-05: the HRK cut-off of decision «1а» (HRK amounts only for dates before
+ * ACC-06@accounts AC6, owner decision 2026-12-05: the HRK cut-off of decision «1а» (HRK amounts only for dates before
  * 2023-01-01) extends to regular payments, liabilities and budget limits — through the real API on a real PostgreSQL,
  * on every path that takes such an amount. The boundary is the space's day in Kyiv: 2022-12-31T21:59:59Z is still
  * 31 December (accepted), 2022-12-31T22:00:00Z is already 1 January 2023 (refused). Synthetic names and amounts only.
@@ -226,7 +226,7 @@ afterEach(() => {
   current = NOW;
 });
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK regular payments", () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-05): HRK regular payments", () => {
   const payment = (anchorDate: string) => ({
     name: "Синтетична оренда",
     amount: hrk("4900.00"),
@@ -235,7 +235,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK regular payments", 
     type: "expense",
   });
 
-  it("ACC-06@PoC v2 AC6: «Додати вручну» a HRK payment on 2022-12-31 (Kyiv) is accepted; on 2023-01-01, later or anchored from 2023-01-01 its amount is invalid", async () => {
+  it("ACC-06@accounts AC6: «Додати вручну» a HRK payment on 2022-12-31 (Kyiv) is accepted; on 2023-01-01, later or anchored from 2023-01-01 its amount is invalid", async () => {
     const space = await newSpace();
     current = LAST;
     const ok = await call(space, "POST", "/v1/recurring/payments", payment("2022-12-31"));
@@ -258,7 +258,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK regular payments", 
     expect(await n("recurring.payments WHERE household_id = $1", space.householdId)).toBe(2);
   });
 
-  it("ACC-06@PoC v2 AC6: a proposal confirmed with its amount edited to HRK on 2022-12-31 (Kyiv) is accepted; on 2023-01-01 it is refused and the proposal stays", async () => {
+  it("ACC-06@accounts AC6: a proposal confirmed with its amount edited to HRK on 2022-12-31 (Kyiv) is accepted; on 2023-01-01 it is refused and the proposal stays", async () => {
     const confirmWithHrk = async (at: number) => {
       const space = await newSpace();
       current = at;
@@ -303,7 +303,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK regular payments", 
   });
 });
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK liabilities", () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-05): HRK liabilities", () => {
   const loan = (extra: Record<string, unknown> = {}) => ({
     kind: "loan",
     name: "Синтетичний кредит у кунах",
@@ -321,7 +321,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK liabilities", () =>
     ...extra,
   });
 
-  it("ACC-06@PoC v2 AC6: a HRK loan's monthly payment and a HRK card's credit limit entered on 2022-12-31 (Kyiv) are accepted; on 2023-01-01 and later they are invalid", async () => {
+  it("ACC-06@accounts AC6: a HRK loan's monthly payment and a HRK card's credit limit entered on 2022-12-31 (Kyiv) are accepted; on 2023-01-01 and later they are invalid", async () => {
     const space = await newSpace();
     current = LAST;
     for (const body of [loan(), card({ creditLimit: "7500.00" })]) {
@@ -343,7 +343,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK liabilities", () =>
     expect(await n("accounts.accounts WHERE household_id = $1", space.householdId)).toBe(3);
   });
 
-  it("ACC-06@PoC v2 AC6: a HRK loan accepted on 2022-12-31 is registered by its hand-off after midnight; its «Реквізити» payment changes on 2022-12-31, not from 2023-01-01, and the refusal writes nothing", async () => {
+  it("ACC-06@accounts AC6: a HRK loan accepted on 2022-12-31 is registered by its hand-off after midnight; its «Реквізити» payment changes on 2022-12-31, not from 2023-01-01, and the refusal writes nothing", async () => {
     const space = await newSpace();
     current = LAST;
     const opened = await call(space, "POST", "/v1/accounts", loan());
@@ -390,8 +390,8 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK liabilities", () =>
   });
 });
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK budget limits", () => {
-  it("ACC-06@PoC v2 AC6: a HRK limit set with a new budget on 2022-12-31 (Kyiv) is accepted; from 2023-01-01 a HRK limit in «План», the wizard and a month's cell is refused, though HRK converts at the fixed rate", async () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-05): HRK budget limits", () => {
+  it("ACC-06@accounts AC6: a HRK limit set with a new budget on 2022-12-31 (Kyiv) is accepted; from 2023-01-01 a HRK limit in «План», the wizard and a month's cell is refused, though HRK converts at the fixed rate", async () => {
     await rates2022();
     const space = await newSpace();
     const groceries = await categoryId(space, "Продукти");
@@ -446,7 +446,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05): HRK budget limits", () 
   });
 });
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existing HRK liability stays editable while its amount stays the same", () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-05, п. 3 «а»): an existing HRK liability stays editable while its amount stays the same", () => {
   async function oldLoanAndCard(space: Space): Promise<{ loanId: string; cardId: string }> {
     current = LAST;
     const loan = await call(space, "POST", "/v1/accounts", {
@@ -489,7 +489,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existi
       r.limit === null ? null : Number(r.limit),
     ]);
 
-  it("ACC-06@PoC v2 AC6: «Реквізити» of an existing HRK loan and card after 2023-01-01 (Kyiv) with a new note, resending the same HRK amount, is accepted", async () => {
+  it("ACC-06@accounts AC6: «Реквізити» of an existing HRK loan and card after 2023-01-01 (Kyiv) with a new note, resending the same HRK amount, is accepted", async () => {
     const space = await newSpace();
     const { loanId, cardId } = await oldLoanAndCard(space);
     for (const at of [FIRST, NOW]) {
@@ -512,7 +512,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existi
     ]);
   });
 
-  it("ACC-06@PoC v2 AC6: «Реквізити» of an existing HRK loan and card after 2023-01-01 (Kyiv) with a changed HRK amount is refused and writes nothing", async () => {
+  it("ACC-06@accounts AC6: «Реквізити» of an existing HRK loan and card after 2023-01-01 (Kyiv) with a changed HRK amount is refused and writes nothing", async () => {
     const space = await newSpace();
     const { loanId, cardId } = await oldLoanAndCard(space);
     for (const at of [FIRST, NOW]) {
@@ -537,7 +537,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existi
     ]);
   });
 
-  it("ACC-06@PoC v2 AC6: a new HRK loan or card limit after 2023-01-01 (Kyiv), with the same amounts as an existing one, is refused", async () => {
+  it("ACC-06@accounts AC6: a new HRK loan or card limit after 2023-01-01 (Kyiv), with the same amounts as an existing one, is refused", async () => {
     const space = await newSpace();
     await oldLoanAndCard(space);
     current = FIRST;
@@ -564,8 +564,8 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-05, п. 3 «а»): an existi
   });
 });
 
-describe("ACC-06@PoC v2 AC6 security review #1212: HRK limit with a new budget, unchanged terms resent", () => {
-  it("ACC-06@PoC v2 AC6: a new budget with a HRK limit is refused from 2023-01-01 (Kyiv) and writes nothing; a EUR limit is accepted", async () => {
+describe("ACC-06@accounts AC6 security review #1212: HRK limit with a new budget, unchanged terms resent", () => {
+  it("ACC-06@accounts AC6: a new budget with a HRK limit is refused from 2023-01-01 (Kyiv) and writes nothing; a EUR limit is accepted", async () => {
     const space = await newSpace();
     const groceries = await categoryId(space, "Продукти");
     for (const at of [FIRST, NOW]) {
@@ -587,7 +587,7 @@ describe("ACC-06@PoC v2 AC6 security review #1212: HRK limit with a new budget, 
     expect(ok.statusCode, ok.body).toBe(201);
   });
 
-  it("ACC-06@PoC v2 AC6: «Реквізити» of an existing HRK loan resending its unchanged payment together with a new rate after 2023-01-01 is not refused", async () => {
+  it("ACC-06@accounts AC6: «Реквізити» of an existing HRK loan resending its unchanged payment together with a new rate after 2023-01-01 is not refused", async () => {
     const space = await newSpace();
     current = LAST;
     const opened = await call(space, "POST", "/v1/accounts", {

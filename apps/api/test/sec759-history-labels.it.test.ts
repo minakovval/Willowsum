@@ -21,7 +21,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 
 /**
  * Security review of PR #759 (the harness of bud21-label-matching.it.test.ts).
- * BUD-21@PoC «Правила з історії розбору» b) (wave 2 row 234), module categories through import-sessions' history
+ * BUD-21@poc «Правила з історії розбору» b) (wave 2 row 234), module categories through import-sessions' history
  * routes on a real PostgreSQL: the labels of a history file matched with the space's tree on the step «Перевірка
  * розпізнавання», the missing categories created at the confirmation with one audit entry, the matching remembered for
  * the next file. Every file and label is synthetic; the clock is the test's.

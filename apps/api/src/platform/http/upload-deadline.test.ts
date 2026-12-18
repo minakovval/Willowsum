@@ -51,8 +51,8 @@ async function withServer<T>(
 const HEAD =
   "POST / HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=b\r\nTransfer-Encoding: chunked\r\n\r\n";
 
-describe("IMP-19@PoC FR 2: a request body has a deadline (follow-up of PR 817)", () => {
-  it("IMP-19@PoC FR 2: a body that goes quiet is answered 408, its file stream fails and the connection is closed", async () => {
+describe("IMP-19@poc FR 2: a request body has a deadline (follow-up of PR 817)", () => {
+  it("IMP-19@poc FR 2: a body that goes quiet is answered 408, its file stream fails and the connection is closed", async () => {
     await withServer(300, async (port, seen) => {
       const result = await new Promise<{ head: string; closed: boolean }>((resolve) => {
         const socket = connect(port, "127.0.0.1");
@@ -74,7 +74,7 @@ describe("IMP-19@PoC FR 2: a request body has a deadline (follow-up of PR 817)",
     });
   }, 15_000);
 
-  it("IMP-19@PoC FR 2: a body that keeps arriving within the idle bound is not cut off", async () => {
+  it("IMP-19@poc FR 2: a body that keeps arriving within the idle bound is not cut off", async () => {
     await withServer(400, async (port, seen) => {
       const head = await new Promise<string>((resolve) => {
         const socket = connect(port, "127.0.0.1");
@@ -101,7 +101,7 @@ describe("IMP-19@PoC FR 2: a request body has a deadline (follow-up of PR 817)",
     });
   }, 15_000);
 
-  it("IMP-19@PoC FR 2: a body the client keeps sending is not cut while the server is the slow side (backpressure)", async () => {
+  it("IMP-19@poc FR 2: a body the client keeps sending is not cut while the server is the slow side (backpressure)", async () => {
     // The consumer takes 1 s per chunk, longer than the idle bound (400 ms): the request stream is paused by
     // backpressure and nothing is read meanwhile, but the client is not the one that went quiet.
     const server = createServer((req, res) => {

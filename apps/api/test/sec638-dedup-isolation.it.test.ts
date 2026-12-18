@@ -5,7 +5,7 @@ import { createImportCandidates } from "../src/modules/transactions/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #638 (IMP-04@PoC a) on a real PostgreSQL: the isolation of `ImportCandidates`,
+ * Security review of PR #638 (IMP-04@poc a) on a real PostgreSQL: the isolation of `ImportCandidates`,
  * `sameFileApplied` and the stored result of the apply. Synthetic data only; rows are written with SQL as the apply
  * step will write them.
  */
@@ -94,8 +94,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-04@PoC FR 1: `ImportCandidates` reads one account of one space", () => {
-  it("IMP-04@PoC FR 1: a transaction of another account of the space, dated in the window, is never read", async () => {
+describe("IMP-04@poc FR 1: `ImportCandidates` reads one account of one space", () => {
+  it("IMP-04@poc FR 1: a transaction of another account of the space, dated in the window, is never read", async () => {
     const space = await newSpace();
     const account = randomUUID();
     const neighbour = randomUUID();
@@ -106,7 +106,7 @@ describe("IMP-04@PoC FR 1: `ImportCandidates` reads one account of one space", (
     expect(await candidates.page(space.householdId, { accountId: neighbour, ...WINDOW })).toHaveLength(1);
   });
 
-  it("IMP-04@PoC FR 1: the same account id asked from another space gives nothing", async () => {
+  it("IMP-04@poc FR 1: the same account id asked from another space gives nothing", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = randomUUID();
@@ -114,7 +114,7 @@ describe("IMP-04@PoC FR 1: `ImportCandidates` reads one account of one space", (
     expect(await candidates.page(other.householdId, { accountId: account, ...WINDOW })).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 1, FR 5: a merged duplicate is not read, the one it is merged into is matched, a side of a transfer is marked", async () => {
+  it("IMP-04@poc FR 1, FR 5: a merged duplicate is not read, the one it is merged into is matched, a side of a transfer is marked", async () => {
     const space = await newSpace();
     const account = randomUUID();
     const kept = await addTransaction(space.householdId, account);
@@ -169,8 +169,8 @@ describe("ARC-03 FR 2: row-level security of the table and columns of this slice
   });
 });
 
-describe("IMP-04@PoC FR 3: the same file — only a batch that is applied and stays", () => {
-  it("IMP-04@PoC FR 3: an applied batch being deleted is not «already imported»", async () => {
+describe("IMP-04@poc FR 3: the same file — only a batch that is applied and stays", () => {
+  it("IMP-04@poc FR 3: an applied batch being deleted is not «already imported»", async () => {
     const space = await newSpace();
     const sha = createHash("sha256").update(randomUUID()).digest("hex");
     const account = randomUUID();
@@ -185,7 +185,7 @@ describe("IMP-04@PoC FR 3: the same file — only a batch that is applied and st
     expect(await applications.sameFileApplied(space.householdId, again.fileId, account)).toBeNull();
   });
 
-  it("IMP-04@PoC FR 3: a file without a hash (uploaded before it was kept) matches no other file without one", async () => {
+  it("IMP-04@poc FR 3: a file without a hash (uploaded before it was kept) matches no other file without one", async () => {
     const space = await newSpace();
     const account = randomUUID();
     const first = await addBatch(space.householdId, space.accountId, { state: "applied" });
@@ -196,8 +196,8 @@ describe("IMP-04@PoC FR 3: the same file — only a batch that is applied and st
   });
 });
 
-describe("IMP-04@PoC FR 7: one stored result per batch", () => {
-  it("IMP-04@PoC FR 7: the stored result of one batch is never returned for another batch of the space", async () => {
+describe("IMP-04@poc FR 7: one stored result per batch", () => {
+  it("IMP-04@poc FR 7: the stored result of one batch is never returned for another batch of the space", async () => {
     const space = await newSpace();
     const one = await addBatch(space.householdId, space.accountId);
     const two = await addBatch(space.householdId, space.accountId);

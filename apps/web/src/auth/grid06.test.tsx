@@ -6,7 +6,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, problem, renderAt, resetAuthState, TOKEN } from "./testing.tsx";
 
 /**
- * GRID-06@PoC: the page grid of the sign-in, recovery and «Це був не я» screens. The measured layout at 1280 px
+ * GRID-06@poc: the page grid of the sign-in, recovery and «Це був не я» screens. The measured layout at 1280 px
  * (AC2) is in e2e/layout.spec.ts; here the structure, focus mode and the CSS rules that make it.
  */
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../app.css"), "utf8").replace(
@@ -26,8 +26,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("GRID-06@PoC sign-in and onboarding page grids", () => {
-  it("GRID-06@PoC FR 1: on Expanded the mark and the card take the 6 middle columns of the 12-column grid", () => {
+describe("GRID-06@poc sign-in and onboarding page grids", () => {
+  it("GRID-06@poc FR 1: on Expanded the mark and the card take the 6 middle columns of the 12-column grid", () => {
     expect(css).toContain(
       ".auth-page { display: grid; grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr)); column-gap: var(--ws-gutter);",
     );
@@ -40,7 +40,7 @@ describe("GRID-06@PoC sign-in and onboarding page grids", () => {
     expect(css).toMatch(/\.auth-card \{[^}]*width: 100%;/);
   });
 
-  it("GRID-06@PoC FR 1, FR 2: sign-in, recovery and «Це був не я» share one frame — the mark and the card in one column", () => {
+  it("GRID-06@poc FR 1, FR 2: sign-in, recovery and «Це був не я» share one frame — the mark and the card in one column", () => {
     for (const hash of FOCUS_SCREENS) {
       const view = renderAt(hash, fakeApi({}).client);
       const card = screen.getByRole("main");
@@ -52,7 +52,7 @@ describe("GRID-06@PoC sign-in and onboarding page grids", () => {
     }
   });
 
-  it("GRID-06@PoC FR 5, AC1: focus mode — no sidebar, rail or bottom bar on these screens", () => {
+  it("GRID-06@poc FR 5, AC1: focus mode — no sidebar, rail or bottom bar on these screens", () => {
     for (const hash of FOCUS_SCREENS) {
       const view = renderAt(hash, fakeApi({}).client);
       expect(screen.queryByRole("navigation"), hash).toBeNull();
@@ -61,7 +61,7 @@ describe("GRID-06@PoC sign-in and onboarding page grids", () => {
     }
   });
 
-  it("GRID-06@PoC FR 3, AC3: after 5 failures the sign-in is locked for 15 min and then the CAPTCHA is in the card", async () => {
+  it("GRID-06@poc FR 3, AC3: after 5 failures the sign-in is locked for 15 min and then the CAPTCHA is in the card", async () => {
     const { client } = fakeApi({
       "POST /v1/sessions": problem(429, "SIGN_IN_LOCKED", { "retry-after": "900" }),
     });
@@ -81,7 +81,7 @@ describe("GRID-06@PoC sign-in and onboarding page grids", () => {
     );
   });
 
-  it("GRID-06@PoC AC4: Enter on «Показати пароль» shows the password, sends nothing, the focus stays", () => {
+  it("GRID-06@poc AC4: Enter on «Показати пароль» shows the password, sends nothing, the focus stays", () => {
     const { client, calls } = fakeApi({});
     renderAt("#/login", client);
     const field = screen.getByLabelText(/^Пароль/, { selector: "input" }) as HTMLInputElement;
@@ -96,7 +96,7 @@ describe("GRID-06@PoC sign-in and onboarding page grids", () => {
     expect(calls).toEqual([]);
   });
 
-  it("GRID-06@PoC EC1: an unknown email gets the same answer as a wrong password (FLW-02@PoC AC2)", async () => {
+  it("GRID-06@poc EC1: an unknown email gets the same answer as a wrong password (FLW-02@poc AC2)", async () => {
     const texts: string[] = [];
     for (const address of ["olena@example.com", "nobody@example.com"]) {
       const view = renderAt(

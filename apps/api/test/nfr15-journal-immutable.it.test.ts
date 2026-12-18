@@ -5,7 +5,7 @@ import { personWithSpace, rowCount, withTestErasureDatabases } from "./erasure-h
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-15@PoC FR 11 and criterion «Незмінність журналів» (0 successful changes of the journal and the audit log)
+ * NFR-15@poc FR 11 and criterion «Незмінність журналів» (0 successful changes of the journal and the audit log)
  * on a real PostgreSQL: UPDATE, DELETE and TRUNCATE are refused by the database for the module role, the owner of
  * the tables and the superuser alike; the only deletion is the erasure of a whole space. Synthetic data.
  */
@@ -27,8 +27,8 @@ afterAll(async () => {
 
 const JOURNALS = ["ledger.entries", "ledger.postings", "audit.entries"] as const;
 
-describe("NFR-15@PoC FR 11: the journal and the audit log are protected from change and removal in the database", () => {
-  it("NFR-15@PoC FR 11: UPDATE, DELETE and TRUNCATE on the entries and postings of the journal and on the audit entries are refused to the superuser", async () => {
+describe("NFR-15@poc FR 11: the journal and the audit log are protected from change and removal in the database", () => {
+  it("NFR-15@poc FR 11: UPDATE, DELETE and TRUNCATE on the entries and postings of the journal and on the audit entries are refused to the superuser", async () => {
     const person = await personWithSpace(db, "journals");
     const before = await rowCount(db, person.householdId);
     for (const table of JOURNALS) {
@@ -52,7 +52,7 @@ describe("NFR-15@PoC FR 11: the journal and the audit log are protected from cha
     expect(await rowCount(db, person.householdId)).toBe(before);
   });
 
-  it("NFR-15@PoC FR 11: the module's own role, bound to the space, cannot change or remove its journal rows either", async () => {
+  it("NFR-15@poc FR 11: the module's own role, bound to the space, cannot change or remove its journal rows either", async () => {
     const person = await personWithSpace(db, "module-role");
     const before = await rowCount(db, person.householdId);
     const run = (module: "ledger" | "audit", sql: string) =>
@@ -71,7 +71,7 @@ describe("NFR-15@PoC FR 11: the journal and the audit log are protected from cha
     expect(await rowCount(db, person.householdId)).toBe(before);
   });
 
-  it("NFR-15@PoC FR 11: audit entries are deleted only within the final erasure of the whole space — the other space keeps its entries", async () => {
+  it("NFR-15@poc FR 11: audit entries are deleted only within the final erasure of the whole space — the other space keeps its entries", async () => {
     const mine = await personWithSpace(db, "erased");
     const other = await personWithSpace(db, "kept");
     const otherBefore = await rowCount(db, other.householdId);

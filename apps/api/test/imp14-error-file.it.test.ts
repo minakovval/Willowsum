@@ -37,7 +37,7 @@ vi.mock("../src/modules/import-sessions/domain/index.ts", async (original) => {
 });
 
 /**
- * The error file of an import (IMP-14@PoC FR 1–3, AC1, AC3) on a real PostgreSQL through the real API and the real
+ * The error file of an import (IMP-14@poc FR 1–3, AC1, AC3) on a real PostgreSQL through the real API and the real
  * parse worker: the rows of an applied batch's file that cannot be written, as a CSV behind a signed link of 15 minutes.
  * Synthetic data only; the clock is the test's. The fixtures are those of the apply's test.
  */
@@ -259,8 +259,8 @@ async function appliedWithErrors(space: Space) {
   return batch;
 }
 
-describe("IMP-14@PoC the error file of an import", () => {
-  it("IMP-14@PoC FR 1, FR 2, FR 3, AC1: the file holds exactly the rows that failed, with their numbers, the reason in the language and the values; the link is signed for 15 minutes", async () => {
+describe("IMP-14@poc the error file of an import", () => {
+  it("IMP-14@poc FR 1, FR 2, FR 3, AC1: the file holds exactly the rows that failed, with their numbers, the reason in the language and the values; the link is signed for 15 minutes", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
     const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
@@ -287,7 +287,7 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(lines.join("\n")).not.toContain("Кава");
   });
 
-  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: the history record counts per file the rows of its error file — 2 here, 0 for a file without one", async () => {
+  it("IMP-01@poc FR 9, IMP-14@poc FR 1: the history record counts per file the rows of its error file — 2 here, 0 for a file without one", async () => {
     const space = await newSpace();
     const bad = await appliedWithErrors(space);
     const good = await parsedBatch(space);
@@ -306,7 +306,7 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(link.json().rows).toBe(2);
   });
 
-  it("IMP-14@PoC FR 2 (NFR-15 item 19): a description that starts with = or @ is neutralised and a comma is quoted", async () => {
+  it("IMP-14@poc FR 2 (NFR-15 item 19): a description that starts with = or @ is neutralised and a comma is quoted", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
     const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
@@ -317,14 +317,14 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(csv).toContain(`"'@синтетика, з комою"`);
   });
 
-  it("IMP-14@PoC FR 1: a file with no failed row has no error file — not found", async () => {
+  it("IMP-14@poc FR 1: a file with no failed row has no error file — not found", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     expect((await linkOf(space, batch.batchId, batch.fileIds[0]!)).statusCode).toBe(404);
   });
 
-  it("IMP-14@PoC FR 3: a batch that cannot have an error file yet (not parsed) — 409, nothing of it is returned", async () => {
+  it("IMP-14@poc FR 3: a batch that cannot have an error file yet (not parsed) — 409, nothing of it is returned", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "kviten.csv", bytes: ERRORS }]);
     const res = await linkOf(space, batch.batchId, batch.fileIds[0]!);
@@ -362,6 +362,85 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(after.json().rows).toBe(2);
   });
 
+  /** A table with account, category and tags columns: one good row and 12 whose amount cell is `amount`. */
+  const columnsTable = (amount: string) =>
+    text([
+      "Дата;Рахунок;Категорія;Теги;Опис;Сума;Валюта",
+      "13.03.2026;Моно;Кафе;друзі;Кава;-45.00;EUR",
+      ...Array.from(
+        { length: 12 },
+        (_, i) =>
+          `${String(i + 1).padStart(2, "0")}.03.2026;Моно;Продукти;сім'я;Покупка ${i + 1};${amount};EUR`,
+      ),
+    ]);
+
+  async function expectTwelveRowsWithColumns(space: Space, batchId: string, file: string) {
+    const link = await linkOf(space, batchId, file);
+    expect(link.json().rows).toBe(12);
+    const res = await call(space, "GET", `/v1/import/error-files/${link.json().token}?locale=uk`);
+    expect(res.statusCode, res.body).toBe(200);
+    const lines = res.rawPayload
+      .subarray(3)
+      .toString("utf8")
+      .split("\r\n")
+      .filter((l) => l.length > 0);
+    expect(lines).toHaveLength(13);
+    expect(lines[0]!.split(",").slice(8, 13)).toEqual(["Залишок", "Рахунок", "Категорія", "Нотатка", "Теги"]);
+    // The reason's text may hold a comma (then it is quoted): it is taken out before the cells are split.
+    for (const l of lines.slice(1))
+      expect(
+        l
+          .replace(/"[^"]*"/u, "reason")
+          .split(",")
+          .slice(9, 13),
+      ).toEqual(["Моно", "Продукти", "", "сім'я"]);
+    expect(lines.join("\n")).not.toContain("Кава");
+  }
+
+  const accountA0 = (space: Space, file: string) => ({
+    kind: "file-account",
+    fileId: file,
+    account: "a0",
+    action: "existing",
+    accountId: space.eur,
+  });
+
+  it("IMP-14@main-flows FR 1: before the write, 12 rows whose amount is «—» in a table with account, category and tags columns — the file holds those 12 rows with the account, category and tags of each", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "tablytsia.csv", bytes: columnsTable("—") }], false);
+    const file = batch.fileIds[0]!;
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [accountA0(space, file)],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    await expectTwelveRowsWithColumns(space, batch.batchId, file);
+  });
+
+  it("IMP-14@main-flows FR 1: after the apply the same columns are in the file of rows the person left out", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(
+      space,
+      [{ name: "tablytsia.csv", bytes: columnsTable("-10.5555") }],
+      false,
+    );
+    const file = batch.fileIds[0]!;
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [
+        accountA0(space, file),
+        ...Array.from({ length: 12 }, (_, i) => ({
+          kind: "row",
+          fileId: file,
+          row: i + 3,
+          action: "exclude",
+        })),
+      ],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const applied = await apply(space, batch.batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    await expectTwelveRowsWithColumns(space, batch.batchId, file);
+  });
+
   it("IMP-14@main-flows FR 2: before the write another space and a scoped member get «not found» — no row, count or amount", async () => {
     const space = await newSpace();
     const other = await newSpace();
@@ -392,7 +471,7 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect((await linkOf(space, batch.batchId, batch.fileIds[0]!)).statusCode).toBe(404);
   });
 
-  it("IMP-14@PoC FR 3: a link expires after 15 minutes, a tampered or another kind of token is not found", async () => {
+  it("IMP-14@poc FR 3: a link expires after 15 minutes, a tampered or another kind of token is not found", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
     const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
@@ -413,7 +492,7 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect((await call(space, "GET", `/v1/import/originals/${token}`)).statusCode).toBe(404);
   });
 
-  it("IMP-14@PoC AC3: another space's request for the file or its link is «not found» and leaks no record, count or amount", async () => {
+  it("IMP-14@poc AC3: another space's request for the file or its link is «not found» and leaks no record, count or amount", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const batch = await appliedWithErrors(space);
@@ -428,7 +507,7 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(leakText(opened.body)).not.toContain("HYPERLINK");
   });
 
-  it("IMP-14@PoC FR 3: a scoped member (restricted) is refused — not found — on both routes", async () => {
+  it("IMP-14@poc FR 3: a scoped member (restricted) is refused — not found — on both routes", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
     const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
@@ -439,7 +518,7 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(leakText(opened.body)).not.toContain("HYPERLINK");
   });
 
-  it("IMP-14@PoC FR 2: a file with more error rows than the cap is refused whole on open — 422, no row in the body", async () => {
+  it("IMP-14@poc FR 2: a file with more error rows than the cap is refused whole on open — 422, no row in the body", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
     const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
@@ -455,14 +534,14 @@ describe("IMP-14@PoC the error file of an import", () => {
     }
   });
 
-  it("IMP-14@PoC FR 3: another file of the batch, or an unknown one, has no error file", async () => {
+  it("IMP-14@poc FR 3: another file of the batch, or an unknown one, has no error file", async () => {
     const space = await newSpace();
     const batch = await appliedWithErrors(space);
     expect((await linkOf(space, batch.batchId, randomUUID())).statusCode).toBe(404);
     expect((await linkOf(space, randomUUID(), batch.fileIds[0]!)).statusCode).toBe(404);
   });
 
-  it("IMP-14@PoC FR 4, AC2: the error file creates no profile and marks no batch; a corrected file is an ordinary batch of its own", async () => {
+  it("IMP-14@poc FR 4, AC2: the error file creates no profile and marks no batch; a corrected file is an ordinary batch of its own", async () => {
     const space = await newSpace();
     const first = await appliedWithErrors(space);
     expect((await linkOf(space, first.batchId, first.fileIds[0]!)).statusCode).toBe(200);

@@ -45,8 +45,8 @@ function deps(over: Partial<CashflowReads & CashflowFlowReads>): CashflowDeps {
   return { reads, currency: "EUR", today: async () => "2026-11-20" };
 }
 
-describe("BUD-08@PoC b: money joins (security review #642)", () => {
-  it("BUD-08@PoC FR 7: an operation of the loan's account in another currency than the loan's is not a payment of it", async () => {
+describe("BUD-08@poc b: money joins (security review #642)", () => {
+  it("BUD-08@poc FR 7: an operation of the loan's account in another currency than the loan's is not a payment of it", async () => {
     const report = await cashflowReport(
       deps({
         loanOperations: async () => [
@@ -66,7 +66,7 @@ describe("BUD-08@PoC b: money joins (security review #642)", () => {
     expect(report.months[0]!.expenses.toDecimalString()).toBe("0");
   });
 
-  it("BUD-08@PoC FR 5: a contribution by a transfer into a goal's account in another currency is what left the budget account", async () => {
+  it("BUD-08@poc FR 5: a contribution by a transfer into a goal's account in another currency is what left the budget account", async () => {
     const report = await cashflowReport(
       deps({
         goalAccounts: async () => [
@@ -87,8 +87,8 @@ describe("BUD-08@PoC b: money joins (security review #642)", () => {
   });
 });
 
-describe("BUD-08@PoC b: loans (security review #642)", () => {
-  it("BUD-08@PoC FR 7: two loans — each payment is split on its own loan's debt", async () => {
+describe("BUD-08@poc b: loans (security review #642)", () => {
+  it("BUD-08@poc FR 7: two loans — each payment is split on its own loan's debt", async () => {
     const asked: string[] = [];
     const debt: Record<string, string> = { "wallet-a": "120000.00", "wallet-b": "10000.00" };
     const report = await cashflowReport(

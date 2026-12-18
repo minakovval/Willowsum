@@ -66,8 +66,8 @@ const renderBar = (props: Parameters<typeof Bar>[0] = {}) =>
 beforeEach(() => window.localStorage.clear());
 afterEach(cleanup);
 
-describe("CMP-60@PoC v2 Toolbar controls", () => {
-  it("CMP-60@PoC v2 AC1: the table view has search, filters, «Колонки», the view switch and «Параметри» in one toolbar and no «Сортувати»; the cards view swaps «Колонки» for «Сортувати»", () => {
+describe("CMP-60@accounts Toolbar controls", () => {
+  it("CMP-60@accounts AC1: the table view has search, filters, «Колонки», the view switch and «Параметри» in one toolbar and no «Сортувати»; the cards view swaps «Колонки» for «Сортувати»", () => {
     renderBar({
       options: [{ id: "x", label: "Показати закриті", icon: "money", onSelect: () => undefined }],
     });
@@ -83,7 +83,7 @@ describe("CMP-60@PoC v2 Toolbar controls", () => {
     expect(screen.getByTestId("sort-dot")).toBeTruthy();
   });
 
-  it("CMP-60@PoC v2 AC2: the view and the hidden columns are restored after a reload for this list and do not change another list", () => {
+  it("CMP-60@accounts AC2: the view and the hidden columns are restored after a reload for this list and do not change another list", () => {
     const first = renderBar();
     fireEvent.click(screen.getByRole("radio", { name: "Картки" }));
     fireEvent.click(screen.getByRole("radio", { name: "Таблиця" }));
@@ -102,7 +102,7 @@ describe("CMP-60@PoC v2 Toolbar controls", () => {
     expect(window.localStorage.getItem("ws.columns.accounts")).toBeNull();
   });
 
-  it("CMP-60@PoC v2 AC2: a saved column that no longer exists is dropped, and a required column is never hidden", () => {
+  it("CMP-60@accounts AC2: a saved column that no longer exists is dropped, and a required column is never hidden", () => {
     window.localStorage.setItem("ws.columns.transactions", JSON.stringify(["name", "gone", "category"]));
     renderBar();
     fireEvent.click(screen.getByRole("button", { name: "Колонки" }));
@@ -110,7 +110,7 @@ describe("CMP-60@PoC v2 Toolbar controls", () => {
     expect((screen.getByRole("checkbox", { name: "Категорія" }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it("CMP-60@PoC v2 AC3: «Показати оригінальні валюти» is in «Параметри» only when its flag is on, never with «Скоро»; with no items there is no button", () => {
+  it("CMP-60@accounts AC3: «Показати оригінальні валюти» is in «Параметри» only when its flag is on, never with «Скоро»; with no items there is no button", () => {
     const off = renderBar();
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
     off.unmount();
@@ -120,7 +120,7 @@ describe("CMP-60@PoC v2 Toolbar controls", () => {
     expect(document.body.textContent).not.toMatch(/Скоро/);
   });
 
-  it("CMP-60@PoC v2 AC4: → moves focus through the new controls in order; Tab keeps one stop; the focused control is a named button", () => {
+  it("CMP-60@accounts AC4: → moves focus through the new controls in order; Tab keeps one stop; the focused control is a named button", () => {
     renderBar({ flag: true });
     const search = screen.getByRole("searchbox") as HTMLInputElement;
     act(() => search.focus());
@@ -142,7 +142,7 @@ describe("CMP-60@PoC v2 Toolbar controls", () => {
     expect(stops.length).toBe(1);
   });
 
-  it("CMP-60@PoC v2 FR «Стани»: one view gives no switch; an inactive switch stays in the row with its reason; a long column name does not widen the toolbar", () => {
+  it("CMP-60@accounts FR «Стани»: one view gives no switch; an inactive switch stays in the row with its reason; a long column name does not widen the toolbar", () => {
     const one = render(
       <I18nProvider initialLocale="uk">
         <ListToolbarControls

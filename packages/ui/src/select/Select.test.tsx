@@ -70,8 +70,8 @@ const PAYEES: SearchGroup[] = [
   },
 ];
 
-describe("CMP-03@PoC Select — native", () => {
-  it("CMP-03@PoC AC1: a value longer than the field is cut with an ellipsis; the list shows the option in full", () => {
+describe("CMP-03@poc Select — native", () => {
+  it("CMP-03@poc AC1: a value longer than the field is cut with an ellipsis; the list shows the option in full", () => {
     render(<Select label="Валюта" options={CURRENCIES} value="USD" onChange={() => undefined} />);
     const select = screen.getByRole("combobox", { name: "Валюта" }) as HTMLSelectElement;
     expect(select.className).toContain("ws-select-control");
@@ -80,7 +80,7 @@ describe("CMP-03@PoC Select — native", () => {
     expect(option.selected).toBe(true);
   });
 
-  it("CMP-03@PoC AC2: a required list without a value, on submit: the error «Помилка. Оберіть …» under it, aria-invalid, announced", () => {
+  it("CMP-03@poc AC2: a required list without a value, on submit: the error «Помилка. Оберіть …» under it, aria-invalid, announced", () => {
     render(<RequiredForm />);
     const select = screen.getByRole("combobox", { name: /Валюта/ });
     expect(select.getAttribute("aria-invalid")).toBeNull();
@@ -93,7 +93,7 @@ describe("CMP-03@PoC Select — native", () => {
     expect(alert.className).toBe("ws-select-error");
   });
 
-  it("CMP-03@PoC AC3: the list is a native select, so ↓ moves the choice to the next option; the label names it", () => {
+  it("CMP-03@poc AC3: the list is a native select, so ↓ moves the choice to the next option; the label names it", () => {
     const onChange = vi.fn();
     render(<Select label="Валюта" options={CURRENCIES} value="EUR" onChange={onChange} />);
     const select = screen.getByRole("combobox", { name: "Валюта" });
@@ -103,7 +103,7 @@ describe("CMP-03@PoC Select — native", () => {
     expect(onChange).toHaveBeenCalledWith("UAH");
   });
 
-  it("CMP-03@PoC AC4: a list of 15 choices is the «з пошуком» variant; 8 stay native", () => {
+  it("CMP-03@poc AC4: a list of 15 choices is the «з пошуком» variant; 8 stay native", () => {
     expect(selectVariant(15)).toBe("search");
     expect(selectVariant(8)).toBe("native");
     const options = Array.from({ length: 15 }, (_, i) => ({ value: `c${i}`, label: `Пункт ${i + 1}` }));
@@ -113,14 +113,14 @@ describe("CMP-03@PoC Select — native", () => {
     expect(control.getAttribute("aria-haspopup")).toBe("listbox");
   });
 
-  it("CMP-03@PoC empty: no value shows «Оберіть…» first, in `ink-muted`", () => {
+  it("CMP-03@poc empty: no value shows «Оберіть…» first, in `ink-muted`", () => {
     render(<Select label="Валюта" options={CURRENCIES} value="" onChange={() => undefined} />);
     const select = screen.getByRole("combobox", { name: "Валюта" }) as HTMLSelectElement;
     expect(select.options[0]!.textContent).toBe("Оберіть…");
     expect(select.className).toContain("ws-select-control--empty");
   });
 
-  it("CMP-03@PoC disabled: the native select is disabled and its reason is beside it and read with it", () => {
+  it("CMP-03@poc disabled: the native select is disabled and its reason is beside it and read with it", () => {
     render(
       <Select
         label="Банк"
@@ -137,7 +137,7 @@ describe("CMP-03@PoC Select — native", () => {
     expect(select.getAttribute("aria-describedby")).toBe(reason.id);
   });
 
-  it("CMP-03@PoC loading: the label points at no field while there is none — no `for` without its target (#698)", () => {
+  it("CMP-03@poc loading: the label points at no field while there is none — no `for` without its target (#698)", () => {
     const { container, rerender } = render(
       <Select label="Валюта" options={[]} value="" onChange={() => undefined} loading />,
     );
@@ -154,14 +154,14 @@ describe("CMP-03@PoC Select — native", () => {
     expect(document.getElementById(label.getAttribute("for")!)?.tagName).toBe("SELECT");
   });
 
-  it("CMP-03@PoC loading: a skeleton in the shape of the field under the label, no control yet", () => {
+  it("CMP-03@poc loading: a skeleton in the shape of the field under the label, no control yet", () => {
     render(<Select label="Валюта" options={[]} value="" onChange={() => undefined} loading />);
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(document.querySelector(".ws-skeleton--field")).not.toBeNull();
     expect(screen.getByText("Валюта")).toBeTruthy();
   });
 
-  it("CMP-03@PoC hint: the hint is under the field and describes it; the error replaces it", () => {
+  it("CMP-03@poc hint: the hint is under the field and describes it; the error replaces it", () => {
     const { rerender } = render(
       <Select
         label="Валюта"
@@ -188,7 +188,7 @@ describe("CMP-03@PoC Select — native", () => {
     expect(screen.queryByText("Валюта рахунку.")).toBeNull();
   });
 
-  it("CMP-03@PoC required: the label says «обов’язкове» in words, not only a mark", () => {
+  it("CMP-03@poc required: the label says «обов’язкове» in words, not only a mark", () => {
     render(<Select label="Валюта" options={CURRENCIES} value="" onChange={() => undefined} required />);
     expect(screen.getByText("обов’язкове")).toBeTruthy();
     const mark = document.querySelector(".ws-select-required-mark");
@@ -197,8 +197,8 @@ describe("CMP-03@PoC Select — native", () => {
   });
 });
 
-describe("CMP-03@PoC Select — «з пошуком»", () => {
-  it("CMP-03@PoC AC9: «прод», ↓ and Enter choose the first item containing «прод», close the panel, focus back on the control", () => {
+describe("CMP-03@poc Select — «з пошуком»", () => {
+  it("CMP-03@poc AC9: «прод», ↓ and Enter choose the first item containing «прод», close the panel, focus back on the control", () => {
     render(<Controlled groups={PAYEES} />);
     const control = screen.getByRole("button", { name: /Контрагент/ });
     fireEvent.click(control);
@@ -221,7 +221,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(control.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("CMP-03@PoC FR: ↑ ↓ move the active option and Esc closes the panel and returns the focus to the control", () => {
+  it("CMP-03@poc FR: ↑ ↓ move the active option and Esc closes the panel and returns the focus to the control", () => {
     render(<Controlled groups={PAYEES} />);
     const control = screen.getByRole("button", { name: /Контрагент/ });
     fireEvent.keyDown(control, { key: "ArrowDown" });
@@ -237,7 +237,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(document.activeElement).toBe(control);
   });
 
-  it("CMP-03@PoC empty search: no match shows «Нічого не знайдено» and the creation item built from the text", () => {
+  it("CMP-03@poc empty search: no match shows «Нічого не знайдено» and the creation item built from the text", () => {
     render(<Controlled groups={PAYEES} create />);
     fireEvent.click(screen.getByRole("button", { name: /Контрагент/ }));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Кава" } });
@@ -245,7 +245,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Додати «Кава»"]);
   });
 
-  it("CMP-03@PoC empty search: a list with its own line («Банк не знайдено…») shows it instead of the general one", () => {
+  it("CMP-03@poc empty search: a list with its own line («Банк не знайдено…») shows it instead of the general one", () => {
     render(
       <SearchSelect
         label="Банк або установа"
@@ -260,7 +260,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(screen.getByRole("status").textContent).toBe("Банк не знайдено. Оберіть «Інша установа».");
   });
 
-  it("CMP-03@PoC outside press: a press outside the field closes the panel", () => {
+  it("CMP-03@poc outside press: a press outside the field closes the panel", () => {
     render(<Controlled groups={PAYEES} />);
     fireEvent.click(screen.getByRole("button", { name: /Контрагент/ }));
     act(() => {
@@ -269,7 +269,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("CMP-03@PoC AC6: a transaction with «Сільпо»: search on top, «Часто для «Сільпо»» first, groups, «Нова категорія» last", () => {
+  it("CMP-03@poc AC6: a transaction with «Сільпо»: search on top, «Часто для «Сільпо»» first, groups, «Нова категорія» last", () => {
     render(
       <CategorySelect
         label="Категорія"
@@ -297,7 +297,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(options[0]!.querySelector(".ws-select-dot")).not.toBeNull();
   });
 
-  it("CMP-03@PoC AC7: without a known merchant the first group is «Нещодавні» and «Нова категорія» is last", () => {
+  it("CMP-03@poc AC7: without a known merchant the first group is «Нещодавні» and «Нова категорія» is last", () => {
     const onCreate = vi.fn();
     render(
       <CategorySelect
@@ -317,7 +317,7 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(onCreate).toHaveBeenCalledWith("");
   });
 
-  it("CMP-03@PoC AC8: every account and the chosen value show the name with the mask «··NNNN»", () => {
+  it("CMP-03@poc AC8: every account and the chosen value show the name with the mask «··NNNN»", () => {
     function Accounts() {
       const [value, setValue] = useState("");
       return (
@@ -345,13 +345,13 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
     expect(screen.getByRole("button", { name: "Рахунок Поточний ··4417" })).toBe(control);
   });
 
-  it("CMP-03@PoC disabled «з пошуком»: the control does not open", () => {
+  it("CMP-03@poc disabled «з пошуком»: the control does not open", () => {
     render(<SearchSelect label="Рахунок" groups={PAYEES} value="" onChange={() => undefined} disabled />);
     const control = screen.getByRole("button", { name: /Рахунок/ }) as HTMLButtonElement;
     expect(control.disabled).toBe(true);
   });
 
-  it("CMP-03@PoC error «з пошуком»: aria-invalid on the control and the error read with it", () => {
+  it("CMP-03@poc error «з пошуком»: aria-invalid on the control and the error read with it", () => {
     render(
       <SearchSelect
         label="Рахунок"
@@ -369,14 +369,14 @@ describe("CMP-03@PoC Select — «з пошуком»", () => {
   });
 });
 
-describe("CMP-03@PoC Select — «кнопка-список з підписом»", () => {
+describe("CMP-03@poc Select — «кнопка-список з підписом»", () => {
   const CATEGORIES = [
     { value: "all", label: "Усі" },
     { value: "food", label: "Продукти" },
     { value: "cafe", label: "Кафе" },
   ];
 
-  it("CMP-03@PoC AC10: «Категорія: Усі» — aria-haspopup listbox, aria-expanded, the name «Категорія: Усі», no label above", () => {
+  it("CMP-03@poc AC10: «Категорія: Усі» — aria-haspopup listbox, aria-expanded, the name «Категорія: Усі», no label above", () => {
     const { container } = render(
       <ListButton label="Категорія" options={CATEGORIES} value="all" onChange={() => undefined} />,
     );
@@ -388,7 +388,7 @@ describe("CMP-03@PoC Select — «кнопка-список з підписом�
     expect(container.querySelector("label")).toBeNull();
   });
 
-  it("CMP-03@PoC FR: the list opens under the button with a check by the current item; arrows, Enter choose; focus back", () => {
+  it("CMP-03@poc FR: the list opens under the button with a check by the current item; arrows, Enter choose; focus back", () => {
     function Filter() {
       const [value, setValue] = useState("all");
       return <ListButton label="Категорія" options={CATEGORIES} value={value} onChange={setValue} />;
@@ -409,7 +409,7 @@ describe("CMP-03@PoC Select — «кнопка-список з підписом�
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Категорія: Продукти" }));
   });
 
-  it("CMP-03@PoC FR: Esc closes the list without a change and returns the focus to the button", () => {
+  it("CMP-03@poc FR: Esc closes the list without a change and returns the focus to the button", () => {
     const onChange = vi.fn();
     render(
       <ListButton

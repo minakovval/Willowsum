@@ -37,8 +37,8 @@ function Card() {
   );
 }
 
-describe("CMP-32@PoC AC 10 variant «у картці»", () => {
-  it("CMP-32@PoC AC 10: the button opens a menu (not a dialog) of check items with counts, no «Застосувати»", () => {
+describe("CMP-32@poc AC 10 variant «у картці»", () => {
+  it("CMP-32@poc AC 10: the button opens a menu (not a dialog) of check items with counts, no «Застосувати»", () => {
     render(<Card />);
     const button = screen.getByRole("button", { name: "Фільтри" });
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
@@ -54,7 +54,7 @@ describe("CMP-32@PoC AC 10 variant «у картці»", () => {
     expect(within(menu).getByText("Показано 15 з 15").getAttribute("aria-live")).toBe("polite");
   });
 
-  it("CMP-32@PoC AC10: a choice acts at once — «Фільтри · 1», the chip and «Показано 4 з 15» — and the menu stays open", () => {
+  it("CMP-32@poc AC10: a choice acts at once — «Фільтри · 1», the chip and «Показано 4 з 15» — and the menu stays open", () => {
     render(<Card />);
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Перевищено/ }));
@@ -66,7 +66,7 @@ describe("CMP-32@PoC AC 10 variant «у картці»", () => {
     expect(screen.getByRole("button", { name: "Фільтри" })).toBeTruthy();
   });
 
-  it("CMP-32@PoC AC 10: arrows move between the items, Escape closes the menu and the focus goes back to the button", () => {
+  it("CMP-32@poc AC 10: arrows move between the items, Escape closes the menu and the focus goes back to the button", () => {
     render(<Card />);
     const button = screen.getByRole("button", { name: "Фільтри" });
     fireEvent.click(button);
@@ -81,7 +81,7 @@ describe("CMP-32@PoC AC 10 variant «у картці»", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("CMP-32@PoC AC 10: a press outside closes the menu without changing the filter", () => {
+  it("CMP-32@poc AC 10: a press outside closes the menu without changing the filter", () => {
     render(<Card />);
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.mouseDown(document.body);
@@ -120,8 +120,8 @@ function PanelCard({ start = ["over"] }: { start?: string[] }) {
   );
 }
 
-describe("CMP-32@PoC AC 10, CMP-60@PoC AC1 variant «у картці» in the panel of the list", () => {
-  it("CMP-32@PoC AC 10: under the card heading the panel has the search and then «Фільтри · 1»; the chip «×» and «Скинути все» last stand in a row of their own under the panel", () => {
+describe("CMP-32@poc AC 10, CMP-60@poc AC1 variant «у картці» in the panel of the list", () => {
+  it("CMP-32@poc AC 10: under the card heading the panel has the search and then «Фільтри · 1»; the chip «×» and «Скинути все» last stand in a row of their own under the panel", () => {
     const { container } = render(<PanelCard />);
     const toolbar = screen.getByRole("toolbar", { name: "Керування списком" });
     const controls = within(toolbar).getAllByRole("button");
@@ -134,7 +134,7 @@ describe("CMP-32@PoC AC 10, CMP-60@PoC AC1 variant «у картці» in the pa
     expect(within(toolbar).queryByRole("list")).toBeNull();
   });
 
-  it("CMP-32@PoC AC 10: «Скинути все» in the chip row removes the filter and the row disappears; «×» removes one", () => {
+  it("CMP-32@poc AC 10: «Скинути все» in the chip row removes the filter and the row disappears; «×» removes one", () => {
     const { container } = render(<PanelCard start={["over", "notStarted"]} />);
     fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Стан — over" }));
     expect(screen.getByRole("button", { name: "Фільтри · 1" })).toBeTruthy();
@@ -143,7 +143,7 @@ describe("CMP-32@PoC AC 10, CMP-60@PoC AC1 variant «у картці» in the pa
     expect(container.querySelector(".ws-filter-chiprow")).toBeNull();
   });
 
-  it("CMP-60@PoC AC4: the arrows move between the search and the filter button; the open menu keeps its own keys", () => {
+  it("CMP-60@poc AC4: the arrows move between the search and the filter button; the open menu keeps its own keys", () => {
     render(<PanelCard />);
     const search = screen.getByRole("searchbox", { name: "Пошук категорії" });
     search.focus();

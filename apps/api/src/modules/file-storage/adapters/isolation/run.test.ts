@@ -26,13 +26,13 @@ async function ping(): Promise<string> {
   return res.text();
 }
 
-describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () => {
-  it("ARC-06@PoC FR 4: the limits of the parsing worker are 512 MiB and 60 s", () => {
+describe("parsing in a separate worker (ARC-06@poc FR 4, IMP-01@poc FR 13)", () => {
+  it("ARC-06@poc FR 4: the limits of the parsing worker are 512 MiB and 60 s", () => {
     expect(INSPECTION_LIMITS.memoryMb).toBe(512);
     expect(INSPECTION_LIMITS.timeoutMs).toBe(60_000);
   });
 
-  it("ARC-06@PoC FR 4: an accepted file is inspected in the worker", async () => {
+  it("ARC-06@poc FR 4: an accepted file is inspected in the worker", async () => {
     const inspector = isolatedInspector();
     await expect(inspector.inspect(csv())).resolves.toMatchObject({ format: "csv", rows: 3 });
     await expect(inspector.inspect(xlsx())).resolves.toMatchObject({ format: "xlsx" });
@@ -40,7 +40,7 @@ describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () 
     expect((err as FileRejectedError).code).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("ARC-06@PoC FR 4, criterion «Розбір в окремому процесі»: a parse over the memory limit ends only its worker, the file is rejected and the API answers", async () => {
+  it("ARC-06@poc FR 4, criterion «Розбір в окремому процесі», IMP-01@main-flows FR 8: a parse over the memory limit ends only its worker, the file is rejected and the API answers", async () => {
     const inspector = isolatedInspector({ memoryMb: 64, workerUrl: fixture("hog-worker.ts") });
     const parse = inspector.inspect(csv()).catch((e: unknown) => e);
     expect(await ping()).toBe("ok");
@@ -53,7 +53,7 @@ describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () 
     await expect(isolatedInspector().inspect(csv())).resolves.toMatchObject({ format: "csv" });
   }, 60_000);
 
-  it("ARC-06@PoC FR 4, criterion «Розбір в окремому процесі»: a parse over the time limit ends only its worker, the file is rejected and the API answers", async () => {
+  it("ARC-06@poc FR 4, criterion «Розбір в окремому процесі», IMP-01@main-flows FR 8: a parse over the time limit ends only its worker, the file is rejected and the API answers", async () => {
     const inspector = isolatedInspector({ timeoutMs: 500, workerUrl: fixture("spin-worker.ts") });
     const parse = inspector.inspect(csv()).catch((e: unknown) => e);
     expect(await ping()).toBe("ok");

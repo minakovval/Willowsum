@@ -12,5 +12,5 @@ Shared text of this tab (title, intro, common sections) is kept in [../ux/README
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [PLT-01](PLT-01.md) | Віджети і швидкі дії | v1-mobile; v1 (пропозиція апгрейду у віджетах модулів поза планом) | S |
-| [PLT-02](PLT-02.md) | Розширення платформ | v2 (зокрема віджети macOS) | C |
+| [PLT-01](PLT-01.md) | Віджети і швидкі дії | mobile-apps (разом із пропозицією апгрейду у віджетах модулів поза планом — до 2026-12-17 окремий зріз billing-2) | S |
+| [PLT-02](PLT-02.md) | Розширення платформ | mobile-apps (зокрема віджети macOS) | C |

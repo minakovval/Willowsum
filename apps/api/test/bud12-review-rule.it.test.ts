@@ -35,7 +35,7 @@ import {
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * BUD-12@PoC FR 14, FR 6, AC8, AC12 (server part 2), through the real API on a real PostgreSQL: «Запам'ятати:
+ * BUD-12@poc FR 14, FR 6, AC8, AC12 (server part 2), through the real API on a real PostgreSQL: «Запам'ятати:
  * <мерчант> → <категорія>» in «До розбору» makes the rule, sets the category and confirms every queued transaction of
  * the group in one request (the count in the answer), and its «Скасувати» (24 hours, once) puts them back together.
  * Every name and amount is synthetic; the session is the test's principal header; the clock is a variable.
@@ -334,8 +334,8 @@ async function rules(space: Space): Promise<{ id: string; categoryId: string }[]
   return (await call(space, "GET", "/v1/category-rules")).json().items;
 }
 
-describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confirms the group and makes the rule", () => {
-  it("BUD-12@PoC AC8: 18 of 103 from «Сільпо» — «Запам'ятати: Silpo → Продукти» confirms 18, makes the rule, answers with 18 and the progress is «лишилось 85»", async () => {
+describe("BUD-12@poc FR 14, AC8 (server part 2): «Запам'ятати» confirms the group and makes the rule", () => {
+  it("BUD-12@poc AC8: 18 of 103 from «Сільпо» — «Запам'ятати: Silpo → Продукти» confirms 18, makes the rule, answers with 18 and the progress is «лишилось 85»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -383,7 +383,7 @@ describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confi
     expect(await categoryOf(space, fresh)).toBe(groceries);
   });
 
-  it("BUD-12@PoC FR 14: the transactions already reviewed, the other merchants' and the other currencies' amounts stay untouched; the sums per currency do not change", async () => {
+  it("BUD-12@poc FR 14: the transactions already reviewed, the other merchants' and the other currencies' amounts stay untouched; the sums per currency do not change", async () => {
     const space = await newSpace();
     const eur = await createAccount(space);
     const usd = await createAccount(space, "USD");
@@ -418,7 +418,7 @@ describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confi
     expect(await counter(space)).toBe(1);
   });
 
-  it("BUD-12@PoC FR 14: a category set by hand is kept (the transaction is still confirmed); the rule of the space is reused, not made twice", async () => {
+  it("BUD-12@poc FR 14: a category set by hand is kept (the transaction is still confirmed); the rule of the space is reused, not made twice", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00", "SHELL 077");
@@ -439,7 +439,7 @@ describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confi
     expect(await rules(space)).toHaveLength(1);
   });
 
-  it("BUD-12@PoC FR 14: two simultaneous «Запам'ятати» of one group — the transactions are confirmed once, one rule is made, the counts add up", async () => {
+  it("BUD-12@poc FR 14: two simultaneous «Запам'ятати» of one group — the transactions are confirmed once, one rule is made, the counts add up", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids: string[] = [];
@@ -461,7 +461,7 @@ describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confi
     expect(await counter(space)).toBe(0);
   });
 
-  it("BUD-12@PoC FR 14: the rule is not made when the category is not the space's (400) and nothing is confirmed", async () => {
+  it("BUD-12@poc FR 14: the rule is not made when the category is not the space's (400) and nothing is confirmed", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -476,7 +476,7 @@ describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confi
     expect(await rules(space)).toHaveLength(0);
   });
 
-  it("BUD-12@PoC FR 14: the audit entries of the rule and of the run are written", async () => {
+  it("BUD-12@poc FR 14: the audit entries of the rule and of the run are written", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids = [
@@ -500,7 +500,7 @@ describe("BUD-12@PoC FR 14, AC8 (server part 2): «Запам'ятати» confi
   });
 });
 
-describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» of «Запам'ятати»", () => {
+describe("BUD-12@poc FR 6, FR 14, AC12 (server part 2): «Скасувати» of «Запам'ятати»", () => {
   async function made(space: Space, n = 4) {
     const account = await createAccount(space);
     const ids: string[] = [];
@@ -514,7 +514,7 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
     return { account, ids: [...ids, manual], manual, group, run };
   }
 
-  it("BUD-12@PoC AC12: after the run `undo.available` is true with the end of the 24 hours; after the 24 hours it is false and «Скасувати» is 409", async () => {
+  it("BUD-12@poc AC12: after the run `undo.available` is true with the end of the 24 hours; after the 24 hours it is false and «Скасувати» is 409", async () => {
     const space = await newSpace();
     const { run } = await made(space);
     const got = await call(space, "GET", RUN(run.id));
@@ -529,7 +529,7 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
     expect(late.json().code).toBe("RULE_RUN_UNDO_EXPIRED");
   });
 
-  it("BUD-12@PoC FR 6: «Скасувати» returns all transactions to the queue together, restores the categories exactly and removes the rule it made; a second «Скасувати» is 409", async () => {
+  it("BUD-12@poc FR 6: «Скасувати» returns all transactions to the queue together, restores the categories exactly and removes the rule it made; a second «Скасувати» is 409", async () => {
     const space = await newSpace();
     const { ids, manual, run } = await made(space);
     const manualCategory = await category(space, "Кафе і ресторани");
@@ -557,7 +557,7 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
     expect(await counter(space)).toBe(5);
   });
 
-  it("BUD-12@PoC FR 6: a transaction changed after the confirmation is «не відновлено» — it stays confirmed with its change; the rest come back", async () => {
+  it("BUD-12@poc FR 6: a transaction changed after the confirmation is «не відновлено» — it stays confirmed with its change; the rest come back", async () => {
     const space = await newSpace();
     const { ids, run } = await made(space);
     const edited = ids[0]!;
@@ -577,7 +577,7 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
     expect(await categoryOf(space, ids[2]!)).toBeNull();
   });
 
-  it("BUD-12@PoC FR 6: a rule changed after the run is not removed by «Скасувати»", async () => {
+  it("BUD-12@poc FR 6: a rule changed after the run is not removed by «Скасувати»", async () => {
     const space = await newSpace();
     const { run } = await made(space);
     const edit = await call(space, "PATCH", `/v1/category-rules/${run.rule.id}`, { enabled: false });
@@ -588,7 +588,7 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
     expect(await rules(space)).toHaveLength(1);
   });
 
-  it("BUD-12@PoC FR 6: two simultaneous «Скасувати» — one wins, the other is 409, the transactions return once", async () => {
+  it("BUD-12@poc FR 6: two simultaneous «Скасувати» — one wins, the other is 409, the transactions return once", async () => {
     const space = await newSpace();
     const { ids, run } = await made(space);
     const results = await Promise.all([
@@ -600,7 +600,7 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
     expect(await counter(space)).toBe(ids.length);
   });
 
-  it("BUD-12@PoC FR 6: a run of «Запам'ятати» of an existing rule keeps the rule on «Скасувати»", async () => {
+  it("BUD-12@poc FR 6: a run of «Запам'ятати» of an existing rule keeps the rule on «Скасувати»", async () => {
     const space = await newSpace();
     const { account, run } = await made(space);
     const more = await add(space, account, "-3.00", "SILPO 1099");
@@ -615,8 +615,8 @@ describe("BUD-12@PoC FR 6, FR 14, AC12 (server part 2): «Скасувати» o
   });
 });
 
-describe("BUD-12@PoC FR 14, FR 10 (server part 2): the new routes are the space's own", () => {
-  it("BUD-12@PoC FR 14: another space's group or run, an unknown id get 404, a scoped member 404 on the read and 403 on the writes; a viewer cannot change (403); a malformed id is 400", async () => {
+describe("BUD-12@poc FR 14, FR 10 (server part 2): the new routes are the space's own", () => {
+  it("BUD-12@poc FR 14: another space's group or run, an unknown id get 404, a scoped member 404 on the read and 403 on the writes; a viewer cannot change (403); a malformed id is 400", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -647,7 +647,7 @@ describe("BUD-12@PoC FR 14, FR 10 (server part 2): the new routes are the space'
     expect(await reviewOf(space, id)).toBe("confirmed");
   });
 
-  it("BUD-12@PoC FR 14: the routes are behind the release flags `transactions.review` and `categorization.rules`", async () => {
+  it("BUD-12@poc FR 14: the routes are behind the release flags `transactions.review` and `categorization.rules`", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await add(space, account, "-1.00", "SHELL 077");

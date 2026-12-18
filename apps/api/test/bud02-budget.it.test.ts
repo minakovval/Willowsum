@@ -41,7 +41,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC a) (wave 2 row 29), the server part of the module `budget`, through the real API on a real PostgreSQL with
+ * BUD-02@poc a) (wave 2 row 29), the server part of the module `budget`, through the real API on a real PostgreSQL with
  * the real categories, accounts, transactions, categorization and fx-rates modules: one budget per space, the income
  * plan and limits from the current period on, «Поза планом», the budget's accounts, the snapshot of a finished period,
  * the deletion, the space's boundary and the audit hand-off with its daily recovery (ARC-04, #249). Every name and
@@ -276,8 +276,8 @@ afterEach(() => {
   now = at(TODAY);
 });
 
-describe("BUD-02@PoC: one budget per space", () => {
-  it("BUD-02@PoC FR 1: the space's one budget is in its reporting currency; «Почати з нуля» has no limits", async () => {
+describe("BUD-02@poc: one budget per space", () => {
+  it("BUD-02@poc FR 1: the space's one budget is in its reporting currency; «Почати з нуля» has no limits", async () => {
     const space = await newSpace();
     expect((await call(space, "GET", "/v1/budget")).json()).toEqual({ budget: null });
     const b = await createBudget(space);
@@ -292,7 +292,7 @@ describe("BUD-02@PoC: one budget per space", () => {
     expect(await budgetAudit(space.householdId, "budget.budget", "create")).toBe(1);
   });
 
-  it("BUD-02@PoC EC6: a second budget is refused «Бюджет уже існує» — also when two requests come at once", async () => {
+  it("BUD-02@poc EC6: a second budget is refused «Бюджет уже існує» — also when two requests come at once", async () => {
     const space = await newSpace();
     const both = await Promise.all([
       call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" }),
@@ -305,7 +305,7 @@ describe("BUD-02@PoC: one budget per space", () => {
     expect(again.json().code).toBe("BUDGET_EXISTS");
   });
 
-  it("BUD-02@PoC FR 5 (server part): the first period is the current or the next month; EC5 — before it «Бюджет ще не існував»", async () => {
+  it("BUD-02@poc FR 5 (server part): the first period is the current or the next month; EC5 — before it «Бюджет ще не існував»", async () => {
     const space = await newSpace();
     const bad = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-10" });
     expect(bad.statusCode).toBe(400);
@@ -318,8 +318,8 @@ describe("BUD-02@PoC: one budget per space", () => {
   });
 });
 
-describe("BUD-02@PoC: limits from the current period on", () => {
-  it("BUD-02@PoC FR 7: a limit is set, changed and removed; without it the category is «Поза планом»; only active expense categories", async () => {
+describe("BUD-02@poc: limits from the current period on", () => {
+  it("BUD-02@poc FR 7: a limit is set, changed and removed; without it the category is «Поза планом»; only active expense categories", async () => {
     const space = await newSpace();
     const cafes = await category(space, "Кафе і ресторани");
     const b = await createBudget(space, {
@@ -370,7 +370,7 @@ describe("BUD-02@PoC: limits from the current period on", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC12 (server part): a limit changed in place acts from the current period; a stale version is «Бюджет змінено в іншому вікні» — also two saves at once", async () => {
+  it("BUD-02@poc AC12 (server part): a limit changed in place acts from the current period; a stale version is «Бюджет змінено в іншому вікні» — also two saves at once", async () => {
     const space = await newSpace();
     const cafes = await category(space, "Кафе і ресторани");
     const b = await createBudget(space, { limits: [{ categoryId: cafes, amount: eur("300.00") }] });
@@ -391,7 +391,7 @@ describe("BUD-02@PoC: limits from the current period on", () => {
     expect(line(await period(space, "2026-11"), cafes)!.limit).toEqual(won.limits[0].amount);
   });
 
-  it("BUD-02@PoC AC4: September keeps its snapshot with «Продукти» 600 €; the change to 700 € in October acts on October and later", async () => {
+  it("BUD-02@poc AC4: September keeps its snapshot with «Продукти» 600 €; the change to 700 € in October acts on October and later", async () => {
     now = at("2026-09-10");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -433,7 +433,7 @@ describe("BUD-02@PoC: limits from the current period on", () => {
     expect(await n("budget.period_snapshots WHERE household_id = $1", space.householdId)).toBe(2);
   });
 
-  it("BUD-02@PoC FR 11: a finished period gets its snapshot on its first view, with the income plan and «обов'язкова»", async () => {
+  it("BUD-02@poc FR 11: a finished period gets its snapshot on its first view, with the income plan and «обов'язкова»", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -453,7 +453,7 @@ describe("BUD-02@PoC: limits from the current period on", () => {
     expect(rows[0]!.limits).toEqual([{ categoryId: groceries, amount: "500", mandatory: true }]);
   });
 
-  it("BUD-01@PoC AC14 (the row and the snapshot): «Діти» with a limit of 620 € and 590 € spent — «обов'язкова» on: the row is mandatory with 30 € left; the finished October snapshot keeps «not mandatory»", async () => {
+  it("BUD-01@poc AC14 (the row and the snapshot): «Діти» with a limit of 620 € and 590 € spent — «обов'язкова» on: the row is mandatory with 30 € left; the finished October snapshot keeps «not mandatory»", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const kids = await category(space, "Діти");
@@ -480,7 +480,7 @@ describe("BUD-02@PoC: limits from the current period on", () => {
     expect(line(await period(space, "2026-10"), kids)).toMatchObject({ mandatory: false, spent: eur("300") });
   });
 
-  it("BUD-02@PoC FR 8, AC16: October's unspent «Одяг» and overspent «Кафе і ресторани» do not carry over — November has the base limits", async () => {
+  it("BUD-02@poc FR 8, AC16: October's unspent «Одяг» and overspent «Кафе і ресторани» do not carry over — November has the base limits", async () => {
     now = at("2026-10-01");
     const space = await newSpace();
     const clothing = await category(space, "Одяг");
@@ -514,8 +514,8 @@ describe("BUD-02@PoC: limits from the current period on", () => {
   });
 });
 
-describe("BUD-02@PoC: what the period counts", () => {
-  it("BUD-02@PoC AC5: «Подорожі» without a limit and 150 € spent is in «Поза планом» and in the period's spending", async () => {
+describe("BUD-02@poc: what the period counts", () => {
+  it("BUD-02@poc AC5: «Подорожі» without a limit and 150 € spent is in «Поза планом» and in the period's spending", async () => {
     const space = await newSpace();
     const travel = await category(space, "Подорожі");
     await createBudget(space);
@@ -528,7 +528,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     });
   });
 
-  it("BUD-02@PoC FR 12: pending ones count, hidden ones do not; a split one counts by its parts; EC4, BUD-01@PoC EC1 — a refund lowers spending", async () => {
+  it("BUD-02@poc FR 12: pending ones count, hidden ones do not; a split one counts by its parts; EC4, BUD-01@poc EC1 — a refund lowers spending", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const household = await category(space, "Побутова хімія");
@@ -557,7 +557,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     expect(view.outsidePlan.categories).toEqual([{ categoryId: household, spent: eur("36") }]);
   });
 
-  it("FLW-35@PoC EC1: a split transaction counts in the budget by its parts — −150,00 in «Продукти» and −36,00 in «Побутова хімія», never −186,00 in one", async () => {
+  it("FLW-35@poc EC1: a split transaction counts in the budget by its parts — −150,00 in «Продукти» and −36,00 in «Побутова хімія», never −186,00 in one", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const household = await category(space, "Побутова хімія");
@@ -585,7 +585,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     expect(view.outsidePlan.categories).toEqual([]);
   });
 
-  it("FLW-34@PoC EC1: the first period is the month that holds today; what was spent from its 1st on — before the budget was made — counts, the month before does not", async () => {
+  it("FLW-34@poc EC1: the first period is the month that holds today; what was spent from its 1st on — before the budget was made — counts, the month before does not", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const acc = await account(space);
@@ -601,7 +601,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     expect(before.json().code).toBe("BUDGET_PERIOD_BEFORE_START");
   });
 
-  it("BUD-02@PoC FR 9, FR 12: a split part of a category merged into another counts in the target (lead decision: merged into the target)", async () => {
+  it("BUD-02@poc FR 9, FR 12: a split part of a category merged into another counts in the target (lead decision: merged into the target)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const tree = (await call(space, "GET", "/v1/categories")).json() as {
@@ -632,7 +632,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     expect(view.outsidePlan).toEqual({ categories: [], total: eur("0") });
   });
 
-  it("BUD-02@PoC AC3: 2 000 грн in a EUR budget without the date's rate counts at the nearest 40,00 — 50,00 € «приблизно»; with the date's rate it is exact", async () => {
+  it("BUD-02@poc AC3: 2 000 грн in a EUR budget without the date's rate counts at the nearest 40,00 — 50,00 € «приблизно»; with the date's rate it is exact", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("600.00") }] });
@@ -649,7 +649,7 @@ describe("BUD-02@PoC: what the period counts", () => {
     expect(exact.approximate).toEqual({ nearestRateCount: 0, unavailableCount: 0 });
   });
 
-  it("BUD-02@PoC FR 10, AC2: «Рахунки бюджету» — current accounts in, savings out by default; a company account switched off leaves the budget but stays in the list", async () => {
+  it("BUD-02@poc FR 10, AC2: «Рахунки бюджету» — current accounts in, savings out by default; a company account switched off leaves the budget but stays in the list", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("600.00") }] });
@@ -680,8 +680,8 @@ describe("BUD-02@PoC: what the period counts", () => {
   });
 });
 
-describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
-  it("BUD-02@PoC FR 10, FR 13: two simultaneous switches of one account write one change; two simultaneous deletes delete once", async () => {
+describe("BUD-02@poc: deletion, the space's boundary, audit", () => {
+  it("BUD-02@poc FR 10, FR 13: two simultaneous switches of one account write one change; two simultaneous deletes delete once", async () => {
     const space = await newSpace();
     await createBudget(space);
     const company = await account(space);
@@ -707,7 +707,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
     ).toBe(1);
   });
 
-  it("BUD-02@PoC FR 13, AC13 (server part): «Видалити бюджет» takes the limits, account choices and snapshots; AC14 — the Owner does it", async () => {
+  it("BUD-02@poc FR 13, AC13 (server part): «Видалити бюджет» takes the limits, account choices and snapshots; AC14 — the Owner does it", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -729,7 +729,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
     expect((await call(space, "DELETE", "/v1/budget")).statusCode).toBe(404);
   });
 
-  it("BUD-02@PoC «Права доступу»: another space sees no budget — no records or sums; a scoped member gets «not found» on reads and 403 on changes", async () => {
+  it("BUD-02@poc «Права доступу»: another space sees no budget — no records or sums; a scoped member gets «not found» on reads and 403 on changes", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const acc = await account(owner);
@@ -756,7 +756,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
     expect(await n("budget.budgets WHERE household_id = $1", stranger.householdId)).toBe(0);
   });
 
-  it("BUD-01@PoC FR 12: a limit does not hold a category — module budget names it among the budget entries a delete removes, and holds none", async () => {
+  it("BUD-01@poc FR 12: a limit does not hold a category — module budget names it among the budget entries a delete removes, and holds none", async () => {
     const space = await newSpace();
     const cafes = await category(space, "Кафе і ресторани");
     const travel = await category(space, "Подорожі");
@@ -767,7 +767,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
     expect([...held]).toEqual([cafes]);
   });
 
-  it("ARC-04@PoC FR 4: a budget audit job in state dead goes back to the budget queue with the daily recovery", async () => {
+  it("ARC-04@poc FR 4: a budget audit job in state dead goes back to the budget queue with the daily recovery", async () => {
     const space = await newSpace();
     const original = audit.record.bind(audit);
     vi.spyOn(audit, "record").mockImplementation(async (householdId, entry) => {
@@ -802,7 +802,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
     expect(await budgetAudit(space.householdId, "budget.budget", "create")).toBe(1);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes its budget, snapshots and queue rows", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes its budget, snapshots and queue rows", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -822,7 +822,7 @@ describe("BUD-02@PoC: deletion, the space's boundary, audit", () => {
 describe("#586: amounts beyond the money range in «Витрачено»", () => {
   const big = "-" + "9".repeat(20);
 
-  it("BUD-02@PoC FR 12: two 20-digit expenses in one category — left out of «Витрачено» (counted in `unavailableCount`), never 500; the other amounts still count", async () => {
+  it("BUD-02@poc FR 12: two 20-digit expenses in one category — left out of «Витрачено» (counted in `unavailableCount`), never 500; the other amounts still count", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("500.00") }] });
@@ -837,7 +837,7 @@ describe("#586: amounts beyond the money range in «Витрачено»", () =>
     expect(view.approximate).toEqual({ nearestRateCount: 0, unavailableCount: 2 });
   });
 
-  it("BUD-02@PoC FR 12: a 20-digit GBP expense in a EUR budget — left out before the conversion, never 500; the wizard's history too", async () => {
+  it("BUD-02@poc FR 12: a 20-digit GBP expense in a EUR budget — left out before the conversion, never 500; the wizard's history too", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await rate("2026-10-03", "GBP", "60");

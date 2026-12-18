@@ -20,7 +20,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-13@PoC a) (wave 2 row 21), through the real API on a real PostgreSQL: «Нотатка» and «Теги» of a transaction, the
+ * BUD-13@poc a) (wave 2 row 21), through the real API on a real PostgreSQL: «Нотатка» and «Теги» of a transaction, the
  * space's tags (renamed, merged, deleted with their count), the filter «Теги», the bulk action «Додати теги» (DAT-03
  * FR 2) and «Вибрано N · Сума ±X €» (FR 9). Every name and amount is synthetic; the session is the test's principal
  * header; the clock is fixed.
@@ -219,8 +219,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in the details, the row and the filter", () => {
-  it("BUD-13@PoC AC1: a note and two tags of the space saved — in the details, in the row, found by the tag filter, in the audit log", async () => {
+describe("BUD-13@poc FR 1, FR 2, FR 5: «Нотатка» and «Теги» in the details, the row and the filter", () => {
+  it("BUD-13@poc AC1: a note and two tags of the space saved — in the details, in the row, found by the tag filter, in the audit log", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const other = await add(space, account, "-10.00");
@@ -265,7 +265,7 @@ describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in th
     ).toHaveLength(log.length);
   });
 
-  it("BUD-13@PoC FR 1: the note is up to 2 000 characters; null removes it", async () => {
+  it("BUD-13@poc FR 1: the note is up to 2 000 characters; null removes it", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-5.00");
     const long = await attributes(space, t.id, { note: "я".repeat(2001) });
@@ -275,7 +275,7 @@ describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in th
     expect((await attributes(space, t.id, { note: null })).json().note).toBeNull();
   });
 
-  it("BUD-13@PoC FR 2: tags are the space's, unique without regard to case, trimmed, up to 60 characters and 20 on a transaction", async () => {
+  it("BUD-13@poc FR 2: tags are the space's, unique without regard to case, trimmed, up to 60 characters and 20 on a transaction", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00");
@@ -297,7 +297,7 @@ describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in th
     expect((await attributes(space, a.id, { tags: [] })).json().tags).toEqual([]);
   });
 
-  it("BUD-13@PoC FR 3, FR 4: no flags and no attachments — the transaction has neither, the details take neither", async () => {
+  it("BUD-13@poc FR 3, FR 4: no flags and no attachments — the transaction has neither, the details take neither", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-3.00");
     const shown = await get(space, t.id);
@@ -307,7 +307,7 @@ describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in th
     expect((await attributes(space, t.id, { attachments: [] })).statusCode).toBe(400);
   });
 
-  it("BUD-13@PoC FR 5: the list filters by tag, by merchant and by split together", async () => {
+  it("BUD-13@poc FR 5: the list filters by tag, by merchant and by split together", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const lm = await add(space, account, "-240.00", { counterparty: "Leroy Merlin" });
@@ -322,7 +322,7 @@ describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in th
     expect(bad.statusCode).toBe(400);
   });
 
-  it("BUD-13@PoC: «атрибути транзакцій» are behind the flag `transactions.attributes`", async () => {
+  it("BUD-13@poc: «атрибути транзакцій» are behind the flag `transactions.attributes`", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-3.00");
     off.add("transactions.attributes");
@@ -331,8 +331,8 @@ describe("BUD-13@PoC FR 1, FR 2, FR 5: «Нотатка» and «Теги» in th
   });
 });
 
-describe("BUD-13@PoC FR 2: renaming, merging and deleting a tag", () => {
-  it("BUD-13@PoC FR 2: renaming a tag onto the name of another merges them — each transaction keeps the tag once", async () => {
+describe("BUD-13@poc FR 2: renaming, merging and deleting a tag", () => {
+  it("BUD-13@poc FR 2: renaming a tag onto the name of another merges them — each transaction keeps the tag once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00");
@@ -370,7 +370,7 @@ describe("BUD-13@PoC FR 2: renaming, merging and deleting a tag", () => {
     ).toBe(404);
   });
 
-  it("BUD-13@PoC AC6: a tag on 37 transactions — the confirmation counts 37; once confirmed, the tag is off every one", async () => {
+  it("BUD-13@poc AC6: a tag on 37 transactions — the confirmation counts 37; once confirmed, the tag is off every one", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids: string[] = [];
@@ -398,7 +398,7 @@ describe("BUD-13@PoC FR 2: renaming, merging and deleting a tag", () => {
     expect((await call(space, "DELETE", `/v1/transaction-tags/${repair.id}`)).statusCode).toBe(404);
   });
 
-  it("BUD-13@PoC EC5: deleting a tag takes it off every transaction, hidden ones too", async () => {
+  it("BUD-13@poc EC5: deleting a tag takes it off every transaction, hidden ones too", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const first = await add(space, account, "-30.00", { date: "2026-10-10" });
@@ -413,8 +413,8 @@ describe("BUD-13@PoC FR 2: renaming, merging and deleting a tag", () => {
   });
 });
 
-describe("BUD-13@PoC EC6: a transfer between own accounts", () => {
-  it("BUD-13@PoC EC6: a side of a transfer is not split; its note and tags may change", async () => {
+describe("BUD-13@poc EC6: a transfer between own accounts", () => {
+  it("BUD-13@poc EC6: a side of a transfer is not split; its note and tags may change", async () => {
     const space = await newSpace();
     const out = await add(space, await createAccount(space), "-100.00");
     const into = await add(space, await createAccount(space), "100.00");
@@ -436,8 +436,8 @@ describe("BUD-13@PoC EC6: a transfer between own accounts", () => {
   });
 });
 
-describe("BUD-13@PoC AC7: another space's transactions and tags are not found", () => {
-  it("BUD-13@PoC AC7: a user outside the space reads and changes no attribute, tag, count or sum of it", async () => {
+describe("BUD-13@poc AC7: another space's transactions and tags are not found", () => {
+  it("BUD-13@poc AC7: a user outside the space reads and changes no attribute, tag, count or sum of it", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const account = await createAccount(owner);
@@ -468,8 +468,8 @@ describe("BUD-13@PoC AC7: another space's transactions and tags are not found", 
   });
 });
 
-describe("BUD-13@PoC FR 9: «Вибрано N · Сума ±X €» of the selection panel", () => {
-  it("BUD-13@PoC AC4: 5 selected, two in złoty — «Вибрано 5 · Сума −75,50 €», «2 транзакції конвертовано»", async () => {
+describe("BUD-13@poc FR 9: «Вибрано N · Сума ±X €» of the selection panel", () => {
+  it("BUD-13@poc AC4: 5 selected, two in złoty — «Вибрано 5 · Сума −75,50 €», «2 транзакції конвертовано»", async () => {
     // 1 EUR = 40 UAH and 1 PLN = 10 UAH on the date: 1 PLN = 0,25 EUR (a cross rate through the hryvnia).
     await rate("2026-10-15", "EUR", "40");
     await rate("2026-10-15", "PLN", "10");
@@ -504,7 +504,7 @@ describe("BUD-13@PoC FR 9: «Вибрано N · Сума ±X €» of the selec
     });
   });
 
-  it("BUD-13@PoC AC9: −12,00 € and −1 000,00 UAH without a rate on its date, the nearest 40,00 — «Сума −37,00 €», «приблизно», «1 транзакція за найближчим курсом»", async () => {
+  it("BUD-13@poc AC9: −12,00 € and −1 000,00 UAH without a rate on its date, the nearest 40,00 — «Сума −37,00 €», «приблизно», «1 транзакція за найближчим курсом»", async () => {
     await rate("2026-09-01", "EUR", "40");
     const space = await newSpace();
     const eur = await createAccount(space);
@@ -521,7 +521,7 @@ describe("BUD-13@PoC FR 9: «Вибрано N · Сума ±X €» of the selec
     });
   });
 
-  it("BUD-13@PoC EC1: once the rate of the date appears, the sum is exact and no longer «приблизно»", async () => {
+  it("BUD-13@poc EC1: once the rate of the date appears, the sum is exact and no longer «приблизно»", async () => {
     await rate("2026-08-01", "EUR", "40");
     const space = await newSpace();
     const uah = await createAccount(space, "UAH");
@@ -534,7 +534,7 @@ describe("BUD-13@PoC FR 9: «Вибрано N · Сума ±X €» of the selec
   });
 });
 
-describe("DAT-03@PoC FR 2: «Додати теги» of the selection panel", () => {
+describe("DAT-03@poc FR 2: «Додати теги» of the selection panel", () => {
   const run = (space: Space, body: unknown, preview = false) =>
     app.inject({
       method: "POST",
@@ -548,7 +548,7 @@ describe("DAT-03@PoC FR 2: «Додати теги» of the selection panel", ()
       payload: JSON.stringify(body),
     });
 
-  it("BUD-13@PoC FR 2: «Додати теги» adds the tags to each selected transaction once; «Відмінити» gives the tags back", async () => {
+  it("BUD-13@poc FR 2: «Додати теги» adds the tags to each selected transaction once; «Відмінити» gives the tags back", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00");
@@ -595,7 +595,7 @@ describe("DAT-03@PoC FR 2: «Додати теги» of the selection panel", ()
     expect((await get(space, b.id)).tags).toEqual([]);
   });
 
-  it("BUD-13@PoC FR 2: «Додати теги» past 20 on a transaction is «невалідний»; a tag renamed since is «не відновлено» on undo", async () => {
+  it("BUD-13@poc FR 2: «Додати теги» past 20 on a transaction is «невалідний»; a tag renamed since is «не відновлено» on undo", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const full = await add(space, account, "-1.00");
@@ -626,7 +626,7 @@ describe("DAT-03@PoC FR 2: «Додати теги» of the selection panel", ()
 });
 
 describe("sensitive: two requests at once", () => {
-  it("BUD-13@PoC FR 2: two transactions get the same new tag at once — one tag of the space, on both", async () => {
+  it("BUD-13@poc FR 2: two transactions get the same new tag at once — one tag of the space, on both", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00");
@@ -643,7 +643,7 @@ describe("sensitive: two requests at once", () => {
     ]);
   });
 
-  it("BUD-13@PoC FR 2: one transaction's tags changed twice at once — the last saved wins whole, no lost tag id, no 500", async () => {
+  it("BUD-13@poc FR 2: one transaction's tags changed twice at once — the last saved wins whole, no lost tag id, no 500", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     const [r1, r2] = await Promise.all([
@@ -662,7 +662,7 @@ describe("sensitive: two requests at once", () => {
     expect(versions.rows[0].version).toBe(3);
   });
 
-  it("BUD-13@PoC FR 2: a tag deleted while another request attaches it — never left on a transaction as an unknown id", async () => {
+  it("BUD-13@poc FR 2: a tag deleted while another request attaches it — never left on a transaction as an unknown id", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00");
@@ -686,7 +686,7 @@ describe("sensitive: two requests at once", () => {
 });
 
 describe("sensitive: two tag changes at once", () => {
-  it("BUD-13@PoC FR 2: two tags renamed onto each other's names at once — one tag left, on every transaction once, no 500", async () => {
+  it("BUD-13@poc FR 2: two tags renamed onto each other's names at once — one tag left, on every transaction once, no 500", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00");
@@ -707,8 +707,8 @@ describe("sensitive: two tag changes at once", () => {
   });
 });
 
-describe("ARC-04@PoC FR 2–4: a tag change's audit entry follows the commit, from the worker if need be", () => {
-  it("ARC-04@PoC FR 4: a tag's audit job the worker gave up on (dead) goes back with the daily recovery and is written once", async () => {
+describe("ARC-04@poc FR 2–4: a tag change's audit entry follows the commit, from the worker if need be", () => {
+  it("ARC-04@poc FR 4: a tag's audit job the worker gave up on (dead) goes back with the daily recovery and is written once", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     await attributes(space, t.id, { tags: ["старий"] });
@@ -743,7 +743,7 @@ describe("ARC-04@PoC FR 2–4: a tag change's audit entry follows the commit, fr
 });
 
 describe("sensitive: a tag created or renamed onto a name another rename takes at once", () => {
-  it("BUD-13@PoC FR 2: two tags renamed onto the same new name at once — merged, no 500", async () => {
+  it("BUD-13@poc FR 2: two tags renamed onto the same new name at once — merged, no 500", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const codes: number[] = [];
@@ -766,7 +766,7 @@ describe("sensitive: a tag created or renamed onto a name another rename takes a
     expect(codes.filter((c) => c !== 200)).toEqual([]);
   });
 
-  it("BUD-13@PoC FR 2: a tag created on a transaction while another is renamed onto its name — merged, no 500", async () => {
+  it("BUD-13@poc FR 2: a tag created on a transaction while another is renamed onto its name — merged, no 500", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const codes: number[] = [];

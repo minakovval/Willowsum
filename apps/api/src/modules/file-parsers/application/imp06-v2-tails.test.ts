@@ -5,10 +5,10 @@ import { parseStatement } from "./parse-statement.ts";
 const bytes = (lines: readonly string[]) => new TextEncoder().encode(`\uFEFF${lines.join("\n")}`);
 const parse = (lines: readonly string[], statement = {}) => parseStatement(bytes(lines), {}, statement);
 
-describe("IMP-06@PoC v2: dates in other calendars", () => {
+describe("IMP-06@import: dates in other calendars", () => {
   const HIJRI = ["Дата;Сума;Опис", "1447/01/01;-5,00;قهوة", "1447/01/02;-7,50;خبز"];
 
-  it("IMP-06@PoC v2 AC10: the date 1447/01/01 of a file with the Arabic locale is 2025-06-26, the row is marked «Hijri calendar»", () => {
+  it("IMP-06@import AC10: the date 1447/01/01 of a file with the Arabic locale is 2025-06-26, the row is marked «Hijri calendar»", () => {
     const [first, second] = parse(HIJRI, { locale: "ar-SA", today: "2026-12-10" }).events.events;
     expect(first!.date).toBe("2025-06-26");
     expect(first!.flags).toContain("calendar-hijri");
@@ -17,7 +17,7 @@ describe("IMP-06@PoC v2: dates in other calendars", () => {
     expect(second!.date).toBe("2025-06-27");
   });
 
-  it("IMP-06@PoC v2 FR 10: a Persian date is converted with the warning «calendar converted»; the same year without a locale is not converted and says why", () => {
+  it("IMP-06@import FR 10: a Persian date is converted with the warning «calendar converted»; the same year without a locale is not converted and says why", () => {
     const lines = ["Дата;Сума", "1404/01/01;-5,00", "1404/01/02;-7,50"];
     const [fa] = parse(lines, { locale: "fa" }).events.events;
     expect(fa!.date).toBe("2025-03-21");
@@ -31,7 +31,7 @@ describe("IMP-06@PoC v2: dates in other calendars", () => {
     expect(ar!.flags).toContain("calendar-hijri");
   });
 
-  it("IMP-06@PoC v2 FR 10: Buddhist, Japanese-era and CJK dates are converted and warned; Gregorian ones carry no calendar flag", () => {
+  it("IMP-06@import FR 10: Buddhist, Japanese-era and CJK dates are converted and warned; Gregorian ones carry no calendar flag", () => {
     const buddhist = parse(["Дата;Сума", "13/03/2568;-1,50", "14/03/2568;-2,50"]).events.events;
     expect(buddhist.map((e) => e.date)).toEqual(["2025-03-13", "2025-03-14"]);
     expect(buddhist[0]!.flags).toContain("calendar-converted");
@@ -44,7 +44,7 @@ describe("IMP-06@PoC v2: dates in other calendars", () => {
     expect(plain[0]!.flags.filter((f) => f.startsWith("calendar"))).toEqual([]);
   });
 
-  it("IMP-06@PoC v2 FR 10: a converted date goes through the year check — a far year is still «implausible»", () => {
+  it("IMP-06@import FR 10: a converted date goes through the year check — a far year is still «implausible»", () => {
     const [row] = parse(["Дата;Сума", "13/03/2578;-1,50", "14/03/2578;-2,50"], { today: "2026-12-10" }).events
       .events;
     expect(row!.date).toBe("2035-03-13");
@@ -53,8 +53,8 @@ describe("IMP-06@PoC v2: dates in other calendars", () => {
   });
 });
 
-describe("IMP-06@PoC v2: numbers", () => {
-  it("IMP-06@PoC v2 FR 11: non-Latin digits and separators are read in number and date cells only, a text cell stays as printed", () => {
+describe("IMP-06@import: numbers", () => {
+  it("IMP-06@import FR 11: non-Latin digits and separators are read in number and date cells only, a text cell stays as printed", () => {
     const lines = ["Дата;Сума;Опис", "۱۳.۰۳.۲۰۲۶;-١٬٢٣٤٫٥٠;٣ قهوة", "۱۴.۰۳.۲۰۲۶;-٥٫٠٠;خبز"];
     const [a, b] = parse(lines).events.events;
     expect(a!.date).toBe("2026-03-13");
@@ -72,7 +72,7 @@ describe("IMP-06@PoC v2: numbers", () => {
     "16.03.2026;-2,345",
   ];
 
-  it("IMP-06@PoC v2 FR 11: for a currency without fractional units, a hint, a header, the preamble, the script and the locale each make «1,234» thousands, in that order", () => {
+  it("IMP-06@import FR 11: for a currency without fractional units, a hint, a header, the preamble, the script and the locale each make «1,234» thousands, in that order", () => {
     const amounts = (lines: readonly string[], statement = {}) =>
       parse(lines, statement).events.events.map((e) => e.legs[0]!.amount);
     // Without any hint the comma is the decimal one.
@@ -96,13 +96,13 @@ describe("IMP-06@PoC v2: numbers", () => {
     ).toBe("-1.234");
   });
 
-  it("IMP-06@PoC v2 FR 11: the script and the locale decide thousands only and never name the currency", () => {
+  it("IMP-06@import FR 11: the script and the locale decide thousands only and never name the currency", () => {
     const [row] = parse(THOUSANDS, { locale: "ja-JP" }).events.events;
     expect(row!.currency).not.toBe("JPY");
     expect(row!.currency).toBeNull();
   });
 
-  it("IMP-06@PoC v2 FR 11: without hints 4 or more «d,ddd» values, 75 % of them ending in 00, are thousands and marked «ambiguous integer»", () => {
+  it("IMP-06@import FR 11: without hints 4 or more «d,ddd» values, 75 % of them ending in 00, are thousands and marked «ambiguous integer»", () => {
     const lines = [
       "Дата;Сума",
       "13.03.2026;1,200",
@@ -119,14 +119,14 @@ describe("IMP-06@PoC v2: numbers", () => {
   });
 });
 
-describe("IMP-06@PoC v2: trade journals", () => {
+describe("IMP-06@import: trade journals", () => {
   const JOURNAL = [
     "Order ID;Date;Symbol;Side;Type;Qty;Price;Status",
     "1001;13.03.2026;AAPL;Buy;Limit;10;190,50;Filled",
     "1002;14.03.2026;MSFT;Sell;Market;5;410,00;Filled",
   ];
 
-  it("IMP-06@PoC v2 AC12: an export of a broker's order journal gets «not a statement of money movements» on every row, confidence at most 0.45", () => {
+  it("IMP-06@import AC12: an export of a broker's order journal gets «not a statement of money movements» on every row, confidence at most 0.45", () => {
     const { events } = parse(JOURNAL).events;
     expect(events).toHaveLength(2);
     for (const e of events) {
@@ -135,7 +135,7 @@ describe("IMP-06@PoC v2: trade journals", () => {
     }
   });
 
-  it("IMP-06@PoC v2 FR 13: a trade table with a ticker, a quantity and a price, and a two-legged buy and sell table, are not statements either", () => {
+  it("IMP-06@import FR 13: a trade table with a ticker, a quantity and a price, and a two-legged buy and sell table, are not statements either", () => {
     const table = parse([
       "Дата;Тікер;Кількість;Ціна",
       "13.03.2026;AAPL;10;190,50",
@@ -152,7 +152,7 @@ describe("IMP-06@PoC v2: trade journals", () => {
     ).toBe(true);
   });
 
-  it("IMP-06@PoC v2 FR 13: a bank statement is no journal and carries no mark or confidence", () => {
+  it("IMP-06@import FR 13: a bank statement is no journal and carries no mark or confidence", () => {
     const { events } = parse(["Дата;Сума;Опис", "13.03.2026;-5,00;Кава", "14.03.2026;-7,50;Хліб"]).events;
     for (const e of events) {
       expect(e.flags).not.toContain("not-cash-movement");

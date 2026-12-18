@@ -20,7 +20,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-06@PoC FR 1 «прив'язка до рахунку», NFR-01@PoC FR 5 (wave 2 row 41 part 3; #618, its second item, #624): a statement is
+ * IMP-06@poc FR 1 «прив'язка до рахунку», NFR-01@poc FR 5 (wave 2 row 41 part 3; #618, its second item, #624): a statement is
  * bound to its recipe's account in the parse worker, which opens `importRecipes.accountValue` with the space's key.
  * The API thread holds only the sealed value and an opener whose key moves into the worker: the plaintext is never in
  * this thread, an answer, an error or a log. Another space's recipe cannot be used and a wrong key fails closed.
@@ -143,8 +143,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-06@PoC FR 1: the parse worker binds a statement to the recipe's account", () => {
-  it("IMP-06@PoC FR 1: the recipe's IBAN, opened in the worker, matches the file's; another IBAN is a mismatch", async () => {
+describe("IMP-06@poc FR 1: the parse worker binds a statement to the recipe's account", () => {
+  it("IMP-06@poc FR 1: the recipe's IBAN, opened in the worker, matches the file's; another IBAN is a mismatch", async () => {
     const space = await newSpace();
     const recipeId = await saveRecipe(space, { by: "iban", value: grouped(IBAN) });
     const same = statement(`Рахунок;${grouped(IBAN)}`);
@@ -162,7 +162,7 @@ describe("IMP-06@PoC FR 1: the parse worker binds a statement to the recipe's ac
     expect((await parser.parse(same)).account).toBeNull();
   });
 
-  it("IMP-06@PoC FR 1: an account number and a card mask are bound the same way", async () => {
+  it("IMP-06@poc FR 1: an account number and a card mask are bound the same way", async () => {
     const space = await newSpace();
     const byNumber = await saveRecipe(space, { by: "account-number", value: "2600 1234 5678" });
     const file = statement("Рахунок;2600-1234-5678");
@@ -179,8 +179,8 @@ describe("IMP-06@PoC FR 1: the parse worker binds a statement to the recipe's ac
   });
 });
 
-describe("NFR-01@PoC FR 5: the account value is opened only in the parse worker", () => {
-  it("NFR-01@PoC FR 5: no plaintext in the API thread — not in the answer, an error, the console or stdout; the key moves out", async () => {
+describe("NFR-01@poc FR 5: the account value is opened only in the parse worker", () => {
+  it("NFR-01@poc FR 5: no plaintext in the API thread — not in the answer, an error, the console or stdout; the key moves out", async () => {
     const space = await newSpace();
     const recipeId = await saveRecipe(space, { by: "iban", value: IBAN });
     const found = await reader.forParse(space.householdId, recipeId);
@@ -207,8 +207,8 @@ describe("NFR-01@PoC FR 5: the account value is opened only in the parse worker"
   });
 });
 
-describe("IMP-06@PoC FR 1: another space's recipe cannot be used", () => {
-  it("IMP-06@PoC FR 1: the reader gives another space's recipe as null", async () => {
+describe("IMP-06@poc FR 1: another space's recipe cannot be used", () => {
+  it("IMP-06@poc FR 1: the reader gives another space's recipe as null", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const recipeId = await saveRecipe(owner, { by: "iban", value: IBAN });
@@ -218,7 +218,7 @@ describe("IMP-06@PoC FR 1: another space's recipe cannot be used", () => {
     expect((await reader.forParse(owner.householdId, recipeId))?.id).toBe(recipeId);
   });
 
-  it("IMP-06@PoC FR 1: another space's sealed value with this space's opener refuses the parse as ACCOUNT_BINDING", async () => {
+  it("IMP-06@poc FR 1: another space's sealed value with this space's opener refuses the parse as ACCOUNT_BINDING", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const recipeId = await saveRecipe(owner, { by: "iban", value: IBAN });
@@ -239,8 +239,8 @@ describe("IMP-06@PoC FR 1: another space's recipe cannot be used", () => {
   });
 });
 
-describe("NFR-01@PoC FR 5: a wrong key fails closed", () => {
-  it("NFR-01@PoC FR 5: a changed key, another field's opener or a used opener refuses the parse; it never parses unbound", async () => {
+describe("NFR-01@poc FR 5: a wrong key fails closed", () => {
+  it("NFR-01@poc FR 5: a changed key, another field's opener or a used opener refuses the parse; it never parses unbound", async () => {
     const space = await newSpace();
     const recipeId = await saveRecipe(space, { by: "iban", value: IBAN });
     const file = statement(`IBAN;${grouped(IBAN)}`);

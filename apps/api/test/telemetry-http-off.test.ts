@@ -9,7 +9,7 @@ import { startTelemetry } from "../src/platform/telemetry/telemetry.ts";
 import { principalHeader, testApiOptions, testWiring } from "./http.ts";
 
 /**
- * ARC-09@PoC FR 1 and 3, NFR-10@PoC FR 1 and 4 in `WS_TELEMETRY=off` (the PoC in production, owner 2026-11-12): the
+ * ARC-09@poc FR 1 and 3, NFR-10@poc FR 1 and 4 in `WS_TELEMETRY=off` (the PoC in production, owner 2026-11-12): the
  * support code a user sees on an error (supportId) is the trace_id of the server's JSON log line for that
  * request, so the owner finds the line from the code.
  */

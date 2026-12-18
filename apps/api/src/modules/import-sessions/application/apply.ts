@@ -289,8 +289,10 @@ export interface ApplyPorts {
     readonly matches: readonly {
       readonly kind: "same" | "similar" | "none";
       readonly categoryId: string | null;
+      /** The match is the space's «Переказ» (module categories `FileCategoryMatch.transfer`). */
+      readonly transfer?: boolean;
     }[];
-    readonly named: readonly { readonly id: string }[];
+    readonly named: readonly { readonly id: string; readonly transfer?: boolean }[];
   }>;
   /**
    * IMP-16@main-flows FR 3 (#1782): module accounts' `walletCurrencies` for the caller's space — the currencies an
@@ -1389,15 +1391,22 @@ export async function withFileCategories<T extends { readonly rows: readonly App
   lenient = false,
 ): Promise<T> {
   const made = new Map(categories.filter((c) => c.fileId === fileId).map((c) => [c.key, c.categoryId]));
-  const targets = choices.off.has(fileId)
-    ? new Map<string, string>()
+  const { targets, transfers } = choices.off.has(fileId)
+    ? { targets: new Map<string, string>(), transfers: new Set<string>() }
     : await categoryTargets(ports, fileId, merged.rows, events, made, choices, lenient);
   if (targets.size === 0) return merged;
   return {
     ...merged,
     rows: merged.rows.map((r) => {
       const id = r.fileCategoryKey === undefined ? undefined : targets.get(r.fileCategoryKey);
-      return id === undefined ? r : { ...r, fileCategoryId: id };
+      if (id === undefined) return r;
+      // IMP-03@main-flows AC3, FIN-03@main-flows AC8: a row of the user's table whose label the «Категорії» step
+      // matched with the space's «Переказ» is marked as a transfer, as a transfer column's mark does.
+      return {
+        ...r,
+        fileCategoryId: id,
+        ...(r.fromTable === true && transfers.has(id) ? { tableTransfer: true as const } : {}),
+      };
     }),
   };
 }
@@ -1415,8 +1424,9 @@ async function categoryTargets(
   made: ReadonlyMap<string, string>,
   choices: FileCategoryChoices,
   lenient = false,
-): Promise<Map<string, string>> {
+): Promise<{ readonly targets: Map<string, string>; readonly transfers: Set<string> }> {
   const targets = new Map(made);
+  const transfers = new Set<string>();
   const mapped = choices.mapped.get(fileId) ?? new Map<string, string>();
   const decided = choices.decided.get(fileId) ?? new Set<string>();
   const present = new Set(rows.flatMap((r) => (r.fileCategoryKey === undefined ? [] : [r.fileCategoryKey])));
@@ -1428,11 +1438,11 @@ async function categoryTargets(
     if (label !== null && key !== null && present.has(key) && !labels.has(key)) labels.set(key, label);
   }
   const open = [...labels].filter(([key]) => !decided.has(key)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  if (mapped.size === 0 && open.length === 0 && !(lenient && made.size > 0)) return targets;
+  if (mapped.size === 0 && open.length === 0 && !(lenient && made.size > 0)) return { targets, transfers };
   if (!ports.matchCategories) {
-    if (lenient) return new Map();
+    if (lenient) return { targets: new Map(), transfers };
     if (mapped.size > 0) throw new Error("The apply is not wired to map categories");
-    return targets;
+    return { targets, transfers };
   }
   const ids = [...new Set([...mapped.values(), ...(lenient ? made.values() : [])])].sort();
   const found = await ports.matchCategories(
@@ -1440,6 +1450,7 @@ async function categoryTargets(
     ids,
   );
   const usable = new Set(found.named.map((n) => n.id));
+  for (const n of found.named) if (n.transfer === true) transfers.add(n.id);
   for (const [key, id] of [...mapped].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     if (!usable.has(id)) {
       if (lenient) continue;
@@ -1450,9 +1461,12 @@ async function categoryTargets(
   if (lenient) for (const [key, id] of made) if (!usable.has(id) && !mapped.has(key)) targets.delete(key);
   for (const [i, [key]] of open.entries()) {
     const m = found.matches[i];
-    if (m?.kind === "same" && m.categoryId !== null) targets.set(key, m.categoryId);
+    if (m?.kind === "same" && m.categoryId !== null) {
+      targets.set(key, m.categoryId);
+      if (m.transfer === true) transfers.add(m.categoryId);
+    }
   }
-  return targets;
+  return { targets, transfers };
 }
 
 async function makeCategories(

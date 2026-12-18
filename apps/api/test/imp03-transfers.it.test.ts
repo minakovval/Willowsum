@@ -19,7 +19,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC b) (wave 2 row 48), through the real API on a real PostgreSQL: transfers between own accounts in «Пари · N»
+ * IMP-03@poc b) (wave 2 row 48), through the real API on a real PostgreSQL: transfers between own accounts in «Пари · N»
  * scored 0–100 with a confidence (FR 3, AC1, AC3, AC14), one-to-one with «неоднозначно з…» (FR 7, FR 12, AC6, EC4),
  * «Не пара» never proposed again (FR 12, AC5) and in the audit log (FR 19), another space (AC13). Every name and amount
  * is synthetic; the clock is fixed.
@@ -230,8 +230,8 @@ async function ac1() {
   return { space, current, savings, out, into };
 }
 
-describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and its evidence", () => {
-  it("IMP-03@PoC AC1: −500,00 EUR from the current account on 2 March and +500,00 EUR on savings on 3 March — a transfer with high confidence", async () => {
+describe("IMP-03@poc FR 3: each proposal has a score 0–100, a confidence and its evidence", () => {
+  it("IMP-03@poc AC1: −500,00 EUR from the current account on 2 March and +500,00 EUR on savings on 3 March — a transfer with high confidence", async () => {
     const { space, out, into } = await ac1();
     const { items, count } = await proposals(space);
     expect(count).toBe(1);
@@ -249,7 +249,7 @@ describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and i
     });
   });
 
-  it("IMP-03@PoC AC3: −100,00 EUR and +99,99 EUR — proposed as the exact amount (±0,01)", async () => {
+  it("IMP-03@poc AC3: −100,00 EUR and +99,99 EUR — proposed as the exact amount (±0,01)", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -260,7 +260,7 @@ describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and i
     expect(items[0]!.evidence[0]).toMatchObject({ code: "exact-amount" });
   });
 
-  it("IMP-03@PoC AC14: two own accounts without an identifier or marker words whose evidence is below 55 — no proposal", async () => {
+  it("IMP-03@poc AC14: two own accounts without an identifier or marker words whose evidence is below 55 — no proposal", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -270,7 +270,7 @@ describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and i
     expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
   });
 
-  it("FIN-03@PoC FR 6: the weakest pair the rule of FR 5 admits — a 2 % fee three days apart — is still a proposal (55, low)", async () => {
+  it("FIN-03@poc FR 6: the weakest pair the rule of FR 5 admits — a 2 % fee three days apart — is still a proposal (55, low)", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -286,7 +286,7 @@ describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and i
     ]);
   });
 
-  it("IMP-03@PoC EC1: sides in different days are paired within 3 days; 4 days apart — none", async () => {
+  it("IMP-03@poc EC1: sides in different days are paired within 3 days; 4 days apart — none", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -297,7 +297,7 @@ describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and i
     expect(await pairsOf(space)).toEqual([[out.id, into.id]]);
   });
 
-  it("IMP-03@PoC EC2: rounding by ±0,01 — the pair is proposed", async () => {
+  it("IMP-03@poc EC2: rounding by ±0,01 — the pair is proposed", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -307,8 +307,8 @@ describe("IMP-03@PoC FR 3: each proposal has a score 0–100, a confidence and i
   });
 });
 
-describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: «неоднозначно з…»", () => {
-  it("IMP-03@PoC EC4: two credits with close scores for one debit — one proposal, «неоднозначно з…» the other; N counts it once", async () => {
+describe("IMP-03@poc FR 12: open proposals are one-to-one; FR 7: «неоднозначно з…»", () => {
+  it("IMP-03@poc EC4: two credits with close scores for one debit — one proposal, «неоднозначно з…» the other; N counts it once", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -328,7 +328,7 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: «неодно�
     ]);
   });
 
-  it("IMP-03@PoC AC6: a transaction that is a side of a confirmed pair gets no new proposal with another", async () => {
+  it("IMP-03@poc AC6: a transaction that is a side of a confirmed pair gets no new proposal with another", async () => {
     const { space, current, out, into } = await ac1();
     expect((await mark(space, out.id, into.id)).statusCode).toBe(200);
     // Another debit that would pair with the confirmed credit just as well.
@@ -337,8 +337,8 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: «неодно�
   });
 });
 
-describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed again", () => {
-  it("IMP-03@PoC AC5: after «Не пара» the next search does not propose the pair, even after another pair of one side is confirmed and removed", async () => {
+describe("IMP-03@poc FR 12: «Не пара» — the pair is never proposed again", () => {
+  it("IMP-03@poc AC5: after «Не пара» the next search does not propose the pair, even after another pair of one side is confirmed and removed", async () => {
     const { space, savings, out, into } = await ac1();
     const res = await dismiss(space, out.id, into.id);
     expect(res.statusCode, res.body).toBe(200);
@@ -360,7 +360,7 @@ describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed aga
     expect(await pairsOf(space)).toEqual([[out.id, other.id]]);
   });
 
-  it("IMP-03@PoC FR 12: «Не пара» of a pair that could be no proposal is refused, and nothing is stored", async () => {
+  it("IMP-03@poc FR 12: «Не пара» of a pair that could be no proposal is refused, and nothing is stored", async () => {
     const { space, current, out, into } = await ac1();
     const sameDirection = await add(space, current, "-20.00", "2026-03-02");
     const refused = await dismiss(space, out.id, sameDirection.id);
@@ -377,7 +377,7 @@ describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed aga
     expect((await proposals(space)).count).toBe(1);
   });
 
-  it("IMP-03@PoC FR 19: «Не пара» is in the audit log of the transaction it was on — once, even when sent twice", async () => {
+  it("IMP-03@poc FR 19: «Не пара» is in the audit log of the transaction it was on — once, even when sent twice", async () => {
     const { space, out, into } = await ac1();
     expect((await dismiss(space, out.id, into.id)).statusCode).toBe(200);
     expect((await dismiss(space, out.id, into.id)).statusCode).toBe(200);
@@ -389,7 +389,7 @@ describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed aga
     ]);
   });
 
-  it("IMP-03@PoC FR 12: two simultaneous «Не пара» of one pair store it once and write one audit entry", async () => {
+  it("IMP-03@poc FR 12: two simultaneous «Не пара» of one pair store it once and write one audit entry", async () => {
     const { space, out, into } = await ac1();
     const answers = await Promise.all([dismiss(space, out.id, into.id), dismiss(space, into.id, out.id)]);
     expect(answers.map((r) => r.statusCode)).toEqual([200, 200]);
@@ -405,7 +405,7 @@ describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed aga
     expect(entries).toHaveLength(1);
   });
 
-  it("IMP-03@PoC FR 12: «Не пара» and «Підтвердити» of one pair at once — never both: a transfer or a dismissal", async () => {
+  it("IMP-03@poc FR 12: «Не пара» and «Підтвердити» of one pair at once — never both: a transfer or a dismissal", async () => {
     const { space, out, into } = await ac1();
     const [dismissed, marked] = await Promise.all([
       dismiss(space, out.id, into.id),
@@ -422,7 +422,7 @@ describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed aga
     expect((await get(space, out.id)).transfer).not.toBeNull();
   });
 
-  it("IMP-03@PoC FR 12: «Не пара» is behind the flag `transactions.transfers` — off, the route is not there", async () => {
+  it("IMP-03@poc FR 12: «Не пара» is behind the flag `transactions.transfers` — off, the route is not there", async () => {
     const { space, out, into } = await ac1();
     off.add("transactions.transfers");
     expect((await dismiss(space, out.id, into.id)).statusCode).toBe(404);
@@ -431,8 +431,8 @@ describe("IMP-03@PoC FR 12: «Не пара» — the pair is never proposed aga
   });
 });
 
-describe("IMP-03@PoC AC13: another space sees and dismisses nothing", () => {
-  it("IMP-03@PoC AC13: a user of another space gets no proposals, and «Не пара» of the space's pair answers not found without its records or amounts", async () => {
+describe("IMP-03@poc AC13: another space sees and dismisses nothing", () => {
+  it("IMP-03@poc AC13: a user of another space gets no proposals, and «Не пара» of the space's pair answers not found without its records or amounts", async () => {
     const { space, out, into } = await ac1();
     const other = await newSpace();
     expect(await proposals(other)).toEqual({ items: [], count: 0, more: false });
@@ -458,8 +458,8 @@ describe("IMP-03@PoC AC13: another space sees and dismisses nothing", () => {
 /** A counterparty with no account number and no marker word of FR 4 («переказ», «transfer», «власний рахунок», …). */
 const NEUTRAL = "Синтетичний рядок";
 
-describe("IMP-03@PoC FR 8: rows without account numbers are offered by the amount and the date, never applied (owner decision 2026-12-04, 5б)", () => {
-  it("IMP-03@PoC FR 8: −250,00 EUR and +250,00 EUR on two own accounts a day apart, no account number in either row — a proposal; nothing is marked and no decision is logged until «Підтвердити»", async () => {
+describe("IMP-03@poc FR 8: rows without account numbers are offered by the amount and the date, never applied (owner decision 2026-12-04, 5б)", () => {
+  it("IMP-03@poc FR 8: −250,00 EUR and +250,00 EUR on two own accounts a day apart, no account number in either row — a proposal; nothing is marked and no decision is logged until «Підтвердити»", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");
@@ -494,7 +494,7 @@ describe("IMP-03@PoC FR 8: rows without account numbers are offered by the amoun
     expect((await proposals(space)).count).toBe(0);
   });
 
-  it("IMP-03@PoC FR 8: the same amount in and out of one account in one currency is no pair", async () => {
+  it("IMP-03@poc FR 8: the same amount in and out of one account in one currency is no pair", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     await add(space, current, "-250.00", "2026-03-04");
@@ -502,7 +502,7 @@ describe("IMP-03@PoC FR 8: rows without account numbers are offered by the amoun
     expect((await proposals(space)).count).toBe(0);
   });
 
-  it("IMP-03@PoC FR 7: one debit, two equal credits without account numbers — one proposal «неоднозначно з…» the other, nothing applied", async () => {
+  it("IMP-03@poc FR 7: one debit, two equal credits without account numbers — one proposal «неоднозначно з…» the other, nothing applied", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "1000.00");
     const savings = await createAccount(space, "0.00");

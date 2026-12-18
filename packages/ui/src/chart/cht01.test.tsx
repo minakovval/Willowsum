@@ -41,8 +41,8 @@ const walkTo = (title: string) => {
 
 afterEach(cleanup);
 
-describe("CHT-01@PoC time series with several series", () => {
-  it("CHT-01@PoC AC 1: a year of daily changes is drawn by weeks as steps, and the tooltip says «Тиждень …» and «Δ т/т»", () => {
+describe("CHT-01@poc time series with several series", () => {
+  it("CHT-01@poc AC 1: a year of daily changes is drawn by weeks as steps, and the tooltip says «Тиждень …» and «Δ т/т»", () => {
     const { container } = chart({
       series: [daily("a", "Активи", "2025-11-01", 365, (i) => 50000 + i * 10)],
     });
@@ -55,7 +55,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(norm(tip.textContent)).toContain("Δ т/т");
   });
 
-  it("CHT-01@PoC AC 2: 3 months of daily changes keep daily points and the tooltip column is «Δ д/д»", () => {
+  it("CHT-01@poc AC 2: 3 months of daily changes keep daily points and the tooltip column is «Δ д/д»", () => {
     const { container } = chart({ series: [daily("a", "Активи", "2026-08-01", 92, (i) => 1000 + i)] });
     expect(pathD(container, "a").match(/H/g)!.length).toBe(91);
     fireEvent.focus(group());
@@ -65,7 +65,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(text).toContain("30 жовтня 2026");
   });
 
-  it("CHT-01@PoC AC 3: net worth from 300 000 to 344 200 gets a scale not from zero, 290 000 to 350 000 on round ticks (DS-15@PoC FR 5)", () => {
+  it("CHT-01@poc AC 3: net worth from 300 000 to 344 200 gets a scale not from zero, 290 000 to 350 000 on round ticks (DS-15@poc FR 5)", () => {
     const scale = niceScale([300000, 344200], false);
     expect(scale.min).toBe(290000);
     expect(scale.max).toBe(350000);
@@ -90,7 +90,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(container.querySelector(".ws-chart-zero")).toBeNull();
   });
 
-  it("CHT-01@PoC AC 4: a balance over 12 months is one panel with one value scale and a time axis, no second panel or axis (DS-15@PoC FR 2, AC2)", () => {
+  it("CHT-01@poc AC 4: a balance over 12 months is one panel with one value scale and a time axis, no second panel or axis (DS-15@poc FR 2, AC2)", () => {
     const { container } = chart({
       series: [daily("a", "Баланс", "2025-11-01", 365, (i) => 1000 + (i % 40) * 5)],
     });
@@ -101,7 +101,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(container.querySelectorAll("text.ws-chart-axis:not(.ws-tabular)").length).toBeGreaterThan(1); // the time axis
   });
 
-  it("CHT-01@PoC AC 5: the week of 21–27 September 2026 shows the dotted line, a marker per series and signed changes in the colour of good or bad", () => {
+  it("CHT-01@poc AC 5: the week of 21–27 September 2026 shows the dotted line, a marker per series and signed changes in the colour of good or bad", () => {
     const cut = (i: number) => day("2025-11-01", i) >= "2026-09-22";
     const { container } = chart({
       changeFormat: "signed",
@@ -133,7 +133,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(tip.querySelectorAll(".ws-tabular").length).toBeGreaterThan(0);
   });
 
-  it("CHT-01@PoC AC 6: a loan on 3 May and a repayment on 12 August are marks on the axis, and the liabilities step only on those dates", () => {
+  it("CHT-01@poc AC 6: a loan on 3 May and a repayment on 12 August are marks on the axis, and the liabilities step only on those dates", () => {
     const { container } = chart({
       width: 640,
       events: [
@@ -181,7 +181,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(pathD(container, "assets").match(/H/g)!.length).toBeLessThanOrEqual(5);
   });
 
-  it("CHT-01@PoC AC 7: three series have a legend with «Активи», «Зобов'язання», «Net worth», their current values, a line sample and a marker", () => {
+  it("CHT-01@poc AC 7: three series have a legend with «Активи», «Зобов'язання», «Net worth», their current values, a line sample and a marker", () => {
     const { container } = chart({
       series: [
         daily("a", "Активи", "2026-09-01", 30, (i) => 400000 + i),
@@ -201,7 +201,7 @@ describe("CHT-01@PoC time series with several series", () => {
     });
   });
 
-  it("CHT-01@PoC AC 8: the right arrow moves to the next step and shows its tooltip, Esc closes the tooltip", () => {
+  it("CHT-01@poc AC 8: the right arrow moves to the next step and shows its tooltip, Esc closes the tooltip", () => {
     chart({ series: [daily("a", "Активи", "2026-10-01", 10, (i) => 100 + i)] });
     fireEvent.focus(group());
     fireEvent.keyDown(group(), { key: "ArrowLeft" });
@@ -214,7 +214,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CHT-01@PoC AC 9, DS-16@PoC FR 14: the summary row «Зміна за рік» shows the liabilities 15 000 € and a rise of 3 000 € and 25,0 % р/р in the colour of loss", () => {
+  it("CHT-01@poc AC 9, DS-16@poc FR 14: the summary row «Зміна за рік» shows the liabilities 15 000 € and a rise of 3 000 € and 25,0 % р/р in the colour of loss", () => {
     const { container } = chart({
       summary: { period: "за рік", delta: "р/р" },
       series: [
@@ -241,7 +241,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(summary.querySelector(".ws-loss")!.textContent).toContain("25,0");
   });
 
-  it("CHT-01@PoC AC 10: the period switch is a group «1М · 3М · 1Р · Усе» with the chosen option marked, «3М» by the screen's default", () => {
+  it("CHT-01@poc AC 10: the period switch is a group «1М · 3М · 1Р · Усе» with the chosen option marked, «3М» by the screen's default", () => {
     const Harness = () => {
       const [p, setP] = useState<ChartPeriod>("3m");
       return <PeriodSwitch value={p} onChange={setP} />;
@@ -261,7 +261,7 @@ describe("CHT-01@PoC time series with several series", () => {
     expect(screen.getByText("за весь час")).toBeTruthy();
   });
 
-  it("CHT-01@PoC EC 2: two events in one day are one mark with the counter 2 and both in the tooltip", () => {
+  it("CHT-01@poc EC 2: two events in one day are one mark with the counter 2 and both in the tooltip", () => {
     chart({
       series: [daily("a", "Активи", "2026-10-01", 10, (i) => 100 + i)],
       events: [

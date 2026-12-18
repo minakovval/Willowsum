@@ -164,7 +164,7 @@ async function work(householdId: string): Promise<void> {
           newId: randomUUID,
         },
         {
-          // IMP-16@PoC FR 7: the restore of rows later batches skipped as duplicates (sec1792).
+          // IMP-16@poc FR 7: the restore of rows later batches skipped as duplicates (sec1792).
           keys,
           transactions: createImportedTransactions(db.databases.for("transactions"), {
             accounts: createAccountDirectory(db.databases.for("accounts")),
@@ -593,7 +593,7 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
   });
 
-  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: a later import skipped GBP rows as duplicates of this one — after the cancel those rows are written in GBP, so the wallet is not taken away from under them", async () => {
+  it("IMP-16@main-flows FR 3, IMP-16@poc FR 7: a later import skipped GBP rows as duplicates of this one — after the cancel those rows are written in GBP, so the wallet is not taken away from under them", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const first = await appliedWithGbp(space, account);
@@ -663,7 +663,7 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     return { first, later: later.batchId };
   }
 
-  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: the GBP wallet is gone when the restore runs — it is made again, the later batch's GBP rows point at it and no row names a missing wallet", async () => {
+  it("IMP-16@main-flows FR 3, IMP-16@poc FR 7: the GBP wallet is gone when the restore runs — it is made again, the later batch's GBP rows point at it and no row names a missing wallet", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const { later } = await cancelledWithoutWallet(space, account);
@@ -685,7 +685,7 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect(record.rowCount).toBe(1);
   });
 
-  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7 (#1814): the restore's write fails right after it made the GBP wallet — the retry records the wallet for the later batch, so the later batch's cancel still removes it", async () => {
+  it("IMP-16@main-flows FR 3, IMP-16@poc FR 7 (#1814): the restore's write fails right after it made the GBP wallet — the retry records the wallet for the later batch, so the later batch's cancel still removes it", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const { later } = await cancelledWithoutWallet(space, account);
@@ -879,7 +879,7 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
 });
 
 describe("IMP-16@main-flows FR 3 (sec1809): the restore makes no wallet the cancelled batch did not record", () => {
-  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: a multi-currency account whose GBP wallet the cancelled batch did not add (it existed) and the person removed — the restore leaves no GBP wallet without a record of the later batch", async () => {
+  it("IMP-16@main-flows FR 3, IMP-16@poc FR 7: a multi-currency account whose GBP wallet the cancelled batch did not add (it existed) and the person removed — the restore leaves no GBP wallet without a record of the later batch", async () => {
     const space = await newSpace();
     // EUR, GBP and USD before any import: the first batch's GBP rows add nothing (no record).
     const account = await createAccount(space, ["GBP", "USD"]);
@@ -916,7 +916,7 @@ describe("IMP-16@main-flows FR 3 (sec1809): the restore makes no wallet the canc
 });
 
 describe("IMP-16@main-flows FR 3 (sec1809, round 2): the restore grows an account only by the currency the record names", () => {
-  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: the cancelled batch added GBP to an EUR/USD account; the person removed the USD wallet too — the restore, refused for USD, leaves no wallet without a record of the later batch (neither USD nor GBP)", async () => {
+  it("IMP-16@main-flows FR 3, IMP-16@poc FR 7: the cancelled batch added GBP to an EUR/USD account; the person removed the USD wallet too — the restore, refused for USD, leaves no wallet without a record of the later batch (neither USD nor GBP)", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["USD"]);
     // A multi-currency account takes a new currency without a decision; the batch records the GBP wallet it made.

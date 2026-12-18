@@ -6,7 +6,7 @@ import { BarChart, type BarChartProps } from "./BarChart.tsx";
 import { LineChart, type LineChartProps } from "./LineChart.tsx";
 import { goalProgressColour } from "./math.ts";
 
-/** DS-16@PoC FR 1 (one value axis with labels), FR 3 (value labels up to 6 columns), FR 15 (the goal line and its colour). */
+/** DS-16@poc FR 1 (one value axis with labels), FR 3 (value labels up to 6 columns), FR 15 (the goal line and its colour). */
 const norm = (s: string | null | undefined) => (s ?? "").replace(/[\u00A0\u202F]/g, " ");
 const ui = (node: React.ReactNode) => render(<I18nProvider initialLocale="uk">{node}</I18nProvider>);
 const css = readFileSync(resolve(process.cwd(), "src/styles/components.css"), "utf8");
@@ -59,8 +59,8 @@ const axisTexts = (c: HTMLElement) => [...c.querySelectorAll("text.ws-chart-axis
 
 afterEach(cleanup);
 
-describe("DS-16@PoC FR 1: one value axis with labels", () => {
-  it("DS-16@PoC FR 1: a line chart has one value axis — one column of labels right of the plot, a grid line at every label", () => {
+describe("DS-16@poc FR 1: one value axis with labels", () => {
+  it("DS-16@poc FR 1: a line chart has one value axis — one column of labels right of the plot, a grid line at every label", () => {
     const { container } = line();
     const labels = axisTexts(container);
     expect(labels.length).toBeGreaterThan(2);
@@ -74,7 +74,7 @@ describe("DS-16@PoC FR 1: one value axis with labels", () => {
     expect(new Set(ys).size).toBe(ys.length);
   });
 
-  it("DS-16@PoC FR 1: a bar chart has the same single value axis on the right, and no axis label in the plot", () => {
+  it("DS-16@poc FR 1: a bar chart has the same single value axis on the right, and no axis label in the plot", () => {
     const { container } = bars(4);
     const labels = axisTexts(container);
     expect(labels.length).toBeGreaterThan(2);
@@ -85,7 +85,7 @@ describe("DS-16@PoC FR 1: one value axis with labels", () => {
     expect(Number(labels[0]!.getAttribute("x"))).toBeGreaterThan(plotEnd);
   });
 
-  it("DS-16@PoC FR 1: the axis labels are ink-muted, 12/16 px, tabular figures; the grid is 1 px line", () => {
+  it("DS-16@poc FR 1: the axis labels are ink-muted, 12/16 px, tabular figures; the grid is 1 px line", () => {
     const axis = rule(".ws-chart-axis");
     expect(axis).toMatch(/fill:\s*var\(--ws-ink-muted\)/);
     expect(axis).toMatch(/font-size:\s*0\.75rem/);
@@ -95,7 +95,7 @@ describe("DS-16@PoC FR 1: one value axis with labels", () => {
     expect(norm(axisTexts(line().container)[0]!.getAttribute("class"))).toContain("ws-tabular");
   });
 
-  it("DS-16@PoC FR 1: the time labels stand under the plot, centred, one per month point in time order", () => {
+  it("DS-16@poc FR 1: the time labels stand under the plot, centred, one per month point in time order", () => {
     const { container } = line();
     const time = [...container.querySelectorAll("text.ws-chart-axis:not(.ws-tabular)")];
     expect(time.length).toBeGreaterThanOrEqual(3);
@@ -109,7 +109,7 @@ describe("DS-16@PoC FR 1: one value axis with labels", () => {
     for (const t of time) expect(Number(t.getAttribute("y"))).toBeGreaterThan(gridBottom);
   });
 
-  it("DS-16@PoC FR 1: the zero line (1.5 px ink-muted) is drawn only when there are negative values", () => {
+  it("DS-16@poc FR 1: the zero line (1.5 px ink-muted) is drawn only when there are negative values", () => {
     expect(rule(".ws-chart-zero")).toMatch(/stroke:\s*var\(--ws-ink-muted\)[^}]*stroke-width:\s*1\.5px/s);
     expect(bars(3).container.querySelector(".ws-chart-zero")).toBeNull();
     cleanup();
@@ -118,8 +118,8 @@ describe("DS-16@PoC FR 1: one value axis with labels", () => {
   });
 });
 
-describe("DS-16@PoC FR 3: value labels up to 6 columns", () => {
-  it("DS-16@PoC FR 3: a simple bar chart shows a value label over each of up to 6 columns, none from 7", () => {
+describe("DS-16@poc FR 3: value labels up to 6 columns", () => {
+  it("DS-16@poc FR 3: a simple bar chart shows a value label over each of up to 6 columns, none from 7", () => {
     for (const n of [1, 5, 6]) {
       expect(bars(n).container.querySelectorAll(".ws-chart-value")).toHaveLength(n);
       cleanup();
@@ -130,7 +130,7 @@ describe("DS-16@PoC FR 3: value labels up to 6 columns", () => {
     }
   });
 
-  it("DS-16@PoC FR 3: a stacked chart of 6 columns has the total of the stack at its end, of 7 none", () => {
+  it("DS-16@poc FR 3: a stacked chart of 6 columns has the total of the stack at its end, of 7 none", () => {
     const six = stacked(6).container;
     const totals = [...six.querySelectorAll(".ws-chart-value")];
     expect(totals).toHaveLength(6);
@@ -143,12 +143,12 @@ describe("DS-16@PoC FR 3: value labels up to 6 columns", () => {
     expect(stacked(7).container.querySelectorAll(".ws-chart-value")).toHaveLength(0);
   });
 
-  it("DS-16@PoC FR 3: 7 columns show value labels only when switched on explicitly", () => {
+  it("DS-16@poc FR 3: 7 columns show value labels only when switched on explicitly", () => {
     expect(bars(7, { showValues: true }).container.querySelectorAll(".ws-chart-value")).toHaveLength(7);
   });
 });
 
-describe("DS-16@PoC FR 15: the goal line and the progress line", () => {
+describe("DS-16@poc FR 15: the goal line and the progress line", () => {
   const goal = (collected: string, target = "5000") =>
     line({
       series: [
@@ -166,7 +166,7 @@ describe("DS-16@PoC FR 15: the goal line and the progress line", () => {
   const progress = (c: HTMLElement) =>
     c.querySelector('[data-series="g"] path[stroke-linecap]')!.getAttribute("stroke");
 
-  it("DS-16@PoC FR 15: the target is a dashed chart-reference line with its label", () => {
+  it("DS-16@poc FR 15: the target is a dashed chart-reference line with its label", () => {
     const { container } = goal("1000");
     const ref = container.querySelector("line[stroke='var(--ws-chart-reference)']")!;
     expect(ref.getAttribute("stroke-dasharray")).toBe("4 4");
@@ -174,7 +174,7 @@ describe("DS-16@PoC FR 15: the goal line and the progress line", () => {
     expect(line().container.querySelector(".ws-chart-target")).toBeNull();
   });
 
-  it("DS-16@PoC FR 15: the progress line takes the goal-scale colour at the fill percent; an achieved goal is goal-100", () => {
+  it("DS-16@poc FR 15: the progress line takes the goal-scale colour at the fill percent; an achieved goal is goal-100", () => {
     expect(progress(goal("0").container)).toBe("var(--ws-goal-0)");
     cleanup();
     expect(progress(goal("2750").container)).toBe("var(--ws-goal-55)");
@@ -189,13 +189,13 @@ describe("DS-16@PoC FR 15: the goal line and the progress line", () => {
     expect(progress(goal("1800").container)).toMatch(/^color-mix\(.*goal-55.*goal-25/);
   });
 
-  it("DS-16@PoC FR 15: without a target the line keeps its series colour", () => {
+  it("DS-16@poc FR 15: without a target the line keeps its series colour", () => {
     expect(
       line().container.querySelector('[data-series="nw"] path[stroke-linecap]')!.getAttribute("stroke"),
     ).toBe("var(--ws-brand-2)");
   });
 
-  it("DS-16@PoC FR 15: goalProgressColour is the scale point of the percent, clamped to 0…100", () => {
+  it("DS-16@poc FR 15: goalProgressColour is the scale point of the percent, clamped to 0…100", () => {
     expect(goalProgressColour(-5)).toBe("var(--ws-goal-0)");
     expect(goalProgressColour(25)).toBe("var(--ws-goal-25)");
     expect(goalProgressColour(80)).toBe("var(--ws-goal-80)");

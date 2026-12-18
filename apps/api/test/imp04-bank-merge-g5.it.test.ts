@@ -387,7 +387,7 @@ describe("G5 the merge plan of a statement with a table", () => {
 });
 
 describe("G5 the re-import of a table", () => {
-  it("IMP-18@main-flows AC2, IMP-04@main-flows FR 1: the same table again is «без змін» for every row, and nothing is created", async () => {
+  it("IMP-18@main-flows AC2, IMP-04@main-flows FR 1, BUD-11@main-flows FR 2: the same table again is «без змін» for every row, and nothing is created", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const rows = [sheetRow(a, "Кава", "-65.00", "2025-11-03"), sheetRow(a, "Кава", "-65.00", "2025-11-03")];
@@ -557,7 +557,7 @@ const unmerge = (space: Space, id: string, principal: Principal = {}) =>
   call(space, "DELETE", `/v1/transactions/${id}/merge`, undefined, principal);
 
 describe("G5 part 2 the merge written in apply", () => {
-  it("IMP-04@main-flows AC14: a statement row 2 days from a table's transaction is merged on apply: the table side hidden, the fingerprint on the bank's row, the balance not doubled", async () => {
+  it("IMP-04@main-flows AC14, BUD-11@main-flows FR 3: a statement row 2 days from a table's transaction is merged on apply: the table side hidden, the fingerprint on the bank's row, the balance not doubled", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
@@ -896,7 +896,7 @@ const accountBalance = async (space: Space, accountId: string): Promise<string> 
 };
 
 describe("G5 part 3 (#1705) the bank's date in the duplicate key, one fingerprint under two applies", () => {
-  it("IMP-04@PoC AC2: a merged transaction whose date the person changed is still the duplicate of its bank row — the key and the window use the bank's date", async () => {
+  it("IMP-04@poc AC2: a merged transaction whose date the person changed is still the duplicate of its bank row — the key and the window use the bank's date", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const t = await imported(space, a, "-42.00", "2026-05-04", { description: "SHOP ONLINE" });
@@ -928,7 +928,7 @@ describe("G5 part 3 (#1705) the bank's date in the duplicate key, one fingerprin
     expect(outcomeCounts(out).import).toBe(0);
   });
 
-  it("IMP-04@PoC AC2: a row written before the bank date existed (no value) is read at its own date", async () => {
+  it("IMP-04@poc AC2: a row written before the bank date existed (no value) is read at its own date", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const t = await imported(space, a, "-7.00", "2026-05-04", { description: "OLD ROW" });
@@ -1062,7 +1062,7 @@ describe("SEC #1794 the space's lock of fingerprints", () => {
     expect((await rowOf(tA)).sheet_fingerprint).toBe(shared);
   });
 
-  it("IMP-04@PoC AC2: «З таблиці» with a date changes the date shown, never the bank's date", async () => {
+  it("IMP-04@poc AC2: «З таблиці» with a date changes the date shown, never the bank's date", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const t = await imported(space, a, "-4.00", "2025-11-07", {

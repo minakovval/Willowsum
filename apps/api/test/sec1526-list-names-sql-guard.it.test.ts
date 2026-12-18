@@ -6,7 +6,7 @@ import { merchantsTx } from "../src/modules/merchants/adapters/index.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * SEC #1526 (FIN-03@PoC v2 FR 13): the batched name reads of the transactions list bind the space in their own SQL, not
+ * SEC #1526 (FIN-03@accounts FR 13): the batched name reads of the transactions list bind the space in their own SQL, not
  * only through the row policy. Run on the superuser owner (it bypasses the policy), so a query that drops
  * `household_id = $1` would return another space's account or merchant name. Names and ids are synthetic.
  */

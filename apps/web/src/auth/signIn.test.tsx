@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { SYNTHETIC_CAPTCHA_TOKEN } from "./captcha/config.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
 
-/** ACC-01@PoC S-004 «Вхід» (canvas PocSignIn, PocSignInLocked, PocSignInUnconfirmed): AC7, AC13–AC15, FR 5, FR 12. */
+/** ACC-01@poc S-004 «Вхід» (canvas PocSignIn, PocSignInLocked, PocSignInUnconfirmed): AC7, AC13–AC15, FR 5, FR 12. */
 const signInButton = () => screen.getByRole("button", { name: /^Увійти/ });
 const password = () => screen.getByLabelText(/^Пароль/, { selector: "input" }) as HTMLInputElement;
 const email = () => screen.getByRole("textbox", { name: /^Email/ }) as HTMLInputElement;
@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("ACC-01@PoC S-004 sign-in", () => {
+describe("ACC-01@poc S-004 sign-in", () => {
   it("AC10, AC15: only email and password — no Google, Apple or sign-in link; no CAPTCHA before a lockout", () => {
     renderAt("#/login", fakeApi({}).client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Вхід");
@@ -41,7 +41,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     expect(signInButton().getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("signed in: «Планування → Бюджет» opens; the request carried no CAPTCHA (FLW-02@PoC FR 2, FR 3, AC1)", async () => {
+  it("signed in: «Планування → Бюджет» opens; the request carried no CAPTCHA (FLW-02@poc FR 2, FR 3, AC1)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
     });
@@ -49,9 +49,9 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     fill();
     fireEvent.click(signInButton());
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
-    // After it, the shell only reads the space's name for the profile (ACC-08@PoC FR 2), and the start page reads the
-    // session (ACC-04@PoC: the session keeper), which neither extends nor signs in.
-    // The start page «Бюджет» also reads the budget (BUD-02@PoC d)): a body-less GET.
+    // After it, the shell only reads the space's name for the profile (ACC-08@poc FR 2), and the start page reads the
+    // session (ACC-04@poc: the session keeper), which neither extends nor signs in.
+    // The start page «Бюджет» also reads the budget (BUD-02@poc d)): a body-less GET.
     const notSpace = () =>
       calls.filter(
         (c) =>
@@ -72,7 +72,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     ]);
   });
 
-  it("AC13: a wrong email or password — the one message «Невірний email або пароль»; the email stays (FLW-02@PoC AC2)", async () => {
+  it("AC13: a wrong email or password — the one message «Невірний email або пароль»; the email stays (FLW-02@poc AC2)", async () => {
     const { client } = fakeApi({ "POST /v1/sessions": problem(401, "INVALID_CREDENTIALS") });
     renderAt("#/login", client);
     fill();
@@ -85,7 +85,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     expect(password().value).toBe("");
   });
 
-  it("AC14: the lockout — the message, «Увійти · 15:00» counting down, then the CAPTCHA on every attempt (FLW-02@PoC AC3)", async () => {
+  it("AC14: the lockout — the message, «Увійти · 15:00» counting down, then the CAPTCHA on every attempt (FLW-02@poc AC3)", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     const replies = [
       problem(429, "SIGN_IN_LOCKED", { "retry-after": "900" }),
@@ -143,7 +143,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     expect((captchaBox() as HTMLInputElement).checked).toBe(false);
   });
 
-  it("AC7, FR 5: an unconfirmed account — «Спершу підтвердіть email» and «Надіслати лист ще раз», no session (FLW-01@PoC AC6; FLW-02@PoC AC5)", async () => {
+  it("AC7, FR 5: an unconfirmed account — «Спершу підтвердіть email» and «Надіслати лист ще раз», no session (FLW-01@poc AC6; FLW-02@poc AC5)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/sessions": {
         status: 200,
@@ -216,7 +216,7 @@ describe("ACC-01@PoC S-004 sign-in", () => {
   });
 });
 
-describe("ACC-01@PoC S-004 sign-in: review of #95 (security follow-ups 1 and 2)", () => {
+describe("ACC-01@poc S-004 sign-in: review of #95 (security follow-ups 1 and 2)", () => {
   it("AC14: a CAPTCHA token is sent once — after each attempt the next one waits for a new check", async () => {
     const replies = [
       problem(400, "CAPTCHA_REQUIRED"),
@@ -273,13 +273,13 @@ describe("UX-09@main-flows FR 1: the start page after sign-in", () => {
     return calls;
   };
 
-  it("UX-09@main-flows FR 1: a space with no transaction opens «Гроші → Транзакції»", async () => {
+  it("UX-09@main-flows FR 1, FLW-01@main-flows FR 1, FLW-01@main-flows AC1: a space with no transaction opens «Гроші → Транзакції»", async () => {
     const calls = await signIn({ status: 200, body: { items: [], count: 0 } });
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
     expect(calls.filter((c) => c.path === "/v1/transactions").map((c) => c.method)).toContain("GET");
   });
 
-  it("UX-09@main-flows FR 1: a space with a transaction opens «Планування → Бюджет»", async () => {
+  it("UX-09@main-flows FR 1, FLW-01@main-flows AC2: a space with a transaction opens «Планування → Бюджет»", async () => {
     await signIn({ status: 200, body: { items: [], count: 1 } });
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
   });

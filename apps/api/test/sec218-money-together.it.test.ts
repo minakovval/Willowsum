@@ -14,7 +14,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * Security review of PR #218 (FIN-01@PoC b): the rate date shown, a rate published ahead of its day, and a scoped
+ * Security review of PR #218 (FIN-01@poc b): the rate date shown, a rate published ahead of its day, and a scoped
  * member who learns nothing (not even that the route answers differently from an absent one).
  * The session is the test's principal header; every name and amount is synthetic.
  */
@@ -153,7 +153,7 @@ beforeEach(async () => {
 });
 
 describe("sec218: the NBU rate behind «Гроші разом»", () => {
-  it("FIN-01@PoC FR 18: «курс НБУ на <дата>» names the earliest rate date used, not the latest", async () => {
+  it("FIN-01@poc FR 18: «курс НБУ на <дата>» names the earliest rate date used, not the latest", async () => {
     await seedRates([
       ["2026-10-29", "EUR", "43.90000"],
       ["2026-10-29", "USD", "41.00000"],
@@ -173,7 +173,7 @@ describe("sec218: the NBU rate behind «Гроші разом»", () => {
     expect(s.moneyTogether.rate).toEqual({ source: "NBU", date: "2026-10-29" });
   });
 
-  it("VAL-04@PoC: a rate the NBU set for tomorrow is never used for today's balances", async () => {
+  it("VAL-04@poc: a rate the NBU set for tomorrow is never used for today's balances", async () => {
     // The NBU publishes the next day's rate in the afternoon; it must not reach today's totals.
     await seedRates([["2026-11-03", "EUR", "50.00000"]]);
     const space = await newSpace();
@@ -188,7 +188,7 @@ describe("sec218: the NBU rate behind «Гроші разом»", () => {
 });
 
 describe("sec218: a scoped member cannot tell the accounts routes from absent ones", () => {
-  it("FIN-01@PoC AC10: every query a scoped member can send gets the same 404 body as a switched-off route", async () => {
+  it("FIN-01@poc AC10: every query a scoped member can send gets the same 404 body as a switched-off route", async () => {
     const space = await newSpace();
     for (let i = 0; i < 3; i += 1) await create(space, cash(`Рахунок ${i}`, "4321.00", "EUR"));
     const page = await list(space, "?limit=1");

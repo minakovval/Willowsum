@@ -16,10 +16,10 @@ import { urlAs } from "./db.ts";
 import { migrateRealModules, realModules, createRealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #129 (DAT-01@PoC), round 1: gaps found by mutation testing of the list engine and totals.
+ * Security review of PR #129 (DAT-01@poc), round 1: gaps found by mutation testing of the list engine and totals.
  * Setup as in dat01-list.it.test.ts.
  *
- * DAT-01@PoC on a real PostgreSQL: the list engine runs as a module's own role inside a household transaction
+ * DAT-01@poc on a real PostgreSQL: the list engine runs as a module's own role inside a household transaction
  * (row policy of ARC-03), and the totals convert with the real fx-rates module reading its rate history (NBU,
  * cross rates through the hryvnia). The fixture module `listings` has one list table `entries`. The clock is
  * fixed: «today» is 2026-11-12.

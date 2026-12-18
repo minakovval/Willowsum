@@ -4,7 +4,7 @@ import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.t
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * FIN-03@PoC FR 8, AC31 (web side) and IMP-03@PoC FR 21 in S-047 «Деталь транзакції»: the difference between the credited
+ * FIN-03@poc FR 8, AC31 (web side) and IMP-03@poc FR 21 in S-047 «Деталь транзакції»: the difference between the credited
  * amount and the amount at the NBU rate of the transfer date — a loss (an expense of the budget) or a gain (an income),
  * one category «Комісії банку» — is visible in the details of the transfer (`transfer.currencyDifference`, owner,
  * 2026-11-26, decision 11). Synthetic data only.
@@ -110,8 +110,8 @@ const withDifference = (amount: string) => ({
   transfer: { ...TRANSFER, side: "inflow", currencyDifference: { amount, currency: "UAH" } },
 });
 
-describe("FIN-03@PoC FR 8, AC31 and IMP-03@PoC FR 21: the difference of a transfer in its details", () => {
-  it("FIN-03@PoC AC31: a loss of 30,00 UAH (4 350,00 at the NBU rate less 4 320,00 received) is shown as an expense of the budget in «Комісії банку» (FLW-19@PoC FR 5)", async () => {
+describe("FIN-03@poc FR 8, AC31 and IMP-03@poc FR 21: the difference of a transfer in its details", () => {
+  it("FIN-03@poc AC31: a loss of 30,00 UAH (4 350,00 at the NBU rate less 4 320,00 received) is shown as an expense of the budget in «Комісії банку» (FLW-19@poc FR 5)", async () => {
     await open(tx(withDifference("-30.00")));
     const b = block()!;
     expect(b).not.toBeNull();
@@ -121,7 +121,7 @@ describe("FIN-03@PoC FR 8, AC31 and IMP-03@PoC FR 21: the difference of a transf
     expect(text(within(b).getByText("У бюджеті").closest("div")!)).toBe("У бюджетіВитрата · Комісії банку");
   });
 
-  it("FIN-03@PoC AC31, FR 8: a gain of 30,00 UAH (4 380,00 received) is shown as an income of the budget in the same category", async () => {
+  it("FIN-03@poc AC31, FR 8: a gain of 30,00 UAH (4 380,00 received) is shown as an income of the budget in the same category", async () => {
     await open(tx(withDifference("30.00")));
     const b = block()!;
     expect(text(within(b).getByText("Виграш за курсом НБУ").closest("div")!)).toBe(
@@ -131,18 +131,18 @@ describe("FIN-03@PoC FR 8, AC31 and IMP-03@PoC FR 21: the difference of a transf
     expect(within(b).queryByText("Втрата за курсом НБУ")).toBeNull();
   });
 
-  it("IMP-03@PoC FR 21: the amount is spoken with its sign and currency, and a 60+ character name with one long word does not hide it", async () => {
+  it("IMP-03@poc FR 21: the amount is spoken with its sign and currency, and a 60+ character name with one long word does not hide it", async () => {
     await open(tx(withDifference("-30.00")));
     expect(block()!.querySelector("[aria-label]")!.getAttribute("aria-label")).toMatch(/30/);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(NAME);
   });
 
-  it("FIN-03@PoC FR 8: a transfer in one currency, or with no difference, and a plain transaction show no block", async () => {
+  it("FIN-03@poc FR 8: a transfer in one currency, or with no difference, and a plain transaction show no block", async () => {
     await open(tx({ transfer: TRANSFER }));
     expect(block()).toBeNull();
   });
 
-  it("FIN-03@PoC FR 8: a plain transaction shows no block", async () => {
+  it("FIN-03@poc FR 8: a plain transaction shows no block", async () => {
     await open(tx());
     expect(block()).toBeNull();
   });

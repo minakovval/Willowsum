@@ -24,10 +24,10 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-14@PoC FR 19 / AC20 (owner, 2026-12-01): a file without a counterparty column gives the imported row its merchant
+ * BUD-14@poc FR 19 / AC20 (owner, 2026-12-01): a file without a counterparty column gives the imported row its merchant
  * and counterparty from the description text, by the history's rule; a file with the column is unchanged. Real
  * PostgreSQL, the real API and parse worker. Synthetic data only. (Harness as imp01-apply.it.test.ts; the original:
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a
@@ -252,8 +252,8 @@ const WITH_COUNTERPARTY = text([
   "Кінцевий залишок:;500.00 EUR",
 ]);
 
-describe("BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column", () => {
-  it("BUD-14@PoC FR 19 / AC20: the row gets the merchant «Acme Energy» as its counterparty, the original description stays", async () => {
+describe("BUD-14@poc FR 19: the merchant from the description when the file has no counterparty column", () => {
+  it("BUD-14@poc FR 19 / AC20: the row gets the merchant «Acme Energy» as its counterparty, the original description stays", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "bez-kontrahenta.csv", bytes: NO_COUNTERPARTY }]);
     const res = await apply(space, batch.batchId);
@@ -273,7 +273,7 @@ describe("BUD-14@PoC FR 19: the merchant from the description when the file has 
     expect(leakText(res.body)).not.toContain("ACME ENERGY");
   });
 
-  it("BUD-14@PoC FR 19: a file WITH a counterparty column is unchanged", async () => {
+  it("BUD-14@poc FR 19: a file WITH a counterparty column is unchanged", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "z-kontrahentom.csv", bytes: WITH_COUNTERPARTY }]);
     const res = await apply(space, batch.batchId);

@@ -101,8 +101,8 @@ const problemsOf = async (p: Promise<unknown>) => {
   return null;
 };
 
-describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
-  it("IMP-10@PoC AC7: the load run again without changes creates 0 versions and changes nothing", async () => {
+describe("IMP-10@poc FR 3, FR 5: versions and the idempotent load", () => {
+  it("IMP-10@poc AC7: the load run again without changes creates 0 versions and changes nothing", async () => {
     const m = memory();
     const first = await load(m, file(), file({ key: "synthetic-b", name: "Synthetic B" }));
     expect(first.created).toHaveLength(2);
@@ -114,7 +114,7 @@ describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
     expect(entries).toEqual([]);
   });
 
-  it("IMP-10@PoC AC4: a changed file as version 4 gives version 4 «опубліковано» and version 3 «замінено»", async () => {
+  it("IMP-10@poc AC4: a changed file as version 4 gives version 4 «опубліковано» and version 3 «замінено»", async () => {
     const m = memory();
     for (const version of [1, 2, 3]) await load(m, file({ version, note: `v${version}` }));
     expect(m.rows().map((r) => [r.file.version, r.state])).toEqual([
@@ -138,7 +138,7 @@ describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
     ]);
   });
 
-  it("IMP-10@PoC FR 3: a changed file under the same version is an error and the loaded version is not touched", async () => {
+  it("IMP-10@poc FR 3: a changed file under the same version is an error and the loaded version is not touched", async () => {
     const m = memory();
     await load(m, file());
     const before = JSON.stringify(m.rows());
@@ -154,7 +154,7 @@ describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
     expect((await load(m, reordered)).unchanged).toBe(1);
   });
 
-  it("IMP-10@PoC FR 3: an older version than the loaded one (a downgrade) and a gap in the versions are errors", async () => {
+  it("IMP-10@poc FR 3: an older version than the loaded one (a downgrade) and a gap in the versions are errors", async () => {
     const m = memory();
     await load(m, file({ version: 1 }));
     await load(m, file({ version: 2, note: "2" }));
@@ -170,7 +170,7 @@ describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
     expect(m.rows()).toHaveLength(2);
   });
 
-  it("IMP-10@PoC FR 3: files marked published are published, the rest stay drafts and replace nothing", async () => {
+  it("IMP-10@poc FR 3: files marked published are published, the rest stay drafts and replace nothing", async () => {
     const m = memory();
     await load(m, file());
     await load(m, file({ version: 2, status: "draft", note: "draft" }));
@@ -187,7 +187,7 @@ describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
     ]);
   });
 
-  it("IMP-10@PoC FR 5, EC1: a version marked «виведено з обігу» is loaded as published-and-withdrawn and replaces the previous one", async () => {
+  it("IMP-10@poc FR 5, EC1: a version marked «виведено з обігу» is loaded as published-and-withdrawn and replaces the previous one", async () => {
     const m = memory();
     await load(m, file());
     const result = await load(m, file({ version: 2, withdrawn: true }));
@@ -199,8 +199,8 @@ describe("IMP-10@PoC FR 3, FR 5: versions and the idempotent load", () => {
   });
 });
 
-describe("IMP-10@PoC FR 6: a bad file fails the whole load, naming file, code and field", () => {
-  it("IMP-10@PoC AC5: a file without a fingerprint is refused with an error naming the file and the field «Відбиток»; nothing is loaded", async () => {
+describe("IMP-10@poc FR 6: a bad file fails the whole load, naming file, code and field", () => {
+  it("IMP-10@poc AC5: a file without a fingerprint is refused with an error naming the file and the field «Відбиток»; nothing is loaded", async () => {
     const m = memory();
     const { text } = file({ key: "synthetic-nofp" });
     const broken = {
@@ -221,7 +221,7 @@ describe("IMP-10@PoC FR 6: a bad file fails the whole load, naming file, code an
     expect(m.rows()).toEqual([]);
   });
 
-  it("IMP-10@PoC FR 6: a wrong date range, a wrong key and a taken key (two files) are refused together, each with its file", async () => {
+  it("IMP-10@poc FR 6: a wrong date range, a wrong key and a taken key (two files) are refused together, each with its file", async () => {
     const m = memory();
     const problems = await problemsOf(
       load(
@@ -244,7 +244,7 @@ describe("IMP-10@PoC FR 6: a bad file fails the whole load, naming file, code an
     expect(m.rows()).toEqual([]);
   });
 
-  it("IMP-10@PoC FR 6: the recipe is checked by the module's own check, with the path inside the file", async () => {
+  it("IMP-10@poc FR 6: the recipe is checked by the module's own check, with the path inside the file", async () => {
     const m = memory();
     expect(
       await problemsOf(
@@ -256,7 +256,7 @@ describe("IMP-10@PoC FR 6: a bad file fails the whole load, naming file, code an
     ).toEqual(["templates/synthetic-a.json UNSAFE_PATTERN recipe.file.footerPattern"]);
   });
 
-  it("IMP-10@PoC FR 6: a message holds the file, the code and the path — never a value of the file", async () => {
+  it("IMP-10@poc FR 6: a message holds the file, the code and the path — never a value of the file", async () => {
     const m = memory();
     const secret = "SYNTHETIC-CELL-VALUE-12345";
     const e = await load(m, file({ name: `${secret}\u0000`, fingerprint: secret })).catch((x: unknown) => x);
@@ -271,8 +271,8 @@ describe("IMP-10@PoC FR 6: a bad file fails the whole load, naming file, code an
   });
 });
 
-describe("IMP-10@PoC FR 10: every load is in the audit log", () => {
-  it("IMP-10@PoC FR 10: a created version, a publication and a replacement are entries with the key and the version, without the content", async () => {
+describe("IMP-10@poc FR 10: every load is in the audit log", () => {
+  it("IMP-10@poc FR 10: a created version, a publication and a replacement are entries with the key and the version, without the content", async () => {
     const m = memory();
     entries.length = 0;
     await load(m, file({ note: "SYNTHETIC-NOTE" }));
@@ -299,7 +299,7 @@ describe("IMP-10@PoC FR 10: every load is in the audit log", () => {
     expect(JSON.stringify(entries)).not.toContain(FP);
   });
 
-  it("IMP-10@PoC FR 10: a load that fails writes no audit entry and no version", async () => {
+  it("IMP-10@poc FR 10: a load that fails writes no audit entry and no version", async () => {
     const m = memory();
     entries.length = 0;
     await load(m, file(), file({ key: "synthetic-bad", version: 2 })).catch(() => undefined);
@@ -307,7 +307,7 @@ describe("IMP-10@PoC FR 10: every load is in the audit log", () => {
     expect(m.rows()).toEqual([]);
   });
 
-  it("IMP-10@PoC FR 10: a failing audit write rolls the load back, so a version never exists without its entry", async () => {
+  it("IMP-10@poc FR 10: a failing audit write rolls the load back, so a version never exists without its entry", async () => {
     const m = memory();
     const failing = { recordPlatform: async () => Promise.reject(new Error("audit down")) };
     await expect(loadLibrary({ store: m.store, audit: failing }, [file()])).rejects.toThrow("audit down");

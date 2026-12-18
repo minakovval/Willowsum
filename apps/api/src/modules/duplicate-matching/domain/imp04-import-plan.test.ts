@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 
 /**
- * IMP-04@PoC a) (wave 2 row 43): the plan of an import batch, pure. Synthetic rows and ids only; amounts are exact
+ * IMP-04@poc a) (wave 2 row 43): the plan of an import batch, pure. Synthetic rows and ids only; amounts are exact
  * decimals (Money), never floats.
  */
 const ACCOUNT = "acc-1";
@@ -56,8 +56,8 @@ const CREATES = new Set(["import", "repeat", "possible-duplicate", "replace"]);
 const created = (outcomes: readonly RowOutcome[]) => outcomes.filter((o) => CREATES.has(o.kind)).length;
 const kinds = (outcomes: readonly RowOutcome[]) => outcomes.map((o) => o.kind);
 
-describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
-  it("IMP-04@PoC FR 1: three rows of a key against one transaction of the account — one duplicate, two imported (IMP-18@PoC FR 2, AC2)", () => {
+describe("IMP-04@poc FR 1: the duplicate key and max(0, n − k)", () => {
+  it("IMP-04@poc FR 1: three rows of a key against one transaction of the account — one duplicate, two imported (IMP-18@poc FR 2, AC2)", () => {
     const e = tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" });
     const rows = [1, 2, 3].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan(rows, [e]);
@@ -66,13 +66,13 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(created(out)).toBe(2);
   });
 
-  it("IMP-04@PoC FR 1: one row against two transactions of the key — a duplicate, nothing created (max(0, 1 − 2) = 0) (IMP-18@PoC FR 2)", () => {
+  it("IMP-04@poc FR 1: one row against two transactions of the key — a duplicate, nothing created (max(0, 1 − 2) = 0) (IMP-18@poc FR 2)", () => {
     const existing = [1, 2].map(() => tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan([row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" })], existing);
     expect(kinds(out)).toEqual(["duplicate"]);
   });
 
-  it("IMP-04@PoC FR 1: each part of the key counts — another date, amount, currency, description or account is no duplicate (IMP-18@PoC FR 1)", () => {
+  it("IMP-04@poc FR 1: each part of the key counts — another date, amount, currency, description or account is no duplicate (IMP-18@poc FR 1)", () => {
     const e = tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" });
     const others = [
       row({ amount: EUR("-3.20"), date: "2026-05-05", description: "Кава" }),
@@ -92,7 +92,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     ).toEqual(["import"]);
   });
 
-  it("IMP-04@PoC FR 1: the balance after the operation is a part of the key when both sides have one (IMP-18@PoC FR 1)", () => {
+  it("IMP-04@poc FR 1: the balance after the operation is a part of the key when both sides have one (IMP-18@poc FR 1)", () => {
     const at100 = tx({
       amount: EUR("-3.20"),
       date: "2026-05-04",
@@ -112,7 +112,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(plan([other], [noBalance])[0]).toMatchObject({ kind: "duplicate", of: noBalance.transactionId });
   });
 
-  it("IMP-04@PoC FR 1: an exact balance match is taken first, so a row without a match of its balance gets the other", () => {
+  it("IMP-04@poc FR 1: an exact balance match is taken first, so a row without a match of its balance gets the other", () => {
     const a = tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" });
     const b = tx({
       amount: EUR("-3.20"),
@@ -139,7 +139,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     ]);
   });
 
-  it("IMP-04@PoC FR 4: a credit card's overlapping statements stored in the debt basis and as printed — the shared rows are duplicates (#654)", () => {
+  it("IMP-04@poc FR 4: a credit card's overlapping statements stored in the debt basis and as printed — the shared rows are duplicates (#654)", () => {
     // The first statement, applied with the debt basis confirmed (IMP-05 FR 6): its balances stored negative.
     const debt = [
       tx({ amount: EUR("-40.00"), date: "2026-05-04", description: "SHOP", balanceAfter: EUR("-140.00") }),
@@ -164,7 +164,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(plan([other], [debt[0]!], null, true)[0]!.kind).not.toBe("duplicate");
   });
 
-  it("IMP-04@PoC FR 1: on an account that is not a credit card a balance matches by value only — a stored +10.00 is no duplicate of a row with −10.00 (#655)", () => {
+  it("IMP-04@poc FR 1: on an account that is not a credit card a balance matches by value only — a stored +10.00 is no duplicate of a row with −10.00 (#655)", () => {
     const stored = tx({
       amount: EUR("-3.20"),
       date: "2026-05-04",
@@ -187,7 +187,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     });
   });
 
-  it("IMP-04@PoC FR 1: a balance that crosses zero — the row with the same balance is the duplicate, the other one is imported", () => {
+  it("IMP-04@poc FR 1: a balance that crosses zero — the row with the same balance is the duplicate, the other one is imported", () => {
     // An overdraft account: two coffees of a day, after the first +10.00, after the second −10.00 (rent in between).
     const first = tx({
       amount: EUR("-3.20"),
@@ -214,7 +214,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(created(out)).toBe(1);
   });
 
-  it("IMP-04@PoC FR 4: on a credit card too the balance matches by value first — a card balance that crosses zero keeps its +X and −X rows apart (#655)", () => {
+  it("IMP-04@poc FR 4: on a credit card too the balance matches by value first — a card balance that crosses zero keeps its +X and −X rows apart (#655)", () => {
     // A card overpaid to +10.00, then a purchase of the day takes it to −10.00 (repayment in between, not in the file).
     const first = tx({
       amount: EUR("-3.20"),
@@ -241,7 +241,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     expect(created(out)).toBe(1);
   });
 
-  it("IMP-04@PoC FR 1: the normalized description — NFKC, lower case, one space, trimmed (IMP-18@PoC FR 1)", () => {
+  it("IMP-04@poc FR 1: the normalized description — NFKC, lower case, one space, trimmed (IMP-18@poc FR 1)", () => {
     expect(normalizeDescription("  CARD  PAYMENT\tＳｈｏｐ ")).toBe("card payment shop");
     expect(normalizeDescription(null)).toBe("");
     expect(duplicateKey(ACCOUNT, { date: "2026-03-02", amount: EUR("-3.2"), description: "Кава " })).toBe(
@@ -249,7 +249,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
     );
   });
 
-  it("IMP-04@PoC FR 1: a hidden imported transaction counts (it stays in the balance)", () => {
+  it("IMP-04@poc FR 1: a hidden imported transaction counts (it stays in the balance)", () => {
     const hidden = tx({ amount: EUR("-9.00"), date: "2026-05-04", description: "Таксі", hidden: true });
     expect(
       plan([row({ amount: EUR("-9.00"), date: "2026-05-04", description: "Таксі" })], [hidden])[0],
@@ -258,7 +258,7 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
       of: hidden.transactionId,
     });
   });
-  it("IMP-04@PoC FR 1 (#696): a row of a statement imported before the joined description still finds its transaction", () => {
+  it("IMP-04@poc FR 1 (#696): a row of a statement imported before the joined description still finds its transaction", () => {
     for (const over of [{}, { transfer: true }, { hidden: true }]) {
       const e = tx({ amount: EUR("-25.00"), date: "2026-05-04", description: "Compra Mercadona", ...over });
       const out = plan(
@@ -278,8 +278,8 @@ describe("IMP-04@PoC FR 1: the duplicate key and max(0, n − k)", () => {
   });
 });
 
-describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
-  it("IMP-04@PoC AC1: two «Кава 3,20 EUR» of 2026-05-04 in a file create two transactions, the second «повтор у файлі» № 2", () => {
+describe("IMP-04@poc FR 2: «повтор у файлі»", () => {
+  it("IMP-04@poc AC1: two «Кава 3,20 EUR» of 2026-05-04 in a file create two transactions, the second «повтор у файлі» № 2", () => {
     const rows = [1, 2].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan(rows);
     expect(out).toMatchObject([
@@ -289,7 +289,7 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
     expect(created(out)).toBe(2);
   });
 
-  it("FLW-10@PoC EC1, FLW-10@main-flows EC2, IMP-04@main-flows FR 2: identical rows in a file are not an error: both are written as transactions, the repeat carries its occurrence, and no outcome blocks the apply", () => {
+  it("FLW-10@poc EC1, FLW-10@main-flows EC2, IMP-04@main-flows FR 2: identical rows in a file are not an error: both are written as transactions, the repeat carries its occurrence, and no outcome blocks the apply", () => {
     const rows = [1, 2, 3].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan(rows);
     expect(out.map((o) => [o.kind, o.occurrence])).toEqual([
@@ -302,7 +302,7 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
     expect(JSON.stringify(out[1])).not.toContain("Кава");
   });
 
-  it("IMP-04@PoC FR 2: the occurrence is in file order and ignores the printed balance", () => {
+  it("IMP-04@poc FR 2: the occurrence is in file order and ignores the printed balance", () => {
     const rows = [
       row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава", balance: EUR("100.00") }),
       row({ amount: EUR("-5.00"), date: "2026-05-04", description: "Хліб", balance: EUR("95.00") }),
@@ -316,15 +316,15 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
   });
 });
 
-describe("IMP-04@PoC FR 3: the same file again", () => {
-  it("IMP-04@PoC AC2: a file applied before — every row «дубль — уже імпортовано», nothing created (BUD-11@PoC FR 6, AC3) (FLW-10@PoC AC3, FR 4, FLW-10@main-flows AC3; FLW-17@PoC AC7)", () => {
+describe("IMP-04@poc FR 3: the same file again", () => {
+  it("IMP-04@poc AC2: a file applied before — every row «дубль — уже імпортовано», nothing created (BUD-11@poc FR 6, AC3) (FLW-10@poc AC3, FR 4, FLW-10@main-flows AC3; FLW-17@poc AC7)", () => {
     const rows = [1, 2, 3].map((i) => row({ amount: EUR(`-${i}.00`), date: "2026-05-04" }));
     const out = plan(rows, [], "batch-old");
     expect(out.every((o) => o.kind === "already-imported" && o.batchId === "batch-old")).toBe(true);
     expect(created(out)).toBe(0);
   });
 
-  it("IMP-04@PoC FR 3: the same rows as an earlier import (another file, e.g. renamed) are duplicates by the key, nothing created (BUD-11@PoC FR 6)", () => {
+  it("IMP-04@poc FR 3: the same rows as an earlier import (another file, e.g. renamed) are duplicates by the key, nothing created (BUD-11@poc FR 6)", () => {
     const rows = [
       row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }),
       row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }),
@@ -335,8 +335,8 @@ describe("IMP-04@PoC FR 3: the same file again", () => {
   });
 });
 
-describe("IMP-04@PoC FR 4: overlapping periods and another format", () => {
-  it("IMP-04@PoC AC3: March imported from CSV, then an XLSX of March–April — March rows are duplicates, only April is imported (IMP-18@PoC FR 2, AC1)", () => {
+describe("IMP-04@poc FR 4: overlapping periods and another format", () => {
+  it("IMP-04@poc AC3: March imported from CSV, then an XLSX of March–April — March rows are duplicates, only April is imported (IMP-18@poc FR 2, AC1)", () => {
     // The CSV import kept the bank's text as printed; the XLSX prints it in another case and spacing, the amount
     // with another scale.
     const march = [
@@ -358,7 +358,7 @@ describe("IMP-04@PoC FR 4: overlapping periods and another format", () => {
     );
   });
 
-  it("IMP-04@PoC EC1: the overlapped rows of a second file are duplicates", () => {
+  it("IMP-04@poc EC1: the overlapped rows of a second file are duplicates", () => {
     const first = [1, 2, 3, 4].map((d) =>
       tx({ amount: EUR(`-${d}.00`), date: `2026-06-0${d}`, description: "x" }),
     );
@@ -368,15 +368,15 @@ describe("IMP-04@PoC FR 4: overlapping periods and another format", () => {
     expect(kinds(plan(second, first))).toEqual(["duplicate", "duplicate", "import", "import"]);
   });
 
-  it("IMP-04@PoC EC2: the same account in CSV and XLSX — duplicates by the key", () => {
+  it("IMP-04@poc EC2: the same account in CSV and XLSX — duplicates by the key", () => {
     const csvRow = tx({ amount: EUR("-7.40"), date: "2026-06-10", description: "Metro Ticket" });
     const xlsxRow = row({ amount: EUR("-7.4"), date: "2026-06-10", description: "METRO TICKET" });
     expect(plan([xlsxRow], [csvRow])[0]).toMatchObject({ kind: "duplicate", of: csvRow.transactionId });
   });
 });
 
-describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубль»", () => {
-  it("IMP-04@PoC FR 5: a single manual −42,00 EUR of 2026-04-10 and a row of 2026-04-11 — merged with it (the audit entry and «Роз'єднати» come with the apply step) (BUD-11@PoC FR 7)", () => {
+describe("IMP-04@poc FR 5: a manual transaction and «Можливий дубль»", () => {
+  it("IMP-04@poc FR 5: a single manual −42,00 EUR of 2026-04-10 and a row of 2026-04-11 — merged with it (the audit entry and «Роз'єднати» come with the apply step) (BUD-11@poc FR 7)", () => {
     const manual = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const out = plan(
       [row({ amount: EUR("-42.00"), date: "2026-04-11", description: "RESTAURANT" })],
@@ -385,7 +385,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(out).toEqual([{ row: out[0]!.row, occurrence: 1, kind: "merge", with: manual.transactionId }]);
   });
 
-  it("IMP-04@PoC AC5: two manual −42,00 EUR for one row — «Можливий дубль» to «До розбору», no merge (BUD-11@PoC FR 7, EC3) (FLW-17@PoC AC6)", () => {
+  it("IMP-04@poc AC5: two manual −42,00 EUR for one row — «Можливий дубль» to «До розбору», no merge (BUD-11@poc FR 7, EC3) (FLW-17@poc AC6)", () => {
     const a = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const b = tx({ amount: EUR("-42.00"), date: "2026-04-12", source: "manual", importBatchId: null });
     const out = plan([row({ amount: EUR("-42.00"), date: "2026-04-11" })], [a, b]);
@@ -396,7 +396,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(created(out)).toBe(1);
   });
 
-  it("IMP-04@PoC FR 5: a manual one merged by a row is matched for the next row — that one is «Можливий дубль»", () => {
+  it("IMP-04@poc FR 5: a manual one merged by a row is matched for the next row — that one is «Можливий дубль»", () => {
     const manual = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const rows = [
       row({ amount: EUR("-42.00"), date: "2026-04-11", description: "A" }),
@@ -405,7 +405,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(kinds(plan(rows, [manual]))).toEqual(["merge", "possible-duplicate"]);
   });
 
-  it("IMP-04@PoC FR 5: two rows for one manual transaction — the closer date merges, whatever the file order; a tie merges none", () => {
+  it("IMP-04@poc FR 5: two rows for one manual transaction — the closer date merges, whatever the file order; a tie merges none", () => {
     const manual = tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null });
     const far = row({ amount: EUR("-42.00"), date: "2026-04-12", description: "A" });
     const near = row({ amount: EUR("-42.00"), date: "2026-04-10", description: "B" });
@@ -418,7 +418,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(kinds(plan([before, after], [manual]))).toEqual(["possible-duplicate", "possible-duplicate"]);
   });
 
-  it("IMP-04@PoC FR 5: a manual one matched already, outside ± 3 days, hidden or a side of a transfer — no merge", () => {
+  it("IMP-04@poc FR 5: a manual one matched already, outside ± 3 days, hidden or a side of a transfer — no merge", () => {
     const r = () => row({ amount: EUR("-42.00"), date: "2026-04-11" });
     const manual = (over: Partial<KnownTransaction>) =>
       tx({ amount: EUR("-42.00"), date: "2026-04-10", source: "manual", importBatchId: null, ...over });
@@ -428,7 +428,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(plan([r()], [manual({ transfer: true })])[0]!.kind).toBe("import");
   });
 
-  it("IMP-04@PoC FR 5: a manual one 3 days before or after the row merges (the window on both sides)", () => {
+  it("IMP-04@poc FR 5: a manual one 3 days before or after the row merges (the window on both sides)", () => {
     const r = () => row({ amount: EUR("-42.00"), date: "2026-04-11" });
     const manual = (date: string) =>
       tx({ amount: EUR("-42.00"), date, source: "manual", importBatchId: null });
@@ -436,7 +436,7 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
     expect(plan([r()], [manual("2026-04-14")])[0]!.kind).toBe("merge");
   });
 
-  it("IMP-04@PoC AC11: an imported −25,00 EUR «CARD PAYMENT 4411» of 2026-05-10 from another batch and a row −25,00 of 2026-05-12 «SHOP ONLINE» — «Можливий дубль», nothing merged or hidden", () => {
+  it("IMP-04@poc AC11: an imported −25,00 EUR «CARD PAYMENT 4411» of 2026-05-10 from another batch and a row −25,00 of 2026-05-12 «SHOP ONLINE» — «Можливий дубль», nothing merged or hidden", () => {
     const earlier = tx({ amount: EUR("-25.00"), date: "2026-05-10", description: "CARD PAYMENT 4411" });
     const out = plan(
       [row({ amount: EUR("-25.00"), date: "2026-05-12", description: "SHOP ONLINE" })],
@@ -447,17 +447,17 @@ describe("IMP-04@PoC FR 5: a manual transaction and «Можливий дубл�
   });
 });
 
-describe("IMP-04@PoC FR 6: «замінено»", () => {
+describe("IMP-04@poc FR 6: «замінено»", () => {
   const pending = (over: Partial<KnownTransaction> = {}) =>
     tx({ amount: EUR("-30.00"), date: "2026-05-01", description: "HOLD SHOP", status: "pending", ...over });
 
-  it("IMP-04@PoC AC6: a posted −30,10 EUR three days after a pending −30,00 of a previous import replaces it", () => {
+  it("IMP-04@poc AC6: a posted −30,10 EUR three days after a pending −30,00 of a previous import replaces it", () => {
     const p = pending();
     const out = plan([row({ amount: EUR("-30.10"), date: "2026-05-04", description: "SHOP" })], [p]);
     expect(out[0]).toMatchObject({ kind: "replace", replaces: p.transactionId });
   });
 
-  it("IMP-04@PoC FR 1: a pending row whose key has a pending and a posted transaction is the duplicate of the earlier one", () => {
+  it("IMP-04@poc FR 1: a pending row whose key has a pending and a posted transaction is the duplicate of the earlier one", () => {
     const first = pending({ date: "2026-05-04", description: "SHOP" });
     const second = tx({ amount: EUR("-30.00"), date: "2026-05-04", description: "SHOP" });
     const out = plan(
@@ -467,7 +467,7 @@ describe("IMP-04@PoC FR 6: «замінено»", () => {
     expect(out[0]).toMatchObject({ kind: "duplicate", of: first.transactionId });
   });
 
-  it("IMP-04@PoC EC3: pending → posted with the same key is a replacement, not a duplicate", () => {
+  it("IMP-04@poc EC3: pending → posted with the same key is a replacement, not a duplicate", () => {
     const p = pending();
     const out = plan([row({ amount: EUR("-30.00"), date: "2026-05-01", description: "HOLD SHOP" })], [p]);
     expect(out[0]).toMatchObject({ kind: "replace", replaces: p.transactionId });
@@ -480,7 +480,7 @@ describe("IMP-04@PoC FR 6: «замінено»", () => {
     expect(plan([again], [p])[0]).toMatchObject({ kind: "duplicate", of: p.transactionId });
   });
 
-  it("IMP-04@PoC FR 6: the bounds — 0,25 and 10 days are in, 0,26, 11 days, another currency, a manual or the same batch are out", () => {
+  it("IMP-04@poc FR 6: the bounds — 0,25 and 10 days are in, 0,26, 11 days, another currency, a manual or the same batch are out", () => {
     const r = (amount: string, date = "2026-05-04", currency = "EUR") =>
       row({ amount: Money.of(amount, currency), date });
     expect(plan([r("-30.25")], [pending()])[0]!.kind).toBe("replace");
@@ -494,7 +494,7 @@ describe("IMP-04@PoC FR 6: «замінено»", () => {
     expect(plan([r("-30.00")], [pending({ importBatchId: BATCH })])[0]!.kind).not.toBe("replace");
   });
 
-  it("IMP-04@PoC FR 6: the posted date is on the pending date or up to 10 days after it, never before", () => {
+  it("IMP-04@poc FR 6: the posted date is on the pending date or up to 10 days after it, never before", () => {
     expect(plan([row({ amount: EUR("-30.00"), date: "2026-05-01" })], [pending()])[0]!.kind).toBe("replace");
     expect(plan([row({ amount: EUR("-30.00"), date: "2026-04-30" })], [pending()])[0]!.kind).not.toBe(
       "replace",
@@ -504,13 +504,13 @@ describe("IMP-04@PoC FR 6: «замінено»", () => {
     );
   });
 
-  it("IMP-04@PoC FR 6: a posted refund never replaces a pending charge (another sign is not the corresponding row)", () => {
+  it("IMP-04@poc FR 6: a posted refund never replaces a pending charge (another sign is not the corresponding row)", () => {
     const hold = pending({ amount: EUR("-0.10"), date: "2026-05-03" });
     const refund = row({ amount: EUR("0.10"), date: "2026-05-04", description: "REFUND" });
     expect(plan([refund], [hold])[0]!.kind).not.toBe("replace");
   });
 
-  it("IMP-04@PoC FR 6: each pending one is replaced once, by the closest amount", () => {
+  it("IMP-04@poc FR 6: each pending one is replaced once, by the closest amount", () => {
     const p = pending();
     const rows = [
       row({ amount: EUR("-30.20"), date: "2026-05-03" }),
@@ -526,8 +526,8 @@ describe("IMP-04@PoC FR 6: «замінено»", () => {
   });
 });
 
-describe("IMP-04@PoC a): the window and the counts", () => {
-  it("IMP-04@PoC FR 1: the window is the rows' dates ± 10 days; none for an empty file", () => {
+describe("IMP-04@poc a): the window and the counts", () => {
+  it("IMP-04@poc FR 1: the window is the rows' dates ± 10 days; none for an empty file", () => {
     const rows = [
       row({ amount: EUR("1"), date: "2026-03-05" }),
       row({ amount: EUR("1"), date: "2026-02-27" }),
@@ -536,7 +536,7 @@ describe("IMP-04@PoC a): the window and the counts", () => {
     expect(planWindow([])).toBeNull();
   });
 
-  it("IMP-04@PoC FR 7: the counts by outcome for the stored result", () => {
+  it("IMP-04@poc FR 7: the counts by outcome for the stored result", () => {
     const e = tx({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" });
     const rows = [1, 2, 3].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     expect(outcomeCounts(plan(rows, [e]))).toEqual({
@@ -552,11 +552,11 @@ describe("IMP-04@PoC a): the window and the counts", () => {
   });
 });
 
-describe("IMP-04@PoC a): the work of one plan is bounded", () => {
+describe("IMP-04@poc a): the work of one plan is bounded", () => {
   const day = (i: number) =>
     new Date(Date.UTC(2026, 0, 1) + (i % 60) * 86_400_000).toISOString().slice(0, 10);
 
-  it("IMP-04@PoC a): 20 000 posted rows against 12 500 pending ones of one amount in the window — refused after bounded work", () => {
+  it("IMP-04@poc a): 20 000 posted rows against 12 500 pending ones of one amount in the window — refused after bounded work", () => {
     // The work is counted, not timed (a wall-clock limit failed in full parallel runs): every look at a transaction's
     // amount is counted. Unbounded, the plan would look at 20 000 × 12 500 pairs (≥ 250 000 000 reads).
     let reads = 0;
@@ -584,7 +584,7 @@ describe("IMP-04@PoC a): the work of one plan is bounded", () => {
     expect(performance.now() - started).toBeLessThan(30_000);
   }, 120_000);
 
-  it("IMP-04@PoC a): 20 000 rows against 50 000 posted transactions of spread amounts — planned, not refused", () => {
+  it("IMP-04@poc a): 20 000 rows against 50 000 posted transactions of spread amounts — planned, not refused", () => {
     const amount = (i: number) => EUR(`-${(i % 997) + 1}.${String(i % 100).padStart(2, "0")}`);
     const existing = Array.from({ length: 50_000 }, (_, i) =>
       tx({ amount: amount(i), date: day(i), description: `e ${i}` }),
@@ -596,7 +596,7 @@ describe("IMP-04@PoC a): the work of one plan is bounded", () => {
   }, 120_000);
 });
 
-describe("IMP-04@PoC FR 5: a key match with a manual transaction keeps the row as its link (#637 item 6, #654)", () => {
+describe("IMP-04@poc FR 5: a key match with a manual transaction keeps the row as its link (#637 item 6, #654)", () => {
   const manual = (over: Partial<KnownTransaction> = {}) =>
     tx({
       amount: EUR("-42.00"),
@@ -608,7 +608,7 @@ describe("IMP-04@PoC FR 5: a key match with a manual transaction keeps the row a
     });
   const r = () => row({ amount: EUR("-42.00"), date: "2026-04-11", description: "Кафе" });
 
-  it("IMP-04@PoC FR 5: the same key as a manual one matched with nothing — a duplicate of it, merged into the bank's row (nothing new in the balance)", () => {
+  it("IMP-04@poc FR 5: the same key as a manual one matched with nothing — a duplicate of it, merged into the bank's row (nothing new in the balance)", () => {
     const m = manual();
     const out = plan([r()], [m]);
     expect(out).toEqual([
@@ -617,7 +617,7 @@ describe("IMP-04@PoC FR 5: a key match with a manual transaction keeps the row a
     expect(created(out)).toBe(0);
   });
 
-  it("IMP-04@PoC FR 5: a manual one matched already, hidden, «Очікує» or a side of a transfer — a plain duplicate, nothing kept", () => {
+  it("IMP-04@poc FR 5: a manual one matched already, hidden, «Очікує» or a side of a transfer — a plain duplicate, nothing kept", () => {
     for (const over of [
       { matched: true },
       { hidden: true },
@@ -632,7 +632,7 @@ describe("IMP-04@PoC FR 5: a key match with a manual transaction keeps the row a
     }
   });
 
-  it("IMP-04@PoC FR 4: an imported row kept as a link (merged) is still the key match of its row — a duplicate, never merged or offered again", () => {
+  it("IMP-04@poc FR 4: an imported row kept as a link (merged) is still the key match of its row — a duplicate, never merged or offered again", () => {
     const m = manual({ date: "2026-04-10", description: "Обід", matched: true });
     const link = tx({
       amount: EUR("-42.00"),
@@ -651,7 +651,7 @@ describe("IMP-04@PoC FR 5: a key match with a manual transaction keeps the row a
     });
   });
 
-  it("IMP-04@PoC FR 6: a pending one replaced already (merged into its posted one) is never replaced again; the pending row is its duplicate", () => {
+  it("IMP-04@poc FR 6: a pending one replaced already (merged into its posted one) is never replaced again; the pending row is its duplicate", () => {
     const replaced = tx({
       amount: EUR("-30.00"),
       date: "2026-05-01",
@@ -671,8 +671,8 @@ describe("IMP-04@PoC FR 5: a key match with a manual transaction keeps the row a
   });
 });
 
-describe("IMP-04@PoC FR 5: only a manual transaction takes a link (sec #658)", () => {
-  it("IMP-04@PoC FR 5: the same key as an imported one of an earlier batch (shown, posted, matched with nothing) — a plain duplicate, nothing kept", () => {
+describe("IMP-04@poc FR 5: only a manual transaction takes a link (sec #658)", () => {
+  it("IMP-04@poc FR 5: the same key as an imported one of an earlier batch (shown, posted, matched with nothing) — a plain duplicate, nothing kept", () => {
     const earlier = tx({ amount: EUR("-42.00"), date: "2026-04-11", description: "Кафе" });
     const out = plan([row({ amount: EUR("-42.00"), date: "2026-04-11", description: "Кафе" })], [earlier]);
     expect(out[0]).toMatchObject({ kind: "duplicate", of: earlier.transactionId });

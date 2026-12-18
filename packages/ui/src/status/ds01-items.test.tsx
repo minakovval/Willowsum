@@ -9,7 +9,7 @@ import { StatusMark } from "./StatusMark.tsx";
 import { UsageStatus } from "./UsageStatus.tsx";
 
 /**
- * DS-01@PoC (principles of the interface), the part the design system owns in code: a value is never carried by
+ * DS-01@poc (principles of the interface), the part the design system owns in code: a value is never carried by
  * colour alone (FR 6, AC3), the one limit-usage scale (FR 25, AC17) and the better / worse colour of a deviation
  * (FR 26). Items about the whole app are in `apps/web/src/ds01-*.test.tsx`.
  */
@@ -25,8 +25,8 @@ const visible = (root: ParentNode) =>
 
 afterEach(cleanup);
 
-describe("DS-01@PoC FR 6: a value is never carried by colour alone", () => {
-  it("DS-01@PoC FR 6: every status of the dictionary has a marker from ✓ ! ✕ i • (or an arrow, a dash, a number) and a word", () => {
+describe("DS-01@poc FR 6: a value is never carried by colour alone", () => {
+  it("DS-01@poc FR 6: every status of the dictionary has a marker from ✓ ! ✕ i • (or an arrow, a dash, a number) and a word", () => {
     const allowed = new Set(["✓", "!", "✕", "i", "•", "▲▼", "▲", "▼", "—", "–", "№"]);
     for (const e of STATUS_DICTIONARY) {
       if (NO_MARKER.includes(e.id)) continue;
@@ -36,7 +36,7 @@ describe("DS-01@PoC FR 6: a value is never carried by colour alone", () => {
     expect(visible(container)).toBe("! майже вичерпано · 86 %");
   });
 
-  it("DS-01@PoC FR 6, AC3: a change of an amount is an arrow ▲ ▼ or a dash «—» without the colour: the marker is in the text", () => {
+  it("DS-01@poc FR 6, AC3: a change of an amount is an arrow ▲ ▼ or a dash «—» without the colour: the marker is in the text", () => {
     const up = wrap(
       <DeviationMark currency="EUR" value="550.2" base="500" kind="expense" amount="50,20 €" />,
     );
@@ -49,14 +49,14 @@ describe("DS-01@PoC FR 6: a value is never carried by colour alone", () => {
     expect(visible(same.container)).toBe("—");
   });
 
-  it("DS-01@PoC FR 6, AC3: an error is the word «Помилка» with the marker «✕» in `loss`", () => {
+  it("DS-01@poc FR 6, AC3: an error is the word «Помилка» with the marker «✕» in `loss`", () => {
     const { container } = wrap(<ErrorState text="Не вдалося завантажити." onRetry={() => {}} />);
     const title = container.querySelector(".ws-state-title")!;
     expect(norm(title.textContent)).toBe("✕ Помилка");
     expect(title.querySelector('[aria-hidden="true"]')!.textContent).toContain("✕");
   });
 
-  it("DS-01@PoC AC3: a status is told by its marker and word; the six usage states each have their own", () => {
+  it("DS-01@poc AC3: a status is told by its marker and word; the six usage states each have their own", () => {
     const states = [
       ["a.notStarted", "•"],
       ["a.remaining", "•"],
@@ -74,8 +74,8 @@ describe("DS-01@PoC FR 6: a value is never carried by colour alone", () => {
   });
 });
 
-describe("DS-01@PoC FR 25: one scale of limit usage", () => {
-  it("DS-01@PoC FR 25: the gradient stops and the eight overspend shades are the values of the requirement", () => {
+describe("DS-01@poc FR 25: one scale of limit usage", () => {
+  it("DS-01@poc FR 25: the gradient stops and the eight overspend shades are the values of the requirement", () => {
     const light = (n: keyof typeof colors) => colors[n].light.toUpperCase();
     expect(["usage-0", "usage-30", "usage-55", "usage-75", "usage-95"].map((n) => light(n as never))).toEqual(
       ["#0E7A3B", "#34A853", "#7CC242", "#C9C21A", "#FBBC05"],
@@ -95,7 +95,7 @@ describe("DS-01@PoC FR 25: one scale of limit usage", () => {
     expect(usageFill("99")).toBe("var(--ws-usage-95)");
   });
 
-  it("DS-01@PoC FR 25: the states — 0 «не почато», below 80 % «є залишок», 80 % to below 100 % «майже вичерпано», exactly 100 % «ліміт вичерпано» (mandatory) or «вичерпано», above «перевищено»", () => {
+  it("DS-01@poc FR 25: the states — 0 «не почато», below 80 % «є залишок», 80 % to below 100 % «майже вичерпано», exactly 100 % «ліміт вичерпано» (mandatory) or «вичерпано», above «перевищено»", () => {
     expect(usageState("0", "100", false)).toBe("notStarted");
     expect(usageState("79.99", "100", false)).toBe("remaining");
     expect(usageState("80", "100", false)).toBe("almost");
@@ -105,7 +105,7 @@ describe("DS-01@PoC FR 25: one scale of limit usage", () => {
     expect(usageState("100.01", "100", false)).toBe("over");
   });
 
-  it("DS-01@PoC FR 25: the overspend level is the share of the sum of optional limits: 5 / 10 / 20 / 50 / 100 / 200 / 500 %, no optional limits — level 8", () => {
+  it("DS-01@poc FR 25: the overspend level is the share of the sum of optional limits: 5 / 10 / 20 / 50 / 100 / 200 / 500 %, no optional limits — level 8", () => {
     const at = (pct: string) => overLevel(pct, "100");
     expect([at("4.99"), at("5"), at("10"), at("20"), at("50"), at("100"), at("200"), at("500")]).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8,
@@ -113,7 +113,7 @@ describe("DS-01@PoC FR 25: one scale of limit usage", () => {
     expect(overLevel("1", "0")).toBe(8);
   });
 
-  it("DS-01@PoC AC17: «Транспорт» 100 of 10, «Кафе» 1000 of 500, «Подорожі» 2600 of 200 (optional limits 2000), «Оренда» 900 of 900 mandatory, «Одяг» 30 of 100", () => {
+  it("DS-01@poc AC17: «Транспорт» 100 of 10, «Кафе» 1000 of 500, «Подорожі» 2600 of 200 (optional limits 2000), «Оренда» 900 of 900 mandatory, «Одяг» 30 of 100", () => {
     const row = (spent: string, limit: string, mandatory = false) =>
       wrap(<UsageStatus spent={spent} limit={limit} mandatory={mandatory} optionalLimits="2000" />).container
         .firstElementChild as HTMLElement;
@@ -159,8 +159,8 @@ describe("DS-01@PoC FR 25: one scale of limit usage", () => {
   });
 });
 
-describe("DS-01@PoC FR 26: the colour of a deviation is «краще» or «гірше», not the direction", () => {
-  it("DS-01@PoC FR 26: less spending is green, more income is green; the opposite is red; «без змін» is `brand` «—»", () => {
+describe("DS-01@poc FR 26: the colour of a deviation is «краще» or «гірше», not the direction", () => {
+  it("DS-01@poc FR 26: less spending is green, more income is green; the opposite is red; «без змін» is `brand` «—»", () => {
     expect(deviation("580", "620", "expense", "EUR")).toMatchObject({ state: "slightlyBetter", arrow: "▼" });
     expect(deviation("700", "620", "expense", "EUR")).toMatchObject({ state: "worse", arrow: "▲" });
     expect(deviation("700", "620", "income", "EUR")).toMatchObject({ state: "better", arrow: "▲" });
@@ -171,7 +171,7 @@ describe("DS-01@PoC FR 26: the colour of a deviation is «краще» or «гі
     expect(container.querySelector(".ws-status")!.getAttribute("data-ink")).toBe("brand");
   });
 
-  it("DS-01@PoC FR 26: the soft steps have the token values; 10,04 % shown as «10,0 %» is soft, 10,06 % shown as «10,1 %» is saturated", () => {
+  it("DS-01@poc FR 26: the soft steps have the token values; 10,04 % shown as «10,0 %» is soft, 10,06 % shown as «10,1 %» is saturated", () => {
     expect([colors["gain-soft"].light, colors["gain-soft"].dark]).toEqual(["#387F5A", "#3EAC79"]);
     expect([colors["loss-soft"].light, colors["loss-soft"].dark]).toEqual(["#C34A48", "#DD7F7F"]);
     expect(deviation("550.2", "500", "expense", "EUR")).toEqual({
@@ -187,8 +187,8 @@ describe("DS-01@PoC FR 26: the colour of a deviation is «краще» or «гі
   });
 });
 
-describe("DS-01@PoC FR 32: the palette of categorical series", () => {
-  it("DS-01@PoC FR 32: eight different tones `chart-cat-1` … `chart-cat-8`, without the grey `chart-other` and the blue `brand`", () => {
+describe("DS-01@poc FR 32: the palette of categorical series", () => {
+  it("DS-01@poc FR 32: eight different tones `chart-cat-1` … `chart-cat-8`, without the grey `chart-other` and the blue `brand`", () => {
     expect(CHART_CATEGORY_PALETTE).toHaveLength(8);
     const values = CHART_CATEGORY_PALETTE.map((n) => colors[n].light.toUpperCase());
     expect(new Set(values).size).toBe(8);
@@ -197,7 +197,7 @@ describe("DS-01@PoC FR 32: the palette of categorical series", () => {
     expect(colors["chart-other"].light.toUpperCase()).toBe("#9AA3AF");
   });
 
-  it("DS-01@PoC FR 32: the plan, budget and goal-target lines are one neutral dark `chart-reference`: ink at 60 %", () => {
+  it("DS-01@poc FR 32: the plan, budget and goal-target lines are one neutral dark `chart-reference`: ink at 60 %", () => {
     expect(colors["chart-reference"].light).toBe("rgba(27, 34, 48, 0.6)");
     expect(colors["chart-reference"].usage).toMatch(/dash 4\/4/);
     expect(colors["chart-reference"].usage).toMatch(/budget dash 12\/4/);

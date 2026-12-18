@@ -8,7 +8,7 @@ import { BudgetPage } from "./BudgetPage.tsx";
 import { BudgetSettingsPage } from "./budget/SettingsPage.tsx";
 
 /**
- * BUD-02@PoC f) (wave 2, row 125): S-128 «Налаштування бюджету · Рахунки бюджету» and S-288 «Загальне». The page alone,
+ * BUD-02@poc f) (wave 2, row 125): S-128 «Налаштування бюджету · Рахунки бюджету» and S-288 «Загальне». The page alone,
  * on the budget API (`GET /v1/budget`, `GET|PUT /v1/budget/accounts`, `DELETE /v1/budget`) and `GET /v1/accounts`.
  * Boards: PocPlanBudgetAccounts, PocPlanBudgetSettingsGeneral, PocPlanBudgetTexts. The accounts are synthetic.
  */
@@ -92,8 +92,8 @@ afterEach(cleanup);
 
 const switchOf = (name: string) => screen.getByRole("switch", { name: `У бюджеті: ${name}` });
 
-describe("BUD-02@PoC f) S-128 «Рахунки бюджету»", () => {
-  it("BUD-02@PoC AC15: the page has only the tabs «Рахунки бюджету» and «Загальне»; the accounts are grouped «У бюджеті» and «Не в бюджеті» with the API's balances", async () => {
+describe("BUD-02@poc f) S-128 «Рахунки бюджету»", () => {
+  it("BUD-02@poc AC15: the page has only the tabs «Рахунки бюджету» and «Загальне»; the accounts are grouped «У бюджеті» and «Не в бюджеті» with the API's balances", async () => {
     mount("accounts");
     await screen.findByRole("table");
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Рахунки бюджету", "Загальне"]);
@@ -112,7 +112,7 @@ describe("BUD-02@PoC f) S-128 «Рахунки бюджету»", () => {
     expect(screen.queryByText(/Режим без бюджету|Новий старт|Метод|Період/)).toBeNull();
   });
 
-  it("CMP-01@PoC AC5: nothing changed — the disabled «Зберегти зміни» is the primary button at 35 %, «Скасувати» stands before it, and no explanation text (the reason is obvious) is beside it", async () => {
+  it("CMP-01@poc AC5: nothing changed — the disabled «Зберегти зміни» is the primary button at 35 %, «Скасувати» stands before it, and no explanation text (the reason is obvious) is beside it", async () => {
     mount("accounts", {});
     await screen.findByRole("table");
     const save = screen.getByRole("button", { name: "Зберегти зміни" });
@@ -124,7 +124,7 @@ describe("BUD-02@PoC f) S-128 «Рахунки бюджету»", () => {
     expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("BUD-02@PoC AC14: «Зберегти зміни» sends one PUT per changed account and nothing else; «Скасувати» drops the draft", async () => {
+  it("BUD-02@poc AC14: «Зберегти зміни» sends one PUT per changed account and nothing else; «Скасувати» drops the draft", async () => {
     const api = mount("accounts", {
       [`PUT /v1/budget/accounts/${id(4)}`]: { status: 200, body: { ...SWITCHES[3], included: true } },
       [`PUT /v1/budget/accounts/${id(2)}`]: { status: 200, body: { ...SWITCHES[1], included: false } },
@@ -147,7 +147,7 @@ describe("BUD-02@PoC f) S-128 «Рахунки бюджету»", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC14: a refused save says so and keeps the unsaved switch in the draft", async () => {
+  it("BUD-02@poc AC14: a refused save says so and keeps the unsaved switch in the draft", async () => {
     mount("accounts", { ["PUT /v1/budget/accounts/" + id(4)]: problem(403, "FORBIDDEN") });
     await screen.findByRole("table");
     fireEvent.click(switchOf("Ощадний"));
@@ -157,22 +157,22 @@ describe("BUD-02@PoC f) S-128 «Рахунки бюджету»", () => {
     expect((switchOf("Ощадний") as HTMLInputElement).checked).toBe(true);
   });
 
-  it("BUD-02@PoC AC14: a failed load shows the error state with «Спробувати ще раз» and the code", async () => {
+  it("BUD-02@poc AC14: a failed load shows the error state with «Спробувати ще раз» and the code", async () => {
     mount("accounts", { "GET /v1/budget/accounts": problem(503, "MODULE_UNAVAILABLE") });
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
     expect(alert.textContent).toContain("Код:");
   });
 
-  it("BUD-02@PoC AC14: the loading state is a skeleton, and a space without a budget says so", async () => {
+  it("BUD-02@poc AC14: the loading state is a skeleton, and a space without a budget says so", async () => {
     mount("accounts", { "GET /v1/budget": { status: 200, body: { budget: null } } });
     expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
     expect(await screen.findByText("Бюджету ще немає")).toBeTruthy();
   });
 });
 
-describe("BUD-02@PoC f) S-288 «Загальне»", () => {
-  it("BUD-02@PoC FR 17: BUD-02@PoC AC13: the tab holds only the danger zone «Видалити бюджет» — no «Режим без бюджету», no «Новий старт»", async () => {
+describe("BUD-02@poc f) S-288 «Загальне»", () => {
+  it("BUD-02@poc FR 17: BUD-02@poc AC13: the tab holds only the danger zone «Видалити бюджет» — no «Режим без бюджету», no «Новий старт»", async () => {
     mount("general");
     expect(await screen.findByRole("heading", { name: "Видалити бюджет" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Видалити бюджет…" })).toBeTruthy();
@@ -181,7 +181,7 @@ describe("BUD-02@PoC f) S-288 «Загальне»", () => {
     expect(screen.queryByText(/Режим без бюджету|Новий старт/)).toBeNull();
   });
 
-  it("BUD-02@PoC AC13: «Видалити бюджет» asks first, then sends DELETE /v1/budget and returns to «Бюджет»", async () => {
+  it("BUD-02@poc AC13: «Видалити бюджет» asks first, then sends DELETE /v1/budget and returns to «Бюджет»", async () => {
     const api = mount("general", { "DELETE /v1/budget": { status: 200, body: { deleted: true } } });
     fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет…" }));
     expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
@@ -191,7 +191,7 @@ describe("BUD-02@PoC f) S-288 «Загальне»", () => {
     expect(api.calls.filter((c) => c.method === "DELETE").length).toBe(1);
   });
 
-  it("BUD-02@PoC AC13: «Скасувати» in the confirmation deletes nothing and stays on the page", async () => {
+  it("BUD-02@poc AC13: «Скасувати» in the confirmation deletes nothing and stays on the page", async () => {
     const api = mount("general", { "DELETE /v1/budget": { status: 200, body: { deleted: true } } });
     fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет…" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -201,19 +201,19 @@ describe("BUD-02@PoC f) S-288 «Загальне»", () => {
     expect(window.location.hash).toBe("#/planning/budget/settings/accounts");
   });
 
-  it("BUD-02@PoC AC13: a refused delete keeps the dialog open with the reason", async () => {
+  it("BUD-02@poc AC13: a refused delete keeps the dialog open with the reason", async () => {
     mount("general", { "DELETE /v1/budget": problem(403, "FORBIDDEN") });
     fireEvent.click(await screen.findByRole("button", { name: "Видалити бюджет…" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Видалити бюджет" }));
-    // CMP-21@PoC AC6: the message inside the dialog starts with «Помилка».
+    // CMP-21@poc AC6: the message inside the dialog starts with «Помилка».
     expect((await within(dialog).findByText(/Не вдалося видалити бюджет/)).textContent).toMatch(/^Помилка/);
     expect(window.location.hash).toBe("#/planning/budget/settings/accounts");
   });
 });
 
-describe("BUD-02@PoC f) the way in", () => {
-  it("BUD-02@PoC FR 17: «Ще дії» in the heading of «Бюджет» (UX-09 № 2, instead of the gear) opens the accounts of the budget", async () => {
+describe("BUD-02@poc f) the way in", () => {
+  it("BUD-02@poc FR 17: «Ще дії» in the heading of «Бюджет» (UX-09 № 2, instead of the gear) opens the accounts of the budget", async () => {
     const api = fakeApi({
       "GET /v1/budget": { status: 200, body: BUDGET },
       "GET /v1/categories": { status: 200, body: { groups: [] } },
@@ -232,7 +232,7 @@ describe("BUD-02@PoC f) the way in", () => {
     expect(item.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
   });
 
-  it("BUD-02@PoC FR 17: «Налаштування бюджету» has two addresses under «Бюджет», one per tab", () => {
+  it("BUD-02@poc FR 17: «Налаштування бюджету» has two addresses under «Бюджет», one per tab", () => {
     for (const [path, id] of [
       ["/planning/budget/settings/accounts", "budgetAccounts"],
       ["/planning/budget/settings/general", "budgetGeneral"],
@@ -242,13 +242,13 @@ describe("BUD-02@PoC f) the way in", () => {
     }
   });
 
-  it("BUD-02@PoC FR 17: the first addresses /planning/budget/{accounts,general} redirect to the screen map's /settings/ ones", () => {
+  it("BUD-02@poc FR 17: the first addresses /planning/budget/{accounts,general} redirect to the screen map's /settings/ ones", () => {
     expect(canonicalPath("/planning/budget/accounts")).toBe("/planning/budget/settings/accounts");
     expect(canonicalPath("/planning/budget/general")).toBe("/planning/budget/settings/general");
     expect(canonicalPath("/planning/budget/settings/accounts")).toBe("/planning/budget/settings/accounts");
   });
 
-  it("BUD-02@PoC AC14: a failed PUT keeps the failed and the unsent switches in the draft, names those accounts, sends nothing after the failure, and a retry sends only them", async () => {
+  it("BUD-02@poc AC14: a failed PUT keeps the failed and the unsent switches in the draft, names those accounts, sends nothing after the failure, and a retry sends only them", async () => {
     let refuse = true;
     const api = mount("accounts", {
       [`PUT /v1/budget/accounts/${id(2)}`]: (() =>
@@ -276,7 +276,7 @@ describe("BUD-02@PoC f) the way in", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC14: when the first PUT succeeds and the second fails, only the second account is named and stays in the draft", async () => {
+  it("BUD-02@poc AC14: when the first PUT succeeds and the second fails, only the second account is named and stays in the draft", async () => {
     mount("accounts", {
       [`PUT /v1/budget/accounts/${id(2)}`]: { status: 200, body: { ...SWITCHES[1], included: false } },
       [`PUT /v1/budget/accounts/${id(4)}`]: problem(500, "INTERNAL"),
@@ -291,7 +291,7 @@ describe("BUD-02@PoC f) the way in", () => {
     await waitFor(() => expect((switchOf("Ощадний") as HTMLInputElement).checked).toBe(true));
   });
 
-  it("BUD-02@PoC AC14: the «Не збережено для рахунків» alert goes away when the draft changes or «Скасувати» is pressed", async () => {
+  it("BUD-02@poc AC14: the «Не збережено для рахунків» alert goes away when the draft changes or «Скасувати» is pressed", async () => {
     mount("accounts", {
       [`PUT /v1/budget/accounts/${id(2)}`]: problem(500, "INTERNAL"),
     });
@@ -311,7 +311,7 @@ describe("BUD-02@PoC f) the way in", () => {
     expect(screen.queryByText(/Не збережено для рахунків/)).toBeNull();
   });
 
-  it("BUD-02@PoC AC15: the groups follow the saved state, not the draft: a switched row stays in its group until it is saved", async () => {
+  it("BUD-02@poc AC15: the groups follow the saved state, not the draft: a switched row stays in its group until it is saved", async () => {
     mount("accounts");
     await screen.findByRole("table");
     fireEvent.click(switchOf("Ощадний"));
@@ -320,7 +320,7 @@ describe("BUD-02@PoC f) the way in", () => {
     expect((switchOf("Ощадний") as HTMLInputElement).checked).toBe(true);
   });
 
-  it("BUD-02@PoC AC15: the balance is the account's total in the profile currency, not the amount in its own currency (and a dash when there is none)", async () => {
+  it("BUD-02@poc AC15: the balance is the account's total in the profile currency, not the amount in its own currency (and a dash when there is none)", async () => {
     const usd = {
       ...account(3, "Гаманець", "cash", "180.00", null),
       inProfileCurrency: { total: eur("165.00"), approximate: true, unavailableCount: 0 },
@@ -356,7 +356,7 @@ describe("BUD-02@PoC f) the way in", () => {
     expect(row("Поточний")).not.toContain("5 200");
   });
 
-  it("BUD-02@PoC FR 10: closed accounts are requested, and a closed one still in the budget is listed so it can be switched off; a closed one outside the budget is not", async () => {
+  it("BUD-02@poc FR 10: closed accounts are requested, and a closed one still in the budget is listed so it can be switched off; a closed one outside the budget is not", async () => {
     const closed = (n: number, name: string) => ({
       ...account(n, name, "current", "0.00", null),
       status: "closed",

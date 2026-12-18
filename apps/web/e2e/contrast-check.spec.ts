@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { findContrastProblems } from "./contrast.ts";
 
 /**
- * DS-06@PoC AC2: the contrast check itself finds what it must (a check that passes everything proves nothing).
+ * DS-06@poc AC2: the contrast check itself finds what it must (a check that passes everything proves nothing).
  * A synthetic page with named CSS colours; no app, no server.
  */
-test("DS-06@PoC AC2: the check reports low-contrast text, a faint control, unmeasurable text; passes good ones", async ({
+test("DS-06@poc AC2: the check reports low-contrast text, a faint control, unmeasurable text; passes good ones", async ({
   page,
 }) => {
   await page.setContent(`

@@ -29,7 +29,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-14@PoC b) (wave 2 row 23 — the server part): category rules through the real API on a real PostgreSQL — the
+ * BUD-14@poc b) (wave 2 row 23 — the server part): category rules through the real API on a real PostgreSQL — the
  * rules in priority order and their moves (FR 4, AC14), the conditions (FR 5), «Показати» and the count of «N наявних
  * транзакцій, що підходять» without a change (FR 7, AC2, AC12) on a bounded scan, new transactions through the rules
  * (FR 8, AC9, AC12) with a change by hand winning (FR 9), «Потребує уваги» and a merge of categories (FR 10, AC7),
@@ -290,8 +290,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-14@PoC security review (PR #340): guards without a test in the PR", () => {
-  it("BUD-14@PoC «Права доступу»: a viewer cannot move a rule (403); a scoped member cannot create, change or move one; the order is unchanged", async () => {
+describe("BUD-14@poc security review (PR #340): guards without a test in the PR", () => {
+  it("BUD-14@poc «Права доступу»: a viewer cannot move a rule (403); a scoped member cannot create, change or move one; the order is unchanged", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const first = await createRule(space, { conditions: [merchantIs("Synth A")], categoryId: groceries });
@@ -316,7 +316,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
     ]);
   });
 
-  it("BUD-14@PoC «Ліміти плану»: the release flag off — every rule route answers 404", async () => {
+  it("BUD-14@poc «Ліміти плану»: the release flag off — every rule route answers 404", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const rule = await createRule(space, { conditions: [merchantIs("Synth")], categoryId: groceries });
@@ -331,7 +331,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
       expect((await call(space, method, url, body)).statusCode, `${method} ${url}`).toBe(404);
   });
 
-  it("BUD-14@PoC FR 5: a category or an account of another space is refused on create and on change, in every place it can stand", async () => {
+  it("BUD-14@poc FR 5: a category or an account of another space is refused on create and on change, in every place it can stand", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -360,7 +360,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
     expect((await listRules(space))[0]).toMatchObject({ categoryId: groceries, accountIds: [] });
   });
 
-  it("BUD-14@PoC FR 7: «Показати» never lists or counts a transaction of another space, even by its account id", async () => {
+  it("BUD-14@poc FR 7: «Показати» never lists or counts a transaction of another space, even by its account id", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const mine = await purchase(space, await createAccount(space), "ADOBE *CREATIVE CLOUD");
@@ -377,7 +377,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
     expect(limited).toMatchObject({ count: 0, items: [] });
   });
 
-  it("BUD-14@PoC FR 8: a hidden, a split or a merged new transaction takes no category from a rule and is not in «Показати»", async () => {
+  it("BUD-14@poc FR 8: a hidden, a split or a merged new transaction takes no category from a rule and is not in «Показати»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await createRule(space, {
@@ -406,7 +406,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
     expect(found.items.map((i) => i.transactionId)).toEqual([keeper]);
   });
 
-  it("BUD-14@PoC FR 9: a category set by hand while the job of the new transaction was dead stays after the daily recovery; a second run of the job changes nothing", async () => {
+  it("BUD-14@poc FR 9: a category set by hand while the job of the new transaction was dead stays after the daily recovery; a second run of the job changes nothing", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -448,7 +448,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
     expect(entries[0]).toMatchObject({ actorKind: "system" });
     expect((await listRules(space))[0]!.appliedCount).toBe(1);
   });
-  it("BUD-14@PoC FR 4: a space holds at most 500 rules — the next «Нове правило» is refused (422 LIMIT_REACHED), nothing saved", async () => {
+  it("BUD-14@poc FR 4: a space holds at most 500 rules — the next «Нове правило» is refused (422 LIMIT_REACHED), nothing saved", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await db.owner.query(
@@ -470,7 +470,7 @@ describe("BUD-14@PoC security review (PR #340): guards without a test in the PR"
     );
     expect(Number(rows[0].n)).toBe(500);
   });
-  it("BUD-14@PoC FR 7: the scan of «Показати» is bounded in the database — the query returns at most limit + 1 rows of a larger space", async () => {
+  it("BUD-14@poc FR 7: the scan of «Показати» is bounded in the database — the query returns at most limit + 1 rows of a larger space", async () => {
     const space = await newSpace();
     const first = await purchase(space, await createAccount(space), "ADOBE *CREATIVE CLOUD");
     await copies(space.householdId, first, 60);

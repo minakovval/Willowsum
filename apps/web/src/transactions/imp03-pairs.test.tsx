@@ -5,7 +5,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { resetReviewCount } from "./reviewCount.ts";
 
 /**
- * IMP-03@PoC c) (wave 2, row 139): S-059 «Пари» (canvas PocMoneyPairs, texts PocMoneyPairsTexts) and «Позначити як
+ * IMP-03@poc c) (wave 2, row 139): S-059 «Пари» (canvas PocMoneyPairs, texts PocMoneyPairsTexts) and «Позначити як
  * переказ» in S-047 (FR 24) on the merged server part (#749). The fake API answers as the server does. Synthetic data only.
  */
 const CURRENT = "00000000-0000-4000-8000-000000000001";
@@ -128,8 +128,8 @@ afterEach(() => {
 
 const card = (name: RegExp) => screen.findByRole("article", { name });
 
-describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
-  it("IMP-03@PoC FR 17: a proposal shows the kind, the confidence with the score, both operations and the evidence (FLW-19@PoC FR 4)", async () => {
+describe("IMP-03@poc FR 17, FR 18, FR 20: the tab «Пари»", () => {
+  it("IMP-03@poc FR 17: a proposal shows the kind, the confidence with the score, both operations and the evidence (FLW-19@poc FR 4)", async () => {
     pairsPage([proposal()]);
     const c = await card(/Переказ/);
     expect(within(c).getByRole("heading", { name: "Переказ" })).toBeTruthy();
@@ -144,7 +144,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(within(c).getByRole("button", { name: "Не пара" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 20: the parts are a radio group with the count in the name, not tabs; the tab shows «Пари · N»", async () => {
+  it("IMP-03@poc FR 20: the parts are a radio group with the count in the name, not tabs; the tab shows «Пари · N»", async () => {
     pairsPage([proposal(), FEE_PAIR]);
     const group = await screen.findByRole("group", { name: /Частини вкладки/ });
     expect(within(group).getByRole("radio", { name: "Пропозиції · 2" }).hasAttribute("checked")).toBe(true);
@@ -153,7 +153,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(await screen.findByRole("tab", { name: "Пари · 2" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 20: a segment is chosen with the keyboard (arrows), as any radio group", async () => {
+  it("IMP-03@poc FR 20: a segment is chosen with the keyboard (arrows), as any radio group", async () => {
     pairsPage([proposal()]);
     const proposalsRadio = await screen.findByRole("radio", { name: "Пропозиції · 1" });
     proposalsRadio.focus();
@@ -162,7 +162,7 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(screen.queryByRole("article")).toBeNull();
   });
 
-  it("GRID-02@PoC FR 20: a segmented switch, not tabs, with the count in every name — «Пропозиції · 2», «Односторонні · 1», «Підтверджені · 3»; «Шукати пари знову» in the head; no «Поєднати вручну»", async () => {
+  it("GRID-02@poc FR 20: a segmented switch, not tabs, with the count in every name — «Пропозиції · 2», «Односторонні · 1», «Підтверджені · 3»; «Шукати пари знову» in the head; no «Поєднати вручну»", async () => {
     pairsPage([proposal(), FEE_PAIR], {
       "GET /v1/one-sided-transfers": oneSidedList([oneSided()]),
       "GET /v1/transfer-pairs": pairList(CONFIRMED_ALL),
@@ -185,20 +185,20 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
     expect(await screen.findAllByRole("article")).toHaveLength(3);
   });
 
-  it("IMP-03@PoC AC22, FR 24: there is no «Поєднати вручну» on the tab", async () => {
+  it("IMP-03@poc AC22, FR 24: there is no «Поєднати вручну» on the tab", async () => {
     pairsPage([proposal()]);
     await card(/Переказ/);
     expect(screen.queryByText(/Поєднати вручну/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Поєднати вручну/ })).toBeNull();
   });
 
-  it("IMP-03@PoC FR 7: a proposal close in score to others says it is ambiguous", async () => {
+  it("IMP-03@poc FR 7: a proposal close in score to others says it is ambiguous", async () => {
     pairsPage([proposal({ ambiguousWith: [{ score: 90, transactionId: INN2 }] })]);
     const c = await card(/Переказ/);
     expect(within(c).getByText(/Неоднозначно з іншими пропозиціями: 1/)).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 4: the confidence is a word and a symbol, not a colour alone (NFR-08)", async () => {
+  it("IMP-03@poc FR 4: the confidence is a word and a symbol, not a colour alone (NFR-08)", async () => {
     pairsPage([FEE_PAIR]);
     const c = await card(/Переказ/);
     const badge = within(c)
@@ -208,20 +208,20 @@ describe("IMP-03@PoC FR 17, FR 18, FR 20: the tab «Пари»", () => {
   });
 });
 
-describe("IMP-03@PoC FR 21, AC16: the difference of a pair", () => {
-  it("IMP-03@PoC AC16: −500,00 EUR and +498,00 EUR show «Комісія 2,00 € — стане витратою «Комісії банку»» (FLW-19@PoC FR 5, AC2)", async () => {
+describe("IMP-03@poc FR 21, AC16: the difference of a pair", () => {
+  it("IMP-03@poc AC16: −500,00 EUR and +498,00 EUR show «Комісія 2,00 € — стане витратою «Комісії банку»» (FLW-19@poc FR 5, AC2)", async () => {
     pairsPage([FEE_PAIR]);
     const c = await card(/Переказ/);
     expect(plain(c.textContent)).toContain("Комісія 2,00 € — стане витратою «Комісії банку»");
   });
 
-  it("IMP-03@PoC FR 21: a pair with no difference shows no fee row", async () => {
+  it("IMP-03@poc FR 21: a pair with no difference shows no fee row", async () => {
     pairsPage([proposal()]);
     const c = await card(/Переказ/);
     expect(plain(c.textContent)).not.toContain("Комісія");
   });
 
-  it("IMP-03@PoC FR 21: USD→EUR shows the loss at the rate with the bank rate beside the reference one, never «Комісія»", async () => {
+  it("IMP-03@poc FR 21: USD→EUR shows the loss at the rate with the bank rate beside the reference one, never «Комісія»", async () => {
     pairsPage([EXCHANGE]);
     const c = await card(/Обмін валют/);
     const text = plain(c.textContent);
@@ -233,15 +233,15 @@ describe("IMP-03@PoC FR 21, AC16: the difference of a pair", () => {
     expect(screen.queryByText(/брокер/i)).toBeNull();
   });
 
-  it("IMP-03@PoC FR 21: a gain is an income, said in words", async () => {
+  it("IMP-03@poc FR 21: a gain is an income, said in words", async () => {
     pairsPage([{ ...EXCHANGE, difference: eur("1.10") }]);
     const c = await card(/Обмін валют/);
     expect(plain(c.textContent)).toContain("Виграш за курсом 1,10 € — стане доходом «Комісії банку»");
   });
 });
 
-describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара»", () => {
-  it("IMP-03@PoC FR 8: «Підтвердити» marks the debit with the credit as its counterpart and the count falls (FLW-19@PoC FR 4, FR 5)", async () => {
+describe("IMP-03@poc FR 8, FR 12: «Підтвердити» and «Не пара»", () => {
+  it("IMP-03@poc FR 8: «Підтвердити» marks the debit with the credit as its counterpart and the count falls (FLW-19@poc FR 4, FR 5)", async () => {
     let left = [proposal()];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -258,7 +258,7 @@ describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара
     expect(await screen.findByRole("tab", { name: "Пари" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC AC5, FR 12: «Не пара» sends the pair to be never proposed again (FLW-19@PoC FR 4)", async () => {
+  it("IMP-03@poc AC5, FR 12: «Не пара» sends the pair to be never proposed again (FLW-19@poc FR 4)", async () => {
     let left = [proposal()];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -272,7 +272,7 @@ describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара
     expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ counterpartId: INN });
   });
 
-  it("IMP-03@PoC FR 8: a failed action says so with the code and keeps the card", async () => {
+  it("IMP-03@poc FR 8: a failed action says so with the code and keeps the card", async () => {
     pairsPage([proposal()], {
       [`POST /v1/transactions/${OUT}/transfer`]: {
         status: 500,
@@ -287,8 +287,8 @@ describe("IMP-03@PoC FR 8, FR 12: «Підтвердити» and «Не пара
   });
 });
 
-describe("IMP-03@PoC «Стани інтерфейсу»: empty, loading, error", () => {
-  it("IMP-03@PoC «Стани інтерфейсу»: empty — «Пропозицій немає» and «Шукати пари знову» that asks again", async () => {
+describe("IMP-03@poc «Стани інтерфейсу»: empty, loading, error", () => {
+  it("IMP-03@poc «Стани інтерфейсу»: empty — «Пропозицій немає» and «Шукати пари знову» that asks again", async () => {
     const api = pairsPage([]);
     await screen.findByRole("heading", { name: "Пропозицій немає" });
     const before = api.calls.filter((c) => c.path === "/v1/transfer-proposals").length;
@@ -298,7 +298,7 @@ describe("IMP-03@PoC «Стани інтерфейсу»: empty, loading, error"
     );
   });
 
-  it("IMP-03@PoC «Стани інтерфейсу»: loading — a skeleton while the pairs are read", async () => {
+  it("IMP-03@poc «Стани інтерфейсу»: loading — a skeleton while the pairs are read", async () => {
     const api = fakeApi({
       "GET /v1/transfer-proposals": () => new Promise<Reply>(() => undefined) as never,
       "GET /v1/transaction-review": { status: 200, body: { count: 0 } },
@@ -308,7 +308,7 @@ describe("IMP-03@PoC «Стани інтерфейсу»: empty, loading, error"
     expect(busy.getAttribute("aria-busy")).toBe("true");
   });
 
-  it("IMP-03@PoC «Стани інтерфейсу»: error — «Не вдалося завантажити пари», the code and «Спробувати ще раз»", async () => {
+  it("IMP-03@poc «Стани інтерфейсу»: error — «Не вдалося завантажити пари», the code and «Спробувати ще раз»", async () => {
     let fail = true;
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() =>
@@ -328,7 +328,7 @@ describe("IMP-03@PoC «Стани інтерфейсу»: empty, loading, error"
     expect(api.calls.length).toBeGreaterThan(2);
   });
 
-  it("IMP-03@PoC FR 4 (long names): an account of 60+ characters with one long word keeps the amount and the buttons", async () => {
+  it("IMP-03@poc FR 4 (long names): an account of 60+ characters with one long word keeps the amount and the buttons", async () => {
     const LONG = "Дуже довга назва рахунку понад шістдесят символів ЗАВЕЛИКЕСЛОВОБЕЗПРОБІЛІВ0123456789";
     pairsPage([proposal()], {
       "GET /v1/accounts": {
@@ -422,8 +422,8 @@ const open = async () => {
   fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені/ }));
 };
 
-describe("IMP-03@PoC FR 10, AC8: a «повернення» pair in «Пропозиції»", () => {
-  it("IMP-03@PoC FR 10: the refund card is in the same list with the purchase, the refund and the evidence, and counts in «Пари · N»", async () => {
+describe("IMP-03@poc FR 10, AC8: a «повернення» pair in «Пропозиції»", () => {
+  it("IMP-03@poc FR 10: the refund card is in the same list with the purchase, the refund and the evidence, and counts in «Пари · N»", async () => {
     pairsPage([proposal(), REFUND_PAIR]);
     const c = await card(/Повернення/);
     expect(within(c).getByRole("heading", { name: "Повернення" })).toBeTruthy();
@@ -438,7 +438,7 @@ describe("IMP-03@PoC FR 10, AC8: a «повернення» pair in «Пропо
     expect(screen.queryByText(/Поєднати вручну/)).toBeNull();
   });
 
-  it("IMP-03@PoC FR 10: «Підтвердити» posts the purchase and the refund to /v1/refund-pairs and the count falls", async () => {
+  it("IMP-03@poc FR 10: «Підтвердити» posts the purchase and the refund to /v1/refund-pairs and the count falls", async () => {
     let left = [REFUND_PAIR];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -454,7 +454,7 @@ describe("IMP-03@PoC FR 10, AC8: a «повернення» pair in «Пропо
     expect(post.body).toEqual({ purchaseId: BUY, refundId: REFUND });
   });
 
-  it("IMP-03@PoC FR 10, FR 12: «Не пара» posts to /v1/refund-pairs/dismiss and the pair leaves the list", async () => {
+  it("IMP-03@poc FR 10, FR 12: «Не пара» posts to /v1/refund-pairs/dismiss and the pair leaves the list", async () => {
     let left = [REFUND_PAIR];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -471,8 +471,8 @@ describe("IMP-03@PoC FR 10, AC8: a «повернення» pair in «Пропо
   });
 });
 
-describe("IMP-03@PoC FR 11, AC9: a «холд → списання» pair in «Пропозиції»", () => {
-  it("IMP-03@PoC FR 11: the hold card says which is the hold and which the charge, with the evidence and the consequence", async () => {
+describe("IMP-03@poc FR 11, AC9: a «холд → списання» pair in «Пропозиції»", () => {
+  it("IMP-03@poc FR 11: the hold card says which is the hold and which the charge, with the evidence and the consequence", async () => {
     pairsPage([HOLD_PAIR]);
     const c = await card(/Холд → списання/);
     expect(within(c).getByRole("heading", { name: "Холд → списання" })).toBeTruthy();
@@ -483,7 +483,7 @@ describe("IMP-03@PoC FR 11, AC9: a «холд → списання» pair in «�
     expect(screen.getByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 11: «Підтвердити» posts the hold and the charge to /v1/hold-pairs", async () => {
+  it("IMP-03@poc FR 11: «Підтвердити» posts the hold and the charge to /v1/hold-pairs", async () => {
     let left = [HOLD_PAIR];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -499,7 +499,7 @@ describe("IMP-03@PoC FR 11, AC9: a «холд → списання» pair in «�
     expect(post.body).toEqual({ holdId: HOLD, chargeId: CHARGE });
   });
 
-  it("IMP-03@PoC FR 11, FR 12: «Не пара» posts to /v1/hold-pairs/dismiss", async () => {
+  it("IMP-03@poc FR 11, FR 12: «Не пара» posts to /v1/hold-pairs/dismiss", async () => {
     let left = [HOLD_PAIR];
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(left)) as never,
@@ -513,7 +513,7 @@ describe("IMP-03@PoC FR 11, AC9: a «холд → списання» pair in «�
     expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ holdId: HOLD, chargeId: CHARGE });
   });
 
-  it("IMP-03@PoC FR 11: a refused confirm (409, the hold is already paired) keeps the card with the error", async () => {
+  it("IMP-03@poc FR 11: a refused confirm (409, the hold is already paired) keeps the card with the error", async () => {
     pairsPage([HOLD_PAIR], {
       "POST /v1/hold-pairs": {
         status: 409,
@@ -527,8 +527,8 @@ describe("IMP-03@PoC FR 11, AC9: a «холд → списання» pair in «�
   });
 });
 
-describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Роз'єднати» by pairKind", () => {
-  it("IMP-03@PoC FR 18: «Підтверджені» lists the pairs of every kind from /v1/transfer-pairs", async () => {
+describe("IMP-03@poc FR 18, FR 10, FR 11: «Підтверджені» and «Роз'єднати» by pairKind", () => {
+  it("IMP-03@poc FR 18: «Підтверджені» lists the pairs of every kind from /v1/transfer-pairs", async () => {
     pairsPage([], { "GET /v1/transfer-pairs": pairList(CONFIRMED_ALL) });
     await open();
     expect(await screen.findAllByRole("article")).toHaveLength(3);
@@ -539,7 +539,7 @@ describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
   });
 
-  it("IMP-03@PoC FR 18, FR 21: a confirmed transfer shows the fee as an expense of «Комісії банку»", async () => {
+  it("IMP-03@poc FR 18, FR 21: a confirmed transfer shows the fee as an expense of «Комісії банку»", async () => {
     pairsPage([], {
       "GET /v1/transfer-pairs": pairList([confirmed({ fee: eur("2.00"), currencyDifference: eur("-2.00") })]),
     });
@@ -548,7 +548,7 @@ describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     expect(plain(c.textContent)).toContain("Комісія 2,00 € — витрата «Комісії банку»");
   });
 
-  it("IMP-03@PoC FR 18: an empty list and a failed read have their states", async () => {
+  it("IMP-03@poc FR 18: an empty list and a failed read have their states", async () => {
     let fail = true;
     pairsPage([], {
       "GET /v1/transfer-pairs": (() =>
@@ -567,7 +567,7 @@ describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     await screen.findByText("Підтверджених пар немає");
   });
 
-  it("IMP-03@PoC FR 10: «Роз'єднати» a refund pair is DELETE /v1/refund-pairs/{refundId}", async () => {
+  it("IMP-03@poc FR 10: «Роз'єднати» a refund pair is DELETE /v1/refund-pairs/{refundId}", async () => {
     const api = pairsPage([], {
       "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
       [`DELETE /v1/refund-pairs/${REFUND}`]: { status: 200, body: {} },
@@ -578,7 +578,7 @@ describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/refund-pairs/${REFUND}`);
   });
 
-  it("IMP-03@PoC FR 11: «Роз'єднати» a hold pair is DELETE /v1/hold-pairs/{holdId}; the hold comes back among the proposals", async () => {
+  it("IMP-03@poc FR 11: «Роз'єднати» a hold pair is DELETE /v1/hold-pairs/{holdId}; the hold comes back among the proposals", async () => {
     let paired = true;
     const api = pairsPage([], {
       "GET /v1/transfer-proposals": (() => proposals(paired ? [] : [HOLD_PAIR])) as never,
@@ -597,7 +597,7 @@ describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     expect(screen.getByRole("radio", { name: "Пропозиції · 1" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 18: «Роз'єднати» a transfer or an exchange is DELETE /v1/transactions/{id}/transfer", async () => {
+  it("IMP-03@poc FR 18: «Роз'єднати» a transfer or an exchange is DELETE /v1/transactions/{id}/transfer", async () => {
     const api = pairsPage([], {
       "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[0]]),
       [`DELETE /v1/transactions/${OUT}/transfer`]: { status: 200, body: {} },
@@ -608,7 +608,7 @@ describe("IMP-03@PoC FR 18, FR 10, FR 11: «Підтверджені» and «Р�
     expect(api.calls.find((c) => c.method === "DELETE")!.path).toBe(`/v1/transactions/${OUT}/transfer`);
   });
 
-  it("IMP-03@PoC FR 18: a failed «Роз'єднати» keeps the card and says so with the code", async () => {
+  it("IMP-03@poc FR 18: a failed «Роз'єднати» keeps the card and says so with the code", async () => {
     pairsPage([], {
       "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
       [`DELETE /v1/refund-pairs/${REFUND}`]: {
@@ -730,8 +730,8 @@ async function openManual() {
   return d;
 }
 
-describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити як переказ» in the details", () => {
-  it("IMP-03@PoC FR 24: the pencil in the «Тип» row is the only entry (owner 2026-12-10), «…» has no such item; no page of its own opens (AC22)", async () => {
+describe("IMP-03@poc FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити як переказ» in the details", () => {
+  it("IMP-03@poc FR 24: the pencil in the «Тип» row is the only entry (owner 2026-12-10), «…» has no such item; no page of its own opens (AC22)", async () => {
     await openDetail([candidate(C_OK)]);
     const items = await openMenu();
     expect(items.map((i) => i.textContent)).not.toContain("Позначити як переказ");
@@ -741,7 +741,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(window.location.hash).toBe(`#/money/transactions/${TX}`);
   });
 
-  it("IMP-03@PoC FR 24: a side of a transfer or a hidden transaction has no such item", async () => {
+  it("IMP-03@poc FR 24: a side of a transfer or a hidden transaction has no such item", async () => {
     await openDetail(
       [],
       detailTx({
@@ -760,7 +760,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(items.map((i) => i.textContent)).not.toContain("Позначити як переказ");
   });
 
-  it("IMP-03@PoC AC17: the candidate is a radio with the date, account, description and amount; «Поєднати в пару» is inactive until one is chosen", async () => {
+  it("IMP-03@poc AC17: the candidate is a radio with the date, account, description and amount; «Поєднати в пару» is inactive until one is chosen", async () => {
     await openDetail([candidate(C_OK, { amount: eur("200.00"), difference: null, date: "2026-10-11" })]);
     const dialog = await openManual();
     const radio = (await waitFor(() => (expect(cand(dialog).length).toBe(2), cand(dialog))))[0]!;
@@ -774,7 +774,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     );
   });
 
-  it("IMP-03@PoC AC17: «Поєднати в пару» marks the transaction with the chosen counterpart and closes the dialog", async () => {
+  it("IMP-03@poc AC17: «Поєднати в пару» marks the transaction with the chosen counterpart and closes the dialog", async () => {
     const api = await openDetail([candidate(C_OK, { amount: eur("200.00"), difference: null })], detailTx(), {
       [`POST /v1/transactions/${TX}/transfer`]: {
         status: 200,
@@ -799,7 +799,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(window.location.hash).toBe(`#/money/transactions/${TX}`);
   });
 
-  it("IMP-03@PoC AC18: −200,00 EUR and +199,00 EUR show «Комісія 1,00 € — різниця сум стане витратою «Комісії банку»»", async () => {
+  it("IMP-03@poc AC18: −200,00 EUR and +199,00 EUR show «Комісія 1,00 € — різниця сум стане витратою «Комісії банку»»", async () => {
     await openDetail([candidate(C_OK)]);
     const dialog = await openManual();
     expect(within(dialog).queryByText(/Комісія/)).toBeNull();
@@ -809,7 +809,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     );
   });
 
-  it("IMP-03@PoC AC19: the list is what the server returns, in its order (the window and the 5 % are the server's)", async () => {
+  it("IMP-03@poc AC19: the list is what the server returns, in its order (the window and the 5 % are the server's)", async () => {
     await openDetail([
       candidate(C_OK, { amount: eur("1950.00"), difference: eur("-50.00"), date: "2026-08-18" }),
       candidate(C_USD, {
@@ -825,7 +825,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(plain(radios[1]!.closest("label")!.textContent)).toContain("80 000,00");
   });
 
-  it("IMP-03@PoC AC21: with no candidates the list says so and offers a one-sided transfer", async () => {
+  it("IMP-03@poc AC21: with no candidates the list says so and offers a one-sided transfer", async () => {
     await openDetail([], detailTx({ amount: eur("-75.00") }));
     const dialog = await openManual();
     expect(await within(dialog).findByText(/Немає транзакцій для пари в межах 7 днів/)).toBeTruthy();
@@ -837,7 +837,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     );
   });
 
-  it("IMP-03@PoC FR 24: a candidate in another currency with a rate shows the difference with the bank rate beside the reference one", async () => {
+  it("IMP-03@poc FR 24: a candidate in another currency with a rate shows the difference with the bank rate beside the reference one", async () => {
     await openDetail(
       [
         candidate(C_USD, {
@@ -860,7 +860,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(text).not.toMatch(/Комісія \d/);
   });
 
-  it("IMP-03@PoC FR 24: a cross-currency candidate with no rate is shown but cannot be chosen", async () => {
+  it("IMP-03@poc FR 24: a cross-currency candidate with no rate is shown but cannot be chosen", async () => {
     await openDetail([
       candidate(C_USD, {
         amount: { amount: "458.10", currency: "EUR" },
@@ -878,7 +878,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     );
   });
 
-  it("IMP-03@PoC FR 24: a failed pairing keeps the dialog open with the error", async () => {
+  it("IMP-03@poc FR 24: a failed pairing keeps the dialog open with the error", async () => {
     await openDetail([candidate(C_OK)], detailTx(), {
       [`POST /v1/transactions/${TX}/transfer`]: {
         status: 409,
@@ -893,7 +893,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
-  it("IMP-03@PoC «Стани інтерфейсу»: the candidates are read with a skeleton, and a failed read has «Спробувати ще раз»", async () => {
+  it("IMP-03@poc «Стани інтерфейсу»: the candidates are read with a skeleton, and a failed read has «Спробувати ще раз»", async () => {
     await openDetail([], detailTx(), {
       [`GET /v1/transactions/${TX}/transfer-candidates`]: {
         status: 500,
@@ -906,7 +906,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     expect(within(dialog).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 24: Escape closes the dialog and focus returns to the page", async () => {
+  it("IMP-03@poc FR 24: Escape closes the dialog and focus returns to the page", async () => {
     await openDetail([candidate(C_OK)]);
     await openManual();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -953,13 +953,13 @@ async function openOneSided(items: Record<string, unknown>[], extra: Record<stri
   return api;
 }
 
-describe("IMP-03@PoC FR 18, FR 20, AC 9: «Односторонні» lists the flagged transfers", () => {
-  it("IMP-03@PoC FR 20: the segment says how many one-sided transfers there are, «Односторонні · N»", async () => {
+describe("IMP-03@poc FR 18, FR 20, AC 9: «Односторонні» lists the flagged transfers", () => {
+  it("IMP-03@poc FR 20: the segment says how many one-sided transfers there are, «Односторонні · N»", async () => {
     pairsPage([], { "GET /v1/one-sided-transfers": oneSidedList([oneSided(), CARD_PAYMENT]) });
     expect(await screen.findByRole("radio", { name: "Односторонні · 2" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC AC 9: an operation that says «переказ» with no pair for 4 days is on the tab, flagged and still counted as usual", async () => {
+  it("IMP-03@poc AC 9: an operation that says «переказ» with no pair for 4 days is on the tab, flagged and still counted as usual", async () => {
     await openOneSided([oneSided()]);
     const c = await card(/Односторонній переказ/);
     expect(within(c).getByRole("heading", { name: "Односторонній переказ" })).toBeTruthy();
@@ -971,7 +971,7 @@ describe("IMP-03@PoC FR 18, FR 20, AC 9: «Односторонні» lists the 
     expect(screen.queryByText("Цей список ще не підключено: сервер поки не віддає його.")).toBeNull();
   });
 
-  it("IMP-03@PoC AC 10, FR 15: «Payment received — thank you» +600,00 EUR shows «платіж на картку» and is counted as income until confirmed", async () => {
+  it("IMP-03@poc AC 10, FR 15: «Payment received — thank you» +600,00 EUR shows «платіж на картку» and is counted as income until confirmed", async () => {
     await openOneSided([CARD_PAYMENT]);
     const c = await card(/Односторонній переказ/);
     expect(within(c).getByText("платіж на картку")).toBeTruthy();
@@ -980,7 +980,7 @@ describe("IMP-03@PoC FR 18, FR 20, AC 9: «Односторонні» lists the 
     expect(within(c).getByText(/рахується як звичайна/)).toBeTruthy();
   });
 
-  it("IMP-03@PoC AC 11: after the card payment is paired with −600,00 EUR the pair is confirmed, the mark is gone and the segment count falls", async () => {
+  it("IMP-03@poc AC 11: after the card payment is paired with −600,00 EUR the pair is confirmed, the mark is gone and the segment count falls", async () => {
     let left = [CARD_PAYMENT];
     let pairs = [proposal()];
     pairsPage([], {
@@ -997,12 +997,12 @@ describe("IMP-03@PoC FR 18, FR 20, AC 9: «Односторонні» lists the 
     expect(await screen.findByRole("radio", { name: "Односторонні · 0" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 18: an empty list says so, with «Шукати пари знову»", async () => {
+  it("IMP-03@poc FR 18: an empty list says so, with «Шукати пари знову»", async () => {
     await openOneSided([]);
     expect(await screen.findByRole("heading", { name: "Односторонніх переказів немає" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC «Стани інтерфейсу»: a failed read of «Односторонні» has «Спробувати ще раз» and the proposals still work", async () => {
+  it("IMP-03@poc «Стани інтерфейсу»: a failed read of «Односторонні» has «Спробувати ще раз» and the proposals still work", async () => {
     let fail = true;
     pairsPage([proposal()], {
       "GET /v1/one-sided-transfers": (() =>
@@ -1017,8 +1017,8 @@ describe("IMP-03@PoC FR 18, FR 20, AC 9: «Односторонні» lists the 
   });
 });
 
-describe("IMP-03@PoC FR 14, FR 22: «Це переказ» and «Це не переказ»", () => {
-  it("IMP-03@PoC FR 22: the explanation stands next to «Це переказ»", async () => {
+describe("IMP-03@poc FR 14, FR 22: «Це переказ» and «Це не переказ»", () => {
+  it("IMP-03@poc FR 22: the explanation stands next to «Це переказ»", async () => {
     await openOneSided([oneSided()]);
     const c = await card(/Односторонній переказ/);
     expect(
@@ -1030,7 +1030,7 @@ describe("IMP-03@PoC FR 14, FR 22: «Це переказ» and «Це не пе�
     expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 22: «Це переказ» sends isTransfer true; the card becomes «Позначено як переказ» and is neither income nor expense", async () => {
+  it("IMP-03@poc FR 22: «Це переказ» sends isTransfer true; the card becomes «Позначено як переказ» and is neither income nor expense", async () => {
     let state = "flagged";
     const api = pairsPage([], {
       "GET /v1/one-sided-transfers": (() => oneSidedList([oneSided({ state })])) as never,
@@ -1049,7 +1049,7 @@ describe("IMP-03@PoC FR 14, FR 22: «Це переказ» and «Це не пе�
     expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 14: «Це не переказ» sends isTransfer false; the mark goes and the card leaves the list", async () => {
+  it("IMP-03@poc FR 14: «Це не переказ» sends isTransfer false; the mark goes and the card leaves the list", async () => {
     let left = [oneSided()];
     const api = pairsPage([], {
       "GET /v1/one-sided-transfers": (() => oneSidedList(left)) as never,
@@ -1064,14 +1064,14 @@ describe("IMP-03@PoC FR 14, FR 22: «Це переказ» and «Це не пе�
     expect(api.calls.find((c) => c.method === "PUT")!.body).toEqual({ isTransfer: false });
   });
 
-  it("IMP-03@PoC FR 14: a marked operation can be unmarked with «Це не переказ»", async () => {
+  it("IMP-03@poc FR 14: a marked operation can be unmarked with «Це не переказ»", async () => {
     await openOneSided([oneSided({ state: "marked" })]);
     const c = await card(/Односторонній переказ/);
     expect(within(c).getByText("Позначено як переказ")).toBeTruthy();
     expect(within(c).getByRole("button", { name: "Це не переказ" })).toBeTruthy();
   });
 
-  it("IMP-03@PoC FR 18: «Шукати пари знову» searches over every free operation (POST) and reads both lists again", async () => {
+  it("IMP-03@poc FR 18: «Шукати пари знову» searches over every free operation (POST) and reads both lists again", async () => {
     const api = await openOneSided([oneSided()], {
       "POST /v1/transfer-proposals/search": { status: 200, body: { count: 0, more: false, flagged: 1 } },
     });
@@ -1088,10 +1088,10 @@ describe("IMP-03@PoC FR 14, FR 22: «Це переказ» and «Це не пе�
   });
 });
 
-describe("IMP-03@PoC FR 8, FR 12, FR 18: a refused action says why", () => {
+describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
   const confirm = async () => fireEvent.click(await screen.findByRole("button", { name: "Підтвердити" }));
 
-  it("IMP-03@PoC FR 8: 409 ACCOUNT_CLOSED on «Підтвердити» says the account is closed, with the code", async () => {
+  it("IMP-03@poc FR 8: 409 ACCOUNT_CLOSED on «Підтвердити» says the account is closed, with the code", async () => {
     pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "ACCOUNT_CLOSED") });
     await confirm();
     const alert = await screen.findByRole("alert");
@@ -1100,19 +1100,19 @@ describe("IMP-03@PoC FR 8, FR 12, FR 18: a refused action says why", () => {
     expect(alert.textContent).not.toContain("Помилка");
   });
 
-  it("IMP-03@PoC FR 8: 409 VERSION_CONFLICT on «Підтвердити» asks to reload the list", async () => {
+  it("IMP-03@poc FR 8: 409 VERSION_CONFLICT on «Підтвердити» asks to reload the list", async () => {
     pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "VERSION_CONFLICT") });
     await confirm();
     expect((await screen.findByRole("alert")).textContent).toContain("змінив хтось інший");
   });
 
-  it("IMP-03@PoC FR 12: 404 NOT_FOUND on «Не пара» says the pair is gone", async () => {
+  it("IMP-03@poc FR 12: 404 NOT_FOUND on «Не пара» says the pair is gone", async () => {
     pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/not-transfer`]: problem(404, "NOT_FOUND") });
     fireEvent.click(await screen.findByRole("button", { name: "Не пара" }));
     expect((await screen.findByRole("alert")).textContent).toContain("вже немає");
   });
 
-  it("IMP-03@PoC FR 8: 409 TRANSACTION_IN_TRANSFER says an operation is already in a pair", async () => {
+  it("IMP-03@poc FR 8: 409 TRANSACTION_IN_TRANSFER says an operation is already in a pair", async () => {
     pairsPage([proposal()], {
       [`POST /v1/transactions/${OUT}/transfer`]: problem(409, "TRANSACTION_IN_TRANSFER"),
     });
@@ -1120,13 +1120,13 @@ describe("IMP-03@PoC FR 8, FR 12, FR 18: a refused action says why", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("вже в парі");
   });
 
-  it("IMP-03@PoC FR 8: 403 FORBIDDEN says the role does not allow it", async () => {
+  it("IMP-03@poc FR 8: 403 FORBIDDEN says the role does not allow it", async () => {
     pairsPage([proposal()], { [`POST /v1/transactions/${OUT}/transfer`]: problem(403, "FORBIDDEN") });
     await confirm();
     expect((await screen.findByRole("alert")).textContent).toContain("не дозволяє");
   });
 
-  it("IMP-03@PoC FR 18: 409 VERSION_CONFLICT on «Роз'єднати» says the record was changed", async () => {
+  it("IMP-03@poc FR 18: 409 VERSION_CONFLICT on «Роз'єднати» says the record was changed", async () => {
     pairsPage([], {
       "GET /v1/transfer-pairs": pairList([CONFIRMED_ALL[1]]),
       [`DELETE /v1/refund-pairs/${REFUND}`]: problem(409, "VERSION_CONFLICT"),
@@ -1136,7 +1136,7 @@ describe("IMP-03@PoC FR 8, FR 12, FR 18: a refused action says why", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("змінив хтось інший");
   });
 
-  it("IMP-03@PoC FR 14: 409 ACCOUNT_CLOSED on «Це переказ» says the account is closed and keeps the card", async () => {
+  it("IMP-03@poc FR 14: 409 ACCOUNT_CLOSED on «Це переказ» says the account is closed and keeps the card", async () => {
     await openOneSided([oneSided()], {
       [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: problem(409, "ACCOUNT_CLOSED"),
     });

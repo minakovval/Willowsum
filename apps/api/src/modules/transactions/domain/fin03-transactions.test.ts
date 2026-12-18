@@ -10,9 +10,9 @@ import {
   type PostingAccount,
 } from "./transactions.ts";
 
-/** FIN-03@PoC a): the rules of a transaction entered by hand, without I/O. */
-describe("FIN-03@PoC FR 2, FR 3: a signed amount in the account's currency", () => {
-  it("FIN-03@PoC FR 2: plus is «надходження», minus «списання»; Decimal, at most the currency's minor units, never 0", () => {
+/** FIN-03@poc a): the rules of a transaction entered by hand, without I/O. */
+describe("FIN-03@poc FR 2, FR 3: a signed amount in the account's currency", () => {
+  it("FIN-03@poc FR 2: plus is «надходження», minus «списання»; Decimal, at most the currency's minor units, never 0", () => {
     const expense = parseSignedAmount("-45.50", "EUR");
     expect(expense).toBeInstanceOf(Money);
     expect((expense as Money).toDecimalString()).toBe("-45.5");
@@ -39,7 +39,7 @@ describe("FIN-03@PoC FR 2, FR 3: a signed amount in the account's currency", () 
   });
 });
 
-describe("FIN-03@PoC EC2: the currency picks the subaccount", () => {
+describe("FIN-03@poc EC2: the currency picks the subaccount", () => {
   const account: PostingAccount = {
     accountId: "a",
     status: "active",
@@ -49,7 +49,7 @@ describe("FIN-03@PoC EC2: the currency picks the subaccount", () => {
     ],
   };
 
-  it("FIN-03@PoC EC2: another currency than the account's is «Валюта не відповідає рахунку»; a multi-currency account takes the subaccount of that currency", () => {
+  it("FIN-03@poc EC2: another currency than the account's is «Валюта не відповідає рахунку»; a multi-currency account takes the subaccount of that currency", () => {
     expect(subaccountFor(account, "USD")).toMatchObject({ subaccountId: "usd" });
     expect(subaccountFor(account, "UAH")).toBe("currency_mismatch");
     expect(subaccountFor({ ...account, subaccounts: account.subaccounts.slice(0, 1) }, "USD")).toBe(
@@ -58,8 +58,8 @@ describe("FIN-03@PoC EC2: the currency picks the subaccount", () => {
   });
 });
 
-describe("FIN-03@PoC FR 29, FR 30: the fields of the form", () => {
-  it("FIN-03@PoC FR 30: «Дата» — a calendar date; refused as a future one only after the day after today (one-day margin, П-27)", () => {
+describe("FIN-03@poc FR 29, FR 30: the fields of the form", () => {
+  it("FIN-03@poc FR 30: «Дата» — a calendar date; refused as a future one only after the day after today (one-day margin, П-27)", () => {
     expect(checkDate("2026-10-17", "2026-10-17")).toBeNull();
     expect(checkDate("2026-10-16", "2026-10-17")).toBeNull();
     expect(checkDate("2026-10-18", "2026-10-17")).toBeNull();
@@ -71,7 +71,7 @@ describe("FIN-03@PoC FR 29, FR 30: the fields of the form", () => {
       expect(checkDate(bad, "2026-10-17"), bad).toBe("invalid");
   });
 
-  it("FIN-03@PoC FR 29: «Контрагент» is one line of up to 200 characters, «Опис» up to 1 000 with line feeds; empty — none", () => {
+  it("FIN-03@poc FR 29: «Контрагент» is one line of up to 200 characters, «Опис» up to 1 000 with line feeds; empty — none", () => {
     expect(counterpartyText("  Сільпо  ")).toBe("Сільпо");
     expect(counterpartyText("")).toBeNull();
     expect(counterpartyText("а".repeat(200))).toHaveLength(200);

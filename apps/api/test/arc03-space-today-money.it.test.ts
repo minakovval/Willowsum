@@ -31,7 +31,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ARC-03@PoC FR 7, П-27 (#1014, wave 4 plan row 8): budget, accounts, cashflow and debt-payoff take «сьогодні» from
+ * ARC-03@poc FR 7, П-27 (#1014, wave 4 plan row 8): budget, accounts, cashflow and debt-payoff take «сьогодні» from
  * `today(space)` (module household) — the space's own time zone, not Kyiv's. Each moment is near midnight at the end of
  * a month, where the space's date and the Kyiv date fall in different months, so each assertion fails with the old
  * Kyiv «today» (`kyivToday`):
@@ -212,18 +212,18 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ARC-03@PoC FR 7: budget takes «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7: America/Los_Angeles, 2026-11-30 23:30 local (Kyiv already 2026-12-01) — the wizard's today is 2026-11-30", async () => {
+describe("ARC-03@poc FR 7: budget takes «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7: America/Los_Angeles, 2026-11-30 23:30 local (Kyiv already 2026-12-01) — the wizard's today is 2026-11-30", async () => {
     now = LA_MOMENT;
     expect(await wizardToday(await newSpace("America/Los_Angeles"))).toBe("2026-11-30");
   });
 
-  it("ARC-03@PoC FR 7: Pacific/Kiritimati, already 2026-12-01 11:30 local (Kyiv still 2026-11-30) — the wizard's today is 2026-12-01", async () => {
+  it("ARC-03@poc FR 7: Pacific/Kiritimati, already 2026-12-01 11:30 local (Kyiv still 2026-11-30) — the wizard's today is 2026-12-01", async () => {
     now = KIRITIMATI_MOMENT;
     expect(await wizardToday(await newSpace("Pacific/Kiritimati"))).toBe("2026-12-01");
   });
 
-  it("ARC-03@PoC FR 7: two spaces at one moment keep their own «сьогодні» — Los Angeles 2026-11-30, Kiritimati 2026-12-01", async () => {
+  it("ARC-03@poc FR 7: two spaces at one moment keep their own «сьогодні» — Los Angeles 2026-11-30, Kiritimati 2026-12-01", async () => {
     now = Date.parse("2026-12-01T01:00:00Z");
     const la = await newSpace("America/Los_Angeles");
     const kiritimati = await newSpace("Pacific/Kiritimati");
@@ -232,8 +232,8 @@ describe("ARC-03@PoC FR 7: budget takes «сьогодні» from today(space)",
   });
 });
 
-describe("ARC-03@PoC FR 7: accounts take «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7 (FIN-01@PoC FR 7): America/Los_Angeles, 2026-11-30 local — a balance on 2026-12-01 is saved (one-day margin), on 2026-12-02 is in the future", async () => {
+describe("ARC-03@poc FR 7: accounts take «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7 (FIN-01@poc FR 7): America/Los_Angeles, 2026-11-30 local — a balance on 2026-12-01 is saved (one-day margin), on 2026-12-02 is in the future", async () => {
     now = LA_MOMENT;
     const space = await newSpace("America/Los_Angeles");
     const future = await newAccount(space, "2026-12-02");
@@ -244,7 +244,7 @@ describe("ARC-03@PoC FR 7: accounts take «сьогодні» from today(space)"
     expect((await newAccount(space, "2026-12-01")).statusCode).toBe(201);
   });
 
-  it("ARC-03@PoC FR 7 (FIN-01@PoC FR 7): Pacific/Kiritimati, already 2026-12-01 local — a balance on 2026-12-02 is saved, on 2026-12-03 is in the future", async () => {
+  it("ARC-03@poc FR 7 (FIN-01@poc FR 7): Pacific/Kiritimati, already 2026-12-01 local — a balance on 2026-12-02 is saved, on 2026-12-03 is in the future", async () => {
     now = KIRITIMATI_MOMENT;
     const space = await newSpace("Pacific/Kiritimati");
     const margin = await newAccount(space, "2026-12-02");
@@ -253,8 +253,8 @@ describe("ARC-03@PoC FR 7: accounts take «сьогодні» from today(space)"
   });
 });
 
-describe("ARC-03@PoC FR 7: cashflow takes «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7 (BUD-08@PoC FR 1): America/Los_Angeles, 2026-11-30 local — November is the current month, December not started yet", async () => {
+describe("ARC-03@poc FR 7: cashflow takes «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7 (BUD-08@poc FR 1): America/Los_Angeles, 2026-11-30 local — November is the current month, December not started yet", async () => {
     now = LA_MOMENT;
     const space = await newSpace("America/Los_Angeles");
     const december = await cashflow(space, "2026-12");
@@ -263,7 +263,7 @@ describe("ARC-03@PoC FR 7: cashflow takes «сьогодні» from today(space)
     expect((await cashflow(space, "2026-11")).statusCode).toBe(200);
   });
 
-  it("ARC-03@PoC FR 7 (BUD-08@PoC FR 1): Pacific/Kiritimati, already 2026-12-01 local — December is the current month", async () => {
+  it("ARC-03@poc FR 7 (BUD-08@poc FR 1): Pacific/Kiritimati, already 2026-12-01 local — December is the current month", async () => {
     now = KIRITIMATI_MOMENT;
     const space = await newSpace("Pacific/Kiritimati");
     const december = await cashflow(space, "2026-12");
@@ -272,19 +272,19 @@ describe("ARC-03@PoC FR 7: cashflow takes «сьогодні» from today(space)
   });
 });
 
-describe("ARC-03@PoC FR 7: debt-payoff takes «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7 (BUD-19@PoC FR 1): America/Los_Angeles, 2026-11-30 local — a loan's schedule starts in 2026-12", async () => {
+describe("ARC-03@poc FR 7: debt-payoff takes «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7 (BUD-19@poc FR 1): America/Los_Angeles, 2026-11-30 local — a loan's schedule starts in 2026-12", async () => {
     now = LA_MOMENT;
     expect(await firstScheduleMonth(await newSpace("America/Los_Angeles"))).toBe("2026-12");
   });
 
-  it("ARC-03@PoC FR 7 (BUD-19@PoC FR 1): Pacific/Kiritimati, already 2026-12-01 local — a loan's schedule starts in 2027-01", async () => {
+  it("ARC-03@poc FR 7 (BUD-19@poc FR 1): Pacific/Kiritimati, already 2026-12-01 local — a loan's schedule starts in 2027-01", async () => {
     now = KIRITIMATI_MOMENT;
     expect(await firstScheduleMonth(await newSpace("Pacific/Kiritimati"))).toBe("2027-01");
   });
 });
 
-describe("ARC-03@PoC FR 7 (#1101): the rates' reporting takes «сьогодні» from the caller's space, not from Kyiv", () => {
+describe("ARC-03@poc FR 7 (#1101): the rates' reporting takes «сьогодні» from the caller's space, not from Kyiv", () => {
   const seedRates = async () => {
     for (const d of ["2026-11-30", "2026-12-01"])
       for (const [currency, rate] of [
@@ -311,12 +311,12 @@ describe("ARC-03@PoC FR 7 (#1101): the rates' reporting takes «сьогодні
     return res.json().moneyTogether.rate?.date as string | undefined;
   };
 
-  it("ARC-03@PoC FR 7 (#1101): America/Los_Angeles, 2026-11-30 local (Kyiv already 2026-12-01) — «Гроші разом» is at the rate of 2026-11-30", async () => {
+  it("ARC-03@poc FR 7 (#1101): America/Los_Angeles, 2026-11-30 local (Kyiv already 2026-12-01) — «Гроші разом» is at the rate of 2026-11-30", async () => {
     now = LA_MOMENT;
     expect(await rateDateOfMoneyTogether(await newSpace("America/Los_Angeles"))).toBe("2026-11-30");
   });
 
-  it("ARC-03@PoC FR 7 (#1101): Pacific/Kiritimati, already 2026-12-01 local (Kyiv still 2026-11-30) — «Гроші разом» is at the rate of 2026-12-01", async () => {
+  it("ARC-03@poc FR 7 (#1101): Pacific/Kiritimati, already 2026-12-01 local (Kyiv still 2026-11-30) — «Гроші разом» is at the rate of 2026-12-01", async () => {
     now = KIRITIMATI_MOMENT;
     expect(await rateDateOfMoneyTogether(await newSpace("Pacific/Kiritimati"))).toBe("2026-12-01");
   });

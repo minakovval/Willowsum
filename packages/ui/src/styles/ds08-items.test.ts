@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { colors, contrastRatio, cssDeclarations, rem } from "../tokens/index.ts";
 
 /**
- * DS-08@PoC items 1, 3, 4, 5 and 9, checked on the generated token CSS and the stylesheets (the page-heading
+ * DS-08@poc items 1, 3, 4, 5 and 9, checked on the generated token CSS and the stylesheets (the page-heading
  * structure of item 6 is checked in `apps/web/src/designSystem.test.tsx`; items 2, 7, 8, 10 and the
- * criteria in `typography.test.ts`). The scale is copied from the DS-08@PoC table, row for row, so a change of
+ * criteria in `typography.test.ts`). The scale is copied from the DS-08@poc table, row for row, so a change of
  * the table changes this list (a test must not read docs/: the `web` CI job skips docs-only PRs).
  */
 const read = (name: string) => readFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url)), "utf8");
@@ -41,8 +41,8 @@ const SCALE: readonly (readonly [string, string, number, number, number, string,
   ["amount-s", SANS, 14, 20, 600, "0em", false, true],
 ];
 
-describe("DS-08@PoC typography items", () => {
-  it("DS-08@PoC FR 1: Inter Tight (600, tracking −1 % to −3 %) for headings and big numbers, Inter (400, 500, 600) for text, labels, tables and amounts", () => {
+describe("DS-08@poc typography items", () => {
+  it("DS-08@poc FR 1: Inter Tight (600, tracking −1 % to −3 %) for headings and big numbers, Inter (400, 500, 600) for text, labels, tables and amounts", () => {
     expect(tokensCss).toMatch(/--ws-font-display: "Inter Tight", system-ui, sans-serif;/);
     expect(tokensCss).toMatch(/--ws-font-sans: "Inter", system-ui, sans-serif;/);
     for (const [name, family, , , weight, tracking] of SCALE) {
@@ -67,7 +67,7 @@ describe("DS-08@PoC typography items", () => {
     expect(token("amount-s", "family")).toBe(SANS);
   });
 
-  it("DS-08@PoC FR 3: every style of the scale has its family, size / line height, weight and tracking, as a token and as a class", () => {
+  it("DS-08@poc FR 3: every style of the scale has its family, size / line height, weight and tracking, as a token and as a class", () => {
     expect(SCALE).toHaveLength(13);
     for (const [name, family, size, line, weight, tracking, upper, tabular] of SCALE) {
       expect(token(name, "size"), name).toBe(rem(size));
@@ -87,7 +87,7 @@ describe("DS-08@PoC typography items", () => {
     }
   });
 
-  it("DS-08@PoC FR 4: component sizes: axis labels 12/16 400, tooltip 13/18 400, status badge 11/16 500, map cluster 14 600", () => {
+  it("DS-08@poc FR 4: component sizes: axis labels 12/16 400, tooltip 13/18 400, status badge 11/16 500, map cluster 14 600", () => {
     expect([token("chart-axis", "size"), token("chart-axis", "line"), token("chart-axis", "weight")]).toEqual(
       [rem(12), rem(16), "400"],
     );
@@ -111,7 +111,7 @@ describe("DS-08@PoC typography items", () => {
     );
   });
 
-  it("DS-08@PoC FR 4: the sub-line under a card or widget title is 12/16 px, 400, ink-muted and a block of its own, from the tokens, readable on both card surfaces", () => {
+  it("DS-08@poc FR 4: the sub-line under a card or widget title is 12/16 px, 400, ink-muted and a block of its own, from the tokens, readable on both card surfaces", () => {
     expect([token("subline", "size"), token("subline", "line"), token("subline", "weight")]).toEqual([
       rem(12),
       rem(16),
@@ -133,7 +133,7 @@ describe("DS-08@PoC typography items", () => {
       expect(contrastRatio(colors["ink-muted"].light, colors[bg].light), bg).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("DS-08@PoC FR 5: every amount style has tabular figures and the amount component uses them", () => {
+  it("DS-08@poc FR 5: every amount style has tabular figures and the amount component uses them", () => {
     for (const name of ["amount-xl", "amount-l", "amount-m", "amount-s"])
       expect(klass(name)["font-variant-numeric"], name).toBe("tabular-nums");
     for (const selector of [".ws-amount", ".ws-delta", ".ws-tabular", ".ws-num"]) {
@@ -144,7 +144,7 @@ describe("DS-08@PoC typography items", () => {
     }
   });
 
-  it("DS-08@PoC FR 9: a link inside running text is underlined, so colour is not its only sign", () => {
+  it("DS-08@poc FR 9: a link inside running text is underlined, so colour is not its only sign", () => {
     const value = (selector: string) =>
       base.find((d) => d.selector === selector && d.property === "text-decoration" && d.atRules.length === 0)
         ?.value;

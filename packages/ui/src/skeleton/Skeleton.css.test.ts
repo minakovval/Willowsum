@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { colors, radii, space } from "../tokens/index.ts";
 
 /**
- * CMP-22@PoC Skeleton: the sizes, colour and motion of the shapes on the stylesheets (jsdom does not resolve
+ * CMP-22@poc Skeleton: the sizes, colour and motion of the shapes on the stylesheets (jsdom does not resolve
  * `var(--ws-…)`), and the token values those rules name.
  */
 const sheet = (rel: string) =>
@@ -31,8 +31,8 @@ const VARIANTS = [
   ".ws-skeleton--amount",
 ];
 
-describe("CMP-22@PoC Skeleton styles", () => {
-  it("CMP-22@PoC AC1: a circle 28–36 px or a 32 px tile with an 8 px radius and 12 px bars in the light `skeleton` colour ECEEF1", () => {
+describe("CMP-22@poc Skeleton styles", () => {
+  it("CMP-22@poc AC1: a circle 28–36 px or a 32 px tile with an 8 px radius and 12 px bars in the light `skeleton` colour ECEEF1", () => {
     const circle = rule(components, ".ws-skeleton--circle");
     expect(circle).toContain("inline-size: var(--ws-space-6);");
     expect(circle).toContain("block-size: var(--ws-space-6);");
@@ -54,7 +54,7 @@ describe("CMP-22@PoC Skeleton styles", () => {
     expect(colors.skeleton.light).toBe("#ECEEF1");
   });
 
-  it("CMP-22@PoC AC1: text bars 100 / 80 / 60 % wide and 12 px apart; the amount bar 64 px; a 64 px block; a 40 px field with an 8 px radius", () => {
+  it("CMP-22@poc AC1: text bars 100 / 80 / 60 % wide and 12 px apart; the amount bar 64 px; a 64 px block; a 40 px field with an 8 px radius", () => {
     expect(rule(components, ".ws-skeleton-shapes--text")).toContain("gap: var(--ws-space-3);");
     for (const w of ["100", "80", "60", "40"])
       expect(rule(components, `.ws-skeleton[data-width="${w}"]`)).toContain(`inline-size: ${w}%;`);
@@ -67,7 +67,7 @@ describe("CMP-22@PoC Skeleton styles", () => {
     expect(space["space-6"] + space["space-2"]).toBe(40);
   });
 
-  it("CMP-22@PoC AC3: with reduced motion the shimmer is off and the shapes are static; the variants add no motion of their own", () => {
+  it("CMP-22@poc AC3: with reduced motion the shimmer is off and the shapes are static; the variants add no motion of their own", () => {
     const reduced = rule(mediaBlock(base, "(prefers-reduced-motion: reduce)"), ".ws-skeleton");
     expect(reduced).toContain("animation: none !important;");
     expect(reduced).toContain("background-image: none;");
@@ -75,14 +75,14 @@ describe("CMP-22@PoC Skeleton styles", () => {
       expect(rule(components, sel)).not.toMatch(/animation|transition|background/);
   });
 
-  it("CMP-22@PoC AC6: «Ще завантажується…» is out of flow under the skeleton, so it moves no block when it appears or goes", () => {
+  it("CMP-22@poc AC6: «Ще завантажується…» is out of flow under the skeleton, so it moves no block when it appears or goes", () => {
     expect(rule(components, ".ws-skeleton-region")).toContain("position: relative;");
     const slow = rule(components, ".ws-skeleton-slow");
     expect(slow).toContain("position: absolute;");
     expect(slow).toContain("inset-block-start: 100%;");
   });
 
-  it("CMP-22@PoC AC6: the skeleton takes the container's width and a list row keeps the 52 px row height", () => {
+  it("CMP-22@poc AC6: the skeleton takes the container's width and a list row keeps the 52 px row height", () => {
     expect(rule(components, ".ws-skeleton-region")).toContain("inline-size: 100%;");
     expect(rule(components, ".ws-skeleton-row")).toContain(
       "min-block-size: calc(var(--ws-space-7) + var(--ws-space-1));",

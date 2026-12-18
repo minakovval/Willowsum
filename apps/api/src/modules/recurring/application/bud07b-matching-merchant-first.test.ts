@@ -36,8 +36,8 @@ const tx = (id: string, date: string, amount: string, cp: string) => ({
   counterparty: cp,
 });
 
-describe("BUD-07@PoC FR 8: a transaction of the merchant first; another payment's merchant is never taken by the category", () => {
-  it("BUD-07@PoC FR 8: Netflix and Spotify in one category — each charge is paid by its own merchant's transaction", async () => {
+describe("BUD-07@poc FR 8: a transaction of the merchant first; another payment's merchant is never taken by the category", () => {
+  it("BUD-07@poc FR 8: Netflix and Spotify in one category — each charge is paid by its own merchant's transaction", async () => {
     const found = [
       tx("n1", "2026-06-05", "11.99", "NETFLIX"),
       tx("s1", "2026-06-05", "10.99", "SPOTIFY"),
@@ -76,7 +76,7 @@ describe("BUD-07@PoC FR 8: a transaction of the merchant first; another payment'
     expect(b.charges.find((c) => c.dueOn === "2026-07-05")?.transactionId).toBe("s2");
     expect(a.expected.equals(eur("11.99"))).toBe(true); // no system change of Netflix to 10,99 €
   });
-  it("BUD-07@PoC FR 8: a transaction of the merchant pays the charge before a closer one of the category", () => {
+  it("BUD-07@poc FR 8: a transaction of the merchant pays the charge before a closer one of the category", () => {
     const base = { value: eur("40.00"), amount: eur("40.00"), converted: false, approximate: false };
     const t = trackPayment({
       frequency: "month",
@@ -98,7 +98,7 @@ describe("BUD-07@PoC FR 8: a transaction of the merchant first; another payment'
     // console.log(JSON.stringify(t.charges.map((c) => [c.dueOn, c.status, c.transactionId])));
     expect(t.charges[0]!.transactionId).toBe("mer");
   });
-  it("BUD-07@PoC FR 8: Netflix not charged this month is not paid by Spotify's transaction (same category, close amount)", async () => {
+  it("BUD-07@poc FR 8: Netflix not charged this month is not paid by Spotify's transaction (same category, close amount)", async () => {
     const found = [tx("s2", "2026-07-05", "10.99", "SPOTIFY")];
     const deps = {
       history: { matching: async () => found },

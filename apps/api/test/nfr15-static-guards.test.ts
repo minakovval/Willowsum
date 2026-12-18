@@ -5,8 +5,8 @@ import { syntheticHouseholds } from "@willowsum/synthetic";
 import { describe, expect, it } from "vitest";
 
 /**
- * NFR-15@PoC FR 21 (nothing prints a secret outside development), FR 23 (only synthetic data and sandboxes),
- * FR 24 (no home-made cryptography), AC3 / NFR-01@PoC FR 4 (no calls to banks or aggregators; secrets stay on the
+ * NFR-15@poc FR 21 (nothing prints a secret outside development), FR 23 (only synthetic data and sandboxes),
+ * FR 24 (no home-made cryptography), AC3 / NFR-01@poc FR 4 (no calls to banks or aggregators; secrets stay on the
  * server) — read from the tracked sources of the repository, the way a review would.
  */
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -18,12 +18,12 @@ const isTest = (f: string): boolean => /(\.test\.|\/test\/|\/e2e\/|\/fixtures\/|
 const code = (f: string): boolean => /\.(ts|tsx|mjs|js)$/.test(f) && !f.includes("node_modules");
 const sources = tracked.filter((f) => code(f) && !isTest(f) && /^(apps|packages|tools)\//.test(f));
 
-describe("NFR-15@PoC FR 24: no home-made cryptography; only vetted libraries and standard algorithms", () => {
+describe("NFR-15@poc FR 24: no home-made cryptography; only vetted libraries and standard algorithms", () => {
   const withCrypto = sources.filter((f) =>
     /node:crypto|node-rs\/argon2|webcrypto|crypto\.subtle/.test(text(f)),
   );
 
-  it("NFR-15@PoC FR 24: ciphers are AES-256-GCM only, hashes SHA-256, MACs HMAC-SHA-256 — no ECB, CBC, DES, RC4, MD5 or SHA-1", () => {
+  it("NFR-15@poc FR 24: ciphers are AES-256-GCM only, hashes SHA-256, MACs HMAC-SHA-256 — no ECB, CBC, DES, RC4, MD5 or SHA-1", () => {
     // Any quote style: the tools' .mjs sources use single quotes; Web Crypto names its algorithms too.
     const seen = {
       cipher: new Set<string>(),
@@ -49,7 +49,7 @@ describe("NFR-15@PoC FR 24: no home-made cryptography; only vetted libraries and
     expect([...seen.digest].filter((d) => d !== "SHA-256")).toEqual([]);
   });
 
-  it("NFR-15@PoC FR 24: randomness for keys, tokens and nonces is the operating system's (randomBytes, randomUUID); Math.random appears only for retry jitter", () => {
+  it("NFR-15@poc FR 24: randomness for keys, tokens and nonces is the operating system's (randomBytes, randomUUID); Math.random appears only for retry jitter", () => {
     const users = sources.filter((f) => /Math\.random\(|\bMath\.random\b/.test(text(f)));
     for (const f of users) {
       const lines = text(f)
@@ -60,7 +60,7 @@ describe("NFR-15@PoC FR 24: no home-made cryptography; only vetted libraries and
     }
   });
 
-  it("NFR-15@PoC FR 24: passwords are hashed by the argon2 library, never by a hand-written scheme; no tables of a cipher are copied into the code", () => {
+  it("NFR-15@poc FR 24: passwords are hashed by the argon2 library, never by a hand-written scheme; no tables of a cipher are copied into the code", () => {
     const identity = text("apps/api/src/modules/identity/adapters/crypto.ts");
     expect(identity).toMatch(/@node-rs\/argon2/);
     for (const f of sources) {
@@ -73,7 +73,7 @@ describe("NFR-15@PoC FR 24: no home-made cryptography; only vetted libraries and
     }
   });
 
-  it("NFR-15@PoC FR 24: the crypto libraries the code depends on are the platform's and argon2 — nothing from a package of a kind `*-crypto` or `crypto-*`", () => {
+  it("NFR-15@poc FR 24: the crypto libraries the code depends on are the platform's and argon2 — nothing from a package of a kind `*-crypto` or `crypto-*`", () => {
     const manifests = tracked.filter((f) => /(^|\/)package\.json$/.test(f) && !f.includes("node_modules"));
     const names = manifests.flatMap((f) => {
       const p = JSON.parse(text(f)) as { dependencies?: object; devDependencies?: object };
@@ -85,8 +85,8 @@ describe("NFR-15@PoC FR 24: no home-made cryptography; only vetted libraries and
   });
 });
 
-describe("NFR-15@PoC FR 23: developers and agents work with synthetic data and sandboxes only", () => {
-  it("NFR-15@PoC FR 23: no environment file, key, certificate or credentials file is tracked", () => {
+describe("NFR-15@poc FR 23: developers and agents work with synthetic data and sandboxes only", () => {
+  it("NFR-15@poc FR 23: no environment file, key, certificate or credentials file is tracked", () => {
     const bad = tracked.filter((f) =>
       /(^|\/)\.env(\..+)?$/.test(f) && !/\.example$/.test(f)
         ? true
@@ -96,7 +96,7 @@ describe("NFR-15@PoC FR 23: developers and agents work with synthetic data and s
     expect(bad).toEqual([]);
   });
 
-  it("NFR-15@PoC FR 23: every email address in the repository's code and fixtures is on a reserved domain (example.*, .test, .invalid, localhost)", () => {
+  it("NFR-15@poc FR 23: every email address in the repository's code and fixtures is on a reserved domain (example.*, .test, .invalid, localhost)", () => {
     const reserved = /(^|\.)(example(\.(com|org|net|eu))?|test|invalid|localhost|example\.[a-z]+)$/;
     const offenders: string[] = [];
     for (const f of tracked.filter(
@@ -116,7 +116,7 @@ describe("NFR-15@PoC FR 23: developers and agents work with synthetic data and s
     expect(offenders).toEqual([]);
   });
 
-  it("NFR-15@PoC FR 23: the generator that agents and tests draw their data from makes addresses on a reserved domain and the same data for the same seed", () => {
+  it("NFR-15@poc FR 23: the generator that agents and tests draw their data from makes addresses on a reserved domain and the same data for the same seed", () => {
     const a = syntheticHouseholds("nfr-15-fr-23", 3);
     const b = syntheticHouseholds("nfr-15-fr-23", 3);
     expect(a).toEqual(b);
@@ -124,14 +124,14 @@ describe("NFR-15@PoC FR 23: developers and agents work with synthetic data and s
     for (const e of emails) expect(e).toMatch(/@[a-z0-9.-]*(example|test|invalid)[a-z.]*$/i);
   });
 
-  it("NFR-15@PoC FR 23: the key that tests and CI use is the fixed-label one, which the instance with real data refuses — no real key is in the repository", () => {
+  it("NFR-15@poc FR 23: the key that tests and CI use is the fixed-label one, which the instance with real data refuses — no real key is in the repository", () => {
     const local = text("apps/api/src/platform/adapters/kms/local.ts");
     expect(local).toMatch(/NOT a secret/);
     expect(local).toMatch(/tests and CI only/);
   });
 });
 
-describe("NFR-15@PoC FR 21: start-up and demo scripts never print a password or another secret", () => {
+describe("NFR-15@poc FR 21: start-up and demo scripts never print a password or another secret", () => {
   const scripts = tracked.filter((f) =>
     /^apps\/api\/scripts\/[^/]+\.ts$/.test(f) && !isTest(f)
       ? true
@@ -141,7 +141,7 @@ describe("NFR-15@PoC FR 21: start-up and demo scripts never print a password or 
   const SECRET =
     /\b(password|passwd|passphrase|secret|masterKey|keyBytes|privateKey|apiKey|token|dataKey|wrapped)\b/i;
 
-  it("NFR-15@PoC FR 21: no console or stream write in a start-up script has a password, secret, key or token among its values", () => {
+  it("NFR-15@poc FR 21: no console or stream write in a start-up script has a password, secret, key or token among its values", () => {
     expect(scripts.length).toBeGreaterThan(8);
     const offenders: string[] = [];
     for (const f of scripts) {
@@ -160,7 +160,7 @@ describe("NFR-15@PoC FR 21: start-up and demo scripts never print a password or 
     expect(offenders).toEqual([]);
   });
 
-  it("NFR-15@PoC FR 21: the local-development script makes its role password for the run and says it is never printed; the local environment prints roles without passwords", () => {
+  it("NFR-15@poc FR 21: the local-development script makes its role password for the run and says it is never printed; the local environment prints roles without passwords", () => {
     const dev = text("apps/api/scripts/local-dev.ts");
     expect(dev).toMatch(/randomBytes\(24\)\.toString\("hex"\)/);
     expect(dev).toMatch(/never printed/);
@@ -168,7 +168,7 @@ describe("NFR-15@PoC FR 21: start-up and demo scripts never print a password or 
   });
 });
 
-describe("NFR-15@PoC AC3 / NFR-01@PoC FR 4: no bank or aggregator is called, no bank token is kept, and secrets stay on the server", () => {
+describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no bank token is kept, and secrets stay on the server", () => {
   const apiSources = sources.filter((f) => f.startsWith("apps/api/") || f.startsWith("packages/"));
   const HOSTS = [
     "monobank",
@@ -189,7 +189,7 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 4: no bank or aggregator is called, no 
     "belvo",
   ];
 
-  it("NFR-15@PoC AC3: no source names a bank's or an aggregator's host or SDK", () => {
+  it("NFR-15@poc AC3: no source names a bank's or an aggregator's host or SDK", () => {
     const offenders: string[] = [];
     for (const f of sources) {
       for (const m of text(f).matchAll(/https?:\/\/([A-Za-z0-9.-]+)|from "(@[^"]+|[^".][^"]*)"/g)) {
@@ -200,7 +200,7 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 4: no bank or aggregator is called, no 
     expect(offenders).toEqual([]);
   });
 
-  it("NFR-15@PoC AC3: the hosts the server calls are the mail, CAPTCHA and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
+  it("NFR-15@poc AC3: the hosts the server calls are the mail, CAPTCHA and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
     const hosts = new Set<string>();
     for (const f of apiSources) {
       for (const m of text(f).matchAll(/https:\/\/([A-Za-z0-9.-]+)/g)) hosts.add(m[1]!.toLowerCase());
@@ -222,7 +222,7 @@ describe("NFR-15@PoC AC3 / NFR-01@PoC FR 4: no bank or aggregator is called, no 
     ).toEqual([]);
   });
 
-  it("NFR-01@PoC FR 4: the web client reads only the build variables meant for it — none of the server's secrets (keys, passwords, tokens) is named in it", () => {
+  it("NFR-01@poc FR 4: the web client reads only the build variables meant for it — none of the server's secrets (keys, passwords, tokens) is named in it", () => {
     const web = tracked.filter((f) => f.startsWith("apps/web/src/") && code(f) && !isTest(f));
     const names = new Set<string>();
     for (const f of web) {

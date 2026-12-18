@@ -40,7 +40,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * Security review of #605 (BUD-06@PoC a): guards the mutants of the review survived. The server part of «Порівняння»: spending and income of the budget's accounts by
+ * Security review of #605 (BUD-06@poc a): guards the mutants of the review survived. The server part of «Порівняння»: spending and income of the budget's accounts by
  * category against a base (the previous period on the same date, the same period last year, the average of 3 / 6 / 12
  * finished months) and against the plan by the snapshot, the three largest changes, «Рік: план і факт». Through the real
  * API on a real PostgreSQL with the real categories, accounts, transactions, categorization and fx-rates modules. Every
@@ -293,8 +293,8 @@ const get = (space: Space, url: string) => call(space, "GET", url);
 const YEAR_URL = "/v1/budget/compare/year?year=2026";
 const MONTH_URL = "/v1/budget/compare?type=month&period=2026-11";
 
-describe("BUD-06@PoC (security review of #605): the guards of «Порівняння»", () => {
-  it("BUD-06@PoC «Права доступу»: with the flag `budget.compare` off «Рік: план і факт» is not found either", async () => {
+describe("BUD-06@poc (security review of #605): the guards of «Порівняння»", () => {
+  it("BUD-06@poc «Права доступу»: with the flag `budget.compare` off «Рік: план і факт» is not found either", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -312,7 +312,7 @@ describe("BUD-06@PoC (security review of #605): the guards of «Порівнян
     }
   });
 
-  it("BUD-06@PoC FR 5: the history starts at the first transaction the budget counts — not an account outside the budget, a hidden one or a transfer", async () => {
+  it("BUD-06@poc FR 5: the history starts at the first transaction the budget counts — not an account outside the budget, a hidden one or a transfer", async () => {
     const space = await newSpace();
     await createBudget(space);
     const current = await account(space);
@@ -358,7 +358,7 @@ describe("BUD-06@PoC (security review of #605): the guards of «Порівнян
     expect((await compare(space, "type=month&period=2026-11")).finishedPeriods).toBe(2);
   });
 
-  it("BUD-06@PoC FR 1: a share «На кілька місяців» counts once, in its own month — in the window, in the base and in the year", async () => {
+  it("BUD-06@poc FR 1: a share «На кілька місяців» counts once, in its own month — in the window, in the base and in the year", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space);
@@ -391,7 +391,7 @@ describe("BUD-06@PoC (security review of #605): the guards of «Порівнян
   });
 
   // Defect N1 (security review of #605): year 0000 is no date of PostgreSQL — fixed by `isCompareYear`.
-  it("BUD-06@PoC FR 1: a year the calendar does not have is 400, never 500", async () => {
+  it("BUD-06@poc FR 1: a year the calendar does not have is 400, never 500", async () => {
     const space = await newSpace();
     await createBudget(space);
     for (const url of [

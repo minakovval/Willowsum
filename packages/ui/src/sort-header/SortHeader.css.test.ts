@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { colors, contrastRatio, cssDeclarations } from "../tokens/index.ts";
 
-/** CMP-77@PoC v2 SortHeader on the stylesheet (jsdom does not resolve `var(--ws-…)`): look, touch target, focus. */
+/** CMP-77@ui-base SortHeader on the stylesheet (jsdom does not resolve `var(--ws-…)`): look, touch target, focus. */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
@@ -14,8 +14,8 @@ function rule(selector: string): Record<string, string> {
   return out;
 }
 
-describe("CMP-77@PoC v2 SortHeader styles", () => {
-  it("CMP-77@PoC v2 FR 3: no frame and no fill, the text style of the heading row is inherited, the touch target is kept without a taller row", () => {
+describe("CMP-77@ui-base SortHeader styles", () => {
+  it("CMP-77@ui-base FR 3: no frame and no fill, the text style of the heading row is inherited, the touch target is kept without a taller row", () => {
     expect(rule(".ws-sort-header")).toMatchObject({
       padding: "0",
       border: "0",
@@ -29,7 +29,7 @@ describe("CMP-77@PoC v2 SortHeader styles", () => {
     });
   });
 
-  it("CMP-77@PoC v2 FR 1: the active column is ink, the indicator of an inactive one is ink-muted", () => {
+  it("CMP-77@ui-base FR 1: the active column is ink, the indicator of an inactive one is ink-muted", () => {
     const active = cssDeclarations(css).find(
       (d) =>
         d.property === "color" &&
@@ -41,7 +41,7 @@ describe("CMP-77@PoC v2 SortHeader styles", () => {
     expect(contrastRatio(colors["ink-muted"].light, colors["surface-300"].light)).toBeGreaterThanOrEqual(3);
   });
 
-  it("CMP-77@PoC v2 FR 1: focus is the 3 px ring of the tokens, also fixed with data-state in the gallery", () => {
+  it("CMP-77@ui-base FR 1: focus is the 3 px ring of the tokens, also fixed with data-state in the gallery", () => {
     const ring = cssDeclarations(css).filter(
       (d) =>
         d.property === "outline" &&

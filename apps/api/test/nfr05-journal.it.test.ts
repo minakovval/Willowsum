@@ -5,7 +5,7 @@ import { createLedger, type Ledger, type LedgerAccount } from "../src/modules/le
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-05@PoC on a real PostgreSQL: the double-entry journal (FR 3, AC1), its append-only guarantee and the audit
+ * NFR-05@poc on a real PostgreSQL: the double-entry journal (FR 3, AC1), its append-only guarantee and the audit
  * log's (FR 4), a repeated event (FR 8), and server-side scope at the query level (FR 2). Spaces and ids are
  * random; amounts are synthetic; the event sequences come from a fixed seed, so a failure repeats.
  */
@@ -78,8 +78,8 @@ const asLedger = (householdId: string, statements: [string, unknown[]][]) =>
     }),
   );
 
-describe("NFR-05@PoC FR 3: one double-entry journal; every operation's postings sum to zero", () => {
-  it("NFR-05@PoC AC1: an arbitrary sequence of events leaves every entry and the whole journal at zero", async () => {
+describe("NFR-05@poc FR 3: one double-entry journal; every operation's postings sum to zero", () => {
+  it("NFR-05@poc AC1: an arbitrary sequence of events leaves every entry and the whole journal at zero", async () => {
     const s = await space();
     const rnd = seeded(20260615);
     const amount = () => {
@@ -121,7 +121,7 @@ describe("NFR-05@PoC FR 3: one double-entry journal; every operation's postings 
     expect(eur(total.rows[0].net).isZero()).toBe(true);
   });
 
-  it("NFR-05@PoC FR 3: an unbalanced set is refused by the database and nothing is stored", async () => {
+  it("NFR-05@poc FR 3: an unbalanced set is refused by the database and nothing is stored", async () => {
     const s = await space();
     const id = randomUUID();
     const result = await asLedger(s.householdId, [
@@ -139,8 +139,8 @@ describe("NFR-05@PoC FR 3: one double-entry journal; every operation's postings 
   });
 });
 
-describe("NFR-05@PoC FR 4: the posting journal and the audit log only grow", () => {
-  it("NFR-05@PoC FR 4: UPDATE and DELETE of an entry or a posting are refused, even for the owner", async () => {
+describe("NFR-05@poc FR 4: the posting journal and the audit log only grow", () => {
+  it("NFR-05@poc FR 4: UPDATE and DELETE of an entry or a posting are refused, even for the owner", async () => {
     const s = await space();
     const entry = await post(s, { type: "transfer", from: s.cash.id, to: s.savings.id, amount: eur("10") });
     const statements = [
@@ -162,7 +162,7 @@ describe("NFR-05@PoC FR 4: the posting journal and the audit log only grow", () 
     expect(kept.rows).toEqual([{ amount: "10.000000000000000000" }]);
   });
 
-  it("NFR-05@PoC FR 4: a correction is a reversing entry; the original stays", async () => {
+  it("NFR-05@poc FR 4: a correction is a reversing entry; the original stays", async () => {
     const s = await space();
     const first = await post(s, { type: "transaction", account: s.cash.id, amount: eur("-50") });
     const { reversal } = await ledger.correct(s.householdId, first.id, {
@@ -176,7 +176,7 @@ describe("NFR-05@PoC FR 4: the posting journal and the audit log only grow", () 
     expect(n.rows[0].n).toBe(1);
   });
 
-  it("NFR-05@PoC FR 4: an audit row cannot be changed or deleted by the module role or the owner", async () => {
+  it("NFR-05@poc FR 4: an audit row cannot be changed or deleted by the module role or the owner", async () => {
     const householdId = randomUUID();
     const entityId = randomUUID();
     await db.databases.for("audit").inHousehold(householdId, async (q) => {
@@ -209,8 +209,8 @@ describe("NFR-05@PoC FR 4: the posting journal and the audit log only grow", () 
   });
 });
 
-describe("NFR-05@PoC FR 7: the same financial event sent again creates no new postings", () => {
-  it("NFR-05@PoC FR 7: a repeat, sequential and simultaneous, returns the first entry and adds no postings", async () => {
+describe("NFR-05@poc FR 7: the same financial event sent again creates no new postings", () => {
+  it("NFR-05@poc FR 7: a repeat, sequential and simultaneous, returns the first entry and adds no postings", async () => {
     const s = await space();
     const key = randomUUID();
     const event = { type: "transfer" as const, from: s.cash.id, to: s.savings.id, amount: eur("100") };
@@ -230,8 +230,8 @@ describe("NFR-05@PoC FR 7: the same financial event sent again creates no new po
   });
 });
 
-describe("NFR-05@PoC FR 2: access is decided on the server, at the level of the database query", () => {
-  it("NFR-05@PoC FR 2: a query bound to one space sees nothing of another space, whatever the SQL asks", async () => {
+describe("NFR-05@poc FR 2: access is decided on the server, at the level of the database query", () => {
+  it("NFR-05@poc FR 2: a query bound to one space sees nothing of another space, whatever the SQL asks", async () => {
     const a = await space();
     const b = await space();
     await post(a, { type: "transfer", from: a.cash.id, to: a.savings.id, amount: eur("5") });

@@ -8,7 +8,7 @@ import { Card } from "./TransactionDetailPage.tsx";
 import type { DetailData } from "./detail.ts";
 
 /**
- * FLW-41@PoC FR 1, FR 2 (BUD-14@PoC FR 2, FR 3, AC1, AC16) in S-047 «Деталь транзакції»: the merchant with initials and
+ * FLW-41@poc FR 1, FR 2 (BUD-14@poc FR 2, FR 3, AC1, AC16) in S-047 «Деталь транзакції»: the merchant with initials and
  * «Оригінальний опис: …»; «Перейменувати мерчанта», «Об'єднати з…», «Роз'єднати». The card with the fake API; synthetic data.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -117,23 +117,23 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("FLW-41@PoC FR 1: the merchant and «Оригінальний опис» in the details", () => {
-  it("FLW-41@PoC FR 1, AC6: «Сільпо» with initials (BUD-14@PoC FR 2); the header holds no «Оригінальний опис» row — the bank description is shown once, in «З виписки» (owner 2026-12-10)", async () => {
+describe("FLW-41@poc FR 1: the merchant and «Оригінальний опис» in the details", () => {
+  it("FLW-41@poc FR 1, AC6: «Сільпо» with initials (BUD-14@poc FR 2); the header holds no «Оригінальний опис» row — the bank description is shown once, in «З виписки» (owner 2026-12-10)", async () => {
     show({ name: "Сільпо", original: "SILPO 1234", joined: false, channel: null });
     const heading = await screen.findByRole("heading", { level: 1, name: "Сільпо" });
     expect(screen.queryByText(/Оригінальний опис/)).toBeNull();
     expect(heading.textContent).toBe("Сільпо");
-    // The grey disc with the initials, no logo (BUD-14@PoC FR 2).
+    // The grey disc with the initials, no logo (BUD-14@poc FR 2).
     expect(document.querySelector(".ws-tx-logo")?.textContent).toBe("СІ");
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("FLW-41@PoC FR 1: «Канал: PayPal» is shown only when the description has a channel (BUD-14@PoC AC10)", async () => {
+  it("FLW-41@poc FR 1: «Канал: PayPal» is shown only when the description has a channel (BUD-14@poc AC10)", async () => {
     show({ name: "Spotify", original: "PAYPAL *SPOTIFY 35314369001", joined: false, channel: "PayPal" });
     expect(await screen.findByText("Канал: PayPal")).toBeTruthy();
   });
 
-  it("FLW-41@PoC FR 1: when the merchants are off or unreadable the card keeps the counterparty and no merchant actions", async () => {
+  it("FLW-41@poc FR 1: when the merchants are off or unreadable the card keeps the counterparty and no merchant actions", async () => {
     show(
       { name: "x", original: "SILPO 1234", joined: false, channel: null },
       { [`GET /v1/transactions/${TX}/merchant`]: () => ({ status: 404 }) },
@@ -145,8 +145,8 @@ describe("FLW-41@PoC FR 1: the merchant and «Оригінальний опис�
   });
 });
 
-describe("FLW-41@PoC FR 2: the pencil «Змінити мерчанта», «Об'єднати мерчанта з…», «Роз'єднати» in «…»", () => {
-  it("FLW-41@PoC FR 2: «Перейменувати мерчанта» sends the new name for the space and the details show it with the original description unchanged (BUD-14@PoC FR 3)", async () => {
+describe("FLW-41@poc FR 2: the pencil «Змінити мерчанта», «Об'єднати мерчанта з…», «Роз'єднати» in «…»", () => {
+  it("FLW-41@poc FR 2: «Перейменувати мерчанта» sends the new name for the space and the details show it with the original description unchanged (BUD-14@poc FR 3)", async () => {
     const state: State = { name: "SILPO", original: "SILPO 1234", joined: false, channel: null };
     const fake = show(state, {
       [`PATCH /v1/merchants/${M1}`]: (c) => {
@@ -163,7 +163,7 @@ describe("FLW-41@PoC FR 2: the pencil «Змінити мерчанта», «О�
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("FLW-41@PoC FR 2: an empty name is refused before any request; a refused save keeps the dialog open", async () => {
+  it("FLW-41@poc FR 2: an empty name is refused before any request; a refused save keeps the dialog open", async () => {
     const fake = show(
       { name: "SILPO", original: "SILPO 1234", joined: false, channel: null },
       { [`PATCH /v1/merchants/${M1}`]: () => problem(500, "INTERNAL") },
@@ -183,7 +183,7 @@ describe("FLW-41@PoC FR 2: the pencil «Змінити мерчанта», «О�
     expect(screen.getByRole("dialog", { name: "Змінити мерчанта" })).toBeTruthy();
   });
 
-  it("FLW-41@PoC FR 2: «Об'єднати з…» «Starbucks Coffee» — the merchant of the body joins the shown one, and «Роз'єднати» is offered (BUD-14@PoC AC1)", async () => {
+  it("FLW-41@poc FR 2: «Об'єднати з…» «Starbucks Coffee» — the merchant of the body joins the shown one, and «Роз'єднати» is offered (BUD-14@poc AC1)", async () => {
     const state: State = {
       name: "Starbucks",
       original: "SUMUP *STARBUCKS 1234 MADRID ES",
@@ -212,7 +212,7 @@ describe("FLW-41@PoC FR 2: the pencil «Змінити мерчанта», «О�
     expect(await menuItem("Роз’єднати")).toBeTruthy();
   });
 
-  it("FLW-41@PoC FR 2: «Роз'єднати» unmerges the description that joined and the button goes away (BUD-14@PoC AC16)", async () => {
+  it("FLW-41@poc FR 2: «Роз'єднати» unmerges the description that joined and the button goes away (BUD-14@poc AC16)", async () => {
     const state: State = { name: "Starbucks", original: "STARBUCKS 1", joined: true, channel: null };
     const fake = show(state, {
       [`POST /v1/merchants/${M2}/unmerge`]: () => {
@@ -227,7 +227,7 @@ describe("FLW-41@PoC FR 2: the pencil «Змінити мерчанта», «О�
     expect(fake.calls.filter((c) => c.path.endsWith("/unmerge"))).toHaveLength(1);
   });
 
-  it("FLW-41@PoC FR 2: a refused unmerge is said, not hidden", async () => {
+  it("FLW-41@poc FR 2: a refused unmerge is said, not hidden", async () => {
     show(
       { name: "Starbucks", original: "STARBUCKS 1", joined: true, channel: null },
       { [`POST /v1/merchants/${M2}/unmerge`]: () => problem(403, "FORBIDDEN") },

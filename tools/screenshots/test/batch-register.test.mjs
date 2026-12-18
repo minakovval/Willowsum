@@ -233,11 +233,12 @@ test("B1 status: the committed register.json of 2026-12-07 marks merged boards �
   const item = (f) => reg.items.find((x) => x.board.endsWith(f));
   assert.equal(item("RuleButtons.dc.html").status, "злито");
   assert.equal(item("RuleButtons.dc.html").link, "#1468");
-  assert.equal(item("ScreenReview.dc.html").status, "у PR", "merged PRs, but follow-ups #1498, #1499 are open");
+  assert.equal(item("ScreenReview.dc.html").status, "злито", "merged PRs, follow-ups #1498, #1499 closed");
   assert.ok(item("ScreenReview.dc.html").link.startsWith("#1494, #1508, #1503, #1515"));
-  assert.equal(item("RuleNav.dc.html").status, "у PR", "part 1 (#1473) merged, part 2 in progress");
+  assert.equal(item("RuleNav.dc.html").status, "злито", "part 1 (#1473) and part 2 (#1541) merged");
+  assert.equal(item("ScreenGoals.dc.html").status, "у PR", "merged PRs, but #1488 is open");
   assert.equal(item("ScreenTxDetail.dc.html").status, "не почато");
   assert.equal(reg.items.length, 12);
-  assert.equal(reg.counts.openItems, 6);
+  assert.equal(reg.counts.openItems, 2);
   assert.equal(reg.counts.rulesNotUpdated, 0);
 });

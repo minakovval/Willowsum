@@ -43,7 +43,7 @@ import { derivationsTx } from "../db/derivations.ts";
 import { rulesTx } from "../db/rules.ts";
 import { runsTx } from "../db/runs.ts";
 import { categorizationTx } from "../db/store.ts";
-import { conditionsIn, matcherFields, tagsSchema } from "./rules.ts";
+import { conditionsIn, extensibleOperator, matcherFields, tagsSchema } from "./rules.ts";
 import { foreground, report, reportSchema } from "./runs.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
 
@@ -87,27 +87,38 @@ const runSchema = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 
-const extensibleEnum = { "x-extensible-enum": true } as const;
-
+/** ARC-07 FR 3: a later release may add an operator (BUD-21 FR 9 adds «oneOf»); a client shows an unknown one safely. */
 const conditionSchema = z.discriminatedUnion("field", [
-  z.object({
-    field: z.literal("merchant"),
-    operator: z.literal("equals").meta(extensibleEnum),
-    value: z.string(),
-  }),
+  z.discriminatedUnion("operator", [
+    z.object({
+      field: z.literal("merchant"),
+      operator: extensibleOperator(z.literal("equals")),
+      value: z.string(),
+    }),
+    /**
+     * BUD-21@main-flows FR 9: «Мерчант — одне з N»; the first of `values` is the one with most rows.
+     * `value` stays required (ARC-07 FR 3) and is `values[0]`, so a client that knows only «equals» still reads it.
+     */
+    z.object({
+      field: z.literal("merchant"),
+      operator: extensibleOperator(z.literal("oneOf")),
+      value: z.string(),
+      values: z.array(z.string()),
+    }),
+  ]),
   z.object({
     field: z.literal("description"),
-    operator: z.literal("contains").meta(extensibleEnum),
+    operator: extensibleOperator(z.literal("contains")),
     value: z.string(),
   }),
   z.object({
     field: z.literal("amount"),
-    operator: z.enum(["greater", "less"]).meta(extensibleEnum),
+    operator: extensibleOperator(z.enum(["greater", "less"])),
     value: z.object({ amount: z.string(), currency: z.string() }),
   }),
   z.object({
     field: z.literal("account"),
-    operator: z.literal("equals").meta(extensibleEnum),
+    operator: extensibleOperator(z.literal("equals")),
     value: z.uuid(),
   }),
 ]);
@@ -273,7 +284,9 @@ function presentSuggestion(
     ordinal: s.ordinal,
     kind: s.kind,
     action: s.transfer ? "transfer" : "category",
-    conditions: s.conditions.map((c) => ({ ...c })),
+    conditions: s.conditions.map((c) =>
+      c.operator === "oneOf" ? { ...c, value: c.values[0] ?? "", values: [...c.values] } : { ...c },
+    ),
     categoryId: s.categoryId,
     matched: s.matched,
     agreeing: s.agreeing,

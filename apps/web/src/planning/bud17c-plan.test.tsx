@@ -5,7 +5,7 @@ import { fakeApi, plain, problem, resetAuthState, SUPPORT_ID, type Reply } from 
 import { BudgetPlanPage } from "./plan/BudgetPlanPage.tsx";
 
 /**
- * BUD-17@PoC b) (wave 2, row 127): S-126 «Бюджет → План» on `GET /v1/budget/plan-grid` and
+ * BUD-17@poc b) (wave 2, row 127): S-126 «Бюджет → План» on `GET /v1/budget/plan-grid` and
  * `PUT /v1/budget/plan-grid/cells`. Only the screen is rendered. Boards: PocPlanBudgetPlan, PocPlanBudgetPlanOver,
  * PocPlanBudgetPlanTexts. Synthetic values; today is 2026-11-18 (the grid starts in November).
  */
@@ -232,8 +232,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
-  it("BUD-17@PoC AC1: the grid shows the current month and 11 next ones, «Продукти» of November is 700 (whole units) and there are no auto-assign, undo, redo or history buttons", async () => {
+describe("BUD-17@poc «Бюджет → План» (S-126)", () => {
+  it("BUD-17@poc AC1: the grid shows the current month and 11 next ones, «Продукти» of November is 700 (whole units) and there are no auto-assign, undo, redo or history buttons", async () => {
     show(api().client);
     const table = await screen.findByRole("table", { name: "" }).catch(() => screen.findByRole("table"));
     const heads = within(table).getAllByRole("columnheader");
@@ -246,7 +246,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
-  it("BUD-17@PoC AC2: leaving a cell saves 650 for that month only — no save button — and the grid is read again", async () => {
+  it("BUD-17@poc AC2: leaving a cell saves 650 for that month only — no save button — and the grid is read again", async () => {
     const fake = api();
     show(fake.client);
     await edit("Продукти", "грудень", "650");
@@ -267,7 +267,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     );
   });
 
-  it("BUD-17@PoC AC3: a cell of a month that is over is read only and is never sent", async () => {
+  it("BUD-17@poc AC3: a cell of a month that is over is read only and is never sent", async () => {
     // The page was opened in October and left open past the turn of the month.
     const fake = api({}, grid({ first: "2026-10" }));
     show(fake.client);
@@ -280,7 +280,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect((await cellOf("Продукти", "листопад")).getAttribute("readonly")).toBeNull();
   });
 
-  it("BUD-17@PoC FR 2: the server refusing a month that just ended says «Минулий місяць змінити не можна»", async () => {
+  it("BUD-17@poc FR 2: the server refusing a month that just ended says «Минулий місяць змінити не можна»", async () => {
     const fake = api({
       [PATHS.put]: {
         status: 400,
@@ -302,7 +302,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     );
   });
 
-  it("BUD-17@PoC AC4: after a 409 the cell shows the value of the other window and the message says «Продукти, вересень: 700,00 € → 750,00 €»", async () => {
+  it("BUD-17@poc AC4: after a 409 the cell shows the value of the other window and the message says «Продукти, вересень: 700,00 € → 750,00 €»", async () => {
     let reads = 0;
     const fake = api(
       {
@@ -339,7 +339,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(puts(fake.calls)[0]!.body).toMatchObject({ amount: { amount: "700.00" }, version: 2 });
   });
 
-  it("BUD-17@PoC FR 3: no silent overwrite — a conflict never leaves the typed value in the cell", async () => {
+  it("BUD-17@poc FR 3: no silent overwrite — a conflict never leaves the typed value in the cell", async () => {
     let reads = 0;
     const fake = api({
       [PATHS.grid]: () => {
@@ -357,7 +357,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     await waitFor(() => expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("750"));
   });
 
-  it("BUD-17@PoC EC2: a failed save puts the previous value back and says «Не вдалося зберегти — повторіть спробу»", async () => {
+  it("BUD-17@poc EC2: a failed save puts the previous value back and says «Не вдалося зберегти — повторіть спробу»", async () => {
     const fake = api({ [PATHS.put]: problem(500, "INTERNAL") });
     show(fake.client);
     await edit("Продукти", "грудень", "650");
@@ -367,7 +367,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("700");
   });
 
-  it("BUD-17@PoC AC6: the sections and «Не розподілено 200» (a deficit is «! Дефіцит 200 €» in loss colour)", async () => {
+  it("BUD-17@poc AC6: the sections and «Не розподілено 200» (a deficit is «! Дефіцит 200 €» in loss colour)", async () => {
     show(api().client);
     for (const name of ["Надходження", "Витрати", "Цілі й заощадження", "Погашення боргів"])
       expect((await screen.findByRole("button", { name })).getAttribute("aria-expanded")).toBe("true");
@@ -383,7 +383,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(mark.closest("[data-tone]")!.getAttribute("data-tone")).toBe("negative");
   });
 
-  it("BUD-17@PoC AC7: a goal cell of December is saved as the planned contribution of that month", async () => {
+  it("BUD-17@poc AC7: a goal cell of December is saved as the planned contribution of that month", async () => {
     const fake = api({ [PATHS.put]: { status: 200, body: { amount: eur("200.00"), version: 1 } } });
     show(fake.client);
     await edit("Відпустка", "грудень", "200");
@@ -397,7 +397,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     });
   });
 
-  it("BUD-17@PoC FR 1 (owner decision 2026-11-21): «Надходження» is a row per income category — «Зарплата» 5 000,00 and «Фриланс» 600,00, 5 600,00 together; no «План доходу», «Інші надходження» or regular income row", async () => {
+  it("BUD-17@poc FR 1 (owner decision 2026-11-21): «Надходження» is a row per income category — «Зарплата» 5 000,00 and «Фриланс» 600,00, 5 600,00 together; no «План доходу», «Інші надходження» or regular income row", async () => {
     show(api().client);
     expect(val(await cellOf("Зарплата", "листопад"))).toBe("5 000");
     expect(val(await cellOf("Фриланс", "листопад"))).toBe("600");
@@ -407,7 +407,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
       expect(screen.queryByRole("textbox", { name: gone })).toBeNull();
   });
 
-  it("BUD-17@PoC FR 1, FR 2: a month of «Фриланс» is saved as that category's income cell, for that month only", async () => {
+  it("BUD-17@poc FR 1, FR 2: a month of «Фриланс» is saved as that category's income cell, for that month only", async () => {
     const { client, calls } = api();
     show(client);
     await edit("Фриланс", "грудень", "800,25");
@@ -421,7 +421,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     });
   });
 
-  it("BUD-17@PoC business rules (owner decision 2026-11-26): a UAH income category's row is in UAH — named, typed and sent in UAH; the section's sum is «≈» with today's rate in its hint", async () => {
+  it("BUD-17@poc business rules (owner decision 2026-11-26): a UAH income category's row is in UAH — named, typed and sent in UAH; the section's sum is «≈» with today's rate in its hint", async () => {
     const { client, calls } = api({}, grid({ rental: true }));
     show(client);
     expect(val(await cellOf(LONG_INCOME, "листопад"))).toBe("20 000");
@@ -447,7 +447,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     });
   });
 
-  it("BUD-17@PoC FR 1: a section folds and unfolds, and a debt payment is read only with its lock", async () => {
+  it("BUD-17@poc FR 1: a section folds and unfolds, and a debt payment is read only with its lock", async () => {
     show(api().client);
     const fold = await screen.findByRole("button", { name: "Витрати" });
     fireEvent.click(fold);
@@ -464,7 +464,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     ).toBeTruthy();
   });
 
-  it("BUD-17@PoC FR 5: there is no tab «Перевитрати» — the tabs are «Бюджет», «План», «Порівняння», «Тренд» and «Грошовий потік»", async () => {
+  it("BUD-17@poc FR 5: there is no tab «Перевитрати» — the tabs are «Бюджет», «План», «Порівняння», «Тренд» and «Грошовий потік»", async () => {
     show(api().client);
     const tabs = await screen.findAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual([
@@ -487,7 +487,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(screen.queryByRole("tab", { name: /Перевитрати/ })).toBeNull();
   });
 
-  it("BUD-17@PoC FR 7: the grid is one table of 12 month columns for 1280 px, with no card layout for narrow screens", async () => {
+  it("BUD-17@poc FR 7: the grid is one table of 12 month columns for 1280 px, with no card layout for narrow screens", async () => {
     const { container } = show(api().client);
     await screen.findByRole("table");
     expect(container.querySelectorAll("table")).toHaveLength(1);
@@ -497,7 +497,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(region.getAttribute("tabindex")).toBe("0");
   });
 
-  it("BUD-17@PoC FR 8: the amounts are facts — a deficit is a number, with no advice, offer or button to fix it", async () => {
+  it("BUD-17@poc FR 8: the amounts are facts — a deficit is a number, with no advice, offer or button to fix it", async () => {
     const deficit = { kind: "deficit" as const, amount: eur("43.00") };
     show(api({}, grid({ unallocated: flat(12, () => deficit) })).client);
     const row = await screen.findByRole("row", { name: /Не розподілено/ });
@@ -506,7 +506,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(screen.queryByText(/Змінити на|Рекомендуємо|Порада/)).toBeNull();
   });
 
-  it("BUD-17@PoC «Стани інтерфейсу»: without a budget the page says «План ще не заповнено» with «Заповнити вручну»", async () => {
+  it("BUD-17@poc «Стани інтерфейсу»: without a budget the page says «План ще не заповнено» with «Заповнити вручну»", async () => {
     show(api({ [PATHS.grid]: problem(404, "NOT_FOUND") }).client);
     expect(await screen.findByRole("heading", { name: "План ще не заповнено" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Заповнити вручну" }).getAttribute("href")).toBe(
@@ -515,7 +515,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("BUD-17@PoC «Стани інтерфейсу»: while the grid loads the page shows a skeleton, not an empty table", async () => {
+  it("BUD-17@poc «Стани інтерфейсу»: while the grid loads the page shows a skeleton, not an empty table", async () => {
     let release: (r: Reply) => void = () => undefined;
     const fake = api({ [PATHS.grid]: () => new Promise<Reply>((r) => (release = r)) });
     const { container } = show(fake.client);
@@ -525,7 +525,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(await screen.findByRole("table")).toBeTruthy();
   });
 
-  it("BUD-17@PoC «Стани інтерфейсу»: a failed load shows the error with the code and «Спробувати ще раз», and the retry loads the grid", async () => {
+  it("BUD-17@poc «Стани інтерфейсу»: a failed load shows the error with the code and «Спробувати ще раз», and the retry loads the grid", async () => {
     let fail = true;
     const fake = api({
       [PATHS.grid]: () => (fail ? problem(500, "INTERNAL") : { status: 200, body: grid() }),
@@ -539,7 +539,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(await screen.findByRole("table")).toBeTruthy();
   });
 
-  it("BUD-17@PoC money: typed amounts stay decimal strings — «1 234,5» is sent as «1234.50» and a 20-digit value is shown and kept exactly", async () => {
+  it("BUD-17@poc money: typed amounts stay decimal strings — «1 234,5» is sent as «1234.50» and a 20-digit value is shown and kept exactly", async () => {
     const huge = "90071992547409931234.10";
     const fake = api({}, grid({ foodAt: (i) => (i === 1 ? cell(huge, 1) : cell("700.00")) }));
     show(fake.client);
@@ -556,7 +556,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(puts(fake.calls)).toHaveLength(0);
   });
 
-  it("BUD-17@PoC money: text that is not an amount is not sent and the cell says what to enter", async () => {
+  it("BUD-17@poc money: text that is not an amount is not sent and the cell says what to enter", async () => {
     const fake = api();
     show(fake.client);
     await edit("Продукти", "грудень", "12abc");
@@ -571,7 +571,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("700");
   });
 
-  it("BUD-17@PoC money: a negative or 16-digit amount is refused in the cell with its own message, not «Не вдалося зберегти»", async () => {
+  it("BUD-17@poc money: a negative or 16-digit amount is refused in the cell with its own message, not «Не вдалося зберегти»", async () => {
     const fake = api();
     show(fake.client);
     await edit("Продукти", "грудень", "-5");
@@ -588,7 +588,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(screen.getByRole("alert").textContent).not.toContain("Не вдалося зберегти");
   });
 
-  it("BUD-17@PoC NFR-08: an amount wider than its cell is abbreviated with a dotted underline and the full value in the title, never cut with «…» (GRID-00 FR 19)", async () => {
+  it("BUD-17@poc NFR-08: an amount wider than its cell is abbreviated with a dotted underline and the full value in the title, never cut with «…» (GRID-00 FR 19)", async () => {
     const huge = "1234567890123.45";
     const wide = vi.spyOn(HTMLInputElement.prototype, "scrollWidth", "get").mockReturnValue(100);
     const narrow = vi.spyOn(HTMLInputElement.prototype, "clientWidth", "get").mockReturnValue(50);
@@ -605,7 +605,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     }
   });
 
-  it("BUD-17@PoC FR 2: Enter saves, Escape gives the shown value back, and an empty cell with its own value goes back to the default (amount null)", async () => {
+  it("BUD-17@poc FR 2: Enter saves, Escape gives the shown value back, and an empty cell with its own value goes back to the default (amount null)", async () => {
     const fake = api({}, grid({ foodAt: (i) => (i === 1 ? cell("650.00", 3) : cell("700.00")) }));
     show(fake.client);
     const input = await cellOf("Продукти", "січень");
@@ -622,7 +622,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(puts(fake.calls)[0]!.body).toMatchObject({ period: "2026-12", amount: null, version: 3 });
   });
 
-  it("BUD-17@PoC NFR-08: every cell has a name (row, month), the heading of a month is spoken in full and the long name of a row is cut with the full text in its title", async () => {
+  it("BUD-17@poc NFR-08: every cell has a name (row, month), the heading of a month is spoken in full and the long name of a row is cut with the full text in its title", async () => {
     show(api().client);
     const long = await cellOf(LONG_NAME, "листопад");
     expect(long).toBeTruthy();

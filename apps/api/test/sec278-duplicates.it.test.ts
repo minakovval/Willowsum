@@ -30,7 +30,7 @@ import {
 /**
  * Security review probes of PR #278 (FIN-03 16c): money integrity of «Об'єднати», races of merge / delete / hide,
  * idempotency of the hand-off and erasure during it. Copied harness of fin03-duplicates.it.test.ts.
- * FIN-03@PoC b) (wave 2 row 16c), through the real API on a real PostgreSQL: duplicates of a transaction — «Можливий
+ * FIN-03@poc b) (wave 2 row 16c), through the real API on a real PostgreSQL: duplicates of a transaction — «Можливий
  * дубль» (FR 12), «Об'єднати» and «Об'єднати з іншою» (FR 11, FR 27), «Роз'єднати» (edge case 4), «Не дубль» (FR 12), and
  * hiding only a duplicate (FR 18). Every name and amount is synthetic; the session is the test's principal header; the
  * clock is fixed.
@@ -257,7 +257,7 @@ async function runWorker(householdId: string): Promise<void> {
 }
 
 describe("pr278-sec: money integrity of «Об'єднати»", () => {
-  it("FIN-03@PoC FR 11, FR 24: a posted duplicate merged into an «Очікує» one — the operation still counts once (balance unchanged)", async () => {
+  it("FIN-03@poc FR 11, FR 24: a posted duplicate merged into an «Очікує» one — the operation still counts once (balance unchanged)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const res0 = await call(space, "POST", "/v1/transactions", {
@@ -277,7 +277,7 @@ describe("pr278-sec: money integrity of «Об'єднати»", () => {
     else expect(res.statusCode).toBe(400);
   });
 
-  it("FIN-03@PoC FR 11: the hand-off of a merge and an unmerge run again by the worker changes nothing (idempotent)", async () => {
+  it("FIN-03@poc FR 11: the hand-off of a merge and an unmerge run again by the worker changes nothing (idempotent)", async () => {
     const { space, a, first, second } = await twice();
     expect((await merge(space, first.id, second.id)).statusCode).toBe(200);
     await db.owner
@@ -300,7 +300,7 @@ describe("pr278-sec: money integrity of «Об'єднати»", () => {
 });
 
 describe("pr278-sec: refusals of «Об'єднати»", () => {
-  it("FIN-03@PoC FR 11, FR 18: a hidden one is neither merged nor the one that stays; nothing is written", async () => {
+  it("FIN-03@poc FR 11, FR 18: a hidden one is neither merged nor the one that stays; nothing is written", async () => {
     const { space, a, first, second } = await twice();
     const third = await add(space, a, "-30.00", "2026-10-11");
     expect((await hide(space, second.id)).statusCode).toBe(200);
@@ -316,7 +316,7 @@ describe("pr278-sec: refusals of «Об'єднати»", () => {
 });
 
 describe("pr278-sec: races", () => {
-  it("FIN-03@PoC EC3: «Роз'єднати» on both at once — the duplicate comes back once (one audit entry, one posting)", async () => {
+  it("FIN-03@poc EC3: «Роз'єднати» on both at once — the duplicate comes back once (one audit entry, one posting)", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       expect((await merge(space, first.id, second.id)).statusCode).toBe(200);
@@ -331,7 +331,7 @@ describe("pr278-sec: races", () => {
     }
   });
 
-  it("FIN-03@PoC FR 11: one duplicate merged into two others at once — exactly one merge, counts once", async () => {
+  it("FIN-03@poc FR 11: one duplicate merged into two others at once — exactly one merge, counts once", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       const third = await add(space, a, "-30.00", "2026-10-11");
@@ -341,7 +341,7 @@ describe("pr278-sec: races", () => {
     }
   });
 
-  it("FIN-03@PoC FR 11: A into B and B into A at once — exactly one, never both hidden", async () => {
+  it("FIN-03@poc FR 11: A into B and B into A at once — exactly one, never both hidden", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       const both = await Promise.all([merge(space, first.id, second.id), merge(space, second.id, first.id)]);
@@ -352,7 +352,7 @@ describe("pr278-sec: races", () => {
     }
   });
 
-  it("FIN-03@PoC FR 11: deleting the one that stays while a duplicate is merged into it — never an orphan merged duplicate", async () => {
+  it("FIN-03@poc FR 11: deleting the one that stays while a duplicate is merged into it — never an orphan merged duplicate", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       const [m, d] = await Promise.all([
@@ -372,7 +372,7 @@ describe("pr278-sec: races", () => {
     }
   });
 
-  it("FIN-03@PoC FR 18: hiding one copy while the other is merged — the operation stays in the list once", async () => {
+  it("FIN-03@poc FR 18: hiding one copy while the other is merged — the operation stays in the list once", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, first, second } = await twice();
       await Promise.all([hide(space, first.id), merge(space, first.id, second.id)]);
@@ -386,7 +386,7 @@ describe("pr278-sec: races", () => {
 });
 
 describe("pr278-sec: isolation and erasure", () => {
-  it("FIN-03@PoC AC11: «Роз'єднати» and «Не дубль» with another space's ids find nothing and write nothing", async () => {
+  it("FIN-03@poc AC11: «Роз'єднати» and «Не дубль» with another space's ids find nothing and write nothing", async () => {
     const mine = await twice();
     const theirs = await twice();
     await merge(theirs.space, theirs.first.id, theirs.second.id);
@@ -400,7 +400,7 @@ describe("pr278-sec: isolation and erasure", () => {
     expect(mineSeen.statusCode).toBe(404);
   });
 
-  it("NFR-12@PoC FR 3: erasure while a merge's hand-off is queued leaves no row of the space, «Не дубль» included; the worker then does nothing", async () => {
+  it("NFR-12@poc FR 3: erasure while a merge's hand-off is queued leaves no row of the space, «Не дубль» included; the worker then does nothing", async () => {
     const { space, a, first, second } = await twice();
     const third = await add(space, a, "-30.00", "2026-10-11");
     vi.spyOn(ledger, "reverse").mockRejectedValue(new Error("injected"));

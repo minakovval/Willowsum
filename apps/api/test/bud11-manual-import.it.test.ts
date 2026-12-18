@@ -42,7 +42,7 @@ import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-11@PoC AC2, AC6, FR 10 (FR 5–7 through the account's «Імпорт виписки»): a manual account with expenses entered by
+ * BUD-11@poc AC2, AC6, FR 10 (FR 5–7 through the account's «Імпорт виписки»): a manual account with expenses entered by
  * hand gets the bank's statement — the rows that match a manual one with high confidence are merged with it and keep its
  * category, the others that may be duplicates are «Можливий дубль» in «До розбору», new ones get a category by the
  * user's rules, and the budget counts each operation once. The same wiring as bud01-import-categories.it.test.ts (the
@@ -364,8 +364,8 @@ async function stored(householdId: string): Promise<Stored[]> {
   return rows;
 }
 
-describe("BUD-11@PoC: a manual account gets the bank's statement through «Імпорт виписки»", () => {
-  it("BUD-11@PoC AC2: merged where a manual one matches with high confidence (its category kept), «Можливий дубль» in «До розбору» where two could match, a new one categorised by the user's rule", async () => {
+describe("BUD-11@poc: a manual account gets the bank's statement through «Імпорт виписки»", () => {
+  it("BUD-11@poc AC2, BUD-11@main-flows FR 3: merged where a manual one matches with high confidence (its category kept), «Можливий дубль» in «До розбору» where two could match, a new one categorised by the user's rule", async () => {
     const space = await newSpace("UAH");
     const cafe = await manual(space, "-42.00", "2026-04-10", "Кафе і ресторани");
     await manual(space, "-30.00", "2026-04-12", "Продукти");
@@ -410,7 +410,7 @@ describe("BUD-11@PoC: a manual account gets the bank's statement through «Ім�
     });
   });
 
-  it("BUD-11@PoC AC6: two months of manual expenses and the bank's statement of the same months — merged, the manual categories kept, the budget counts each operation once (FR 10)", async () => {
+  it("BUD-11@poc AC6: two months of manual expenses and the bank's statement of the same months — merged, the manual categories kept, the budget counts each operation once (FR 10)", async () => {
     const space = await newSpace("UAH");
     await manual(space, "-120.00", "2026-03-05", "Продукти");
     await manual(space, "-80.00", "2026-04-07", "Кафе і ресторани");

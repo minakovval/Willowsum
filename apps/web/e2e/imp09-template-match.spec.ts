@@ -3,7 +3,7 @@ import { eur, World } from "./world.ts";
 import { passAccounts } from "./acc-poc-support.ts";
 
 /**
- * IMP-09@PoC AC5 in a real browser: a file read wrongly is fixed in the rule editor, saved as a template of scope
+ * IMP-09@poc AC5 in a real browser: a file read wrongly is fixed in the rule editor, saved as a template of scope
  * «рахунок», and the next file of the same format uploaded into that account is parsed with the template on its own.
  * The real API, worker role and PostgreSQL; the files are synthetic.
  */
@@ -26,7 +26,7 @@ const APRIL = file([
   "17.11.2026;500,00;Зарплата ТОВ «Вигадка»",
 ]);
 
-test("IMP-09@PoC AC5: read wrongly → fixed in the editor → saved as a template of the account → applied automatically to the next file of the format", async ({
+test("IMP-09@poc AC5: read wrongly → fixed in the editor → saved as a template of the account → applied automatically to the next file of the format", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

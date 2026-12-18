@@ -245,7 +245,7 @@ describe("ARC-04 queue security (review of #174): one space never reaches anothe
 });
 
 describe("ARC-04 queue security (review of #174): attempts and what leaves the process", () => {
-  it("ARC-04@PoC FR 4, criterion «Задачі в черзі невдалих»: a job whose 8th attempt died with its worker goes to the dead-letter queue with an «error» event, without a 9th run", async () => {
+  it("ARC-04@poc FR 4, criterion «Задачі в черзі невдалих»: a job whose 8th attempt died with its worker goes to the dead-letter queue with an «error» event, without a 9th run", async () => {
     await databases.for(CONSUMER).inHousehold(spaceA, (q) => enqueueJob(q, light, "lost", { note: "x" }));
     await owner.query(
       `UPDATE queue_consumer.jobs SET state = 'running', attempts = $1, lease_owner = gen_random_uuid(),

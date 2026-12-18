@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { isolatedStatementParser } from "./run.ts";
 
-describe("IMP-02@PoC b): the events come out of the isolated parse worker", () => {
-  it("IMP-02@PoC AC4: the account's currencies reach the worker and a row in another currency is flagged there", async () => {
+describe("IMP-02@poc b): the events come out of the isolated parse worker", () => {
+  it("IMP-02@poc AC4: the account's currencies reach the worker and a row in another currency is flagged there", async () => {
     const parse = await isolatedStatementParser().parse(
       new TextEncoder().encode(
         [

@@ -6,7 +6,7 @@ import { CHILDREN, resolveRoute, SECTIONS } from "./routing/routes.ts";
 import { resetNavigationSession } from "./routing/session.ts";
 
 /**
- * UX-09@PoC, CMP-69@PoC, CMP-71@PoC, GRID-00@PoC: the PoC shell — a 212 px sidebar with the L1
+ * UX-09@poc, CMP-69@poc, CMP-71@poc, GRID-00@poc: the PoC shell — a 212 px sidebar with the L1
  * sections «Гроші» and «Планування», their L2 pages, «+ Додати», the profile menu and the
  * keyboard shortcuts.
  */
@@ -49,8 +49,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("UX-09@PoC navigation", () => {
-  it("UX-09 AC1, JRN-05 FR 1, DS-02@PoC AC7: after sign-in the app opens «Планування › Бюджет»; the sidebar has only «Гроші» and «Планування»", () => {
+describe("UX-09@poc navigation", () => {
+  it("UX-09 AC1, JRN-05 FR 1, DS-02@poc AC7: after sign-in the app opens «Планування › Бюджет»; the sidebar has only «Гроші» and «Планування»", () => {
     render(<App />);
     expect(window.location.hash).toBe("#/planning/budget");
     expect(h1()).toBe("Бюджет");
@@ -68,7 +68,7 @@ describe("UX-09@PoC navigation", () => {
     expect(within(nav()).queryByRole("link", { name: /Чи можу я дозволити/ })).toBeNull();
     follow(navLink("Борги"));
     expect(h1()).toBe("Борги");
-    // BUD-19@PoC FR 11: the page «Борги» itself (S-143), not the empty page of a missing screen; `GET /v1/debts` is
+    // BUD-19@poc FR 11: the page «Борги» itself (S-143), not the empty page of a missing screen; `GET /v1/debts` is
     // stubbed with no debts, so it settles on its own empty state (AC10) instead of the loading or error view.
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
   });
@@ -199,7 +199,7 @@ describe("UX-09@PoC navigation", () => {
     expect(window.location.hash).toBe("#/planning/budget");
     expect(screen.getByRole("menu", { name: "Додати" })).toBeTruthy();
 
-    // FIN-03@PoC d): the form «Нова транзакція» (S-048) opens over the page the user is on.
+    // FIN-03@poc d): the form «Нова транзакція» (S-048) opens over the page the user is on.
     key("KeyT", items[0]!);
     expect(window.location.hash).toBe("#/planning/budget");
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
@@ -247,7 +247,7 @@ describe("UX-09@PoC navigation", () => {
     expect(h1()).toBe("Імпорт");
   });
 
-  it("UX-09 AC11 / CMP-69 AC5, GRID-00@PoC FR 10: the collapse button beside the mark makes a 64 px icon rail that survives a reload", () => {
+  it("UX-09 AC11 / CMP-69 AC5, GRID-00@poc FR 10: the collapse button beside the mark makes a 64 px icon rail that survives a reload", () => {
     installMatchMedia({ width: 1440 });
     const { container, unmount } = render(<App />);
     const shell = () => container.querySelector(".ws-shell")!;
@@ -292,7 +292,7 @@ describe("UX-09@PoC navigation", () => {
     expect(new Set(glyphs).size).toBe(glyphs.length);
   });
 
-  it("UX-09@PoC AC16: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
+  it("UX-09@poc AC16: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
     window.location.hash = "#/assets";
     render(<App />);
     expect(h1()).toBe("Сторінку не знайдено");
@@ -301,7 +301,7 @@ describe("UX-09@PoC navigation", () => {
     expect(h1()).toBe("Бюджет");
   });
 
-  it("UX-09@PoC AC17: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
+  it("UX-09@poc AC17: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
     render(<App />);
     act(() =>
       within(nav())
@@ -327,7 +327,7 @@ describe("UX-09@PoC navigation", () => {
   });
 });
 
-describe("CMP-69@PoC keyboard shortcuts", () => {
+describe("CMP-69@poc keyboard shortcuts", () => {
   it.each([
     ["KeyT", "Транзакції"],
     ["KeyB", "Бюджет"],
@@ -354,7 +354,7 @@ describe("CMP-69@PoC keyboard shortcuts", () => {
   });
 });
 
-describe("CMP-71@PoC brand mark link", () => {
+describe("CMP-71@poc brand mark link", () => {
   it("CMP-71 AC3 / item «Стани»: the mark with the name links to «Планування → Бюджет» as «Willowsum, Бюджет»", () => {
     window.location.hash = "#/money/accounts";
     render(<App />);
@@ -366,8 +366,8 @@ describe("CMP-71@PoC brand mark link", () => {
   });
 });
 
-describe("UX-09@PoC no «Приховати суми»", () => {
-  it("has no «Приховати суми» action in the PoC shell (UX-09@PoC), even when the gallery stored the mode", () => {
+describe("UX-09@poc no «Приховати суми»", () => {
+  it("has no «Приховати суми» action in the PoC shell (UX-09@poc), even when the gallery stored the mode", () => {
     localStorage.setItem("ws-hide-amounts", "1");
     render(<App />);
     expect(screen.queryByRole("button", { name: "Приховати суми" })).toBeNull();
@@ -376,14 +376,14 @@ describe("UX-09@PoC no «Приховати суми»", () => {
   });
 });
 
-describe("GRID-00@PoC shell", () => {
+describe("GRID-00@poc shell", () => {
   it("GRID-00 AC2: at 1280 px the navigation is the 212 px sidebar", () => {
     const { container } = render(<App />);
     expect(container.querySelector(".ws-shell")!.getAttribute("data-nav")).toBe("sidebar");
     expect(nav().className).toContain("ws-nav-sidebar");
   });
 
-  it("GRID-00 AC8, DS-14@PoC AC5, UX-09@PoC FR 13: the first focusable element is «Перейти до вмісту»; after navigation the focus moves to main", () => {
+  it("GRID-00 AC8, DS-14@poc AC5, UX-09@poc FR 13: the first focusable element is «Перейти до вмісту»; after navigation the focus moves to main", () => {
     render(<App />);
     const focusables = document.querySelectorAll<HTMLElement>("a[href], button");
     expect(focusables[0]!.textContent).toBe("Перейти до вмісту");
@@ -403,7 +403,7 @@ describe("GRID-00@PoC shell", () => {
     ["#/money/accounts", "Рахунки"],
     ["#/settings", "Налаштування"],
   ])(
-    "GRID-00@PoC FR 13, CMP-10@PoC AC1: the page %s starts with its title as exactly one first-level heading and has at most one primary button in its header",
+    "GRID-00@poc FR 13, CMP-10@poc AC1: the page %s starts with its title as exactly one first-level heading and has at most one primary button in its header",
     (hash, title) => {
       window.location.hash = hash;
       render(<App />);

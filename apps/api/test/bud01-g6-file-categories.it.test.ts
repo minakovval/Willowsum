@@ -44,7 +44,7 @@ import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-01@PoC AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
+ * BUD-01@poc AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
  * parse worker, module transactions and the worker of the categorization queue: the statement's MCC and bank category
  * are kept on the imported transaction and the job of `transactions.created` gives it a category by the priority
  * «правило > як раніше > з банку > за словником > немає», keeping the source; a dead job comes back with the daily
@@ -348,7 +348,7 @@ async function stored(space: Space) {
 }
 
 describe("BUD-01@main-flows AC1 (G6 part 2): the category of the file", () => {
-  it("BUD-01@main-flows AC1: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1 (part: a row with a category «з файлу»): the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
+  it("BUD-01@main-flows AC1, BUD-21@main-flows FR 1, FLW-17@main-flows FR 4: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1 (part: a row with a category «з файлу»): the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
     const space = await newSpace("UAH");
     const cafes = await categoryId(space, "Кафе і ресторани");
     const rule = await call(space, "POST", "/v1/category-rules", {

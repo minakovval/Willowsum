@@ -12,7 +12,7 @@ import type { PasswordHasher } from "./application/index.ts";
 import { argon2Hasher, createIdentityServices } from "./index.ts";
 
 /**
- * ACC-01@PoC FR 16, AC26, AC27 (#107) on a real PostgreSQL through the real API: sign-up is open only to the
+ * ACC-01@poc FR 16, AC26, AC27 (#107) on a real PostgreSQL through the real API: sign-up is open only to the
  * family's addresses (`WS_SIGNUP_ALLOWLIST`). An address outside the list gets the same «Перевірте пошту» answer —
  * status, headers, body, the same work on the response path — as a new listed address and a taken one; no account
  * is created and no letter goes, also not from «Надіслати ще раз». Neither the list nor an address outside it
@@ -229,7 +229,7 @@ describe("sec#116: accepted PoC risk — sign-up then sign-in reveals list membe
   // with both: a listed address without a confirmed account answers 200 «email-not-confirmed», an outside address
   // answers 401 INVALID_CREDENTIALS, so the pair tells whether the address is on the family's list.
   // Owner decision 2026-11-12 (lead's chat, form answer «Прийняти ризик для PoC»): accepted for PoC, to be closed
-  // before MVP. Recorded in ACC-01@PoC FR 16 and AC26 (PoC note), ADR-0009 and the decision log
+  // before MVP. Recorded in ACC-01@poc FR 16 and AC26 (PoC note), ADR-0009 and the decision log
   // docs/decisions/state-2026-11-05.md; fix tracked in the GitHub issue «ACC-01: закрити оракул членства в
   // переліку до MVP». `it.fails` passes while the oracle exists; flip it to `it` together with that fix.
   it.fails(

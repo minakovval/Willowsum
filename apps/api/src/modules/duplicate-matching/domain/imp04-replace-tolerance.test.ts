@@ -10,7 +10,7 @@ import {
 } from "./index.ts";
 
 /**
- * IMP-04@PoC FR 6, Рішення власника (2026-11-20), п. 8: a posted row replaces a pending one of a previous import when
+ * IMP-04@poc FR 6, Рішення власника (2026-11-20), п. 8: a posted row replaces a pending one of a previous import when
  * their amounts are at most min(0,25; 10 % of the posted amount) apart in the account's currency — exact decimals —
  * with the same sign, on the pending date or up to 10 days after it (#638). Synthetic rows and ids only.
  */
@@ -56,8 +56,8 @@ const replaces = (row: IncomingRow, hold: KnownTransaction): boolean => {
   return out!.kind === "replace" && out!.replaces === hold.transactionId;
 };
 
-describe("IMP-04@PoC FR 6: the tolerance is min(0,25; 10 % of the amount)", () => {
-  it("IMP-04@PoC FR 6: the tolerance is 0,25 capped by 10 % of the posted amount, exact", () => {
+describe("IMP-04@poc FR 6: the tolerance is min(0,25; 10 % of the amount)", () => {
+  it("IMP-04@poc FR 6: the tolerance is 0,25 capped by 10 % of the posted amount, exact", () => {
     expect(REPLACE_TOLERANCE).toBe("0.25");
     expect(REPLACE_TOLERANCE_SHARE).toBe("0.1");
     expect(replaceTolerance(new Decimal("-1.10")).toString()).toBe("0.11");
@@ -67,7 +67,7 @@ describe("IMP-04@PoC FR 6: the tolerance is min(0,25; 10 % of the amount)", () =
     expect(replaceTolerance(new Decimal("0")).toString()).toBe("0");
   });
 
-  it("IMP-04@PoC FR 6: below 2,50 a small amount is replaced only within 10 % of it — the bound is in", () => {
+  it("IMP-04@poc FR 6: below 2,50 a small amount is replaced only within 10 % of it — the bound is in", () => {
     // −1,10: the tolerance is 0,11.
     expect(replaces(posted("-1.10"), pending("-1.00"))).toBe(true);
     expect(replaces(posted("-1.10"), pending("-0.99"))).toBe(true);
@@ -79,7 +79,7 @@ describe("IMP-04@PoC FR 6: the tolerance is min(0,25; 10 % of the amount)", () =
     expect(replaces(posted("-2.20"), pending("-2.00"))).toBe(true);
   });
 
-  it("IMP-04@PoC FR 6: from 2,50 up the cap 0,25 holds — 0,25 is in, more is out", () => {
+  it("IMP-04@poc FR 6: from 2,50 up the cap 0,25 holds — 0,25 is in, more is out", () => {
     expect(replaces(posted("-2.50"), pending("-2.25"))).toBe(true);
     expect(replaces(posted("-2.50"), pending("-2.24"))).toBe(false);
     expect(replaces(posted("-10.00"), pending("-9.75"))).toBe(true);
@@ -88,14 +88,14 @@ describe("IMP-04@PoC FR 6: the tolerance is min(0,25; 10 % of the amount)", () =
     expect(replaces(posted("-10.00"), pending("-10.26"))).toBe(false);
   });
 
-  it("IMP-04@PoC FR 6: the share is of the posted amount, not of the pending one", () => {
+  it("IMP-04@poc FR 6: the share is of the posted amount, not of the pending one", () => {
     // Posted −1,00: 0,10; pending −0,905 is 0,095 away (10 % of the pending one would be 0,0905).
     expect(replaces(posted("-1.00"), pending("-0.905"))).toBe(true);
     // Posted −0,905: 0,0905; pending −1,00 is 0,095 away (10 % of the pending one would be 0,10).
     expect(replaces(posted("-0.905"), pending("-1.00"))).toBe(false);
   });
 
-  it("IMP-04@PoC FR 6: the same sign and the window [pending; +10 days] still hold with the new tolerance", () => {
+  it("IMP-04@poc FR 6: the same sign and the window [pending; +10 days] still hold with the new tolerance", () => {
     expect(replaces(posted("1.05"), pending("1.00"))).toBe(true);
     expect(replaces(posted("0.05"), pending("-0.05"))).toBe(false);
     expect(replaces(posted("-0.05"), pending("0.05"))).toBe(false);

@@ -3,7 +3,7 @@ import { parseStatement } from "./parse-statement.ts";
 
 /**
  * #1125 (acceptance pass #1122, S2): a Revolut EUR statement read without its library template imported its two
- * REVERTED rows as expenses — 142 operations against 140, the balance 58,00 € below the statement's. IMP-01@PoC FR 16:
+ * REVERTED rows as expenses — 142 operations against 140, the balance 58,00 € below the statement's. IMP-01@poc FR 16:
  * a row the bank marked «невдалий» gets the mark «Невдала», creates no transaction and is counted apart in the
  * import's result (import-sessions `apply`: `failed`); the statement's balances and totals leave it out (IMP-05 FR 1).
  * A reverted (cancelled) payment moved no money: it is such a row. Every row and number below is synthetic.
@@ -33,8 +33,8 @@ const STATES: readonly (readonly [state: string, mark: "processing" | "failed" |
   ["скасована", "failed"],
 ];
 
-describe("IMP-01@PoC FR 16: Revolut's row states without a template (#1125)", () => {
-  it.each(STATES)("IMP-01@PoC FR 16: the state %s gives the mark %s", (state, mark) => {
+describe("IMP-01@poc FR 16: Revolut's row states without a template (#1125)", () => {
+  it.each(STATES)("IMP-01@poc FR 16: the state %s gives the mark %s", (state, mark) => {
     const p = parseStatement(
       csv([
         row(1, "Fake Coffee Co", "-4.50", "COMPLETED", "245.50"),
@@ -50,7 +50,7 @@ describe("IMP-01@PoC FR 16: Revolut's row states without a template (#1125)", ()
     expect(p.events.events[1]!.legs[0]!.amount).toBe("-9.00");
   });
 
-  it("IMP-01@PoC FR 16: two REVERTED rows of 58,00 € in all — the balance equation and the chain verify without them, the other three are the operations", () => {
+  it("IMP-01@poc FR 16: two REVERTED rows of 58,00 € in all — the balance equation and the chain verify without them, the other three are the operations", () => {
     const p = parseStatement(
       csv([
         row(1, "Fake Coffee Co", "-4.50", "COMPLETED", "245.50"),

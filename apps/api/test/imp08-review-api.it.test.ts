@@ -24,8 +24,8 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The server part of the wizard's step «Перевірка розпізнавання» (IMP-08@PoC FR 6, FR 7, AC3–AC6; IMP-06@PoC FR 8;
- * IMP-04@PoC FR 3, FR 4 before the apply; plan row 137, part 1 of 2) on a real PostgreSQL through the real API,
+ * The server part of the wizard's step «Перевірка розпізнавання» (IMP-08@poc FR 6, FR 7, AC3–AC6; IMP-06@poc FR 8;
+ * IMP-04@poc FR 3, FR 4 before the apply; plan row 137, part 1 of 2) on a real PostgreSQL through the real API,
  * the real parse worker and module transactions: each row's state, decision and readings; the file's counts, its sign
  * group and the engine's decisions with «чому так»; the duplicate preview by the apply's own plan, then the apply
  * agreeing with it. Another space and a scoped member are «not found»; the IBAN of a row is masked. Synthetic data
@@ -275,8 +275,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-08@PoC: the rows of «Перевірка розпізнавання»", () => {
-  it("IMP-08@PoC FR 7, AC4: an ambiguous amount offers its readings with «чому так»; the reading chosen in one decision answers the row and marks it changed", async () => {
+describe("IMP-08@poc: the rows of «Перевірка розпізнавання»", () => {
+  it("IMP-08@poc FR 7, AC4: an ambiguous amount offers its readings with «чому так»; the reading chosen in one decision answers the row and marks it changed", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
     const before = await rows(space, b);
@@ -311,7 +311,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect(after.reading!.evidence.length).toBeGreaterThan(0);
   });
 
-  it("IMP-08@PoC FR 6, AC5: the group «знак не підтверджено» lists its rows; «Перевернути знак» for the group flips them all and no recipe changes", async () => {
+  it("IMP-08@poc FR 6, AC5: the group «знак не підтверджено» lists its rows; «Перевернути знак» for the group flips them all and no recipe changes", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
     const review = await call(space, "GET", fileUrl(b, "review"));
@@ -344,7 +344,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect(recipes[0]!.n).toBe(0);
   });
 
-  it("IMP-08@PoC FR 6, AC6: a row the person changed is marked changed and found by the filter «змінені»", async () => {
+  it("IMP-08@poc FR 6, AC6: a row the person changed is marked changed and found by the filter «змінені»", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
     expect(await rows(space, b, "?filter=changed")).toEqual([]);
@@ -361,7 +361,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect((await rows(space, b, "?filter=excluded")).map((r) => [r.row, r.changed])).toEqual([[4, false]]);
   });
 
-  it("IMP-08@PoC AC3: the file's counts by state follow the decisions", async () => {
+  it("IMP-08@poc AC3: the file's counts by state follow the decisions", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
     const counts = async () => (await call(space, "GET", fileUrl(b, "review"))).json().counts;
@@ -383,7 +383,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     });
   });
 
-  it("IMP-06@PoC FR 8: the engine's decisions come with alternatives, scores, examples and evidence; a number in a text of the file is masked", async () => {
+  it("IMP-06@poc FR 8: the engine's decisions come with alternatives, scores, examples and evidence; a number in a text of the file is masked", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
     const res = await call(space, "GET", fileUrl(b, "review"));
@@ -401,7 +401,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect(leakText(res.body)).not.toContain("0000000222222");
   });
 
-  it("IMP-02@PoC v2 FR 10: the review's rows carry the parser's flags as codes — only for the row they belong to, and only for the space that owns the batch", async () => {
+  it("IMP-02@import FR 10: the review's rows carry the parser's flags as codes — only for the row they belong to, and only for the space that owns the batch", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const b = await parsed(space, MIXED_CURRENCY, space.kwd);
@@ -416,7 +416,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect(leakText(other.body)).not.toContain("currency-not-in-account");
   });
 
-  it("ARC-07@PoC FR 4: the review's rows come a page at a time in the order of the file", async () => {
+  it("ARC-07@poc FR 4: the review's rows come a page at a time in the order of the file", async () => {
     const space = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
     const first = await call(space, "GET", fileUrl(b, "review/rows?limit=3"));
@@ -431,7 +431,7 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
     expect((await call(space, "GET", fileUrl(b, "review/rows?limit=101"))).statusCode).toBe(400);
   });
 
-  it("IMP-08@PoC: another space, a scoped member, a file not of the batch — «not found»; an unparsed file — 409 without a value", async () => {
+  it("IMP-08@poc: another space, a scoped member, a file not of the batch — «not found»; an unparsed file — 409 without a value", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const b = await parsed(space, AMBIGUOUS, space.kwd);
@@ -454,8 +454,8 @@ describe("IMP-08@PoC: the rows of «Перевірка розпізнаванн�
   });
 });
 
-describe("IMP-04@PoC before the apply: the duplicate preview", () => {
-  it("IMP-04@PoC FR 4: a row of an overlapping statement shows «дубль» with the transaction it matches; the apply leaves out the same rows", async () => {
+describe("IMP-04@poc before the apply: the duplicate preview", () => {
+  it("IMP-04@poc FR 4: a row of an overlapping statement shows «дубль» with the transaction it matches; the apply leaves out the same rows", async () => {
     const space = await newSpace();
     const first = await parsed(space, CLEAN, space.eur);
     expect((await call(space, "POST", `/v1/import/batches/${first.batchId}/apply`)).statusCode).toBe(200);
@@ -488,7 +488,7 @@ describe("IMP-04@PoC before the apply: the duplicate preview", () => {
     expect(applied.json().result.counts).toMatchObject({ import: 1, duplicate: 1 });
   });
 
-  it("IMP-04@PoC FR 3, JRN-06 FR 1: the same file again — every row «дубль — уже імпортовано» with the batch it was applied in", async () => {
+  it("IMP-04@poc FR 3, JRN-06 FR 1: the same file again — every row «дубль — уже імпортовано» with the batch it was applied in", async () => {
     const space = await newSpace();
     const first = await parsed(space, CLEAN, space.eur);
     expect((await call(space, "POST", `/v1/import/batches/${first.batchId}/apply`)).statusCode).toBe(200);

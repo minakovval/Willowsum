@@ -5,7 +5,7 @@ import { pathFromHash } from "../routing/useHashPath.ts";
 import { hashParam, VERIFY_PATH } from "./navigation.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
 
-/** ACC-01@PoC: the confirmation link page and S-003 «Посилання недійсне» (canvas PocLinkInvalid): AC5, AC6, AC24. */
+/** ACC-01@poc: the confirmation link page and S-003 «Посилання недійсне» (canvas PocLinkInvalid): AC5, AC6, AC24. */
 const link = `#/verify?token=${TOKEN}`;
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 const confirmation = (result: string) => ({ status: 200, body: { result } });
@@ -15,8 +15,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("ACC-01@PoC confirmation link", () => {
-  it("AC5: a valid link confirms the email once (also under StrictMode), creates no session and offers «Увійти» (FLW-01@PoC FR 3)", async () => {
+describe("ACC-01@poc confirmation link", () => {
+  it("AC5: a valid link confirms the email once (also under StrictMode), creates no session and offers «Увійти» (FLW-01@poc FR 3)", async () => {
     const { client, calls } = fakeApi({ "POST /v1/email-confirmations": confirmation("confirmed") });
     renderAt(link, client, { strict: true });
     await waitFor(() => expect(h1()).toBe("Email підтверджено"));
@@ -45,7 +45,7 @@ describe("ACC-01@PoC confirmation link", () => {
     expect(screen.getByRole("status").textContent).toBe("Перевіряємо посилання…");
   });
 
-  it("AC6: a link older than 24 h opens «Посилання недійсне» with «Надіслати ще раз», which sends a new link (FLW-01@PoC AC5)", async () => {
+  it("AC6: a link older than 24 h opens «Посилання недійсне» with «Надіслати ще раз», which sends a new link (FLW-01@poc AC5)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/email-confirmations": confirmation("expired"),
       "POST /v1/email-confirmations/resend": { status: 200, body: { status: "sent", resendAfterS: 60 } },
@@ -78,7 +78,7 @@ describe("ACC-01@PoC confirmation link", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("AC24: a used link without a session opens the sign-in page; nothing is confirmed again (FLW-01@PoC EC1)", async () => {
+  it("AC24: a used link without a session opens the sign-in page; nothing is confirmed again (FLW-01@poc EC1)", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/email-confirmations": confirmation("already-used"),
       "GET /v1/session": problem(401, "UNAUTHENTICATED"),
@@ -91,7 +91,7 @@ describe("ACC-01@PoC confirmation link", () => {
     ]);
   });
 
-  it("AC24: a used link with an active session opens «Планування → Бюджет» (FLW-01@PoC EC1)", async () => {
+  it("AC24: a used link with an active session opens «Планування → Бюджет» (FLW-01@poc EC1)", async () => {
     const { client } = fakeApi({
       "POST /v1/email-confirmations": confirmation("already-used"),
       "GET /v1/session": { status: 200, body: { name: "Олена", email: "olena@example.com" } },

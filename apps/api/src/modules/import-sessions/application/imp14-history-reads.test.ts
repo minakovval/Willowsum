@@ -5,7 +5,7 @@ import type { ApplyBatchesTx } from "./apply.ts";
 import type * as ReviewModule from "./review.ts";
 
 /**
- * IMP-14@PoC FR 1: the import history counts each file's error rows. The batch's parses, reviews and decisions are read
+ * IMP-14@poc FR 1: the import history counts each file's error rows. The batch's parses, reviews and decisions are read
  * once per batch, not once per file. In memory; synthetic rows.
  */
 vi.mock("./review.ts", async (original) => ({
@@ -82,8 +82,8 @@ function world() {
   return { tx, io, calls };
 }
 
-describe("IMP-14@PoC FR 1: the import history reads each batch's parses once, not once per file", () => {
-  it("IMP-14@PoC FR 1: the counts of a 5-file batch read its parses, reviews and decisions once, and open each file once", async () => {
+describe("IMP-14@poc FR 1: the import history reads each batch's parses once, not once per file", () => {
+  it("IMP-14@poc FR 1: the counts of a 5-file batch read its parses, reviews and decisions once, and open each file once", async () => {
     const { tx, io, calls } = world();
     const counts = await (
       errorFile as unknown as {
@@ -99,7 +99,7 @@ describe("IMP-14@PoC FR 1: the import history reads each batch's parses once, no
     expect(calls).toEqual({ parses: 1, reviews: 1, decisions: 1, open: FILES.length });
   });
 
-  it("IMP-14@PoC FR 1: a file whose seal does not open counts 0 and the others still count; nothing of it leaves", async () => {
+  it("IMP-14@poc FR 1: a file whose seal does not open counts 0 and the others still count; nothing of it leaves", async () => {
     const { tx, io } = world();
     const broken = {
       open: async (purpose: string, sealed: Uint8Array) => {

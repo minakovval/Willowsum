@@ -4,15 +4,15 @@ import { apply, upload } from "./acc-poc-support.ts";
 import { World, eur, worldToday } from "./world.ts";
 
 /**
- * FLW-41@PoC FR 1, FR 2 (BUD-14@PoC FR 2, FR 3, AC1, AC6, AC16): the details of a transaction on the real stack — the
- * merchant and the bank's description once, in «З виписки» (owner 2026-12-10, FIN-03@PoC FR 38; only an imported
+ * FLW-41@poc FR 1, FR 2 (BUD-14@poc FR 2, FR 3, AC1, AC6, AC16): the details of a transaction on the real stack — the
+ * merchant and the bank's description once, in «З виписки» (owner 2026-12-10, FIN-03@poc FR 38; only an imported
  * transaction has one, so the rows come from a statement file); the pencil «Змінити мерчанта» with «В усіх», «Об'єднати
  * мерчанта з…» and «Роз'єднати» in «Ще дії» change the merchant for the space and leave the bank's description as it
  * was. 1280 px with long names; the screenshot goes to `WS_SHOT`.
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевірки переносу рядка в деталях";
 
-test("FLW-41@PoC FR 1, FR 2: rename, merge and unmerge a merchant in the details", async ({ browser }) => {
+test("FLW-41@poc FR 1, FR 2: rename, merge and unmerge a merchant in the details", async ({ browser }) => {
   test.setTimeout(120_000);
   const world = await World.create(browser);
   try {

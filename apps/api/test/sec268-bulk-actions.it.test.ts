@@ -19,7 +19,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * DAT-03@PoC a) (wave 2 row 17 — the server part), through the real API and worker on a real PostgreSQL. The engine is
+ * DAT-03@poc a) (wave 2 row 17 — the server part), through the real API and worker on a real PostgreSQL. The engine is
  * one for every entity (FR 1); the three actions of the transactions list come with their fields (rows 20, 21, 24), so
  * these tests drive it with a synthetic entity «test-records» behind the same ports a module implements: records with
  * a version and a label, kept per space, invisible to a scoped member and to every other space. Every value is
@@ -263,8 +263,8 @@ const actionRows = async (householdId: string) =>
     ).rows[0]!.n,
   );
 
-describe("PR 268 security probes: DAT-03@PoC FR 11, FR 9 — an interrupted action loses no change", () => {
-  it("DAT-03@PoC FR 11: records written before the failure of an interrupted part are in a group audit entry even with no «Продовжити»", async () => {
+describe("PR 268 security probes: DAT-03@poc FR 11, FR 9 — an interrupted action loses no change", () => {
+  it("DAT-03@poc FR 11: records written before the failure of an interrupted part are in a group audit entry even with no «Продовжити»", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids, "Синтетика"));
@@ -279,7 +279,7 @@ describe("PR 268 security probes: DAT-03@PoC FR 11, FR 9 — an interrupted acti
     expect(audited).toEqual(expect.arrayContaining(written));
   });
 
-  it("DAT-03@PoC FR 9: «Відмінити» of an interrupted action restores the records written before the failure", async () => {
+  it("DAT-03@poc FR 9: «Відмінити» of an interrupted action restores the records written before the failure", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids, "Синтетика"));
@@ -293,8 +293,8 @@ describe("PR 268 security probes: DAT-03@PoC FR 11, FR 9 — an interrupted acti
   });
 });
 
-describe("PR 268 security probes: DAT-03@PoC FR 6, AC7 — one running action per account under a race", () => {
-  it("DAT-03@PoC AC7: two background starts at the same moment — exactly one runs, the other is 409 BULK_ACTION_RUNNING", async () => {
+describe("PR 268 security probes: DAT-03@poc FR 6, AC7 — one running action per account under a race", () => {
+  it("DAT-03@poc AC7: two background starts at the same moment — exactly one runs, the other is 409 BULK_ACTION_RUNNING", async () => {
     const space = await newSpace();
     const a = seed(space, 60);
     const b = seed(space, 60);
@@ -312,8 +312,8 @@ describe("PR 268 security probes: DAT-03@PoC FR 6, AC7 — one running action pe
   });
 });
 
-describe("PR 268 security probes: DAT-03@PoC FR 7 — the 500 cap is the server's", () => {
-  it("DAT-03@PoC FR 7: 501 distinct ids or 501 by filter (none excluded) are 422 and store nothing; 500 ids with repeats pass", async () => {
+describe("PR 268 security probes: DAT-03@poc FR 7 — the 500 cap is the server's", () => {
+  it("DAT-03@poc FR 7: 501 distinct ids or 501 by filter (none excluded) are 422 and store nothing; 500 ids with repeats pass", async () => {
     const space = await newSpace();
     const ids = seed(space, 501);
     for (const body of [byIds(ids), byFilter()]) {
@@ -331,8 +331,8 @@ describe("PR 268 security probes: DAT-03@PoC FR 7 — the 500 cap is the server'
   });
 });
 
-describe("PR 268 security probes: DAT-03@PoC FR 8, FR 9 — «Відмінити»", () => {
-  it("DAT-03@PoC FR 8: another account of the space, a scoped member and a stranger cannot undo; nothing is restored", async () => {
+describe("PR 268 security probes: DAT-03@poc FR 8, FR 9 — «Відмінити»", () => {
+  it("DAT-03@poc FR 8: another account of the space, a scoped member and a stranger cannot undo; nothing is restored", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const ids = seed(space, 2);
@@ -351,7 +351,7 @@ describe("PR 268 security probes: DAT-03@PoC FR 8, FR 9 — «Відмінити
     expect((await report(space, r.id)).undo.available).toBe(true);
   });
 
-  it("DAT-03@PoC FR 9: undo twice writes once; a record deleted or changed later is never resurrected or overwritten", async () => {
+  it("DAT-03@poc FR 9: undo twice writes once; a record deleted or changed later is never resurrected or overwritten", async () => {
     const space = await newSpace();
     const ids = seed(space, 3, { label: "Було" });
     const r = await start(space, byIds(ids, "Стало"));
@@ -376,7 +376,7 @@ describe("PR 268 security probes: DAT-03@PoC FR 8, FR 9 — «Відмінити
 });
 
 describe("PR 268 security probes: ARC-04, П-10 — job payloads hold identifiers only", () => {
-  it("DAT-03@PoC FR 11: no job payload carries a value, a label or a record id list", async () => {
+  it("DAT-03@poc FR 11: no job payload carries a value, a label or a record id list", async () => {
     const space = await newSpace();
     const ids = seed(space, 60, { label: "Було" });
     const r = await start(space, byIds(ids, "Секретна синтетика"));
@@ -397,8 +397,8 @@ describe("PR 268 security probes: ARC-04, П-10 — job payloads hold identifier
   });
 });
 
-describe("PR 268 security probes: DAT-03@PoC FR 6, AC7 — the database refuses a second running action", () => {
-  it("DAT-03@PoC AC7: two transactions that both saw no running action — the second insert is refused, not stored", async () => {
+describe("PR 268 security probes: DAT-03@poc FR 6, AC7 — the database refuses a second running action", () => {
+  it("DAT-03@poc AC7: two transactions that both saw no running action — the second insert is refused, not stored", async () => {
     const { bulkStore } = await import("../src/modules/bulk-actions/adapters/db/store.ts");
     const space = await newSpace();
     const bulkDb = db.databases.for("bulk-actions");
@@ -453,8 +453,8 @@ describe("PR 268 security probes: DAT-03@PoC FR 6, AC7 — the database refuses 
   });
 });
 
-describe("PR 268 security probes: DAT-03@PoC FR 11 — each run's group entry lists only its own records", () => {
-  it("DAT-03@PoC FR 11: interrupted after 20 of 60 and resumed — two entries, every record exactly once", async () => {
+describe("PR 268 security probes: DAT-03@poc FR 11 — each run's group entry lists only its own records", () => {
+  it("DAT-03@poc FR 11: interrupted after 20 of 60 and resumed — two entries, every record exactly once", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids));

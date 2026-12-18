@@ -125,8 +125,8 @@ function serverSources(dir: string): string[] {
   );
 }
 
-describe("ARC-01@PoC FR 2: household's createSpaceKeys is public only for the composition root and the key scripts", () => {
-  it("ARC-01@PoC FR 2: no module's code uses createSpaceKeys; only main.ts and the key scripts build the keys", () => {
+describe("ARC-01@poc FR 2: household's createSpaceKeys is public only for the composition root and the key scripts", () => {
+  it("ARC-01@poc FR 2: no module's code uses createSpaceKeys; only main.ts and the key scripts build the keys", () => {
     const api = join(repoRoot, "apps/api");
     const users = [...serverSources(join(api, "src")), ...serverSources(join(api, "scripts"))]
       .filter((file) => !file.includes("/modules/household/"))

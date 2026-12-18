@@ -27,8 +27,8 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-01@PoC EC4 («Після дати закриття є транзакції»), FIN-12@PoC FR 7 (a closing only with a zero balance on the
- * closing date), FR 8 (a closed account is read only), FR 14 («Оновити залишок»: the balance entered), IMP-02@PoC
+ * FIN-01@poc EC4 («Після дати закриття є транзакції»), FIN-12@poc FR 7 (a closing only with a zero balance on the
+ * closing date), FR 8 (a closed account is read only), FR 14 («Оновити залишок»: the balance entered), IMP-02@poc
  * FR 15 (a wallet with transactions stays) — wave 2 row 198, #455, #409 items 1 and 4, #240, #290 item 4: one lock
  * of the account's money (`lockAccounts`) shared by the accounts module's changes of an account and every write of
  * module transactions on it. Each race below is the one an issue saw: one request is slowed inside its database
@@ -256,8 +256,8 @@ afterAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("FIN-01@PoC EC4, FIN-12@PoC FR 7: a write on the account and its closing run one after the other", () => {
-  it("FIN-01@PoC EC4 (#240, #455): a transaction after the closing date, created while the account closes — the closing waits for it and is refused «Після дати закриття є транзакції»", async () => {
+describe("FIN-01@poc EC4, FIN-12@poc FR 7: a write on the account and its closing run one after the other", () => {
+  it("FIN-01@poc EC4 (#240, #455): a transaction after the closing date, created while the account closes — the closing waits for it and is refused «Після дати закриття є транзакції»", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const [created, closed] = await race(
@@ -276,7 +276,7 @@ describe("FIN-01@PoC EC4, FIN-12@PoC FR 7: a write on the account and its closin
     expect(await stateOn(space, accountId, TODAY)).toEqual({ status: "active", balance: "-45.5" });
   });
 
-  it("FIN-12@PoC FR 7 (#455): a transfer of 120 EUR into the account, created while it closes — the closing is refused, never a closed account with 120 EUR", async () => {
+  it("FIN-12@poc FR 7 (#455): a transfer of 120 EUR into the account, created while it closes — the closing is refused, never a closed account with 120 EUR", async () => {
     const space = await newSpace();
     const from = await account(space, "1000.00");
     const to = await account(space);
@@ -293,7 +293,7 @@ describe("FIN-01@PoC EC4, FIN-12@PoC FR 7: a write on the account and its closin
     expect(await stateOn(space, from)).toEqual({ status: "active", balance: "880" });
   });
 
-  it("FIN-12@PoC FR 7 (#240): a transaction created while the account closes with «Списати коригуванням» — the write-off counts it: zero on the closing date", async () => {
+  it("FIN-12@poc FR 7 (#240): a transaction created while the account closes with «Списати коригуванням» — the write-off counts it: zero on the closing date", async () => {
     const space = await newSpace();
     const accountId = await account(space, "100.00");
     const [created, closed] = await race(
@@ -312,7 +312,7 @@ describe("FIN-01@PoC EC4, FIN-12@PoC FR 7: a write on the account and its closin
     expect(await stateOn(space, accountId)).toEqual({ status: "closed", balance: "0" });
   });
 
-  it("FIN-12@PoC FR 8 (#409 п. 1): a transaction created while a closing commits — it waits and is refused ACCOUNT_CLOSED; nothing is written on the closed account", async () => {
+  it("FIN-12@poc FR 8 (#409 п. 1): a transaction created while a closing commits — it waits and is refused ACCOUNT_CLOSED; nothing is written on the closed account", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const [closed, created] = await race(
@@ -332,7 +332,7 @@ describe("FIN-01@PoC EC4, FIN-12@PoC FR 7: a write on the account and its closin
     expect(await stateOn(space, accountId)).toEqual({ status: "closed", balance: "0" });
   });
 
-  it("FIN-12@PoC FR 8 (#455, markTransfer): a transfer marked while the inflow's account closes — the mark waits and is refused ACCOUNT_CLOSED", async () => {
+  it("FIN-12@poc FR 8 (#455, markTransfer): a transfer marked while the inflow's account closes — the mark waits and is refused ACCOUNT_CLOSED", async () => {
     const space = await newSpace();
     const from = await account(space, "1000.00");
     const to = await account(space);
@@ -359,8 +359,8 @@ describe("FIN-01@PoC EC4, FIN-12@PoC FR 7: a write on the account and its closin
   });
 });
 
-describe("FIN-12@PoC FR 8: a transfer and the lock's own wait (security review of #490)", () => {
-  it("FIN-12@PoC FR 8 (#455): a transfer created while its inflow's account closes — it waits and is refused ACCOUNT_CLOSED; no row is written", async () => {
+describe("FIN-12@poc FR 8: a transfer and the lock's own wait (security review of #490)", () => {
+  it("FIN-12@poc FR 8 (#455): a transfer created while its inflow's account closes — it waits and is refused ACCOUNT_CLOSED; no row is written", async () => {
     const space = await newSpace();
     const from = await account(space, "1000.00");
     const to = await account(space);
@@ -379,7 +379,7 @@ describe("FIN-12@PoC FR 8: a transfer and the lock's own wait (security review o
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("FIN-12@PoC FR 8: lockAccounts leaves the transaction's own lock_timeout as it was", async () => {
+  it("FIN-12@poc FR 8: lockAccounts leaves the transaction's own lock_timeout as it was", async () => {
     const client = new pg.Client({ connectionString: db.url });
     await client.connect();
     try {
@@ -393,8 +393,8 @@ describe("FIN-12@PoC FR 8: a transfer and the lock's own wait (security review o
   });
 });
 
-describe("IMP-02@PoC FR 15: a wallet with a transaction stays, also when both requests run at once", () => {
-  it("IMP-02@PoC FR 15 (#290 п. 4): a transaction created on the UAH wallet while the wallet is removed — the removal waits for it and is refused", async () => {
+describe("IMP-02@poc FR 15: a wallet with a transaction stays, also when both requests run at once", () => {
+  it("IMP-02@poc FR 15 (#290 п. 4): a transaction created on the UAH wallet while the wallet is removed — the removal waits for it and is refused", async () => {
     const space = await newSpace();
     const accountId = await account(space, "100.00");
     const added = await call(space, "POST", `/v1/accounts/${accountId}/wallets`, {
@@ -416,8 +416,8 @@ describe("IMP-02@PoC FR 15: a wallet with a transaction stays, also when both re
   });
 });
 
-describe("FIN-12@PoC FR 14: «Оновити залишок» reads the balance under the account's lock, with every saved transaction in it", () => {
-  it("FIN-12@PoC FR 14 (#409 п. 4): a transaction whose hand-off to the journal is still queued — the balance entered is the balance once the worker has run", async () => {
+describe("FIN-12@poc FR 14: «Оновити залишок» reads the balance under the account's lock, with every saved transaction in it", () => {
+  it("FIN-12@poc FR 14 (#409 п. 4): a transaction whose hand-off to the journal is still queued — the balance entered is the balance once the worker has run", async () => {
     const space = await newSpace();
     const accountId = await account(space, "1000.00");
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -433,7 +433,7 @@ describe("FIN-12@PoC FR 14: «Оновити залишок» reads the balance 
     expect(await stateOn(space, accountId, TODAY)).toEqual({ status: "active", balance: "500" });
   });
 
-  it("FIN-12@PoC FR 14 (#298, #409 п. 4): a transaction created while the balance is updated — the update waits for it; the balance is the one entered", async () => {
+  it("FIN-12@poc FR 14 (#298, #409 п. 4): a transaction created while the balance is updated — the update waits for it; the balance is the one entered", async () => {
     const space = await newSpace();
     const accountId = await account(space, "1000.00");
     const [created, updated] = await race(
@@ -452,7 +452,7 @@ describe("FIN-12@PoC FR 14: «Оновити залишок» reads the balance 
   });
 });
 
-describe("FIN-12@PoC FR 8: every change of an account's money takes the account's one lock", () => {
+describe("FIN-12@poc FR 8: every change of an account's money takes the account's one lock", () => {
   /** A space with two accounts, A (1 000 EUR) and B (0 EUR), and what each case needs on them. */
   async function twoAccounts() {
     const space = await newSpace();
@@ -664,7 +664,7 @@ describe("FIN-12@PoC FR 8: every change of an account's money takes the account'
     },
   ];
 
-  it.each(cases)("FIN-12@PoC FR 8: $name waits while another module holds the account's lock", async (c) => {
+  it.each(cases)("FIN-12@poc FR 8: $name waits while another module holds the account's lock", async (c) => {
     const { space, locked, run } = await c.arrange();
     await runWorker(space.householdId);
     const { waited, res } = await whileLocked(space, locked, run);
@@ -672,7 +672,7 @@ describe("FIN-12@PoC FR 8: every change of an account's money takes the account'
     expect(waited).toBe(true);
   });
 
-  it("FIN-12@PoC FR 8, П-5: another space's lock of an account with the same id never holds this space's write", async () => {
+  it("FIN-12@poc FR 8, П-5: another space's lock of an account with the same id never holds this space's write", async () => {
     const { space, a } = await twoAccounts();
     const other = await newSpace();
     const { waited, res } = await whileLocked(other, [a], () =>
@@ -682,7 +682,7 @@ describe("FIN-12@PoC FR 8: every change of an account's money takes the account'
     expect(waited).toBe(false);
   });
 
-  it("FIN-12@PoC FR 8: a write that does not get the account's lock within LOCK_WAIT gives up — nothing is written, its connection goes back to the pool", async () => {
+  it("FIN-12@poc FR 8: a write that does not get the account's lock within LOCK_WAIT gives up — nothing is written, its connection goes back to the pool", async () => {
     const { space, a } = await twoAccounts();
     const holder = new pg.Client({ connectionString: db.url });
     await holder.connect();
@@ -790,7 +790,7 @@ describe("sec490: the account's lock is the same whatever the letter case of the
     expect(waited).toBe(true);
   });
 
-  it("sec490 E2E (FIN-01@PoC EC4): a transaction after the closing date, sent with the id in upper case while the account closes — the closing is refused", async () => {
+  it("sec490 E2E (FIN-01@poc EC4): a transaction after the closing date, sent with the id in upper case while the account closes — the closing is refused", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const [created, closed] = await race(
@@ -820,7 +820,7 @@ describe("sec490: order, self-transfer, a transfer while its account closes", ()
     expect(seen).toEqual([low, high]);
   });
 
-  it("sec490 S1 (FIN-12@PoC FR 7): a closing that transfers the balance to the account itself, named in upper case, is refused same_account", async () => {
+  it("sec490 S1 (FIN-12@poc FR 7): a closing that transfers the balance to the account itself, named in upper case, is refused same_account", async () => {
     const space = await newSpace();
     const a = await account(space, "1000.00");
     const res = await call(space, "POST", `/v1/accounts/${a}/close`, {

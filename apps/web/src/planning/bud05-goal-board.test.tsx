@@ -13,7 +13,7 @@ import { TEMPLATE_ICON, type Goal } from "./goals/model.ts";
 import { TEMPLATES } from "./goals/newGoal.ts";
 
 /**
- * BUD-05@PoC (issue #583, «Цілі» against the board PocPlanGoalCard, PocPlanGoalCardAchieved, PocPlanGoals): one test
+ * BUD-05@poc (issue #583, «Цілі» against the board PocPlanGoalCard, PocPlanGoalCardAchieved, PocPlanGoals): one test
  * per item of the issue. Only GoalCard, GoalLinks and GoalList are rendered, alone, on synthetic goals; the page
  * layout is the CSS file read as text.
  */
@@ -81,8 +81,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-05@PoC FR 4 (#583 board items)", () => {
-  it("BUD-05@PoC FR 4, board item 1: «Внести» comes first, then «Списати з цілі», both with an icon, an 8 px gap between them", () => {
+describe("BUD-05@poc FR 4 (#583 board items)", () => {
+  it("BUD-05@poc FR 4, board item 1: «Внести» comes first, then «Списати з цілі», both with an icon, an 8 px gap between them", () => {
     card(goal());
     const buttons = [...document.querySelectorAll(".goal-card-actions button")];
     expect(buttons.map((b) => b.textContent)).toEqual(["Внести", "Списати з цілі"]);
@@ -90,7 +90,7 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     expect(rule(".goal-card-actions")).toContain("gap: var(--ws-space-2);");
   });
 
-  it("BUD-05@PoC FR 8: «Списати з цілі» on the card has a one-line reason beside it", () => {
+  it("BUD-05@poc FR 8: «Списати з цілі» on the card has a one-line reason beside it", () => {
     card(goal());
     const actions = document.querySelector(".goal-card-actions")!;
     expect(actions.textContent).toContain(
@@ -99,18 +99,18 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     expect(screen.queryByRole("button", { name: "Витратити" })).toBeNull();
   });
 
-  it("BUD-05@PoC FR 4, board item 1: on an achieved goal «Списати з цілі» is first and primary (PocPlanGoalCardAchieved)", () => {
+  it("BUD-05@poc FR 4, board item 1: on an achieved goal «Списати з цілі» is first and primary (PocPlanGoalCardAchieved)", () => {
     card(goal({ achieved: true, progressPercent: "100", collected: eur("4000.00") }));
     const buttons = [...document.querySelectorAll(".goal-card-actions button")];
     expect(buttons.map((b) => b.textContent)).toEqual(["Списати з цілі", "Внести"]);
     expect(buttons[0]?.className).toContain("primary");
   });
 
-  it("BUD-05@PoC FR 4, board item 2: the empty «Проєкція» slot is not shown until the chart exists", () => {
+  it("BUD-05@poc FR 4, board item 2: the empty «Проєкція» slot is not shown until the chart exists", () => {
     expect(rule('.plan-region[data-plan-region="projection"][data-empty]')).toContain("display: none;");
   });
 
-  it("BUD-05@PoC FR 4, board item 3: «Де лежать гроші» and «Внески» are sections of the one goal card, not cards of their own", () => {
+  it("BUD-05@poc FR 4, board item 3: «Де лежать гроші» and «Внески» are sections of the one goal card, not cards of their own", () => {
     card(goal());
     const section = screen.getByRole("region", { name: "Відпустка в Італії" });
     const where = within(section).getByRole("heading", { name: "Де лежать гроші" }).closest("section")!;
@@ -122,7 +122,7 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     expect(rule(".goal-links")).toContain("border-block-start: 1px solid var(--ws-line);");
   });
 
-  it("BUD-05@PoC FR 2, board item 4: the date, the required contribution, the forecast, the pace and «Де лежать гроші» are rows of one «назва — значення» grid", () => {
+  it("BUD-05@poc FR 2, board item 4: the date, the required contribution, the forecast, the pace and «Де лежать гроші» are rows of one «назва — значення» grid", () => {
     card(goal());
     const rows = [...document.querySelectorAll(".goal-fact")];
     expect(rows.map((t) => t.querySelector("dt")?.textContent)).toEqual([
@@ -143,7 +143,7 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     expect(rule(".goal-fact")).not.toContain("background");
   });
 
-  it("BUD-05@PoC FR 4, board item 5: the percent is the last item of the amount line, pushed to the right", () => {
+  it("BUD-05@poc FR 4, board item 5: the percent is the last item of the amount line, pushed to the right", () => {
     card(goal());
     const sum = document.querySelector(".goal-card-sum")!;
     expect(sum.lastElementChild?.textContent).toBe("52,5 %");
@@ -151,14 +151,14 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     expect(rule(".goal-card-percent")).toContain("margin-inline-start: auto;");
   });
 
-  it("BUD-05@PoC FR 13, board item 6: the header has the pencil «Змінити ціль» before «Ще дії»", () => {
+  it("BUD-05@poc FR 13, board item 6: the header has the pencil «Змінити ціль» before «Ще дії»", () => {
     card(goal());
     const head = document.querySelector(".goal-card-head")!;
     const names = [...head.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
     expect(names).toEqual(["Змінити ціль", "Ще дії"]);
   });
 
-  it("BUD-05@PoC FR 1, board item 7: every row of the list has the icon of its template", () => {
+  it("BUD-05@poc FR 1, board item 7: every row of the list has the icon of its template", () => {
     render(
       <GoalList
         goals={[
@@ -177,7 +177,7 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     );
   });
 
-  it("BUD-05@PoC FR 1, board item 7: each of the four templates has its own glyph — plane, bag, shield, target — not map or card, and not the «Страхування» glyph", () => {
+  it("BUD-05@poc FR 1, board item 7: each of the four templates has its own glyph — plane, bag, shield, target — not map or card, and not the «Страхування» glyph", () => {
     const drawn = TEMPLATES.map((template, i) => {
       const { container, unmount } = render(
         <GoalList
@@ -199,7 +199,7 @@ describe("BUD-05@PoC FR 4 (#583 board items)", () => {
     });
   });
 
-  it("BUD-05@PoC FR 4, board item 1: «Списати з цілі» carries the wallet glyph of the board", () => {
+  it("BUD-05@poc FR 4, board item 1: «Списати з цілі» carries the wallet glyph of the board", () => {
     card(goal());
     const spend = screen.getByRole("button", { name: "Списати з цілі" });
     const wallet = render(<Icon name="budget" size={16} />).container.querySelector("svg")!.innerHTML;

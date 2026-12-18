@@ -26,7 +26,7 @@ import { createHoldSettlement } from "../src/modules/transactions/index.ts";
 import { createTransferMatchingErasure } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC FR 11, FR 5 and AC7, the hold part only (refunds are in imp03-refunds.it.test.ts), through the real API on a
+ * IMP-03@poc FR 11, FR 5 and AC7, the hold part only (refunds are in imp03-refunds.it.test.ts), through the real API on a
  * real PostgreSQL: the «холд → списання» pair is in the same «Пропозиції» list as the transfers; confirmed, the hold is
  * hidden and the ledger does not change; «Роз'єднати» shows the hold again. Every name and amount is synthetic; the clock
  * is fixed.
@@ -231,8 +231,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиції» and what confirming does", () => {
-  it("IMP-03@PoC AC7: hold −45,20 EUR at a café and a −46,00 EUR charge 2 days later, confirmed — the hold is gone from the list; «Роз'єднати» — the hold is back", async () => {
+describe("IMP-03@poc FR 11 and AC7, hold part: the pair in «Пропозиції» and what confirming does", () => {
+  it("IMP-03@poc AC7: hold −45,20 EUR at a café and a −46,00 EUR charge 2 days later, confirmed — the hold is gone from the list; «Роз'єднати» — the hold is back", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -272,7 +272,7 @@ describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиці�
     expect((await unpair(space, h.id)).statusCode).toBe(404);
   });
 
-  it("IMP-03@PoC EC3: a charge 40 % above the hold is proposed as «холд → списання», 41 % is not", async () => {
+  it("IMP-03@poc EC3: a charge 40 % above the hold is proposed as «холд → списання», 41 % is not", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-50.00", "2026-11-10", "Card hold");
@@ -291,7 +291,7 @@ describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиці�
     expect((await confirm(space, h.id, ok.id)).statusCode).toBe(201);
   });
 
-  it("IMP-03@PoC FR 5 hold part: 10 days after the hold is proposed, 11 days is not; another shop and a charge before the hold are not", async () => {
+  it("IMP-03@poc FR 5 hold part: 10 days after the hold is proposed, 11 days is not; another shop and a charge before the hold are not", async () => {
     const space = await newSpace();
     const card = await account(space);
     await hold(space, card, "-45.20", "2026-11-01");
@@ -303,7 +303,7 @@ describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиці�
     expect((await holdsOf(space)).map((p) => p.inflow.transactionId)).toEqual([ok.id]);
   });
 
-  it("IMP-03@PoC FR 11 hold part: a pair that is no hold pair (a posted «hold», 11 days, another shop) is refused with 400 not_a_hold_pair; another space's transaction is 404", async () => {
+  it("IMP-03@poc FR 11 hold part: a pair that is no hold pair (a posted «hold», 11 days, another shop) is refused with 400 not_a_hold_pair; another space's transaction is 404", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-01");
@@ -319,8 +319,8 @@ describe("IMP-03@PoC FR 11 and AC7, hold part: the pair in «Пропозиці�
   });
 });
 
-describe("IMP-03@PoC FR 11 hold part: the hidden hold of a confirmed pair", () => {
-  it("IMP-03@PoC FR 11 hold part: «Показати» on the hold of a confirmed pair is refused (409) — only «Роз'єднати» shows it, so the hold and its charge are never both counted", async () => {
+describe("IMP-03@poc FR 11 hold part: the hidden hold of a confirmed pair", () => {
+  it("IMP-03@poc FR 11 hold part: «Показати» on the hold of a confirmed pair is refused (409) — only «Роз'єднати» shows it, so the hold and its charge are never both counted", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -335,8 +335,8 @@ describe("IMP-03@PoC FR 11 hold part: the hidden hold of a confirmed pair", () =
   });
 });
 
-describe("IMP-03@PoC FR 11 hold part: the audit of a pair (П-10)", () => {
-  it("IMP-03@PoC FR 11 hold part: confirming and unpairing write an audit entry each — who, the pair's ids, no amounts or texts", async () => {
+describe("IMP-03@poc FR 11 hold part: the audit of a pair (П-10)", () => {
+  it("IMP-03@poc FR 11 hold part: confirming and unpairing write an audit entry each — who, the pair's ids, no amounts or texts", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -361,8 +361,8 @@ describe("IMP-03@PoC FR 11 hold part: the audit of a pair (П-10)", () => {
   });
 });
 
-describe("IMP-03@PoC FR 12 hold part: a transaction is in one pair of one kind", () => {
-  it("IMP-03@PoC FR 12 hold part: the charge of a hold pair is no refund purchase and no transfer leg; a refund pair's purchase is no charge", async () => {
+describe("IMP-03@poc FR 12 hold part: a transaction is in one pair of one kind", () => {
+  it("IMP-03@poc FR 12 hold part: the charge of a hold pair is no refund purchase and no transfer leg; a refund pair's purchase is no charge", async () => {
     const space = await newSpace();
     const card = await account(space);
     const other = await account(space, "Інша картка");
@@ -397,8 +397,8 @@ describe("IMP-03@PoC FR 12 hold part: a transaction is in one pair of one kind",
   });
 });
 
-describe("IMP-03@PoC FR 11 hold part: rights, one pair per transaction, concurrency", () => {
-  it("IMP-03@PoC FR 11 hold part: a viewer, an advisor and a scoped member cannot confirm or unpair (403)", async () => {
+describe("IMP-03@poc FR 11 hold part: rights, one pair per transaction, concurrency", () => {
+  it("IMP-03@poc FR 11 hold part: a viewer, an advisor and a scoped member cannot confirm or unpair (403)", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -411,7 +411,7 @@ describe("IMP-03@PoC FR 11 hold part: rights, one pair per transaction, concurre
     expect(await pairRows(space.householdId)).toBe(0);
   });
 
-  it("IMP-03@PoC FR 11 hold part: two simultaneous confirmations of one charge leave one pair — the other is refused, one hold hidden", async () => {
+  it("IMP-03@poc FR 11 hold part: two simultaneous confirmations of one charge leave one pair — the other is refused, one hold hidden", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h1 = await hold(space, card, "-45.20", "2026-11-10");
@@ -423,7 +423,7 @@ describe("IMP-03@PoC FR 11 hold part: rights, one pair per transaction, concurre
     expect([await hiddenOf(space, h1.id), await hiddenOf(space, h2.id)].sort()).toEqual([false, true]);
   });
 
-  it("IMP-03@PoC FR 12 hold part: a hold pair and a refund pair confirmed at the same moment on one charge leave one pair of the two", async () => {
+  it("IMP-03@poc FR 12 hold part: a hold pair and a refund pair confirmed at the same moment on one charge leave one pair of the two", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -443,8 +443,8 @@ describe("IMP-03@PoC FR 11 hold part: rights, one pair per transaction, concurre
   });
 });
 
-describe("IMP-03@PoC FR 11 hold part: erasure (NFR-12@PoC FR 3)", () => {
-  it("IMP-03@PoC FR 11 hold part: erasure removes the space's hold pairs and only them", async () => {
+describe("IMP-03@poc FR 11 hold part: erasure (NFR-12@poc FR 3)", () => {
+  it("IMP-03@poc FR 11 hold part: erasure removes the space's hold pairs and only them", async () => {
     const one = await newSpace();
     const two = await newSpace();
     for (const s of [one, two]) {

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { cssDeclarations, layout, motion, space, widthClasses } from "../tokens/index.ts";
 
 /**
- * GRID-00@PoC on the shipped stylesheets: the grid tokens the pages are laid out with, the shell that applies them,
+ * GRID-00@poc on the shipped stylesheets: the grid tokens the pages are laid out with, the shell that applies them,
  * the container-width rules, focus and motion. jsdom has no layout, so the rules themselves are read, and each one
  * is compared with the typed value the design system declares (a changed rule or a changed token fails the test).
  */
@@ -29,8 +29,8 @@ function value(sheet: Sheet, selector: string, property: string, at?: string): s
 }
 const px = (v: string | undefined) => Number(v?.replace("px", ""));
 
-describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
-  it("GRID-00@PoC FR 2: Expanded (1024 px) is 12 columns, 32 px margins, 24 px gutter; Large changes nothing but the content width", () => {
+describe("GRID-00@poc grid tokens and the shell that applies them", () => {
+  it("GRID-00@poc FR 2: Expanded (1024 px) is 12 columns, 32 px margins, 24 px gutter; Large changes nothing but the content width", () => {
     const at = "(min-width: 1024px)";
     expect(widthClasses.wide).toMatchObject({ from: 1024, to: 1439, columns: 12, margin: 32, gutter: 24 });
     expect(Number(value("tokens", ":root", "--ws-columns", at))).toBe(widthClasses.wide.columns);
@@ -51,7 +51,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     expect(value("shell", ".ws-main-inner", "margin-inline")).toBe("auto");
   });
 
-  it("GRID-00@PoC FR 3: the columns are counted from the content area — the content sits beside the navigation, not under the window", () => {
+  it("GRID-00@poc FR 3: the columns are counted from the content area — the content sits beside the navigation, not under the window", () => {
     // The grid lives in `.ws-main-inner`, which is inside `.ws-shell-body`; that body is shifted by the navigation's width,
     // so 12 columns share what is left of the window, and the rail (64 px) gives the room back.
     expect(value("shell", ".ws-shell-body", "margin-inline-start")).toBe("var(--ws-nav-width)");
@@ -61,7 +61,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     expect(layout["rail-width"]).toBe(64);
   });
 
-  it("GRID-00@PoC FR 4, AC3: card padding is 24 px and the gap between bands 48 px from Expanded; the shell and the card use the tokens, not their own numbers", () => {
+  it("GRID-00@poc FR 4, AC3: card padding is 24 px and the gap between bands 48 px from Expanded; the shell and the card use the tokens, not their own numbers", () => {
     const at = "(min-width: 1024px)";
     expect(px(value("tokens", ":root", "--ws-card-padding", at))).toBe(widthClasses.wide.cardPadding);
     expect(px(value("tokens", ":root", "--ws-band-gap", at))).toBe(widthClasses.wide.bandGap);
@@ -72,7 +72,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     expect(inner).toContain("var(--ws-band-gap)");
   });
 
-  it("GRID-00@PoC FR 5: the page grids of the app take the column count from the token — no page lays out a literal 12 or 8 columns", () => {
+  it("GRID-00@poc FR 5: the page grids of the app take the column count from the token — no page lays out a literal 12 or 8 columns", () => {
     const dir = fileURLToPath(new URL("../../../../apps/web/src/", import.meta.url));
     const files = [
       "app.css",
@@ -104,7 +104,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     );
   });
 
-  it("GRID-00@PoC FR 6, FR 7, AC4, EC1: a table is a stack of cards below 520 px of its container, not of the window; the card labels are the column headings", () => {
+  it("GRID-00@poc FR 6, FR 7, AC4, EC1: a table is a stack of cards below 520 px of its container, not of the window; the card labels are the column headings", () => {
     expect(layout["table-stack-below"]).toBe(520);
     expect(value("components", ".ws-table-wrap", "container-type")).toBe("inline-size");
     const container = (v: string) =>
@@ -129,7 +129,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     ).toBe(false);
   });
 
-  it("GRID-00@PoC FR 8: a table in a widget (flat) has 44 px rows, fixed columns that share the width and no sideways scroll, and stays rows in a narrow container", () => {
+  it("GRID-00@poc FR 8: a table in a widget (flat) has 44 px rows, fixed columns that share the width and no sideways scroll, and stays rows in a narrow container", () => {
     expect(value("components", ".ws-dtable-wrap--flat .ws-dtable td", "block-size")).toBe(
       "calc(var(--ws-space-1) * 11)",
     );
@@ -149,7 +149,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     ).toBe(false);
   });
 
-  it("GRID-00@PoC FR 9: tabs are the one intentional sideways scroll — no other rule of the design system scrolls sideways", () => {
+  it("GRID-00@poc FR 9: tabs are the one intentional sideways scroll — no other rule of the design system scrolls sideways", () => {
     const scrolling = sheets.components
       .filter(
         (d) => (d.property === "overflow-x" || d.property === "overflow") && /^(auto|scroll)\b/.test(d.value),
@@ -158,7 +158,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     expect(scrolling).toEqual([".ws-page-tabs", ".ws-tabs"]);
   });
 
-  it("GRID-00@PoC FR 19, AC6: an amount is one unbroken run in tabular figures, never cut with an ellipsis; the abbreviated one is underlined with dashes", () => {
+  it("GRID-00@poc FR 19, AC6: an amount is one unbroken run in tabular figures, never cut with an ellipsis; the abbreviated one is underlined with dashes", () => {
     expect(value("components", ".ws-amount-fit", "white-space")).toBe("nowrap");
     expect(value("components", ".ws-amount-fit", "display")).toBe("inline-block");
     expect(value("base", ".ws-tabular", "font-variant-numeric")).toBe("tabular-nums");
@@ -171,7 +171,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     );
   });
 
-  it("GRID-00@PoC FR 23: the focus ring is 3 px with a 2 px offset, set on every :focus-visible; a rule that clears the outline puts a ring on the element around it", () => {
+  it("GRID-00@poc FR 23: the focus ring is 3 px with a 2 px offset, set on every :focus-visible; a rule that clears the outline puts a ring on the element around it", () => {
     expect(layout["focus-ring-width"]).toBe(3);
     expect(layout["focus-ring-offset"]).toBe(2);
     expect(value("base", ":focus-visible", "outline")).toBe(
@@ -203,7 +203,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
     );
   });
 
-  it("GRID-00@PoC FR 27, AC10: hover and focus take 120–200 ms; with reduced motion everything is instant except the slow spinner", () => {
+  it("GRID-00@poc FR 27, AC10: hover and focus take 120–200 ms; with reduced motion everything is instant except the slow spinner", () => {
     expect([motion["duration-hover-min"], motion["duration-hover-max"]]).toEqual([120, 200]);
     const ms = px(value("tokens", ":root", "--ws-duration-interaction")?.replace("ms", "px"));
     expect(ms).toBeGreaterThanOrEqual(120);

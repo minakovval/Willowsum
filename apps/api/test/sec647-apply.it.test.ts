@@ -25,7 +25,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a
@@ -295,7 +295,7 @@ function gated() {
 const deps = { newId: randomUUID, now: () => new Date(now) };
 
 describe("sec647: an apply that joins another one writes what that one checked", () => {
-  it("IMP-01@PoC FR 11, IMP-05@PoC FR 11: a request whose checks are older than a decision never writes the row that decision excluded", async () => {
+  it("IMP-01@poc FR 11, IMP-05@poc FR 11: a request whose checks are older than a decision never writes the row that decision excluded", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     // Request 1 has read the batch and its decisions (both rows to write) and is opening the sealed rows.
@@ -334,7 +334,7 @@ describe("sec647: an apply that joins another one writes what that one checked",
     expect(first.ok).toBe(false);
   });
 
-  it("IMP-04@PoC FR 7: a request that joins an apply of the same checks still gets its result (the guard refuses only older checks)", async () => {
+  it("IMP-04@poc FR 7: a request that joins an apply of the same checks still gets its result (the guard refuses only older checks)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g1 = gated();
@@ -402,7 +402,7 @@ describe("sec647: the gate, the version and the account of the apply", () => {
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-01@PoC FR 11: a decision between an apply's checks and its start refuses that apply (the version moved); nothing written, the batch as it was", async () => {
+  it("IMP-01@poc FR 11: a decision between an apply's checks and its start refuses that apply (the version moved); nothing written, the batch as it was", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g = gated();
@@ -426,7 +426,7 @@ describe("sec647: the gate, the version and the account of the apply", () => {
     expect(await imported(space.householdId)).toEqual([]);
   });
 
-  it("IMP-01@PoC AC11: a file that names an account of another space is refused with no data of it; nothing written in either space, the batch as it was", async () => {
+  it("IMP-01@poc AC11: a file that names an account of another space is refused with no data of it; nothing written in either space, the batch as it was", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const batch = await parsedBatch(space);
@@ -451,7 +451,7 @@ describe("sec647: the gate, the version and the account of the apply", () => {
     expect(rows).toEqual([]);
   });
 
-  it("IMP-01@PoC FR 11: the apply writes under the account's money lock — while another change of the account holds it, nothing is written; then the apply goes on", async () => {
+  it("IMP-01@poc FR 11: the apply writes under the account's money lock — while another change of the account holds it, nothing is written; then the apply goes on", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g = gated();
@@ -478,7 +478,7 @@ describe("sec647: the gate, the version and the account of the apply", () => {
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("NFR-12@PoC FR 3, П-5: the write record of a batch is the space's own — forced row security, unseen from another space", async () => {
+  it("NFR-12@poc FR 3, П-5: the write record of a batch is the space's own — forced row security, unseen from another space", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const batch = await parsedBatch(space);

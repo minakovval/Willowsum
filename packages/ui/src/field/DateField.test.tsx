@@ -37,8 +37,8 @@ const day = (n: number) =>
     .getAllByRole("gridcell")
     .find((c) => c.textContent === String(n))!;
 
-describe("CMP-02@PoC Field, type «дата»", () => {
-  it("CMP-02@PoC AC8: the date of a new transaction on 2 November 2026 opens November 2026 with the 2nd chosen, chips «Сьогодні» and «Учора», future days aria-disabled", () => {
+describe("CMP-02@poc Field, type «дата»", () => {
+  it("CMP-02@poc AC8: the date of a new transaction on 2 November 2026 opens November 2026 with the 2nd chosen, chips «Сьогодні» and «Учора», future days aria-disabled", () => {
     render(<Controlled />);
     expect((field() as HTMLInputElement).value).toBe("2 лист. 2026 р.");
     expect(screen.getByText("· сьогодні")).toBeTruthy();
@@ -58,7 +58,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(screen.getByRole("dialog", { name: "Оберіть дату" })).toBeTruthy();
   });
 
-  it("CMP-02@PoC AC8: «Учора» chooses the day before, closes the calendar and gives the focus back to the field", () => {
+  it("CMP-02@poc AC8: «Учора» chooses the day before, closes the calendar and gives the focus back to the field", () => {
     render(<Controlled />);
     openGrid();
     act(() => within(calendar()).getByRole("button", { name: "Учора" }).click());
@@ -68,7 +68,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it("CMP-02@PoC AC 8: arrows move by a day and a week, PageUp by a month, Enter chooses, Esc closes back to the field", () => {
+  it("CMP-02@poc AC 8: arrows move by a day and a week, PageUp by a month, Enter chooses, Esc closes back to the field", () => {
     render(<Controlled />);
     openGrid();
     const grid = within(calendar()).getByRole("grid");
@@ -87,7 +87,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(document.activeElement).toBe(field());
   });
 
-  it("CMP-02@PoC AC 8: Alt+↓ on the field opens the calendar; «Наступний місяць» shows December", () => {
+  it("CMP-02@poc AC 8: Alt+↓ on the field opens the calendar; «Наступний місяць» shows December", () => {
     render(<Controlled />);
     fireEvent.keyDown(field(), { key: "ArrowDown", altKey: true });
     act(() => within(calendar()).getByRole("button", { name: "Наступний місяць" }).click());
@@ -97,12 +97,12 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect((field() as HTMLInputElement).value).toBe("2 лист. 2026 р.");
   });
 
-  it("CMP-02@PoC AC 8: an error is shown under the field with «Помилка.» and aria-invalid", () => {
+  it("CMP-02@poc AC 8: an error is shown under the field with «Помилка.» and aria-invalid", () => {
     render(<DateField label="Дата" value="" onChange={() => {}} today={TODAY} error="Вкажіть дату." />);
     expect(field().getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByRole("alert").textContent).toContain("Помилка. Вкажіть дату.");
   });
-  it("CMP-02@PoC AC 8: an optional date with no value shows «Без дати»; a required one «Оберіть…»", () => {
+  it("CMP-02@poc AC 8: an optional date with no value shows «Без дати»; a required one «Оберіть…»", () => {
     const { unmount } = render(
       <DateField label="Дата завершення" value="" onChange={() => {}} today={TODAY} />,
     );
@@ -114,7 +114,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(field().getAttribute("placeholder")).toBe("Оберіть…");
   });
 
-  it("CMP-02@PoC AC 8: an optional date once chosen is cleared with «Без дати» in the calendar; a required one has no such choice", () => {
+  it("CMP-02@poc AC 8: an optional date once chosen is cleared with «Без дати» in the calendar; a required one has no such choice", () => {
     const { unmount } = render(<Controlled required={false} />);
     openGrid();
     act(() => within(calendar()).getByRole("button", { name: "Без дати" }).click());
@@ -131,7 +131,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(within(calendar()).queryByRole("button", { name: "Без дати" })).toBeNull();
   });
 
-  it("CMP-02@PoC AC 8: Home and End move to the start and the end of the week; PageDown by a month", () => {
+  it("CMP-02@poc AC 8: Home and End move to the start and the end of the week; PageDown by a month", () => {
     render(<Controlled initial="2026-10-14" />);
     openGrid();
     const grid = within(calendar()).getByRole("grid");
@@ -144,7 +144,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(document.activeElement).toBe(day(18));
   });
 
-  it("CMP-02@PoC AC 8: Tab out of the calendar closes it", () => {
+  it("CMP-02@poc AC 8: Tab out of the calendar closes it", () => {
     render(
       <>
         <Controlled />
@@ -160,7 +160,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("CMP-02@PoC AC 8: the month arrows are both on the right of the title", () => {
+  it("CMP-02@poc AC 8: the month arrows are both on the right of the title", () => {
     render(<Controlled />);
     openGrid();
     const head = calendar().querySelector(".ws-calendar-head")!;
@@ -210,8 +210,8 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     for (const ch of text.slice(1)) type(el, el.value + ch);
   };
 
-  describe("CMP-02@PoC AC9 (П-6 rule 6): typed «ДД.ММ.РРРР»", () => {
-    it("CMP-02@PoC AC9: digits only, the dots are put by the field", () => {
+  describe("CMP-02@poc AC9 (П-6 rule 6): typed «ДД.ММ.РРРР»", () => {
+    it("CMP-02@poc AC9: digits only, the dots are put by the field", () => {
       expect(maskDate("0712", true)).toBe("07.12.");
       expect(maskDate("07122026", true)).toBe("07.12.2026");
       expect(maskDate("07/12-2026xx9", true)).toBe("07.12.2026");
@@ -220,7 +220,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(toTypedDate("2026-12-07")).toBe("07.12.2026");
     });
 
-    it("CMP-02@PoC AC9: «07.12.20» leaves the value as it was; no year «0020» or «0019» is put in", () => {
+    it("CMP-02@poc AC9: «07.12.20» leaves the value as it was; no year «0020» or «0019» is put in", () => {
       const seen: string[] = [];
       render(<Controlled initial="2026-11-02" onValue={(v) => seen.push(v)} />);
       typeChars(field(), "071220");
@@ -229,7 +229,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(screen.getByText("Формат: ДД.ММ.РРРР")).toBeTruthy();
     });
 
-    it("CMP-02@PoC AC9: leaving the field with an incomplete date shows the message with «ДД.ММ.РРРР» and keeps the old value", () => {
+    it("CMP-02@poc AC9: leaving the field with an incomplete date shows the message with «ДД.ММ.РРРР» and keeps the old value", () => {
       const seen: string[] = [];
       render(<Controlled initial="2026-11-02" onValue={(v) => seen.push(v)} />);
       typeChars(field(), "071220");
@@ -240,7 +240,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(seen).toEqual([]);
     });
 
-    it("CMP-02@PoC AC9: a full real date is the value at once and shows in words after leaving; 31.02.2026 and year 0019 are not dates", () => {
+    it("CMP-02@poc AC9: a full real date is the value at once and shows in words after leaving; 31.02.2026 and year 0019 are not dates", () => {
       const seen: string[] = [];
       render(<Controlled initial="2026-11-02" onValue={(v) => seen.push(v)} />);
       typeChars(field(), "07122025");
@@ -253,7 +253,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(parseTypedDate("07.12.2026")).toBe("2026-12-07");
     });
 
-    it("CMP-02@PoC AC9: a date after `max` typed in full is not taken", () => {
+    it("CMP-02@poc AC9: a date after `max` typed in full is not taken", () => {
       const seen: string[] = [];
       render(
         <DateField
@@ -271,7 +271,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(screen.getByRole("alert")).toBeTruthy();
     });
 
-    it("CMP-02@PoC AC9: an optional date emptied by the keyboard is cleared, a required one keeps its value", () => {
+    it("CMP-02@poc AC9: an optional date emptied by the keyboard is cleared, a required one keeps its value", () => {
       const seen: string[] = [];
       const { unmount } = render(<Controlled required={false} onValue={(v) => seen.push(v)} />);
       fireEvent.keyDown(field(), { key: "Backspace" });
@@ -285,7 +285,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(screen.queryByRole("alert")).toBeNull();
     });
 
-    it("CMP-02@PoC AC9: a date chosen in the calendar shows in words, not as digits, when the focus returns to the field", () => {
+    it("CMP-02@poc AC9: a date chosen in the calendar shows in words, not as digits, when the focus returns to the field", () => {
       render(<Controlled initial="2026-11-02" />);
       fireEvent.keyDown(field(), { key: "ArrowDown", altKey: true });
       fireEvent.click(within(calendar()).getByRole("gridcell", { name: /^5 листопада/ }));
@@ -294,7 +294,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     });
   });
 
-  describe("CMP-02@PoC AC10 (П-6 rule 3): the calendar is a layer, the arrows do not move", () => {
+  describe("CMP-02@poc AC10 (П-6 rule 3): the calendar is a layer, the arrows do not move", () => {
     const rect = (top: number, bottom: number) =>
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
         () =>
@@ -312,7 +312,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       );
     afterEach(() => vi.restoreAllMocks());
 
-    it("CMP-02@PoC AC10: the layer is `position: fixed` (outside every scroll body) and is placed from the field, not left in the flow", () => {
+    it("CMP-02@poc AC10: the layer is `position: fixed` (outside every scroll body) and is placed from the field, not left in the flow", () => {
       const css = readFileSync(join(HERE, "../styles/components.css"), "utf8");
       expect(/\.ws-dropdown-panel\.ws-calendar \{[^}]*position: fixed;/.test(css)).toBe(true);
       rect(100, 140);
@@ -324,7 +324,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(style.visibility).toBe("");
     });
 
-    it("CMP-02@PoC AC10: without room below the layer opens above the field and the top stays the same through December → February (4 weeks)", () => {
+    it("CMP-02@poc AC10: without room below the layer opens above the field and the top stays the same through December → February (4 weeks)", () => {
       const offset = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
         this: HTMLElement,
       ) {
@@ -346,7 +346,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       offset.mockRestore();
     });
 
-    it("CMP-02@PoC AC10: «›» stays under the cursor: the head with the arrows is the first row whatever the number of weeks", () => {
+    it("CMP-02@poc AC10: «›» stays under the cursor: the head with the arrows is the first row whatever the number of weeks", () => {
       render(<Controlled initial="2027-01-10" />);
       fireEvent.click(field());
       const before = calendar().querySelector(".ws-calendar-head");
@@ -357,7 +357,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(calendar().querySelectorAll('[role="grid"] [role="row"]').length).toBe(1 + 4);
     });
 
-    it("CMP-02@PoC AC10: a press in the layer keeps the focus in the field (the typed text is not lost)", () => {
+    it("CMP-02@poc AC10: a press in the layer keeps the focus in the field (the typed text is not lost)", () => {
       render(<Controlled />);
       fireEvent.click(field());
       const notPrevented = fireEvent.mouseDown(
@@ -367,13 +367,13 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     });
   });
 
-  describe("CMP-02@PoC AC11 (П-6 rules 4, 5): month and year", () => {
+  describe("CMP-02@poc AC11 (П-6 rules 4, 5): month and year", () => {
     const monthsOf = () =>
       within(calendar())
         .getAllByRole("button")
         .filter((b) => b.hasAttribute("data-month"));
 
-    it("CMP-02@PoC AC11: the title «Травень 2027 ▾» is a button; it opens the 12 months of 2027, «‹ ›» turn the years, a month returns to its days", () => {
+    it("CMP-02@poc AC11: the title «Травень 2027 ▾» is a button; it opens the 12 months of 2027, «‹ ›» turn the years, a month returns to its days", () => {
       render(<Controlled initial="2027-05-12" />);
       fireEvent.keyDown(field(), { key: "ArrowDown", altKey: true });
       fireEvent.click(within(calendar()).getByRole("button", { name: "Травень 2027" }));
@@ -391,7 +391,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(field().value).toBe("12 трав. 2027 р.");
     });
 
-    it("CMP-02@PoC AC11: two years back takes one press of «Попередній рік» twice, not 24 presses of «‹»", () => {
+    it("CMP-02@poc AC11: two years back takes one press of «Попередній рік» twice, not 24 presses of «‹»", () => {
       render(<Controlled initial="2026-12-07" />);
       fireEvent.keyDown(field(), { key: "ArrowDown", altKey: true });
       fireEvent.click(within(calendar()).getByRole("button", { name: "Грудень 2026" }));
@@ -401,7 +401,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(within(calendar()).getByText("Березень 2024")).toBeTruthy();
     });
 
-    it("CMP-02@PoC AC11: the months are reached by the keyboard: arrows move by 1 and 4, PageUp by a year, Enter chooses, Esc closes back to the field", () => {
+    it("CMP-02@poc AC11: the months are reached by the keyboard: arrows move by 1 and 4, PageUp by a year, Enter chooses, Esc closes back to the field", () => {
       render(<Controlled initial="2027-05-12" />);
       fireEvent.keyDown(field(), { key: "ArrowDown", altKey: true });
       fireEvent.click(within(calendar()).getByRole("button", { name: "Травень 2027" }));
@@ -418,7 +418,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(document.activeElement).toBe(field());
     });
 
-    it("CMP-02@PoC AC11: a month-only field opens the 12 months at once and chooses a month, not a day", () => {
+    it("CMP-02@poc AC11: a month-only field opens the 12 months at once and chooses a month, not a day", () => {
       const seen: string[] = [];
       render(<Controlled mode="month" initial="2027-03" onValue={(v) => seen.push(v)} />);
       const trigger = screen.getByRole("button", { name: /^Дата/ });
@@ -437,8 +437,8 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     });
   });
 
-  describe("CMP-02@PoC states of the date field", () => {
-    it("CMP-02@PoC AC5: disabled — no typing, no calendar, the reason beside it", () => {
+  describe("CMP-02@poc states of the date field", () => {
+    it("CMP-02@poc AC5: disabled — no typing, no calendar, the reason beside it", () => {
       render(
         <DateField
           label="Дата"
@@ -455,7 +455,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("CMP-02@PoC AC4: error — aria-invalid, the error is announced and described", () => {
+    it("CMP-02@poc AC4: error — aria-invalid, the error is announced and described", () => {
       render(
         <DateField label="Дата" required value="" today={TODAY} onChange={() => {}} error="Вкажіть дату." />,
       );
@@ -464,7 +464,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(field().getAttribute("aria-required")).toBe("true");
     });
 
-    it("CMP-02@PoC AC8: loading — a skeleton instead of the field, no `for` without its control", () => {
+    it("CMP-02@poc AC8: loading — a skeleton instead of the field, no `for` without its control", () => {
       const { container } = render(
         <DateField label="Дата" value="" today={TODAY} onChange={() => {}} loading />,
       );
@@ -472,7 +472,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(container.querySelector("label")!.hasAttribute("for")).toBe(false);
     });
 
-    it("CMP-02@PoC AC8: the chevron button opens the calendar; focus ring on the whole frame and no px in the date styles", () => {
+    it("CMP-02@poc AC8: the chevron button opens the calendar; focus ring on the whole frame and no px in the date styles", () => {
       render(<Controlled />);
       fireEvent.click(screen.getByRole("button", { name: "Відкрити календар" }));
       expect(calendar()).toBeTruthy();
@@ -483,8 +483,8 @@ describe("CMP-02@PoC Field, type «дата»", () => {
     });
   });
 
-  describe("CMP-02@PoC AC12: no browser date input; a pair of 184 px fields stands in one row", () => {
-    it("CMP-02@PoC AC12: the day and the month field render no `type=date`/`type=month` input, only the 40 px frame with the calendar icon", () => {
+  describe("CMP-02@poc AC12: no browser date input; a pair of 184 px fields stands in one row", () => {
+    it("CMP-02@poc AC12: the day and the month field render no `type=date`/`type=month` input, only the 40 px frame with the calendar icon", () => {
       const { container } = render(
         <>
           <DateField label="Дата" value="2026-11-02" today={TODAY} onChange={() => {}} />
@@ -495,7 +495,7 @@ describe("CMP-02@PoC Field, type «дата»", () => {
       expect(container.querySelector(".ws-date-frame svg")).toBeTruthy();
     });
 
-    it("CMP-02@PoC AC12: «Від» and «До» share one row while each has 180 px (auto-fit grid, 184 px fits), else they stack", () => {
+    it("CMP-02@poc AC12: «Від» and «До» share one row while each has 180 px (auto-fit grid, 184 px fits), else they stack", () => {
       const css = readFileSync(join(HERE, "../styles/components.css"), "utf8");
       const rule = css.slice(
         css.indexOf(".ws-filter-daterange {"),

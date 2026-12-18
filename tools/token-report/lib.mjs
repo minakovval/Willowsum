@@ -11,7 +11,7 @@ import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
 import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
 import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
-import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
+import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, lineCount, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { parseLines, readSteps, splitSession, stepWeight } from "./steps.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
@@ -30,6 +30,7 @@ const ROLES = {
   review: { column: "review", label: "рецензія" },
   security: { column: "review", label: "безпека" },
   confirm: { column: "review", label: "підтвердження" },
+  sync: { column: "author", label: "синхронізація" },
 };
 
 const FIELDS = [
@@ -168,7 +169,7 @@ export function modelNote(byModel) {
 
 /** «ролі: a 3,1 / r 1,2 / c 0,8 млн cache read» — cache read per ledger role (a, f, r, s, c); roles with none stay out. */
 export function roleNote(byRole) {
-  const order = ["a", "f", "r", "s", "c"];
+  const order = ["a", "f", "r", "s", "c", "y"];
   const list = order.filter((r) => byRole.get(r) > 0).map((r) => `${r} ${oneDecimal(byRole.get(r) / 1e6)}`);
   return list.length ? `ролі: ${list.join(" / ")} млн` : "";
 }
@@ -520,7 +521,7 @@ export function leadCacheRead(text, path, start, end) {
 }
 
 /** Ledger roles (one letter) → the `--run` role; the model code of the note stays as the lead wrote it (S, O, F). */
-const LEDGER_ROLES = { a: "author", r: "review", s: "security", f: "fix", c: "confirm" };
+const LEDGER_ROLES = { a: "author", r: "review", s: "security", f: "fix", c: "confirm", y: "sync" };
 
 /** Reasons of a second round (optional 5th ledger column; owner, 2026-11-28, token review, proposal 2): the note gets `r2: <reason>`. */
 export const ROUND_REASONS = ["тест", "правило", "безпека", "інше"];
@@ -642,7 +643,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       throw new UsageError(`${pr}: CI = 0 for a «${type}» PR (${ci.runs} runs): check the branch`);
     }
     if (ci.unfinished > 0) out.warnings.push(`${pr}: ${ci.unfinished} of ${ci.runs} CI runs are not completed yet`);
-    // Rounds (owner, 2026-11-28): a second round exists when the ledger has an `f` or `c` row, not by the number of `r` rows.
+    // Rounds (owner, 2026-11-28): a second round exists when the ledger has an `f` or `c` row, not by the number of `r` rows;
+    // АН-5: a sync (`y`) is not a round.
     const second = entries.some((e) => e.role === "f" || e.role === "c");
     const reason = second ? entries.find((e) => e.reason)?.reason : undefined;
     const codes = [[...new Set(entries.map((e) => `${e.role}:${e.model}`))].join(" "), reason ? `r2: ${reason}` : ""]
@@ -691,7 +693,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs retro --jsonl <file> (--projects <~/.claude/projects> | --cloud <events.json …>) [--lead <id,id>]
       [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--dry-run]   (appends correction lines only; numbers and ids, never transcript text)
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
-  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
+  node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>] [--github]   (--github: a GitHub API failure is an error)
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
       [--events <events.json>] [--prices <prices.json>] [--window 20…40] [--limits <limit-snapshots.jsonl>] [--forecasts <forecast-journal.jsonl>]
       [--coverage <req-check --coverage-json file>] [--confirmed <poc-exit-confirmed.json>] [--register <owner-questions-later.md>] [--releases <releases.md>] [--github]
@@ -983,6 +985,7 @@ export function main(argv, io) {
       };
       const [start, end] = sessions.length ? [snap(opts.start), snap(opts.end)] : [];
       let ledger = [];
+      const unbound = [];
       if (subagents) {
         const since = opts.since ?? start?.at.toISOString();
         const until = opts.until ?? end?.at.toISOString();
@@ -999,7 +1002,7 @@ export function main(argv, io) {
           const recent = inWindow(a);
           let pr = a.pr ?? a.branch;
           if (!pr) {
-            if (recent) io.stderr(`warning: agent ${a.agentId} «${a.description}»: no PR in its label, description or brief — not counted (name it in --ledger)`);
+            if (recent) unbound.push(a); // АН-5: an error after the --ledger lines are read, not a warning
             continue;
           }
           if (recent && !a.finished) io.stderr(`warning: agent ${a.agentId} «${a.description}» (${pr}) has not finished`);
@@ -1015,6 +1018,10 @@ export function main(argv, io) {
           if (i >= 0) ledger[i] = entry;
           else ledger.push(entry);
         }
+      }
+      const lost = unbound.filter((a) => !ledger.some((l) => l.agentId === a.agentId));
+      if (lost.length) {
+        throw new UsageError(`${lost.map((a) => `agent ${a.agentId} «${a.description}»`).join("; ")}: the brief has no «PR: #N» (an author before the PR: «Гілка: <назва>») — add the lines to the brief, or name the agent in --ledger`);
       }
       // Meta entries: one listing of the latest PRs first (an author's brief names only its branch), then a lookup per
       // branch for the agents of the window only; a branch without a PR is a warning there, not an error.
@@ -1544,7 +1551,17 @@ export function main(argv, io) {
           continue;
         }
         const text = readFile(`${root}/${path}`);
-        errs.push(...(kind === "tokens" ? recordsErrors(text, path) : journalErrors(kind, text, path)));
+        // АН-4: with --base only the lines this change adds are checked; the base's own lines are not re-checked
+        let base;
+        if (opts.base) {
+          try {
+            base = io.git(["show", `${opts.base}:${path}`], root);
+          } catch {
+            base = undefined; // not on the base yet: a new file, every line is new
+          }
+        }
+        const newFrom = opts.base ? lineCount(base) : undefined;
+        errs.push(...(kind === "tokens" ? recordsErrors(text, path, { newFrom }) : journalErrors(kind, text, path, { newFrom })));
         if (kind === "tokens") {
           // #1182: needs the GitHub API; offline-safe — one warning, the rule is skipped.
           const cache = new Map();
@@ -1554,7 +1571,13 @@ export function main(argv, io) {
             if (!cache.has(n)) {
               try {
                 cache.set(n, JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${n}`]))?.closed_at ?? null);
-              } catch {
+              } catch (e) {
+                // --github (CI): GitHub must answer; a failure (404, 403, rate limit) is an error, never a skipped rule
+                if (opts.github) {
+                  errs.push(`${path}: record #${n}: GitHub did not return the PR (${String(e?.message ?? e).split("\n")[0]}) — the closed-before-first-day check cannot pass`);
+                  cache.set(n, undefined);
+                  return undefined;
+                }
                 offline = true;
                 io.stderr("warning: GitHub API not available — the closed-before-first-day check is skipped");
                 return undefined;
@@ -1562,17 +1585,11 @@ export function main(argv, io) {
             }
             return cache.get(n);
           };
-          errs.push(...closedBeforeWorkErrors(text, closedAt, path));
+          // GitHub is asked only for the new records (АН-4), never for an old one
+          const added = newFrom === undefined ? text : text.split("\n").slice(newFrom).join("\n");
+          errs.push(...closedBeforeWorkErrors(added, closedAt, path));
         }
-        if (opts.base) {
-          let base;
-          try {
-            base = io.git(["show", `${opts.base}:${path}`], root);
-          } catch {
-            base = undefined; // not on the base yet: a new file
-          }
-          errs.push(...appendOnlyErrors(base, text, path));
-        }
+        if (opts.base) errs.push(...appendOnlyErrors(base, text, path));
       }
       for (const e of errs) io.stderr(`error: ${e}`);
       io.stdout(`journal-check: ${Object.keys(JOURNALS).length} files, ${errs.length} errors`);

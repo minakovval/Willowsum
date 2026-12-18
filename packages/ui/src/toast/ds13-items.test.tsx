@@ -5,15 +5,15 @@ import { motion } from "../tokens/index.ts";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import { Toast } from "./Toast.tsx";
 
-/** DS-13@PoC items 3 (skeleton markup), 4, 5 and 6 on the components: only the part under test is rendered. */
+/** DS-13@poc items 3 (skeleton markup), 4, 5 and 6 on the components: only the part under test is rendered. */
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
-describe("DS-13@PoC motion items (components)", () => {
-  it("DS-13@PoC FR 3: a loading list is shown as skeleton shapes, not as a spinner", () => {
+describe("DS-13@poc motion items (components)", () => {
+  it("DS-13@poc FR 3: a loading list is shown as skeleton shapes, not as a spinner", () => {
     const { container } = render(
       <I18nProvider>
         <Skeleton variant="row" />
@@ -23,7 +23,7 @@ describe("DS-13@PoC motion items (components)", () => {
     expect(container.querySelector(".ws-spinner")).toBeNull();
   });
 
-  it("DS-13@PoC FR 5: a tooltip appears at once, without a delay and without a transition", () => {
+  it("DS-13@poc FR 5: a tooltip appears at once, without a delay and without a transition", () => {
     vi.useFakeTimers();
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
@@ -33,7 +33,7 @@ describe("DS-13@PoC motion items (components)", () => {
     expect(tip.hidden).toBe(false);
   });
 
-  it("DS-13@PoC FR 6: a success or info toast goes after 8 s, one with «Відмінити» after 10 s; hover and focus stop the timer", () => {
+  it("DS-13@poc FR 6: a success or info toast goes after 8 s, one with «Відмінити» after 10 s; hover and focus stop the timer", () => {
     vi.useFakeTimers();
     expect(motion["duration-toast"]).toBe(8000);
     expect(motion["duration-toast-undo"]).toBe(10000);

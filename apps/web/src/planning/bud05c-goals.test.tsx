@@ -9,9 +9,9 @@ import { GoalsPage } from "./GoalsPage.tsx";
 import { afterContribution, barPercent, collectedTotal, goalColor } from "./goals/model.ts";
 
 /**
- * BUD-05@PoC c) (wave 2, row 128): S-136 «Цілі» and the card S-137 on the goals API (`GET /v1/goals`, `POST
- * /v1/goals/{id}/contributions`, close, delete), GRID-04@PoC FR 7 (amber only for goals, the bar in the goal scale)
- * and CMP-61@PoC AC8 (the popover of «Внести»). Boards: PocPlanGoals, PocPlanGoalCard,
+ * BUD-05@poc c) (wave 2, row 128): S-136 «Цілі» and the card S-137 on the goals API (`GET /v1/goals`, `POST
+ * /v1/goals/{id}/contributions`, close, delete), GRID-04@poc FR 7 (amber only for goals, the bar in the goal scale)
+ * and CMP-61@poc AC8 (the popover of «Внести»). Boards: PocPlanGoals, PocPlanGoalCard,
  * PocPlanGoalCardContribute, PocPlanGoalCardAchieved. «Нова ціль» and «Змінити ціль» (S-138) are in bud05c-goal-form.test.tsx. The goals are
  * synthetic. Today is 2026-11-02.
  */
@@ -127,8 +127,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of the chosen goal", () => {
-  it("BUD-05@PoC FR 1: the list shows the active goals with «зібрано з ціль · до дата» and the percent; the first goal opens in the card next to it", async () => {
+describe("BUD-05@poc c) S-136 «Цілі», S-137 card: the list and the card of the chosen goal", () => {
+  it("BUD-05@poc FR 1: the list shows the active goals with «зібрано з ціль · до дата» and the percent; the first goal opens in the card next to it", async () => {
     open(api([VACATION, CUSHION, LAPTOP]));
     const list = await screen.findByRole("list", { name: "Список цілей" });
     const rows = within(list).getAllByRole("link");
@@ -141,7 +141,7 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     expect(screen.getByRole("heading", { level: 2, name: "Відпустка в Італії" })).toBeTruthy();
   });
 
-  it("BUD-05@PoC FR 1: a chosen row opens its goal in the card (master-detail), the choice is in the address", async () => {
+  it("BUD-05@poc FR 1: a chosen row opens its goal in the card (master-detail), the choice is in the address", async () => {
     open(api([VACATION, CUSHION, LAPTOP]));
     const list = await screen.findByRole("list", { name: "Список цілей" });
     fireEvent.click(within(list).getByRole("link", { name: /Подушка безпеки/ }));
@@ -149,7 +149,7 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     expect(await screen.findByRole("heading", { level: 2, name: "Подушка безпеки" })).toBeTruthy();
   });
 
-  it("BUD-05@PoC c) the header counts the goals and sums what is collected in one currency; goals in two currencies show no sum", async () => {
+  it("BUD-05@poc c) the header counts the goals and sums what is collected in one currency; goals in two currencies show no sum", async () => {
     open(api([VACATION, CUSHION, LAPTOP]));
     expect(
       await screen
@@ -163,13 +163,13 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     ).toBeNull();
   });
 
-  it("GRID-04@PoC EC2: without goals the list region keeps the empty state «Додайте першу ціль» (#541)", async () => {
+  it("GRID-04@poc EC2: without goals the list region keeps the empty state «Додайте першу ціль» (#541)", async () => {
     open(api([]));
     expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Список цілей" })).toBeNull();
   });
 
-  it("BUD-05@PoC FR 1: in the empty state every template tile has its own glyph (PocPlanGoalsEmpty)", async () => {
+  it("BUD-05@poc FR 1: in the empty state every template tile has its own glyph (PocPlanGoalsEmpty)", async () => {
     open(api([]));
     const tiles = await screen.findAllByRole("button", { name: /Подорож|Покупка|Подушка безпеки|Власна/ });
     expect(tiles).toHaveLength(4);
@@ -178,7 +178,7 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     expect(new Set(glyphs).size).toBe(4);
   });
 
-  it("BUD-05@PoC c) states: «Не вдалося завантажити цілі» with «Спробувати ще раз» that reads the goals again", async () => {
+  it("BUD-05@poc c) states: «Не вдалося завантажити цілі» with «Спробувати ще раз» that reads the goals again", async () => {
     let attempt = 0;
     const fake = api([], {
       "GET /v1/goals": (() =>
@@ -193,14 +193,14 @@ describe("BUD-05@PoC c) S-136 «Цілі», S-137 card: the list and the card of
     expect(await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).toBeTruthy();
   });
 
-  it("BUD-05@PoC c) states: while the goals load the list shows a skeleton", () => {
+  it("BUD-05@poc c) states: while the goals load the list shows a skeleton", () => {
     open(fakeApi({ "GET /v1/goals": new Promise(() => undefined) as never }));
     expect(screen.getByLabelText("Завантажуємо цілі")).toBeTruthy();
   });
 });
 
-describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
-  it("BUD-05@PoC FR 4: the bar takes the colour of the goal scale at its percent — the stops at 0, 25, 55, 80 and 100 % (FLW-37@PoC FR 2)", () => {
+describe("BUD-05@poc FR 4, GRID-04@poc FR 7: the bar and the amber", () => {
+  it("BUD-05@poc FR 4: the bar takes the colour of the goal scale at its percent — the stops at 0, 25, 55, 80 and 100 % (FLW-37@poc FR 2)", () => {
     const at = (p: string) => goalColor(barPercent(p));
     expect([at("0"), at("25"), at("55"), at("80"), at("100")]).toEqual([
       "var(--ws-goal-0)",
@@ -212,7 +212,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(at("40")).toBe("color-mix(in srgb, var(--ws-goal-55) 50%, var(--ws-goal-25))");
   });
 
-  it("BUD-05@PoC FR 4, CMP-09@PoC AC2: a goal over the target has the full bar in goal-100 with «+ N € понад ціль» and «✓ Досягнуто» instead of the percent", async () => {
+  it("BUD-05@poc FR 4, CMP-09@poc AC2: a goal over the target has the full bar in goal-100 with «+ N € понад ціль» and «✓ Досягнуто» instead of the percent", async () => {
     const over = goal({
       id: GOAL_C,
       name: "Ноутбук для Соні",
@@ -232,7 +232,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(screen.getAllByText("✓ Досягнуто").length).toBeGreaterThan(0);
   });
 
-  it("CMP-09@PoC AC1: a goal of 3 000,00 € with 1 860,00 € collected — the bar is filled 62 % in the scale colour at 62 %, «62 %» beside it and «1 860,00 € з 3 000,00 €» under the amount", async () => {
+  it("CMP-09@poc AC1: a goal of 3 000,00 € with 1 860,00 € collected — the bar is filled 62 % in the scale colour at 62 %, «62 %» beside it and «1 860,00 € з 3 000,00 €» under the amount", async () => {
     const g = goal({
       id: GOAL_B,
       name: "Подушка 62",
@@ -254,7 +254,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(plain(card.querySelector(".goal-card-sum")!.textContent)).toContain("з 3 000,00 €");
   });
 
-  it("CMP-09@PoC AC4: the bar is a 6 px pill (1,5 × the 4 px step) on the `surface-300` track with no border, and the percent is also text", async () => {
+  it("CMP-09@poc AC4: the bar is a 6 px pill (1,5 × the 4 px step) on the `surface-300` track with no border, and the percent is also text", async () => {
     const rule = (selector: string) =>
       new RegExp(`\\n${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
     const track = rule(".goal-bar");
@@ -267,7 +267,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(plain(card.querySelector(".goal-card-percent")!.textContent)).toMatch(/\d+(,\d+)? %/);
   });
 
-  it("CMP-09@PoC AC3: a goal that is behind its plan keeps the bar colour of its percent — the same as one that is not behind — with no amber on the bar", async () => {
+  it("CMP-09@poc AC3: a goal that is behind its plan keeps the bar colour of its percent — the same as one that is not behind — with no amber on the bar", async () => {
     const colourOf = async (g: ReturnType<typeof goal>) => {
       open(api([g]));
       const bar = (await screen.findByLabelText(`Прогрес цілі «${g.name}»`)) as HTMLElement;
@@ -302,7 +302,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
   };
 
-  it("CMP-09@PoC AC5: a goal name that does not fit two lines is cut with an ellipsis and its full text is in the tooltip; the percent stays; a name that fits has no tooltip", async () => {
+  it("CMP-09@poc AC5: a goal name that does not fit two lines is cut with an ellipsis and its full text is in the tooltip; the percent stays; a name that fits has no tooltip", async () => {
     mockLayout(300, 300);
     const g = goal({ id: GOAL_B, name: LONG, progressPercent: "62", overTarget: null });
     open(api([g]));
@@ -326,7 +326,7 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("GRID-04@PoC FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it (FLW-37@PoC EC1)", async () => {
+  it("GRID-04@poc FR 7: amber (`accent`) is used only for the goal icon, as a fill; the bar and the statuses do not use it (FLW-37@poc EC1)", async () => {
     const rule = (selector: string) =>
       new RegExp(`${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
     expect(rule(".goal-icon")).toContain("background: var(--ws-accent);");
@@ -338,8 +338,8 @@ describe("BUD-05@PoC FR 4, GRID-04@PoC FR 7: the bar and the amber", () => {
   });
 });
 
-describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
-  it("BUD-05@PoC FR 4: the card shows collected, target, percent, date, the required monthly contribution, the forecast and the pace as the API gives them (FLW-37@PoC FR 2)", async () => {
+describe("BUD-05@poc FR 4, FR 6, FR 13: the card", () => {
+  it("BUD-05@poc FR 4: the card shows collected, target, percent, date, the required monthly contribution, the forecast and the pace as the API gives them (FLW-37@poc FR 2)", async () => {
     open(api([VACATION]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Відпустка в Італії" })).closest(
       "section",
@@ -358,7 +358,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     );
   });
 
-  it("BUD-05@PoC FR 2, FR 4: «Де лежать гроші» names the account and the free balance; the history lists contributions and the starting amount", async () => {
+  it("BUD-05@poc FR 2, FR 4: «Де лежать гроші» names the account and the free balance; the history lists contributions and the starting amount", async () => {
     open(api([VACATION]));
     const where = await screen.findByRole("heading", { name: "Де лежать гроші" });
     const text = plain(where.closest("section")!.textContent);
@@ -372,7 +372,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   });
 
   // Criterion 15 stays open: the form «Нова транзакція» does not read `type`/`to` yet (FIN-03 follow-up), so no AC claim.
-  it("BUD-05@PoC FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it (FLW-37@PoC FR 2, FR 4)", async () => {
+  it("BUD-05@poc FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it (FLW-37@poc FR 2, FR 4)", async () => {
     open(api([CUSHION]));
     const hint = await screen.findByText(
       /Щоб поповнити ціль, додайте переказ на рахунок «Резерв ПриватБанк ··5562»\./,
@@ -381,7 +381,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     expect(within(hint.closest("p")!).getByRole("button", { name: "Додати переказ" })).toBeTruthy();
   });
 
-  it("UX-09@PoC FR 9: «Додати переказ» opens «Новий переказ» over the goal; closing it leaves the same goal on screen (№ 52)", async () => {
+  it("UX-09@poc FR 9: «Додати переказ» opens «Новий переказ» over the goal; closing it leaves the same goal on screen (№ 52)", async () => {
     open(
       api([CUSHION], {
         "GET /v1/merchants": { status: 200, body: { items: [] } },
@@ -398,7 +398,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     expect(window.location.hash).toBe("#/planning/goals");
   });
 
-  it("UX-09@PoC FR 9: saving «Новий переказ» from the goal sends the transfer to the goal's account, shows «Переказ додано» and keeps the goal on screen (№ 52)", async () => {
+  it("UX-09@poc FR 9: saving «Новий переказ» from the goal sends the transfer to the goal's account, shows «Переказ додано» and keeps the goal on screen (№ 52)", async () => {
     // The form takes the accounts it can pick from, so they carry the full shape (kind, group, currencies).
     const full = (id: string, name: string, last4: string) => ({
       ...account(id, name, last4),
@@ -457,7 +457,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   });
 
   // Criterion 7 in part (the menu with «Змінити ціль», the quiet «Внести»); its main action «Витратити» is row 129, so the tests name FR 13.
-  it("BUD-05@PoC FR 13: an achieved goal has «✓ Досягнуто», a quiet «Внести» and the menu «⋯» with «Змінити ціль», «Закрити без витрати» and «Видалити»; no pause", async () => {
+  it("BUD-05@poc FR 13: an achieved goal has «✓ Досягнуто», a quiet «Внести» and the menu «⋯» with «Змінити ціль», «Закрити без витрати» and «Видалити»; no pause", async () => {
     open(api([LAPTOP]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
@@ -471,7 +471,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     expect(screen.queryByText(/Відстає|Автовнесок|Архів/)).toBeNull();
   });
 
-  it("BUD-05@PoC FR 13: «Закрити без витрати» asks, closes the goal and the list is read again", async () => {
+  it("BUD-05@poc FR 13: «Закрити без витрати» asks, closes the goal and the list is read again", async () => {
     let closed = false;
     const fake = api([], {
       "GET /v1/goals": (() => ({ status: 200, body: { goals: closed ? [] : [LAPTOP] } })) as never,
@@ -511,7 +511,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     expect(within(dialog).queryByRole("button", { name: "Додати внесок" })).toBeNull();
   });
 
-  it("BUD-05@PoC FR 13: «Видалити» asks first and deletes the goal; a failure keeps the dialog open", async () => {
+  it("BUD-05@poc FR 13: «Видалити» asks first and deletes the goal; a failure keeps the dialog open", async () => {
     const fake = api([LAPTOP], { [`DELETE /v1/goals/${GOAL_C}`]: problem(503, "MODULE_UNAVAILABLE") });
     open(fake);
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
@@ -525,8 +525,8 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   });
 });
 
-describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
-  it("CMP-61@PoC AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Внести»; «Скасувати» closes it", async () => {
+describe("CMP-61@poc AC8: «Внести» opens a popover", () => {
+  it("CMP-61@poc AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Внести»; «Скасувати» closes it", async () => {
     open(api([VACATION]));
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
     const dialog = screen.getByRole("dialog", { name: "Внести у «Відпустка в Італії»" });
@@ -539,7 +539,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect(screen.queryByRole("dialog", { name: /Внести у/ })).toBeNull();
   });
 
-  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Внести» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@PoC FR 4)", async () => {
+  it("CMP-61@poc AC8, BUD-05@poc FR 6: «Внести» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@poc FR 4)", async () => {
     let added = false;
     const fake = api([], {
       "GET /v1/goals": (() => ({
@@ -567,7 +567,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect((await screen.findAllByText("60 %")).length).toBe(2);
   });
 
-  it("CMP-61@PoC AC8: «Внести» without an amount shows «Обов’язкове поле» and sends nothing", async () => {
+  it("CMP-61@poc AC8: «Внести» without an amount shows «Обов’язкове поле» and sends nothing", async () => {
     const fake = api([VACATION]);
     open(fake);
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
@@ -577,7 +577,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect(fake.calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("BUD-05@PoC FR 6: a contribution that the API refuses keeps the popover open with an error", async () => {
+  it("BUD-05@poc FR 6: a contribution that the API refuses keeps the popover open with an error", async () => {
     const fake = api([VACATION], {
       [`POST /v1/goals/${GOAL_A}/contributions`]: problem(400, "VALIDATION_FAILED"),
     });
@@ -591,7 +591,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
   });
 
-  it("BUD-05@PoC FR 6: the sum after a contribution is exact in one currency (Decimal), over the target too", () => {
+  it("BUD-05@poc FR 6: the sum after a contribution is exact in one currency (Decimal), over the target too", () => {
     expect(afterContribution(VACATION as never, "300.00")).toEqual({ collected: eur("2400"), percent: "60" });
     expect(afterContribution(VACATION as never, "2000.10")?.percent).toBe("102");
     expect(afterContribution(VACATION as never, "abc")).toBeNull();
