@@ -49,12 +49,12 @@ export function glossaryBanned(generalText) {
   return out;
 }
 
-const SOURCE_LINK_RE = /^>\s*Згенеровано з \[([^\]]+\.md)\]/u;
-const DIR = (rel) => rel.slice(0, rel.lastIndexOf('/') + 1);
+export const SOURCE_LINK_RE = /^>\s*Згенеровано з \[([^\]]+\.md)\]/u;
+export const DIR = (rel) => rel.slice(0, rel.lastIndexOf('/') + 1);
 const bare = (l) => l.replace(/^\s*(?:\d+\.|#\.|[-*+]) /u, '').trim();
 
 /** Source line number (1-based) whose untagged text is the view line; null when not found. */
-function sourceLineOf(sourceLines, viewLine) {
+export function sourceLineOf(sourceLines, viewLine) {
   const want = bare(viewLine);
   if (!want) return null;
   const i = sourceLines.findIndex((l) => bare(splitTag(l).text) === want);
