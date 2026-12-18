@@ -80,6 +80,37 @@ export function jobsToRun(files, { truncated = false } = {}) {
   };
 }
 
+/**
+ * The five integration shards of `api` (job `api-integration` of pr-checks.yml). Owner decision 2026-12-17 (option 2:
+ * PRs without server changes skip the server tests) as the lead narrowed it the same day: only the shards are skipped;
+ * the part `api checks` keeps the rule of `api` above, because its tests scan web, tools and infra files (NFR-15, DAT-05,
+ * ARC-07). A shard is skipped only when every changed code path is one the shards provably do not read:
+ * - apps/web/src, e2e and public: the shards start the web dev server only in local-dev.it.test.ts, and the dev server
+ *   reads vite.config.ts and what it imports (the apps/web root files and src/auth/captcha/config.ts, kept);
+ * - packages/ui and packages/i18n: not dependencies of apps/api (only unit tests of `api checks` read them);
+ * - the repository tools that apps/api and its workspace dependencies (packages/api-contract, packages/domain-kernel,
+ *   tools/synthetic) never import; tools/test-guards, tools/local-env and tools/ci-gates (the vitest configs) are
+ *   imported, so they are not listed.
+ * A package.json anywhere (the install of every shard) and every other path (apps/api, the dependencies above, root
+ * config, infra, evaluator, the ARC-01 catalogue, an unknown or new folder) run them. Fail closed as everywhere.
+ */
+const API_INTEGRATION_NOT_READ =
+  /^(?!.*(^|\/)package\.json$)(apps\/web\/(src\/(?!auth\/captcha\/config\.ts$)|e2e\/|public\/)|packages\/(ui|i18n)\/|tools\/(build-version|codemods|daily-summary|design|evaluator|followups|housekeeping|infra-check|lead-hooks|observability|owner-answers|pipeline-status|plan-status|pr-cycle|progress-dashboard|req-check|screenshots|security-scan|token-report|ui-guards|wave-notes|worktree-clean)\/)/;
+
+/**
+ * Whether the PR needs the integration shards of `api` (output `api_integration` of the `changes` job). Never true
+ * when `api` itself is not needed; a truncated or empty list, and EVERYTHING, run them.
+ * @param {{ filename: string, previous_filename?: string }[]} files
+ * @param {{ truncated?: boolean }} [opts]
+ */
+export function apiIntegrationNeeded(files, { truncated = false } = {}) {
+  if (truncated || !files?.length) return true;
+  if (!jobsToRun(files).api) return false;
+  const code = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).filter((n) => !isDocsOnly(n));
+  // EVERYTHING (pipeline, filter, toolchain) is never in the skipped set, so it runs them too.
+  return code.some((n) => !API_INTEGRATION_NOT_READ.test(n));
+}
+
 /** The `$GITHUB_OUTPUT` lines of the `changes` job. */
 export function outputLines(run) {
   return PATH_FILTERED_JOBS.map((j) => `${j}=${run[j] ? 'true' : 'false'}`).join('\n');
