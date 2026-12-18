@@ -245,8 +245,8 @@ export type AnswerResult =
   | { readonly kind: "limit" };
 
 /**
- * FR 13: «Створити правило». The question is derived again — a transaction that no longer has one (left the queue, its merchant is
- * no longer unsure) is `no-question`; one whose rule exists already (answered before) gets that rule, `created: false`. The rule is made under the space's rules lock: two answers at once make one
+ * FR 13: «Створити правило». The question is derived again — a transaction that no longer has one (its merchant is no longer unsure, or it is hidden,
+ * a transfer side, split, merged) is `no-question`; the queue is not checked — the answer follows «Підтвердити»; one whose rule exists already (answered before) gets that rule, `created: false`. The rule is made under the space's rules lock: two answers at once make one
  * rule, the second finds it and reports `created: false`.
  */
 export async function answerUnsureQuestion(

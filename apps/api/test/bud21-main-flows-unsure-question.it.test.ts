@@ -604,6 +604,18 @@ describe("BUD-21@main-flows FR 13: the checks before the question", () => {
     expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(404);
     expect(await ruleList(space)).toEqual([]);
   });
+
+  it("BUD-21@main-flows FR 13, SEC: a hidden transaction, confirmed or not, has no question and no answer", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET hidden = true, review = 'confirmed' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+    expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(404);
+    expect(await ruleList(space)).toEqual([]);
+  });
 });
 
 describe("BUD-21@main-flows FR 14: no hint waits for a decision", () => {
