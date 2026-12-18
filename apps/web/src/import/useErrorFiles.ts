@@ -24,7 +24,7 @@ const PAGES = 3;
 
 type Api = ReturnType<typeof useAuthApi>;
 
-async function filesOf(api: Api, batchId: string): Promise<readonly ErrorFile[]> {
+export async function errorFilesOf(api: Api, batchId: string): Promise<readonly ErrorFile[]> {
   let cursor: string | undefined;
   for (let page = 0; page < PAGES; page++) {
     const o = await loadHistory(api, cursor).catch(() => null);
@@ -44,6 +44,8 @@ async function filesOf(api: Api, batchId: string): Promise<readonly ErrorFile[]>
     .map((f) => ({ fileId: f.id, name: f.fileName, rows: null }));
 }
 
+export type ErrorFiles = ReturnType<typeof useErrorFiles>;
+
 export function useErrorFiles(batchId: string, locale: string, enabled: boolean) {
   const api = useAuthApi();
   const [files, setFiles] = useState<readonly ErrorFile[]>([]);
@@ -59,7 +61,7 @@ export function useErrorFiles(batchId: string, locale: string, enabled: boolean)
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    void filesOf(api, batchId).then((f) => {
+    void errorFilesOf(api, batchId).then((f) => {
       if (live) setFiles(f);
     });
     return () => {
