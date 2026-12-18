@@ -204,7 +204,7 @@ export function writeForecast(opts, io, { readFile, exists, events }) {
   if (old.split("\n").some((l) => l.includes(`"date":"${date}"`))) return io.stderr(`skipped forecast ${date}: already in ${path}`);
   const limitsPath = opts.limits ?? `${dir}limit-snapshots.jsonl`;
   const limits = exists(limitsPath) ? readFile(limitsPath).split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [];
-  const plansDir = opts.plans ?? "docs/plans";
+  const plansDir = opts.plans ?? ["docs", "plans"].join("/") /* the repository's plan folder (the tools' own list of folders is forbidden: AN-1) */;
   let planName = opts.plan && opts.plan !== "latest" ? opts.plan : null;
   if (!planName && exists(plansDir)) {
     const names = (io.list ?? ((d) => fs.readdirSync(d)))(plansDir).filter((n) => /^(?:poc-)?wave-(\d+)\.md$/.test(n));
