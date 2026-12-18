@@ -1,9 +1,8 @@
 import { useId, useRef, useState, type DragEvent } from "react";
-import { useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
 import {
   Badge,
   Button,
-  Dialog,
   EmptyState,
   ErrorState,
   Icon,
@@ -17,7 +16,6 @@ import { OriginalPane } from "./OriginalPane.tsx";
 import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
 import { WithSpaceToday } from "../space/today.tsx";
 import {
-  historyReviewPath,
   importAccountOf,
   importForAccountPath,
   IMPORT_WIZARD_PATH,
@@ -47,7 +45,6 @@ const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",
-  question: "import.next.question",
   account: "import.next.account",
   failed: "import.next.failed",
 } as const satisfies Record<string, MessageKey>;
@@ -106,11 +103,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const [creating, setCreating] = useState<{ fileId: string; detected: Detected } | null>(null);
   /** The account made for a file from the form, to say so under the file once the file is parsed for it. */
   const [created, setCreated] = useState<ReadonlyMap<string, string>>(new Map());
-  /** BUD-21@PoC FR 2: the questions about history files closed with «Скасувати» (the row asks again), and how many are answered. */
-  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
-  const [answered, setAnswered] = useState(0);
-  const [choice, setChoice] = useState<"rules" | "statement" | null>(null);
-  const [saving, setSaving] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
   const groupId = useId();
 
@@ -118,7 +110,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   // FR 5) is in it when one of the parsed files has the user's category column; it is asked once every file is parsed.
   const parsed = rows.every((r) => r.phase !== "uploading" && r.phase !== "parsing")
     ? rows
-        .filter((r) => r.fileId !== null && ["ready", "needs-account", "question"].includes(r.phase))
+        .filter((r) => r.fileId !== null && ["ready", "needs-account"].includes(r.phase))
         .map((r) => r.fileId!)
     : [];
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
@@ -190,18 +182,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const byId = new Map(choices.map((c) => [c.id, c]));
   const counts = countsOf(rows);
   const block = nextBlock(rows);
-  const questions = rows.filter((r) => r.phase === "question");
-  const asked = questions.find((r) => !skipped.has(r.key));
-  const answer = async () => {
-    if (!asked?.fileId || !choice) return;
-    setSaving(true);
-    const ok = await step.answerHistory(asked.fileId, choice);
-    setSaving(false);
-    if (ok) {
-      setAnswered((n) => n + 1);
-      setChoice(null);
-    }
-  };
   const changedFiles = rows.filter((r) => r.recipeFormat === "changed" && r.fileId !== null);
 
   const take = (files: FileList | null) => {
@@ -329,14 +309,9 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
                   });
                   if (row.fileId) void step.choose(row.fileId, accountId);
                 }}
-                onAnswer={() => {
-                  setChoice(null);
-                  setSkipped((old) => {
-                    const next = new Set(old);
-                    next.delete(row.key);
-                    return next;
-                  });
-                }}
+                onCategories={(answer) => row.fileId && void step.answerCategories(row.fileId, answer)}
+                answerFailed={step.answerFailed === row.fileId}
+                groupId={groupId}
                 onRetryUpload={() => step.retryUpload(row.key)}
                 onRetryParse={() => row.fileId && void step.retryParse(row.fileId)}
                 onAnother={() => {
@@ -387,62 +362,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         }}
       />
 
-      {asked ? (
-        <Dialog
-          open
-          size="default"
-          align="start"
-          icon="documents"
-          tone="info"
-          title={t("import.history.title")}
-          text={t("import.history.text", { name: asked.name })}
-          onClose={() => setSkipped(new Set(questions.map((q) => q.key)))}
-          busy={saving}
-          error={
-            step.answerFailed === asked.fileId ? t("import.history.error", { name: asked.name }) : undefined
-          }
-          note={choice === null ? t("import.history.pick") : undefined}
-          actions={[
-            {
-              label: t("import.footer.cancel"),
-              variant: "secondary",
-              onClick: () => setSkipped(new Set(questions.map((q) => q.key))),
-            },
-            {
-              label: t("import.history.continue"),
-              variant: "primary",
-              disabled: choice === null,
-              onClick: () => void answer(),
-            },
-          ]}
-        >
-          <p className="imp-q-counter ws-muted">
-            {t("import.history.counter", {
-              current: answered + questions.indexOf(asked) + 1,
-              total: answered + questions.length,
-            })}
-          </p>
-          <fieldset className="imp-q-options">
-            {(["rules", "statement"] as const).map((o) => (
-              <div key={o} className="imp-q-option" data-checked={choice === o || undefined}>
-                <label className="imp-q-head">
-                  <input
-                    type="radio"
-                    name={`${groupId}-answer`}
-                    checked={choice === o}
-                    onChange={() => setChoice(o)}
-                  />
-                  <span className="imp-q-body">
-                    <b>{t(`import.history.${o}.title`)}</b>
-                    <span className="ws-muted">{t(`import.history.${o}.text`)}</span>
-                  </span>
-                </label>
-              </div>
-            ))}
-          </fieldset>
-        </Dialog>
-      ) : null}
-
       {creating ? (
         <WithSpaceToday>
           {(today) => (
@@ -486,7 +405,10 @@ interface LineProps {
   onCreate: () => void;
   onEdit: () => void;
   onChoose: (accountId: string) => void;
-  onAnswer: () => void;
+  /** IMP-08@main-flows FR 4: the answer to the one question of the card. */
+  onCategories: (answer: "bank" | "user") => void;
+  answerFailed: boolean;
+  groupId: string;
   onRetryUpload: () => void;
   onRetryParse: () => void;
   onAnother: () => void;
@@ -510,6 +432,39 @@ function factsOf(t: Translate, row: FileRow, parse: FileParse | undefined): stri
   return out;
 }
 
+/**
+ * FLW-10@main-flows AC1, IMP-08@main-flows AC27: the lines of the card the parse states as facts — how the file was
+ * read, its period, the share of its rows parsed and what the workbook's sheets were read as.
+ */
+function cardLines(t: Translate, locale: Locale, card: FileRow["card"]): string[] {
+  if (!card) return [];
+  const out: string[] = [];
+  if (card.encoding !== null)
+    out.push(
+      card.delimiter !== null
+        ? t("import.card.read", { encoding: card.encoding, delimiter: card.delimiter })
+        : t("import.card.encoding", { encoding: card.encoding }),
+    );
+  if (card.period)
+    out.push(
+      t("import.card.period", {
+        from: formatDate(locale, card.period.from),
+        to: formatDate(locale, card.period.to),
+      }),
+    );
+  out.push(t("import.card.share", { parsed: card.rows.parsed, total: card.rows.inTable }));
+  const names = (reason: "continuation" | "no-transactions") =>
+    card.sheets
+      .filter((x) => x.reason === reason)
+      .map((x) => `«${x.sheet}»`)
+      .join(", ");
+  if (names("continuation") !== "")
+    out.push(t("import.card.sheets.continuation", { sheets: names("continuation") }));
+  if (names("no-transactions") !== "")
+    out.push(t("import.card.sheets.skipped", { sheets: names("no-transactions") }));
+  return out;
+}
+
 function FileLine(p: LineProps) {
   const { t, locale } = useI18n();
   const { row } = p;
@@ -526,11 +481,7 @@ function FileLine(p: LineProps) {
   const own = row.accountId ? p.byId.get(row.accountId) : undefined;
   const asking = row.phase === "needs-account" || p.editing;
   const suggested = row.refusal?.suggestedAccountId ? p.byId.get(row.refusal.suggestedAccountId) : undefined;
-  const tone: BadgeTone = refused
-    ? "negative"
-    : row.phase === "needs-account" || row.phase === "question"
-      ? "attention"
-      : "info";
+  const tone: BadgeTone = refused ? "negative" : row.phase === "needs-account" ? "attention" : "info";
 
   return (
     <li className="imp-row" data-phase={row.phase}>
@@ -540,25 +491,52 @@ function FileLine(p: LineProps) {
       <span className="imp-c-file imp-file">
         <b className="imp-name">{row.name}</b>
         {meta.length > 0 ? <span className="imp-meta ws-muted">{meta.join(" · ")}</span> : null}
+        {cardLines(t, locale, row.card).map((line) => (
+          <span key={line} className="imp-meta ws-muted">
+            {line}
+          </span>
+        ))}
         {p.facts.map((fact) => (
           <span key={fact} className="imp-meta ws-muted">
             {fact}
           </span>
         ))}
+        {row.card && row.card.sheets.length > 0 && p.batchId && row.fileId ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            label={t("import.card.readAs")}
+            href={hrefFor(rulesPath(p.batchId, row.fileId))}
+          />
+        ) : null}
+        {row.card?.categoryQuestion ? (
+          <fieldset className="imp-q-options">
+            <legend className="ws-muted">{t("import.card.categories.question")}</legend>
+            {(["bank", "user"] as const).map((o) => (
+              <label key={o} className="imp-q-head">
+                <input
+                  type="radio"
+                  name={`${p.groupId}-categories`}
+                  checked={row.card?.categoryQuestion?.choice === o}
+                  onChange={() => p.onCategories(o)}
+                />
+                <span className="imp-q-body">
+                  <b>{t(`import.card.categories.${o}.title`)}</b>
+                  <span className="ws-muted">{t(`import.card.categories.${o}.text`)}</span>
+                </span>
+              </label>
+            ))}
+            {p.answerFailed ? (
+              <span role="alert" className="imp-note imp-note-warn">
+                {t("import.card.categories.error", { name: row.name })}
+              </span>
+            ) : null}
+          </fieldset>
+        ) : null}
       </span>
 
       <span className="imp-c-account">
-        {row.phase === "history" && row.historyBatchId ? (
-          <span className="imp-history">
-            <span className="imp-note ws-muted">{t("import.history.row.movedText")}</span>
-            <Button
-              size="sm"
-              variant="quiet"
-              label={t("import.history.row.open")}
-              href={hrefFor(historyReviewPath(row.historyBatchId))}
-            />
-          </span>
-        ) : row.phase === "question" ? null : refused ? (
+        {refused ? (
           <span className="imp-reason">
             <span>{reasonText(t, locale, row)}</span>
             {row.code ? (
@@ -623,9 +601,6 @@ function FileLine(p: LineProps) {
             ) : null}
           </span>
         ) : null}
-        {row.asStatement ? (
-          <span className="imp-note ws-muted">{t("import.history.row.statement")}</span>
-        ) : null}
         {row.recipeFormat === "match" ? (
           <span className="imp-note ws-muted">{t("import.template.match")}</span>
         ) : null}
@@ -655,19 +630,12 @@ function FileLine(p: LineProps) {
             label={t(
               refused
                 ? "import.state.error"
-                : row.phase === "history"
-                  ? "import.history.row.moved"
-                  : row.phase === "question"
-                    ? "import.history.row.question"
-                    : row.phase === "needs-account"
-                      ? "import.state.action"
-                      : "import.state.ready",
+                : row.phase === "needs-account"
+                  ? "import.state.action"
+                  : "import.state.ready",
             )}
           />
         )}
-        {row.phase === "question" ? (
-          <Button size="sm" label={t("import.history.row.answer")} onClick={p.onAnswer} />
-        ) : null}
         {row.phase === "network" ? (
           <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
         ) : row.phase === "failed" ? (

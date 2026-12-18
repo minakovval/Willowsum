@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-24
 - Сценарії: UC-IMP-22
 - Модуль: import-sessions, file-storage
-- Перевіряється: apps/api/test/imp14-error-file.it.test.ts
+- Перевіряється: apps/api/test/imp14-error-file.it.test.ts, apps/web/src/import/imp08-done.test.tsx
 
 **Мета.** Як користувач, що імпортує виписку, я хочу отримати рядки, які не вдалося імпортувати, виправити їх і додати, щоб не втратити жодної операції.
 

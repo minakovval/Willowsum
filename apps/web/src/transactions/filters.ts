@@ -8,7 +8,7 @@ import { TRANSACTIONS } from "../routing/routes.ts";
  * «Категорії» and «Стан: можливий дубль» have no server filter yet: they are not shown (PR body, «Follow-ups»).
  */
 export type TxType = "in" | "out";
-export const TX_STATES = ["pending", "split", "transfer", "hidden"] as const;
+export const TX_STATES = ["pending", "split", "transfer", "hidden", "uncategorized"] as const;
 export type TxState = (typeof TX_STATES)[number];
 
 export interface TxFilters {
@@ -161,6 +161,8 @@ const STATE_FILTER: Record<TxState, string> = {
   split: "split.eq:true",
   transfer: "transfer.eq:true",
   hidden: "hidden.eq:true",
+  // BUD-12@main-flows AC1: the server filter of «без категорії» (`category.eq:none`).
+  uncategorized: "category.eq:none",
 };
 
 /** The `filter` values of the list request for these filters (without the search). */
@@ -210,12 +212,14 @@ export const STATE_LABEL: Record<TxState, MessageKey> = {
   split: "tx.filter.state.split",
   transfer: "tx.filter.state.transfer",
   hidden: "tx.filter.state.hidden",
+  uncategorized: "tx.filter.state.uncategorized",
 };
 const STATE_CHIP: Record<TxState, MessageKey> = {
   pending: "tx.filter.state.pendingChip",
   split: "tx.filter.state.splitChip",
   transfer: "tx.filter.state.transferChip",
   hidden: "tx.filter.state.hiddenChip",
+  uncategorized: "tx.filter.state.uncategorizedChip",
 };
 
 /** «1 лист. 2026 р. – 30 лист. 2026 р.», «від 25», «до 100» — a range with either end open. */
@@ -310,14 +314,16 @@ export function chipsOf(t: Translate, locale: Locale, f: TxFilters, names: Filte
  * active filter — `#/money/transactions?account=<id>` or `?merchant=<name>`; the list reads it once and drops it.
  */
 export function filteredTransactionsPath(
-  filter: { account: string } | { merchant: string } | { category: string },
+  filter: { account: string } | { merchant: string } | { category: string } | { uncategorized: true },
 ): string {
   const q = new URLSearchParams(
     "account" in filter
       ? { account: filter.account }
       : "category" in filter
         ? { category: filter.category }
-        : { merchant: filter.merchant },
+        : "uncategorized" in filter
+          ? { uncategorized: "1" }
+          : { merchant: filter.merchant },
   );
   return `${TRANSACTIONS.path}?${q.toString()}`;
 }
@@ -330,6 +336,8 @@ export function filtersFromHash(hash: string): TxFilters | null {
   const account = q.get("account");
   if (account !== null && UUID.test(account)) return { ...NO_FILTERS, accounts: [account] };
   // BUD-01@PoC AC 20: «Показати транзакції» of the delete dialog opens the list of one category.
+  // BUD-12@main-flows AC1: «Без категорії: N» of «Готово» opens the list with the state «без категорії».
+  if (q.get("uncategorized") === "1") return { ...NO_FILTERS, state: "uncategorized" };
   const category = q.get("category");
   const from = q.get("from");
   const to = q.get("to");

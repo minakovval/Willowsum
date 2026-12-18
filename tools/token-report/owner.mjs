@@ -7,6 +7,7 @@
 // git branches, #N, requirement IDs) — each passed through `redact` (no e-mails, URLs, keys, absolute paths; capped).
 // Nothing else of a transcript (prompts, answers, paths, file contents) is ever stored or printed.
 // Pure functions with injected I/O; README.md, «Сесії власника». Zero dependencies, Node 22.
+import { activeMinutes, cleanExtra, sessionDirection } from "./extras.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { collectUsage, fileLines, grouped, linesOf, oneDecimal, readSnapshot, UsageError } from "./lib.mjs";
@@ -173,10 +174,10 @@ function cleanSplit(s) {
  * The record of an owner session. `split` ({ category: percent }, from the steps or by hand) and `manual` (set by hand:
  * a later automatic record does not replace it) are optional; `category` is the biggest part of the split.
  */
-function record({ date, source, session, title = null, purpose = "", category, split, manual, tokens, usd, prs }) {
+function record({ date, source, session, title = null, purpose = "", category, split, manual, tokens, usd, prs, activeMin }) {
   const sp = cleanSplit(split);
   const links = cleanPrs(prs);
-  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : ownerCategory(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd, ...(links ? { prs: links } : {}) };
+  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : ownerCategory(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd, ...(links ? { prs: links } : {}), ...cleanExtra("owner-session", { ...sessionDirection(sp), activeMin }) };
 }
 
 /**
@@ -187,6 +188,7 @@ function record({ date, source, session, title = null, purpose = "", category, s
 export function localSessionRecords(files, id, { date, prices, defects, headOf, readFile = (p) => fileLines(p), warn = () => {} }) {
   const seen = new Map();
   let meta = { title: null, purpose: "" };
+  const texts = [];
   const roles = new Map(); // message.id → role letter of the subagent whose log it was read from
   for (const f of files) {
     let text;
@@ -195,6 +197,7 @@ export function localSessionRecords(files, id, { date, prices, defects, headOf, 
     } catch {
       continue; // a missing subagents file: the session's own is checked below
     }
+    texts.push(text);
     if (f === files[0]) meta = sessionMeta(text);
     try {
       const before = new Map(seen);
@@ -222,7 +225,7 @@ export function localSessionRecords(files, id, { date, prices, defects, headOf, 
     const usd = costs.some((x) => x === null) ? null : round(costs.reduce((a, b) => a + b, 0), 2);
     // a session without subagent calls keeps the old shape (rows without `role` are the owner's)
     const tokens = calls.some((c) => c.role !== OWNER_ROLE) ? splitTokens(calls).tokens : flat;
-    return record({ date: day, source: "local", session: id, ...meta, split: splits.get(day), tokens, usd, prs: read.prsByDay.get(day) });
+    return record({ date: day, source: "local", session: id, ...meta, split: splits.get(day), tokens, usd, prs: read.prsByDay.get(day), activeMin: activeMinutes(texts, day) });
   });
 }
 
@@ -256,7 +259,7 @@ export function cleanRecord(r) {
     tokens.push({ ...(TOKEN_ROLES.includes(t.role) ? { role: t.role } : {}), model: modelFamily(t.model), ...Object.fromEntries(NUM_FIELDS.map((f) => [f, t[f]])) });
   }
   if (r.usd !== null && !(Number.isFinite(r.usd) && r.usd >= 0)) return null;
-  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, split: r.split, manual: r.manual, tokens, usd: r.usd, prs: r.prs });
+  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, split: r.split, manual: r.manual, tokens, usd: r.usd, prs: r.prs, activeMin: r.activeMin });
 }
 
 const sumOf = (records, f) => records.reduce((a, r) => a + r.tokens.reduce((b, t) => b + t[f], 0), 0);
