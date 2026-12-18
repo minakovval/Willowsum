@@ -10,7 +10,7 @@ import { directionNames, mainDirection, unmappedFolders } from './directions.mjs
 import { bodyLines } from './sp-line.mjs';
 
 /** The day the rules start (Q-080 «а»: the merge day of the PR that introduced them); a PR created before it is not checked. */
-export const DIRECTION_RULES_START = '2026-12-18T00:00:00Z';
+export const DIRECTION_RULES_START = '2026-12-19T00:00:00Z';
 const MAX_LINE = 300;
 
 /** Do the rules apply to a PR created at `createdAt`? Without a valid date they do not (old PRs are not touched). */
@@ -48,7 +48,7 @@ export const directionFiles = (files) =>
  * folder without a direction. `files`: the changed files; without them only the line is read. `truncated`: the list is incomplete,
  * the comparison is skipped.
  */
-export function directionProblems(body, files, { truncated = false } = {}) {
+export function directionProblems(body, files, { truncated = false, notice = console.log } = {}) {
   const problems = [];
   const { value, problem } = readDirection(body);
   if (problem) problems.push(problem);
@@ -58,6 +58,7 @@ export function directionProblems(body, files, { truncated = false } = {}) {
   if (unmapped.length) {
     problems.push(`The PR touches folders that no direction has: ${unmapped.slice(0, 10).join(', ')}. Add them to docs/process/directions.json (АН-1 rule 7) in this PR.`);
   }
+  if (value && truncated) notice('::notice::File list truncated: the «Напрям:» line was not compared with the files.');
   if (value && !truncated) {
     const main = mainDirection(directionFiles(files), { authorLine: value });
     if (main.by === 'files' && main.direction !== value) {
@@ -86,10 +87,10 @@ export function readContinuation(body) {
 }
 
 /** Description-check problems of the rules above; `createdAt` is the PR's creation time (a PR created before the start day is not checked). */
-export function lineProblems(body, { files, truncated = false, createdAt } = {}) {
+export function lineProblems(body, { files, truncated = false, createdAt, notice } = {}) {
   if (!rulesApply(createdAt)) return [];
   const { problem } = readContinuation(body);
-  return [...directionProblems(body, files, { truncated }), ...planProblems(body), ...(problem ? [problem] : [])];
+  return [...directionProblems(body, files, { truncated, ...(notice && { notice }) }), ...planProblems(body), ...(problem ? [problem] : [])];
 }
 
 /** Problems for the named continuation PRs that do not exist (`exists(n)` → boolean); `self` is this PR's number. */

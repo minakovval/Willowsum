@@ -15,7 +15,7 @@ import { labelTrust } from '../lib/merge-ready.mjs';
 import { readSpState } from '../lib/sp-line.mjs';
 
 const NEW = '2026-12-19T10:00:00Z';
-const OLD = '2026-12-17T10:00:00Z';
+const OLD = '2026-12-18T20:00:00Z';
 const file = (filename, additions, deletions = 0) => ({ filename, additions, deletions });
 const PROCESS = [file('tools/pr-rules/lib/x.mjs', 90), file('docs/plans/wave-13.md', 10)];
 const body = (...lines) => lines.join('\n');
@@ -43,6 +43,14 @@ describe('АН-2: the «Напрям:» line', () => {
   it('a test-only PR is not compared (tests are not counted)', () => {
     assert.deepEqual(lineProblems(OK, { files: [file('apps/web/e2e/a.spec.ts', 400)], createdAt: NEW }), []);
   });
+  it('a truncated file list prints a notice when the comparison is skipped', () => {
+    const seen = [];
+    lineProblems(body('Напрям: Планування', 'Поза планом'), { files: PROCESS, truncated: true, createdAt: NEW, notice: (m) => seen.push(m) });
+    assert.equal(seen.length, 1);
+    assert.match(seen[0], /truncated/);
+    lineProblems(body('Напрям: Планування', 'Поза планом'), { files: PROCESS, createdAt: NEW, notice: (m) => seen.push(m) });
+    assert.equal(seen.length, 1);
+  });
   it('a truncated file list skips the comparison, not the line', () => {
     assert.deepEqual(lineProblems(body('Напрям: Планування', 'Поза планом'), { files: PROCESS, truncated: true, createdAt: NEW }), []);
   });
@@ -66,7 +74,7 @@ describe('АН-2: the «Напрям:» line', () => {
     assert.deepEqual(await continuationProblems('PR-продовження: #13', exists, { self: 99, createdAt: OLD }), []);
   });
   it('a PR opened before the start day, or with no date, is not touched (Q-080 «а»)', () => {
-    assert.equal(DIRECTION_RULES_START, '2026-12-18T00:00:00Z');
+    assert.equal(DIRECTION_RULES_START, '2026-12-19T00:00:00Z');
     assert.equal(rulesApply(OLD), false);
     assert.equal(rulesApply(undefined), false);
     assert.equal(rulesApply(NEW), true);

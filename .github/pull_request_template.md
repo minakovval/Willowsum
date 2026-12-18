@@ -47,7 +47,7 @@
      Missing, doubled or another value fails the description check (`tools/pr-rules/lib/work-kind.mjs`); the
      dashboard and `tools/token-report` split the spending by it. Not a code span, not inside a comment. -->
 
-<!-- Every PR created from 2026-12-18 (АН-2, АН-3; `tools/pr-rules/lib/direction-line.mjs`), three lines, not in a comment or code span:
+<!-- Every PR created from 2026-12-19 (АН-2, АН-3; `tools/pr-rules/lib/direction-line.mjs`), three lines, not in a comment or code span:
      `Напрям: <name>` — one of the 17 PR directions of docs/process/directions.json, equal to the direction of ≥ 60 % of the
      counted lines of the files (tests, generated and companion files are not counted); a folder without a direction fails;
      `Рядок плану: wave-N.md №R` or `Рядок плану: поза планом`;
