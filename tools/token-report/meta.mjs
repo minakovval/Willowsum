@@ -2,7 +2,7 @@
 // The agent ledger without a hand-kept file (PRC-02 a; owner approved review-56 proposal 3 on 2026-12-03): PR, role,
 // model and agentId of every agent run come from the session's `subagents/agent-*.meta.json`, the workflow journals
 // `subagents/workflows/*/journal.jsonl` and the agent's own log. Pure functions over an injected file system.
-import { UsageError } from "./lib.mjs";
+import { linesOf, textOf, UsageError } from "./lib.mjs";
 
 /** Model alias of `meta.model` → the ledger code of the note: the family's first letter (S, O, F, H; #1028: no second list of families). */
 export const modelCode = (model) => {
@@ -85,7 +85,7 @@ export function bindingOf(brief = "") {
 /** The brief of an agent log: the text of its user messages before its first model call, joined. */
 export function briefOf(logText) {
   const parts = [];
-  for (const line of logText.split("\n")) {
+  for (const line of linesOf(logText)) {
     if (!line.trim()) continue;
     let rec;
     try {
@@ -143,7 +143,7 @@ export function readAgents(subagentsDir, fsx) {
       const agentId = m[1];
       let meta;
       try {
-        meta = JSON.parse(fsx.readFile(`${d}/${name}`));
+        meta = JSON.parse(textOf(fsx.readFile(`${d}/${name}`)));
       } catch {
         throw new UsageError(`${d}/${name}: not JSON`);
       }
@@ -152,7 +152,7 @@ export function readAgents(subagentsDir, fsx) {
       const description = meta.description ?? "";
       const log = `${d}/agent-${agentId}.jsonl`;
       const hasLog = fsx.exists(log);
-      const brief = hasLog ? briefOf(fsx.readFile(log)) : "";
+      const brief = hasLog ? briefOf((fsx.readLog ?? fsx.readFile)(log)) : "";
       const bound = bindingOf(brief); // АН-5: the lines of the brief win over every guess
       let pr = bound.pr ?? (bound.branch ? undefined : prInLabel(label) ?? prInLabel(description) ?? j.resultPr);
       let branch = bound.pr ? undefined : bound.branch;
@@ -185,7 +185,7 @@ export function readAgents(subagentsDir, fsx) {
 
 /** The first `timestamp` of a JSONL log (ms), or NaN. */
 export function logStart(text) {
-  for (const line of text.split("\n")) {
+  for (const line of linesOf(text)) {
     if (!line.trim()) continue;
     try {
       const t = Date.parse(JSON.parse(line).timestamp ?? "");

@@ -145,6 +145,7 @@ export function runRetro(opts, io, { prices }) {
   const lead = new Set((opts.lead ?? "").split(",").filter(Boolean));
   const exists = io.exists ?? ((p) => fs.existsSync(p));
   const readFile = io.readFile ?? ((p) => fs.readFileSync(p, "utf8"));
+  const readLog = io.readLog ?? readFile; // transcripts: lines, not one string (lib.mjs `fileLines`)
   const appendFile = io.appendFile ?? ((p, text) => fs.appendFileSync(p, text, "utf8"));
   const old = exists(opts.jsonl) ? readFile(opts.jsonl) : "";
   let journal;
@@ -165,7 +166,7 @@ export function runRetro(opts, io, { prices }) {
         const files = sessionFiles(p.dir, id);
         let main;
         try {
-          main = readFile(files[0]);
+          main = readLog(files[0]);
         } catch {
           continue;
         }
@@ -178,7 +179,7 @@ export function runRetro(opts, io, { prices }) {
           continue;
         }
         scanned.add(id);
-        fresh.push(...localSessionRecords(files, id, { prices, defects, headOf, readFile, warn: io.stderr }));
+        fresh.push(...localSessionRecords(files, id, { prices, defects, headOf, readFile: readLog, warn: io.stderr }));
       }
     }
   }

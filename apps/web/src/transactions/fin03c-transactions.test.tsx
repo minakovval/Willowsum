@@ -387,7 +387,7 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     const nameCell = moved.row.querySelector<HTMLElement>('td[data-label="Отримувач / платник"]')!;
     expect(nameCell).toBeTruthy();
     expect(within(nameCell).queryByText("переказ")).toBeNull();
-    // BUD-21 FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
+    // BUD-21@PoC FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
     expect(tagOf(/^Своя картка,/).tag).toBe("переказ");
     expect(tagOf(/^Позначена,/).tag).toBe("витрата");
     // The type is not drawn by colour alone and is read with the row.
@@ -1164,5 +1164,43 @@ describe("CMP-62@poc the sort of «Транзакції»: «Сума», «Ві�
     const again = open(sorting_(SESSION("ada@example.test")));
     await waitFor(() => expect(shownNames()).toHaveLength(25));
     expect(again.lastQuery().get("sort")).toBe("-date");
+  });
+});
+
+describe("BUD-21@main-flows AC19: «Транзакції» after a table with a breakdown was applied", () => {
+  it("BUD-21@main-flows AC19: transactions of the accounts «Моно» and «Готівка» show both accounts and the categories «з файлу» on every row", async () => {
+    const rows = Array.from({ length: 6 }, (_, i) =>
+      tx(i + 1, { counterparty: `Рядок таблиці ${i + 1}`, source: "import" }),
+    );
+    const h = handlers(rows, {
+      "GET /v1/accounts": {
+        status: 200,
+        body: {
+          items: [account(ACC, "Моно", "4417"), account(ACC2, "Готівка", "9021")],
+          nextCursor: null,
+        },
+      },
+    });
+    for (const r of rows)
+      h[`GET /v1/transactions/${r.id}/category`] = {
+        status: 200,
+        body: { transactionId: r.id, categoryId: FOOD, source: "file" },
+      };
+    open(h);
+    await waitFor(() => expect(screen.getAllByRole("link", { name: /^Рядок таблиці 3,/ }).length).toBe(1));
+    const accounts = new Set<string>();
+    for (const r of rows) {
+      const row = screen
+        .getByRole("link", { name: new RegExp(`^Рядок таблиці ${r.counterparty.slice(-1)},`) })
+        .closest<HTMLElement>("tr")!;
+      await waitFor(() => expect(row.textContent).toContain("Продукти"));
+      expect(row.querySelector(".ws-tx-category-none")).toBeNull();
+      accounts.add(
+        row.querySelector<HTMLElement>('td[data-label="Рахунок"]')!.textContent!.replace(/\s+/g, " ").trim(),
+      );
+    }
+    expect([...accounts].sort()).toEqual(["Готівка ··9021", "Моно ··4417"]);
+    // The rules wait for the screen «Правила з вашої історії»: «Транзакції» holds no rule of its own.
+    expect(screen.queryByText("з історії")).toBeNull();
   });
 });
