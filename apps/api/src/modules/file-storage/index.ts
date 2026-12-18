@@ -21,11 +21,14 @@ import {
   spaceUsage,
   storeFile,
   findFile,
+  uploadBudget,
+  uploadMemory,
   type Download,
   type FilesDeps,
   type LinkKey,
   type StoredFile,
   type StoreRequest,
+  type UploadBudget,
 } from "./application/index.ts";
 
 export const fileStorageModule = defineModule({
@@ -46,7 +49,15 @@ export {
 export type { Rejection, RejectionCode } from "./domain/index.ts";
 export { CONTENT_TYPES, FILE_FORMATS, SPACE_LIMITS_LOCK } from "./adapters/index.ts";
 export type { FileFormat } from "./adapters/index.ts";
-export { cleanFileName, FILE_KINDS, FileNotFoundError, linkKey, uploadBudget } from "./application/index.ts";
+export {
+  cleanFileName,
+  FILE_KINDS,
+  FileNotFoundError,
+  linkKey,
+  UploadMemoryBusyError,
+  uploadBudget,
+  uploadMemory,
+} from "./application/index.ts";
 export type {
   Download,
   FileKind,
@@ -88,11 +99,16 @@ export interface FileStorage {
    * never served to a client (that is `link` and `open`). `FileNotFoundError` for another space's or an unknown file.
    */
   read(householdId: string, fileId: string): Promise<Buffer>;
+  /** A budget of one upload request under the process's shared upload memory (`uploadMemoryBytes`). */
+  budget(declaredRequestBytes?: number, limits?: UploadLimits): UploadBudget;
   /** Removes a file and its object; `actorId` null — a system task (the daily cleanup of import batches). */
   remove(householdId: string, fileId: string, actorId: string | null): Promise<void>;
   /** Bytes of every file of the space. */
   usage(householdId: string): Promise<number>;
 }
+
+/** Sizes an upload request is read under (`FILE_LIMITS` by default). */
+type UploadLimits = NonNullable<Parameters<typeof uploadBudget>[1]>;
 
 export interface FileStorageDeps {
   /** The module's own database (`ModuleDatabases.for("file-storage")`). */
@@ -108,9 +124,15 @@ export interface FileStorageDeps {
   readonly isolation?: IsolationOptions;
   /** Tests only: a smaller space limit. */
   readonly spaceBytes?: number;
+  /** The memory all uploads of the process hold together (`WS_UPLOAD_MEMORY_MIB`); default 512 MiB. */
+  readonly uploadMemoryBytes?: number;
 }
 
+/** Default of the shared upload memory: five files of 100 MiB at once. */
+export const DEFAULT_UPLOAD_MEMORY_BYTES = 512 * 1024 * 1024;
+
 export function createFileStorage(deps: FileStorageDeps): FileStorage {
+  const memory = uploadMemory(deps.uploadMemoryBytes ?? DEFAULT_UPLOAD_MEMORY_BYTES);
   const files: FilesDeps = {
     store: databaseFilesStore(deps.db),
     objects: deps.objects,
@@ -127,6 +149,7 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
   };
   return {
     store: (request) => storeFile(files, request),
+    budget: (declared, limits) => uploadBudget(declared, limits, memory),
     find: (householdId, fileId) => findFile(files, householdId, fileId),
     link: (householdId, fileId, ttlMs) => linkFile(files, householdId, fileId, ttlMs),
     signSubject: (householdId, kind, subjectId, ttlMs) =>

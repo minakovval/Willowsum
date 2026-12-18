@@ -23,6 +23,7 @@ import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
 import { armApply } from "./applyIntent.ts";
+import { peekNewPairs, resetNewPairs } from "./newPairs.ts";
 
 /**
  * IMP-08@poc c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
@@ -166,6 +167,7 @@ beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
+  resetNewPairs();
 });
 
 describe("IMP-08@poc FR 11, AC7 — the outcome of the apply", () => {
@@ -1157,5 +1159,84 @@ describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, a
     expect(await screen.findByRole("heading", { name: "The batch is being rolled back" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeTruthy();
     expect(screen.getByText(/journal reversals are still being written: 2\./)).toBeTruthy();
+  });
+});
+
+// ——— IMP-18@main-flows FR 3 (#1872): the new doubtful pairs the apply returns with 409 `new-pair` ———
+
+const conflict = (errors: { path: string; issue: string }[] | undefined): Reply => ({
+  status: 409,
+  body: {
+    type: "urn:willowsum:problem:batch_state_conflict",
+    title: "BATCH_STATE_CONFLICT",
+    status: 409,
+    code: "BATCH_STATE_CONFLICT",
+    supportId: SUPPORT_ID,
+    ...(errors ? { errors: errors.map((e) => ({ in: "path", ...e })) } : {}),
+  },
+  headers: { "content-type": "application/problem+json" },
+});
+const NEW = [
+  { path: `files[${F1}].rows[14]`, issue: "new-pair" },
+  { path: `files[${F2}].rows[3]`, issue: "new-pair" },
+  { path: `files[${F2}].rows[9]`, issue: "new-pair" },
+];
+
+describe("IMP-18@main-flows FR 3 — new pairs after the apply (web)", () => {
+  it("IMP-18@main-flows FR 3: the apply refused with 409 `new-pair` shows the pairs by file and row, writes nothing and leads to «Вирішити пари»", async () => {
+    const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => conflict(NEW) });
+    renderAt(at, client);
+    const heading = await screen.findByRole("heading", { name: "З’явилися нові сумнівні пари" });
+    // Focus goes to the heading, so a screen reader reads what happened first.
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(screen.getByRole("status").textContent).toContain("Нічого не записано");
+    expect(screen.getByRole("heading", { name: "Пари, які чекають на ваше рішення · 3" })).toBeTruthy();
+    const items = document.querySelectorAll(".imp-result-issue");
+    expect([...items].map((li) => plain(li.textContent))).toEqual([
+      `${NAME1} · рядок 14`,
+      `${NAME2} · рядок 3`,
+      `${NAME2} · рядок 9`,
+    ]);
+    expect(screen.getByRole("link", { name: "Вирішити пари" }).getAttribute("href")).toBe(
+      `#/import/${BATCH}/review`,
+    );
+    expect(screen.queryByText("Створено")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
+    // The pairs wait for the review step, which shows them (`QuestionsStep`).
+    expect(peekNewPairs(BATCH)).toEqual([
+      { fileId: F1, row: 14 },
+      { fileId: F2, row: 3 },
+      { fileId: F2, row: 9 },
+    ]);
+  });
+
+  it("IMP-18@main-flows FR 3: a 409 without `new-pair` rows stays the plain «стан партії змінився» error with «Спробувати ще раз»", async () => {
+    let n = 0;
+    const { client, calls } = api({
+      [`POST /v1/import/batches/${BATCH}/apply`]: () =>
+        ++n === 1 ? conflict(undefined) : { status: 200, body: applied() },
+    });
+    renderAt(at, client);
+    expect(await screen.findByText(/Стан партії змінився/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "З’явилися нові сумнівні пари" })).toBeNull();
+    expect(peekNewPairs(BATCH)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+    expect(await resultShown()).toBeTruthy();
+    expect(posts(calls, "/apply")).toHaveLength(2);
+  });
+
+  it("IMP-18@main-flows FR 3: the texts exist in English too", async () => {
+    const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => conflict(NEW.slice(0, 1)) });
+    window.location.hash = at;
+    render(
+      <I18nProvider initialLocale="en">
+        <AuthApiProvider value={client}>
+          <ResultStep batchId={BATCH} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "New doubtful pairs appeared" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Decide the pairs" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Pairs waiting for your decision · 1" })).toBeTruthy();
   });
 });

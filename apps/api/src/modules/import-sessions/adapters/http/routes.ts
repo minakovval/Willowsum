@@ -12,7 +12,7 @@ import {
   type BatchFlagCode,
 } from "../../../file-parsers/index.ts";
 import { PlanTooLargeError, planImport } from "../../../duplicate-matching/index.ts";
-import { FileNotFoundError } from "../../../file-storage/index.ts";
+import { FileNotFoundError, UploadMemoryBusyError } from "../../../file-storage/index.ts";
 import {
   ImportBusy,
   ImportRollbackBusy,
@@ -191,7 +191,7 @@ export function presentBatch(b: Batch, files: readonly BatchFile[]): z.input<typ
 }
 
 /** A batch (or file) of another space or unknown: one answer, never a hint that it exists. */
-function refusal(error: unknown): unknown {
+export function refusal(error: unknown): unknown {
   if (error instanceof BatchNotFoundError || error instanceof FileNotFoundError)
     return new ApiProblem("NOT_FOUND");
   if (error instanceof DraftExistsError) return new ApiProblem("IMPORT_DRAFT_EXISTS");
@@ -278,6 +278,8 @@ function refusal(error: unknown): unknown {
       errors: [{ in: "path", path: "batchId", issue: error.reason }],
     });
   // #624: the space's parse requests are bounded per hour (a technical ceiling, never 402).
+  // IMP-19 follow-up #1627: the shared upload memory of the process is in use — try again in a minute.
+  if (error instanceof UploadMemoryBusyError) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
   if (error instanceof ParseRateLimited) return new ApiProblem("RATE_LIMITED", { retryAfterS: 3600 });
   return error;
 }

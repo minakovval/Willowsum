@@ -210,7 +210,13 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   CreatedAccountsTx &
   AddedWalletsTx &
   CreatedCategoriesTx &
-  OpeningBalancesTx;
+  OpeningBalancesTx & {
+    /**
+     * IMP-18@main-flows FR 3 (#1873): how many milliseconds the database clock (the one that stamps a transaction's
+     * `created_at`) is ahead of the application clock reading `appNow`; negative when behind.
+     */
+    databaseClockAhead(appNow: Date): Promise<number>;
+  };
 
 export interface ApplyPorts {
   /** This module's transaction bound to the caller's space. */
@@ -948,6 +954,7 @@ export async function applyBatch(
 ): Promise<Handed<Applied>> {
   const checked = await ports.run((tx) => check(tx, batchId));
   if (!("files" in checked)) return { result: { application: checked, first: false }, handOffs: [] };
+  const clockAhead = await ports.run((tx) => tx.databaseClockAhead(deps.now()));
 
   // The rows of each file, opened from the parse's seal (never stored in the clear).
   const prepared: {
@@ -1108,7 +1115,8 @@ export async function applyBatch(
             // IMP-18@main-flows FR 3: a doubtful pair with a transaction recorded after the batch was last looked at
             // (a manual one, say) goes back to «Перевірка» before anything is written; the confident matches among
             // them were merged by the plan above. Rows of the batch's own earlier attempt are not «new».
-            const seenAt = checked.batch.lastActionAt.getTime();
+            // `lastActionAt` is the application's clock, `createdAt` the database's: both go to the database clock.
+            const seenAt = checked.batch.lastActionAt.getTime() + clockAhead;
             const fresh = planned.filter((o) =>
               (o.doubtful ?? []).some((d) => {
                 const id = d.with.toLowerCase();

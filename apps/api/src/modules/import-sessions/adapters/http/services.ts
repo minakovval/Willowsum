@@ -51,7 +51,8 @@ export interface BatchOriginals extends Originals {
 }
 
 export function fileOriginals(
-  files: Pick<FileStorage, "store" | "remove" | "link" | "open"> & Partial<Pick<FileStorage, "read">>,
+  files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
+    Partial<Pick<FileStorage, "read" | "budget">>,
 ): BatchOriginals {
   return {
     async store(request) {
@@ -74,7 +75,11 @@ export function fileOriginals(
       }
     },
     // One budget per upload request (file-storage): 100 MiB a file, the batch's room (≤ 600 MiB) for the request.
-    budget: (declared, bytes) => uploadBudget(declared, { ...FILE_LIMITS, requestBytes: bytes }),
+    // The process's shared upload memory (`files.budget`): a file over it is refused with `UploadMemoryBusyError`.
+    budget: (declared, bytes) => {
+      const limits = { ...FILE_LIMITS, requestBytes: bytes };
+      return files.budget ? files.budget(declared, limits) : uploadBudget(declared, limits);
+    },
     cleanName: cleanFileName,
     async remove(householdId, fileId, actorId) {
       try {

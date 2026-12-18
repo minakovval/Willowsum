@@ -239,6 +239,19 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
       ).toEqual(["WS_DB_SPACE_SHARE"]);
   });
 
+  it("IMP-19 follow-up (#1627): WS_UPLOAD_MEMORY_MIB is an integer 100-8192 MiB; unset — absent (the default of file-storage, 512)", () => {
+    expect(loadConfig(base, "api", ["ledger"]).files.uploadMemoryMib).toBeUndefined();
+    for (const v of ["100", "512", "8192"])
+      expect(loadConfig({ ...base, WS_UPLOAD_MEMORY_MIB: v }, "api", ["ledger"]).files.uploadMemoryMib).toBe(
+        Number(v),
+      );
+    for (const v of ["99", "8193", "0", "-1", "1.5", "x", ""])
+      expect(
+        errorOf(() => loadConfig({ ...base, WS_UPLOAD_MEMORY_MIB: v }, "api", ["ledger"])).variables,
+        v,
+      ).toEqual(["WS_UPLOAD_MEMORY_MIB"]);
+  });
+
   it("ARC-04 (#1191, #1281): WS_WORKER_CONCURRENCY is an integer 1-15; unset — absent (the queue's default 4); the budget must hold JOB_CONNECTIONS per job and the dispatch connection", () => {
     expect(JOB_CONNECTIONS).toBe(3);
     expect(loadConfig(base, "worker", ["ledger"]).workerConcurrency).toBeUndefined();

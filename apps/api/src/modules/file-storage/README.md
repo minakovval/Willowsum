@@ -1,6 +1,6 @@
 # Модуль file-storage
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -45,15 +45,21 @@ AC6 і рядок «Технічна межа сховища»; IMP-01@poc п. 3
     посилання іншого простору, підроблене, прострочене чи на видалений файл — `FileNotFoundError` (одна відповідь);
   - `read(householdId, fileId)` → байти оригіналу для серверного кроку того самого простору (крок розбору import-sessions,
     IMP-01 п. 5), ніколи не відповідь клієнту; файл іншого простору чи невідомий — `FileNotFoundError`;
+  - `budget(declaredRequestBytes?, limits?)` → `UploadBudget` під спільною пам'яттю завантажень процесу
+    (`uploadMemoryBytes`, `WS_UPLOAD_MEMORY_MIB`, типово 512 МіБ; IMP-19 follow-up #1627, рішення власника 2026-12-18):
+    файл резервує пам'ять до першого байта (за заявленою довжиною, ≤ 100 МіБ) і тримає її до кінця `store`;
+    те, що не вміщується, одразу отримує `UploadMemoryBusyError` (API: 429 `RATE_LIMITED`, `Retry-After: 60`), без очікування;
   - `remove(householdId, fileId, actorId)` (`actorId` null — системна задача, запис аудиту від системи: щоденне прибирання партій імпорту, IMP-01 п. 20) — рядок і запис аудиту в одній транзакції, об'єкт — після її коміту (невдалий коміт лишає і рядок, і об'єкт); `usage(householdId)` — байти всіх файлів простору.
 - `uploadBudget(declaredRequestBytes?)` — бюджет одного запиту завантаження, спільний для його файлів: запит, заявлений понад 600 МіБ,
   відхиляється першим `read` до жодного байта (не при створенні, тож перевірка місця в `store` іде першою й повний простір
   отримує своє повідомлення про 100 ГБ, NFR-15 AC4); файл понад 100 МіБ або запит понад 600 МіБ — на потоці, читання зупиняється.
-  Кожен шлях завантаження читає файли лише через нього.
+  Кожен шлях завантаження читає файли лише через нього; `done()` повертає резервування спільної пам'яті (`store` викликає
+  його на кожному шляху). `uploadMemory(limitBytes)` — ця спільна пам'ять (не менше одного файлу, 100 МіБ).
+  `DEFAULT_UPLOAD_MEMORY_BYTES` — 512 МіБ.
 - `linkKey(bytes)` — ключ підписів посилань (≥ 32 байти, із секретів розгортання); токен `v1.<файл>.<строк>.<HMAC-SHA256 над
 простором, файлом і строком>`, порівняння за сталий час.
 - `FILE_LIMITS`, `PARSE_CEILINGS`, `SIGNED_LINK_MAX_TTL_MS`, `REJECTION_CODES`, `rejection`, `CONTENT_TYPES`, `FILE_FORMATS`,
-  `FILE_KINDS`, `SPACE_LIMITS_LOCK`; типи `StoredFile`, `StoreRequest`, `Download`, `UploadBudget`, `LinkKey`, `Rejection`,
+  `FILE_KINDS`, `SPACE_LIMITS_LOCK`, `UploadMemoryBusyError`; типи `StoredFile`, `StoreRequest`, `Download`, `UploadBudget`, `LinkKey`, `Rejection`,
   `RejectionCode`, `FileFormat`, `FileKind`.
 
 - `cleanFileName(name)` — назва файлу так, як її зберігає модуль (один рядок, без шляху, ≤ 255 символів).
@@ -91,6 +97,6 @@ household (`SpaceKeys.sealBytes` / `openBytes` — шифрування ключ
 ## Тести
 
 `adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/isolation/run.test.ts` (воркер, пам'ять,
-час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
+час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/upload-memory.test.ts`, `application/upload-memory-store.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
 `file-storage.it.test.ts` (PostgreSQL, тестове сховище), `file-storage.s3.test.ts` (локальне S3-сумісне сховище, `pnpm test:s3`,
 CI-частина `checks`). Видалення простору — `test/nfr12-file-erasure.it.test.ts`, `adapters/db/erasure.test.ts` (запобіжники кроку), `test/nfr12-erasure-script-deployed.test.ts` (скрипт без сховища). Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.

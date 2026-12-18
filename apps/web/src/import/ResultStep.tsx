@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
+import { Banner, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
 import type { IconName } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -150,6 +150,8 @@ export function ResultStep({ batchId }: { batchId: string }) {
       );
     case "refused":
       return shell(<Refused batchId={batchId} view={view} onRetry={step.retry} />);
+    case "new-pairs":
+      return shell(<NewPairs batchId={batchId} view={view} />);
     case "done":
       return shell(
         <Done
@@ -235,6 +237,65 @@ function Refused({
         <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
         <span className="imp-spacer" />
         <Button label={t("importResult.retry")} variant="primary" onClick={onRetry} />
+      </footer>
+    </>
+  );
+}
+
+// ——— IMP-18@main-flows FR 3: the apply sent new doubtful pairs back to «Перевірка» ———
+
+/**
+ * The apply was refused with 409 `new-pair`: a transaction recorded after the last look at the batch makes some rows doubtful
+ * pairs. Nothing is written; the rows are listed by file and number, «Вирішити пари» leads to the review step that shows them.
+ * The heading takes the focus, so a screen reader starts with what happened.
+ */
+function NewPairs({ batchId, view }: { batchId: string; view: Extract<ResultView, { kind: "new-pairs" }> }) {
+  const { t, locale } = useI18n();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const [shown, setShown] = useState(PAGE);
+  const total = view.rows.length;
+  return (
+    <>
+      <h2 ref={heading} tabIndex={-1} className="imp-review-title">
+        {t("importResult.newPairs.title")}
+      </h2>
+      <Banner tone="warning" title={t("importResult.newPairs.text")} />
+      <section className="imp-list">
+        <h3 className="imp-result-heading">
+          {t("importResult.newPairs.list", { count: formatNumber(locale, String(total)) })}
+        </h3>
+        <ul>
+          {view.rows.slice(0, shown).map((r, i) => (
+            <li key={`${r.fileId ?? ""}/${r.row ?? ""}/${i}`} className="imp-result-issue">
+              <b className="imp-result-where">
+                {t("importResult.refused.row", {
+                  file: view.names.get(r.fileId ?? "") ?? r.fileId ?? "",
+                  row: String(r.row ?? ""),
+                })}
+              </b>
+            </li>
+          ))}
+        </ul>
+        {shown < total ? (
+          <div className="imp-result-more">
+            <p className="imp-summary">
+              {t("importReview.shown", {
+                shown: formatNumber(locale, String(shown)),
+                total: formatNumber(locale, String(total)),
+              })}
+            </p>
+            <Button label={t("importReview.more")} onClick={() => setShown((n) => n + PAGE)} />
+          </div>
+        ) : null}
+      </section>
+      <footer className="imp-footer">
+        <span className="imp-spacer" />
+        <Button
+          label={t("importResult.newPairs.decide")}
+          variant="primary"
+          href={hrefFor(importPath(batchId, "review"))}
+        />
       </footer>
     </>
   );

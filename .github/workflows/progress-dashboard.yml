@@ -112,7 +112,8 @@ jobs:
       # alone, no agent step; if this build fails the previous level files are kept and marked ok:false (Д-4). The previous
       # files are read from the checked-out gh-pages as JSON data, like state.json above.
       - name: Compute the level files of the new page
-        run: node tools/progress-dashboard/levels.mjs --state "$RUNNER_TEMP/site/state.json" --prev-dir published --out-dir "$RUNNER_TEMP/site"
+        run: node tools/progress-dashboard/levels.mjs --state "$RUNNER_TEMP/site/state.json" --prev-dir published --out-dir "$RUNNER_TEMP/site" \
+          --journal docs/metrics/token-report.jsonl --facts docs/metrics/github-facts.jsonl
       - name: Upload the page and the coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

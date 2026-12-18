@@ -27,5 +27,5 @@ export type {
 } from "./files.ts";
 export { linkKey, signLink, signSubject, verifyLink, verifySubject } from "./signed-link.ts";
 export type { LinkKey } from "./signed-link.ts";
-export { uploadBudget } from "./upload-budget.ts";
-export type { UploadBudget } from "./upload-budget.ts";
+export { UploadMemoryBusyError, uploadBudget, uploadMemory } from "./upload-budget.ts";
+export type { UploadBudget, UploadMemory } from "./upload-budget.ts";

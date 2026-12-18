@@ -116,6 +116,15 @@ function purpose(fileId: string): string {
 }
 
 export async function storeFile(deps: FilesDeps, request: StoreRequest): Promise<StoredFile> {
+  // The file is held in memory from its read to the end of its store; the shared upload memory is given back on every path.
+  try {
+    return await storeFileHeld(deps, request);
+  } finally {
+    request.budget.done();
+  }
+}
+
+async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<StoredFile> {
   const limit = deps.spaceBytes ?? FILE_LIMITS.spaceBytes;
   const { householdId } = request;
   if (request.declaredBytes !== undefined) {

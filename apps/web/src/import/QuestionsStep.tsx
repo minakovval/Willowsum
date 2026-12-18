@@ -23,6 +23,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath, rulesPath } from "../routing/routes.ts";
 import { ReparseDialog } from "../importTemplates/ReparseDialog.tsx";
 import { armApply } from "./applyIntent.ts";
+import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { rowsText } from "./model.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
@@ -78,7 +79,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const step = useQuestionsStep(batchId);
   const { view, questions } = step;
   const [open, setOpen] = useState<{ fileId: string; row: number | null } | null>(null);
-  const [compare, setCompare] = useState<string | null>(null);
+  // IMP-18@main-flows FR 3: the pairs the apply sent back (409 `new-pair`); their file's comparison opens at once.
+  const [fresh] = useState(() => peekNewPairs(batchId));
+  const [compare, setCompare] = useState<string | null>(() => fresh[0]?.fileId ?? null);
   // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
   const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
   const [opened, setOpened] = useState(0);
@@ -465,6 +468,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           </li>
         ))}
       </ul>
+      {fresh.length > 0 ? (
+        <Banner tone="warning" title={t("importQ.newPairs.title", { count: num(fresh.length) })}>
+          {t("importQ.newPairs.text")}
+        </Banner>
+      ) : null}
       {done ? (
         <Banner
           tone="success"
@@ -509,6 +517,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                   batchId={batchId}
                   fileId={compareQ.fileId}
                   items={dups}
+                  fresh={new Set(fresh.filter((p) => p.fileId === compareQ.fileId).map((p) => p.row))}
                   onClose={() => setCompare(null)}
                 />
               ) : null}
@@ -531,6 +540,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           reason: reason ?? (open1.length > 0 ? t("importQ.apply.waits") : undefined),
           onClick: () => {
             armApply(batchId);
+            spendNewPairs(batchId);
             window.location.assign(hrefFor(importPath(batchId, "result")));
           },
         }}
