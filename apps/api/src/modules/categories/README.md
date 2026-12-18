@@ -47,7 +47,14 @@ FLW-34@poc лише читає дерево («типові групи без с
     виведена з ужитку — 404.
   - `POST /v1/category-groups` (`createCategoryGroup`, `Idempotency-Key`) — `name` (1–60, один рядок), `kind`
     (`expense` / `income`); тон — тони свого типу по черзі. → 201 група.
-  - `PATCH /v1/category-groups/{groupId}` (`renameCategoryGroup`) — `name`. → 200 група з категоріями.
+  - `PATCH /v1/category-groups/{groupId}` (`renameCategoryGroup`) — `name`. → 200 група з категоріями. `groupId` =
+    `outside-plan` («Поза планом», рядка в таблиці немає) — 409 `GROUP_OUTSIDE_PLAN_FIXED`.
+  - `PUT /v1/category-groups/order` (`reorderCategoryGroups`, BUD-02@PoC п. 26) — `groupIds`: усі групи одного типу
+    (`expense` або `income`) у новому порядку, можна завершити `outside-plan` (лишається останньою, нічого не міняє);
+    групи типу займають місця, які мали, інші типи не рухаються. `outside-plan` не в кінці чи сам — 409
+    `GROUP_OUTSIDE_PLAN_FIXED`; службова група — 409 `CATEGORY_SERVICE_FIXED`; неповний, подвоєний, змішаний чи чужий
+    список — 400 `groupIds: invalid`. Право `household.data.write`, як у змін категорій. Порядок один для простору:
+    `CategoryDirectory.categories` повертає категорії за порядком груп, тож бюджет (період, «План», порівняння) показує його.
   - `POST /v1/categories` (`createCategory`, `Idempotency-Key`) — `groupId` (не службова група: 400 `groupId: service`;
     іншого простору — `groupId: not_found`), `name`, `icon` (за замовчуванням `shapes`), `color` (за замовчуванням тон
     групи), `essential` (лише витрати: інакше 400 `essential: not_expense`). → 201 категорія.
