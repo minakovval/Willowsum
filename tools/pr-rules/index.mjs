@@ -27,6 +27,7 @@ import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { selectE2e } from './lib/e2e-select.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
+import { continuationProblems, readContinuation } from './lib/direction-line.mjs';
 import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
@@ -147,7 +148,10 @@ async function description() {
     filesTruncated: files.length < (pr.changed_files ?? 0),
     labels: (pr.labels ?? []).map((l) => l.name),
     reviewIds,
+    createdAt: pr.created_at,
   });
+  // АН-2: the PRs named by «PR-продовження:» exist.
+  problems.push(...(await continuationProblems(pr.body, async (n) => (await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data !== null, { self: pr.number, createdAt: pr.created_at })));
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2.');
@@ -312,7 +316,8 @@ async function local() {
   if (approval.required) {
     console.log(`Acts on the cloud or production — the owner's approval is needed on the PR: ${safeName(approval.reasons.join('; '))}`);
   }
-  const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files });
+  const problems = checkDescription({ title, body, ids: requirementIds(path.join(root, 'docs/requirements')), sensitive, files, createdAt: new Date().toISOString() });
+  if (readContinuation(body).numbers.length) console.log('«PR-продовження» is not looked up locally (no network): CI checks that the named PRs exist.');
   for (const w of spProblems(body).warnings) console.log(`WARNING ${safeName(w)}`);
   if (!problems.length) {
     console.log('PR title and description follow CICD-01 FR 2 (the CI job `traceability` will pass on them).');
