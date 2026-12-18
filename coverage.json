@@ -1,15 +1,15 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T09:47:33.876Z",
-  "sha": "96f38c5c20da035fb63dac70580208591aa03a7e",
+  "generatedAt": "2026-12-18T10:32:05.808Z",
+  "sha": "d9167720d1764e9fa3a67d6af540cd86333eb2ee",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1144,
-        "total": 1144
+        "total": 1151
       },
       "AC": {
         "covered": 1165,
@@ -21,7 +21,7 @@
       },
       "items": {
         "covered": 2521,
-        "total": 2522
+        "total": 2529
       }
     },
     {
@@ -49,11 +49,11 @@
       "slices": 23,
       "FR": {
         "covered": 43,
-        "total": 159
+        "total": 160
       },
       "AC": {
         "covered": 0,
-        "total": 77
+        "total": 78
       },
       "EC": {
         "covered": 0,
@@ -61,7 +61,7 @@
       },
       "items": {
         "covered": 43,
-        "total": 261
+        "total": 263
       }
     },
     {
@@ -69,11 +69,11 @@
       "slices": 66,
       "FR": {
         "covered": 364,
-        "total": 510
+        "total": 518
       },
       "AC": {
         "covered": 386,
-        "total": 549
+        "total": 551
       },
       "EC": {
         "covered": 59,
@@ -81,7 +81,7 @@
       },
       "items": {
         "covered": 809,
-        "total": 1143
+        "total": 1153
       }
     },
     {
@@ -126,22 +126,22 @@
     },
     {
       "release": "ds",
-      "slices": 4,
+      "slices": 5,
       "FR": {
-        "covered": 11,
-        "total": 26
+        "covered": 12,
+        "total": 41
       },
       "AC": {
-        "covered": 16,
-        "total": 29
+        "covered": 18,
+        "total": 47
       },
       "EC": {
-        "covered": 4,
-        "total": 6
+        "covered": 5,
+        "total": 8
       },
       "items": {
-        "covered": 31,
-        "total": 61
+        "covered": 35,
+        "total": 96
       }
     },
     {
@@ -169,11 +169,11 @@
       "slices": 103,
       "FR": {
         "covered": 336,
-        "total": 1178
+        "total": 1179
       },
       "AC": {
         "covered": 344,
-        "total": 1214
+        "total": 1216
       },
       "EC": {
         "covered": 102,
@@ -181,7 +181,7 @@
       },
       "items": {
         "covered": 782,
-        "total": 2721
+        "total": 2724
       }
     },
     {
@@ -352,16 +352,16 @@
         "total": 422
       },
       "AC": {
-        "covered": 91,
-        "total": 320
+        "covered": 90,
+        "total": 322
       },
       "EC": {
-        "covered": 27,
+        "covered": 25,
         "total": 88
       },
       "items": {
-        "covered": 262,
-        "total": 830
+        "covered": 259,
+        "total": 832
       }
     },
     {
@@ -449,19 +449,19 @@
       "slices": 88,
       "FR": {
         "covered": 81,
-        "total": 971
+        "total": 972
       },
       "AC": {
-        "covered": 73,
+        "covered": 72,
         "total": 910
       },
       "EC": {
-        "covered": 41,
+        "covered": 39,
         "total": 289
       },
       "items": {
-        "covered": 195,
-        "total": 2170
+        "covered": 192,
+        "total": 2171
       }
     },
     {
@@ -1982,11 +1982,11 @@
     "CMP-32:c04c122bda4e8986",
     "CMP-32:c6aeccfef8c9cd02",
     "CMP-32:eeba362138de898a",
-    "CMP-33:11ce341727ed1fa4",
-    "CMP-33:53a3822db28c44a7",
-    "CMP-33:5bbcb925e192ccb6",
-    "CMP-33:86277025df3b27ca",
-    "CMP-33:9fd25930093e134a",
+    "CMP-33:33532d84b95d4bd1",
+    "CMP-33:8feefbd4bd399afc",
+    "CMP-33:ca117b2059140567",
+    "CMP-33:f75d843870978b90",
+    "CMP-33:fbc0e57755dd8a05",
     "CMP-42:5961ce4fd10576a4",
     "CMP-42:6becdc48b832be34",
     "CMP-42:9f0208801844f881",
@@ -2386,26 +2386,26 @@
     "DS-05:c6ff66b3abc3a85e",
     "DS-05:d419a961c3ef42e3",
     "DS-05:f542d3dad34f0f8b",
+    "DS-06:02bc5090802c0bf3",
     "DS-06:0d07a7bc329a9cd6",
-    "DS-06:237619e79dac783b",
-    "DS-06:2f3a0b454d138b47",
-    "DS-06:392a1ba02280b318",
+    "DS-06:21d0a1580f2af293",
+    "DS-06:268af84a1e8ae99b",
+    "DS-06:4494ee7184a40d47",
+    "DS-06:4546c50169144287",
     "DS-06:4cdcfa01e6538b8b",
-    "DS-06:53f17983456d83a4",
-    "DS-06:6e06aed7b8382f01",
-    "DS-06:7095e8f1261d9d1a",
-    "DS-06:70f394e620abcfb0",
+    "DS-06:4ec9df43e9e5bc52",
+    "DS-06:6d47c9f80bee26a3",
     "DS-06:7337ec4f44fe8165",
-    "DS-06:8225138e346beaf6",
-    "DS-06:968d0fc0299e5c00",
+    "DS-06:775a27f32b667e67",
+    "DS-06:9912ac6f5e7d654b",
     "DS-06:a6dd40b5adc19b43",
     "DS-06:a9d764de4585a658",
+    "DS-06:ac97ee8fab5f670a",
+    "DS-06:b2d11e3a4a54c404",
     "DS-06:c3b9edd6d3d4a46b",
-    "DS-06:c477fac388094cb3",
     "DS-06:c4a5969bbc3dfa4d",
     "DS-06:ca3a1507bdb983ee",
-    "DS-06:ceb751e2867dab5e",
-    "DS-06:d88725472487c2e3",
+    "DS-06:dadd6a4aacce7548",
     "DS-06:f1e51a96bc577cd4",
     "DS-07:02216203c6c4df88",
     "DS-07:07f9c9b676098b71",
@@ -3712,16 +3712,16 @@
     "NFR-07:9820fec779ad862f",
     "NFR-07:9874ecae419ed08f",
     "NFR-07:d36b9a1478b45a65",
-    "NFR-08:08411eba3a1bf772",
     "NFR-08:121a43ea02e506e8",
+    "NFR-08:1b02e72f78beb80d",
     "NFR-08:1b7a84252659adc2",
     "NFR-08:286d53b84f4d19cd",
     "NFR-08:295b06dad4216fd2",
-    "NFR-08:2a52cd5ae051dd58",
     "NFR-08:4922632eade812b7",
     "NFR-08:7fc47180918efa35",
+    "NFR-08:8a759416fdad8aae",
+    "NFR-08:94db919bf037c88b",
     "NFR-08:c3df121dea0352ba",
-    "NFR-08:c919891a864f0ed4",
     "NFR-08:e609a22840b45211",
     "NFR-08:eedf8a7d4ab44786",
     "NFR-09:0aef1cdcebde71be",
@@ -5526,7 +5526,7 @@
       "block": "screens",
       "FR": {
         "covered": 0,
-        "total": 0
+        "total": 7
       },
       "AC": {
         "covered": 5,
@@ -5538,10 +5538,10 @@
       },
       "items": {
         "covered": 5,
-        "total": 5
+        "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "CMP-42",
@@ -7801,11 +7801,11 @@
     "slices": 66,
     "FR": {
       "covered": 364,
-      "total": 510
+      "total": 518
     },
     "AC": {
       "covered": 386,
-      "total": 549
+      "total": 551
     },
     "EC": {
       "covered": 59,
@@ -7813,7 +7813,7 @@
     },
     "items": {
       "covered": 809,
-      "total": 1143
+      "total": 1153
     },
     "features": [
       {
@@ -8324,7 +8324,7 @@
         "block": "screens",
         "FR": {
           "covered": 0,
-          "total": 0
+          "total": 7
         },
         "AC": {
           "covered": 5,
@@ -8336,7 +8336,7 @@
         },
         "items": {
           "covered": 5,
-          "total": 6
+          "total": 13
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -9249,11 +9249,11 @@
         "block": "platform",
         "FR": {
           "covered": 6,
-          "total": 7
+          "total": 8
         },
         "AC": {
           "covered": 1,
-          "total": 2
+          "total": 4
         },
         "EC": {
           "covered": 2,
@@ -9261,7 +9261,7 @@
         },
         "items": {
           "covered": 9,
-          "total": 11
+          "total": 14
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
