@@ -77,7 +77,7 @@ describe("FIN-03@poc FR 22 (security, PR 714): the category filter's sources and
   it.each([`Category.eq:${A}`, `category .eq:${A}`, `categoryId.eq:${A}`, `category.EQ:${A}`, `category.eq`])(
     "FIN-03@poc FR 22: %s is not a category filter — it stays with the whitelisted filters, which refuse it",
     (filter) => {
-      expect(takeCategoryFilters([filter])).toEqual({ rest: [filter], categories: [] });
+      expect(takeCategoryFilters([filter])).toEqual({ rest: [filter], categories: [], none: false });
     },
   );
 });

@@ -22,6 +22,16 @@ import type { CategoryTransactions } from "./services.ts";
  */
 export const CATEGORY_FILTER_MAX = 20_000;
 
+/**
+ * BUD-12@main-flows AC 1: `filter=category.eq:none` — «без категорії», the item «Без категорії: N» of «Готово» after an
+ * import. Same grammar as the other values (`eq` of one value; `none` is no id, so it never clashes with a category);
+ * a transaction is without a category when it is not split and has no own category — the definition of
+ * `uncategorized` in the import result (`categoriesOf`: an absent id or a null category), a split one is in the
+ * categories of its parts. Bounded like the category sets: more than `CATEGORY_FILTER_MAX` categorized transactions
+ * in the space is 422 LIMIT_REACHED, never a partial list. Not allowed inside `category.in`.
+ */
+export const NO_CATEGORY = "none";
+
 const CATEGORY_RE = /^category\.([a-z]{2,6}):([\s\S]*)$/;
 const categoryId = z.uuid();
 
@@ -34,10 +44,13 @@ function invalid(issue: string): never {
 export function takeCategoryFilters(filter: readonly string[]): {
   readonly rest: string[];
   readonly categories: (readonly string[])[];
+  /** `category.eq:none` was asked (BUD-12@main-flows AC 1). */
+  readonly none: boolean;
 } {
   requireWithinLimit(filter.length, TECHNICAL_LIMITS.filtersPerRequest);
   const rest: string[] = [];
   const categories: string[][] = [];
+  let none = false;
   for (const item of filter) {
     const match = CATEGORY_RE.exec(item);
     if (!match) {
@@ -46,6 +59,10 @@ export function takeCategoryFilters(filter: readonly string[]): {
     }
     const [, op, text] = match as unknown as [string, string, string];
     if (op !== "eq" && op !== "in") invalid("unknown_filter");
+    if (op === "eq" && text === NO_CATEGORY) {
+      none = true;
+      continue;
+    }
     const values = op === "in" ? text.split(",") : [text];
     requireWithinLimit(values.length, TECHNICAL_LIMITS.filtersPerRequest);
     if (!values.every((v) => categoryId.safeParse(v).success)) invalid("invalid_value");
@@ -53,7 +70,7 @@ export function takeCategoryFilters(filter: readonly string[]): {
     const set = [...new Set(values.map((v) => v.toLowerCase()))].sort();
     if (!categories.some((c) => c.join() === set.join())) categories.push(set);
   }
-  return { rest, categories };
+  return { rest, categories, none };
 }
 
 /**
@@ -80,6 +97,22 @@ export async function ownCategoryTransactions(
 }
 
 /**
+ * Step 1 of `category.eq:none`: the space's transactions that have an own category, from module categorization's port
+ * (the list takes the others). Empty without the filter.
+ */
+export async function categorizedTransactions(
+  port: CategoryTransactions | null,
+  householdId: string,
+  none: boolean,
+): Promise<readonly string[]> {
+  if (!none) return [];
+  if (port === null) throw new ApiProblem("INTERNAL");
+  const found = await port.withAnyCategory(householdId, CATEGORY_FILTER_MAX + 1);
+  requireWithinLimit(found.length, CATEGORY_FILTER_MAX);
+  return found;
+}
+
+/**
  * Step 2, in the list's transaction: per category filter, the unsplit transactions with the own category (`own`, step
  * 1) or the split ones with a part in it, both by primary key. Null without category filters.
  */
@@ -88,8 +121,10 @@ export async function categoryCondition(
   householdId: string,
   categories: readonly (readonly string[])[],
   own: readonly (readonly string[])[],
+  /** `categorizedTransactions` when `category.eq:none` was asked, else null. */
+  categorized: readonly string[] | null = null,
 ): Promise<ListCondition | null> {
-  if (categories.length === 0) return null;
+  if (categories.length === 0 && categorized === null) return null;
   const sets: { own: readonly string[]; split: readonly string[] }[] = [];
   let total = 0;
   for (const [i, ids] of categories.entries()) {
@@ -98,14 +133,16 @@ export async function categoryCondition(
     requireWithinLimit(total, CATEGORY_FILTER_MAX);
     sets.push({ own: own[i] ?? [], split });
   }
+  const noneAt = (firstParam: number) => `(NOT "is_split" AND NOT ("id" = ANY($${firstParam}::uuid[])))`;
   return (firstParam) => ({
-    sql: sets
-      .map(
+    sql: [
+      ...sets.map(
         (_, i) =>
           `(("id" = ANY($${firstParam + 2 * i}::uuid[]) AND NOT "is_split")` +
           ` OR ("id" = ANY($${firstParam + 2 * i + 1}::uuid[]) AND "is_split"))`,
-      )
-      .join(" AND "),
-    params: sets.flatMap((s) => [[...s.own], [...s.split]]),
+      ),
+      ...(categorized ? [noneAt(firstParam + 2 * sets.length)] : []),
+    ].join(" AND "),
+    params: [...sets.flatMap((s) => [[...s.own], [...s.split]]), ...(categorized ? [[...categorized]] : [])],
   });
 }
