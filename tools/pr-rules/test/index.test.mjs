@@ -11,7 +11,7 @@ import { test } from 'node:test';
 const INDEX = new URL('../index.mjs', import.meta.url).pathname;
 
 /** Run a command against a fake API serving `files` for PR 5; returns { code, stdout, posts }. */
-async function run(command, { files, title = 'CICD-01: x', body = '', fork = false }) {
+async function run(command, { files, title = 'CICD-01: x', body = '', fork = false, createdAt }) {
   const posts = [];
   const server = http.createServer((req, res) => {
     let data = '';
@@ -19,6 +19,7 @@ async function run(command, { files, title = 'CICD-01: x', body = '', fork = fal
     req.on('end', () => {
       if (req.method === 'POST') posts.push({ url: req.url, body: JSON.parse(data || '{}') });
       res.setHeader('content-type', 'application/json');
+      if (req.method === 'GET' && req.url === '/repos/o/r/pulls/7') return res.end('{"number":7}');
       if (req.method === 'GET' && req.url.startsWith('/repos/o/r/pulls/5/files')) return res.end(JSON.stringify(files));
       if (req.method === 'GET') return res.writeHead(404).end('{"message":"Not Found"}');
       return res.writeHead(201).end('{}');
@@ -27,7 +28,7 @@ async function run(command, { files, title = 'CICD-01: x', body = '', fork = fal
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-rules-'));
   const event = path.join(dir, 'event.json');
-  const pr = { number: 5, title, body, changed_files: files.length, base: { sha: 'b'.repeat(40) }, head: { repo: { full_name: fork ? 'x/r' : 'o/r' } } };
+  const pr = { number: 5, created_at: createdAt, title, body, changed_files: files.length, base: { sha: 'b'.repeat(40) }, head: { repo: { full_name: fork ? 'x/r' : 'o/r' } } };
   fs.writeFileSync(event, JSON.stringify({ pull_request: pr }));
   const env = {
     PATH: process.env.PATH,
@@ -80,4 +81,13 @@ test('CI minutes: `changes` skips heavy jobs for a docs-only PR and runs all of 
   assert.match(docs.stdout, /^web=false\napi=false\nlocal-env=false\ninfra=false$/m);
   const code = await run('changes', { files: [{ filename: 'infra/start/network.tf', status: 'modified' }] });
   assert.match(code.stdout, /^web=true\napi=true\nlocal-env=false\ninfra=true$/m);
+});
+
+test('АН-2: `description` looks up the «PR-продовження» PRs (404 is «no such PR», 200 passes)', async () => {
+  const files = [{ filename: 'apps/web/src/x.ts', additions: 1, deletions: 0 }];
+  const createdAt = '2027-01-01T00:00:00Z';
+  const missing = await run('description', { files, createdAt, body: 'Напрям: Планування\nРядок плану: поза планом\nPR-продовження: #999' });
+  assert.match(missing.stdout, /PR-продовження: #999».*no such PR/);
+  const found = await run('description', { files, createdAt, body: 'Напрям: Планування\nРядок плану: поза планом\nPR-продовження: #7' });
+  assert.doesNotMatch(found.stdout, /no such PR/);
 });

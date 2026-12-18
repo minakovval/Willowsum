@@ -47,6 +47,7 @@ const parseSchema = z.strictObject({
   batchId: z.uuid(),
   batchFileId: z.uuid(),
   parseId: z.uuid(),
+  initial: z.boolean().optional(),
 }) satisfies z.ZodType<ParseJob>;
 
 /** The parse runs in its worker for up to PARSE_LIMITS.timeoutMs (10 min, IMP-19@main-flows FR 2); the lease must outlive it plus the seal and the write. */

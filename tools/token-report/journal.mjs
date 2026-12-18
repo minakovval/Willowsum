@@ -2,6 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, «давай трекати все»): the daily blind forecast journal and the daily weekly-limit
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
+import { extraErrors } from "./extras.mjs";
 import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL, validCoord } from "./records.mjs";
 
 export const JOURNALS = {
@@ -164,6 +165,8 @@ export function recordsErrors(text, path = JOURNALS.tokens, { newFrom } = {}) {
     }
     // `coord` (owner, 2026-12-16): the journal is public — only PR numbers, «—» and known causes, per mille
     if (r.kind !== "correction" && r.coord !== undefined && (r.kind !== "lead-day" || !validCoord(r.coord))) errs.push(`${path}: record ${recordKey(r)}: coord is lead-day only, { pr, cause } per mille, sum 1000 each`);
+    // АН-6: the new optional fields — a wrong value or a field of another record kind is an error
+    if (r.kind !== "correction") for (const e of extraErrors(r)) errs.push(`${path}: record ${recordKey(r)}: ${e}`);
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);
     seen.add(recordKey(r));
     // #1028: the journal stores the family only; an exact model id (or anything else) would split the dashboard groups

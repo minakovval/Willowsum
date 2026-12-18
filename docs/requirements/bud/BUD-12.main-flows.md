@@ -10,7 +10,7 @@
 - Спільні правила: П-6, П-10, П-11, П-15, П-24
 - Сценарії: —
 - Модуль: transactions, categorization
-- Перевіряється: `apps/api/test/bud01-g6-file-categories.it.test.ts`, `apps/api/test/imp03-g6c-table-transfers.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp03-main-flows-table-rows.test.ts`
+- Перевіряється: `apps/api/test/bud01-g6-file-categories.it.test.ts`, `apps/api/test/imp03-g6c-table-transfers.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp03-main-flows-table-rows.test.ts`, `apps/api/test/bud12-uncategorized-filter.it.test.ts`, `apps/api/src/modules/transactions/adapters/http/fin03-category-filter.test.ts`
 
 **Мета.** Як власник бюджету, я хочу швидко переглядати нові транзакції в черзі «До розбору» і підтверджувати або виправляти їхню категорію, щоб бюджет і звіти спиралися на перевірені дані.
 

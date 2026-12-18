@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { decisionProblems } from './decision-lines.mjs';
+import { lineProblems } from './direction-line.mjs';
 import { dependencyProblems } from './dependencies.mjs';
 import { processChangeProblems } from './process-changes.mjs';
 import { isFingerprintFile, OWNER_DECISION_LABEL, ownerDecisionFiles } from './paths.mjs';
@@ -63,10 +64,11 @@ const ticked = (line) => /^\s*[-*]\s+\[[xX]\]/.test(line);
  *   `files`: the PR's changed files (as the API lists them, with `patch`); without them the fingerprint and the
  *   dependency rules are not applied; `filesTruncated`: the API listed fewer files than the PR has;
  *   `labels`: label names (the `owner-decision` rule also fires on `files` that give the label);
+ *   `createdAt`: when the PR was created; from the start day of АН-2/АН-3 (direction-line.mjs) the «Напрям:» and plan lines are required, without it they are not;
  *   `reviewIds`: ids of the reviews on the PR (strings); without them a «Технічне рішення» line is checked for format only
  * @returns {string[]} problems; empty when the description is fine
  */
-export function checkDescription({ title, body, ids, sensitive, files, filesTruncated = false, labels, reviewIds }) {
+export function checkDescription({ title, body, ids, sensitive, files, filesTruncated = false, labels, reviewIds, createdAt }) {
   const problems = [];
   const m = TITLE_ID.exec(title ?? '');
   if (!m) {
@@ -126,6 +128,8 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   // Owner decision 2026-12-11: `owner-decision` needs the owner's line; a technical decision cites the approving review.
   const ownerDecision = Boolean(labels?.includes(OWNER_DECISION_LABEL)) || (files ? ownerDecisionFiles(files).length > 0 : false);
   problems.push(...decisionProblems(body, { ownerDecision, reviewIds }));
+  // АН-2, АН-3: the «Напрям:» line against the files, the plan line (from the start day, Q-080 «а»).
+  problems.push(...lineProblems(body, { files, truncated: filesTruncated, createdAt }));
   return problems;
 }
 
