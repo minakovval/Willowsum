@@ -470,7 +470,12 @@ export function CategoriesCard({
               </th>
               {editable && s.id !== "none" ? (
                 <td className="bud-group-add">
-                  <GroupMenu group={s.name} onAdd={() => startAdding(s.id)} />
+                  <GroupMenu
+                    group={s.name}
+                    onAdd={() => startAdding(s.id)}
+                    onRename={() => actions.renameGroup(s.id, s.name)}
+                    onReorder={actions.reorderGroups}
+                  />
                 </td>
               ) : null}
             </tr>
