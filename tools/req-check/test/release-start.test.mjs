@@ -1,0 +1,103 @@
+// Створено: 2026-12-18
+// plan-release §4a (owner, 2026-12-18): the table «Перед стартом» of a release card, its contradictions with the views
+// and the register, and `--release-ready <key|all>`. Synthetic cards only.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { parseStartTable, releasePassed, startProblems } from '../lib/release-start.mjs';
+import { main } from '../index.mjs';
+
+const ITEMS = ['Картка затверджена', 'AC і EC з «(FR n)»', 'Вичищення вимог злито', 'Питання власнику', 'Дизайн', 'Юридичне і зовнішнє'];
+const EVIDENCE = ['#10', 'авто', '#11', 'авто', 'борд S-1', ''];
+const card = (states = ['так', 'так', 'так', 'так', 'так', 'не стосується — немає умов'], evidence = EVIDENCE) =>
+  ['# Реліз x', '', '## Перед стартом', '', '| № | Пункт | Стан | Доказ |', '|---|---|---|---|', ...states.map((s, i) => `| ${i + 1} | ${ITEMS[i]} | ${s} | ${evidence[i]} |`), '', '## Навіщо', ''].join('\n');
+const VIEW_OK = ['# X-01', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** c. (FR 1)', '2. **Given** a **When** b **Then** c (FR 1, 2).', '', '**Граничні випадки**', '- [порожньо] Нуль рядків. (FR 2)', ''].join('\n');
+const VIEW_BAD = ['# X-02', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** c.', '', '**Граничні випадки**', '- Без посилання.', '- Перенесений рядок', '  (FR 3)', ''].join('\n');
+const REGISTER = (status, type = 'Р', rel = 'x') => `| Q | Тип | Реліз | Вимоги | Питання | Варіанти | Потрібна до | Статус |\n|---|---|---|---|---|---|---|---|\n| Q-001 | ${type} | ${rel} | X-01 | ? | а) | старту | ${status} |\n`;
+const views = (...texts) => texts.map((text, i) => ({ rel: `docs/requirements/x/X-0${i + 1}.x.md`, text }));
+
+test('parseStartTable: six rows with state, reason and evidence; a passed release', () => {
+  const { rows, errors } = parseStartTable(card());
+  assert.deepEqual(errors, []);
+  assert.equal(rows.length, 6);
+  assert.deepEqual(rows[5], { n: 6, item: ITEMS[5], state: 'не стосується', reason: 'немає умов', evidence: '', line: 12 });
+  assert.equal(releasePassed(rows), true);
+  assert.equal(releasePassed(parseStartTable(card(['так', 'ні', 'так', 'так', 'так', 'не стосується — x'])).rows), false);
+});
+
+test('parseStartTable: malformed tables are errors that name the line', () => {
+  assert.match(parseStartTable('# Реліз\n').errors[0], /no section «## Перед стартом»/);
+  assert.match(parseStartTable(`${card()}\n${card()}`).errors[0], /^line \d+: a second section/);
+  assert.match(parseStartTable(card().replace(/\| 6 \|.*\n/, '')).errors.join(), /line 5: 5 rows, expected 6/);
+  assert.match(parseStartTable(card().replace('| 3 |', '| 4 |')).errors.join(), /line 9: «№» is «4», expected 3/);
+  assert.match(parseStartTable(card(['так', 'так', 'так', 'так', 'так', 'не стосується'])).errors.join(), /line 12: «Стан» is «не стосується», expected/);
+  assert.match(parseStartTable(card(['так', 'частково', 'так', 'так', 'так', 'не стосується — x'])).errors.join(), /line 8: «Стан» is «частково»/);
+  assert.match(parseStartTable('## Перед стартом\n\nтекст\n').errors[0], /has no table/);
+});
+
+test('startProblems: a passed table that matches the views and the register has none', () => {
+  const { rows } = parseStartTable(card());
+  assert.deepEqual(startProblems({ rows, views: views(VIEW_OK), register: REGISTER('відповідь (2026-12-01)'), key: 'x' }), []);
+});
+
+test('startProblems: row 2 «так» with AC/EC lines without «(FR n)» names the count and the lines', () => {
+  const { rows } = parseStartTable(card());
+  const [p] = startProblems({ rows, views: views(VIEW_OK, VIEW_BAD), register: '', key: 'x' });
+  // A continued EC is read to its last line; it ends with «(FR 3)».
+  assert.equal(p, 'row 2 says «так», but 2 of 6 AC/EC in *.x.md do not end with «(FR n)»: docs/requirements/x/X-02.x.md:4, docs/requirements/x/X-02.x.md:7');
+});
+
+test('startProblems: row 2 «не стосується» while the views have AC/EC; «ні» is not a contradiction', () => {
+  const na = parseStartTable(card(['так', 'не стосується — немає зрізів', 'так', 'так', 'так', 'не стосується — x'])).rows;
+  assert.match(startProblems({ rows: na, views: views(VIEW_OK), register: '', key: 'x' }).join(), /row 2 says «не стосується», but \*\.x\.md have 3 AC\/EC/);
+  assert.deepEqual(startProblems({ rows: na, views: [], register: '', key: 'x' }), []);
+  const no = parseStartTable(card(['так', 'ні', 'так', 'так', 'так', 'не стосується — x'])).rows;
+  assert.deepEqual(startProblems({ rows: no, views: views(VIEW_BAD), register: '', key: 'x' }), []);
+});
+
+test('startProblems: row 4 «так» with an open П or Р question of the release; У, answered and other releases do not count', () => {
+  const { rows } = parseStartTable(card());
+  assert.match(startProblems({ rows, views: [], register: REGISTER('відкрите'), key: 'x' }).join(), /row 4 says «так», but the register has open П\/Р questions for x: Q-001/);
+  assert.match(startProblems({ rows, views: [], register: REGISTER('відкрите', 'П', 'y → x'), key: 'x' }).join(), /Q-001/);
+  assert.deepEqual(startProblems({ rows, views: [], register: REGISTER('відкрите', 'У'), key: 'x' }), []);
+  assert.deepEqual(startProblems({ rows, views: [], register: REGISTER('відкрите', 'Р', 'x-2'), key: 'x' }), []);
+  assert.deepEqual(startProblems({ rows, views: [], register: REGISTER('за замовчуванням'), key: 'x' }), []);
+});
+
+test('startProblems: «так» needs a «Доказ»; row 3 needs a PR «#N»', () => {
+  const { rows } = parseStartTable(card(undefined, ['', 'авто', 'журнал', 'авто', 'борд', '']));
+  assert.deepEqual(startProblems({ rows, views: [], register: '', key: 'x' }), ['row 1 says «так» without a «Доказ»', 'row 3 says «так», but its «Доказ» names no merged PR «#N»']);
+});
+
+test('--release-ready: one key fails on «ні»; all fails only on contradictions and malformed tables', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-start-'));
+  fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
+  fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
+  fs.writeFileSync(path.join(root, 'docs/plans/release-wait.md'), card(['так', 'ні', 'ні', 'так', 'так', 'не стосується — x']));
+  fs.writeFileSync(path.join(root, 'docs/plans/release-old.md'), '# Реліз без чек-листа\n');
+  const run = (...args) => {
+    const out = [];
+    const code = main(['--root', root, '--release-ready', ...args], (l) => out.push(l));
+    return { code, out: out.join('\n') };
+  };
+  assert.deepEqual(run('ok'), { code: 0, out: run('ok').out });
+  assert.match(run('ok').out, /release ok passed «Перед стартом»/);
+  const wait = run('wait');
+  assert.equal(wait.code, 1);
+  assert.match(wait.out, /wait 2 AC і EC з «\(FR n\)»: ні/);
+  assert.match(wait.out, /release wait has not passed «Перед стартом» \(rows 2, 3 «ні»\)/);
+  assert.equal(run('all').code, 0);
+  assert.doesNotMatch(run('all').out, /release old/);
+  assert.match(run('old').out, /ERROR docs\/plans\/release-old\.md: no section/);
+  fs.writeFileSync(path.join(root, 'docs/plans/release-bad.md'), card(['так', 'не стосується — немає зрізів', 'так', 'так', 'так', 'не стосується — x']));
+  fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.bad.md'), VIEW_OK);
+  const all = run('all', '--quiet');
+  assert.equal(all.code, 1);
+  assert.match(all.out, /ERROR docs\/plans\/release-bad\.md: row 2 says «не стосується»/);
+  assert.doesNotMatch(all.out, /bad 1 Картка/);
+  assert.throws(() => run('../x'), /not a release key/);
+});
