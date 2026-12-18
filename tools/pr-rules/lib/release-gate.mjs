@@ -33,8 +33,12 @@ export function waveRelease(waveText) {
 
 const SEE = 'plan-release §4a';
 
-/** Problems of the release gate; `isMerged(n)` → true / false / undefined (unknown: skipped with a notice). */
-export async function releaseGateProblems({ body, files, createdAt, readFile, isMerged, notice = console.log }) {
+/**
+ * Problems of the release gate; `isMerged(n)` → true / false / undefined (unknown: skipped with a notice).
+ * `qualityErrors(key)` → the number of errors of `req-check --release <key>` (ПРЛ-16; R4–R6 checks count too, because the
+ * caller runs the public entry), or undefined when it cannot be run (skipped with a notice). Row 3 «так» needs 0.
+ */
+export async function releaseGateProblems({ body, files, createdAt, readFile, isMerged, qualityErrors, notice = console.log }) {
   if (!gateApplies(createdAt) || !files?.some((f) => [f.filename, f.previous_filename].some((n) => n && isCode(n)))) return [];
   const waves = [...new Set(bodyLines(body).flatMap((l) => (l.length <= 300 ? (PLAN_WAVE.exec(l)?.[1] ?? []) : [])))];
   const out = [];
@@ -53,6 +57,25 @@ export async function releaseGateProblems({ body, files, createdAt, readFile, is
       const why = errors.length ? errors[0] : `rows ${rows.filter((r) => r.state !== 'так' && r.state !== 'не стосується').map((r) => r.n).join(', ')} are not «так»`;
       out.push(`wave-${w}.md belongs to release ${key}, which has not passed «Перед стартом» in ${rel} (${why}): a code PR of this release waits (${SEE}). / Хвиля wave-${w}.md належить релізу ${key}, який не пройшов «Перед стартом» (${why}): PR з кодом цього релізу чекає (${SEE}).`);
       continue;
+    }
+    // ПРЛ-16: row 3 is «так» only while `--release <key>` finds 0 errors; the «PR вичищення #N злито» evidence stays below.
+    if (rows[2].state === 'так' && qualityErrors) {
+      let count;
+      try {
+        count = await qualityErrors(key);
+      } catch (e) {
+        out.push(`Release ${key}: \`req-check --release ${key}\` cannot run (${String(e.message).slice(0, 200)}): a code PR of this release waits (${SEE}). / Реліз ${key}: \`req-check --release ${key}\` не запускається: PR з кодом цього релізу чекає (${SEE}).`);
+        continue;
+      }
+      if (count === undefined) notice(`Release ${key}: \`req-check --release ${key}\` was not run here; CI runs it.`);
+      else if (!Number.isSafeInteger(count) || count < 0) {
+        // Fail closed: anything but a whole count of errors is «cannot run», never «0 errors».
+        out.push(`Release ${key}: \`req-check --release ${key}\` gave no error count: a code PR of this release waits (${SEE}). / Реліз ${key}: \`req-check --release ${key}\` не дав кількості помилок: PR з кодом цього релізу чекає (${SEE}).`);
+        continue;
+      } else if (count > 0) {
+        out.push(`Release ${key}: row 3 of «Перед стартом» says «так», but \`req-check --release ${key}\` finds ${count} errors: a code PR of this release waits until they are fixed (${SEE}). / Реліз ${key}: рядок 3 «Перед стартом» «так», але \`req-check --release ${key}\` знаходить помилок: ${count}; PR з кодом цього релізу чекає, доки їх не виправлено (${SEE}).`);
+        continue;
+      }
     }
     const prs = rows[2].state === 'так' ? [...new Set([...rows[2].evidence.matchAll(/#(\d{1,6})/g)].map((m) => m[1]))] : [];
     for (const pr of prs) {
