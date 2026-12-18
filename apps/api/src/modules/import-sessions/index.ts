@@ -51,6 +51,7 @@ export const importSessionsModule = defineModule({
 
 export {
   createImportSessionsServices,
+  createAccountIbanTails,
   createOriginalService,
   HAND_OFF_JOB,
   PARSE_FILE_JOB,

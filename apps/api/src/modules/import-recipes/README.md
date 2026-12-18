@@ -66,6 +66,7 @@ IMP-15 G2 частина 2 (IMP-06@main-flows FR 1): роль колонки `ac
 - `createImportRecipesWorkerQueue(db, audit)` — черга воркера (`import-recipes.hand-off`, `HAND_OFF_JOB`).
 - `createImportRecipesHandOffRecovery(db, households)` — щоденне повернення мертвих завдань (до `queue.retention-cleanup`).
 - `createImportRecipesReader(db)` → `forParse(householdId, recipeId)` → `{ id, recipe, accountValueSealed }` або null
+  `pinnedIbanTail(householdId, accountId)` (IMP-15@main-flows п. 4, рішення власника 2026-12-18, «5. в») — останні 4 символи IBAN, закріпленого в збереженому налаштуванні імпорту рахунку (шаблон області «рахунок» з прив'язкою `iban`), або null; ніколи не ціле значення.
   (рецепт чужого простору, невідомий чи не UUID): у транзакції простору під його політикою; значення прив'язки лишається
   запечатаним — його відкриває лише воркер розбору відкривачем поля `ACCOUNT_VALUE_FIELD` (`importRecipes.accountValue`);
   `fingerprint` — відбиток формату рецепта або null; `stale` — стара схема (IMP-07 п. 5). `forFormat(householdId, fingerprint,

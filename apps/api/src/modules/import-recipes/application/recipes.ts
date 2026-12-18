@@ -110,6 +110,11 @@ export interface RecipesTx {
    * and of the space — the most recently updated first. At most 100 (the space's ceiling).
    */
   withSignature(accountId: string | null): Promise<StoredRecipe[]>;
+  /**
+   * IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of the IBAN pinned to the saved
+   * import setting of this account (a template of scope «рахунок» bound by `iban`), the most recently updated; null — none.
+   */
+  pinnedIbanTail(accountId: string): Promise<string | null>;
   /** FR 13: one more use of the template by this parse (the same parse again counts once). */
   recordUse(id: string, parseId: string, at: Date): Promise<void>;
   /** The space's recipes, newest first, after the cursor's recipe. */

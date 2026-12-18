@@ -68,3 +68,5 @@ export {
 export type { ErrorFileLocale, ErrorReason, ErrorRow } from "./error-file.ts";
 export { readCorrectedErrorFile } from "./error-file-profile.ts";
 export type { CorrectedErrorFile } from "./error-file-profile.ts";
+export { ibanVerdict, tailOfName } from "./iban-tail.ts";
+export type { AccountIbanTails, IbanVerdict } from "./iban-tail.ts";

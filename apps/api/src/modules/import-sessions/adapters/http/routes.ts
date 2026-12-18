@@ -100,7 +100,7 @@ import {
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
-import { maskNumbers } from "../../domain/index.ts";
+import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
@@ -757,6 +757,14 @@ export const decideImportBatchRoute = defineRoute({
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
+    // IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of the IBAN of each account the
+    // person picks, and of the one pinned to its import setting; compared in `checkDecision`, never stored or logged.
+    const tails = new Map<string, AccountIbanTails>();
+    for (const d of body.decisions) {
+      if (d.kind !== "file-account" || d.action !== "existing" || d.accountId === undefined) continue;
+      const id = d.accountId.toLowerCase();
+      if (parse?.ibanTails && !tails.has(id)) tails.set(id, await parse.ibanTails.tails(householdId, id));
+    }
     // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
     // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature), and so
     // does «+ додати ще валюту» (IMP-02@main-flows FR 3: the same action as POST /v1/accounts/{id}/wallets).
@@ -805,7 +813,14 @@ export const decideImportBatchRoute = defineRoute({
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
-        const handed = await decide(deps, tx, userId, params.batchId, body.decisions as DecisionInput[]);
+        const handed = await decide(
+          deps,
+          tx,
+          userId,
+          params.batchId,
+          body.decisions as DecisionInput[],
+          tails,
+        );
         return { ...handed, version: (await tx.findBatch(params.batchId))!.version };
       }),
     );
@@ -1050,6 +1065,16 @@ export const importBatchReadinessRoute = defineRoute({
           }),
           /** The flags with no answer yet (they do not block the apply). */
           openFlags: z.array(z.string()),
+          /** IMP-17@main-flows (owner decision 2026-12-18, «6. в»): accounts of a file with several whose balance differs; a warning only, nothing blocks. */
+          balanceWarnings: z.array(
+            z.object({
+              key: z.string(),
+              name: z.string(),
+              difference: z.string(),
+              row: z.number().int(),
+              breaks: z.number().int(),
+            }),
+          ),
           history: z.object({
             status: z.enum(["continuous", "gap", "overlap", "unknown"]),
             range: z.object({ from: z.string(), to: z.string() }).nullable(),
@@ -1076,6 +1101,7 @@ export const importBatchReadinessRoute = defineRoute({
         balance: f.balance,
         system: f.system ?? { reading: 0, "date-order": 0, sign: 0, flag: 0 },
         openFlags: [...(f.openFlags ?? [])],
+        balanceWarnings: (f.balanceWarnings ?? []).map((w) => ({ ...w })),
         history: { ...history.get(f.fileId)! },
       })),
     };
