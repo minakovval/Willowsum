@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T03:22:48.074Z",
-  "sha": "e35f62513e7779c4e745ad6a508524818fea2ef5",
+  "generatedAt": "2026-12-18T03:41:31.170Z",
+  "sha": "a0e058677c2dac1caed4d936d46d50e3d6559a69",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1143,
+        "covered": 1144,
         "total": 1144
       },
       "AC": {
-        "covered": 1159,
+        "covered": 1165,
         "total": 1165
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2514,
+        "covered": 2521,
         "total": 2522
       }
     },
@@ -148,11 +148,11 @@
       "release": "budget",
       "slices": 29,
       "FR": {
-        "covered": 151,
+        "covered": 152,
         "total": 334
       },
       "AC": {
-        "covered": 169,
+        "covered": 175,
         "total": 329
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 118
       },
       "items": {
-        "covered": 382,
+        "covered": 389,
         "total": 781
       }
     },
@@ -168,11 +168,11 @@
       "release": "family",
       "slices": 103,
       "FR": {
-        "covered": 335,
+        "covered": 336,
         "total": 1178
       },
       "AC": {
-        "covered": 337,
+        "covered": 344,
         "total": 1214
       },
       "EC": {
@@ -180,7 +180,7 @@
         "total": 329
       },
       "items": {
-        "covered": 774,
+        "covered": 782,
         "total": 2721
       }
     },
@@ -388,11 +388,11 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 138,
+        "covered": 139,
         "total": 1058
       },
       "AC": {
-        "covered": 169,
+        "covered": 176,
         "total": 1027
       },
       "EC": {
@@ -400,7 +400,7 @@
         "total": 284
       },
       "items": {
-        "covered": 356,
+        "covered": 364,
         "total": 2369
       }
     },
@@ -860,8 +860,8 @@
     }
   ],
   "distinct": {
-    "covered": 3040,
-    "mentions": 15763
+    "covered": 3048,
+    "mentions": 15787
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1113,7 +1113,9 @@
     "BUD-02:0940406614f18312",
     "BUD-02:215e9d08a7cd4c40",
     "BUD-02:23da2eb11fbfc3ac",
+    "BUD-02:2440601ad0f614a1",
     "BUD-02:2dd6598d1aabba15",
+    "BUD-02:35b97e94978a67b0",
     "BUD-02:37521fe61ab17f42",
     "BUD-02:412c2da9d02cdac7",
     "BUD-02:43c1d570b0cb0e61",
@@ -1122,9 +1124,11 @@
     "BUD-02:50577df883f6f8bc",
     "BUD-02:5092a1c640fbf100",
     "BUD-02:572fafba9a65b9b0",
+    "BUD-02:591170cdde18cb77",
     "BUD-02:5a95555f1721c433",
     "BUD-02:616ce199a25097fe",
     "BUD-02:6409a692f6ea6c99",
+    "BUD-02:65fe99275c3d4df0",
     "BUD-02:67b139fd9056641b",
     "BUD-02:6a37c2ed179c61e3",
     "BUD-02:71151af4a4bb397b",
@@ -1137,6 +1141,7 @@
     "BUD-02:8a288dddf58045d4",
     "BUD-02:8a8a74b848a43abe",
     "BUD-02:8bd7152cb27e2a86",
+    "BUD-02:8d059f137056a6f4",
     "BUD-02:9023cf37061c7ecb",
     "BUD-02:90867ceeeb0eb49a",
     "BUD-02:918722ec9b7f796f",
@@ -1144,6 +1149,7 @@
     "BUD-02:a3ef1b7a9a7ef9c3",
     "BUD-02:aa46df4efcac1d90",
     "BUD-02:acc2aa9130e78424",
+    "BUD-02:acfd21e886249f2f",
     "BUD-02:b06bd83b5872bdaf",
     "BUD-02:b17d3acc33d66758",
     "BUD-02:b4bd258a88f69007",
@@ -1153,7 +1159,9 @@
     "BUD-02:be79f2418303dd58",
     "BUD-02:c29267989ab7db58",
     "BUD-02:cb7507f96fb3b5e6",
+    "BUD-02:cbb56b44273989cb",
     "BUD-02:cc0c6d3e9527ae2a",
+    "BUD-02:dfe61dad30376a16",
     "BUD-02:e9efc79509420248",
     "BUD-02:ea5d8a85cdc6b495",
     "BUD-02:eaa22c72e318340d",
@@ -4318,11 +4326,11 @@
       "sectionName": "Бюджет",
       "block": "planning",
       "FR": {
-        "covered": 25,
+        "covered": 26,
         "total": 26
       },
       "AC": {
-        "covered": 23,
+        "covered": 29,
         "total": 29
       },
       "EC": {
@@ -4330,11 +4338,11 @@
         "total": 6
       },
       "items": {
-        "covered": 54,
+        "covered": 61,
         "total": 61
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "BUD-03",
