@@ -661,6 +661,8 @@ export const en: Messages = {
   "txDetail.category.error": "Could not save the category. Try again.",
   "txDetail.category.ruleError":
     "The category of this transaction is saved, but the rule for the merchant was not created. Create it in «Category rules».",
+  "txDetail.category.applyError":
+    "The category and the rule are saved, but the rule was not applied to past transactions. Apply it in «Category rules».",
   "txDetail.save": "Save",
   "txDetail.bankDescription": "Description at the bank",
   "txDetail.statement.title": "From the statement",

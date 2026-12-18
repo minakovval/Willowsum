@@ -6,6 +6,7 @@ import {
   deleteProblem,
   hasEssential,
   mergeProblem,
+  reorderGroups as planGroupOrder,
   stateAfterMerge,
   SYSTEM_TREE,
   type CategoryKind,
@@ -87,6 +88,10 @@ export interface CategoriesTx {
   nextPosition(householdId: string, table: "categories" | "groups", groupId?: string): Promise<number>;
   insertGroup(householdId: string, group: StoredGroup): Promise<StoredGroup>;
   updateGroup(householdId: string, group: StoredGroup): Promise<StoredGroup>;
+  /** BUD-02 FR 26: every group of the space `FOR UPDATE`, in the order shown, so two reorders take turns. */
+  lockGroups(householdId: string): Promise<StoredGroup[]>;
+  /** BUD-02 FR 26: the place of a group in the order; its version is raised. */
+  moveGroup(householdId: string, id: string, position: number): Promise<StoredGroup>;
   insertCategory(householdId: string, category: StoredCategory): Promise<StoredCategory>;
   updateCategory(householdId: string, category: StoredCategory): Promise<StoredCategory>;
   /** Categories merged before into `from` now point to `to` (FR 8: one hop to the category in use). */
@@ -249,6 +254,8 @@ export type Result<T> =
    * confirms it (`confirmLimit`); unconfirmed, nothing changes and the answer names the limit.
    */
   | { readonly kind: "confirm-limit"; readonly usage: CategoryUsageReport }
+  /** BUD-02 FR 26: «Поза планом» is not renamed, not moved, and nothing stands after it. */
+  | { readonly kind: "outside-plan" }
   | { readonly kind: "not-found" };
 
 const ok = <T>(value: T): Result<T> => ({ kind: "ok", value });
@@ -263,6 +270,7 @@ const SERVICE_POSITION = 10_000;
 export const FIRST_CUSTOM_POSITION = 100;
 
 export const groupValues = (g: StoredGroup): AuditValues => ({ name: g.name, kind: g.kind, tone: g.tone });
+const groupOrderValues = (g: StoredGroup): AuditValues => ({ name: g.name, position: String(g.position) });
 export const categoryValues = (c: StoredCategory): AuditValues => ({
   name: c.name,
   groupId: c.groupId,
@@ -404,6 +412,40 @@ export async function renameGroup(
     groupValues(after),
   );
   return ok(after);
+}
+
+/**
+ * BUD-02@PoC FR 26: the order of the groups of one type, one for the whole space. `groupIds` — every group of that type
+ * in the new order, optionally ending with «Поза планом» (`OUTSIDE_PLAN_KEY`, which stays last and changes nothing).
+ * Each group that moved is an audit entry; a list that changes nothing writes nothing.
+ */
+export async function reorderGroups(
+  deps: CategoriesDeps,
+  tx: CategoriesTx,
+  caller: Caller,
+  groupIds: readonly string[],
+): Promise<Result<StoredGroup[]>> {
+  const before = await tx.lockGroups(caller.householdId);
+  const plan = planGroupOrder(before, groupIds);
+  if ("problem" in plan) {
+    if (plan.problem === "outside-plan") return { kind: "outside-plan" };
+    if (plan.problem === "service") return { kind: "service-fixed" };
+    return invalid("groupIds", "invalid");
+  }
+  for (const group of before) {
+    const position = plan.positions.get(group.id);
+    if (position === undefined || position === group.position) continue;
+    const after = await tx.moveGroup(caller.householdId, group.id, position);
+    await deps.audit.changed(
+      caller.householdId,
+      caller,
+      { type: "categories.group", id: group.id },
+      "update",
+      groupOrderValues(group),
+      groupOrderValues(after),
+    );
+  }
+  return ok(await tx.groups(caller.householdId));
 }
 
 export interface CategoryInput {
