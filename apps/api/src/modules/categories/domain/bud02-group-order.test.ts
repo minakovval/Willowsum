@@ -35,4 +35,18 @@ describe("BUD-02@PoC FR 26: the order of the groups (domain)", () => {
       expect(reorderGroups(groups, list)).toEqual({ problem: "invalid" });
     expect(reorderGroups(groups, ["s"])).toEqual({ problem: "service" });
   });
+
+  it("BUD-02@PoC AC27: groups that share a place (created at once) still take the new order", () => {
+    const tied = [g("a", "expense", 100), g("b", "expense", 100), g("c", "expense", 101)];
+    const plan = reorderGroups(tied, ["b", "a", "c"]);
+    expect("positions" in plan && Object.fromEntries(plan.positions)).toEqual({ b: 100, a: 101, c: 102 });
+  });
+
+  it("BUD-02@PoC FR 26: a list of the right length is still refused when it doubles a group or swaps one for a group of another type", () => {
+    for (const list of [
+      ["c", "c", "a"],
+      ["c", "a", "i"],
+    ])
+      expect(reorderGroups(groups, list)).toEqual({ problem: "invalid" });
+  });
 });
