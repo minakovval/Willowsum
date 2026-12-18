@@ -4656,6 +4656,11 @@ export const uk = {
   "importResult.refused.row": "{file} · рядок {row}",
   "importResult.refused.file": "{file}",
   "importResult.refused.batch": "Уся партія",
+  "importResult.newPairs.title": "З’явилися нові сумнівні пари",
+  "importResult.newPairs.text":
+    "Нічого не записано. Після вашої останньої перевірки в Willowsum з’явилися записи, схожі на рядки файлу. Вирішіть ці пари й застосуйте ще раз.",
+  "importResult.newPairs.list": "Пари, які чекають на ваше рішення · {count}",
+  "importResult.newPairs.decide": "Вирішити пари",
   "importResult.toReview": "Назад до перевірки",
   "importResult.toFiles": "До файлів",
   "importResult.notReady": "Партію ще не можна застосувати: дайте відповіді на питання на кроці перевірки.",
@@ -5594,6 +5599,11 @@ export const uk = {
   "importQ.compare.title": "Порівняння пар",
   "importQ.compare.filter": "Які пари показати",
   "importQ.compare.all": "Усі {count}",
+  "importQ.newPairs.title": "Нові пари: {count}",
+  "importQ.newPairs.text":
+    "Вони з’явилися після вашої останньої перевірки. Перегляньте порівняння нижче й натисніть «Застосувати» ще раз.",
+  "importQ.compare.fresh": "Нові {count}",
+  "importQ.compare.freshMark": "Нова пара",
   "importQ.compare.doubtful": "Сумнівні {count}",
   "importQ.compare.close": "Закрити порівняння",
   "importQ.compare.error": "Не вдалося завантажити пари.",

@@ -4686,6 +4686,11 @@ export const en: Messages = {
   "importResult.refused.row": "{file} · row {row}",
   "importResult.refused.file": "{file}",
   "importResult.refused.batch": "The whole batch",
+  "importResult.newPairs.title": "New doubtful pairs appeared",
+  "importResult.newPairs.text":
+    "Nothing was written. Records that look like rows of the file appeared in Willowsum after your last check. Decide these pairs and apply again.",
+  "importResult.newPairs.list": "Pairs waiting for your decision · {count}",
+  "importResult.newPairs.decide": "Decide the pairs",
   "importResult.toReview": "Back to the review",
   "importResult.toFiles": "To the files",
   "importResult.notReady": "The batch cannot be applied yet: answer the questions on the review step.",
@@ -5637,6 +5642,11 @@ export const en: Messages = {
   "importQ.compare.title": "Comparison of pairs",
   "importQ.compare.filter": "Which pairs to show",
   "importQ.compare.all": "All {count}",
+  "importQ.newPairs.title": "New pairs: {count}",
+  "importQ.newPairs.text":
+    "They appeared after your last check. Look through the comparison below and press “Apply” again.",
+  "importQ.compare.fresh": "New {count}",
+  "importQ.compare.freshMark": "New pair",
   "importQ.compare.doubtful": "Doubtful {count}",
   "importQ.compare.close": "Close comparison",
   "importQ.compare.error": "Could not load the pairs.",
