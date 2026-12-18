@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T11:49:47.460Z",
-  "sha": "04e87b6129278c20fcb3df6c5adb8e7461acd669",
+  "generatedAt": "2026-12-18T12:09:23.985Z",
+  "sha": "eba14c9fb3f8f6bd90ff2de11284b714cdd642fb",
   "releases": [
     {
       "release": "PoC",
@@ -861,7 +861,7 @@
   ],
   "distinct": {
     "covered": 3077,
-    "mentions": 15922
+    "mentions": 15925
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
