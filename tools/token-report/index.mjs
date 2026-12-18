@@ -14,6 +14,8 @@
 //        override (PRC-02, owner, 2026-12-03); README.md, «Агенти з мета-файлів і batch».
 //   node tools/token-report/index.mjs gh-facts [--prs 12,13 | --since <ISO>] [--out <jsonl>] [--cache <json>]   → АН-7: the GitHub-only
 //        facts of merged PRs, read-only, incremental (A6); README.md, «Факти GitHub (gh-facts)».
+//   node tools/token-report/index.mjs completeness [--today D] [--report F] [--journal-out F] | rules-growth --base <ref>   → АН-8: the daily
+//        completeness check and the PR check of the rules volume (A7); README.md, «Щоденна перевірка повноти».
 //   node tools/token-report/index.mjs wakes <transcript.jsonl> [--since <ISO>] [--until <ISO>]   → lead turns per PR
 //        and per cause, and the average lead context per turn (PRC-02 b); README.md, «wakes».
 //   А2 (owner, 2026-12-03, SP standard and full tracking): `batch --jsonl <file>` also appends the schema-2 record of
@@ -45,6 +47,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { main as completeness } from "./completeness.mjs";
 import { main as ghFacts } from "./gh-facts.mjs";
 import { main } from "./lib.mjs";
 
@@ -59,6 +62,16 @@ if (process.argv[2] === "gh-facts") {
     stderr: err,
     readFile: (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null),
     writeFile: (p, text) => (fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true }), fs.writeFileSync(p, text)),
+  });
+} else if (process.argv[2] === "completeness") {
+  // АН-8 (A7): the daily completeness check and the PR check of the rules volume; README.md, «Щоденна перевірка повноти».
+  process.exitCode = completeness(process.argv.slice(3), {
+    stdout: out,
+    stderr: err,
+    git: (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+    readFile: (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null),
+    writeFile: (p, text) => (fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true }), fs.writeFileSync(p, text)),
+    output: (line) => process.env.GITHUB_OUTPUT && fs.appendFileSync(process.env.GITHUB_OUTPUT, `${line}\n`),
   });
 } else process.exitCode = main(process.argv.slice(2), {
   stdout: out,

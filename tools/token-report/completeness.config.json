@@ -1,0 +1,35 @@
+{
+  "_comment": "АН-8 (A7, docs/plans/release-dev-analytics.md): thresholds and the rule start PRs of the daily completeness check. A threshold is a value here, never a literal in the code; A10 moves the thresholds into the one thresholds file (АН-12). A rule acts from the merge day of its PR (Q-080): older gaps are not violations. README.md, «Щоденна перевірка повноти».",
+  "schema": 1,
+  "lagDays": 2,
+  "priceMaxAgeDays": 30,
+  "rulesLimit": 105000,
+  "processShareMax": 0.15,
+  "shareWindowDays": 7,
+  "processGroup": "Процес розробки",
+  "microReleaseTitle": "^PRC-02: (A|D)\\d+\\b",
+  "exemptTitles": ["^PRC-02: облік токенів", "^PRC-02: plan-status"],
+  "exemptDays": { "owner-session": [] },
+  "rulesFiles": [
+    "AGENTS.md",
+    ".claude/skills/implement-requirement/SKILL.md",
+    ".claude/skills/review-pr/SKILL.md",
+    ".claude/skills/security-review/SKILL.md",
+    ".claude/skills/fix-review-findings/SKILL.md",
+    ".claude/skills/screen-from-canvas/SKILL.md",
+    ".claude/skills/pr-pipeline/SKILL.md",
+    ".claude/skills/pr-pipeline/references/merge-checklist.md",
+    ".claude/skills/pr-pipeline/references/restarts.md",
+    ".claude/skills/pr-pipeline/references/token-economy.md"
+  ],
+  "rules": {
+    "author-record": { "pr": 0 },
+    "lead-day": { "pr": 0 },
+    "owner-session": { "pr": 0 },
+    "register-header": { "pr": 0 },
+    "price-age": { "pr": 0 },
+    "rules-volume": { "pr": 0 },
+    "process-share": { "pr": 0 },
+    "rule-start": { "pr": 0 }
+  }
+}

@@ -35,7 +35,7 @@ function clean() {
     today: "2026-12-23",
     config: CONFIG,
     merged: [merged(2000, "2026-12-18"), merged(2001, "2026-12-19"), merged(2002, "2026-12-20", "PRC-02: облік токенів 19 грудня (#2002)")],
-    records: [pr(2001), ...["18", "19", "20", "21"].flatMap((d) => [leadDay(`2026-12-${d}`), owner(`2026-12-${d}`)])],
+    records: [pr(2001), pr(2000), ...["18", "19", "20", "21"].flatMap((d) => [leadDay(`2026-12-${d}`), owner(`2026-12-${d}`)])],
     registerText: REGISTER,
     prices: PRICES,
     rulesChars: 78000,
@@ -49,7 +49,7 @@ test("АН-8: a clean history gives no violations", () => {
 
 test("АН-8: a merged PR without a journal record is found, an accounting PR and a PR before the start are not", () => {
   const h = clean();
-  h.records = h.records.filter((r) => r.kind !== "pr");
+  h.records = h.records.filter((r) => r.pr !== 2001);
   h.merged.push(merged(1900, "2026-12-10")); // before the start day: an old gap is not a violation
   const r = checkCompleteness(h);
   assert.deepEqual(r.violations.map((v) => [v.check, v.subject]), [["author-record", "#2001"]]);
@@ -66,7 +66,7 @@ test("АН-8: a PR record without the author's tokens is found (no role a, or a 
 test("АН-8: the last lagDays days are not checked yet (the daily PR of a day merges a day later)", () => {
   const h = clean();
   h.merged.push(merged(2003, "2026-12-22")); // no record, but newer than lagDays
-  h.records = h.records.filter((r) => r.date !== "2026-12-21" || false);
+  h.records = h.records.filter((r) => r.date !== "2026-12-21");
   assert.deepEqual(checkCompleteness(h).violations.map((v) => v.subject), ["lead-day 2026-12-21", "owner-session 2026-12-21"]);
   h.today = "2026-12-22"; // now the 21st is inside the lag as well
   assert.deepEqual(checkCompleteness(h).violations, []);
@@ -121,7 +121,7 @@ test("АН-8: the process-group share over the threshold is found, micro-release
   const h = clean();
   // sonnet costs 1 USD per input token ×1e6/1e6: tokens = USD. #2001 = 100 USD in the product group, #2004 = 30 in the process group.
   const big = (n, input, extra) => pr(n, { tokens: [{ role: "a", model: "sonnet", input, cacheWrite: 0, cacheRead: 0, output: 0 }], ...extra });
-  h.records = [big(2001, 100), big(2004, 30, { dir: "Процес розробки", dirLines: { "Процес розробки": 10 } }), ...h.records.filter((r) => r.kind !== "pr")];
+  h.records = [big(2001, 100), big(2004, 30, { dir: "Правила й навички агентів", dirLines: { "Правила й навички агентів": 10 } }), pr(2000), ...h.records.filter((r) => r.kind !== "pr")];
   h.merged.push(merged(2004, "2026-12-20", "PRC-02: правила (#2004)"));
   const proc = checkCompleteness(h);
   assert.deepEqual(checks(proc), ["process-share"]);
@@ -129,7 +129,7 @@ test("АН-8: the process-group share over the threshold is found, micro-release
   h.merged[h.merged.length - 1] = merged(2004, "2026-12-20", "PRC-02: A7: Щоденна перевірка (#2004)");
   const micro = checkCompleteness(h);
   assert.deepEqual(micro.violations, []);
-  assert.match(renderReport(micro, h.today), /мікрорелізів[^\n]*23[,.]\d/);
+  assert.match(renderReport(micro, h.today), /мікрорелізів[^\n]*22,9 %/);
 });
 
 test("АН-8: a rule without a start date (no PR, or a PR not merged) is found, and its checks do not run", () => {
@@ -151,7 +151,7 @@ test("АН-8 (Д4): the number of violations of the day is one journal line, wit
   h.records = [];
   const r = checkCompleteness(h);
   const line = journalLine(h.today, r);
-  assert.deepEqual(line, { schema: 1, kind: "main-check", date: "2026-12-23", violations: r.violations.length, byCheck: { "author-record": 1, "lead-day": 4, "owner-session": 4 } });
+  assert.deepEqual(line, { schema: 1, kind: "main-check", date: "2026-12-23", violations: r.violations.length, byCheck: { "author-record": 2, "lead-day": 4, "owner-session": 4 } });
   assert.deepEqual(journalLine("2026-12-23", { violations: [] }), { schema: 1, kind: "main-check", date: "2026-12-23", violations: 0, byCheck: {} });
 });
 
@@ -187,7 +187,7 @@ test("АН-8: the workflow is scheduled, has contents read and issues write only
   assert.doesNotMatch(wf, /secrets\.(?!GITHUB_TOKEN)/);
   assert.doesNotMatch(wf, /closeAlert|state_reason|state=closed|"state": *"closed"|-f state=|--method PATCH|-X PATCH/);
   assert.match(wf, /main-check alert --check completeness/);
-  assert.match(wf, /completeness --journal-out/);
+  assert.match(wf, /completeness --report .* --journal-out/);
   assert.match(wf, /persist-credentials: false/);
 });
 
@@ -202,4 +202,42 @@ test("АН-8: the repository config lists the ten counted rule files of process-
   assert.equal(cfg.rulesFiles.length, 10);
   for (const f of cfg.rulesFiles) assert.ok(fs.existsSync(`${ROOT}${f}`), f);
   assert.equal(cfg.rulesLimit, Number(/within \*\*([\d ]+) characters\*\*/.exec(doc)[1].replace(/ /g, "")));
+});
+
+import { main } from "../completeness.mjs";
+
+function fakeIo(files, gitOut) {
+  const out = { stdout: [], stderr: [], written: {}, outputs: [] };
+  return {
+    out,
+    io: {
+      stdout: (s) => out.stdout.push(s),
+      stderr: (s) => out.stderr.push(s),
+      git: (args) => (args[0] === "log" ? gitOut : files[`base:${args[1].split(":")[1]}`] ?? ""),
+      readFile: (p) => files[p] ?? null,
+      writeFile: (p, t) => (out.written[p] = t),
+      output: (l) => out.outputs.push(l),
+    },
+  };
+}
+const CFG_FILES = { "tools/token-report/completeness.config.json": JSON.stringify({ ...CONFIG, rulesFiles: ["a.md", "b.md"] }) };
+
+test("АН-8: the daily run writes the report, the journal line and `violations=N`, and exits 0 even with violations (the workflow decides)", () => {
+  const { io, out } = fakeIo(
+    { ...CFG_FILES, "a.md": "x", "b.md": "y", "docs/metrics/token-report.jsonl": "", "docs/plans/owner-questions-later.md": REGISTER, "tools/token-report/prices.json": JSON.stringify(PRICES) },
+    `${epoch("2026-12-18")}\tPRC-02: A7 (#2000)\n`,
+  );
+  assert.equal(main(["--today", "2026-12-23", "--report", "r.md", "--journal-out", "j.jsonl"], io), 0);
+  assert.deepEqual(out.outputs, ["violations=9"]);
+  assert.match(out.written["r.md"], /порушень 9/);
+  assert.equal(JSON.parse(out.written["j.jsonl"]).violations, 9);
+});
+
+test("АН-8: rules-growth exits 1 on growth over the limit and 0 otherwise; no --base is a usage error", () => {
+  const cfg = JSON.stringify({ ...CONFIG, rulesLimit: 5, rulesFiles: ["a.md"] });
+  const grow = fakeIo({ "tools/token-report/completeness.config.json": cfg, "a.md": "123456", "base:a.md": "12345" }, "");
+  assert.equal(main(["rules-growth", "--base", "origin/main"], grow.io), 1);
+  const same = fakeIo({ "tools/token-report/completeness.config.json": cfg, "a.md": "123456", "base:a.md": "123456" }, "");
+  assert.equal(main(["rules-growth", "--base", "origin/main"], same.io), 0);
+  assert.equal(main(["rules-growth"], same.io), 2);
 });
