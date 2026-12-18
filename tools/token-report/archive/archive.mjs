@@ -19,7 +19,19 @@ export function partPath(dir, rel) {
   if (typeof rel !== "string" || !PART.test(rel)) return null;
   const root = path.resolve(dir);
   const abs = path.resolve(root, rel);
-  return abs.startsWith(root + path.sep) ? abs : null;
+  if (!abs.startsWith(root + path.sep)) return null;
+  // A symlinked `parts/`, day directory or part file would lead a delete or a write out of the archive.
+  for (let p = abs; p !== root; p = path.dirname(p)) {
+    let st;
+    try {
+      st = fs.lstatSync(p);
+    } catch (e) {
+      if (e.code === "ENOENT") continue;
+      return null;
+    }
+    if (st.isSymbolicLink()) return null;
+  }
+  return abs;
 }
 
 /** Validate the config: archiveDir (path of the clone), maxPartBytes and retentionDays (positive integers). */
@@ -179,8 +191,13 @@ export function archivePr({ config, pr, merged, runs }) {
         } else errors.push(`old index lists a path outside parts/: not deleted`);
       }
   for (const w of written) {
-    fs.mkdirSync(path.dirname(path.join(dir, w.rel)), { recursive: true });
-    fs.writeFileSync(path.join(dir, w.rel), w.buf);
+    const abs = partPath(dir, w.rel);
+    if (!abs) {
+      errors.push(`${w.rel}: path leaves the archive, not written`);
+      continue;
+    }
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, w.buf);
   }
   const index = { schema: 1, pr, merged, runs: entries };
   fs.mkdirSync(path.dirname(indexPath(dir, pr)), { recursive: true });

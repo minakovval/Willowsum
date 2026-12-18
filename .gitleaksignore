@@ -24,3 +24,6 @@ e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:
 4bd27674c9c4919a84ecdedc1da9d99cf09bcbca:tools/token-report/test/owner-sessions.test.mjs:aws-access-token:79
 # PRC-02 D1 (#1876): the WIP commit held the synthetic token "sk-…" in the Д-57 test; now built at run time. Squashed on merge.
 763e8a25241f61206a6c7da9db5884c6ff5cef53:tools/progress-dashboard/test/levels.test.mjs:generic-api-key:203
+# PR #1939 (PRC-02, A11): the first commit held a synthetic private-key marker in the АН-13 scrubber test; now built
+# at run time. Squashed on merge, so it never reaches main's history.
+9d86272f4dc9ccc68f8c4667be66d0f4a4f1999b:tools/token-report/archive/test/an13-archive.test.mjs:private-key:47

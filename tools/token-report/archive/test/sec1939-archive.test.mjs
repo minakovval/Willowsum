@@ -136,3 +136,22 @@ describe("АН-13 sec: paths stay inside the archive", () => {
     assert.ok(fs.existsSync(path.join(dir, "parts", "2020-01-01", "README.md")));
   });
 });
+
+describe("АН-13 sec: re-archiving through a symlinked day directory (confirmation round)", () => {
+  it("АН-13 sec: re-archiving neither deletes nor writes through a symlinked day directory", () => {
+    const dir = tmp();
+    const outside = tmp();
+    const name = "pr-2-a1-p1.jsonl.gz"; // named like a part on purpose
+    fs.writeFileSync(path.join(outside, name), "keep");
+    fs.mkdirSync(path.join(dir, "parts"), { recursive: true });
+    fs.symlinkSync(outside, path.join(dir, "parts", "2026-12-10"));
+    fs.mkdirSync(path.join(dir, "index"));
+    const rel = `parts/2026-12-10/${name}`;
+    fs.writeFileSync(path.join(dir, "index", "pr-2.json"), JSON.stringify({ runs: [{ id: "a1", archived: true, parts: [rel] }] }));
+    const f = path.join(tmp(), "a.jsonl");
+    fs.writeFileSync(f, `${JSON.stringify({ type: "user", message: { content: "hi" } })}\n`);
+    const { errors } = archivePr({ config: cfg(dir), pr: 2, merged: "2026-12-10", runs: [{ role: "a", log: f }] });
+    assert.equal(fs.readFileSync(path.join(outside, name), "utf8"), "keep");
+    assert.ok(errors.length > 0);
+  });
+});
