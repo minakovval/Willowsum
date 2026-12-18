@@ -92,6 +92,30 @@ export function checkUntestable(model, out) {
 }
 
 /**
+ * AC and EC (by coverage key) whose «(FR n)» names different FR in different release views of the same source: the
+ * link is by number and the views number FR differently, so the link cannot be trusted in any view.
+ * @param {ReturnType<import('./model.mjs').buildModel>} model
+ * @returns {Map<string, {rel: string, line: number, item: string, sids: string[]}>}
+ */
+export function ambiguousFrLinks(model) {
+  const first = new Map();
+  const out = new Map();
+  for (const s of model.slices.values()) {
+    if (!s.explicit) continue;
+    const items = sliceItemsOf(s);
+    const frKey = new Map(items.filter((x) => x.kind === 'FR').map((x) => [x.n, x.key]));
+    for (const it of items) {
+      if (it.kind === 'FR' || !it.frLinks.length) continue;
+      const targets = it.frLinks.map((n) => frKey.get(n) ?? `missing:${n}`).sort().join('\n');
+      const f = first.get(it.key);
+      if (!f) first.set(it.key, { targets, sid: s.sid, rel: s.doc.rel, line: it.index + 1, item: `${it.kind} ${it.n}` });
+      else if (f.targets !== targets && !out.has(it.key)) out.set(it.key, { rel: f.rel, line: f.line, item: f.item, sids: [f.sid, s.sid] });
+    }
+  }
+  return out;
+}
+
+/**
  * A «(FR n)» at the end of an AC or EC that names an FR the slice does not have: the link guards nothing, and the
  * FR it should cover would silently stay uncovered. Reported once per source line, under the criteria check.
  * @param {ReturnType<import('./model.mjs').buildModel>} model
@@ -99,6 +123,10 @@ export function checkUntestable(model, out) {
  */
 export function checkFrLinks(model, out) {
   const seen = new Set();
+  for (const [key, a] of ambiguousFrLinks(model)) {
+    seen.add(key);
+    out.add({ check: 'criteria', rule: 'fr-link-ambiguous', file: a.rel, line: a.line, key: a.item, message: `${a.item}: «(FR …)» names different FR in ${a.sids.join(' and ')} (the FR numbers differ between the release views); put new FR after the existing ones so every view keeps the numbers` });
+  }
   for (const s of model.slices.values()) {
     if (!s.explicit) continue;
     const items = sliceItemsOf(s);
@@ -153,16 +181,18 @@ export function computeCoverage(model, mentions) {
     itemKeys.add(`${s.id}:${hashItem(s.doc.lines.slice(it.index, it.end))}`);
   }
   const rows = [];
+  const ambiguous = ambiguousFrLinks(model);
   for (const [sid, items] of sliceItems) {
     const s = model.slices.get(sid);
     // Owner decision 2026-12-18 (docs/decisions/log/2026-12-18-fr-coverage-from-ac.md): an FR no test names is
     // covered when it has AC/EC that name it in their trailing «(FR n)», every such AC/EC that tests can check is
     // covered, and at least one is. Derived items are NOT put in `covered` (the map that fingerprints read): no
     // fingerprint is required for a derived-only FR, since the fingerprints of its AC/EC already guard the text.
+    // A link whose FR numbers name different FR in different views (ambiguousFrLinks) derives nothing.
     const linked = (fr) => items.filter((x) => x.kind !== 'FR' && x.frLinks.includes(fr.n) && !isUntestable(x));
     const derivedFR = new Set(items.filter((x) => x.kind === 'FR' && !isUntestable(x) && !covered.has(x.key)).filter((fr) => {
       const ls = linked(fr);
-      return ls.length > 0 && ls.every((x) => covered.has(x.key));
+      return ls.length > 0 && ls.every((x) => covered.has(x.key) && !ambiguous.has(x.key));
     }).map((x) => x.key));
     const count = (kind) => {
       const xs = items.filter((x) => x.kind === kind && !isUntestable(x));

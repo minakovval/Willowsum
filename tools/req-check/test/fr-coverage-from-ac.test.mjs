@@ -77,6 +77,15 @@ test('FR cov item 2: every AC and EC that names an FR covered → the FR is cove
   f.done();
 });
 
+test('FR cov item 2b: an FR named by a test and also fully linked is not counted as derived (only purely derived FR count)', () => {
+  // FR 1 is named by a test and its AC 1 and AC 2 are covered; FR 2 stays uncovered (EC 1 has no test), FR 3 has no link.
+  const f = fixture({}, t('FR 1', 'AC 1', 'AC 2'));
+  const r = run(f.root, ['--coverage']);
+  assert.deepEqual(row(r.out), ['1/3', '2/2', '0/1', 'FR2, FR3, EC1']);
+  assert.doesNotMatch(r.out, /FR покрито через AC\/EC/);
+  f.done();
+});
+
 test('FR cov item 3: one linked AC or EC not covered → the FR is not covered', () => {
   // FR 1 is linked by AC 1 and AC 2; AC 2 has no test. FR 2 is linked by AC 2 and EC 1.
   const f = fixture({}, t('AC 1', 'EC 1'));

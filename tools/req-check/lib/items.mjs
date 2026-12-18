@@ -113,7 +113,7 @@ export function untestableOf(lines) {
 }
 
 /** The trailing «(FR n, …)» of an AC or EC: «(FR 1)», «(FR 1, 2)», «(FR 1, FR 3)», «(FR 2–4)»; before it only text, after it at most the «не тестується» note. */
-const FR_LINK_RE = /\(\s*FR\s?(\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?(?:\s*,\s*(?:FR\s?)?\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?)*)\s*\)\s*\.?\s*$/u;
+const FR_LINK_RE = /\(\s*FR\s?(\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?(?:\s*,\s*(?:FR\s?)?\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?)*)\s*\)(?:\s*\.)?\s*$/u;
 
 /**
  * The FR numbers an AC or EC names in its trailing «(FR n, …)» (the format of TEMPLATE.md: every AC and EC ends with it).
