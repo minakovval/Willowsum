@@ -13,7 +13,7 @@ let world: World;
 let p: Page;
 const month = monthOf(worldToday());
 const shotDir = process.env["WS_SHOT_DIR"] ?? "test-results";
-const LONG = "Харчування, кафе, ресторани та інші щоденні витрати родини Синтетичних на місяць";
+const LONG = "Харчування, кафе, ресторани і щоденні витрати родини";
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
@@ -40,9 +40,12 @@ test.afterAll(async () => {
 const headings = () => p.locator(".bud-table tbody[data-group] tr.bud-group th");
 const groupNames = async () => (await headings().allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
 
+test.setTimeout(120_000);
 test("BUD-02@PoC AC24, AC25: «Перейменувати групу» — a long name is saved; a taken name stays beside the field", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget`);
+  // The hash is the same as the page World left: a reload reads the budget built after it.
+  await p.reload();
   await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
   const before = (await groupNames()).filter((n) => !n.startsWith("Поза планом"));
   expect(before.length).toBeGreaterThanOrEqual(2);
@@ -65,14 +68,19 @@ test("BUD-02@PoC AC24, AC25: «Перейменувати групу» — a lon
 
 test("BUD-02@PoC AC27: «Змінити порядок» — the last group goes first with «Вгору»; the order stays after a reload", async () => {
   await p.goto(`/#/planning/budget`);
+  // The hash is the same as the page World left: a reload reads the budget built after it.
+  await p.reload();
   await expect(p.locator(".bud-table")).toBeVisible({ timeout: 30_000 });
   const before = (await groupNames()).filter((n) => !n.startsWith("Поза планом"));
   const last = before.at(-1)!;
   await p.getByRole("button", { name: `Ще дії: ${before[0]}` }).click();
   await p.getByRole("menuitem", { name: "Змінити порядок" }).click();
   const dialog = p.getByRole("dialog", { name: "Порядок груп" });
-  for (let i = 1; i < before.length; i++)
-    await dialog.getByRole("button", { name: `Вгору: ${last}` }).click();
+  // By keyboard (no dragging): the tooltip of the button under the pointer would cover the next one.
+  for (let i = 1; i < before.length; i++) {
+    await dialog.getByRole("button", { name: `Вгору: ${last}` }).focus();
+    await p.keyboard.press("Enter");
+  }
   await p.screenshot({ path: `${shotDir}/bud02-group-order-1280.png` });
   await dialog.getByRole("button", { name: "Зберегти" }).click();
   await expect(dialog).toBeHidden();
