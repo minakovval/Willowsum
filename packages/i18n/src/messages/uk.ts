@@ -4348,6 +4348,7 @@ export const uk = {
   "importReview.filter.changed": "Змінено",
   "importReview.rows.label": "Рядки виписки",
   "importReview.row.n": "Рядок {row}",
+  "importReview.row.fileRow": "Рядок файлу {row}",
   "importReview.shown": "Показано {shown} з {total}",
   "importReview.more": "Показати ще",
   "importReview.state.needs-review": "Перегляд",

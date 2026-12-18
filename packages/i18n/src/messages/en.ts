@@ -4378,6 +4378,7 @@ export const en: Messages = {
   "importReview.filter.changed": "Changed",
   "importReview.rows.label": "Rows of the statement",
   "importReview.row.n": "Row {row}",
+  "importReview.row.fileRow": "File row {row}",
   "importReview.shown": "Showing {shown} of {total}",
   "importReview.more": "Show more",
   "importReview.state.needs-review": "Review",
