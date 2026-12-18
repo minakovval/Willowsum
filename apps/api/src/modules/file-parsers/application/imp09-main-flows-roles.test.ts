@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { validateRecipe } from "../../import-recipes/index.ts";
 import { HISTORY_ROLES, type ParseRules } from "../domain/index.ts";
 import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
@@ -28,15 +27,6 @@ const parse = (rules: ParseRules, userColumns?: "ignore") =>
   parseStatement(bytes(FILE), {}, { rules, ...(userColumns ? { userColumns } : {}) });
 
 describe("IMP-09@main-flows FR 2: the roles of the column list in the recipe", () => {
-  it("IMP-09@main-flows FR 2: category, subcategory, transfer-flag, note and tags are valid column roles of a recipe", () => {
-    for (const role of ["category", "subcategory", "transfer-flag", "note", "tags"]) {
-      const v = validateRecipe({ schemaVersion: 1, columns: [{ column: 4, role }] });
-      expect(v.ok, role).toBe(true);
-    }
-    const bad = validateRecipe({ schemaVersion: 1, columns: [{ column: 4, role: "colour" }] });
-    expect(bad.ok).toBe(false);
-  });
-
   it("IMP-09@main-flows FR 2: a statement recipe puts each column's cell into the parsed row as printed, empty cell as null", () => {
     const p = parse(RULES);
     expect(p.events.events.map((e) => [e.category, e.subcategory, e.transferMark, e.note, e.tags])).toEqual([

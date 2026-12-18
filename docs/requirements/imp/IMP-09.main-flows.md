@@ -10,7 +10,7 @@
 - Спільні правила: П-11, П-16, П-24
 - Сценарії: UC-IMP-25, UC-IMP-26
 - Модуль: import-recipes, file-parsers
-- Перевіряється: apps/api/src/modules/file-parsers/application/imp09-main-flows-roles.test.ts, apps/api/test/imp09-recipe-preview.it.test.ts
+- Перевіряється: apps/api/src/modules/file-parsers/application/imp09-main-flows-roles.test.ts, apps/api/src/modules/import-recipes/application/imp09-main-flows-roles.test.ts, apps/api/test/imp09-recipe-preview.it.test.ts
 
 **Мета.** Як користувач, чий файл розпізнано неправильно, я хочу наочно виправити правила розбору прямо на таблиці свого файлу і зберегти їх як шаблон, щоб наступні файли цього формату розпізнавались правильно без моєї участі.
 
