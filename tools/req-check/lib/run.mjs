@@ -8,7 +8,7 @@ import { checkFacts } from './checks/facts.mjs';
 import { checkLinks } from './checks/links.mjs';
 import { checkSources } from './checks/source.mjs';
 import { makeRegistries } from './registries.mjs';
-import { checkUntestable } from './coverage.mjs';
+import { checkUntestable, checkFrLinks } from './coverage.mjs';
 
 /**
  * @param {ReturnType<import('./corpus.mjs').buildCorpus>} corpus
@@ -25,6 +25,7 @@ export function runChecks(corpus, factsSpec, registries = makeRegistries()) {
   const model = checkLinks(corpus, out, registries);
   checkSources(corpus, out);
   checkUntestable(model, out);
+  checkFrLinks(model, out);
   return { findings: sortFindings(out.list), release, criteria, facts, model };
 }
 

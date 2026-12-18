@@ -81,7 +81,7 @@ async function waitHead(gh, sha, { sleep, intervalMs, tries, log }) {
  */
 export async function main(argv, {
   gh = ghApi, git = gitIn, root = ROOT, sleep = sleepReal, out = (s) => console.log(s), err = (s) => console.error(s),
-  intervalMs = 60000, tries = 90, syncOptions = {}, now = () => Date.now(),
+  intervalMs = 60000, tries = 90, syncOptions = {}, now = () => Date.now(), facts = null,
 } = {}) {
   const o = parseArgs(argv);
   if (!o) {
@@ -162,6 +162,14 @@ export async function main(argv, {
     } catch (e) {
       out(`FAIL reset ${dir}: ${String(e.stderr ?? e.message).trim().split('\n')[0]}`);
       code = 1;
+    }
+  }
+  // АН-7 (A6): the GitHub facts of the merged PR, counted by a script; a failure never undoes or blocks the merge.
+  if (facts) {
+    try {
+      out(`FACTS ${String(await facts(n)).trim().split('\n').pop()}`);
+    } catch (e) {
+      out(`FACTS #${n}: not recorded (${String(e.message).split('\n')[0].slice(0, 200)}); run node tools/token-report/index.mjs gh-facts --prs ${n}`);
     }
   }
   return code;

@@ -50,3 +50,6 @@ test-results/
 /batch-register-out/
 # Agent worktrees made by Claude Code inside the checkout (never committed)
 /.claude/worktrees/
+
+# Local cache of tools/token-report gh-facts (АН-7): GitHub facts of merged PRs, never committed
+.cache/

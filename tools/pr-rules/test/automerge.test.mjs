@@ -457,3 +457,30 @@ test('automerge: not merged → no open-PR count', async () => {
   assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 1);
   assert.ok(!has(out, /^LEAD open PRs/));
 });
+
+// ---- АН-7 (A6): the GitHub facts of the merged PR are counted by a script after the merge, read-only
+
+test('automerge АН-7: after the merge and the reset the facts of the PR are counted; a failure of the script does not change the exit code', async () => {
+  const ok = [];
+  const g = fakeGit();
+  const f = fakeGh();
+  const seen = [];
+  assert.equal(await automerge(['7'], { ...amOpts(f, g, ok), facts: async (n) => (seen.push(n), 'gh-facts: 1 fetched\n') }), 0);
+  assert.deepEqual(seen, ['7']);
+  assert.ok(ok.findIndex((l) => /^MERGED #7/.test(l)) < ok.findIndex((l) => /^FACTS gh-facts: 1 fetched/.test(l)));
+  assert.ok(f.writes.every((w) => !w.some((a) => a.includes('facts'))), 'the facts script is not given the lead\'s write calls');
+  const bad = [];
+  assert.equal(await automerge(['7'], { ...amOpts(fakeGh(), fakeGit(), bad), facts: async () => { throw new Error('gh is not logged in'); } }), 0);
+  assert.ok(has(bad, /^FACTS #7: not recorded \(gh is not logged in\); run node tools\/token-report\/index\.mjs gh-facts --prs 7/));
+  const none = [];
+  assert.equal(await automerge(['7'], amOpts(fakeGh(), fakeGit(), none)), 0);
+  assert.ok(!has(none, /^FACTS/), 'no facts hook: tests and other callers never reach GitHub for it');
+});
+
+test('automerge АН-7: a PR that is not merged gets no facts', async () => {
+  const out = [];
+  const seen = [];
+  const refused = fakeGh({ merge: { merged: false, message: 'Head branch was modified' } });
+  assert.equal(await automerge(['7'], { ...amOpts(refused, fakeGit(), out), facts: async (n) => seen.push(n) }), 1);
+  assert.deepEqual(seen, []);
+});

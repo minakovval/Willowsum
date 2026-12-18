@@ -12,6 +12,8 @@
 //        [--branches …] [--ledger <tsv> [--tasks <dir>]] [--dry-run]   → PR rows (and the «Сесії» row) of every PR whose
 //        agents started in the window, from the session's meta files and workflow journals; the ledger is an optional
 //        override (PRC-02, owner, 2026-12-03); README.md, «Агенти з мета-файлів і batch».
+//   node tools/token-report/index.mjs gh-facts [--prs 12,13 | --since <ISO>] [--out <jsonl>] [--cache <json>]   → АН-7: the GitHub-only
+//        facts of merged PRs, read-only, incremental (A6); README.md, «Факти GitHub (gh-facts)».
 //   node tools/token-report/index.mjs wakes <transcript.jsonl> [--since <ISO>] [--until <ISO>]   → lead turns per PR
 //        and per cause, and the average lead context per turn (PRC-02 b); README.md, «wakes».
 //   А2 (owner, 2026-12-03, SP standard and full tracking): `batch --jsonl <file>` also appends the schema-2 record of
@@ -41,11 +43,26 @@
 // `usage` field fails the run (exit 1) instead of counting zero. Rules: .claude/skills/pr-pipeline/references/
 // token-economy.md, «Token accounting». Tests: node --test 'tools/token-report/**/*.test.mjs'
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { main as ghFacts } from "./gh-facts.mjs";
 import { main } from "./lib.mjs";
 
-process.exitCode = main(process.argv.slice(2), {
-  stdout: (s) => process.stdout.write(`${s}\n`),
-  stderr: (s) => process.stderr.write(`${s}\n`),
-  gh: (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }),
+const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const out = (s) => process.stdout.write(`${s}\n`);
+const err = (s) => process.stderr.write(`${s}\n`);
+// АН-7 (A6): `gh-facts` reads GitHub (GET only) and writes the local files; README.md, «Факти GitHub (gh-facts)».
+if (process.argv[2] === "gh-facts") {
+  process.exitCode = ghFacts(process.argv.slice(3), {
+    gh,
+    stdout: out,
+    stderr: err,
+    readFile: (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null),
+    writeFile: (p, text) => (fs.mkdirSync(path.dirname(path.resolve(p)), { recursive: true }), fs.writeFileSync(p, text)),
+  });
+} else process.exitCode = main(process.argv.slice(2), {
+  stdout: out,
+  stderr: err,
+  gh,
   git: (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 }),
 });
