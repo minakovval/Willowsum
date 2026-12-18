@@ -110,9 +110,34 @@ async function lastManualOfMerchant(
     all.length === 0 ? new Map<string, string>() : await deps.merchants.knownNames(householdId, all);
   const own = all.filter((c) => names.get(c) === merchant);
   const ids = (await deps.inputs.idsOfCounterparties(householdId, own)).filter((id) => id !== transactionId);
-  for (const r of await tx.manualAmong(householdId, ids)) {
+  for (const r of await latestFirst(deps, householdId, await tx.manualAmong(householdId, ids))) {
     const facts = await deps.categories.category(householdId, r.categoryId);
     if (categoryAllowed(facts) && facts!.state !== "hidden") return r.categoryId;
   }
   return null;
+}
+
+/**
+ * BUD-01@main-flows AC4: the latest decision first — by the time the category was set (a manual change: its time; a
+ * category «з файлу»: the time its import was applied); among rows set at the same instant (one import) the later
+ * transaction date, then the id.
+ */
+async function latestFirst(
+  deps: Pick<ImportCategoryDeps, "inputs">,
+  householdId: string,
+  rows: readonly { readonly transactionId: string; readonly categoryId: string; readonly setAt: number }[],
+): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]> {
+  const sizes = new Map<number, number>();
+  for (const r of rows) sizes.set(r.setAt, (sizes.get(r.setAt) ?? 0) + 1);
+  const tied = rows.filter((r) => (sizes.get(r.setAt) ?? 0) > 1).map((r) => r.transactionId);
+  const dates = new Map<string, string>();
+  for (let i = 0; i < tied.length; i += 500)
+    for (const [id, input] of await deps.inputs.inputs(householdId, tied.slice(i, i + 500)))
+      dates.set(id, input.date);
+  return [...rows].sort(
+    (a, b) =>
+      b.setAt - a.setAt ||
+      (dates.get(b.transactionId) ?? "").localeCompare(dates.get(a.transactionId) ?? "") ||
+      a.transactionId.localeCompare(b.transactionId),
+  );
 }
