@@ -1,5 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { formatDateTime, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
+import {
+  formatDateTime,
+  formatNumber,
+  useI18n,
+  type Locale,
+  type MessageKey,
+  type Translate,
+} from "@willowsum/i18n";
 import {
   Badge,
   Button,
@@ -226,6 +233,7 @@ export function HistoryTab() {
           failure={rollFailure}
           onClose={() => setRollTarget(null)}
           onRollback={rollback}
+          cancel={cancelOf(state.kind === "ready" ? state.items : [], rollTarget)}
         />
       ) : null}
       {state.kind === "ready" && state.moreFailed ? (
@@ -377,22 +385,39 @@ function rowOf(
         </div>
         {actions.canRoll ? (
           <div className="imh-detail-files imh-rollback">
-            <dt className="ws-visually-hidden">{t("importResult.rollback.action")}</dt>
+            <dt className="ws-visually-hidden">{t("importHistory.details.rollback")}</dt>
             <dd>
               <Button
                 variant="danger"
-                label={t("importHistory.rollback.action", { date: when })}
+                label={t("importDone.cancel.action")}
                 onClick={() => actions.startRollback(r.batch.id)}
               />
               <span className="ws-muted">
-                {t("importHistory.rollback.until", { date: whenText(locale, r.batch.rollbackUntil!) })}
+                {t("importDone.cancel.until", { date: whenText(locale, r.batch.rollbackUntil!) })}
               </span>
             </dd>
           </div>
+        ) : r.batch.state === "applied" ? (
+          <div className="imh-detail-files imh-rollback">
+            <dt className="ws-visually-hidden">{t("importHistory.details.rollback")}</dt>
+            <dd>
+              <span className="ws-muted">{t("importResult.rollback.expired")}</span>
+            </dd>
+          </div>
         ) : null}
+        <div className="imh-detail-files">
+          <dt>{t("importHistory.details.transactions")}</dt>
+          <dd>{formatNumber(locale, String(r.transactions))}</dd>
+        </div>
       </dl>
     ) : null,
   };
+}
+
+/** FLW-10@main-flows AC4: the dialog of «Скасувати імпорт» names the import's date and the last day, as on «Готово». */
+function cancelOf(items: readonly HistoryRecord[], id: string) {
+  const r = items.find((i) => i.batch.id === id);
+  return r?.batch.rollbackUntil ? { appliedAt: r.appliedAt, until: r.batch.rollbackUntil } : undefined;
 }
 
 /** The template (its name and version) or the engine's built-in bank profiles (the set's version). */
