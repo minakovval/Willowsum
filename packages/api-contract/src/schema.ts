@@ -26462,6 +26462,21 @@ export interface operations {
                             counts: {
                                 [key: string]: number;
                             };
+                            createdAccounts: {
+                                /** Format: uuid */
+                                accountId: string;
+                                /** Format: uuid */
+                                fileId: string;
+                            }[];
+                            createdCategories: {
+                                /** Format: uuid */
+                                categoryId: string;
+                                /** Format: uuid */
+                                fileId: string;
+                                /** Format: uuid */
+                                groupId: string;
+                                groupMade: boolean;
+                            }[];
                             files: {
                                 accountId: string | null;
                                 engineVersion: string;
@@ -26478,6 +26493,7 @@ export interface operations {
                                 /** @enum {string} */
                                 reconciliation: "agrees" | "not-checked" | "mismatch-updated" | "mismatch-kept" | "mismatch";
                             }[];
+                            transactions: number;
                         }[];
                         /** @description Cursor of the next page; null on the last page. */
                         nextCursor: string | null;
