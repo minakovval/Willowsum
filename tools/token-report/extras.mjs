@@ -99,7 +99,8 @@ export const rulesVersion = (...texts) => crypto.createHash("sha256").update(tex
 
 const records = (text) => {
   const out = [];
-  for (const line of String(text ?? "").split("\n")) {
+  // a log is text, or the lines of a large file (`fileLines`), never held as one string
+  for (const line of typeof text === "string" ? text.split("\n") : (text ?? [])) {
     if (!line.trim()) continue;
     try {
       out.push(JSON.parse(line));
@@ -174,7 +175,10 @@ export function leadFacts(text, { since, until } = {}) {
     if (rec.isSidechain === true) continue;
     const at = Date.parse(rec.timestamp ?? "");
     if (!(at >= from && at < to)) continue;
-    if (rec.isCompactSummary === true || rec.subtype === "compact_boundary") compactions++;
+    if (rec.isCompactSummary === true || rec.subtype === "compact_boundary") {
+      compactions++;
+      continue; // the summary is Claude Code's own record, not a prompt
+    }
     if (typeof rec.sessionId === "string") sessions.add(rec.sessionId);
     if (rec.type === "user" && !isToolResult(rec) && prev && prev.type === "assistant" && !blocks(prev.rec).some((b) => b?.type === "tool_use")) {
       const gap = at - prev.at;
