@@ -15,6 +15,7 @@ import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, p
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, lineCount, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { parseLines, readSteps, splitSession, stepWeight } from "./steps.mjs";
+import { leadFacts, prRunFields, round2Reason, rulesVersion, runFacts } from "./extras.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { coordOf, leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
@@ -654,6 +655,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
     const runs = [];
     const missing = [];
     const byRole = new Map(); // ledger role letter → cache read of the messages first seen in its logs
+    const facts = []; // АН-6 (А7–А10): the facts of each run log
     const calls = []; // А2: every first-seen call with its role, model and time, for the JSONL record
     let start = Infinity;
     for (const e of entries) {
@@ -679,6 +681,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
         if (Number.isFinite(v.at)) start = Math.min(start, v.at);
         byRole.set(e.role, (byRole.get(e.role) ?? 0) + (v.usage.cache_read_input_tokens ?? 0) + (v.advisors ?? []).reduce((n, a) => n + (a.usage.cache_read_input_tokens ?? 0), 0));
       }
+      facts.push(runFacts(text));
       runs.push({ role: LEDGER_ROLES[e.role], ...logSpan(text) });
     }
     const usage = addUp(seen);
@@ -708,7 +711,7 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       pr,
       row: formatRow({ pr, type, rounds, runs, usage, ci: ci.minutes, note }),
       lines: modelLines(byModel),
-      data: { pr, type, rounds, ci: ci.minutes, at: start, calls },
+      data: { pr, type, rounds, ci: ci.minutes, at: start, calls, extra: { ...prRunFields(facts), ...(second ? { round2: round2Reason(reason) } : {}) } },
       inBody: have.has(pr),
     });
   }
@@ -731,6 +734,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs wakes <lead transcript.jsonl> [--since <ISO>] [--until <ISO>] [--subagents <dir>]
   node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
   А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
+      АН-6: [--syncs <#a=2,…>] [--dur <#a=minutes,…>] [--round2 <#a=review|security|ci|conflict|owner,…>] [--rules <AGENTS.md>]
   node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--subagents <dir>] [--jsonl <file>] [--dry-run]
   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
       [--jsonl <file>] [--exclude <id,id>] [--category <session-id>=<category>,…] [--post] [--dry-run]   (owner sessions: numbers and ids only)
@@ -1182,6 +1186,14 @@ export function main(argv, io) {
       const work = pairs(opts.work);
       for (const [pr, w] of Object.entries(work)) if (!WORK_KINDS.includes(w)) throw new UsageError(`--work ${pr}=${w}: must be one of ${WORK_KINDS.join(", ")}`);
       const events = wantRecords ? readEvents(readFile, opts.events) : [];
+      // АН-6: counts the log cannot give — `--syncs #N=2`, `--dur #N=340` (minutes), `--round2 #N=ci`; А9: the version of the rules read now
+      const syncs = pairs(opts.syncs);
+      const durs = pairs(opts.dur);
+      const round2s = pairs(opts.round2);
+      const numberPairs = (o, pr, key) => (o[pr] !== undefined && /^\d+$/.test(o[pr]) ? { [key]: Number(o[pr]) } : {});
+      const rulesPath = opts.rules ?? "AGENTS.md";
+      const exists0 = io.exists ?? ((p) => fs.existsSync(p));
+      const rulesField = exists0(rulesPath) ? { rules: rulesVersion(readFile(rulesPath)) } : {};
       const records = [];
       let updated = body;
       let noPrLine;
@@ -1202,7 +1214,7 @@ export function main(argv, io) {
       for (const r of result.rows) {
         let row = r.row;
         if (wantRecords) {
-          const { record, warnings } = prRecord({ ...r.data, events, work: work[r.pr], meta: prMeta(io, r.pr) });
+          const { record, warnings } = prRecord({ ...r.data, events, work: work[r.pr], meta: prMeta(io, r.pr), extra: { ...r.data.extra, ...rulesField, ...numberPairs(syncs, r.pr, "syncs"), ...numberPairs(durs, r.pr, "dur"), ...(round2s[r.pr] ? { round2: round2s[r.pr] } : {}) } });
           for (const w of warnings) io.stderr(`warning: ${r.pr}: ${w}`);
           records.push(record);
           const x = extraCells(record);
@@ -1276,7 +1288,7 @@ export function main(argv, io) {
       const byUsd = weights.every((w) => w.usd !== null);
       const cost = new Map(steps.map((s, i) => [s.id, byUsd ? weights[i].usd : weights[i].tokens]));
       const coord = coordOf(leadTurns(readLog(file), { agentPr: (id) => prOf.get(id), all: true }), cost);
-      const record = leadDayRecord(opts.date, [...seen.values()], split, coord);
+      const record = leadDayRecord(opts.date, [...seen.values()], split, coord, leadFacts(readLog(file), { since, until }));
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
       return 0;

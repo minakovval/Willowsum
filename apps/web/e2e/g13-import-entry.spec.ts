@@ -97,10 +97,31 @@ async function answer(page: Page, draft: unknown) {
           rowCount: 3412,
           accountId: ACCOUNT,
           historyFile: { looksLikeHistory: true, columns: [], asStatement: false },
+          card: {
+            kind: "table",
+            encoding: null,
+            delimiter: null,
+            period: { from: "2023-01-03", to: "2025-12-30" },
+            rows: { parsed: 3400, inTable: 3412 },
+            sheets: [
+              { sheet: "2024", reason: "continuation" },
+              { sheet: "Зведення", reason: "no-transactions" },
+            ],
+            categoryQuestion: null,
+          },
         }),
         parsedOf(F2, 2, {
           accountId: ACCOUNT,
           detected: { bank: "ПриватБанк", currency: "UAH", mask: "…4417", accountMatch: "picked" },
+          card: {
+            kind: "statement",
+            encoding: "windows-1251",
+            delimiter: ";",
+            period: { from: "2026-10-01", to: "2026-10-31" },
+            rows: { parsed: 62, inTable: 64 },
+            sheets: [],
+            categoryQuestion: { default: "bank", choice: "bank" },
+          },
         }),
         parsedOf(F3, 3, { state: "pending", rowCount: null }),
       ],
@@ -141,7 +162,7 @@ test("IMP-08@main-flows AC24: the step «Файли» with long names wraps, cou
 }) => {
   await answer(page, null);
   await page.goto(`/#/import/${BATCH}`);
-  // Scoped to the file list: the question dialog names the same file and may already be open.
+  // Scoped to the file list:
   await expect(page.getByRole("region", { name: "Файли імпорту" }).getByText(LONG)).toBeVisible();
   await expect(
     page
@@ -152,11 +173,9 @@ test("IMP-08@main-flows AC24: the step «Файли» with long names wraps, cou
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Далі: / })).toHaveAttribute("aria-disabled", "true");
   expect(await noSideways(page)).toBe(0);
-  // The file that looks like a table with the user's categories asks first; the answer is put off with «Escape».
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.screenshot({ path: shot("files-question"), fullPage: true });
-  await page.keyboard.press("Escape");
+  // BUD-21@main-flows AC1: the table is typed on its card, nothing is asked in a dialog.
   await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByText("Кодування: windows-1251, роздільник «;»")).toBeVisible();
   await page.screenshot({ path: shot("files"), fullPage: true });
 });
 
