@@ -399,7 +399,7 @@ const BOTH = [
 ];
 
 describe("IMP-03@main-flows FR 1, FR 2, AC1: both sides of a transfer in the user's table", () => {
-  it("IMP-03@main-flows AC1, FIN-03@main-flows AC6: a transfer both of whose rows the table marked is recorded as one confirmed transfer, never a proposal", async () => {
+  it("IMP-03@main-flows AC1, FIN-03@main-flows AC6, IMP-15@main-flows AC4: a transfer both of whose rows the table marked is recorded as one confirmed transfer, never a proposal", async () => {
     const b = await applied(BOTH);
     const rows = await written(b.space.householdId);
     const sides = rows.filter((r) => r.table_transfer);
@@ -471,7 +471,7 @@ describe("IMP-03@main-flows FR 1, FR 2, AC1: both sides of a transfer in the use
 });
 
 describe("IMP-03@main-flows FR 2, FR 3, AC2, AC4: one side of a transfer in the user's table", () => {
-  it("IMP-03@main-flows AC2, FIN-03@main-flows AC7: one marked row and a space transaction of the other account — a proposal on «Пари», nothing recorded", async () => {
+  it("IMP-03@main-flows AC2, FIN-03@main-flows AC7, FIN-03@main-flows FR 2: one marked row and a space transaction of the other account — a proposal on «Пари», nothing recorded", async () => {
     const s = await newSpace();
     const [mono, cash] = [await account(s), await account(s)] as [string, string];
     // The space's own earlier transaction: a bank statement of «Готівка» with the +50.00 of 04.10.2026.
