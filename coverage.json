@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-18T07:35:22.753Z",
-  "sha": "e0ab3b31f09b7443bd2c836b154a255bd524d746",
+  "generatedAt": "2026-12-18T07:53:21.847Z",
+  "sha": "21390e539ba2afda949c61176787f5bd4b129b71",
   "releases": [
     {
       "release": "PoC",
@@ -32,7 +32,7 @@
         "total": 142
       },
       "AC": {
-        "covered": 195,
+        "covered": 196,
         "total": 207
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 337,
+        "covered": 338,
         "total": 356
       }
     },
@@ -860,8 +860,8 @@
     }
   ],
   "distinct": {
-    "covered": 3068,
-    "mentions": 15876
+    "covered": 3069,
+    "mentions": 15894
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1376,6 +1376,7 @@
     "BUD-12:6251bd019f3aa300",
     "BUD-12:6dd538337180cca2",
     "BUD-12:75f90ffaa5b5ce54",
+    "BUD-12:7b484e78bec84322",
     "BUD-12:882c266696d6a54b",
     "BUD-12:8a559a6fdf911360",
     "BUD-12:97678dfc953c8faf",
