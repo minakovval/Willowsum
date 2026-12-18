@@ -108,6 +108,7 @@ async function label() {
  * NFR-15 FR 22: attach the full text of each changed package.json — after the PR from the checked-out merge commit
  * (what lands on the base branch), before it from the base commit — so the dependency rule does not depend on the
  * patch's formatting. Only read and parsed as JSON, never run. A file that cannot be read is marked (fails closed).
+ * A file comparison → base.sha (readBase needs the current state of main → base.ref).
  */
 async function attachManifests(gh, files, baseSha) {
   for (const f of files) {
@@ -154,9 +155,11 @@ async function description() {
   });
   // АН-2: the PRs named by «PR-продовження:» exist.
   problems.push(...(await continuationProblems(pr.body, async (n) => (await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data !== null, { self: pr.number, createdAt: pr.created_at })));
-  // plan-release §4a: the release of the PR's wave has passed «Перед стартом» — read at the BASE ref, not this PR's tree.
+  // plan-release §4a: the release of the PR's wave has passed «Перед стартом» — read at the tip of the base branch, not
+  // this PR's tree (pr.base.sha is the base at the last push: a card passed on main later would not be seen).
+  // Needs the current state of main → base.ref (attachManifests compares files → base.sha).
   const readBase = async (p) => {
-    const { data } = await gh.request('GET', `/{repo}/contents/${encodeURI(p)}?ref=${pr.base.sha}`, undefined, { allow404: true });
+    const { data } = await gh.request('GET', `/{repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(pr.base.ref)}`, undefined, { allow404: true });
     return data?.encoding === 'base64' && typeof data.content === 'string' ? Buffer.from(data.content, 'base64').toString('utf8') : null;
   };
   const isMerged = async (n) => Boolean((await gh.request('GET', `/{repo}/pulls/${n}`, undefined, { allow404: true })).data?.merged_at);

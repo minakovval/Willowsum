@@ -39,7 +39,12 @@ export async function releaseGateProblems({ body, files, createdAt, readFile, is
   const waves = [...new Set(bodyLines(body).flatMap((l) => (l.length <= 300 ? (PLAN_WAVE.exec(l)?.[1] ?? []) : [])))];
   const out = [];
   for (const w of waves) {
-    const key = waveRelease(await readFile(`docs/plans/wave-${w}.md`));
+    const wave = await readFile(`docs/plans/wave-${w}.md`);
+    if (wave === null) {
+      out.push(`wave-${w}.md does not exist at the base: «Рядок плану» must name a wave plan on main (${SEE}). / Хвилі wave-${w}.md немає в базовій гілці: «Рядок плану» має називати план хвилі з main (${SEE}).`);
+      continue;
+    }
+    const key = waveRelease(wave);
     if (!key) continue;
     const rel = `docs/plans/release-${key}.md`;
     const card = await readFile(rel);
@@ -49,11 +54,12 @@ export async function releaseGateProblems({ body, files, createdAt, readFile, is
       out.push(`wave-${w}.md belongs to release ${key}, which has not passed «Перед стартом» in ${rel} (${why}): a code PR of this release waits (${SEE}). / Хвиля wave-${w}.md належить релізу ${key}, який не пройшов «Перед стартом» (${why}): PR з кодом цього релізу чекає (${SEE}).`);
       continue;
     }
-    const pr = /#(\d{1,6})/.exec(rows[2].state === 'так' ? rows[2].evidence : '')?.[1];
-    if (!pr) continue;
-    const merged = await isMerged(Number(pr));
-    if (merged === undefined) notice(`Release ${key}: whether #${pr} (row 3 of «Перед стартом») is merged was not checked here; CI checks it.`);
-    else if (!merged) out.push(`Release ${key}: row 3 of «Перед стартом» names #${pr}, which is not merged: a code PR of this release waits (${SEE}). / Реліз ${key}: рядок 3 «Перед стартом» називає #${pr}, який не злито: PR з кодом цього релізу чекає (${SEE}).`);
+    const prs = rows[2].state === 'так' ? [...new Set([...rows[2].evidence.matchAll(/#(\d{1,6})/g)].map((m) => m[1]))] : [];
+    for (const pr of prs) {
+      const merged = await isMerged(Number(pr));
+      if (merged === undefined) notice(`Release ${key}: whether #${pr} (row 3 of «Перед стартом») is merged was not checked here; CI checks it.`);
+      else if (!merged) out.push(`Release ${key}: row 3 of «Перед стартом» names #${pr}, which is not merged: a code PR of this release waits (${SEE}). / Реліз ${key}: рядок 3 «Перед стартом» називає #${pr}, який не злито: PR з кодом цього релізу чекає (${SEE}).`);
+    }
   }
   return out;
 }

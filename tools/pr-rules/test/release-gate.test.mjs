@@ -71,6 +71,20 @@ describe('plan-release §4a: the release gate of the description check', () => {
     assert.deepEqual(unknown.problems, []);
     assert.match(unknown.notices.join(), /#100 .* was not checked here/);
   });
+  it('row 3 naming several sweep PRs: every one must be merged', async () => {
+    const release = card(['так', 'так', 'так', 'так', 'так', 'так'], '#10 (G0а), #11 (G0б), #12 (G0в)');
+    const r = await releaseGateProblems({ body: 'Рядок плану: wave-8.md №5', files: CODE, createdAt: NEW, readFile: repo(FILES(release)), isMerged: async (n) => n !== 11 });
+    assert.equal(r.length, 1);
+    assert.match(r[0], /names #11, which is not merged/);
+  });
+  it('a plan line naming a wave file that does not exist at the base blocks (wave-99, wave-08)', async () => {
+    for (const w of ['99', '08']) {
+      const r = await run(`Рядок плану: wave-${w}.md №1`, { release: PASSED });
+      assert.equal(r.problems.length, 1);
+      assert.match(r.problems[0], new RegExp(`wave-${w}\\.md does not exist at the base`));
+    }
+    assert.deepEqual((await run('Рядок плану: wave-99.md №1', { files: DOCS })).problems, []);
+  });
   it('row 3 «не стосується» needs no merged PR (dev-analytics)', async () => {
     const r = await run('Рядок плану: wave-13.md №5');
     assert.deepEqual(r.problems, []);

@@ -5,7 +5,7 @@ description: Plan the next Willowsum delivery wave — take the PoC slices that 
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
 A wave is one weekly-limit week (AGENTS.md «Terms»), named `wave-N` and numbered on from wave 3, independent of
 releases. Every release has at least one wave file (owner, 2026-12-11,
@@ -113,7 +113,8 @@ no weekly scope freeze.
 
 Follow `poc-wave-1.md`:
 
-1. `# Хвиля N: план PR`, the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
+1. `# Хвиля N: план PR` (the first line names the release key after «реліз» or «позначка»: the release gate reads
+   it), the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
    tag `wave-N` (and `release-<key>` when the wave closes a release), `**Мета хвилі:**` one sentence (§3a), an intro: source (`release-poc.md`, the `--coverage` run and
    its date), number of slices, the totals (PRs, Ч PRs, SP, the defect and debt reserves in SP, baseline and SP
    forecast P50/P80).

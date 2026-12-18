@@ -5,7 +5,7 @@ description: Plan or re-plan Willowsum releases (релізи; formerly «ета
 
 # Plan and prepare releases (lead)
 
-**Створено:** 2026-12-03 · **Оновлено:** 2026-12-10
+**Створено:** 2026-12-03 · **Оновлено:** 2026-12-18
 
 A **release** (реліз) is the unit of planning: a usable increment with a stable latin key (`poc`,
 `accounts`, `import`, `ds`, `screens`, `budget`, `family`, `cloud`, `web-mobile`, `capital-1`…`capital-5`,
@@ -126,9 +126,9 @@ section `## Перед стартом` with one table `| № | Пункт | Ст
 2. **AC і EC з «(FR n)»** — every AC and EC of the release's views (`*.<key>.md`) ends with «(FR n, …)»
    (STANDARD.md criterion 8). Added by `change-requirement`, one release per PR, at most one sweep PR a day.
    Доказ: `авто`. A release with no views: `не стосується — немає зрізів`.
-3. **Вичищення вимог злито** — one `change-requirement` PR (wave row `<X>0`) removed the contradictions between the
-   release's slices, cards and canvas boards, or listed them as owner questions; it carries the fixes of steps 2–5
-   and the 3a audit. Доказ: `#N`, merged.
+3. **Вичищення вимог злито** — the release's `change-requirement` sweep PRs (wave rows `<X>0`; main-flows has
+   G0а–G0в) removed the contradictions between the release's slices, cards and canvas boards, or listed them as owner
+   questions; they carry the fixes of steps 2–5 and the 3a audit. Доказ: every `#N`, merged.
 4. **Питання власнику** — no `відкрите` row of type П or Р for the key in the register; У rows are «за замовчуванням».
    Доказ: `авто`.
 5. **Дизайн** — the boards of every new or changed screen are approved on the canvas. Доказ: the board or its PR.
