@@ -937,3 +937,43 @@ describe("Security review of #1612 (IMP-19@main-flows FR 2): a list of a batch's
     expect(done.progress).toEqual({ pending: 0, parsed: 2, failed: 0 });
   }, 120_000);
 });
+
+describe("IMP-05@main-flows FR 3, AC4 (main-flows PR 2): the account comparison belongs to «Це мій наявний»", () => {
+  // A file of another account: its IBAN ends in 5678 (the number the criterion names).
+  const FOREIGN = ["UA", "00", "111111", "0000000", "222222", "335678"].join("");
+  const foreignFile = () =>
+    text([`IBAN;${FOREIGN}`, "Дата;Сума;Опис", "15.03.2026;500.00;Зарплата", "20.03.2026;-60.00;Кава"]);
+  const refusalCodes = async (space: Space, batchId: string) =>
+    (
+      (await call(space, "GET", `/v1/import/batches/${batchId}/readiness`)).json().refusals as {
+        code: string;
+      }[]
+    ).map((r) => r.code);
+  const decide = (space: Space, batchId: string, decisions: unknown[]) =>
+    call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
+  const parsedFile = async (space: Space, accountId?: string) => {
+    const recipeId = await saveRecipe(space, { schemaVersion: 1, account: { by: "iban", value: IBAN } });
+    const batch = await batchWith(space, [{ name: "berezen.csv", bytes: foreignFile() }]);
+    const started = await parse(space, batch.batchId, {
+      files: [{ fileId: batch.fileIds[0], recipeId, ...(accountId ? { accountId } : {}) }],
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    return batch;
+  };
+
+  it("IMP-05@main-flows FR 3: for a file with an account («Це мій наявний») another IBAN is a blocking question; «Так, це правильний рахунок» closes it", async () => {
+    const space = await newSpace();
+    const batch = await parsedFile(space, space.eur);
+    const file = batch.fileIds[0]!;
+    expect((await view(space, batch.batchId)).json().files[0].checks.account.status).toBe("mismatch");
+    const chosen = await decide(space, batch.batchId, [
+      { kind: "file-account", fileId: file, account: "own", action: "existing", accountId: space.eur },
+    ]);
+    expect(chosen.statusCode, chosen.body).toBe(200);
+    expect(await refusalCodes(space, batch.batchId)).toEqual(["confirm-account"]);
+    const confirmed = await decide(space, batch.batchId, [{ kind: "account", fileId: file }]);
+    expect(confirmed.statusCode, confirmed.body).toBe(200);
+    expect(await refusalCodes(space, batch.batchId)).toEqual([]);
+  });
+});

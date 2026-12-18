@@ -126,6 +126,7 @@ async function imported(
     batchId?: string;
     description?: string;
     mergeInto?: string;
+    bankCategory?: string;
     /** The write may skip the row (its fingerprint is held already): then "" is returned. */
     mayBeSkipped?: boolean;
   } = {},
@@ -160,6 +161,7 @@ async function imported(
           balanceAfter: null,
           ...(options.sheetFingerprint ? { sheetFingerprint: options.sheetFingerprint } : {}),
           ...(options.mergeInto ? { mergeInto: options.mergeInto } : {}),
+          ...(options.bankCategory ? { bankCategory: options.bankCategory } : {}),
         },
       ]);
       return { imported: 1 };
@@ -1404,5 +1406,167 @@ describe("G5 «Взяти» of the table's category and split (#1702)", () => {
     });
     expect(res.statusCode, res.body).toBe(403);
     expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([old])[0]);
+  });
+});
+
+/** One write of many rows in one apply (as the import's apply does); returns the ids by row number. */
+async function importedMany(
+  space: Space,
+  accountId: string,
+  rows: {
+    amount: string;
+    date: string;
+    description: string;
+    sheetFingerprint?: string;
+    mergeInto?: string;
+    fromTable?: boolean;
+  }[],
+): Promise<string[]> {
+  const fileId = randomUUID();
+  await createImportedTransactions(db.databases.for("transactions"), {
+    accounts: directory,
+    ledger,
+    audit,
+    newId: randomUUID,
+    now: () => NOW,
+  }).write(
+    space.householdId,
+    {
+      batchId: randomUUID(),
+      attemptId: randomUUID(),
+      actorId: space.accountId,
+      accountIds: [accountId],
+      fileIds: [fileId],
+    },
+    async (context) => {
+      await context.create(
+        rows.map((r, i) => ({
+          fileId,
+          row: i + 1,
+          accountId,
+          amount: EUR(r.amount),
+          date: r.date,
+          description: r.description,
+          counterparty: r.description,
+          balanceAfter: null,
+          ...(r.sheetFingerprint ? { sheetFingerprint: r.sheetFingerprint } : {}),
+          ...(r.mergeInto ? { mergeInto: r.mergeInto } : {}),
+          ...(r.fromTable ? { fromTable: true } : {}),
+        })),
+      );
+      return { imported: rows.length };
+    },
+  );
+  await runWorker(space.householdId);
+  const { rows: found } = await db.owner.query<{ id: string }>(
+    `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_file_id = $2 ORDER BY import_row`,
+    [space.householdId, fileId],
+  );
+  expect(found).toHaveLength(rows.length);
+  return found.map((r) => r.id);
+}
+
+describe("BUD-12@main-flows AC2 (main-flows PR 2): a statement merged with a table's rows is not queued", () => {
+  it("BUD-12@main-flows AC2: a Revolut EUR statement of 214 rows, 198 merged with the table's rows and 16 new — «До розбору» gets 16, the merged 198 none", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const description = (i: number) => `Синтетичний рядок ${i}`;
+    const amount = (i: number) => `-${i + 1}.00`;
+    const tableIds = await importedMany(
+      space,
+      a,
+      Array.from({ length: 198 }, (_, i) => ({
+        amount: amount(i),
+        date: "2026-05-10",
+        description: description(i),
+        sheetFingerprint: fp(a, description(i), amount(i), "2026-05-10"),
+        fromTable: true,
+      })),
+    );
+    // Table rows are never in the queue (BUD-12@main-flows FR 1).
+    expect((await call(space, "GET", "/v1/transaction-review")).json().count).toBe(0);
+    const bankIds = await importedMany(space, a, [
+      ...tableIds.map((id, i) => ({
+        amount: amount(i),
+        date: "2026-05-12",
+        description: `BANK ${i}`,
+        mergeInto: id,
+      })),
+      ...Array.from({ length: 16 }, (_, i) => ({
+        amount: `-${300 + i}.00`,
+        date: "2026-05-12",
+        description: `BANK NEW ${i}`,
+      })),
+    ]);
+    expect(bankIds).toHaveLength(214);
+    const queue = await call(space, "GET", "/v1/transactions?filter=review.eq:queued&sort=date&pageSize=100");
+    expect(queue.statusCode, queue.body).toBe(200);
+    expect(queue.json().count).toBe(16);
+    expect((await call(space, "GET", "/v1/transaction-review")).json().count).toBe(16);
+    const { rows: queued } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM transactions.transactions WHERE household_id = $1 AND review = 'queued' AND NOT hidden`,
+      [space.householdId],
+    );
+    expect(queued.map((r) => r.id).sort()).toEqual(bankIds.slice(198).sort());
+    expect((await rowOf(bankIds[0]!)).merged_into).toBeNull();
+    expect((await rowOf(tableIds[0]!)).merged_into).toBe(bankIds[0]);
+  });
+});
+
+describe("FIN-03@main-flows, the second acceptance criterion — split part only (partial): «Роз'єднати» gives each row its split back", () => {
+  it("FIN-03@main-flows, split part of the second acceptance criterion: a merged «LIDL 0412» −85,00 € with the table's split 60,00 + 25,00 — «Роз'єднати» leaves the bank's row with no split and gives the table's row its split again", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const cats = (await call(space, "GET", "/v1/categories")).json().groups as {
+      categories: { id: string; name: string }[];
+    }[];
+    const byName = (n: string) => cats.flatMap((g) => g.categories).find((c) => c.name === n)!.id;
+    const [food, home] = [byName("Продукти"), byName("Подарунки")];
+    const key = fp(a, "LIDL 0412", "-85.00", "2025-11-02");
+    const table = await imported(space, a, "-85.00", "2025-11-02", {
+      sheetFingerprint: key,
+      description: "LIDL 0412",
+    });
+    const split = await call(space, "POST", `/v1/transactions/${table}/split`, {
+      mode: "categories",
+      parts: [
+        { categoryId: food, amount: "-60.00" },
+        { categoryId: home, amount: "-25.00" },
+      ],
+    });
+    expect(split.statusCode, split.body).toBe(200);
+    const bank = await imported(space, a, "-85.00", "2025-11-02", {
+      mergeInto: table,
+      description: "LIDL 0412",
+      bankCategory: "Супермаркети",
+    });
+    const splitOf = async (id: string) =>
+      (await call(space, "GET", `/v1/transactions/${id}`)).json().split as {
+        parts: { categoryId: string; amount: { amount: string } }[];
+      } | null;
+    const bankLabel = async (id: string) =>
+      (
+        await db.owner.query<{ bank_category: string | null }>(
+          `SELECT bank_category FROM transactions.transactions WHERE id = $1`,
+          [id],
+        )
+      ).rows[0]!.bank_category;
+    const parts = [
+      { categoryId: food, amount: "-60" },
+      { categoryId: home, amount: "-25" },
+    ];
+    const partsOf = async (id: string) =>
+      (await splitOf(id))?.parts.map((p) => ({ categoryId: p.categoryId, amount: p.amount.amount }));
+    // Merged: the kept bank row carries the table's split, and keeps the bank's own label.
+    expect(await partsOf(bank)).toEqual(parts);
+    expect(await bankLabel(bank)).toBe("Супермаркети");
+    const res = await unmerge(space, bank);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    // «Роз'єднати»: the bank's row — its own category «Супермаркети», no split; the table's row — separate, with its split.
+    expect(await splitOf(bank)).toBeNull();
+    expect(await bankLabel(bank)).toBe("Супермаркети");
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
+    expect(await partsOf(table)).toEqual(parts);
   });
 });

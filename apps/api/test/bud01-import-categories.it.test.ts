@@ -805,3 +805,44 @@ describe("BUD-01@main-flows FR 2 (G6): «як раніше» takes a category «
     });
   });
 });
+
+describe("BUD-01@main-flows AC5 (main-flows PR 2): a later manual change of the merchant is the one «як раніше»", () => {
+  it("BUD-01@main-flows AC5: after the merchant's earlier manual category and a later category «з файлу», a newer manual change of the merchant is taken by the next imported row", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [
+      ["03.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"],
+      ["11.03.2026 10:00:00", "Silpo 1234", "", "", "-60,00"],
+    ]);
+    const first = await categorized(space, "Silpo 1234", "2026-03-03");
+    const second = await categorized(space, "Silpo 1234", "2026-03-11");
+    const cafes = await categoryId(space, "Кафе і ресторани");
+    const groceries = await categoryId(space, "Продукти");
+    const gifts = await categoryId(space, "Подарунки");
+    // The earlier manual change, then the table's category on another row of the merchant (later in time).
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first.id}/category`, { categoryId: cafes })).statusCode,
+    ).toBe(200);
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, 'file')
+       ON CONFLICT (household_id, transaction_id)
+       DO UPDATE SET category_id = $3, source = 'file', version = transaction_categories.version + 1, updated_at = now()`,
+      [space.householdId, second.id, groceries],
+    );
+    await importedMore(space, [["12.03.2026 10:00:00", "Silpo 1234", "", "Супермаркети", "-70,00"]]);
+    expect(await categorized(space, "Silpo 1234", "2026-03-12")).toMatchObject({
+      categoryId: groceries,
+      source: "merchant",
+    });
+    // The user changes the merchant's category by hand later: the next row takes it.
+    expect(
+      (await call(space, "PUT", `/v1/transactions/${first.id}/category`, { categoryId: gifts })).statusCode,
+    ).toBe(200);
+    await runWorker(space.householdId);
+    await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "Супермаркети", "-80,00"]]);
+    expect(await categorized(space, "Silpo 1234", "2026-03-13")).toMatchObject({
+      categoryId: gifts,
+      source: "merchant",
+    });
+  });
+});

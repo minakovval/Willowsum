@@ -124,6 +124,7 @@ export type {
   SignReview,
   StatementBounds,
   StatementChecks,
+  FileCard,
 } from "./domain/index.ts";
 export type {
   AccountBindingKind,

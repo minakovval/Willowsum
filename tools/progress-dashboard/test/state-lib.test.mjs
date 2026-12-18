@@ -1105,6 +1105,8 @@ describe('every session split by step into the same categories (owner, 2026-12-1
   it('splitShares reads a split, else the category, else the fallback; unknown keys are left out', () => {
     assert.deepEqual(L.splitShares({ split: { Ведучий: 60, Вимоги: 30, Процеси: 10 } }, 'lead'), { lead: 0.6, req: 0.3, proc: 0.1 });
     assert.deepEqual(L.splitShares({ split: { Розробка: 50, робота: 25, Дефекти: 25 } }, 'req'), { dev: 0.75, fix: 0.25 }, 'an old owner category joins its step category');
+    // АН-1: a direction of docs/process/directions.json counts by its group's column
+    assert.deepEqual(L.splitShares({ split: { 'Сервер і дані': 50, Планування: 20, 'Дашборд розробки': 20, 'Координація без PR': 10 } }, 'req'), { dev: 0.5, req: 0.2, proc: 0.2, lead: 0.1 });
     assert.deepEqual(L.splitShares({ category: 'зміна обсягу' }, 'lead'), { req: 1 });
     assert.deepEqual(L.splitShares({ category: 'накладні' }, 'req'), { proc: 1 });
     assert.deepEqual(L.splitShares({}, 'lead'), { lead: 1 });

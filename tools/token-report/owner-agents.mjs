@@ -5,6 +5,7 @@
 //  (b) its tokens are a role of their own (a, f, r, s, c — `roleOf` of meta.mjs, the same rule as `batch` for PR agents);
 //  (c) the PR numbers the session touched are kept as `prs` — a link only: PR cost aggregation reads `pr` records, never this.
 // Pure functions over injected `readFile`; only tool names, descriptions, briefs' PR numbers and branch names are read, nothing is stored as text.
+import { textOf } from "./lib.mjs";
 import { briefOf, prInBrief, prInLabel, roleOf } from "./meta.mjs";
 import { parseLines, readSteps, SUBAGENT_TOOLS } from "./steps.mjs";
 
@@ -48,7 +49,7 @@ export function readOwnerSession(files, { readFile, headOf = () => undefined, wa
     let meta = {};
     if (agentId) {
       try {
-        meta = JSON.parse(readFile(file.replace(/\.jsonl$/, ".meta.json")));
+        meta = JSON.parse(textOf(readFile(file.replace(/\.jsonl$/, ".meta.json"))));
       } catch {
         meta = {};
       }
