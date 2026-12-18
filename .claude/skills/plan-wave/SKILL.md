@@ -81,11 +81,13 @@ Standard: `docs/process/sp.md` §1–2 (formula and scale only there).
 3. **Per row** also: the requirement item IDs it closes, its class (UI/потік, нова серверна вимога, серверний хвіст,
    інфраструктура/процес, закриття покриття/тести) and the planned model per role.
 4. **Fit**: baseline = the item pace of the last 5 working days (items merged per day × days left in the limit week);
-   next to it the SP forecast P50/P80 once the SP price exists (20–40 PRs). First set aside the defect and tech-debt
-   reserves (15 % and 10 % of the wave's SP, trigger of a defect / debt wave: `defects-and-debt.md` §4); then take rows
-   in order until the baseline is used; the rest is the next wave's queue. Reserve left unused at the end goes to the
+   next to it the SP forecast P50/P80 once the SP price exists (20–40 PRs). First set aside the one reserve from the
+   token journal (`plan-release` §2; defects and tech debt come from it, trigger of a defect / debt wave:
+   `defects-and-debt.md` §4); then take rows in order until the baseline is used; the rest is the next wave's queue. Reserve left unused at the end goes to the
    next queue rows.
-5. **Goal**: one sentence — what the owner can do or see at the end of the week.
+5. **Item DoR** (owner, 2026-12-18; formerly STANDARD.md criterion 22): a row takes only approved requirements with no
+   open Р question, and its blind estimate is at most 8 SP; 13 SP or more — split it.
+6. **Goal**: one sentence — what the owner can do or see at the end of the week.
 
 ## 4. Owner questions
 
@@ -108,8 +110,7 @@ Follow `poc-wave-1.md`:
 1. `# Хвиля N: план PR` (the first line names the release key after «реліз» or «позначка»: the release gate reads it),
    the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the tag `wave-N` (and
    `release-<key>` when the wave closes a release), `**Мета хвилі:**` one sentence (§3a), an intro: source
-   (`release-poc.md`, the `--coverage` run and its date), number of slices, totals (PRs, Ч PRs, SP, the defect and debt
-   reserves in SP, baseline and SP forecast P50/P80).
+   (`release-poc.md`, the `--coverage` run and its date), number of slices, totals (PRs, Ч PRs, SP, the reserve in SP, baseline and SP forecast P50/P80).
 2. `## Що вже є в \`main\`` — table «Що | Звідки | Які зрізи хвилі N частково покриває».
 3. `## Порядок PR` — the Ч legend, then the groups `### A. …`, `### B. …` with tables
    `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (PR titled `<ID>: <що>`; what is left for
