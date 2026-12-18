@@ -50,7 +50,7 @@ test("BUD-21@poc FR 7, FR 8 e2e: «Категорії файлу» shows «Сх�
     await world.api("POST", "/v1/categories", { name: LONG_CATEGORY, groupId: expenseGroup.id });
     for (const name of ["Кіно", "Вино"])
       await world.api("POST", "/v1/categories", { name, groupId: expenseGroup.id });
-    await page.goto("/#/money/transactions/rules");
+    await page.goto("/#/money/transactions/rules/suggestions");
     await page.getByRole("button", { name: "Завантажити файл історії" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Завантажити файл історії" });
     await dialog.locator('input[type="file"]').setInputFiles({

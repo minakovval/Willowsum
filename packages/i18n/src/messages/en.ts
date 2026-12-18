@@ -304,10 +304,12 @@ export const en: Messages = {
   "tx.filter.state.split": "Split",
   "tx.filter.state.transfer": "Transfer",
   "tx.filter.state.hidden": "Hidden",
+  "tx.filter.state.uncategorized": "No category",
   "tx.filter.state.pendingChip": "pending",
   "tx.filter.state.splitChip": "split",
   "tx.filter.state.transferChip": "transfer",
   "tx.filter.state.hiddenChip": "hidden",
+  "tx.filter.state.uncategorizedChip": "no category",
   "tx.filter.from": "from",
   "tx.filter.to": "to",
   "tx.filter.contains": "contains",
@@ -4558,6 +4560,13 @@ export const en: Messages = {
   "importDone.item.doubtful.action": "Review",
   "importDone.item.balances": "Accounts without a balance",
   "importDone.item.balances.action": "Set balance",
+  "importDone.item.errors": "Rows not imported · {count}",
+  "importDone.item.errors.short": "Rows not imported",
+  "importDone.item.errors.action": "Download",
+  "importDone.errorRows.one": "{count} row",
+  "importDone.errorRows.few": "{count} rows",
+  "importDone.errorRows.many": "{count} rows",
+  "importDone.errorRows.other": "{count} rows",
   "importDone.item.uncategorized": "No category: {count}",
   "importDone.item.uncategorized.short": "No category",
   "importDone.item.uncategorized.action": "Show",
@@ -4792,8 +4801,6 @@ export const en: Messages = {
 
   // BUD-21@PoC g) (wave 2 row 239): S-197 upload, S-298, S-299 (texts: canvas PocMoneyRulesHistoryTexts, PocMoneyHistoryUploadTexts, PocMoneyHistoryReviewTexts).
   "history.action.upload": "Upload history file",
-  "history.action.uploadHint":
-    "We will derive category rules from your spreadsheet of transactions with your own categorisation.",
   "history.upload.title": "Upload history file",
   "history.upload.text":
     "Upload your spreadsheet of transaction history in which you have already sorted them into categories. We will derive category rules from it. The transactions in this file are not imported: accounts, the budget and reports do not change.",
