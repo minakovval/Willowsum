@@ -1,12 +1,337 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-18T14:14:20.899Z",
+  "builtAt": "2026-12-18T14:26:53.722Z",
   "blocks": [],
   "numbers": {
     "blocks": 0,
     "withValue": 0,
     "have": 0,
     "of": 0
+  },
+  "resources": {
+    "schema": 1,
+    "anchor": "2026-12-18",
+    "periods": [
+      {
+        "id": "day",
+        "from": "2026-12-18",
+        "to": "2026-12-18",
+        "tokens": 28250861,
+        "usd": 13.81,
+        "groups": [
+          {
+            "name": "Продукт",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Вимоги й плани",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Процес розробки",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Ведення проєкту",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Експлуатація",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Координація й сесії",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          }
+        ],
+        "undistributed": {
+          "tokens": 28250861,
+          "usd": 13.81,
+          "share": 100
+        },
+        "process": {
+          "limit": 15,
+          "tokens": 0,
+          "share": 0,
+          "over": false,
+          "microTokens": 0,
+          "microShare": 0,
+          "coordTokens": 0,
+          "coordShare": 0,
+          "days": [
+            {
+              "date": "2026-12-18",
+              "tokens": 28250861,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            }
+          ]
+        },
+        "lead": {
+          "tokens": 0,
+          "usd": 0,
+          "share": 0,
+          "byPr": [],
+          "byCause": [],
+          "byDirection": [],
+          "compactions": null,
+          "restarts": null
+        }
+      },
+      {
+        "id": "week",
+        "from": "2026-12-12",
+        "to": "2026-12-18",
+        "tokens": 2875538724,
+        "usd": 1129.75,
+        "groups": [
+          {
+            "name": "Продукт",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Вимоги й плани",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Процес розробки",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Ведення проєкту",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Експлуатація",
+            "tokens": 0,
+            "usd": 0,
+            "share": 0,
+            "directions": []
+          },
+          {
+            "name": "Координація й сесії",
+            "tokens": 235411439,
+            "usd": 80.7,
+            "share": 8.2,
+            "directions": [
+              {
+                "name": "Координація без PR",
+                "tokens": 235411439,
+                "usd": 80.7,
+                "share": 8.2,
+                "prs": 0,
+                "fewData": false
+              }
+            ]
+          }
+        ],
+        "undistributed": {
+          "tokens": 2640127285,
+          "usd": 1049.05,
+          "share": 91.8
+        },
+        "process": {
+          "limit": 15,
+          "tokens": 0,
+          "share": 0,
+          "over": false,
+          "microTokens": 3029258,
+          "microShare": 0.1,
+          "coordTokens": 235411439,
+          "coordShare": 8.2,
+          "days": [
+            {
+              "date": "2026-12-12",
+              "tokens": 807449615,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            },
+            {
+              "date": "2026-12-13",
+              "tokens": 467741794,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            },
+            {
+              "date": "2026-12-14",
+              "tokens": 707178637,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            },
+            {
+              "date": "2026-12-15",
+              "tokens": 50858026,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            },
+            {
+              "date": "2026-12-16",
+              "tokens": 44454546,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            },
+            {
+              "date": "2026-12-17",
+              "tokens": 769605245,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            },
+            {
+              "date": "2026-12-18",
+              "tokens": 28250861,
+              "processTokens": 0,
+              "share": 0,
+              "over": false
+            }
+          ]
+        },
+        "lead": {
+          "tokens": 993024877,
+          "usd": 328.23,
+          "share": 34.5,
+          "byPr": [
+            {
+              "name": "без PR",
+              "tokens": 861937466,
+              "share": 86.8
+            },
+            {
+              "name": "#1857",
+              "tokens": 13653863,
+              "share": 1.4
+            },
+            {
+              "name": "#1849",
+              "tokens": 5414463,
+              "share": 0.5
+            },
+            {
+              "name": "#1887",
+              "tokens": 4943640,
+              "share": 0.5
+            },
+            {
+              "name": "#1867",
+              "tokens": 4708229,
+              "share": 0.5
+            },
+            {
+              "name": "#1853",
+              "tokens": 4237406,
+              "share": 0.4
+            },
+            {
+              "name": "#1876",
+              "tokens": 4237406,
+              "share": 0.4
+            },
+            {
+              "name": "#1884",
+              "tokens": 4001994,
+              "share": 0.4
+            },
+            {
+              "name": "#1880",
+              "tokens": 3295760,
+              "share": 0.3
+            },
+            {
+              "name": "#1861",
+              "tokens": 3060349,
+              "share": 0.3
+            },
+            {
+              "name": "інші PR",
+              "tokens": 83534301,
+              "share": 8.4
+            }
+          ],
+          "byCause": [
+            {
+              "name": "інше",
+              "tokens": 734922707,
+              "share": 74
+            },
+            {
+              "name": "Звіт агента",
+              "tokens": 138566692,
+              "share": 14
+            },
+            {
+              "name": "Власник",
+              "tokens": 58867243,
+              "share": 5.9
+            },
+            {
+              "name": "Фонова команда",
+              "tokens": 31043154,
+              "share": 3.1
+            },
+            {
+              "name": "GitHub",
+              "tokens": 22108845,
+              "share": 2.2
+            },
+            {
+              "name": "Платформа",
+              "tokens": 7516236,
+              "share": 0.8
+            }
+          ],
+          "byDirection": [
+            {
+              "name": "не розподілено",
+              "tokens": 757613438,
+              "share": 76.3
+            },
+            {
+              "name": "Координація без PR",
+              "tokens": 235411439,
+              "share": 23.7
+            }
+          ],
+          "compactions": null,
+          "restarts": null
+        }
+      }
+    ]
   }
 }
