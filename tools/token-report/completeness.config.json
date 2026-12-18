@@ -23,13 +23,13 @@
     ".claude/skills/pr-pipeline/references/token-economy.md"
   ],
   "rules": {
-    "author-record": { "pr": 0 },
-    "lead-day": { "pr": 0 },
-    "owner-session": { "pr": 0 },
-    "register-header": { "pr": 0 },
-    "price-age": { "pr": 0 },
-    "rules-volume": { "pr": 0 },
-    "process-share": { "pr": 0 },
-    "rule-start": { "pr": 0 }
+    "author-record": { "pr": 1934 },
+    "lead-day": { "pr": 1934 },
+    "owner-session": { "pr": 1934 },
+    "register-header": { "pr": 1934 },
+    "price-age": { "pr": 1934 },
+    "rules-volume": { "pr": 1934 },
+    "process-share": { "pr": 1934 },
+    "rule-start": { "pr": 1934 }
   }
 }
