@@ -10,6 +10,17 @@ import { scrubTranscript } from "./scrub.mjs";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const isDay = (v) => typeof v === "string" && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const DAY_MS = 86_400_000;
+/** Roles of the pipeline (`s` = security review, never archived). Anything else is rejected: it names files. */
+export const ROLES = new Set(["a", "r", "s", "f", "c"]);
+const PART = /^parts\/\d{4}-\d{2}-\d{2}\/pr-\d+-[arsfc]\d+-p\d+\.jsonl\.gz$/;
+
+/** Absolute path of `rel` inside `dir`, or null when it would leave `dir` or is not a part name. */
+export function partPath(dir, rel) {
+  if (typeof rel !== "string" || !PART.test(rel)) return null;
+  const root = path.resolve(dir);
+  const abs = path.resolve(root, rel);
+  return abs.startsWith(root + path.sep) ? abs : null;
+}
 
 /** Validate the config: archiveDir (path of the clone), maxPartBytes and retentionDays (positive integers). */
 export function checkConfig(c) {
@@ -104,6 +115,9 @@ export function archivePr({ config, pr, merged, runs }) {
   const entries = [];
   const counter = {};
   for (const r of runs) {
+    if (!ROLES.has(r?.role)) return { errors: [`run role: one of ${[...ROLES].join("|")}`] };
+  }
+  for (const r of runs) {
     const n = (counter[r.role] = (counter[r.role] ?? 0) + 1);
     const id = `${r.role}${n}`;
     const entry = { id, role: r.role };
@@ -147,7 +161,23 @@ export function archivePr({ config, pr, merged, runs }) {
     });
     entries.push({ ...entry, archived: true, parts: names, redactions: s.counts });
   }
-  if (old) for (const e of old.runs ?? []) for (const p of e.parts ?? []) fs.rmSync(path.join(dir, p), { force: true });
+  // A re-run must never lose an earlier good archive: a run that failed now keeps its previous archived entry and parts.
+  const keep = new Set();
+  for (const [i, e] of entries.entries()) {
+    const prev = (old?.runs ?? []).find((o) => o.id === e.id && o.archived && o.parts?.length);
+    if (e.archived === false && e.error && prev) {
+      entries[i] = prev;
+      for (const p of prev.parts) keep.add(p);
+    }
+  }
+  if (old)
+    for (const e of old.runs ?? [])
+      for (const p of e.parts ?? []) {
+        const abs = partPath(dir, p);
+        if (abs) {
+          if (!keep.has(p)) fs.rmSync(abs, { force: true });
+        } else errors.push(`old index lists a path outside parts/: not deleted`);
+      }
   for (const w of written) {
     fs.mkdirSync(path.dirname(path.join(dir, w.rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, w.rel), w.buf);
@@ -165,13 +195,22 @@ export function prune({ config, today }) {
   const root = path.join(dir, "parts");
   if (!fs.existsSync(root)) return { removed };
   const limit = Date.parse(`${today}T00:00:00Z`) - config.retentionDays * DAY_MS;
+  if (fs.lstatSync(root).isSymbolicLink()) return { removed };
   for (const day of fs.readdirSync(root)) {
     if (!isDay(day) || Date.parse(`${day}T00:00:00Z`) >= limit) continue;
+    if (!fs.lstatSync(path.join(root, day)).isDirectory()) continue; // a symlinked day is never followed
+    let left = 0;
     for (const f of fs.readdirSync(path.join(root, day))) {
-      fs.rmSync(path.join(root, day, f));
+      const rel = `parts/${day}/${f}`;
+      const abs = partPath(dir, rel);
+      if (!abs || !fs.lstatSync(abs).isFile()) {
+        left++;
+        continue;
+      }
+      fs.rmSync(abs);
       removed.push(path.join("parts", day, f));
     }
-    fs.rmdirSync(path.join(root, day));
+    if (!left) fs.rmdirSync(path.join(root, day));
   }
   for (const f of fs.existsSync(path.join(dir, "index")) ? fs.readdirSync(path.join(dir, "index")) : []) {
     const p = path.join(dir, "index", f);

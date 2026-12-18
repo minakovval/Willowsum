@@ -2,7 +2,7 @@
 // Створено: 2026-12-18
 // PRC-02, A11 (АН-13): CLI of the agent-log archive. README.md next to this file. No network, never pushes.
 import fs from "node:fs";
-import { archivePr, check, checkConfig, isDay, prune } from "./archive.mjs";
+import { ROLES, archivePr, check, checkConfig, isDay, prune } from "./archive.mjs";
 
 function parseArgs(argv) {
   const o = { run: [], _: [] };
@@ -22,7 +22,7 @@ export function parseRun(s) {
     const i = kv.indexOf("=");
     if (i > 0) r[kv.slice(0, i)] = kv.slice(i + 1);
   }
-  if (!r.role || !r.log) return null;
+  if (!ROLES.has(r.role) || !r.log) return null;
   if (r.ms !== undefined) r.ms = Number(r.ms);
   if (r.ms !== undefined && !Number.isFinite(r.ms)) return null;
   return r;

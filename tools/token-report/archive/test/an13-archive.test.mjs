@@ -33,6 +33,9 @@ const SAMPLES = {
   "secret-value": `db_password="${rep("f0e1", 8)}"`,
 };
 
+// Built at run time so the file holds no literal key marker (secret scanners).
+const DASH = "-".repeat(5);
+
 describe("АН-13 scrubbing", () => {
   for (const [kind, sample] of Object.entries(SAMPLES)) {
     it(`АН-13 scrub: ${kind} is replaced by a typed placeholder`, () => {
@@ -44,13 +47,13 @@ describe("АН-13 scrubbing", () => {
 
   it("АН-13 scrub: a private key block is removed whole, also when the END line is missing", () => {
     const body = `${rep("MIIE", 20)}\n${rep("vQIB", 20)}`;
-    const full = scrubText(`x -----BEGIN RSA PRIVATE KEY-----\n${body}\n-----END RSA PRIVATE KEY----- y`);
+    const full = scrubText(`x ${DASH}BEGIN RSA PRIVATE KEY${DASH}\n${body}\n${DASH}END RSA PRIVATE KEY${DASH} y`);
     assert.equal(full, "x [REDACTED:private-key] y");
-    assert.ok(!scrubText(`-----BEGIN PRIVATE KEY-----\n${body}`).includes("MIIE"));
+    assert.ok(!scrubText(`${DASH}BEGIN PRIVATE KEY${DASH}\n${body}`).includes("MIIE"));
   });
 
   it("АН-13 scrub: a secret split across JSON-escaped text is found after decoding", () => {
-    const key = `-----BEGIN OPENSSH PRIVATE KEY-----\\n${rep("b3Bl", 10)}\\n-----END OPENSSH PRIVATE KEY-----`;
+    const key = `${DASH}BEGIN OPENSSH PRIVATE KEY${DASH}\\n${rep("b3Bl", 10)}\\n${DASH}END OPENSSH PRIVATE KEY${DASH}`;
     const tok = `ghp_\\u0061${rep("b", 35)}`; // the first letter written as a JSON unicode escape
     const raw = `{"type":"user","message":{"content":"k=${key}","note":"say \\"${tok}\\" now"}}`;
     const r = scrubTranscript(raw);
@@ -223,5 +226,20 @@ describe("АН-13 prune and check", () => {
     const bad = path.join(tmp(), "bad.jsonl");
     fs.writeFileSync(bad, "{x\n");
     assert.equal(main(["archive", "--config", cf, "--pr", "6", "--merged", "2026-12-18", "--run", `role=a,log=${bad}`], o, e), 1);
+  });
+});
+
+describe("АН-13 re-run safety (reviewer patch)", () => {
+  it("a re-run whose log is unreadable keeps the earlier archived parts and entry", () => {
+    const d = tmp();
+    const log = path.join(d, "a.jsonl");
+    fs.writeFileSync(log, `${line("hello")}\n`);
+    const c = cfg(path.join(d, "arc"));
+    const first = archivePr({ config: c, pr: 7, merged: "2026-12-01", runs: [{ role: "a", log }] });
+    const rel = first.index.runs[0].parts[0];
+    const again = archivePr({ config: c, pr: 7, merged: "2026-12-01", runs: [{ role: "a", log: `${log}.missing` }] });
+    assert.equal(again.errors.length, 1);
+    assert.ok(fs.existsSync(path.join(c.archiveDir, rel)));
+    assert.equal(again.index.runs[0].archived, true);
   });
 });
