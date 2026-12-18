@@ -163,6 +163,8 @@ export function main(args, io) {
     if (!base) return (io.stderr("Usage: completeness rules-growth --base <ref>"), 2);
     // The limit and the counted files come from the BASE config, so a PR cannot raise its own limit or drop a file
     // from the list (security-review #1934). The head config is used only while the base has none (the PR adding it).
+    // An unresolvable base throws here (red step), so the head-config fallback below never applies to a missing ref.
+    io.git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
     const cfg = JSON.parse(io.git(["show", `${base}:${configPath}`]) || io.readFile(configPath));
     const r = rulesGrowth({ baseChars: volume(cfg, (f) => io.git(["show", `${base}:${f}`])), headChars: volume(cfg, io.readFile), limit: cfg.rulesLimit });
     (r.ok ? io.stdout : io.stderr)(r.message);

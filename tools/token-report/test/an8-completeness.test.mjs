@@ -269,3 +269,23 @@ test("АН-8: rules-growth counts a rule file absent in the base as empty instea
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("АН-8: rules-growth fails on an unresolvable base instead of falling back to the head config", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "an8-noref-"));
+  try {
+    const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, stdio: "ignore" });
+    git("init", "-q");
+    fs.mkdirSync(path.join(dir, "tools/token-report"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "tools/token-report/completeness.config.json"), JSON.stringify({ ...CONFIG, rulesLimit: 100000, rulesFiles: ["a.md"] }));
+    fs.writeFileSync(path.join(dir, "a.md"), "1234567890");
+    git("add", ".");
+    git("commit", "-q", "-m", "head");
+    const cli = `${ROOT}tools/token-report/index.mjs`;
+    assert.throws(() => execFileSync(process.execPath, [cli, "completeness", "rules-growth", "--base", "origin/no-such-base"], { cwd: dir, stdio: "pipe" }));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
