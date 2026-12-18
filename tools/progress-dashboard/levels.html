@@ -19,6 +19,12 @@
   section.on { display: block; }
   .banner { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 0 0 8px; }
   .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row.head { font-weight: 600; margin-top: 8px; }
+  .row.group { font-weight: 600; background: var(--bg); padding-left: 4px; }
+  .row.dir { padding-left: 16px; }
+  .periods { display: flex; gap: 4px; margin: 0 0 8px; }
+  .periods button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; }
+  .periods button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .mark, .updated, .fallback { color: var(--mute); font-size: .875rem; }
 </style>
 </head>
@@ -33,12 +39,12 @@
   <noscript><p class="fallback">Потрібен JavaScript. Чинна сторінка: <a href="./">головна</a>.</p></noscript>
 </main>
 <script type="module">
-import { STR, viewModel } from './levels-view.mjs';
+import { STR, viewModel, resourcesView } from './levels-view.mjs';
 // Д-51: each level has its own file and its own request; «Сьогодні» does not wait for the others. The page only draws (Д-53).
 const LEVELS = ['today', 'week', 'review'];
 const get = (f) => fetch(`${f}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-let meta = null;
+let meta = null, period = 'week';
 const files = {};
 function draw() {
   const now = Date.now(), banners = document.getElementById('banners');
@@ -49,6 +55,12 @@ function draw() {
     box.replaceChildren(el('h2', '', STR.levels[l]));
     if (v.state === 'missing') box.append(el('p', 'fallback', STR.missing));
     else if (v.state === 'empty') box.append(el('p', 'fallback', STR.empty));
+    if (l === 'week' && files.week?.resources) {
+      const rv = resourcesView(files.week.resources, period), bar = el('div', 'periods');
+      for (const x of rv.periods) { const b = el('button', '', x.label); b.type = 'button'; b.setAttribute('aria-pressed', String(x.on)); b.addEventListener('click', () => { period = x.id; draw(); }); bar.append(b); }
+      box.append(bar);
+      for (const r of rv.rows) { const row = el('div', `row ${r.cls}`); row.append(el('span', '', r.title), el('span', '', r.value)); box.append(row); if (r.mark) box.append(el('p', 'mark', r.mark)); }
+    }
     for (const r of v.rows) {
       const row = el('div', 'row');
       row.append(el('span', '', r.title), el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
