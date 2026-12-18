@@ -14,7 +14,9 @@ import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, lineCount, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
-import { parseLines, readSteps, splitSession, stepWeight } from "./steps.mjs";
+import { classifySteps, LEAD, parseLines, readSteps, splitOf, stepWeight } from "./steps.mjs";
+import { prDirections, refineLeadSteps } from "./lead-dirs.mjs";
+import { runLimitSnapshot, writeForecast } from "./forecast.mjs";
 import { leadFacts, prRunFields, round2Reason, rulesVersion, runFacts } from "./extras.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { coordOf, leadTurns, wakesTable } from "./wakes.mjs";
@@ -735,6 +737,8 @@ const USAGE = `usage:
   node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
   А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
       АН-6: [--syncs <#a=2,…>] [--dur <#a=minutes,…>] [--round2 <#a=review|security|ci|conflict|owner,…>] [--rules <AGENTS.md>]
+  node tools/token-report/index.mjs limit-snapshot --jsonl <docs/metrics/limit-snapshots.jsonl> [--tokens <token-report.jsonl>] [--date YYYY-MM-DD] [--reset <ISO>] [--dry-run]
+      А9 (АН-9): batch … --jsonl also appends the day's blind forecast to forecast-journal.jsonl beside it [--forecasts <file>] [--limits <file>] [--plan <wave-N.md|latest>] [--plans <dir>] [--week-end YYYY-MM-DD] [--forecast-date YYYY-MM-DD]
   node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--subagents <dir>] [--jsonl <file>] [--dry-run]
   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
       [--jsonl <file>] [--exclude <id,id>] [--category <session-id>=<category>,…] [--post] [--dry-run]   (owner sessions: numbers and ids only)
@@ -1260,9 +1264,14 @@ export function main(argv, io) {
         writeFile(opts.body, updated);
         io.stderr(`appended ${result.rows.filter((r) => !r.inBody).length} rows to ${opts.body}; now: gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@${opts.body}`);
       } else io.stderr("nothing to add");
-      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists });
+      if (opts.jsonl && !opts["dry-run"]) {
+        appendRecords(opts.jsonl, records, { io, readFile, exists });
+        // А9 (АН-9): the day's blind forecast is written by the command, not by the lead's memory (README.md, «АН-9»)
+        writeForecast(opts, io, { readFile, exists, events });
+      }
       return 0;
     }
+    if (mode === "limit-snapshot") return runLimitSnapshot(opts, io, { readFile, exists: io.exists ?? ((p) => fs.existsSync(p)), UsageError });
     if (mode === "lead-day") {
       // А2 (owner, 2026-12-03): the daily «сам ведучий» record — the lead's own calls of one UTC day, by model.
       const file = opts.positional[0];
@@ -1276,7 +1285,6 @@ export function main(argv, io) {
       const inDay = parseLines(readLog(file)).filter((r) => r.timestamp && Date.parse(r.timestamp) >= Date.parse(since) && Date.parse(r.timestamp) < Date.parse(until));
       const prices = readPrices(readFile, opts.prices);
       const steps = readSteps(inDay, { skipSidechain: true });
-      const split = splitSession(steps, { mode: "lead", prices });
       // owner, 2026-12-16: what the coordination went to — each call's cost to its turn's PR and cause (README.md, «coord»)
       const exists = io.exists ?? ((p) => fs.existsSync(p));
       const subagents = opts.subagents ?? `${file.replace(/\.jsonl$/, "")}/subagents`;
@@ -1287,7 +1295,11 @@ export function main(argv, io) {
       const weights = steps.map((s) => stepWeight(s, prices));
       const byUsd = weights.every((w) => w.usd !== null);
       const cost = new Map(steps.map((s, i) => [s.id, byUsd ? weights[i].usd : weights[i].tokens]));
-      const coord = coordOf(leadTurns(readLog(file), { agentPr: (id) => prOf.get(id), all: true }), cost);
+      const turns = leadTurns(readLog(file), { agentPr: (id) => prOf.get(id), all: true });
+      const coord = coordOf(turns, cost);
+      // А9 (АН-9): a coordination step takes the direction of its turn — the owner, a restart, or the PR's direction from the journal
+      const journal = opts.jsonl && exists(opts.jsonl) ? parseRecords(readFile(opts.jsonl), opts.jsonl) : [];
+      const split = splitOf(refineLeadSteps(classifySteps(steps, { lead: true, fallback: LEAD }), turns, prDirections(journal)), prices);
       const record = leadDayRecord(opts.date, [...seen.values()], split, coord, leadFacts(readLog(file), { since, until }));
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
