@@ -1,6 +1,6 @@
 # Owner review loop on the canvas
 
-**Створено:** 2026-12-11
+**Створено:** 2026-12-11 · **Оновлено:** 2026-12-18
 
 Read when you handle the first comment. The owner reviews boards by commenting on them; a comment «sent to Claude»
 arrives in the session as a message naming the artifact, the thread and the anchor (the element commented on).
@@ -8,7 +8,7 @@ arrives in the session as a message naming the artifact, the thread and the anch
 ## Handling one comment
 
 1. **Find what it is about.** The anchor names the board and element. If the comment says «картка 3» or «це», confirm
-   against the anchor before editing; in the first-import session card 5 was rewritten when card 3 was meant.
+   against the anchor before editing.
 2. **Re-read** the board you will change from the live artifact (it may have changed).
 3. **State the root problem** to yourself in one or two sentences: why is the screen wrong, not which pixel. Check the
    CMP/SCR/DS rules that govern it. Then decide the change for the whole screen.
@@ -27,7 +27,7 @@ arrives in the session as a message naming the artifact, the thread and the anch
 
 ## Defaults learned from the owner
 
-The owner should not have to say these again (the cases behind them: retro of 2026-12-11).
+The owner should not have to say these again.
 
 - No structure nobody asked for: groups of rows, a link on every row, explanatory text on boards.
 - Offer only actions that change something. «Ні» or «Питати щоразу» next to an action is noise: not acting already

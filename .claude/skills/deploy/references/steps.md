@@ -1,8 +1,8 @@
-# Deploy steps 4–8: build, DNS, deploy, post-deploy check, rollback (full text)
+# Deploy steps 4–8: build, DNS, deploy, post-deploy check, rollback
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
-Moved out of `deploy` SKILL.md without change (owner, 2026-11-13). Read when you actually build, deploy, change DNS, check or roll back.
+Read when you actually build, deploy, change DNS, check or roll back.
 
 ## 4. Build
 
@@ -35,7 +35,7 @@ approval (CICD-08 FR3) and never read the production database, secrets or server
 
 ## 7. Post-deploy check
 
-PoC has no Grafana, no staging and no external alive-check (owner, 2026-11-12; CICD-07@PoC FR4–5): open the
+PoC has no Grafana, no staging and no external alive-check (CICD-07@PoC FR4–5): open the
 app at `https://willowsum.mina.yachts` and look at the structured logs (one JSON line per record on standard
 output, `WS_TELEMETRY=off`; kept 30 days, only the owner can read them). The owner learns of a failure by
 opening the app. An agent reads nothing in production; it uses lines the owner passes it, if they contain no

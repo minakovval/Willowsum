@@ -1,13 +1,11 @@
-# Review of a requirement-change PR («8.», full text)
+# Review of a requirement-change PR
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
-Moved out of `change-requirement` SKILL.md without change (owner, 2026-11-13). Read when you review or brief the review of a requirement-change PR.
-
-## 8. Review (lighter rule, owner, 2026-11-12)
+Read when you review or brief the review of a requirement-change PR (`change-requirement` §8).
 
 A requirement-change PR built this way gets **one** `review-pr` pass in a different session, by an agent on a
-lighter model (`pr-pipeline`, «Token economy»), with this fixed checklist (the reviewer reports each row):
+lighter model, with this fixed checklist (the reviewer reports each row):
 
 1. The PR body records the decision of every change, and each change matches its decision.
 2. Only sources were edited; `--views` regenerates with no diff; `--check-mentions` passes; 0 errors.

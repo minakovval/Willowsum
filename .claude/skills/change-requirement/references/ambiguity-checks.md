@@ -1,17 +1,16 @@
 # Ambiguity checks for new or reworded requirement text
 
-**Створено:** 2026-11-26 · **Оновлено:** 2026-11-26
+**Створено:** 2026-11-26 · **Оновлено:** 2026-12-18
 
 Read when you write or reword an FR, AC, EC or NFR item, a П-rule or a glossary entry (`change-requirement` §1,
-item 6). Owner decision 2026-11-26, [log](../../../../docs/decisions/log/2026-11-26-owner-ambiguity-checks.md).
+item 6).
 
 **The test for every class:** could two competent engineers read this item and build different things, or
 write tests that disagree? If yes, the item is ambiguous.
 
 ## How to use it
 
-1. Sweep only the items this batch adds or rewords (the source lines you change), plus the items they now
-   contradict. Not the whole requirement.
+1. Sweep only the items this batch adds or rewords, plus the items they now contradict.
 2. For each finding, either fix it in the text (a number, a named rule, a sibling AC) or ask:
    - a real product question (direction, scope or release, legal or compliance, money, access,
      infrastructure) → «Open questions for the product owner» in the PR body; keep the old text (§1 item 1);
