@@ -36,6 +36,7 @@ import {
   ApplyNotReady,
   ADDED_WALLETS_MAX,
   CREATED_ACCOUNTS_MAX,
+  ApplyPairsReturned,
   ApplyRowsRefused,
   ApplyTooLarge,
   ReviewFilterRefused,
@@ -220,6 +221,15 @@ function refusal(error: unknown): unknown {
   if (error instanceof ApplyCategoryRefused)
     return new ApiProblem("IMPORT_ROWS_REFUSED", {
       errors: [{ in: "path", path: `files[${error.fileId}].categories[${error.key}]`, issue: error.issue }],
+    });
+  // IMP-18@main-flows FR 3: new doubtful pairs (with a transaction recorded after the parse) wait on «Перевірка».
+  if (error instanceof ApplyPairsReturned)
+    return new ApiProblem("BATCH_STATE_CONFLICT", {
+      errors: error.rows.map((r) => ({
+        in: "path",
+        path: `files[${r.fileId}].rows[${r.row}]`,
+        issue: "new-pair",
+      })),
     });
   if (error instanceof ApplyRowsRefused)
     return new ApiProblem("IMPORT_ROWS_REFUSED", {

@@ -702,3 +702,40 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
     expect(within(list()).queryByText(/Правила з вашої історії/)).toBeNull();
   });
 });
+
+describe("IMP-03@main-flows AC5, IMP-08@main-flows FR 15 — what «Готово» leaves to decide after a table", () => {
+  it("IMP-03@main-flows AC5: 3 transfers with both sides are already pairs and 2 one-sided ones with candidates wait — «Лишилось вирішити» counts 2 pairs and leads to «Пари»", async () => {
+    // The server reports only the proposals still to confirm: the 3 two-sided transfers are written as pairs.
+    const { client } = api(
+      { "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }) },
+      followUp({ transferProposals: { count: 2, more: false }, uncategorized: 0 }),
+    );
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Перекази на підтвердження");
+    const items = within(list()).getAllByRole("listitem");
+    const pairsItem = items.find((li) => plain(li.textContent).includes("Перекази на підтвердження"))!;
+    expect(plain(pairsItem.textContent)).toContain("2 пари");
+    expect(plain(pairsItem.textContent)).not.toContain("5 пар");
+    fireEvent.click(within(list()).getByRole("button", { name: "Підтвердити: Перекази на підтвердження" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/pairs"));
+  });
+
+  it("IMP-08@main-flows FR 15: for a file without user categories «Готово» shows only counts — pairs to confirm and transactions without a category — and each leads to its page; nothing is written there", async () => {
+    const { client, calls } = api(
+      {},
+      followUp({ transferProposals: { count: 4, more: false }, uncategorized: 120 }),
+    );
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    const rows = within(list())
+      .getAllByRole("listitem")
+      .map((li) => plain(li.textContent));
+    expect(rows.find((r) => r.includes("Перекази на підтвердження"))).toContain("2 пари");
+    expect(rows.find((r) => r.includes("Без категорії: 120"))).toContain("120 транзакцій");
+    fireEvent.click(within(list()).getByRole("button", { name: "Показати: Без категорії: 120" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+    expect(calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/apply"))).toEqual([]);
+  });
+});
