@@ -15,6 +15,6 @@ import { main } from './lib/automerge.mjs';
 
 // АН-7 (A6): after a merge the facts of the PR are counted locally (read-only on GitHub, Q-088) from the repository root.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const facts = (n) => execFileSync('node', ['tools/token-report/index.mjs', 'gh-facts', '--prs', String(n)], { cwd: root, encoding: 'utf8' });
+const facts = (n) => execFileSync('node', ['tools/token-report/index.mjs', 'gh-facts', '--prs', String(n)], { cwd: root, encoding: 'utf8', timeout: 180_000 });
 
 process.exitCode = await main(process.argv.slice(2), { facts });

@@ -18,6 +18,8 @@ export const REMARK_KINDS = ["ready", "changes", "security", "inline"];
 /** A file touched by at least this many merged PRs is «hot» (Д6); the list keeps the most touched, at most `HOT_MAX`. */
 export const HOT_MIN = 3;
 export const HOT_MAX = 10;
+/** At most this many pages of the closed-PR list in one run (100 per page); a longer list stops with an error. */
+export const MAX_PAGES = 50;
 
 const VERDICT = /^Verdict:[ \t]*(Ready|Changes requested)[ \t]*$/im;
 const SECURITY = /^Security verdict:/im;
@@ -46,22 +48,34 @@ export function remarkKind(body) {
 export function factsOf({ pr, reviews, inline, comments, commits, files, checks, ci }) {
   const remarks = Object.fromEntries(REMARK_KINDS.map((k) => [k, 0]));
   const reviewTimes = [];
+  // The process posts a review as a PR review (event COMMENT) with the verdict line in its body (review-pr §5), so the verdict is read
+  // from submitted reviews as well as from issue comments; a CHANGES_REQUESTED review without a verdict line is one round too.
+  let reviewCount = 0;
+  let rounds = 0;
+  const seen = (kind, at, state) => {
+    if (kind) remarks[kind]++;
+    if (kind !== "security") {
+      reviewCount++;
+      reviewTimes.push(at);
+    }
+    if (kind === "changes" || (kind !== "security" && state === "CHANGES_REQUESTED")) rounds++;
+  };
   for (const c of comments) {
     const kind = remarkKind(c.body);
-    if (!kind) continue;
-    remarks[kind]++;
-    if (kind !== "security") reviewTimes.push(c.created_at);
+    if (kind) seen(kind, c.created_at);
   }
   for (const r of reviews) {
     if (!r.submitted_at) continue;
-    reviewTimes.push(r.submitted_at);
+    const kind = remarkKind(r.body);
+    if (kind === "security") {
+      remarks.security++;
+      continue;
+    }
+    seen(kind, r.submitted_at, r.state);
   }
   remarks.inline = inline.length;
-  const reviewCount = remarks.ready + remarks.changes + reviews.filter((r) => r.submitted_at).length;
-  // rounds count fixes only (АН-5): a «Changes requested» verdict comment or a CHANGES_REQUESTED review is one round
-  const rounds = remarks.changes + reviews.filter((r) => r.state === "CHANGES_REQUESTED").length;
   const merges = commits.filter((c) => (c.parents?.length ?? 0) > 1);
-  const jobSec = {};
+  const jobSec = Object.create(null);
   for (const c of checks) {
     const s = Date.parse(c.started_at);
     const e = Date.parse(c.completed_at);
@@ -83,7 +97,7 @@ export function factsOf({ pr, reviews, inline, comments, commits, files, checks,
     ciMin: round1(ci.minutes),
     labels: pr.labels.map((l) => l.name).sort(),
     remarks,
-    jobSec: Object.fromEntries(Object.entries(jobSec).sort(([a], [b]) => (a < b ? -1 : 1))),
+    jobSec: Object.fromEntries(Object.entries({ ...jobSec }).sort(([a], [b]) => (a < b ? -1 : 1))),
     files: files.map((f) => f.filename).sort(),
   };
 }
@@ -107,6 +121,7 @@ export function collectPr(gh, n) {
 export function mergedSince(gh, since) {
   const out = [];
   for (let page = 1; ; page++) {
+    if (page > MAX_PAGES) throw new Error(`the closed-PR list is longer than ${MAX_PAGES} pages: give a later --since`);
     const rows = JSON.parse(gh(["api", `repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`]));
     for (const p of rows) if (p.merged_at && Date.parse(p.merged_at) >= Date.parse(since)) out.push(p.number);
     if (rows.length < 100 || (rows.length && Date.parse(rows[rows.length - 1].updated_at) < Date.parse(since))) break;

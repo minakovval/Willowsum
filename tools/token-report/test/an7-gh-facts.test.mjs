@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
-import { CACHE_FILE, FACTS_FILE, collectPr, factsErrors, hotFiles, main, remarkKind, render } from "../gh-facts.mjs";
+import { CACHE_FILE, FACTS_FILE, collectPr, factsOf, factsErrors, hotFiles, main, remarkKind, render } from "../gh-facts.mjs";
 
 const ANSWERS = JSON.parse(fs.readFileSync(new URL("./fixtures/gh-facts/answers.json", import.meta.url), "utf8"));
 
@@ -109,5 +109,53 @@ describe("АН-7: факти, що є лише в GitHub", () => {
     assert.equal(main([], io), 2);
     assert.equal(render({ prs: {} }).trim().split("\n").length, 1);
     delete ANSWERS["repos/{owner}/{repo}/pulls/777"];
+  });
+
+  it("вердикт у тілі рев'ю (так процес їх і подає: event COMMENT) рахується як рев'ю, коло і вид зауваження", () => {
+    const base = { pr: { number: 1, created_at: "2026-12-10T09:00:00Z", merged_at: "2026-12-10T12:00:00Z", labels: [] }, inline: [], comments: [], commits: [], files: [], checks: [], ci: { runs: 0, minutes: 0 } };
+    const r = (body, at, state = "COMMENTED") => ({ body, submitted_at: at, state });
+    const f = factsOf({
+      ...base,
+      reviews: [r("x\nVerdict: Changes requested\nModel: sonnet", "2026-12-10T10:00:00Z"), r("Verdict: Ready", "2026-12-10T11:00:00Z"), r("Security verdict: Ready", "2026-12-10T11:30:00Z")],
+    });
+    assert.deepEqual(f.remarks, { ready: 1, changes: 1, security: 1, inline: 0 });
+    assert.equal(f.reviews, 2);
+    assert.equal(f.rounds, 1);
+    assert.equal(f.firstReviewAt, "2026-12-10T10:00:00Z");
+  });
+});
+
+describe("АН-7: security review (PR #1923)", () => {
+  it("a facts row has only the closed set of fields and no comment, review or inline text of the PR", () => {
+    const io = fakeIo();
+    assert.equal(main(["--prs", "900,901"], io), 0);
+    const text = io.files.get(FACTS_FILE);
+    const bodies = [Object.values(ANSWERS)].flat(Infinity).map((x) => x?.body).filter((b) => typeof b === "string" && b.trim());
+    assert.ok(bodies.length >= 5);
+    for (const b of bodies) assert.ok(!text.includes(JSON.stringify(b).slice(1, -1)), `body text in the facts file: ${b}`);
+    const keys = ["schema", "kind", "pr", "createdAt", "firstReviewAt", "mergedAt", "reviews", "rounds", "syncs", "conflicts", "ciRuns", "ciMin", "labels", "remarks", "jobSec"];
+    for (const r of text.trim().split("\n").map((l) => JSON.parse(l)).filter((r) => r.kind === "gh-facts")) assert.deepEqual(Object.keys(r), keys);
+  });
+
+  it("a closed-PR list that never ends stops after MAX_PAGES pages with exit 1", () => {
+    const io = fakeIo();
+    let pages = 0;
+    io.gh = () => (pages++, JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ number: i + 1, merged_at: null }))));
+    assert.equal(main(["--since", "2026-12-10T00:00:00Z"], io), 1);
+    assert.ok(pages <= 50, `${pages} pages`);
+  });
+
+  it("a CI job named like an Object.prototype member keeps its seconds", () => {
+    const t = { started_at: "2026-12-10T10:00:00Z", completed_at: "2026-12-10T10:01:00Z" };
+    const io = fakeIo();
+    const answers = { ...ANSWERS[`repos/{owner}/{repo}/commits/${ANSWERS["repos/{owner}/{repo}/pulls/900"].head.sha}/check-runs`] };
+    assert.ok(answers.check_runs);
+    const gh = (args) => (args[args.length - 1].includes("/check-runs") ? JSON.stringify({ check_runs: [{ name: "constructor", ...t }, { name: "toString", ...t }] }) : io.gh(args));
+    assert.deepEqual(collectPr(gh, 900).jobSec, { constructor: 60, toString: 60 });
+  });
+
+  it("automerge runs the facts script with a time limit", () => {
+    const cli = fs.readFileSync(new URL("../../pr-rules/automerge.mjs", import.meta.url), "utf8");
+    assert.match(cli, /execFileSync\('node', \['tools\/token-report\/index\.mjs', 'gh-facts'[^\n]*timeout: \d/);
   });
 });
