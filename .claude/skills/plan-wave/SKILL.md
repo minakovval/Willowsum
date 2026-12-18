@@ -5,7 +5,7 @@ description: Plan the next Willowsum delivery wave — take the PoC slices that 
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
 
 A wave is one weekly-limit week (AGENTS.md «Terms»), named `wave-N` and numbered on from wave 3, independent of
 releases. Every release has at least one wave file (owner, 2026-12-11,
@@ -62,7 +62,7 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
 - Parts that do not depend on each other go into separate sections (A, B, C …) that can run as parallel
   branches (limits and UI rows of merged server parts in parallel: `pr-pipeline` §3; owner, 2026-11-16); two PRs that change the same files go one after the
   other.
-- **Requirements sweep before each section** (owner, 2026-11-13): a section that builds a product area (money,
+- **Requirements sweep before each section** (owner, 2026-11-13; item 3 of `plan-release` §4a): a section that builds a product area (money,
   import, planning, screens) starts with a row `<X>0` — one `change-requirement` PR that removes the
   contradictions between that area's PoC slices, their cards and the canvas boards (or turns them into owner
   questions) before the first code row of the section. Server and screen sections of one area share the sweep
@@ -113,7 +113,8 @@ no weekly scope freeze.
 
 Follow `poc-wave-1.md`:
 
-1. `# Хвиля N: план PR`, the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
+1. `# Хвиля N: план PR` (the first line names the release key after «реліз» or «позначка»: the release gate reads
+   it), the «Створено / Оновлено» line, the limit week (dates of the two Thursday resets), the
    tag `wave-N` (and `release-<key>` when the wave closes a release), `**Мета хвилі:**` one sentence (§3a), an intro: source (`release-poc.md`, the `--coverage` run and
    its date), number of slices, the totals (PRs, Ч PRs, SP, the defect and debt reserves in SP, baseline and SP
    forecast P50/P80).
