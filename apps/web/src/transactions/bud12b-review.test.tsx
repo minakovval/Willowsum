@@ -1500,6 +1500,10 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     agreeing: 11,
     matched: 26,
   };
+  const NOT_FOUND = {
+    status: 404,
+    body: { type: "about:blank", title: "n", status: 404, code: "NOT_FOUND" },
+  };
   const decide = async (api: ReturnType<typeof fakeApi>) => {
     open(api);
     const one = await screen.findByRole("radio", { name: "По одній" });
@@ -1510,16 +1514,20 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
 
   it("BUD-21@main-flows FR 13, AC18: after the person decides the row, the question «в 11 з 26» asks whether to put the category for the merchant always, with «Створити правило» and a close; «Створити правило» creates it once", async () => {
     let held: () => { state: { queue: { id: string }[] } } = () => ({ state: { queue: [] } });
+    let hadQuestion = false;
     const { api, state } = space({
       queue: twelve(),
       groups: groupsOfTwelve(),
       over: {
         // Like the server: the question exists only for a transaction still queued (404 once it is confirmed).
-        [QUESTION]: () =>
-          held().state.queue.some((q) => q.id === txId(1))
-            ? { status: 200, body: question }
-            : { status: 404, body: { type: "about:blank", title: "n", status: 404, code: "NOT_FOUND" } },
-        [CREATE]: { status: 200, body: { ruleId: RULE, created: true } },
+        [QUESTION]: () => {
+          if (!held().state.queue.some((q) => q.id === txId(1))) return NOT_FOUND;
+          hadQuestion = true;
+          return { status: 200, body: question };
+        },
+        // Like the server: «Створити правило» answers for a transaction that had the question, also once it is confirmed
+        // (AC18), and 404 for one that never had it.
+        [CREATE]: () => (hadQuestion ? { status: 200, body: { ruleId: RULE, created: true } } : NOT_FOUND),
       },
     });
     held = () => ({ state });
@@ -1532,6 +1540,55 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     await act(async () => within(asked).getByRole("button", { name: "Створити правило" }).click());
     expect(await within(asked).findByText("Правило створено: Rozetka → Дім.")).toBeTruthy();
     expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(1);
+  });
+
+  it("BUD-21@main-flows FR 13, AC18: «Підтвердити» on a group asks the question of its first transaction before confirming, and «Створити правило» then creates the rule", async () => {
+    const two = [tx(1, "Rozetka", "-10.00"), tx(2, "Rozetka", "-20.00")];
+    let held: () => { state: { queue: { id: string }[] } } = () => ({ state: { queue: [] } });
+    let hadQuestion = false;
+    const { api, state } = space({
+      queue: two,
+      groups: [group("g-roz", "Rozetka", 2, "-30.00", { suggestedCategoryId: HOME })],
+      over: {
+        [QUESTION]: () => {
+          if (!held().state.queue.some((q) => q.id === txId(1))) return NOT_FOUND;
+          hadQuestion = true;
+          return { status: 200, body: question };
+        },
+        [CREATE]: () => (hadQuestion ? { status: 200, body: { ruleId: RULE, created: true } } : NOT_FOUND),
+        "POST /v1/bulk-actions": (call) => {
+          const body = call.body as { action: string; selection: { ids: string[] } };
+          state.queue = state.queue.filter((q) => !body.selection.ids.includes(q.id));
+          return { status: 201, body: bulkReport(body.action, body.selection.ids.length) };
+        },
+      },
+    });
+    held = () => ({ state });
+    open(api);
+    const confirm = await screen.findByRole("button", { name: nm("Підтвердити 2") });
+    act(() => confirm.click());
+    const asked = await screen.findByRole("region", { name: "Питання про правило" });
+    expect(plain(asked.textContent)).toContain("в 11 з 26 минулих покупок");
+    await act(async () => within(asked).getByRole("button", { name: "Створити правило" }).click());
+    expect(await within(asked).findByText("Правило створено: Rozetka → Дім.")).toBeTruthy();
+    expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(1);
+  });
+
+  it("BUD-21@main-flows FR 13: a question that takes over 1.5 s does not hold «Підтвердити» — the row is confirmed without it", async () => {
+    const { api, state } = space({
+      queue: twelve(),
+      groups: groupsOfTwelve(),
+      over: { [QUESTION]: () => new Promise<never>(() => undefined) },
+    });
+    open(api);
+    const one = await screen.findByRole("radio", { name: "По одній" });
+    act(() => one.click());
+    await screen.findByRole("region", { name: "Starbucks" });
+    act(() => within(card()).getByRole("button", { name: "Підтвердити" }).click());
+    // Held for the question's wait, not for ever: the row is confirmed after 1.5 s.
+    expect(state.queue.some((q) => q.id === txId(1))).toBe(true);
+    await waitFor(() => expect(state.queue.some((q) => q.id === txId(1))).toBe(false), { timeout: 3000 });
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
   });
 
   it("BUD-21@main-flows FR 13: the close removes the question and creates nothing", async () => {

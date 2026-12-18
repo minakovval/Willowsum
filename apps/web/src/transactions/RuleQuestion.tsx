@@ -19,17 +19,28 @@ export interface Question {
   readonly matched: number;
 }
 
-/** The question of a transaction, or `null` when it has none (or it could not be read: the question is never required). */
+/** The question is never worth holding «Підтвердити»: a read slower than this (ms) is given up as «no question». */
+export const RULE_QUESTION_WAIT_MS = 1500;
+
+/** The question of a transaction, or `null` when it has none (or it could not be read in time: the question is never required). */
 export async function loadRuleQuestion(
   api: ReturnType<typeof useAuthApi>,
   transactionId: string,
 ): Promise<Question | null> {
-  const o = await outcome(
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), RULE_QUESTION_WAIT_MS);
+  });
+  const read = outcome(
     api.GET("/v1/transaction-review/transactions/{transactionId}/rule-question", {
       params: { path: { transactionId } },
     }),
-  );
-  return o.ok ? o.data : null;
+  ).then((o) => (o.ok ? o.data : null));
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function RuleQuestion({

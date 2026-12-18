@@ -223,6 +223,17 @@ export function ReviewQueue() {
     />
   ) : null;
 
+  /** FR 13: the question stays under the queue — and under «Усе розібрано» when the decided row was the last one. */
+  const questionView = decided ? (
+    <RuleQuestion
+      key={decided.id}
+      transactionId={decided.id}
+      question={decided.question}
+      categories={categories}
+      onClose={() => setDecided(null)}
+    />
+  ) : null;
+
   if (left === 0)
     return (
       <div className="review">
@@ -241,6 +252,7 @@ export function ReviewQueue() {
           </p>
           <Button label={t("review.empty.back")} href={hrefFor(TRANSACTIONS.path)} />
         </section>
+        {questionView}
         {toastView}
       </div>
     );
@@ -368,15 +380,7 @@ export function ReviewQueue() {
           reloadCount={reloadCount}
         />
       )}
-      {decided ? (
-        <RuleQuestion
-          key={decided.id}
-          transactionId={decided.id}
-          question={decided.question}
-          categories={categories}
-          onClose={() => setDecided(null)}
-        />
-      ) : null}
+      {questionView}
       {toastView}
     </div>
   );

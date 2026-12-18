@@ -148,12 +148,13 @@ async function candidateOf(
   householdId: string,
   transactionId: string,
   cached = false,
+  requireQueued = true,
 ): Promise<{ readonly question: UnsureQuestion; readonly covering: string | null } | null> {
   const input = (await ports.deps.inputs.inputs(householdId, [transactionId])).get(transactionId);
   if (!input?.eligible) return null;
   const fact = (await ports.facts.facts(householdId, [transactionId])).get(transactionId);
   if (!fact || refusal(fact) !== null) return null;
-  if (!(await ports.queue.isQueued(householdId, transactionId))) return null;
+  if (requireQueued && !(await ports.queue.isQueued(householdId, transactionId))) return null;
   const { rows: learning, cleaned } = await learningOf(ports, householdId, cached);
   if (learning.length === 0) return null;
   // The merchant is read over the learning set and the transaction together (a bank's general phrase is known only
@@ -253,7 +254,8 @@ export async function answerUnsureQuestion(
   input: { readonly householdId: string; readonly actorAccountId: string; readonly transactionId: string },
 ): Promise<AnswerResult> {
   const { householdId } = input;
-  const found = await candidateOf(ports, householdId, input.transactionId);
+  // The question is read while the transaction is queued, but the answer follows «Підтвердити» (FR 13, AC18).
+  const found = await candidateOf(ports, householdId, input.transactionId, false, false);
   if (found === null) return { kind: "no-question" };
   if (found.covering !== null) return { kind: "ok", ruleId: found.covering, created: false, audit: null };
   const { question } = found;
