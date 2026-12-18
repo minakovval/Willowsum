@@ -65,3 +65,27 @@ test('ПРЛ-15: pure helpers read the table and the view names', () => {
   assert.deepEqual([...viewIds([{ rel: 'docs/requirements/bud/BUD-11.main-flows.md' }])], ['BUD-11']);
   assert.deepEqual(boardErrors({ mapText: MAP, views: [{ rel: 'a/BUD-11.x.md' }], approved: new Set(['S-025']) }), []);
 });
+
+test('ПРЛ-15 AC2: row 5 «так» fails closed without a readable screen map', () => {
+  const noMap = run({ 'docs/plans/release-x.md': card(), 'docs/ux/screen-map.md': '# Карта\n' });
+  assert.equal(noMap.code, 1);
+  assert.ok(noMap.out.some((l) => /критерій 27: рядок 5: немає жодного рядка S-NNN .*перевірку не виконано/.test(l)), noMap.out.join('\n'));
+  const extraColumn = MAP.replace('| Ролі |', '| Ролі | Нова |').replace('| --- | --- |\n', '| --- | --- | --- |\n').replace(/\| Ow \|/g, '| Ow | x |');
+  const wide = run({ 'docs/plans/release-x.md': card(), 'docs/ux/screen-map.md': extraColumn, 'design/canvas/canvas.json': canvas('S-025 Меню «+ Додати» · Пропозиція') });
+  assert.ok(wide.out.some((l) => /критерій 27: рядок 5: S-025 без затвердженої дошки/.test(l)), wide.out.join('\n'));
+});
+
+test('ПРЛ-15 AC2: a screen listed in tools/screenshots/screens.json with only a «Пропозиція» board is not approved', () => {
+  const screens = JSON.stringify({ shots: { 'S-025': 'shot-025' }, proposals: {} });
+  const { code, out } = run({ 'docs/plans/release-x.md': card(), 'design/canvas/canvas.json': canvas('S-025 Меню «+ Додати» · Пропозиція'), 'tools/screenshots/screens.json': screens });
+  assert.equal(code, 1);
+  assert.ok(out.some((l) => /критерій 27: рядок 5: S-025 без затвердженої дошки$/.test(l)), out.join('\n'));
+});
+
+test('ПРЛ-15 AC2: every screen of the release is checked, the last row of the map too', () => {
+  const map = `${MAP}| S-027 | page | Ще один екран | — | L0 | PoC | BUD-11 | — | Ow |\n`;
+  const { code, out } = run({ 'docs/ux/screen-map.md': map, 'docs/plans/release-x.md': card() });
+  assert.equal(code, 1);
+  const flagged = out.filter((l) => /критерій 27/.test(l)).map((l) => /S-\d+/.exec(l.split('критерій 27')[1])[0]);
+  assert.deepEqual(flagged, ['S-025', 'S-027']);
+});

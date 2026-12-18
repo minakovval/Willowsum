@@ -77,6 +77,8 @@ test('--release-ready: one key fails on «ні»; all fails only on contradictio
   fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs/requirements/x/X-01.ok.md'), VIEW_OK);
   fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
+  fs.mkdirSync(path.join(root, 'docs/ux'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/ux/screen-map.md'), '| ID | Вимоги |\n| --- | --- |\n| S-001 | Z-01 |\n'); // ПРЛ-15: row 5 «так» needs a screen map
   fs.writeFileSync(path.join(root, 'docs/plans/release-ok.md'), card());
   fs.writeFileSync(path.join(root, 'docs/plans/release-wait.md'), card(['так', 'ні', 'ні', 'так', 'так', 'не стосується — x']));
   fs.writeFileSync(path.join(root, 'docs/plans/release-old.md'), '# Реліз без чек-листа\n');

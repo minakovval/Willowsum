@@ -10,13 +10,21 @@ import { buildBoardMap, readBoards } from '../../screenshots/board-map-lib.mjs';
 export const SCREEN_MAP_PATH = 'docs/ux/screen-map.md';
 const REQ_ID_RE = /(?<![A-Za-z0-9-])[A-Z][A-Z0-9]*-\d{2}[a-z]?(?![A-Za-z0-9-])/gu;
 
-/** The screens of the inventory tables: `| S-025 | тип | назва | маршрут | розділ | реліз | вимоги | стани | ролі |`. */
+/**
+ * The screens of the inventory tables: the «Вимоги» column is found by its header (`| ID | … | Вимоги | … |`), not by
+ * the cell count, so a new column does not silently drop every row. A table whose header has no «Вимоги» ends it.
+ */
 export function screenRows(mapText) {
   const out = [];
+  let req = -1;
   (mapText ?? '').replace(/\r\n?/g, '\n').split('\n').forEach((l, i) => {
-    const cells = l.split('|');
-    const id = /^\s*(S-\d+[а-яa-z]?)\s*$/u.exec(cells[1] ?? '')?.[1];
-    if (id && cells.length === 11) out.push({ screen: id, line: i + 1, reqs: cells[7].match(REQ_ID_RE) ?? [] });
+    const cells = l.split('|').map((c) => c.trim());
+    if (cells[1] === 'ID') {
+      req = cells.indexOf('Вимоги');
+      return;
+    }
+    const id = /^(S-\d+[а-яa-z]?)$/u.exec(cells[1] ?? '')?.[1];
+    if (id && req > 0 && cells.length > req + 1) out.push({ screen: id, line: i + 1, reqs: cells[req].match(REQ_ID_RE) ?? [] });
   });
   return out;
 }
@@ -44,9 +52,12 @@ export function approvedScreens(root) {
   return new Set(map.rows.filter((r) => r.board).map((r) => r.screen));
 }
 
-/** Errors of check 27 for a release of `root`; no screen map, no errors (fixture roots). */
+/** Errors of check 27 for a release of `root`. Fails closed: no screen map, or a map without inventory rows, is an error. */
 export function releaseBoardErrors(root, views) {
   const f = path.join(root, SCREEN_MAP_PATH);
-  if (!fs.existsSync(f)) return [];
-  return boardErrors({ mapText: fs.readFileSync(f, 'utf8'), views, approved: approvedScreens(root) });
+  const unchecked = (message) => [{ file: SCREEN_MAP_PATH, line: 1, criterion: 27, message: `рядок 5: ${message}, перевірку не виконано` }];
+  if (!fs.existsSync(f)) return unchecked('файлу немає');
+  const mapText = fs.readFileSync(f, 'utf8');
+  if (!screenRows(mapText).length) return unchecked('немає жодного рядка S-NNN у таблицях з колонкою «Вимоги»');
+  return boardErrors({ mapText, views, approved: approvedScreens(root) });
 }
