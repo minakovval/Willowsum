@@ -109,12 +109,37 @@ findings. Only the tables come back to the lead.
 | 8 | After approval: the release's `change-requirement --move` batch (one per release, only after the PoC closes), then the tag `req-baseline-<key>` | lead via `change-requirement` | PR + tag |
 
 Fixes found in steps 2–5 go into one `change-requirement` batch, approved together with the card.
-Release DoR (in STANDARD.md): all steps green, no High. A release without DoR does not start; the next ready release
-goes first and the plan says so.
+A release that has not passed §4a does not start; the next ready release goes first and the plan says so.
 
 The standard is rolled out by pilot (Г4): release `accounts` first, then calibrated, then each release during
 its own preparation, never all requirements at once. Keep one reference requirement and 3–5 counter-examples
 (Д5) and point the authoring agents at them.
+
+## 4a. Before a release starts — checklist
+
+Owner, 2026-12-18 ([log](../../../docs/decisions/log/2026-12-18-release-start-checklist.md)). The release card has a
+section `## Перед стартом` with one table `| № | Пункт | Стан | Доказ |`, the rows below in this order. «Стан» is
+`так` (with a «Доказ»), `не стосується — <чому>`, or `ні`. A release has passed when every row is `так` or
+`не стосується`; then tag `req-baseline-<key>` (§7.2).
+
+1. **Картка затверджена** — steps 1–7 of §4 green, no High; the owner approved the card. Доказ: the PR or decision log.
+2. **AC і EC з «(FR n)»** — every AC and EC of the release's views (`*.<key>.md`) ends with «(FR n, …)»
+   (STANDARD.md criterion 8). Added by `change-requirement`, one release per PR, at most one sweep PR a day.
+   Доказ: `авто`. A release with no views: `не стосується — немає зрізів`.
+3. **Вичищення вимог злито** — one `change-requirement` PR (wave row `<X>0`) removed the contradictions between the
+   release's slices, cards and canvas boards, or listed them as owner questions; it carries the fixes of steps 2–5
+   and the 3a audit. Доказ: `#N`, merged.
+4. **Питання власнику** — no `відкрите` row of type П or Р for the key in the register; У rows are «за замовчуванням».
+   Доказ: `авто`.
+5. **Дизайн** — the boards of every new or changed screen are approved on the canvas. Доказ: the board or its PR.
+6. **Юридичне і зовнішнє** — every condition of `releases.md` «Зовнішні умови» needed before the start is met (type В
+   may wait for the tag; list them). Доказ: link or question ID.
+
+Checks: `node tools/req-check/index.mjs --release-ready <key>` reports each row and fails when a row says `так` but rows
+2 or 4 are not true, or the table is malformed (CI runs it for every card with the table). The description check
+blocks a PR with code (any file outside `docs/` and `design/`) created after the gate's start whose «Рядок плану»
+names a wave of a release that has not passed or whose row 3 PR is not merged; the wave's release is the key after
+«реліз» or «позначка» in its title.
 
 Everything a script can check is a script: formatting conventions (AC/EC with «(FR n)», EC category tags,
 the «Права / Дані / Скасування / Безпека» lines, the glossary's «не вживати», board element IDs, requirement

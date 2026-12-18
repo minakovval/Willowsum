@@ -62,7 +62,7 @@ needs no owner decision (`tools/pr-rules`, `OWNER_DECISION_PATHS`), but every ow
 - Parts that do not depend on each other go into separate sections (A, B, C …) that can run as parallel
   branches (limits and UI rows of merged server parts in parallel: `pr-pipeline` §3; owner, 2026-11-16); two PRs that change the same files go one after the
   other.
-- **Requirements sweep before each section** (owner, 2026-11-13): a section that builds a product area (money,
+- **Requirements sweep before each section** (owner, 2026-11-13; item 3 of `plan-release` §4a): a section that builds a product area (money,
   import, planning, screens) starts with a row `<X>0` — one `change-requirement` PR that removes the
   contradictions between that area's PoC slices, their cards and the canvas boards (or turns them into owner
   questions) before the first code row of the section. Server and screen sections of one area share the sweep
