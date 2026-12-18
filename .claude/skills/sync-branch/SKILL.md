@@ -12,7 +12,7 @@ pushed, the reviewers' confirmation requested on the new head.
 
 ## 1. Merge
 
-1. Work only in the branch's own worktree. Commit your changes first. Scratchpad files only under a prefix unique to
+1. Work only in the branch's own worktree. Commit or stash your changes first. Scratchpad files only under a prefix unique to
    the PR and role (`pr153-sync/`).
 2. `git fetch origin main`, then `git merge origin/main`.
 3. **Never rebase, never force-push** (every verdict names the exact head SHA). If the merge goes wrong:
