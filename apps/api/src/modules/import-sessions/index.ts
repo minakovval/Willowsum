@@ -406,7 +406,8 @@ export function createImportSessionsApplyRecovery(options: {
  */
 export function createImportSessionsCleanup(options: {
   readonly db: ModuleDatabase;
-  readonly files: Pick<FileStorage, "store" | "remove" | "link" | "open">;
+  readonly files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
+    Partial<Pick<FileStorage, "budget">>;
   readonly audit: Pick<AuditLog, "record">;
   readonly households: () => Promise<readonly string[]>;
   readonly now: () => number;
