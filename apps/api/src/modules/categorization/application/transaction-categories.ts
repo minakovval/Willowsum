@@ -67,12 +67,16 @@ export interface CategorizationTx {
   update(householdId: string, transactionId: string, next: NextCategory, version: number): Promise<void>;
   /**
    * BUD-01 FR 4, AC10 «як раніше»: the categories set by hand (`manual`, a category present) among the transactions
-   * `ids`, the latest change first: transaction id and category id.
+   * `ids`, the latest change first: transaction id, category id and the time the category was set (epoch ms; for a
+   * category «з файлу» the time its import was applied). BUD-01@main-flows AC4: rows set at the same instant (one
+   * import) come in no meaningful order here — the caller breaks the tie by the transaction's date.
    */
   manualAmong(
     householdId: string,
     ids: readonly string[],
-  ): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]>;
+  ): Promise<
+    readonly { readonly transactionId: string; readonly categoryId: string; readonly setAt: number }[]
+  >;
   /** The rows that have any of `categoryIds`: transaction id → category id. */
   withCategories(householdId: string, categoryIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /**
