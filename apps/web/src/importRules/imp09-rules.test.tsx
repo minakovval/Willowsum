@@ -290,7 +290,7 @@ describe("IMP-09@poc FR 2, FR 12, AC9 — the raw table as a grid", () => {
 });
 
 describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
-  it("IMP-09@poc FR 3: each column has a role list of the roles (IMP-15 G2: with «Рахунок»; IMP-09@main-flows FR 2: also the person's own ones); an ignored column is grey and still says «Ігнорувати» (BUD-11@poc EC4)", async () => {
+  it("IMP-09@poc FR 3: each column has a role list of the roles (IMP-15 G2: with «Рахунок»; IMP-09@main-flows FR 2: also the person's own ones; FR 3: and the bank statement's); an ignored column is grey and still says «Ігнорувати» (BUD-11@poc EC4)", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -310,6 +310,12 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       "Контрагент",
       "Референс",
       "Статус",
+      "Комісія",
+      "Оригінальна сума",
+      "Оригінальна валюта",
+      "Курс обміну",
+      "Категорія банку",
+      "MCC",
       "Рахунок",
       "Категорія",
       "Підкатегорія",
@@ -975,5 +981,83 @@ describe("IMP-09@main-flows FR 2, AC1 — the role list and the account in the l
     await screen.findByText("Моно ··1234");
     expect(screen.getByText("Готівка")).toBeTruthy();
     expect(screen.getAllByRole("columnheader", { name: "Рахунок" }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role list", () => {
+  const HEAD = [
+    "Дата",
+    "Сума",
+    "Комісія",
+    "Сума у валюті операції",
+    "Валюта операції",
+    "Курс",
+    "Категорія банку",
+    "MCC",
+  ];
+  const ROW = ["05.10.2026", "-1234,50", "-12,35", "-30,00", "USD", "41,15", "Супермаркети", "5411"];
+  const statement = (_c: Call, url: URL): Reply => {
+    const from = Number(url.searchParams.get("from") ?? "1");
+    return {
+      status: 200,
+      body: tableBody({
+        columns: 8,
+        width: 8,
+        from,
+        sheets: ["Виписка"],
+        totalRows: 3,
+        rows: [1, 2, 3].filter((r) => r >= from).map((r) => ({ row: r, cells: r === 1 ? HEAD : ROW })),
+      }),
+    };
+  };
+  const BANK = ["Комісія", "Оригінальна сума", "Оригінальна валюта", "Курс обміну", "Категорія банку", "MCC"];
+
+  it("IMP-09@main-flows FR 3: every column's role list offers fee, original amount and currency, exchange rate, bank category and MCC, each chosen as the server's role code", async () => {
+    const { client, calls } = api({ table: statement });
+    await open(client);
+    await screen.findByText("Курс");
+    for (const c of ["A", "H"]) {
+      const labels = within(role(c))
+        .getAllByRole("option")
+        .map((o) => o.textContent);
+      for (const l of BANK) expect(labels).toContain(l);
+    }
+    const codes = ["fee", "original-amount", "original-currency", "exchange-rate", "bank-category", "mcc"];
+    codes.forEach((code, i) => pick(String.fromCharCode(67 + i), code));
+    await waitFor(() =>
+      expect(lastRows(calls).columns).toEqual(codes.map((code, i) => ({ column: i + 3, role: code }))),
+    );
+  });
+
+  it("IMP-09@main-flows AC2: in an XLSX statement the list above «Курс» has the six roles; «Курс обміну» chosen and saved, the recipe has it for «Курс» and the file is re-read", async () => {
+    const { client, calls } = api({ table: statement });
+    await open(client);
+    await screen.findByText("Курс");
+    const above = role("F");
+    expect(HEAD[5]).toBe("Курс");
+    const labels = within(above)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    for (const l of BANK) expect(labels).toContain(l);
+    pick("A", "date");
+    pick("B", "amount");
+    pick("F", "exchange-rate");
+    await waitFor(() => expect(lastRows(calls).columns).toContainEqual({ column: 6, role: "exchange-rate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
+    const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
+    await within(dialog).findByText("Змінено: 12");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати до партії" }));
+    await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
+    expect(posts(calls, "reparse")[0]!.body).toMatchObject({
+      confirmed: true,
+      recipe: {
+        columns: [
+          { column: 1, role: "date" },
+          { column: 2, role: "amount" },
+          { column: 6, role: "exchange-rate" },
+        ],
+      },
+    });
   });
 });
