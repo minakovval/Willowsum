@@ -35,7 +35,7 @@
 - [ds] Спільні правила: П-13, П-16, DS-06, DS-11, DS-14
 - Сценарії: —
 - Модуль: —
-- [лише poc] Перевіряється: packages/ui/src/icons/icons.criteria.test.tsx, packages/ui/src/icons/IconButton.test.tsx, packages/ui/src/icons/Icon.test.tsx, apps/web/src/gallery.test.tsx
+- [лише poc] Перевіряється: packages/ui/src/icons/icons.criteria.test.tsx, packages/ui/src/icons/IconButton.test.tsx, packages/ui/src/icons/Icon.test.tsx, packages/ui/src/icons/registry.test.tsx, apps/web/src/gallery.test.tsx
 - [accounts] Перевіряється: —
 
 [лише poc] **Мета.** Як користувач, я хочу бачити впізнавані однакові іконки розділів, грошових продуктів і дій поруч зі словами, щоб швидше орієнтуватися, не вгадуючи їхнє значення.
