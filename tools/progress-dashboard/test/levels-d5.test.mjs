@@ -287,7 +287,7 @@ describe('ПРЛ-18: the share of changed requirement items', () => {
   const blocks = (changed) => D.processTrustBlocks({ now: NOW, th: wth, pth, changeLog: [], journal: [], facts: [], state: {}, snapshots: null, rulesChars: 0, sources: [], weekBlocks: [], changed });
   it('ПРЛ-18 AC 1: «1 з N» and the percent come from the JSON of req-check', () => {
     const b = by(blocks({ tag: 'req-baseline-alpha', release: 'alpha', changed: 1, total: 8 }), 'prl18-changed');
-    assert.deepEqual([b.value, b.unit, b.have, b.of], [12.5, '%', 1, 8]);
+    assert.deepEqual([b.value, b.unit, b.have, b.of], [12.5, '%', undefined, undefined]);
     assert.equal(b.parts[0], '1 з 8');
     assert.equal(L.publicProblems({ week: { schema: 1, blocks: [b] } }).length, 0);
     assert.deepEqual([b.threshold, b.over], [pth.changedSharePctMax, false]);
@@ -300,5 +300,13 @@ describe('ПРЛ-18: the share of changed requirement items', () => {
       assert.equal(b.value, null);
       assert.equal(b.state, L.NO_DATA);
     }
+  });
+  it('ПРЛ-18 AC 1: the share does not enter the completeness of Д-31 and the page does not mark it «є для k із N»', () => {
+    const wk = [{ id: 'w', value: 1, have: 9, of: 10 }];
+    const d31 = (changed) => by(D.processTrustBlocks({ now: NOW, th: wth, pth, changeLog: [], journal: [], facts: [], state: {}, snapshots: null, rulesChars: 0, sources: [], weekBlocks: wk, changed }), 'd31-complete');
+    assert.deepEqual([d31({ tag: 'req-baseline-alpha', changed: 0, total: 76 }).have, d31({ tag: 'req-baseline-alpha', changed: 0, total: 76 }).of], [d31(undefined).have, d31(undefined).of]);
+    const row = viewModel('week', { blocks: [by(blocks({ tag: 'req-baseline-alpha', changed: 1, total: 8 }), 'prl18-changed')] }, null, NOW).rows[0];
+    assert.equal(row.partial, false);
+    assert.equal(row.mark, null);
   });
 });

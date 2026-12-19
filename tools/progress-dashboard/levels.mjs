@@ -40,8 +40,9 @@ const r = buildOrFallback(() => {
   const logPath = arg('change-log') ?? join(REPO, 'docs', 'process', 'change-log.jsonl');
   const cfg = JSON.parse(readFileSync(join(REPO, 'tools', 'token-report', 'completeness.config.json'), 'utf8'));
   const rulesChars = cfg.rulesFiles.reduce((s, f) => s + (existsSync(join(REPO, f)) ? [...readFileSync(join(REPO, f), 'utf8')].length : 0), 0);
-  // ПРЛ-18: the JSON of `req-check --changed-since`; a missing file is «немає даних».
-  const changed = read(arg('changed') ?? join(dirname(arg('state')), 'changed.json'));
+  // ПРЛ-18: the JSON of `req-check --changed-since`; a missing or broken file is «немає даних» for this block only.
+  let changed;
+  try { changed = read(arg('changed') ?? join(dirname(arg('state')), 'changed.json')); } catch { changed = undefined; }
   const d5 = processTrustBlocks({ now, changed, th: loadWeekThresholds(raw), pth: loadProcessThresholds(raw), changeLog: existsSync(logPath) ? parseLog(readFileSync(logPath, 'utf8')) : null,
     journal: [...(journal ?? []), ...lines(arg('main-check'))], facts: lines(arg('facts')), state, snapshots: existsSync(snapPath) ? lines(snapPath) : null, rulesChars,
     sources: sourceAges(at, now, th), weekBlocks: week });

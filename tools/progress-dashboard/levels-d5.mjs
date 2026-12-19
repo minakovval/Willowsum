@@ -184,13 +184,14 @@ export function trustBlocks({ pth, sources, numbers, journal }) {
 }
 
 // ПРЛ-18: the share of the release's FR/AC/EC items changed after the baseline tag, from the JSON `req-check --changed-since … --changed-json`
-// (`changed`: {tag, release, changed, total}). A missing or malformed input is «немає даних», never 0 %. The threshold is process.changedSharePctMax (Д-32).
+// (`changed`: {tag, release, changed, total}). A missing or malformed input is «немає даних», never 0 %. No `have`/`of`:
+// those are data completeness (Д-31, «є для k із N» on the page), and every item of the release has its data. The threshold is process.changedSharePctMax (Д-32).
 export function changedShareBlock({ changed, pth }) {
   const Q = 'Скільки вимог змінилось після базової позначки?', id = 'prl18-changed', title = 'Змінені вимоги релізу після базової позначки';
   const c = changed, valid = c && typeof c === 'object' && Number.isInteger(c.changed) && Number.isInteger(c.total) && c.total > 0 && c.changed >= 0 && c.changed <= c.total;
   if (!valid) return { ...noData(id, title, Q, { unit: '%' }), threshold: pth.changedSharePctMax, over: false };
   const value = r1((c.changed / c.total) * 100);
-  return limited(block(id, title, Q, { value, unit: '%', have: c.changed, of: c.total, parts: [`${c.changed} з ${c.total}`, `позначка: ${safe(c.tag, 60) ?? NO_DATA}`] }), pth.changedSharePctMax, value > pth.changedSharePctMax);
+  return limited(block(id, title, Q, { value, unit: '%', parts: [`${c.changed} з ${c.total}`, `позначка: ${safe(c.tag, 60) ?? NO_DATA}`] }), pth.changedSharePctMax, value > pth.changedSharePctMax);
 }
 
 // The one entry of the CLI: the blocks D5 adds to the week file, in the order of the page.
