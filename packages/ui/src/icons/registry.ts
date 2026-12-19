@@ -15,7 +15,7 @@ export const ROLE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * The elements a glyph may hold — outline shapes only (CMP-33 FR 1), no text, images, scripts or styles — and the
  * geometry attributes each may carry (every attribute the pinned Lucide set uses; `fill` is dropped): no styles,
- * handlers, links or `url()` references reach the rendered SVG.
+ * handlers, links or `url()` references reach the rendered SVG. One more attribute, on any shape: `PART`.
  */
 const SHAPES: Readonly<Record<string, readonly string[]>> = {
   path: ["d"],
@@ -27,6 +27,18 @@ const SHAPES: Readonly<Record<string, readonly string[]>> = {
   rect: ["x", "y", "width", "height", "rx", "ry"],
 };
 const TAGS = new Set(Object.keys(SHAPES));
+
+/**
+ * The badge of a composed glyph (DS-12 item 5): `data-part="badge"` marks the elements drawn in the bottom-right 8 px
+ * box; the unmarked elements before them are the parent glyph, which `Icon.tsx` draws at 75 % and cuts back around the
+ * badge. The only value is `badge`, and the badge comes after at least one parent element. `Icon.tsx` does not render
+ * the attribute.
+ */
+export const PART = "data-part";
+export const BADGE = "badge";
+
+/** True when the element is part of the badge of a composed glyph. */
+export const isBadge = ([, attrs]: GlyphElement) => attrs[PART] === BADGE;
 
 /** The root element of every file: the 24 grid, outline, `currentColor`, round caps (Lucide's defaults). */
 export const SVG_OPEN =
@@ -47,6 +59,7 @@ export function svgFromNode(node: GlyphNode): string {
     const a = Object.entries(attrs)
       .filter(([k]) => k !== "fill" && k !== "key")
       .map(([k, v]) => {
+        if (k === PART && v === BADGE) return [k, v] as const;
         if (!SHAPES[tag]!.includes(k))
           throw new Error(`icon registry: <${tag}> attribute «${k}» is not outline geometry`);
         return [k, v] as const;
@@ -55,6 +68,11 @@ export function svgFromNode(node: GlyphNode): string {
       .join("");
     return `  <${tag}${a} />`;
   });
+  const first = node.findIndex(isBadge);
+  if (first === 0) throw new Error("icon registry: a badge without a parent glyph");
+  if (first > 0 && !node.slice(first).every(isBadge)) {
+    throw new Error("icon registry: the badge elements (data-part) come last");
+  }
   return [SVG_OPEN, ...lines, "</svg>", ""].join("\n");
 }
 

@@ -1,16 +1,6 @@
 import { createElement, useId, type ReactNode } from "react";
-import {
-  Car as CarIcon,
-  CirclePercent,
-  HeartPulse,
-  House,
-  Plane,
-  TrendingUp,
-  UserRound,
-  type IconNode,
-} from "lucide";
 import { ICON_DOT, ICON_STROKE, ICON_STROKE_BUTTON, type IconSize } from "../tokens/layout.ts";
-import type { GlyphNode } from "./registry.ts";
+import { isBadge, PART } from "./registry.ts";
 import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
 
 /**
@@ -20,9 +10,9 @@ import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
  * stroke width is scaled by 24 / size, so 16, 20, 24, 32 and 40 px icons all draw the same
  * 1.25 px line (Lucide's `absoluteStrokeWidth`).
  *
- * Registry by role (release ds, row B4): a role with a file `svg/<role>.svg` is drawn from the generated
+ * Registry by role (release ds, row B4): every role is drawn from its file `svg/<role>.svg` through the generated
  * `registry.generated.ts` (`svg(role)`); the files were seeded from the same Lucide glyphs, so nothing looks different.
- * Every plain glyph is in the registry; only the composed glyphs below still import their Lucide parts here.
+ * A composed glyph's file holds the parent glyph and, marked `data-part="badge"`, its badge (`registry.ts`).
  *
  * Every name maps to one Lucide glyph, except:
  * - child icons, composed from the parent glyph: mortgage = debts + a house badge; public /
@@ -30,8 +20,10 @@ import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
  *   bottom-right 8 px box, the parent cut back around it); every insurance kind = the insured
  *   object (health = heart-pulse, life = person, home = house, vehicle = car, travel = plane)
  *   + a shield badge; plain «insurance» = Lucide shield-check;
- * - `metals` (gold bars), drawn here because Lucide has no bullion glyph;
- * - the shield badge of the insurance kinds, drawn here because Lucide's shield does not fit the 8 px box.
+ * - `metals` (gold bars), drawn for the set because Lucide has no bullion glyph;
+ * - the shield badge of the insurance kinds, drawn for the set because Lucide's shield does not fit the 8 px box
+ *   (x 14.5–21.5, y 14–22, half-pixel grid). The other badges are Lucide's: shield-house's house (mortgage), the
+ *   globe at 40 % (public), folder-lock's padlock (private).
  * Custom drawing follows Lucide's rules: 24 px grid, 1 px padding, round joins, whole or half
  * pixel coordinates, no detail closer than 2 px to another.
  *
@@ -137,6 +129,12 @@ export type IconName =
   | "sign-out"
   | "other";
 
+/** A glyph's elements: a registry node, or a Lucide node for the category icons (`NodeSvg`). */
+type DrawNode = readonly (readonly [
+  tag: string,
+  attrs: Readonly<Record<string, string | number | undefined>>,
+])[];
+
 /** What a glyph gets to draw with: a unique id for masks and the SVG stroke width in grid units. */
 type GlyphContext = { id: string; sw: number };
 type Glyph = (ctx: GlyphContext) => ReactNode;
@@ -152,11 +150,11 @@ const DOT_PATH = /^(M[\d.]+[ ,][\d.]+h\.01)+$/;
  * (DS-12@PoC item 2): a circle whose own stroke covers its centre, or a round cap as wide as the dot. `sw` is the
  * 1.25 px line in grid units, so the dot scales with it.
  */
-function draw(node: IconNode | GlyphNode, sw: number): ReactNode[] {
+function draw(node: DrawNode, sw: number): ReactNode[] {
   const dot = (ICON_DOT * sw) / ICON_STROKE;
   return node.map(([tag, attrs], i) => {
     const props: Record<string, unknown> = { key: i };
-    for (const [k, v] of Object.entries(attrs)) if (k !== "fill") props[camel(k)] = v;
+    for (const [k, v] of Object.entries(attrs)) if (k !== "fill" && k !== PART) props[camel(k)] = v;
     const r = tag === "circle" ? Number(attrs.r) : NaN;
     if (r <= 1) {
       props.r = dot / 4;
@@ -167,12 +165,6 @@ function draw(node: IconNode | GlyphNode, sw: number): ReactNode[] {
   });
 }
 
-/** A role drawn from its SVG file in the registry (release ds, row B4): `svg/<role>.svg` → `registry.generated.ts`. */
-const svg =
-  (role: SvgRole): Glyph =>
-  ({ sw }) =>
-    draw(ICON_SVG[role], sw);
-
 /** A group drawn at `scale` keeps the absolute line weight by dividing the stroke. */
 function scaled(scale: number, x: number, y: number, sw: number, children: ReactNode) {
   return (
@@ -182,32 +174,12 @@ function scaled(scale: number, x: number, y: number, sw: number, children: React
   );
 }
 
-/* Badges for child icons, in the bottom-right 8 px box (14…22) as Lucide draws its modifiers. */
-const BADGE_HOUSE: IconNode = [
-  // Lucide shield-house's house.
-  [
-    "path",
-    {
-      d: "M15 22a1 1 0 0 1-1-1v-4a1 1 0 0 1 .445-.832l3-2a1 1 0 0 1 1.11 0l3 2A1 1 0 0 1 22 17v4a1 1 0 0 1-1 1z",
-    },
-  ],
-  ["path", { d: "M18 22v-3" }],
-];
-const BADGE_GLOBE: IconNode = [
-  // Lucide globe at 40 %.
-  ["circle", { cx: "18", cy: "18", r: "4" }],
-  ["path", { d: "M18 14a5.8 5.8 0 0 0 0 8 5.8 5.8 0 0 0 0-8" }],
-  ["path", { d: "M14 18h8" }],
-];
-const BADGE_LOCK: IconNode = [
-  // Lucide folder-lock's padlock.
-  ["rect", { x: "14", y: "17", width: "8", height: "5", rx: "1" }],
-  ["path", { d: "M20 17v-2a2 2 0 1 0-4 0v2" }],
-];
-
-/** DS-12 item 5: child = parent glyph at 75 % (top left) + a badge; the parent is cut back 1.5 px around the badge. */
+/**
+ * DS-12 item 5: child = parent glyph at 75 % (top left) + a badge in the bottom-right 8 px box (14…22, as Lucide draws
+ * its modifiers); the parent is cut back 1.5 px around the badge.
+ */
 const withBadge =
-  (parent: IconNode, badge: IconNode): Glyph =>
+  (parent: DrawNode, badge: DrawNode): Glyph =>
   ({ id, sw }) => (
     <>
       <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
@@ -221,15 +193,20 @@ const withBadge =
     </>
   );
 
-/** Custom badge: a shield in the Lucide manner, inside the bottom-right 8 px box (x 14.5–21.5, y 14–22), half-pixel grid. */
-const BADGE_SHIELD: IconNode = [
-  [
-    "path",
-    {
-      d: "M18 14c1 .5 2.5 1 3.5 1v3c0 2.5-1.5 3.5-3.5 4-2-.5-3.5-1.5-3.5-4v-3c1 0 2.5-.5 3.5-1z",
-    },
-  ],
-];
+/**
+ * A role drawn from its SVG file in the registry (release ds, row B4): `svg/<role>.svg` → `registry.generated.ts`. A
+ * file with badge elements is a composed glyph (`withBadge`).
+ */
+function svg(role: SvgRole): Glyph {
+  const node = ICON_SVG[role];
+  const badge = node.filter(isBadge);
+  if (badge.length > 0)
+    return withBadge(
+      node.filter((el) => !isBadge(el)),
+      badge,
+    );
+  return ({ sw }) => draw(node, sw);
+}
 
 const GLYPHS: Record<IconName, Glyph> = {
   home: svg("home"),
@@ -267,13 +244,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   crypto: svg("crypto"),
   pension: svg("pension"),
   // Custom: three bars in a pyramid; Lucide has no bullion glyph.
-  metals: () => (
-    <>
-      <path d="M7 13l1.5-6h7l1.5 6z" />
-      <path d="M2 19l1.5-6h7L12 19z" />
-      <path d="M12 19l1.5-6h7l1.5 6z" />
-    </>
-  ),
+  metals: svg("metals"),
   plus: svg("plus"),
   close: svg("close"),
   check: svg("check"),
@@ -312,14 +283,14 @@ const GLYPHS: Record<IconName, Glyph> = {
   table: svg("table"),
   trend: svg("trend"),
   card: svg("card"),
-  mortgage: withBadge(CirclePercent, BADGE_HOUSE),
-  "insurance-health": withBadge(HeartPulse, BADGE_SHIELD),
-  "insurance-life": withBadge(UserRound, BADGE_SHIELD),
-  "insurance-home": withBadge(House, BADGE_SHIELD),
-  "insurance-vehicle": withBadge(CarIcon, BADGE_SHIELD),
-  "insurance-travel": withBadge(Plane, BADGE_SHIELD),
-  "investment-public": withBadge(TrendingUp, BADGE_GLOBE),
-  "investment-private": withBadge(TrendingUp, BADGE_LOCK),
+  mortgage: svg("mortgage"),
+  "insurance-health": svg("insurance-health"),
+  "insurance-life": svg("insurance-life"),
+  "insurance-home": svg("insurance-home"),
+  "insurance-vehicle": svg("insurance-vehicle"),
+  "insurance-travel": svg("insurance-travel"),
+  "investment-public": svg("investment-public"),
+  "investment-private": svg("investment-private"),
   list: svg("list"),
   star: svg("star"),
   minus: svg("minus"),
@@ -499,7 +470,7 @@ export const isIconName = (v: unknown): v is IconName =>
  * A Lucide node drawn as the set draws its glyphs (DS-12: outline, 1.25 px absolute line, solid dots), for the icons
  * that are data rather than interface names: the category icons of BUD-01@PoC FR 10 (`CategoryDisc`).
  */
-export function NodeSvg({ node, px }: { node: IconNode; px: number }) {
+export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
   const sw = Math.round(((ICON_STROKE * 24) / px) * 1000) / 1000;
   return (
     <svg

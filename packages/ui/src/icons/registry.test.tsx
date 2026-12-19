@@ -1,15 +1,16 @@
 // Release ds, row B4 (docs/plans/release-ds.md): the icon registry by role. Each role with a file in svg/ is drawn
 // from the generated module; the module is regenerated from the folder and must match it; the glyphs still come from
 // Lucide, so every registry role draws exactly what Icon.tsx drew from Lucide before (no visual change).
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import * as lucide from "lucide";
 import type { IconNode } from "lucide";
 import { describe, expect, it } from "vitest";
-import { ICON_NAMES, IconSvg, NodeSvg, type IconName } from "./Icon.tsx";
-import { ICON_SVG, SVG_ROLES } from "./registry.generated.ts";
-import { buildRegistryModule, parseSvg, SVG_OPEN, svgFromNode } from "./registry.ts";
+import { ICON_NAMES, ICON_PARENT_CHILD, IconSvg, NodeSvg, type IconName } from "./Icon.tsx";
+import { ICON_SVG, SVG_ROLES, type SvgRole } from "./registry.generated.ts";
+import { buildRegistryModule, isBadge, parseSvg, SVG_OPEN, svgFromNode, type GlyphNode } from "./registry.ts";
 
 /** vitest runs from `packages/ui` (jsdom: `import.meta.url` is not a file URL there). */
 const here = resolve(process.cwd(), "src/icons");
@@ -111,6 +112,38 @@ const SEEDED_FROM: Readonly<Record<string, keyof typeof lucide>> = {
   other: "Shapes",
 };
 
+/**
+ * Part 3: the composed glyphs (DS-12 item 5) — the Lucide parent glyph each file holds before its badge — and the
+ * custom `metals`. Each is pinned by the SHA-256 of what Icon.tsx drew before the move (`IconSvg` markup at 16, 20, 24,
+ * 32 and 40 px joined by «\n», the mask id replaced by «ID»; taken on main at dff1169).
+ */
+const COMPOSED_FROM: Readonly<Record<string, keyof typeof lucide>> = {
+  mortgage: "CirclePercent",
+  "insurance-health": "HeartPulse",
+  "insurance-life": "UserRound",
+  "insurance-home": "House",
+  "insurance-vehicle": "Car",
+  "insurance-travel": "Plane",
+  "investment-public": "TrendingUp",
+  "investment-private": "TrendingUp",
+};
+const RENDERED_BEFORE: Readonly<Record<string, string>> = {
+  metals: "4166bf1f85f90a5715b33769480f71ae96d6ac139fc430cf2d81a4ad03d8363f",
+  mortgage: "7687ffc794fbf3baa85f8d92c8fed29fe706024aa5380ed01b0cc81028170210",
+  "insurance-health": "e31f283653fa59c7775ec030b46bc3a89798f92d6ce7365a84f952b801648e5f",
+  "insurance-life": "db511a2083558cfcfb74adfaf956872cd5102d5457b227c4dbf10c4f2b4d7848",
+  "insurance-home": "cb904c2dca662ade5480974eb817519f49607c7ce1131c9c7e3d055fb54b7cba",
+  "insurance-vehicle": "9a2019ad6e8d48aa4b74e93d2695d02cb87a0ce46eca949f9b2b65439e1f4d68",
+  "insurance-travel": "45e1d00cd00b697edce219d73756ec028e61a1d39c4fac67086ca2c3ec64ed3c",
+  "investment-public": "23c3b7863a0825e1618b693306eecb0842122be5cd4e1936bc971806727ae38e",
+  "investment-private": "936fe4138374fe1c6bf4d377caf91bc1b7ce3f1daf37336a492aca336f9c742b",
+};
+
+/** `fill` is the one attribute left out of the files (outline only; Icon.tsx drew Lucide's dots solid anyway). */
+const outline = (node: IconNode) =>
+  node.map(([tag, attrs]) => [tag, Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== "fill"))]);
+const parentOf = (node: GlyphNode) => node.filter((el) => !isBadge(el));
+
 const markup = (el: React.ReactElement) => render(el).container.innerHTML;
 
 describe("icon registry by role (release ds, row B4)", () => {
@@ -124,6 +157,7 @@ describe("icon registry by role (release ds, row B4)", () => {
     for (const role of SVG_ROLES) {
       expect(ICON_NAMES).toContain(role);
       const node = ICON_SVG[role];
+      if (node.some(isBadge)) continue; // composed: drawn by DS-12 item 5, checked below
       const viaIcon = markup(<IconSvg name={role as IconName} px={24} />);
       const viaNode = markup(<NodeSvg node={node as unknown as IconNode} px={24} />);
       expect(viaIcon, role).toBe(viaNode);
@@ -131,21 +165,39 @@ describe("icon registry by role (release ds, row B4)", () => {
   });
 
   it("release ds B4 criterion «поточні гліфи поки з lucide»: each registry role draws the Lucide glyph it drew before, at every size", () => {
-    expect(Object.keys(SEEDED_FROM).sort()).toEqual([...SVG_ROLES]);
-    for (const role of SVG_ROLES) {
+    expect([...Object.keys(SEEDED_FROM), ...Object.keys(RENDERED_BEFORE)].sort()).toEqual([...SVG_ROLES]);
+    for (const role of Object.keys(SEEDED_FROM) as SvgRole[]) {
       const reference = lucide[SEEDED_FROM[role]!] as unknown as IconNode;
-      // `fill` is the one attribute left out of the files: the set is outline only, and Icon.tsx dropped it from the
-      // Lucide node too (its dots are drawn solid by `draw`), so the markup below stays the same.
-      const outline = reference.map(([tag, attrs]) => [
-        tag,
-        Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== "fill")),
-      ]);
-      expect(ICON_SVG[role], role).toEqual(outline);
+      expect(ICON_SVG[role], role).toEqual(outline(reference));
       for (const px of [16, 20, 24, 32, 40]) {
         expect(markup(<IconSvg name={role as IconName} px={px} />), `${role} ${px}`).toBe(
           markup(<NodeSvg node={reference} px={px} />),
         );
       }
+    }
+  });
+
+  it("release ds B4 criterion «поточні гліфи поки з lucide»: the composed glyphs and metals draw what they drew before, at every size", () => {
+    for (const [role, hash] of Object.entries(RENDERED_BEFORE)) {
+      const sizes = [16, 20, 24, 32, 40].map((px) =>
+        markup(<IconSvg name={role as IconName} px={px} />).replace(/ws-m-[A-Za-z0-9_-]+/g, "ID"),
+      );
+      expect(createHash("sha256").update(sizes.join("\n")).digest("hex"), role).toBe(hash);
+    }
+    for (const [role, parent] of Object.entries(COMPOSED_FROM)) {
+      const node = ICON_SVG[role as SvgRole];
+      expect(parentOf(node), role).toEqual(outline(lucide[parent] as unknown as IconNode));
+      expect(node.filter(isBadge).length, role).toBeGreaterThan(0);
+    }
+    expect(ICON_SVG.metals.some(isBadge)).toBe(false);
+  });
+
+  it("DS-12 item 5: a child's file holds its parent role's glyph, and its badge is not rendered as an attribute", () => {
+    for (const [parent, child] of ICON_PARENT_CHILD) {
+      expect(parentOf(ICON_SVG[child as SvgRole]), `${child} ⊃ ${parent}`).toEqual(
+        ICON_SVG[parent as SvgRole],
+      );
+      expect(markup(<IconSvg name={child} px={24} />)).not.toContain("data-part");
     }
   });
 
@@ -186,9 +238,20 @@ describe("icon registry by role (release ds, row B4)", () => {
       );
     }
     expect(() => svgFromNode([["path", { d: "M0 0", transform: "x" }]])).toThrow(/attribute/);
+    // `data-part` takes one value only, `badge`.
+    expect(() => parseSvg("x", `${SVG_OPEN}\n  <path d="M0 0" data-part="parent" />\n</svg>\n`)).toThrow(
+      /attribute/,
+    );
     expect(parseSvg("x", `${SVG_OPEN}\n  <circle cx="12" cy="12" r="2" />\n</svg>\n`)).toEqual([
       ["circle", { cx: "12", cy: "12", r: "2" }],
     ]);
+  });
+  it('release ds B4 criterion «згенерований модуль»: a badge (`data-part="badge"`) follows a parent glyph and round-trips', () => {
+    const parent = ["path", { d: "M2 2h8" }] as const;
+    const badge = ["path", { d: "M18 22v-3", "data-part": "badge" }] as const;
+    expect(parseSvg("x", svgFromNode([parent, badge]))).toEqual([parent, badge]);
+    expect(() => svgFromNode([badge])).toThrow(/without a parent/);
+    expect(() => svgFromNode([parent, badge, parent])).toThrow(/come last/);
   });
   it("release ds B4 criterion «згенерований модуль»: a glyph with a `line` (digit attribute names x1..y2) round-trips through its file", () => {
     const card = lucide.CreditCard as unknown as Parameters<typeof svgFromNode>[0];
