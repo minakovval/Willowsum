@@ -51,31 +51,38 @@ test('CICD-01 FR 3 (2026-12-19): fails closed — triggers unknown, only a patch
 
 test('CICD-01 FR 3 (2026-12-19): infrastructure code is applied only by hand, so it needs no approval on the PR', () => {
   const files = [
-    { filename: 'infra/start/oidc.tf', patch: '+resource "oci_identity_domains_identity_provider" "gh" {}' },
+    { filename: 'infra/start-owner/oidc.tf', patch: '+resource "oci_identity_domains_identity_provider" "gh" {}' },
     { filename: 'infra/start-owner/dns.tf', patch: '+resource "oci_dns_rrset" "www" {}' },
-    { filename: 'infra/start/kms.tf', patch: '+resource "oci_vault_secret" "state" {}' },
-    { filename: 'infra/start/big.tf', unreadable: true },
+    { filename: 'infra/start-owner/kms.tf', patch: '+resource "oci_vault_secret" "state" {}' },
+    { filename: 'infra/start-owner/big.tf', unreadable: true },
   ];
   assert.deepEqual(ownerApprovalNeeded(files), { required: false, reasons: [] });
 });
 
-test('CICD-01 FR 3 (2026-12-19): no workflow dispatches a manual-only cloud workflow', () => {
+test('CICD-01 FR 3 (2026-12-19): only ci-tags.yml may start a workflow, and only tag-notes.yml (review-pr B2, SEC2052-4)', () => {
+  // The job token can start a workflow_dispatch run; a manual-only cloud workflow started that way would act on merge
+  // without the owner. Any form of a dispatch (gh workflow run by file, name or id, the REST dispatches route, also with
+  // a variable target, createWorkflowDispatch) and any `actions: write` or `write-all` grant is allowed only where
+  // listed here, and there only with the literal target.
   const dir = path.join(root, '.github/workflows');
   const names = fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n));
   const texts = Object.fromEntries(names.map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]));
-  // The manual-only workflows that would act on the cloud: no other workflow may start them (the job token can
-  // start a workflow_dispatch run, and that run would then act on merge without the owner).
-  const manualCloud = names.filter((n) => {
-    const t = workflowTriggers(texts[n]);
-    const asIfAutomatic = ownerApprovalNeeded([wf(n, texts[n].replace(/^(['"]?on['"]?|true):.*$/m, 'on: push'))]);
-    return t && t.every((x) => x === 'workflow_dispatch') && asIfAutomatic.required;
-  });
-  assert.ok(manualCloud.includes('image-build.yml'), manualCloud.join());
+  const ALLOWED = { 'ci-tags.yml': /"repos\/\$GITHUB_REPOSITORY\/actions\/workflows\/tag-notes\.yml\/dispatches"/ };
+  const DISPATCH = /\bworkflow\s+run\b|\/dispatches\b|createWorkflowDispatch|\bactions:\s*write\b|\bwrite-all\b/;
   for (const n of names) {
-    for (const target of manualCloud) {
-      if (n === target) continue;
-      assert.doesNotMatch(texts[n], new RegExp(`${target.replace('.', '\\.')}[^\\n]*dispatches|workflow run[^\\n]*${target.replace('.', '\\.')}`), `${n} starts ${target}`);
+    const lines = texts[n].split('\n').filter((l) => !/^\s*#/.test(l));
+    for (const l of lines.filter((x) => DISPATCH.test(x))) {
+      const ok = ALLOWED[n] && (ALLOWED[n].test(l) || /^\s*actions:\s*write\s*(?:#.*)?$/.test(l));
+      assert.ok(ok, `${n} may start a workflow: ${l.trim()}`);
     }
+  }
+  assert.match(texts['ci-tags.yml'], ALLOWED['ci-tags.yml']);
+  // The one target acts on no cloud even if it started by itself.
+  const asIfPush = texts['tag-notes.yml'].replace(/^(['"]?on['"]?|true):[\s\S]*?(?=^\S)/m, 'on: push\n');
+  assert.equal(ownerApprovalNeeded([wf('tag-notes.yml', asIfPush)]).required, false);
+  // The guard catches the probes of both reviews: a dispatch by name, and one through a variable target.
+  for (const probe of ['gh workflow run image-build --ref main', 'gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/$wf.yml/dispatches"']) {
+    assert.ok(DISPATCH.test(probe) && !ALLOWED['ci-tags.yml'].test(probe), probe);
   }
 });
 
@@ -83,5 +90,6 @@ test('CICD-01 FR 3 (2026-12-19): the rule text says the approval moved to the ow
   const rules = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8').replace(/\s+/g, ' ');
   assert.match(rules, /acts on the cloud or production automatically on merge or push/);
   assert.match(rules, /owner's own manual start/);
+  assert.match(rules, /agents never start a workflow that acts on the cloud/i);
   assert.match(rules, /Agents never write «Схвалюю» or «Approved»/);
 });

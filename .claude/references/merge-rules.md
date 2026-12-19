@@ -22,11 +22,14 @@ which reviews a PR gets («Review tiers» below).
    `workflow_dispatch` (push, schedule, `workflow_run`, `workflow_call`, …), so that the merge itself would act; and
    production DNS changed by the merge. **Owner decision 2026-12-19 («Лише при запуску»,
    [log](../../docs/decisions/log/2026-12-19-owner-approval-at-run.md)):** a PR that changes workflows, trust settings
-   or infrastructure code acting on the cloud or production needs no approval on the PR when nothing runs on merge,
+   or infrastructure code acting on the cloud or production needs no approval on the PR when nothing runs on merge
+   (so not code under `infra/start/**`, which `infra.yml` plans with cloud credentials on push),
    that is, the action happens only when the owner starts it by hand (a `workflow_dispatch` run, `tofu apply` in
    `infra/start-owner`, the `apply` input of `infra.yml`, a browser task the owner carries out): the owner's own
-   manual start is the approval. Such a PR keeps its `sensitive` label and its `security-review`. No workflow may
-   start a manual-only cloud workflow by itself (`tools/pr-rules/test/owner-approval-at-run.test.mjs`), and none
+   manual start is the approval. Agents never start a workflow that acts on the cloud or production (`gh workflow run`,
+   the dispatch API, a re-run) and never run `tofu apply`: only the owner does. Such a PR keeps its `sensitive` label and its `security-review`. No workflow may
+   start a manual-only cloud workflow by itself: only `ci-tags.yml` may hold `actions: write`, and it dispatches only
+   `tag-notes.yml`, named literally (`tools/pr-rules/test/owner-approval-at-run.test.mjs`), and none
    applies on a push (`nfr11-environments.test.mjs`). CI check jobs and the local environment need no approval.
    The daily check (`tools/pr-rules/lib/daily.mjs`) flags a merged PR by `ownerApprovalNeeded` in
    `tools/pr-rules/lib/paths.mjs`; a workflow whose triggers it cannot read counts as automatic. If the owner commented

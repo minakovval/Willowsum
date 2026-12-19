@@ -119,11 +119,11 @@ test('CICD-01 FR 3: workflows that apply, deploy or take an OIDC token need the 
 });
 
 test('CICD-01 FR 3 (owner decision 2026-12-19): infrastructure code, OIDC trust, secrets store and DNS included, is applied only by hand and needs no approval on the PR', () => {
-  const tf = (patch, filename = 'infra/start/access.tf') => ownerApprovalNeeded([{ filename, patch }]);
+  const tf = (patch, filename = 'infra/start-owner/access.tf') => ownerApprovalNeeded([{ filename, patch }]);
   assert.equal(tf('+resource "oci_identity_domains_identity_provider" "github" {').required, false);
   assert.equal(tf('+resource "oci_vault_secret" "db" {').required, false);
-  assert.equal(tf('+resource "cloudflare_record" "www" {', 'infra/start/dns.tf').required, false);
-  assert.equal(tf('+resource "oci_kms_key" "master" {', 'infra/start/kms.tf').required, false, 'KMS as code: no apply');
+  assert.equal(tf('+resource "cloudflare_record" "www" {', 'infra/start-owner/dns.tf').required, false);
+  assert.equal(tf('+resource "oci_kms_key" "master" {', 'infra/start-owner/kms.tf').required, false, 'KMS as code: no apply');
   assert.equal(tf('+services: {}', 'infra/local/compose.yaml').required, false, 'local environment');
   assert.equal(tf('+x', 'infra/start-owner/oidc.tf').required, false, 'the owner applies infra/start-owner himself');
 });

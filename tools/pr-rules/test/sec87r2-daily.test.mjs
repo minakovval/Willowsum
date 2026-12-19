@@ -50,7 +50,7 @@ test('SEC87R2-B1a: an unclosed `<!--` (e.g. in a code span) does not hide the «
   const body = 'The template keeps its hints in `<!--` comments.\n\nSecurity verdict: Changes requested';
   assert.equal(verdictOf(body, 'security'), 'Changes requested');
   // Fail-open shape: Ready on the merged commit, then a later «Changes requested» on the same commit.
-  const files = [{ filename: 'infra/start/x.tf', status: 'modified', patch: '+x' }];
+  const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
   const reviews = both([review(2, 'Security verdict: Ready', { at: '2026-11-12T09:50:00Z' }), review(3, body)]);
   const f = findings(input({ pulls: [pr({ files, reviews })] }));
   assert.ok(f.some((x) => x.rule === 'FR 4' && /Changes requested/.test(x.message)), JSON.stringify(f));
@@ -93,7 +93,7 @@ test('SEC87R2: the body approval line counts only as the author’s own line (no
 });
 
 test('SEC87R2: a pending or dismissed «Changes requested» does not count, but a later submitted one does', () => {
-  const files = [{ filename: 'infra/start/x.tf', status: 'modified', patch: '+x' }];
+  const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
   const ok = both([review(2, 'Security verdict: Ready', { at: '2026-11-12T09:50:00Z' }), review(3, 'Security verdict: Changes requested', { state: 'PENDING' })]);
   assert.deepEqual(findings(input({ pulls: [pr({ files, reviews: ok })] })), []);
   const bad = both([review(2, 'Security verdict: Ready', { at: '2026-11-12T09:50:00Z' }), review(3, 'Security verdict: Changes requested')]);

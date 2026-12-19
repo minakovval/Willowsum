@@ -72,7 +72,7 @@ test('SEC87-B3: a cloud change whose diff GitHub does not return still needs the
   // GitHub omits `patch` for large diffs; padding a .tf change hides `oci_vault_secret`.
   assert.equal(ownerApprovalNeeded([{ filename: '.github/workflows/ops.yml', status: 'modified', unreadable: true }]).required, true);
   // No approval for infrastructure code (applied only by hand, owner decision 2026-12-19), the local environment, documentation.
-  assert.equal(ownerApprovalNeeded([{ filename: 'infra/start/secrets.tf', status: 'modified', unreadable: true }]).required, false);
+  assert.equal(ownerApprovalNeeded([{ filename: 'infra/start-owner/secrets.tf', status: 'modified', unreadable: true }]).required, false);
   assert.equal(ownerApprovalNeeded([{ filename: 'infra/local/compose.yaml', status: 'modified', unreadable: true }]).required, false);
   assert.equal(ownerApprovalNeeded([{ filename: 'infra/start/README.md', status: 'modified', unreadable: true }]).required, false);
 });
@@ -86,6 +86,6 @@ test('SEC87: the local environment never needs the owner approval, even with clo
   const local = (filename, patch) => ownerApprovalNeeded([{ filename, status: 'modified', patch }]).required;
   assert.equal(local('infra/local/compose.yaml', '+  # oidc\n+  oci_vault_secret: x\n+  dns_record: y'), false);
   assert.equal(local('infra/local/oidc-dns.tf', '+x'), false);
-  assert.equal(local('infra/start/oidc.tf', '+x'), false, 'infrastructure code is applied only by hand (owner decision 2026-12-19)');
+  assert.equal(local('infra/start-owner/oidc.tf', '+x'), false, 'infrastructure code is applied only by hand (owner decision 2026-12-19)');
 });
 

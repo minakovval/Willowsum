@@ -281,8 +281,9 @@ export function labelsFor(classification) {
 // image or takes cloud trust (OIDC, secrets) and has a trigger other than workflow_dispatch. Owner decision 2026-12-19
 // («Лише при запуску»): a workflow started only by hand and infrastructure code (applied only by hand: workflow_dispatch
 // with apply, or the owner's own tofu apply) need no approval on the PR; the owner's manual start is the approval.
-// Backed by tests: no workflow applies on a push (nfr11-environments) and none dispatches a manual-only cloud
-// workflow (owner-approval-at-run).
+// Except infra/start/** (AUTO_RUN_PATHS): infra.yml plans it with cloud credentials on push. Backed by tests: no
+// workflow applies on a push (nfr11-environments); only ci-tags.yml holds `actions: write` and it dispatches only
+// tag-notes.yml (owner-approval-at-run).
 
 /** A workflow acts on the cloud or production when its text has one of these. */
 const WORKFLOW_SIGNALS = [
@@ -339,6 +340,10 @@ const WORKFLOW_NAME = /^\.github\/workflows\/[^/]*(?:deploy|release|apply|promot
  */
 export function workflowTriggers(text) {
   const lines = String(text).split('\n');
+  // Every top-level line must be a plain key, a comment or blank: a quoted, escaped, tagged, complex or merge key, or a
+  // multi-line scalar running into column 0, could hide the real `on` key behind a decoy line (fail closed).
+  const TOP = /^(?:[A-Za-z_][\w-]*|(['"])on\1)\s*:(?:\s|$)/;
+  if (lines.some((l) => /^\S/.test(l) && !/^#/.test(l) && !TOP.test(l))) return null;
   const KEY = /^(?:['"]?on['"]?|true)\s*:(.*)$/;
   const at = lines.flatMap((l, i) => (KEY.test(l) ? [i] : []));
   if (at.length !== 1) return null;
@@ -372,6 +377,13 @@ const manualOnly = (content) => {
 };
 
 /**
+ * Paths whose change runs with cloud credentials on merge: infra.yml runs `plan` on a push to main touching
+ * infra/start/** (OIDC token, exchange secret, state keys, environment production), executing tofu-run.sh, the
+ * providers and any data source of that root. Kept equal to infra.yml's push `paths:` by a test.
+ */
+export const AUTO_RUN_PATHS = ['infra/start/'];
+
+/**
  * Does a PR act on the cloud or production automatically on merge or push? `files`: `{ filename, previous_filename?,
  * patch?, content?, unreadable? }` where `content` is the full text of a changed workflow (the patch shows only the
  * changed lines; without it the triggers are unknown and a cloud signal counts) and `unreadable` marks a workflow
@@ -384,6 +396,9 @@ export function ownerApprovalNeeded(files, { truncated = false } = {}) {
     const names = [f.filename, f.previous_filename].filter(Boolean);
     const text = [f.patch, f.content].filter(Boolean).join('\n');
     for (const name of names) {
+      if (AUTO_RUN_PATHS.some((p) => name.startsWith(p)) && !/\.md$/i.test(name)) {
+        reasons.push(`${name}: runs with cloud credentials on merge (infra.yml plan on push)`);
+      }
       if (!name.startsWith('.github/workflows/')) continue;
       if (f.unreadable && !text) reasons.push(`${name}: the change could not be read`);
       if (manualOnly(f.content)) continue; // the owner starts it by hand: that start is the approval

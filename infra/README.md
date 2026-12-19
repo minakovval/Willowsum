@@ -21,5 +21,6 @@ Rules for everything in this folder:
 - Images and actions pinned by version and digest (CICD-03); licences from the allowed list (CICD-02).
 - Infrastructure is applied only when the owner starts it by hand (`tofu apply` in `infra/start-owner`, the `apply`
   run of `infra.yml`): that start is the approval, so a PR changing this code needs no approval on the PR (owner
-  decision 2026-12-19). What would act on the cloud automatically on merge or push needs the owner's approval on
+  decision 2026-12-19), except code under `infra/start/**`, which `infra.yml` plans with cloud credentials on push
+  (the OIDC token and the exchange and state secrets). Agents never start that run or `tofu apply`. What would act on the cloud automatically on merge or push needs the owner's approval on
   the PR (`AGENTS.md` step 7).

@@ -30,7 +30,8 @@ Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when 
   from the owner's own GitHub account with a line that is exactly «Схвалюю» or «Approved», or the owner's
   decision from chat recorded in the PR body as a line `Рішення власника (YYYY-MM-DD): схвалено …` (owner,
   2026-11-12) — otherwise blocking. What acts only when the owner starts it by hand (a
-  `workflow_dispatch`-only workflow, infrastructure code applied by hand) needs no approval on the PR (owner,
+  `workflow_dispatch`-only workflow, infrastructure code applied by hand, except `infra/start/**`, which `infra.yml`
+  plans with cloud credentials on push) needs no approval on the PR (owner,
   2026-12-19, «Лише при запуску»), nor do CI check jobs and the local environment. The decision is also in the decision log: a new file in
   `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, owner, 2026-11-13); a new entry appended to the archive
   `docs/decisions/state-2026-11-05.md` instead is a finding.

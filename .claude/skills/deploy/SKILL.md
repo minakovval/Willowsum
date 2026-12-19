@@ -58,6 +58,8 @@ environment exists: production; no staging (CICD-07@PoC).
 `tofu apply` and a production deploy run only when the owner starts them by hand (`workflow_dispatch`, his own
 `tofu apply`): that start is the approval. A PR that changes such workflows, trust settings (OIDC, production secrets
 store) or infrastructure code needs no approval on the PR while nothing runs on merge (owner decision 2026-12-19);
+code under `infra/start/**` keeps it, because `infra.yml` plans it with cloud credentials on push; agents never start
+such a workflow (`gh workflow run`, the dispatch API, a re-run) and never run `tofu apply`: only the owner does;
 anything that would act on the cloud automatically on merge or push needs the owner's approval on the PR, in the form
 of [merge rules](../../references/merge-rules.md) (ADR-0008). `security-review` stays on all of them. If the owner commented «stop» or asked a question, do not
 merge or deploy until they answer. Do not ask the owner to confirm a merge once the conditions hold.
@@ -72,4 +74,5 @@ The production web build, DNS, the deploy itself, the post-deploy check and roll
 - Pay, change a plan, accept legal terms (ToS, DPA) or create or upgrade an account: those are the owner's.
 - Touch resources of the wealth platform or of any other project (the shared domain's other records, other tenancies'
   resources).
-- Apply infrastructure or deploy without the owner's own start or the approval of §3.
+- Start a workflow that acts on the cloud or production, apply infrastructure or deploy yourself: only the owner starts
+  them (§3).
