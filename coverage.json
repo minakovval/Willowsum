@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-19T07:28:01.919Z",
-  "sha": "c8a0918939afceb907eea5c9de71f201153b0b3b",
+  "generatedAt": "2026-12-19T07:31:03.547Z",
+  "sha": "2f99315cb869aa463f9f978d0c2e6d0c6298a2f8",
   "releases": [
     {
       "release": "PoC",
@@ -176,11 +176,11 @@
         "total": 1216
       },
       "EC": {
-        "covered": 102,
+        "covered": 101,
         "total": 329
       },
       "items": {
-        "covered": 782,
+        "covered": 781,
         "total": 2727
       }
     },
@@ -927,15 +927,15 @@
     "ACC-05:016000a2defd94b7",
     "ACC-05:031b41a6597d61d3",
     "ACC-05:20fbc9fe1e413d6d",
-    "ACC-05:36fa958ddfaff26b",
     "ACC-05:468d4168450a4274",
+    "ACC-05:4706ad5fa318901b",
+    "ACC-05:55acadf100d3e65d",
+    "ACC-05:7dd46f52005000fb",
     "ACC-05:8a57ce8728699f25",
     "ACC-05:9fd6f2582895ea4d",
     "ACC-05:b39271d6bef73671",
-    "ACC-05:bace788216bb37cb",
     "ACC-05:d50e23ae79e823d2",
-    "ACC-05:ed411a81c9b6233a",
-    "ACC-05:edfe345732366d06",
+    "ACC-05:fd51fdbeb3422791",
     "ACC-06:1ce0b6dcbfa21fc1",
     "ACC-06:1fa907dbdc064390",
     "ACC-06:3120d9a70640aebe",

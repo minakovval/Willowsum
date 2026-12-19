@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "review",
-  "builtAt": "2026-12-19T07:28:56.397Z",
+  "builtAt": "2026-12-19T07:32:03.827Z",
   "blocks": [
     {
       "id": "d7-batch",
@@ -9,7 +9,7 @@
       "question": "Що в партії чекає вашого «ОК»?",
       "owner": "власник",
       "href": "owner.html#batch",
-      "value": 20,
+      "value": 29,
       "unit": "пунктів чекають «ОК»"
     },
     {
