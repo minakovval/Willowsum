@@ -54,7 +54,7 @@ jobs:
 
   requirements:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10 # measured 3-5 min (unit step 2-3.7 min on the shared runner, 162 s locally); 5 cancelled the job
     permissions:
       contents: read
       pull-requests: read # journal-check: the state of the PR of a new `pr` record

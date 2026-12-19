@@ -189,12 +189,14 @@ export function weekQualityBlocks({ now, journal, facts, th, directions = {}, pr
 
 // ---------- Д-57 / П8: what may be in the public data ----------
 // An allowlist of keys per place and a scan of every string. Anything else throws; a new field is added here on purpose.
+// D5 (levels-d5.mjs): `over` (the threshold is exceeded), `series` and `marks` (the chart of an indicator and the marks of changes on it).
+const D5_BLOCK_KEYS = ['over', 'series', 'marks'];
 export const PUBLIC_KEYS = {
   file: ['schema', 'level', 'builtAt', 'blocks', 'numbers', 'resources'],
   meta: ['schema', 'builtAt', 'lastGoodAt', 'checkedAt', 'ok', 'error', 'sources', 'anyStale', 'pageMaxAgeMin', 'publishBudgetMin'],
   numbers: ['blocks', 'withValue', 'have', 'of'],
   source: ['id', 'at', 'ageMin', 'maxAgeMin', 'known', 'stale'],
-  block: ['id', 'title', 'question', 'value', 'unit', 'have', 'of', 'threshold', 'owner', 'state', 'href', 'prs', 'spread', 'parts'],
+  block: ['id', 'title', 'question', 'value', 'unit', 'have', 'of', 'threshold', 'owner', 'state', 'href', 'prs', 'spread', 'parts', ...D5_BLOCK_KEYS],
 };
 // D3: the keys of the resource data, by the kind of object (a new field is added here on purpose; Д-57).
 export const RESOURCE_KEYS = {

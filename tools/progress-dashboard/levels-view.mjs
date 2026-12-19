@@ -13,6 +13,7 @@ export const STR = {
   notUpdated: (at) => `дані не оновлено з ${at ?? 'невідомо коли'}`,
   updated: (at) => `оновлено ${at}`,
   periods: { day: 'День', week: 'Тиждень' },
+  d5: { threshold: (t) => `поріг ${String(t).replace('.', ',')}`, over: 'вище порога', ok: 'у межах порога' },
   res: {
     where: 'Куди пішли ресурси?', undistributed: 'не розподілено', few: 'мало даних', prs: (n) => `PR: ${n}`,
     limitTitle: 'Чи тримаємо межу на процес?', processShare: 'Частка групи «Процес розробки»', limit: (v) => `поріг ${fmtPct(v)}`,
@@ -61,6 +62,17 @@ export function resourcesView(res, periodId) {
   row('row', R.restarts, l.restarts ?? R.unknown);
   return { periods: res.periods.map((x) => ({ id: x.id, label: STR.periods[x.id] ?? x.id, on: x.id === p.id })), rows, missing: null };
 }
+// D5 (Д-26, Д-33): the chart of an indicator by weeks with the marks of the changes; coordinates are made here (Д-53), the page only draws.
+// `series`: numbers or null per week; a mark is "<week index> <date> <kind>". → { line: 'x,y x,y …', marks: [{ x, label }] } or null.
+export function chartView(b, w = 200, h = 40) {
+  const s = b && Array.isArray(b.series) ? b.series : [];
+  if (s.length < 2 || !s.some((x) => typeof x === 'number')) return null;
+  const top = Math.max(...s.filter((x) => typeof x === 'number'), 1), step = w / (s.length - 1);
+  const pt = (i, x) => `${Math.round(i * step * 10) / 10},${Math.round((h - (x / top) * h) * 10) / 10}`;
+  const marks = (Array.isArray(b.marks) ? b.marks : []).map((m) => /^(\d+) (\d{4}-\d{2}-\d{2}) (.+)$/u.exec(String(m))).filter((m) => m && +m[1] < s.length)
+    .map((m) => ({ x: Math.round(+m[1] * step * 10) / 10, label: `${m[3]} ${m[2]}` }));
+  return { line: s.map((x, i) => (typeof x === 'number' ? pt(i, x) : null)).filter(Boolean).join(' '), marks, w, h };
+}
 const shortAt = (iso) => (iso ? String(iso).replace('T', ' ').slice(0, 16) + ' UTC' : null);
 
 // → { state: 'missing' | 'empty' | 'partial' | 'ok', rows, banners, updated }
@@ -80,6 +92,8 @@ export function viewModel(level, file, meta, now) {
     // D4: a missing fact reads «немає даних», never 0 or a dash; details are plain lines under the row.
     noData: b.value === null || b.value === undefined,
     norm: b.state === STR.norm,
+    // D5 (Д-32): the threshold is always shown, an exceeded one is marked; Д-26/Д-33: a chart with the change marks.
+    over: b.over === true, thresholdText: b.threshold === null || b.threshold === undefined ? null : STR.d5.threshold(b.threshold), chart: chartView(b),
     details: [b.state, b.spread, ...(Array.isArray(b.parts) ? b.parts : []), Array.isArray(b.prs) && b.prs.length ? STR.prs(b.prs) : null].filter((x) => typeof x === 'string' && x) }));
   // Д-16: on «Сьогодні» a block in the norm is one line: its details are not drawn.
   if (level === 'today') for (const r of rows) if (r.norm) r.details = [];
