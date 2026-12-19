@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ADM-01@cloud, ADM-02@cloud, ADM-03@cloud
+- Залежить від: ADM-01@admin, ADM-02@admin, ADM-03@admin
 - Дизайн: S-020, S-030, S-157, S-158
 - Спільні правила: П-7, П-14, П-21, П-22, П-23
 - Сценарії: UC-ADM-11, UC-SUB-01, UC-SUB-02, UC-SUB-03, UC-SUB-04, UC-SUB-05, UC-SUB-06, UC-SUB-15, UC-SUB-32

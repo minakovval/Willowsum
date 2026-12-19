@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: INV-02@accounts
-- Залежить від: ADM-05@cloud, FIN-11@family, SUB-07@family, VAL-04@capital-1, VAL-05@capital-1
+- Залежить від: ADM-05@admin, FIN-11@family, SUB-07@family, VAL-04@capital-1, VAL-05@capital-1
 - Дизайн: S-041, S-095, S-097, S-291
 - Спільні правила: П-8, П-10, П-21, П-22, П-23, ARC-05, NFR-17
 - Сценарії: UC-INV-06, UC-INV-07, UC-INV-08, UC-INV-09

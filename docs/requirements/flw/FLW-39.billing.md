@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ADM-01@cloud, ADM-02@cloud, ADM-03@cloud, ADM-04@billing, ADM-05@cloud
+- Залежить від: ADM-01@admin, ADM-02@admin, ADM-03@admin, ADM-04@billing, ADM-05@admin
 - Дизайн: S-259, S-260, S-261, S-262, S-263, S-264, S-272, S-273
 - Спільні правила: П-10, П-21, SCR-02
 - Сценарії: UC-ADM-01, UC-ADM-02, UC-ADM-03, UC-ADM-04, UC-ADM-05, UC-ADM-06, UC-ADM-07, UC-ADM-09, UC-ADM-10, UC-ADM-11, UC-ADM-12, UC-ADM-13, UC-ADM-14, UC-ADM-15, UC-ADM-18, UC-L10N-09, UC-SUB-02, UC-SUB-03, UC-SUB-04

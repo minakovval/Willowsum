@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: SUB-05@beta
-- Залежить від: ACC-03@family, ACC-11@family, ADM-05@cloud, NOT-01@family, SUB-02@family
+- Залежить від: ACC-03@family, ACC-11@family, ADM-05@admin, NOT-01@family, SUB-02@family
 - Дизайн: S-184, S-266, S-274, S-275
 - Спільні правила: П-5, П-6, П-8, П-10, NFR-01
 - Сценарії: UC-ADM-23, UC-SUB-21, UC-SUB-22, UC-SUB-23, UC-SUB-24, UC-SUB-25, UC-SUB-26

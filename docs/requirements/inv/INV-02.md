@@ -22,12 +22,12 @@
 
 **Зв'язки**
 - [лише accounts] Розширює: —
-- [лише accounts] Залежить від: ADM-05@cloud, VAL-04@poc, VAL-05@accounts
+- [лише accounts] Залежить від: ADM-05@admin, VAL-04@poc, VAL-05@accounts
 - [лише accounts] Дизайн: S-041, S-291
 - [лише accounts] Спільні правила: П-8, П-10, П-22, П-23, ARC-05, NFR-17
 - [лише accounts] Сценарії: UC-INV-06
 - [capital-3] Розширює: INV-02@accounts
-- [capital-3] Залежить від: ADM-05@cloud, FIN-11@family, SUB-07@family, VAL-04@capital-1, VAL-05@capital-1
+- [capital-3] Залежить від: ADM-05@admin, FIN-11@family, SUB-07@family, VAL-04@capital-1, VAL-05@capital-1
 - [capital-3] Дизайн: S-041, S-095, S-097, S-291
 - [capital-3] Спільні правила: П-8, П-10, П-21, П-22, П-23, ARC-05, NFR-17
 - [capital-3] Сценарії: UC-INV-06, UC-INV-07, UC-INV-08, UC-INV-09

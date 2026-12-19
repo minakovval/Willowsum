@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  fingerprintForAccount as fingerprintForAccountWith,
   fingerprintRows as fingerprintRowsWith,
   sheetFingerprint as sheetFingerprintWith,
   type SheetRow,
@@ -15,3 +16,7 @@ export const sheetFingerprint = (row: SheetRow, occurrence: number): string =>
 /** The fingerprints of a table's rows in the order given. */
 export const fingerprintRows = (rows: readonly SheetRow[]): readonly string[] =>
   fingerprintRowsWith(rows, sha256Hex);
+
+/** IMP-04@main-flows FR 3: the same row's fingerprint in `accountId`; null — not a fingerprint of this version. */
+export const fingerprintForAccount = (fingerprint: string, accountId: string): string | null =>
+  fingerprintForAccountWith(fingerprint, accountId, sha256Hex);

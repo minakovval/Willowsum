@@ -46,6 +46,8 @@ import {
   importBatchTransactions,
   reversalsPending,
   importCandidates,
+  sheetAccounts,
+  SHEET_ACCOUNTS_MAX,
   importRollbackTx,
   rolledBackAmong,
   rolledBackBatchIds,
@@ -634,6 +636,23 @@ export function createImportCandidates(db: ModuleDatabase): ImportCandidates {
   };
 }
 export type { ImportCandidate, ImportCandidatesQuery };
+
+/**
+ * IMP-04@main-flows FR 3: for module import-sessions, the space's account that holds each of these table-row
+ * fingerprints (at most `SHEET_ACCOUNTS_MAX` a call; a row rolled back with its batch is not counted). Read only.
+ */
+export interface SheetFingerprintAccounts {
+  accountsOf(householdId: string, fingerprints: readonly string[]): Promise<ReadonlyMap<string, string>>;
+}
+
+/** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
+export function createSheetFingerprintAccounts(db: ModuleDatabase): SheetFingerprintAccounts {
+  return {
+    accountsOf: (householdId, fingerprints) =>
+      db.inHousehold(householdId, (q) => sheetAccounts(q, householdId, fingerprints)),
+  };
+}
+export { SHEET_ACCOUNTS_MAX };
 
 /**
  * IMP-08@PoC FR 11, AC7 (the step «Результат»): the transactions an applied import batch wrote that a category is asked
