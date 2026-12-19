@@ -3,7 +3,7 @@ import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Disclosure, type DisclosureVariant } from "@willowsum/ui";
 
 /**
- * CMP-76@PoC v2 Disclosure in the design-system gallery, on synthetic labels: the kinds «рядок», «вбудований» and
+ * CMP-76@ui-base Disclosure in the design-system gallery, on synthetic labels: the kinds «рядок», «вбудований» and
  * «показати все / менше» in the states collapsed, expanded, hover and focus (hover and focus fixed with `data-state`;
  * real hover and Tab give the same look), a live list of three rows, a disabled (empty) one and a very long heading.
  */

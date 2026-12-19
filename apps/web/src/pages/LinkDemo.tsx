@@ -3,7 +3,7 @@ import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Link, type IconName, type LinkProps } from "@willowsum/ui";
 
 /**
- * CMP-75@PoC v2 Link in the design-system gallery, on synthetic labels: the kinds «звичайний», «приглушений»,
+ * CMP-75@ui-base Link in the design-system gallery, on synthetic labels: the kinds «звичайний», «приглушений»,
  * «з іконкою», «на всю ширину» at rest, hover, focus (the last two fixed with `data-state`; real hover and Tab
  * give the same look) and disabled; the `<a>` and `<button>` forms, an external link, a link in running text,
  * a very long text and the 44 px hit area made visible.

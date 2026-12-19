@@ -43,7 +43,7 @@ export type FieldIssue = {
     | "same_direction"
     | "amount_mismatch"
     | "rate_unavailable"
-    // IMP-03@PoC v2 FR 24 (transfers.ts pairLimitIssues): the two sides more than 30 days apart, or a side marked «Це переказ».
+    // IMP-03@import FR 24 (transfers.ts pairLimitIssues): the two sides more than 30 days apart, or a side marked «Це переказ».
     | "too_far_apart"
     | "one_sided_transfer"
     // A merge of duplicates (duplicates.ts): a side merged already, one that others were merged into, another account.

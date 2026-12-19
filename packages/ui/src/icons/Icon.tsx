@@ -381,7 +381,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   grid: lucide(LayoutGrid),
   pie: lucide(ChartPie),
   bars: lucide(ChartColumn),
-  // CMP-58@PoC v2: the view button of a chart card (Lucide chart-no-axes-column) and the icons of its menu items.
+  // CMP-58@accounts: the view button of a chart card (Lucide chart-no-axes-column) and the icons of its menu items.
   "chart-view": lucide(ChartNoAxesColumn),
   "chart-stacked": lucide(ChartBarStacked),
   "chart-waterfall": lucide(ChartBarDecreasing),

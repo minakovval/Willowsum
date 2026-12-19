@@ -170,7 +170,7 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           // IMP-01 FR 16 (0022_bank_status.sql): the record of a reversal is written hidden.
           t.hidden,
           t.bankStatus ?? null,
-          // NFR-05@PoC v2 FR 7: what the person changed on the row it replaces or the manual one merged into it.
+          // NFR-05@import FR 7: what the person changed on the row it replaces or the manual one merged into it.
           [...(t.manualFields ?? [])],
           // NFR-05@main-flows FR 1 (0024_sheet_fingerprint.sql).
           t.sheetFingerprint,

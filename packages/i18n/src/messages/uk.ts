@@ -5466,7 +5466,7 @@ export const uk = {
   "tx.deleted.toast": "Транзакцію видалено",
   "tx.deleted.restored": "Транзакцію повернуто",
   "tx.deleted.undoError": "Помилка. Не вдалося відмінити видалення. Спробуйте ще раз.",
-  // DAT-01@PoC v2 (хвиля 5, рядок 9): універсальний список. Тексти «варіант від агента, потребує погодження».
+  // DAT-01@accounts (хвиля 5, рядок 9): універсальний список. Тексти «варіант від агента, потребує погодження».
   "datalist.toolbar": "Керування списком «{name}»",
   "datalist.filters.show": "Показати {count}",
   "datalist.filters.any": "Усі",
@@ -5504,7 +5504,7 @@ export const uk = {
   "datalist.views.taken": "Вигляд з такою назвою вже є. Оберіть іншу назву.",
   "datalist.views.limit": "Досягнуто межі збережених виглядів списку. Видаліть непотрібний.",
   "datalist.views.error": "Не вдалося виконати дію. Спробуйте ще раз.",
-  // DAT-01@PoC v2 gallery (варіант від агента, потребує погодження)
+  // DAT-01@accounts gallery (варіант від агента, потребує погодження)
   "gallery.datalist.title": "Універсальний список",
   "gallery.datalist.label": "Колекція",
   "gallery.datalist.col.name": "Назва",

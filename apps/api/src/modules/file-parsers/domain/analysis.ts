@@ -869,7 +869,7 @@ function decideCurrency(columns: readonly ColumnAnalysis[], facts: readonly Colu
 
 // ——— The table ———
 
-/** What the caller knows about the file besides its cells (IMP-06@PoC v2 FR 10, FR 11). */
+/** What the caller knows about the file besides its cells (IMP-06@import FR 10, FR 11). */
 export interface AnalysisContext {
   /** The file's locale (a BCP 47 tag): settles a Persian or Hijri year, and thousands against fractions. */
   readonly locale?: string;

@@ -3,7 +3,7 @@ import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { SortHeader, SortLiveRegion, useSortAnnouncement, type SortDirection } from "@willowsum/ui";
 
 /**
- * CMP-77@PoC v2 SortHeader in the design-system gallery, on synthetic rows: the states «неактивна», «за
+ * CMP-77@ui-base SortHeader in the design-system gallery, on synthetic rows: the states «неактивна», «за
  * зростанням», «за спаданням», «наведення» and «фокус» (the last two fixed with `data-state`; the pointer and Tab
  * give the same look), a very long column name, and a live table whose headings sort its rows and whose polite
  * live region (owned by the table) says what changed.

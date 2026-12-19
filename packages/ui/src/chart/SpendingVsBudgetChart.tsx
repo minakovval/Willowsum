@@ -134,7 +134,7 @@ const fullDay = (locale: Locale, date: string) =>
 const isSet = (v: string | null | undefined): v is string => v !== null && v !== undefined;
 
 /**
- * CHT-02@PoC v2 «Витрати проти бюджету» (canvas S-121): the cumulative spending of a budget period by day as steps with an
+ * CHT-02@accounts «Витрати проти бюджету» (canvas S-121): the cumulative spending of a budget period by day as steps with an
  * area, the plan curve, the dotted forecast from today, the budget as a long-dashed line with a direct label, the
  * «Сьогодні» marker, the crossing marker on the day the forecast runs out of the budget, a legend of three, a tooltip on
  * hover or focus that the arrows move by a day, the Y scale from 0 with 10 % headroom, and the text summary with a table.

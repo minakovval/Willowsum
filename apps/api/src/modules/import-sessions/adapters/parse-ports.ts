@@ -36,7 +36,7 @@ export interface ParseModules {
   readonly banks?: () => readonly Institution[];
   /** IMP-08 FR 2 (row 230b): the space's accounts the file's account is matched among (`createAccountCandidates`). */
   readonly candidates?: AccountCandidates;
-  /** IMP-02@PoC v2 FR 9, FR 10: the space's flag `import.legacy-currencies`; absent — off. */
+  /** IMP-02@import FR 9, FR 10: the space's flag `import.legacy-currencies`; absent — off. */
   readonly legacyCurrencies?: (householdId: string) => Promise<boolean>;
 }
 

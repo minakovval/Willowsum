@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// DS-24@PoC v2 FR 4, 5 (ui-base R7): `node tools/ui-guards/index.mjs` checks apps/web/src against baseline.json.
+// DS-24@ui-base FR 4, 5 (ui-base R7): `node tools/ui-guards/index.mjs` checks apps/web/src against baseline.json.
 //   --update           shrinks the baseline to the current state (refuses when anything is above it)
 //   --init             writes the first baseline (only when there is none)
 //   --against <file>   also fails when baseline.json has more than that file (the baseline of the base branch)

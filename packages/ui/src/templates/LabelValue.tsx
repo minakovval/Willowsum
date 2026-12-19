@@ -20,7 +20,7 @@ export interface LabelValueItem {
 }
 
 /**
- * DS-24@PoC v2 FR 1 (R1) «назва — значення»: a description list; labels share one column and values start on one
+ * DS-24@ui-base FR 1 (R1) «назва — значення»: a description list; labels share one column and values start on one
  * line in every row. A long value wraps, a word without spaces breaks. Rows: `div` groups in a `dl`.
  */
 export function LabelValueGrid({

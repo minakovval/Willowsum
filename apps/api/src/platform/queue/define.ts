@@ -13,7 +13,7 @@ export interface JobDefinition<S extends z.ZodType = z.ZodType> {
   readonly schema: S;
   /**
    * A heavy job (an import, OCR): the worker runs at most `heavyLimit` of them at a time across all spaces, and at most
-   * `heavyPerSpace` of one space (ARC-04@PoC v2 FR 5).
+   * `heavyPerSpace` of one space (ARC-04@accounts FR 5).
    */
   readonly heavy?: boolean;
   /**

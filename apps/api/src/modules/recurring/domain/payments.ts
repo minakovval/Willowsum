@@ -83,7 +83,7 @@ export interface PaymentFields {
 /**
  * FR 6: name 1–60 characters on one line, a positive amount, a frequency, a date and an end not before it.
  *
- * ACC-06@PoC v2 AC6, owner decisions 2026-12-04 («1а») and 2026-12-05: an amount in a withdrawn currency (HRK) is
+ * ACC-06@accounts AC6, owner decisions 2026-12-04 («1а») and 2026-12-05: an amount in a withdrawn currency (HRK) is
  * accepted only when the day the payment is set (`today`, the space's) and its anchor date are both before the
  * currency's withdrawal — else `amount: invalid`, as a transaction's.
  */

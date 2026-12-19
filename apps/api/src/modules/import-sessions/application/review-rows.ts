@@ -82,7 +82,7 @@ export interface ReviewRow {
   /** FR 10: null until the parser reads the bank's status (IMP-01 FR 16, a follow-up). */
   readonly bankStatus: BankStatus | null;
   /**
-   * IMP-02@PoC v2 FR 10 (#1265): the parser's flags of the row (`currency-withdrawn`, `currency-ambiguous`, …), codes
+   * IMP-02@import FR 10 (#1265): the parser's flags of the row (`currency-withdrawn`, `currency-ambiguous`, …), codes
    * only, sorted as the parser gives them; empty — none.
    */
   readonly flags: readonly string[];
