@@ -59,6 +59,11 @@ export function LivePreview({ state, onRetry }: { state: Live; onRetry: () => vo
         return <p className="imr-note ws-muted">{t("importRules.live.invalid")}</p>;
       case "ready": {
         const d = state.data;
+        // IMP-09@main-flows AC1: the account column appears when the recipe maps one (the server gives a row its account).
+        const withAccount = d.rows.some((r) => r.account !== null && r.account !== undefined);
+        const cols = withAccount
+          ? (["row", "state", "date", "amount", "currency", "description", "account"] as const)
+          : (["row", "state", "date", "amount", "currency", "description"] as const);
         const read = d.states.ok + d.states["needs-review"] + d.states["needs-clarification"];
         return (
           <>
@@ -79,7 +84,7 @@ export function LivePreview({ state, onRetry }: { state: Live; onRetry: () => vo
                 <table className="imp-orig-grid imr-live">
                   <thead>
                     <tr>
-                      {(["row", "state", "date", "amount", "currency", "description"] as const).map((c) => (
+                      {cols.map((c) => (
                         <th key={c} scope="col">
                           {t(`importRules.live.col.${c}` as MessageKey)}
                         </th>
@@ -99,6 +104,7 @@ export function LivePreview({ state, onRetry }: { state: Live; onRetry: () => vo
                         <td className="imr-num">{money(locale, r.amount, r.currency)}</td>
                         <td>{r.currency ?? ""}</td>
                         <td>{r.description ?? ""}</td>
+                        {withAccount ? <td>{r.account ?? ""}</td> : null}
                       </tr>
                     ))}
                   </tbody>

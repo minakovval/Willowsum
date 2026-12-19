@@ -28,8 +28,13 @@ const batch = {
   fileList: [{ id: F1, name: "Моно.csv", status: "accepted" }],
 };
 
-function server(applicable: boolean) {
+const acc = (key: string) => ({ parts: [{ fileId: F1, key }], name: key });
+function server(applicable: boolean, accounts: string[] = ["a0"], accountsDelayMs = 0) {
   return fakeApi({
+    [`GET /v1/import/batches/${BATCH}/accounts`]: async () => {
+      if (accountsDelayMs > 0) await new Promise((r) => setTimeout(r, accountsDelayMs));
+      return { status: 200, body: { accounts: accounts.map(acc) } };
+    },
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
     [`GET /v1/import/batches/${BATCH}/files/${F1}/categories`]: () => ({
       status: 200,
@@ -52,10 +57,16 @@ function Probe({ at, files }: { at: WizardStep; files?: string[] }) {
   );
 }
 
-const show = (applicable: boolean, at: WizardStep, files?: string[]) =>
+const show = (
+  applicable: boolean,
+  at: WizardStep,
+  files?: string[],
+  accounts?: string[],
+  accountsDelayMs = 0,
+) =>
   render(
     <I18nProvider initialLocale="en">
-      <AuthApiProvider value={server(applicable).client}>
+      <AuthApiProvider value={server(applicable, accounts, accountsDelayMs).client}>
         <Probe at={at} {...(files ? { files } : {})} />
       </AuthApiProvider>
     </I18nProvider>,
@@ -114,5 +125,40 @@ describe("IMP-08@main-flows AC26 (#1793): the «!» on a step the row gained", (
     show(false, "review");
     await rowIds(NO_CAT);
     await waitFor(() => expect(applyDisabled()).toBe(false));
+  });
+});
+
+describe("IMP-09@main-flows AC1: «Рахунки» after a re-read that brought an account", () => {
+  const accountsStep = () => screen.getByRole("button", { name: /Accounts/ });
+  it("IMP-09@main-flows AC1: after the editor's save the batch has an account «Рахунки» has not shown — that step has «!» («є нове») and «Застосувати» is unavailable until it is opened", async () => {
+    show(false, "accounts", undefined, ["a0"]);
+    await rowIds(NO_CAT);
+    await waitFor(() =>
+      expect(window.localStorage.getItem(`ws.import.row.${BATCH}`)).toContain('"accounts":["'),
+    );
+    cleanup();
+    show(false, "review", undefined, ["a0", "a1"]);
+    await waitFor(() => expect(accountsStep().textContent).toMatch(/new/i));
+    expect(applyDisabled()).toBe(true);
+    cleanup();
+    show(false, "accounts", undefined, ["a0", "a1"]);
+    await rowIds(NO_CAT);
+    cleanup();
+    show(false, "review", undefined, ["a0", "a1"]);
+    await rowIds(NO_CAT);
+    await waitFor(() => expect(applyDisabled()).toBe(false));
+  });
+
+  it("IMP-09@main-flows AC1: the account list answers after the categories — the account rows «Рахунки» showed stay remembered, so the new one still marks the step «!» and «Застосувати» waits", async () => {
+    show(false, "accounts", undefined, ["a0"]);
+    await rowIds(NO_CAT);
+    await waitFor(() =>
+      expect(window.localStorage.getItem(`ws.import.row.${BATCH}`)).toContain('"accounts":["'),
+    );
+    cleanup();
+    show(false, "review", undefined, ["a0", "a1"], 300);
+    await rowIds(NO_CAT);
+    await waitFor(() => expect(accountsStep().textContent).toMatch(/new/i), { timeout: 2000 });
+    expect(applyDisabled()).toBe(true);
   });
 });

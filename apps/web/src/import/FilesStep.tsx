@@ -501,7 +501,7 @@ function FileLine(p: LineProps) {
             {fact}
           </span>
         ))}
-        {row.card && row.card.sheets.length > 0 && p.batchId && row.fileId ? (
+        {!refused && !busy && p.batchId && row.fileId ? (
           <Button
             size="sm"
             variant="quiet"
