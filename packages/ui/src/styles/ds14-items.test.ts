@@ -1,14 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import {
-  colors,
-  contrastRatio,
-  cssDeclarations,
-  layout,
-  space,
-  type ColorTokenName,
-} from "../tokens/index.ts";
+import { colors, contrastRatio, cssDeclarations, layout, space } from "../tokens/index.ts";
 
 /**
  * DS-14@poc items 1, 2, 4, 5, 7 and 10, criteria 7, 8 and 9, and edge case 2 on the real stylesheets (light theme,
@@ -28,7 +21,6 @@ const rule = (list: typeof all, selector: string): Record<string, string> => {
   return out;
 };
 const has = (list: typeof all, selector: string) => list.some((d) => d.selector === selector);
-const light = (name: ColorTokenName) => colors[name].light;
 const ratio = (fg: string, bg: string) => contrastRatio(fg, bg);
 
 /** Resolves `calc(var(--ws-touch-target) - var(--ws-space-1))` and the like to px. */
@@ -85,11 +77,8 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     // The border of every control kind is `border-control`, never a lighter grey or a literal.
     expect(rule(components, ".ws-field-box")["border"]).toBe("1px solid var(--ws-border-control)");
     expect(rule(components, ".ws-check-box")["border"]).toBe("1.5px solid var(--ws-border-control)");
-    expect(["#C9CDD3", "#9AA3AF"].map((c) => ratio(c, light("surface-200")).toFixed(2))).toEqual([
-      "1.60",
-      "2.55",
-    ]);
-    const literals = all.filter((d) => /border/.test(d.property) && /#C9CDD3|#9AA3AF/i.test(d.value));
+    // The lighter greys of the view fail 3 : 1 on surface-200: tokens/contrast.test.ts (DS-14@poc FR 2).
+    const literals = all.filter((d) => /border/.test(d.property) && /#[0-9a-f]{3,8}\b/i.test(d.value));
     expect(literals).toEqual([]);
   });
 
@@ -186,7 +175,7 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
       const r = ratio(border, bg);
       expect(r).toBeGreaterThanOrEqual(3);
       expect(r.toFixed(2)).toBe(theme === "light" ? "3.77" : "3.79");
-      expect(border).toBe(theme === "light" ? "#7B8494" : "#6F8CB0");
+      // The border-control values are pinned in tokens.test.ts (DS-06 table, snapshot).
       // The field also stands on surface-100 pages.
       expect(ratio(border, colors["surface-100"][theme])).toBeGreaterThanOrEqual(3);
     },

@@ -198,6 +198,9 @@ describe("exact DS values", () => {
       ),
     ).toEqual(["#FFD000", "#E6CF1A", "#9ACD32", "#4CAF50", "#2E7D32", "#C5CAD1"]);
     expect(colors.scrim).toMatchObject({ light: "rgba(11, 37, 69, 0.36)", dark: "rgba(0, 0, 0, 0.55)" });
+    expect(shadows["shadow-raised"].light).toBe(
+      "0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06)",
+    );
     expect(shadows["shadow-popover"].light).toBe("0 8px 24px rgba(11, 37, 69, 0.16)");
     expect(shadows["shadow-dialog"].light).toBe(
       "0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20)",
@@ -305,5 +308,7 @@ describe("exact DS values", () => {
     expect(navFormOf(1280)).toBe("sidebar");
     expect(widthClasses.narrow.cardPadding).toBe(16);
     expect(widthClasses.medium.cardPadding).toBe(24);
+    expect(widthClasses.narrow.gutter).toBe(16);
+    expect(widthClasses.medium.gutter).toBe(24);
   });
 });

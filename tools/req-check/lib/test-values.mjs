@@ -23,7 +23,7 @@ export const EXEMPT = ['packages/ui/src/tokens/tokens.test.ts', 'packages/ui/src
 export const TEST_VALUE_BASELINE_PATH = 'tools/req-check/test-value-baseline.txt';
 
 export const BASELINE_HEADER = [
-  '# Tests that assert literal hex colours or px sizes when the req-check guard came in (release ds, row B1).',
+  '# Tests that assert literal hex or rgb() colours or px sizes when the req-check guard came in (release ds, row B1).',
   '# One line per file «file|count». The list only shrinks: check the token role instead of the value, then lower',
   '# the count or remove the line; never raise a count or add a file',
   '# (CI: node tools/req-check/index.mjs --check-test-value-baseline origin/main).',

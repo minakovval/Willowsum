@@ -106,15 +106,16 @@ describe("GRID-00@poc grid tokens and the shell that applies them", () => {
 
   it("GRID-00@poc FR 6, FR 7, AC4, EC1: a table is a stack of cards below 520 px of its container, not of the window; the card labels are the column headings", () => {
     expect(layout["table-stack-below"]).toBe(520);
+    const below = `${layout["table-stack-below"] - 1}px`;
     expect(value("components", ".ws-table-wrap", "container-type")).toBe("inline-size");
     const container = (v: string) =>
       sheets.components.some((d) => d.atRules.includes(`@container (max-width: ${v})`));
-    expect(container("519px")).toBe(true);
-    expect(container("520px")).toBe(false);
+    expect(container(below)).toBe(true);
+    expect(container(`${layout["table-stack-below"]}px`)).toBe(false);
     expect(
       sheets.components.some(
         (d) =>
-          d.atRules.some((r) => r.startsWith("@container (max-width: 519px)")) &&
+          d.atRules.some((r) => r.startsWith(`@container (max-width: ${below})`)) &&
           d.property === "content" &&
           d.value === "attr(data-label)",
       ),
@@ -139,7 +140,7 @@ describe("GRID-00@poc grid tokens and the shell that applies them", () => {
     // The card mode of the container query is for the table that is not flat only.
     const cards = sheets.components.filter(
       (d) =>
-        d.atRules.some((r) => r.startsWith("@container (max-width: 519px)")) &&
+        d.atRules.some((r) => r.startsWith(`@container (max-width: ${layout["table-stack-below"] - 1}px)`)) &&
         d.selector.startsWith(".ws-dtable-wrap"),
     );
     expect(cards.length).toBeGreaterThan(0);

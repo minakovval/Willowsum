@@ -1,4 +1,4 @@
-# Tests that assert literal hex colours or px sizes when the req-check guard came in (release ds, row B1).
+# Tests that assert literal hex or rgb() colours or px sizes when the req-check guard came in (release ds, row B1).
 # One line per file «file|count». The list only shrinks: check the token role instead of the value, then lower
 # the count or remove the line; never raise a count or add a file
 # (CI: node tools/req-check/index.mjs --check-test-value-baseline origin/main).
@@ -64,7 +64,7 @@ packages/ui/src/chip/ToggleChip.css.test.ts|3
 packages/ui/src/choice/ChoiceCard.css.test.ts|2
 packages/ui/src/columns/ColumnPicker.test.tsx|2
 packages/ui/src/datalist/DataList.test.tsx|1
-packages/ui/src/dialog/Dialog.css.test.ts|16
+packages/ui/src/dialog/Dialog.css.test.ts|11
 packages/ui/src/dialog/Dialog.test.tsx|5
 packages/ui/src/dialog/ds01-form-bar.test.tsx|2
 packages/ui/src/ds01-items.test.tsx|7
@@ -90,19 +90,17 @@ packages/ui/src/shell/MenuButton.test.tsx|2
 packages/ui/src/shell/shell-css.test.ts|4
 packages/ui/src/skeleton/Skeleton.css.test.ts|1
 packages/ui/src/status/cmp08.test.tsx|5
-packages/ui/src/status/ds01-items.test.tsx|18
+packages/ui/src/status/ds01-items.test.tsx|17
 packages/ui/src/stepper/StepMarker.test.tsx|3
 packages/ui/src/stepper/Stepper.test.tsx|5
 packages/ui/src/styles/cmp53.css.test.ts|1
-packages/ui/src/styles/ds09-items.test.ts|25
-packages/ui/src/styles/ds14-items.test.ts|11
-packages/ui/src/styles/grid00-css.test.ts|4
+packages/ui/src/styles/ds09-items.test.ts|3
+packages/ui/src/styles/ds14-items.test.ts|6
 packages/ui/src/table/Table.css.test.ts|6
 packages/ui/src/tabs/PageTabs.test.tsx|7
 packages/ui/src/tabs/Tabs.test.tsx|6
 packages/ui/src/toast/ToastStack.test.tsx|1
-packages/ui/src/tokens/ds06-items.test.ts|6
-packages/ui/src/tokens/ds06.test.ts|73
-packages/ui/src/tokens/ds07-items.test.ts|33
+packages/ui/src/tokens/ds06.test.ts|5
+packages/ui/src/tokens/ds07-items.test.ts|1
 packages/ui/src/tooltip/Tooltip.css.test.ts|1
 packages/ui/src/viewswitch/ViewSwitch.test.tsx|1
