@@ -66,8 +66,8 @@ export function useAccountsStep(batchId: string) {
   /** Whether the member holds `accounts.create` — the split makes an account (server #1865); only a help, the server checks. */
   const [mayCreate, setMayCreate] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
-  /** The last save failed: «Підтвердити рахунки» is not sent over a choice the server does not have (AC9). */
-  const failed = useRef(false);
+  /** The rows whose last save failed: «Підтвердити рахунки» is not sent over a choice the server does not have (AC9). */
+  const unsaved = useRef(new Set<string>());
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
   const [undo, setUndo] = useState<Undo | null>(null);
   const [round, setRound] = useState(0);
@@ -125,7 +125,7 @@ export function useAccountsStep(batchId: string) {
           if (!out.ok) {
             const why = blockOf(out);
             if (!why || !chunk.some((d) => d.action === "create")) {
-              failed.current = true;
+              for (const id of changed.keys()) unsaved.current.add(id);
               setSaveFailed(true);
               return false;
             }
@@ -134,8 +134,8 @@ export function useAccountsStep(batchId: string) {
           }
         }
         if (!refused) {
-          failed.current = false;
-          setSaveFailed(false);
+          for (const id of changed.keys()) unsaved.current.delete(id);
+          setSaveFailed(unsaved.current.size > 0);
           return true;
         }
         const why = blockOf(refused);
@@ -224,6 +224,8 @@ export function useAccountsStep(batchId: string) {
       setRows(sorted);
       setExisting(a.data);
       put(initial);
+      // The rows are read again: what the server has is on screen, no choice is left unsaved.
+      unsaved.current.clear();
       setView({ kind: "ready" });
       await save(sorted, fresh);
     })();
@@ -310,7 +312,7 @@ export function useAccountsStep(batchId: string) {
   /** FR 7: «Підтвердити рахунки» of the wide format's columns; then the rows are read again with their defaults. */
   const confirm = useCallback(async () => {
     await inflight.current;
-    if (!alive.current || failed.current) return;
+    if (!alive.current || unsaved.current.size > 0) return;
     const out = await saveAccountDecisions(
       api,
       batchId,

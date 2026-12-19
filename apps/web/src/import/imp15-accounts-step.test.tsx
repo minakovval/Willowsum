@@ -272,4 +272,82 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     );
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("IMP-15@main-flows AC9: a column whose «Пропустити» was not saved stays unsaved after another row is saved: the error stays and «Підтвердити рахунки» is not sent", async () => {
+    const { client, calls } = api(
+      () => [
+        row("a0", "Synthetic Card", 18, { source: "column", awaitsConfirmation: true }),
+        row("a1", "Synthetic Cash", 12, { source: "column", awaitsConfirmation: true }),
+      ],
+      {
+        [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+          const list = (c.body as { decisions: { action?: string; account?: string }[] }).decisions;
+          if (list.some((d) => d.action === "skip" && d.account === "a1"))
+            return { status: 500, body: { code: "INTERNAL" } };
+          return { status: 200, body: { version: 4 } };
+        },
+      },
+    );
+    renderAt(at, client);
+    await screen.findByText("Підтвердьте рахунки з колонок");
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати колонку Synthetic Card з рахунків" }));
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual(expect.objectContaining({ account: "a0", action: "skip" })),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Підтвердити рахунки" }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(decisions(calls)).not.toContainEqual({ kind: "file-accounts-confirm", fileId: F1 });
+    expect(screen.getByRole("alert").textContent).toMatch(/не вдалося зберегти рішення/);
+  });
+
+  it("IMP-15@main-flows FR 7: «Повернути колонку» brings back the column's earlier choice — an existing account stays that account", async () => {
+    const ACC = "00000000-0000-4000-8000-0000000000a9";
+    const { client, calls } = api(
+      () => [
+        row("a0", "Synthetic Card", 18, { source: "column", awaitsConfirmation: true }),
+        row("a1", "Synthetic Cash", 12, { source: "column", awaitsConfirmation: true, accountId: ACC }),
+      ],
+      {
+        "GET /v1/accounts": () => ({
+          status: 200,
+          body: {
+            items: [
+              {
+                id: ACC,
+                kind: "cash",
+                name: "Synthetic Wallet",
+                status: "active",
+                number: null,
+                currencies: [{ currency: "EUR" }],
+              },
+            ],
+            nextCursor: null,
+          },
+        }),
+      },
+    );
+    renderAt(at, client);
+    await screen.findByText("Підтвердьте рахунки з колонок");
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" }));
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual([{ kind: "file-account", fileId: F1, account: "a1", action: "skip" }]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Повернути колонку Synthetic Cash до рахунків" }));
+    await screen.findByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" });
+    expect(
+      (screen.getByRole("combobox", { name: "Що зробити з рахунком Synthetic Cash" }) as HTMLSelectElement)
+        .value,
+    ).toBe("existing");
+    await waitFor(() =>
+      expect(decisions(calls).at(-1)).toEqual({
+        kind: "file-account",
+        fileId: F1,
+        account: "a1",
+        action: "existing",
+        accountId: ACC,
+      }),
+    );
+  });
 });
