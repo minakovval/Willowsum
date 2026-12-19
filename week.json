@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-19T07:32:03.827Z",
+  "builtAt": "2026-12-19T07:34:31.368Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -866,7 +866,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 23.7,
+      "value": 23.9,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-26",
@@ -935,7 +935,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 2,
+      "value": 1,
       "unit": "хв",
       "threshold": 120,
       "over": false,
@@ -947,7 +947,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 4184,
+      "value": 4187,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
@@ -999,8 +999,8 @@
         "id": "day",
         "from": "2026-12-18",
         "to": "2026-12-18",
-        "tokens": 28250861,
-        "usd": 13.81,
+        "tokens": 31629492,
+        "usd": 16.95,
         "groups": [
           {
             "name": "Продукт",
@@ -1046,8 +1046,8 @@
           }
         ],
         "undistributed": {
-          "tokens": 28250861,
-          "usd": 13.81,
+          "tokens": 31629492,
+          "usd": 16.95,
           "share": 100
         },
         "process": {
@@ -1062,7 +1062,7 @@
           "days": [
             {
               "date": "2026-12-18",
-              "tokens": 28250861,
+              "tokens": 31629492,
               "processTokens": 0,
               "share": 0,
               "over": false
@@ -1084,8 +1084,8 @@
         "id": "week",
         "from": "2026-12-12",
         "to": "2026-12-18",
-        "tokens": 2875538724,
-        "usd": 1129.75,
+        "tokens": 2878917355,
+        "usd": 1132.89,
         "groups": [
           {
             "name": "Продукт",
@@ -1140,8 +1140,8 @@
           }
         ],
         "undistributed": {
-          "tokens": 2640127285,
-          "usd": 1049.05,
+          "tokens": 2643505916,
+          "usd": 1052.19,
           "share": 91.8
         },
         "process": {
@@ -1198,7 +1198,7 @@
             },
             {
               "date": "2026-12-18",
-              "tokens": 28250861,
+              "tokens": 31629492,
               "processTokens": 0,
               "share": 0,
               "over": false
