@@ -66,16 +66,20 @@ export function useAccountsStep(batchId: string) {
   /** Whether the member holds `accounts.create` — the split makes an account (server #1865); only a help, the server checks. */
   const [mayCreate, setMayCreate] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
+  /** The last save failed: «Підтвердити рахунки» is not sent over a choice the server does not have (AC9). */
+  const failed = useRef(false);
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
   const [undo, setUndo] = useState<Undo | null>(null);
   const [round, setRound] = useState(0);
-  /** IMP-15 FR 1: the space's currency, for an account made from a file that names none. */
+  /** IMP-08@main-flows FR 7: the space's currency, for an account made from a file that names none. */
   const [fallback, setFallback] = useState<string | null>(null);
   const fallbackRef = useRef<string | null>(null);
   const alive = useRef(true);
   const current = useRef(choices);
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
   const before = useRef(new Map<string, Choice>());
+  /** The choice a column had before «Прибрати колонку», for «Повернути колонку» (FR 7). */
+  const beforeSkip = useRef(new Map<string, Choice>());
 
   /**
    * Keeps the choices and, at once, the ref the handlers read: a handler can run between a commit and the passive
@@ -96,6 +100,16 @@ export function useAccountsStep(batchId: string) {
   const saveNow = useCallback(
     async (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
       let pending = changed;
+      // The space's currency was not read on load: it is read again before an account is made with it, so another
+      // try can succeed (IMP-08@main-flows FR 7).
+      if (fallbackRef.current === null && [...pending.values()].some((c) => c.action === "create")) {
+        const currency = await loadSpaceCurrency(api);
+        if (!alive.current) return false;
+        if (currency !== null) {
+          fallbackRef.current = currency;
+          setFallback(currency);
+        }
+      }
       for (let attempt = 0; attempt < 2; attempt++) {
         const decisions = all.flatMap((r) => {
           const c = pending.get(rowId(r));
@@ -111,6 +125,7 @@ export function useAccountsStep(batchId: string) {
           if (!out.ok) {
             const why = blockOf(out);
             if (!why || !chunk.some((d) => d.action === "create")) {
+              failed.current = true;
               setSaveFailed(true);
               return false;
             }
@@ -119,6 +134,7 @@ export function useAccountsStep(batchId: string) {
           }
         }
         if (!refused) {
+          failed.current = false;
           setSaveFailed(false);
           return true;
         }
@@ -222,6 +238,7 @@ export function useAccountsStep(batchId: string) {
       const next = new Map(current.current);
       const old = next.get(id);
       if (choice.action === "merge" && old && old.action !== "merge") before.current.set(id, old);
+      if (choice.action === "skip" && old && old.action !== "skip") beforeSkip.current.set(id, old);
       // «Створити рахунок» again keeps the balance typed before, else the file's own closing balance (FR 8).
       const row = rows.find((x) => rowId(x) === id);
       const given =
@@ -293,7 +310,7 @@ export function useAccountsStep(batchId: string) {
   /** FR 7: «Підтвердити рахунки» of the wide format's columns; then the rows are read again with their defaults. */
   const confirm = useCallback(async () => {
     await inflight.current;
-    if (!alive.current) return;
+    if (!alive.current || failed.current) return;
     const out = await saveAccountDecisions(
       api,
       batchId,
@@ -343,6 +360,15 @@ export function useAccountsStep(batchId: string) {
     reload: () => {
       setView({ kind: "loading" });
       setRound((n) => n + 1);
+    },
+    /**
+     * FR 7: «Повернути колонку» gives the column the choice it had before «Прибрати колонку»; «Створити рахунок» only
+     * while it is offered, else the column waits for an account to be chosen.
+     */
+    restoreColumn: (id: string) => {
+      const prev = beforeSkip.current.get(id);
+      const fresh: Choice = block === null ? { action: "create" } : { action: "existing" };
+      choose(id, prev && !(prev.action === "create" && block !== null) ? prev : fresh);
     },
     /** «Відмінити»: the row has the choice it had before it was added to another. */
     undoMerge: (id: string) => choose(id, before.current.get(id) ?? { action: "create" }),

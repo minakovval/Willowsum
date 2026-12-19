@@ -154,7 +154,7 @@ test("IMP-15@main-flows AC9: removing the column «Synthetic Cash» from the acc
   }
 });
 
-test("IMP-15@main-flows AC10: a workbook with a sheet per year reads as one table and the step «Рахунки» has no row per sheet", async ({
+test("IMP-15@main-flows AC10: a workbook with a sheet per year reads as one table: the file card counts the rows of every sheet together", async ({
   browser,
 }) => {
   test.setTimeout(150_000);

@@ -247,7 +247,7 @@ export function decisionsOf(
     }
     if (c.action === "create") {
       const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
-      // IMP-15@main-flows FR 1: a file that names no currency (sheets, columns) makes its account in the space's currency.
+      // IMP-08@main-flows FR 7: a file that names no currency (sheets, columns) makes its account in the space's currency.
       const currency = r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
       return {
         ...base,

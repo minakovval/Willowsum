@@ -39,7 +39,7 @@ export const loadCanCreateAccounts = async (api: ApiClient): Promise<boolean> =>
 };
 
 /**
- * IMP-15@main-flows FR 1: the currency an account is made in when its file names none (a sheet or a column of a table
+ * IMP-08@main-flows FR 7: the currency an account is made in when its file names none (a sheet or a column of a table
  * without a currency column) — the space's own (`GET /v1/space`, the caller's space). null when the read fails: the row
  * then has no currency and the server refuses «Створити рахунок» for it (the step shows the save error).
  */

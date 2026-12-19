@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fakeApi, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { fakeApi, renderAt, resetAuthState, TEST_SPACE, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { decisionsOf, shownRows } from "./accountsModel.ts";
@@ -77,7 +77,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("IMP-15@main-flows: accounts of a file with several, the file naming no currency", () => {
-  it("IMP-15@main-flows FR 1: a sheet per account without a currency column — each «Створити рахунок» is saved in the space's currency and no error shows", async () => {
+  it("IMP-08@main-flows FR 7: a sheet per account without a currency column — each «Створити рахунок» is saved in the space's currency and no error shows", async () => {
     const { client, calls } = api(() => [row("a0", "Synthetic Card", 15), row("a1", "Synthetic Cash", 20)]);
     renderAt(at, client);
     await screen.findByText(/^Буде створено рахунків: 2/);
@@ -92,7 +92,7 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("IMP-15@main-flows FR 1: a currency the file names is kept, the space's is only the fallback", () => {
+  it("IMP-08@main-flows FR 7: a currency the file names is kept, the space's is only the fallback", () => {
     const named = row("a0", "Revolut", 3, { currency: "PLN", currencies: ["PLN"] }) as unknown as AccountRow;
     const bare = row("a1", "Готівка", 3) as unknown as AccountRow;
     expect(decisionsOf(named, { action: "create" }, [named, bare], "EUR")[0]).toMatchObject({
@@ -157,5 +157,119 @@ describe("IMP-15@main-flows: accounts of a file with several, the file naming no
     expect(within(screen.getByRole("table")).queryByText("Synthetic Cash")).toBeNull();
     await screen.findByText(/^Буде створено рахунків: 2/);
     expect(screen.queryByRole("button", { name: /Прибрати колонку/ })).toBeNull();
+  });
+  it("IMP-15@main-flows AC9: when the column's «Пропустити» is not saved, «Підтвердити рахунки» is not sent and the error stays", async () => {
+    let confirmed = false;
+    const all = () => [
+      row("a0", "Synthetic Card", 18, { source: "column", awaitsConfirmation: !confirmed }),
+      row("a1", "Synthetic Cash", 12, { source: "column", awaitsConfirmation: !confirmed }),
+    ];
+    const { client, calls } = api(all, {
+      [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+        const list = (c.body as { decisions: { kind: string; action?: string }[] }).decisions;
+        if (list.some((d) => d.action === "skip")) return { status: 500, body: { code: "INTERNAL" } };
+        if (list.some((d) => d.kind === "file-accounts-confirm")) confirmed = true;
+        return { status: 200, body: { version: 4 } };
+      },
+    });
+    renderAt(at, client);
+    await screen.findByText("Підтвердьте рахунки з колонок");
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Підтвердити рахунки" }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(decisions(calls)).not.toContainEqual({ kind: "file-accounts-confirm", fileId: F1 });
+    expect(decisions(calls)).not.toContainEqual(expect.objectContaining({ account: "a1", action: "create" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/не вдалося зберегти рішення/);
+  });
+
+  it("IMP-15@main-flows AC9: «Підтвердити рахунки» is sent only after the column's «Пропустити» has been answered", async () => {
+    let confirmed = false;
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const all = () => [
+      row("a0", "Synthetic Card", 18, { source: "column", awaitsConfirmation: !confirmed }),
+      row("a1", "Synthetic Cash", 12, { source: "column", awaitsConfirmation: !confirmed }),
+    ];
+    const { client, calls } = api(
+      () => (confirmed ? all().filter((r) => r.name !== "Synthetic Cash") : all()),
+      {
+        [`POST /v1/import/batches/${BATCH}/decisions`]: async (c) => {
+          const list = (c.body as { decisions: { kind: string; action?: string }[] }).decisions;
+          if (list.some((d) => d.action === "skip")) await held;
+          if (list.some((d) => d.kind === "file-accounts-confirm")) confirmed = true;
+          return { status: 200, body: { version: 4 } };
+        },
+      },
+    );
+    renderAt(at, client);
+    await screen.findByText("Підтвердьте рахунки з колонок");
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" }));
+    await waitFor(() => expect(decisions(calls)).toContainEqual(expect.objectContaining({ action: "skip" })));
+    fireEvent.click(screen.getByRole("button", { name: "Підтвердити рахунки" }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(decisions(calls)).not.toContainEqual({ kind: "file-accounts-confirm", fileId: F1 });
+    release();
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual({ kind: "file-accounts-confirm", fileId: F1 }),
+    );
+  });
+
+  it("IMP-15@main-flows FR 7: «Повернути колонку» does not offer «Створити рахунок» to a member without `accounts.create`; the column waits for an account", async () => {
+    const { client, calls } = api(
+      () => [
+        row("a0", "Synthetic Card", 18, { source: "column", awaitsConfirmation: true }),
+        row("a1", "Synthetic Cash", 12, { source: "column", awaitsConfirmation: true }),
+      ],
+      { "GET /v1/me/permissions": () => ({ status: 200, body: { permissions: [] } }) },
+    );
+    renderAt(at, client);
+    await screen.findByText("Підтвердьте рахунки з колонок");
+    fireEvent.click(screen.getByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" }));
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual([{ kind: "file-account", fileId: F1, account: "a1", action: "skip" }]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Повернути колонку Synthetic Cash до рахунків" }));
+    await screen.findByRole("button", { name: "Прибрати колонку Synthetic Cash з рахунків" });
+    expect(
+      (screen.getByRole("combobox", { name: "Що зробити з рахунком Synthetic Cash" }) as HTMLSelectElement)
+        .value,
+    ).toBe("existing");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(decisions(calls)).not.toContainEqual(expect.objectContaining({ account: "a1", action: "create" }));
+  });
+
+  it("IMP-08@main-flows FR 7: when the space's currency cannot be read, the account is not saved without one and the error shows", async () => {
+    const { client, calls } = api(() => [row("a0", "Synthetic Card", 15)], {
+      "GET /v1/space": () => ({ status: 500, body: { code: "INTERNAL" } }),
+      [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+        const list = (c.body as { decisions: { action?: string; currency?: string }[] }).decisions;
+        if (list.some((d) => d.action === "create" && !d.currency))
+          return { status: 422, body: { code: "ACCOUNT_CURRENCY_REQUIRED" } };
+        return { status: 200, body: { version: 4 } };
+      },
+    });
+    renderAt(at, client);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/не вдалося зберегти рішення/);
+    // The space was read again before the save, not only on load.
+    expect(calls.filter((c) => c.method === "GET" && c.path === "/v1/space").length).toBeGreaterThanOrEqual(
+      2,
+    );
+  });
+
+  it("IMP-08@main-flows FR 7: a space currency that failed on load is read again before the save, and the account is made in it", async () => {
+    let reads = 0;
+    const { client, calls } = api(() => [row("a0", "Synthetic Card", 15)], {
+      "GET /v1/space": () =>
+        ++reads === 1
+          ? { status: 500, body: { code: "INTERNAL" } }
+          : { status: 200, body: { ...TEST_SPACE, reportingCurrency: "EUR" } },
+    });
+    renderAt(at, client);
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual([expect.objectContaining({ action: "create", currency: "EUR" })]),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

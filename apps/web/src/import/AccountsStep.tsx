@@ -210,7 +210,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                       : "importAccounts.column.remove.label",
                     { name },
                   )}
-                  onClick={() => step.choose(id, { action: choice.action === "skip" ? "create" : "skip" })}
+                  onClick={() =>
+                    choice.action === "skip" ? step.restoreColumn(id) : step.choose(id, { action: "skip" })
+                  }
                 />
               </>
             ) : null}
