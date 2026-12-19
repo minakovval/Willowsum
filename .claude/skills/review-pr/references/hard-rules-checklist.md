@@ -1,6 +1,6 @@
 # Hard-rules checklist («3. Check the hard rules», full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
 
 Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when you review a PR: go through every item that the diff touches.
 
@@ -24,13 +24,14 @@ Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when 
   texts or merchant names stored in the journal (ARC-11).
 - Module card not updated when the public interface or events changed.
 - Owner decision: a PR changing requirements, AGENTS.md or skills states in its body the owner decision it
-  implements, and the change matches that decision; a PR that acts on the cloud or production (applies
-  infrastructure, deploys or releases to production, or changes the workflows that do this or their trust
-  settings: OIDC, production secrets store; or production DNS) has the owner's approval on that PR — a comment
+  implements, and the change matches that decision; a PR that acts on the cloud or production automatically on merge or push (a
+  workflow with any trigger other than `workflow_dispatch` that applies infrastructure, deploys, releases, publishes
+  an image or takes cloud trust; or production DNS changed by the merge) has the owner's approval on that PR — a comment
   from the owner's own GitHub account with a line that is exactly «Схвалюю» or «Approved», or the owner's
   decision from chat recorded in the PR body as a line `Рішення власника (YYYY-MM-DD): схвалено …` (owner,
-  2026-11-12) — otherwise blocking. Infrastructure code that is only validated (no apply), CI check jobs and
-  the local environment need no approval. The decision is also in the decision log: a new file in
+  2026-11-12) — otherwise blocking. What acts only when the owner starts it by hand (a
+  `workflow_dispatch`-only workflow, infrastructure code applied by hand) needs no approval on the PR (owner,
+  2026-12-19, «Лише при запуску»), nor do CI check jobs and the local environment. The decision is also in the decision log: a new file in
   `docs/decisions/log/` (`YYYY-MM-DD-<short-slug>.md`, owner, 2026-11-13); a new entry appended to the archive
   `docs/decisions/state-2026-11-05.md` instead is a finding.
   Exemption (AGENTS.md step 7, owner, 2026-11-13): a mechanical sync of an AGENTS.md list that a test

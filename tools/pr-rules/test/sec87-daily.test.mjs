@@ -155,8 +155,8 @@ test('SEC87-B2: a PR whose file list was truncated is treated as sensitive and a
   assert.ok(f.some((x) => x.rule === 'FR 3' && /Схвалюю/.test(x.message)), JSON.stringify(f));
 });
 
-test('SEC87-B3: a large infrastructure diff without a patch needs the owner approval in the daily check', () => {
-  const files = [{ filename: 'infra/start/secrets.tf', status: 'modified', unreadable: true }]; // fetch sets `unreadable` when GitHub omits the patch
+test('SEC87-B3: a large workflow diff without a patch needs the owner approval in the daily check', () => {
+  const files = [{ filename: '.github/workflows/ops.yml', status: 'modified', unreadable: true }]; // fetch sets `unreadable` when GitHub omits the patch
   const f = findings(input({ pulls: [pr(security(files))] }));
   assert.equal(f.length, 1);
   assert.match(f[0].message, /Схвалюю/);

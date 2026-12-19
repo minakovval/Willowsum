@@ -128,11 +128,13 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
       assert.equal(found.required, true, `${w} must ask for the owner's approval`);
       continue;
     }
-    // image-build.yml (release cloud C5c, CICD-12@cloud FR 11) pushes the API image to the cloud registry from its push job:
-    // it acts on the cloud, so a PR that changes it needs the owner's approval, for exactly these two reasons.
+    // image-build.yml (release cloud C5c, CICD-12@cloud FR 11) pushes the API image to the cloud registry from its push job,
+    // but only when the owner starts it by hand (workflow_dispatch only): that start is the approval (owner decision
+    // 2026-12-19), so a PR that changes it needs none. With any automatic trigger it would need it for these two reasons.
     if (path.basename(w) === 'image-build.yml') {
-      assert.equal(found.required, true, `${w} must ask for the owner's approval`);
-      assert.deepEqual(found.reasons, [`${w}: requests an OIDC token (id-token: write)`, `${w}: uses a secret other than GITHUB_TOKEN`], w);
+      assert.deepEqual(found, { required: false, reasons: [] }, w);
+      const auto = ownerApprovalNeeded([{ filename: w, content: read(w).replace(/^on:\n {2}workflow_dispatch:\n/m, 'on:\n  push:\n  workflow_dispatch:\n') }]);
+      assert.deepEqual(auto.reasons, [`${w}: requests an OIDC token (id-token: write)`, `${w}: uses a secret other than GITHUB_TOKEN`], w);
       continue;
     }
     // owner-answers-pr.yml (PRC-02, owner decision 2026-12-12) uses one narrow repo token to open a docs PR: only that reason
@@ -144,7 +146,7 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
     assert.deepEqual(found.reasons, [], `${w} acts on the cloud or production`);
   }
   // A change that would deploy asks for the owner's approval on the pull request (AGENTS.md step 7).
-  const deploy = ownerApprovalNeeded([{ filename: '.github/workflows/deploy.yml', content: 'run: tofu apply' }]);
+  const deploy = ownerApprovalNeeded([{ filename: '.github/workflows/deploy.yml', content: 'on: push\njobs:\n  a:\n    steps:\n      - run: tofu apply' }]);
   assert.equal(deploy.required, true);
   assert.match(read('AGENTS.md'), /needs the owner's approval on the PR/);
 });

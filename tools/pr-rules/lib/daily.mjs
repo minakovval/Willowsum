@@ -253,7 +253,7 @@ function checkOwnerApproval(pr, owner, findings) {
       severity: 'violation',
       rule: 'FR 3',
       subject,
-      message: `діє на хмару чи production (${why}), але злито без коментаря власника «Схвалюю» і без рядка «Рішення власника (дата): схвалено» в описі`,
+      message: `діє на хмару чи production автоматично при злитті (${why}), але злито без коментаря власника «Схвалюю» і без рядка «Рішення власника (дата): схвалено» в описі`,
     });
   } else if (pr.head_date && approvals.every((c) => at(c.created_at) < at(pr.head_date))) {
     findings.push({

@@ -118,20 +118,14 @@ test('CICD-01 FR 3: workflows that apply, deploy or take an OIDC token need the 
   assert.equal(wf('run: tofu -chdir=infra/start validate\nrun: docker build .\n', '.github/workflows/pr-checks.yml').required, false);
 });
 
-test('CICD-01 FR 3: OIDC trust, the production secrets store and DNS in infrastructure code need approval', () => {
+test('CICD-01 FR 3 (owner decision 2026-12-19): infrastructure code, OIDC trust, secrets store and DNS included, is applied only by hand and needs no approval on the PR', () => {
   const tf = (patch, filename = 'infra/start/access.tf') => ownerApprovalNeeded([{ filename, patch }]);
-  assert.equal(tf('+resource "oci_identity_domains_identity_provider" "github" {').required, true);
-  assert.equal(tf('+resource "oci_vault_secret" "db" {').required, true);
-  assert.equal(tf('+resource "cloudflare_record" "www" {', 'infra/start/dns.tf').required, true);
-  assert.equal(tf('+  dns_label = "public"', 'infra/start/network.tf').required, false, 'a VCN DNS label is not DNS');
-  assert.equal(tf('+# OIDC is added in a later PR').required, false, 'a comment is not a change');
-  assert.equal(tf('+Set up the OIDC trust', 'infra/start/README.md').required, false, 'documentation');
+  assert.equal(tf('+resource "oci_identity_domains_identity_provider" "github" {').required, false);
+  assert.equal(tf('+resource "oci_vault_secret" "db" {').required, false);
+  assert.equal(tf('+resource "cloudflare_record" "www" {', 'infra/start/dns.tf').required, false);
   assert.equal(tf('+resource "oci_kms_key" "master" {', 'infra/start/kms.tf').required, false, 'KMS as code: no apply');
   assert.equal(tf('+services: {}', 'infra/local/compose.yaml').required, false, 'local environment');
-  // The same signal outside infra/local needs approval; inside it never does.
-  assert.equal(tf('+resource "oci_vault_secret" "db" {', 'infra/start/x.tf').required, true);
-  assert.equal(tf('+resource "oci_vault_secret" "db" {', 'infra/local/x.tf').required, false, 'local environment, real signal');
-  assert.equal(tf('+x', 'infra/local/oidc-mock.yaml').required, false, 'local environment, signal in the name');
+  assert.equal(tf('+x', 'infra/start-owner/oidc.tf').required, false, 'the owner applies infra/start-owner himself');
 });
 
 test('review #87 blocking 1: every file named after encryption is sensitive (`**/*crypt*`)', () => {
@@ -237,7 +231,7 @@ test('review #87 item 8: production environment blocks, pushed images and secret
 
 test('review #87 item 4a: a renamed workflow or infrastructure file is judged by its old name too', () => {
   assert.equal(ownerApprovalNeeded([{ filename: 'docs/old.yml', previous_filename: '.github/workflows/deploy.yml', patch: '' }]).required, true);
-  assert.equal(ownerApprovalNeeded([{ filename: 'tmp/x.tf', previous_filename: 'infra/start/x.tf', patch: '+resource "oci_vault_secret" "db" {' }]).required, true);
+  assert.equal(ownerApprovalNeeded([{ filename: 'docs/old.yml', previous_filename: '.github/workflows/ops.yml', content: 'on: push\njobs:\n  a:\n    steps:\n      - run: tofu apply' }]).required, true);
   assert.deepEqual(classifyFiles([{ filename: 'apps/web/x.ts', previous_filename: 'infra/start/x.tf' }]).categories, ['infrastructure']);
 });
 
