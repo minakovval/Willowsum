@@ -13,6 +13,7 @@ export {
   type ImportCandidate,
   type ImportCandidatesQuery,
 } from "./db/import-candidates.ts";
+export { sheetAccounts, SHEET_ACCOUNTS_MAX } from "./db/sheet-accounts.ts";
 export {
   importBatchTransactions,
   reversalsPending,

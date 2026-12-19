@@ -1,4 +1,5 @@
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import type { FileChecks } from "./account-balances.ts";
 import { reissuedOf } from "./decisions.ts";
 import { ADD_CURRENCIES_MAX, type Decided, type FileAccountAction, type FileReview } from "./review.ts";
 
@@ -65,6 +66,11 @@ export interface AccountRow {
   readonly addCurrencies: readonly string[];
   /** The account will be made and has no balance for today yet: its balance is incomplete until one is typed (FR 8). */
   readonly balanceMissing: boolean;
+  /**
+   * IMP-04@main-flows FR 3: the space's account the same table's rows of this account went to last time (told by the
+   * rows' fingerprints, not the file's name) — the step's default «Це мій наявний»; null — a new table or none found.
+   */
+  readonly previousAccountId: string | null;
 }
 
 /** The counts of the step (what the response sums up for its header and its buttons). */
@@ -138,6 +144,7 @@ export function accountRows(
         mergedFrom: [],
         reissuedOf: reissuedOf(f.checks.detected?.reissuedAccountIds).reissuedAccountIds ?? [],
         balanceMissing: decided?.action === "create" && (decided.balances ?? []).length === 0,
+        previousAccountId: null,
       });
       continue;
     }
@@ -145,6 +152,9 @@ export function accountRows(
     const awaiting =
       found.source === "wide" &&
       at.get(`file-accounts-confirm:${f.batchFileId}`)?.kind !== "file-accounts-confirm";
+    const previous = new Map(
+      ((f.checks as FileChecks).previousAccounts ?? []).map((p) => [p.key, p.accountId]),
+    );
     for (const a of found.accounts) {
       const d = at.get(`file-account:${f.batchFileId}:${a.key}`);
       const own = d?.kind === "file-account" ? d : null;
@@ -170,6 +180,7 @@ export function accountRows(
         mergedFrom: [],
         reissuedOf: [],
         balanceMissing: own?.action === "create" && (own.balances ?? []).length === 0,
+        previousAccountId: previous.get(a.key) ?? null,
       });
     }
   }

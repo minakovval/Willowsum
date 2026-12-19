@@ -126,6 +126,7 @@ import {
   createTransactionTexts,
   createImportBatchTransactions,
   createImportCandidates,
+  createSheetFingerprintAccounts,
   createTransactionPendingPostings,
   createTransactionMergeTransactions,
   createTransactionWalletUsage,
@@ -950,6 +951,8 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
+                        // IMP-04@main-flows FR 3: a re-imported table's accounts — those its rows went to last time.
+                        sheetAccounts: createSheetFingerprintAccounts(databases.for("transactions")),
                         // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
                         legacyCurrencies: (householdId) =>
                           flags.isEnabled(householdId, "import.legacy-currencies"),

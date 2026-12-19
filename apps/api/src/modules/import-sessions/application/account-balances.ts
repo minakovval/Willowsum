@@ -25,7 +25,11 @@ export interface AccountBalance {
 }
 
 /** The checks of a file as import-sessions keeps them: the parser's, and the per-account balances of a multi-account file. */
-export type FileChecks = StatementChecks & { readonly accountBalances?: readonly AccountBalance[] };
+export type FileChecks = StatementChecks & {
+  readonly accountBalances?: readonly AccountBalance[];
+  /** IMP-04@main-flows FR 3: the space account each account of a table imported before went to (`previousAccounts`). */
+  readonly previousAccounts?: readonly { readonly key: string; readonly accountId: string }[];
+};
 
 const BALANCE_CHECKS: ReadonlySet<string> = new Set([
   "opening-balance",
