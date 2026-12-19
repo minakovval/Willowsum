@@ -48,7 +48,7 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
          index.html  = tools/progress-dashboard/owner.html
          legacy.html = tools/progress-dashboard/index.html
          coverage.json, history.json, dashboard.json, state.json
-         next.html = levels.html (new page, D1), levels-view.mjs, today.json, week.json, review.json, meta.json
+         next.html = levels.html (new page, D1), levels-view.mjs, levels-lib.mjs, today.json, week.json, review.json, meta.json
 ```
 
 - The build job has no write rights. The publish job runs no repository code; it only copies files. Keep that split: anything that reads issues, PRs or the repo belongs in build.

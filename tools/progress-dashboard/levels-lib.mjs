@@ -486,7 +486,7 @@ export function breakdownData({ now, th, bth, records, facts, dirsFile, history 
   }).filter((d) => d.tokens > 0 || d.prs.length);
   const leadDays = recs.filter((r) => r.kind === 'lead-day' && inWin.has(r.date)).sort((a, b) => b.date.localeCompare(a.date)).map((r) => {
     const total = sumTok(r.tokens);
-    return { date: r.date, tokens: total, byPr: permille(r.coord?.pr, total), byCause: permille(r.coord?.cause, total)?.map((x) => ({ ...x, name: CAUSES[x.name] ?? x.name })) ?? null,
+    return { date: r.date, tokens: total, byPr: permille(r.coord?.pr, total), byCause: permille(r.coord?.cause, total)?.map((x) => ({ ...x, name: Object.hasOwn(CAUSES, x.name) ? CAUSES[x.name] : 'інше' })) ?? null,
       byDirection: permille(r.split, total), compactions: num(r.compactions), restarts: num(r.restarts), waitMin: num(r.waitMin) };
   });
   const sessions = [];

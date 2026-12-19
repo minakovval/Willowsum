@@ -16,7 +16,8 @@
       "week.secondRoundShareMax": { "definition": "Частка PR тижня з другим колом рецензії.", "formula": "PR із rounds ≥ 2 ÷ PR тижня", "source": "факти GitHub, журнал токенів" },
       "resources.processSharePctMax": { "definition": "Частка групи «Процес розробки» у токенах за тиждень.", "formula": "токени групи ÷ усі токени тижня × 100", "source": "журнал токенів, довідник напрямів" },
       "completeness.priceMaxAgeDays": { "definition": "Скільки днів минуло від перевірки таблиці цін моделей.", "formula": "сьогодні − prices.checked", "source": "таблиця цін" },
-      "completeness.rulesLimit": { "definition": "Обсяг десяти файлів правил у знаках.", "formula": "сума знаків файлів правил", "source": "файли правил" }
+      "completeness.rulesLimit": { "definition": "Обсяг десяти файлів правил у знаках.", "formula": "сума знаків файлів правил", "source": "файли правил" },
+      "breakdown.listMax": { "definition": "Скільки PR найбільше показує список рівня «Розбір» за період.", "formula": "перші listMax PR за датою злиття, від найновішого", "source": "thresholds.json" }
     }
   },
   "completeness": { "lagDays": 2, "priceMaxAgeDays": 30, "rulesLimit": 105000, "shareWindowDays": 7 },
@@ -40,6 +41,7 @@
     { "path": "process.releaseEtaWeeksMax", "indicator": "Тижнів до готовності релізу за прогнозом", "action": "переглянути порядок і обсяг релізів", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.completenessMinPct", "indicator": "Повнота записів блоків тижня, %", "action": "дописати відсутні записи, перевірити джерело", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.restoredMax", "indicator": "Записів, відновлених заднім числом", "action": "перевірити джерело, що давало прогалини", "owner": "ведучий", "due": "наступний день" },
-    { "path": "reaction.reactionHours", "indicator": "Час від порушення до реакції ведучого, год", "action": "відповісти в issue рядком «Що зроблено:»", "owner": "ведучий", "due": "наступний день" }
+    { "path": "reaction.reactionHours", "indicator": "Час від порушення до реакції ведучого, год", "action": "відповісти в issue рядком «Що зроблено:»", "owner": "ведучий", "due": "наступний день" },
+    { "path": "breakdown.listMax", "indicator": "Межа списку PR рівня «Розбір» за період (налаштування вигляду, не показник якості)", "action": "якщо PR за період більше за межу, звузити період або підняти межу", "owner": "ведучий", "due": "наступний день" }
   ]
 }
