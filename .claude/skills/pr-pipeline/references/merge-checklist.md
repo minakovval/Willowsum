@@ -1,6 +1,6 @@
 # Merge checklist (step 6)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
 
 Read when you are about to merge. Merge conditions and approvals: AGENTS.md step 7 and
 [merge rules](../../../references/merge-rules.md).
@@ -46,6 +46,11 @@ failure other than the sync line. Any other failure, a moved `main` or a changed
 (`Reviewed head: <new>`, both SHAs, the output, `Verdict: Ready` last; for `sensitive` two reviews and one body line).
 `--sync-confirm` (on `merge-ready.mjs` or `automerge.mjs`) does it for you; otherwise a confirmation round.
 Conditions per kind of PR and the review text: [sync confirm](merge-sync-confirm.md) (read before you confirm).
+
+**The lead confirms a fix without code** (owner, 2026-12-19): when every file changed between the reviewed SHA and the
+head is Markdown outside `AGENTS.md`, `.claude/` and `docs/requirements/` (`git diff --name-only <reviewed> <head>`) and
+CI is green on the head, no confirmation round: the lead posts a PR review (`Reviewed head: <head>`, both SHAs, the file
+list, `Verdict: Ready` last; a `sensitive` PR: also `Security verdict: Ready`). Any other file → a confirmation round.
 
 **The lead's check of a Документи PR** (tier Документи, [merge rules](../../../references/merge-rules.md),
 «Review tiers»): no review session; the lead reads the diff and posts a PR review on the head with

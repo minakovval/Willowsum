@@ -8,7 +8,9 @@ which reviews a PR gets («Review tiers» below).
 7. The lead merges the PR (squash) only when CI is green on the latest commit and both verdicts are Ready
    on the exact head: the review session gave «Ready» (plus the security review for sensitive areas) **on the
    commit being merged**: before merging, compare the SHA each review names with the PR head; any later
-   commit, even a small fix, needs a re-review of that fix. PRs that change requirements, AGENTS.md or
+   commit, even a small fix, needs a re-review of that fix — unless it changes no code (owner, 2026-12-19): every file
+   it changes is Markdown outside `AGENTS.md`, `.claude/` and `docs/requirements/`; then the lead confirms it itself
+   ([merge checklist](../skills/pr-pipeline/references/merge-checklist.md), «The lead confirms a fix without code»). PRs that change requirements, AGENTS.md or
    skills (label `owner-decision`) are merged only when the PR body records the owner's decision they implement (and the decision
    log in `docs/decisions/` has it). A purely mechanical sync of a list in AGENTS.md that a test requires needs no
    owner decision: only adding or removing a CI job name in the job list of step 6; nothing else qualifies. The PR body still notes it under «Owner
@@ -34,10 +36,10 @@ which reviews a PR gets («Review tiers» below).
    The daily check (`tools/pr-rules/lib/daily.mjs`) flags a merged PR by `ownerApprovalNeeded` in
    `tools/pr-rules/lib/paths.mjs`; a workflow whose triggers it cannot read counts as automatic. If the owner commented
    «stop» or asked a question on the PR, do not merge until they answer. A production release or deploy that
-   runs on merge still needs the owner's approval on the PR; one the owner starts by hand needs only that start. Never push to `main` directly. The repository is public, so GitHub can enforce this (branch
-   protection: changes only through a PR, required checks); the owner switches it on
-   ([browser task 02](../../docs/ops/browser-tasks/02-main-protection.md)). Until then, and for whatever
-   the protection does not cover, the process is the protection.
+   runs on merge still needs the owner's approval on the PR; one the owner starts by hand needs only that start. Never push to `main` directly. GitHub enforces this: the ruleset `main` allows changes only
+   through a PR with the required checks, no bypass
+   ([browser task 02](../../docs/ops/browser-tasks/02-main-protection.md)). For what it does not cover (verdicts,
+   owner approvals), the process and the daily check are the protection.
    Once these conditions hold: do not ask the owner to confirm the merge; merge at once and tell the
    owner it is merged. **Merge on Ready, follow up separately**: when both verdicts are Ready
    and only non-blocking findings remain, the lead merges; a follow-up is recorded only for money, data or security, or a
@@ -68,7 +70,7 @@ security rounds with mutation testing on a developer-only script).
 | --- | --- | --- |
 | **Фундамент** | A change in a foundation file (below), money and sums, a module's database schema, access rights, production infrastructure and deploy workflows | Unchanged: `review-pr` + `security-review`, mutation testing for critical modules |
 | **Функціональність** | New screens and components, server parts of functions on top of the foundation that do not change its rules; any change of UI texts that touches `uk.ts`/`en.ts` (for a screen not yet built, `review-pr` checks the strings equal the canvas «Тексти» block) | `review-pr`; `security-review` only when CI set `sensitive` because the PR touches the foundation |
-| **Локальні інструменти** | `tools/local-env`, `tools/synthetic`, scripts for development only, test helpers — even when CI set `sensitive:pipeline` by path | `review-pr` + **one** `security-review` round without mutation testing; findings that do not concern production go to follow-ups |
+| **Локальні інструменти** | `tools/local-env`, `tools/synthetic`, scripts for development only, test helpers — even when CI set `sensitive:pipeline` by path | `review-pr` only, no `security-review` (owner, 2026-12-19: these do not reach production); a finding that concerns production goes to a follow-up |
 | **Документи** | Plan statuses, README, the decision log (not requirement text); a canvas snapshot change only (`design/canvas/`, no code, no `uk.ts`/`en.ts`) | The lead checks it against the [merge checklist](../skills/pr-pipeline/references/merge-checklist.md); no separate review session |
 
 The lead picks the tier from the diff and names it in the reviewer's brief; a PR in two tiers takes the stricter
