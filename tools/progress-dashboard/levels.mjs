@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf } from '../token-report/records.mjs';
 import { parseLog } from '../pr-rules/lib/process-changes.mjs';
 import { processTrustBlocks, loadProcessThresholds } from './levels-d5.mjs';
-import { FILES, weeklyData, buildLevels, buildOrFallback, sourceAges, todayBlocks, loadTodayThresholds, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
+import { FILES, breakdownData, loadBreakdownThresholds, weeklyData, buildLevels, buildOrFallback, sourceAges, todayBlocks, loadTodayThresholds, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -43,9 +43,11 @@ const r = buildOrFallback(() => {
   const d5 = processTrustBlocks({ now, th: loadWeekThresholds(raw), pth: loadProcessThresholds(raw), changeLog: existsSync(logPath) ? parseLog(readFileSync(logPath, 'utf8')) : null,
     journal: [...(journal ?? []), ...lines(arg('main-check'))], facts: lines(arg('facts')), state, snapshots: existsSync(snapPath) ? lines(snapPath) : null, rulesChars,
     sources: sourceAges(at, now, th), weekBlocks: week });
+  // D6: the «Розбір» breakdown from the same records, the A6 facts and the thresholds file; `--history` is an optional list of indicator values.
+  const breakdown = breakdownData({ now, th, bth: loadBreakdownThresholds(raw), records: journal ? applyCorrections(journal) : null, facts: lines(arg('facts')), dirsFile, history: lines(arg('history')) });
   // D2: the five blocks of «Сьогодні» come from state.json and the A7 daily lines of the journal (a missing journal: «немає даних»)
   const today = todayBlocks({ now, state, journal, ages: sourceAges(at, now, th), tth: loadTodayThresholds(raw) });
-  return buildLevels({ now, th, resources, at, blocks: { week: [...week, ...d5], today } });
+  return buildLevels({ now, th, resources, breakdown, at, blocks: { week: [...week, ...d5], today } });
 }, prev, now, th);
 if (!r.files.meta) { console.error('no previous files and the build failed'); process.exit(1); }
 assertPublic(r.files);

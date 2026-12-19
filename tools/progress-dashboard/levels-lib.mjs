@@ -42,14 +42,14 @@ export function levelNumbers(blocks) {
 }
 export const reviewerQueries = (files) => Object.fromEntries(LEVELS.map((l) => [l, levelNumbers(files[l]?.blocks)]));
 
-export function levelFile(level, { now, blocks = [], resources }) {
-  return { schema: 1, level, builtAt: new Date(now).toISOString(), blocks, numbers: levelNumbers(blocks), ...(resources ? { resources } : {}) };
+export function levelFile(level, { now, blocks = [], resources, breakdown }) {
+  return { schema: 1, level, builtAt: new Date(now).toISOString(), blocks, numbers: levelNumbers(blocks), ...(resources ? { resources } : {}), ...(breakdown ? { breakdown } : {}) };
 }
 
 // D1 builds empty frames: the blocks of D2…D6 arrive through `blocks`.
 // D3: `resources` (the «Тиждень» resource data, resourcesData below) is put in the week file.
-export function buildLevels({ now, at, th, blocks = {}, resources }) {
-  const files = Object.fromEntries(LEVELS.map((l) => [l, levelFile(l, { now, blocks: blocks[l] ?? [], resources: l === 'week' ? resources : undefined })]));
+export function buildLevels({ now, at, th, blocks = {}, resources, breakdown }) {
+  const files = Object.fromEntries(LEVELS.map((l) => [l, levelFile(l, { now, blocks: blocks[l] ?? [], resources: l === 'week' ? resources : undefined, breakdown: l === 'review' ? breakdown : undefined })]));
   const ages = sourceAges(at, now, th);
   const builtAt = new Date(now).toISOString();
   files.meta = { schema: 1, builtAt, lastGoodAt: builtAt, ok: true, sources: ages, anyStale: ages.some((a) => a.stale),
@@ -192,7 +192,7 @@ export function weekQualityBlocks({ now, journal, facts, th, directions = {}, pr
 // D5 (levels-d5.mjs): `over` (the threshold is exceeded), `series` and `marks` (the chart of an indicator and the marks of changes on it).
 const D5_BLOCK_KEYS = ['over', 'series', 'marks'];
 export const PUBLIC_KEYS = {
-  file: ['schema', 'level', 'builtAt', 'blocks', 'numbers', 'resources'],
+  file: ['schema', 'level', 'builtAt', 'blocks', 'numbers', 'resources', 'breakdown'],
   meta: ['schema', 'builtAt', 'lastGoodAt', 'checkedAt', 'ok', 'error', 'sources', 'anyStale', 'pageMaxAgeMin', 'publishBudgetMin'],
   numbers: ['blocks', 'withValue', 'have', 'of'],
   source: ['id', 'at', 'ageMin', 'maxAgeMin', 'known', 'stale'],
@@ -252,6 +252,7 @@ export function publicProblems(files) {
     if (f.numbers) keys(f.numbers, PUBLIC_KEYS.numbers, `${name}.numbers`);
     (f.sources ?? []).forEach((s, i) => keys(s, PUBLIC_KEYS.source, `${name}.sources[${i}]`));
     if (f.resources && typeof f.resources === 'object') { if (name === 'week') resKeys(f.resources, `${name}.resources`); else out.push(`${name}.resources: only the week file has resources`); }
+    if (f.breakdown && typeof f.breakdown === 'object') { if (name === 'review') out.push(...breakdownProblems(f.breakdown, `${name}.breakdown`)); else out.push(`${name}.breakdown: only the review file has a breakdown`); }
     (name === 'meta' ? [] : f.blocks ?? []).forEach((b, i) => { keys(b, PUBLIC_KEYS.block, `${name}.blocks[${i}]`); flat(b, `${name}.blocks[${i}]`); });
     text(f, name);
   }
@@ -412,6 +413,170 @@ export function weeklyData({ now, th, wth, records, journal, facts, dirsFile, pr
   const resources = records ? resourcesData({ records, now, th, directions: dirsFile, prices, costOf }) : undefined;
   const week = weekQualityBlocks({ now, th: wth, journal, facts, directions: Object.fromEntries(dirsFile.directions.map((d) => [d.name, d.group])) });
   return { resources, week };
+}
+
+// ---------- D6: «Розбір» (Д-40…Д-47) ----------
+// Pure functions of the level «Розбір»: the breakdown data (put in the review file), the filter of the PR list, the page address
+// and the link from a number of «Сьогодні» / «Тиждень». Public data only: numbers, PR numbers, closed lists, names of directions.
+// No conversation, review or session text, no session or agent id. A gap is `null` (the page says «немає даних»), never 0.
+export function loadBreakdownThresholds(raw) {
+  const t = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  const b = t?.breakdown, pos = (v) => Number.isInteger(v) && v > 0;
+  if (!pos(b?.periodDays) || !pos(b?.weekDays) || !pos(b?.secondRoundFrom) || !pos(b?.listMax) || !b.indicatorDefs || typeof b.indicatorDefs !== 'object') throw new Error('thresholds: breakdown.periodDays, weekDays, listMax, indicatorDefs');
+  return { periodDays: b.periodDays, weekDays: b.weekDays, secondRoundFrom: b.secondRoundFrom, listMax: b.listMax, indicatorDefs: b.indicatorDefs, register: Array.isArray(t.register) ? t.register : [], root: t };
+}
+const valueAt = (o, path) => path.split('.').reduce((a, k) => (a && typeof a === 'object' ? a[k] : undefined), o);
+const objs = (list) => (Array.isArray(list) ? list : []).filter((r) => r && typeof r === 'object' && !Array.isArray(r));
+const sumRoles = (tokens) => { const m = new Map(); for (const t of objs(tokens)) if (typeof t.role === 'string') m.set(t.role, (m.get(t.role) ?? 0) + sumTok([t])); return [...m].map(([role, tokens]) => ({ role, tokens })).sort((a, b) => a.role.localeCompare(b.role)); };
+const shareList = (total, pairs) => pairs.map(([name, w]) => ({ name, tokens: Math.round((total * w.part) / w.of), share: pct1(w.part, w.of) })).sort(byTokens);
+const permille = (o, total) => (o && typeof o === 'object' ? shareList(total, Object.entries(o).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, { part: Number(v), of: 1000 }])) : null);
+const timeOf = (s) => { const t = Date.parse(s ?? ''); return Number.isFinite(t) ? t : null; };
+const iso = (s) => (timeOf(s) === null ? null : new Date(timeOf(s)).toISOString());
+
+// One PR of the period (Д-41, Д-44): timeline, runs by role, rounds and reason, CI, size, direction and lines by direction.
+export function breakdownPr(j, f, dirsFile, secondFrom) {
+  const groups = new Map(objs(dirsFile?.directions).map((d) => [d.name, d.group]));
+  const has = Array.isArray(j.tokens) && j.tokens.length > 0;
+  const lines = ['test', 'src', 'doc'].every((k) => num(j.diff?.[k]) !== null) ? j.diff.test + j.diff.src + j.diff.doc : null;
+  const timeline = [['створено', f?.createdAt], ['перший брифінг', j.at], ['перша рецензія', f?.firstReviewAt], ['злито', f?.mergedAt]]
+    .map(([kind, at]) => ({ kind, at: iso(at) })).filter((e) => e.at).sort((a, b) => a.at.localeCompare(b.at));
+  const dirLines = Object.entries(j.dirLines && typeof j.dirLines === 'object' ? j.dirLines : {}).filter(([, v]) => Number(v) > 0).map(([name, v]) => ({ name, lines: Number(v) })).sort((a, b) => b.lines - a.lines || a.name.localeCompare(b.name, 'uk'));
+  const rounds = num(f?.rounds) ?? num(j.rounds);
+  return {
+    pr: j.pr, date: String(iso(f?.mergedAt ?? j.at) ?? '').slice(0, 10) || null, work: typeof j.work === 'string' ? j.work : null,
+    dir: typeof j.dir === 'string' ? j.dir : null, group: groups.get(j.dir) ?? null, dirLines, lines, sp: lines === null ? null : actualSp(lines),
+    tokens: has ? sumTok(j.tokens) : null,
+    // Q-076: a run of the security review is never archived, so it carries no link to the archive entry.
+    roles: has ? sumRoles(j.tokens).map((r) => ({ ...r, ms: null, archive: r.role !== 's' })) : null,
+    archive: has && sumRoles(j.tokens).some((r) => r.role !== 's') ? j.pr : null,
+    timeline, rounds, secondRound: rounds === null ? null : rounds >= secondFrom, round2: typeof j.round2 === 'string' ? j.round2 : null,
+    ciMin: num(f?.ciMin) ?? num(j.ci), ciRuns: num(f?.ciRuns), syncs: num(f?.syncs) ?? num(j.syncs), conflicts: num(f?.conflicts), durMin: num(j.dur),
+    remarks: f?.remarks && typeof f.remarks === 'object' ? ['ready', 'changes', 'security', 'inline'].map((k) => ({ kind: k, count: num(f.remarks[k]) ?? 0 })) : null,
+  };
+}
+
+export function breakdownData({ now, th, bth, records, facts, dirsFile, history }) {
+  if (!Array.isArray(records)) return undefined;
+  const recs = objs(records);
+  const win = periodDates(recs, now, th), end = Date.parse(`${win.anchor}T00:00:00Z`);
+  const dates = Array.from({ length: bth.periodDays }, (_, i) => dateOf(end - (bth.periodDays - 1 - i) * DAYMS));
+  const inWin = new Set(dates), fMap = new Map(rowsOf(facts, 'gh-facts').map((f) => [f.pr, f]));
+  const prRecs = recs.filter((r) => r.kind === 'pr' && Number.isInteger(r.pr));
+  const prs = prRecs.map((j) => ({ j, p: breakdownPr(j, fMap.get(j.pr), dirsFile, bth.secondRoundFrom) })).filter(({ p }) => p.date && inWin.has(p.date))
+    .sort((a, b) => b.p.date.localeCompare(a.p.date) || b.p.pr - a.p.pr).slice(0, bth.listMax);
+  const entries = resourceEntries(recs, { directions: dirsFile, costOf: () => null, prices: {}, th, dates });
+  const dirNames = [...objs(dirsFile.directions), ...objs(dirsFile.sessionDirections)];
+  const directions = dirNames.map((d) => {
+    const mine = entries.filter((e) => e.direction === d.name), by = (k) => mine.filter((e) => e.kind === k).reduce((s, e) => s + e.tokens, 0);
+    const main = prs.filter(({ p }) => p.dir === d.name).map(({ p }) => p), roles = new Map();
+    for (const { j } of prs) {
+      const w = weightsOf({ ...j, kind: 'pr' }), tot = w.reduce((s, [, x]) => s + x, 0), mine1 = w.find(([n]) => n === d.name)?.[1] ?? 0;
+      if (mine1 > 0) for (const r of sumRoles(j.tokens)) roles.set(r.role, (roles.get(r.role) ?? 0) + (r.tokens * mine1) / tot);
+    }
+    const f1 = main.filter((p) => p.tokens !== null), rw = f1.reduce((s, p) => s + p.tokens, 0);
+    const rework = f1.reduce((s, p) => s + (p.roles ?? []).filter((r) => r.role === 'f' || r.role === 'c').reduce((a, r) => a + r.tokens, 0), 0);
+    const durs = main.map((p) => p.durMin).filter((x) => x !== null);
+    return { name: d.name, group: d.group ?? COORD_GROUP, prs: [...new Set(mine.filter((e) => e.kind === 'pr').map((e) => e.pr))].sort((a, b) => a - b),
+      tokens: by('pr') + by('lead-day') + by('owner-session'), prTokens: by('pr'), leadTokens: by('lead-day'), sessionTokens: by('owner-session'),
+      roles: [...roles].map(([role, tokens]) => ({ role, tokens: Math.round(tokens) })).sort((a, b) => a.role.localeCompare(b.role)),
+      lines: main.length ? main.reduce((s, p) => s + (p.dirLines.find((x) => x.name === d.name)?.lines ?? 0), 0) : null,
+      durMedianMin: durs.length ? r1(median(durs)) : null, qualityPrs: main.length,
+      secondRound: main.some((p) => p.secondRound !== null) ? main.filter((p) => p.secondRound).length : null,
+      reworkShare: rw > 0 ? pct1(rework, rw) : null };
+  }).filter((d) => d.tokens > 0 || d.prs.length);
+  const leadDays = recs.filter((r) => r.kind === 'lead-day' && inWin.has(r.date)).sort((a, b) => b.date.localeCompare(a.date)).map((r) => {
+    const total = sumTok(r.tokens);
+    return { date: r.date, tokens: total, byPr: permille(r.coord?.pr, total), byCause: permille(r.coord?.cause, total)?.map((x) => ({ ...x, name: Object.hasOwn(CAUSES, x.name) ? CAUSES[x.name] : 'інше' })) ?? null,
+      byDirection: permille(r.split, total), compactions: num(r.compactions), restarts: num(r.restarts), waitMin: num(r.waitMin) };
+  });
+  const sessions = [];
+  for (const d of dates) objs(recs).filter((r) => r.kind === 'owner-session' && r.date === d).forEach((r, i) => {
+    const total = sumTok(r.tokens), split = r.split && typeof r.split === 'object' ? r.split : typeof r.category === 'string' ? { [r.category]: 100 } : null;
+    // The session title is the first words of a conversation: not public; the name is the closed category, the id is the date and an ordinal.
+    sessions.push({ id: `${d}-${i + 1}`, date: d, name: typeof r.category === 'string' ? r.category : null, tokens: total,
+      directions: split ? shareList(total, Object.entries(split).filter(([, v]) => Number(v) > 0).map(([k, v]) => [k, { part: Number(v), of: 100 }])) : null,
+      prs: [...new Set([...String(r.purpose ?? '').matchAll(/#(\d{1,6})\b/gu)].map((m) => Number(m[1])))].sort((a, b) => a - b) });
+  });
+  const hist = objs(history);
+  const indicators = bth.register.filter((x) => typeof x?.path === 'string').map((x) => {
+    const def = bth.indicatorDefs[x.path], v = valueAt(bth.root, x.path), h = hist.filter((e) => e.id === x.path && typeof e.date === 'string' && num(e.value) !== null).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ date: e.date, value: e.value }));
+    return { id: x.path, name: x.indicator, definition: def?.definition ?? null, formula: def?.formula ?? null, source: def?.source ?? null, threshold: num(v), history: h.length ? h : null };
+  });
+  return { schema: 1, anchor: win.anchor, from: dates[0], to: win.anchor, listMax: bth.listMax, directions: directions.sort(byTokens), prs: prs.map(({ p }) => p), leadDays, sessions, indicators };
+}
+
+// Д-57: the keys of the breakdown, by the kind of object.
+export const BREAKDOWN_KEYS = {
+  breakdown: ['schema', 'anchor', 'from', 'to', 'listMax', 'directions', 'prs', 'leadDays', 'sessions', 'indicators'],
+  direction: ['name', 'group', 'prs', 'tokens', 'prTokens', 'leadTokens', 'sessionTokens', 'roles', 'lines', 'durMedianMin', 'qualityPrs', 'secondRound', 'reworkShare'],
+  pr: ['pr', 'date', 'work', 'dir', 'group', 'dirLines', 'lines', 'sp', 'tokens', 'roles', 'archive', 'timeline', 'rounds', 'secondRound', 'round2', 'ciMin', 'ciRuns', 'syncs', 'conflicts', 'durMin', 'remarks'],
+  role: ['role', 'tokens', 'ms', 'archive'], dirLine: ['name', 'lines'], event: ['kind', 'at'], remark: ['kind', 'count'],
+  leadDay: ['date', 'tokens', 'byPr', 'byCause', 'byDirection', 'compactions', 'restarts', 'waitMin'], part: ['name', 'tokens', 'share'],
+  session: ['id', 'date', 'name', 'tokens', 'directions', 'prs'],
+  indicator: ['id', 'name', 'definition', 'formula', 'source', 'threshold', 'history'], point: ['date', 'value'],
+};
+// → list of problems; called by publicProblems for the review file (one line there).
+export function breakdownProblems(b, path) {
+  const out = [], K = BREAKDOWN_KEYS;
+  const keys = (o, allowed, at) => { if (!o || typeof o !== 'object' || Array.isArray(o)) { out.push(`${at}: not an object`); return; } for (const k of Object.keys(o)) if (!allowed.includes(k)) out.push(`${at}.${k}: key is not on the public list`); };
+  const each = (list, allowed, at) => { if (list === null || list === undefined) return; if (!Array.isArray(list)) { out.push(`${at}: not a list`); return; } list.forEach((x, i) => keys(x, allowed, `${at}[${i}]`)); };
+  keys(b, K.breakdown, path);
+  (b.directions ?? []).forEach((d, i) => { keys(d, K.direction, `${path}.directions[${i}]`); each(d?.roles, K.role, `${path}.directions[${i}].roles`); });
+  (b.prs ?? []).forEach((p, i) => { const at = `${path}.prs[${i}]`; keys(p, K.pr, at); each(p?.roles, K.role, `${at}.roles`); each(p?.dirLines, K.dirLine, `${at}.dirLines`); each(p?.timeline, K.event, `${at}.timeline`); each(p?.remarks, K.remark, `${at}.remarks`); });
+  (b.leadDays ?? []).forEach((d, i) => { const at = `${path}.leadDays[${i}]`; keys(d, K.leadDay, at); for (const k of ['byPr', 'byCause', 'byDirection']) each(d?.[k], K.part, `${at}.${k}`); });
+  (b.sessions ?? []).forEach((s, i) => { keys(s, K.session, `${path}.sessions[${i}]`); each(s?.directions, K.part, `${path}.sessions[${i}].directions`); });
+  (b.indicators ?? []).forEach((x, i) => { keys(x, K.indicator, `${path}.indicators[${i}]`); each(x?.history, K.point, `${path}.indicators[${i}].history`); });
+  return out;
+}
+
+// Д-44: the filter and the sort of the PR list. `anchor` is the last day of the data (no wall clock).
+export const PR_SORTS = ['date', 'pr', 'tokens', 'lines', 'ciMin', 'rounds'];
+export function filterPrs(prs, f = {}, anchor) {
+  const week = f.period === 'week' ? dateOf(Date.parse(`${anchor}T00:00:00Z`) - 6 * DAYMS) : null;
+  const ids = Array.isArray(f.ids) && f.ids.length ? new Set(f.ids) : null;
+  const out = objs(prs).filter((p) => (!ids || ids.has(p.pr)) && (!week || (p.date && p.date >= week)) && (!f.group || p.group === f.group) && (!f.dir || p.dir === f.dir)
+    && (!f.work || p.work === f.work) && (f.round2 !== true || p.secondRound === true));
+  const key = PR_SORTS.includes(f.sort) ? f.sort : 'date', sign = f.order === 'asc' ? 1 : -1;
+  // A missing value is last in both directions, never first as a zero would be.
+  return out.sort((a, b) => { const x = a[key], y = b[key]; if (x === null || x === undefined) return y === null || y === undefined ? a.pr - b.pr : 1; if (y === null || y === undefined) return -1; return x === y ? a.pr - b.pr : (x < y ? -1 : 1) * sign; });
+}
+
+// Д-47: the address keeps the level, the view and the filter. Unknown or broken parts are dropped, so a shared link never breaks the page.
+export const BD_VIEWS = ['directions', 'prs', 'pr', 'lead', 'session', 'indicator'];
+const HASH_KEYS = ['view', 'pr', 'dir', 'group', 'work', 'period', 'sort', 'order', 'round2', 'ids', 'day', 'session', 'indicator'];
+// `idsMax` is `breakdown.listMax` of the published breakdown (АН-12: no limit in code); without it the PR ids are dropped.
+export function parseHash(hash, idsMax) {
+  const [head, query = ''] = String(hash ?? '').replace(/^#/u, '').split('?');
+  const level = LEVELS.includes(head) ? head : 'today', p = new URLSearchParams(query), s = { level };
+  if (level !== 'review') return s;
+  const view = p.get('view'); s.view = BD_VIEWS.includes(view) ? view : 'directions';
+  for (const k of ['dir', 'group', 'work', 'session', 'indicator']) if (p.get(k)) s[k] = p.get(k).slice(0, 80);
+  if (/^\d{1,7}$/u.test(p.get('pr') ?? '')) s.pr = Number(p.get('pr'));
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(p.get('day') ?? '')) s.day = p.get('day');
+  if (['week', 'all'].includes(p.get('period'))) s.period = p.get('period');
+  if (PR_SORTS.includes(p.get('sort'))) s.sort = p.get('sort');
+  if (['asc', 'desc'].includes(p.get('order'))) s.order = p.get('order');
+  if (p.get('round2') === '1') s.round2 = true;
+  const ids = (p.get('ids') ?? '').split(',').filter((x) => /^\d{1,7}$/u.test(x)).map(Number).slice(0, Number.isInteger(idsMax) && idsMax > 0 ? idsMax : 0);
+  if (ids.length) s.ids = ids;
+  return s;
+}
+export function buildHash(s) {
+  if (!s || s.level !== 'review') return `#${LEVELS.includes(s?.level) ? s.level : 'today'}`;
+  const p = new URLSearchParams();
+  for (const k of HASH_KEYS) {
+    const v = s[k];
+    if (v === undefined || v === null || v === false || v === '' || (Array.isArray(v) && !v.length)) continue;
+    p.set(k, v === true ? '1' : Array.isArray(v) ? v.join(',') : String(v));
+  }
+  return `#review?${p.toString()}`;
+}
+// Д-46: one press from a number of «Сьогодні» / «Тиждень» to the records it is made of: its PRs, else the direction or the lead's days.
+export function recordsLink(item = {}) {
+  if (Array.isArray(item.prs) && item.prs.length) return buildHash({ level: 'review', view: 'prs', ids: item.prs, period: 'all' });
+  if (typeof item.direction === 'string') return buildHash({ level: 'review', view: 'directions', dir: item.direction });
+  if (item.lead) return buildHash({ level: 'review', view: 'lead' });
+  return buildHash({ level: 'review', view: 'prs', period: 'week' });
 }
 
 // ---------- D2: «Сьогодні», п'ять блоків (Д-10…Д-14) ----------

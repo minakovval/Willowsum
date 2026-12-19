@@ -25,6 +25,12 @@
   .periods { display: flex; gap: 4px; margin: 0 0 8px; }
   .periods button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; }
   .periods button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .row a, .tabs a { color: var(--accent); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+  .tabs a { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+  .tabs a[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .filters select, .filters label { font: inherit; }
   .row.over { color: var(--warn); background: var(--warn-bg); }
   svg.chart { width: 100%; max-width: 320px; height: 48px; }
   .mark, .updated, .fallback { color: var(--mute); font-size: .875rem; }
@@ -41,7 +47,8 @@
   <noscript><p class="fallback">Потрібен JavaScript. Чинна сторінка: <a href="./">головна</a>.</p></noscript>
 </main>
 <script type="module">
-import { STR, viewModel, resourcesView } from './levels-view.mjs';
+import { STR, BD, viewModel, resourcesView, breakdownView, filterOptions } from './levels-view.mjs';
+import { parseHash, buildHash } from './levels-lib.mjs';
 // Д-51: each level has its own file and its own request; «Сьогодні» does not wait for the others. The page only draws (Д-53).
 const LEVELS = ['today', 'week', 'review'];
 const get = (f) => fetch(`${f}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -58,6 +65,7 @@ function chart(c) {
 }
 let meta = null, period = 'week';
 const files = {};
+const link = (text, href) => { if (!href) return el('span', '', text); const a = el('a', '', text); a.href = href; return a; };
 function draw() {
   const now = Date.now(), banners = document.getElementById('banners');
   banners.replaceChildren();
@@ -71,12 +79,11 @@ function draw() {
       const rv = resourcesView(files.week.resources, period), bar = el('div', 'periods');
       for (const x of rv.periods) { const b = el('button', '', x.label); b.type = 'button'; b.setAttribute('aria-pressed', String(x.on)); b.addEventListener('click', () => { period = x.id; draw(); }); bar.append(b); }
       box.append(bar);
-      for (const r of rv.rows) { const row = el('div', `row ${r.cls}`); row.append(el('span', '', r.title), el('span', '', r.value)); box.append(row); if (r.mark) box.append(el('p', 'mark', r.mark)); }
+      for (const r of rv.rows) { const row = el('div', `row ${r.cls}`); row.append(link(r.title, r.link), el('span', '', r.value)); box.append(row); if (r.mark) box.append(el('p', 'mark', r.mark)); }
     }
     for (const r of v.rows) {
       const row = el('div', 'row');
-      const t = el('span', ''); if (r.href) { const a = el('a', '', r.title); a.href = r.href; t.append(a); } else t.textContent = r.title;
-      row.append(t, el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
+      row.append(link(r.title, r.href ?? r.link), el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
       if (r.over) row.classList.add('over');
       box.append(row);
       if (r.thresholdText) box.append(el('p', 'mark', r.over ? `${r.thresholdText} · ${STR.d5.over}` : r.thresholdText));
@@ -84,13 +91,41 @@ function draw() {
       if (r.mark) box.append(el('p', 'mark', r.mark));
       for (const d of r.details) box.append(el('p', 'mark', d));
     }
+    if (l === 'review') drawBreakdown(box);
     if (v.updated) box.append(el('p', 'updated', STR.updated(v.updated)));
   }
 }
+// Д-47: the view and the filter live in the address (#review?view=prs&dir=…), so a link can be shared.
+function drawBreakdown(box) {
+  const st = parseHash(location.hash, files.review?.breakdown?.listMax);
+  if (st.level !== 'review') return;
+  const bv = breakdownView(files.review?.breakdown, st), tabs = el('div', 'tabs'); tabs.setAttribute('role', 'navigation');
+  tabs.setAttribute('aria-label', 'Види розбору');
+  for (const t of bv.tabs) { const a = link(t.label, t.href); if (t.on) a.setAttribute('aria-current', 'true'); tabs.append(a); }
+  box.append(tabs);
+  if (st.view === 'prs') {
+    const o = filterOptions(files.review?.breakdown), bar = el('div', 'filters');
+    const sel = (key, label, list) => { const lb = el('label', '', `${label} `), s = document.createElement('select'); s.append(new Option(BD.filters.all, '')); for (const x of list) s.append(new Option(x, x)); s.value = st[key] ?? ''; s.addEventListener('change', () => { location.hash = buildHash({ ...st, ids: undefined, [key]: s.value }); }); lb.append(s); bar.append(lb); };
+    sel('group', BD.filters.group, o.group); sel('dir', BD.filters.dir, o.dir); sel('work', BD.filters.work, o.work);
+    const p = document.createElement('select'); p.append(new Option(BD.filters.whole, 'all'), new Option(BD.filters.week, 'week')); p.value = st.period ?? 'all';
+    p.addEventListener('change', () => { location.hash = buildHash({ ...st, period: p.value }); });
+    const pl = el('label', '', `${BD.filters.period} `); pl.append(p); bar.append(pl);
+    const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!st.round2; c.addEventListener('change', () => { location.hash = buildHash({ ...st, round2: c.checked }); });
+    const cl = el('label', ''); cl.append(c, ` ${BD.filters.round2}`); bar.append(cl);
+    const so = document.createElement('select'); for (const k of ['date', 'pr', 'tokens', 'lines', 'ciMin', 'rounds']) so.append(new Option(BD.cols[k] ?? k, k)); so.value = st.sort ?? 'date';
+    so.addEventListener('change', () => { location.hash = buildHash({ ...st, sort: so.value }); });
+    const sl = el('label', '', 'Сортування '); sl.append(so); bar.append(sl);
+    const ob = el('button', '', st.order === 'asc' ? '↑' : '↓'); ob.type = 'button'; ob.addEventListener('click', () => { location.hash = buildHash({ ...st, order: st.order === 'asc' ? 'desc' : 'asc' }); }); bar.append(ob);
+    box.append(bar);
+  }
+  if (bv.missing) box.append(el('p', 'fallback', bv.missing));
+  for (const r of bv.rows) { const row = el('div', `row ${r.cls}`); row.append(link(r.title, r.link), el('span', '', r.value)); box.append(row); if (r.mark) box.append(el('p', 'mark', r.mark)); }
+}
 function route() {
-  const h = LEVELS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  const h = parseHash(location.hash).level;
   for (const l of LEVELS) document.getElementById(l).classList.toggle('on', l === h);
-  document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', String(a.hash === `#${h}`)));
+  document.querySelectorAll('nav[aria-label="Рівні"] a').forEach((a) => a.setAttribute('aria-current', String(a.hash === `#${h}`)));
+  if (h === 'review' && files.review) draw();
 }
 async function load() {
   await Promise.all([get('meta').then((m) => { meta = m; }), ...LEVELS.map((l) => get(l).then((f) => { files[l] = f; draw(); }))]);
