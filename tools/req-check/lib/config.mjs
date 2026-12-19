@@ -6,7 +6,7 @@
  * the key of the release the old value «PoC» names.
  */
 export const PLAN_RELEASE_KEYS = [
-  'poc', 'main-flows', 'cloud', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'shop-orders', 'web-mobile',
+  'poc', 'main-flows', 'cloud', 'admin', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'shop-orders', 'web-mobile',
   'capital-1', 'capital-2', 'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators',
   'billing', 'vault', 'billing-2', 'mobile-apps', 'vault-2', 'ai', 'web-2', 'capital-6', 'reports-2', 'advisors', 'planning',
   'doc-ai', 'open-api', 'languages',
@@ -98,10 +98,10 @@ export const SLICE_FILE_KEYS_RE = new RegExp(
 
 /**
  * Plan keys built between «PoC» and the old value «PoC v2» (owner decision 2026-12-11: main-flows is № 2 of the plan, cloud № 3
- * (owner decision 2026-12-11), before accounts, which takes the slices of «PoC v2»). A slice can carry such a key before the migration, next to
+ * (owner decision 2026-12-11), admin № 4 (owner decision 2026-12-19), before accounts, which takes the slices of «PoC v2»). A slice can carry such a key before the migration, next to
  * old values; the other plan keys follow the old values (the migration maps old values onto them in plan order).
  */
-export const KEYS_BEFORE_POC_V2 = ['main-flows', 'cloud'];
+export const KEYS_BEFORE_POC_V2 = ['main-flows', 'cloud', 'admin'];
 
 /**
  * Every release a slice of the model can have, in build order: PoC, the keys of KEYS_BEFORE_POC_V2, the other old

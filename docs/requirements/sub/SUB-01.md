@@ -29,9 +29,9 @@
 - [лише billing-2] Розширює: SUB-01@family
 - [лише mobile-apps] Розширює: SUB-01@billing-2
 - [vault-2] Розширює: SUB-01@mobile-apps
-- [лише family] Залежить від: ADM-01@cloud, ADM-02@cloud, ADM-03@cloud
-- [лише billing-2] Залежить від: ADM-01@cloud, ADM-02@billing-2, ADM-03@cloud, ADM-04@billing
-- [mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-01@cloud, ADM-02@mobile-apps, ADM-03@cloud, ADM-04@billing
+- [лише family] Залежить від: ADM-01@admin, ADM-02@admin, ADM-03@admin
+- [лише billing-2] Залежить від: ADM-01@admin, ADM-02@billing-2, ADM-03@admin, ADM-04@billing
+- [mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-01@admin, ADM-02@mobile-apps, ADM-03@admin, ADM-04@billing
 - Дизайн: S-020, S-030, S-157, S-158
 - Спільні правила: П-7, П-14, П-21, П-22, П-23
 - [лише family] Сценарії: UC-ADM-11, UC-SUB-01, UC-SUB-02, UC-SUB-03, UC-SUB-04, UC-SUB-05, UC-SUB-06, UC-SUB-15, UC-SUB-32

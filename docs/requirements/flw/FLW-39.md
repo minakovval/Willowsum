@@ -26,9 +26,9 @@
 - [лише billing] Розширює: —
 - [лише billing-2] Розширює: FLW-39@billing
 - [mobile-apps] Розширює: FLW-39@billing-2
-- [лише billing] Залежить від: ADM-01@cloud, ADM-02@cloud, ADM-03@cloud, ADM-04@billing, ADM-05@cloud
-- [лише billing-2] Залежить від: ADM-01@cloud, ADM-02@billing-2, ADM-03@cloud, ADM-04@billing, ADM-05@cloud, ADM-07@billing, ADM-08@billing
-- [mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-01@cloud, ADM-02@mobile-apps, ADM-03@cloud, ADM-04@billing, ADM-05@cloud, ADM-07@billing, ADM-08@billing
+- [лише billing] Залежить від: ADM-01@admin, ADM-02@admin, ADM-03@admin, ADM-04@billing, ADM-05@admin
+- [лише billing-2] Залежить від: ADM-01@admin, ADM-02@billing-2, ADM-03@admin, ADM-04@billing, ADM-05@admin, ADM-07@billing, ADM-08@billing
+- [mobile-apps] Залежить від: ACC-02@mobile-apps, ADM-01@admin, ADM-02@mobile-apps, ADM-03@admin, ADM-04@billing, ADM-05@admin, ADM-07@billing, ADM-08@billing
 - Дизайн: S-259, S-260, S-261, S-262, S-263, S-264, S-272, S-273
 - [лише billing] Спільні правила: П-10, П-21, SCR-02
 - [billing-2] Спільні правила: П-9, П-10, П-21, SCR-02
