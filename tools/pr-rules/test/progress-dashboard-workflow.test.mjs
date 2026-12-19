@@ -37,11 +37,11 @@ test('PRC-02: progress dashboard workflow (#621): `publish` runs only copy-and-p
   assert.ok(run.trim(), 'the push step has a run block');
   assert.equal([...pub.matchAll(/^\s*(?:- )?run:/gm)].length, 1, 'one shell step');
   const allowed = [
-    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json|legacy\.html|state\.json|next\.html|levels-view\.mjs|levels-lib\.mjs|today\.json|week\.json|review\.json|meta\.json)"$/,
-    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" "\$RUNNER_TEMP\/site\/legacy\.html" "\$RUNNER_TEMP\/site\/state\.json" "\$RUNNER_TEMP\/site\/next\.html" "\$RUNNER_TEMP\/site\/levels-view\.mjs" "\$RUNNER_TEMP\/site\/levels-lib\.mjs" "\$RUNNER_TEMP\/site\/today\.json" "\$RUNNER_TEMP\/site\/week\.json" "\$RUNNER_TEMP\/site\/review\.json" "\$RUNNER_TEMP\/site\/meta\.json" pages\/$/,
+    /^test -s "\$RUNNER_TEMP\/site\/(index\.html|coverage\.json|history\.json|dashboard\.json|owner\.html|state\.json|levels-view\.mjs|levels-lib\.mjs|today\.json|week\.json|review\.json|meta\.json)"$/,
+    /^cp "\$RUNNER_TEMP\/site\/index\.html" "\$RUNNER_TEMP\/site\/coverage\.json" "\$RUNNER_TEMP\/site\/history\.json" "\$RUNNER_TEMP\/site\/dashboard\.json" "\$RUNNER_TEMP\/site\/owner\.html" "\$RUNNER_TEMP\/site\/state\.json" "\$RUNNER_TEMP\/site\/levels-view\.mjs" "\$RUNNER_TEMP\/site\/levels-lib\.mjs" "\$RUNNER_TEMP\/site\/today\.json" "\$RUNNER_TEMP\/site\/week\.json" "\$RUNNER_TEMP\/site\/review\.json" "\$RUNNER_TEMP\/site\/meta\.json" pages\/$/,
     /^cd pages$/,
     /^git config user\.(name|email) "[^"$`]+"$/,
-    /^git add index\.html coverage\.json history\.json dashboard\.json legacy\.html state\.json next\.html levels-view\.mjs levels-lib\.mjs today\.json week\.json review\.json meta\.json$/,
+    /^git add index\.html coverage\.json history\.json dashboard\.json owner\.html state\.json levels-view\.mjs levels-lib\.mjs today\.json week\.json review\.json meta\.json$/,
     /^if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi$/,
     /^git commit -q -m "Progress dashboard: coverage on main \$GITHUB_SHA"$/,
     /^AUTH="\$\(printf 'x-access-token:%s' "\$GH_TOKEN" \| base64 -w0\)"$/,

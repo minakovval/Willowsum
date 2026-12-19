@@ -366,10 +366,10 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
 
 describe('the page', () => {
   const PAGE = read('tools/progress-dashboard/owner.html');
-  it('reads state.json, says «немає даних» without it and links the previous page', () => {
+  it('reads state.json, says «немає даних» without it and links the main page', () => {
     assert.match(PAGE, /fetch\("state\.json"/);
     assert.match(PAGE, /немає даних/);
-    assert.match(PAGE, /href="legacy\.html"/);
+    assert.match(PAGE, /href="\.\/"/);
   });
   // Escaping itself is probed in jsdom: test/owner-escape.dom.mjs (#1291), run by the `web` job of PR checks.
   it('links only to GitHub or within the page', () => {
@@ -612,13 +612,6 @@ describe('stuckPrs (#1293)', () => {
     const s = L.stuckPrs([pr(1, { idle: 60 }), pr(2, { idle: 100 }), pr(3, { idle: 50, labels: ['owner-decision'] })], () => undefined, NOW);
     assert.deepEqual(s.map((p) => [p.n, p.why.length]), [[3, 2], [2, 1], [1, 1]]);
     assert.ok(Math.abs(s[0].age - 1) < 1e-9);
-  });
-});
-
-describe('the previous page (legacy.html) after #621', () => {
-  it('PRC-02 (#621): the wave-2 PR estimate («≈ 262») the owner called overstated is neither fetched nor shown', () => {
-    const page = read('tools/progress-dashboard/index.html');
-    assert.doesNotMatch(page, /poc-wave-2\.md|loadPlan|state\.total|оцінк\w* плану|≈ ?262/u);
   });
 });
 

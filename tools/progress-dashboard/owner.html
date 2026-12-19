@@ -7,8 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
-     state.json, written by tools/progress-dashboard/state.mjs in CI; published as index.html; the previous page
-     (tools/progress-dashboard/index.html) is published as legacy.html. -->
+     state.json, written by tools/progress-dashboard/state.mjs in CI; published as owner.html (D7, 2026-12-17: the
+     three-level page levels.html is index.html; the old index.html page and legacy.html are removed). Here the owner answers
+     and enters the limit reading (Д-17). -->
 <style>
 :root{
   color-scheme:light;
@@ -307,7 +308,7 @@ a.tile.zero{opacity:.55}
 <header><a class="back" href="#">← Дашборд</a><span class="stamp" id="stamp2"></span></header>
 <h1 style="margin:4px 0 12px">Питання власнику <span class="chip idle" id="qcount"></span></h1>
 <div class="filters" role="group" aria-label="Тип питання" id="qfilter"></div><div id="qlist"></div>
-<p class="note">Відповідь відкриває на GitHub нове issue з уже заповненими номером питання, варіантом і коментарем — лишається натиснути «Create». Ведучий переносить відповідь у реєстр і журнал рішень. Стара сторінка — <a href="legacy.html">legacy.html</a>.</p>
+<p class="note">Відповідь відкриває на GitHub нове issue з уже заповненими номером питання, варіантом і коментарем — лишається натиснути «Create». Ведучий переносить відповідь у реєстр і журнал рішень. Головна сторінка — <a href="./">«Дашборд розробки»</a>.</p>
 </div>
 <script>
 fetch("state.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start)

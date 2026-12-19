@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import vm from 'node:vm';
 import { isPoint, isScopeChange, load, main, merge, pointOf, scopeChanges, SCHEMA } from '../history.mjs';
 import { MODEL_RELEASES } from '../../req-check/lib/config.mjs';
 
@@ -170,20 +169,4 @@ test('PRC-02 (owner, 2026-12-03) history v2: a published history with a forged e
     assert.match(warnings[0] ?? '', /published history skipped/, `forged ${i}`);
   }
   t.done();
-});
-
-test('PRC-02 (owner, 2026-12-03) history v2: the page reads schema 1 and schema 2 and still takes only the first six fields of a point', () => {
-  const page = read('tools/progress-dashboard/index.html');
-  const fn = /function checkHistory\(j\) \{[\s\S]*?\n  \}/.exec(page)[0];
-  const ctx = {};
-  vm.runInNewContext(`${fn};this.checkHistory = checkHistory;`, ctx);
-  const p1 = v1('aaaaaaaa', '2026-11-01T10:00:00Z', 1, 10);
-  const p2 = [...v1('bbbbbbbb', '2026-11-01T11:00:00Z', 2, 12), { scope: { PoC: 1000 }, covered: { PoC: 12 }, untestable: {}, keys: [] }];
-  assert.ok(ctx.checkHistory({ schema: 1, points: [p1, v1('bbbbbbbb', '2026-11-01T11:00:00Z', 2, 12)] }));
-  assert.ok(ctx.checkHistory({ schema: 2, points: [p1, p2], scopeChanges: [] }));
-  assert.equal(ctx.checkHistory({ schema: 3, points: [p1, p2] }), false);
-  assert.equal(ctx.checkHistory({ schema: 2, points: [p1, [...p2, 'extra']] }), false);
-  // The calculation block maps a point by its first six fields only; the seventh is not rendered by this section.
-  const lib = /<script id="eff-lib">([\s\S]*?)<\/script>/.exec(page)[1];
-  assert.doesNotMatch(lib, /p\[6\]/);
 });
