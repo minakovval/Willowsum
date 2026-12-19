@@ -277,8 +277,8 @@ export default tseslint.config(
     rules: { "no-restricted-syntax": ["error", ...NO_FLOAT_MONEY, ...NO_PLAN_NAMES] },
   },
   {
-    // The icon registry lists icon names («plus»), not plans.
-    files: ["packages/ui/src/icons/Icon.tsx"],
+    // The icon registry and its generated module list icon names («plus»), not plans.
+    files: ["packages/ui/src/icons/Icon.tsx", "packages/ui/src/icons/registry.generated.ts"],
     rules: { "no-restricted-syntax": ["error", NO_COLOR_LITERALS, NO_COLOR_TEMPLATES, ...NO_FLOAT_MONEY] },
   },
   {
