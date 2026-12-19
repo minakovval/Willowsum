@@ -4,13 +4,30 @@
  * is stale). Theme selection (DS-11 item 5): one `data-theme` attribute on the root element —
  * `light`, `dark`, or absent for «Як у системі» (then `prefers-color-scheme` decides). The same
  * attribute on any element scopes a theme to that subtree (used by the gallery).
+ *
+ * Design versions (release ds, row B2; `design.ts`): the blocks above hold the default version; for every version
+ * the tokens that differ between versions are written again under `data-design`, for the root element (with its
+ * theme, the system theme and themed subtrees) and for an element that carries both `data-design` and
+ * `data-theme` (a gallery frame). A frame's own descendants do not change theme or version again.
  */
-import { CHART_FILL_STEPS, colors, COLOR_TOKEN_NAMES, type ThemeName } from "./color.ts";
-import { layers, SCRIM_BLUR, shadows } from "./elevation.ts";
+import { CHART_FILL_STEPS, COLOR_TOKEN_NAMES, type ThemeName } from "./color.ts";
+import {
+  DEFAULT_DESIGN,
+  DESIGN_ATTRIBUTE,
+  designDifferences,
+  designOverrides,
+  DESIGNS,
+  designTokens,
+  type DesignDifferences,
+  type DesignName,
+  type DesignSource,
+  type DesignTokens,
+} from "./design.ts";
+import { layers, SCRIM_BLUR } from "./elevation.ts";
 import { breakpoints, layout, widthClasses, type WidthClass } from "./layout.ts";
 import { easings, motion } from "./motion.ts";
-import { radii, space } from "./spacing.ts";
-import { componentTypeScale, fontFamilies, rem, typeScale, type TypeStyle } from "./typography.ts";
+import { space } from "./spacing.ts";
+import { componentTypeScale, rem, typeScale, type TypeStyle } from "./typography.ts";
 
 export const CSS_PREFIX = "--ws-";
 export const cssVar = (name: string): string => `var(${CSS_PREFIX}${name})`;
@@ -18,10 +35,10 @@ export const cssVar = (name: string): string => `var(${CSS_PREFIX}${name})`;
 const decl = (name: string, value: string | number): string => `  ${CSS_PREFIX}${name}: ${value};`;
 
 /** Colour-dependent properties for one theme, including values derived from tokens (DS-07). */
-function themeDeclarations(theme: ThemeName): string[] {
+function themeDeclarations(theme: ThemeName, tokens: DesignTokens): string[] {
   const lines = [`  color-scheme: ${theme};`];
-  for (const name of COLOR_TOKEN_NAMES) lines.push(decl(name, colors[name][theme]));
-  for (const [name, value] of Object.entries(shadows)) lines.push(decl(name, value[theme]));
+  for (const name of COLOR_TOKEN_NAMES) lines.push(decl(name, tokens.colors[name][theme]));
+  for (const [name, value] of Object.entries(tokens.shadows)) lines.push(decl(name, value[theme]));
   // DS-07 item 4: chart fills 1–4; step 5 is a hatch of ink-muted and surface-200.
   CHART_FILL_STEPS.forEach((token, i) => lines.push(decl(`chart-${i + 1}`, cssVar(token))));
   lines.push(
@@ -101,14 +118,91 @@ const indent = (css: string): string =>
     .map((l) => (l ? `  ${l}` : l))
     .join("\n");
 
-export function buildTokensCss(): string {
+const typeStyles = (): [string, TypeStyle][] => [
+  ...Object.entries(typeScale),
+  ...Object.entries(componentTypeScale),
+];
+
+const designAttr = (design: DesignName): string => `[${DESIGN_ATTRIBUTE}="${design}"]`;
+
+/** The theme-independent tokens of a version that differ between versions; a type family that uses a changed font follows it. */
+function designBaseDeclarations(tokens: DesignTokens, diff: DesignDifferences): string[] {
+  return [
+    ...diff.fontFamilies.map((f) => decl(`font-${f}`, tokens.fontFamilies[f])),
+    ...typeStyles()
+      .filter(([, s]) => diff.fontFamilies.includes(s.family))
+      .map(([n, s]) => decl(`text-${n}-family`, cssVar(`font-${s.family}`))),
+    ...diff.radii.map((r) => decl(r, `${tokens.radii[r]}px`)),
+  ];
+}
+
+/**
+ * The per-theme tokens of a version that differ between versions. Values derived from colour tokens (chart fills,
+ * heat map) need no repeat: every element these rules match also matches a theme block above, which derives them on
+ * that element from its own colours.
+ */
+function designThemeDeclarations(theme: ThemeName, tokens: DesignTokens, diff: DesignDifferences): string[] {
+  return [
+    ...diff.colors.map((c) => decl(c, tokens.colors[c][theme])),
+    ...diff.shadows.map((s) => decl(s, tokens.shadows[s][theme])),
+  ];
+}
+
+/** CSS of the design versions (B2): empty of rules while no token differs between versions. */
+function designBlocks(source: DesignSource): { base: string[]; themes: string[]; print: string[] } {
+  const diff = designDifferences(source);
+  const changed = diff.colors.length + diff.shadows.length + diff.radii.length + diff.fontFamilies.length > 0;
+  if (!changed)
+    return {
+      base: [],
+      themes: [`/* B2: design versions ${DESIGNS.join(", ")} — no token differs between them yet. */`],
+      print: [],
+    };
+  const sets = DESIGNS.map((d) => ({ d, a: designAttr(d), t: designTokens(d, source) }));
+  const themed = diff.colors.length + diff.shadows.length > 0;
+  const base = sets
+    .map(({ a, t }) => ({ a, lines: designBaseDeclarations(t, diff) }))
+    .filter(({ lines }) => lines.length > 0)
+    .map(({ a, lines }) => block(a, lines));
+  if (!themed) return { base, themes: [], print: [] };
+  const light = (t: DesignTokens) => designThemeDeclarations("light", t, diff);
+  const dark = (t: DesignTokens) => designThemeDeclarations("dark", t, diff);
+  const themes = [
+    "/* B2: design versions on the root element, its chosen theme and themed subtrees. */",
+    ...sets.flatMap(({ a, t }) => [
+      block(`:root${a}:not([data-theme="dark"]),\n:root${a} [data-theme="light"]`, light(t)),
+      block(`:root${a}[data-theme="dark"],\n:root${a} [data-theme="dark"]`, dark(t)),
+    ]),
+    "/* B2: design version on the root element with the system theme. */",
+    `@media (prefers-color-scheme: dark) {\n${sets
+      .map(({ a, t }) => indent(block(`:root${a}:not([data-theme="light"])`, dark(t))))
+      .join("\n")}\n}`,
+    "/* B2: an element with its own design version and theme (gallery frame). */",
+    ...sets.flatMap(({ a, t }) => [
+      block(`${a}[data-theme="light"]:not(:root)`, light(t)),
+      block(`${a}[data-theme="dark"]:not(:root)`, dark(t)),
+    ]),
+  ];
+  const print = sets.map(({ a, t }) =>
+    indent(
+      block(
+        `:root${a}:not([data-theme="light"]),\n:root${a} [data-theme],\n${a}[data-theme]:not(:root)`,
+        light(t),
+      ),
+    ),
+  );
+  return { base, themes, print };
+}
+
+export function buildTokensCss(source: DesignSource = designOverrides): string {
+  const tokens = designTokens(DEFAULT_DESIGN, source);
+  const designs = designBlocks(source);
   const base: string[] = [
-    decl("font-display", fontFamilies.display),
-    decl("font-sans", fontFamilies.sans),
-    ...Object.entries(typeScale).flatMap(([n, s]) => typeDeclarations(n, s)),
-    ...Object.entries(componentTypeScale).flatMap(([n, s]) => typeDeclarations(n, s)),
+    decl("font-display", tokens.fontFamilies.display),
+    decl("font-sans", tokens.fontFamilies.sans),
+    ...typeStyles().flatMap(([n, s]) => typeDeclarations(n, s)),
     ...Object.entries(space).map(([n, v]) => decl(n, `${v}px`)),
-    ...Object.entries(radii).map(([n, v]) => decl(n, `${v}px`)),
+    ...Object.entries(tokens.radii).map(([n, v]) => decl(n, `${v}px`)),
     ...Object.entries(layers).map(([n, v]) => decl(n, v)),
     ...Object.entries(motion).map(([n, v]) => decl(n, `${v}ms`)),
     ...Object.entries(easings).map(([n, v]) => decl(n, v)),
@@ -118,14 +212,15 @@ export function buildTokensCss(): string {
     ...widthDeclarations("narrow"),
   ];
 
-  const light = themeDeclarations("light");
-  const dark = themeDeclarations("dark");
+  const light = themeDeclarations("light", tokens);
+  const dark = themeDeclarations("dark", tokens);
 
   return [
     "/* Generated from packages/ui/src/tokens/*.ts by `pnpm --filter @willowsum/ui build`. Do not edit. */",
     "",
     block(":root", base),
     "",
+    ...designs.base.flatMap((b) => [b, ""]),
     "/* DS-11: light theme by default and when chosen. */",
     block(':root,\n[data-theme="light"]', light),
     "",
@@ -135,6 +230,7 @@ export function buildTokensCss(): string {
     "/* DS-11: «Як у системі» — no data-theme on the root element. */",
     `@media (prefers-color-scheme: dark) {\n${indent(block(':root:not([data-theme="light"])', dark))}\n}`,
     "",
+    ...designs.themes.flatMap((b) => [b, ""]),
     "/* DS-10: width classes. */",
     `@media (min-width: ${breakpoints.medium}px) {\n${indent(block(":root", widthDeclarations("medium")))}\n}`,
     `@media (min-width: ${breakpoints.wide}px) {\n${indent(block(":root", widthDeclarations("wide")))}\n}`,
@@ -148,7 +244,10 @@ export function buildTokensCss(): string {
     )}\n}`,
     "",
     "/* DS-11 edge case: printing always uses the light theme. */",
-    `@media print {\n${indent(block(':root:not([data-theme="light"]),\n:root,\n[data-theme]', light))}\n}`,
+    `@media print {\n${[
+      indent(block(':root:not([data-theme="light"]),\n:root,\n[data-theme]', light)),
+      ...designs.print,
+    ].join("\n")}\n}`,
     "",
     "/* DS-08: type scale. */",
     ...Object.entries(typeScale).map(([n, s]) => typeClass(n, s)),
