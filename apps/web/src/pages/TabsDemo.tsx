@@ -3,7 +3,7 @@ import { useT } from "@willowsum/i18n";
 import { Skeleton, Tabs, type TabItem } from "@willowsum/ui";
 
 /**
- * CMP-11@PoC v2 «Вкладки картки» in the design-system gallery, on synthetic values: the selected tab with its underline,
+ * CMP-11@accounts «Вкладки картки» in the design-system gallery, on synthetic values: the selected tab with its underline,
  * a tab with a count pill, a disabled tab with its reason, a very long label, and the panel while its content loads
  * (a skeleton; the tabs stay available). Focus is shown by the keyboard: Tab to the row, then the arrows.
  */

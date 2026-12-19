@@ -1,5 +1,5 @@
 /**
- * The state of an account (FIN-12@PoC v2 FR 10, FR 11; FIN-01@PoC v2 FR 22 refers here): «Активний», «Прихований»
+ * The state of an account (FIN-12@accounts FR 10, FR 11; FIN-01@accounts FR 22 refers here): «Активний», «Прихований»
  * or «Закритий». Only the user's own actions make it — closing (FR 7, FR 8) and the «Приховати» switch of «Показ»
  * (FR 4) — so it is derived from those two stored facts and from nothing else: no age of the last transaction, no
  * «Неактивний» (FR 11). A closed account is «Закритий» whatever its display flags (they stay its own, FR 8).
@@ -15,7 +15,7 @@ export function accountState(account: {
   return account.hidden ? "hidden" : "active";
 }
 
-/** The display flags of «Показ» (FIN-01@PoC FR 20; FIN-12@PoC v2 FR 4, FR 10). */
+/** The display flags of «Показ» (FIN-01@PoC FR 20; FIN-12@accounts FR 4, FR 10). */
 export interface DisplayFlags {
   readonly favourite: boolean;
   readonly hidden: boolean;
@@ -57,7 +57,7 @@ export function displayChange(
 }
 
 /**
- * Who counts where (FIN-12@PoC v2 FR 10; FIN-01@PoC FR 18): a closed account in nothing current; a hidden one out of
+ * Who counts where (FIN-12@accounts FR 10; FIN-01@PoC FR 18): a closed account in nothing current; a hidden one out of
  * «Гроші разом» and its group's header (it is not shown among the group's accounts), but in net worth unless
  * «Враховувати в net worth» is off — which takes any account, hidden or shown, out of net worth.
  */

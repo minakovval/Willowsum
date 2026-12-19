@@ -9,7 +9,7 @@ import { ViewSwitch, type ViewOption } from "../viewswitch/ViewSwitch.tsx";
 const COLUMNS_PREFIX = "ws.columns.";
 
 /**
- * CMP-60@PoC v2 «Вміст»: the hidden columns are remembered per list (`listKey`: «transactions», «accounts») and come
+ * CMP-60@accounts «Вміст»: the hidden columns are remembered per list (`listKey`: «transactions», «accounts») and come
  * back after a reload. A saved key that is no longer a column is dropped; a required column is never hidden. The view
  * itself is remembered by `useStoredView` (CMP-58) under the same list key.
  */
@@ -60,7 +60,7 @@ export interface ListToolbarControlsProps {
 }
 
 /**
- * CMP-60@PoC v2 «Будова»: the quiet controls at the end of the list toolbar, composed of the shared pieces — the sort
+ * CMP-60@accounts «Будова»: the quiet controls at the end of the list toolbar, composed of the shared pieces — the sort
  * menu (CMP-62, only in the cards view), the ColumnPicker (CMP-63, only in the table view), the ViewSwitch group
  * (CMP-58) and «Параметри». Put it in `ListToolbar`'s `end`; ← and → walk through its buttons.
  */

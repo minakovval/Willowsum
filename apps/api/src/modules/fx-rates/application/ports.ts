@@ -12,7 +12,7 @@ export interface FxRateFeed {
   dailyRates(date: string): Promise<readonly PivotRate[]>;
 }
 
-/** The currency a stored rate is quoted in: the hryvnia (NBU, the default) or the euro (ECB; VAL-05@PoC v2 FR 3). */
+/** The currency a stored rate is quoted in: the hryvnia (NBU, the default) or the euro (ECB; VAL-05@accounts FR 3). */
 export type RateBase = "UAH" | "EUR";
 
 /** Rates of one date and source, by currency: UAH per 1 unit (NBU), or units per 1 EUR as published (ECB). */

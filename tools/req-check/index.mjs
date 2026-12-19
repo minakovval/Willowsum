@@ -373,7 +373,7 @@ export function releaseReady(root, which, log, quiet = false) {
     }
     const { rows, errors } = parseStartTable(card);
     // ПРЛ-15: row 5 «так» is backed by check 27 (an approved board for every screen of the release).
-    const boardProblems = !errors.length && rows.find((r) => r.n === 5)?.state === 'так' ? releaseBoardErrors(root, releaseViews(root, key)).map((e) => `${rel}: row 5 says «так», but ${formatError(e)}`) : [];
+    const boardProblems = !errors.length && rows.find((r) => r.n === 5)?.state === 'так' ? releaseBoardErrors(root, releaseViews(root, key), { rel, text: card }).map((e) => `${rel}: row 5 says «так», but ${formatError(e)}`) : [];
     const problems = [...boardProblems, ...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: rows.find((r) => r.n === 3)?.state === 'так' ? releaseCheckErrors(root, key).errors.length : 0 }).map((p) => `${rel}: ${p}`))];
     const passed = !problems.length && releasePassed(rows);
     if (!quiet) for (const r of rows) log(`  ${key} ${r.n} ${r.item}: ${r.state === 'не стосується' ? `не стосується — ${r.reason}` : r.state}${r.evidence ? ` (${r.evidence})` : ''}`);

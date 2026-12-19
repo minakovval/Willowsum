@@ -496,7 +496,7 @@ export async function updateTransaction(
     current.split && !checked.amount.equals(current.amount)
       ? { ...current.split, needsReview: true }
       : current.split;
-  // NFR-05@PoC v2 FR 7: the fields a person changes on an imported row are recorded as changed by hand.
+  // NFR-05@import FR 7: the fields a person changes on an imported row are recorded as changed by hand.
   const next = await tx.update(
     householdId,
     withManualEdit(current, {
@@ -759,7 +759,7 @@ export async function setHidden(
       const pairs = await tx.duplicatesForHiding(caller.householdId, id, current.accountId, rule.windowDays);
       // FR 17, FR 18: a pair of a manual and an imported transaction is merged or called «Не дубль», never hidden.
       if (inManualImportedDuplicate(rule, pairs)) return "not-hideable";
-      // FIN-03@PoC v2 FR 18 (owner, 2026-11-15): an imported row is a technical record — it came from the bank — and is
+      // FIN-03@accounts FR 18 (owner, 2026-11-15): an imported row is a technical record — it came from the bank — and is
       // hidden as «Видалити» hides it (its journal entry stays); a manual one only while it is a «Можливий дубль».
       if (current.source !== "imported" && !rule.isPossibleDuplicate(pairs)) return "not-hideable";
     }

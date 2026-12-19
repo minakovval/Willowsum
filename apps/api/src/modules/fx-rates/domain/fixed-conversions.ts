@@ -22,7 +22,7 @@ export const FIXED_CONVERSION_SOURCE = "EU";
 /**
  * Only units the domain kernel accepts can be listed (the kernel keeps BGN and HRK for this). BGN → EUR: the
  * irrevocably fixed rate set by the Council of the EU (July 2025), from 2026-01-01. HRK → EUR: 7.53450 kuna for
- * 1 euro, from 2023-01-01 (ACC-06@PoC v2 AC6; owner decision 2026-11-14). The date is the calendar date in the
+ * 1 euro, from 2023-01-01 (ACC-06@accounts AC6; owner decision 2026-11-14). The date is the calendar date in the
  * space's time zone — Kyiv in this release (`kyivDate`): a balance at 00:30 on 2023-01-01 in Kyiv is already euro,
  * at 23:30 on 2022-12-31 it is still kuna at the market rate.
  */

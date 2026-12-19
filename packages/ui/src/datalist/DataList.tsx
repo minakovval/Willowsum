@@ -46,7 +46,7 @@ export interface DataListProps {
 }
 
 /**
- * DAT-01@PoC v2 FR 1, FR 2, FR 4, FR 7, FR 11, FR 12: one list for every entity. The toolbar has «Фільтри · N»
+ * DAT-01@accounts FR 1, FR 2, FR 4, FR 7, FR 11, FR 12: one list for every entity. The toolbar has «Фільтри · N»
  * (rows from the schema), the saved views and the unsaved-changes badge, «Колонки» (table) and «Картки / Таблиця»;
  * the body is cards or a table that becomes cards below 520 px of its container (CMP-26). The consumer gives the
  * schema, the records and the state; filtering, sorting and paging of the records are done here.

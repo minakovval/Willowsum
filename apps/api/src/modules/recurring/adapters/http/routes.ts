@@ -224,7 +224,7 @@ function invalid(issues: readonly PaymentIssue[]): never {
 }
 
 /**
- * FR 6: the fields checked (an HRK amount only before 2023-01-01 in the space's today, ACC-06@PoC v2 AC6), then the
+ * FR 6: the fields checked (an HRK amount only before 2023-01-01 in the space's today, ACC-06@accounts AC6), then the
  * category and the account against the space's tree and accounts.
  */
 async function fieldsOf(ctx: ProtectedContext, input: PaymentInput): Promise<PaymentFields> {

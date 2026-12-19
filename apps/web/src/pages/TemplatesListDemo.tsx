@@ -22,7 +22,7 @@ import {
 const TODAY = "2026-12-10";
 const noop = () => undefined;
 
-/** The layout one page description gives to both the page and its skeleton (DS-24@PoC v2 FR 6). */
+/** The layout one page description gives to both the page and its skeleton (DS-24@ui-base FR 6). */
 const LAYOUT: PageLayoutDescription = {
   columns: 12,
   areas: [
@@ -33,7 +33,7 @@ const LAYOUT: PageLayoutDescription = {
   ],
 };
 
-/** DS-24@PoC v2 (R2): the table, list-row, list-panel templates and the layout skeleton in every state, synthetic values. */
+/** DS-24@ui-base (R2): the table, list-row, list-panel templates and the layout skeleton in every state, synthetic values. */
 export function TemplatesListDemo() {
   const t = useT();
   const k = (key: string) => t(`gallery.r2.${key}` as MessageKey);

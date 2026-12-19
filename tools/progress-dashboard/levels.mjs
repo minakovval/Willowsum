@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf } from '../token-report/records.mjs';
-import { FILES, resourcesData, buildLevels, buildOrFallback, loadThresholds, loadWeekThresholds, weekQualityBlocks, assertPublic } from './levels-lib.mjs';
+import { FILES, weeklyData, buildLevels, buildOrFallback, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -28,11 +28,9 @@ const r = buildOrFallback(() => {
   // D3: the resource data come from the public journal and the directory of directions (numbers only, never a session log)
   const journal = readLines(journalPath);
   const dirsFile = JSON.parse(readFileSync(arg('directions') ?? join(REPO, 'docs', 'process', 'directions.json'), 'utf8'));
-  const resources = journal ? resourcesData({ records: applyCorrections(journal), now, th, directions: dirsFile,
-    prices: JSON.parse(readFileSync(arg('prices') ?? join(REPO, 'tools', 'token-report', 'prices.json'), 'utf8')), costOf }) : undefined;
-  // D4: quality blocks of the week from the journal and the A6 facts
-  const week = weekQualityBlocks({ now, th: loadWeekThresholds(readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8')),
-    journal: lines(arg('journal')), facts: lines(arg('facts')), directions: Object.fromEntries(dirsFile.directions.map((d) => [d.name, d.group])) });
+  const { resources, week } = weeklyData({ now, th, wth: loadWeekThresholds(readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8')),
+    records: journal ? applyCorrections(journal) : null, journal: lines(arg('journal')), facts: lines(arg('facts')), dirsFile,
+    prices: JSON.parse(readFileSync(arg('prices') ?? join(REPO, 'tools', 'token-report', 'prices.json'), 'utf8')), costOf });
   return buildLevels({ now, th, resources, at: { github: state.asOf, limit: state.limit?.snapshot?.at }, blocks: { week } });
 }, prev, now, th);
 if (!r.files.meta) { console.error('no previous files and the build failed'); process.exit(1); }

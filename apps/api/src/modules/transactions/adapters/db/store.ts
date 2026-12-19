@@ -58,7 +58,7 @@ interface Row {
   /** IMP-01 FR 16 (0022_bank_status.sql). */
   bank_status?: "processing" | "failed" | null;
   bank_description?: string | null;
-  /** NFR-05@PoC v2 FR 7 (0021_manual_fields.sql); undefined in a read that does not select it. */
+  /** NFR-05@import FR 7 (0021_manual_fields.sql); undefined in a read that does not select it. */
   manual_fields?: string[];
   /** IMP-18@main-flows FR 1 (0024): the table row's fingerprint; `statement_ref` — a statement is a source too. */
   sheet_fingerprint?: string | null;
@@ -248,7 +248,7 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
         : { state: r.one_sided, evidence: r.one_sided_evidence ?? [] },
     // IMP-01 FR 16: only an imported row the bank marked has one.
     ...(r.bank_status ? { bankStatus: r.bank_status, bankDescription: r.bank_description ?? null } : {}),
-    // NFR-05@PoC v2 FR 7: the fields a person changed on an imported row; only when there are any.
+    // NFR-05@import FR 7: the fields a person changed on an imported row; only when there are any.
     ...(r.manual_fields && r.manual_fields.length > 0
       ? { manualFields: manualFieldList(r.manual_fields) }
       : {}),
@@ -434,7 +434,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           t.oneSided !== undefined,
           t.oneSided?.state ?? null,
           t.oneSided ? [...t.oneSided.evidence] : null,
-          // NFR-05@PoC v2 FR 7: a write that names the fields changed by hand sets them; one that leaves them out keeps them.
+          // NFR-05@import FR 7: a write that names the fields changed by hand sets them; one that leaves them out keeps them.
           t.manualFields !== undefined,
           t.manualFields ? [...t.manualFields] : null,
           // IMP-18@main-flows FR 1: a write that names the fingerprint sets (or clears) it; one that leaves it out keeps it.

@@ -168,6 +168,9 @@ export function rulesGrowth({ baseChars, headChars, limit }) {
   return { ok, message: ok ? `Обсяг правил: ${baseChars} → ${headChars} (межа ${limit})` : `PR збільшує обсяг правил (${baseChars} → ${headChars}), а він понад межею ${limit}: спершу скоротіть правила (process-limits.md)` };
 }
 
+/** The counted volume of the rule files (characters); `read(path)` returns the text or null. */
+export const rulesVolume = (cfg, read) => cfg.rulesFiles.reduce((s, f) => s + [...(read(f) ?? "")].length, 0);
+
 const flag = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 
 /**
@@ -178,7 +181,7 @@ const flag = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1]
 export function main(args, io) {
   const configPath = flag(args, "--config") ?? "tools/token-report/completeness.config.json";
   const thresholdsPath = flag(args, "--thresholds") ?? THRESHOLDS_PATH;
-  const volume = (cfg, read) => cfg.rulesFiles.reduce((s, f) => s + [...(read(f) ?? "")].length, 0);
+  const volume = rulesVolume;
   if (args[0] === "rules-growth") {
     const base = flag(args, "--base");
     if (!base) return (io.stderr("Usage: completeness rules-growth --base <ref>"), 2);

@@ -8,7 +8,7 @@ type Wire = paths["/v1/saved-views"]["post"]["requestBody"]["content"]["applicat
 export type WireView =
   paths["/v1/saved-views"]["get"]["responses"]["200"]["content"]["application/json"]["views"][number];
 
-/** DAT-01@PoC v2 FR 7: the list's state as the saved-views contract keeps it (visible columns in order). */
+/** DAT-01@accounts FR 7: the list's state as the saved-views contract keeps it (visible columns in order). */
 export function toWire(state: DataListState, fields: readonly DataListField[]): Wire {
   const filters: Wire["filters"] = {};
   for (const [key, values] of Object.entries(state.filters))

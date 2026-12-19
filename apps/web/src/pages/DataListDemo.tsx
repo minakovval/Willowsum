@@ -11,7 +11,7 @@ import {
 } from "@willowsum/ui";
 
 /**
- * DAT-01@PoC v2 + CMP-32@PoC v2 in the design-system gallery: the universal list on synthetic records, with an
+ * DAT-01@accounts + CMP-32@accounts in the design-system gallery: the universal list on synthetic records, with an
  * in-memory saved-views controller; the states (loading, error, empty, a view with a deleted attribute) as cases.
  */
 const KINDS = ["wine", "art", "wine", "art"] as const;

@@ -2,13 +2,13 @@ import { Money, convert, type ExchangeRate } from "@willowsum/domain-kernel";
 import type { AmountGroup } from "./list-engine.ts";
 
 /**
- * The totals row of a list in several currencies (DAT-01@PoC FR 12, AC2–AC6, edge cases 2–5; DAT-01@PoC v2 FR 13,
+ * The totals row of a list in several currencies (DAT-01@PoC FR 12, AC2–AC6, edge cases 2–5; DAT-01@accounts FR 13,
  * FR 14, EC5). Amounts in other currencies are converted into the reporting currency at the free official reference
  * rate (PoC v2: the ECB's for the major currencies, crossed through the euro, the NBU's for the hryvnia — fx-rates
  * picks the source), never at the bank's actual rate or one the user typed: a transaction at the rate of its own
  * date, a value or balance at today's rate. A value or balance whose latest rate is older than 3 calendar days from
  * «сьогодні» of the space (the caller's `today`, П-27) makes the total «приблизно» (owner decision 2026-11-13;
- * VAL-04@PoC edge case 2; DAT-01@PoC v2 FR 14). With
+ * VAL-04@PoC edge case 2; DAT-01@accounts FR 14). With
  * no rate on a transaction's date the latest earlier rate is used, and the total is «приблизно» with the number of
  * such transactions; once the rate of that date exists
  * the same call gives the exact total. A record whose currency has no rate on or before its date at all is left
@@ -58,7 +58,7 @@ export interface ListTotal {
   readonly staleRateCount: number;
   /**
    * The sources of the rates the total used (`NBU`, `ECB`, `EU` for a fixed conversion), sorted, each once: the hint
-   * «конвертовано» names them (DAT-01@PoC v2 FR 13). Empty when nothing was converted.
+   * «конвертовано» names them (DAT-01@accounts FR 13). Empty when nothing was converted.
    */
   readonly rateSources: readonly string[];
   /** Some records are left out of the total: the marker «без N записів: немає курсу». */

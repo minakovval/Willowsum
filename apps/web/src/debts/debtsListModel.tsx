@@ -10,7 +10,7 @@ import { DebtName, PaidBar } from "./parts.tsx";
 const KINDS = ["loan", "credit-card"] as const;
 
 /**
- * DAT-01@PoC v2 FR 1: the schema of the list «Борги» (the list key `liabilities`): its columns and filters. The
+ * DAT-01@accounts FR 1: the schema of the list «Борги» (the list key `liabilities`): its columns and filters. The
  * optional columns are the user's own to add (FR 11).
  */
 export function debtFields(t: Translate): DataListField[] {

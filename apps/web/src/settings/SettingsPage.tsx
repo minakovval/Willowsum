@@ -29,7 +29,7 @@ export function SettingsPage() {
   useDocumentTitle(title);
   // ACC-08@PoC FR 2: the space's name, shared with the profile in the shell (one request); empty until known.
   const spaceName = useSpaceName() ?? undefined;
-  // ACC-07@PoC v2 FR 7: while «clear all data» runs the space's data cannot be changed from here (links off).
+  // ACC-07@accounts FR 7: while «clear all data» runs the space's data cannot be changed from here (links off).
   const clear = useClearData(useOpenEmptySpace());
   const locked = isClearing(clear.load);
   return (

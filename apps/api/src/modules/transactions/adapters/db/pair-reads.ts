@@ -242,7 +242,7 @@ export async function confirmedPairs(
 }
 
 /**
- * IMP-03@PoC v2 FR 24, AC24 — what one half of «Поєднати вручну» reads: `outflow` («Звідки · списання») or `inflow`
+ * IMP-03@import FR 24, AC24 — what one half of «Поєднати вручну» reads: `outflow` («Звідки · списання») or `inflow`
  * («Куди · надходження»). The free transactions of that direction only — posted, shown, not split, not merged, in no
  * transfer, not rolled back, not zero and not marked «Це переказ» (a flag of the system stays: FR 14, AC11); `exclude`
  * leaves out more (module transfer-matching's refund and hold pairs). The half's own filters: the period (`from`, `to`,
