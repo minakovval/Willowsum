@@ -63,7 +63,13 @@ describe("B2 criterion «галерея і знімки для обох»: /gall
         [design, "light"],
         [design, "dark"],
       ]);
-      expect(all[0]!.querySelector("h3")!.textContent).toBe(`Тема: Світла · дизайн ${design}`);
+      // Only a v2 frame names its version: v1 headings stay as on main, so v1 screenshots do not change.
+      expect(all[0]!.querySelector("h3")!.textContent).toBe(
+        design === "v2" ? "Тема: Світла · дизайн v2" : "Тема: Світла",
+      );
+      expect(all[1]!.querySelector("h3")!.textContent).toBe(
+        design === "v2" ? "Тема: Темна · дизайн v2" : "Тема: Темна",
+      );
       // The values shown are that version's values, not the base files'.
       const c = designTokens(design).colors;
       for (const name of COLOR_TOKEN_NAMES) {

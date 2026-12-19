@@ -86,7 +86,17 @@ test('heavy jobs read nothing under docs/, design/ or .claude/ except the ARC-01
   const ROOTS = ['apps', 'packages', 'infra', 'tools/infra-check', 'tools/local-env', 'tools/observability', 'tools/synthetic', 'tools/test-guards', 'tools/design'];
   const SKIP = new Set(['node_modules', 'dist', 'coverage', '.state', '.terraform']);
   const CODE = /\.(m?[jt]sx?|json|ya?ml|tf|sh)$/;
-  const LITERAL = /["'`](?:\.\.\/)*(docs|design|\.claude)(?:\/[^"'`]*)?["'`]/g;
+  // A path literal (`"docs/x"`, `"../design"`), or a bare root name as a path segment (`path.join(ROOT, "docs")`,
+  // `resolve(dir, "../.claude")`). A bare word elsewhere is not a path: the `data-design` attribute's query
+  // parameter `"design"` (release ds, row B2) reads no folder.
+  const PATH = /["'`](?:\.\.\/)*(docs|design|\.claude)\/[^"'`]*["'`]|["'`](?:\.\.\/)+(docs|design|\.claude)["'`]/g;
+  const SEGMENT = /\b(?:join|resolve)\([^()]*?(["'`](?:docs|design|\.claude)["'`])/g;
+  const literals = (text) => [...text.matchAll(PATH), ...[...text.matchAll(SEGMENT)].map((m) => [m[1]])];
+  // The narrowing keeps every path form and drops only a bare word that is not a path segment.
+  assert.deepEqual(
+    literals('join(ROOT, "docs", "x"); read("design/a.json"); resolve(d, `../.claude`); q.get("design"); "docs"').map((m) => m[0]),
+    ['"design/a.json"', '`../.claude`', '"docs"'],
+  );
   const hits = [];
   const walk = (dir) => {
     if (!fs.existsSync(path.join(ROOT, dir))) return;
@@ -95,7 +105,7 @@ test('heavy jobs read nothing under docs/, design/ or .claude/ except the ARC-01
       if (e.isDirectory()) {
         if (!SKIP.has(e.name)) walk(rel);
       } else if (CODE.test(e.name)) {
-        for (const m of read(rel).matchAll(LITERAL)) hits.push(`${rel}: ${m[0]}`);
+        for (const m of literals(read(rel))) hits.push(`${rel}: ${m[0]}`);
       }
     }
   };

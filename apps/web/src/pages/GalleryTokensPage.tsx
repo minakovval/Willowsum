@@ -176,14 +176,19 @@ function usePageDesign(): DesignName {
  * A gallery frame: renders its children in one theme and in the page's design version, whatever the page theme is.
  * The frame carries both `data-design` and `data-theme` (the frame rule of tokens.css). Nothing inside a frame may
  * carry `data-theme`: such an element would take the root's version, not the frame's (decision log 2026-12-19,
- * part 1); gallery.test.tsx checks it.
+ * part 1); gallery.test.tsx checks it. Only a v2 frame names its version in the heading: v1 headings stay as before
+ * release ds, so v1 screenshots do not change (lead decision, decision log 2026-12-19, part 2).
  */
 function ThemePanel({ theme, children }: { theme: ThemeName; children: ReactNode }) {
   const { t } = useI18n();
   const design = usePageDesign();
   return (
     <div className="gallery-theme-panel" data-design={design} data-theme={theme}>
-      <h3>{t("gallery.themeColumn", { theme: t(THEME_LABEL[theme]), design })}</h3>
+      <h3>
+        {design === "v2"
+          ? t("gallery.themeColumnDesign", { theme: t(THEME_LABEL[theme]), design })
+          : t("gallery.themeColumn", { theme: t(THEME_LABEL[theme]) })}
+      </h3>
       {children}
     </div>
   );
