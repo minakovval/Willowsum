@@ -1,13 +1,19 @@
-# CICD-05 FR1, NFR-11 FR1, CICD-12 (release cloud C5b): the production build of the web app and the API image (arm64)
-# from `main`, tagged with the first 7 characters of the commit hash.
+# CICD-05 FR1, NFR-11 FR1, CICD-12 (release cloud C5b, C5c part 1): the production build of the web app and the API
+# image (arm64) from `main`, tagged with the first 7 characters of the commit hash, and the push of the API image to
+# the private registry repository (infra/start/registry.tf).
 #
-# What this file does NOT do (decision of C5b; open owner question in the PR): it does not log in to the registry, push
-# an image or touch the cloud. It reads no secret but the run token: CICD-12 (tools/pr-rules/test/cicd12-secrets.test.mjs)
-# allows exactly two narrow secrets, both in infra.yml, and a registry login needs a credential that is neither. The push
-# job is added when the owner decides how CI authenticates to the registry (ADR-0016 «Наслідки»); until then the image
-# is built, proven buildable and kept as a one-day artifact.
+# Registry login (CICD-12@cloud FR 11, owner decision 2026-12-19 «Без ключа, запасний — секрет»,
+# docs/decisions/log/2026-12-19-c5c-registry-login.md): only the job `api-push` logs in, in the GitHub environment
+# `registry` (deployment branches: main only). The build jobs have no environment, no OIDC token and no secret. The
+# push job checks out nothing and runs no repository code: it downloads the image, checks its hash and digest,
+# exchanges its GitHub OIDC token for a short-lived cloud session at the identity domain (the exchange application of
+# infra.yml, a separate trust rule for `registry` mapped to a push-only service user), logs in, pushes by digest and
+# logs out. Structure: tools/pr-rules/test/cicd12-secrets.test.mjs.
 #
-# Trigger: a manual run on `main` only. No pull_request or push trigger: a PR never runs this.
+# Not here (later parts of C5c): delivery to the server (ADR-0016), the release approval record.
+#
+# Trigger: a manual run on `main` only. No pull_request or push trigger: a PR never runs this. Until the owner sets
+# the repository variable OCI_REGISTRY_HOST the push job is skipped and the run only builds.
 name: image-build
 
 on:
@@ -89,6 +95,10 @@ jobs:
       contents: read
     env:
       TAG: ${{ needs.verify.outputs.tag }}
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+      tarball: ${{ steps.image.outputs.tarball }}
+      ref: ${{ steps.image.outputs.ref }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -112,9 +122,125 @@ jobs:
           docker buildx build --platform linux/arm64 -f apps/api/Dockerfile \
             --build-arg WS_VERSION="$WS_VERSION" --build-arg WS_COMMIT="$WS_COMMIT" \
             --tag "willowsum-api:$TAG" --output "type=oci,dest=$RUNNER_TEMP/api-$TAG.tar" .
+      # The hand-over to the push job: the image digest (the one manifest of the OCI layout), the hash of the tarball
+      # and the registry reference, checked by tools/release-build. Outputs of this job, never read from the artifact.
+      - name: Digest, tarball hash and registry reference
+        id: image
+        env:
+          REGISTRY_HOST: ${{ vars.OCI_REGISTRY_HOST }}
+          REGISTRY_PATH: ${{ vars.OCI_REGISTRY_PATH }}
+        run: |
+          tar="$RUNNER_TEMP/api-$TAG.tar"
+          digest="$(tar -xOf "$tar" index.json | jq -r 'if (.manifests | length) == 1 then .manifests[0].digest else "" end')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the image tarball has not exactly one manifest"; exit 1; }
+          tarball="$(sha256sum "$tar" | cut -d' ' -f1)"
+          { echo "digest=$digest"; echo "tarball=$tarball"; } >>"$GITHUB_OUTPUT"
+          if [ -n "$REGISTRY_HOST" ]; then
+            ref="$(node tools/release-build/index.mjs image-ref)"
+            echo "ref=$ref" >>"$GITHUB_OUTPUT"
+          fi
+          echo "image $digest, tarball sha256 $tarball"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: api-${{ needs.verify.outputs.tag }}
           path: ${{ runner.temp }}/api-${{ needs.verify.outputs.tag }}.tar
           retention-days: 1
           if-no-files-found: error
+
+  api-push:
+    # CICD-12@cloud FR 11: the only job that logs in to the registry. Environment `registry` (deployment branches: main
+    # only; it holds the one registry secret). No checkout, no install, no build, no repository code: a step here only
+    # uses the preinstalled curl, openssl, jq, docker and skopeo of the runner image (verify skopeo on the first run).
+    needs: [verify, api-image]
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && vars.OCI_REGISTRY_HOST != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: registry
+    permissions:
+      id-token: write # the GitHub OIDC token for the exchange; no other job of this workflow has it
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+      IMAGE: ${{ needs.api-image.outputs.ref }}
+      DIGEST: ${{ needs.api-image.outputs.digest }}
+      TARBALL_SHA256: ${{ needs.api-image.outputs.tarball }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: api-${{ needs.verify.outputs.tag }}
+          path: ${{ runner.temp }}/image
+      - name: Check the tarball and the image digest
+        run: |
+          [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$TARBALL_SHA256" =~ ^[0-9a-f]{64}$ ]] \
+            || { echo "::error::malformed hand-over from the build job"; exit 1; }
+          [[ "$IMAGE" =~ ^[a-z0-9.-]+/[a-z0-9._/-]+/api:${TAG}$ ]] || { echo "::error::malformed registry reference"; exit 1; }
+          tar="$RUNNER_TEMP/image/api-$TAG.tar"
+          echo "$TARBALL_SHA256  $tar" | sha256sum -c --quiet -
+          [ "$(tar -xOf "$tar" index.json | jq -r '.manifests[0].digest')" = "$DIGEST" ] \
+            || { echo "::error::the image digest differs from the one the build job reported"; exit 1; }
+          command -v skopeo >/dev/null || { echo "::error::skopeo is not on the runner image"; exit 1; }
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-registry" >>"$GITHUB_ENV"
+      # The only step with the secret (its env). GitHub OIDC token -> session token (UPST) at the identity domain, with a
+      # key pair made here -> a registry token from the registry's token endpoint, signed with that session ->
+      # docker login. Not documented by Oracle for the registry: verify on the owner's first run; if refused, the
+      # fallback of CICD-12 (a registry auth token in place of the client secret copy).
+      # The client secret and the tokens go to curl on stdin, never on a command line; error output names the HTTP
+      # code and the OAuth error fields only.
+      - name: Log in to the registry (token exchange, no stored registry credential)
+        env:
+          OCI_DOMAIN_URL: ${{ vars.OCI_DOMAIN_URL }}
+          OCI_EXCHANGE_CLIENT_ID: ${{ vars.OCI_EXCHANGE_CLIENT_ID }}
+          OCI_EXCHANGE_CLIENT_SECRET: ${{ secrets.OCI_EXCHANGE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for v in OCI_DOMAIN_URL OCI_EXCHANGE_CLIENT_ID OCI_EXCHANGE_CLIENT_SECRET; do
+            [ -n "${!v:-}" ] || { echo "::error::missing $v (a variable or secret of the environment registry)"; exit 1; }
+          done
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          host="${IMAGE%%/*}"
+          fail() { # label code body-file
+            echo "::error::$1 failed: HTTP $2"
+            jq -r '(.error // empty | strings | "  error: " + .[0:200]), (.error_description // empty | strings | "  error_description: " + .[0:500])' "$3" 2>/dev/null || true
+            exit 1
+          }
+          code="$(printf 'header = "Authorization: bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" | curl -sS -K - \
+            -o "$work/oidc.json" -w '%{http_code}' "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OCI_DOMAIN_URL")" || code="no response"
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || fail "OIDC token request" "$code" /dev/null
+          jwt="$(jq -r '.value // empty' "$work/oidc.json")"
+          [ -n "$jwt" ] || { echo "::error::empty OIDC token"; exit 1; }
+          echo "::add-mask::$jwt"
+          openssl genrsa -out "$work/session.pem" 2048 2>/dev/null
+          public_key="$(openssl rsa -in "$work/session.pem" -pubout -outform DER 2>/dev/null | base64 -w0)"
+          code="$(printf 'user = "%s:%s"\ndata-urlencode = "subject_token=%s"\n' "$OCI_EXCHANGE_CLIENT_ID" "$OCI_EXCHANGE_CLIENT_SECRET" "$jwt" \
+            | curl -sS -K - -o "$work/exchange.json" -w '%{http_code}' -X POST "$OCI_DOMAIN_URL/oauth2/v1/token" \
+              --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+              --data-urlencode "requested_token_type=urn:oci:token-type:oci-upst" \
+              --data-urlencode "subject_token_type=jwt" \
+              --data-urlencode "public_key=$public_key")" || code="no response"
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || fail "UPST exchange" "$code" "$work/exchange.json"
+          upst="$(jq -r '.token // .access_token // empty' "$work/exchange.json")"
+          [ -n "$upst" ] || { echo "::error::the exchange returned no token"; exit 1; }
+          echo "::add-mask::$upst"
+          date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
+          signature="$(printf 'date: %s\n(request-target): get /20180419/docker/token\nhost: %s' "$date" "$host" \
+            | openssl dgst -sha256 -sign "$work/session.pem" | base64 -w0)"
+          code="$(printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"ST$%s\\",algorithm=\\"rsa-sha256\\",headers=\\"date (request-target) host\\",signature=\\"%s\\""\n' "$upst" "$signature" \
+            | curl -sS -K - -o "$work/registry.json" -w '%{http_code}' -H "date: $date" "https://$host/20180419/docker/token")" || code="no response"
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || fail "registry token request" "$code" /dev/null
+          token="$(jq -r '.token // empty' "$work/registry.json")"
+          [ -n "$token" ] || { echo "::error::the registry returned no token"; exit 1; }
+          echo "::add-mask::$token"
+          printf '%s' "$token" | docker login --username BEARER_TOKEN --password-stdin "$host"
+      - name: Push by digest
+        run: |
+          skopeo copy --quiet --preserve-digests --dest-authfile "$DOCKER_CONFIG/config.json" \
+            --digestfile "$RUNNER_TEMP/pushed.digest" "oci-archive:$RUNNER_TEMP/image/api-$TAG.tar" "docker://$IMAGE"
+          [ "$(cat "$RUNNER_TEMP/pushed.digest")" = "$DIGEST" ] || { echo "::error::the registry holds another digest"; exit 1; }
+          echo "pushed $IMAGE ($DIGEST)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Log out and remove the docker configuration
+        if: always()
+        run: |
+          [ -n "${DOCKER_CONFIG:-}" ] || exit 0
+          docker logout "${IMAGE%%/*}" || echo "::warning::docker logout failed; the configuration is removed anyway"
+          rm -rf "$DOCKER_CONFIG"

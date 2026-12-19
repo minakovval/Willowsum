@@ -43,3 +43,22 @@ resource "oci_identity_policy" "services" {
     "Allow service objectstorage-${var.region} to manage object-family in ${local.compartment}",
   ]
 }
+
+# CICD-12@cloud FR 11 (release cloud C5c): the push-only principal of the registry login. A group in the identity
+# domain holding only the service user that the trust rule of the environment `registry` maps to (primary variant) or
+# whose registry auth token is the fallback secret; not the group of infra.yml. It may push to the one API repository
+# of infra/start/registry.tf and nothing else: no repository create or delete, no image delete, no other resource.
+# Off until the owner names the group (registry_push_group); the owner applies this root by hand.
+# Verify on the first apply: that `use repos` with REPOSITORY_INSPECT, REPOSITORY_READ and REPOSITORY_UPDATE is what a
+# push needs, and that REPOSITORY_UPDATE does not allow overwriting a tag of the immutable repository.
+resource "oci_identity_policy" "registry_push" {
+  count          = var.registry_push_group == "" ? 0 : 1
+  compartment_id = local.compartment_id
+  name           = "${local.name}-registry-push"
+  description    = "Push of the Willowsum ${var.environment} API image only (managed by OpenTofu)"
+  freeform_tags  = local.tags
+
+  statements = [
+    "Allow group ${var.registry_push_group} to use repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}}",
+  ]
+}

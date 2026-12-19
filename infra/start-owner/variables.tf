@@ -71,6 +71,16 @@ variable "region" {
   }
 }
 
+variable "registry_push_group" {
+  description = "Group of the push-only registry service user (CICD-12@cloud FR 11), as a policy names it: 'Domain'/'group' or a bare name. Empty: no policy (the default until the owner sets the user up)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^$|^('[A-Za-z0-9 ._-]+'/)?'[A-Za-z0-9._-]+'$|^[A-Za-z0-9._-]+$", var.registry_push_group))
+    error_message = "registry_push_group must be empty, a group name or 'Domain'/'group'."
+  }
+}
+
 variable "budget_amount" {
   description = "Monthly budget in the account currency (EUR). The real one is 1 (owner, 2026-12-10)."
   type        = number

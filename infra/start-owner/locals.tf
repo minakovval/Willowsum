@@ -10,6 +10,9 @@ locals {
   bucket_files          = "${local.name}-files"
   bucket_backups        = "${local.name}-backups"
   bucket_secrets_backup = "${local.name}-secrets-backup"
+
+  # The API image repository of infra/start (registry.tf, display_name): a name, not a reference to the CI state.
+  registry_repository = "${local.name}/api"
 }
 
 # Where the manual server lives (read-only lookups of its network address in network.tf): its own compartment, else the root.

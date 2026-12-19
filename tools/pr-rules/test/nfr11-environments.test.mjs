@@ -128,6 +128,13 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
       assert.equal(found.required, true, `${w} must ask for the owner's approval`);
       continue;
     }
+    // image-build.yml (release cloud C5c, CICD-12@cloud FR 11) pushes the API image to the cloud registry from its push job:
+    // it acts on the cloud, so a PR that changes it needs the owner's approval, for exactly these two reasons.
+    if (path.basename(w) === 'image-build.yml') {
+      assert.equal(found.required, true, `${w} must ask for the owner's approval`);
+      assert.deepEqual(found.reasons, [`${w}: requests an OIDC token (id-token: write)`, `${w}: uses a secret other than GITHUB_TOKEN`], w);
+      continue;
+    }
     // owner-answers-pr.yml (PRC-02, owner decision 2026-12-12) uses one narrow repo token to open a docs PR: only that reason
     // plan-status-sync.yml (PRC-02, owner decision 2026-12-15) sends the plan statuses the same way
     if (['owner-answers-pr.yml', 'plan-status-sync.yml'].includes(path.basename(w))) {
