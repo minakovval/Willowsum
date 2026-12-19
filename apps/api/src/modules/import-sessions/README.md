@@ -410,11 +410,12 @@ sha256, біти версії 5; повтор або паралельне зас
 партії після збою (ідемпотентно).
 
 Повторний імпорт таблиці (IMP-04@main-flows FR 3, сценарій 5 `main-flows`): при розборі й повторному розборі таблиці з колонкою
-рахунку `application/previous-accounts.ts` (`withPreviousAccounts`) для кожного рахунку файлу бере до `PREVIOUS_SAMPLE` = 10 перших
+рахунку `withPreviousAccounts` (`parse.ts`, порт `ParsePorts.previousAccounts`, який адаптер `parse-ports.ts` будує з
+`application/previous-accounts.ts` і transactions `sheetAccounts`) для кожного рахунку файлу бере до `PREVIOUS_SAMPLE` = 10 перших
 рядків, будує їхні відбитки так, ніби рядки лягли на кожен з активних рахунків простору в його валюті (`fingerprintForAccount`), і
 питає transactions (`sheetAccounts`), на який рахунок вони вже лягли; рахунок файлу дістає рахунок простору, лише коли збіги є рівно
 в одного (усього до `PREVIOUS_FINGERPRINTS_MAX` = 5000 відбитків). Результат — `checks.previousAccounts[{key, accountId}]`
-(`maskedChecks` лишає тільки ключі файлу й UUID), у кроці «Рахунки» — `previousAccountId` рядка; вебкрок за ним типово ставить
+(`maskedChecks` через `previous-accounts-of.ts` лишає тільки ключі файлу й UUID), у кроці «Рахунки» — `previousAccountId` рядка; вебкрок за ним типово ставить
 «Це мій наявний» з цим рахунком, якщо той відкритий. Таблиця без колонки рахунку (один рахунок) і порівняння «Змінені / Нові /
 Зниклі» у «Перевірці» — наступна частина (#1761).
 

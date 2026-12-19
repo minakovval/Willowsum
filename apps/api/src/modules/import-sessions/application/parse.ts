@@ -39,7 +39,7 @@ import {
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
-import { PREVIOUS_FINGERPRINTS_MAX, previousAccounts } from "./previous-accounts.ts";
+import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import type { FileReview } from "./review.ts";
 
@@ -312,10 +312,17 @@ export interface ParsePorts {
    */
   candidates?(householdId: string): Promise<readonly AccountCandidate[]>;
   /**
-   * IMP-04@main-flows FR 3: the space's account holding each of these table-row fingerprints (transactions'
-   * `SheetFingerprintAccounts`); absent — a re-imported table's earlier accounts are not looked up.
+   * IMP-04@main-flows FR 3: the space account each account of a table imported before went to (`previous-accounts.ts`
+   * over transactions' `SheetFingerprintAccounts`, built in the adapter); absent — not looked up.
    */
-  sheetAccounts?(householdId: string, fingerprints: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  previousAccounts?(
+    householdId: string,
+    input: {
+      readonly events: readonly StatementEvent[];
+      readonly checks: StatementChecks;
+      readonly candidates: readonly { readonly accountId: string; readonly currency: string | null }[];
+    },
+  ): Promise<readonly PreviousAccount[]>;
   /**
    * The parse in the isolated worker; the binding's opener is taken only once the worker's turn has come (#624). A
    * refusal is a `ParseRefused` with the file's rejection code.
@@ -565,16 +572,15 @@ export async function runParse(
  * (`previousAccounts`); unchanged for a statement, a file with no account column, or without the port.
  */
 export async function withPreviousAccounts(
-  ports: Pick<ParsePorts, "sheetAccounts" | "account">,
+  ports: Pick<ParsePorts, "previousAccounts" | "account">,
   householdId: string,
   checks: FileChecks,
   events: readonly StatementEvent[],
   candidates: readonly AccountCandidate[] | null,
 ): Promise<FileChecks> {
   const keys = checks.accounts?.accounts.length ?? 0;
-  if (!ports.sheetAccounts || !candidates || candidates.length === 0) return checks;
-  if (checks.card?.kind !== "table" || keys === 0 || keys * candidates.length > PREVIOUS_FINGERPRINTS_MAX)
-    return checks;
+  if (!ports.previousAccounts || !candidates || candidates.length === 0) return checks;
+  if (checks.card?.kind !== "table" || keys === 0) return checks;
   const withCurrency = await Promise.all(
     candidates.map(async (c) => {
       const account = await ports.account(householdId, c.accountId);
@@ -584,12 +590,7 @@ export async function withPreviousAccounts(
       };
     }),
   );
-  const found = await previousAccounts({
-    events,
-    checks,
-    candidates: withCurrency,
-    lookup: (fingerprints) => ports.sheetAccounts!(householdId, fingerprints),
-  });
+  const found = await ports.previousAccounts(householdId, { events, checks, candidates: withCurrency });
   return found.length > 0 ? { ...checks, previousAccounts: found } : checks;
 }
 

@@ -17,6 +17,7 @@ import {
 } from "../../import-recipes/index.ts";
 import type { SheetFingerprintAccounts } from "../../transactions/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
+import { previousAccounts } from "../application/previous-accounts.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 
 /**
@@ -155,8 +156,14 @@ export function parsePorts(modules: ParseModules): ParsePorts {
       : {}),
     ...(modules.sheetAccounts
       ? {
-          sheetAccounts: (householdId: string, fingerprints: readonly string[]) =>
-            modules.sheetAccounts!.accountsOf(householdId, fingerprints),
+          previousAccounts: (
+            householdId: string,
+            input: Omit<Parameters<typeof previousAccounts>[0], "lookup">,
+          ) =>
+            previousAccounts({
+              ...input,
+              lookup: (fingerprints) => modules.sheetAccounts!.accountsOf(householdId, fingerprints),
+            }),
         }
       : {}),
     seal: (householdId, purpose, plaintext) => modules.keys.sealBytes(householdId, purpose, plaintext),
