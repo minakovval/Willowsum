@@ -130,6 +130,22 @@ test('ПРЛ-16: row 3 «так» only while `--release <key>` gives 0 errors; t
   assert.equal(releaseErrorCount(root, 'ok'), 0);
 });
 
+test('ПРЛ-16 (#1969): a release with no slices counts one error, as `--release <key>` fails for it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-noviews-'));
+  fs.mkdirSync(path.join(root, 'docs/plans'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs/requirements/x'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'docs/requirements/00-general.md'), '## 0.6 Глосарій\n\n| Термін | Визначення | Не вживати |\n| --- | --- | --- |\n| А | б | |\n');
+  fs.writeFileSync(path.join(root, 'docs/plans/release-empty.md'), card(['так', 'так', 'так', 'так', 'не стосується — немає екранів', 'не стосується — немає умов']));
+  const printed = [];
+  assert.equal(main(['--root', root, '--release', 'empty'], (l) => printed.push(l)), 1);
+  assert.match(printed.join('\n'), /немає жодного зрізу \*\.empty\.md/);
+  assert.equal(releaseErrorCount(root, 'empty'), 1);
+  const out = [];
+  assert.equal(main(['--root', root, '--release-ready', 'empty'], (l) => out.push(l)), 1);
+  assert.match(out.join('\n'), /row 3 says «так», but `--release empty` finds 1 errors/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
 test('ПРЛ-16 AC1: the description check (CI and `local`) passes `releaseErrorCount` to the release gate', () => {
   const src = fs.readFileSync(new URL('../../pr-rules/index.mjs', import.meta.url), 'utf8');
   assert.match(src, /^import \{ releaseErrorCount \} from '\.\.\/req-check\/index\.mjs';$/m);
