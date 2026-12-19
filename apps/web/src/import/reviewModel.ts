@@ -16,7 +16,7 @@ export interface ReviewFile {
   readonly currency: string | null;
   /** The file's recipe was found but the format changed (IMP-08 FR 3, «Граничні випадки»). */
   readonly recipeChanged: boolean;
-  /** IMP-14@PoC v2 FR 5: the file is a corrected error file — its balance is not reconciled by design. */
+  /** IMP-14@import FR 5: the file is a corrected error file — its balance is not reconciled by design. */
   readonly corrected: boolean;
   readonly flags: NonNullable<NonNullable<FileParse["checks"]>["flags"]>;
 }

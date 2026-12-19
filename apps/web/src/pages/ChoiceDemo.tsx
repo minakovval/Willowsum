@@ -3,7 +3,7 @@ import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { ChoiceCard, ChoiceGroup } from "@willowsum/ui";
 
 /**
- * CMP-78@PoC v2 ChoiceCard in the design-system gallery, on synthetic labels: the kinds «картка» and «компактний
+ * CMP-78@ui-base ChoiceCard in the design-system gallery, on synthetic labels: the kinds «картка» and «компактний
  * номер» in the states not chosen, hover, focus (fixed with `data-state`; real hover and Tab give the same look),
  * chosen and disabled; a live radiogroup (arrows, Space), a live group of action cards (Tab, Enter, Space) and a very
  * long text.

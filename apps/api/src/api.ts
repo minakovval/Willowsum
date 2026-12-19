@@ -74,7 +74,7 @@ export interface ApiWiring {
   readonly categories?: CategoriesServices;
   /** The goals module's ports (BUD-05: the accounts directory and the journal for balances, audit log, clock). */
   readonly goals?: GoalsServices;
-  /** The saved-views module's ports (DAT-01@PoC v2 FR 7, FR 9: the audit log, ids). Omitted: its routes answer 500. */
+  /** The saved-views module's ports (DAT-01@accounts FR 7, FR 9: the audit log, ids). Omitted: its routes answer 500. */
   readonly savedViews?: SavedViewsServices;
   /** The budget module's ports (BUD-02: categories, accounts, transactions, categorization, rates, audit log, clock). */
   readonly budget?: BudgetServices;

@@ -693,7 +693,7 @@ export async function writeImport(
               needsReview: replaced.split.needsReview || !replaced.amount.equals(r.amount),
             }
           : null;
-      // NFR-05@PoC v2 FR 7: the bank's data never overwrites a person's change — the fields changed by hand on the pending
+      // NFR-05@import FR 7: the bank's data never overwrites a person's change — the fields changed by hand on the pending
       // row it replaces go on to the posted row (CARRIED_TO_POSTED; the money fields are the bank's posting), and the
       // note, tags and «Одноразова витрата» a manual one brings are the person's too.
       const byHand = new Set(
@@ -743,7 +743,7 @@ export async function writeImport(
         // BUD-12 FR 8: an imported transaction goes into «До розбору»; one a manual one is merged into keeps that one's
         // state (its category is the user's); a replaced «в обробці» one's state goes on; the record of a reversal is
         // never in it.
-        // NFR-05@PoC v2 FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
+        // NFR-05@import FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
         // bank's amount is the one the person corrected; another amount — «потребує перегляду», which for a row without a
         // split is its return into «До розбору» (a split has its own mark above).
         review: manual

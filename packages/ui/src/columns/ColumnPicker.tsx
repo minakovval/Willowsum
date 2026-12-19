@@ -26,7 +26,7 @@ export interface ColumnPickerProps {
 }
 
 /**
- * CMP-63@PoC v2: the «Колонки» icon button and its popover — a checkbox per column, required columns disabled with
+ * CMP-63@accounts: the «Колонки» icon button and its popover — a checkbox per column, required columns disabled with
  * «завжди», a quiet «Скинути до типових». The consumer owns what is hidden (and where it is saved); a change is
  * announced in a polite live region («Колонку «Категорія» приховано»). Shown only while the list is a table.
  */

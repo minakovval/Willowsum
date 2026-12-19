@@ -21,7 +21,7 @@ export interface SavedViewItem {
 /** `taken` — the name is in use (409), `limit` — too many views (422), `error` — anything else. */
 export type SaveResult = "ok" | "taken" | "limit" | "error";
 
-/** What the list asks of the store of views (DAT-01@PoC v2 FR 7); the web app implements it on `/v1/saved-views`. */
+/** What the list asks of the store of views (DAT-01@accounts FR 7); the web app implements it on `/v1/saved-views`. */
 export interface SavedViewsController {
   views: readonly SavedViewItem[];
   /** The view whose state the list started from; the badge compares against it. */
@@ -39,7 +39,7 @@ type Dialogs =
 const NAME_MAX = 60;
 
 /**
- * DAT-01@PoC v2 FR 7, AC1, CMP-32@PoC AC2: the menu «Збережені вигляди», the name of the view that is open, the badge
+ * DAT-01@accounts FR 7, AC1, CMP-32@PoC AC2: the menu «Збережені вигляди», the name of the view that is open, the badge
  * «Незбережені зміни» with the action «Зберегти вигляд» while the state differs from the view, and the actions of the
  * open view (save the changes, make it the default, rename, delete). One dialog at a time.
  */

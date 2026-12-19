@@ -3,7 +3,7 @@ import { headerCurrency } from "./currency.ts";
 
 /**
  * Whether the file's amounts are in a currency without fractional units — JPY, KRW, VND — so that «1,234» is thousands
- * and never a fraction (IMP-06@PoC v2 FR 11). The hints speak in a fixed order, and the first one that speaks decides:
+ * and never a fraction (IMP-06@import FR 11). The hints speak in a fixed order, and the first one that speaks decides:
  * the caller's hint (a fixed or account currency), the amount column's header, the rows before the table, the script of
  * the text (kana, hangul, Vietnamese letters), the locale. The script and the locale decide only thousands against
  * fractions: they never name the currency. Pure.

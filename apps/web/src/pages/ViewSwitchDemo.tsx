@@ -3,7 +3,7 @@ import { useT } from "@willowsum/i18n";
 import { ErrorState, Skeleton, ViewSwitch, useStoredView, type ViewOption } from "@willowsum/ui";
 
 /**
- * CMP-58@PoC v2 ViewSwitch in the design-system gallery, on synthetic values: the same view button in two cards (a
+ * CMP-58@accounts ViewSwitch in the design-system gallery, on synthetic values: the same view button in two cards (a
  * long title wraps beside it), the icon group of a list, a card with one view (no switch), the inactive switch, and a
  * card whose data loads or has failed (the switch stays). The choice is remembered per card in this browser.
  */

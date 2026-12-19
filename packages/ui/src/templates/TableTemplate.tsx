@@ -15,7 +15,7 @@ export interface TableTemplateProps extends Omit<TableProps, "columns" | "rows">
 }
 
 /**
- * DS-24@PoC v2 FR 1 (R2) table template: the heading row (capitals on `surface-100`, sort buttons, the page box), the
+ * DS-24@ui-base FR 1 (R2) table template: the heading row (capitals on `surface-100`, sort buttons, the page box), the
  * rows without horizontal lines, and the row of actions — a last column whose «…» button opens the actions of the
  * row. A page builds its tables only from this template; the actions column has a hidden heading «Дії».
  */

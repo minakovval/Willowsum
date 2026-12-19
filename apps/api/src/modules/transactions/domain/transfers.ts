@@ -86,7 +86,7 @@ export function orderPair<T extends PairSide>(
 }
 
 /**
- * IMP-03@PoC v2 FR 24 (owner 2026-11-02): at most this many calendar days between the dates of a pair's two sides. The
+ * IMP-03@import FR 24 (owner 2026-11-02): at most this many calendar days between the dates of a pair's two sides. The
  * automatic proposals keep their own windows (FR 5: 3 or 5 days), «Позначити як переказ» its 7 (FR 24 of PoC), all within it.
  */
 export const PAIR_MAX_DAYS = 30;
@@ -108,7 +108,7 @@ export interface LimitedSide {
 }
 
 /**
- * IMP-03@PoC v2 FR 8, FR 23, FR 24, AC19, AC23, AC24 — what a pair made by hand («Поєднати в пару») may not be, on top of
+ * IMP-03@import FR 8, FR 23, FR 24, AC19, AC23, AC24 — what a pair made by hand («Поєднати в пару») may not be, on top of
  * `orderPair`: a side marked «Це переказ» (a one-sided transfer is no free transaction: FR 24, AC24; a flag of the
  * system is, FR 14, AC11), and two sides more than `PAIR_MAX_DAYS` apart (AC23; 25 days — AC19 — is a pair). The
  * transactions module checks it again under the rows' locks, so a mark or a date changed meanwhile is seen.

@@ -738,7 +738,7 @@ export function workerQueues(
                 accounts: createAccountDirectory(databases.for("accounts")),
                 banks: bankDirectory,
                 candidates: createAccountCandidates(databases.for("accounts")),
-                // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
                 ...(flags
                   ? {
                       legacyCurrencies: (householdId: string) =>

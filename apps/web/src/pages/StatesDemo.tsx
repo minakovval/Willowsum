@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, NoAccessState, PartialDataBanner, Skeleton } fr
  * placements and without the right to add, loading with «Ще завантажується…» shown, the error in both placements next
  * to a card that keeps working, partial data, and «Немає доступу» for a module and for a widget.
  */
-/** CMP-24@PoC v2: every retry fails; after the third «Довідка і підтримка» is the main action and opens the form with the code. */
+/** CMP-24@accounts: every retry fails; after the third «Довідка і підтримка» is the main action and opens the form with the code. */
 function SupportDemo() {
   const { t } = useI18n();
   const [failed, setFailed] = useState(0);

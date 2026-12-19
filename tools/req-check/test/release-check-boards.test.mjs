@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { main } from '../index.mjs';
-import { boardErrors, screenRows, viewIds } from '../lib/release-check-boards.mjs';
+import { boardErrors, exclusionLines, screenRows, viewIds } from '../lib/release-check-boards.mjs';
 
 const ITEMS = ['Картка затверджена', 'AC і EC з «(FR n)»', 'Вичищення вимог злито', 'Питання власнику', 'Дизайн', 'Юридичне і зовнішнє'];
 const card = (row5 = 'так') =>
@@ -88,4 +88,69 @@ test('ПРЛ-15 AC2: every screen of the release is checked, the last row of the
   assert.equal(code, 1);
   const flagged = out.filter((l) => /критерій 27/.test(l)).map((l) => /S-\d+/.exec(l.split('критерій 27')[1])[0]);
   assert.deepEqual(flagged, ['S-025', 'S-027']);
+});
+
+// Explicit exclusions: `- Екран поза релізом: S-NNN — причина` in «Перед стартом» (ПРЛ-15, check 27).
+const MAP188 = `${MAP}| S-188 | page | Мова і формати | — | L0 | PoC | ACC-05 | — | Ow |\n`;
+const withExcl = (...lines) => `${card()}\n${lines.join('\n')}\n`;
+const BOARD = { 'design/canvas/canvas.json': canvas('S-025 Меню «+ Додати»') };
+const FILES188 = { 'docs/ux/screen-map.md': MAP188, 'docs/requirements/acc/ACC-05.x.md': '# ACC-05@x\n', ...BOARD };
+const EXCL = '- Екран поза релізом: S-188 — ACC-05.x.md: розділ поза зрізом';
+
+test('ПРЛ-15 check 27: S-188 shape (ACC-05 has a view, slice excludes the screen) fails without an exclusion', () => {
+  const { code, out } = run({ ...FILES188, 'docs/plans/release-x.md': card() });
+  assert.equal(code, 1);
+  assert.ok(out.some((l) => /S-188 без затвердженої дошки/.test(l)), out.join('\n'));
+});
+
+test('ПРЛ-15 check 27: an exclusion line skips exactly that screen', () => {
+  const { code, out } = run({ ...FILES188, 'docs/plans/release-x.md': withExcl(EXCL) });
+  assert.equal(code, 0, out.join('\n'));
+  const other = run({ ...FILES188, 'docs/requirements/bud/BUD-11.x.md': '# BUD-11@x\n', 'design/canvas/canvas.json': canvas('S-025 Меню «+ Додати» · Пропозиція'), 'docs/plans/release-x.md': withExcl(EXCL) });
+  assert.ok(other.out.some((l) => /S-025 без затвердженої дошки/.test(l)), 'S-025 is still checked');
+  assert.ok(!other.out.some((l) => /S-188/.test(l)));
+});
+
+test('ПРЛ-15 check 27: an exclusion with an empty reason is an error naming the plan file and line', () => {
+  for (const line of ['- Екран поза релізом: S-188 — ', '- Екран поза релізом: S-188']) {
+    const { code, out } = run({ ...FILES188, 'docs/plans/release-x.md': withExcl(line) });
+    assert.equal(code, 1);
+    assert.ok(out.some((l) => /docs\/plans\/release-x\.md:\d+ критерій 27: виняток .*S-188 без причини/.test(l)), out.join('\n'));
+  }
+});
+
+test('ПРЛ-15 check 27: an exclusion of a screen missing from the screen map is an error', () => {
+  const { code, out } = run({ ...FILES188, 'docs/plans/release-x.md': withExcl(EXCL, '- Екран поза релізом: S-999 — ACC-05.x.md') });
+  assert.equal(code, 1);
+  assert.ok(out.some((l) => /release-x\.md:\d+ критерій 27: .*S-999 немає в docs\/ux\/screen-map\.md/.test(l)), out.join('\n'));
+});
+
+test('ПРЛ-15 check 27: a stale exclusion (screen of another release) is an error', () => {
+  const { code, out } = run({ ...FILES188, 'docs/plans/release-x.md': withExcl(EXCL, '- Екран поза релізом: S-026 — FIN-03.x.md') });
+  assert.equal(code, 1);
+  assert.ok(out.some((l) => /S-026 і так не належить до релізу/.test(l)), out.join('\n'));
+});
+
+test('ПРЛ-15 check 27: the same screen listed twice is an error', () => {
+  const { code, out } = run({ ...FILES188, 'docs/plans/release-x.md': withExcl(EXCL, EXCL) });
+  assert.equal(code, 1);
+  assert.ok(out.some((l) => /S-188 указано двічі/.test(l)), out.join('\n'));
+});
+
+test('ПРЛ-15 check 27: a malformed exclusion line is an error; lines outside «Перед стартом» are ignored', () => {
+  const bad = run({ ...FILES188, 'docs/plans/release-x.md': withExcl('- Екран поза релізом: 188 — x', EXCL) });
+  assert.ok(bad.out.some((l) => /не відповідає формі/.test(l)), bad.out.join('\n'));
+  const outside = run({ ...FILES188, 'docs/plans/release-x.md': `${card()}\n## Далі\n\n${EXCL}\n` });
+  assert.equal(outside.code, 1);
+  assert.ok(outside.out.some((l) => /S-188 без затвердженої дошки/.test(l)));
+});
+
+test('ПРЛ-15 check 27: exclusions do not weaken the missing screen map error', () => {
+  const { code, out } = run({ 'docs/plans/release-x.md': withExcl(EXCL), 'docs/ux/screen-map.md': '# Карта\n' });
+  assert.equal(code, 1);
+  assert.ok(out.some((l) => /перевірку не виконано/.test(l)), out.join('\n'));
+});
+
+test('ПРЛ-15 check 27: exclusionLines reads line numbers and reasons', () => {
+  assert.deepEqual(exclusionLines('## Перед стартом\n\n- Екран поза релізом: S-188 — ACC-05.x.md\n## Інше\n- Екран поза релізом: S-1 — x\n'), [{ screen: 'S-188', reason: 'ACC-05.x.md', line: 3 }]);
 });

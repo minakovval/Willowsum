@@ -99,7 +99,7 @@ export function databaseFxRateStore(db: ModuleDatabase): FxRateStore {
       const key = (base: string, a: string, b: string | null, date: string) =>
         `${base}|${a}|${b ?? ""}|${date}`;
       // One query for every request of both tables (security review of PR #129: no lookup per currency and day;
-      // DAT-01@PoC FR 12: the ECB's rates of VAL-05@PoC v2 FR 3 come in the same query). `src`: both rate tables,
+      // DAT-01@PoC FR 12: the ECB's rates of VAL-05@accounts FR 3 come in the same query). `src`: both rate tables,
       // each row with its base. `days`: the dates with rates of every currency of a pair from one source in the
       // pair's table, up to the latest requested date. For each requested date the window carries forward the
       // latest such day on or before it (a day sorts before a request of the same date), so a rate from after the

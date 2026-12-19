@@ -3,7 +3,7 @@ import { useI18n } from "@willowsum/i18n";
 import { SpendingVsBudgetChart, type SpendingDay } from "@willowsum/ui";
 
 /**
- * CHT-02@PoC v2 «Витрати проти бюджету» in the design-system gallery (canvas S-121, boards PlanBudget and
+ * CHT-02@accounts «Витрати проти бюджету» in the design-system gallery (canvas S-121, boards PlanBudget and
  * PlanBudgetOverspent): the full variant with the title and a container height, the crossing in «Швидше за план», an
  * overspend, no forecast, little data, one day, all zeros, a weekly period, long names and amounts, and the loading,
  * empty and error states — all on synthetic values.

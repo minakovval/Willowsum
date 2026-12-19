@@ -127,11 +127,11 @@ const accountSchema = z.object({
   source: z.enum(ACCOUNT_SOURCES).meta({ "x-extensible-enum": true }),
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group. */
   favourite: z.boolean(),
-  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  /** «Приховати» (FIN-12@accounts FR 10): the page shows it only under «Приховані · N» of its group. */
   hidden: z.boolean(),
-  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): on for a new account; off takes it out of net worth. */
+  /** «Враховувати в net worth» (FIN-12@accounts FR 10): on for a new account; off takes it out of net worth. */
   includeInNetWorth: z.boolean(),
-  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's actions set it, never the age of a transaction. */
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@accounts FR 11): only the user's actions set it, never the age of a transaction. */
   state: z.enum(ACCOUNT_STATES).meta({ "x-extensible-enum": true }),
   openedOn: z.string(),
   owners: z.array(ownerSchema),
@@ -598,11 +598,11 @@ export const accountsSummaryRoute = defineRoute({
       /** FIN-01 FR 21: active accounts per source. */
       sources: z.object({ import: z.number().int(), manual: z.number().int() }),
       /**
-       * FIN-12@PoC v2 FR 10, AC9: net worth of the accounts — every active account with «Враховувати в net worth» on,
+       * FIN-12@accounts FR 10, AC9: net worth of the accounts — every active account with «Враховувати в net worth» on,
        * hidden ones too; a card's and a loan's debt negative.
        */
       netWorth: reportedSumSchema,
-      /** FIN-12@PoC v2 FR 10: «Приховані · N» — active hidden accounts per group (out of «Гроші разом» and the headers). */
+      /** FIN-12@accounts FR 10: «Приховані · N» — active hidden accounts per group (out of «Гроші разом» and the headers). */
       hidden: z.object({ cash: z.number().int(), credit: z.number().int() }),
     }),
   },
@@ -643,11 +643,11 @@ const listItemSchema = z.object({
   updatedOn: z.string(),
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps «Власний порядок». */
   favourite: z.boolean(),
-  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  /** «Приховати» (FIN-12@accounts FR 10): the page shows it only under «Приховані · N» of its group. */
   hidden: z.boolean(),
-  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): on for a new account; off takes it out of net worth. */
+  /** «Враховувати в net worth» (FIN-12@accounts FR 10): on for a new account; off takes it out of net worth. */
   includeInNetWorth: z.boolean(),
-  /** «Активний», «Прихований» or «Закритий» (FIN-12@PoC v2 FR 11): only the user's actions set it, never the age of a transaction. */
+  /** «Активний», «Прихований» or «Закритий» (FIN-12@accounts FR 11): only the user's actions set it, never the age of a transaction. */
   state: z.enum(ACCOUNT_STATES).meta({ "x-extensible-enum": true }),
   /** The account in the profile currency (a debt negative); a multi-currency account is one row (FR 13). */
   inProfileCurrency: reportedSumSchema,
@@ -712,7 +712,7 @@ export const listAccountsRoute = defineRoute({
       /** «Параметри» → «Показати закриті» (FIN-01 FR 22). */
       includeClosed: z.enum(["true", "false"]).optional(),
       /**
-       * FIN-12@PoC v2 FR 10: `include` (the default) lists hidden accounts with the rest, `exclude` leaves them out,
+       * FIN-12@accounts FR 10: `include` (the default) lists hidden accounts with the rest, `exclude` leaves them out,
        * `only` gives the rows «Приховані · N» expands.
        */
       hidden: z.enum(["include", "exclude", "only"]).optional(),
@@ -1122,9 +1122,9 @@ export const updateAccountDisplayRoute = defineRoute({
       .object({
         /** true puts the account in «Обране», false takes it out. */
         favourite: z.boolean().optional(),
-        /** «Приховати» (FIN-12@PoC v2 FR 10): true hides the account, false shows it in its group again. */
+        /** «Приховати» (FIN-12@accounts FR 10): true hides the account, false shows it in its group again. */
         hidden: z.boolean().optional(),
-        /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10): false takes the account out of net worth. */
+        /** «Враховувати в net worth» (FIN-12@accounts FR 10): false takes the account out of net worth. */
         includeInNetWorth: z.boolean().optional(),
       })
       .strict()
