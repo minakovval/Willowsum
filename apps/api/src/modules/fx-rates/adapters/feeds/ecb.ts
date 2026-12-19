@@ -11,7 +11,7 @@ import { ECB_BASE, ECB_SOURCE, type PivotRate } from "../../domain/index.ts";
 import type { FxRateFeed } from "../../application/index.ts";
 
 /**
- * The ECB euro foreign exchange reference rates (VAL-05@PoC v2 FR 3, ARC-05). A read: safe to repeat. Nothing is
+ * The ECB euro foreign exchange reference rates (VAL-05@accounts FR 3, ARC-05). A read: safe to repeat. Nothing is
  * sent but the request itself: the file has no parameters and nothing about any space.
  */
 export const ECB_RATES_PORT = defineProviderPort("ecb-fx-rates", {

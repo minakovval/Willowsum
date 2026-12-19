@@ -33,7 +33,7 @@ export const isRealHref = (href: string | undefined): href is string =>
   href !== undefined && href.trim() !== "" && href.trim() !== "#";
 
 /**
- * CMP-75@PoC v2 Link: a text link to a page or an action styled as a link. `<a href>` with an address,
+ * CMP-75@ui-base Link: a text link to a page or an action styled as a link. `<a href>` with an address,
  * `<button type="button">` without; the look is the same. A standalone link has a 44 px hit area on `::after`
  * that takes no room in the layout; `inline` links in running text are exempt. The page sets the spacing.
  */

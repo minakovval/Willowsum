@@ -121,7 +121,7 @@ export async function setAttributes(
       next.note === current.note &&
       next.tagIds.length === current.tagIds.length &&
       next.tagIds.every((t, i) => t === current.tagIds[i]);
-    // NFR-05@PoC v2 FR 7: a person's note or tags on an imported row are changes by hand.
+    // NFR-05@import FR 7: a person's note or tags on an imported row are changes by hand.
     return same ? null : withManualEdit(current, next);
   });
 }

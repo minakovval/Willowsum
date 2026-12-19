@@ -20,7 +20,7 @@ import type { Wakeups } from "./wakeups.ts";
  * for every module queue and every space, (1) hand the module's new events to the job queues of their consumers
  * and mark them dispatched — a crash in between hands them over again, and the consumer's job key (the event id)
  * keeps that a single job; (2) take due jobs up to the free capacity, heavy jobs only up to the one shared limit
- * across all spaces and modules and up to the limit of one space (ARC-04@PoC v2 FR 5), and run each in its module's
+ * across all spaces and modules and up to the limit of one space (ARC-04@accounts FR 5), and run each in its module's
  * household transaction. Spaces take turns as modules do: a pass starts with the space after the one that last
  * started a job, so a space with a backlog never keeps the others waiting for a free slot (FR 5, fair distribution).
  */
@@ -48,7 +48,7 @@ export interface WorkerOptions {
   /** Heavy jobs at a time in this worker, across all spaces (default 2, at most `concurrency`; FR 5). */
   readonly heavyLimit?: number;
   /**
-   * ARC-04@PoC v2 FR 5: heavy jobs (an import, OCR) of one space at a time, across its modules in this worker and
+   * ARC-04@accounts FR 5: heavy jobs (an import, OCR) of one space at a time, across its modules in this worker and
    * across the worker instances in one module's queue (default 1, at most `heavyLimit`). With it below `heavyLimit`, a
    * space's long import never takes the slot another space's import needs.
    */

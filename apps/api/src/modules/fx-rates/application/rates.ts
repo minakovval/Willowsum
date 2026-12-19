@@ -67,7 +67,7 @@ function ecbNeeds(from: string, to: string): string[] | null {
 }
 
 /**
- * Which day of rates serves a pair (VAL-05@PoC v2 FR 3): the ECB's when it has the pair and its day is current beside
+ * Which day of rates serves a pair (VAL-05@accounts FR 3): the ECB's when it has the pair and its day is current beside
  * the NBU's (`ecbIsCurrent`: the ECB trails the NBU by a day or a weekend), else the NBU's through the hryvnia — so
  * a currency the ECB does not publish, or a silent ECB, still leaves the pair a rate.
  */
@@ -112,7 +112,7 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       // Owner decision 2026-12-04 («1а»): a withdrawn currency's market rate only before its withdrawal (HRK).
       const closed = requests.map((r, i) => fixed[i] === null && !quotedOn(r.from, r.to, r.date));
       const open = requests.filter((_, i) => fixed[i] === null && !closed[i]);
-      // Pairs without the hryvnia also have the ECB's rates (VAL-05@PoC v2 FR 3); both sources come from one read
+      // Pairs without the hryvnia also have the ECB's rates (VAL-05@accounts FR 3); both sources come from one read
       // (DAT-01@PoC FR 12: all the rates of a total in one query).
       const ecbAt = open.map((r) => ecbNeeds(r.from, r.to));
       const ecbOpen = ecbAt.flatMap((needs, i) =>

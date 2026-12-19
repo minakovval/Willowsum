@@ -37,7 +37,7 @@ export function DebtsList({ debts, inReporting }: { debts: readonly Debt[]; inRe
   );
 }
 
-/** DAT-01@PoC v2 FR 1: the debts are drawn by the shared `DataList` (cards or table, filters, saved views, columns). */
+/** DAT-01@accounts FR 1: the debts are drawn by the shared `DataList` (cards or table, filters, saved views, columns). */
 function DebtsTable({ debts }: { debts: readonly Debt[] }) {
   const { t, locale } = useI18n();
   const fields = useMemo(() => debtFields(t), [t]);

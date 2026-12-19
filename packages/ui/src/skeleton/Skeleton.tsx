@@ -82,7 +82,7 @@ export interface SkeletonShapesProps {
 
 /**
  * The shapes alone, hidden from screen readers: `Skeleton` wraps them in a busy region with one announcement, and
- * `LayoutSkeleton` (DS-24@PoC v2 FR 6) uses them for the list, text and block areas of a page under one announcement.
+ * `LayoutSkeleton` (DS-24@ui-base FR 6) uses them for the list, text and block areas of a page under one announcement.
  */
 export function SkeletonShapes({
   variant,

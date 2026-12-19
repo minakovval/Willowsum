@@ -19,7 +19,7 @@ export interface ListPanelTemplateProps {
 }
 
 /**
- * DS-24@PoC v2 FR 1 (R2) panel above a list: search, then «Фільтри · N», the summary at the right; the chips of the
+ * DS-24@ui-base FR 1 (R2) panel above a list: search, then «Фільтри · N», the summary at the right; the chips of the
  * active filters with «Скинути все» last stand in a row of their own under the panel, and there is no such row
  * without active filters (CMP-32@PoC AC4). The toolbar keeps its keyboard model (CMP-60).
  */

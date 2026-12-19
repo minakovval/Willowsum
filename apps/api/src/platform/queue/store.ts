@@ -44,7 +44,7 @@ export interface ClaimRequest {
   readonly leaseMs: (name: string) => number;
   readonly maxAttempts: number;
   /**
-   * ARC-04@PoC v2 FR 5, heavy claims only: at most this many heavy jobs of the space run in this queue at a time,
+   * ARC-04@accounts FR 5, heavy claims only: at most this many heavy jobs of the space run in this queue at a time,
    * counting the ones other worker instances hold (a live lease). Absent — no limit by space in the store.
    */
   readonly heavyPerSpace?: number;

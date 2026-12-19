@@ -1,4 +1,4 @@
-// DS-24@PoC v2 FR 4, 5 (row R7 of docs/plans/release-ui-base.md): the guards of the page code with a baseline that only shrinks.
+// DS-24@ui-base FR 4, 5 (row R7 of docs/plans/release-ui-base.md): the guards of the page code with a baseline that only shrinks.
 // Rules: `button` (a raw <button>), `date-field` (a browser date/month input), `css-size` (a number in px instead of a
 // token), `css-layout` (a property outside the layout with a px value: border, shadow, height, outline, font).
 // Detection is the one of the R6 codemods (tools/codemods): raw-buttons.mjs and css-px-tokens.mjs.

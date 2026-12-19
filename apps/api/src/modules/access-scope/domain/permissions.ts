@@ -46,11 +46,11 @@ export const PERMISSIONS = {
   /** Передача власності, видалення простору. */
   "household.transfer": OWNER,
   /**
-   * Перейменування простору: ACC-08@PoC FR 5 — Owner (у PoC в просторі лише він). ACC-08@MVP додає Admin
+   * Перейменування простору: ACC-08@PoC FR 5 — Owner (у PoC в просторі лише він). ACC-08@family додає Admin
    * («Owner і Admin можуть перейменувати простір») — тоді рядок стане OWNER_ADMIN.
    */
   "household.rename": OWNER,
-  /** Очищення всіх даних власного простору без закриття акаунта: NFR-12 / ACC-07@PoC v2 — лише Owner. */
+  /** Очищення всіх даних власного простору без закриття акаунта: NFR-12 / ACC-07@accounts — лише Owner. */
   "household.clear-data": OWNER,
   /** Повний експорт простору. */
   "export.full": OWNER_ADMIN,

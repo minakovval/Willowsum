@@ -17,7 +17,7 @@ export interface ViewOption {
 const STORAGE_PREFIX = "ws.view.";
 
 /**
- * CMP-58@PoC v2 «Вміст»: the choice is remembered per card or list (`storageKey`: «cashflow.income», «transactions»)
+ * CMP-58@accounts «Вміст»: the choice is remembered per card or list (`storageKey`: «cashflow.income», «transactions»)
  * and survives a reload. A remembered view that is no longer among the available ones gives way to the default
  * (EC1). The space has one user in this release, so the key holds no user part (roles come in the MVP).
  */
@@ -36,7 +36,7 @@ export function useStoredView(storageKey: string, views: readonly ViewOption[], 
 }
 
 /**
- * CMP-58@PoC v2 ViewSwitch: the quiet view switch in the corner of a chart card or a list toolbar. It is not shown
+ * CMP-58@accounts ViewSwitch: the quiet view switch in the corner of a chart card or a list toolbar. It is not shown
  * when fewer than two views are available (AC7). `menu` — one icon button (always the same icon, 28 × 28 px, 44 × 44 px
  * hit area) whose menu lists the views with their icons and a check at the current one; `group` — icon-only radio
  * buttons for a list («Картки / Таблиця»). A polite live region announces «Показано: <назва>» after a change. Changing

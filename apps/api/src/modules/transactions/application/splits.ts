@@ -84,7 +84,7 @@ export async function setSplit(
     const same = (a: Map<string, string>, b: Map<string, string>) =>
       a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
     if (same(splitAuditFields(current.split), splitAuditFields(split))) return null;
-    // NFR-05@PoC v2 FR 7: a person's split of an imported row is a change by hand.
+    // NFR-05@import FR 7: a person's split of an imported row is a change by hand.
     return withManualEdit(current, { ...current, split }, ["split"]);
   });
 }

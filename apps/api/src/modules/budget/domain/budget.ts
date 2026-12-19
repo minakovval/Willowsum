@@ -156,7 +156,7 @@ export function parseCategoryAmount(
 }
 
 /**
- * ACC-06@PoC v2 AC6 (owner decisions 2026-12-04 «1а», 2026-12-05): a limit is set «today», so a limit in a withdrawn
+ * ACC-06@accounts AC6 (owner decisions 2026-12-04 «1а», 2026-12-05): a limit is set «today», so a limit in a withdrawn
  * currency (HRK) only before its withdrawal (2023-01-01) — though from that day HRK still converts to EUR at the fixed
  * rate. Refused as a currency without a rate (`<field>.currency: currency`, FR 24); null — accepted.
  */

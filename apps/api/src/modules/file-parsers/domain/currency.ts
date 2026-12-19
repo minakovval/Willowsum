@@ -68,7 +68,7 @@ const COUNTRY_CURRENCY: Readonly<Record<string, string>> = {
 export const MARK_CHARS = 16;
 
 /**
- * IMP-02@PoC v2 FR 9, FR 10: local names of currencies as printed (lower case, single spaces). A name that several
+ * IMP-02@import FR 9, FR 10: local names of currencies as printed (lower case, single spaces). A name that several
  * currencies share is not listed: it stays «unknown» for the user's decision.
  */
 const LOCAL_NAMES: Readonly<Record<string, string>> = {
@@ -90,7 +90,7 @@ const LOCAL_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * IMP-02@PoC v2 FR 10: codes withdrawn from ISO 4217, kept as printed: the first day the code is replaced and the
+ * IMP-02@import FR 10: codes withdrawn from ISO 4217, kept as printed: the first day the code is replaced and the
  * code that replaced it. HRK (the kuna) was replaced by EUR on 2023-01-01, BGN (the lev) on 2026-01-01.
  */
 export const LEGACY_CODES: Readonly<Record<string, { readonly from: string; readonly successor: string }>> = {
@@ -98,12 +98,12 @@ export const LEGACY_CODES: Readonly<Record<string, { readonly from: string; read
   BGN: { from: "2026-01-01", successor: "EUR" },
 };
 
-/** IMP-02@PoC v2 FR 10: RUR (the ruble before 1998) is read as RUB. */
+/** IMP-02@import FR 10: RUR (the ruble before 1998) is read as RUB. */
 const RENAMED_CODES: Readonly<Record<string, string>> = { RUR: "RUB" };
 
 export interface CurrencyHints {
   /**
-   * IMP-02@PoC v2 FR 9, FR 10 (feature flag `import.legacy-currencies`): recognise local names, keep a withdrawn
+   * IMP-02@import FR 9, FR 10 (feature flag `import.legacy-currencies`): recognise local names, keep a withdrawn
    * code as printed and mark it, read RUR as RUB. Without it a name or a withdrawn code is «unknown» (PoC).
    */
   readonly legacy?: boolean;

@@ -402,3 +402,12 @@ export function resourcesData({ records, directions, costOf, prices, now, th }) 
   const win = periodDates(records, now, th), ctx = { directions, costOf, prices, th };
   return { schema: 1, anchor: win.anchor, periods: [periodResources('day', win.day, records, ctx), periodResources('week', win.week, records, ctx)] };
 }
+
+// Д-6 / АН-14: the weekly data of the page and of the reviewer's query set come from this one function.
+// `records` are the corrected journal records (null: no resource data); `journal` the journal lines for the week blocks;
+// `dirsFile` is docs/process/directions.json. Nothing is read here and there is no wall clock.
+export function weeklyData({ now, th, wth, records, journal, facts, dirsFile, prices, costOf }) {
+  const resources = records ? resourcesData({ records, now, th, directions: dirsFile, prices, costOf }) : undefined;
+  const week = weekQualityBlocks({ now, th: wth, journal, facts, directions: Object.fromEntries(dirsFile.directions.map((d) => [d.name, d.group])) });
+  return { resources, week };
+}

@@ -1314,10 +1314,10 @@ const parseFileSchema = z.object({
     .nullable()
     .optional(),
   accountId: z.uuid().nullable(),
-  /** IMP-14@PoC v2 FR 4: the account of the corrected batch, offered for a corrected error file (never chosen for the person). */
+  /** IMP-14@import FR 4: the account of the corrected batch, offered for a corrected error file (never chosen for the person). */
   suggestedAccountId: z.uuid().optional(),
   /**
-   * IMP-14@PoC v2 FR 4, FR 5: the file is a correction of this batch of the space (the built-in profile «Файл помилок»);
+   * IMP-14@import FR 4, FR 5: the file is a correction of this batch of the space (the built-in profile «Файл помилок»);
    * its balance is not reconciled («залишок не перевірявся»). Absent — an ordinary file.
    */
   correction: z.object({ ofBatchId: z.uuid(), balanceChecked: z.literal(false) }).optional(),

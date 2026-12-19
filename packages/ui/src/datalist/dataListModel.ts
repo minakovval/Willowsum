@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { ListRowProps } from "../list/ListRow.tsx";
 import type { MenuItem } from "../shell/MenuButton.tsx";
 
-/** DAT-01@PoC v2 FR 2: «Картки» (the default) or «Таблиця». */
+/** DAT-01@accounts FR 2: «Картки» (the default) or «Таблиця». */
 export type DataListMode = "cards" | "table";
 export type DataListDirection = "asc" | "desc";
 
@@ -35,7 +35,7 @@ export interface DataListRecord {
   actions?: readonly MenuItem[] | undefined;
 }
 
-/** What a saved view keeps (DAT-01@PoC v2 FR 7): the filters, the sort, the hidden columns and the mode. */
+/** What a saved view keeps (DAT-01@accounts FR 7): the filters, the sort, the hidden columns and the mode. */
 export interface DataListState {
   mode: DataListMode;
   filters: Readonly<Record<string, readonly string[]>>;
@@ -70,7 +70,7 @@ export function sameState(a: DataListState, b: DataListState): boolean {
 }
 
 /**
- * DAT-01@PoC v2 EC2: a condition on an attribute that the schema no longer has is switched off, the rest works.
+ * DAT-01@accounts EC2: a condition on an attribute that the schema no longer has is switched off, the rest works.
  * `dropped` names the keys that were switched off (filters, sort, columns) for the warning.
  */
 export function reconcileState(

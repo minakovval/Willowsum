@@ -18,7 +18,7 @@ import { savedViewsTx } from "../db/store.ts";
 import { savedViewsServices } from "./services.ts";
 
 /**
- * Saved views of the lists (DAT-01@PoC v2 FR 7, AC1 — the server part; wave 5 row 8) and the user's own columns of a
+ * Saved views of the lists (DAT-01@accounts FR 7, AC1 — the server part; wave 5 row 8) and the user's own columns of a
  * list with their widths (FR 9, FR 11). Both belong to the caller — a user in the session's space (П-5) — and to no one
  * else: another user's view and another space's view are «not found» (ARC-07), and nothing tells how many there are.
  * Reads need `household.data.read`; changes `household.data.write` (a scoped member is read-only and keeps no views in
