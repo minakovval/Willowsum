@@ -356,6 +356,12 @@ const tableCells = (line) =>
     .map((c) => c.trim());
 
 /**
+ * A «Сесії» segment of a thread session or of the coordinator («гілка <назва>», «координатор»; PRC-02, owner, 2026-12-19):
+ * its row is built from `get_session` snapshots and PR rows only, never from a transcript.
+ */
+export const isThreadSegment = (segment) => /^(гілка\s+\S.*|координатор)$/.test(String(segment ?? "").trim());
+
+/**
  * The #180 body with `row` added after the last row of the table «PR» (or «Сесії» with `table: "sessions"`);
  * every other byte stays as it is (owner, 2026-11-15, #178, comment 6899108018). Throws UsageError when the row is
  * not one table line, its cell count differs from the header, the table is missing, or the first cell (the PR or
@@ -392,9 +398,13 @@ export function appendRow(body, row, { table = "pr" } = {}) {
     }
   }
   const key = (c) => c.replace(/^\[([^\]]*)\]\([^)]*\)$/, "$1");
+  // A thread or coordinator segment is the same row when the name AND the UTC day the period starts on match
+  // (a branch thread may come back on another day); any other key is the first cell alone.
+  const rowKey = (cells) =>
+    table === "sessions" && isThreadSegment(key(cells[0])) ? `${key(cells[0])} @ ${(cells[1] ?? "").slice(0, 10)}` : key(cells[0]);
   for (let i = header + 2; i <= last; i++) {
-    if (key(tableCells(lines[i])[0]) === key(rowCells[0])) {
-      throw new UsageError(`the table ${t.name} already has a row «${rowCells[0]}» (line ${i + 1})`);
+    if (rowKey(tableCells(lines[i])) === rowKey(rowCells)) {
+      throw new UsageError(`the table ${t.name} already has a row «${rowCells[0]}»${rowKey(rowCells) !== key(rowCells[0]) ? ` for ${(rowCells[1] ?? "").slice(0, 10)}` : ""} (line ${i + 1})`);
     }
   }
   const eol = lines[last].endsWith("\r") ? "\r" : "";
@@ -729,6 +739,8 @@ const USAGE = `usage:
   node tools/token-report/index.mjs append --body <#180 body file> --row "<| … |>"
   node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "ведучий N"
       --start <get_session.json> --end <get_session.json> --prs <#a,#b | none> --lead <transcript.jsonl> [--note <text>]
+  node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "гілка <назва>" | "координатор"
+      [--start <get_session.json> | --started <ISO>] --end <get_session.json> --prs <#a,#b | none> [--note <text>]   (no transcript)
   node tools/token-report/index.mjs batch --body <#180 body file> (--subagents <session>/subagents | --lead <transcript.jsonl>)
       (--since <ISO> [--until <ISO>] | --start <snap.json> --end <snap.json> --segment "ведучий N" | --prs <#a,#b>)
       [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--note <text>] [--day <YYYY-MM-DD>] [--dry-run]
@@ -974,9 +986,13 @@ export function main(argv, io) {
       if (!opts.body) throw new UsageError(`--body is required\n${USAGE}`);
       const body = readFile(opts.body);
       let row = opts.row;
-      if (opts.sessions && !row && !opts.lead) throw new UsageError("the «Сесії» row needs --lead <the lead's transcript.jsonl>");
+      const thread = isThreadSegment(opts.segment);
+      if (opts.sessions && !row && thread && opts.lead) {
+        throw new UsageError("a thread or coordinator segment does not read a transcript: drop --lead (snapshots and PR rows only)");
+      }
+      if (opts.sessions && !row && !thread && !opts.lead) throw new UsageError("the «Сесії» row needs --lead <the lead's transcript.jsonl>");
       if (opts.sessions && !row) {
-        for (const key of ["segment", "start", "end", "prs"])
+        for (const key of thread ? ["segment", "end", "prs"] : ["segment", "start", "end", "prs"])
           if (!opts[key]) throw new UsageError(`--sessions needs --${key} (or --row)\n${USAGE}`);
         const snap = (p) => {
           try {
@@ -990,7 +1006,17 @@ export function main(argv, io) {
           opts.prs.trim() === "none"
             ? []
             : opts.prs.split(",").map((p) => `#${p.trim().replace(/^#/, "")}`).filter((p) => p !== "#");
-        const [start, end] = [snap(opts.start), snap(opts.end)];
+        const end = snap(opts.end);
+        // A thread session that began inside the period has no start snapshot: it counts from zero at --started
+        // (or at the `created_at` of the end snapshot).
+        let start;
+        if (opts.start) start = snap(opts.start);
+        else {
+          const raw = JSON.parse(readFile(opts.end));
+          const at = Date.parse(opts.started ?? raw?.ccr?.created_at ?? raw?.created_at ?? "");
+          if (!Number.isFinite(at)) throw new UsageError("without --start the session counts from zero: give --started <ISO> (or save the `get_session` result with `created_at`)");
+          start = { at: new Date(at), cacheRead: 0, output: 0, usd: 0 };
+        }
         const lead = opts.lead ? leadCacheRead(readLog(opts.lead), opts.lead, start, end) : undefined;
         row = sessionRow(body, { segment: opts.segment, start, end, prs, note: opts.note, lead });
         io.stdout(row);
