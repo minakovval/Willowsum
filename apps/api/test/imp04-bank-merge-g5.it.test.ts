@@ -602,6 +602,27 @@ describe("G5 part 2 the merge written in apply", () => {
     expect(await shownSum(space)).toBe("-25.00");
   });
 
+  it("IMP-18@main-flows AC3: a table row applied onto a manual entry of the same day keeps its fingerprint and takes the manual one as its merged twin", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: money("-25.00"),
+      date: "2026-05-10",
+      counterparty: "Онлайн",
+    });
+    expect(manual.statusCode, manual.body).toBe(201);
+    const typed = manual.json().id as string;
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: key,
+      mergeInto: typed,
+    });
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
+    expect(await rowOf(typed)).toMatchObject({ hidden: true, merged_into: table });
+    expect(await shownSum(space)).toBe("-25.00");
+  });
+
   it("FIN-03@main-flows FR 4: «Роз'єднати» gives the table's twin back and takes the fingerprint off the bank's row", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
@@ -1568,5 +1589,143 @@ describe("FIN-03@main-flows AC2: «Роз'єднати» gives each row its spli
     expect(await bankLabel(bank)).toBe("Супермаркети");
     expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
     expect(await partsOf(table)).toEqual(parts);
+  });
+});
+
+async function manualEntry(space: Space, accountId: string, amount: string, date: string): Promise<string> {
+  const res = await call(space, "POST", "/v1/transactions", {
+    accountId,
+    amount: money(amount),
+    date,
+    counterparty: "Онлайн",
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  await runWorker(space.householdId);
+  return res.json().id as string;
+}
+const shownCount = async (space: Space): Promise<number> =>
+  Number(
+    (
+      await db.owner.query<{ n: string }>(
+        `SELECT count(*) AS n FROM transactions.transactions WHERE household_id = $1 AND NOT hidden AND merged_into IS NULL`,
+        [space.householdId],
+      )
+    ).rows[0]!.n,
+  );
+
+describe("SEC #2023 IMP-18@main-flows AC3: a fingerprinted table row merges only with a manual entry it may take", () => {
+  it("IMP-18@main-flows AC3: a manual entry of another space is never merged into this space's table row", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const a = await createAccount(mine);
+    const b = await createAccount(theirs);
+    const typed = await manualEntry(theirs, b, "-25.00", "2026-05-10");
+    const before = await rowOf(typed);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(mine, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: key,
+      mergeInto: typed,
+    });
+    expect(await rowOf(typed)).toEqual(before);
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
+    expect(await shownSum(theirs)).toBe("-25.00");
+  });
+
+  it("IMP-18@main-flows AC3: a manual entry of another account of the space is never merged into the table row", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const other = await createAccount(space);
+    const typed = await manualEntry(space, other, "-25.00", "2026-05-10");
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: key,
+      mergeInto: typed,
+    });
+    expect(await rowOf(typed)).toMatchObject({ hidden: false, merged_into: null });
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null });
+  });
+
+  it("IMP-18@main-flows AC3: a manual entry of another amount is never merged — no money disappears", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const typed = await manualEntry(space, a, "-25.01", "2026-05-10");
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key, mergeInto: typed });
+    expect(await rowOf(typed)).toMatchObject({ hidden: false, merged_into: null });
+    expect(await shownSum(space)).toBe("-50.01");
+  });
+
+  it("IMP-18@main-flows AC3: a manual entry with a split keeps it — the table row is not merged onto it", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const typed = await manualEntry(space, a, "-4.00", "2026-05-10");
+    const cats = (await call(space, "GET", "/v1/categories")).json().groups as { id: string; name: string }[];
+    const made = await Promise.all(
+      ["Синт А", "Синт Б"].map((name) =>
+        call(space, "POST", "/v1/categories", { groupId: cats[0]!.id, name }),
+      ),
+    );
+    for (const m of made) expect(m.statusCode, m.body).toBe(201);
+    const split = await call(space, "POST", `/v1/transactions/${typed}/split`, {
+      mode: "categories",
+      parts: [
+        { categoryId: made[0]!.json().id, amount: "-3.20" },
+        { categoryId: made[1]!.json().id, amount: "-0.80" },
+      ],
+    });
+    expect(split.statusCode, split.body).toBe(200);
+    await runWorker(space.householdId);
+    const key = fp(a, "Онлайн", "-4.00", "2026-05-10");
+    await imported(space, a, "-4.00", "2026-05-10", { sheetFingerprint: key, mergeInto: typed });
+    expect(await rowOf(typed)).toMatchObject({ hidden: false, merged_into: null });
+  });
+
+  it("IMP-04@main-flows FR 5: a table row is never merged onto another table's transaction — two table sides never pair", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const first = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+      description: "Перша",
+    });
+    await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Друга", "-25.00", "2026-05-10"),
+      description: "Друга",
+      mergeInto: first,
+    });
+    expect(await rowOf(first)).toMatchObject({ hidden: false, merged_into: null });
+    expect(await shownCount(space)).toBe(2);
+  });
+
+  it("IMP-18@main-flows AC3: a manual entry merged into one table row is never taken by a second one — counted once", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const typed = await manualEntry(space, a, "-25.00", "2026-05-10");
+    const one = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+      mergeInto: typed,
+    });
+    expect(await rowOf(typed)).toMatchObject({ hidden: true, merged_into: one });
+    await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Інша", "-25.00", "2026-05-10"),
+      description: "Інша",
+      mergeInto: typed,
+    });
+    expect(await rowOf(typed)).toMatchObject({ hidden: true, merged_into: one });
+    expect(await shownSum(space)).toBe("-50.00");
+  });
+
+  it("IMP-18@main-flows AC3: the manual entry merged into the table row leaves the account's balance moved once", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const typed = await manualEntry(space, a, "-25.00", "2026-05-10");
+    await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+      mergeInto: typed,
+    });
+    await runWorker(space.householdId);
+    const acc = await call(space, "GET", `/v1/accounts/${a}`);
+    expect(acc.statusCode, acc.body).toBe(200);
+    const balance = acc.json().currencies[0].balance.amount as string;
+    expect(Money.of(balance, "EUR").equals(EUR("975.00"))).toBe(true);
   });
 });

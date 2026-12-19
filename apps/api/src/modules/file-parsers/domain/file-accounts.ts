@@ -89,6 +89,35 @@ export interface WideSource {
 const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wideSources: null };
 
 /**
+ * IMP-08@main-flows FR 7, IMP-15@main-flows FR 2: an account of an account column or of blocks whose rows all settle in
+ * one currency (a currency column) is in that currency — the «Рахунки» step makes it so, not in the space's currency
+ * with its rows in another wallet. Rows of two currencies or of none leave the account's own (null: not known).
+ */
+export function withRowCurrencies(
+  summary: FileAccounts,
+  events: readonly Pick<StatementEvent, "account" | "currency">[],
+): FileAccounts {
+  const seen = new Map<string, Set<string | null>>();
+  for (const e of events)
+    if (e.account !== undefined) {
+      const set = seen.get(e.account) ?? new Set();
+      set.add(e.currency);
+      seen.set(e.account, set);
+    }
+  const one = (key: string): string | null => {
+    const set = seen.get(key);
+    const only = set && set.size === 1 ? [...set][0] : null;
+    return only ?? null;
+  };
+  return {
+    ...summary,
+    accounts: summary.accounts.map((a) =>
+      a.currency !== null || a.source === "wide" ? a : { ...a, currency: one(a.key) },
+    ),
+  };
+}
+
+/**
  * The accounts of the table, when it names at least one (a column naming one account lists that one; block and wide need two). `accountColumn` (1-based) is the column the recipe or the
  * person gave the role «рахунок» (IMP-06@main-flows FR 1); without it the engine looks (FR 1: header and values).
  */

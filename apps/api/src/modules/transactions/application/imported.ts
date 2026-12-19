@@ -644,11 +644,13 @@ export async function writeImport(
           found.transfer === null &&
           (r.mergeInto !== undefined
             ? (r.sheetFingerprint != null
-                ? // IMP-04@main-flows FR 6: a table row onto a statement transaction no table is merged into yet.
-                  found.source === "imported" &&
-                  found.statementSource !== false &&
-                  found.sheetFingerprint == null &&
-                  found.bankStatus === undefined
+                ? // IMP-04@main-flows FR 6: a table row onto a statement transaction no table is merged into yet;
+                  // IMP-18@main-flows AC3: or onto a manual one, which is merged into the table's row (FR 5).
+                  (found.source === "imported" &&
+                    found.statementSource !== false &&
+                    found.sheetFingerprint == null &&
+                    found.bankStatus === undefined) ||
+                  (found.source === "manual" && found.split === null)
                 : (found.source === "manual" && found.split === null) || isTableOnly(found)) &&
               found.status === "posted" &&
               !found.hidden &&
@@ -671,7 +673,11 @@ export async function writeImport(
         }
       }
       // FR 5: the manual one merged into this row, which takes its note, tags and «До розбору» state.
-      const ontoStatement = other !== null && r.mergeInto !== undefined && r.sheetFingerprint != null;
+      const ontoStatement =
+        other !== null &&
+        r.mergeInto !== undefined &&
+        r.sheetFingerprint != null &&
+        other.source === "imported";
       const manual = other !== null && r.mergeInto !== undefined && !ontoStatement ? other : null;
       // IMP-04@main-flows FR 6: the table's transaction a statement row is merged with — its values go on to the row
       // (fingerprint, split, note, tags) and are given back by «Роз'єднати»; they are not changes by hand.

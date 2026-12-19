@@ -524,3 +524,9 @@ sha256, біти версії 5; повтор або паралельне зас
 Переказ з таблиці, частина 3 (IMP-03@main-flows, BUD-12@main-flows п. 1; G6 ч. 3): `fileRows` ставить `ApplyRow.fromTable` рядку, що несе колонку категорії,
 підкатегорії або позначки переказу (`isTableRow`), і `tableTransfer`, якщо позначка — слово «Переказ» або «так» (`isTransferMark`). Рядок таблиці не потрапляє в «До розбору».
 Пари складає transfer-matching після застосування. Зіставлення категорії «Переказ» з «⇄ Перекази між рахунками» на кроці «Категорії» (IMP-03 AC3) — G15.
+
+Відбиток рядка таблиці (IMP-18@main-flows FR 1, IMP-04@main-flows FR 5; #1761): коли картка файлу каже «таблиця», `fileRows`
+дає кожному рядку частини файлу `ApplyRow.sheetFingerprint` (`fingerprintRows` з duplicate-matching: рахунок частини, дата,
+сума, текст, «Категорія › Підкатегорія»), а `importedRowInput` передає його в transactions. Виписка, завантажена пізніше,
+зливається з такими транзакціями. План файлу-таблиці (`planImport`) і далі порівнює за ключем. Рядки виписки відбитка не
+мають. Тести: `application/imp18-table-fingerprints.test.ts`, `test/imp18-table-then-statement.it.test.ts`.

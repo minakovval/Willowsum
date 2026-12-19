@@ -1,5 +1,6 @@
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import {
+  fingerprintRows,
   outcomeCounts,
   PlanTooLargeError,
   ROW_OUTCOMES,
@@ -336,6 +337,11 @@ export interface ApplyRow extends IncomingRow {
    */
   readonly fromTable?: true;
   readonly tableTransfer?: true;
+  /**
+   * IMP-18@main-flows FR 1 (#1761): the fingerprint of the row of the user's own table (the file card says «table»), kept
+   * with the transaction apart from the bank's values; absent — a statement row (`sheetFingerprintsOf`).
+   */
+  readonly sheetFingerprint?: string;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
 }
@@ -368,7 +374,7 @@ export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | 
 export function fileRows(
   events: readonly StatementEvent[],
   plan: FilePlan,
-  review: Pick<FileReview, "accountCurrency" | "checks">,
+  review: Pick<FileReview, "accountCurrency" | "checks"> & { readonly accountId?: string | null },
 ): {
   readonly rows: readonly ApplyRow[];
   readonly excluded: number;
@@ -544,7 +550,48 @@ export function fileRows(
         : {}),
     });
   }
-  return { rows, excluded: skipped, zero, failed, failedRows, raw, issues };
+  return {
+    rows: withSheetFingerprints(rows, events, review),
+    excluded: skipped,
+    zero,
+    failed,
+    failedRows,
+    raw,
+    issues,
+  };
+}
+
+/**
+ * IMP-18@main-flows FR 1, IMP-04@main-flows FR 5 (#1761): the rows of the user's own table — the file card says «table»
+ * (an account column, the user's categories, the wide format; IMP-01 FR 3) — carry the fingerprint of the row as the
+ * table writes it: the account it goes to, date, amount, currency, text and category, and the occurrence among identical
+ * rows of the file's part for that account (`fingerprintRows`). A statement imported later pairs with them by the merge,
+ * never by the key of a statement row. A statement's rows, and a file with no account yet, have none. Pure.
+ */
+function withSheetFingerprints(
+  rows: readonly ApplyRow[],
+  events: readonly StatementEvent[],
+  review: Pick<FileReview, "checks"> & { readonly accountId?: string | null },
+): readonly ApplyRow[] {
+  const accountId = review.accountId;
+  if (review.checks.card?.kind !== "table" || accountId == null || rows.length === 0) return rows;
+  const byRow = new Map(events.map((e) => [e.row, e]));
+  const ordered = [...rows].sort((a, b) => a.row - b.row);
+  const prints = fingerprintRows(
+    ordered.map((r) => {
+      const e = byRow.get(r.row);
+      const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
+      return {
+        accountId,
+        date: r.date,
+        amount: r.amount,
+        description: r.description,
+        category: cells.length === 0 ? null : cells.join(" › "),
+      };
+    }),
+  );
+  const printOf = new Map(ordered.map((r, i) => [r.row, prints[i]!]));
+  return rows.map((r) => ({ ...r, sheetFingerprint: printOf.get(r.row)! }));
 }
 
 /**
@@ -598,6 +645,7 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
     ...(r.fromTable ? { fromTable: true } : {}),
     ...(r.tableTransfer ? { tableTransfer: true } : {}),
+    ...(r.sheetFingerprint !== undefined ? { sheetFingerprint: r.sheetFingerprint } : {}),
     // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
     ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
   };
