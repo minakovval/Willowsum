@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { STATUS_DICTIONARY } from "../status/dictionary.ts";
 import { StatusMark } from "../status/StatusMark.tsx";
+import { ICON_NAMES } from "./Icon.tsx";
+import { parseSvg } from "./registry.ts";
 
 /**
  * DS-12@poc items 9, 11, 12 and 13 on the real markup and the real sources: status marks, and the absence of
@@ -123,11 +125,22 @@ describe("DS-12@poc no photos, uploads or illustrations", () => {
     expect(multipart).toEqual(["post /v1/import/batches/{batchId}/files", "post /v1/import/history-files"]);
   });
 
-  it("DS-12@poc FR 13: no illustrations, mascots or stock photos — the only vector images are the brand mark files and the favicon", () => {
-    const svgs = [...walk(join(root, "apps/web")), ...walk(join(root, "packages/ui"))]
+  it("DS-12@poc FR 13: no illustrations, mascots or stock photos — the only vector images are the brand mark files, the favicon and the icon glyphs of the registry", () => {
+    const all = [...walk(join(root, "apps/web")), ...walk(join(root, "packages/ui"))]
       .filter((f) => /\.svg$/.test(f) && !/node_modules/.test(f))
       .map(rel)
       .sort();
+    // Release ds, row B4: icon glyphs live one per role in packages/ui/src/icons/svg/; each file there must be the
+    // glyph of a registered icon role (ICON_NAMES), never a picture: parseSvg throws on anything but outline shapes
+    // with their geometry attributes.
+    const glyphDir = "packages/ui/src/icons/svg/";
+    const glyphs = all.filter((f) => f.startsWith(glyphDir) && !f.slice(glyphDir.length).includes("/"));
+    for (const f of glyphs) {
+      const name = f.slice(glyphDir.length, -".svg".length);
+      expect(ICON_NAMES, f).toContain(name);
+      expect(parseSvg(name, readFileSync(join(root, f), "utf8")).length, f).toBeGreaterThan(0);
+    }
+    const svgs = all.filter((f) => !glyphs.includes(f));
     expect(svgs).toEqual([
       "apps/web/public/favicon.svg",
       "packages/ui/src/brand/assets/app-icon.svg",
