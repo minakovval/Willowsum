@@ -349,8 +349,14 @@ function releaseCheckErrors(root, key) {
   return { views, errors: [...releaseErrors({ views, sources, general: fs.readFileSync(g, 'utf8') }), ...releaseRuleErrors({ views, sources }), ...laterErrors(root, key, views, sources)] };
 }
 
-/** Number of errors of `--release <key>` for the tree at `root` (public entry for tools/pr-rules; new checks count at once). */
-export const releaseErrorCount = (root, key) => releaseCheckErrors(root, key).errors.length;
+/**
+ * Number of errors of `--release <key>` for the tree at `root` (public entry for tools/pr-rules; new checks count at once).
+ * A release with no `*.<key>.md` slice counts one error: `--release <key>` fails for it too, so row 3 cannot say «так».
+ */
+export const releaseErrorCount = (root, key) => {
+  const { views, errors } = releaseCheckErrors(root, key);
+  return errors.length + (views.length ? 0 : 1);
+};
 
 /** --release <key>: prints `file:line критерій N: …` per error; exit code 1 when there is one. */
 export function releaseCheck(root, key, log) {
@@ -380,7 +386,7 @@ export function releaseReady(root, which, log, quiet = false) {
     const { rows, errors } = parseStartTable(card);
     // ПРЛ-15: row 5 «так» is backed by check 27 (an approved board for every screen of the release).
     const boardProblems = !errors.length && rows.find((r) => r.n === 5)?.state === 'так' ? releaseBoardErrors(root, releaseViews(root, key), { rel, text: card }).map((e) => `${rel}: row 5 says «так», but ${formatError(e)}`) : [];
-    const problems = [...boardProblems, ...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: rows.find((r) => r.n === 3)?.state === 'так' ? releaseCheckErrors(root, key).errors.length : 0 }).map((p) => `${rel}: ${p}`))];
+    const problems = [...boardProblems, ...errors.map((e) => `${rel}: ${e}`), ...(errors.length ? [] : startProblems({ rows, views: releaseViews(root, key), register, key, qualityErrors: rows.find((r) => r.n === 3)?.state === 'так' ? releaseErrorCount(root, key) : 0 }).map((p) => `${rel}: ${p}`))];
     const passed = !problems.length && releasePassed(rows);
     if (!quiet) for (const r of rows) log(`  ${key} ${r.n} ${r.item}: ${r.state === 'не стосується' ? `не стосується — ${r.reason}` : r.state}${r.evidence ? ` (${r.evidence})` : ''}`);
     for (const p of problems) log(`ERROR ${p}`);
