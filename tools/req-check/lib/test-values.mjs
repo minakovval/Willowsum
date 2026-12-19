@@ -184,7 +184,13 @@ export function testValuesMain(argv, log) {
   }
   if (baseText !== null) {
     const allowedOnBase = parseTestValueBaseline(baseText);
-    for (const f of head.keys()) if (!allowedOnBase.has(f)) allowedOnBase.set(f, literalsAt(root, base, f));
+    // Only a folder the guard on <base> did not cover yet enters with its literals on <base>; a covered file enters with 0.
+    let baseGuard = '';
+    try {
+      baseGuard = execFileSync('git', ['-C', root, 'show', `${base}:tools/req-check/lib/test-values.mjs`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {}
+    const coveredOnBase = (f) => TEST_ROOTS.some(({ dir }) => f.startsWith(`${dir}/`) && baseGuard.includes(`'${dir}'`));
+    for (const f of head.keys()) if (!allowedOnBase.has(f) && !coveredOnBase(f)) allowedOnBase.set(f, literalsAt(root, base, f));
     for (const g of grownCounts(allowedOnBase, head)) {
       errors.push(`${TEST_VALUE_BASELINE_PATH}: «${g.file}|${g.now}» allows more than ${base} (${g.was}); the list only shrinks — check the token role instead`);
     }
