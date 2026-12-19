@@ -23,7 +23,7 @@
     { "name": "Дашборд розробки", "group": "Процес розробки", "dirs": ["tools/progress-dashboard"] },
     { "name": "Дані обліку", "group": "Ведення проєкту", "dirs": ["docs/metrics"] },
     { "name": "Журнал рішень (лише коли більше нічого немає)", "group": "Ведення проєкту", "companion": true, "dirs": ["docs/decisions", "docs/adr"] },
-    { "name": "Інфраструктура, деплой, версії", "group": "Експлуатація", "dirs": ["infra", "tools/infra-check", "tools/observability", "tools/build-version", "tools/wave-notes"] },
+    { "name": "Інфраструктура, деплой, версії", "group": "Експлуатація", "dirs": ["infra", "tools/infra-check", "tools/observability", "tools/build-version", "tools/release-build", "tools/wave-notes"] },
     { "name": "Сторонні сервіси й консолі", "group": "Експлуатація", "dirs": ["docs/ops"] },
     { "name": "Локальне середовище й оцінювач", "group": "Експлуатація", "dirs": ["tools/local-env", "evaluator", "tools/evaluator"] }
   ],

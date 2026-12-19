@@ -32,6 +32,12 @@ variable "owner_iam_applied" {
   default     = false
 }
 
+variable "registry_enabled" {
+  description = "Plan the private container repository of the release images (registry.tf). Stays false until the owner has added the policy for the pipeline in infra/start-owner and confirmed the Always Free limit of the registry (C5b)."
+  type        = bool
+  default     = false
+}
+
 variable "region" {
   description = "Primary region: application, database and files. EU only (NFR-17: Madrid); the real home region is eu-madrid-3."
   type        = string
