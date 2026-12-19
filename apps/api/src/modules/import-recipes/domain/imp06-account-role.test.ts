@@ -34,3 +34,38 @@ describe("IMP-06@main-flows FR 1: the role «рахунок» and the sheets of 
     expect(errorsOf({ schemaVersion: 1, sheets: many })).not.toEqual([]);
   });
 });
+
+describe("IMP-06@main-flows FR 1: the 24 column roles of the recipe", () => {
+  it("IMP-06@main-flows FR 1: the recipe has exactly the 24 roles of the list, in its order, and accepts each of them", () => {
+    const roles = [
+      "date",
+      "value-date",
+      "amount",
+      "debit",
+      "credit",
+      "balance",
+      "currency",
+      "description",
+      "counterparty",
+      "reference",
+      "status",
+      "fee",
+      "original-amount",
+      "original-currency",
+      "exchange-rate",
+      "bank-category",
+      "mcc",
+      "account",
+      "category",
+      "subcategory",
+      "transfer-flag",
+      "note",
+      "tags",
+      "ignore",
+    ];
+    expect([...COLUMN_ROLES]).toEqual(roles);
+    const columns = roles.map((role, i) => ({ column: i + 1, role }));
+    expect(errorsOf({ schemaVersion: 1, columns })).toEqual([]);
+    expect(errorsOf({ schemaVersion: 1, columns: [{ column: 1, role: "iban" }] })).not.toEqual([]);
+  });
+});

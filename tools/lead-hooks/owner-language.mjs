@@ -6,7 +6,10 @@
 // Lead session = the transcript shows the `pr-pipeline` skill loaded (a Skill tool call or the /pr-pipeline command).
 // Project sessions that took over the coordination are covered too (pr-pipeline «Project roles»): a transcript entry on a
 // branch `claude/project-thread-*`, or a session title starting «Willowsum · координатор», «Willowsum · гілка» or
-// «Willowsum · CI і синхронізація» (the coordinator loads pr-pipeline anyway; threads and the CI thread are found by these).
+// «Willowsum · CI і синхронізація» (the coordinator loads pr-pipeline anyway; threads and the CI thread are found by these),
+// or any call of a project chat tool (`mcp__hearthbot__*`): project threads start in the home folder, on no thread branch,
+// under titles of their own. In such a session the owner reads only what the chat tools post (post_message,
+// edit_message, request_decision), not the plain reply text, so the hook checks the texts those calls sent in this turn.
 // Subagents end with SubagentStop, not Stop, so they are not affected. It reads the transcript file only: no network,
 // no dependencies. Any error → exit 0 with no output (never break the session). Test: node --test tools/lead-hooks
 import { readFileSync } from "node:fs";
@@ -14,6 +17,8 @@ import { fileURLToPath } from "node:url";
 
 export const REASON =
   "Повідомлення власнику має бути українською: перепиши його українською (код, шляхи й назви лишай як є).";
+export const CHAT_REASON =
+  "Повідомлення власнику в чаті проєкту має бути українською: виправ надіслане через edit_message (картку рішення — новою карткою з revises_message_id, чекліст — новим update_progress_checklist), код, шляхи й назви лишай як є.";
 export const MIN_LETTERS = 40;
 
 const entries = (jsonl) =>
@@ -39,7 +44,24 @@ const isPipelineSkill = (name) => name === "pr-pipeline" || String(name).endsWit
 export const THREAD_BRANCH = /^claude\/project-thread-/;
 export const PROJECT_TITLE = /^\s*Willowsum\s*·\s*(координатор|гілка|CI і синхронізація)/i;
 
+const CHAT_TOOL = /(?:^|__)hearthbot__/;
+/** Owner-facing project chat tools and the fields of their input the owner reads. */
+const CHAT_FIELDS = {
+  post_message: ["text"],
+  edit_message: ["text"],
+  update_progress_checklist: ["text"],
+  request_decision: ["question", "see_more", "context", "reason", "options"],
+};
+const chatTool = (name) => {
+  if (!CHAT_TOOL.test(String(name))) return null;
+  const tool = String(name).split("hearthbot__").pop();
+  return Object.hasOwn(CHAT_FIELDS, tool) ? tool : null;
+};
+const usesChat = (e) =>
+  e.type === "assistant" && blocks(e).some((b) => b.type === "tool_use" && CHAT_TOOL.test(String(b.name)));
+
 const isProjectSession = (e) =>
+  usesChat(e) ||
   (typeof e.gitBranch === "string" && THREAD_BRANCH.test(e.gitBranch)) ||
   [e.customTitle, e.aiTitle].some((t) => typeof t === "string" && PROJECT_TITLE.test(t));
 
@@ -73,6 +95,40 @@ export function lastAssistantText(list) {
     .join("\n");
 }
 
+/** Keys of a nested object (a decision option or its note) whose strings the owner reads; ids, values and a note's `kind` are not. */
+const OWNER_KEYS = new Set(["label", "consequence", "notes", "text"]);
+/** Every owner-facing string in a value, nested ones included. */
+const strings = (v) =>
+  typeof v === "string"
+    ? [v]
+    : Array.isArray(v)
+      ? v.flatMap(strings)
+      : v && typeof v === "object"
+        ? Object.entries(v).flatMap(([k, x]) => (OWNER_KEYS.has(k) ? strings(x) : []))
+        : [];
+
+/** Whether an entry is the person's (or a wake's) prompt, not a tool result: it starts a turn. */
+const isPrompt = (e) => e.type === "user" && blocks(e).some((b) => b.type === "text");
+
+/** The texts the owner reads from project chat calls of the current turn (since the last prompt), one per call. */
+export function chatTexts(list) {
+  let start = 0;
+  list.forEach((e, i) => {
+    if (isPrompt(e)) start = i + 1;
+  });
+  const out = [];
+  for (const e of list.slice(start)) {
+    if (e.type !== "assistant") continue;
+    for (const b of blocks(e)) {
+      const tool = b.type === "tool_use" && chatTool(b.name);
+      if (!tool || !b.input || typeof b.input !== "object") continue;
+      const fields = CHAT_FIELDS[tool].flatMap((f) => strings(b.input[f]));
+      if (fields.length) out.push(fields.join("\n"));
+    }
+  }
+  return out;
+}
+
 /** The prose left after removing code, links, paths, ids and mentions. */
 export function prose(text) {
   return String(text)
@@ -83,7 +139,7 @@ export function prose(text) {
     .replace(/\bwww\.\S+/gi, " ")
     .replace(/<[^>\s]+>/g, " ") // <tags> and <autolinks>
     .replace(/@[\w.-]+(?:\/[\w.-]+)?/g, " ") // @-mentions, @scope/package
-    .replace(/(?:[~.]{0,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?/g, " ") // paths with a slash
+    .replace(/(?<![\w.@~/-])(?:[~.]{0,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?/g, " ") // paths with a slash (start only at a run's start, else O(n²))
     .replace(/\b[\w-]+\.(?:mjs|cjs|js|ts|tsx|jsx|json|jsonl|md|ya?ml|sql|sh|css|html|txt|toml|lock)\b/gi, " ") // file names
     .replace(/\b[0-9a-f]{7,64}\b/gi, " ") // SHAs and hex ids
     .replace(/\b[A-Za-z]+[_-]?\d[\w-]*\b/g, " ") // ids with digits: session_01…, PRC-02, ARC-07, v2
@@ -111,6 +167,9 @@ export function hookOutput(inputText, readFile = (p) => readFileSync(p, "utf8"))
     if (typeof input.transcript_path !== "string" || !input.transcript_path) return "";
     const list = entries(readFile(input.transcript_path));
     if (!isLeadSession(list)) return "";
+    if (list.some(usesChat)) {
+      return chatTexts(list).some(needsUkrainian) ? JSON.stringify({ decision: "block", reason: CHAT_REASON }) : "";
+    }
     const text = lastAssistantText(list);
     if (!text.trim() || !needsUkrainian(text)) return "";
     return JSON.stringify({ decision: "block", reason: REASON });

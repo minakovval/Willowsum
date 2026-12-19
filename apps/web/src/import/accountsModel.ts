@@ -146,9 +146,18 @@ export interface Shown {
   readonly currencies: readonly string[];
 }
 
+/** The currencies of a row, or the fallback alone when the file names none. */
+const withFallback = (list: readonly string[], fallback: string | null): readonly string[] =>
+  list.length === 0 && fallback ? [fallback] : list;
+
+/**
+ * `fallback` — the space's currency: an account that will be made from a file that names no currency (IMP-15: a sheet or a
+ * column of a table without a currency column) is made in it, so the row shows it and its balance field.
+ */
 export function shownRows(
   rows: readonly AccountRow[],
   choices: ReadonlyMap<string, Choice>,
+  fallback: string | null = null,
 ): readonly Shown[] {
   const merged = new Map<string, AccountRow[]>();
   for (const r of rows) {
@@ -180,13 +189,16 @@ export function shownRows(
       also: taken.map((t) => t.name ?? ""),
       rowCount,
       period,
-      currencies: [
-        ...new Set([
-          ...rowCurrencies(r),
-          ...taken.flatMap((t) => rowCurrencies(t)),
-          ...Object.keys(c?.balances ?? {}),
-        ]),
-      ],
+      currencies: withFallback(
+        [
+          ...new Set([
+            ...rowCurrencies(r),
+            ...taken.flatMap((t) => rowCurrencies(t)),
+            ...Object.keys(c?.balances ?? {}),
+          ]),
+        ],
+        (c ?? { action: "create" }).action === "create" ? fallback : null,
+      ),
     });
   }
   return out;
@@ -218,6 +230,7 @@ export function decisionsOf(
   r: AccountRow,
   c: Choice,
   rows: readonly AccountRow[],
+  fallback: string | null = null,
 ): readonly FileAccountDecision[] {
   const into = c.into ? rows.find((x) => rowId(x) === c.into) : undefined;
   return r.parts.map((p) => {
@@ -234,10 +247,12 @@ export function decisionsOf(
     }
     if (c.action === "create") {
       const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
+      // IMP-08@main-flows FR 7: a file that names no currency (sheets, columns) makes its account in the space's currency.
+      const currency = r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
       return {
         ...base,
         ...(r.name ? { name: r.name } : {}),
-        ...(r.currency ? { currency: r.currency } : {}),
+        ...(currency ? { currency } : {}),
         ...(balances.length > 0 ? { balances } : {}),
       };
     }
