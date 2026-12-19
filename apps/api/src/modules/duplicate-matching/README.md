@@ -1,6 +1,6 @@
 # Модуль duplicate-matching
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19 (IMP-04@main-flows FR 3: `fingerprintForAccount` — той самий відбиток рядка таблиці, перенесений на інший рахунок); 2026-11-21 (#696, IMP-04 п. 1: `IncomingRow.legacyDescription` — рядок без збігу за ключем перевіряється ще раз ключем з описом першої колонки опису, як до об'єднання колонок); 2026-11-20 (IMP-04 c, #654 п. 6: збіг ключа з ручною — `duplicate` з `merge`; `KnownTransaction.merged`; #654, #655: залишок у ключі дубля — спершу значення, потім для кредитної картки модуль, `creditCard`; крок застосування import-sessions викликає `planImport`; IMP-04 FR 6: допуск min(0,25; 10 % суми), рішення власника 2026-11-20, п. 8; раніше IMP-04 a: план партії імпорту, рядок 43; раніше FIN-03 b: «Можливий дубль», рядок 16c)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19 (IMP-04@main-flows FR 3: `compareTableRows` — порівняння файлу-таблиці з її минулим імпортом; `planImport` не пише рядки таблиці «без змін» і «змінені»; `fingerprintForAccount` — той самий відбиток рядка таблиці, перенесений на інший рахунок); 2026-11-21 (#696, IMP-04 п. 1: `IncomingRow.legacyDescription` — рядок без збігу за ключем перевіряється ще раз ключем з описом першої колонки опису, як до об'єднання колонок); 2026-11-20 (IMP-04 c, #654 п. 6: збіг ключа з ручною — `duplicate` з `merge`; `KnownTransaction.merged`; #654, #655: залишок у ключі дубля — спершу значення, потім для кредитної картки модуль, `creditCard`; крок застосування import-sessions викликає `planImport`; IMP-04 FR 6: допуск min(0,25; 10 % суми), рішення власника 2026-11-20, п. 8; раніше IMP-04 a: план партії імпорту, рядок 43; раніше FIN-03 b: «Можливий дубль», рядок 16c)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -59,6 +59,14 @@ IMP-04@poc a) (хвиля 2, рядок 43): п. 1–6 — план партії
   transactions сторінками по `PLAN_PAGE` (1 000) за індексом рахунку й дати; понад `PLAN_EXISTING_MAX` (50 000) —
   `PlanTooLargeError`; з `sameFileAppliedIn` (import-sessions `sameFileApplied`) нічого не читає. Нічого не пише.
   Викликає крок застосування import-sessions у транзакції запису transactions (кандидати бачать уже записані рядки партії).
+  Рядки з `sheetFingerprint` (файл-таблиця, IMP-04@main-flows FR 3) спершу порівнює `compareSheet` з відомими рядками таблиці
+  рахунку (`isKnownSheetRow`: імпортовані з відбитком, не приховані, не злиті): «без змін» і «змінені» стають `duplicate` з
+  транзакцією, яку тримають (нічого не пишуть; «Взяти» значення таблиці — рішення `sheet-decisions`), «нові» йдуть звичайним
+  планом.
+- `compareTableRows(deps, householdId, { accountId, rows[{row, date, sheetFingerprint}] })` → `SheetComparison & { known }`
+  (`application/sheet-plans.ts`): те саме порівняння для показу в «Перевірці» (import-sessions `GET …/comparison`); `known` —
+  скільки відомих рядків таблиці на рахунку (0 — таблицю ще не імпортували). Тести:
+  `application/imp04-reimport-compare.test.ts`.
 - `planBatch(input)` — те саме правило, чисте (`domain/import-plan.ts`; порядок кроків — у його коментарі),
   `duplicateKey`, `normalizeDescription` (NFKC, нижній регістр, один пробіл, обрізано), `planWindow`, `outcomeCounts`,
   `ROW_OUTCOMES`, `REPLACE_WINDOW_DAYS` (10), `REPLACE_TOLERANCE` («0.25», межа допуску), `REPLACE_TOLERANCE_SHARE` («0.1»), `replaceTolerance(posted)`; типи `IncomingRow`, `KnownTransaction`,

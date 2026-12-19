@@ -14,7 +14,7 @@ import {
   type SheetRow,
 } from "../domain/index.ts";
 import { fingerprintRows } from "./fingerprints.ts";
-import { PLAN_EXISTING_MAX, PLAN_PAGE, PlanTooLargeError } from "./plan-import.ts";
+import { isKnownSheetRow, PLAN_EXISTING_MAX, PLAN_PAGE, PlanTooLargeError } from "./plan-import.ts";
 
 /**
  * The server part of the merge with the bank and of the re-import of a table (IMP-04@main-flows FR 3, FR 5–7, IMP-18@main-flows
@@ -132,6 +132,44 @@ const FIELD_OF_MANUAL: Readonly<Record<string, FingerprintField>> = {
   split: "category",
 };
 
+const knownOf = (t: SheetCandidate): KnownSheetRow => ({
+  transactionId: t.transactionId,
+  accountId: t.accountId,
+  fingerprint: t.sheetFingerprint!,
+  hasStatement: t.statementSource === true,
+  manualFields: (t.manualFields ?? [])
+    .map((f) => FIELD_OF_MANUAL[f])
+    .filter((f): f is FingerprintField => f !== undefined && FINGERPRINT_FIELDS.includes(f)),
+});
+
+/**
+ * IMP-04@main-flows FR 3, FR 4, AC4 (scenario 5, #1761 part 2): the rows of a parsed table file for one account, each with
+ * the fingerprint the apply writes, against the account's rows imported from a table before — the same known rows the
+ * apply's plan (`planImport`) holds them against, in the same window (the rows' dates ± 10 days), so «Перевірка» shows
+ * what «Застосувати» does. `known` — how many such rows the window has: 0 — the table was not imported before (no
+ * comparison to show). Read only.
+ */
+export async function compareTableRows(
+  deps: SheetPlanDeps,
+  householdId: string,
+  request: {
+    readonly accountId: string;
+    readonly rows: readonly {
+      readonly row: number;
+      readonly date: string;
+      readonly sheetFingerprint: string;
+    }[];
+  },
+): Promise<SheetComparison & { readonly known: number }> {
+  const all = await readAccount(deps, householdId, request.accountId, request.rows);
+  const known = all.filter((t) => isKnownSheetRow(t, request.accountId)).map(knownOf);
+  const comparison = compareSheet(
+    request.rows.map((r) => ({ row: r.row, accountId: request.accountId, fingerprint: r.sheetFingerprint })),
+    known,
+  );
+  return { ...comparison, known: known.length };
+}
+
 /**
  * IMP-04 FR 3, FR 4; IMP-18 FR 1: the new version of a table against the account's rows imported from a table (by
  * fingerprints, never the file's name). The rows' fingerprints come from `fingerprintRows`.
@@ -151,15 +189,7 @@ export async function planSheetReimport(
   const all = await readAccount(deps, householdId, request.accountId, ordered);
   const known: KnownSheetRow[] = all
     .filter((t) => t.sheetFingerprint != null && t.accountId === request.accountId && !t.merged)
-    .map((t) => ({
-      transactionId: t.transactionId,
-      accountId: t.accountId,
-      fingerprint: t.sheetFingerprint!,
-      hasStatement: t.statementSource === true,
-      manualFields: (t.manualFields ?? [])
-        .map((f) => FIELD_OF_MANUAL[f])
-        .filter((f): f is FingerprintField => f !== undefined && FINGERPRINT_FIELDS.includes(f)),
-    }));
+    .map(knownOf);
   const comparison = compareSheet(
     ordered.map((r, i) => ({ row: r.row, accountId: request.accountId, fingerprint: fingerprints[i]! })),
     known,

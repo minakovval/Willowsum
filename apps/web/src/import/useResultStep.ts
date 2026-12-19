@@ -16,6 +16,7 @@ import {
 } from "./resultApi.ts";
 import { newPairRows, refusedRows, type RefusedRow } from "./resultModel.ts";
 import { failureOf, type Failure } from "./useReviewStep.ts";
+import { sendSheetDecisions } from "./reimport/sheetDecisions.ts";
 
 type Api = ReturnType<typeof useAuthApi>;
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
@@ -90,6 +91,14 @@ async function run(
   if (!finished) {
     if (!intent) return { kind: "ready" };
     setView({ kind: "applying" });
+    // IMP-04@main-flows FR 4 (scenario 5): a re-imported table's «Взяти» and «Прибрати» go first; the apply then writes
+    // only the new rows.
+    const sheet = await sendSheetDecisions(
+      api,
+      batchId,
+      b.data.fileList.flatMap((f) => (f.status === "accepted" ? [f.id] : [])),
+    );
+    if (!sheet.ok) return { kind: "error", where: "apply", failure: failureOf(sheet) };
     const a = await applyBatch(api, batchId);
     if (!a.ok) return refusal(a, b.data);
     already = !a.data.first;

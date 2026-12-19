@@ -25,6 +25,7 @@ import { ReparseDialog } from "../importTemplates/ReparseDialog.tsx";
 import { armApply } from "./applyIntent.ts";
 import { peekNewPairs, spendNewPairs } from "./newPairs.ts";
 import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
+import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
 import {
@@ -497,6 +498,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           }}
         />
       ) : null}
+      {/* IMP-04@main-flows FR 3, IMP-18@main-flows (scenario 5): a table imported before, against its last import. */}
+      {view.compared.map((fileId) => (
+        <ReimportReview key={fileId} batchId={batchId} fileId={fileId} />
+      ))}
       {step.decisionFailure ? (
         <Banner
           tone="error"

@@ -56,7 +56,8 @@ export function ReimportCompare(props: {
   status: Status;
   onChoose: (id: string, choice: Choice) => void;
   busy?: boolean;
-  onApply: () => void;
+  /** No `onApply` — the comparison is part of «Перевірка», whose own «Застосувати» applies it. */
+  onApply?: () => void;
   applyError?: string | null;
 }) {
   const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError } = props;
@@ -67,7 +68,9 @@ export function ReimportCompare(props: {
 
   const money = (m: { amount: string; currency: string } | undefined) =>
     m ? formatMoney(locale, m.amount, m.currency) : "—";
-  const day = (iso: string | undefined) => (iso ? formatDate(locale, iso) : "—");
+  // A date is never cut with an ellipsis (TruncatedText): on one line at 1280 px, wrapped before the year when narrower.
+  const day = (iso: string | undefined) =>
+    iso ? <span className="imp-reimport-date">{formatDate(locale, iso)}</span> : "—";
 
   const rows: TableRow[] = drawn.map((r) => {
     const tx = r.transactionId ? books.get(r.transactionId) : undefined;
@@ -172,8 +175,8 @@ export function ReimportCompare(props: {
               ]}
               columns={[
                 { key: "row", label: t("reimport.col.row"), width: "11%" },
-                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "11%" },
-                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "12%" },
+                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "13%" },
+                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "10%" },
                 {
                   key: "sAmount",
                   label: t("reimport.col.amount"),
@@ -182,8 +185,8 @@ export function ReimportCompare(props: {
                   width: "10%",
                 },
                 { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "11%" },
-                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "11%" },
-                { key: "bText", label: t("reimport.col.text"), side: "books", width: "12%" },
+                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "13%" },
+                { key: "bText", label: t("reimport.col.text"), side: "books", width: "10%" },
                 {
                   key: "bAmount",
                   label: t("reimport.col.amount"),
@@ -214,9 +217,11 @@ export function ReimportCompare(props: {
           {applyError}
         </p>
       ) : null}
-      <div className="imp-reimport-actions">
-        <Button label={t("reimport.apply")} loading={busy === true} onClick={onApply} />
-      </div>
+      {onApply ? (
+        <div className="imp-reimport-actions">
+          <Button label={t("reimport.apply")} loading={busy === true} onClick={onApply} />
+        </div>
+      ) : null}
     </section>
   );
 }

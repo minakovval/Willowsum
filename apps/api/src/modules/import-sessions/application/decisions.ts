@@ -33,6 +33,7 @@ import {
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -171,9 +172,11 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
       ? accountBalancesOf(accountBalances, new Set(own.accounts.accounts.map((a) => a.key)))
       : {}),
     // IMP-04@main-flows FR 3: the earlier account of each of the file's accounts, for those it really has.
-    ...(own.accounts
-      ? previousAccountsOf(previousAccounts, new Set(own.accounts.accounts.map((a) => a.key)))
-      : {}),
+    // A table without an account column has its one account (`own`).
+    ...previousAccountsOf(
+      previousAccounts,
+      new Set(own.accounts ? own.accounts.accounts.map((a) => a.key) : [OWN_ACCOUNT]),
+    ),
     account: {
       ...checks.account,
       reasons: checks.account.reasons.map((r) =>

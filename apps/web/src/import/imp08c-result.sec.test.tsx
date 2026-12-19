@@ -87,9 +87,21 @@ const SIDE = {
   groups: { keep: [], remove: [] },
   wallets: { keep: [], remove: [] },
 };
+/** IMP-04@main-flows FR 3: no file of the batch is a table imported before — no comparison, no decisions. */
+const NO_REIMPORT = {
+  status: 200,
+  body: {
+    reimport: false,
+    rows: [],
+    missing: [],
+    counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+  },
+};
 function api(over: Handlers = {}, state = "needs-review") {
   return fakeApi({
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: detail(state) }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => NO_REIMPORT,
+    [`GET /v1/import/batches/${BATCH}/files/${F2}/comparison`]: () => NO_REIMPORT,
     [`POST /v1/import/batches/${BATCH}/apply`]: () => ({ status: 200, body: applied() }),
     [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: resultOf() }),
     [`GET /v1/import/batches/${BATCH}/rollback`]: () => ({
