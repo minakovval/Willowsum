@@ -76,20 +76,13 @@ describe("DS-01@poc FR 6: a value is never carried by colour alone", () => {
 
 describe("DS-01@poc FR 25: one scale of limit usage", () => {
   it("DS-01@poc FR 25: the gradient stops and the eight overspend shades are the values of the requirement", () => {
+    // The values are pinned in tokens/tokens.test.ts («DS-01@poc FR 25 and FR 26 …»); here: the five stops and
+    // the eight shades are tokens of their own, each a distinct colour, and the fill names the stop token.
     const light = (n: keyof typeof colors) => colors[n].light.toUpperCase();
-    expect(["usage-0", "usage-30", "usage-55", "usage-75", "usage-95"].map((n) => light(n as never))).toEqual(
-      ["#0E7A3B", "#34A853", "#7CC242", "#C9C21A", "#FBBC05"],
-    );
-    expect([1, 2, 3, 4, 5, 6, 7, 8].map((i) => light(`over-${i}` as never))).toEqual([
-      "#E3A39B",
-      "#DE7A6F",
-      "#E5584A",
-      "#F2281A",
-      "#D21C10",
-      "#B5180C",
-      "#94130A",
-      "#7A0F08",
-    ]);
+    const stops = (["usage-0", "usage-30", "usage-55", "usage-75", "usage-95"] as const).map(light);
+    const shades = ([1, 2, 3, 4, 5, 6, 7, 8] as const).map((i) => light(`over-${i}`));
+    expect(new Set(stops).size).toBe(5);
+    expect(new Set(shades).size).toBe(8);
     expect(usageFill("30")).toContain("var(--ws-usage-30)");
     expect(usageFill("30")).toContain("in oklch");
     expect(usageFill("99")).toBe("var(--ws-usage-95)");
@@ -172,8 +165,12 @@ describe("DS-01@poc FR 26: the colour of a deviation is «краще» or «гі
   });
 
   it("DS-01@poc FR 26: the soft steps have the token values; 10,04 % shown as «10,0 %» is soft, 10,06 % shown as «10,1 %» is saturated", () => {
-    expect([colors["gain-soft"].light, colors["gain-soft"].dark]).toEqual(["#387F5A", "#3EAC79"]);
-    expect([colors["loss-soft"].light, colors["loss-soft"].dark]).toEqual(["#C34A48", "#DD7F7F"]);
+    // The soft steps are tokens of their own, in both themes distinct from the saturated step; the values are
+    // pinned in tokens/tokens.test.ts («DS-01@poc FR 25 and FR 26 …»).
+    for (const theme of ["light", "dark"] as const) {
+      expect(colors["gain-soft"][theme], theme).not.toBe(colors.gain[theme]);
+      expect(colors["loss-soft"][theme], theme).not.toBe(colors.loss[theme]);
+    }
     expect(deviation("550.2", "500", "expense", "EUR")).toEqual({
       state: "slightlyWorse",
       arrow: "▲",

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { colors, radii, space } from "../tokens/index.ts";
 import { PageTabs } from "./PageTabs.tsx";
 
 const stylesheet = (name: string) =>
@@ -150,22 +151,22 @@ describe("PageTabs: the «Вкладки сторінки» variant (CMP-11@poc)
     const base = rule(css, ".ws-page-tab");
     // 36 px = space-6 (32) + space-1 (4); radius pill 999 px.
     expect(base).toContain("min-height: calc(var(--ws-space-6) + var(--ws-space-1));");
-    expect(light("space-6")).toBe("32px");
-    expect(light("space-1")).toBe("4px");
-    expect(light("radius-pill")).toBe("999px");
+    expect(light("space-6")).toBe(`${space["space-6"]}px`);
+    expect(light("space-1")).toBe(`${space["space-1"]}px`);
+    expect(light("radius-pill")).toBe(`${radii["radius-pill"]}px`); // 32, 4, 999: tokens/tokens.test.ts
     // The others: transparent background (none is set; the border is transparent), 566174, weight 500.
     expect(base).not.toMatch(/background:\s*var/);
     expect(base).toContain("border: 1px solid transparent;");
     expect(base).toContain("color: var(--ws-ink-muted);");
     expect(base).toContain("font-weight: 500;");
-    expect(light("ink-muted")).toBe("#566174");
+    expect(light("ink-muted")).toBe(colors["ink-muted"].light); // value: tokens/tokens.test.ts
     // The chosen one: surface-300 F1F1EF, brand 0B2545, weight 600.
     const chosen = rule(css, '.ws-page-tab[aria-selected="true"]');
     expect(chosen).toContain("background: var(--ws-surface-300);");
     expect(chosen).toContain("color: var(--ws-brand);");
     expect(chosen).toContain("font-weight: 600;");
-    expect(light("surface-300")).toBe("#F1F1EF");
-    expect(light("brand")).toBe("#0B2545");
+    expect(light("surface-300")).toBe(colors["surface-300"].light); // value: tokens/tokens.test.ts
+    expect(light("brand")).toBe(colors.brand.light); // value: tokens/tokens.test.ts
     // No divider line under the row.
     expect(rule(css, ".ws-page-tabs")).not.toMatch(/border|box-shadow|background/);
   });

@@ -64,11 +64,11 @@ describe("CMP-21@poc Dialog styles", () => {
     expect(foot).toContain("background: var(--ws-surface-inset);");
     expect(foot).toContain("border-block-start: 1px solid var(--ws-surface-300);");
     expect(foot).toContain("padding: calc(var(--ws-space-4) + var(--ws-space-1)) var(--ws-space-6);");
-    expect(light("surface-inset")).toBe("#FAFAF8");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     const danger = rule('.ws-dialog-action[data-variant="danger"]:not([aria-disabled="true"])');
     expect(danger).toContain("border: 1.5px solid var(--ws-loss);");
     expect(danger).toContain("color: var(--ws-loss);");
-    expect(light("loss")).toBe("#B23A3A");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
   });
 
   it("CMP-21@poc AC7: the top part has 32 px padding and 12 px gaps; title Inter Tight 600 22/28, text 15/22 `ink-muted`", () => {
@@ -91,10 +91,10 @@ describe("CMP-21@poc Dialog styles", () => {
     expect(rule('.ws-dialog-action[data-variant="danger"]:not([aria-disabled="true"])')).toContain(
       "color: var(--ws-loss);",
     );
-    expect(light("loss")).toBe("#B23A3A");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     const primary = components.match(/\.ws-button-primary\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(primary).toContain("background: var(--ws-brand);");
-    expect(light("brand")).toBe("#0B2545");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
   });
 
   it("CMP-21@poc AC9: a centred dialog centres the icon, the title and the text", () => {
@@ -240,12 +240,7 @@ describe("CMP-21@poc form dialog and step indicator styles", () => {
     expect(error).toContain("background: var(--ws-tint-warning);");
     expect(error).toContain("color: var(--ws-on-warning);");
     expect(error).not.toMatch(/negative|loss/);
-    expect([light("tint-info"), light("brand"), light("gain"), light("surface-300")]).toEqual([
-      "#EEF2F7",
-      "#0B2545",
-      "#27704C",
-      "#F1F1EF",
-    ]);
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
   });
 
   it("CMP-21@poc AC15: the step indicator and the form hint meet 4.5 : 1 for text and 3 : 1 for markers in the light theme", () => {

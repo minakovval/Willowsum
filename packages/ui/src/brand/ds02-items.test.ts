@@ -2,15 +2,18 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CATALOGUES } from "@willowsum/i18n";
+import { brandColors, colors, space } from "../tokens/index.ts";
 
 const { uk, en } = CATALOGUES;
 
 /**
  * DS-02@poc items 1, 3, 5, 6, 8, 10, 11, 13 and criteria 1, 2, 6, checked on the brand files and the
  * stylesheets (the tab title of item 12 and criterion 7 live in `apps/web`; the slogan of item 2 has no
- * text in the interface yet; the domain of item 14 is outside the interface). Item values are copied
- * from the DS-02@poc view, so a change of the view changes this list.
+ * text in the interface yet; the domain of item 14 is outside the interface). The colours are checked by
+ * role — the named brand colours and the theme tokens, whose values are pinned in tokens/tokens.test.ts
+ * (DS-06@poc FR 6 and the DS-06 table; release ds, row B1).
  */
+const { navy, blue, amber, steel, sand } = brandColors;
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 const tokens = read("../styles/tokens.css");
 const components = read("../styles/components.css").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -93,14 +96,14 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
   it("DS-02@poc FR 5: the light-theme mark file has the accessible name «Willowsum» and navy #0B2545, blue #1D4E89 and amber #E3A33B leaves, large to small", () => {
     expect(lightMark).toContain('aria-label="Willowsum"');
     expect(lightMark).toContain('role="img"');
-    expect(fills(lightMark)).toEqual(["#0B2545", "#1D4E89", "#E3A33B"]);
+    expect(fills(lightMark)).toEqual([navy, blue, amber]);
   });
 
   it("DS-02@poc FR 5: the app icon is a 64 × 64 square with corner radius 14 (22 %), navy #0B2545 ground and the mark in #EBDFC6, #9DB2C8 and #E3A33B at 64 % in the centre", () => {
     expect(appIcon).toContain('viewBox="0 0 64 64"');
-    expect(appIcon).toMatch(/<rect width="64" height="64" rx="14" fill="#0B2545"\/>/);
+    expect(appIcon).toContain(`<rect width="64" height="64" rx="14" fill="${navy}"/>`);
     expect(14 / 64).toBeCloseTo(0.22, 2);
-    expect(fills(appIcon)).toEqual(["#0B2545", "#EBDFC6", "#9DB2C8", "#E3A33B"]);
+    expect(fills(appIcon)).toEqual([navy, sand, steel, amber]);
     const [, tx, ty, scale] = /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/
       .exec(appIcon)!
       .map(Number) as number[];
@@ -128,7 +131,7 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
     expect(tokens).toMatch(/--ws-text-heading-3-size: 1.125rem;/);
     expect(tokens).toMatch(/--ws-text-heading-3-line: 1.5rem;/);
     expect(read("../shell/AppShell.tsx")).toContain("<WillowsumMark size={24} decorative />");
-    expect(varOf(tokens, "space-2")).toBe("8px");
+    expect(varOf(tokens, "space-2")).toBe(`${space["space-2"]}px`); // 8: tokens/tokens.test.ts
     expect(Number.parseInt(varOf(tokens, "space-2")!, 10) * 3).toBe(24);
   });
 
@@ -150,9 +153,11 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
     expect(varOf(lightBlock, "mark-large")).toBe("var(--ws-brand)");
     expect(varOf(lightBlock, "mark-middle")).toBe("var(--ws-brand-2)");
     expect(varOf(lightBlock, "mark-small")).toBe("var(--ws-accent)");
-    expect(varOf(lightBlock, "brand")).toBe("#0B2545");
-    expect(varOf(lightBlock, "brand-2")).toBe("#1D4E89");
-    expect(varOf(lightBlock, "accent")).toBe("#E3A33B");
+    // The theme tokens are the named navy, blue and amber (values: tokens/tokens.test.ts).
+    expect(varOf(lightBlock, "brand")).toBe(colors.brand.light);
+    expect(varOf(lightBlock, "brand-2")).toBe(colors["brand-2"].light);
+    expect(varOf(lightBlock, "accent")).toBe(colors.accent.light);
+    expect([colors.brand.light, colors["brand-2"].light, colors.accent.light]).toEqual([navy, blue, amber]);
   });
 
   it("DS-02@poc FR 13: amber appears in the interface only as the small leaf of the mark and as goal icons — never as a bar, text, number or button", () => {
@@ -169,9 +174,9 @@ describe("DS-02@poc the brand: name, mark and logo", () => {
     expect(components).toMatch(/\.ws-mark-middle\s*\{\s*fill: var\(--ws-mark-middle\);/);
     expect(components).toMatch(/\.ws-mark-small\s*\{\s*fill: var\(--ws-mark-small\);/);
     expect([varOf(lightBlock, "brand"), varOf(lightBlock, "brand-2"), varOf(lightBlock, "accent")]).toEqual([
-      "#0B2545",
-      "#1D4E89",
-      "#E3A33B",
+      navy,
+      blue,
+      amber,
     ]);
   });
 
