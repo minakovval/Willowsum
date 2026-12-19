@@ -77,6 +77,11 @@ export interface IncomingRow {
    * null — none (the same as `description`).
    */
   readonly legacyDescription?: string | null;
+  /**
+   * IMP-18@main-flows FR 1: the row is a row of the user's own table, written with this fingerprint (`fingerprintRows`).
+   * Absent or null — a statement row.
+   */
+  readonly sheetFingerprint?: string | null;
   /** The balance after the operation as printed; null — the file has none. */
   readonly balance: Money | null;
   readonly status: "posted" | "pending";

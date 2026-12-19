@@ -43,3 +43,20 @@ export async function createAccounts(page: Page, count: number): Promise<void> {
   await expect(go).toBeEnabled({ timeout: 25_000 });
   await go.click();
 }
+
+/** Opens «Додати дані з файлів» from «Транзакції» (a button in a space that already has data, a link in an empty one). */
+export async function openWizard(page: Page): Promise<void> {
+  await page.goto("/#/money/transactions");
+  await page
+    .getByRole("link", { name: "Додати дані з файлів" })
+    .or(page.getByRole("button", { name: "Додати дані з файлів" }))
+    .first()
+    .click();
+}
+
+/** Uploads one file by its bytes and waits until «Готових» shows (the file may still ask for an account). */
+export async function uploadBytes(page: Page, name: string, buffer: Buffer): Promise<void> {
+  await openWizard(page);
+  await page.locator('input[type="file"]').setInputFiles({ name, mimeType: mimeOf(name), buffer });
+  await expect(page.getByText(/Готових: \d/)).toBeVisible({ timeout: 25_000 });
+}

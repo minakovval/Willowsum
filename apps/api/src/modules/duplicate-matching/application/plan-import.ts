@@ -1,4 +1,5 @@
 import {
+  isSheetOnly,
   PlanTooLargeError,
   planBatch,
   planWindow,
@@ -71,6 +72,13 @@ export async function planImport(
       if (page.length < PLAN_PAGE || !last) break;
       after = { date: last.date, id: last.transactionId };
     }
+  // IMP-18@main-flows FR 1 (#1761): the rows of the user's own table are no statement rows — the merge of a statement
+  // with a table (FR 5, FR 6) never pairs two table sides. Such a file is planned as before the table's transactions
+  // carried fingerprints: by the key, the table's ones as imported ones (its re-import by fingerprints is IMP-04 FR 3).
+  const table = request.rows.some((r) => r.sheetFingerprint != null);
+  const known = table
+    ? existing.map((t) => (isSheetOnly(t) ? { ...t, sheet: false, sheetFingerprint: null } : t))
+    : existing;
   // IMP-04@main-flows AC12: the doubtful pairs of the rows written as new transactions, for the decision.
-  return withDoubts(request.accountId, request.rows, existing, planBatch({ ...request, existing }));
+  return withDoubts(request.accountId, request.rows, known, planBatch({ ...request, existing: known }));
 }
