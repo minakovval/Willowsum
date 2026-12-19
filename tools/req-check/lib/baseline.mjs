@@ -2,6 +2,12 @@
 // while any new error fails. The baseline should only shrink.
 import fs from 'node:fs';
 
+/**
+ * Check groups never accepted through baseline.json: check 8 «tokens» has its own list (token-baseline.txt) that CI
+ * keeps from growing (--check-token-baseline); a second allowance here would let --update-baseline absorb new values.
+ */
+export const NOT_BASELINED = new Set(['tokens']);
+
 export function readBaseline(file) {
   if (!file || !fs.existsSync(file)) return { findings: [] };
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -18,7 +24,7 @@ export function applyBaseline(findings, baseline) {
   const ids = new Set(baseline.findings.map((f) => f.id));
   const matched = new Set();
   const result = findings.map((f) => {
-    if (f.severity === 'error' && ids.has(f.id)) {
+    if (f.severity === 'error' && !NOT_BASELINED.has(f.check) && ids.has(f.id)) {
       matched.add(f.id);
       return { ...f, baselined: true };
     }
@@ -30,7 +36,7 @@ export function applyBaseline(findings, baseline) {
 
 /** Baseline document for the current errors. */
 export function makeBaseline(findings) {
-  const errors = findings.filter((f) => f.severity === 'error');
+  const errors = findings.filter((f) => f.severity === 'error' && !NOT_BASELINED.has(f.check));
   return {
     $comment: [
       'Known requirement findings accepted when the checker was introduced. Each entry is listed in the report and job summary, not as a CLI error;',

@@ -75,6 +75,14 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node tools/req-check/index.mjs --check-decisions "origin/$BASE_REF"
+      # Release ds, row A1: hex and px values outside token tables are listed in tools/req-check/token-baseline.txt
+      # («file|value»); the list only shrinks. A line the base branch does not have fails here; a new value in a
+      # requirement fails the «Check docs/requirements» step (check 8).
+      - name: Token baseline only shrinks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/req-check/index.mjs --check-token-baseline "origin/$BASE_REF"
       # PRC-02 (owner, 2026-12-12): every agent commit of the PR (origin/<base>..head) ends with exactly
       # `Co-Authored-By: Claude <family>` and `Claude-Session: <URL>` (AGENTS.md «Process» item 4). GitHub's own update-branch
       # merges and the owner's commits without any Claude line are skipped. Event values go through env, never into `run:`.
