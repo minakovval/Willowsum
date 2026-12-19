@@ -18,7 +18,7 @@
   section { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
   section.on { display: block; }
   .banner { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 0 0 8px; }
-  .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
   .row.head { font-weight: 600; margin-top: 8px; }
   .row.group { font-weight: 600; background: var(--bg); padding-left: 4px; }
   .row.dir { padding-left: 16px; }
@@ -75,7 +75,8 @@ function draw() {
     }
     for (const r of v.rows) {
       const row = el('div', 'row');
-      row.append(el('span', '', r.title), el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
+      const t = el('span', ''); if (r.href) { const a = el('a', '', r.title); a.href = r.href; t.append(a); } else t.textContent = r.title;
+      row.append(t, el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
       if (r.over) row.classList.add('over');
       box.append(row);
       if (r.thresholdText) box.append(el('p', 'mark', r.over ? `${r.thresholdText} · ${STR.d5.over}` : r.thresholdText));
