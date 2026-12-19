@@ -17,7 +17,7 @@
     { "name": "Вимоги (лише коли більше нічого немає)", "group": "Вимоги й плани", "companion": true, "dirs": ["docs/requirements", "docs/traceability", "docs/validation"] },
     { "name": "Планування", "group": "Вимоги й плани", "dirs": ["docs/plans", "tools/plan-status"] },
     { "name": "Дизайн і флоу", "group": "Вимоги й плани", "dirs": ["docs/design", "design", "docs/ux", "tools/design"] },
-    { "name": "Правила й навички агентів", "group": "Процес розробки", "dirs": ["AGENTS.md", ".claude", "docs/process"] },
+    { "name": "Правила й навички агентів", "group": "Процес розробки", "dirs": ["AGENTS.md", ".claude", "docs/process", "tools/lead"] },
     { "name": "Перевірки процесу й CI", "group": "Процес розробки", "dirs": ["tools/pr-rules", ".github", ".githooks", "tools/lead-hooks", "tools/pr-cycle", "tools/ci-gates", "tools/followups", "tools/housekeeping", "tools/owner-answers", "tools/pipeline-status", "tools/worktree-clean"] },
     { "name": "Інструменти обліку", "group": "Процес розробки", "dirs": ["tools/token-report", "tools/daily-summary"] },
     { "name": "Дашборд розробки", "group": "Процес розробки", "dirs": ["tools/progress-dashboard"] },

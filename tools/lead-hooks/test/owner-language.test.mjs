@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-11-27
+// Створено: 2026-11-27 · Оновлено: 2026-12-19
 // The lead's Stop hook: messages to the owner in Ukrainian (decision log 2026-11-27-owner-language-hook.md). No network.
 // Fixtures: test/fixtures/*.jsonl, synthetic transcripts. Run: node --test tools/lead-hooks
 import assert from "node:assert/strict";
@@ -56,6 +56,24 @@ describe("owner-language Stop hook", () => {
 
   it("the /pr-pipeline command also marks the lead session", () => {
     blocks(stop("lead-command-en"));
+  });
+
+  it("project threads are checked: a claude/project-thread-* branch or a project session title, without pr-pipeline", () => {
+    const en = "The pull request is merged and the next task is queued; nothing else needs your attention right now.";
+    const turn = { type: "assistant", message: { id: "m1", role: "assistant", content: [{ type: "text", text: en }] } };
+    const read = (entries) => () => entries.map((e) => JSON.stringify(e)).join("\n");
+    const out = (entries) => hookOutput(JSON.stringify({ transcript_path: "x" }), read(entries));
+    for (const mark of [
+      { gitBranch: "claude/project-thread-pr-12" },
+      { type: "custom-title", customTitle: "Willowsum · координатор · 2026-12-20" },
+      { type: "custom-title", customTitle: "Willowsum · гілка · PRC-02 · move" },
+      { type: "ai-title", aiTitle: "Willowsum · CI і синхронізація" },
+    ]) {
+      assert.match(out([{ type: "user", message: { role: "user", content: "go" }, ...mark }, turn]), /"decision":"block"/);
+    }
+    for (const mark of [{ gitBranch: "claude/adoring-cray-feh4dh" }, { gitBranch: "feature/claude/project-thread-x" }, { customTitle: "Інша сесія" }, { customTitle: "Нотатки про Willowsum · гілка" }]) {
+      assert.equal(out([{ type: "user", message: { role: "user", content: "go" }, ...mark }, turn]), "");
+    }
   });
 
   it("a session that never loaded pr-pipeline is not checked", () => {
