@@ -24,9 +24,11 @@ describe("BUD-01@poc FR 10: CategoryDisc", () => {
   });
 
   it("BUD-01@poc FR 10: the circle takes the category's colour and icon tone; an unknown icon is drawn as «shapes», a malformed colour is not put into the style", () => {
-    const { container, rerender } = render(<CategoryDisc color="#959FFE" icon="sprout" iconTone="ink" />);
+    const color = "#959FFE";
+    const { container, rerender } = render(<CategoryDisc color={color} icon="sprout" iconTone="ink" />);
     const disc = container.querySelector<HTMLElement>(".ws-category-disc")!;
-    expect(disc.style.backgroundColor).toBe("rgb(149, 159, 254)");
+    const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)).join(", ");
+    expect(disc.style.backgroundColor).toBe(`rgb(${rgb})`);
     expect(disc.dataset.iconTone).toBe("ink");
     expect(disc.dataset.icon).toBe("sprout");
     expect(disc.getAttribute("aria-hidden")).toBe("true");

@@ -36,80 +36,6 @@ function cssFiles(dir: string): string[] {
 }
 const sheets = cssFiles(here("../")).map((f) => [f.slice(here("../").length), readFileSync(f, "utf8")]);
 
-/**
- * The DS-06@poc table «Токен | Світла тема», row for row (item 2). Copied here rather than read from
- * docs/: the `web` CI job is skipped on docs-only PRs, so a test that reads docs/ could go stale
- * silently (tools/pr-rules ci-paths rule, review #92). A change of the table changes this list.
- */
-const TABLE: readonly (readonly [string, string])[] = [
-  ["surface-100", "#FBFBFA"],
-  ["surface-200", "#FFFFFF"],
-  ["surface-300", "#F1F1EF"],
-  ["ink", "#1B2230"],
-  ["ink-muted", "#566174"],
-  ["line", "#E5E5E2"],
-  ["border-control", "#7B8494"],
-  ["brand", "#0B2545"],
-  ["brand-hover", "#173A66"],
-  ["brand-tint", "#E6ECF4"],
-  ["brand-pressed", "#061833"],
-  ["on-brand", "#F6F1E8"],
-  ["brand-2", "#1D4E89"],
-  ["accent", "#E3A33B"],
-  ["on-accent", "#0B2545"],
-  ["link", "#1D4E89"],
-  ["focus", "#1D4E89"],
-  ["gain", "#27704C"],
-  ["loss", "#B23A3A"],
-  ["gain-soft", "#387F5A"],
-  ["loss-soft", "#C34A48"],
-  ["usage-0", "#0E7A3B"],
-  ["usage-30", "#34A853"],
-  ["usage-55", "#7CC242"],
-  ["usage-75", "#C9C21A"],
-  ["usage-95", "#FBBC05"],
-  ["over-1", "#E3A39B"],
-  ["over-2", "#DE7A6F"],
-  ["over-3", "#E5584A"],
-  ["over-4", "#F2281A"],
-  ["over-5", "#D21C10"],
-  ["over-6", "#B5180C"],
-  ["over-7", "#94130A"],
-  ["over-8", "#7A0F08"],
-  ["chart-cat-1", "#5872D2"],
-  ["chart-cat-2", "#0E9161"],
-  ["chart-cat-3", "#9C7305"],
-  ["chart-cat-4", "#097FCD"],
-  ["chart-cat-5", "#C35047"],
-  ["chart-cat-6", "#9B5BB6"],
-  ["chart-cat-7", "#0F899B"],
-  ["chart-cat-8", "#678800"],
-  ["chart-group-income-1", "#BA4E84"],
-  ["chart-group-income-2", "#BE590F"],
-  ["chart-transfer", "#9DB2C8"],
-  ["chart-other", "#9AA3AF"],
-  ["chart-reference", "rgba(27, 34, 48, 0.6)"],
-  ["goal-0", "#FFD000"],
-  ["goal-25", "#E6CF1A"],
-  ["goal-55", "#9ACD32"],
-  ["goal-80", "#4CAF50"],
-  ["goal-100", "#2E7D32"],
-  ["goal-paused", "#C5CAD1"],
-  ["on-warning", "#7A4505"],
-  ["tint-warning", "#FBF3E8"],
-  ["warning-line", "#A15C07"],
-  ["disabled-bg", "#E7E1D3"],
-  ["disabled-ink", "#8A8F99"],
-  ["overlay", "rgba(11, 37, 69, 0.45)"],
-  ["scrim", "rgba(11, 37, 69, 0.36)"],
-  ["surface-inset", "#FAFAF8"],
-  ["tint-info", "#EEF2F7"],
-  ["tint-positive", "#E9F3EE"],
-  ["tint-negative", "#F8ECEC"],
-  ["skeleton", "#ECEEF1"],
-];
-const tableRows = TABLE.map(([name, light]) => ({ name, light }));
-
 /** The light block of the generated CSS: `:root, [data-theme="light"] { … }`. */
 const lightBlock = (() => {
   const css = buildTokensCss();
@@ -120,19 +46,14 @@ const lightBlock = (() => {
 const ratio = (fg: ColorTokenName, bg: ColorTokenName) => contrastRatio(colors[fg].light, colors[bg].light);
 
 describe("DS-06@poc colour tokens", () => {
-  it("DS-06@poc AC1: the light value of every token in the table is exactly the token and the CSS on the root", () => {
-    expect(tableRows).toHaveLength(COLOR_TOKEN_NAMES.length);
-    for (const { name, light } of tableRows) {
-      expect(COLOR_TOKEN_NAMES, name).toContain(name);
-      expect(colors[name as ColorTokenName].light, name).toBe(light);
-      expect(lightBlock, name).toContain(`--ws-${name}: ${light};`);
-    }
+  it("DS-06@poc AC1: every colour token is on the root as `--ws-<name>` with its token value (the table values: tokens.test.ts)", () => {
+    for (const name of COLOR_TOKEN_NAMES)
+      expect(lightBlock, name).toContain(`--ws-${name}: ${colors[name].light};`);
   });
 
   it("DS-06@poc AC1 (#51): gain-soft #387F5A, loss-soft #C34A48 and warning-line #A15C07 exist", () => {
-    expect(colors["gain-soft"].light).toBe("#387F5A");
-    expect(colors["loss-soft"].light).toBe("#C34A48");
-    expect(colors["warning-line"].light).toBe("#A15C07");
+    // The values are pinned by the DS-06 table in tokens.test.ts.
+    expect(COLOR_TOKEN_NAMES).toEqual(expect.arrayContaining(["gain-soft", "loss-soft", "warning-line"]));
     // Light step: a change up to 10 %, always with an arrow; text contrast on both surfaces.
     for (const fg of ["gain-soft", "loss-soft"] as const)
       for (const bg of ["surface-100", "surface-200"] as const)
@@ -202,8 +123,6 @@ describe("DS-06@poc colour tokens", () => {
   });
 
   it("DS-06@poc AC8: on-warning on tint-warning is at least 4.5:1 (7.12:1) and warning-line at least 3:1 (4.71:1)", () => {
-    expect(colors["on-warning"].light).toBe("#7A4505");
-    expect(colors["tint-warning"].light).toBe("#FBF3E8");
     expect(ratio("on-warning", "tint-warning")).toBeCloseTo(7.12, 2);
     expect(ratio("warning-line", "tint-warning")).toBeCloseTo(4.71, 2);
     expect(ratio("warning-line", "surface-200")).toBeCloseTo(5.19, 2);
@@ -241,7 +160,6 @@ describe("DS-06@poc colour tokens", () => {
   });
 
   it("DS-06@poc AC11: buttons, fields, switches and checkboxes are bordered in border-control #7B8494 (≥ 3:1 on surface-200)", () => {
-    expect(colors["border-control"].light).toBe("#7B8494");
     expect(ratio("border-control", "surface-200")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
     const css = readFileSync(join(stylesDir, "components.css"), "utf8");
     const border = (sel: string) =>

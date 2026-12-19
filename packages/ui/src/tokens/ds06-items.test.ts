@@ -119,14 +119,8 @@ describe("DS-06@poc colour tokens (items 1, 3, 5, 6)", () => {
   });
 
   it("DS-06@poc FR 6: the named brand colours are Navy, Blue, Amber, Steel, Sand and Paper, and the tokens use them", () => {
-    expect(brandColors).toEqual({
-      navy: "#0B2545",
-      blue: "#1D4E89",
-      amber: "#E3A33B",
-      steel: "#9DB2C8",
-      sand: "#EBDFC6",
-      paper: "#F6F1E8",
-    });
+    // The values are pinned in tokens.test.ts (DS-06@poc FR 6).
+    expect(Object.keys(brandColors)).toEqual(["navy", "blue", "amber", "steel", "sand", "paper"]);
     expect(colors.brand.light).toBe(brandColors.navy);
     expect(colors["brand-2"].light).toBe(brandColors.blue);
     expect(colors.accent.light).toBe(brandColors.amber);

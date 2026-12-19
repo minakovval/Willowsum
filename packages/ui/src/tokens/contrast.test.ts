@@ -10,6 +10,15 @@ import {
 } from "./color.ts";
 import { contrastRatio, relativeLuminance } from "./contrast.ts";
 
+describe("lighter greys that a control border must not take (DS-14)", () => {
+  it("DS-14@poc FR 2: the lighter greys #C9CDD3 and #9AA3AF have 1.60 and 2.55 : 1 on surface-200, below 3 : 1", () => {
+    expect(
+      ["#C9CDD3", "#9AA3AF"].map((c) => contrastRatio(c, colors["surface-200"].light).toFixed(2)),
+    ).toEqual(["1.60", "2.55"]);
+    expect(contrastRatio("#9AA3AF", colors["surface-200"].light)).toBeLessThan(CONTRAST_MINIMUM.ui);
+  });
+});
+
 /** DS-06 item 4: every text pair ≥ 4.5:1, control borders, focus rings and data graphics ≥ 3:1, both themes. */
 describe("WCAG AA contrast of token pairs (DS-06 item 4, DS-07, DS-14 item 3)", () => {
   const cases = THEMES.flatMap((theme) =>
