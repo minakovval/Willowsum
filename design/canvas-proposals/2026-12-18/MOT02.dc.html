@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Дизайн-система v2 · Рух</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.app{font-family:'Onest',system-ui,sans-serif;font-feature-settings:'tnum' 1,'lnum' 1}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;white-space:nowrap;flex-shrink:0}
+@keyframes squashR{0%{transform:scaleX(1)}45%{transform:scaleX(1.45)}100%{transform:scaleX(1)}}
+@keyframes squashL{0%{transform:scaleX(1)}45%{transform:scaleX(1.45)}100%{transform:scaleX(1)}}
+@keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(46,125,50,.45)}100%{box-shadow:0 0 0 18px rgba(46,125,50,0)}}
+@keyframes shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
+@keyframes m2drawA{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes m2drawB{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes m2fadeA{from{opacity:0}to{opacity:1}}
+@keyframes m2fadeB{from{opacity:0}to{opacity:1}}
+@keyframes m2spin{to{transform:rotate(360deg)}}
+@keyframes m2dot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@keyframes m2pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes m2slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+</style>
+</helmet>
+<div class="app" style="background:#FBFBFA;color:#1B2230;padding:48px 56px 56px;width:1280px">
+<div style="display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid #E5E5E2;padding-bottom:20px">
+<div><div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500;text-transform:uppercase">Willowsum · дизайн-система</div><h1 style="margin:8px 0 0;font-size:34px;font-weight:600;letter-spacing:-.015em">Рух · v2</h1></div>
+<div style="font-size:14px;color:#566174;max-width:520px;text-align:right">Натисніть Play на дошці й спробуйте кожен приклад. Кольори v2: нічний синій, шкала цілі, теплі нейтралі DS-06. Тривалості й криві — у таблиці внизу. Із «зменшеним рухом» усе стає миттєвим (DS-13).</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:32px">
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">1 · ПЕРЕМИКАЧ, ЩО СТИСКАЄТЬСЯ</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:center;gap:14px">
+<span style="font-size:15px">Приховати суми</span>
+<button type="button" role="switch" aria-checked="{{ hideStr }}" aria-label="Приховати суми" onClick="{{ toggleHide }}" style="{{ trackStyle }}"><span style="{{ thumbStyle }}"></span></button>
+</div>
+<div style="text-align:center;font-size:26px;font-weight:300">{{ hiddenAmount }}</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Повзунок розтягується в русі й стискається на місці. Де: «Приховати суми», обов’язкова категорія, налаштування.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">2 · УТРИМАЙТЕ, ЩОБ ПІДТВЕРДИТИ</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:center">
+<sc-if value="{{ deleted }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:10px;color:#B23A3A;font-weight:500;animation:fadeUp .32s cubic-bezier(.2,.7,.2,1)">Актив видалено · <button type="button" onClick="{{ undoDelete }}" style="border:0;background:none;color:#1D4E89;font-weight:600;padding:0;text-decoration:underline;text-underline-offset:.15em;text-decoration-thickness:1px;cursor:pointer;font:inherit;font-weight:600">Повернути</button></div>
+</sc-if>
+<sc-if value="{{ notDeleted }}" hint-placeholder-val="{{ true }}">
+<button type="button" onPointerDown="{{ holdStart }}" onPointerUp="{{ holdEnd }}" onPointerLeave="{{ holdEnd }}" style="position:relative;overflow:hidden;height:48px;padding:0 24px;border-radius:12px;border:1px solid #F3C9C6;background:#FDF3F2;color:#B23A3A;font-weight:600;font-size:15px;user-select:none;touch-action:none">
+<span style="{{ holdFill }}"></span><span style="position:relative">Утримайте, щоб видалити</span></button>
+</sc-if>
+</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Заливка росте 1,2 с; відпустили раніше — повертається. Замість діалогу «Ви впевнені?» для незворотних дій.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">3 · РИСКА, ЩО ЇДЕ ДО ВКЛАДКИ</div>
+<div style="height:120px;display:flex;align-items:center">
+<div style="position:relative;display:flex;gap:28px;border-bottom:1px solid #E5E5E2;width:100%">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+<button type="button" data-mtab="1" onClick="{{ t.pick }}" style="{{ t.style }}">{{ t.label }}</button>
+</sc-for>
+<span style="{{ tabBar }}"></span>
+</div>
+</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Риска переїжджає й змінює ширину за 200 мс. Де: верхнє меню, вкладки бюджету, перемикач періоду.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">4 · СКЕЛЕТОН ПЕРЕТІКАЄ В ДАНІ</div>
+<div style="height:120px;display:flex;flex-direction:column;justify-content:center;gap:10px">
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
+<div style="height:14px;width:40%;border-radius:7px;background:linear-gradient(90deg,#F1F1EF 0,#F6F6F4 50%,#F1F1EF 100%);background-size:400px 100%;animation:shimmer 1.1s linear infinite"></div>
+<div style="height:34px;width:70%;border-radius:10px;background:linear-gradient(90deg,#F1F1EF 0,#F6F6F4 50%,#F1F1EF 100%);background-size:400px 100%;animation:shimmer 1.1s linear infinite"></div>
+<div style="height:8px;width:100%;border-radius:4px;background:#F1F1EF"></div>
+</sc-if>
+<sc-if value="{{ loaded }}" hint-placeholder-val="{{ true }}">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500;animation:fadeUp .32s cubic-bezier(.2,.7,.2,1)">МОЖНА ВИТРАТИТИ</div>
+<div style="font-size:30px;font-weight:300;animation:fadeUp .32s .05s cubic-bezier(.2,.7,.2,1) both">3 802 €</div>
+<div style="display:flex;justify-content:space-between;font-size:12px;color:#566174;margin-top:2px"><span>використано лімітів</span><span style="font-feature-settings:'tnum' 1">{{ usagePct }}</span></div><div style="height:8px;border-radius:4px;background:#F1F1EF;overflow:hidden"><div style="{{ usageBar }}"></div></div>
+</sc-if>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><p style="font-size:13px;color:#566174;margin:0;flex:1;min-width:0;padding-right:12px">Ті самі розміри, що й у даних. Смуга росте від нуля, колір іде шкалою ліміту.</p><button type="button" onClick="{{ reload }}" style="height:36px;padding:0 14px;border-radius:12px;border:1px solid #E5E5E2;background:#fff">Оновити</button></div>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">5 · КНОПКА СТАЄ ПРОГРЕСОМ</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:center">
+<button type="button" onClick="{{ startSync }}" aria-live="polite" style="{{ syncStyle }}"><span style="{{ syncFill }}"></span><span style="position:relative;white-space:nowrap">{{ syncLabel }}</span></button>
+</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Кнопка звужується в смугу з відсотком, потім показує результат. Де: «Синхронізувати банк», імпорт файлу, шифрування в Сейф.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">6 · МЕНЮ З ТІЄЇ Ж КНОПКИ</div>
+<div style="height:120px;display:flex;align-items:flex-start;justify-content:flex-end;position:relative;padding-top:6px">
+<button type="button" aria-expanded="{{ menuStr }}" onClick="{{ toggleMenu }}" style="display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:12px;border:0;background:#0B2545;color:#F6F1E8;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Додати</button>
+<div role="menu" style="{{ menuStyle }}">
+<div style="padding:9px 12px;border-radius:10px;font-size:14px">Витрата</div>
+<div style="padding:9px 12px;border-radius:10px;font-size:14px;background:#F1F1EF">Актив</div>
+<div style="padding:9px 12px;border-radius:10px;font-size:14px">Документ у Сейф</div>
+<div style="padding:9px 12px;border-radius:10px;font-size:14px">Ціль</div>
+</div>
+</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Меню виростає з кута кнопки (transform-origin), 200 мс, тінь elev-2.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">7 · ПОШУК РОЗГОРТАЄТЬСЯ</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:flex-end">
+<div style="{{ searchStyle }}">
+<button type="button" aria-label="Пошук" onClick="{{ toggleSearch }}" style="width:38px;height:38px;flex:0 0 38px;border:0;background:none;display:flex;align-items:center;justify-content:center;color:#1B2230"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+<input type="search" aria-label="Знайти або запитати" placeholder="Знайти або запитати…" value="{{ q }}" onInput="{{ qInput }}" onKeyDown="{{ qKey }}" onBlur="{{ qBlur }}" style="{{ searchText }}"><button type="button" aria-label="Очистити" onMouseDown="{{ qClearDown }}" onClick="{{ qClear }}" style="{{ clearStyle }}">×</button>
+</div>
+</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Згортається, коли: Esc; клік поза полем, якщо воно порожнє; клік на лупу при порожньому полі; вибрано результат. З текстом не згортається — спершу «×» очищає.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">8 · КАРТКА НАХИЛЯЄТЬСЯ, КОЛИ ТЯГНЕШ</div>
+<div style="height:120px;display:flex;align-items:center;justify-content:center;overflow:visible">
+<div onPointerDown="{{ dragStart }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onPointerCancel="{{ dragEnd }}" onLostPointerCapture="{{ dragEnd }}" style="{{ dragStyle }}">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">ЛІМІТ</div>
+<div style="font-size:18px;font-weight:500;margin-top:4px">Розваги · 58 €</div>
+</div>
+</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Нахил залежить від швидкості. Відпустили де завгодно — картка пружиною повертається на місце, тінь і курсор стають звичайними. Де: перенести ліміт, порядок віджетів.</p>
+</section>
+
+<section style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">9 · ЦІЛЬ ДОСЯГНУТО</div>
+<div style="height:120px;display:flex;align-items:center;gap:16px">
+<span style="{{ goalBadge }}"><sc-if value="{{ goalDone }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="animation:pop .48s cubic-bezier(.2,.7,.2,1)" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></sc-if><sc-if value="{{ goalNotDone }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9822A" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></sc-if></span>
+<div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:14px"><b style="font-weight:500">Відпустка в Карпатах</b><span style="color:#566174">{{ goalPct }}</span></div>
+<div style="height:6px;border-radius:3px;background:#F1F1EF;margin-top:8px;overflow:hidden"><div style="{{ goalBar }}"></div></div>
+<div style="font-size:12.5px;color:#566174;margin-top:6px">{{ goalText }}</div></div>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><p style="font-size:13px;color:#566174;margin:0;flex:1;min-width:0;padding-right:12px">Смуга доїжджає, значок «вистрілює» галочкою, кільце розходиться.</p><button type="button" onClick="{{ addGoal }}" style="height:36px;padding:0 14px;border-radius:12px;border:0;background:#E6ECF4;color:#0B2545;font-weight:500">{{ goalBtn }}</button></div>
+</section>
+
+</div>
+
+<section style="margin-top:20px;background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05);display:flex;align-items:center;gap:40px">
+<div style="flex:1"><div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">10 · ЧИСЛА ПЕРЕРАХОВУЮТЬСЯ</div>
+<div style="display:flex;align-items:baseline;gap:16px;margin-top:8px"><div style="font-size:50px;font-weight:300;letter-spacing:-.02em">{{ countValue }}</div><span style="{{ deltaStyle }}"><span style="font-size:.74em;vertical-align:2px">▲</span> 0,8 % за грудень</span></div>
+<p style="font-size:13px;color:#566174;margin:6px 0 0">600 мс, цифри табличні — ширина не тремтить; зміна ▲▼ з’являється після цифр. Де: зміна валюти, періоду, нова оцінка.</p></div>
+<div style="display:flex;gap:8px">
+<sc-for list="{{ curs }}" as="c" hint-placeholder-count="3">
+<button type="button" onClick="{{ c.pick }}" style="{{ c.style }}">{{ c.label }}</button>
+</sc-for>
+</div>
+</section>
+<section style="margin-top:20px;background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05);display:flex;gap:32px;align-items:flex-start">
+<div style="width:260px;flex:0 0 260px"><div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">11 · ЛІНІЯ МАЛЮЄТЬСЯ, ПІДКАЗКА ЙДЕ ЗА КУРСОРОМ</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Лінія проходить зліва направо за 900 мс і сповільнюється в кінці, заливка 18 % проявляється наприкінці. Наведіть курсор на графік — точка й підказка переходять до найближчого місяця за 120 мс. Де: банери розділів, «Темп місяця», зміна періоду.</p>
+<button type="button" onClick="{ redraw }" style="margin-top:16px;height:36px;padding:0 14px;border-radius:12px;border:1px solid #7B8494;background:#fff;color:#1B2230">Перемалювати</button></div>
+<div style="position:relative;flex:1" onPointerMove="{ chartMove }" onPointerLeave="{ chartLeave }">
+<svg width="720" height="210" viewBox="0 0 720 210" role="img" aria-label="Чистий капітал за 12 місяців" style="display:block;overflow:visible">
+<defs><linearGradient id="m2fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5872D2" stop-opacity=".18"/><stop offset="1" stop-color="#5872D2" stop-opacity=".02"/></linearGradient></defs>
+<line x1="8" x2="664" y1="126.7" y2="126.7" stroke="#E5E5E2"/><text x="670" y="130.7" font-size="12" fill="#566174">380 тис.</text><line x1="8" x2="664" y1="69.3" y2="69.3" stroke="#E5E5E2"/><text x="670" y="73.3" font-size="12" fill="#566174">400 тис.</text><line x1="8" x2="664" y1="12.0" y2="12.0" stroke="#E5E5E2"/><text x="670" y="16.0" font-size="12" fill="#566174">420 тис.</text><text x="8.0" y="204" font-size="12" fill="#566174" text-anchor="middle">груд.</text><text x="125.8" y="204" font-size="12" fill="#566174" text-anchor="middle">лют.</text><text x="243.6" y="204" font-size="12" fill="#566174" text-anchor="middle">квіт.</text><text x="361.5" y="204" font-size="12" fill="#566174" text-anchor="middle">черв.</text><text x="479.3" y="204" font-size="12" fill="#566174" text-anchor="middle">серп.</text><text x="597.1" y="204" font-size="12" fill="#566174" text-anchor="middle">жовт.</text><text x="656.0" y="204" font-size="12" fill="#566174" text-anchor="middle">груд.</text>
+<path d="M8.0,184 L8.0,150.2 L66.9,140.4 L125.8,128.7 L184.7,134.1 L243.6,113.5 L302.5,100.3 L361.5,86.2 L420.4,93.7 L479.3,73.1 L538.2,61.0 L597.1,44.7 L656.0,33.8 L656.0,184 Z" fill="url(#m2fill)" style="{{ areaStyle }}"/>
+<polyline points="8.0,150.2 66.9,140.4 125.8,128.7 184.7,134.1 243.6,113.5 302.5,100.3 361.5,86.2 420.4,93.7 479.3,73.1 538.2,61.0 597.1,44.7 656.0,33.8" fill="none" stroke="#5872D2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" pathLength="1" style="{{ lineStyle }}"/>
+<line x1="0" x2="0" y1="12" y2="184" stroke="rgba(27,34,48,.35)" style="{{ cursorStyle }}"/>
+<circle r="5.5" cx="0" cy="0" fill="#5872D2" stroke="#fff" stroke-width="2" style="{{ dotStyle }}"/>
+</svg>
+<div style="{{ tipStyle }}"><div style="font-size:12.5px;font-weight:600">{{ tipMonth }}</div><div style="display:flex;justify-content:space-between;gap:16px;font-size:12.5px;margin-top:4px"><span style="color:#566174">Чистий капітал</span><b style="font-weight:600">{{ tipValue }}</b></div></div>
+</div></section><section style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px">
+<div style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">12 · ТОСТ ВИЇЖДЖАЄ ЗНИЗУ</div>
+<div style="height:120px;position:relative;overflow:hidden;border-radius:14px;background:#F6F6F4;margin-top:12px">
+<div style="{{ toastStyle }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FD3A0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><span>Транзакцію збережено</span><span style="color:#B9C7DA;font-weight:600;margin-left:12px">Повернути</span></div>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><p style="font-size:13px;color:#566174;margin:0;max-width:300px">Поява 320 мс знизу, зникає за 200 мс через 5 с або одразу після «Повернути».</p><button type="button" onClick="{{ showToast }}" style="height:36px;padding:0 14px;border-radius:12px;border:1px solid #7B8494;background:#fff;color:#1B2230">Зберегти</button></div>
+</div>
+<div style="background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">13 · ДІАЛОГ І ЗАТЕМНЕННЯ</div>
+<div style="height:120px;position:relative;overflow:hidden;border-radius:14px;background:#F6F6F4;margin-top:12px">
+<div style="{{ scrimStyle }}"></div>
+<div style="{{ dialogStyle }}"><div style="font-size:14px;font-weight:600">Видалити «Будинок у Ворзелі»?</div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><span style="height:30px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;display:inline-flex;align-items:center;font-size:13px">Скасувати</span><span style="height:30px;padding:0 12px;border-radius:10px;background:#B23A3A;color:#fff;display:inline-flex;align-items:center;font-size:13px;font-weight:600">Видалити</span></div></div>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px"><p style="font-size:13px;color:#566174;margin:0;max-width:300px">Затемнення 200 мс; вікно росте з 96 % і проявляється за 240 мс; закривається вдвічі швидше.</p><button type="button" onClick="{{ toggleDialog }}" style="height:36px;padding:0 14px;border-radius:12px;border:1px solid #7B8494;background:#fff;color:#1B2230">{{ dialogBtn }}</button></div>
+</div></section><section style="margin-top:20px;background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)">
+<div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">14 · ПРОГРЕС БЕЗ ВІДСОТКІВ</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0;max-width:900px">Коли тривалість невідома, не показуємо смугу й не вигадуємо відсотки. Три способи — від найтихішого до найдокладнішого.</p>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:16px">
+<div style="border:1px solid #EFEFEC;border-radius:16px;padding:18px"><div style="font-size:14px;font-weight:600">А · Кнопка з кільцем</div>
+<div style="height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center"><button type="button" onClick="{{ indStart }}" aria-busy="{{ indBusy }}" style="{{ indStyle }}"><span style="{{ indSpin }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span><span>{{ indLabel }}</span></button><div role="status" style="{{ indDone }}">✓ Додано 412 операцій</div></div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">За CMP-01 підпис і ширина не змінюються, з’являється кільце, повторні натискання не діють. Результат — словами під кнопкою. Де: імпорт, збереження, вхід.</p></div>
+<div style="border:1px solid #EFEFEC;border-radius:16px;padding:18px"><div style="font-size:14px;font-weight:600">Б · Етапи словами</div>
+<div style="height:96px;display:flex;flex-direction:column;justify-content:center;gap:6px">
+<sc-for list="{{ steps }}" as="st" hint-placeholder-count="3"><div style="{{ st.style }}"><span style="{{ st.iconStyle }}"><span style="{{ st.chk }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M2.4 5.2 4.2 7 7.6 3.2"/></svg></span><span style="{{ st.bang }}"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M5 2.4v3.4"/><path d="M5 7.7v.01"/></svg></span></span>{{ st.label }}{{ st.label2 }}</div></sc-for></div>
+<div style="display:flex;gap:14px;margin-top:12px;font-size:12px;color:#566174;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;flex:0 0 16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;line-height:1;box-sizing:border-box;border:1.5px solid #C9CDD3;color:transparent"></span>очікує</span><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;flex:0 0 16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;line-height:1;box-sizing:border-box;border:2px solid #0B2545;border-right-color:transparent;color:transparent;animation:m2spin .8s linear infinite"></span>триває</span><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;flex:0 0 16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;background:#2F7A4F"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M2.4 5.2 4.2 7 7.6 3.2"/></svg></span>готово</span><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:16px;height:16px;flex:0 0 16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;background:#B23A3A"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" style="display:block"><path d="M5 2.4v3.4"/><path d="M5 7.7v.01"/></svg></span>помилка</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px"><p style="font-size:13px;color:#566174;margin:0;flex:1;min-width:0">Де: імпорт файлу, підключення банку.</p><button type="button" onClick="{{ stepsStart }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;background:#fff;color:#1B2230;font-size:13px">Запустити</button><button type="button" onClick="{{ stepsFail }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;background:#fff;color:#1B2230;font-size:13px">З помилкою</button></div></div>
+<div style="border:1px solid #EFEFEC;border-radius:16px;padding:18px"><div style="font-size:14px;font-weight:600">В · Три крапки</div>
+<div style="height:96px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;color:#566174"><span style="display:inline-flex;gap:4px"><span style="width:6px;height:6px;border-radius:3px;background:#0B2545;animation:m2dot 1.2s infinite"></span><span style="width:6px;height:6px;border-radius:3px;background:#0B2545;animation:m2dot 1.2s .2s infinite"></span><span style="width:6px;height:6px;border-radius:3px;background:#0B2545;animation:m2dot 1.2s .4s infinite"></span></span>AI готує відповідь</div>
+<p style="font-size:13px;color:#566174;margin:12px 0 0">Для коротких очікувань у тексті: відповідь AI, пошук, перевірка поля. Без кнопки й без блокування.</p></div>
+</div></section><section style="margin-top:20px;background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)"><div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">15 · ФОНОВІ ПРОЦЕСИ: НАСКІЛЬКИ БЛОКУЮТЬ</div><p style="font-size:13px;color:#566174;margin:12px 0 0;max-width:900px">Один процес — один рівень. Що менше блокуємо, то тихіший сигнал. 1 — блокує все; 2 — лише залежні дії; 3 — нічого не блокує, але результат перераховується; 4 — фоновий процес, що ні на що не впливає. «Показати» вмикає стан на 3 с.</p><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:16px"><div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px"><div style="font-size:14px;font-weight:600">1 · Блокує все</div><button type="button" onClick="{{ bgRun1 }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;background:#fff;color:#1B2230;font-size:13px;flex:0 0 auto">Показати</button></div><div style="margin-top:10px"><div style="position:relative;height:178px;border-radius:14px;background:#FBFBFA;border:1px solid #EFEFEC;overflow:hidden">
+<div style="height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #EFEFEC;background:#fff;font-size:11.5px"><b style="font-weight:600">Willowsum</b><span style="{{ bgHeader1 }}"><span style="width:6px;height:6px;border-radius:3px;background:#1D4E89;animation:m2pulse 1.4s infinite"></span>Синхронізація банку</span></div>
+<div style="padding:10px"><div style="position:relative;background:#fff;border:1px solid #EFEFEC;border-radius:10px;padding:10px 12px;overflow:hidden">
+<div style="{{ bgLine1 }}"></div>
+<div style="font-size:10px;letter-spacing:.12em;color:#566174;font-weight:500">МОЖНА ВИТРАТИТИ</div><div style="{{ bgAmount1 }}">3 802 €</div><div style="{{ bgNote1 }}">перераховуємо за новим курсом…</div></div>
+<div style="display:flex;gap:6px;margin-top:10px"><span style="height:28px;padding:0 10px;border-radius:8px;background:#E6ECF4;color:#0B2545;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap">+ Витрата</span><span style="{{ bgImport1 }}"><span style="{{ bgImportSpin1 }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span>{{ bgImportLabel1 }}</span></div></div>
+<div style="{{ bgScrim1 }}"><span style="color:#0B2545"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span><div style="font-size:13px;font-weight:600;margin-top:8px">Шифруємо документи…</div><div style="font-size:11.5px;color:#566174;margin-top:2px">не закривайте вкладку</div></div>
+</div></div><p style="font-size:13px;color:#566174;margin:12px 0 0">Затемнення з кільцем і текстом поверх екрана; нічого не натискається. Лише коли дані можуть зіпсуватись: шифрування Сейфу, зміна ключа.</p></div><div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px"><div style="font-size:14px;font-weight:600">2 · Блокує частину дій</div><button type="button" onClick="{{ bgRun2 }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;background:#fff;color:#1B2230;font-size:13px;flex:0 0 auto">Показати</button></div><div style="margin-top:10px"><div style="position:relative;height:178px;border-radius:14px;background:#FBFBFA;border:1px solid #EFEFEC;overflow:hidden">
+<div style="height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #EFEFEC;background:#fff;font-size:11.5px"><b style="font-weight:600">Willowsum</b><span style="{{ bgHeader2 }}"><span style="width:6px;height:6px;border-radius:3px;background:#1D4E89;animation:m2pulse 1.4s infinite"></span>Синхронізація банку</span></div>
+<div style="padding:10px"><div style="position:relative;background:#fff;border:1px solid #EFEFEC;border-radius:10px;padding:10px 12px;overflow:hidden">
+<div style="{{ bgLine2 }}"></div>
+<div style="font-size:10px;letter-spacing:.12em;color:#566174;font-weight:500">МОЖНА ВИТРАТИТИ</div><div style="{{ bgAmount2 }}">3 802 €</div><div style="{{ bgNote2 }}">перераховуємо за новим курсом…</div></div>
+<div style="display:flex;gap:6px;margin-top:10px"><span style="height:28px;padding:0 10px;border-radius:8px;background:#E6ECF4;color:#0B2545;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap">+ Витрата</span><span style="{{ bgImport2 }}"><span style="{{ bgImportSpin2 }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span>{{ bgImportLabel2 }}</span></div></div>
+<div style="{{ bgScrim2 }}"><span style="color:#0B2545"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span><div style="font-size:13px;font-weight:600;margin-top:8px">Шифруємо документи…</div><div style="font-size:11.5px;color:#566174;margin-top:2px">не закривайте вкладку</div></div>
+</div></div><p style="font-size:13px;color:#566174;margin:12px 0 0">Заблоковано лише залежні кнопки: кільце й причина в підказці. Решта працює. Де: імпорт, поки йде інший імпорт.</p></div><div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px"><div style="font-size:14px;font-weight:600">3 · Перераховує результат</div><button type="button" onClick="{{ bgRun3 }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;background:#fff;color:#1B2230;font-size:13px;flex:0 0 auto">Показати</button></div><div style="margin-top:10px"><div style="position:relative;height:178px;border-radius:14px;background:#FBFBFA;border:1px solid #EFEFEC;overflow:hidden">
+<div style="height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #EFEFEC;background:#fff;font-size:11.5px"><b style="font-weight:600">Willowsum</b><span style="{{ bgHeader3 }}"><span style="width:6px;height:6px;border-radius:3px;background:#1D4E89;animation:m2pulse 1.4s infinite"></span>Синхронізація банку</span></div>
+<div style="padding:10px"><div style="position:relative;background:#fff;border:1px solid #EFEFEC;border-radius:10px;padding:10px 12px;overflow:hidden">
+<div style="{{ bgLine3 }}"></div>
+<div style="font-size:10px;letter-spacing:.12em;color:#566174;font-weight:500">МОЖНА ВИТРАТИТИ</div><div style="{{ bgAmount3 }}">3 802 €</div><div style="{{ bgNote3 }}">перераховуємо за новим курсом…</div></div>
+<div style="display:flex;gap:6px;margin-top:10px"><span style="height:28px;padding:0 10px;border-radius:8px;background:#E6ECF4;color:#0B2545;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap">+ Витрата</span><span style="{{ bgImport3 }}"><span style="{{ bgImportSpin3 }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span>{{ bgImportLabel3 }}</span></div></div>
+<div style="{{ bgScrim3 }}"><span style="color:#0B2545"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span><div style="font-size:13px;font-weight:600;margin-top:8px">Шифруємо документи…</div><div style="font-size:11.5px;color:#566174;margin-top:2px">не закривайте вкладку</div></div>
+</div></div><p style="font-size:13px;color:#566174;margin:12px 0 0">Старі цифри лишаються, але бліднуть; тонка біжуча риска зверху картки й підпис, що саме рахується. Де: зміна курсу, правил, періоду.</p></div><div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px"><div style="font-size:14px;font-weight:600">4 · Тихий фон</div><button type="button" onClick="{{ bgRun4 }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid #7B8494;background:#fff;color:#1B2230;font-size:13px;flex:0 0 auto">Показати</button></div><div style="margin-top:10px"><div style="position:relative;height:178px;border-radius:14px;background:#FBFBFA;border:1px solid #EFEFEC;overflow:hidden">
+<div style="height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border-bottom:1px solid #EFEFEC;background:#fff;font-size:11.5px"><b style="font-weight:600">Willowsum</b><span style="{{ bgHeader4 }}"><span style="width:6px;height:6px;border-radius:3px;background:#1D4E89;animation:m2pulse 1.4s infinite"></span>Синхронізація банку</span></div>
+<div style="padding:10px"><div style="position:relative;background:#fff;border:1px solid #EFEFEC;border-radius:10px;padding:10px 12px;overflow:hidden">
+<div style="{{ bgLine4 }}"></div>
+<div style="font-size:10px;letter-spacing:.12em;color:#566174;font-weight:500">МОЖНА ВИТРАТИТИ</div><div style="{{ bgAmount4 }}">3 802 €</div><div style="{{ bgNote4 }}">перераховуємо за новим курсом…</div></div>
+<div style="display:flex;gap:6px;margin-top:10px"><span style="height:28px;padding:0 10px;border-radius:8px;background:#E6ECF4;color:#0B2545;font-size:12px;display:inline-flex;align-items:center;white-space:nowrap">+ Витрата</span><span style="{{ bgImport4 }}"><span style="{{ bgImportSpin4 }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span>{{ bgImportLabel4 }}</span></div></div>
+<div style="{{ bgScrim4 }}"><span style="color:#0B2545"><span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:inline-block;animation:m2spin .8s linear infinite;flex:0 0 14px"></span></span><div style="font-size:13px;font-weight:600;margin-top:8px">Шифруємо документи…</div><div style="font-size:11.5px;color:#566174;margin-top:2px">не закривайте вкладку</div></div>
+</div></div><p style="font-size:13px;color:#566174;margin:12px 0 0">Лише тиха крапка й підпис у шапці; вміст не змінюється. Де: синхронізація банку, резервна копія, оновлення курсів.</p></div></div></section><section style="margin-top:20px;background:#fff;border:1px solid #E5E5E2;border-radius:20px;padding:24px;box-shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05);display:grid;grid-template-columns:1.6fr 1fr;gap:40px"><div><div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">ТОКЕНИ РУХУ · DS-13</div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:0;margin-top:10px"><b style="font-weight:600">motion-instant</b><span>0 мс</span><span style="color:#566174">—</span><span>«зменшений рух»: усе миттєво</span></div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">motion-fast</b><span>120 мс</span><span style="color:#566174">standard</span><span>наведення, натискання, підказка</span></div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">motion-base</b><span>200 мс</span><span style="color:#566174">standard</span><span>стани, вкладки, меню, перемикач</span></div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">motion-enter</b><span>320 мс</span><span style="color:#566174">enter</span><span>поява картки, тосту, пошуку</span></div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">motion-exit</b><span>200 мс</span><span style="color:#566174">exit</span><span>зникнення: швидше за появу</span></div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">motion-data</b><span>600 мс</span><span style="color:#566174">enter</span><span>числа, смуги, лінія графіка</span></div><div style="display:grid;grid-template-columns:140px 70px 80px 1fr;gap:12px;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">motion-spring</b><span>500 мс</span><span style="color:#566174">spring</span><span>лише для перетягування</span></div></div><div><div style="font-size:11px;letter-spacing:.14em;color:#566174;font-weight:500">КРИВІ</div><div style="display:flex;justify-content:space-between;font-size:13.5px;padding:9px 0;border-top:0;margin-top:10px"><b style="font-weight:600">standard</b><span style="color:#566174">cubic-bezier(.2,.7,.2,1)</span></div><div style="display:flex;justify-content:space-between;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">enter</b><span style="color:#566174">cubic-bezier(.2,.7,.2,1)</span></div><div style="display:flex;justify-content:space-between;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">exit</b><span style="color:#566174">cubic-bezier(.4,0,1,1)</span></div><div style="display:flex;justify-content:space-between;font-size:13.5px;padding:9px 0;border-top:1px solid #EFEFEC;margin-top:0"><b style="font-weight:600">spring</b><span style="color:#566174">cubic-bezier(.3,1.6,.5,1)</span></div><p style="font-size:13px;color:#566174;margin:14px 0 0">Рух показує зв’язок: звідки з’явилось і куди зникло. Без руху заради руху, без анімації сум під час введення.</p></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { hide: false, squash: 0, hold: false, deleted: false, tab: 0, loading: false, sync: 0, syncing: false, menu: false, search: false, q: '',
+      dx: 0, tilt: 0, dragging: false, goal: 1240, cur: 'EUR', shown: 412380, draw: 1, hi: -1, toast: false, dialog: false, usage: 83, ind: 0, step: -1, errAt: -1, bg: 0, lineP: 1 };
+    this.tabM = [[0, 65], [93, 36], [157, 83], [268, 43]];
+  }
+  componentDidMount() { this.measT = setTimeout(() => { try { const els = document.querySelectorAll('[data-mtab]'); if (els.length === 4) { const x0 = els[0].offsetLeft; this.tabM = [...els].map(e => [e.offsetLeft - x0, e.offsetWidth]); this.setState({ tabMeasured: (this.state.tabMeasured || 0) + 1 }); } } catch (e) {} }, 120); this.mountT = setTimeout(() => { this.fillUsage(83); this.drawLine(); }, 500); }
+  componentWillUnmount() { clearTimeout(this.blurT); clearTimeout(this.lT); clearTimeout(this.mountT); clearTimeout(this.measT); cancelAnimationFrame(this.uRaf); clearTimeout(this.indT); clearInterval(this.stepI); clearTimeout(this.bgT); clearTimeout(this.toastT); clearTimeout(this.holdT); clearInterval(this.syncI); cancelAnimationFrame(this.raf); clearTimeout(this.loadT); }
+  goalColor(p) {
+    const st = [[0, '#FFD000'], [25, '#E6CF1A'], [55, '#9ACD32'], [80, '#4CAF50'], [100, '#2E7D32']];
+    for (let i = 1; i < st.length; i++) if (p <= st[i][0]) {
+      const [p0, a] = st[i - 1], [p1, b] = st[i], t = (p - p0) / (p1 - p0);
+      const h = (c, k) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16);
+      return '#' + [0, 1, 2].map((k) => Math.round(h(a, k) + (h(b, k) - h(a, k)) * t).toString(16).padStart(2, '0')).join('');
+    }
+    return '#2E7D32';
+  }
+  usageColor(p) {
+    const st = [[0, '#0E7A3B'], [30, '#34A853'], [55, '#7CC242'], [75, '#C9C21A'], [95, '#FBBC05'], [100, '#FBBC05']];
+    for (let i = 1; i < st.length; i++) if (p <= st[i][0]) {
+      const [p0, a] = st[i - 1], [p1, b] = st[i], t = p1 === p0 ? 0 : (p - p0) / (p1 - p0);
+      const h = (c, k) => parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16);
+      return '#' + [0, 1, 2].map((k) => Math.round(h(a, k) + (h(b, k) - h(a, k)) * t).toString(16).padStart(2, '0')).join('');
+    }
+    return '#FBBC05';
+  }
+  fillUsage(target) {
+    cancelAnimationFrame(this.uRaf);
+    if (this.reduced()) { this.setState({ usage: target }); return; }
+    const t0 = performance.now(), d = 900;
+    const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3);
+      this.setState({ usage: target * e }); if (k < 1) this.uRaf = requestAnimationFrame(step); };
+    this.setState({ usage: 0 }); this.uRaf = requestAnimationFrame(step);
+  }
+  stepIcon(kind) {
+    const base = 'width:16px;height:16px;flex:0 0 16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;line-height:1;box-sizing:border-box;';
+    return base + ({ wait: 'border:1.5px solid #C9CDD3;color:transparent', run: 'border:2px solid #0B2545;border-right-color:transparent;color:transparent;animation:m2spin .8s linear infinite',
+      done: 'background:#2F7A4F;color:#fff', err: 'background:#B23A3A;color:#fff' })[kind];
+  }
+  endDrag() {
+    if (typeof window !== 'undefined' && window.getSelection) { const sel = window.getSelection(); sel && sel.removeAllRanges && sel.removeAllRanges(); }
+    if (typeof document !== 'undefined' && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (this.state.dragging || this.state.dx || this.state.tilt) this.setState({ dragging: false, dx: 0, tilt: 0 });
+  }
+  drawLine() {
+    clearTimeout(this.lT);
+    if (this.reduced()) { this.setState({ lineP: 1 }); return; }
+    clearTimeout(this.lT); this.lGen = (this.lGen || 0) + 1; const gen = this.lGen;
+    const t0 = Date.now(), d = 900;
+    const step = () => { if (gen !== this.lGen) return; const k = Math.max(0, Math.min(1, (Date.now() - t0) / d)), e = 1 - Math.pow(1 - k, 3);
+      this.setState({ lineP: e }); if (k < 1) this.lT = setTimeout(step, 16); };
+    this.setState({ lineP: 0 }); this.lT = setTimeout(step, 16);
+  }
+  reduced() { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  fmt(n, cur) {
+    const s = Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return cur === 'USD' ? s + ' $' : cur === 'UAH' ? s + ' ₴' : s + ' €';
+  }
+  countTo(target) {
+    this.target = target;
+    cancelAnimationFrame(this.raf);
+    if (this.reduced()) { this.setState({ shown: target }); return; }
+    const from = this.state.shown, t0 = performance.now(), d = 600;
+    const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3);
+      this.setState({ shown: from + (target - from) * e }); if (k < 1) this.raf = requestAnimationFrame(step); };
+    this.raf = requestAnimationFrame(step);
+  }
+  renderVals() {
+    const s = this.state, ease = 'cubic-bezier(.2,.7,.2,1)';
+    const tabsL = ['Категорії', 'План', 'Порівняння', 'Тренд'];
+    const tm = this.tabM[s.tab];
+    const syncDone = s.sync >= 100;
+    const rates = { EUR: 1, USD: 1.08, UAH: 45.2 };
+    const goalPct = Math.round(s.goal / 2000 * 100);
+    return {
+      hideStr: String(s.hide),
+      toggleHide: () => this.setState({ hide: !s.hide, squash: s.squash + 1 }),
+      trackStyle: `position:relative;width:52px;height:30px;border-radius:15px;border:0;padding:0;background:${s.hide ? '#0B2545' : '#C9CDD3'};transition:background .2s ${ease}`,
+      thumbStyle: `position:absolute;top:3px;left:${s.hide ? 25 : 3}px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .28s ${ease};transform-origin:${s.hide ? 'right' : 'left'} center;animation:${s.squash ? (s.squash % 2 ? 'squashR' : 'squashL') : 'none'} .28s ${ease}`,
+      hiddenAmount: s.hide ? '••• €' : '412 380 €',
+      deleted: s.deleted, notDeleted: !s.deleted,
+      holdStart: () => { this.setState({ hold: true }); clearTimeout(this.holdT); this.holdT = setTimeout(() => this.setState({ deleted: true, hold: false }), this.reduced() ? 600 : 1200); },
+      holdEnd: () => { clearTimeout(this.holdT); if (this.state.hold) this.setState({ hold: false }); },
+      undoDelete: () => this.setState({ deleted: false }),
+      holdFill: `position:absolute;left:0;top:0;bottom:0;width:${s.hold ? 100 : 0}%;background:#F7D6D3;transition:width ${s.hold ? '1.2s linear' : '.25s ' + ease}`,
+      tabs: tabsL.map((l, i) => ({ label: l, pick: () => this.setState({ tab: i }),
+        style: `height:40px;border:0;background:none;font-size:15px;padding:0;white-space:nowrap;color:${i === s.tab ? '#1B2230' : '#566174'};font-weight:500;transition:color .2s` })),
+      tabBar: `position:absolute;bottom:-1px;left:${tm[0]}px;width:${tm[1]}px;height:2px;border-radius:2px;background:#1B2230;transition:left .2s ${ease},width .2s ${ease}`,
+      loading: s.loading, loaded: !s.loading,
+      reload: () => { this.setState({ loading: true }); clearTimeout(this.loadT); this.loadT = setTimeout(() => { this.setState({ loading: false }); this.fillUsage(83); }, 1200); },
+      startSync: () => {
+        if (s.syncing) return;
+        if (syncDone) { this.setState({ sync: 0 }); return; }
+        this.setState({ syncing: true, sync: 0 });
+        clearInterval(this.syncI);
+        this.syncI = setInterval(() => { const v = Math.min(100, this.state.sync + 7);
+          this.setState({ sync: v }); if (v >= 100) { clearInterval(this.syncI); this.setState({ syncing: false }); } }, 120);
+      },
+      syncStyle: `position:relative;overflow:hidden;height:${s.syncing ? 28 : 44}px;width:${s.syncing ? 240 : (syncDone ? 220 : 236)}px;border-radius:${s.syncing ? 14 : 12}px;border:0;background:${s.syncing ? '#F1F1EF' : (syncDone ? '#E6ECF4' : '#0B2545')};color:${s.syncing ? '#1B2230' : (syncDone ? '#0B2545' : '#F6F1E8')};font-weight:500;font-size:14px;transition:all .32s ${ease}`,
+      syncFill: `position:absolute;left:0;top:0;bottom:0;width:${s.syncing ? s.sync : 0}%;background:#B9C7DA;transition:width .12s linear`,
+      syncLabel: s.syncing ? `Синхронізація · ${s.sync} %` : (syncDone ? 'Готово · 14 нових операцій' : 'Синхронізувати банк'),
+      menuStr: String(s.menu),
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      menuStyle: `position:absolute;right:0;top:54px;width:200px;padding:6px;background:#fff;border-radius:14px;box-shadow:0 4px 8px rgba(20,24,30,.06),0 16px 40px rgba(20,24,30,.10);border:1px solid #E5E5E2;transform-origin:top right;transform:scale(${s.menu ? 1 : .85});opacity:${s.menu ? 1 : 0};pointer-events:${s.menu ? 'auto' : 'none'};transition:transform .2s ${ease},opacity .16s ${ease};z-index:2`,
+      toggleSearch: (e) => { const box = e.currentTarget.parentElement;
+        if (s.search && !s.q) { this.setState({ search: false }); return; }
+        this.setState({ search: true }); setTimeout(() => { const i = box && box.querySelector('input'); i && i.focus(); }, 60); },
+      q: s.q,
+      qInput: (e) => this.setState({ q: e.target.value }),
+      qKey: (e) => { if (e.key === 'Escape') { this.setState({ q: '', search: false }); e.target.blur(); } },
+      qBlur: () => { clearTimeout(this.blurT); this.blurT = setTimeout(() => { if (!this.state.q && !this.keepOpen) this.setState({ search: false }); this.keepOpen = false; }, 150); },
+      qClearDown: () => { this.keepOpen = true; },
+      qClear: (e) => { this.setState({ q: '' }); const i = e.currentTarget.parentElement.querySelector('input'); i && i.focus(); },
+      clearStyle: `width:28px;height:28px;flex:0 0 28px;border:0;background:none;color:#566174;font-size:18px;line-height:1;display:${s.search && s.q ? 'flex' : 'none'};align-items:center;justify-content:center`,
+      searchStyle: `display:flex;align-items:center;height:40px;width:${s.search ? 300 : 40}px;border:1px solid ${s.search ? '#7B8494' : '#E5E5E2'};border-radius:12px;background:#fff;overflow:hidden;transition:width .32s ${ease},border-color .2s`,
+      searchText: `flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:14px;color:#1B2230;white-space:nowrap;opacity:${s.search ? 1 : 0};transition:opacity .2s ${s.search ? '.12s' : '0s'}`,
+      dragStart: (e) => { e.preventDefault && e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+        const up = () => { window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); this.endDrag(); };
+        window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); this.x0 = e.clientX; this.lx = e.clientX; this.lt = performance.now(); this.setState({ dragging: true }); },
+      dragMove: (e) => { if (!this.state.dragging) return; const now = performance.now(), v = (e.clientX - this.lx) / Math.max(8, now - this.lt);
+        this.lx = e.clientX; this.lt = now; const tilt = this.reduced() ? 0 : Math.max(-14, Math.min(14, v * 18));
+        this.setState({ dx: Math.max(-120, Math.min(120, e.clientX - this.x0)), tilt }); },
+      dragEnd: () => this.endDrag(),
+      dragStyle: `width:200px;padding:16px 18px;border-radius:16px;background:#fff;border:1px solid #E5E5E2;box-shadow:${s.dragging ? '0 4px 8px rgba(20,24,30,.06),0 16px 40px rgba(20,24,30,.14)' : '0 1px 2px rgba(20,24,30,.04),0 8px 24px rgba(20,24,30,.05)'};cursor:${s.dragging ? 'grabbing' : 'grab'};user-select:none;-webkit-user-select:none;touch-action:none;outline:none;transform:translateX(${s.dx}px) rotate(${s.tilt}deg);transition:${s.dragging ? 'transform .06s linear' : 'transform .5s cubic-bezier(.3,1.6,.5,1)'},box-shadow .2s`,
+      goalDone: s.goal >= 2000, goalNotDone: s.goal < 2000,
+      goalPct: `${Math.min(100, goalPct)} %`,
+      goalText: s.goal >= 2000 ? 'Зібрано 2 000 € · ціль досягнуто 17 груд. 2026 р.' : `${this.fmt(s.goal)} з 2 000 € · ще ${this.fmt(2000 - s.goal)}`,
+      goalBar: `height:6px;border-radius:3px;width:${Math.min(100, goalPct)}%;background:${this.goalColor(Math.min(100, goalPct))};transition:width .6s ${ease},background .6s ${ease}`,
+      goalBadge: `width:48px;height:48px;flex:0 0 48px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:${s.goal >= 2000 ? '#2E7D32' : '#FBF1E0'};transition:background .2s;animation:${s.goal >= 2000 ? 'ring .8s ease-out' : 'none'}`,
+      goalBtn: s.goal >= 2000 ? 'Почати знову' : 'Внести 760\u00A0€',
+      addGoal: () => this.setState({ goal: s.goal >= 2000 ? 1240 : 2000 }),
+      redraw: () => this.drawLine(),
+      lineStyle: `stroke-dasharray:1 1;stroke-dashoffset:${(1 - s.lineP).toFixed(4)}`,
+      areaStyle: `opacity:${Math.max(0, (s.lineP - .6) / .4).toFixed(3)}`,
+      chartMove: (e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left, xs = [8.0,66.9,125.8,184.7,243.6,302.5,361.5,420.4,479.3,538.2,597.1,656.0];
+        let k = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[k] - x)) k = i;
+        if (k !== this.state.hi) this.setState({ hi: k }); },
+      chartLeave: () => this.setState({ hi: -1 }),
+      cursorStyle: `transform:translateX(${s.hi < 0 ? 0 : [8.0,66.9,125.8,184.7,243.6,302.5,361.5,420.4,479.3,538.2,597.1,656.0][s.hi]}px);opacity:${s.hi < 0 ? 0 : 1};transition:transform .12s ${ease},opacity .12s`,
+      dotStyle: `transform:translate(${s.hi < 0 ? 656.0 : [8.0,66.9,125.8,184.7,243.6,302.5,361.5,420.4,479.3,538.2,597.1,656.0][s.hi]}px,${s.hi < 0 ? 33.8 : [150.2,140.4,128.7,134.1,113.5,100.3,86.2,93.7,73.1,61.0,44.7,33.8][s.hi]}px);transition:transform .12s ${ease}`,
+      tipStyle: `position:absolute;top:0;left:0;width:210px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #E5E5E2;box-shadow:0 4px 8px rgba(20,24,30,.06),0 16px 40px rgba(20,24,30,.10);pointer-events:none;opacity:${s.hi < 0 ? 0 : 1};transform:translate(${s.hi < 0 ? 0 : Math.min(500, Math.max(0, [8.0,66.9,125.8,184.7,243.6,302.5,361.5,420.4,479.3,538.2,597.1,656.0][s.hi] - 105))}px,${s.hi < 0 ? 0 : [150.2,140.4,128.7,134.1,113.5,100.3,86.2,93.7,73.1,61.0,44.7,33.8][s.hi] - 78}px);transition:transform .12s ${ease},opacity .12s`,
+      tipMonth: s.hi < 0 ? '' : ['груд. 2025 р.','січ. 2026 р.','лют. 2026 р.','бер. 2026 р.','квіт. 2026 р.','трав. 2026 р.','черв. 2026 р.','лип. 2026 р.','серп. 2026 р.','вер. 2026 р.','жовт. 2026 р.','груд. 2026 р.'][s.hi],
+      tipValue: s.hi < 0 ? '' : this.fmt([371800,375200,379300,377400,384600,389200,394100,391500,398700,402900,408600,412380][s.hi]),
+      showToast: () => { clearTimeout(this.toastT); this.setState({ toast: true }); this.toastT = setTimeout(() => this.setState({ toast: false }), 5000); },
+      toastStyle: `position:absolute;left:50%;bottom:14px;display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:12px;background:#1B2230;color:#fff;font-size:13.5px;white-space:nowrap;box-shadow:0 4px 8px rgba(20,24,30,.06),0 16px 40px rgba(20,24,30,.14);transform:translate(-50%,${s.toast ? 0 : 70}px);opacity:${s.toast ? 1 : 0};transition:transform ${s.toast ? '.32s ' + ease : '.2s cubic-bezier(.4,0,1,1)'},opacity ${s.toast ? '.32s' : '.2s'}`,
+      toggleDialog: () => this.setState({ dialog: !s.dialog }),
+      dialogBtn: s.dialog ? 'Закрити' : 'Відкрити',
+      scrimStyle: `position:absolute;inset:0;background:rgba(27,34,48,.4);opacity:${s.dialog ? 1 : 0};transition:opacity .2s`,
+      dialogStyle: `position:absolute;left:50%;top:50%;width:300px;padding:14px 16px;border-radius:16px;background:#fff;box-shadow:0 24px 60px rgba(20,24,30,.22);transform:translate(-50%,-50%) scale(${s.dialog ? 1 : .96});opacity:${s.dialog ? 1 : 0};transition:transform ${s.dialog ? '.24s ' + ease : '.12s cubic-bezier(.4,0,1,1)'},opacity ${s.dialog ? '.24s' : '.12s'}`,
+      indStart: () => { if (s.ind === 1) return; this.setState({ ind: 1 }); clearTimeout(this.indT); this.indT = setTimeout(() => this.setState({ ind: 2 }), 2400); },
+      indStyle: `display:inline-flex;align-items:center;justify-content:center;gap:8px;width:220px;height:44px;border-radius:12px;border:0;font-size:14px;font-weight:500;white-space:nowrap;transition:background .2s ${ease},color .2s;background:#0B2545;color:#F6F1E8;cursor:${s.ind === 1 ? 'progress' : 'pointer'}`,
+      indBusy: String(s.ind === 1),
+      indSpin: `display:${s.ind === 1 ? 'inline-flex' : 'none'}`,
+      indLabel: 'Імпортувати файл',
+      indDone: `font-size:13px;color:#2F7A4F;margin-top:10px;height:18px;transition:opacity .2s;opacity:${s.ind === 2 ? 1 : 0}`,
+      stepsStart: () => { clearInterval(this.stepI); this.setState({ step: 0, errAt: -1 }); this.stepI = setInterval(() => { const n = this.state.step + 1; this.setState({ step: n }); if (n >= 3) clearInterval(this.stepI); }, 1200); },
+      stepsFail: () => { clearInterval(this.stepI); this.setState({ step: 0, errAt: -1 }); this.stepI = setInterval(() => { if (this.state.step === 1) { clearInterval(this.stepI); this.setState({ errAt: 1 }); return; } this.setState({ step: this.state.step + 1 }); }, 1200); },
+      steps: ['Читаємо файл','Розпізнаємо операції','Шукаємо дублікати'].map((l, i) => ({ label: l,
+        style: `display:flex;align-items:center;gap:8px;font-size:13.5px;color:${s.errAt === i ? '#B23A3A' : (s.step === i ? '#1B2230' : (s.step > i ? '#566174' : '#8A909B'))};font-weight:${s.step === i ? 600 : 400};transition:color .2s`,
+        iconStyle: this.stepIcon(s.errAt === i ? 'err' : (s.step > i ? 'done' : (s.step === i && s.errAt < 0 ? 'run' : 'wait'))),
+        chk: `display:${s.errAt !== i && s.step > i ? 'block' : 'none'}`,
+        bang: `display:${s.errAt === i ? 'block' : 'none'}`,
+        label2: s.errAt === i ? ' — файл пошкоджено' : '' })),
+      bgRun1: () => { clearTimeout(this.bgT); this.setState({ bg: 1 }); this.bgT = setTimeout(() => this.setState({ bg: 0 }), 3000); },
+      bgHeader1: `display:inline-flex;align-items:center;gap:6px;color:#566174;transition:opacity .2s;opacity:${s.bg === 1 && 1 === 4 ? 1 : 0}`,
+      bgLine1: `position:absolute;left:0;top:0;height:2px;width:40%;background:#5872D2;opacity:${s.bg === 1 && 1 === 3 ? 1 : 0};animation:m2slide 1.2s ${ease} infinite`,
+      bgAmount1: `font-size:22px;font-weight:300;margin-top:2px;transition:opacity .2s;opacity:${s.bg === 1 && 1 === 3 ? .45 : 1}`,
+      bgNote1: `font-size:11px;color:#566174;height:14px;transition:opacity .2s;opacity:${s.bg === 1 && 1 === 3 ? 1 : 0}`,
+      bgImport1: `white-space:nowrap;height:28px;padding:0 10px;border-radius:8px;border:1px solid #7B8494;font-size:12px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:${s.bg === 1 && 1 === 2 ? '#8A909B' : '#1B2230'};${s.bg === 1 && 1 === 2 ? 'background:#EEEFF2;border-color:transparent' : ''}`,
+      bgImportSpin1: `display:${s.bg === 1 && 1 === 2 ? 'inline-flex' : 'none'};transform:scale(.8)`,
+      bgImportLabel1: s.bg === 1 && 1 === 2 ? 'Імпорт триває…' : 'Імпорт',
+      bgScrim1: `position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(251,251,250,.86);backdrop-filter:blur(2px);text-align:center;transition:opacity .2s ${ease};opacity:${s.bg === 1 && 1 === 1 ? 1 : 0};pointer-events:${s.bg === 1 && 1 === 1 ? 'auto' : 'none'}`,
+      bgRun2: () => { clearTimeout(this.bgT); this.setState({ bg: 2 }); this.bgT = setTimeout(() => this.setState({ bg: 0 }), 3000); },
+      bgHeader2: `display:inline-flex;align-items:center;gap:6px;color:#566174;transition:opacity .2s;opacity:${s.bg === 2 && 2 === 4 ? 1 : 0}`,
+      bgLine2: `position:absolute;left:0;top:0;height:2px;width:40%;background:#5872D2;opacity:${s.bg === 2 && 2 === 3 ? 1 : 0};animation:m2slide 1.2s ${ease} infinite`,
+      bgAmount2: `font-size:22px;font-weight:300;margin-top:2px;transition:opacity .2s;opacity:${s.bg === 2 && 2 === 3 ? .45 : 1}`,
+      bgNote2: `font-size:11px;color:#566174;height:14px;transition:opacity .2s;opacity:${s.bg === 2 && 2 === 3 ? 1 : 0}`,
+      bgImport2: `white-space:nowrap;height:28px;padding:0 10px;border-radius:8px;border:1px solid #7B8494;font-size:12px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:${s.bg === 2 && 2 === 2 ? '#8A909B' : '#1B2230'};${s.bg === 2 && 2 === 2 ? 'background:#EEEFF2;border-color:transparent' : ''}`,
+      bgImportSpin2: `display:${s.bg === 2 && 2 === 2 ? 'inline-flex' : 'none'};transform:scale(.8)`,
+      bgImportLabel2: s.bg === 2 && 2 === 2 ? 'Імпорт триває…' : 'Імпорт',
+      bgScrim2: `position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(251,251,250,.86);backdrop-filter:blur(2px);text-align:center;transition:opacity .2s ${ease};opacity:${s.bg === 2 && 2 === 1 ? 1 : 0};pointer-events:${s.bg === 2 && 2 === 1 ? 'auto' : 'none'}`,
+      bgRun3: () => { clearTimeout(this.bgT); this.setState({ bg: 3 }); this.bgT = setTimeout(() => this.setState({ bg: 0 }), 3000); },
+      bgHeader3: `display:inline-flex;align-items:center;gap:6px;color:#566174;transition:opacity .2s;opacity:${s.bg === 3 && 3 === 4 ? 1 : 0}`,
+      bgLine3: `position:absolute;left:0;top:0;height:2px;width:40%;background:#5872D2;opacity:${s.bg === 3 && 3 === 3 ? 1 : 0};animation:m2slide 1.2s ${ease} infinite`,
+      bgAmount3: `font-size:22px;font-weight:300;margin-top:2px;transition:opacity .2s;opacity:${s.bg === 3 && 3 === 3 ? .45 : 1}`,
+      bgNote3: `font-size:11px;color:#566174;height:14px;transition:opacity .2s;opacity:${s.bg === 3 && 3 === 3 ? 1 : 0}`,
+      bgImport3: `white-space:nowrap;height:28px;padding:0 10px;border-radius:8px;border:1px solid #7B8494;font-size:12px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:${s.bg === 3 && 3 === 2 ? '#8A909B' : '#1B2230'};${s.bg === 3 && 3 === 2 ? 'background:#EEEFF2;border-color:transparent' : ''}`,
+      bgImportSpin3: `display:${s.bg === 3 && 3 === 2 ? 'inline-flex' : 'none'};transform:scale(.8)`,
+      bgImportLabel3: s.bg === 3 && 3 === 2 ? 'Імпорт триває…' : 'Імпорт',
+      bgScrim3: `position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(251,251,250,.86);backdrop-filter:blur(2px);text-align:center;transition:opacity .2s ${ease};opacity:${s.bg === 3 && 3 === 1 ? 1 : 0};pointer-events:${s.bg === 3 && 3 === 1 ? 'auto' : 'none'}`,
+      bgRun4: () => { clearTimeout(this.bgT); this.setState({ bg: 4 }); this.bgT = setTimeout(() => this.setState({ bg: 0 }), 3000); },
+      bgHeader4: `display:inline-flex;align-items:center;gap:6px;color:#566174;transition:opacity .2s;opacity:${s.bg === 4 && 4 === 4 ? 1 : 0}`,
+      bgLine4: `position:absolute;left:0;top:0;height:2px;width:40%;background:#5872D2;opacity:${s.bg === 4 && 4 === 3 ? 1 : 0};animation:m2slide 1.2s ${ease} infinite`,
+      bgAmount4: `font-size:22px;font-weight:300;margin-top:2px;transition:opacity .2s;opacity:${s.bg === 4 && 4 === 3 ? .45 : 1}`,
+      bgNote4: `font-size:11px;color:#566174;height:14px;transition:opacity .2s;opacity:${s.bg === 4 && 4 === 3 ? 1 : 0}`,
+      bgImport4: `white-space:nowrap;height:28px;padding:0 10px;border-radius:8px;border:1px solid #7B8494;font-size:12px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:${s.bg === 4 && 4 === 2 ? '#8A909B' : '#1B2230'};${s.bg === 4 && 4 === 2 ? 'background:#EEEFF2;border-color:transparent' : ''}`,
+      bgImportSpin4: `display:${s.bg === 4 && 4 === 2 ? 'inline-flex' : 'none'};transform:scale(.8)`,
+      bgImportLabel4: s.bg === 4 && 4 === 2 ? 'Імпорт триває…' : 'Імпорт',
+      bgScrim4: `position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(251,251,250,.86);backdrop-filter:blur(2px);text-align:center;transition:opacity .2s ${ease};opacity:${s.bg === 4 && 4 === 1 ? 1 : 0};pointer-events:${s.bg === 4 && 4 === 1 ? 'auto' : 'none'}`,
+      usagePct: `${Math.round(s.usage)}\u00A0%`,
+      usageBar: `height:8px;border-radius:4px;width:${s.usage}%;background:${this.usageColor(s.usage)}`,
+      countValue: this.fmt(this.state.shown, s.cur),
+      deltaStyle: `color:#2F7A4F;font-size:16px;font-weight:500;white-space:nowrap;transition:opacity .2s ${ease};opacity:${this.target !== undefined && Math.abs(this.state.shown - this.target) > 1 ? 0 : 1}`,
+      curs: ['EUR', 'USD', 'UAH'].map((c) => ({ label: c, pick: () => { this.setState({ cur: c }); this.countTo(412380 * rates[c]); },
+        style: `height:38px;padding:0 16px;border-radius:12px;font-size:14px;border:1px solid ${c === s.cur ? '#0B2545' : '#7B8494'};background:${c === s.cur ? '#0B2545' : '#fff'};color:${c === s.cur ? '#F6F1E8' : '#1B2230'};transition:all .2s` }))
+    };
+  }
+}
+</script>
+</body>
+</html>
