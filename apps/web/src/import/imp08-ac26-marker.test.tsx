@@ -29,12 +29,12 @@ const batch = {
 };
 
 const acc = (key: string) => ({ parts: [{ fileId: F1, key }], name: key });
-function server(applicable: boolean, accounts: string[] = ["a0"]) {
+function server(applicable: boolean, accounts: string[] = ["a0"], accountsDelayMs = 0) {
   return fakeApi({
-    [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({
-      status: 200,
-      body: { accounts: accounts.map(acc) },
-    }),
+    [`GET /v1/import/batches/${BATCH}/accounts`]: async () => {
+      if (accountsDelayMs > 0) await new Promise((r) => setTimeout(r, accountsDelayMs));
+      return { status: 200, body: { accounts: accounts.map(acc) } };
+    },
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
     [`GET /v1/import/batches/${BATCH}/files/${F1}/categories`]: () => ({
       status: 200,
@@ -57,10 +57,16 @@ function Probe({ at, files }: { at: WizardStep; files?: string[] }) {
   );
 }
 
-const show = (applicable: boolean, at: WizardStep, files?: string[], accounts?: string[]) =>
+const show = (
+  applicable: boolean,
+  at: WizardStep,
+  files?: string[],
+  accounts?: string[],
+  accountsDelayMs = 0,
+) =>
   render(
     <I18nProvider initialLocale="en">
-      <AuthApiProvider value={server(applicable, accounts).client}>
+      <AuthApiProvider value={server(applicable, accounts, accountsDelayMs).client}>
         <Probe at={at} {...(files ? { files } : {})} />
       </AuthApiProvider>
     </I18nProvider>,
@@ -141,5 +147,18 @@ describe("IMP-09@main-flows AC1: «Рахунки» after a re-read that brought
     show(false, "review", undefined, ["a0", "a1"]);
     await rowIds(NO_CAT);
     await waitFor(() => expect(applyDisabled()).toBe(false));
+  });
+
+  it("IMP-09@main-flows AC1: the account list answers after the categories — the account rows «Рахунки» showed stay remembered, so the new one still marks the step «!» and «Застосувати» waits", async () => {
+    show(false, "accounts", undefined, ["a0"]);
+    await rowIds(NO_CAT);
+    await waitFor(() =>
+      expect(window.localStorage.getItem(`ws.import.row.${BATCH}`)).toContain('"accounts":["'),
+    );
+    cleanup();
+    show(false, "review", undefined, ["a0", "a1"], 300);
+    await rowIds(NO_CAT);
+    await waitFor(() => expect(accountsStep().textContent).toMatch(/new/i), { timeout: 2000 });
+    expect(applyDisabled()).toBe(true);
   });
 });

@@ -185,11 +185,14 @@ export function useWizardRow(
       : current === "accounts" || seen === undefined
         ? accountIds
         : seen;
-  const seenKey = nextSeen?.join(",");
+  // While the account list is not read yet (or cannot be read), what «Рахунки» showed stays remembered: a write of the
+  // row then must not drop it, or the account rows a re-read brought would count as shown.
+  const keptSeen = nextSeen ?? seen;
+  const seenKey = keptSeen?.join(",");
   useEffect(() => {
     if (batchId && next !== null)
-      writeRow(batchId, { ids: key.split(","), fresh: next, ...(nextSeen ? { accounts: nextSeen } : {}) });
-    // `nextSeen` is its key's value.
+      writeRow(batchId, { ids: key.split(","), fresh: next, ...(keptSeen ? { accounts: keptSeen } : {}) });
+    // `keptSeen` is its key's value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batchId, next, key, seenKey]);
   const hasNew = (id: WizardStep) => (id === "categories" ? fresh : id === "accounts" && freshAccounts);
