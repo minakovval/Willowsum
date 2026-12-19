@@ -32,6 +32,11 @@
 //   node tools/req-check/index.mjs --check-decisions [base]  fail (exit 1) when a decision-log file added or changed since
 //                                                  <base> (default origin/main) names a requirement with «Рішення власника»
 //                                                  that the PR neither changes nor links a follow-up (#N) / «без змін вимоги»
+//   node tools/req-check/index.mjs --update-token-baseline  rewrite tools/req-check/token-baseline.txt («file|value») from the
+//                                                        hex and px values now outside token tables (check 8); use it only
+//                                                        after removing values: --check-token-baseline fails on any new pair
+//   node tools/req-check/index.mjs --check-token-baseline [base]  fail (exit 1) when token-baseline.txt has a «file|value»
+//                                                        line that the file on <base> (default origin/main) does not have
 //   node tools/req-check/index.mjs --check-mentions      fail (exit 1) on a test that names an item its requirement
 //                                                        does not have; prints file:line for each (CI, PRC-02)
 //                                                        or an item marked «не тестується» (docs/requirements/README.md)
@@ -48,6 +53,7 @@
 //                                                        ПРЛ-18: FR/AC/EC items (of the release) changed after the git tag, then «N змінених з M»
 // Options: --root <dir> (repository root, default cwd), --requirements <dir> (default docs/requirements),
 // --baseline <file> (default tools/req-check/baseline.json), --no-baseline, --quiet,
+// --token-baseline <file> (default <root>/tools/req-check/token-baseline.txt; a root without it has an empty list),
 // --traceability-dir <dir> (default docs/traceability).
 //
 // The tree after the release migration (migrate-releases.mjs; relkeys-2): every mode above reads it as well as the
@@ -67,6 +73,8 @@ import { runChecks } from './lib/run.mjs';
 import { readBaseline, applyBaseline, makeBaseline } from './lib/baseline.mjs';
 import { renderReport } from './lib/report.mjs';
 import { CHECKS } from './lib/findings.mjs';
+import { readTokenBaseline, parseTokenBaseline, renderTokenBaseline, collectValues, grownPairs } from './lib/checks/tokens.mjs';
+import { execFileSync } from 'node:child_process';
 import { loadRegistries } from './lib/registries.mjs';
 import { renderTraceability } from './lib/traceability.mjs';
 import { computeImpact, renderImpact } from './lib/impact.mjs';
@@ -130,7 +138,7 @@ function isLink(p) {
 }
 
 export function parseArgs(argv) {
-  const opts = { root: process.cwd(), requirements: 'docs/requirements', baseline: path.join(here, 'baseline.json'), facts: path.join(here, 'facts.json'), report: null, impact: null, views: false, convert: null, move: null, items: null, to: null, from: null, coverage: false, coverageJson: null, sha: null, checkMentions: false, checkFingerprints: false, requireFingerprints: false, updateFingerprints: null, fingerprintItems: [], show: null, traceability: false, traceabilityDir: 'docs/traceability', updateBaseline: false, useBaseline: true, quiet: false, migratedBase: null };
+  const opts = { root: process.cwd(), requirements: 'docs/requirements', baseline: path.join(here, 'baseline.json'), facts: path.join(here, 'facts.json'), report: null, impact: null, views: false, convert: null, move: null, items: null, to: null, from: null, coverage: false, coverageJson: null, sha: null, checkMentions: false, checkFingerprints: false, requireFingerprints: false, updateFingerprints: null, fingerprintItems: [], show: null, traceability: false, traceabilityDir: 'docs/traceability', updateBaseline: false, useBaseline: true, quiet: false, migratedBase: null, tokenBaseline: null, updateTokenBaseline: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -163,6 +171,8 @@ export function parseArgs(argv) {
     }
     else if (a === '--show') opts.show = next();
     else if (a === '--update-baseline') opts.updateBaseline = true;
+    else if (a === '--token-baseline') opts.tokenBaseline = next();
+    else if (a === '--update-token-baseline') opts.updateTokenBaseline = true;
     else if (a === '--no-baseline') opts.useBaseline = false;
     else if (a === '--quiet') opts.quiet = true;
     else if (a === '--migrated-base') opts.migratedBase = next();
@@ -400,6 +410,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     log(`req-check: decision log of this PR — ${bad.length} owner decisions not carried into requirements.`);
     return bad.length ? 1 : 0;
   }
+  if (argv.includes('--check-token-baseline')) return checkTokenBaselineGrowth(argv, log);
   const opts = parseArgs(argv);
   if (opts.help) {
     log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release <key>] [--changed-since <tag> [--release <key>] [--changed-json file.json]] [--release-map] [--root dir]');
@@ -455,7 +466,13 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   const corpus = loadCorpus(opts.root, opts.requirements, migratedBase ? { migratedBase } : {});
   const factsSpec = JSON.parse(fs.readFileSync(opts.facts, 'utf8'));
   const registries = loadRegistries(opts.root);
-  const result = runChecks(corpus, factsSpec, registries);
+  const tokenBaselineFile = path.resolve(opts.root, opts.tokenBaseline ?? TOKEN_BASELINE_PATH);
+  if (opts.updateTokenBaseline) {
+    fs.writeFileSync(tokenBaselineFile, renderTokenBaseline(collectValues(corpus)));
+    log(`req-check: token baseline written to ${path.relative(process.cwd(), tokenBaselineFile)}`);
+  }
+  const tokenBaseline = { pairs: readTokenBaseline(tokenBaselineFile), file: path.relative(opts.root, tokenBaselineFile).split(path.sep).join('/') };
+  const result = runChecks(corpus, factsSpec, registries, { tokenBaseline });
 
   if (opts.impact) {
     const impact = computeImpact(result.model, registries, opts.impact);
@@ -611,6 +628,30 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   log(`req-check: ${corpus.docs.filter((d) => d.kind === 'requirement').length} requirement files, ${corpus.docs.filter((d) => d.kind === 'slice').length} slice files (${corpus.docs.filter((d) => d.generated).length} generated from ${corpus.sources.length} sources); ${errors.length} new errors (${perCheck}); ${baselined.length} baselined; ${warnings.length} warnings; baseline ${baseline.findings.length} entries${stale.length ? `, ${stale.length} stale` : ''}.`);
   if (stale.length && !opts.quiet) log(`req-check: stale baseline entries (fixed, remove them): ${stale.join(', ')}`);
   return errors.length ? 1 : 0;
+}
+
+const TOKEN_BASELINE_PATH = 'tools/req-check/token-baseline.txt';
+
+/**
+ * --check-token-baseline [base]: the «file|value» list (check 8) only shrinks. Exit 1 when the working tree's list
+ * has a line the list on <base> does not; a base without the file (the PR that brings the rule in) passes.
+ */
+function checkTokenBaselineGrowth(argv, log) {
+  const at = argv.indexOf('--check-token-baseline');
+  const base = argv[at + 1] && !argv[at + 1].startsWith('--') ? argv[at + 1] : 'origin/main';
+  const root = argv.includes('--root') ? path.resolve(argv[argv.indexOf('--root') + 1]) : process.cwd();
+  const head = readTokenBaseline(path.join(root, TOKEN_BASELINE_PATH));
+  let baseText;
+  try {
+    baseText = execFileSync('git', ['-C', root, 'show', `${base}:${TOKEN_BASELINE_PATH}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    log(`req-check: ${TOKEN_BASELINE_PATH} is not on ${base}; nothing to compare (the list starts here with ${head.size} lines).`);
+    return 0;
+  }
+  const grown = grownPairs(parseTokenBaseline(baseText), head);
+  grown.forEach((p) => log(`error: ${TOKEN_BASELINE_PATH}: «${p}» is not on ${base}; the list only shrinks — write the value as a token role instead`));
+  log(`req-check: token baseline ${head.size} lines, ${grown.length} new against ${base}.`);
+  return grown.length ? 1 : 0;
 }
 
 /** Report of a --move: what changed, dependents (--impact) and mentions of the moved items' key phrases. */
