@@ -179,7 +179,7 @@ describe('Д-55: thresholds change without a code change', () => {
 describe('Д-56: the README describes the level files', () => {
   it('names every file and the page', () => {
     const r = readFileSync(join(DIR, 'README.md'), 'utf8');
-    for (const f of [...Object.values(L.FILES), 'next.html', 'levels-lib.mjs', 'thresholds.json']) assert.ok(r.includes(f), f);
+    for (const f of [...Object.values(L.FILES), 'levels.html', 'levels-lib.mjs', 'thresholds.json']) assert.ok(r.includes(f), f);
   });
 });
 

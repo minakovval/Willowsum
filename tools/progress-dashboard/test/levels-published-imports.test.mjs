@@ -1,4 +1,4 @@
-// The new page (next.html) and levels-view.mjs import modules by relative path: each one must be copied to the site by the publish step,
+// The new page (index.html) and levels-view.mjs import modules by relative path: each one must be copied to the site by the publish step,
 // or the module graph fails to load and every level of the page is blank.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
