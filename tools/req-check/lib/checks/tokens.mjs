@@ -19,9 +19,12 @@ export const TOKEN_TABLE_HEADS = ['Токен', 'Стиль', 'Рівень'];
  * Screen widths (window classes, their bounds and the widths the checks run at): a requirement may name them in px.
  * Lead decision 2026-12-19 (docs/decisions/log/2026-12-19-ds-a1-token-values-rule.md).
  */
-export const SCREEN_WIDTHS = [320, 360, 375, 390, 412, 414, 430, 599, 600, 768, 1023, 1024, 1279, 1280, 1366, 1439, 1440, 1920];
+export const SCREEN_WIDTHS = [320, 360, 375, 390, 599, 600, 768, 1023, 1024, 1279, 1280, 1439, 1440];
 
-/** `#RGB`, `#RRGGBB`, `#RRGGBBAA`; `#123` of digits only is an issue or PR number, not a colour. */
+/**
+ * `#RGB`, `#RRGGBB`, `#RRGGBBAA`. `#123` of digits only is an issue or PR number, not a colour, unless it is a grey
+ * shorthand of one repeated digit (`#000`, `#333`) or written in backticks (`` `#123` ``) — see `isShortDigitColour`.
+ */
 export const HEX_RE = /(?<![\p{L}\p{N}_&#/])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})(?![\p{L}\p{N}_-])/gu;
 /** A number with the unit px: `16 px`, `16px`, `1,5 px`. */
 export const PX_RE = /(?<![\p{L}\p{N}_.,])(\d+(?:[.,]\d+)?)\s?px(?![\p{L}\p{N}_])/gu;
@@ -33,11 +36,18 @@ export const BASELINE_HEADER = [
   '# Regenerate after removing values: node tools/req-check/index.mjs --update-token-baseline',
 ];
 
+/** A digits-only `#NNN` at `index` is a colour: one repeated digit (`#000`, `#333`) or wrapped in backticks. */
+export function isShortDigitColour(line, index) {
+  const hex = line.slice(index, index + 4);
+  if (hex[1] === hex[2] && hex[2] === hex[3]) return true;
+  return line[index - 1] === '`' && line[index + 4] === '`';
+}
+
 /** The literal values of one line: [{value, index}] (hex upper-cased, px as «N px»), screen widths left out. */
 export function lineValues(line) {
   const found = [];
   for (const m of line.matchAll(HEX_RE)) {
-    if (/^#\d{3}$/.test(m[0])) continue;
+    if (/^#\d{3}$/.test(m[0]) && !isShortDigitColour(line, m.index)) continue;
     found.push({ value: m[0].toUpperCase(), index: m.index });
   }
   for (const m of line.matchAll(PX_RE)) {

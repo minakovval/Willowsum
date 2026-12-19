@@ -7,6 +7,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { checkTokenValues, collectValues, lineValues, parseTokenBaseline, renderTokenBaseline, grownPairs } from '../lib/checks/tokens.mjs';
 import { main } from '../index.mjs';
+import { applyBaseline, makeBaseline } from '../lib/baseline.mjs';
 import { corpus, req, card, collect, rules } from './helpers.mjs';
 
 const BASELINE = 'tools/req-check/token-baseline.txt';
@@ -40,6 +41,16 @@ test('A1: a token table of the design-system module may hold values; its rows on
 test('A1: issue numbers, anchors and words are not hex colours; #RGB and #RRGGBBAA are', () => {
   assert.deepEqual(lineValues('PR #123, #1857, [x](#fr-3), #abcdefg, a#ABCDEF').map((v) => v.value), []);
   assert.deepEqual(lineValues('#abc і #0b2545cc; 2px 4px').map((v) => v.value), ['#ABC', '#0B2545CC', '2 px', '4 px']);
+});
+
+test('A1: a grey shorthand of one repeated digit (#000, #333) and a backticked `#NNN` are hex colours; #179 is an issue', () => {
+  assert.deepEqual(lineValues('Текст #333 на #000; рамка `#123`; PR #179 і #979.').map((v) => v.value), ['#333', '#000', '#123']);
+  const list = run({ 'bud/BUD-01.md': req('BUD-01', { body: 'Підпис кольору #999.' }) });
+  assert.deepEqual(list.map((f) => f.message.split(' outside')[0]), ['hex colour #999']);
+});
+
+test('A1: only the screen widths named in requirements are exceptions — 412, 414, 430, 1366 and 1920 px are sizes', () => {
+  assert.deepEqual(lineValues('412 px, 414 px, 430 px, 1366 px, 1920 px; 360 px і 1440 px').map((v) => v.value), ['412 px', '414 px', '430 px', '1366 px', '1920 px']);
 });
 
 test('A1: a «file|value» baseline line accepts every occurrence of that value in that file, not in another file', () => {
@@ -114,4 +125,11 @@ test('A1: the repository baseline is sorted, unique and in «file|value» form',
   const lines = text.split('\n').filter((l) => l && !l.startsWith('# '));
   assert.deepEqual(lines, [...new Set(lines)].sort());
   for (const l of lines) assert.match(l, /^docs\/requirements\/[^|]+\.md\|(?:#[0-9A-F]{3,8}|\d+(?:,\d+)? px)$/u);
+});
+
+test('A1: a tokens error never goes into baseline.json — only token-baseline.txt accepts a value, and it only shrinks', () => {
+  const list = run({ 'bud/BUD-01.md': req('BUD-01', { body: 'Смуга кольору #123456 над карткою.' }) });
+  assert.deepEqual(makeBaseline(list).findings, []);
+  const { findings } = applyBaseline(list, { findings: list.map((f) => ({ id: f.id })) });
+  assert.deepEqual(findings.map((f) => [f.rule, Boolean(f.baselined)]), [['token-literal', false]]);
 });

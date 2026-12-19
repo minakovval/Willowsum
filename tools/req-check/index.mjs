@@ -641,6 +641,12 @@ function checkTokenBaselineGrowth(argv, log) {
   const base = argv[at + 1] && !argv[at + 1].startsWith('--') ? argv[at + 1] : 'origin/main';
   const root = argv.includes('--root') ? path.resolve(argv[argv.indexOf('--root') + 1]) : process.cwd();
   const head = readTokenBaseline(path.join(root, TOKEN_BASELINE_PATH));
+  try {
+    execFileSync('git', ['-C', root, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`], { stdio: 'ignore' });
+  } catch {
+    log(`error: ${base} is not a commit here (fetch the base branch: fetch-depth 0); the token baseline cannot be compared.`);
+    return 1;
+  }
   let baseText;
   try {
     baseText = execFileSync('git', ['-C', root, 'show', `${base}:${TOKEN_BASELINE_PATH}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
