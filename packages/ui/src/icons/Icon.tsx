@@ -1,13 +1,7 @@
 import { createElement, useId, type ReactNode } from "react";
 import {
-  ArrowLeftRight,
   ArrowUpDown,
-  Banknote,
-  Bell,
-  Bitcoin,
-  Briefcase,
   CalendarRange,
-  Building2,
   Camera,
   Car as CarIcon,
   ChartBarDecreasing,
@@ -28,71 +22,50 @@ import {
   CreditCard,
   Download,
   LogOut,
-  Ellipsis,
   ExternalLink,
   Eye,
   EyeOff,
-  FileChartColumn,
-  FileText,
-  Flag,
-  Gem,
-  Heart,
   HeartPulse,
   House,
   Image as ImageIcon,
   Info,
-  Landmark,
   Laptop,
-  Layers,
   LayoutGrid,
   List,
   ListFilter,
   Lock,
   Map as MapIcon,
-  MapPin,
   Maximize,
   Minus,
-  Palette,
   PanelLeftClose,
   Pencil,
   Plane,
   Play,
-  Plug,
   Plus,
   Repeat,
-  Sailboat,
   Scale,
-  Search,
   Shapes,
   SlidersHorizontal,
   Columns3,
-  Settings,
   Share,
   Shield,
-  ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Star,
   Table,
   Target,
   Trash2,
   TrendingUp,
   TriangleAlert,
-  Umbrella,
   Upload,
   UserRound,
-  Users,
-  Vault,
-  Wallet,
-  Watch,
-  Wine,
-  Amphora,
   StickyNote,
   Tag,
   X,
   type IconNode,
 } from "lucide";
 import { ICON_DOT, ICON_STROKE, ICON_STROKE_BUTTON, type IconSize } from "../tokens/layout.ts";
+import type { GlyphNode } from "./registry.ts";
+import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
 
 /**
  * The Willowsum icon set — DS-12. Based on the open-source Lucide set (lucide.dev, ISC licence,
@@ -100,6 +73,10 @@ import { ICON_DOT, ICON_STROKE, ICON_STROKE_BUTTON, type IconSize } from "../tok
  * icons follow the theme without separate files. The stroke is 1.25 px *absolute* (canvas P0): the SVG
  * stroke width is scaled by 24 / size, so 16, 20, 24, 32 and 40 px icons all draw the same
  * 1.25 px line (Lucide's `absoluteStrokeWidth`).
+ *
+ * Registry by role (release ds, row B4): a role with a file `svg/<role>.svg` is drawn from the generated
+ * `registry.generated.ts` (`svg(role)`); the files were seeded from the same Lucide glyphs, so nothing looks different.
+ * The other roles still import their Lucide glyph here until they move to the registry.
  *
  * Every name maps to one Lucide glyph, except:
  * - child icons, composed from the parent glyph: mortgage = debts + a house badge; public /
@@ -229,7 +206,7 @@ const DOT_PATH = /^(M[\d.]+[ ,][\d.]+h\.01)+$/;
  * (DS-12@PoC item 2): a circle whose own stroke covers its centre, or a round cap as wide as the dot. `sw` is the
  * 1.25 px line in grid units, so the dot scales with it.
  */
-function draw(node: IconNode, sw: number): ReactNode[] {
+function draw(node: IconNode | GlyphNode, sw: number): ReactNode[] {
   const dot = (ICON_DOT * sw) / ICON_STROKE;
   return node.map(([tag, attrs], i) => {
     const props: Record<string, unknown> = { key: i };
@@ -248,6 +225,12 @@ const lucide =
   (node: IconNode): Glyph =>
   ({ sw }) =>
     draw(node, sw);
+
+/** A role drawn from its SVG file in the registry (release ds, row B4): `svg/<role>.svg` → `registry.generated.ts`. */
+const svg =
+  (role: SvgRole): Glyph =>
+  ({ sw }) =>
+    draw(ICON_SVG[role], sw);
 
 /** A group drawn at `scale` keeps the absolute line weight by dividing the stroke. */
 function scaled(scale: number, x: number, y: number, sw: number, children: ReactNode) {
@@ -308,40 +291,40 @@ const BADGE_SHIELD: IconNode = [
 ];
 
 const GLYPHS: Record<IconName, Glyph> = {
-  home: lucide(House),
-  accounts: lucide(Landmark),
-  transactions: lucide(ArrowLeftRight),
-  budget: lucide(Wallet),
-  goals: lucide(Flag),
-  assets: lucide(Gem),
-  investments: lucide(TrendingUp),
-  debts: lucide(CirclePercent),
-  locations: lucide(MapPin),
+  home: svg("home"),
+  accounts: svg("accounts"),
+  transactions: svg("transactions"),
+  budget: svg("budget"),
+  goals: svg("goals"),
+  assets: svg("assets"),
+  investments: svg("investments"),
+  debts: svg("debts"),
+  locations: svg("locations"),
   map: lucide(MapIcon),
-  documents: lucide(FileText),
-  vault: lucide(Vault),
-  insurance: lucide(ShieldCheck),
-  reports: lucide(FileChartColumn),
-  notifications: lucide(Bell),
-  assistant: lucide(Sparkles),
-  household: lucide(Users),
-  settings: lucide(Settings),
-  plans: lucide(Layers),
-  wishlist: lucide(Heart),
-  integrations: lucide(Plug),
-  search: lucide(Search),
-  more: lucide(Ellipsis),
-  property: lucide(Building2),
-  art: lucide(Palette),
-  wine: lucide(Wine),
-  collectable: lucide(Amphora),
-  watch: lucide(Watch),
-  vehicle: lucide(CarIcon),
-  boat: lucide(Sailboat),
-  company: lucide(Briefcase),
-  cash: lucide(Banknote),
-  crypto: lucide(Bitcoin),
-  pension: lucide(Umbrella),
+  documents: svg("documents"),
+  vault: svg("vault"),
+  insurance: svg("insurance"),
+  reports: svg("reports"),
+  notifications: svg("notifications"),
+  assistant: svg("assistant"),
+  household: svg("household"),
+  settings: svg("settings"),
+  plans: svg("plans"),
+  wishlist: svg("wishlist"),
+  integrations: svg("integrations"),
+  search: svg("search"),
+  more: svg("more"),
+  property: svg("property"),
+  art: svg("art"),
+  wine: svg("wine"),
+  collectable: svg("collectable"),
+  watch: svg("watch"),
+  vehicle: svg("vehicle"),
+  boat: svg("boat"),
+  company: svg("company"),
+  cash: svg("cash"),
+  crypto: svg("crypto"),
+  pension: svg("pension"),
   // Custom: three bars in a pyramid; Lucide has no bullion glyph.
   metals: () => (
     <>

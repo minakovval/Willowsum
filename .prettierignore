@@ -8,6 +8,7 @@ tools
 .claude
 **/*.md
 packages/ui/src/styles/tokens.css
+packages/ui/src/icons/registry.generated.ts
 design
 packages/api-contract/openapi.json
 packages/api-contract/src/schema.ts

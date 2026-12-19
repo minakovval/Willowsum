@@ -11,7 +11,7 @@
     "./test-utils": "./src/test-utils/matchMedia.ts"
   },
   "scripts": {
-    "build": "node scripts/generate-tokens-css.ts",
+    "build": "node scripts/generate-tokens-css.ts && node scripts/generate-icon-registry.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

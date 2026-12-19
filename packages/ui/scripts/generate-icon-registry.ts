@@ -1,0 +1,30 @@
+/**
+ * Writes src/icons/registry.generated.ts from the SVG files of src/icons/svg/ (release ds, row B4).
+ * Run: `node scripts/generate-icon-registry.ts`.
+ * Seed a role from the pinned Lucide set (no visual change while the glyphs still come from Lucide):
+ * `node scripts/generate-icon-registry.ts --from-lucide home=House accounts=Landmark`, then run it again without flags.
+ */
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { buildRegistryModule, ROLE_RE, svgFromNode, type GlyphNode } from "../src/icons/registry.ts";
+
+const dir = fileURLToPath(new URL("../src/icons/svg/", import.meta.url));
+const target = fileURLToPath(new URL("../src/icons/registry.generated.ts", import.meta.url));
+
+const args = process.argv.slice(2);
+if (args[0] === "--from-lucide") {
+  const lucide = (await import("lucide")) as unknown as Record<string, GlyphNode | undefined>;
+  for (const pair of args.slice(1)) {
+    const [role = "", name = ""] = pair.split("=");
+    const node = lucide[name];
+    if (!ROLE_RE.test(role) || !Array.isArray(node)) throw new Error(`--from-lucide: bad pair «${pair}»`);
+    writeFileSync(`${dir}${role}.svg`, svgFromNode(node));
+    console.log(`svg/${role}.svg ← lucide ${name}`);
+  }
+} else {
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".svg"))
+    .map((f) => ({ role: f.slice(0, -4), text: readFileSync(`${dir}${f}`, "utf8") }));
+  writeFileSync(target, buildRegistryModule(files));
+  console.log(`registry.generated.ts written (${files.length} roles)`);
+}
