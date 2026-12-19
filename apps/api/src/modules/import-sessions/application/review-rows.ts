@@ -1,6 +1,6 @@
-import { Decimal } from "@willowsum/domain-kernel";
+import { Decimal, type Money } from "@willowsum/domain-kernel";
 import { wideSourceRow } from "../../file-parsers/index.ts";
-import type { RowOutcome } from "../../duplicate-matching/index.ts";
+import type { RowOutcome, SheetComparison, SheetRowGroup } from "../../duplicate-matching/index.ts";
 import type {
   AmountReading,
   Decision,
@@ -454,5 +454,143 @@ export async function duplicatePreviewOf(
     rows: outcomes
       .filter((o): o is DuplicatePreview => o.kind !== "import" && o.kind !== "revert")
       .sort((a, b) => a.row - b.row),
+  };
+}
+
+// ——— IMP-04@main-flows FR 3: the comparison of a re-imported table before «Застосувати» ———
+
+/** The values of a row as the new table writes them, for the side «У таблиці тепер». */
+export interface ComparedSheetValues {
+  readonly date: string;
+  readonly amount: Money;
+  readonly description: string | null;
+  /** «Категорія › Підкатегорія» as the table writes it; null — none. */
+  readonly category: string | null;
+}
+
+export type ComparedRow = SheetRowGroup & {
+  readonly accountId: string;
+  /** The fingerprint the apply writes for the row (what «Взяти» of a changed row stores). */
+  readonly fingerprint: string;
+  readonly sheet: ComparedSheetValues;
+};
+
+export interface TableComparison {
+  /** Some account of the file holds rows imported from a table before: the file is a re-import (FR 3). */
+  readonly reimport: boolean;
+  readonly rows: readonly ComparedRow[];
+  readonly missing: readonly { readonly transactionId: string; readonly accountId: string }[];
+  readonly counts: SheetComparison["counts"];
+}
+
+export interface ComparisonPorts {
+  /** Module duplicate-matching's `compareTableRows` for the caller's space (the apply's plan reads the same rows). */
+  readonly compare: (
+    accountId: string,
+    rows: readonly { readonly row: number; readonly date: string; readonly sheetFingerprint: string }[],
+  ) => Promise<SheetComparison & { readonly known: number }>;
+}
+
+const NO_COMPARISON: TableComparison = {
+  reimport: false,
+  rows: [],
+  missing: [],
+  counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+};
+
+/**
+ * IMP-04@main-flows FR 3, FR 4, AC4; IMP-18@main-flows FR 1 (scenario 5, #1761 part 2): the rows of a parsed table file
+ * as the apply writes them (`fileRows` under the batch's decisions, one part for each account of an account column, as
+ * the apply splits it), compared by their fingerprints with each account's rows imported from a table before: «Без
+ * змін», «Змінені», «Нові», «Зниклі з таблиці», with the counts of the pills. A statement, a file with no account yet,
+ * or a table none of whose accounts holds rows imported before — `reimport: false`. Read only: nothing written or locked.
+ */
+export async function tableComparisonOf(
+  run: <T>(work: (tx: ApplyBatchesTx) => Promise<T>) => Promise<T>,
+  open: (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>,
+  ports: ComparisonPorts,
+  batchId: string,
+  batchFileId: string,
+): Promise<TableComparison> {
+  const parts = await run(async (tx) => {
+    const f = await openFile(tx, open, batchId, batchFileId);
+    if (f.state !== "parsed" && f.state !== "needs-review") throw new BatchStateErrorFor(f.state);
+    if (f.review.checks.card?.kind !== "table") return [];
+    const events = f.sealed.events.events;
+    const plan = f.plan;
+    const targets: { accountId: string; plan: FilePlan }[] = [];
+    if (plan.accounts) {
+      const ids = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
+      for (const [i, accountId] of ids.entries())
+        targets.push({
+          accountId,
+          plan: {
+            ...plan,
+            accounts: plan.accounts.filter((a) => a.accountId === accountId),
+            elsewhere: plan.accounts
+              .filter((a) => a.accountId !== null && a.accountId !== accountId)
+              .map((a) => a.key),
+            leader: i === 0,
+          },
+        });
+    } else {
+      const accountId = f.review.accountId ?? plan.ownAccountId ?? null;
+      if (accountId !== null) targets.push({ accountId, plan });
+    }
+    const byRow = new Map(events.map((e) => [e.row, e]));
+    return targets.map(({ accountId, plan: part }) => ({
+      accountId,
+      rows: fileRows(events, part, { ...f.review, accountId }).rows.flatMap((r) => {
+        if (r.sheetFingerprint === undefined) return [];
+        const e = byRow.get(r.row);
+        const cells = [e?.category, e?.subcategory].map((c) => (c ?? "").trim()).filter((c) => c !== "");
+        return [
+          {
+            row: r.row,
+            sheetFingerprint: r.sheetFingerprint,
+            sheet: {
+              date: r.date,
+              amount: r.amount,
+              description: r.description,
+              category: cells.length === 0 ? null : maskNumbers(cells.join(" › ")),
+            },
+          },
+        ];
+      }),
+    }));
+  });
+  if (parts.length === 0) return NO_COMPARISON;
+  let known = 0;
+  const rows: ComparedRow[] = [];
+  const missing: { transactionId: string; accountId: string }[] = [];
+  for (const part of parts) {
+    if (part.rows.length === 0) continue;
+    const compared = await ports.compare(
+      part.accountId,
+      part.rows.map((r) => ({ row: r.row, date: r.sheet.date, sheetFingerprint: r.sheetFingerprint })),
+    );
+    known += compared.known;
+    const of = new Map(part.rows.map((r) => [r.row, r]));
+    for (const g of compared.rows) {
+      const r = of.get(g.row)!;
+      rows.push({ ...g, accountId: part.accountId, fingerprint: r.sheetFingerprint, sheet: r.sheet });
+    }
+    for (const m of compared.missing)
+      missing.push({ transactionId: m.transactionId, accountId: part.accountId });
+  }
+  if (known === 0) return NO_COMPARISON;
+  rows.sort((a, b) => a.row - b.row);
+  const count = (kind: SheetRowGroup["kind"]) => rows.filter((r) => r.kind === kind).length;
+  return {
+    reimport: true,
+    rows,
+    missing,
+    counts: {
+      all: rows.length + missing.length,
+      changed: count("changed"),
+      new: count("new"),
+      missing: missing.length,
+      unchanged: count("unchanged"),
+    },
   };
 }

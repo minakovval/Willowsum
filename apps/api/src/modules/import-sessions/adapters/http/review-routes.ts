@@ -3,7 +3,7 @@ import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
-import { planImport } from "../../../duplicate-matching/index.ts";
+import { compareTableRows, planImport } from "../../../duplicate-matching/index.ts";
 import { SIGN_BASES, TABLE_WINDOW_LIMITS } from "../../../file-parsers/index.ts";
 import {
   BANK_STATUSES,
@@ -16,6 +16,7 @@ import {
   REVIEW_ROW_FILTERS,
   REVIEW_ROW_STATES,
   reviewRowsOf,
+  tableComparisonOf,
   ROW_ACTIONS,
   ROW_ISSUES,
   ROW_ISSUE_DETAILS,
@@ -443,10 +444,99 @@ export const getImportFileTableRoute = defineRoute({
   },
 });
 
+const moneyOut = z.object({ amount: z.string(), currency: z.string() });
+
+export const getImportTableComparisonRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/comparison",
+  operationId: "getImportTableComparison",
+  summary:
+    "Before «Застосувати» (IMP-04@main-flows FR 3, FR 4, AC4; IMP-18@main-flows FR 1): a parsed table compared by its rows' fingerprints with the rows imported from a table before into each of its accounts — every row «Без змін», «Змінені» (the one field and the default of «Взяти») or «Нові», the known rows «Зниклі з таблиці» (default «Лишити»), and the counts of the pills; the apply writes only the new rows. `reimport` false — no earlier import of this table (or a statement, or no account yet). Read only",
+  access: READ,
+  request: { params: fileParams },
+  problems: ["BATCH_STATE_CONFLICT", "IMPORT_PLAN_TOO_LARGE"],
+  response: {
+    status: 200,
+    description: "The comparison of the file with its earlier import",
+    schema: z.object({
+      reimport: z.boolean(),
+      rows: z.array(
+        z.object({
+          row: z.number().int(),
+          accountId: z.uuid(),
+          kind: z.enum(["unchanged", "new", "changed"]),
+          /** The transaction the row stands for («Без змін», «Змінені»). */
+          of: z.uuid().optional(),
+          field: z.enum(["date", "amount", "description", "category"]).optional(),
+          take: z.enum(["sheet", "as-is", "bank"]).optional(),
+          yourChange: z.boolean().optional(),
+          /** The row's fingerprint as the apply writes it: what «Взяти» of a changed row stores. */
+          fingerprint: z.string(),
+          /** «У таблиці тепер»: the row as the new table writes it (an IBAN or card number keeps its last 4). */
+          sheet: z.object({
+            date: z.iso.date(),
+            amount: moneyOut,
+            description: z.string().nullable(),
+            category: z.string().nullable(),
+          }),
+        }),
+      ),
+      missing: z.array(z.object({ transactionId: z.uuid(), accountId: z.uuid() })),
+      counts: z.object({
+        all: z.number().int(),
+        changed: z.number().int(),
+        new: z.number().int(),
+        missing: z.number().int(),
+        unchanged: z.number().int(),
+      }),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const { preview } = importSessionsServices(ctx);
+    if (!preview) throw new ApiProblem("INTERNAL");
+    const { householdId } = ctx.principal;
+    const out = await guarded(() =>
+      tableComparisonOf(
+        (work) => inSpace(ctx, (q) => work(applyTx(q))),
+        open,
+        {
+          compare: (accountId, rows) =>
+            compareTableRows({ importCandidates: preview.candidates }, householdId, { accountId, rows }),
+        },
+        params.batchId,
+        params.fileId,
+      ),
+    );
+    return {
+      reimport: out.reimport,
+      rows: out.rows.map((r) => ({
+        row: r.row,
+        accountId: r.accountId,
+        kind: r.kind,
+        ...(r.kind !== "new" ? { of: r.of } : {}),
+        ...(r.kind === "changed" ? { field: r.field, take: r.take, yourChange: r.yourChange } : {}),
+        fingerprint: r.fingerprint,
+        sheet: {
+          date: r.sheet.date,
+          amount: r.sheet.amount.toJSON(),
+          description: r.sheet.description,
+          category: r.sheet.category,
+        },
+      })),
+      missing: [...out.missing],
+      counts: out.counts,
+    };
+  },
+});
+
 export const importReviewRoutes = [
   getImportFileOriginalRoute,
   getImportFileTableRoute,
   getImportFileReviewRoute,
   listImportReviewRowsRoute,
   listImportDuplicatePreviewRoute,
+  getImportTableComparisonRoute,
 ];
