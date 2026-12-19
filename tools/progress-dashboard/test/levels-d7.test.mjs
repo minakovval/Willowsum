@@ -58,7 +58,8 @@ describe('D7: «Чинні 18 блоків» — each one is where the table put
     'Аркуш перегляду партії': () => built.review.blocks.some((b) => b.id === 'd7-batch' && b.href === 'owner.html#batch') && /id="batch"/u.test(owner),
     'Що нового в продукті': () => built.review.blocks.some((b) => b.id === 'd7-news' && b.href === 'owner.html#news') && /id="news"/u.test(owner),
     'Ризики': () => has('today', 'd11-broken') && has('week', 'd27-violations'),
-    'Хмара': () => built.week.blocks.some((b) => b.id === 'd28-cloud' && b.title === 'Хмара'),
+    'Хмара': () => { const i = built.week.blocks.findIndex((b) => b.id === 'd28-cloud' && b.title === 'Хмара');
+      return i > 0 && /^d28-/u.test(built.week.blocks[i - 1].id); }, // one line in «Релізи» (В3): right after the release rows
   };
   for (const t of Object.keys(where)) {
     it(`«${t}» is in the page where the card says`, () => {
