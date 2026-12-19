@@ -181,6 +181,20 @@ describe("exact DS values", () => {
     expect(css).toContain("--ws-focus-ring-width: 3px;");
   });
 
+  it("DS-14@poc FR 3: the focus ring is 3 px solid with a 2 px offset (`focus-ring-width`, `focus-ring-offset`)", () => {
+    expect(layout["focus-ring-width"]).toBe(3);
+    expect(layout["focus-ring-offset"]).toBe(2);
+    expect(buildTokensCss()).toContain("--ws-focus-ring-offset: 2px;");
+  });
+
+  it("DS-09@poc FR 8: the navigation rail is 64 px and the sidebar 212 px wide", () => {
+    expect(layout["rail-width"]).toBe(64);
+    expect(layout["sidebar-width"]).toBe(212);
+    const css = buildTokensCss();
+    expect(css).toContain("--ws-rail-width: 64px;");
+    expect(css).toContain("--ws-sidebar-width: 212px;");
+  });
+
   it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05) (DS-07@poc FR 15)", () => {
     expect(
       (

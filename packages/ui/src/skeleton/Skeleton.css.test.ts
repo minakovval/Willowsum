@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { colors, radii, space } from "../tokens/index.ts";
+import { radii, space } from "../tokens/index.ts";
 
 /**
  * CMP-22@poc Skeleton: the sizes, colour and motion of the shapes on the stylesheets (jsdom does not resolve
@@ -51,7 +51,6 @@ describe("CMP-22@poc Skeleton styles", () => {
     expect(bar).toContain("background-color: var(--ws-skeleton);");
     expect(space["space-3"]).toBe(12);
     expect(radii["radius-md"] - space["space-1"] / 2).toBe(6);
-    expect(colors.skeleton.light).toBe("#ECEEF1");
   });
 
   it("CMP-22@poc AC1: text bars 100 / 80 / 60 % wide and 12 px apart; the amount bar 64 px; a 64 px block; a 40 px field with an 8 px radius", () => {

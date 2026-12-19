@@ -40,8 +40,8 @@ describe("CMP-75@ui-base Link styles", () => {
 
   it("CMP-75@ui-base AC5: focus-visible is a 3 px ring with a 2 px offset", () => {
     expect(rule('.ws-text-link:focus-visible, .ws-text-link[data-state="focus"]')).toMatchObject({
-      outline: "3px solid var(--ws-focus)",
-      "outline-offset": "2px",
+      outline: "var(--ws-focus-ring-width) solid var(--ws-focus)",
+      "outline-offset": "var(--ws-focus-ring-offset)",
     });
   });
 

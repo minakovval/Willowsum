@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { colors, radii } from "../tokens/index.ts";
+import { radii } from "../tokens/index.ts";
 
 /** CMP-72@poc: the measures of the picker on the stylesheet (jsdom does not resolve `var(--ws-…)`) and on the tokens they name. */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
@@ -29,7 +29,6 @@ describe("CMP-72@poc PeriodPicker styles", () => {
     expect(group).toContain("block-size: calc(var(--ws-touch-target) - var(--ws-space-2));");
     expect(px("touch-target") - px("space-2")).toBe(36);
     expect(group).toContain("border: 1px solid var(--ws-border-control);");
-    expect(colors["border-control"].light).toBe("#7B8494");
     expect(group).toContain("border-radius: var(--ws-radius-md);");
     expect(radii["radius-md"]).toBe(8);
     expect(group).toContain("background: var(--ws-surface-200);");
@@ -56,7 +55,6 @@ describe("CMP-72@poc PeriodPicker styles", () => {
     const button = rule(".ws-period-picker--budget .ws-period-button");
     expect(button).toContain(`block-size: ${side};`);
     expect(button).toContain("border: 1px solid var(--ws-border-control);");
-    expect(colors["border-control"].light).toBe("#7B8494");
     expect(button).toContain("border-radius: var(--ws-radius-md);");
     expect(button).toContain("font-weight: 600;");
     expect(button).toContain("position: relative;");

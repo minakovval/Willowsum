@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { layout } from "../tokens/index.ts";
 
 /** CMP-69@poc, UX-09@poc item 11, GRID-00@poc item 14: shell styles. */
 const css = readFileSync(fileURLToPath(new URL("../styles/shell.css", import.meta.url)), "utf8");
@@ -12,13 +13,13 @@ const tokens = readFileSync(fileURLToPath(new URL("../styles/tokens.css", import
 
 describe("shell styles", () => {
   it("UX-09@poc FR 4: the sidebar is 212 px wide and the shell takes its width from that token; the collapsed rail is 64 px (FR 17)", () => {
-    expect(tokens).toMatch(/--ws-sidebar-width:\s*212px/);
-    expect(tokens).toMatch(/--ws-rail-width:\s*64px/);
+    expect(tokens).toContain(`--ws-sidebar-width: ${layout["sidebar-width"]}px;`);
+    expect(tokens).toContain(`--ws-rail-width: ${layout["rail-width"]}px;`);
     expect(rule(".ws-nav-sidebar")).toMatch(/width:\s*var\(--ws-nav-width\)/);
   });
 
   it("UX-09@poc FR 13: every navigation target — L1 and L2 items, profile, «+ Додати», the menu items and the rail handle — keeps a 44 px target", () => {
-    expect(tokens).toMatch(/--ws-touch-target:\s*44px/);
+    expect(tokens).toContain(`--ws-touch-target: ${layout["touch-target"]}px;`);
     for (const selector of [".ws-nav-item", ".ws-nav-profile", ".ws-nav-expand"])
       expect(rule(selector), selector).toMatch(/min-(height|width):\s*var\(--ws-touch-target\)/);
   });

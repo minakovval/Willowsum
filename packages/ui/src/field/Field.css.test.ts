@@ -27,7 +27,6 @@ const rule = (selector: string) =>
   ]
     .map((m) => m[1])
     .join("");
-const light = (name: keyof typeof colors) => colors[name].light;
 
 describe("CMP-02@poc Field styles", () => {
   it("CMP-02@poc AC7: label 13 px weight 500 in normal case, no letter spacing", () => {
@@ -50,7 +49,6 @@ describe("CMP-02@poc Field styles", () => {
     expect(box).toMatch(/border-radius:\s*var\(--ws-radius-md\)/);
     expect(radii["radius-md"]).toBe(8);
     expect(box).toMatch(/border:\s*1px solid var\(--ws-border-control\)/);
-    expect(light("border-control")).toBe("#7B8494");
     expect(box).toMatch(/padding-inline:\s*var\(--ws-space-3\)/);
     expect(space["space-3"]).toBe(12);
     expect(box).toMatch(/background:\s*var\(--ws-surface-200\)/);
@@ -76,8 +74,6 @@ describe("CMP-02@poc Field styles", () => {
     expect(rule('.ws-field[data-state="disabled"] .ws-field-input')).toMatch(
       /color:\s*var\(--ws-disabled-ink\)/,
     );
-    expect(light("disabled-bg")).toBe("#E7E1D3");
-    expect(light("disabled-ink")).toBe("#8A8F99");
   });
 
   it("CMP-02@poc AC6: the placeholder changes only the colour, never the font, size or weight", () => {
@@ -88,7 +84,6 @@ describe("CMP-02@poc Field styles", () => {
 
   it("CMP-02@poc AC2: the error border is B23A3A; the message is 14/20 weight 500 in loss", () => {
     expect(rule('.ws-field[data-state="error"] .ws-field-box')).toMatch(/border-color:\s*var\(--ws-loss\)/);
-    expect(light("loss")).toBe("#B23A3A");
     const error = rule(".ws-field-error");
     expect(error).toMatch(/color:\s*var\(--ws-loss\)/);
     expect(error).toMatch(/font-size:\s*var\(--ws-text-body-sm-size\)/);

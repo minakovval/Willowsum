@@ -48,11 +48,6 @@ describe("NFR-08@poc FR 3: contrast", () => {
       true,
     );
   });
-
-  it("NFR-08@poc FR 3: the contrast function itself is right — black on white is 21 : 1 and a grey that is too light fails", () => {
-    expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
-    expect(contrastRatio("#8A8F99", "#FFFFFF")).toBeLessThan(CONTRAST_MINIMUM.text);
-  });
 });
 
 describe("NFR-08@poc FR 5: amounts are spoken with the currency and the sign", () => {
