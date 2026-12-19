@@ -17,6 +17,11 @@ export const COLUMN_ROLES = [
   "reference",
   "status",
   "account",
+  "category",
+  "subcategory",
+  "transfer-flag",
+  "note",
+  "tags",
   "ignore",
 ] as const;
 export type ColumnRole = (typeof COLUMN_ROLES)[number];

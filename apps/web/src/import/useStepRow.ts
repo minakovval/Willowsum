@@ -5,6 +5,8 @@ import { useAuthApi } from "../auth/api.ts";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { loadBatch } from "./api.ts";
+import { loadAccountRows } from "./accountsApi.ts";
+import { rowId } from "./accountsModel.ts";
 import { loadFileCategories } from "./categoriesApi.ts";
 
 export type WizardStep = "files" | "accounts" | "categories" | "review" | "result";
@@ -100,15 +102,18 @@ interface RowMemory {
   readonly ids: readonly string[];
   /** The row gained «Категорії» since, and that step has not been opened. */
   readonly fresh: boolean;
+  /** IMP-09@main-flows AC1: the account rows of the batch as «Рахунки» last showed them; later ones are «є нове». */
+  readonly accounts?: readonly string[];
 }
 
 function readRow(batchId: string): RowMemory | null {
   try {
     const v: unknown = JSON.parse(window.localStorage.getItem(ROW_KEY(batchId)) ?? "null");
     if (typeof v !== "object" || v === null) return null;
-    const { ids, fresh } = v as { ids?: unknown; fresh?: unknown };
+    const { ids, fresh, accounts } = v as { ids?: unknown; fresh?: unknown; accounts?: unknown };
+    const known = Array.isArray(accounts) && accounts.every((x) => typeof x === "string");
     return Array.isArray(ids) && ids.every((x) => typeof x === "string") && typeof fresh === "boolean"
-      ? { ids: ids as string[], fresh }
+      ? { ids: ids as string[], fresh, ...(known ? { accounts: accounts as string[] } : {}) }
       : null;
   } catch {
     return null;
@@ -123,6 +128,23 @@ function writeRow(batchId: string, memory: RowMemory): void {
   }
 }
 
+/** The account rows of the batch (their ids); `null` while unknown or when the list cannot be read (the step shows that error). */
+function useAccountRowIds(batchId: string | null): string[] | null {
+  const api = useAuthApi();
+  const [ids, setIds] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!batchId) return;
+    let live = true;
+    void loadAccountRows(api, batchId).then((o) => {
+      if (live) setIds(o.ok ? o.data.accounts.map(rowId) : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, batchId]);
+  return ids;
+}
+
 /**
  * The row of a step of the wizard with CMP-14@main-flows «Повернення на ранній крок» (IMP-08@main-flows AC 26): the row is
  * remembered on this device from the steps after «Файли»; when the row then gains «Категорії», that step is marked «!» («є нове») and `blocked` is true — «Застосувати» waits — until «Категорії» is
@@ -135,6 +157,7 @@ export function useWizardRow(
   fileIds?: readonly string[],
 ): { row: { id: WizardStep; label: string }[]; steps: StepperStep[]; blocked: boolean } {
   const { has, settled } = useCategoriesKnown(batchId, fileIds);
+  const accountIds = useAccountRowIds(batchId);
   const row = useMemo(() => stepRow(t, has), [t, has]);
   const key = row.map((r) => r.id).join(",");
   // The first pass over «Файли» builds the row (files are still being added): it is remembered from the later steps, and
@@ -149,14 +172,32 @@ export function useWizardRow(
         : (before?.fresh ?? false) ||
           (before !== null && diffStepRow(before.ids, ids).added.includes("categories"));
   const fresh = next ?? (batchId ? (readRow(batchId)?.fresh ?? false) : false);
+  // IMP-09@main-flows AC1: a re-read that brings account rows «Рахунки» has not shown marks that step the same way.
+  const seen = before?.accounts;
+  const freshAccounts =
+    accountIds !== null &&
+    current !== "accounts" &&
+    seen !== undefined &&
+    accountIds.some((a) => !seen.includes(a));
+  const nextSeen =
+    batchId === null || !settled || accountIds === null || (current === "files" && !before)
+      ? undefined
+      : current === "accounts" || seen === undefined
+        ? accountIds
+        : seen;
+  const seenKey = nextSeen?.join(",");
   useEffect(() => {
-    if (batchId && next !== null) writeRow(batchId, { ids: key.split(","), fresh: next });
-  }, [batchId, next, key]);
+    if (batchId && next !== null)
+      writeRow(batchId, { ids: key.split(","), fresh: next, ...(nextSeen ? { accounts: nextSeen } : {}) });
+    // `nextSeen` is its key's value.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId, next, key, seenKey]);
+  const hasNew = (id: WizardStep) => (id === "categories" ? fresh : id === "accounts" && freshAccounts);
   const steps = stepperState(row, current).map<StepperStep>((s, i) =>
-    fresh && row[i]?.id === "categories" && s.state !== "current"
+    row[i] && hasNew(row[i].id) && s.state !== "current"
       ? { label: s.label, state: "error", reason: "new" }
       : s,
   );
-  const blocked = finishBlocked(row.map((r) => ({ hasNew: fresh && r.id === "categories" })));
+  const blocked = finishBlocked(row.map((r) => ({ hasNew: hasNew(r.id) })));
   return { row, steps, blocked };
 }

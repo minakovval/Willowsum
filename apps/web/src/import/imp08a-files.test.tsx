@@ -569,6 +569,15 @@ describe("main-flows PR 8 — the card of a file says what was found, and asks o
     expect(stateOf("old.csv").queryByText(/Кодування|Період|Розібрано рядків/)).toBeNull();
   });
 
+  it("IMP-09@main-flows FR 1: «Змінити, як читати файл» stands on the card of a statement too (not only a table's), as a link the keyboard reaches that opens that file's recipe editor", async () => {
+    const { client } = page([{ name: "vypyska.csv", rowCount: 62, card: STATEMENT_CARD }]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    const link = stateOf("vypyska.csv").getByRole("link", { name: "Змінити, як читати файл" });
+    expect(link.getAttribute("href")).toContain(`/import/${BATCH}/rules/f0`);
+    expect(link.getAttribute("tabindex")).not.toBe("-1");
+  });
+
   it("IMP-08@main-flows AC27: the workbook's card says the year sheets were read as one table and the summary was skipped, with the action «Змінити, як читати файл»", async () => {
     const { client } = page([{ name: "tablytsia.xlsx", rowCount: 3412, card: TABLE_CARD }]);
     renderAt(`#/import/${BATCH}`, client);
@@ -1289,6 +1298,17 @@ describe("IMP-08@poc FR 3 — the template of each file", () => {
     ).toBeTruthy();
     fireEvent.click(fix);
     await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/rules/${F1}`));
+  });
+
+  it("FLW-10@main-flows AC6, IMP-09@main-flows FR 1: the card of a file whose format changed has the line «Формат змінився — перегляньте» and the action «Змінити, як читати файл» to the editor; nothing opens by itself", async () => {
+    const { client } = changedFormat(["privat-new-format.csv"]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("privat-new-format.csv");
+    const card = stateOf("privat-new-format.csv");
+    expect(card.getByText("Формат змінився — перегляньте")).toBeTruthy();
+    const open = card.getByRole("link", { name: "Змінити, як читати файл" });
+    expect(open.getAttribute("href")).toBe(`#/import/${BATCH}/rules/${F1}`);
+    expect(window.location.hash).toBe(`#/import/${BATCH}`);
   });
 
   it("FLW-10@poc AC6: with two changed files the banner has «Виправити правила» for each, named by its file; a matching format has no banner", async () => {
