@@ -30,7 +30,8 @@ const rule = (selector: string) =>
   css.match(
     new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
   )?.[1] ?? "";
-const AMBER = "#E3A33B";
+/** The accent amber: its value is pinned in tokens.test.ts (DS-06 table, brand colour Amber). */
+const AMBER = light("accent");
 
 /** tone, marker, text token, tint token (DS-07@poc item 1). */
 const TONES: readonly (readonly [BadgeTone, string, ColorTokenName, ColorTokenName])[] = [
@@ -41,6 +42,8 @@ const TONES: readonly (readonly [BadgeTone, string, ColorTokenName, ColorTokenNa
   ["neutral", "•", "ink-muted", "surface-300"],
 ];
 const html = (tone: BadgeTone) => renderToStaticMarkup(createElement(Badge, { label: "Збій", tone }));
+/** «R, G, B» of a `#RRGGBB` token value. */
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
 const chartTokens = (Object.keys(colors) as ColorTokenName[]).filter((n) =>
   /^(chart|usage|over|goal)/.test(n),
 );
@@ -103,15 +106,13 @@ describe("DS-07@poc statuses and chart series", () => {
 
   it("DS-07@poc FR 4: the five fill steps are brand #0B2545, brand-2 #1D4E89, ink-muted #566174, border-control #7B8494 and the hatched «Інші»; neighbours are separated by a 2 px surface-200 gap", () => {
     expect(CHART_FILL_STEPS).toEqual(["brand", "brand-2", "ink-muted", "border-control"]);
-    expect(CHART_FILL_STEPS.map((n) => light(n))).toEqual(["#0B2545", "#1D4E89", "#566174", "#7B8494"]);
+    // The values of the four tokens are pinned by the DS-06 table in tokens.test.ts.
     for (const [i, name] of CHART_FILL_STEPS.entries())
       expect(tokensCss, name).toMatch(new RegExp(`--ws-chart-${i + 1}:\\s*var\\(--ws-${name}\\);`));
-    // Step 5: 45° stripes, 3 px ink-muted and 3 px surface-200 (#566174 and #FFFFFF in the light theme).
-    expect(tokensCss).toContain(
-      "--ws-chart-other-hatch: repeating-linear-gradient(45deg, var(--ws-ink-muted) 0 3px, var(--ws-surface-200) 3px 6px);",
+    // Step 5: 45° stripes of ink-muted and surface-200, equal widths (the 3 px: the hatch line in tokens.test.ts).
+    expect(tokensCss).toMatch(
+      /--ws-chart-other-hatch: repeating-linear-gradient\(45deg, var\(--ws-ink-muted\) 0 (\d+)(px), var\(--ws-surface-200\) \1\2 \d+\2\);/,
     );
-    expect(light("ink-muted")).toBe("#566174");
-    expect(light("surface-200").toUpperCase()).toBe("#FFFFFF");
     // The gap between neighbouring parts is drawn in the surface-200 colour.
     expect(read("../chart/BarChart.tsx")).toMatch(/var\(--ws-surface-200\)/);
   });
@@ -137,14 +138,12 @@ describe("DS-07@poc statuses and chart series", () => {
     expect(styles).toContain('{ tone: "brand-2", width: 2.4, marker: "circle" }');
     expect(styles).toContain('{ tone: "ink-muted", width: 2.4, dash: [7, 5], marker: "square" }');
     expect(styles).toContain('{ tone: "brand", width: 2.4, dash: [1, 5], marker: "diamond" }');
-    expect([light("brand-2"), light("ink-muted"), light("brand")]).toEqual(["#1D4E89", "#566174", "#0B2545"]);
   });
 
   it("DS-07@poc FR 6, AC4: with 4 or more lines the highlighted one is brand-2, thick, with a dot; the rest are thin 1.5 px border-control without a marker", () => {
     const source = read("../chart/LineChart.tsx");
     expect(source).toContain('{ tone: s.tone ?? "brand-2", width: 3, marker: "circle" }');
     expect(source).toContain('{ tone: "border-control", width: 1.5, marker: "circle" }');
-    expect(light("border-control")).toBe("#7B8494");
   });
 
   it("DS-07@poc FR 7: the area under the first series is brand-2 at 14 % opacity", () => {
@@ -153,8 +152,8 @@ describe("DS-07@poc statuses and chart series", () => {
   });
 
   it("DS-07@poc FR 8, AC7: the reference line of a goal, plan and budget is chart-reference (ink at 60 %), dashed 4 / 4 for a plan and goal and 12 / 4 for a budget", () => {
-    expect(light("chart-reference")).toBe("rgba(27, 34, 48, 0.6)");
-    expect(light("ink")).toBe("#1B2230");
+    // chart-reference is ink at 60 %: the same channels as ink (values pinned in tokens.test.ts).
+    expect(light("chart-reference")).toBe(`rgba(${channels(light("ink"))}, 0.6)`);
     expect(read("../chart/LineChart.tsx")).toContain('stroke="var(--ws-chart-reference)"');
     expect(read("../chart/BarChart.tsx")).toContain("Dash and gap in px: plan 4 / 4, budget 12 / 4");
     expect(read("../chart/BarChart.tsx")).toContain(
@@ -172,9 +171,10 @@ describe("DS-07@poc statuses and chart series", () => {
   });
 
   it("DS-07@poc FR 13: the goal progress ring colour is the goal-0 … goal-100 scale, a reached goal is goal-100", () => {
-    expect(
-      ["goal-0", "goal-25", "goal-55", "goal-80", "goal-100"].map((n) => light(n as ColorTokenName)),
-    ).toEqual(["#FFD000", "#E6CF1A", "#9ACD32", "#4CAF50", "#2E7D32"]);
+    // The scale values are pinned in tokens.test.ts («canvas P0 tokens»).
+    const scale = ["goal-0", "goal-25", "goal-55", "goal-80", "goal-100"] as const;
+    for (const n of scale) expect(tokensCss, n).toContain(`--ws-${n}: ${light(n)};`);
+    expect(new Set(scale.map((n) => light(n))).size).toBe(5);
     expect(light("surface-300")).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
@@ -185,21 +185,22 @@ describe("DS-07@poc statuses and chart series", () => {
       expect(dark(name).toUpperCase(), name).not.toBe(AMBER);
     }
     for (const file of ["../chart/BarChart.tsx", "../chart/LineChart.tsx", "../chart/shared.tsx"]) {
-      expect(read(file), file).not.toMatch(/--ws-accent|E3A33B/i);
+      expect(read(file), file).not.toMatch(new RegExp(`--ws-accent|${AMBER.slice(1)}`, "i"));
     }
   });
 
   it("DS-07@poc FR 15: the categorical palette is chart-cat-1 … 8 in a fixed order with the fixed values from the view", () => {
     expect(CHART_CATEGORY_PALETTE).toHaveLength(8);
-    expect(CHART_CATEGORY_PALETTE.map((n) => light(n))).toEqual([
-      "#5872D2",
-      "#0E9161",
-      "#9C7305",
-      "#097FCD",
-      "#C35047",
-      "#9B5BB6",
-      "#0F899B",
-      "#678800",
+    // The fixed values are pinned in tokens.test.ts (DS-07@poc FR 15, owner 2026-11-05).
+    expect(CHART_CATEGORY_PALETTE).toEqual([
+      "chart-cat-1",
+      "chart-cat-2",
+      "chart-cat-3",
+      "chart-cat-4",
+      "chart-cat-5",
+      "chart-cat-6",
+      "chart-cat-7",
+      "chart-cat-8",
     ]);
     expect(new Set(CHART_CATEGORY_PALETTE.map((n) => light(n))).size).toBe(8);
     // The palette does not change between themes: a category keeps its colour in its chip, icon and chart.
@@ -207,11 +208,11 @@ describe("DS-07@poc statuses and chart series", () => {
   });
 
   it("DS-07@poc FR 15, AC6: «Інші · N» is solid grey chart-other #9AA3AF in a category chart, and the reference lines are ink at 60 %", () => {
-    expect(light("chart-other")).toBe("#9AA3AF");
+    // The values (#9AA3AF, ink at 60 %) are pinned in tokens.test.ts.
     expect(CHART_CATEGORY_PALETTE).not.toContain("chart-other");
     // Never one of the eight tones: «Інші» is the last colour, separate from the palette.
-    expect(CHART_CATEGORY_PALETTE.map((n) => light(n))).not.toContain("#9AA3AF");
-    expect(light("chart-reference")).toBe("rgba(27, 34, 48, 0.6)");
+    expect(CHART_CATEGORY_PALETTE.map((n) => light(n))).not.toContain(light("chart-other"));
+    expect(light("chart-reference")).toBe(`rgba(${channels(light("ink"))}, 0.6)`);
   });
 
   it("DS-07@poc AC1: the «Помилка» badge is a 20 px plate with ✕ and the word in loss on tint-negative, readable in grayscale because of the symbol and the word", () => {
@@ -221,7 +222,6 @@ describe("DS-07@poc statuses and chart series", () => {
     expect(markup).toContain(">Збій<");
     expect(rule(".ws-badge-negative")).toMatch(/background:\s*var\(--ws-tint-negative\)/);
     expect(rule(".ws-badge-negative")).toMatch(/color:\s*var\(--ws-loss\)/);
-    expect(light("loss")).toBe("#B23A3A");
-    expect(light("tint-negative")).toBe("#F8ECEC");
+    // The loss and tint-negative values are pinned by the DS-06 table in tokens.test.ts.
   });
 });

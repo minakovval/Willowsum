@@ -7,9 +7,10 @@
 // and when the list allows more than the list on <base> (a grown count or a new file).
 //
 // What is counted: the values of `lineValues` (check 8 «tokens»: `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `N px`, `Npx`; screen
-// widths left out) on the code lines of a test, and not `0 px`. Not counted: the title of `it`, `test`, `describe` (it
+// widths left out) on the code lines of a test, and not `0 px`; also an `rgb(`/`rgba(` colour with a number inside
+// (jsdom returns computed colours in that form). Not counted: the title of `it`, `test`, `describe` (it
 // quotes the criterion, «44 px» in a criterion's name is not an assertion), whole-line comments (`//`, `/*`, `*`) and a
-// trailing ` // ` comment.
+// trailing ` // ` comment. A call after a dot (`RegExp.prototype.test("…")`, `x.it(…)`) is code, not a title.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -29,7 +30,10 @@ export const BASELINE_HEADER = [
   '# Regenerate after removing values: node tools/req-check/index.mjs --update-test-value-baseline',
 ];
 
-const TITLE_RE = /\b(?:it|test|describe)(?:\.(?:only|skip|todo|concurrent|sequential|fails|(?:skipIf|runIf)\([^)]*\)))*\(\s*(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g;
+const TITLE_RE = /(?<![.\w$])(?:it|test|describe)(?:\.(?:only|skip|todo|concurrent|sequential|fails|(?:skipIf|runIf)\([^)]*\)))*\(\s*(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g;
+
+/** An `rgb(`/`rgba(` colour literal with a number inside: the value up to its closing parenthesis. */
+const RGB_RE = /\brgba?\(\s*\d[^)]*\)/g;
 
 /** The text with test titles blanked (newlines kept, so line numbers stay). */
 export function blankTitles(text) {
@@ -50,7 +54,9 @@ export function testValues(text) {
   blankTitles(text)
     .split('\n')
     .forEach((l, i) => {
-      for (const v of lineValues(codeOf(l))) if (v.value !== '0 px') out.push({ line: i + 1, value: v.value });
+      const code = codeOf(l);
+      for (const v of lineValues(code)) if (v.value !== '0 px') out.push({ line: i + 1, value: v.value });
+      for (const m of code.matchAll(RGB_RE)) out.push({ line: i + 1, value: m[0].replace(/\s+/g, '') });
     });
   return out;
 }
@@ -112,7 +118,7 @@ export function compareWithBaseline(allowed, found) {
   const errors = [];
   for (const { file, was, now } of grownCounts(allowed, new Map([...found].map(([f, v]) => [f, v.length])))) {
     const where = found.get(file).map((v) => `${v.line} ${v.value}`).join(', ');
-    errors.push(`${file}: ${now} hex/px literals, the baseline allows ${was}; check the token role instead (\`var(--ws-…)\`, \`colors.<role>\`) — lines: ${where}`);
+    errors.push(`${file}: ${now} hex/px/rgb literals, the baseline allows ${was}; check the token role instead (\`var(--ws-…)\`, \`colors.<role>\`) — lines: ${where}`);
   }
   for (const [file, n] of [...allowed].sort()) {
     const now = found.get(file)?.length ?? 0;
