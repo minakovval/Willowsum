@@ -16,6 +16,13 @@ export const COLUMN_ROLES = [
   "counterparty",
   "reference",
   "status",
+  // IMP-09@main-flows FR 3: the bank statement's own columns, in the server's order (IMP-06@main-flows FR 1).
+  "fee",
+  "original-amount",
+  "original-currency",
+  "exchange-rate",
+  "bank-category",
+  "mcc",
   "account",
   "category",
   "subcategory",
