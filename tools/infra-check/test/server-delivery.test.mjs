@@ -69,7 +69,7 @@ test('CICD-12@cloud / CICD-07@cloud FR6: the server pulls with its own instance 
   assert.match(deployCode, /umask 077/);
 });
 
-test('CICD-05@cloud FR6 / CICD-08@cloud FR4: every delivery after the lock writes one journal line — tag, digest, result, previous — also when refused or failed', () => {
+test('CICD-05@cloud FR6 (server journal; CICD-08@cloud п. 4 stays open until the Run Command job): every delivery after the lock writes one journal line — tag, digest, result, previous — also when refused or failed', () => {
   assert.match(deployCode, /printf '%s tag=%s digest=%s result=%s previous=%s\\n'/);
   assert.match(deployCode, /record ok/);
   assert.match(deployCode, /die\(\) \{[^]*record "refused: \$\*"/);
@@ -77,7 +77,7 @@ test('CICD-05@cloud FR6 / CICD-08@cloud FR4: every delivery after the lock write
   assert.match(deployCode, /record "failed, back to/);
 });
 
-test('CICD-05@cloud FR5 (in place until C5d): a release that is not «готовий» goes back to the previous image', () => {
+test('CICD-05@cloud, groundwork for п. 4–5 (in place until C5d; migration compatibility is not checked here): a release that is not «готовий» goes back to the previous image', () => {
   assert.match(deployCode, /Health\.Status[^]*healthy/);
   assert.match(deployCode, /\[\[ "\$previous" =~ \^\[0-9a-f\]\{7\}\\ sha256:\[0-9a-f\]\{64\}\$ \]\] && start "\$\{previous#\* \}"/);
   assert.match(deployCode, /printf '%s %s\\n' "\$tag" "\$digest" >"\$app\/current"/, 'the previous release is remembered only after a success');
@@ -122,4 +122,21 @@ test('ADR-0016 / C5b: the server may only read the one API repository — no pus
   assert.match(stmt, /target\.repo\.name = '\$\{local\.registry_repository\}'/);
   assert.match(stmt, /REPOSITORY_INSPECT', request\.permission = 'REPOSITORY_READ'\}\}",$/);
   assert.doesNotMatch(access.split('\n').filter((l) => /server_group\}/.test(l)).join('\n'), /manage repos|use repos|REPOSITORY_UPDATE|REPOSITORY_DELETE/);
+});
+
+test('CICD-05@cloud FR6 (review 6426553546): a refusal for missing or malformed server configuration comes after the lock with the journal open, so it is a journal line too', () => {
+  const open = deployCode.indexOf('journal_open=1');
+  assert.ok(open > deployCode.indexOf('flock -n 9'), 'the journal opens after the lock');
+  for (const check of ['[ -f "$app/release.conf" ] || die', '[[ "$repo" =~ $REPO_RE ]] || die', '[ -f "$app/api.env" ] || die']) {
+    assert.ok(deployCode.indexOf(check) > open, `${check} runs with the journal open`);
+  }
+  assert.match(deployCode, /^host=""/m, 'cleanup reads $host under set -u before release.conf is read');
+  assert.match(deployCode, /cleanup\(\) \{[^]*\[ -z "\$host" \] \|\| docker logout "\$host"/);
+});
+
+test('ADR-0016 point 4 (security review 6426539666): the metadata guard comes back after a firewall reload — the unit restarts with the rule loader, and every delivery applies it again before the login', () => {
+  assert.match(stripShell(setup), /^\[Unit\][^[]*^PartOf=netfilter-persistent\.service$/m);
+  const reapply = deployCode.indexOf('/opt/willowsum/imds-guard >/dev/null || die');
+  assert.ok(reapply > deployCode.indexOf('journal_open=1'), 'a failure is a journal line');
+  assert.ok(reapply < deployCode.indexOf('\nregistry_login\n'), 'before the server reaches the metadata or the registry');
 });

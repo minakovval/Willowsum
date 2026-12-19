@@ -24,6 +24,7 @@ REPO_RE='^[a-z0-9-]+\.ocir\.io(/[a-z0-9]+([._-][a-z0-9]+)*)+/api$'
 say() { printf '== %s\n' "$*"; }
 journal_open=""
 recorded=""
+host="" # read by cleanup under set -u, set once release.conf is checked
 die() { # after the lock, a refusal is a line of the release journal too (CICD-08 FR4: the result of every action)
   [ -z "$journal_open" ] || record "refused: $*"
   printf 'ERROR: %s\n' "$*" >&2
@@ -41,21 +42,13 @@ digest="$2"
 exec 9>/run/willowsum-deploy.lock
 flock -n 9 || die "another delivery is running"
 
-# The repository comes from the server's own file, never from the command: read one checked line, nothing is sourced.
-[ -f "$app/release.conf" ] || die "missing $app/release.conf (docs/ops/server-base.md)"
-repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
-[[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
-[ -f "$app/api.env" ] || die "missing $app/api.env (configuration of the application)"
-host="${repo%%/*}"
-path="${repo#*/}"
-
 work="$(mktemp -d)"
 export DOCKER_CONFIG="$work/docker"
 cleanup() {
   local rc=$?
   # Any other stop after the lock (set -e) is recorded too, without its output.
   if [ "$rc" -ne 0 ] && [ -n "$journal_open" ] && [ -z "$recorded" ]; then record "failed (exit $rc)"; fi
-  docker logout "$host" >/dev/null 2>&1 || true
+  [ -z "$host" ] || docker logout "$host" >/dev/null 2>&1 || true
   [ -n "${work:-}" ] && [ -d "$work" ] && find "$work" -mindepth 1 -delete && rmdir "$work"
 }
 trap cleanup EXIT
@@ -67,6 +60,17 @@ record() { # record <result>
   say "release journal: $1"
 }
 journal_open=1
+
+# The repository comes from the server's own file, never from the command: read one checked line, nothing is sourced.
+# Checked after the lock with the journal open, so a refusal for missing configuration is a journal line too.
+[ -f "$app/release.conf" ] || die "missing $app/release.conf (docs/ops/server-base.md)"
+repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
+[[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
+[ -f "$app/api.env" ] || die "missing $app/api.env (configuration of the application)"
+host="${repo%%/*}"
+path="${repo#*/}"
+# The metadata guard for the Run Command user again (idempotent): a firewall reload since boot drops it.
+/opt/willowsum/imds-guard >/dev/null || die "the instance metadata guard for ocarun could not be applied"
 
 imds() { curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' "http://169.254.169.254/opc/v2/$1"; }
 pem_body() { sed '/-----/d' "$1" | tr -d '\n'; }

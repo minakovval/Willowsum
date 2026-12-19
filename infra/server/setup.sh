@@ -115,6 +115,7 @@ write_if_changed /etc/systemd/system/willowsum-imds-guard.service <<'CONF'
 [Unit]
 Description=Willowsum: the Run Command user cannot reach the instance metadata (ADR-0016)
 After=netfilter-persistent.service network-pre.target
+PartOf=netfilter-persistent.service
 Wants=network-pre.target
 
 [Service]

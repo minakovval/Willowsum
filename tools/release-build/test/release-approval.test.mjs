@@ -1,4 +1,4 @@
-// CICD-05 FR1, FR6, CICD-08 FR3, FR4 (release cloud C5c part 2): the release approval — the owner's own manual start
+// CICD-05 FR1, FR6; groundwork for CICD-08 п. 3–4 (release cloud C5c part 2): the release approval — the owner's own manual start
 // of the delivery workflow, the typed 7 characters, the digest, and the record of who approved. Synthetic values only;
 // nothing is run against GitHub or the cloud.
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ test('CICD-05@cloud FR1: the image is named by one sha256 digest and nothing els
     assert.equal(checkDigest(d).ok, false, String(d));
 });
 
-test('CICD-05@cloud FR6, CICD-08@cloud FR4: the approval record names who approved (the account that started the run), when, the commit, tag, digest and the run', () => {
+test('CICD-05@cloud FR6 (approval part; CICD-08@cloud п. 4 stays open until the Run Command job): the approval record names who approved (the account that started the run), when, the commit, tag, digest and the run', () => {
   const at = new Date('2026-12-19T20:00:00Z');
   const { record, markdown } = approvalRecord({ owner: OWNER, sha: SHA, digest: DIGEST, runUrl: RUN, at });
   assert.deepEqual(record, { approvedBy: OWNER, how: 'workflow_dispatch', at: '2026-12-19T20:00:00.000Z', commit: SHA, tag: 'abcdef0', digest: DIGEST, run: RUN });
@@ -80,6 +80,6 @@ test('CICD-05@cloud FR1 / CICD-12: the delivery workflow runs only by hand on ma
   for (const m of c.matchAll(/uses:\s*(\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
 });
 
-test('CICD-08@cloud FR3: the delivery workflow does not reach the server or the cloud yet — the Run Command job waits for the owner\'s decision on its credential', () => {
+test('CICD-08@cloud п. 3 not yet: the delivery workflow does not reach the server or the cloud yet — the Run Command job waits for the owner\'s decision on its credential', () => {
   assert.doesNotMatch(code(wf), /instanceAgentCommands|oraclecloud\.com|\/opt\/willowsum\/deploy|curl|ssh /);
 });

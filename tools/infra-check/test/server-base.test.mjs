@@ -67,8 +67,11 @@ test('Q-067 / owner decision «в»: only TCP 80 and 443 are published, no HTTP/
     }
   }
   // The only firewall code is infra/server/imds-guard (one outbound rule for the Run Command user, ADR-0016 point 4,
-  // tested in server-delivery.test.mjs); setup.sh names the image's rule loader only to order that unit after it.
-  const setupNoOrdering = stripShell(setup).replace(/^After=netfilter-persistent\.service network-pre\.target$/m, '');
+  // tested in server-delivery.test.mjs); setup.sh names the image's rule loader only to order that unit after it and to
+  // re-apply it when the loader restarts.
+  const setupNoOrdering = stripShell(setup)
+    .replace(/^After=netfilter-persistent\.service network-pre\.target$/m, '')
+    .replace(/^PartOf=netfilter-persistent\.service$/m, '');
   assert.doesNotMatch(setupNoOrdering, /\b(iptables|ip6tables|nft|ufw|firewall-cmd|netfilter-persistent)\b/, 'the script does not touch the firewall');
   assert.doesNotMatch(stripShell(setup), /sshd_config|systemctl (restart|reload) (ssh|sshd)|ssh-keygen|authorized_keys|PermitRootLogin/, 'the script does not change SSH');
   assert.match(setup, /passwordauthentication/, 'it only checks that password login is off');
