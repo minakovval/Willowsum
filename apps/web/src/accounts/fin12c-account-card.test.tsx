@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { colors, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
 import { accountIdOf, accountPath, resolveRoute } from "../routing/routes.ts";
@@ -156,7 +156,7 @@ const categories = {
       kind: "expense",
       name: "Їжа",
       renamed: false,
-      tone: "#5872D2",
+      tone: colors["chart-cat-1"].light,
       categories: [
         {
           id: CAT_FOOD,
@@ -166,7 +166,7 @@ const categories = {
           name: "Продукти",
           renamed: false,
           icon: "shopping-cart",
-          color: "#144097",
+          color: colors["chart-cat-1"].light,
           iconTone: "white",
           essential: true,
           hidden: false,

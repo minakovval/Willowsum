@@ -4,6 +4,7 @@ import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from ".
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { colors } from "@willowsum/ui";
 
 /**
  * BUD-03@poc b) (wave 2, row 126): the card «Можна витратити» of S-121 «Бюджет» on `GET /v1/budget/periods/{period}/spendable`
@@ -171,7 +172,7 @@ function api(over: Record<string, Reply> = {}) {
                 name: "Продукти",
                 renamed: false,
                 icon: "shopping",
-                color: "#336699",
+                color: colors["chart-cat-1"].light,
                 iconTone: "white",
                 essential: true,
                 hidden: false,

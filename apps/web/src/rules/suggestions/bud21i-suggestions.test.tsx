@@ -1,6 +1,7 @@
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { formatDate } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { AuthApiProvider, createAuthClient } from "../../auth/api.ts";
 import { App } from "../../App.tsx";
 import { plain, resetAuthState } from "../../auth/testing.tsx";
@@ -92,7 +93,7 @@ const category = (id: string, name: string, groupId: string) => ({
   name,
   renamed: false,
   icon: "shapes",
-  color: "#5872D2",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: null,
   hidden: false,
@@ -105,7 +106,7 @@ const GROUPS = [
     kind: "expense",
     name: "Щоденне",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [
       category(FOOD, "Продукти", "g1"),
       category(FUEL, "Пальне", "g1"),
@@ -119,7 +120,7 @@ const GROUPS = [
     kind: "service",
     name: "Службові",
     renamed: false,
-    tone: "#566174",
+    tone: colors["chart-other"].light,
     categories: [{ ...category(TRANSFER, "Переказ", "g2"), kind: "service" }],
   },
 ];

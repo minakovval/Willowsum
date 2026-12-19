@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { contrastRatio, colors } from "@willowsum/ui";
+import { contrastRatio, colors, layout } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
 import {
@@ -739,13 +739,13 @@ describe("GRID-02@poc «Рахунки» page grid", () => {
     // The card's captions are the column headings, not separate strings.
     for (const head of heads.filter((h) => !h.startsWith("Баланс"))) expect(labels).toContain(head);
     expect(labels.filter((l) => l !== null && l !== "")).toHaveLength(5);
-    // The threshold is the container's 520 px (519 and below), not a window media query.
+    // The threshold is the container's `table-stack-below` (520 px, tokens.test.ts), not a window media query.
     const ui = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), "../../../../packages/ui/src/styles/components.css"),
       "utf8",
     ).replace(/\s+/g, " ");
     expect(ui).toContain(".ws-table-wrap { container-type: inline-size;");
-    expect(ui).toContain("@container (max-width: 519px) { .ws-table thead {");
+    expect(ui).toContain(`@container (max-width: ${layout["table-stack-below"] - 1}px) { .ws-table thead {`);
     expect(ui).toContain("content: attr(data-label);");
   });
 

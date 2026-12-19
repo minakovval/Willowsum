@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
@@ -64,7 +65,7 @@ function mount(
           name: `Категорія ${NAMES[id]}`,
           renamed: false,
           icon: "shopping",
-          color: "#336699",
+          color: colors["chart-cat-1"].light,
           iconTone: "white",
           essential: false,
           hidden: false,
@@ -317,7 +318,7 @@ function mountWizard() {
     name,
     renamed: false,
     icon: "tag",
-    color: "#112233",
+    color: colors["chart-cat-1"].light,
     iconTone: "white",
     essential: null,
     hidden: false,

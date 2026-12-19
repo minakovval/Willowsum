@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { optionalLimits, overspend, periodFromHash, stateOf, type Row } from "./budget/model.ts";
 
@@ -38,7 +39,7 @@ const TREE = {
           name: EVIL,
           renamed: false,
           icon: "shopping",
-          color: "#336699",
+          color: colors["chart-cat-1"].light,
           iconTone: "white",
           essential: false,
           hidden: false,

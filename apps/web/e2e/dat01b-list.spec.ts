@@ -1,3 +1,4 @@
+import { breakpoints } from "@willowsum/ui/tokens";
 import { expect, test } from "./fixtures.ts";
 
 /**
@@ -48,17 +49,18 @@ test("DAT-01@accounts FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a sav
   await expect(main.getByText("Вина до продажу", { exact: true })).toBeVisible();
   await main.screenshot({ path: `${dir}/dat01b-saved-1280.png` });
 
-  // FR 12: the same list in a container narrower than 520 px shows cards, not a table
+  // FR 12: the same list in a container narrower than `table-stack-below` (as narrow as the smallest screen) shows
+  // cards, not a table
   await main.getByRole("radio", { name: "Таблиця" }).click();
-  await demo.evaluate((el) => {
-    el.style.width = "480px";
-  });
+  await demo.evaluate((el, width) => {
+    el.style.width = width;
+  }, `${breakpoints.min}px`);
   const row = main.locator("tbody tr").first();
   expect(await row.evaluate((r) => getComputedStyle(r).display)).not.toBe("table-row");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBe(0);
-  await main.screenshot({ path: `${dir}/dat01b-narrow-480.png` });
+  await main.screenshot({ path: `${dir}/dat01b-narrow-${breakpoints.min}.png` });
 });
 
 test("DAT-01@accounts EC2: a deleted attribute shows the warning; loading, error and empty are drawn", async ({

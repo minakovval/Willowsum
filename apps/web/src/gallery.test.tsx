@@ -10,11 +10,12 @@ import {
   IconButton,
   POC_ICON_GROUPS,
   PRODUCT_ICONS,
+  space,
   STATUS_DICTIONARY,
   ThemeProvider,
 } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
-import { I18nProvider, useI18n, type MessageKey } from "@willowsum/i18n";
+import { CATALOGUES, I18nProvider, useI18n, type MessageKey } from "@willowsum/i18n";
 import { App } from "./App.tsx";
 import {
   AmountsSection,
@@ -244,7 +245,7 @@ describe("/gallery/tokens (DS-22)", () => {
       "Редагувати",
       "Налаштування рахунку",
       "Закрити",
-      "Закрити (компактна, 28 px)",
+      CATALOGUES.uk["gallery.iconButtons.compact"],
       "Показати (фокус лишається в полі)",
     ]);
     expect(section("g-icon-buttons").querySelector('[data-case="icon-button-compact"]')!.className).toContain(
@@ -571,7 +572,9 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("tile").querySelectorAll(".ws-skeleton-row > .ws-skeleton--tile")).toHaveLength(4);
     expect(at("circle").querySelectorAll(".ws-skeleton-row > .ws-skeleton--circle")).toHaveLength(4);
     expect(at("text").textContent).toContain("Ще завантажується…");
-    expect(at("block").querySelector<HTMLElement>(".ws-skeleton--block")!.style.blockSize).toBe("128px");
+    expect(at("block").querySelector<HTMLElement>(".ws-skeleton--block")!.style.blockSize).toBe(
+      `${space["space-8"] * 2}px`,
+    );
     expect(at("field").querySelector(".ws-skeleton--field")).not.toBeNull();
 
     const swap = at("swap") as HTMLElement;

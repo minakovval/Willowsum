@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { colors } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import {
   fakeApi,
@@ -32,7 +33,7 @@ function cat(groupId: string, name: string, over: Partial<Category> = {}): Categ
     name,
     renamed: false,
     icon: "shapes",
-    color: "#5872D2",
+    color: colors["chart-cat-1"].light,
     iconTone: "white",
     essential: false,
     hidden: false,
@@ -50,34 +51,39 @@ function tree(): Tree {
   n = 0;
   return {
     groups: [
-      group("Житло", "expense", "#5872D2", (g) => [
-        cat(g, "Оренда", { color: "#144097", icon: "key-round", essential: true }),
-        cat(g, "Комунальні", { color: "#494BAB", icon: "zap", essential: true }),
-        cat(g, "Сад", { color: "#959FFE", icon: "sprout", iconTone: "ink" }),
+      group("Житло", "expense", colors["chart-cat-1"].light, (g) => [
+        cat(g, "Оренда", { color: colors["chart-cat-3"].light, icon: "key-round", essential: true }),
+        cat(g, "Комунальні", { color: colors["chart-cat-4"].light, icon: "zap", essential: true }),
+        cat(g, "Сад", { color: colors["chart-cat-6"].light, icon: "sprout", iconTone: "ink" }),
       ]),
-      group("Харчування", "expense", "#0E9161", (g) => [
-        cat(g, "Продукти", { color: "#045D2F", icon: "shopping-cart", essential: true }),
-        cat(g, "Кафе і ресторани", { color: "#099673", icon: "coffee" }),
-        cat(g, "Кава", { systemKey: null, color: "#0E9161" }),
-        cat(g, "Кава з собою", { systemKey: null, color: "#0E9161", deletable: true }),
+      group("Харчування", "expense", colors["chart-cat-2"].light, (g) => [
+        cat(g, "Продукти", { color: colors["chart-cat-5"].light, icon: "shopping-cart", essential: true }),
+        cat(g, "Кафе і ресторани", { color: colors["chart-cat-8"].light, icon: "coffee" }),
+        cat(g, "Кава", { systemKey: null, color: colors["chart-cat-2"].light }),
+        cat(g, "Кава з собою", { systemKey: null, color: colors["chart-cat-2"].light, deletable: true }),
       ]),
-      group("Відпочинок", "expense", "#0F899B", (g) => [
-        cat(g, "Подорожі", { color: "#05585E", icon: "plane", hidden: true }),
+      group("Відпочинок", "expense", colors["chart-cat-7"].light, (g) => [
+        cat(g, "Подорожі", { color: colors["chart-cat-7"].light, icon: "plane", hidden: true }),
       ]),
-      group("Дохід від роботи", "income", "#BA4E84", (g) => [
-        cat(g, "Зарплата", { kind: "income", color: "#7A165C", icon: "wallet", essential: null }),
+      group("Дохід від роботи", "income", colors["chart-group-income-1"].light, (g) => [
+        cat(g, "Зарплата", {
+          kind: "income",
+          color: colors["chart-group-income-1"].light,
+          icon: "wallet",
+          essential: null,
+        }),
       ]),
-      group("Службові", "service", "#9AA3AF", (g) => [
+      group("Службові", "service", colors["chart-other"].light, (g) => [
         cat(g, "Переказ", {
           kind: "service",
-          color: "#9DB2C8",
+          color: colors["chart-transfer"].light,
           icon: "arrow-left-right",
           iconTone: "ink",
           essential: null,
         }),
         cat(g, "Коригування", {
           kind: "service",
-          color: "#9AA3AF",
+          color: colors["chart-other"].light,
           icon: "scale",
           iconTone: "ink",
           essential: null,
@@ -282,10 +288,11 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     renderAt(PATH, client);
     await screen.findByText("Оренда");
     const disc = (name: string) => row(name).querySelector<HTMLElement>(".ws-category-disc")!;
-    expect(disc("Оренда").style.backgroundColor).toBe(rgb("#144097"));
-    expect(disc("Комунальні").style.backgroundColor).toBe(rgb("#494BAB"));
-    expect(disc("Сад").style.backgroundColor).toBe(rgb("#959FFE"));
-    expect(disc("Продукти").style.backgroundColor).toBe(rgb("#045D2F"));
+    const own = ["Оренда", "Комунальні", "Сад", "Продукти"];
+    // Each disc takes its category's colour from the tree; the four colours differ.
+    for (const name of own)
+      expect(disc(name).style.backgroundColor, name).toBe(rgb(byName(tree(), name).color));
+    expect(new Set(own.map((name) => disc(name).style.backgroundColor)).size).toBe(4);
     expect(["Оренда", "Комунальні", "Продукти"].map((c) => disc(c).dataset.iconTone)).toEqual([
       "white",
       "white",
@@ -538,11 +545,13 @@ describe("BUD-01@poc S-196 «Категорії»", () => {
     expect(icons.find((r) => (r as HTMLInputElement).checked)!.getAttribute("aria-label")).toBe("Загальна");
     fireEvent.click(within(iconGroup).getByRole("radio", { name: "Як у «Кафе і ресторани»" }));
     const colours = within(within(dialog).getByRole("group", { name: "Колір" })).getAllByRole("radio");
-    expect(colours.map((c) => (c as HTMLInputElement).value)).toContain("#144097");
-    fireEvent.click(colours.find((c) => (c as HTMLInputElement).value === "#099673")!);
+    expect(colours.map((c) => (c as HTMLInputElement).value)).toContain(byName(data, "Оренда").color);
+    const cafe = byName(data, "Кафе і ресторани").color;
+    expect(cafe).not.toBe(kava.color);
+    fireEvent.click(colours.find((c) => (c as HTMLInputElement).value === cafe)!);
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(gets(calls)).toHaveLength(2));
-    expect(sent(calls, "PATCH")[0]!.body).toEqual({ icon: "coffee", color: "#099673" });
+    expect(sent(calls, "PATCH")[0]!.body).toEqual({ icon: "coffee", color: cafe });
   });
 
   it("BUD-01@poc «Стани інтерфейсу»: with no custom category the hint «Додайте власну категорію»; a search shows the groups it finds or «Нічого не знайдено»", async () => {

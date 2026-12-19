@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { colors } from "@willowsum/ui";
 import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
 
@@ -112,7 +113,7 @@ function open(proposals: Reply) {
             kind: "expense",
             name: "Харчування",
             renamed: false,
-            tone: "#5872D2",
+            tone: colors["chart-cat-1"].light,
             categories: [
               {
                 id: FOOD,
@@ -122,7 +123,7 @@ function open(proposals: Reply) {
                 name: "Продукти",
                 renamed: false,
                 icon: "budget",
-                color: "#5872D2",
+                color: colors["chart-cat-1"].light,
                 iconTone: "white",
                 essential: null,
                 hidden: false,

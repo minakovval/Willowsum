@@ -63,7 +63,7 @@ const category = (id: string, name: string, kind: "expense" | "income", hidden =
   name,
   renamed: false,
   icon: "budget",
-  color: "#5872D2",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: null,
   hidden,
@@ -76,7 +76,7 @@ const GROUPS = [
     kind: "expense",
     name: "Витрати",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [
       category(FOOD, "Продукти", "expense"),
       category(HOME, "Дім", "expense"),
@@ -90,7 +90,7 @@ const GROUPS = [
     kind: "income",
     name: "Доходи",
     renamed: false,
-    tone: "#2E7D5B",
+    tone: colors["chart-group-income-1"].light,
     categories: [category(SALARY, "Зарплата", "income")],
   },
 ];

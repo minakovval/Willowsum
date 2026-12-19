@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CATALOGUES, I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { IMPORT_WIZARD_PATH, resolveRoute } from "../routing/routes.ts";
@@ -53,7 +54,7 @@ const GROUPS: CategoryGroup[] = [
     kind: "expense",
     name: "Харчування",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [
       {
         id: CAFES,
@@ -63,7 +64,7 @@ const GROUPS: CategoryGroup[] = [
         name: "Кафе і ресторани",
         renamed: false,
         icon: "shopping-cart",
-        color: "#5872D2",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: null,
         hidden: false,

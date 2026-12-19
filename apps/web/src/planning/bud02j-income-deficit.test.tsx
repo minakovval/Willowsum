@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import {
   fakeApi,
@@ -46,7 +47,7 @@ const category = (c: Cat, groupId: string) => ({
   name: c.name,
   renamed: false,
   icon: "tag",
-  color: "#112233",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: c.essential ?? null,
   hidden: c.hidden ?? false,
