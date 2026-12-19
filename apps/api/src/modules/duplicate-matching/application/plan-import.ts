@@ -1,4 +1,5 @@
 import {
+  compareSheet,
   duplicateKey,
   isSheetOnly,
   PlanTooLargeError,
@@ -52,6 +53,16 @@ export interface PlanRequest {
   readonly creditCard?: boolean;
 }
 
+/**
+ * IMP-04@main-flows FR 3: a transaction the re-import of a table compares with — imported from a table of this account
+ * (it holds a fingerprint), shown, not merged into another. The apply's plan and the comparison of «Перевірка» read the
+ * same rows, so the person sees what the apply does.
+ */
+export const isKnownSheetRow = (
+  t: Pick<KnownTransaction, "sheetFingerprint" | "accountId" | "hidden" | "merged">,
+  accountId: string,
+): boolean => t.sheetFingerprint != null && t.accountId === accountId && !t.hidden && !t.merged;
+
 export async function planImport(
   deps: PlanDeps,
   householdId: string,
@@ -80,17 +91,26 @@ export async function planImport(
   const known = table
     ? existing.map((t) => (isSheetOnly(t) ? { ...t, sheet: false, sheetFingerprint: null } : t))
     : existing;
-  // IMP-18@main-flows FR 1, FR 2: a table row whose fingerprint a transaction of the account holds is that transaction —
-  // matched first, so the key (which has no category) never pairs it with another row and leaves it unwritten.
-  const holders = new Map<string, KnownTransaction>();
-  if (table)
-    for (const t of existing)
-      if (t.sheetFingerprint != null && t.accountId === request.accountId && !t.hidden && !t.merged)
-        if (!holders.has(t.sheetFingerprint)) holders.set(t.sheetFingerprint, t);
+  // IMP-18@main-flows FR 1, FR 2; IMP-04@main-flows FR 3 (scenario 5): a table row whose fingerprint a transaction of the
+  // account holds is that transaction («Без змін»), and a row that differs from one such transaction nothing else claims
+  // in exactly one field is that transaction changed («Змінені», its value goes by «Взяти», never as a new row) — both are
+  // matched first, so the key (which has no category) never pairs them with another row and they stay unwritten.
   const heldBy = new Map<number, string>();
-  for (const r of request.rows) {
-    const t = r.sheetFingerprint != null ? holders.get(r.sheetFingerprint) : undefined;
-    if (t) heldBy.set(r.row, t.transactionId);
+  if (table) {
+    const holders = existing.filter((t) => isKnownSheetRow(t, request.accountId));
+    const compared = compareSheet(
+      request.rows.flatMap((r) =>
+        r.sheetFingerprint != null
+          ? [{ row: r.row, accountId: request.accountId, fingerprint: r.sheetFingerprint }]
+          : [],
+      ),
+      holders.map((t) => ({
+        transactionId: t.transactionId,
+        accountId: t.accountId,
+        fingerprint: t.sheetFingerprint!,
+      })),
+    );
+    for (const g of compared.rows) if (g.kind !== "new") heldBy.set(g.row, g.of);
   }
   const taken = new Set(heldBy.values());
   const rows = request.rows.filter((r) => !heldBy.has(r.row));

@@ -12,6 +12,7 @@ import {
   collectTestValues,
   compareWithBaseline,
   grownCounts,
+  literalsAt,
   parseTestValueBaseline,
   renderTestValueBaseline,
   TEST_VALUE_BASELINE_PATH,
@@ -172,10 +173,65 @@ test('B1 criterion «запобіжник у CI з базовим списком
   }
 });
 
-test('B1: the repository list is sorted, in «file|count» form and matches the tests of packages/ui and apps/web', () => {
+test('B1 part 5 criterion «запобіжник охоплює й Playwright-специ apps/web/e2e/*.spec.ts»: specs are counted, contrast-check.spec.ts and e2e helpers are not', () => {
+  const lit = 'expect(m.radius).toBe("12px");\n';
+  const root = tmpRoot({
+    'apps/web/e2e/card.spec.ts': lit + lit,
+    'apps/web/e2e/contrast-check.spec.ts': lit,
+    'apps/web/e2e/fixtures.ts': lit,
+    'apps/web/e2e/flows/deep.spec.ts': lit,
+    'apps/web/e2e/card.test.ts': lit,
+  });
+  try {
+    const found = collectTestValues(root);
+    assert.deepEqual([...found.keys()].sort(), ['apps/web/e2e/card.spec.ts', 'apps/web/e2e/flows/deep.spec.ts']);
+    assert.deepEqual(found.get('apps/web/e2e/card.spec.ts'), [{ line: 1, value: '12 px' }, { line: 2, value: '12 px' }]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('B1 part 5 criterion «запобіжник охоплює й Playwright-специ»: a file the base list does not name enters with at most the literals it held on the base', () => {
+  const spec = 'apps/web/e2e/card.spec.ts';
+  const unit = 'apps/web/src/a.test.tsx';
+  const lit = 'expect(a).toBe("12px");\n';
+  const root = tmpRoot({ [spec]: lit + lit, [unit]: 'expect(a).toBe("var(--ws-ink)");\n', [TEST_VALUE_BASELINE_PATH]: '# h\n' });
+  const logs = [];
+  const check = () => main(['--check-test-value-baseline', 'base', '--root', root], (l) => logs.push(l));
+  const list = (text) => fs.writeFileSync(path.join(root, TEST_VALUE_BASELINE_PATH), `# h\n${text}`);
+  try {
+    // The base: the spec holds 2 literals and the list (of a guard that did not cover it yet) does not name it.
+    git(root, 'init', '-q');
+    git(root, 'add', '.');
+    git(root, 'commit', '-qm', 'base');
+    git(root, 'tag', 'base');
+    assert.equal(literalsAt(root, 'base', spec), 2);
+    assert.equal(literalsAt(root, 'base', 'apps/web/e2e/new.spec.ts'), 0, 'a file not on the base held nothing');
+    list(`${spec}|2\n`);
+    assert.equal(check(), 0, 'the newly covered spec enters the list with what it held on the base');
+    list(`${spec}|1\n`);
+    fs.writeFileSync(path.join(root, spec), lit);
+    assert.equal(check(), 0, 'and then only shrinks');
+    list(`${spec}|3\n`);
+    fs.writeFileSync(path.join(root, spec), lit + lit + lit);
+    assert.equal(check(), 1, 'more than it held on the base fails');
+    assert.ok(logs.some((l) => l.includes(`«${spec}|3» allows more than base (2)`)));
+    fs.writeFileSync(path.join(root, spec), lit + lit);
+    fs.writeFileSync(path.join(root, 'apps/web/e2e/new.spec.ts'), lit);
+    fs.writeFileSync(path.join(root, unit), lit);
+    list(`${spec}|2\napps/web/e2e/new.spec.ts|1\n${unit}|1\n`);
+    assert.equal(check(), 1, 'a new spec and a literal added to a file the base held clean both fail');
+    assert.ok(logs.some((l) => l.includes('«apps/web/e2e/new.spec.ts|1» allows more than base (0)')));
+    assert.ok(logs.some((l) => l.includes(`«${unit}|1» allows more than base (0)`)));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('B1: the repository list is sorted, in «file|count» form and matches the tests of packages/ui and apps/web (with e2e)', () => {
   const text = fs.readFileSync(path.join(ROOT, TEST_VALUE_BASELINE_PATH), 'utf8');
   const lines = text.split('\n').filter((l) => l && !l.startsWith('#'));
   assert.deepEqual(lines, [...new Set(lines)].sort());
-  for (const l of lines) assert.match(l, /^(?:packages\/ui|apps\/web)\/src\/[^|]+\.test\.tsx?\|[1-9]\d*$/u);
+  for (const l of lines) assert.match(l, /^(?:(?:packages\/ui|apps\/web)\/src\/[^|]+\.test\.tsx?|apps\/web\/e2e\/[^|]+\.spec\.ts)\|[1-9]\d*$/u);
   assert.deepEqual(compareWithBaseline(parseTestValueBaseline(text), collectTestValues(ROOT)), []);
 });

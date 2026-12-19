@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { cssDeclarations } from "@willowsum/ui/tokens";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors, layout } from "@willowsum/ui";
 import {
   fakeApi,
   plain,
@@ -108,7 +109,7 @@ const GROUPS = [
     kind: "expense",
     name: "Харчування",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [
       {
         id: FOOD,
@@ -118,7 +119,7 @@ const GROUPS = [
         name: "Продукти",
         renamed: false,
         icon: "budget",
-        color: "#5872D2",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: null,
         hidden: false,
@@ -265,7 +266,9 @@ describe("FIN-03@poc c): the table of «Транзакції» (S-046)", () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toMatch(/\.tx-sort \{ display: none; \}/);
-    expect(css).toMatch(/@container \(max-width: 519px\) \{ \.tx-sort \{ display: contents; \} \}/);
+    expect(css).toContain(
+      `@container (max-width: ${layout["table-stack-below"] - 1}px) { .tx-sort { display: contents; } }`,
+    );
     // The menu opens from the keyboard, the arrows move over its items, Escape closes it and returns the focus.
     const sort = within(bar).getByRole("button", { name: "Сортування", hidden: true });
     sort.focus();
@@ -868,7 +871,9 @@ describe("GRID-02@poc the table of «Транзакції» on narrow containers
     );
     expect(ui).toContain(".ws-dtable-wrap { container-type: inline-size;");
     const card = ".ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable";
-    const narrow = ui.slice(ui.indexOf(`@container (max-width: 519px) { ${card} thead {`));
+    const narrow = ui.slice(
+      ui.indexOf(`@container (max-width: ${layout["table-stack-below"] - 1}px) { ${card} thead {`),
+    );
     // The header leaves the layout and the row wraps into a card of «name — value» lines.
     expect(narrow).toContain(`${card} thead { position: absolute;`);
     expect(narrow).toContain(`${card} tr, ${card} td { display: block; }`);
@@ -904,8 +909,10 @@ describe("GRID-02@poc the sort button of «Транзакції» in the card fo
     const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toMatch(/\.tx-list \{[^}]*container-type: inline-size/);
     expect(css).toContain(".tx-sort { display: none; }");
-    // The CMP-26 Table's container is as wide as .tx-list: the same 519 px where its rows turn into cards.
-    expect(css).toContain("@container (max-width: 519px) { .tx-sort { display: contents; } }");
+    // The CMP-26 Table's container is as wide as .tx-list: the same `table-stack-below − 1` where its rows turn into cards.
+    expect(css).toContain(
+      `@container (max-width: ${layout["table-stack-below"] - 1}px) { .tx-sort { display: contents; } }`,
+    );
     expect(css).not.toMatch(/@media[^{]*\{[^}]*\.tx-sort/);
   });
 

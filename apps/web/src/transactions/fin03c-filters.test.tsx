@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import {
   fakeApi,
   plain,
@@ -187,7 +188,9 @@ function open(hash = "#/money/transactions", list: (call: Call, url: URL) => Rep
             id: "00000000-0000-4000-8000-000000000098",
             kind: "expense",
             name: "Харчування",
-            categories: [{ id: CAT, name: "Кава", kind: "expense", icon: "coffee", color: "#0E9161" }],
+            categories: [
+              { id: CAT, name: "Кава", kind: "expense", icon: "coffee", color: colors["chart-cat-2"].light },
+            ],
           },
         ],
       },

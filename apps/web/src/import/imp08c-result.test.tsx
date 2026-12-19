@@ -24,6 +24,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
 import { armApply } from "./applyIntent.ts";
 import { peekNewPairs, resetNewPairs } from "./newPairs.ts";
+import { holdPicks } from "./reimport/sheetDecisions.ts";
 
 /**
  * IMP-08@poc c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
@@ -98,10 +99,22 @@ const applied = (first = true) => ({
 });
 
 type Handlers = Record<string, (c: Call, u: URL) => Reply | Promise<Reply>>;
+/** IMP-04@main-flows FR 3: no file of the batch is a table imported before — no comparison, no decisions. */
+const NO_REIMPORT = {
+  status: 200,
+  body: {
+    reimport: false,
+    rows: [],
+    missing: [],
+    counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+  },
+};
 /** A batch that is parsed and reviewed (not applied yet); `over` replaces any route. */
 function api(over: Handlers = {}, state = "needs-review") {
   return fakeApi({
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: detail(state) }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => NO_REIMPORT,
+    [`GET /v1/import/batches/${BATCH}/files/${F2}/comparison`]: () => NO_REIMPORT,
     [`POST /v1/import/batches/${BATCH}/apply`]: () => ({ status: 200, body: applied() }),
     [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: resultOf() }),
     [`GET /v1/import/batches/${BATCH}/rollback`]: () => countsReply(),
@@ -1238,5 +1251,82 @@ describe("IMP-18@main-flows FR 3 — new pairs after the apply (web)", () => {
     expect(await screen.findByRole("heading", { name: "New doubtful pairs appeared" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Decide the pairs" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Pairs waiting for your decision · 1" })).toBeTruthy();
+  });
+});
+
+describe("IMP-04@main-flows FR 4 — a re-imported table's «Взяти» and «Прибрати» go before the apply", () => {
+  const T1 = "00000000-0000-4000-8000-0000000000a1";
+  const T2 = "00000000-0000-4000-8000-0000000000a2";
+  const ACC = "00000000-0000-4000-8000-0000000000c1";
+  const FP = "s1:0123456789:20260316:0123456789:0123456789:0123456789:0";
+  const sheet = (date: string, amount: string, description: string) => ({
+    date,
+    amount: { amount, currency: "EUR" },
+    description,
+    category: null,
+  });
+  const COMPARED = {
+    status: 200,
+    body: {
+      reimport: true,
+      rows: [
+        {
+          row: 2,
+          accountId: ACC,
+          kind: "unchanged",
+          of: T2,
+          fingerprint: FP,
+          sheet: sheet("2026-03-13", "-45", "Кава"),
+        },
+        {
+          row: 3,
+          accountId: ACC,
+          kind: "changed",
+          of: T1,
+          field: "amount",
+          take: "sheet",
+          yourChange: false,
+          fingerprint: FP,
+          sheet: sheet("2026-03-16", "-82", "Аптека"),
+        },
+        { row: 4, accountId: ACC, kind: "new", fingerprint: FP, sheet: sheet("2026-03-20", "-30", "Хліб") },
+      ],
+      missing: [{ transactionId: "00000000-0000-4000-8000-0000000000a3", accountId: ACC, decision: "keep" }],
+      counts: { all: 4, changed: 1, new: 1, missing: 1, unchanged: 1 },
+    },
+  };
+
+  it("IMP-04@main-flows FR 4: the changed row's default «З таблиці» and the person's «Прибрати» are sent once, then the batch is applied", async () => {
+    holdPicks(BATCH, F1, new Map([["missing:00000000-0000-4000-8000-0000000000a3", "remove"]]));
+    const { client, calls } = api({
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => COMPARED,
+      "POST /v1/import/sheet-decisions": () => ({ status: 200, body: { applied: 2 } }),
+    });
+    renderAt(at, client, { strict: true });
+    expect(await resultShown()).toBeTruthy();
+    const order = calls.filter((c) => c.method === "POST").map((c) => c.path);
+    expect(order).toEqual(["/v1/import/sheet-decisions", `/v1/import/batches/${BATCH}/apply`]);
+    expect(posts(calls, "/sheet-decisions")[0]!.body).toEqual({
+      decisions: [
+        {
+          kind: "take",
+          transactionId: T1,
+          fingerprint: FP,
+          take: "sheet",
+          amount: { amount: "-82", currency: "EUR" },
+        },
+        { kind: "remove", transactionId: "00000000-0000-4000-8000-0000000000a3" },
+      ],
+    });
+  });
+
+  it("IMP-04@main-flows FR 4: decisions the server refuses stop before the apply — nothing is applied, the step says so", async () => {
+    const { client, calls } = api({
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: () => COMPARED,
+      "POST /v1/import/sheet-decisions": () => problem(409, "TRANSACTION_MERGED"),
+    });
+    renderAt(at, client);
+    expect(await screen.findByText(/Не вдалося застосувати партію/)).toBeTruthy();
+    expect(posts(calls, "/apply")).toHaveLength(0);
   });
 });

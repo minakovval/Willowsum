@@ -1102,6 +1102,13 @@
   justify-content: flex-end;
 }
 
+/* IMP-04@main-flows FR 3: the date keeps its year; it wraps between words instead of being cut. */
+.imp-reimport-date {
+  display: block;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
 .imp-reimport-row {
   display: flex;
   flex-direction: column;

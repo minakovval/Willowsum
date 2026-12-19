@@ -18,10 +18,17 @@ import {
 import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import {
+  createImportCandidates,
   createImportedTransactions,
   createSheetFingerprintAccounts,
+  createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -29,7 +36,9 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  * #1761, acceptance scenario 5 of `main-flows` («Оновлена таблиця через місяць») on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: a table with an account column applied to one of two EUR accounts,
  * uploaded again, has the «Рахунки» row of that column pointing at the same account (IMP-04@main-flows FR 3); another
- * space's table and a rolled-back import point nowhere. The accounts module is the test's port. Synthetic data only.
+ * space's table and a rolled-back import point nowhere; also uploaded without its account column. «Перевірка» compares
+ * the updated table with the last import («Без змін», «Змінені», «Нові», «Зниклі з таблиці») and «Застосувати» writes
+ * only the new rows (IMP-18@main-flows FR 1). The accounts module is the test's port. Synthetic data only.
  */
 const WEB = "http://localhost:5173";
 const now = Date.parse("2026-11-20T10:00:00Z");
@@ -176,6 +185,7 @@ beforeAll(async () => {
     linkKey: linkKey(randomBytes(32)),
     now: () => new Date(clock.now()),
   });
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -201,6 +211,25 @@ beforeAll(async () => {
               categories: createTransactionCategoryRead(db.databases.for("categorization")),
             }),
           },
+          // The comparison of a re-imported table reads the rows imported before (#1761 part 2).
+          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
+        }),
+        // «Взяти» of a changed row (`POST /v1/import/sheet-decisions`) is module transactions'.
+        transactions: createTransactionsServices({
+          accounts: accounts as AccountDirectory,
+          ledger: createLedger(db.databases.for("ledger")),
+          totals: createListTotals({ rates: officialDatedRates(fx), now: clock.now }),
+          audit,
+          clock,
+          newId: randomUUID,
+          categories: createCategoryDirectory({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+          }),
+          flags: { isEnabled: async () => true },
+          rates: (requests) => fx.rates(requests),
+          duplicates: createDuplicateCheck(),
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -239,24 +268,30 @@ async function parsedTable(space: Space, lines: readonly string[], name: string)
   return batch;
 }
 
-/** The table goes to the space's first EUR account through «Рахунки» (IMP-15 FR 3) and is applied. */
-async function appliedTable(space: Space, lines: readonly string[], name = "tablytsia.csv") {
+/** The table parsed and sent to the space's first EUR account through «Рахунки» (IMP-15 FR 3); `own` — no column. */
+async function decidedTable(space: Space, lines: readonly string[], name: string, account = "a0") {
   const batch = await parsedTable(space, lines, name);
   const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
     decisions: [
       {
         kind: "file-account",
         fileId: batch.fileIds[0]!,
-        account: "a0",
+        account,
         action: "existing",
         accountId: space.eur,
       },
     ],
   });
   expect(decided.statusCode, decided.body).toBe(200);
-  const done = await call(space, "POST", `/v1/import/batches/${batch.batchId}/apply`);
+  return { batchId: batch.batchId, fileId: batch.fileIds[0]! };
+}
+
+/** The table goes to the space's first EUR account through «Рахунки» and is applied. */
+async function appliedTable(space: Space, lines: readonly string[], name = "tablytsia.csv", account = "a0") {
+  const { batchId } = await decidedTable(space, lines, name, account);
+  const done = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
   expect(done.statusCode, done.body).toBe(200);
-  return batch.batchId;
+  return batchId;
 }
 
 /** The «Рахунки» rows of the table uploaded again. */
@@ -311,5 +346,199 @@ describe("#1761 scenario 5: the accounts of an updated table", () => {
     // Another space asking the very same fingerprints learns nothing: no fingerprint, no account id.
     const stranger = await newSpace();
     expect((await read.accountsOf(stranger.householdId, prints)).size).toBe(0);
+  });
+});
+
+/** The space's visible transactions: description → amount. */
+async function booksOf(space: Space) {
+  const { rows } = await db.owner.query<{ description: string; amount: string }>(
+    `SELECT description, amount::text AS amount FROM transactions.transactions
+      WHERE household_id = $1 AND NOT hidden ORDER BY occurred_on, description`,
+    [space.householdId],
+  );
+  return rows.map((r) => `${r.description} ${Number(r.amount).toFixed(2)}`);
+}
+
+const comparisonOf = async (space: Space, batch: { batchId: string; fileId: string }) => {
+  const res = await call(
+    space,
+    "GET",
+    `/v1/import/batches/${batch.batchId}/files/${batch.fileId}/comparison`,
+  );
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as {
+    reimport: boolean;
+    rows: {
+      row: number;
+      kind: string;
+      of?: string;
+      field?: string;
+      take?: string;
+      fingerprint: string;
+      sheet: { amount: { amount: string } };
+    }[];
+    missing: { transactionId: string }[];
+    counts: Record<string, number>;
+  };
+};
+
+/** A month later: one amount changed, «Ринок» gone, «Хліб» added. */
+const LATER = [
+  "Дата;Рахунок;Опис;Сума;Валюта",
+  "13.03.2026;Моно;Кава;-45.00;EUR",
+  "16.03.2026;Моно;Аптека;-82.00;EUR",
+  "20.03.2026;Моно;Хліб;-30.00;EUR",
+];
+
+describe("#1761 scenario 5: «Перевірка» of the updated table and its «Застосувати»", () => {
+  it("IMP-04@main-flows FR 3: the updated table is compared with its last import — unchanged, changed, new and vanished rows", async () => {
+    const space = await newSpace();
+    await appliedTable(space, TABLE);
+    const out = await comparisonOf(space, await decidedTable(space, LATER, "tablytsia-kviten.csv"));
+    expect(out.reimport).toBe(true);
+    expect(out.counts).toEqual({ all: 4, changed: 1, new: 1, missing: 1, unchanged: 1 });
+    expect(out.rows.map((r) => [r.row, r.kind, r.field ?? null, r.take ?? null])).toEqual([
+      [2, "unchanged", null, null],
+      [3, "changed", "amount", "sheet"],
+      [4, "new", null, null],
+    ]);
+    expect(out.rows[1]!.sheet.amount.amount).toBe("-82");
+    expect(out.missing).toHaveLength(1);
+  });
+
+  it("IMP-18@main-flows FR 1: «Застосувати» skips the rows that are there and writes only the new ones — no duplicates", async () => {
+    const space = await newSpace();
+    await appliedTable(space, TABLE);
+    const later = await decidedTable(space, LATER, "tablytsia-kviten.csv");
+    const done = await call(space, "POST", `/v1/import/batches/${later.batchId}/apply`);
+    expect(done.statusCode, done.body).toBe(200);
+    // «Хліб» is added; the changed «Аптека» keeps its amount until «Взяти» takes the table's; «Ринок» is kept («Лишити»).
+    expect(await booksOf(space)).toEqual([
+      "Моно · Кава -45.00",
+      "Моно · Аптека -80.00",
+      "Моно · Ринок -120.50",
+      "Моно · Хліб -30.00",
+    ]);
+    // The same table once more: nothing new, nothing written.
+    const again = await decidedTable(space, LATER, "tablytsia-znovu.csv");
+    expect((await comparisonOf(space, again)).counts).toMatchObject({ new: 0, changed: 1 });
+    expect((await call(space, "POST", `/v1/import/batches/${again.batchId}/apply`)).statusCode).toBe(200);
+    expect(await booksOf(space)).toHaveLength(4);
+  });
+
+  it("IMP-04@main-flows FR 4: «Взяти» «З таблиці» of the changed row before «Застосувати» writes the table's amount once, and the next upload shows no change", async () => {
+    const space = await newSpace();
+    await appliedTable(space, TABLE);
+    const later = await decidedTable(space, LATER, "tablytsia-kviten.csv");
+    const changed = (await comparisonOf(space, later)).rows.find((r) => r.kind === "changed")!;
+    const taken = await call(space, "POST", "/v1/import/sheet-decisions", {
+      decisions: [
+        {
+          kind: "take",
+          transactionId: changed.of,
+          fingerprint: changed.fingerprint,
+          take: "sheet",
+          amount: { amount: "-82.00", currency: "EUR" },
+        },
+      ],
+    });
+    expect(taken.statusCode, taken.body).toBe(200);
+    expect((await call(space, "POST", `/v1/import/batches/${later.batchId}/apply`)).statusCode).toBe(200);
+    expect(await booksOf(space)).toEqual([
+      "Моно · Кава -45.00",
+      "Моно · Аптека -82.00",
+      "Моно · Ринок -120.50",
+      "Моно · Хліб -30.00",
+    ]);
+    const again = await decidedTable(space, LATER, "tablytsia-znovu.csv");
+    expect((await comparisonOf(space, again)).counts).toEqual({
+      all: 4,
+      changed: 0,
+      new: 0,
+      missing: 1,
+      unchanged: 3,
+    });
+  });
+
+  it("IMP-18@main-flows FR 1: the updated table uploaded without its account column gets its account and is compared the same way", async () => {
+    const space = await newSpace();
+    // The same table without «Рахунок», with the person's «Категорія» (what makes a file of one account a table, not a
+    // bank statement).
+    const plain = (lines: readonly string[]) =>
+      lines.map((l, i) => {
+        const cells = l.split(";").filter((_, k) => k !== 1);
+        return [...cells, i === 0 ? "Категорія" : "Їжа"].join(";");
+      });
+    await appliedTable(space, plain(TABLE), "bez-rahunku.csv", "own");
+    expect(await stepRows(space, plain(LATER), "bez-rahunku-kviten.csv")).toMatchObject([
+      { previousAccountId: space.eur },
+    ]);
+    const later = await decidedTable(space, plain(LATER), "bez-rahunku-kviten.csv", "own");
+    expect((await comparisonOf(space, later)).counts).toEqual({
+      all: 4,
+      changed: 1,
+      new: 1,
+      missing: 1,
+      unchanged: 1,
+    });
+    expect((await call(space, "POST", `/v1/import/batches/${later.batchId}/apply`)).statusCode).toBe(200);
+    expect(await booksOf(space)).toHaveLength(4);
+  });
+
+  it("IMP-04@main-flows FR 3: a table never imported before is no re-import, and another space's batch is not found", async () => {
+    const space = await newSpace();
+    const first = await decidedTable(space, TABLE, "tablytsia.csv");
+    expect(await comparisonOf(space, first)).toMatchObject({ reimport: false, rows: [], missing: [] });
+    const stranger = await newSpace();
+    const res = await call(
+      stranger,
+      "GET",
+      `/v1/import/batches/${first.batchId}/files/${first.fileId}/comparison`,
+    );
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+describe("#1761 scenario 5 (security review): who may see the comparison and whose rows a decision may touch", () => {
+  it("IMP-04@main-flows FR 3: a scoped member gets 404 on the comparison, never the file's rows", async () => {
+    const space = await newSpace();
+    await appliedTable(space, TABLE);
+    const later = await decidedTable(space, LATER, "tablytsia-kviten.csv");
+    const res = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${later.batchId}/files/${later.fileId}/comparison`,
+      undefined,
+      true,
+    );
+    expect(res.statusCode).toBe(404);
+    expect(leakText(res.body)).not.toContain("fingerprint");
+  });
+
+  it("IMP-04@main-flows FR 4: decisions naming another space's compared transactions change nothing there", async () => {
+    const victim = await newSpace();
+    await appliedTable(victim, TABLE);
+    const later = await decidedTable(victim, LATER, "tablytsia-kviten.csv");
+    const c = await comparisonOf(victim, later);
+    const changed = c.rows.find((r) => r.kind === "changed")!;
+    const before = await booksOf(victim);
+    const stranger = await newSpace();
+    for (const decisions of [
+      [{ kind: "remove", transactionId: c.missing[0]!.transactionId }],
+      [
+        {
+          kind: "take",
+          transactionId: changed.of,
+          fingerprint: changed.fingerprint,
+          take: "sheet",
+          amount: { amount: "-1.00", currency: "EUR" },
+        },
+      ],
+    ]) {
+      const res = await call(stranger, "POST", "/v1/import/sheet-decisions", { decisions });
+      expect(res.statusCode).toBe(404);
+    }
+    expect(await booksOf(victim)).toEqual(before);
+    expect((await comparisonOf(victim, later)).counts).toEqual(c.counts);
   });
 });

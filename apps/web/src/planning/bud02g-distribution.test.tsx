@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
@@ -30,7 +31,7 @@ const TREE = {
           name: "Продукти",
           renamed: false,
           icon: "tag",
-          color: "#112233",
+          color: colors["chart-cat-1"].light,
           iconTone: "white",
           essential: null,
           hidden: false,
@@ -54,7 +55,7 @@ const TREE = {
           name: "Зарплата",
           renamed: false,
           icon: "tag",
-          color: "#112233",
+          color: colors["chart-cat-1"].light,
           iconTone: "white",
           essential: null,
           hidden: false,

@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { colors, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, resetAuthState, type Reply } from "../auth/testing.tsx";
@@ -76,7 +76,7 @@ const cat = (id: string, name: string, kind: string) => ({
   name,
   renamed: false,
   icon: "budget",
-  color: "#5872D2",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: null,
   hidden: false,
@@ -89,7 +89,7 @@ const GROUPS = [
     kind: "expense",
     name: "Витрати",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [cat(HOME, "Дім", "expense"), cat(FOOD, "Продукти", "expense")],
   },
 ];

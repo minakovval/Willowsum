@@ -80,6 +80,33 @@ export const planNewMerge = (
 export const loadBooksTransaction = (api: ApiClient, id: string): Promise<Outcome<BooksTransaction>> =>
   outcome(api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId: id } } }));
 
+/**
+ * IMP-04@main-flows FR 3 (#1761 part 2): a parsed table file of a batch compared with its last import, as «Перевірка»
+ * shows it and «Застосувати» applies it — the same groups and defaults as `planComparison`, with the file's own rows.
+ */
+export type TableComparison = Json<operations["getImportTableComparison"]>;
+
+export const loadTableComparison = (
+  api: ApiClient,
+  batchId: string,
+  fileId: string,
+): Promise<Outcome<TableComparison>> =>
+  outcome(
+    api.GET("/v1/import/batches/{batchId}/files/{fileId}/comparison", {
+      params: { path: { batchId, fileId } },
+    }),
+  );
+
+/** The rows of the file as the comparison carries them, for `shownRows`. */
+export const sheetRowsOf = (c: TableComparison): readonly SheetRowInput[] =>
+  c.rows.map((r) => ({
+    row: r.row,
+    date: r.sheet.date,
+    amount: { ...r.sheet.amount },
+    description: r.sheet.description,
+    category: r.sheet.category,
+  }));
+
 export const applyDecisions = (
   api: ApiClient,
   decisions: readonly SheetDecision[],
