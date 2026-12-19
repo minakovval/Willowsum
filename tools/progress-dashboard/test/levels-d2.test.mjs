@@ -190,10 +190,10 @@ describe('Д-57 for D2: only numbers and PR numbers are public', () => {
     for (const b of f.blocks) for (const k of Object.keys(b)) assert.ok(L.PUBLIC_KEYS.block.includes(k), k);
   });
   it('a title, a question, a decision text or an e-mail from state.json never reaches the file', () => {
-    const dirty = withState({ questions: [{ id: 'Q-1', blocking: true, days: 1, title: 'secret text', context: 'a@b.co' }], decisions: { files: [{ date: '2026-12-16', title: 'secret', items: [{ text: 'secret' }] }] },
+    const dirty = withState({ questions: [{ id: 'Q-1', blocking: true, days: 1, title: 'secret text', context: 'a@example.test' }], decisions: { files: [{ date: '2026-12-16', title: 'secret', items: [{ text: 'secret' }] }] },
       stuck: [{ n: 11, why: ['owner'], age: 1, title: 'secret title', session: 'abc' }], main: { state: 'red', red: 1, since: iso(NOW), name: 'secret' } });
     const text = JSON.stringify(L.levelFile('today', { now: NOW, blocks: blocks(dirty) }));
-    assert.doesNotMatch(text, /secret|a@b\.co|abc/u);
+    assert.doesNotMatch(text, /secret|a@example\.test|abc/u);
   });
   it('a planted e-mail or nested object in a today block is refused', () => {
     const b = blocks()[0];
