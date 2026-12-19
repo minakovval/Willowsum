@@ -45,7 +45,7 @@
 - [mobile-apps] Спільні правила: П-4, П-16, CICD-02, DS-06, DS-11, DS-13, DS-14, DS-19, NFR-13
 - Сценарії: —
 - Модуль: —
-- [лише poc] Перевіряється: apps/web/e2e/nfr08-accessibility.spec.ts, apps/web/src/nfr08-accessibility.test.tsx, packages/ui/src/nfr08-accessibility.test.tsx
+- [лише poc] Перевіряється: apps/web/e2e/nfr08-accessibility.spec.ts, apps/web/src/nfr08-accessibility.test.tsx, packages/ui/src/nfr08-accessibility.test.tsx, packages/ui/src/tokens/contrast.test.ts
 - [accounts] Перевіряється: —
 
 **Мета.** Як користувач зі зниженим зором або без миші, я хочу виконувати всі основні дії в застосунку з клавіатури чи екранного читача, щоб продукт був придатний для всіх.
