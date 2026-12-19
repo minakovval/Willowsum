@@ -7,15 +7,16 @@ import { addFiles, createAccounts, toAccountsStep, uploadBytes } from "./main-fl
 /**
  * Acceptance scenario 5 of the release card `main-flows` (G20 part 3): «Оновлена таблиця через місяць» (IMP-04@main-flows,
  * IMP-18@main-flows): the table `account-column.csv` is imported, then the same table with one amount changed, two rows
- * gone and two rows new. Rows that are already there are skipped, new ones added, the changed one shown, the vanished
- * ones kept («Лишити» is the default); nothing the person changed by hand is overwritten. Chromium at 1280 px, the real
- * API and worker.
+ * gone and two rows new. This part checks the accounts (IMP-04@main-flows FR 3): every account column of the updated
+ * table is «Це мій наявний», nothing would be created. The comparison of «Перевірка» («Змінені», «Нові», «Зниклі з
+ * таблиці») and the counts after the apply are the scenario's next part (#1761). Chromium at 1280 px, the real API and
+ * worker.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const TABLE = "account-column.csv";
 
-test("IMP-18@main-flows scenario 5: the updated table skips the rows that are there, adds the new ones, shows the changed one and keeps the vanished", async ({
+test("IMP-04@main-flows FR 3: scenario 5, the updated table's accounts are the person's existing ones", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -27,9 +28,9 @@ test("IMP-18@main-flows scenario 5: the updated table skips the rows that are th
     await toAccountsStep(page);
     await createAccounts(page, data.entry(TABLE).accounts.length);
     await apply(page);
-    const count = async () => (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     const accounts = async () => (await world.api<{ items: unknown[] }>("GET", "/v1/accounts")).items.length;
-    const before = await count();
+    const made = await accounts();
+    expect(made).toBe(data.entry(TABLE).accounts.length);
     const lines = data.read(TABLE).toString("utf8").trimEnd().split("\n");
     const changed = lines[1]!.split(",");
     changed[3] = "1.11";
@@ -42,14 +43,12 @@ test("IMP-18@main-flows scenario 5: the updated table skips the rows that are th
     ].join("\n");
     await uploadBytes(page, TABLE, Buffer.from(`${updated}\n`));
     await toAccountsStep(page);
-    await expect(page.getByRole("combobox", { name: /Що зробити з рахунком/ }).first()).toHaveValue(
-      /existing|наявний/,
-    );
+    const choices = page.getByRole("combobox", { name: /Що зробити з рахунком/ });
+    await expect(choices).toHaveCount(made);
+    for (const choice of await choices.all()) await expect(choice).toHaveValue(/existing|наявний/);
+    await expect(page.getByText(/^Буде створено рахунків/)).toHaveCount(0);
     await page.getByRole("button", { name: /^Далі: перевірка/ }).click();
-    await expect(page.getByText(/Змінені/)).toBeVisible();
-    await apply(page);
-    expect(await count()).toBe(before + 2);
-    expect(await accounts()).toBe(data.entry(TABLE).accounts.length);
+    expect(await accounts()).toBe(made);
   } finally {
     await world.close();
     data.remove();
