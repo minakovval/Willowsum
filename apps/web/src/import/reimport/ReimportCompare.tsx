@@ -56,7 +56,8 @@ export function ReimportCompare(props: {
   status: Status;
   onChoose: (id: string, choice: Choice) => void;
   busy?: boolean;
-  onApply: () => void;
+  /** No `onApply` — the comparison is part of «Перевірка», whose own «Застосувати» applies it. */
+  onApply?: () => void;
   applyError?: string | null;
 }) {
   const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError } = props;
@@ -214,9 +215,11 @@ export function ReimportCompare(props: {
           {applyError}
         </p>
       ) : null}
-      <div className="imp-reimport-actions">
-        <Button label={t("reimport.apply")} loading={busy === true} onClick={onApply} />
-      </div>
+      {onApply ? (
+        <div className="imp-reimport-actions">
+          <Button label={t("reimport.apply")} loading={busy === true} onClick={onApply} />
+        </div>
+      ) : null}
     </section>
   );
 }

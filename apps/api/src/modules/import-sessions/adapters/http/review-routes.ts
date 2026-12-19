@@ -482,7 +482,10 @@ export const getImportTableComparisonRoute = defineRoute({
           }),
         }),
       ),
-      missing: z.array(z.object({ transactionId: z.uuid(), accountId: z.uuid() })),
+      /** «Зниклі з таблиці»: the default is «Лишити» (IMP-04@main-flows FR 4), «Прибрати» is the person's. */
+      missing: z.array(
+        z.object({ transactionId: z.uuid(), accountId: z.uuid(), decision: z.literal("keep") }),
+      ),
       counts: z.object({
         all: z.number().int(),
         changed: z.number().int(),
@@ -526,7 +529,7 @@ export const getImportTableComparisonRoute = defineRoute({
           category: r.sheet.category,
         },
       })),
-      missing: [...out.missing],
+      missing: out.missing.map((m) => ({ ...m, decision: "keep" as const })),
       counts: out.counts,
     };
   },

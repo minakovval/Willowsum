@@ -97,6 +97,16 @@ interface Over {
 function api(o: Over = {}) {
   const rows = Array.from({ length: 3 }, (_, i) => i + 1);
   return fakeApi({
+    // IMP-04@main-flows FR 3: the file is no table imported before.
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/comparison`]: {
+      status: 200,
+      body: {
+        reimport: false,
+        rows: [],
+        missing: [],
+        counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+      },
+    },
     [`GET /v1/import/batches/${BATCH}`]: {
       status: 200,
       body: {

@@ -23139,6 +23139,8 @@ export interface operations {
                         missing: {
                             /** Format: uuid */
                             accountId: string;
+                            /** @constant */
+                            decision: "keep";
                             /** Format: uuid */
                             transactionId: string;
                         }[];

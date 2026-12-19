@@ -513,6 +513,11 @@ export async function tableComparisonOf(
   batchFileId: string,
 ): Promise<TableComparison> {
   const parts = await run(async (tx) => {
+    // A file of the batch that has no rows to apply (its parse failed or is not done) has nothing to compare.
+    const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
+    const batch = await tx.findBatch(batchId);
+    if (parse && parse.state !== "parsed" && (batch?.state === "parsed" || batch?.state === "needs-review"))
+      return [];
     const f = await openFile(tx, open, batchId, batchFileId);
     if (f.state !== "parsed" && f.state !== "needs-review") throw new BatchStateErrorFor(f.state);
     if (f.review.checks.card?.kind !== "table") return [];
