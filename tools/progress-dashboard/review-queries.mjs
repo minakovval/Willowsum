@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf, parseRecords } from '../token-report/records.mjs';
-import { mergedFromLog, rulesVolume } from '../token-report/completeness.mjs';
+import { mergedFromLog, rulesVolume, completenessThresholds } from '../token-report/completeness.mjs';
 import { loadThresholds, loadWeekThresholds } from './levels-lib.mjs';
 import { reviewTables, sampleRecords, renderReview, loadSampleSize, weekNow } from './review-queries-lib.mjs';
 
@@ -22,7 +22,8 @@ try {
   const journal = parseRecords(journalText, 'token-report.jsonl', { raw: true });
   const facts = (text('docs/metrics/github-facts.jsonl') ?? '').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } });
   const prices = JSON.parse(text('tools/token-report/prices.json'));
-  const config = JSON.parse(text('tools/token-report/completeness.config.json'));
+  // АН-12 (A10): the thresholds of the check come from thresholds.json, the rule start PRs and lists from the config.
+  const config = { ...JSON.parse(text('tools/token-report/completeness.config.json')), ...completenessThresholds(raw) };
   const input = { now, th, wth, records: applyCorrections(journal), journal, facts, costOf, prices,
     dirsFile: JSON.parse(text('docs/process/directions.json')),
     completeness: { today: now.toISOString().slice(0, 10), config, prices, registerText: text('docs/plans/owner-questions-later.md') ?? '',

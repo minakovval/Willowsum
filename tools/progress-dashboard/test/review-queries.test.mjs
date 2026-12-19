@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as L from '../levels-lib.mjs';
 import * as Q from '../review-queries-lib.mjs';
 import { costOf } from '../../token-report/records.mjs';
+import { completenessThresholds } from '../../token-report/completeness.mjs';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..'), ROOT = join(DIR, '..', '..');
 const raw = readFileSync(join(DIR, 'thresholds.json'), 'utf8');
@@ -17,7 +18,7 @@ const NOW = new Date('2026-12-17T12:00:00Z'), H = 36e5, DAY = 864e5;
 const iso = (ms) => new Date(ms).toISOString();
 const dirsFile = JSON.parse(readFileSync(join(ROOT, 'docs', 'process', 'directions.json'), 'utf8'));
 const prices = JSON.parse(readFileSync(join(ROOT, 'tools', 'token-report', 'prices.json'), 'utf8'));
-const config = JSON.parse(readFileSync(join(ROOT, 'tools', 'token-report', 'completeness.config.json'), 'utf8'));
+const config = { ...JSON.parse(readFileSync(join(ROOT, 'tools', 'token-report', 'completeness.config.json'), 'utf8')), ...completenessThresholds(raw) };
 const tok = (role, n) => ({ role, model: 'sonnet', input: 0, cacheWrite: 0, cacheRead: 0, output: n });
 const prRec = (pr, ageDays, extra = {}) => ({ schema: 2, kind: 'pr', pr, at: iso(+NOW - ageDays * DAY), work: 'робота', dir: 'Сервер і дані', diff: { test: 50, src: 40, doc: 10, generated: 0 },
   tokens: [tok('a', 20000), tok('f', 10000)], days: [{ date: iso(+NOW - ageDays * DAY).slice(0, 10), input: 0, cacheWrite: 0, cacheRead: 0, output: 30000 }], ...extra });
