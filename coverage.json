@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-19T19:31:07.557Z",
-  "sha": "8b3e3b1950e02ade15e2e64a289cd1bbf079b3ff",
+  "generatedAt": "2026-12-19T20:11:31.974Z",
+  "sha": "78b546beb34280956f9cb2e5e7b7b25b27a62b5b",
   "releases": [
     {
       "release": "PoC",
@@ -885,8 +885,8 @@
     }
   ],
   "distinct": {
-    "covered": 3090,
-    "mentions": 16235
+    "covered": 3091,
+    "mentions": 16236
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2014,6 +2014,7 @@
     "CMP-32:c6aeccfef8c9cd02",
     "CMP-32:eeba362138de898a",
     "CMP-33:33532d84b95d4bd1",
+    "CMP-33:3efd6caaf54a649c",
     "CMP-33:8feefbd4bd399afc",
     "CMP-33:ca117b2059140567",
     "CMP-33:f75d843870978b90",
