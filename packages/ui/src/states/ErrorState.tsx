@@ -12,12 +12,12 @@ export interface ErrorStateProps {
   /** The retry is running: the button shows its loading state. */
   retrying?: boolean;
   /**
-   * How many retries have failed in a row (CMP-24@PoC v2): from {@link SUPPORT_AFTER} on, «Довідка і підтримка» is the
+   * How many retries have failed in a row (CMP-24@accounts): from {@link SUPPORT_AFTER} on, «Довідка і підтримка» is the
    * main action and «Спробувати ще раз» stays beside it. The place of use counts the retries and resets on success.
    */
   failedRetries?: number | undefined;
   /**
-   * «Довідка і підтримка» (CMP-24@PoC v2): opens the help section with the contact form; it gets the request `code` to
+   * «Довідка і підтримка» (CMP-24@accounts): opens the help section with the contact form; it gets the request `code` to
    * put into the form. Without it the button is not shown (the PoC has no contact with support).
    */
   onSupport?: ((code: string | undefined) => void) | undefined;
@@ -25,7 +25,7 @@ export interface ErrorStateProps {
   role?: "alert" | "status";
 }
 
-/** CMP-24@PoC v2: after this many failed retries the support button becomes the main action. */
+/** CMP-24@accounts: after this many failed retries the support button becomes the main action. */
 export const SUPPORT_AFTER = 3;
 
 /**

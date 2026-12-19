@@ -91,7 +91,7 @@ export interface FileParse {
    */
   readonly fileFormat?: FormatSignature | null;
   /**
-   * IMP-14@PoC v2 FR 4, FR 5: the batch of the space whose error file this file is (the built-in profile «Файл помилок»
+   * IMP-14@import FR 4, FR 5: the batch of the space whose error file this file is (the built-in profile «Файл помилок»
    * recognised its header): the new batch is a correction of it, and its balance is not reconciled («залишок не
    * перевірявся»). Absent or null — an ordinary file, or an error file that names no batch of this space.
    */
@@ -295,7 +295,7 @@ export interface ParsePorts {
   /** IMP-07 FR 12: the template was used by this parse (counted once per parse). */
   recordUse(householdId: string, recipeId: string, parseId: string, at: Date): Promise<void>;
   /**
-   * IMP-02@PoC v2 FR 9, FR 10: is the space's flag `import.legacy-currencies` on? Absent — off (the PoC reading).
+   * IMP-02@import FR 9, FR 10: is the space's flag `import.legacy-currencies` on? Absent — off (the PoC reading).
    */
   legacyCurrencies?(householdId: string): Promise<boolean>;
   /** An active account of the space, or null. */
@@ -412,7 +412,7 @@ export function statementOptionsFor(
     today: deps.now().toISOString().slice(0, 10),
     // BUD-21 FR 2, IMP-08 FR 17: «Імпортувати як виписку» — the user's own analysis is not read.
     ...(asStatement ? { userColumns: "ignore" as const } : {}),
-    // IMP-02@PoC v2 FR 9, FR 10: local names of currencies and withdrawn codes, only where the space's flag is on.
+    // IMP-02@import FR 9, FR 10: local names of currencies and withdrawn codes, only where the space's flag is on.
     ...(legacyCurrencies ? { legacyCurrencies: true } : {}),
   };
 }
@@ -447,7 +447,7 @@ export async function runParse(
   if (!readsAsStatement(file.format)) return refuse("FORMAT_NOT_PARSED");
   const original = await ports.original(householdId, file.fileId);
   if (!original) return refuse("FILE_MISSING");
-  // IMP-14@PoC v2 FR 4: a corrected error file is read by its built-in profile; the stored original stays as it was.
+  // IMP-14@import FR 4: a corrected error file is read by its built-in profile; the stored original stays as it was.
   const corrected = readCorrectedErrorFile(original);
   const bytes = corrected ? corrected.statement : original;
 
@@ -492,7 +492,7 @@ export async function runParse(
   }
   const { recipe, recipeFormat } = read;
   if (read.parsed.events.events.length === 0) return refuse("NO_TRANSACTIONS");
-  // IMP-14@PoC v2 FR 4, FR 5: the batch this file corrects — one of this space only (the lookup is the space's) — and
+  // IMP-14@import FR 4, FR 5: the batch this file corrects — one of this space only (the lookup is the space's) — and
   // its account, offered when the original's files were all for the one; the balance of a correction is not reconciled.
   const corrects =
     corrected?.batchId && corrected.batchId !== job.batchId ? await tx.findBatch(corrected.batchId) : null;
@@ -557,7 +557,7 @@ const BALANCE_CHECKS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * IMP-14@PoC v2 FR 5: the checks of a corrected error file without the balance's — a file of some rows of a statement
+ * IMP-14@import FR 5: the checks of a corrected error file without the balance's — a file of some rows of a statement
  * has no opening or closing balance, and its rows' balances are the original's, so no reconciliation is run: each such
  * check is «not-checked», the mismatch flag of one goes, and the batch is marked «залишок не перевірявся». Other checks (totals, operations) stay as they were.
  */

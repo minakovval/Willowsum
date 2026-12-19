@@ -3,5 +3,6 @@
   "sourceMaxAgeMin": { "github": 120, "limit": 1560 },
   "pageMaxAgeMin": 130,
   "publishBudgetMin": 10,
+  "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5, "reviewSample": 10 },
   "resources": { "processSharePctMax": 15, "minPrsPerDirection": 5, "weekDays": 7, "leadTopPrs": 10, "microReleasePlans": ["release-dev-analytics", "release-dev-dashboard"] }
 }

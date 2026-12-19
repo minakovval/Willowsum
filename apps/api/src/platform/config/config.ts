@@ -122,6 +122,12 @@ export interface Config {
     };
     readonly linkKey?: Buffer;
     /**
+     * `WS_UPLOAD_MEMORY_MIB` (IMP-19 follow-up #1627): the memory all statement uploads of the process hold together,
+     * in MiB (files up to 100 MiB are held in memory while read and stored); an upload past it gets 429 with
+     * `Retry-After`. At least 100, at most 8192; unset: 512.
+     */
+    readonly uploadMemoryMib?: number;
+    /**
      * Local only (`pnpm local:dev` without the S3 of `pnpm local:up`): the directory the api, worker and scheduler
      * processes share for the objects (`WS_FILES_DIR`, an absolute path). Refused in staging and production and
      * together with the S3 settings.
@@ -318,6 +324,7 @@ export function loadConfig(
     // ARC-04 (#1191): jobs the worker runs at once; each holds a module connection and the next pass needs one more, so
     // the value plus one must fit the process's connection budget (checked below). Unset: 4 (the queue's default).
     WS_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(WORKER_CONCURRENCY_MAX).optional(),
+    WS_UPLOAD_MEMORY_MIB: z.coerce.number().int().min(100).max(8192).optional(),
     WS_ALLOWED_ORIGINS: z
       .string()
       .refine((v) => parseAllowedOrigins(v) !== undefined)
@@ -615,6 +622,9 @@ export function loadConfig(
         ? { linkKey: Buffer.from(v["WS_FILE_LINK_KEY"] as string, "base64") }
         : {}),
       ...(v["WS_FILES_DIR"] !== undefined ? { dir: v["WS_FILES_DIR"] as string } : {}),
+      ...(v["WS_UPLOAD_MEMORY_MIB"] !== undefined
+        ? { uploadMemoryMib: v["WS_UPLOAD_MEMORY_MIB"] as number }
+        : {}),
     },
     erasure: {
       ...(v["WS_ERASURE_LOG_DIR"] !== undefined ? { logDir: v["WS_ERASURE_LOG_DIR"] as string } : {}),

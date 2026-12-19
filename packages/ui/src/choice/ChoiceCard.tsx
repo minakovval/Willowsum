@@ -40,7 +40,7 @@ const radios = (root: HTMLElement) =>
 const enabled = (els: HTMLElement[]) => els.filter((e) => e.getAttribute("aria-disabled") !== "true");
 
 /**
- * CMP-78@PoC v2 ChoiceGroup. `select`: `role="radiogroup"`, roving tabindex (one tab stop: the chosen card, else
+ * CMP-78@ui-base ChoiceGroup. `select`: `role="radiogroup"`, roving tabindex (one tab stop: the chosen card, else
  * the first), arrows move focus and choice in a circle, Space chooses, Enter does nothing. `action`: `role="group"`
  * of `<button>`s, Tab walks the cards, Enter and Space call `onChoose`. The wrapper takes no room (`display: contents`),
  * so a table or a list inside keeps its own layout and semantics.
@@ -118,7 +118,7 @@ export type ChoiceCardProps = PassThrough & {
   children?: ReactNode;
 };
 
-/** CMP-78@PoC v2 ChoiceCard: one option of a `ChoiceGroup`. */
+/** CMP-78@ui-base ChoiceCard: one option of a `ChoiceGroup`. */
 export function ChoiceCard({
   kind = "card",
   value,

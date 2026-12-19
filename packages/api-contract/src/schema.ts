@@ -25447,6 +25447,13 @@ export interface operations {
                         codes: ("confirm-account" | "file-accounts" | "clarifications" | "review-rows" | "flags")[];
                         files: {
                             balance: ("update" | "keep") | null;
+                            balanceWarnings: {
+                                breaks: number;
+                                difference: string;
+                                key: string;
+                                name: string;
+                                row: number;
+                            }[];
                             /** Format: uuid */
                             fileId: string;
                             history: {

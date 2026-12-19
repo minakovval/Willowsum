@@ -4,7 +4,7 @@ import type { HandOff } from "./hand-off.ts";
 import { settingsHandOff } from "./settings.ts";
 
 /**
- * «Власний порядок» (FIN-12@PoC v2 FR 3, AC1): the user's order of one group, kept on the server so every device lists
+ * «Власний порядок» (FIN-12@accounts FR 3, AC1): the user's order of one group, kept on the server so every device lists
  * the same; a temporary sort of the page («Баланс», «Назва», «Тип») never calls this, so it never changes it. In the
  * accounts transaction under a lock of the space's reorders, so two reorders at once run one after the other and the
  * later one stands whole (never a mix of the two):

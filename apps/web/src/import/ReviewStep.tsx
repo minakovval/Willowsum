@@ -480,7 +480,7 @@ function Banners(p: {
           title: "importReview.flag.unknown.title",
           text: "importReview.flag.unknown.text",
         };
-        // IMP-14@PoC v2 FR 5: a corrected error file is not reconciled by design, which is not «no totals in the file».
+        // IMP-14@import FR 5: a corrected error file is not reconciled by design, which is not «no totals in the file».
         const text =
           b.code === "balance-not-checked" && p.file.corrected
             ? { ...base, text: "importReview.flag.balance-not-checked.corrected" as const }

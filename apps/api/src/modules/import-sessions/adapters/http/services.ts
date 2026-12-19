@@ -11,6 +11,7 @@ import type { FileCategoryCreation, ImportedCategoryRemoval } from "../../../cat
 import type { AuditLog } from "../../../audit/index.ts";
 import { PARSE_ENGINE_VERSION } from "../../../file-parsers/index.ts";
 import type { SpaceKeys } from "../../../household/index.ts";
+import type { AccountIbanTails } from "../../domain/iban-tail.ts";
 import type { ImportRecipesReader } from "../../../import-recipes/index.ts";
 import type {
   ImportBatchTransactions,
@@ -50,7 +51,8 @@ export interface BatchOriginals extends Originals {
 }
 
 export function fileOriginals(
-  files: Pick<FileStorage, "store" | "remove" | "link" | "open"> & Partial<Pick<FileStorage, "read">>,
+  files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
+    Partial<Pick<FileStorage, "read" | "budget">>,
 ): BatchOriginals {
   return {
     async store(request) {
@@ -73,7 +75,11 @@ export function fileOriginals(
       }
     },
     // One budget per upload request (file-storage): 100 MiB a file, the batch's room (≤ 600 MiB) for the request.
-    budget: (declared, bytes) => uploadBudget(declared, { ...FILE_LIMITS, requestBytes: bytes }),
+    // The process's shared upload memory (`files.budget`): a file over it is refused with `UploadMemoryBusyError`.
+    budget: (declared, bytes) => {
+      const limits = { ...FILE_LIMITS, requestBytes: bytes };
+      return files.budget ? files.budget(declared, limits) : uploadBudget(declared, limits);
+    },
     cleanName: cleanFileName,
     async remove(householdId, fileId, actorId) {
       try {
@@ -122,10 +128,36 @@ export function batchesAudit(audit: Pick<AuditLog, "record">): BatchesAudit {
  * The parse step's routes: the space's recipes and accounts a request may name, and the space's key that opens the
  * stored parsed rows for the read route. Omitted: those routes answer 500.
  */
+export interface AccountIbanTailsReader {
+  tails(householdId: string, accountId: string): Promise<AccountIbanTails>;
+}
+
+/** Composes the two sources of an account's IBAN tails: the account's own number and the pin of its import setting. */
+export function createAccountIbanTails(sources: {
+  readonly candidates: {
+    candidates(householdId: string): Promise<readonly { accountId: string; last4: string | null }[]>;
+  };
+  readonly recipes: Pick<ImportRecipesReader, "pinnedIbanTail">;
+}): AccountIbanTailsReader {
+  return {
+    async tails(householdId, accountId) {
+      const own = (await sources.candidates.candidates(householdId)).find(
+        (a) => a.accountId.toLowerCase() === accountId.toLowerCase(),
+      )?.last4;
+      return { own: own ?? null, pinned: await sources.recipes.pinnedIbanTail(householdId, accountId) };
+    },
+  };
+}
+
 export interface ParseServices {
   readonly recipes: Pick<ImportRecipesReader, "forParse">;
   readonly accounts: Pick<AccountDirectory, "postingAccount">;
   readonly keys: Pick<SpaceKeys, "openBytes">;
+  /**
+   * IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of an account's IBAN and of the IBAN
+   * pinned to its saved import setting. Omitted: the IBAN of a file with several accounts is not compared.
+   */
+  readonly ibanTails?: AccountIbanTailsReader;
   /** IMP-08 FR 4: the pages of the original for the wizard's pane; omitted: that route answers 500. */
   readonly original?: OriginalService;
   /**

@@ -50,7 +50,7 @@ export function parseTypedAmount(text: string, currency: string): Money | null {
 
 /**
  * An amount of the terms (a loan's monthly payment, a card's credit limit) as typed, entered on `on`: in a withdrawn
- * currency (HRK) only before its withdrawal (ACC-06@PoC v2 AC6; owner decisions 2026-12-04 «1а», 2026-12-05). Null `on`
+ * currency (HRK) only before its withdrawal (ACC-06@accounts AC6; owner decisions 2026-12-04 «1а», 2026-12-05). Null `on`
  * — the date is not checked. Null when refused.
  */
 function termsAmount(text: string, currency: string, on: string | null): Money | null {
@@ -104,7 +104,7 @@ const given = <T>(v: T | null | undefined): v is T => v !== null && v !== undefi
 export function checkTerms(
   input: LiabilityTermsInput,
   /**
-   * ACC-06@PoC v2 AC6 (owner decisions 2026-12-04 «1а», 2026-12-05): the day the amounts are entered — the space's
+   * ACC-06@accounts AC6 (owner decisions 2026-12-04 «1а», 2026-12-05): the day the amounts are entered — the space's
    * today; an amount in HRK only before 2023-01-01 (`termsAmount`). Null — not checked again: the registration of terms
    * the accounts' create already checked on its day (its hand-off may run after midnight and must not refuse them).
    */
@@ -215,7 +215,7 @@ export const CHANGEABLE_TERMS: Readonly<Record<LiabilityKind, readonly (keyof Te
  * Checks a change of the terms against the terms in effect (FIN-12@PoC FR 4): a field of another kind is `not_allowed`;
  * a loan's rate and payment are required (FIN-01 FR 5), so they are never cleared — a loan still missing one after a
  * kind change (`termsMissing`) stays marked until both are entered; the values follow `checkTerms`, a new amount in
- * HRK only when the change applies from a day before 2023-01-01 (`on`, ACC-06@PoC v2 AC6) — the amount in effect resent
+ * HRK only when the change applies from a day before 2023-01-01 (`on`, ACC-06@accounts AC6) — the amount in effect resent
  * unchanged is accepted on any day (owner decision 2026-12-05 «3а»). Returns the terms after the change.
  */
 export function checkTermsChange<T extends LiabilityTerms>(

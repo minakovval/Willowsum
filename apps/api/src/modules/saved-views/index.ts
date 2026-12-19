@@ -4,7 +4,7 @@ import { defineModule } from "../../platform/modules/define.ts";
 import { eraseHouseholdSavedViews, savedViewsRoutes } from "./adapters/index.ts";
 
 /**
- * Saved views of the lists (DAT-01@PoC v2 FR 7) and the user's own columns of a list (FR 9): routes /v1/saved-views and
+ * Saved views of the lists (DAT-01@accounts FR 7) and the user's own columns of a list (FR 9): routes /v1/saved-views and
  * /v1/list-columns/{list}, behind the release flag `data.saved_views`.
  */
 export const savedViewsModule = defineModule({

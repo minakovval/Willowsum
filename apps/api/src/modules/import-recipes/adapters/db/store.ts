@@ -220,6 +220,15 @@ export function recipesTx(q: HouseholdQueryRunner): RecipesTx {
       );
       return rows[0] ? stored(rows[0]) : null;
     },
+    async pinnedIbanTail(accountId) {
+      const { rows } = await q.query<{ account_value_last4: string }>(
+        `SELECT account_value_last4 FROM recipes WHERE household_id = $1 AND account_id = $2::uuid
+           AND recipe->'account'->>'by' = 'iban' AND account_value_last4 IS NOT NULL AND account_value_last4 <> '*'
+         ORDER BY updated_at DESC, id DESC LIMIT 1`,
+        [h, accountId],
+      );
+      return rows[0]?.account_value_last4 ?? null;
+    },
     async withSignature(accountId) {
       const { rows } = await q.query<RecipeRow>(
         `SELECT ${COLUMNS} FROM recipes WHERE household_id = $1 AND format_signature IS NOT NULL AND schema_version >= $3

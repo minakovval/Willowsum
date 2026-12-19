@@ -101,7 +101,7 @@ function subaccount(r: SubaccountRow): StoredSubaccount {
 }
 
 /**
- * The list's order (FIN-12@PoC v2 FR 3): «Власний порядок» — the positions the user set — then the accounts never
+ * The list's order (FIN-12@accounts FR 3): «Власний порядок» — the positions the user set — then the accounts never
  * ordered (an account added since, or every account of a space that never reordered) in the order of adding. The key
  * is one row value, so the page cursor compares it whole.
  */
@@ -474,7 +474,7 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
       // FIN-12 FR 12, AC8: an account merged into another leaves the list, «Показати закриті» too.
       where.push(`merged_into IS NULL`, `import_removed_at IS NULL`);
       if (!filter.includeClosed) where.push(`status = 'active'`);
-      // FIN-12@PoC v2 FR 10: «Приховані · N» expands the hidden accounts of a group; the default lists both. The filter
+      // FIN-12@accounts FR 10: «Приховані · N» expands the hidden accounts of a group; the default lists both. The filter
       // follows the state, not the flag: a closed account is «Закритий» whatever «Приховати» (FR 8, FR 11), so
       // «Показати закриті» lists it with the group and «Приховані · N» never does — as `summary.hidden` counts.
       if (filter.hidden === "exclude") where.push(`NOT (hidden AND status = 'active')`);

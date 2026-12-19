@@ -31,6 +31,7 @@ import {
   type Readiness,
 } from "./review.ts";
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
+import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -360,6 +361,7 @@ export async function decide(
   actorId: string,
   batchId: string,
   inputs: readonly DecisionInput[],
+  tails?: ReadonlyMap<string, AccountIbanTails>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -369,7 +371,7 @@ export async function decide(
   const decided = inputs.map((d, i): Decided => ({
     slot: slotOf(d),
     fileId: d.fileId,
-    decision: checkDecision(d, files, i),
+    decision: checkDecision(d, files, i, tails),
     decidedBy: actorId,
     decidedAt: at,
   }));

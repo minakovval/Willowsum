@@ -12,7 +12,7 @@ import {
   type BatchFlagCode,
 } from "../../../file-parsers/index.ts";
 import { PlanTooLargeError, planImport } from "../../../duplicate-matching/index.ts";
-import { FileNotFoundError } from "../../../file-storage/index.ts";
+import { FileNotFoundError, UploadMemoryBusyError } from "../../../file-storage/index.ts";
 import {
   ImportBusy,
   ImportRollbackBusy,
@@ -100,7 +100,7 @@ import {
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
-import { maskNumbers } from "../../domain/index.ts";
+import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
 export { maskNumbers };
 import { storageRejection } from "../parse-ports.ts";
@@ -191,7 +191,7 @@ export function presentBatch(b: Batch, files: readonly BatchFile[]): z.input<typ
 }
 
 /** A batch (or file) of another space or unknown: one answer, never a hint that it exists. */
-function refusal(error: unknown): unknown {
+export function refusal(error: unknown): unknown {
   if (error instanceof BatchNotFoundError || error instanceof FileNotFoundError)
     return new ApiProblem("NOT_FOUND");
   if (error instanceof DraftExistsError) return new ApiProblem("IMPORT_DRAFT_EXISTS");
@@ -278,6 +278,8 @@ function refusal(error: unknown): unknown {
       errors: [{ in: "path", path: "batchId", issue: error.reason }],
     });
   // #624: the space's parse requests are bounded per hour (a technical ceiling, never 402).
+  // IMP-19 follow-up #1627: the shared upload memory of the process is in use — try again in a minute.
+  if (error instanceof UploadMemoryBusyError) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
   if (error instanceof ParseRateLimited) return new ApiProblem("RATE_LIMITED", { retryAfterS: 3600 });
   return error;
 }
@@ -755,6 +757,14 @@ export const decideImportBatchRoute = defineRoute({
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
+    // IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of the IBAN of each account the
+    // person picks, and of the one pinned to its import setting; compared in `checkDecision`, never stored or logged.
+    const tails = new Map<string, AccountIbanTails>();
+    for (const d of body.decisions) {
+      if (d.kind !== "file-account" || d.action !== "existing" || d.accountId === undefined) continue;
+      const id = d.accountId.toLowerCase();
+      if (parse?.ibanTails && !tails.has(id)) tails.set(id, await parse.ibanTails.tails(householdId, id));
+    }
     // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
     // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature), and so
     // does «+ додати ще валюту» (IMP-02@main-flows FR 3: the same action as POST /v1/accounts/{id}/wallets).
@@ -803,7 +813,14 @@ export const decideImportBatchRoute = defineRoute({
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
-        const handed = await decide(deps, tx, userId, params.batchId, body.decisions as DecisionInput[]);
+        const handed = await decide(
+          deps,
+          tx,
+          userId,
+          params.batchId,
+          body.decisions as DecisionInput[],
+          tails,
+        );
         return { ...handed, version: (await tx.findBatch(params.batchId))!.version };
       }),
     );
@@ -1048,6 +1065,16 @@ export const importBatchReadinessRoute = defineRoute({
           }),
           /** The flags with no answer yet (they do not block the apply). */
           openFlags: z.array(z.string()),
+          /** IMP-17@main-flows (owner decision 2026-12-18, «6. в»): accounts of a file with several whose balance differs; a warning only, nothing blocks. */
+          balanceWarnings: z.array(
+            z.object({
+              key: z.string(),
+              name: z.string(),
+              difference: z.string(),
+              row: z.number().int(),
+              breaks: z.number().int(),
+            }),
+          ),
           history: z.object({
             status: z.enum(["continuous", "gap", "overlap", "unknown"]),
             range: z.object({ from: z.string(), to: z.string() }).nullable(),
@@ -1074,6 +1101,7 @@ export const importBatchReadinessRoute = defineRoute({
         balance: f.balance,
         system: f.system ?? { reading: 0, "date-order": 0, sign: 0, flag: 0 },
         openFlags: [...(f.openFlags ?? [])],
+        balanceWarnings: (f.balanceWarnings ?? []).map((w) => ({ ...w })),
         history: { ...history.get(f.fileId)! },
       })),
     };
@@ -1286,10 +1314,10 @@ const parseFileSchema = z.object({
     .nullable()
     .optional(),
   accountId: z.uuid().nullable(),
-  /** IMP-14@PoC v2 FR 4: the account of the corrected batch, offered for a corrected error file (never chosen for the person). */
+  /** IMP-14@import FR 4: the account of the corrected batch, offered for a corrected error file (never chosen for the person). */
   suggestedAccountId: z.uuid().optional(),
   /**
-   * IMP-14@PoC v2 FR 4, FR 5: the file is a correction of this batch of the space (the built-in profile «Файл помилок»);
+   * IMP-14@import FR 4, FR 5: the file is a correction of this batch of the space (the built-in profile «Файл помилок»);
    * its balance is not reconciled («залишок не перевірявся»). Absent — an ordinary file.
    */
   correction: z.object({ ofBatchId: z.uuid(), balanceChecked: z.literal(false) }).optional(),

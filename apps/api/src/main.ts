@@ -62,6 +62,7 @@ import {
   createHistoryDerivationRows,
   createImportBatchDirectory,
   createImportParsePorts,
+  createAccountIbanTails,
   createImportSessionsServices,
   createOriginalService,
   createImportSessionsCategoryUsage,
@@ -321,6 +322,9 @@ const files =
             ? directoryObjectStorage(config.files.dir)
             : memoryObjectStorage(),
         linkKey: linkKey(config.files.linkKey ?? randomBytes(32)),
+        ...(config.files.uploadMemoryMib !== undefined
+          ? { uploadMemoryBytes: config.files.uploadMemoryMib * 1024 * 1024 }
+          : {}),
       })
     : undefined;
 
@@ -841,7 +845,7 @@ const server = buildServer({
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,
             }),
-            // DAT-01@PoC v2 FR 7, FR 9: the user's saved views of the lists and own columns, with their audit entries.
+            // DAT-01@accounts FR 7, FR 9: the user's saved views of the lists and own columns, with their audit entries.
             savedViews: createSavedViewsServices({ audit, newId: randomUUID }),
             // BUD-01: the category tree of the space; the system tree is written on first use. FR 12: a custom
             // category is deleted only while empty — every module that keeps category ids answers here (today the
@@ -926,6 +930,12 @@ const server = buildServer({
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
                       accounts: createAccountDirectory(databases.for("accounts")),
                       keys: createSpaceKeys(databases.for("household"), audit, kms),
+                      // IMP-15@main-flows FR 4: the IBAN of an account of a file with several, against the account's own
+                      // and the one pinned to its saved import setting (owner decision 2026-12-18, «5. в»).
+                      ibanTails: createAccountIbanTails({
+                        candidates: createAccountCandidates(databases.for("accounts")),
+                        recipes: createImportRecipesReader(databases.for("import-recipes")),
+                      }),
                       // IMP-08 FR 4: the pages of the original, read in the isolated parse worker.
                       original: createOriginalService({
                         files,
@@ -940,7 +950,7 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
-                        // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                        // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
                         legacyCurrencies: (householdId) =>
                           flags.isEnabled(householdId, "import.legacy-currencies"),
                         parser: apiParser!,

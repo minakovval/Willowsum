@@ -12,6 +12,7 @@ import { isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey, cutLabel } from "./category-ids.ts";
+import { ibanVerdict, type AccountIbanTails } from "../domain/iban-tail.ts";
 
 /**
  * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC8): each file's checks
@@ -270,6 +271,8 @@ export type DecisionIssue =
   | "UNKNOWN_FILE"
   /** IMP-15 FR 3: the account is not one of the space's open accounts (another space's, unknown or closed: one answer). */
   | "UNKNOWN_ACCOUNT"
+  /** IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the file account's IBAN is not the IBAN of the account chosen for it (or of its saved setting). */
+  | "ACCOUNT_IBAN_MISMATCH"
   /** The row, the reading, the flag or the question is not in the file's checks. */
   | "NOT_IN_CHECKS"
   /** IMP-08@main-flows FR 8: «Створити рахунок» has no name (a file's own account) or no currency to be made in. */
@@ -308,6 +311,7 @@ export function checkDecision(
   d: DecisionInput,
   files: ReadonlyMap<string, FileReview>,
   index: number,
+  tails?: ReadonlyMap<string, AccountIbanTails>,
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -392,6 +396,9 @@ export function checkDecision(
         // A file already bound to an account keeps it: only «+ додати ще валюту» is decided on it.
         if (!found && file!.accountId !== null && d.accountId.toLowerCase() !== file!.accountId.toLowerCase())
           return refuse("UNKNOWN_ACCOUNT");
+        // IMP-15@main-flows FR 4: the IBAN of the file's account against the chosen account's own, else its setting's.
+        if (listed && found && ibanVerdict(listed.name, tails?.get(d.accountId.toLowerCase())) === "mismatch")
+          return refuse("ACCOUNT_IBAN_MISMATCH");
         const added = checkedAddCurrencies(d.addCurrencies, file!, refuse);
         return {
           kind: d.kind,
@@ -584,6 +591,11 @@ export interface FilePlan {
   readonly system?: Readonly<Record<SystemAnswerKind, number>>;
   /** The flags with no answer (not blocking): the review shows each with its chosen variant and the way to answer. */
   readonly openFlags?: readonly string[];
+  /**
+   * IMP-17@main-flows (owner decision 2026-12-18, #1629, «6. в»): the accounts of a file with several whose balance
+   * differs, for a warning only — no choice step, nothing blocks. A skipped account has none.
+   */
+  readonly balanceWarnings?: readonly AccountMismatch[];
   /**
    * IMP-15 FR 3: for a file with several accounts, where each goes (`accountId` null — skipped); absent — one account,
    * the file's own.
@@ -824,18 +836,9 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     const blocking: (typeof openFlags)[number][] = openFlags.filter(
       (flag) => flag.code === "checksum-mismatch",
     );
-    // IMP-15 FR 4: one account's mismatch blocks the whole batch, naming the account; skipping the account clears it.
-    const mismatched =
-      several && balance === null ? accountMismatches(checks as FileChecks, several.plan) : [];
-    if (mismatched.length > 0)
-      blocking.push({
-        code: "checksum-mismatch",
-        severity: "block",
-        check: "balance-chain",
-        difference: mismatched[0]!.difference,
-        choices: ["keep"],
-        accounts: mismatched,
-      } as (typeof blocking)[number]);
+    // IMP-15 FR 4, IMP-17@main-flows FR 4: an account whose balance differs is a warning naming the account; skipping it clears it.
+    // Owner decision (2026-12-18, #1629, «6. в»): only a warning — no choice step, nothing blocks.
+    const mismatched = several ? accountMismatches(checks as FileChecks, several.plan) : [];
     if (blocking.length > 0) flagsLeft.push({ fileId: id, flags: blocking });
     // The same `flags` as the «flags» refusal's file carries, so the response's `files[]` item keeps the field (ARC-07).
     if (several && several.open.length > 0)
@@ -865,6 +868,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       },
       openFlags: open.filter((flag) => flag.code !== "checksum-mismatch").map((flag) => flag.code),
       ...(several ? { accounts: several.plan } : {}),
+      ...(mismatched.length > 0 ? { balanceWarnings: mismatched } : {}),
       ...(own !== null ? { ownAccountId: own } : {}),
     });
   }

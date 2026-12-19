@@ -51,7 +51,7 @@ for (const source of sources) {
   if (result.silent > 0) failures++;
 }
 console.log(`library: ${sources.length} templates, ${failures} failing`);
-// IMP-06@PoC v2 AC15: the quality gate on the same run; a failed threshold fails the build, it is not a warning.
+// IMP-06@import AC15: the quality gate on the same run; a failed threshold fails the build, it is not a warning.
 const verdict = judgeQuality(qualityRunOfCorpus(results), null);
 console.log(`quality gate: ${verdict.passed ? "passed" : "FAILED"}`);
 if (!verdict.passed) console.error(`QUALITY_GATE_FAILED: ${verdict.failures.join(", ")}`);
