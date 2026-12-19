@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { REASON, hookOutput, letterCounts, needsUkrainian, prose } from "../owner-language.mjs";
+import { CHAT_REASON, REASON, chatTexts, hookOutput, letterCounts, needsUkrainian, prose } from "../owner-language.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../owner-language.mjs", import.meta.url));
 const SETTINGS = fileURLToPath(new URL("../../../.claude/settings.json", import.meta.url));
@@ -74,6 +74,65 @@ describe("owner-language Stop hook", () => {
     for (const mark of [{ gitBranch: "claude/adoring-cray-feh4dh" }, { gitBranch: "feature/claude/project-thread-x" }, { customTitle: "Інша сесія" }, { customTitle: "Нотатки про Willowsum · гілка" }]) {
       assert.equal(out([{ type: "user", message: { role: "user", content: "go" }, ...mark }, turn]), "");
     }
+  });
+
+  describe("project thread with chat tools (home folder, no thread branch, a title of its own)", () => {
+    const EN = "The pull request is merged and the next task is queued; nothing else needs your attention right now.";
+    const UK = "PR злито, наступне завдання в черзі; від вас зараз нічого не потрібно, я напишу, коли буде результат.";
+    const prompt = (text) => ({ type: "user", isMeta: true, gitBranch: "HEAD", message: { role: "user", content: text } });
+    const say = (text) => ({ type: "assistant", message: { id: "a" + Math.random(), role: "assistant", content: [{ type: "text", text }] } });
+    const call = (name, input) => ({
+      type: "assistant",
+      message: { id: "c" + Math.random(), role: "assistant", content: [{ type: "tool_use", id: "t", name, input }] },
+    });
+    const result = { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: "{}" }] } };
+    const out = (entries) =>
+      hookOutput(JSON.stringify({ transcript_path: "x" }), () => entries.map((e) => JSON.stringify(e)).join("\n"));
+    const BLOCK = JSON.stringify({ decision: "block", reason: CHAT_REASON });
+
+    it("blocks an English post_message of this turn with the chat reason (edit_message)", () => {
+      assert.equal(out([prompt("<wake>…</wake>"), call("mcp__hearthbot__post_message", { text: EN }), result]), BLOCK);
+      assert.match(CHAT_REASON, /edit_message/);
+    });
+
+    it("a Ukrainian post_message passes, even when the plain reply text (unseen by the owner) is English", () => {
+      assert.equal(out([prompt("wake"), say(EN), call("mcp__hearthbot__post_message", { text: UK }), result, say(EN)]), "");
+    });
+
+    it("checks edit_message and the owner-facing fields of request_decision, not the note kinds", () => {
+      assert.equal(out([prompt("wake"), call("mcp__hearthbot__edit_message", { message_id: "cmsg_1", text: EN })]), BLOCK);
+      const card = (see_more) =>
+        call("mcp__hearthbot__request_decision", {
+          question: "Злити зараз?",
+          see_more,
+          options: [{ label: "Так", notes: [{ kind: "pro", text: "Швидше" }, { kind: "con", text: "Ризик" }] }, { label: "Ні" }],
+          recommended: 0,
+        });
+      assert.equal(out([prompt("wake"), card(EN)]), BLOCK);
+      assert.equal(out([prompt("wake"), card(UK)]), "");
+    });
+
+    it("only this turn counts: an English post before the last prompt does not block", () => {
+      const list = [prompt("w1"), call("mcp__hearthbot__post_message", { text: EN }), result, prompt("w2"), call("mcp__hearthbot__post_message", { text: UK })];
+      assert.equal(out(list), "");
+      assert.deepEqual(chatTexts(list), [UK]);
+    });
+
+    it("message_coordinator, no_reply_needed and react are not for the owner; a turn without a post passes", () => {
+      const list = [
+        prompt("wake"),
+        call("mcp__hearthbot__message_coordinator", { text: EN }),
+        call("mcp__hearthbot__react", { message_id: "cmsg_1", emoji: "eyes" }),
+        call("mcp__hearthbot__no_reply_needed", { reason: "nothing_to_add" }),
+        say(EN),
+      ];
+      assert.equal(out(list), "");
+    });
+
+    it("stop_hook_active true passes at once", () => {
+      const list = [prompt("wake"), call("mcp__hearthbot__post_message", { text: EN })];
+      assert.equal(hookOutput(JSON.stringify({ transcript_path: "x", stop_hook_active: true }), () => list.map((e) => JSON.stringify(e)).join("\n")), "");
+    });
   });
 
   it("a session that never loaded pr-pipeline is not checked", () => {
