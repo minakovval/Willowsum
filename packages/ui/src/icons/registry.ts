@@ -12,8 +12,21 @@ export type GlyphNode = readonly GlyphElement[];
 /** A role is a file name: lower-case words joined by «-». */
 export const ROLE_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** The elements a glyph may hold: outline shapes only (CMP-33 FR 1), no text, images, scripts or styles. */
-const TAGS = new Set(["path", "circle", "ellipse", "line", "polyline", "polygon", "rect"]);
+/**
+ * The elements a glyph may hold — outline shapes only (CMP-33 FR 1), no text, images, scripts or styles — and the
+ * geometry attributes each may carry (every attribute the pinned Lucide set uses; `fill` is dropped): no styles,
+ * handlers, links or `url()` references reach the rendered SVG.
+ */
+const SHAPES: Readonly<Record<string, readonly string[]>> = {
+  path: ["d"],
+  circle: ["cx", "cy", "r"],
+  ellipse: ["cx", "cy", "rx", "ry"],
+  line: ["x1", "y1", "x2", "y2"],
+  polyline: ["points"],
+  polygon: ["points"],
+  rect: ["x", "y", "width", "height", "rx", "ry"],
+};
+const TAGS = new Set(Object.keys(SHAPES));
 
 /** The root element of every file: the 24 grid, outline, `currentColor`, round caps (Lucide's defaults). */
 export const SVG_OPEN =
@@ -33,6 +46,11 @@ export function svgFromNode(node: GlyphNode): string {
     if (!TAGS.has(tag)) throw new Error(`icon registry: element <${tag}> is not an outline shape`);
     const a = Object.entries(attrs)
       .filter(([k]) => k !== "fill" && k !== "key")
+      .map(([k, v]) => {
+        if (!SHAPES[tag]!.includes(k))
+          throw new Error(`icon registry: <${tag}> attribute «${k}» is not outline geometry`);
+        return [k, v] as const;
+      })
       .map(([k, v]) => ` ${k}="${escapeAttr(String(v))}"`)
       .join("");
     return `  <${tag}${a} />`;
@@ -40,8 +58,8 @@ export function svgFromNode(node: GlyphNode): string {
   return [SVG_OPEN, ...lines, "</svg>", ""].join("\n");
 }
 
-const ELEMENT_RE = /<([a-z]+)((?:\s+[a-z-]+="[^"]*")*)\s*\/>/g;
-const ATTR_RE = /([a-z-]+)="([^"]*)"/g;
+const ELEMENT_RE = /<([a-z]+)((?:\s+[a-z][a-z0-9-]*="[^"]*")*)\s*\/>/g;
+const ATTR_RE = /([a-z][a-z0-9-]*)="([^"]*)"/g;
 
 /** A glyph from the text of its SVG file. The file must be in canonical form (`svgFromNode`), else it throws. */
 export function parseSvg(role: string, text: string): GlyphNode {

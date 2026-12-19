@@ -114,4 +114,28 @@ describe("icon registry by role (release ds, row B4)", () => {
     expect(() => svgFromNode([["image", { href: "x" }]])).toThrow(/outline/);
     expect(svgFromNode(parseSvg("home", home.text))).toBe(home.text);
   });
+  it("release ds B4 criterion «згенерований модуль»: an attribute outside the geometry of its outline shape stops the generator", () => {
+    for (const attr of [
+      'onclick="alert(1)"',
+      'style="fill:red"',
+      'mask="url(https://example.invalid/m.svg#m)"',
+      'filter="url(https://example.invalid/f.svg#f)"',
+      'stroke="red"',
+      'href="javascript:alert(1)"',
+      'children="x"',
+      'dangerously-set-inner-h-t-m-l="x"',
+    ]) {
+      expect(() => parseSvg("x", `${SVG_OPEN}\n  <path d="M0 0" ${attr} />\n</svg>\n`), attr).toThrow(
+        /attribute/,
+      );
+    }
+    expect(() => svgFromNode([["path", { d: "M0 0", transform: "x" }]])).toThrow(/attribute/);
+    expect(parseSvg("x", `${SVG_OPEN}\n  <circle cx="12" cy="12" r="2" />\n</svg>\n`)).toEqual([
+      ["circle", { cx: "12", cy: "12", r: "2" }],
+    ]);
+  });
+  it("release ds B4 criterion «згенерований модуль»: a glyph with a `line` (digit attribute names x1..y2) round-trips through its file", () => {
+    const card = lucide.CreditCard as unknown as Parameters<typeof svgFromNode>[0];
+    expect(parseSvg("card", svgFromNode(card))).toEqual(card);
+  });
 });
