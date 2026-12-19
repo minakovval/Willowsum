@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { useState } from "react";
+import { colors, layout } from "../tokens/index.ts";
 import { Tabs, type TabItem } from "./Tabs.tsx";
 
 const stylesheet = (name: string) =>
@@ -49,7 +50,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@accounts)", 
     const base = rule(css, ".ws-tab");
     expect(base).toContain("border-bottom: 3px solid transparent;");
     expect(base).toContain("font-weight: 500;");
-    expect(light("brand")).toBe("#0B2545");
+    expect(light("brand")).toBe(colors.brand.light); // value: tokens/tokens.test.ts
     expect(rule(css, ".ws-tabs")).toContain("border-bottom: 1px solid var(--ws-line);");
   });
 
@@ -81,7 +82,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@accounts)", 
     );
     expect(css).toContain("color: var(--ws-disabled-ink);");
     expect(css).toContain("cursor: not-allowed;");
-    expect(light("disabled-ink")).toBe("#8A8F99");
+    expect(light("disabled-ink")).toBe(colors["disabled-ink"].light); // value: tokens/tokens.test.ts
   });
 
   it("CMP-11@accounts AC1: → focuses the next enabled tab (skipping the disabled one) and selects it; ← wraps; Home and End jump", () => {
@@ -121,7 +122,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@accounts)", 
     expect(focus).toContain("outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);");
     expect(focus).toContain("outline-offset: calc(var(--ws-focus-ring-width) * -1);");
     expect(rule(css, ".ws-tab")).toContain("min-height: var(--ws-touch-target);");
-    expect(light("touch-target")).toBe("44px");
-    expect(light("focus-ring-width")).toBe("3px");
+    expect(light("touch-target")).toBe(`${layout["touch-target"]}px`);
+    expect(light("focus-ring-width")).toBe(`${layout["focus-ring-width"]}px`); // 44, 3: tokens/tokens.test.ts
   });
 });

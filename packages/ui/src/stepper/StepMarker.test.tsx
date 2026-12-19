@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
-import { contrastRatio } from "../tokens/index.ts";
+import { colors, contrastRatio, space } from "../tokens/index.ts";
 import { DecisionList, type DecisionItem } from "../decisions/DecisionList.tsx";
 import { StepMarker } from "./StepMarker.tsx";
 import { Stepper } from "./Stepper.tsx";
@@ -89,8 +89,8 @@ describe("DS-14@main-flows: the status marker", () => {
     expect(rule('.ws-step-marker[data-size="dialog"]')).toMatch(
       /width: calc\(var\(--ws-space-4\) \+ var\(--ws-space-1\)\);[\s\S]*height: calc\(var\(--ws-space-4\) \+ var\(--ws-space-1\)\);/,
     );
-    expect(tokens).toMatch(/--ws-space-5:\s*24px/);
-    expect(tokens).toMatch(/--ws-space-4:\s*16px/);
+    expect(tokens).toContain(`--ws-space-5: ${space["space-5"]}px;`); // 24: tokens/tokens.test.ts
+    expect(tokens).toContain(`--ws-space-4: ${space["space-4"]}px;`); // 16: tokens/tokens.test.ts
   });
 
   it("DS-14@main-flows AC2: a passed step of the stepper and a done item of the list show the same marker, 24 px and 20 px", () => {
@@ -135,7 +135,7 @@ describe("DS-14@main-flows: the decision list", () => {
     expect(rows[1]!.getAttribute("data-state")).toBe("current");
     expect(rows[1]!.getAttribute("aria-current")).toBe("true");
     expect(rule('.ws-decision-row[data-state="current"]')).toContain("background: var(--ws-tint-info);");
-    expect(light("tint-info")).toBe("#EEF2F7");
+    expect(light("tint-info")).toBe(colors["tint-info"].light); // value: tokens/tokens.test.ts
   });
 
   it("DS-14@main-flows FR 2: a row is the marker, the title with its explanation, the count with tabular digits and one quiet action", () => {

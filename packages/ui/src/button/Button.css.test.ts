@@ -65,7 +65,7 @@ function hitArea(): number {
 describe("CMP-01@poc Button styles", () => {
   it("CMP-01@poc AC1: the primary fill is brand, never the amber accent; no button style fills with accent", () => {
     expect(rule(components, ".ws-button-primary")["background"]).toBe("var(--ws-brand)");
-    expect(light("brand")).toBe("#0B2545");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     expect(accentUsageViolations(components)).toEqual([]);
     for (const d of cssDeclarations(components).filter((x) => x.selector.includes(".ws-button")))
       expect(d.value, `${d.selector} ${d.property}`).not.toContain("--ws-accent");
@@ -74,9 +74,7 @@ describe("CMP-01@poc Button styles", () => {
   it("CMP-01@poc AC2: primary hover fills 173A66 (brand-hover), pressed 061833 (brand-pressed); on-brand text stays readable", () => {
     expect(rule(components, ".ws-button-primary:hover")["background"]).toBe("var(--ws-brand-hover)");
     expect(rule(components, ".ws-button-primary:active")["background"]).toBe("var(--ws-brand-pressed)");
-    expect(light("brand-hover")).toBe("#173A66");
-    expect(light("brand-pressed")).toBe("#061833");
-    expect(light("on-brand")).toBe("#F6F1E8");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     for (const bg of ["brand", "brand-hover", "brand-pressed"] as const)
       expect(ratio("on-brand", bg)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
@@ -116,7 +114,7 @@ describe("CMP-01@poc Button styles", () => {
     });
     expect(layout["focus-ring-width"]).toBe(3);
     expect(layout["focus-ring-offset"]).toBe(2);
-    expect(light("focus")).toBe("#1D4E89");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     const buttonRules = cssDeclarations(components).filter((d) => d.selector.includes(".ws-button"));
     expect(buttonRules.filter((d) => d.property.startsWith("outline"))).toEqual([]);
     expect(ratio("focus", "surface-100")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
@@ -179,8 +177,7 @@ describe("CMP-01@poc Button styles", () => {
     expect(rule(components, ".ws-button-tonal:active")["background"]).toBe(
       "color-mix(in srgb, var(--ws-brand) 12%, var(--ws-brand-tint))",
     );
-    expect(light("brand-tint")).toBe("#E6ECF4");
-    expect(light("brand")).toBe("#0B2545");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     expect(ratio("brand", "brand-tint")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
@@ -228,9 +225,7 @@ describe("CMP-01@poc Button styles", () => {
       color: "var(--ws-ink)",
     });
     expect(px(md["--ws-button-pad"]!)).toBe(14);
-    expect(light("surface-200")).toBe("#FFFFFF");
-    expect(light("border-control")).toBe("#7B8494");
-    expect(light("ink")).toBe("#1B2230");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     expect(ratio("border-control", "surface-200")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
   });
 
@@ -246,12 +241,12 @@ describe("CMP-01@poc Button styles", () => {
       color: "var(--ws-link)",
     });
     expect(px(quiet["--ws-button-pad"]!)).toBe(12);
-    expect(light("link")).toBe("#1D4E89");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     const danger = rule(components, ".ws-button-danger");
     expect(danger["border"]).toBe("calc(var(--ws-space-1) * 3 / 8) solid var(--ws-loss)");
     expect(px("calc(var(--ws-space-1) * 3 / 8)")).toBe(1.5);
     expect(danger["color"]).toBe("var(--ws-loss)");
-    expect(light("loss")).toBe("#B23A3A");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
   });
 
   it("CMP-01@poc: hover and focus transitions take 150 ms ease-out (120–200 ms), instant with reduced motion", () => {
