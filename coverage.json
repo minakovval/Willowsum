@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-19T22:23:08.474Z",
-  "sha": "562290c0549cdf7ceb6f2c11a262b187f885891b",
+  "generatedAt": "2026-12-19T22:52:27.832Z",
+  "sha": "7be36e9265013368a04fc165b545490fea2f6ac6",
   "releases": [
     {
       "release": "PoC",
@@ -148,7 +148,7 @@
       "release": "ds",
       "slices": 5,
       "FR": {
-        "covered": 15,
+        "covered": 17,
         "total": 41
       },
       "AC": {
@@ -160,7 +160,7 @@
         "total": 8
       },
       "items": {
-        "covered": 38,
+        "covered": 40,
         "total": 96
       }
     },
@@ -468,7 +468,7 @@
       "release": "mobile-apps",
       "slices": 88,
       "FR": {
-        "covered": 81,
+        "covered": 83,
         "total": 977
       },
       "AC": {
@@ -480,7 +480,7 @@
         "total": 289
       },
       "items": {
-        "covered": 192,
+        "covered": 194,
         "total": 2176
       }
     },
@@ -885,8 +885,8 @@
     }
   ],
   "distinct": {
-    "covered": 3093,
-    "mentions": 16280
+    "covered": 3095,
+    "mentions": 16284
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2500,6 +2500,8 @@
     "DS-09:f0eacdd7ee686853",
     "DS-10:5695f9c1132b3509",
     "DS-11:a0bf68acb5c4ea30",
+    "DS-11:caf0c0d56414ba56",
+    "DS-11:f8042cc3eb8c9427",
     "DS-12:259f4f94942d6b8d",
     "DS-12:32c7d5979fbf3661",
     "DS-12:37c998b6ce994df5",
