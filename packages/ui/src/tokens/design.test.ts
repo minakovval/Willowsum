@@ -147,7 +147,7 @@ describe("B2 criterion «перемикач data-design»", () => {
   });
 
   it.each(DESIGNS)(
-    "B2 / DS-11@poc FR 2: %s on the root element with «Як у системі» follows the system dark scheme",
+    "B2 / DS-11@ds FR 2: %s on the root element with «Як у системі» follows the system dark scheme",
     (d) => {
       const a = attr(d);
       expect(
@@ -165,15 +165,11 @@ describe("B2 criterion «перемикач data-design»", () => {
     );
   });
 
-  it.each(DESIGNS)("B2 / DS-11@poc edge case «Друк»: %s prints in its light theme", (d) => {
+  it.each(DESIGNS)("B2 / DS-11@ds edge case «Друк»: %s prints in its light theme", (d) => {
     const a = attr(d);
     expect(
-      valueIn(
-        css,
-        `:root${a}:not([data-theme="light"]), :root${a} [data-theme], ${a}[data-theme]:not(:root)`,
-        "brand",
-        "@media print",
-      ),
+      valueIn(css, `:root${a}:not([data-theme="light"]), :root${a} [data-theme]`, "brand", "@media print"),
     ).toBe(colors[brand(d)].light);
+    expect(valueIn(css, `${a}[data-theme]:not(:root)`, "brand", "@media print")).toBe(colors[brand(d)].light);
   });
 });

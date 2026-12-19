@@ -17,7 +17,7 @@ import {
  */
 const SAMPLE: DesignSource = {
   v1: {},
-  v2: { colors: { brand: colors.accent }, radii: { "radius-md": radii["radius-lg"] } },
+  v2: { colors: { brand: colors["brand-2"] }, radii: { "radius-md": radii["radius-lg"] } },
 };
 
 async function load(page: Page, css: string): Promise<void> {
@@ -66,25 +66,25 @@ test.describe("B2 criterion «перемикач data-design»", () => {
   test("B2: data-design on the root element switches the version, in the chosen light and dark theme", async ({
     page,
   }) => {
-    expect(await read(page, { design: "v2" }, "html", "brand")).toBe(colors.accent.light);
-    expect(await read(page, { design: "v2", theme: "light" }, "html", "brand")).toBe(colors.accent.light);
-    expect(await read(page, { design: "v2", theme: "dark" }, "html", "brand")).toBe(colors.accent.dark);
+    expect(await read(page, { design: "v2" }, "html", "brand")).toBe(colors["brand-2"].light);
+    expect(await read(page, { design: "v2", theme: "light" }, "html", "brand")).toBe(colors["brand-2"].light);
+    expect(await read(page, { design: "v2", theme: "dark" }, "html", "brand")).toBe(colors["brand-2"].dark);
     expect(await read(page, { design: "v2" }, "html", "radius-md")).toBe(`${radii["radius-lg"]}px`);
     expect(await read(page, { design: "v1", theme: "dark" }, "html", "brand")).toBe(colors.brand.dark);
   });
 
-  test("B2 / DS-11@poc FR 4: with «Як у системі» the version follows the system scheme", async ({ page }) => {
+  test("B2 / DS-11@ds FR 4: with «Як у системі» the version follows the system scheme", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    expect(await read(page, { design: "v2" }, "html", "brand")).toBe(colors.accent.dark);
-    expect(await read(page, { design: "v2", theme: "light" }, "html", "brand")).toBe(colors.accent.light);
+    expect(await read(page, { design: "v2" }, "html", "brand")).toBe(colors["brand-2"].dark);
+    expect(await read(page, { design: "v2", theme: "light" }, "html", "brand")).toBe(colors["brand-2"].light);
   });
 
   test("B2: a themed subtree keeps the root's version, and values derived from a colour follow it", async ({
     page,
   }) => {
-    expect(await read(page, { design: "v2" }, "#subtree", "brand")).toBe(colors.accent.dark);
+    expect(await read(page, { design: "v2" }, "#subtree", "brand")).toBe(colors["brand-2"].dark);
     // DS-07 item 4: chart step 1 is `brand`, computed on the subtree.
-    expect(await read(page, { design: "v2" }, "#subtree", "chart-1")).toBe(colors.accent.dark);
+    expect(await read(page, { design: "v2" }, "#subtree", "chart-1")).toBe(colors["brand-2"].dark);
     expect(await read(page, {}, "#subtree", "chart-1")).toBe(colors.brand.dark);
   });
 
@@ -92,18 +92,21 @@ test.describe("B2 criterion «перемикач data-design»", () => {
     page,
   }) => {
     for (const design of [null, "v1", "v2"]) {
-      expect(await read(page, { design }, "#frame-v2", "brand")).toBe(colors.accent.light);
+      expect(await read(page, { design }, "#frame-v2", "brand")).toBe(colors["brand-2"].light);
       expect(await read(page, { design }, "#frame-v2", "radius-md")).toBe(`${radii["radius-lg"]}px`);
       expect(await read(page, { design }, "#frame-v1", "brand")).toBe(colors.brand.dark);
       expect(await read(page, { design }, "#frame-v1", "radius-md")).toBe(`${radii["radius-md"]}px`);
     }
   });
 
-  test("B2 / DS-11@poc edge case «Друк»: every version prints in its light theme", async ({ page }) => {
+  test("B2 / DS-11@ds edge case «Друк»: every version prints in its light theme", async ({ page }) => {
     await page.emulateMedia({ media: "print", colorScheme: "dark" });
-    expect(await read(page, { design: "v2", theme: "dark" }, "html", "brand")).toBe(colors.accent.light);
-    expect(await read(page, { design: "v2" }, "#subtree", "brand")).toBe(colors.accent.light);
+    expect(await read(page, { design: "v2", theme: "dark" }, "html", "brand")).toBe(colors["brand-2"].light);
+    expect(await read(page, { design: "v2" }, "#subtree", "brand")).toBe(colors["brand-2"].light);
     expect(await read(page, { design: "v1" }, "#frame-v1", "brand")).toBe(colors.brand.light);
+    // A frame keeps its own version in print under a root of the other version.
+    expect(await read(page, { design: "v2" }, "#frame-v1", "brand")).toBe(colors.brand.light);
+    expect(await read(page, { design: "v1" }, "#frame-v2", "brand")).toBe(colors["brand-2"].light);
   });
 });
 

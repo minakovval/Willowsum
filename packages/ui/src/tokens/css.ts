@@ -183,14 +183,13 @@ function designBlocks(source: DesignSource): { base: string[]; themes: string[];
       block(`${a}[data-theme="dark"]:not(:root)`, dark(t)),
     ]),
   ];
-  const print = sets.map(({ a, t }) =>
-    indent(
-      block(
-        `:root${a}:not([data-theme="light"]),\n:root${a} [data-theme],\n${a}[data-theme]:not(:root)`,
-        light(t),
-      ),
+  // Root rules of every version first, frame rules after: a frame's own version wins over the root's in print too.
+  const print = [
+    ...sets.map(({ a, t }) =>
+      indent(block(`:root${a}:not([data-theme="light"]),\n:root${a} [data-theme]`, light(t))),
     ),
-  );
+    ...sets.map(({ a, t }) => indent(block(`${a}[data-theme]:not(:root)`, light(t)))),
+  ];
   return { base, themes, print };
 }
 
