@@ -602,6 +602,27 @@ describe("G5 part 2 the merge written in apply", () => {
     expect(await shownSum(space)).toBe("-25.00");
   });
 
+  it("IMP-18@main-flows AC3: a table row applied onto a manual entry of the same day keeps its fingerprint and takes the manual one as its merged twin", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: money("-25.00"),
+      date: "2026-05-10",
+      counterparty: "Онлайн",
+    });
+    expect(manual.statusCode, manual.body).toBe(201);
+    const typed = manual.json().id as string;
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: key,
+      mergeInto: typed,
+    });
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
+    expect(await rowOf(typed)).toMatchObject({ hidden: true, merged_into: table });
+    expect(await shownSum(space)).toBe("-25.00");
+  });
+
   it("FIN-03@main-flows FR 4: «Роз'єднати» gives the table's twin back and takes the fingerprint off the bank's row", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
