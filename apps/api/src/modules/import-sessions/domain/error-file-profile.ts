@@ -1,7 +1,7 @@
 import { ERROR_FILE_HEADER, ERROR_FILE_LOCALES } from "./error-file.ts";
 
 /**
- * The built-in profile «Файл помилок» (IMP-14@PoC v2 FR 4, FR 5): a corrected error file is recognised by its header and
+ * The built-in profile «Файл помилок» (IMP-14@import FR 4, FR 5): a corrected error file is recognised by its header and
  * read as an ordinary statement of five columns (date, amount, currency, description, balance); the batch id of its last
  * column says which batch it corrects. Pure: bytes in, bytes out; no value of a row is logged, thrown or kept here.
  */

@@ -94,6 +94,7 @@ jobs:
           cp tools/progress-dashboard/index.html "$RUNNER_TEMP/site/legacy.html"
           cp tools/progress-dashboard/levels.html "$RUNNER_TEMP/site/next.html"
           cp tools/progress-dashboard/levels-view.mjs "$RUNNER_TEMP/site/levels-view.mjs"
+          cp tools/progress-dashboard/levels-lib.mjs "$RUNNER_TEMP/site/levels-lib.mjs" # D6: levels-view.mjs and next.html import it
           node tools/req-check/index.mjs --quiet --coverage-json "$RUNNER_TEMP/site/coverage.json" --sha "$GITHUB_SHA"
           node tools/progress-dashboard/history.mjs --seed tools/progress-dashboard/history-seed.json --prev published/history.json --coverage "$RUNNER_TEMP/site/coverage.json" --subject "$(git log -1 --format=%s)" --at "$(git log -1 --format=%cI)" --out "$RUNNER_TEMP/site/history.json"
       - name: Compute the process dashboard blocks
@@ -108,6 +109,16 @@ jobs:
             --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
             --github > "$RUNNER_TEMP/site/dashboard.json"
           node tools/progress-dashboard/state.mjs --dashboard "$RUNNER_TEMP/site/dashboard.json" --prev published/state.json --out "$RUNNER_TEMP/site/state.json"
+      # ПРЛ-18: the share of the current plan key's requirement items changed after its `req-baseline-<key>` tag. A key or a tag
+      # that does not exist gives no changed.json, so the block of the page says «немає даних» (never 0 %). Read-only git.
+      - name: Compute the changed requirement items
+        run: |
+          key="$(node -p "require('fs').existsSync(process.argv[1]) ? (JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).current?.key ?? '') : ''" "$RUNNER_TEMP/site/state.json")"
+          if printf '%s' "$key" | grep -Eq '^[a-z][a-z0-9]*(-[a-z0-9]+)*$' && git rev-parse -q --verify "refs/tags/req-baseline-$key^{commit}" > /dev/null; then
+            node tools/req-check/index.mjs --changed-since "req-baseline-$key" --key "$key" --changed-json "$RUNNER_TEMP/site/changed.json" > /dev/null
+          else
+            echo "no baseline tag for '$key': the block shows no data"
+          fi
       # D1 of the dev dashboard (docs/plans/release-dev-dashboard.md, Д-1…Д-5): the level files of the new page from state.json
       # alone, no agent step; if this build fails the previous level files are kept and marked ok:false (Д-4). The previous
       # files are read from the checked-out gh-pages as JSON data, like state.json above.
@@ -156,15 +167,16 @@ jobs:
           test -s "$RUNNER_TEMP/site/state.json"
           test -s "$RUNNER_TEMP/site/next.html"
           test -s "$RUNNER_TEMP/site/levels-view.mjs"
+          test -s "$RUNNER_TEMP/site/levels-lib.mjs"
           test -s "$RUNNER_TEMP/site/today.json"
           test -s "$RUNNER_TEMP/site/week.json"
           test -s "$RUNNER_TEMP/site/review.json"
           test -s "$RUNNER_TEMP/site/meta.json"
-          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" "$RUNNER_TEMP/site/legacy.html" "$RUNNER_TEMP/site/state.json" "$RUNNER_TEMP/site/next.html" "$RUNNER_TEMP/site/levels-view.mjs" "$RUNNER_TEMP/site/today.json" "$RUNNER_TEMP/site/week.json" "$RUNNER_TEMP/site/review.json" "$RUNNER_TEMP/site/meta.json" pages/
+          cp "$RUNNER_TEMP/site/index.html" "$RUNNER_TEMP/site/coverage.json" "$RUNNER_TEMP/site/history.json" "$RUNNER_TEMP/site/dashboard.json" "$RUNNER_TEMP/site/legacy.html" "$RUNNER_TEMP/site/state.json" "$RUNNER_TEMP/site/next.html" "$RUNNER_TEMP/site/levels-view.mjs" "$RUNNER_TEMP/site/levels-lib.mjs" "$RUNNER_TEMP/site/today.json" "$RUNNER_TEMP/site/week.json" "$RUNNER_TEMP/site/review.json" "$RUNNER_TEMP/site/meta.json" pages/
           cd pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html coverage.json history.json dashboard.json legacy.html state.json next.html levels-view.mjs today.json week.json review.json meta.json
+          git add index.html coverage.json history.json dashboard.json legacy.html state.json next.html levels-view.mjs levels-lib.mjs today.json week.json review.json meta.json
           if git diff --cached --quiet; then echo "gh-pages is up to date"; exit 0; fi
           git commit -q -m "Progress dashboard: coverage on main $GITHUB_SHA"
           AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"

@@ -66,6 +66,23 @@ export interface OpenedAccountBinding {
   readonly value: string;
 }
 
+/**
+ * BUD-01@main-flows FR 4, IMP-09@main-flows FR 2: the person's own columns read into the events — the recipe's roles
+ * first (read also for a file imported as a statement), then the engine's own finds for the roles and columns the recipe
+ * did not name.
+ */
+function withUserCells(
+  options: StatementOptions,
+  found: readonly { readonly column: number; readonly role: string }[],
+): StatementOptions {
+  const given = options.userCells ?? [];
+  const cells = [
+    ...given,
+    ...found.filter((f) => !given.some((g) => g.role === f.role || g.column === f.column)),
+  ];
+  return cells.length === 0 ? options : { ...options, userCells: cells };
+}
+
 export function parseStatement(
   bytes: Uint8Array,
   options: ReadOptions = {},
@@ -141,7 +158,7 @@ export function parseStatement(
     firstRow,
     analysis,
     // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
-    statement.userColumns === "ignore" ? options2 : { ...options2, userCells: userColumns },
+    withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
     new Set([...labelled, ...exclude, ...zero]),
   );
   const extract = rules?.extract

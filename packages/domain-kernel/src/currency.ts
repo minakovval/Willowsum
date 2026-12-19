@@ -47,7 +47,7 @@ const MINOR_UNITS: Readonly<Record<string, number>> = {
 /**
  * ISO 4217 alphabetic codes that are active, plus codes withdrawn in 2025 or later that are kept so that
  * historical amounts stay readable (ANG → XCG, BGN → EUR), and the Croatian kuna HRK (withdrawn 2023-01-01), kept
- * because a balance recorded in it is shown in EUR at the fixed rate 7.53450 (ACC-06@PoC v2 AC6). Fund codes (BOV, CHE, CHW, CLF, COU, MXV, USN,
+ * because a balance recorded in it is shown in EUR at the fixed rate 7.53450 (ACC-06@accounts AC6). Fund codes (BOV, CHE, CHW, CLF, COU, MXV, USN,
  * UYI, UYW) are included; special drawing units with no minor unit (XDR, XSU, XUA), testing (XTS) and
  * «no currency» (XXX) codes are not. Other codes withdrawn earlier (SLL, ZWL, CUC, …) are not accepted.
  */
@@ -99,7 +99,7 @@ export function isCurrencyCode(code: string): boolean {
 /**
  * Codes accepted only for amounts and rates dated before the day they were withdrawn (owner decision 2026-12-04,
  * «1а»): the kuna HRK, replaced by the euro on 2023-01-01. The kernel keeps the code so that a balance recorded in
- * it stays readable (ACC-06@PoC v2 AC6); from that day an HRK amount is shown in EUR at the fixed rate, never
+ * it stays readable (ACC-06@accounts AC6); from that day an HRK amount is shown in EUR at the fixed rate, never
  * entered or quoted in HRK.
  */
 const ACCEPTED_BEFORE: ReadonlyMap<string, string> = new Map([["HRK", "2023-01-01"]]);

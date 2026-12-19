@@ -5359,6 +5359,11 @@ export const en: Messages = {
   "importRules.role.counterparty": "Counterparty",
   "importRules.role.reference": "Reference",
   "importRules.role.status": "Status",
+  "importRules.role.category": "Category",
+  "importRules.role.subcategory": "Subcategory",
+  "importRules.role.transfer-flag": "Transfer flag",
+  "importRules.role.note": "Note",
+  "importRules.role.tags": "Tags",
   "importRules.role.ignore": "Ignore",
   "importRules.row.pick": "Select row {row}",
   "importRules.mark.label": "Mark the row",
@@ -5431,6 +5436,7 @@ export const en: Messages = {
   "importRules.live.col.date": "Date",
   "importRules.live.col.amount": "Amount",
   "importRules.live.col.currency": "Currency",
+  "importRules.live.col.account": "Account",
   "importRules.live.col.description": "Description",
   "importRules.check.open": "Check on the whole file",
   "importRules.check.title": "Check on the whole file",
@@ -5508,7 +5514,7 @@ export const en: Messages = {
   "tx.deleted.toast": "Transaction deleted",
   "tx.deleted.restored": "Transaction restored",
   "tx.deleted.undoError": "Error. Could not undo the deletion. Try again.",
-  // DAT-01@PoC v2 (wave 5, row 9): the universal list. Texts are «варіант від агента, потребує погодження».
+  // DAT-01@accounts (wave 5, row 9): the universal list. Texts are «варіант від агента, потребує погодження».
   "datalist.toolbar": "List controls: {name}",
   "datalist.filters.show": "Show {count}",
   "datalist.filters.any": "All",
@@ -5547,7 +5553,7 @@ export const en: Messages = {
   "datalist.views.taken": "A view with this name already exists. Choose another name.",
   "datalist.views.limit": "The limit of saved views for this list is reached. Delete one you do not need.",
   "datalist.views.error": "The action failed. Try again.",
-  // DAT-01@PoC v2 gallery (варіант від агента, потребує погодження)
+  // DAT-01@accounts gallery (варіант від агента, потребує погодження)
   "gallery.datalist.title": "Universal list",
   "gallery.datalist.label": "Collection",
   "gallery.datalist.col.name": "Name",

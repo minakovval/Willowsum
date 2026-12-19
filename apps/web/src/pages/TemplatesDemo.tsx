@@ -10,7 +10,7 @@ import {
 import { GALLERY_TOKENS_PATH } from "../routing/routes.ts";
 import { TemplatesListDemo } from "./TemplatesListDemo.tsx";
 
-/** DS-24@PoC v2 (R1): the page templates in every state, on synthetic values. */
+/** DS-24@ui-base (R1): the page templates in every state, on synthetic values. */
 export function TemplatesDemo() {
   const t = useT();
   const menu: MenuItem[] = [

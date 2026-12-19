@@ -166,7 +166,7 @@ export function detectAccount(
   };
 }
 
-/** What a trade journal's header says (IMP-06@PoC v2 FR 13), folded: words of the header cells, as whole words. */
+/** What a trade journal's header says (IMP-06@import FR 13), folded: words of the header cells, as whole words. */
 const INSTRUMENT = [
   "ticker",
   "symbol",
@@ -196,7 +196,7 @@ function headerWords(cell: string): string {
 
 /**
  * Whether the header is a journal or a table of trades — an order journal, a two-legged buy and sell table — and no
- * statement of money movements (IMP-06@PoC v2 FR 13, AC12). By the words of the header only, so a statement whose
+ * statement of money movements (IMP-06@import FR 13, AC12). By the words of the header only, so a statement whose
  * header holds one of them (a «Ціна» column beside a «Сума») is not taken for a journal: an instrument and a quantity
  * and a price, or a buy column and a sell column, or an order with a price or a quantity and an instrument or a side.
  * Pure.

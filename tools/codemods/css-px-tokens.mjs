@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// DS-24@PoC v2 FR 3, 4 (row R6 of docs/plans/release-ui-base.md): raw `px` in the CSS of apps/web → the design tokens of
+// DS-24@ui-base FR 3, 4 (row R6 of docs/plans/release-ui-base.md): raw `px` in the CSS of apps/web → the design tokens of
 // packages/ui where an EXACT token exists for that kind of property. Simple declaration parsing, no dependencies.
 // Dry run by default (a report); `--write` rewrites the files; `--json` prints the report as JSON.
 // What stays (no exact token, a negative value, inside calc(), a custom property, an at-rule) is listed as «remains»:

@@ -147,6 +147,8 @@ export interface StatementEvent {
   readonly transferMark?: string | null;
   /** IMP-14@main-flows FR 1: the user's own «теги» column as printed, same rules as `category`. */
   readonly tags?: string | null;
+  /** IMP-09@main-flows FR 2: the column the recipe gave the role «нотатка», as printed, same rules as `category`. */
+  readonly note?: string | null;
   /**
    * IMP-01 FR 16: the bank's status of the row when it says the operation is still «в обробці» (`processing`) or
    * «невдалий» (`failed`); null or absent — none. Informational: it blocks nothing and flags nothing.
@@ -199,7 +201,7 @@ export interface StatementOptions {
   readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
   /** IMP-06 FR 1 `currency.mode` «fixed» (or a code found in a row): the currency of every row. */
   readonly fixedCurrency?: string;
-  /** IMP-02@PoC v2 FR 9, FR 10 (feature flag `import.legacy-currencies`): local currency names, withdrawn codes marked. */
+  /** IMP-02@import FR 9, FR 10 (feature flag `import.legacy-currencies`): local currency names, withdrawn codes marked. */
   readonly legacyCurrencies?: boolean;
   /** IMP-06 FR 4–6: the recipe's rules over the engine's decisions (applied in `parseStatement`; `readEvents` ignores them). */
   readonly rules?: ParseRules;
@@ -285,12 +287,14 @@ export function readEvents(
       subcategory?: string | null;
       transferMark?: string | null;
       tags?: string | null;
+      note?: string | null;
     } = {};
     for (const [key, role] of [
       ["category", "category"],
       ["subcategory", "subcategory"],
       ["transferMark", "transfer-flag"],
       ["tags", "tags"],
+      ["note", "note"],
     ] as const) {
       const c = userColumn(role);
       if (c !== null) out[key] = cut(row[c - 1] ?? "");

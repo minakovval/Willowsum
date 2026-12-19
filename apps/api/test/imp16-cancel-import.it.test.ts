@@ -749,3 +749,53 @@ describe("BUD-21@main-flows AC3 (main-flows PR 2): the cancel leaves the rules t
     expect(await rulesOf()).toBe(37);
   });
 });
+
+describe("IMP-08@main-flows AC8: «Застосувати» writes the accounts, the categories and the transactions in one operation", () => {
+  const NAMES = ["Кава", "Пекарня", "Ліки", "Таксі", "Ринок", "Книги"];
+  const ACCOUNTS = ["Моно", "Готівка", "Приват", "Запаси"];
+  const ROWS = 2828;
+  const big = (lastAmount = "-1.00") =>
+    text([
+      "Дата;Рахунок;Опис;Сума;Категорія;Валюта",
+      ...Array.from({ length: ROWS }, (_, i) => {
+        const day = String((i % 28) + 1).padStart(2, "0");
+        const amount = i === ROWS - 1 ? lastAmount : `-${(i % 97) + 1}.${String(i % 100).padStart(2, "0")}`;
+        return `${day}.03.2026;${ACCOUNTS[i % 4]};Покупка ${i};${amount};${NAMES[i % 6]};EUR`;
+      }),
+    ]);
+  const decisions = (file: string) => [
+    ...[0, 1, 2, 3].map((n) => ({ kind: "file-account", fileId: file, account: `a${n}`, action: "create" })),
+    ...NAMES.map((value) => ({
+      kind: "file-category",
+      fileId: file,
+      value,
+      action: "create",
+      newGroup: { name: `Група ${value}`, type: "expense" },
+    })),
+  ];
+  const counts = async (householdId: string) => ({
+    accounts: (await accountRows(householdId)).length,
+    categories: (await categoryRows(householdId)).length,
+    transactions: (await txIds(householdId)).length,
+  });
+
+  it("IMP-08@main-flows AC8: a draft of 4 new accounts, 6 new categories and 2 828 transactions is written together and «Готово» opens", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "velyka.csv", bytes: big() }], false);
+    const res = await decide(space, batch.batchId, decisions(batch.fileIds[0]!));
+    expect(res.statusCode, res.body).toBe(200);
+    const done = await apply(space, batch.batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await counts(space.householdId)).toEqual({ accounts: 4, categories: 6, transactions: ROWS });
+  }, 240_000);
+
+  it("IMP-08@main-flows AC8: when the write is interrupted by an error (one row refused), nothing is written — no account, no category, no transaction", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "pohana.csv", bytes: big("-1.5555") }], false);
+    const res = await decide(space, batch.batchId, decisions(batch.fileIds[0]!));
+    expect(res.statusCode, res.body).toBe(200);
+    const refused = await apply(space, batch.batchId);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(await counts(space.householdId)).toEqual({ accounts: 0, categories: 0, transactions: 0 });
+  }, 240_000);
+});

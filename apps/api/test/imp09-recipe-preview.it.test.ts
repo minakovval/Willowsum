@@ -403,3 +403,76 @@ describe("IMP-09@poc FR 6: the live preview masks every text column", () => {
     expect(w.rows[3]!.description).toBe(`${padCut}…4821`);
   });
 });
+
+/**
+ * IMP-09@main-flows AC1 (server part): a column given the role «Рахунок» shows the account in the live preview's rows;
+ * after the save (the re-parse) the file's accounts are those of the column, so the step «Рахунки» lists them.
+ */
+describe("IMP-09@main-flows AC1: the account of a row from a column the recipe names", () => {
+  const ACCOUNTS = text([
+    "Дата;Сума;Опис;Х",
+    "13.03.2026;-1.00;Кава;Картка Тест",
+    "14.03.2026;-2.00;Хліб;Картка Тест",
+    "15.03.2026;-3.00;Книга;Депозит Тест",
+    "16.03.2026;-4.00;Лист;",
+  ]);
+  const WITH_ACCOUNT = {
+    schemaVersion: 1,
+    file: { delimiter: ";" },
+    columns: [{ column: 4, role: "account" }],
+  } as const;
+  const fresh = async (space: Space) => {
+    const batch = await batchWith(space, ACCOUNTS);
+    const res = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+      files: [{ fileId: batch.fileId, accountId: space.eur }],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    return batch;
+  };
+
+  it("IMP-09@main-flows AC1: the live preview's rows carry the account of each row; without the role they carry none", async () => {
+    const space = await newSpace();
+    const b = await fresh(space);
+    const w = (await rowsOf(space, b, { recipe: WITH_ACCOUNT })).json() as {
+      rows: { row: number; account: string | null }[];
+    };
+    expect(w.rows.map((r) => [r.row, r.account])).toEqual([
+      [2, "Картка Тест"],
+      [3, "Картка Тест"],
+      [4, "Депозит Тест"],
+      [5, null],
+    ]);
+    const plain = (
+      await rowsOf(space, b, { recipe: { schemaVersion: 1, file: { delimiter: ";" } } })
+    ).json() as {
+      rows: { account: string | null }[];
+    };
+    expect(plain.rows.every((r) => r.account === null)).toBe(true);
+  });
+
+  it("IMP-09@main-flows AC1: after the save the file's accounts are the column's, and the rows outside any account are counted", async () => {
+    const space = await newSpace();
+    const b = await fresh(space);
+    const res = await call(space, "POST", url(b, "reparse"), { recipe: WITH_ACCOUNT, confirmed: true });
+    expect(res.statusCode, res.body).toBe(200);
+    const checks = (
+      await db.owner.query(
+        `SELECT checks FROM import_sessions.file_checks WHERE batch_id = $1 AND batch_file_id = $2`,
+        [b.batchId, b.fileId],
+      )
+    ).rows[0]!.checks as { accounts?: { accounts: { name: string }[]; unassigned: number } };
+    expect(checks.accounts!.accounts.map((a) => a.name).sort()).toEqual(["Депозит Тест", "Картка Тест"]);
+    expect(checks.accounts!.unassigned).toBe(1);
+  });
+
+  it("IMP-09@main-flows AC1: another space and a scoped member get no account of the rows", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const b = await fresh(space);
+    expect((await rowsOf(stranger, b, { recipe: WITH_ACCOUNT })).statusCode).toBe(404);
+    const scoped = await rowsOf(space, b, { recipe: WITH_ACCOUNT }, true);
+    expect([403, 404]).toContain(scoped.statusCode);
+    expect(leakText(scoped.body)).not.toContain("Картка Тест");
+  });
+});

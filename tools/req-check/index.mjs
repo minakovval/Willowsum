@@ -44,6 +44,8 @@
 //                                                        the fingerprints (items: "PoC/FR 3" or "FR 3"; none = every
 //                                                        item a test names plus every item that already has one)
 //
+//   node tools/req-check/index.mjs --changed-since <tag> [--release <key>] [--changed-json file]
+//                                                        ПРЛ-18: FR/AC/EC items (of the release) changed after the git tag, then «N змінених з M»
 // Options: --root <dir> (repository root, default cwd), --requirements <dir> (default docs/requirements),
 // --baseline <file> (default tools/req-check/baseline.json), --no-baseline, --quiet,
 // --traceability-dir <dir> (default docs/traceability).
@@ -78,6 +80,7 @@ import { laterErrors } from './lib/release-check-later.mjs';
 import { releaseBoardErrors } from './lib/release-check-boards.mjs';
 import { releaseRuleErrors } from './lib/release-check-rules.mjs';
 import { buildModel } from './lib/model.mjs';
+import { changedSince, renderChanged } from './lib/changed-since.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
 import { loadReleaseMap, validateReleaseMap, keyOfSlice, describeKey, renderReleaseMap, planKeysOf } from './lib/release-map.mjs';
 import { hasStartSection, parseStartTable, releasePassed, startProblems } from './lib/release-start.mjs';
@@ -167,6 +170,9 @@ export function parseArgs(argv) {
     else if (a === '--release-map') opts.releaseMap = true;
     else if (a === '--release-ready') opts.releaseReady = next();
     else if (a === '--release') opts.release = next();
+    else if (a === '--changed-since') opts.changedSince = next();
+    else if (a === '--key') opts.key = next();
+    else if (a === '--changed-json') opts.changedJson = next();
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
@@ -305,7 +311,7 @@ function releaseViews(root, key) {
     for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
       const p = path.join(dir, e.name);
       if (e.isDirectory() && !e.isSymbolicLink()) walk(p);
-      else if (e.isFile() && e.name.endsWith(`.${key}.md`) && /^[A-Z][A-Z0-9]*-\d{2}[a-z]?\./.test(e.name)) out.push({ rel: path.relative(root, p).split(path.sep).join('/'), text: fs.readFileSync(p, 'utf8') });
+      else if (e.isFile() && (key === null ? /^[A-Z][A-Z0-9]*-\d{2}[a-z]?\.[a-z0-9-]+\.md$/.test(e.name) : e.name.endsWith(`.${key}.md`) && /^[A-Z][A-Z0-9]*-\d{2}[a-z]?\./.test(e.name))) out.push({ rel: path.relative(root, p).split(path.sep).join('/'), text: fs.readFileSync(p, 'utf8') });
     }
   };
   walk(path.resolve(root, 'docs/requirements'));
@@ -396,7 +402,21 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   }
   const opts = parseArgs(argv);
   if (opts.help) {
-    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release <key>] [--release-map] [--root dir]');
+    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release <key>] [--changed-since <tag> [--release <key>] [--changed-json file.json]] [--release-map] [--root dir]');
+    return 0;
+  }
+  if (opts.changedSince) {
+    const rel = opts.release ?? opts.key ?? null; // `--key`: the same as --release here (the scheduled workflow may not name «release», NFR-11)
+    if (rel && !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(rel)) throw new Error(`--release: «${rel}» is not a release key`);
+    const views = releaseViews(opts.root, rel);
+    if (!views.length) throw new Error(`--changed-since: no release views found${rel ? ` for «${rel}»` : ''}`);
+    const r = changedSince(opts.root, opts.changedSince, views);
+    renderChanged(r).forEach((l) => log(l));
+    if (opts.changedJson) {
+      const out = path.resolve(opts.root, opts.changedJson);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, `${JSON.stringify({ schema: 1, tag: r.tag, release: rel, changed: r.changed, total: r.total, pct: r.pct, items: r.items }, null, 2)}\n`);
+    }
     return 0;
   }
   if (opts.release) return releaseCheck(opts.root, opts.release, log);

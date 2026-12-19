@@ -65,7 +65,7 @@ export interface StoredTransaction {
    */
   readonly bankDescription?: string | null;
   /**
-   * NFR-05@PoC v2 FR 7 (0021_manual_fields.sql): the fields of an imported transaction a person changed by hand
+   * NFR-05@import FR 7 (0021_manual_fields.sql): the fields of an imported transaction a person changed by hand
    * (application/manual-fields.ts). Read only when there are any; absent in a write — kept as stored.
    */
   readonly manualFields?: readonly ManualField[] | undefined;

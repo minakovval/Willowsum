@@ -15,14 +15,14 @@ export const PIVOT_CURRENCY = "UAH";
 /** The source recorded with every rate (shown to users as «НБУ»). */
 export const NBU_SOURCE = "NBU";
 
-/** The euro: the base of the ECB reference rates (VAL-05@PoC v2 FR 3). */
+/** The euro: the base of the ECB reference rates (VAL-05@accounts FR 3). */
 export const ECB_BASE = "EUR";
 /** The source recorded with every ECB rate (shown to users as «ЄЦБ»). */
 export const ECB_SOURCE = "ECB";
 
 /**
  * One official rate on `date`, as its source publishes it: the NBU's (`base` the hryvnia, the default) is
- * «1 `currency` = `rate` UAH»; the ECB's (`base` the euro, VAL-05@PoC v2 FR 3) is «1 EUR = `rate` `currency`».
+ * «1 `currency` = `rate` UAH»; the ECB's (`base` the euro, VAL-05@accounts FR 3) is «1 EUR = `rate` `currency`».
  */
 export interface PivotRate {
   readonly currency: string;
@@ -159,7 +159,7 @@ export function staleAlertMessage(info: { lastSuccessAt: number | null; failures
 export const ECB_MAX_LAG_DAYS = 3;
 
 /**
- * Whether the ECB's day of rates is current beside the NBU's (VAL-05@PoC v2 FR 3): the ECB publishes after the NBU
+ * Whether the ECB's day of rates is current beside the NBU's (VAL-05@accounts FR 3): the ECB publishes after the NBU
  * day has begun and on working days only, so its date trails the NBU's by a day or a weekend; more than
  * `ECB_MAX_LAG_DAYS` calendar days behind means a silent source, and the NBU's cross rate serves the pair.
  */

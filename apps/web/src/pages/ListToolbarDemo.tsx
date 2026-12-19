@@ -64,7 +64,7 @@ export function ListToolbarDemo() {
 }
 
 /**
- * CMP-60@PoC v2: the whole toolbar composed of CMP-58, CMP-62 and CMP-63, in its states on synthetic values: the table
+ * CMP-60@accounts: the whole toolbar composed of CMP-58, CMP-62 and CMP-63, in its states on synthetic values: the table
  * view, the cards view, one view with no options, the inactive view switch and the flag of «Показати оригінальні
  * валюти». The view and the hidden columns are remembered per list in this browser.
  */

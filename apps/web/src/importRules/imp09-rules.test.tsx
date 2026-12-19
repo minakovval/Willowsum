@@ -290,7 +290,7 @@ describe("IMP-09@poc FR 2, FR 12, AC9 — the raw table as a grid", () => {
 });
 
 describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
-  it("IMP-09@poc FR 3: each column has a role list of the thirteen roles (IMP-15 G2: with «Рахунок»); an ignored column is grey and still says «Ігнорувати» (BUD-11@poc EC4)", async () => {
+  it("IMP-09@poc FR 3: each column has a role list of the roles (IMP-15 G2: with «Рахунок»; IMP-09@main-flows FR 2: also the person's own ones); an ignored column is grey and still says «Ігнорувати» (BUD-11@poc EC4)", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -311,6 +311,11 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       "Референс",
       "Статус",
       "Рахунок",
+      "Категорія",
+      "Підкатегорія",
+      "Позначка переказу",
+      "Нотатка",
+      "Теги",
       "Ігнорувати",
     ]);
     pick("E", "ignore");
@@ -922,5 +927,53 @@ describe("CMP-19@poc — banners of the rule editor use Banner", () => {
     expect(alert.classList.contains("ws-banner")).toBe(true);
     expect(alert.getAttribute("data-tone")).toBe("error");
     expect(alert.querySelector("ul.imr-errors")).not.toBeNull();
+  });
+});
+
+describe("IMP-09@main-flows FR 2, AC1 — the role list and the account in the live preview", () => {
+  it("IMP-09@main-flows FR 2: the role list has category, subcategory, transfer flag, note and tags, and a chosen one goes into the recipe as the server's role code", async () => {
+    const { client, calls } = api();
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    const labels = within(role("B"))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    for (const l of ["Категорія", "Підкатегорія", "Позначка переказу", "Нотатка", "Теги"])
+      expect(labels).toContain(l);
+    pick("B", "note");
+    pick("E", "transfer-flag");
+    await waitFor(() =>
+      expect(lastRows(calls).columns).toEqual([
+        { column: 2, role: "note" },
+        { column: 5, role: "transfer-flag" },
+      ]),
+    );
+  });
+
+  it("IMP-09@main-flows AC1: with an account column mapped the live preview shows each row's account in its own column; without one there is no such column", async () => {
+    const { client } = api({
+      rows: (c) => {
+        const mapped = ((bodyOf(c).recipe.columns ?? []) as { role: string }[]).some(
+          (x) => x.role === "account",
+        );
+        return {
+          status: 200,
+          body: liveBody({
+            rows: [
+              liveRow(2, { account: mapped ? "Моно ··1234" : null }),
+              liveRow(3, { account: mapped ? "Готівка" : null }),
+            ],
+          }),
+        };
+      },
+    });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    await screen.findByText("SILPO 2");
+    expect(screen.queryByRole("columnheader", { name: "Рахунок" })).toBeNull();
+    pick("E", "account");
+    await screen.findByText("Моно ··1234");
+    expect(screen.getByText("Готівка")).toBeTruthy();
+    expect(screen.getAllByRole("columnheader", { name: "Рахунок" }).length).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * The engine's quality gate (IMP-06@PoC v2 «Бізнес-правила», AC15; the same thresholds as IMP-10 «регресійний прогін»):
+ * The engine's quality gate (IMP-06@import «Бізнес-правила», AC15; the same thresholds as IMP-10 «регресійний прогін»):
  * the regression run of the reference set and the holdout sample ends in a verdict; any failed threshold fails the build.
  * Ratios are counts (`correct` of `ofCount`) compared by integer cross-multiplication, never floats.
  */

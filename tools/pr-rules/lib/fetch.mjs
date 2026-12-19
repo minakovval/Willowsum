@@ -414,14 +414,14 @@ async function branchAges(gh, main) {
 
 export const DAILY_CHECK = 'daily-main-check';
 const LEGACY_DAILY_TITLE = 'Щоденна перевірка main';
-const marker = (check) => `<!-- main-check:${check} -->`;
+export const marker = (check) => `<!-- main-check:${check} -->`;
 
 /**
  * The open issue of one check: labelled `main-check`, opened by github-actions[bot], not a PR, and carrying the
  * check's marker (one issue per check, not per run). The title alone never decides. The daily check's issues from
  * before the marker (bot, label, its title, no marker at all) still count as its own.
  */
-async function openAlertIssue(gh, check) {
+export async function openAlertIssue(gh, check) {
   const open = await gh.paginate(`/{repo}/issues?labels=${ALERT_LABEL}&state=open&per_page=100`, { max: 500 });
   return open.find(
     (i) =>
@@ -436,20 +436,50 @@ async function openAlertIssue(gh, check) {
  * Open the alert issue of `check` (label `main-check`), or comment on its open one, so the owner is notified.
  * An API error is thrown: a red run must not be lost silently.
  */
-export async function upsertAlertIssue(gh, report, window, { check = DAILY_CHECK, title } = {}) {
+export async function upsertAlertIssue(gh, report, window, { check = DAILY_CHECK, title, doneLine, reaction } = {}) {
   await ensureLabel(gh, ALERT_LABEL, 'd93f0b', 'CICD-01 FR 3: daily check of main and merged PRs');
   // Only an issue this workflow opened: one opened by another account could be muted or locked.
   const issue = await openAlertIssue(gh, check);
   if (issue) {
-    await gh.post(`/{repo}/issues/${issue.number}/comments`, { body: report });
+    // АН-10 (Б8): an issue still without a «Що зроблено» line after the reaction time says so in every report, for the owner.
+    const late = doneLine && reaction ? overdueNote(issue, reaction) : '';
+    await gh.post(`/{repo}/issues/${issue.number}/comments`, { body: `${report}${late}` });
     return issue.html_url;
   }
   const created = await gh.post('/{repo}/issues', {
     title: title ?? `Щоденна перевірка main (CICD-01): знайдено порушення, ${window.until.slice(0, 10)}`,
-    body: `${marker(check)}\n${report}\nЗакрийте issue, коли розберете; наступні звіти додаються коментарями, поки воно відкрите.\n`,
+    body: `${marker(check)}\n${report}\n${doneLine ? `Це issue закриває лише коментар, що починається з «${doneLine}» (власник репозиторію чи ведучий); зелений запуск його не закриває. Наступні звіти додаються коментарями, поки воно відкрите.` : 'Закрийте issue, коли розберете; наступні звіти додаються коментарями, поки воно відкрите.'}\n`,
     labels: [ALERT_LABEL],
   });
   return created.html_url;
+}
+
+/** АН-10: the overdue line of the report; `reaction` is `{ now (ms), hours, prefix }`. Empty while the issue is within the term. */
+export function overdueNote(issue, { now, hours, prefix }) {
+  const age = (now - Date.parse(issue.created_at)) / 36e5;
+  if (!Number.isFinite(age) || !(age > hours)) return '';
+  return `\nПрострочено: issue відкрите ${Math.floor(age)} год без рядка «${prefix}» (строк ${hours} год, Q-083).\n`;
+}
+
+/**
+ * АН-10 (Q-083): the open issue of `check` closes only by a comment that starts with `prefix` and has text after it,
+ * written by an account whose `author_association` is in `allowed` and posted after the last report of the bot (a line
+ * older than the newest report answers an older report). A green run alone never closes it. Returns the issue number,
+ * or null. An API error is thrown.
+ */
+export async function closeAlertOnDone(gh, { check, prefix, allowed }) {
+  const issue = await openAlertIssue(gh, check);
+  if (!issue) return null;
+  const comments = await gh.paginate(`/{repo}/issues/${issue.number}/comments?per_page=100`, { max: 1000 });
+  const at = (c) => Date.parse(c.created_at);
+  const reports = comments.filter((c) => c.user?.login === 'github-actions[bot]').map(at);
+  const lastReport = reports.length ? Math.max(...reports) : Date.parse(issue.created_at);
+  const head = prefix.toLowerCase();
+  const done = comments.find((c) => c.user?.login !== 'github-actions[bot]' && allowed.includes(c.author_association) && at(c) > lastReport && (c.body ?? '').trimStart().toLowerCase().startsWith(head) && (c.body ?? '').trimStart().slice(prefix.length).trim().length > 0);
+  if (!done) return null;
+  await gh.post(`/{repo}/issues/${issue.number}/comments`, { body: `Закрито за рядком «${prefix}» від \`${done.user.login}\` (${done.created_at}).` });
+  await gh.patch(`/{repo}/issues/${issue.number}`, { state: 'closed', state_reason: 'completed' });
+  return issue.number;
 }
 
 /** The next run is green: comment on the open issue of `check` and close it. Returns its number, or null. */

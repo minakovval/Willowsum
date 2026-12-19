@@ -235,6 +235,8 @@ const rowsSchema = z.object({
       currency: z.string().nullable(),
       description: z.string().nullable(),
       counterparty: z.string().nullable(),
+      /** IMP-09@main-flows AC1: the account of the row when the recipe maps an account column (a number keeps its last 4 characters); null — none. */
+      account: z.string().nullable(),
     }),
   ),
   more: z.boolean(),

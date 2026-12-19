@@ -8,7 +8,7 @@ export interface ListRowTemplateProps extends ListRowProps {
 }
 
 /**
- * DS-24@PoC v2 FR 1 (R2) list-row template: the record's row (name, detail, status, amount, change; the whole row
+ * DS-24@ui-base FR 1 (R2) list-row template: the record's row (name, detail, status, amount, change; the whole row
  * opens the record) and, at its end and outside the opening area, the row's actions. `loading` is the skeleton in the
  * shape of the row. A page builds its lists only from this template.
  */

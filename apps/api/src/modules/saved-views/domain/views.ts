@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Saved views of a list (DAT-01@PoC v2 FR 7) and the columns of a list (FR 9): pure rules, no I/O.
+ * Saved views of a list (DAT-01@accounts FR 7) and the columns of a list (FR 9): pure rules, no I/O.
  *
  * A saved view is a named state of one list — its filters, its sorting, its columns with their widths and its display
  * mode «Картки / Таблиця» — that belongs to the user who saved it (in the space it was saved in). The columns of a list

@@ -161,7 +161,7 @@ async function withFeeCategory(
   return held.kind === "held" ? held.value : { kind: "invalid", issues: [{ field, issue: "not_found" }] };
 }
 
-/** `orderPair`, then (only for a pair it allows) the limits of a pair made by hand (IMP-03@PoC v2 FR 24). */
+/** `orderPair`, then (only for a pair it allows) the limits of a pair made by hand (IMP-03@import FR 24). */
 function checkedPair(
   transaction: StoredTransaction,
   counterpart: StoredTransaction,
@@ -176,7 +176,7 @@ function checkedPair(
  * «Позначити як переказ» (FR 27) and «Підтвердити» (FR 6) on `id` with `counterpartId`: both of the space, posted,
  * shown, not split, in no transfer, on two active accounts (or two wallets of one in two currencies — an exchange,
  * IMP-03 FR 2), one a debit and the other a credit (domain orderPair); neither marked «Це переказ» and at most 30 days
- * apart (IMP-03@PoC v2 FR 24, domain pairLimitIssues: «Поєднати в пару» is this action). In
+ * apart (IMP-03@import FR 24, domain pairLimitIssues: «Поєднати в пару» is this action). In
  * two currencies the official rate of the transfer's date is read first, outside the transactions transaction.
  */
 export async function markTransfer(
@@ -210,7 +210,7 @@ export async function markTransfer(
       const [current, counterpart] = await lockBoth(tx, householdId, id, counterpartId);
       if (!current) return { kind: "not-found" };
       if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
-      // IMP-03@PoC v2 FR 24: free and within 30 days again under the rows' locks — a «Це переказ», a pair or a date
+      // IMP-03@import FR 24: free and within 30 days again under the rows' locks — a «Це переказ», a pair or a date
       // committed by another request since the read above is seen here, so two requests never both pass.
       const pair = checkedPair(current, counterpart);
       if (Array.isArray(pair)) return { kind: "invalid", issues: pair };

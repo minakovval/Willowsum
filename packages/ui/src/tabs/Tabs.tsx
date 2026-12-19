@@ -13,7 +13,7 @@ export interface TabItem {
 }
 
 /**
- * CMP-11@PoC v2 «Вкладки картки»: a row of tabs over a 1 px divider; the selected tab has a 3 px `brand` underline and
+ * CMP-11@accounts «Вкладки картки»: a row of tabs over a 1 px divider; the selected tab has a 3 px `brand` underline and
  * weight 600 (so it is not told by colour alone); an optional count sits in a pill and is part of the accessible name
  * («Документи, 4»). `role="tablist"`, `role="tab"` with `aria-selected`, the panel `role="tabpanel"`; ← → move to the
  * neighbouring enabled tab and select it, Home and End to the first and the last, Tab goes to the panel. A disabled

@@ -1,5 +1,5 @@
 /**
- * «Власний порядок» (FIN-12@PoC v2 FR 3, AC1): the order the user drags the accounts of one group into, kept on the
+ * «Власний порядок» (FIN-12@accounts FR 3, AC1): the order the user drags the accounts of one group into, kept on the
  * server so every device shows the same. Pure rules, no I/O.
  *
  * A request names every account of the group (the list's `includeClosed=true`, hidden accounts too) in the new order,

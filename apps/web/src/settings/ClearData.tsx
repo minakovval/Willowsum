@@ -11,7 +11,7 @@ import { StepUpDialog } from "./StepUpDialog.tsx";
 
 /** The word the server checks (`CLEAR_DATA_WORD`); the English interface types «DELETE» but sends this one. */
 const SERVER_WORD = "ВИДАЛИТИ";
-/** How often the state of a running clearing is asked again (ACC-07@PoC v2 FR 7). */
+/** How often the state of a running clearing is asked again (ACC-07@accounts FR 7). */
 export const CLEAR_POLL_MS = 3000;
 
 type Status =
@@ -23,7 +23,7 @@ type Load =
   | { readonly kind: "ready"; readonly status: Status };
 
 /**
- * ACC-07@PoC v2 FR 7: the state of «clear all data» from `GET /v1/space/clear-data`. It is asked at load (so a reload
+ * ACC-07@accounts FR 7: the state of «clear all data» from `GET /v1/space/clear-data`. It is asked at load (so a reload
  * during a clearing shows «триває») and again every `CLEAR_POLL_MS` while it runs; the timer is cleared when the screen
  * goes. A failed poll keeps the last state and asks again. `completed` seen after `running` (or after the start here)
  * means «done»: `onDone` opens the empty space. A `completed` found at load is an old clearing: the block is normal.
@@ -98,7 +98,7 @@ export function useClearData(onDone: () => void) {
 export const isClearing = (load: Load): boolean =>
   load.kind === "ready" && (load.status.state === "running" || load.status.state === "failed");
 
-/** S-303: the «Очистити всі дані» block of «Налаштування → Дані» (ACC-07@PoC v2 FR 1, 7). */
+/** S-303: the «Очистити всі дані» block of «Налаштування → Дані» (ACC-07@accounts FR 1, 7). */
 export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useClearData>) {
   const t = useT();
   const api = useAuthApi();
@@ -231,7 +231,7 @@ export function ClearDataBlock({ load, started, reload }: ReturnType<typeof useC
 }
 
 /**
- * S-304: the confirmation dialog (ACC-07@PoC v2 FR 5). «Видалити назавжди» is enabled only for the exact word of the
+ * S-304: the confirmation dialog (ACC-07@accounts FR 5). «Видалити назавжди» is enabled only for the exact word of the
  * interface language (case and spaces count). It then asks for the password (S-032, action `clear-data`) and sends the
  * one-time confirmation with the request, nothing else keeps it. The server checks the word and the confirmation
  * itself: its refusals are shown here (`STEP_UP_REQUIRED` → the password is asked again and the dialog comes back).

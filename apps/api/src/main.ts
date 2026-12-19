@@ -845,7 +845,7 @@ const server = buildServer({
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,
             }),
-            // DAT-01@PoC v2 FR 7, FR 9: the user's saved views of the lists and own columns, with their audit entries.
+            // DAT-01@accounts FR 7, FR 9: the user's saved views of the lists and own columns, with their audit entries.
             savedViews: createSavedViewsServices({ audit, newId: randomUUID }),
             // BUD-01: the category tree of the space; the system tree is written on first use. FR 12: a custom
             // category is deleted only while empty — every module that keeps category ids answers here (today the
@@ -950,7 +950,7 @@ const server = buildServer({
                         accounts: createAccountDirectory(databases.for("accounts")),
                         banks: bankDirectory,
                         candidates: createAccountCandidates(databases.for("accounts")),
-                        // IMP-02@PoC v2 FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
+                        // IMP-02@import FR 9, FR 10: local names and withdrawn codes only where the space's flag is on.
                         legacyCurrencies: (householdId) =>
                           flags.isEnabled(householdId, "import.legacy-currencies"),
                         parser: apiParser!,

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// DS-24@PoC v2 FR 2, 4 (row R6 of docs/plans/release-ui-base.md): raw `<button>` in apps/web → `Button` / `IconButton`
+// DS-24@ui-base FR 2, 4 (row R6 of docs/plans/release-ui-base.md): raw `<button>` in apps/web → `Button` / `IconButton`
 // of @willowsum/ui. TypeScript Compiler API. Dry run by default (a report); `--write` rewrites the files.
 // A button is converted only when every attribute has a prop on the component, so behaviour stays identical;
 // otherwise it is reported as skipped with the reason (the report is the list of ambiguous cases).

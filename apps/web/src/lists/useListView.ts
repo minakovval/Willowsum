@@ -56,7 +56,7 @@ function initial(list: ListKey, fields: readonly DataListField[]): DataListState
 }
 
 /**
- * DAT-01@PoC v2 FR 2, FR 7, FR 9, EC2: the state of one list on a page. The mode is remembered per list, the hidden
+ * DAT-01@accounts FR 2, FR 7, FR 9, EC2: the state of one list on a page. The mode is remembered per list, the hidden
  * columns per user (the server when the function `data.saved_views` is on, this browser otherwise), and the saved
  * views come from `/v1/saved-views`; without that function (404) the list has no menu and no badge. The default view
  * opens first; a view that names an attribute the schema no longer has is applied without it (`dropped`).

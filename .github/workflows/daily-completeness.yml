@@ -6,7 +6,9 @@ name: Daily completeness check
 # the rules volume, the process-group share, a start date for every rule — and writes the number of violations of the day
 # as one journal line (uploaded as the artifact `main-check-journal`; the repository is not written from CI, Q-088).
 # A run with violations opens the issue labelled `main-check` (marker `completeness`), or comments on it while it is open,
-# and ends red. A green run does NOT close it: the closing rule is A10 (АН-10, Q-083). Only gaps after the day the rule's
+# and ends red. A green run does NOT close it (АН-10, Q-083): it closes only by a comment of the repository owner or the
+# lead that starts with «Що зроблено:» and is newer than the last report (the step before the alert step; the form,
+# the allowed authors and the 24 h term are in tools/progress-dashboard/thresholds.json, АН-12). Only gaps after the day the rule's
 # PR merged count (Q-080). Reads the git history of `main` (no GitHub API read), no secret beyond GITHUB_TOKEN.
 
 on:
@@ -36,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - name: Unit tests of the check
-        run: node --test 'tools/token-report/test/an8-*.test.mjs'
+        run: node --test 'tools/token-report/test/an8-*.test.mjs' 'tools/token-report/test/an12-*.test.mjs'
       - name: Check completeness
         id: check
         run: node tools/token-report/index.mjs completeness --report "$RUNNER_TEMP/completeness.md" --journal-out "$RUNNER_TEMP/journal/main-check.jsonl"
@@ -47,12 +49,17 @@ jobs:
           name: main-check-journal
           path: ${{ runner.temp }}/journal/main-check.jsonl
           retention-days: 90
+      - name: Close the main-check issue on a «Що зроблено» line
+        if: steps.check.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/pr-rules/index.mjs main-check done --check completeness
       - name: Open or update the main-check issue
         if: steps.check.outcome == 'success' && steps.check.outputs.violations != '0'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          ALERT_TEXT="$(cat "$RUNNER_TEMP/completeness.md")" node tools/pr-rules/index.mjs main-check alert --check completeness --title "Щоденна перевірка повноти (АН-8): знайдено порушення"
+          ALERT_TEXT="$(cat "$RUNNER_TEMP/completeness.md")" node tools/pr-rules/index.mjs main-check alert --check completeness --close-by-line --title "Щоденна перевірка повноти (АН-8): знайдено порушення"
       - name: Fail the run when there are violations
         if: steps.check.outcome == 'success' && steps.check.outputs.violations != '0'
         run: |

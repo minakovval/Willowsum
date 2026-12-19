@@ -41,7 +41,7 @@
 - Сценарії: UC-IMP-25, UC-IMP-26
 - Модуль: import-recipes, file-parsers
 - [лише poc] Перевіряється: apps/api/src/modules/file-parsers/application/imp09-table-window.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/imp09-table-worker.test.ts, apps/api/src/modules/import-sessions/application/imp09-table-service.test.ts, apps/api/test/imp09-table-api.it.test.ts, apps/api/test/imp09-recipe-preview.it.test.ts, apps/api/test/imp09-template-match.it.test.ts, apps/web/src/importRules/imp09-rules.test.tsx, apps/web/e2e/imp09-template-match.spec.ts
-- [лише main-flows] Перевіряється: —
+- [лише main-flows] Перевіряється: apps/api/src/modules/file-parsers/application/imp09-main-flows-roles.test.ts, apps/api/src/modules/import-recipes/application/imp09-main-flows-roles.test.ts, apps/api/test/imp09-recipe-preview.it.test.ts, apps/web/src/importRules/imp09-rules.test.tsx, apps/web/src/import/imp08a-files.test.tsx, apps/web/src/import/imp08-ac26-marker.test.tsx
 - [import] Перевіряється: —
 
 **Мета.** Як користувач, чий файл розпізнано неправильно, я хочу наочно виправити правила розбору прямо на таблиці свого файлу і зберегти їх як шаблон, щоб наступні файли цього формату розпізнавались правильно без моєї участі.
@@ -108,7 +108,7 @@
 #. [family] **Given** Editor у редакторі правил **When** відкриває «Зберегти як шаблон» **Then** область «рахунок» доступна, а область «простір» неактивна з поясненням.
 #. [лише poc, import] **Given** XLSX-виписка з двома аркушами **When** користувач відкриває редактор правил **Then** файл показано сіткою з літерами колонок, номерами рядків, рядком заголовка, вибором аркуша і підписом «показано 50 з 312 рядків»; над кожною колонкою — випадний список ролі, ігноровані колонки сірі, а під налаштуваннями формату — попередній перегляд результату.
 #. [лише poc, import] **Given** CSV-файл **When** користувач відкриває редактор правил **Then** файл показано розібраним у ту саму сітку, а не сирим текстом; зміна ролі колонки одразу оновлює попередній перегляд.
-#. [лише main-flows] **Given** картка файлу з «Формат змінився — перегляньте» **When** користувач натискає «Змінити, як читати файл» і призначає колонці 5 роль «Рахунок» **Then** живий перегляд показує рахунок у рядках. Після збереження на кроці «Рахунки» з'являються рахунки з цієї колонки, а крок отримує «!».
+#. [лише main-flows] **Given** картка файлу з «Формат змінився — перегляньте» **When** користувач натискає «Змінити, як читати файл» і призначає колонці 5 роль «Рахунок» **Then** живий перегляд показує рахунок у рядках. Після збереження на кроці «Рахунки» з'являються рахунки з цієї колонки, а крок отримує «!». (FR 1, 2)
 
 **Граничні випадки**
 - [лише poc, import] Текстовий файл → сира таблиця з оригіналу у браузері, без серверного вікна.
