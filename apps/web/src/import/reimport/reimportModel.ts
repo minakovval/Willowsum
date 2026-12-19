@@ -117,7 +117,9 @@ export type Books = ReadonlyMap<string, BooksTransaction>;
 
 /**
  * The apply's decisions: every changed row (the fingerprint is renewed whatever is chosen, so the same change is not
- * shown next time) and every missing row the user chose «Прибрати» for. «З таблиці» carries the table's value of the one
+ * shown next time), except a category-only change whose category id is unknown and that is not «ваша зміна» (no
+ * decision, so the table's category can still be taken later; IMP-04@main-flows AC6), and every missing row the user
+ * chose «Прибрати» for. «З таблиці» carries the table's value of the one
  * field; no choice is sent twice.
  */
 export function decisionsOf(

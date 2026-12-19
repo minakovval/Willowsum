@@ -28,6 +28,7 @@ import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -511,7 +512,7 @@ describe("#1761 scenario 5 (security review): who may see the comparison and who
       true,
     );
     expect(res.statusCode).toBe(404);
-    expect(res.body).not.toContain("fingerprint");
+    expect(leakText(res.body)).not.toContain("fingerprint");
   });
 
   it("IMP-04@main-flows FR 4: decisions naming another space's compared transactions change nothing there", async () => {
