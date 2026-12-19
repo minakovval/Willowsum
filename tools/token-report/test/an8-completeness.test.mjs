@@ -2,19 +2,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { checkCompleteness, journalLine, mergedFromLog, renderReport, RULE_IDS, rulesGrowth } from "../completeness.mjs";
+import { checkCompleteness, completenessThresholds, journalLine, mergedFromLog, renderReport, RULE_IDS, rulesGrowth } from "../completeness.mjs";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const read = (rel) => fs.readFileSync(`${ROOT}${rel}`, "utf8");
 const epoch = (day) => Math.floor(Date.parse(`${day}T12:00:00Z`) / 1000);
 
+const TH = { completeness: { lagDays: 2, priceMaxAgeDays: 30, rulesLimit: 105000, shareWindowDays: 7 }, resources: { processSharePctMax: 15 } };
+const thFile = (rulesLimit) => JSON.stringify({ ...TH, completeness: { ...TH.completeness, rulesLimit } });
+const TH_PATH = "tools/progress-dashboard/thresholds.json";
 const CONFIG = {
   schema: 1,
-  lagDays: 2,
-  priceMaxAgeDays: 30,
-  rulesLimit: 105000,
-  processShareMax: 0.15,
-  shareWindowDays: 7,
+  ...completenessThresholds(TH),
   processGroup: "Процес розробки",
   microReleaseTitle: "^PRC-02: (A|D)\\d+\\b",
   exemptTitles: ["^PRC-02: облік токенів"],
@@ -201,7 +200,7 @@ test("АН-8: the repository config lists the ten counted rule files of process-
   const doc = read(".claude/references/process-limits.md");
   assert.equal(cfg.rulesFiles.length, 10);
   for (const f of cfg.rulesFiles) assert.ok(fs.existsSync(`${ROOT}${f}`), f);
-  assert.equal(cfg.rulesLimit, Number(/within \*\*([\d ]+) characters\*\*/.exec(doc)[1].replace(/ /g, "")));
+  assert.equal(JSON.parse(read(TH_PATH)).completeness.rulesLimit, Number(/within \*\*([\d ]+) characters\*\*/.exec(doc)[1].replace(/ /g, "")));
 });
 
 import { main } from "../completeness.mjs";
@@ -224,7 +223,7 @@ const CFG_FILES = { "tools/token-report/completeness.config.json": JSON.stringif
 
 test("АН-8: the daily run writes the report, the journal line and `violations=N`, and exits 0 even with violations (the workflow decides)", () => {
   const { io, out } = fakeIo(
-    { ...CFG_FILES, "a.md": "x", "b.md": "y", "docs/metrics/token-report.jsonl": "", "docs/plans/owner-questions-later.md": REGISTER, "tools/token-report/prices.json": JSON.stringify(PRICES) },
+    { ...CFG_FILES, [TH_PATH]: JSON.stringify(TH), "a.md": "x", "b.md": "y", "docs/metrics/token-report.jsonl": "", "docs/plans/owner-questions-later.md": REGISTER, "tools/token-report/prices.json": JSON.stringify(PRICES) },
     `${epoch("2026-12-18")}\tPRC-02: A7 (#2000)\n`,
   );
   assert.equal(main(["--today", "2026-12-23", "--report", "r.md", "--journal-out", "j.jsonl"], io), 0);
@@ -234,18 +233,18 @@ test("АН-8: the daily run writes the report, the journal line and `violations=
 });
 
 test("АН-8: rules-growth exits 1 on growth over the limit and 0 otherwise; no --base is a usage error", () => {
-  const cfg = JSON.stringify({ ...CONFIG, rulesLimit: 5, rulesFiles: ["a.md"] });
-  const grow = fakeIo({ "tools/token-report/completeness.config.json": cfg, "a.md": "123456", "base:a.md": "12345" }, "");
+  const cfg = JSON.stringify({ ...CONFIG, rulesFiles: ["a.md"] });
+  const grow = fakeIo({ "tools/token-report/completeness.config.json": cfg, [TH_PATH]: thFile(5), "a.md": "123456", "base:a.md": "12345" }, "");
   assert.equal(main(["rules-growth", "--base", "origin/main"], grow.io), 1);
-  const same = fakeIo({ "tools/token-report/completeness.config.json": cfg, "a.md": "123456", "base:a.md": "123456" }, "");
+  const same = fakeIo({ "tools/token-report/completeness.config.json": cfg, [TH_PATH]: thFile(5), "a.md": "123456", "base:a.md": "123456" }, "");
   assert.equal(main(["rules-growth", "--base", "origin/main"], same.io), 0);
   assert.equal(main(["rules-growth"], same.io), 2);
 });
 
 test("АН-8: rules-growth takes the limit and the counted files from the base config, so a PR raising its own limit still fails", () => {
-  const baseCfg = JSON.stringify({ ...CONFIG, rulesLimit: 5, rulesFiles: ["a.md"] });
-  const headCfg = JSON.stringify({ ...CONFIG, rulesLimit: 1000, rulesFiles: [] });
-  const raised = fakeIo({ "base:tools/token-report/completeness.config.json": baseCfg, "tools/token-report/completeness.config.json": headCfg, "a.md": "123456", "base:a.md": "12345" }, "");
+  const baseCfg = JSON.stringify({ ...CONFIG, rulesFiles: ["a.md"] });
+  const headCfg = JSON.stringify({ ...CONFIG, rulesFiles: [] });
+  const raised = fakeIo({ "base:tools/token-report/completeness.config.json": baseCfg, "tools/token-report/completeness.config.json": headCfg, [`base:${TH_PATH}`]: thFile(5), [TH_PATH]: thFile(1000), "a.md": "123456", "base:a.md": "12345" }, "");
   assert.equal(main(["rules-growth", "--base", "origin/main"], raised.io), 1);
   assert.match(raised.out.stderr.join("\n"), /\b5\b/);
 });
@@ -259,7 +258,9 @@ test("АН-8: rules-growth counts a rule file absent in the base as empty instea
     const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, stdio: "ignore" });
     git("init", "-q");
     fs.mkdirSync(path.join(dir, "tools/token-report"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "tools/token-report/completeness.config.json"), JSON.stringify({ ...CONFIG, rulesLimit: 5, rulesFiles: ["new.md"] }));
+    fs.writeFileSync(path.join(dir, "tools/token-report/completeness.config.json"), JSON.stringify({ ...CONFIG, rulesFiles: ["new.md"] }));
+    fs.mkdirSync(path.join(dir, "tools/progress-dashboard"), { recursive: true });
+    fs.writeFileSync(path.join(dir, TH_PATH), thFile(5));
     git("add", ".");
     git("commit", "-q", "-m", "base");
     fs.writeFileSync(path.join(dir, "new.md"), "123");
@@ -279,7 +280,9 @@ test("АН-8: rules-growth fails on an unresolvable base instead of falling back
     const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, stdio: "ignore" });
     git("init", "-q");
     fs.mkdirSync(path.join(dir, "tools/token-report"), { recursive: true });
-    fs.writeFileSync(path.join(dir, "tools/token-report/completeness.config.json"), JSON.stringify({ ...CONFIG, rulesLimit: 100000, rulesFiles: ["a.md"] }));
+    fs.writeFileSync(path.join(dir, "tools/token-report/completeness.config.json"), JSON.stringify({ ...CONFIG, rulesFiles: ["a.md"] }));
+    fs.mkdirSync(path.join(dir, "tools/progress-dashboard"), { recursive: true });
+    fs.writeFileSync(path.join(dir, TH_PATH), thFile(100000));
     fs.writeFileSync(path.join(dir, "a.md"), "1234567890");
     git("add", ".");
     git("commit", "-q", "-m", "head");
