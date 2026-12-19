@@ -4,6 +4,7 @@ import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./ap
 import {
   loadAccountRows,
   loadCanCreateAccounts,
+  loadSpaceCurrency,
   saveAccountDecisions,
   type AccountRow,
 } from "./accountsApi.ts";
@@ -68,6 +69,9 @@ export function useAccountsStep(batchId: string) {
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
   const [undo, setUndo] = useState<Undo | null>(null);
   const [round, setRound] = useState(0);
+  /** IMP-15 FR 1: the space's currency, for an account made from a file that names none. */
+  const [fallback, setFallback] = useState<string | null>(null);
+  const fallbackRef = useRef<string | null>(null);
   const alive = useRef(true);
   const current = useRef(choices);
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
@@ -89,13 +93,13 @@ export function useAccountsStep(batchId: string) {
   }, []);
 
   /** Saves the choices of the rows; a refusal of «Створити рахунок» (403, 402) is the step's, not an error. */
-  const save = useCallback(
+  const saveNow = useCallback(
     async (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
       let pending = changed;
       for (let attempt = 0; attempt < 2; attempt++) {
         const decisions = all.flatMap((r) => {
           const c = pending.get(rowId(r));
-          return c ? decisionsOf(r, c, all) : [];
+          return c ? decisionsOf(r, c, all, fallbackRef.current) : [];
         });
         if (decisions.length === 0) return true;
         // The API takes up to 200 decisions a request: all of them go, in batches.
@@ -132,6 +136,16 @@ export function useAccountsStep(batchId: string) {
     },
     [api, batchId, put],
   );
+  /** The saves still on their way: «Підтвердити рахунки» waits for them, so a column just taken out is out (AC9). */
+  const inflight = useRef<Promise<unknown>>(Promise.resolve());
+  const save = useCallback(
+    (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
+      const out = saveNow(all, changed);
+      inflight.current = Promise.allSettled([inflight.current, out]);
+      return out;
+    },
+    [saveNow],
+  );
 
   useEffect(() => {
     let live = true;
@@ -146,13 +160,16 @@ export function useAccountsStep(batchId: string) {
         );
         return;
       }
-      const [r, a, p, may] = await Promise.all([
+      const [r, a, p, may, currency] = await Promise.all([
         loadAccountRows(api, batchId),
         loadActiveAccounts(api),
         loadParse(api, batchId),
         loadCanCreateAccounts(api),
+        loadSpaceCurrency(api),
       ]);
       if (!live) return;
+      fallbackRef.current = currency;
+      setFallback(currency);
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
       if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
       const sorted = sortRows(r.data.accounts);
@@ -266,7 +283,7 @@ export function useAccountsStep(batchId: string) {
     [rows, save],
   );
 
-  const shown = useMemo(() => shownRows(rows, choices), [rows, choices]);
+  const shown = useMemo(() => shownRows(rows, choices, fallback), [rows, choices, fallback]);
   const unresolved = shown.filter((s) => !complete(choices.get(s.id)) || s.row.awaitsConfirmation).length;
   const waiting = useMemo(
     () => [...new Set(rows.filter((r) => r.awaitsConfirmation).flatMap((r) => r.parts.map((p) => p.fileId)))],
@@ -275,6 +292,8 @@ export function useAccountsStep(batchId: string) {
 
   /** FR 7: «Підтвердити рахунки» of the wide format's columns; then the rows are read again with their defaults. */
   const confirm = useCallback(async () => {
+    await inflight.current;
+    if (!alive.current) return;
     const out = await saveAccountDecisions(
       api,
       batchId,

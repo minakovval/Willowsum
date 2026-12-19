@@ -189,6 +189,31 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 step.choose(id, { action });
               }}
             />
+            {r.awaitsConfirmation ? (
+              // IMP-15@main-flows FR 7, AC9: before «Підтвердити рахунки» a column of the wide format can be taken out of
+              // the accounts (the decision «Пропустити»: its rows are not imported) and brought back.
+              <>
+                {choice.action === "skip" ? (
+                  <span className="imp-note">{t("importAccounts.column.removed")}</span>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  label={t(
+                    choice.action === "skip"
+                      ? "importAccounts.column.restore"
+                      : "importAccounts.column.remove",
+                  )}
+                  ariaLabel={t(
+                    choice.action === "skip"
+                      ? "importAccounts.column.restore.label"
+                      : "importAccounts.column.remove.label",
+                    { name },
+                  )}
+                  onClick={() => step.choose(id, { action: choice.action === "skip" ? "create" : "skip" })}
+                />
+              </>
+            ) : null}
             {choice.action === "existing" ? (
               <Select
                 size="cell"
