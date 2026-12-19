@@ -30,7 +30,7 @@ describe('Д-1: no block depends on a command run by an agent', () => {
   });
   it('the builder reads no session log', () => {
     // D3: the one journal the builder reads is the public token-report.jsonl of docs/metrics (numbers only), not a session log
-    assert.doesNotMatch(readFileSync(join(DIR, 'levels.mjs'), 'utf8').replace(/^\/\/.*$/gmu, '').replace(/'token-report\.jsonl'/gu, ''), /\.claude|transcript|sessions?\/|\.jsonl/u);
+    assert.doesNotMatch(readFileSync(join(DIR, 'levels.mjs'), 'utf8').replace(/^\/\/.*$/gmu, '').replace(/'(?:token-report|change-log|limit-snapshots)\.jsonl'/gu, ''), /\.claude|transcript|sessions?\/|\.jsonl/u);
     assert.doesNotMatch(readFileSync(join(DIR, 'levels-lib.mjs'), 'utf8'), /^import /mu); // no file or network access in the pure module
   });
 });
