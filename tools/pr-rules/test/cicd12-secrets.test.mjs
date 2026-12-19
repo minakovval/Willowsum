@@ -599,7 +599,18 @@ test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім
   const perms = [...statements[0].matchAll(/request\.permission = '([A-Z_]+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(perms, ['INSTANCE_AGENT_COMMAND_CREATE', 'INSTANCE_AGENT_COMMAND_EXECUTION_INSPECT', 'INSTANCE_AGENT_COMMAND_EXECUTION_READ', 'INSTANCE_AGENT_COMMAND_INSPECT', 'INSTANCE_AGENT_COMMAND_READ']);
   assert.doesNotMatch(statements[0], /all-resources|instance-family|\btenancy\b|\*|DELETE/);
-  assert.match(delivery.body, /precondition \{\n\s+condition\s+= var\.delivery_group != var\.registry_push_group/, 'never the push group');
+  assert.match(delivery.body, /precondition \{\n\s+condition\s+= local\.delivery_group_key != local\.registry_push_group_key/, 'never the push group');
+  // Both names are compared in one form, so 'Default'/'x' and x are the same group (review #2062 N2).
+  const key = (v) => {
+    const m = new RegExp(`\\n\\s+${v}_key\\s+= replace\\(replace\\(lower\\(var\\.${v}\\), "/\\^'default'//", ""\\), "'", ""\\)\\n`).exec(tf);
+    assert.ok(m, `${v} is normalised`);
+    return (g) => g.toLowerCase().replace(/^'default'\//, '').replaceAll("'", '');
+  };
+  const dk = key('delivery_group');
+  const pk = key('registry_push_group');
+  for (const [a, b] of [["'Default'/'willowsum-push'", 'willowsum-push'], ['willowsum-push', "'willowsum-push'"], ['Willowsum-Push', "'default'/'willowsum-push'"]]) assert.equal(dk(a), pk(b), `${a} = ${b}`);
+  assert.notEqual(dk("'Other'/'willowsum-push'"), pk('willowsum-push'), 'another domain is another group');
+  assert.match(delivery.body, /precondition \{\n\s+condition\s+= !can\(regex\("willowsum-ci'\?\$", var\.delivery_group\)\)/, 'never the group of infra.yml (willowsum-ci)');
   // Nobody else: no other policy of the owner root names Run Command creation; the server only fetches its own commands.
   for (const { name, body } of policies.filter((x) => x.name !== 'delivery')) {
     for (const s of [...body.matchAll(/"(Allow [^"]+)"/g)].map((m) => m[1])) {

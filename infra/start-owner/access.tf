@@ -11,6 +11,10 @@ resource "oci_identity_dynamic_group" "server" {
 locals {
   server_group = "dynamic-group ${oci_identity_dynamic_group.server.name}"
   compartment  = "compartment id ${local.compartment_id}"
+  # A group name in one form: lower case, without the optional 'Default'/ prefix and quotes. The same group written as
+  # 'Default'/'x' or x compares equal in the delivery precondition.
+  delivery_group_key      = replace(replace(lower(var.delivery_group), "/^'default'//", ""), "'", "")
+  registry_push_group_key = replace(replace(lower(var.registry_push_group), "/^'default'//", ""), "'", "")
 }
 
 resource "oci_identity_policy" "server" {
@@ -92,7 +96,7 @@ resource "oci_identity_policy" "delivery" {
   # Its own group: not the push group of the registry login, not the group of infra.yml.
   lifecycle {
     precondition {
-      condition     = var.delivery_group != var.registry_push_group
+      condition     = local.delivery_group_key != local.registry_push_group_key
       error_message = "delivery_group must not be the push group."
     }
     precondition {

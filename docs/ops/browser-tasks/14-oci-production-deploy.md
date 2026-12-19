@@ -41,8 +41,8 @@
 ### Крок 1. Середовище `production-deploy`
 
 1. https://github.com/minakovval/Willowsum/settings/environments → New environment → `production-deploy`.
-2. **Deployment branches and tags** → Selected branches and tags → правило лише `main`. Required reviewers не вмикай (ручне підтвердження знято 2026-12-11; схваленням є сам ручний запуск власника).
-3. Перевірка: у списку середовищ є `production-deploy` з правилом лише `main`.
+2. **Deployment branches and tags** → Selected branches and tags → правило лише `main`, тип правила **Branch** (не Tag: інакше тег з назвою `main` теж пройшов би правило середовища). Required reviewers не вмикай (ручне підтвердження знято 2026-12-11; схваленням є сам ручний запуск власника).
+3. Перевірка: у списку середовищ є `production-deploy` з правилом лише `main` типу Branch.
 4. Скасування: Delete environment.
 
 ### Крок 2. Секрет і змінні середовища
