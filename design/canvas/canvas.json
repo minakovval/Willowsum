@@ -1503,7 +1503,7 @@
       "h": 700,
       "is_interactive": true,
       "page": "poc",
-      "title": "PoC · Перевірте пошту",
+      "title": "S-002 Перевірте пошту",
       "w": 1280,
       "x": 1360,
       "y": 7090
@@ -2795,7 +2795,7 @@
       "h": 860,
       "is_interactive": true,
       "page": "poc",
-      "title": "PoC · Реєстрація",
+      "title": "S-001 Реєстрація",
       "w": 1280,
       "x": 0,
       "y": 7090
@@ -3400,6 +3400,168 @@
       "w": 1280,
       "x": 4080,
       "y": 65670
+    },
+    "MainFlowsEntry.dc.html": {
+      "h": 980,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-046 Транзакції · порожньо: «Додати дані з файлів» · флоу v2",
+      "w": 1280,
+      "x": 0,
+      "y": 99430
+    },
+    "MainFlowsUnfinished.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-046 Транзакції · банер незавершеного імпорту · флоу v2",
+      "w": 1280,
+      "x": 6800,
+      "y": 101030
+    },
+    "MainFlowsResultC2.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-046 Транзакції · банер «розбір не закінчено» · флоу v2",
+      "w": 1280,
+      "x": 1360,
+      "y": 104230
+    },
+    "MainFlowsFiles.dc.html": {
+      "h": 980,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-170 Імпорт даних · крок 1 «Файли» · флоу v2",
+      "w": 1280,
+      "x": 1360,
+      "y": 99430
+    },
+    "MainFlowsAccounts.dc.html": {
+      "h": 980,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-170 Імпорт даних · крок 2 «Рахунки» · флоу v2",
+      "w": 1280,
+      "x": 2720,
+      "y": 99430
+    },
+    "MainFlowsCategoriesScaleZh.dc.html": {
+      "h": 1160,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-170 Імпорт даних · крок 3а «Категорії»: 150+ рядків, групи з файлу · флоу v2",
+      "w": 1280,
+      "x": 0,
+      "y": 102530
+    },
+    "MainFlowsCategoriesPicker.dc.html": {
+      "h": 1160,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-170 Імпорт даних · крок 3б «Категорії»: відкрите поле вибору · флоу v2",
+      "w": 1280,
+      "x": 1360,
+      "y": 102530
+    },
+    "MainFlowsReview.dc.html": {
+      "h": 980,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-171 Імпорт даних · крок 4 «Перевірка» · флоу v2",
+      "w": 1280,
+      "x": 5440,
+      "y": 99430
+    },
+    "MainFlowsReviewDupes5.dc.html": {
+      "h": 980,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-171 Імпорт даних · крок 4а «Перевірка»: порівняти дублікати · флоу v2",
+      "w": 1280,
+      "x": 2720,
+      "y": 102530
+    },
+    "MainFlowsBankMergeDupes.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-171 Імпорт даних · «Перевірка»: перша виписка банку, злиття з таблицею · флоу v2",
+      "w": 1280,
+      "x": 4080,
+      "y": 101030
+    },
+    "MainFlowsReImport.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-171 Імпорт даних · «Перевірка»: оновлена таблиця через місяць · флоу v2",
+      "w": 1280,
+      "x": 5440,
+      "y": 101030
+    },
+    "MainFlowsResult.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-174 Імпорт даних · крок 5 «Готово»: що лишилось вирішити · флоу v2",
+      "w": 1280,
+      "x": 6800,
+      "y": 99430
+    },
+    "MainFlowsResultA.dc.html": {
+      "h": 1440,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-174 Імпорт даних · «Готово»: відкрито «Рахунків створено» · флоу v2",
+      "w": 1280,
+      "x": 0,
+      "y": 104230
+    },
+    "MainFlowsUnfinishedUndo.dc.html": {
+      "h": 980,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-174 Скасувати імпорт · діалог з результату · флоу v2",
+      "w": 1280,
+      "x": 8160,
+      "y": 101030
+    },
+    "MainFlowsRulesStep1.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-301 Правила з історії · крок 1: впевнені · флоу v2",
+      "w": 1280,
+      "x": 0,
+      "y": 101030
+    },
+    "MainFlowsRulesStep2.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-301 Правила з історії · крок 2: невпевнені · флоу v2",
+      "w": 1280,
+      "x": 1360,
+      "y": 101030
+    },
+    "MainFlowsRulesEdit.dc.html": {
+      "h": 1040,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-301 Правила з історії · змінити умову · флоу v2",
+      "w": 1280,
+      "x": 4080,
+      "y": 102530
+    },
+    "MainFlowsContextualTable2.dc.html": {
+      "h": 948,
+      "is_interactive": true,
+      "page": "main-flows",
+      "title": "S-058 До розбору · правило в момент спрацювання · флоу v2",
+      "w": 1280,
+      "x": 2720,
+      "y": 101030
     }
   },
   "createdOnFiles": {
@@ -4872,7 +5034,25 @@
     "PocMoneySuggestionAccept.dc.html",
     "PocMoneySuggestionEdit.dc.html",
     "PocMoneySuggestionAcceptTexts.dc.html",
-    "PocTableTexts.dc.html"
+    "PocTableTexts.dc.html",
+    "MainFlowsEntry.dc.html",
+    "MainFlowsUnfinished.dc.html",
+    "MainFlowsResultC2.dc.html",
+    "MainFlowsFiles.dc.html",
+    "MainFlowsAccounts.dc.html",
+    "MainFlowsCategoriesScaleZh.dc.html",
+    "MainFlowsCategoriesPicker.dc.html",
+    "MainFlowsReview.dc.html",
+    "MainFlowsReviewDupes5.dc.html",
+    "MainFlowsBankMergeDupes.dc.html",
+    "MainFlowsReImport.dc.html",
+    "MainFlowsResult.dc.html",
+    "MainFlowsResultA.dc.html",
+    "MainFlowsUnfinishedUndo.dc.html",
+    "MainFlowsRulesStep1.dc.html",
+    "MainFlowsRulesStep2.dc.html",
+    "MainFlowsRulesEdit.dc.html",
+    "MainFlowsContextualTable2.dc.html"
   ],
   "pages": [
     {
@@ -4898,6 +5078,10 @@
     {
       "id": "planning",
       "name": "Планування"
+    },
+    {
+      "id": "main-flows",
+      "name": "Головні флоу"
     }
   ],
   "title": "Willowsum · P0 оболонка і системні екрани"
