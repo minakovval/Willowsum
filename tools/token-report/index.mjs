@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Створено: 2026-11-14 · Оновлено: 2026-12-18
+// Створено: 2026-11-14 · Оновлено: 2026-12-19
 //
 // Token and time accounting for the issue «Облік токенів» (#180) — owner, 2026-11-14 (#178, comment 6873950124).
 //
@@ -37,6 +37,12 @@
 //        --end <snap.json> --prs <#a,#b | none> [--note <text>]   → builds the «Сесії» row (process review 15,
 //        proposal 4): cache read, output and USD from the two saved `get_session` results, «Час агентів» and CI
 //        summed from the PR rows of --prs; prints it and appends it. Details: README.md.
+//   node tools/token-report/index.mjs append --body <file> --sessions --segment "гілка <назва>" | "координатор"
+//        [--start <snap.json> | --started <ISO>] --end <snap.json> --prs <#a,#b | none> [--note <text>]   → the same row for a
+//        thread session or the coordinator (PRC-02, owner, 2026-12-19): from `get_session` snapshots and PR rows only, no
+//        transcript is read (--lead is refused, «сам ведучий» is «—»). Without --start the session counts from zero at
+//        --started (or at `created_at` of the end snapshot). Duplicate key: segment + UTC day the period starts on.
+//        `session <transcript>` stays for the lead flow; threads do not use it.
 //   node tools/token-report/index.mjs archive --body <file> --out <file>   → moves all rows of the table «PR» to the
 //        markdown <out> (for a new archive issue) and leaves in <body> the header, a blank line and the line
 //        «Архів рядків PR: <посилання>» that the lead fills; every other byte of the body stays.
