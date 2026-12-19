@@ -16,7 +16,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const TABLE = "account-column.csv";
 
-test("IMP-04@main-flows FR 3: scenario 5, the updated table's accounts are the person's existing ones", async ({
+test("IMP-18@main-flows scenario 5: the updated table skips the rows that are there, adds the new ones, shows the changed one and keeps the vanished", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -28,7 +28,9 @@ test("IMP-04@main-flows FR 3: scenario 5, the updated table's accounts are the p
     await toAccountsStep(page);
     await createAccounts(page, data.entry(TABLE).accounts.length);
     await apply(page);
+    const count = async () => (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     const accounts = async () => (await world.api<{ items: unknown[] }>("GET", "/v1/accounts")).items.length;
+    const before = await count();
     const made = await accounts();
     expect(made).toBe(data.entry(TABLE).accounts.length);
     const lines = data.read(TABLE).toString("utf8").trimEnd().split("\n");
@@ -48,6 +50,9 @@ test("IMP-04@main-flows FR 3: scenario 5, the updated table's accounts are the p
     for (const choice of await choices.all()) await expect(choice).toHaveValue(/existing|наявний/);
     await expect(page.getByText(/^Буде створено рахунків/)).toHaveCount(0);
     await page.getByRole("button", { name: /^Далі: перевірка/ }).click();
+    await expect(page.getByText(/Змінені/)).toBeVisible();
+    await apply(page);
+    expect(await count()).toBe(before + 2);
     expect(await accounts()).toBe(made);
   } finally {
     await world.close();
