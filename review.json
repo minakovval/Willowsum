@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "review",
-  "builtAt": "2026-12-19T02:09:12.221Z",
+  "builtAt": "2026-12-19T02:47:03.912Z",
   "blocks": [],
   "numbers": {
     "blocks": 0,
@@ -10193,6 +10193,15 @@
         "formula": null,
         "source": null,
         "threshold": 20,
+        "history": null
+      },
+      {
+        "id": "process.changedSharePctMax",
+        "name": "Частка вимог релізу, змінених після базової позначки req-baseline, %",
+        "definition": null,
+        "formula": null,
+        "source": null,
+        "threshold": 30,
         "history": null
       },
       {
