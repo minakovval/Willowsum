@@ -41,13 +41,14 @@ test('C2b: CI gets no more rights and no new secret: the same two secrets, no va
   assert.equal([...wf.matchAll(/id-token: write/g)].length, 2, 'id-token only in plan and apply');
 });
 
-test('C2b + C3: the owner root holds exactly the IAM, the budget, the quota that were in infra/start and the reserved address', () => {
+test('C2b + C3 + C5c: the owner root holds exactly the IAM, the budget, the quota that were in infra/start, the reserved address and the registry push policy', () => {
   const types = allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource').map((b) => b.labels.join('.')).sort();
   assert.deepEqual(types, [
     'oci_budget_alert_rule.rules',
     'oci_budget_budget.monthly',
     'oci_core_public_ip.server',
     'oci_identity_dynamic_group.server',
+    'oci_identity_policy.registry_push',
     'oci_identity_policy.server',
     'oci_identity_policy.services',
     'oci_limits_quota.always_free_only',

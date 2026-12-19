@@ -71,20 +71,44 @@ test('ACC-01 FR 12: the production web build needs a well-formed CAPTCHA site ke
   assert.ok(check < web.indexOf('pnpm install'), 'before the install');
 });
 
-test('CICD-05@cloud FR1 / CICD-12: the workflow runs only by hand on main, never on a pull request, and holds no secret', () => {
+// The build jobs; the push job `api-push` (CICD-12@cloud FR 11, C5c) is checked in tools/pr-rules/test/cicd12-secrets.test.mjs.
+const BUILD_JOBS = ['verify', 'web', 'api-image'];
+const jobOf = (j) => new RegExp(`^  ${j}:\\n((?: {4}.*\\n|\\s*\\n)*)`, 'm').exec(code(wf))?.[1] ?? '';
+
+test('CICD-05@cloud FR1 / CICD-12: the workflow runs only by hand on main, never on a pull request; the build jobs hold no secret', () => {
   const c = code(wf);
   assert.match(c, /^on:\n {2}workflow_dispatch:\n/m);
-  assert.doesNotMatch(c, /pull_request|pull_request_target|\bpush:|schedule:|workflow_run/);
+  assert.doesNotMatch(c, /pull_request|pull_request_target|^\s+push:|schedule:|workflow_run/m, 'a `push:` trigger, not the job api-push');
   assert.match(c, /^permissions: \{\}$/m, 'nothing by default');
   assert.match(c, /if: \$\{\{ github\.repository == 'minakovval\/Willowsum' && github\.ref == 'refs\/heads\/main' \}\}/);
-  assert.deepEqual([...c.matchAll(/\bsecrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]), [], 'no secret');
-  assert.doesNotMatch(c, /id-token/, 'no cloud token');
-  assert.doesNotMatch(c, /environment:/, 'not the environment that holds the cloud secrets');
+  for (const j of BUILD_JOBS) {
+    const block = jobOf(j);
+    assert.ok(block, j);
+    assert.deepEqual([...block.matchAll(/\bsecrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]), [], `${j}: no secret`);
+    assert.doesNotMatch(block, /id-token/, `${j}: no cloud token`);
+    assert.doesNotMatch(block, /environment:/, `${j}: no environment that holds cloud secrets`);
+  }
 });
 
-test('CICD-05@cloud FR1: this change pushes nothing — no registry login, no push, no deploy call', () => {
-  const c = code(wf);
-  assert.doesNotMatch(c, /docker (login|push)|buildx[^\n]*--push|type=registry|push=true|oci |ocir\.io|run-command|ssh\b/i);
+test('CICD-12@cloud FR 11 (security review #2046): only a manual run starts the workflow; no other workflow can call the push job', () => {
+  const on = /^on:\n((?: {2}.*\n)*)/m.exec(code(wf))?.[1] ?? '';
+  assert.deepEqual([...on.matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]), ['workflow_dispatch']);
+});
+
+test('CICD-05@cloud FR1: the build jobs push nothing, and nothing in the workflow calls the server (delivery is a later part of C5c)', () => {
+  for (const j of BUILD_JOBS) assert.doesNotMatch(jobOf(j), /docker (login|push)|skopeo|buildx[^\n]*--push|type=registry|push=true|oci /i, j);
+  assert.doesNotMatch(code(wf), /run-command|instance-agent|ssh\b/i);
+});
+
+test('CICD-05@cloud FR1: the API image is handed to the push job with its digest, the tarball hash and the checked registry reference', () => {
+  const job = jobOf('api-image');
+  assert.match(job, /^ {6}digest: \$\{\{ steps\.image\.outputs\.digest \}\}$/m);
+  assert.match(job, /^ {6}tarball: \$\{\{ steps\.image\.outputs\.tarball \}\}$/m);
+  assert.match(job, /^ {6}ref: \$\{\{ steps\.image\.outputs\.ref \}\}$/m);
+  assert.match(job, /ref="\$\(node tools\/release-build\/index\.mjs image-ref\)"/, 'an assignment: a malformed variable fails the job');
+  assert.match(job, /REGISTRY_HOST: \$\{\{ vars\.OCI_REGISTRY_HOST \}\}/);
+  assert.match(job, /REGISTRY_PATH: \$\{\{ vars\.OCI_REGISTRY_PATH \}\}/);
+  assert.match(jobOf('api-push'), /^ {4}if: [^\n]*&& vars\.OCI_REGISTRY_HOST != '' \}\}$/m, 'no push until the owner sets the registry');
 });
 
 test('CICD-05@cloud FR1: the image is arm64, built from the API Dockerfile with the version, and tagged by the 7-character hash of verify', () => {

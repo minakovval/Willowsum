@@ -11,6 +11,7 @@ The owner applied the first set on 2026-12-10 (budget, quota, dynamic group, pol
 | What | Where |
 | --- | --- |
 | Dynamic group of the manual server (by `server_ocid`) and its least-privilege policies: the server cannot delete copies; the policy for Object Storage to use the storage key | `access.tf` |
+| Push-only policy of the registry login (CICD-12@cloud FR 11, C5c): the group of the push-only service user may use the one API repository (`${local.name}/api`) with inspect, read and update only; off until `registry_push_group` is set (secrets.auto.tfvars); exact permissions to verify on the first apply | `access.tf`, `locals.tf`, `variables.tf` |
 | Budget 1 EUR a month with three alert rules (actual 1 %, forecast 50 % and 100 %); quota «always free only» (9 statements) | `limits.tf`, `env/production.tfvars` |
 | Reserved public IP attached to the manual server's primary private IP (read-only lookup by `server_ocid`; the server itself, its network and security list are not in code; `prevent_destroy`), output `server_public_ip` ([guide](../../docs/ops/server-base.md), C3) | `network.tf`, `outputs.tf` |
 | State: its own bucket `willowsum-tofu-state-owner` (private, versioned; no CI principal has any access; the owner creates it by hand, [browser task 06](../../docs/ops/browser-tasks/06-oci-owner-state-bucket.md)), key `owner/production.tfstate`, encrypted on the client with the owner's own passphrase; access only by the dedicated user `willowsum-state-owner` | `versions.tf`, `env/backend.s3.tfbackend.example` |

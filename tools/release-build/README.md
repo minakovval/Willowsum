@@ -12,7 +12,10 @@ node tools/release-build/index.mjs image-ref  # REGISTRY_HOST, REGISTRY_PATH, TA
 ```
 
 - Теґ образу — перші 7 символів хеша коміту (це ж 7 символів, які вводить власник, і єдиний аргумент сценарію `deploy` на сервері, ADR-0016).
-- Запуск: `.github/workflows/image-build.yml`, лише вручну з `main`; без секретів, без входу в реєстр, без пушу. Реєстр —
+- Запуск: `.github/workflows/image-build.yml`, лише вручну з `main`. Задачі збирання — без секретів, середовища і
+  входу в реєстр; `api-image` передає задачі пушу дайджест образу, хеш tar-архіву і перевірене `image-ref` посилання
+  (`OCI_REGISTRY_HOST`, `OCI_REGISTRY_PATH` — змінні репозиторію). Пушить лише задача `api-push` у середовищі `registry`
+  (CICD-12@cloud FR 11, C5c), без коду репозиторію; без `OCI_REGISTRY_HOST` вона пропускається. Реєстр —
   `infra/start/registry.tf` (вимкнений, доки `registry_enabled` = false).
 - Образ API збирається `linux/arm64` з `apps/api/Dockerfile`; веб — `pnpm --filter @willowsum/web build:production` з `VITE_CAPTCHA_SITE_KEY` (змінна репозиторію).
 - Доказ зеленого CI — лише PR, який злив саме цей коміт (`merged_at` задано, `merge_commit_sha` = коміт), і лише check runs
