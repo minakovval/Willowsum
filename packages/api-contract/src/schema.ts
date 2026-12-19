@@ -3253,7 +3253,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The question under a row of «До розбору»: whether to put the proposed category for the merchant always, with «в N з M» (BUD-21@main-flows FR 13) */
+        /** The question under a row of «До розбору»: whether to put the chosen (or the most frequent) category for the merchant always, with «в N з M» (BUD-21@main-flows FR 13) */
         get: operations["getTransactionReviewRuleQuestion"];
         put?: never;
         post?: never;
@@ -3272,7 +3272,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** «Створити правило» under the question: the rule «Мерчант дорівнює <назва>» → the proposed category, once (BUD-21@main-flows FR 13) */
+        /** «Створити правило» under the question: the rule «Мерчант дорівнює <назва>» → the category asked about, once (BUD-21@main-flows FR 13) */
         post: operations["createTransactionReviewQuestionRule"];
         delete?: never;
         options?: never;
@@ -37949,7 +37949,9 @@ export interface operations {
     };
     getTransactionReviewRuleQuestion: {
         parameters: {
-            query?: never;
+            query?: {
+                categoryId?: string;
+            };
             header?: never;
             path: {
                 transactionId: string;
@@ -38062,7 +38064,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    /** Format: uuid */
+                    categoryId?: string;
+                };
             };
         };
         responses: {

@@ -663,7 +663,7 @@ function GroupItem({
       setReports = set.data;
     }
     // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
-    const question = await loadRuleQuestion(api, ids[0]!);
+    const question = await loadRuleQuestion(api, ids[0]!, target ?? null);
     const confirmedAll = await runBulk(api, "transactions.confirm-category", ids, {});
     if (!confirmedAll.ok) return fail(confirmedAll);
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
@@ -1096,7 +1096,7 @@ function CardsView({
       }
     }
     // FR 13: the server answers only for a transaction still in the queue, so the question is read before confirming.
-    const question = await loadRuleQuestion(api, card.item.id);
+    const question = await loadRuleQuestion(api, card.item.id, categoryId);
     const o = await confirmCard(api, card.item, categoryId);
     setBusy(false);
     if (o.ok) {

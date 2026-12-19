@@ -1542,6 +1542,40 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(1);
   });
 
+  it("BUD-21@main-flows FR 13, AC18: the person puts another category in the row — the question is asked about that category, and «Створити правило» makes the rule for it", async () => {
+    const asked: (string | null)[] = [];
+    const { api } = space({
+      queue: twelve(),
+      groups: groupsOfTwelve(),
+      over: {
+        [QUESTION]: (_call, url) => {
+          asked.push(url.searchParams.get("categoryId"));
+          return { status: 200, body: { ...question, categoryId: FOOD, agreeing: 9 } };
+        },
+        [CREATE]: { status: 200, body: { ruleId: RULE, created: true } },
+      },
+    });
+    open(api);
+    const one = await screen.findByRole("radio", { name: "По одній" });
+    act(() => one.click());
+    await screen.findByRole("region", { name: "Starbucks" });
+    act(() => within(card()).getByRole("button", { name: "Змінити категорію" }).click());
+    const dialog = await screen.findByRole("dialog", { name: "Змінити категорію" });
+    act(() =>
+      within(dialog)
+        .getByRole("button", { name: /^Категорія/ })
+        .click(),
+    );
+    await act(async () => within(dialog).getByRole("option", { name: "Продукти" }).click());
+    const region = await screen.findByRole("region", { name: "Питання про правило" });
+    expect(asked).toEqual([FOOD]);
+    expect(within(region).getByText("Ставити «Продукти» для Rozetka завжди?")).toBeTruthy();
+    expect(plain(region.textContent)).toContain("в 9 з 26 минулих покупок");
+    await act(async () => within(region).getByRole("button", { name: "Створити правило" }).click());
+    expect(await within(region).findByText("Правило створено: Rozetka → Продукти.")).toBeTruthy();
+    expect(posts(api, CREATE.replace("POST ", "")).map((c) => c.body)).toEqual([{ categoryId: FOOD }]);
+  });
+
   it("BUD-21@main-flows FR 13, AC18: «Підтвердити» on a group asks the question of its first transaction before confirming, and «Створити правило» then creates the rule", async () => {
     const two = [tx(1, "Rozetka", "-10.00"), tx(2, "Rozetka", "-20.00")];
     let held: () => { state: { queue: { id: string }[] } } = () => ({ state: { queue: [] } });

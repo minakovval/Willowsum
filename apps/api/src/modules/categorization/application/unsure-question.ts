@@ -33,6 +33,10 @@ import type { TransactionFactsPort } from "./transaction-categories.ts";
  * the derivation (FR 4); nothing is stored for it, so it is no pending hint (FR 14) and has no counter of its own.
  * «Створити правило» is `answerUnsureQuestion`: the rule «Мерчант дорівнює <назва>» → the category, once — a second
  * answer, or two at the same time, find the rule and make none.
+ *
+ * AC18: the question asks about the category the person put in the row (`chosen`) when it differs from the most
+ * frequent one — N is then the merchant's past purchases with that category among the same M. A chosen category the
+ * merchant never had (N = 0), or one the space cannot use, has no question; none chosen — the most frequent one.
  */
 export interface UnsureQuestion {
   readonly transactionId: string;
@@ -137,8 +141,9 @@ export async function unsureQuestion(
   ports: UnsureQuestionPorts,
   householdId: string,
   transactionId: string,
+  chosen: string | null = null,
 ): Promise<UnsureQuestion | null> {
-  const found = await candidateOf(ports, householdId, transactionId, true);
+  const found = await candidateOf(ports, householdId, transactionId, chosen, true);
   return found !== null && found.covering === null ? found.question : null;
 }
 
@@ -147,6 +152,7 @@ async function candidateOf(
   ports: UnsureQuestionPorts,
   householdId: string,
   transactionId: string,
+  chosen: string | null,
   cached = false,
   requireQueued = true,
 ): Promise<{ readonly question: UnsureQuestion; readonly covering: string | null } | null> {
@@ -191,8 +197,16 @@ async function candidateOf(
       fold(s.conditions[0]!.value) === fold(merchant),
   );
   if (!unsure) return null;
-  if (!categoryAllowed(await ports.deps.categories.category(householdId, unsure.categoryId))) return null;
-  const key = conditionKey(fieldsOf(merchant, unsure.categoryId));
+  const categoryId = chosen ?? unsure.categoryId;
+  // AC18: N of the chosen category over the same M rows the unsure rule was scored on (its agreeing rows and exceptions).
+  const window = new Set([...unsure.rows, ...unsure.exceptions]);
+  const agreeing =
+    categoryId === unsure.categoryId
+      ? unsure.agreeing
+      : rows.filter((r) => window.has(r.row) && r.categoryId === categoryId).length;
+  if (agreeing === 0) return null;
+  if (!categoryAllowed(await ports.deps.categories.category(householdId, categoryId))) return null;
+  const key = conditionKey(fieldsOf(merchant, categoryId));
   const covering = await ports.inTx(
     async (rules) =>
       (await rules.rules(householdId)).find((r) => r.enabled && conditionKey(r) === key)?.id ?? null,
@@ -201,8 +215,8 @@ async function candidateOf(
     question: {
       transactionId,
       merchant,
-      categoryId: unsure.categoryId,
-      agreeing: unsure.agreeing,
+      categoryId,
+      agreeing,
       matched: unsure.matched,
     },
     covering,
@@ -251,11 +265,24 @@ export type AnswerResult =
  */
 export async function answerUnsureQuestion(
   ports: UnsureQuestionPorts,
-  input: { readonly householdId: string; readonly actorAccountId: string; readonly transactionId: string },
+  input: {
+    readonly householdId: string;
+    readonly actorAccountId: string;
+    readonly transactionId: string;
+    /** AC18: the category the question asked about (the person's choice in the row); null — the most frequent one. */
+    readonly categoryId?: string | null;
+  },
 ): Promise<AnswerResult> {
   const { householdId } = input;
   // The question is read while the transaction is queued, but the answer follows «Підтвердити» (FR 13, AC18).
-  const found = await candidateOf(ports, householdId, input.transactionId, false, false);
+  const found = await candidateOf(
+    ports,
+    householdId,
+    input.transactionId,
+    input.categoryId ?? null,
+    false,
+    false,
+  );
   if (found === null) return { kind: "no-question" };
   if (found.covering !== null) return { kind: "ok", ruleId: found.covering, created: false, audit: null };
   const { question } = found;
