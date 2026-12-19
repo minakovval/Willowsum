@@ -1,0 +1,175 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { colors, CONTRAST_MINIMUM, CONTRAST_PAIRS, THEMES, type ColorTokenName } from "./color.ts";
+import { contrastRatio } from "./contrast.ts";
+import { buildTokensCss } from "./css.ts";
+import {
+  DEFAULT_DESIGN,
+  DESIGN_ATTRIBUTE,
+  designDifferences,
+  designOverrides,
+  DESIGNS,
+  designTokens,
+  type DesignSource,
+} from "./design.ts";
+import { shadows } from "./elevation.ts";
+import { cssDeclarations } from "./roles.ts";
+import { radii } from "./spacing.ts";
+import { componentTypeScale, fontFamilies, typeScale } from "./typography.ts";
+
+/**
+ * Release ds, row B2 (docs/plans/release-ds.md, wave-15 row 4): «токени за версією дизайну (v1, v2) з одного джерела,
+ * перемикач `data-design`, `tokens.css` для обох». The cascade itself is checked in a browser:
+ * apps/web/e2e/ds-design-switch.spec.ts.
+ */
+
+/** A made-up v2 for the mechanics only: every value is another token's value, so no design value is invented here. */
+const SAMPLE: DesignSource = {
+  v1: {},
+  v2: {
+    colors: { brand: colors.accent },
+    shadows: { "shadow-raised": shadows["shadow-popover"] },
+    radii: { "radius-md": radii["radius-lg"] },
+    fontFamilies: { sans: fontFamilies.display },
+  },
+};
+
+/** Value of `--ws-<name>` in the rule with exactly this selector (and at-rule, if given). */
+function valueIn(css: string, selector: string, name: string, atRule?: string): string | undefined {
+  return cssDeclarations(css).find(
+    (d) =>
+      d.selector === selector &&
+      d.property === `--ws-${name}` &&
+      (atRule ? d.atRules.includes(atRule) : d.atRules.length === 0),
+  )?.value;
+}
+
+const attr = (d: string) => `[${DESIGN_ATTRIBUTE}="${d}"]`;
+
+describe("B2 criterion «з одного джерела»", () => {
+  it("B2: two versions v1 and v2; the default without the attribute is v1 until the switch at the end of the release", () => {
+    expect(DESIGNS).toEqual(["v1", "v2"]);
+    expect(DEFAULT_DESIGN).toBe("v1");
+    expect(DESIGN_ATTRIBUTE).toBe("data-design");
+  });
+
+  it("B2: v1 is the token files themselves — colour, shadow, radius and font roles", () => {
+    expect(designTokens("v1")).toEqual({ colors, shadows, radii, fontFamilies });
+  });
+
+  it("B2: a version is v1 with its overrides on top; every other token keeps the v1 value", () => {
+    const v2 = designTokens("v2", SAMPLE);
+    expect(v2.colors.brand.light).toBe(colors.accent.light);
+    expect(v2.colors.brand.dark).toBe(colors.accent.dark);
+    expect(v2.colors.brand.usage).toBe(colors.brand.usage);
+    expect(v2.colors.ink).toBe(colors.ink);
+    expect(v2.shadows["shadow-raised"]).toEqual(shadows["shadow-popover"]);
+    expect(v2.radii["radius-md"]).toBe(radii["radius-lg"]);
+    expect(v2.radii["radius-sm"]).toBe(radii["radius-sm"]);
+    expect(v2.fontFamilies.sans).toBe(fontFamilies.display);
+    expect(designDifferences(SAMPLE)).toEqual({
+      colors: ["brand"],
+      shadows: ["shadow-raised"],
+      radii: ["radius-md"],
+      fontFamilies: ["sans"],
+    });
+  });
+
+  it("B2: v2 has no values of its own until row A2 writes them into the requirements — v2 draws exactly as v1", () => {
+    expect(designOverrides.v1).toEqual({});
+    expect(designOverrides.v2).toEqual({});
+    expect(designTokens("v2")).toEqual(designTokens("v1"));
+    expect(designDifferences()).toEqual({ colors: [], shadows: [], radii: [], fontFamilies: [] });
+  });
+
+  it("B2 / DS-06@poc FR 4: every contrast pair holds in every version and theme", () => {
+    for (const design of DESIGNS) {
+      const c = designTokens(design).colors;
+      for (const theme of THEMES)
+        for (const p of CONTRAST_PAIRS)
+          expect(
+            contrastRatio(c[p.fg][theme], c[p.bg][theme]),
+            `${design} ${theme}: ${p.fg} on ${p.bg}`,
+          ).toBeGreaterThanOrEqual(CONTRAST_MINIMUM[p.kind]);
+    }
+  });
+});
+
+describe("B2 criterion «tokens.css для обох»", () => {
+  it("B2: the committed tokens.css has no data-design rule while no token differs between versions", () => {
+    const css = readFileSync(fileURLToPath(new URL("../styles/tokens.css", import.meta.url)), "utf8");
+    expect(cssDeclarations(css).filter((d) => d.selector.includes(DESIGN_ATTRIBUTE))).toEqual([]);
+    expect(css).toContain("no token differs between them yet");
+  });
+
+  it("B2: the default version fills :root; only differing tokens are written again, for every version", () => {
+    const css = buildTokensCss(SAMPLE);
+    expect(valueIn(css, ":root", "radius-md")).toBe(`${radii["radius-md"]}px`);
+    const designed = cssDeclarations(css).filter((d) => d.selector.includes(DESIGN_ATTRIBUTE));
+    const names = new Set(designed.map((d) => d.property));
+    expect([...names].sort()).toEqual(
+      [
+        "--ws-brand",
+        "--ws-shadow-raised",
+        "--ws-radius-md",
+        "--ws-font-sans",
+        // A type style follows the font it uses (a var() is computed where it is declared).
+        ...Object.entries({ ...typeScale, ...componentTypeScale })
+          .filter(([, t]) => t.family === "sans")
+          .map(([n]) => `--ws-text-${n}-family`),
+      ].sort(),
+    );
+    for (const d of DESIGNS) expect(designed.some((x) => x.selector.includes(attr(d)))).toBe(true);
+  });
+
+  it("B2: theme-independent tokens of a version are set on the element with the attribute", () => {
+    const css = buildTokensCss(SAMPLE);
+    expect(valueIn(css, attr("v2"), "radius-md")).toBe(`${radii["radius-lg"]}px`);
+    expect(valueIn(css, attr("v1"), "radius-md")).toBe(`${radii["radius-md"]}px`);
+    expect(valueIn(css, attr("v2"), "font-sans")).toBe(fontFamilies.display);
+    expect(valueIn(css, attr("v2"), "text-body-family")).toBe("var(--ws-font-sans)");
+  });
+});
+
+describe("B2 criterion «перемикач data-design»", () => {
+  const css = buildTokensCss(SAMPLE);
+  const brand = (design: "v1" | "v2"): ColorTokenName => (design === "v2" ? "accent" : "brand");
+
+  it.each(DESIGNS)("B2: %s on the root element — chosen light and dark themes and themed subtrees", (d) => {
+    const a = attr(d);
+    expect(valueIn(css, `:root${a}:not([data-theme="dark"]), :root${a} [data-theme="light"]`, "brand")).toBe(
+      colors[brand(d)].light,
+    );
+    expect(valueIn(css, `:root${a}[data-theme="dark"], :root${a} [data-theme="dark"]`, "brand")).toBe(
+      colors[brand(d)].dark,
+    );
+  });
+
+  it.each(DESIGNS)(
+    "B2 / DS-11@ds FR 2: %s on the root element with «Як у системі» follows the system dark scheme",
+    (d) => {
+      const a = attr(d);
+      expect(
+        valueIn(css, `:root${a}:not([data-theme="light"])`, "brand", "@media (prefers-color-scheme: dark)"),
+      ).toBe(colors[brand(d)].dark);
+    },
+  );
+
+  it.each(DESIGNS)("B2: %s on a gallery frame that carries its own theme", (d) => {
+    const a = attr(d);
+    expect(valueIn(css, `${a}[data-theme="light"]:not(:root)`, "brand")).toBe(colors[brand(d)].light);
+    expect(valueIn(css, `${a}[data-theme="dark"]:not(:root)`, "brand")).toBe(colors[brand(d)].dark);
+    expect(valueIn(css, `${a}[data-theme="dark"]:not(:root)`, "shadow-raised")).toBe(
+      (d === "v2" ? shadows["shadow-popover"] : shadows["shadow-raised"]).dark,
+    );
+  });
+
+  it.each(DESIGNS)("B2 / DS-11@ds edge case «Друк»: %s prints in its light theme", (d) => {
+    const a = attr(d);
+    expect(
+      valueIn(css, `:root${a}:not([data-theme="light"]), :root${a} [data-theme]`, "brand", "@media print"),
+    ).toBe(colors[brand(d)].light);
+    expect(valueIn(css, `${a}[data-theme]:not(:root)`, "brand", "@media print")).toBe(colors[brand(d)].light);
+  });
+});

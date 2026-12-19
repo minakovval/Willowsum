@@ -449,6 +449,8 @@
   }
 }
 
+/* B2: design versions v1, v2 — no token differs between them yet. */
+
 /* DS-10: width classes. */
 @media (min-width: 600px) {
   :root {
