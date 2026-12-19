@@ -109,6 +109,16 @@ jobs:
             --register docs/plans/owner-questions-later.md --releases docs/plans/releases.md \
             --github > "$RUNNER_TEMP/site/dashboard.json"
           node tools/progress-dashboard/state.mjs --dashboard "$RUNNER_TEMP/site/dashboard.json" --prev published/state.json --out "$RUNNER_TEMP/site/state.json"
+      # ПРЛ-18: the share of the current plan key's requirement items changed after its `req-baseline-<key>` tag. A key or a tag
+      # that does not exist gives no changed.json, so the block of the page says «немає даних» (never 0 %). Read-only git.
+      - name: Compute the changed requirement items
+        run: |
+          key="$(node -p "require('fs').existsSync(process.argv[1]) ? (JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).current?.key ?? '') : ''" "$RUNNER_TEMP/site/state.json")"
+          if printf '%s' "$key" | grep -Eq '^[a-z][a-z0-9]*(-[a-z0-9]+)*$' && git rev-parse -q --verify "refs/tags/req-baseline-$key^{commit}" > /dev/null; then
+            node tools/req-check/index.mjs --changed-since "req-baseline-$key" --key "$key" --changed-json "$RUNNER_TEMP/site/changed.json" > /dev/null
+          else
+            echo "no baseline tag for '$key': the block shows no data"
+          fi
       # D1 of the dev dashboard (docs/plans/release-dev-dashboard.md, Д-1…Д-5): the level files of the new page from state.json
       # alone, no agent step; if this build fails the previous level files are kept and marked ok:false (Д-4). The previous
       # files are read from the checked-out gh-pages as JSON data, like state.json above.

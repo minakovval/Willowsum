@@ -19,7 +19,7 @@ const objs = (list, kind) => (Array.isArray(list) ? list : []).filter((r) => r &
 export function loadProcessThresholds(raw) {
   const t = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const p = t?.process ?? {};
-  for (const k of ['changeWindowDays', 'changeBlocksMax', 'chartWeeks', 'effectMinPct', 'forecastShiftDaysMax', 'scopeChangeItemsMax', 'snapshotsMinPerWeek', 'limitShareMax', 'releaseEtaWeeksMax', 'completenessMinPct', 'restoredMax', 'restoredListMax']) {
+  for (const k of ['changeWindowDays', 'changeBlocksMax', 'chartWeeks', 'effectMinPct', 'forecastShiftDaysMax', 'scopeChangeItemsMax', 'snapshotsMinPerWeek', 'limitShareMax', 'releaseEtaWeeksMax', 'completenessMinPct', 'restoredMax', 'restoredListMax', 'changedSharePctMax']) {
     if (!pos(p[k])) throw new Error(`thresholds: process.${k} must be a positive number`);
   }
   for (const k of ['violationsMax', 'sizeExceptionsMax']) if (!(ok(p[k]) && p[k] >= 0)) throw new Error(`thresholds: process.${k} must be a number, 0 or more`);
@@ -183,10 +183,20 @@ export function trustBlocks({ pth, sources, numbers, journal }) {
   return out;
 }
 
+// ПРЛ-18: the share of the release's FR/AC/EC items changed after the baseline tag, from the JSON `req-check --changed-since … --changed-json`
+// (`changed`: {tag, release, changed, total}). A missing or malformed input is «немає даних», never 0 %. The threshold is process.changedSharePctMax (Д-32).
+export function changedShareBlock({ changed, pth }) {
+  const Q = 'Скільки вимог змінилось після базової позначки?', id = 'prl18-changed', title = 'Змінені вимоги релізу після базової позначки';
+  const c = changed, valid = c && typeof c === 'object' && Number.isInteger(c.changed) && Number.isInteger(c.total) && c.total > 0 && c.changed >= 0 && c.changed <= c.total;
+  if (!valid) return { ...noData(id, title, Q, { unit: '%' }), threshold: pth.changedSharePctMax, over: false };
+  const value = r1((c.changed / c.total) * 100);
+  return limited(block(id, title, Q, { value, unit: '%', have: c.changed, of: c.total, parts: [`${c.changed} з ${c.total}`, `позначка: ${safe(c.tag, 60) ?? NO_DATA}`] }), pth.changedSharePctMax, value > pth.changedSharePctMax);
+}
+
 // The one entry of the CLI: the blocks D5 adds to the week file, in the order of the page.
 // `weekBlocks` are the blocks D4 already put in the week file: the completeness of Д-31 counts them with the D5 blocks before it.
 export function processTrustBlocks(a) {
-  const head = [...processChangeBlocks(a), ...ruleBlocks(a), ...releaseBlocks(a), ...limitBlocks(a)];
+  const head = [changedShareBlock(a), ...processChangeBlocks(a), ...ruleBlocks(a), ...releaseBlocks(a), ...limitBlocks(a)];
   return [...head, ...trustBlocks({ ...a, numbers: a.numbers ?? levelNumbers([...(Array.isArray(a.weekBlocks) ? a.weekBlocks : []), ...head]) })];
 }
 

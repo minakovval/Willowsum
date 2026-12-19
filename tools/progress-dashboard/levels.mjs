@@ -1,7 +1,7 @@
 // Builds the level files for the new «Дашборд розробки» page (D1). Input: the published state.json only (Д-1: no session
 // logs). Usage: node tools/progress-dashboard/levels.mjs --state state.json --prev-dir <published dir> --out-dir <dir>
 //   [--thresholds thresholds.json] [--now <iso>] [--journal token-report.jsonl] [--facts github-facts.jsonl] [--directions directions.json] [--prices prices.json]
-//   [--change-log change-log.jsonl] [--main-check main-check.jsonl] [--snapshots limit-snapshots.jsonl] (D5)
+//   [--changed changed.json] [--change-log change-log.jsonl] [--main-check main-check.jsonl] [--snapshots limit-snapshots.jsonl] (D5)
 // A failed build keeps the previous files with ok:false (Д-4); the files are checked for the public place (Д-57) before they are written.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -40,7 +40,9 @@ const r = buildOrFallback(() => {
   const logPath = arg('change-log') ?? join(REPO, 'docs', 'process', 'change-log.jsonl');
   const cfg = JSON.parse(readFileSync(join(REPO, 'tools', 'token-report', 'completeness.config.json'), 'utf8'));
   const rulesChars = cfg.rulesFiles.reduce((s, f) => s + (existsSync(join(REPO, f)) ? [...readFileSync(join(REPO, f), 'utf8')].length : 0), 0);
-  const d5 = processTrustBlocks({ now, th: loadWeekThresholds(raw), pth: loadProcessThresholds(raw), changeLog: existsSync(logPath) ? parseLog(readFileSync(logPath, 'utf8')) : null,
+  // ПРЛ-18: the JSON of `req-check --changed-since`; a missing file is «немає даних».
+  const changed = read(arg('changed') ?? join(dirname(arg('state')), 'changed.json'));
+  const d5 = processTrustBlocks({ now, changed, th: loadWeekThresholds(raw), pth: loadProcessThresholds(raw), changeLog: existsSync(logPath) ? parseLog(readFileSync(logPath, 'utf8')) : null,
     journal: [...(journal ?? []), ...lines(arg('main-check'))], facts: lines(arg('facts')), state, snapshots: existsSync(snapPath) ? lines(snapPath) : null, rulesChars,
     sources: sourceAges(at, now, th), weekBlocks: week });
   // D6: the «Розбір» breakdown from the same records, the A6 facts and the thresholds file; `--history` is an optional list of indicator values.

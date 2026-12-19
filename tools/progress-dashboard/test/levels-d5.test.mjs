@@ -174,7 +174,7 @@ describe('Д-31: how far the numbers can be trusted', () => {
 
 describe('Д-32: every number has its threshold from the file', () => {
   const all = () => D.processTrustBlocks({ now: NOW, th: wth, pth, changeLog: log(CHANGE), journal: prs, facts: [], state: { current: { key: 'x', spDone: 1, spTotal: 2 }, limit: { pctEst: 0.5 } }, snapshots: [], rulesChars: 1000,
-    sources: L.sourceAges({}, NOW, th), weekBlocks: [] });
+    sources: L.sourceAges({}, NOW, th), weekBlocks: [], changed: { tag: 'req-baseline-x', changed: 1, total: 8 } });
   it('Д-32: every block of D5 carries a numeric threshold and a boolean «over»; the page shows the threshold and marks an exceeded one', () => {
     for (const b of all()) { assert.equal(typeof b.threshold, 'number', b.id); assert.equal(typeof b.over, 'boolean', b.id); }
     const rows = viewModel('week', { blocks: [{ id: 'a', title: 'a', value: 5, unit: 'x', threshold: 3, over: true, state: 'вище порога' }, { id: 'b', title: 'b', value: null, threshold: 0.5, over: false }] }, null, NOW).rows;
@@ -191,7 +191,7 @@ describe('Д-32: every number has its threshold from the file', () => {
   });
   it('Д-32: every threshold of the process section has a row in the register of АН-12', () => {
     const cfg = JSON.parse(raw), paths = new Set(cfg.register.map((r) => r.path));
-    for (const k of ['effectMinPct', 'forecastShiftDaysMax', 'scopeChangeItemsMax', 'snapshotsMinPerWeek', 'limitShareMax', 'releaseEtaWeeksMax', 'completenessMinPct', 'restoredMax']) assert.ok(paths.has(`process.${k}`), k);
+    for (const k of ['effectMinPct', 'forecastShiftDaysMax', 'scopeChangeItemsMax', 'snapshotsMinPerWeek', 'limitShareMax', 'releaseEtaWeeksMax', 'completenessMinPct', 'restoredMax', 'changedSharePctMax']) assert.ok(paths.has(`process.${k}`), k);
   });
   it('Д-32: no threshold number is written in the code of D5 (only property reads)', () => {
     const src = readFileSync(join(DIR, 'levels-d5.mjs'), 'utf8').split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');
@@ -280,5 +280,25 @@ describe('D5: robustness and public data', () => {
     const wf = readFileSync(join(ROOT, '.github', 'workflows', 'progress-dashboard.yml'), 'utf8');
     assert.doesNotMatch(wf, /(?:issues|pull-requests|actions|packages|id-token): write/u);
     assert.ok(STR.d5.over);
+  });
+});
+
+describe('ПРЛ-18: the share of changed requirement items', () => {
+  const blocks = (changed) => D.processTrustBlocks({ now: NOW, th: wth, pth, changeLog: [], journal: [], facts: [], state: {}, snapshots: null, rulesChars: 0, sources: [], weekBlocks: [], changed });
+  it('ПРЛ-18 AC 1: «1 з N» and the percent come from the JSON of req-check', () => {
+    const b = by(blocks({ tag: 'req-baseline-alpha', release: 'alpha', changed: 1, total: 8 }), 'prl18-changed');
+    assert.deepEqual([b.value, b.unit, b.have, b.of], [12.5, '%', 1, 8]);
+    assert.equal(b.parts[0], '1 з 8');
+    assert.equal(L.publicProblems({ week: { schema: 1, blocks: [b] } }).length, 0);
+    assert.deepEqual([b.threshold, b.over], [pth.changedSharePctMax, false]);
+    assert.equal(by(blocks({ tag: 'req-baseline-alpha', changed: 8, total: 8 }), 'prl18-changed').over, true);
+  });
+  it('ПРЛ-18 AC 2: no change is 0 %, a missing or broken input is «немає даних», not 0 %', () => {
+    assert.equal(by(blocks({ tag: 'req-baseline-alpha', changed: 0, total: 8 }), 'prl18-changed').value, 0);
+    for (const bad of [undefined, null, { changed: 9, total: 8 }, { changed: 0, total: 0 }, { changed: '1', total: 8 }]) {
+      const b = by(blocks(bad), 'prl18-changed');
+      assert.equal(b.value, null);
+      assert.equal(b.state, L.NO_DATA);
+    }
   });
 });

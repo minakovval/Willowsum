@@ -171,6 +171,7 @@ export function parseArgs(argv) {
     else if (a === '--release-ready') opts.releaseReady = next();
     else if (a === '--release') opts.release = next();
     else if (a === '--changed-since') opts.changedSince = next();
+    else if (a === '--key') opts.key = next();
     else if (a === '--changed-json') opts.changedJson = next();
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown option ${a}`);
@@ -405,15 +406,16 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     return 0;
   }
   if (opts.changedSince) {
-    if (opts.release && !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(opts.release)) throw new Error(`--release: «${opts.release}» is not a release key`);
-    const views = releaseViews(opts.root, opts.release ?? null);
-    if (!views.length) throw new Error(`--changed-since: no release views found${opts.release ? ` for «${opts.release}»` : ''}`);
+    const rel = opts.release ?? opts.key ?? null; // `--key`: the same as --release here (the scheduled workflow may not name «release», NFR-11)
+    if (rel && !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(rel)) throw new Error(`--release: «${rel}» is not a release key`);
+    const views = releaseViews(opts.root, rel);
+    if (!views.length) throw new Error(`--changed-since: no release views found${rel ? ` for «${rel}»` : ''}`);
     const r = changedSince(opts.root, opts.changedSince, views);
     renderChanged(r).forEach((l) => log(l));
     if (opts.changedJson) {
       const out = path.resolve(opts.root, opts.changedJson);
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      fs.writeFileSync(out, `${JSON.stringify({ schema: 1, tag: r.tag, release: opts.release ?? null, changed: r.changed, total: r.total, pct: r.pct, items: r.items }, null, 2)}\n`);
+      fs.writeFileSync(out, `${JSON.stringify({ schema: 1, tag: r.tag, release: rel, changed: r.changed, total: r.total, pct: r.pct, items: r.items }, null, 2)}\n`);
     }
     return 0;
   }

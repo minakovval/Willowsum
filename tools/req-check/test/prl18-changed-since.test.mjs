@@ -77,3 +77,18 @@ test('ПРЛ-18: an unknown or malformed tag is an error with a message and a no
   }
   assert.equal(git(dir, 'status', '--porcelain'), '');
 });
+
+test('ПРЛ-18: --key is the same as --release for --changed-since', () => {
+  const { dir } = repo();
+  const r = run(dir, '--changed-since', 'req-baseline-alpha', '--key', 'alpha');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /0 змінених з 4/);
+});
+
+test('ПРЛ-18 AC 1: a view that did not exist at the tag counts all its items as changed', () => {
+  const { dir } = repo();
+  fs.writeFileSync(path.join(dir, 'docs/requirements/abc/ABC-02.alpha.md'), view('**Given** г **When** д **Then** е (FR 1)'));
+  commit(dir);
+  const r = run(dir, '--changed-since', 'req-baseline-alpha', '--key', 'alpha');
+  assert.match(r.stdout, /4 змінених з 8/);
+});
