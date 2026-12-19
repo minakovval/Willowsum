@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-19T16:30:22.068Z",
-  "sha": "65042e14d761afd19b1ac83cf6da04dbbc9ce358",
+  "generatedAt": "2026-12-19T17:03:37.385Z",
+  "sha": "66914baf42dd14e93cbf73bfd49dbbb421f47632",
   "releases": [
     {
       "release": "PoC",
@@ -46,22 +46,42 @@
     },
     {
       "release": "cloud",
-      "slices": 23,
+      "slices": 16,
       "FR": {
-        "covered": 42,
-        "total": 182
+        "covered": 38,
+        "total": 119
       },
       "AC": {
         "covered": 0,
-        "total": 78
+        "total": 24
       },
       "EC": {
         "covered": 0,
-        "total": 25
+        "total": 11
       },
       "items": {
-        "covered": 42,
-        "total": 285
+        "covered": 38,
+        "total": 154
+      }
+    },
+    {
+      "release": "admin",
+      "slices": 9,
+      "FR": {
+        "covered": 19,
+        "total": 85
+      },
+      "AC": {
+        "covered": 0,
+        "total": 54
+      },
+      "EC": {
+        "covered": 0,
+        "total": 14
+      },
+      "items": {
+        "covered": 19,
+        "total": 153
       }
     },
     {
@@ -687,6 +707,11 @@
       "byType": {}
     },
     {
+      "release": "admin",
+      "total": 0,
+      "byType": {}
+    },
+    {
       "release": "accounts",
       "total": 35,
       "byType": {
@@ -861,7 +886,7 @@
   ],
   "distinct": {
     "covered": 3089,
-    "mentions": 16123
+    "mentions": 16129
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
