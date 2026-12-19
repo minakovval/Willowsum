@@ -83,6 +83,14 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node tools/req-check/index.mjs --check-token-baseline "origin/$BASE_REF"
+      # Release ds, row B1: tests of packages/ui and apps/web check token roles, not hex and px literals (the token
+      # snapshot and contrast tests excepted); tools/req-check/test-value-baseline.txt («file|count») only shrinks. A
+      # test with more literals than its line, a new file, or a count above the base branch's list fails here.
+      - name: Test value baseline only shrinks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/req-check/index.mjs --check-test-value-baseline "origin/$BASE_REF"
       # PRC-02 (owner, 2026-12-12): every agent commit of the PR (origin/<base>..head) ends with exactly
       # `Co-Authored-By: Claude <family>` and `Claude-Session: <URL>` (AGENTS.md «Process» item 4). GitHub's own update-branch
       # merges and the owner's commits without any Claude line are skipped. Event values go through env, never into `run:`.
