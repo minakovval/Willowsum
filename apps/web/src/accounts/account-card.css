@@ -111,9 +111,21 @@
   border-block-end: 0;
 }
 
+/*
+ * Е-5 rule 2 (board ScreenGoals 2026-12-07, «Правила для всього застосунку»): the «Інформація» pairs are one «назва —
+ * значення» grid, as the shared template (DS-24 FR 1): the labels in one column, the values start on one line; a long
+ * value wraps inside its column, a word without spaces breaks.
+ */
+.acard-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  column-gap: var(--ws-space-4);
+}
+
 .acard-facts dd {
+  min-inline-size: 0;
   margin: 0;
-  text-align: end;
+  overflow-wrap: anywhere;
 }
 
 /* One column no wider than the card: a long merchant is cut by the row (CMP-28), never pushes it past the card. */

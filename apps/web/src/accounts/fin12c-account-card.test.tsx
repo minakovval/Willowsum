@@ -322,6 +322,32 @@ describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
     ]);
   });
 
+  it("DS-24@ui-base FR 1 (Е-5 rule 2, batch item 2026-12-07-08): the «Інформація» pairs are one «назва — значення» grid — dt and dd in every row, labels in one column, values from one line, a long value wraps inside the card", async () => {
+    const long = `Міжнародний кооперативний банк розвитку малого бізнесу ${"Безпробілів".repeat(6)}`;
+    const institution = { name: long, country: "UA" };
+    renderAt(
+      at,
+      api({ [`/v1/accounts/${ACCOUNT_ID}`]: { status: 200, body: detail({ institution }) } }).client,
+    );
+    const info = await screen.findByRole("region", { name: "Інформація" });
+    const list = info.querySelector("dl.acard-facts")!;
+    for (const row of [...list.children]) {
+      expect(row.tagName).toBe("DIV");
+      expect([...row.children].map((c) => c.tagName)).toEqual(["DT", "DD"]);
+      // The label does not repeat the value.
+      expect(plain(row.children[1]?.textContent)).not.toContain(plain(row.children[0]?.textContent));
+    }
+    expect(within(info).getByText(long).tagName).toBe("DD");
+    // No subtitle under «Інформація»: the heading is the card's only text outside the list.
+    expect(info.querySelector(".accounts-caption")).toBeNull();
+    // One grid: the same two columns for every row (as the shared template), values start-aligned, long words break.
+    expect(css).toContain(
+      ".acard-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: var(--ws-space-4); }",
+    );
+    expect(css).toContain(".acard-facts dd { min-inline-size: 0; margin: 0; overflow-wrap: anywhere; }");
+    expect(css).not.toContain("text-align: end");
+  });
+
   it("S-053 «Баланс»: the balance of its day in the account's currency; a multi-currency account lists each currency", async () => {
     const multi = detail({
       currencies: [

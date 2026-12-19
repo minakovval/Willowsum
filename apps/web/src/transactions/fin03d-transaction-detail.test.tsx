@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import {
@@ -15,6 +18,10 @@ import { resetNavigationSession } from "../routing/session.ts";
  * FIN-03@poc d): S-047 «Деталь транзакції» with the menu «…» and «Історія змін» (canvas PocMoneyTxDetail,
  * PocMoneyTxDetailNoReceipt; «Тексти» PocMoneyTxDetailTexts). Synthetic data only.
  */
+const css = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "transactionDetail.css"),
+  "utf8",
+).replace(/\s+/g, " ");
 const ACC = "00000000-0000-4000-8000-000000000001";
 const FOOD = "00000000-0000-4000-8000-0000000000c1";
 const TX = "00000000-0000-4000-8000-0000000000aa";
@@ -284,6 +291,23 @@ describe("FIN-03@poc d): S-047 «Деталь транзакції»", () => {
     );
     expect(within(c).getByRole("link", { name: "Закрити" }).getAttribute("href")).toBe(
       "#/money/transactions",
+    );
+  });
+
+  it("DS-24@ui-base FR 1 (Е-5 rule 2, batch item 2026-12-07-08): the facts and «З виписки» are one «назва — значення» grid — dt then dd in every row, the pencil column as wide with or without a pencil", async () => {
+    open(handlers({}, tx({ bankDescription: "SILPO 0042 KYIV", valueDate: "2026-11-03" })));
+    await loaded();
+    const lists = [...card().querySelectorAll(".txd-facts")];
+    expect(lists.length).toBe(2);
+    for (const row of lists.flatMap((l) => [...l.children])) {
+      const tags = [...row.children].map((c) => c.tagName);
+      expect(tags.slice(0, 2)).toEqual(["DT", "DD"]);
+      expect(tags.slice(2).every((t) => t === "DD")).toBe(true);
+      expect(plain(row.children[1]?.textContent)).not.toBe(plain(row.children[0]?.textContent));
+    }
+    // Rows with a pencil («Категорія», «Опис») and without one («Теги», «Нотатка», «З виписки») share the columns.
+    expect(css).toContain(
+      ".txd-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) var(--ws-space-6);",
     );
   });
 
