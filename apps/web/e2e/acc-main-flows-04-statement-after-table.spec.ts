@@ -19,8 +19,8 @@ const TABLE = "account-column.csv";
 const ACCOUNT = "Synthetic Cash";
 const SAME = 5;
 
-function statement(data: MainFlowsFiles): Buffer {
-  const own = (
+function cash(data: MainFlowsFiles) {
+  return (
     JSON.parse(data.read("truth.json").toString("utf8")) as {
       files: {
         path: string;
@@ -30,6 +30,10 @@ function statement(data: MainFlowsFiles): Buffer {
   ).files
     .find((f) => f.path === TABLE)!
     .transactions.filter((t) => t.account === ACCOUNT);
+}
+
+function statement(data: MainFlowsFiles): Buffer {
+  const own = cash(data);
   const off = own[SAME]!;
   // One unit off, in whole cents (BigInt: no float for money).
   const cents = BigInt(off.amount.replace(".", "")) - 100n;
@@ -71,6 +75,20 @@ test("IMP-04@main-flows scenario 4: a bank statement after the table merges the 
     expect(proposals.count).toBe(1);
     await page.goto("/#/money/transactions/review");
     await expect(page.getByRole("article", { name: "Можливий дубль" })).toBeVisible();
+    // «Роз’єднати» on a merged record gives the table's transaction back: two records again.
+    const search = encodeURIComponent(`search.has:${cash(data)[0]!.description}`);
+    const merged = (
+      await world.api<{ items: { id: string; mergedDuplicates: string[] }[] }>(
+        "GET",
+        `/v1/transactions?filter=${search}`,
+      )
+    ).items.find((t) => t.mergedDuplicates.length > 0);
+    expect(merged).toBeDefined();
+    await page.goto(`/#/money/transactions/${merged!.id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Ще дії" }).click();
+    await page.getByRole("menu").getByRole("menuitem", { name: "Роз’єднати" }).click();
+    await expect.poll(count).toBe(before + 3);
   } finally {
     await world.close();
     data.remove();
