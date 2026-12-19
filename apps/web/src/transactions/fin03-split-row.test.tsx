@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, plain, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
 
@@ -44,7 +45,7 @@ const GROUPS = [
     kind: "expense",
     name: "Харчування",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [
       {
         id: FOOD,
@@ -54,7 +55,7 @@ const GROUPS = [
         name: "Продукти",
         renamed: false,
         icon: "budget",
-        color: "#5872D2",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: null,
         hidden: false,
@@ -68,7 +69,7 @@ const GROUPS = [
         name: "Дім",
         renamed: false,
         icon: "budget",
-        color: "#5872D2",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: null,
         hidden: false,

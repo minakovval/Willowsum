@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
@@ -59,7 +60,7 @@ const TREE = {
           name: "Продукти",
           renamed: false,
           icon: "tag",
-          color: "#112233",
+          color: colors["chart-cat-1"].light,
           iconTone: "white",
           essential: null,
           hidden: false,

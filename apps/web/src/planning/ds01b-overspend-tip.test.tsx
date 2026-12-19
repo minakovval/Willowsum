@@ -1,6 +1,7 @@
 import { cleanup, screen } from "@testing-library/react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, plain, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
@@ -50,7 +51,7 @@ const tree = {
         name: c.name,
         renamed: false,
         icon: "shopping",
-        color: "#336699",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: c.mandatory,
         hidden: false,

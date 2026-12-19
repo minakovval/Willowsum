@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { formatDate, I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { colors, HideAmountsProvider } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { ReviewQueue } from "./ReviewQueue.tsx";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -71,7 +71,7 @@ const category = (id: string, name: string, groupId: string) => ({
   name,
   renamed: false,
   icon: "budget",
-  color: "#5872D2",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: null,
   hidden: false,
@@ -84,7 +84,7 @@ const GROUPS = [
     kind: "expense",
     name: "Щоденне",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [category(CAFE, "Кафе і ресторани", "g1"), category(FOOD, "Продукти", "g1")],
   },
   {
@@ -93,7 +93,7 @@ const GROUPS = [
     kind: "expense",
     name: "Дім і транспорт",
     renamed: false,
-    tone: "#0E9161",
+    tone: colors["chart-cat-2"].light,
     categories: [category(HOME, "Дім", "g2"), category(FUEL, "Пальне", "g2")],
   },
 ];

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
@@ -80,7 +81,7 @@ const tree = (cats: Cat[]) => ({
         name: c.name,
         renamed: false,
         icon: "shopping",
-        color: "#336699",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: c.mandatory,
         hidden: false,

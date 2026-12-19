@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import {
   fakeApi,
   plain,
@@ -56,7 +57,7 @@ const GROUPS = [
     kind: "expense",
     name: "Харчування",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [
       {
         id: FOOD,
@@ -66,7 +67,7 @@ const GROUPS = [
         name: "Продукти",
         renamed: false,
         icon: "budget",
-        color: "#5872D2",
+        color: colors["chart-cat-1"].light,
         iconTone: "white",
         essential: null,
         hidden: false,

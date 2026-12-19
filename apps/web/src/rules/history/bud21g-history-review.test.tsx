@@ -4,6 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider, createAuthClient } from "../../auth/api.ts";
 import { App } from "../../App.tsx";
 import { configure } from "@testing-library/react";
+import { colors } from "@willowsum/ui";
 import { plain, resetAuthState } from "../../auth/testing.tsx";
 import { resetNavigationSession } from "../../routing/session.ts";
 import { resetReviewCount } from "../../transactions/reviewCount.ts";
@@ -93,7 +94,7 @@ const category = (id: string, name: string, groupId: string) => ({
   name,
   renamed: false,
   icon: "shapes",
-  color: "#5872D2",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: null,
   hidden: false,
@@ -106,7 +107,7 @@ const GROUPS = [
     kind: "expense",
     name: "Щоденне",
     renamed: false,
-    tone: "#5872D2",
+    tone: colors["chart-cat-1"].light,
     categories: [category(FOOD, "Продукти", "g1"), category(FUEL, "Пальне", "g1")],
   },
 ];

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { colors } from "@willowsum/ui";
 import { fakeApi, plain, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
@@ -20,7 +21,7 @@ const category = (n: number, groupId: string, name: string, kind: "expense" | "i
   name,
   renamed: false,
   icon: "tag",
-  color: "#112233",
+  color: colors["chart-cat-1"].light,
   iconTone: "white",
   essential: null,
   hidden: false,

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { colors } from "@willowsum/ui";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
@@ -53,7 +54,7 @@ const cat = (id: string, name: string, kind = "expense", extra: Record<string, u
   name,
   kind,
   groupId: G_FOOD,
-  color: "#336699",
+  color: colors["chart-cat-1"].light,
   icon: "tag",
   iconTone: "white",
   hidden: false,

@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { HideAmountsProvider } from "@willowsum/ui";
+import { colors, HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, problem, resetAuthState, SUPPORT_ID, type Reply } from "../auth/testing.tsx";
 import { AuthApiProvider } from "../auth/api.ts";
@@ -87,7 +87,7 @@ function space({
               name: i ? "Інше" : "Продукти",
               renamed: false,
               icon: "budget",
-              color: "#5872D2",
+              color: colors["chart-cat-1"].light,
               iconTone: "white",
               essential: null,
               hidden: false,
