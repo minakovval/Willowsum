@@ -491,12 +491,15 @@ export interface ReparseRowsWindow {
   readonly rows: number;
 }
 
+/** A row of the live preview: its side of the reading and, IMP-09@main-flows AC1, the account its row belongs to. */
+export type ReparseRowShown = ReparseRowSide & { readonly account: string | null };
+
 export interface ReparseRows {
   /** Rows the recipe reads in the whole file, and how many of them are in each state. */
   readonly rowCount: number;
   readonly states: Readonly<Record<ReviewRowState, number>>;
   readonly from: number;
-  readonly rows: readonly ReparseRowSide[];
+  readonly rows: readonly ReparseRowShown[];
   /** More rows follow the window. */
   readonly more: boolean;
 }
@@ -545,6 +548,8 @@ export async function previewReparseRows(
     const inWindow = [...next.parsed.events.events]
       .filter((e) => e.row >= window.from)
       .sort((a, b) => a.row - b.row);
+    // IMP-09@main-flows AC1: the account of a row, by the file's accounts as this reading found them (a name or «…1234»).
+    const names = new Map((checked.checks.accounts?.accounts ?? []).map((a) => [a.key, a.name]));
     return {
       rowCount: sides.size,
       states,
@@ -556,6 +561,7 @@ export async function previewReparseRows(
         currency: e.currency,
         description: shownText(e.description),
         counterparty: shownText(e.counterparty),
+        account: e.account === undefined ? null : shownText(names.get(e.account) ?? null),
         state: sides.get(e.row)?.state ?? "ok",
       })),
       more: inWindow.length > window.rows,

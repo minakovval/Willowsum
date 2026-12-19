@@ -117,10 +117,15 @@ export interface RecipeReport {
   readonly notes: readonly RowNote[];
 }
 
+/** IMP-09@main-flows FR 2: the recipe's roles that name the person's own columns (no engine role). */
+export const RECIPE_USER_ROLES = ["category", "subcategory", "transfer-flag", "note", "tags"] as const;
+
 /** What the rules add to the events' options (the stages after the analysis). */
 export interface RuleStatement {
   readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
   readonly fixedCurrency?: string;
+  /** IMP-09@main-flows FR 2: the columns the recipe gave the person's own roles (category, note…); read as printed. */
+  readonly userCells?: readonly { readonly column: number; readonly role: string }[];
 }
 
 const filled = (row: readonly string[]): boolean => row.some((c) => c.trim() !== "");
@@ -299,7 +304,12 @@ export function applyRules(
 } {
   const changed = new Set<RuleGroup>();
   const warnings: RuleWarning[] = [];
-  const statement: { signValues?: NonNullable<RuleStatement["signValues"]>; fixedCurrency?: string } = {};
+  const statement: {
+    signValues?: NonNullable<RuleStatement["signValues"]>;
+    fixedCurrency?: string;
+    userCells?: NonNullable<RuleStatement["userCells"]>;
+  } = {};
+  const userCells: { column: number; role: string }[] = [];
   const width = rows.reduce((w, r) => Math.max(w, r.length), 0);
   const headerCells = headerRow === null ? [] : (rows[headerRow] ?? []);
   const from = dataFrom(headerRow, firstRow);
@@ -324,6 +334,12 @@ export function applyRules(
       warnings.push({ code: "column-out-of-range", path: `columns[${i}].column` });
       return;
     }
+    if ((RECIPE_USER_ROLES as readonly string[]).includes(rule.role)) {
+      // The column is no figure or text of the engine's: it is ignored there and its cells are the row's own fields.
+      userCells.push({ column: rule.column, role: rule.role });
+      setRole(rule.column, "ignore", "columns");
+      return;
+    }
     if (!(ROLES as readonly string[]).includes(rule.role)) return;
     const role = rule.role as Role;
     const printed = headerCells[rule.column - 1] ?? "";
@@ -342,6 +358,8 @@ export function applyRules(
   });
   if (headerRow === null && given.some((r) => r.header !== undefined))
     warnings.push({ code: "header-row-not-found", path: "file.headerRow" });
+
+  if (userCells.length > 0) statement.userCells = userCells;
 
   const roleColumn = (role: Role) => columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
   const sample = (column: number): string[] =>

@@ -23961,6 +23961,7 @@ export interface operations {
                         more: boolean;
                         rowCount: number;
                         rows: {
+                            account: string | null;
                             amount: string | null;
                             counterparty: string | null;
                             currency: string | null;
@@ -28034,7 +28035,7 @@ export interface operations {
                     columns?: {
                         column: number;
                         /** @enum {string} */
-                        role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore" | "category" | "subcategory" | "transfer-flag" | "tags";
+                        role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore" | "category" | "subcategory" | "transfer-flag" | "tags" | "note";
                     }[];
                     /** @enum {string} */
                     dateOrder?: "dmy" | "mdy" | "ymd";
@@ -29254,7 +29255,7 @@ export interface operations {
                             column: number;
                             header?: string;
                             /** @enum {string} */
-                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
+                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "category" | "subcategory" | "transfer-flag" | "note" | "tags" | "ignore";
                         }[];
                         currency?: {
                             code?: string;
@@ -29362,7 +29363,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "category" | "subcategory" | "transfer-flag" | "note" | "tags" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -29572,7 +29573,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "category" | "subcategory" | "transfer-flag" | "note" | "tags" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -29755,7 +29756,7 @@ export interface operations {
                             column: number;
                             header?: string;
                             /** @enum {string} */
-                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
+                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "category" | "subcategory" | "transfer-flag" | "note" | "tags" | "ignore";
                         }[];
                         currency?: {
                             code?: string;
@@ -29861,7 +29862,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "category" | "subcategory" | "transfer-flag" | "note" | "tags" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -30282,7 +30283,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "category" | "subcategory" | "transfer-flag" | "note" | "tags" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;

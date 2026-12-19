@@ -23,7 +23,8 @@ import { dateCell, dateFormatLabel, type DateOrder, type DecimalSeparator } from
  * evidence, as in a statement's parse. These roles belong to the history file's parse only, never to a recipe
  * (Рішення ведучого (2026-11-27), BUD-21 FR 4): the recipe's `ROLES` do not change. Pure and deterministic.
  */
-export const HISTORY_ROLES = ["category", "subcategory", "transfer-flag", "tags", "account"] as const;
+// IMP-09@main-flows FR 2: «note» is only given by the person (the recipe, the reading's correction), never by a header.
+export const HISTORY_ROLES = ["category", "subcategory", "transfer-flag", "tags", "account", "note"] as const;
 export type HistoryRole = (typeof HISTORY_ROLES)[number];
 /** A column's role in a history file: a statement role or one of the user's own. */
 export type ColumnRole = Role | HistoryRole;
@@ -45,6 +46,7 @@ const HEADER_WORDS: Readonly<Record<HistoryRole, readonly string[]>> = {
   "transfer-flag": ["переказ", "перекази", "перевод", "transfer", "is transfer", "позначка переказу"],
   tags: ["теги", "тег", "мітки", "tags", "tag", "labels"],
   account: ["рахунок", "счет", "account", "картка", "гаманець", "wallet"],
+  note: [],
 };
 
 /** A header that names a kind of operation («Тип»): a transfer column only when it holds a transfer mark. */
@@ -211,6 +213,8 @@ export interface HistoryRow {
   readonly transferMark: string | null;
   readonly tags: string | null;
   readonly account: string | null;
+  /** IMP-09@main-flows FR 2: the cell of the column the person gave the role «нотатка»; absent — none. */
+  readonly note?: string | null;
   /** BUD-21 FR 32: the row's MCC (four digits) when the file has such a column; absent — none. */
   readonly mcc?: string | null;
   /**
@@ -591,6 +595,7 @@ export function historyRows(
       transferMark: value("transfer-flag"),
       tags: value("tags"),
       account: value("account"),
+      ...(cols.note > 0 ? { note: value("note") } : {}),
     };
     // FR 9: each text column's cell, cut at the bound of a value like the user's own columns.
     const textsOf =

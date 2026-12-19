@@ -53386,6 +53386,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "account": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -53395,7 +53401,8 @@
                           "amount",
                           "currency",
                           "description",
-                          "counterparty"
+                          "counterparty",
+                          "account"
                         ],
                         "additionalProperties": false
                       }
@@ -66072,7 +66079,8 @@
                             "category",
                             "subcategory",
                             "transfer-flag",
-                            "tags"
+                            "tags",
+                            "note"
                           ]
                         }
                       },
@@ -71138,6 +71146,11 @@
                                     "bank-category",
                                     "mcc",
                                     "account",
+                                    "category",
+                                    "subcategory",
+                                    "transfer-flag",
+                                    "note",
+                                    "tags",
                                     "ignore"
                                   ],
                                   "x-extensible-enum": true
@@ -71727,6 +71740,11 @@
                                   "bank-category",
                                   "mcc",
                                   "account",
+                                  "category",
+                                  "subcategory",
+                                  "transfer-flag",
+                                  "note",
+                                  "tags",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -72518,6 +72536,11 @@
                                   "bank-category",
                                   "mcc",
                                   "account",
+                                  "category",
+                                  "subcategory",
+                                  "transfer-flag",
+                                  "note",
+                                  "tags",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -73093,6 +73116,11 @@
                                     "bank-category",
                                     "mcc",
                                     "account",
+                                    "category",
+                                    "subcategory",
+                                    "transfer-flag",
+                                    "note",
+                                    "tags",
                                     "ignore"
                                   ],
                                   "x-extensible-enum": true
@@ -73677,6 +73705,11 @@
                                   "bank-category",
                                   "mcc",
                                   "account",
+                                  "category",
+                                  "subcategory",
+                                  "transfer-flag",
+                                  "note",
+                                  "tags",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -74542,6 +74575,11 @@
                                   "bank-category",
                                   "mcc",
                                   "account",
+                                  "category",
+                                  "subcategory",
+                                  "transfer-flag",
+                                  "note",
+                                  "tags",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
