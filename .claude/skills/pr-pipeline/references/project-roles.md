@@ -17,7 +17,10 @@ until the boundary, then the project; a rollback is the reverse.
 - **Slots**: each thread container runs one thread alone, so it uses slot `k=1` (ports: [own ports](../../../references/own-ports.md)).
 - **Language**: the owner-language Stop hook (`tools/lead-hooks/owner-language.mjs`) also checks the coordinator and the
   threads: a session on a `claude/project-thread-*` branch or titled `Willowsum · координатор …`, `Willowsum · гілка …`
-  or `Willowsum · CI і синхронізація …`, besides any session that loaded `pr-pipeline`.
+  or `Willowsum · CI і синхронізація …`, besides any session that loaded `pr-pipeline`. A session that called a project
+  chat tool (`mcp__hearthbot__*`) counts too, since threads start outside the repo under titles of their own; there the
+  hook checks what the turn's `post_message`, `edit_message` and `request_decision` sent, and asks to fix it with
+  `edit_message`.
 - **State** lives in issue #179: the queue, open owner questions, where things live. Rewrite it as in
   [lead state](lead-state.md); a new session reads only it.
 - **Merges** go through `tools/lead/mq.sh` ([README](../../../../tools/lead/README.md)); set `CLAUDE_SESSION_URL` to the
