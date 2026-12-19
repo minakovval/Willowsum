@@ -236,9 +236,9 @@ test("B1 status: the committed register.json of 2026-12-07 marks merged boards �
   assert.equal(item("ScreenReview.dc.html").status, "злито", "merged PRs, follow-ups #1498, #1499 closed");
   assert.ok(item("ScreenReview.dc.html").link.startsWith("#1494, #1508, #1503, #1515"));
   assert.equal(item("RuleNav.dc.html").status, "злито", "part 1 (#1473) and part 2 (#1541) merged");
-  assert.equal(item("ScreenGoals.dc.html").status, "у PR", "merged PRs, but #1488 is open");
+  assert.equal(item("ScreenGoals.dc.html").status, "злито", "rule 2 merged in #2015, #1488 closed");
   assert.equal(item("ScreenTxDetail.dc.html").status, "не почато");
   assert.equal(reg.items.length, 12);
-  assert.equal(reg.counts.openItems, 2);
+  assert.equal(reg.counts.openItems, 1);
   assert.equal(reg.counts.rulesNotUpdated, 0);
 });
