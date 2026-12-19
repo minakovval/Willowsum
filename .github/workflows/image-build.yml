@@ -1,0 +1,120 @@
+# CICD-05 FR1, NFR-11 FR1, CICD-12 (release cloud C5b): the production build of the web app and the API image (arm64)
+# from `main`, tagged with the first 7 characters of the commit hash.
+#
+# What this file does NOT do (decision of C5b; open owner question in the PR): it does not log in to the registry, push
+# an image or touch the cloud. It reads no secret but the run token: CICD-12 (tools/pr-rules/test/cicd12-secrets.test.mjs)
+# allows exactly two narrow secrets, both in infra.yml, and a registry login needs a credential that is neither. The push
+# job is added when the owner decides how CI authenticates to the registry (ADR-0016 «Наслідки»); until then the image
+# is built, proven buildable and kept as a one-day artifact.
+#
+# Trigger: a manual run on `main` only. No pull_request or push trigger: a PR never runs this.
+name: image-build
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: image-build
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    # The commit is on main and the pull request that merged it passed every required job (CICD-05 FR1).
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the PR that merged the commit
+      checks: read # its check runs
+    outputs:
+      tag: ${{ steps.verify.outputs.tag }}
+      sha: ${{ steps.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the wave tags (version) and origin/main (the ancestry check)
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: The commit is on main and its CI was green
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release-build/index.mjs verify
+
+  web:
+    # `build:production` needs the public CAPTCHA site key (ACC-01 FR 12): a repository variable, not a secret.
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: The public CAPTCHA site key is set and well-formed (fails before the install)
+        env:
+          VITE_CAPTCHA_SITE_KEY: ${{ vars.VITE_CAPTCHA_SITE_KEY }}
+        run: node tools/release-build/index.mjs captcha-key
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - name: Build version (tools/build-version)
+        run: node tools/build-version/index.mjs --github-env
+      - name: Production build of the web app
+        env:
+          VITE_CAPTCHA_SITE_KEY: ${{ vars.VITE_CAPTCHA_SITE_KEY }}
+        run: pnpm --filter @willowsum/web build:production
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-${{ needs.verify.outputs.tag }}
+          path: apps/web/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  api-image:
+    # One image for every backend role (ARC-02 FR 1), linux/arm64 for the Ampere server (QEMU on the amd64 runner).
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.verify.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Build version (tools/build-version)
+        run: node tools/build-version/index.mjs --github-env
+      # Privileged containers run only by digest (security review of #2039): a repointed tag cannot reach the runner.
+      - name: Emulator for arm64
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v8.1.5@sha256:2d2918e86e5327d0661f7083d67a95280b0f7be8f77ed79a8418f81d7d90ce6f --install arm64
+      # The default `docker` driver cannot export an OCI-format tarball; the docker-container driver has, with BuildKit pinned by digest.
+      - name: Builder for the OCI-format export
+        run: |
+          docker buildx create --use --name willowsum --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - name: Build the API image (not pushed)
+        run: |
+          docker buildx build --platform linux/arm64 -f apps/api/Dockerfile \
+            --build-arg WS_VERSION="$WS_VERSION" --build-arg WS_COMMIT="$WS_COMMIT" \
+            --tag "willowsum-api:$TAG" --output "type=oci,dest=$RUNNER_TEMP/api-$TAG.tar" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: api-${{ needs.verify.outputs.tag }}
+          path: ${{ runner.temp }}/api-${{ needs.verify.outputs.tag }}.tar
+          retention-days: 1
+          if-no-files-found: error
