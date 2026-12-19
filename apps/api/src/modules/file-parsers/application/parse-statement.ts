@@ -13,6 +13,7 @@ import {
   type AccountMatch,
   readEvents,
   readFileAccounts,
+  withRowCurrencies,
   readFeeBasis,
   withFeeBasis,
   type StatementAnalysis,
@@ -235,7 +236,8 @@ export function parseStatement(
       ...checks,
       detected,
       ...(userColumns.length > 0 ? { userColumns } : {}),
-      ...(multi.summary ? { accounts: multi.summary } : {}),
+      // IMP-08@main-flows FR 7: an account named in the rows takes the one currency its rows print.
+      ...(multi.summary ? { accounts: withRowCurrencies(multi.summary, events.events) } : {}),
       ...(sheets.length > 0 ? { sheets } : {}),
       card: fileCard({
         workbook: isExcelPackage(bytes),

@@ -169,7 +169,13 @@ export {
   splitByAccountColumn,
   wideEntries,
 } from "./multi-account.ts";
-export { accountDisplayName, readFileAccounts, wideRow, wideSourceRow } from "./file-accounts.ts";
+export {
+  accountDisplayName,
+  readFileAccounts,
+  wideRow,
+  wideSourceRow,
+  withRowCurrencies,
+} from "./file-accounts.ts";
 export type { FileAccount, FileAccounts, ReadFileAccounts, WideSource } from "./file-accounts.ts";
 export type {
   AccountColumn,

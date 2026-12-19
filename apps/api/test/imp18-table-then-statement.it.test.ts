@@ -264,6 +264,16 @@ async function appliedStatement(space: Space, lines: readonly string[]) {
   return done.json().result.counts as Record<string, number>;
 }
 
+/** A table with the user's category column, for the space's EUR account, applied. */
+async function appliedWithCategories(space: Space, lines: readonly string[], name: string) {
+  const batch = await parsedBatch(space, [
+    { name, bytes: text(["Дата;Опис;Сума;Валюта;Категорія", ...lines]) },
+  ]);
+  const done = await apply(space, batch.batchId);
+  expect(done.statusCode, done.body).toBe(200);
+  return done.json().result.counts as Record<string, number>;
+}
+
 describe("#1761 a bank statement after the user's table", () => {
   it("IMP-18@main-flows FR 1: the rows of the user's table are written with the fingerprint of the row, one each", async () => {
     const space = await newSpace();
@@ -325,5 +335,18 @@ describe("#1761 a bank statement after the user's table", () => {
     const space = await newSpace();
     const counts = await appliedStatement(space, ["13.03.2026;-45.00;Bank Кава;виконано"]);
     expect(counts).toMatchObject({ merge: 0, import: 1, "possible-duplicate": 0 });
+  });
+  it("IMP-18@main-flows FR 2: a second identical coffee of another category added above the known one is written — the known row is recognised by its fingerprint", async () => {
+    const space = await newSpace();
+    await appliedWithCategories(space, ["13.03.2026;Кава;-45.00;EUR;Їжа"], "t1.csv");
+    const counts = await appliedWithCategories(
+      space,
+      ["13.03.2026;Кава;-45.00;EUR;Кафе", "13.03.2026;Кава;-45.00;EUR;Їжа"],
+      "t2.csv",
+    );
+    expect(counts).toMatchObject({ import: 1, duplicate: 1 });
+    const rows = await written(space.householdId, space.eur);
+    expect(rows.filter((r) => !r.hidden && r.merged_into === null)).toHaveLength(2);
+    expect(new Set(rows.map((r) => r.sheet_fingerprint)).size).toBe(2);
   });
 });

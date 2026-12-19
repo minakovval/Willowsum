@@ -10,7 +10,8 @@ import { addFiles, createAccounts, toAccountsStep, uploadBytes } from "./main-fl
  * IMP-18@main-flows, FIN-03@main-flows): the table `account-column.csv` is imported first; then a bank statement of the
  * account «Synthetic Cash» (made here from the generator's `truth.json`: the same date and amount for five rows with
  * the bank's own descriptions, one row with an amount one unit off, one new row). Unambiguous pairs are merged, the
- * doubtful one waits in the queue with the difference highlighted, «Роз’єднати» gives two records back. Chromium at
+ * doubtful one waits in the duplicate queue (one proposal, its card on the review page), «Роз’єднати» gives two records
+ * back. Chromium at
  * 1280 px, the real API and worker.
  */
 test.use({ viewport: { width: 1280, height: 800 } });

@@ -26,6 +26,28 @@ describe("IMP-15@main-flows FR 2: each row carries its account", () => {
     expect(out.events.events.map((e) => e.account)).toEqual(["a0", "a1", "a1", "a0", undefined]);
   });
 
+  it("IMP-08@main-flows FR 7: an account whose rows print one currency in the currency column is in it — the step does not make it in the space's currency", () => {
+    const out = parse([
+      "Дата;Рахунок;Опис;Сума;Валюта",
+      "13.03.2026;Моно чорна;Кава;-45,00;EUR",
+      "13.03.2026;Моно чорна;Чай;-30,00;EUR",
+      "14.03.2026;Готівка;Ринок;-120,50;UAH",
+      "15.03.2026;Готівка;Хліб;-30,00;UAH",
+      "16.03.2026;Картка;Квиток;-12,00;USD",
+      "17.03.2026;Картка;Книга;-9,00;EUR",
+    ]);
+    expect(out.checks.accounts?.accounts.map((a) => [a.name, a.currency])).toEqual([
+      ["Моно чорна", "EUR"],
+      ["Готівка", "UAH"],
+      // Two currencies in one account: none is picked for it.
+      ["Картка", null],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 7: without a currency column an account names no currency (the space's applies)", () => {
+    expect(parse(TWO).checks.accounts?.accounts.map((a) => a.currency)).toEqual([null, null]);
+  });
+
   it("IMP-15@main-flows FR 3: a row with no account cell is counted, not given to an account", () => {
     expect(parse(TWO).checks.accounts?.unassigned).toBe(1);
   });

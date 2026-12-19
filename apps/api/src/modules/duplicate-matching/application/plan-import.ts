@@ -1,4 +1,5 @@
 import {
+  duplicateKey,
   isSheetOnly,
   PlanTooLargeError,
   planBatch,
@@ -79,6 +80,46 @@ export async function planImport(
   const known = table
     ? existing.map((t) => (isSheetOnly(t) ? { ...t, sheet: false, sheetFingerprint: null } : t))
     : existing;
+  // IMP-18@main-flows FR 1, FR 2: a table row whose fingerprint a transaction of the account holds is that transaction —
+  // matched first, so the key (which has no category) never pairs it with another row and leaves it unwritten.
+  const holders = new Map<string, KnownTransaction>();
+  if (table)
+    for (const t of existing)
+      if (t.sheetFingerprint != null && t.accountId === request.accountId && !t.hidden && !t.merged)
+        if (!holders.has(t.sheetFingerprint)) holders.set(t.sheetFingerprint, t);
+  const heldBy = new Map<number, string>();
+  for (const r of request.rows) {
+    const t = r.sheetFingerprint != null ? holders.get(r.sheetFingerprint) : undefined;
+    if (t) heldBy.set(r.row, t.transactionId);
+  }
+  const taken = new Set(heldBy.values());
+  const rows = request.rows.filter((r) => !heldBy.has(r.row));
+  const rest = known.filter((t) => !taken.has(t.transactionId));
   // IMP-04@main-flows AC12: the doubtful pairs of the rows written as new transactions, for the decision.
-  return withDoubts(request.accountId, request.rows, known, planBatch({ ...request, existing: known }));
+  const planned = withDoubts(request.accountId, rows, rest, planBatch({ ...request, rows, existing: rest }));
+  if (heldBy.size === 0) return planned;
+  // FR 2: the occurrence of each row among all the file's rows with its key (as `planBatch` counts it).
+  const occurrence = new Map<number, number>();
+  const seen = new Map<string, number>();
+  for (const r of [...request.rows].sort((a, b) => a.row - b.row)) {
+    const k = duplicateKey(request.accountId, r);
+    const n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    occurrence.set(r.row, n);
+  }
+  const held: RowOutcome[] = [...heldBy].map(([row, of]) => ({
+    row,
+    occurrence: occurrence.get(row)!,
+    kind: "duplicate",
+    of,
+  }));
+  return [
+    ...planned.map((o): RowOutcome => {
+      const n = occurrence.get(o.row) ?? o.occurrence;
+      return o.kind === "import" || o.kind === "repeat"
+        ? { ...o, occurrence: n, kind: n > 1 ? "repeat" : "import" }
+        : { ...o, occurrence: n };
+    }),
+    ...held,
+  ].sort((a, b) => a.row - b.row);
 }
