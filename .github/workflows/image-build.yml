@@ -172,7 +172,8 @@ jobs:
         run: |
           [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$TARBALL_SHA256" =~ ^[0-9a-f]{64}$ ]] \
             || { echo "::error::malformed hand-over from the build job"; exit 1; }
-          [[ "$IMAGE" =~ ^[a-z0-9.-]+/[a-z0-9._/-]+/api:${TAG}$ ]] || { echo "::error::malformed registry reference"; exit 1; }
+          # The host is an OCI registry (<region key>.ocir.io): the session token goes to no other host (security review #2046).
+          [[ "$IMAGE" =~ ^[a-z0-9-]+\.ocir\.io/[a-z0-9._/-]+/api:${TAG}$ ]] || { echo "::error::malformed registry reference (not an ocir.io host)"; exit 1; }
           tar="$RUNNER_TEMP/image/api-$TAG.tar"
           echo "$TARBALL_SHA256  $tar" | sha256sum -c --quiet -
           [ "$(tar -xOf "$tar" index.json | jq -r '.manifests[0].digest')" = "$DIGEST" ] \
@@ -199,6 +200,7 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           host="${IMAGE%%/*}"
+          [[ "$host" =~ ^[a-z0-9-]+\.ocir\.io$ ]] || { echo "::error::the registry host is not an ocir.io host"; exit 1; }
           fail() { # label code body-file
             echo "::error::$1 failed: HTTP $2"
             jq -r '(.error // empty | strings | "  error: " + .[0:200]), (.error_description // empty | strings | "  error_description: " + .[0:500])' "$3" 2>/dev/null || true
@@ -232,9 +234,11 @@ jobs:
           [ -n "$token" ] || { echo "::error::the registry returned no token"; exit 1; }
           echo "::add-mask::$token"
           printf '%s' "$token" | docker login --username BEARER_TOKEN --password-stdin "$host"
+      # --all: the build's provenance attestation wraps the image in an index (arm64 image + attestation manifest);
+      # the index is copied as is, so its digest stays the one checked above (review #2046 N1).
       - name: Push by digest
         run: |
-          skopeo copy --quiet --preserve-digests --dest-authfile "$DOCKER_CONFIG/config.json" \
+          skopeo copy --quiet --all --preserve-digests --dest-authfile "$DOCKER_CONFIG/config.json" \
             --digestfile "$RUNNER_TEMP/pushed.digest" "oci-archive:$RUNNER_TEMP/image/api-$TAG.tar" "docker://$IMAGE"
           [ "$(cat "$RUNNER_TEMP/pushed.digest")" = "$DIGEST" ] || { echo "::error::the registry holds another digest"; exit 1; }
           echo "pushed $IMAGE ($DIGEST)" | tee -a "$GITHUB_STEP_SUMMARY"

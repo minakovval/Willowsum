@@ -113,6 +113,8 @@ test('CICD-12@poc FR 6: PoC has no production deploy in the pipeline — no envi
         assert.doesNotMatch(block, /^\s+environment:|id-token/m, `${name}: ${key}`);
       }
       assert.match(jobs[PUSH_JOB] ?? '', /^ {4}environment: registry$/m);
+      // Review #2046 N2: the build jobs and the push job still act on no cloud other than the registry push.
+      assert.doesNotMatch(c, /\b(tofu|terraform) apply\b|oci-cli|aws-actions|google-github-actions\/auth/, `${name} acts on a cloud`);
       continue;
     }
     assert.doesNotMatch(c, /^\s+environment:/m, `${name} targets an environment`);
@@ -178,6 +180,11 @@ const nameOf = (step) => /^(?: {6}- | {8})name: (.*)$/m.exec(step)?.[1] ?? '';
 const REPO_CODE =
   /\b(node|npm|npx|pnpm|corepack|yarn|pip3?|python3?|apt(-get)?|brew|tofu|terraform|git)\b|docker (build|buildx|run|load|compose)|\btools\/|\binfra\/|\bapps\/|\.\/|\bsource\b|\b(ba)?sh\s+\S+\.sh\b/;
 
+const PUSH_HEAD_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'environment', 'permissions', 'env'];
+// Security review #2046 N2: the registry host is an OCI registry (`<region key>.ocir.io`), so a wrong variable or a
+// tampered build output cannot send the session token to another host.
+const OCIR_HOST = '[a-z0-9-]+\\.ocir\\.io';
+
 /** Every rule of FR 11 on the text of image-build.yml; [] when it holds. */
 function pushRuleProblems(text) {
   const p = [];
@@ -192,6 +199,10 @@ function pushRuleProblems(text) {
     if (/docker (login|push)|skopeo|--push\b|type=registry|push=true/.test(block)) p.push(`${key}: a registry login or push`);
   }
   const [head] = push.split(/^ {4}steps:\n/m);
+  // Review #2046 N2: only these job keys; a `container:` or `services:` (a third-party image next to the secret) or
+  // `defaults:` (a shell or working directory for every step) is refused.
+  for (const [, key] of head.matchAll(/^ {4}([A-Za-z0-9_-]+):/gm))
+    if (!PUSH_HEAD_KEYS.includes(key)) p.push(`push: job key «${key}» is not allowed`);
   if (!/^ {4}environment: registry$/m.test(head)) p.push('push: the environment is not registry');
   const cond = /^ {4}if: (.*)$/m.exec(head)?.[1] ?? '';
   if (!cond.startsWith("${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && ") || /\|\||always\(\)|!(?!=)/.test(cond))
@@ -220,9 +231,16 @@ function pushRuleProblems(text) {
   const i = steps.indexOf(login);
   const before = steps.slice(0, i).map(runOf).join('\n');
   if (!/sha256sum -c/.test(before) || !/"\$DIGEST"/.test(before)) p.push('push: the artifact and its digest are not checked before the login');
+  if (!before.includes(`[[ "$IMAGE" =~ ^${OCIR_HOST}/`)) p.push('push: the registry reference is not pinned to an OCI registry host');
+  const loginRun = runOf(login);
+  const hostCheck = loginRun.indexOf(`[[ "$host" =~ ^${OCIR_HOST}$ ]] || { echo "::error::`);
+  const firstCall = loginRun.search(/\bcurl\b/);
+  if (hostCheck < 0 || firstCall < 0 || hostCheck > firstCall) p.push('push: the registry host is not pinned before the first request');
   const after = steps.slice(i + 1);
   if (after.length !== 2) return [...p, `push: ${after.length} steps after the login, not push and logout`];
   const [pushStep, logout] = after;
+  // Review #2046 N1: the build's provenance attestation wraps the image in an index; `--all` copies that index as is.
+  if (!/skopeo copy [^\n]*--all\b/.test(runOf(pushStep))) p.push('push: skopeo copy without --all (the index would be reduced to one platform)');
   if (!/skopeo copy [^\n]*--preserve-digests/.test(runOf(pushStep)) || !/"\$DIGEST"/.test(runOf(pushStep))) p.push('push: not pushed by the checked digest');
   if (!/^ {8}if: always\(\)$/m.test(logout) || !/docker logout/.test(runOf(logout)) || !/rm -rf "\$DOCKER_CONFIG"/.test(runOf(logout)))
     p.push('push: no logout that always runs and removes the docker configuration');
@@ -253,6 +271,13 @@ test('CICD-12@cloud FR 11: the rule check is not hollow — each broken rule is 
     'repository code after the login': text.replace(/(      - name: Push by digest)/, '      - name: Extra\n        run: node tools/release-build/index.mjs verify\n$1'),
     'no logout': text.replace(/ {8}if: always\(\)\n/, ''),
     'no digest check': text.replace(/sha256sum -c/g, 'true'),
+    // Review #2046 N1, N2 and security review #2046 N2.
+    'push without --all': swap('skopeo copy --quiet --all --preserve-digests', 'skopeo copy --quiet --preserve-digests'),
+    'container in the push job': swap('    environment: registry\n', '    environment: registry\n    container: ghcr.io/example/tools:latest\n'),
+    'services in the push job': swap('    environment: registry\n', '    environment: registry\n    services:\n      helper:\n        image: ghcr.io/example/helper:latest\n'),
+    'defaults in the push job': swap('    environment: registry\n', '    environment: registry\n    defaults:\n      run:\n        shell: bash\n'),
+    'any registry host in the reference': swap('[[ "$IMAGE" =~ ^[a-z0-9-]+\\.ocir\\.io/', '[[ "$IMAGE" =~ ^[a-z0-9.-]+/'),
+    'no host check before the token request': text.replace(/^ {10}\[\[ "\$host" =~ [^\n]*\n/m, ''),
   };
   for (const [what, bad] of Object.entries(mutants)) {
     assert.notEqual(bad, text, what);
@@ -301,4 +326,37 @@ test('CICD-12@cloud FR 11: the push-only policy is owner-root code, off until th
   assert.match(read('infra/start-owner/variables.tf'), /variable "registry_push_group" \{[^}]*default\s+= ""/s);
   assert.doesNotMatch(read('infra/start-owner/env/production.tfvars'), /registry_push_group/, 'still off in production');
   assert.doesNotMatch(tf, /\bci\b[^\n]*registry_push|registry_push[^\n]*willowsum-ci/, 'not the group of infra.yml');
+});
+
+// Security review #2046: the digest checks of the push job fail closed, the tokens are masked, the registry token goes
+// to docker login on stdin only. Each test kills a mutant the rule check above let through.
+const pushJob = jobsOf(read(`.github/workflows/${IMAGE_BUILD}`))[PUSH_JOB] ?? '';
+const pushStep = (name) => {
+  const m = new RegExp(`^ {6}- name: ${name}\\n((?: {8,}.*\\n|\\s*\\n)*)`, 'm').exec(pushJob);
+  assert.ok(m, `step «${name}» is missing`);
+  return m[1];
+};
+
+test('CICD-12@cloud FR 11 (security review #2046): the tarball hash and the image digest are checked fail-closed before the login', () => {
+  const check = pushStep('Check the tarball and the image digest');
+  assert.match(check, /^ {10}echo "\$TARBALL_SHA256  \$tar" \| sha256sum -c --quiet -$/m, 'sha256sum -c ends the pipeline');
+  assert.doesNotMatch(check, /\|\| true|\|\| :|set \+e/);
+  assert.match(check, /= "\$DIGEST" \]( \\\n\s*)?\s*\|\| \{ echo "::error::[^"]*"; exit 1; \}/, 'a differing digest exits');
+});
+
+test('CICD-12@cloud FR 11 (security review #2046): the pushed digest must equal the checked one, else the job fails', () => {
+  const p = pushStep('Push by digest');
+  assert.match(p, /\[ "\$\(cat "\$RUNNER_TEMP\/pushed\.digest"\)" = "\$DIGEST" \] \|\| \{ echo "::error::[^"]*"; exit 1; \}/);
+  assert.doesNotMatch(p, /\|\| true|\|\| :|set \+e/);
+});
+
+test('CICD-12@cloud FR 11 (security review #2046): every token the login step obtains is masked', () => {
+  const login = pushStep('Log in to the registry[^\\n]*');
+  for (const v of ['jwt', 'upst', 'token']) assert.match(login, new RegExp(`echo "::add-mask::\\$${v}"`), v);
+});
+
+test('CICD-12@cloud FR 11 (security review #2046): the registry token reaches docker login only on stdin, never as an argument', () => {
+  const lines = pushStep('Log in to the registry[^\\n]*').split('\n').filter((l) => /docker login/.test(l));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^ {10}printf '%s' "\$token" \| docker login --username BEARER_TOKEN --password-stdin "\$host"$/);
 });
