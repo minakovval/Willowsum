@@ -41,7 +41,7 @@ export const PROJECT_TITLE = /^\s*Willowsum\s*·\s*(координатор|гі�
 
 const isProjectSession = (e) =>
   (typeof e.gitBranch === "string" && THREAD_BRANCH.test(e.gitBranch)) ||
-  [e.customTitle, e.aiTitle, e.title].some((t) => typeof t === "string" && PROJECT_TITLE.test(t));
+  [e.customTitle, e.aiTitle].some((t) => typeof t === "string" && PROJECT_TITLE.test(t));
 
 /** Whether the transcript belongs to the lead or a project coordinator/thread: `pr-pipeline` loaded, thread branch or title. */
 export function isLeadSession(list) {

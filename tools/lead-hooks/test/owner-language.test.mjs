@@ -71,7 +71,7 @@ describe("owner-language Stop hook", () => {
     ]) {
       assert.match(out([{ type: "user", message: { role: "user", content: "go" }, ...mark }, turn]), /"decision":"block"/);
     }
-    for (const mark of [{ gitBranch: "claude/adoring-cray-feh4dh" }, { customTitle: "Інша сесія" }]) {
+    for (const mark of [{ gitBranch: "claude/adoring-cray-feh4dh" }, { gitBranch: "feature/claude/project-thread-x" }, { customTitle: "Інша сесія" }, { customTitle: "Нотатки про Willowsum · гілка" }]) {
       assert.equal(out([{ type: "user", message: { role: "user", content: "go" }, ...mark }, turn]), "");
     }
   });

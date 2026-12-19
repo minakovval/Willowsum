@@ -113,7 +113,8 @@ questions and proposals: [lead communication](references/lead-communication.md).
 Rare cases: [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends on
 another open PR, or CI cannot run: then stop merging and tell the owner at once).
 
-**Merges** go through `tools/lead/mq.sh` ([README](../../../tools/lead/README.md)); state lives in #179.
+**Merges**: with a project coordinating, merges go through `tools/lead/mq.sh` ([README](../../../tools/lead/README.md),
+state in #179); otherwise the [merge checklist](references/merge-checklist.md).
 
 **Lead sessions**: [restarts](references/restarts.md) (read at the start, after a restart, a limit cut-off or a
 compaction); [new session](../../references/new-lead-session.md); [weekly review](../../references/weekly-review.md);

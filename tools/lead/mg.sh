@@ -2,7 +2,7 @@
 # usage: mg.sh N — merge PR N; sync first if behind main, else go2 on the current head
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-N=${1:?usage: mg.sh N}
+N=${1:?usage: mg.sh N}; need_pr "$N"
 read M B H < <(gh api "repos/$GH_REPO/pulls/$N" --jq '"\(.merged) \(.base.ref) \(.head.sha)"')
 [ "$M" = true ] && { echo "$N already merged"; exit 0; }
 BEHIND=$(gh api "repos/$GH_REPO/compare/main...$H" --jq .behind_by)

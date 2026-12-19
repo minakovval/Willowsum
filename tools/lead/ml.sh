@@ -4,10 +4,14 @@
 #      CLAUDE_SESSION_URL (required): the Claude-Session trailer of the merge commit; CLAUDE_MODEL_FAMILY (default Opus).
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-N=${1:?usage: ml.sh N}
+N=${1:?usage: ml.sh N}; need_pr "$N"
 : "${CLAUDE_SESSION_URL:?CLAUDE_SESSION_URL is not set: the merge commit needs the Claude-Session trailer (the coordinating session URL)}"
+[[ $CLAUDE_SESSION_URL =~ ^https://claude\.ai/code/session_[A-Za-z0-9]+$ ]] || { echo "CLAUDE_SESSION_URL must be https://claude.ai/code/session_<id>"; exit 2; }
+F=${CLAUDE_MODEL_FAMILY:-Opus}; [[ $F =~ ^[A-Za-z]+$ ]] || { echo "CLAUDE_MODEL_FAMILY must be letters only (Opus, Sonnet, Haiku)"; exit 2; }
 SC=${SC:-}; export SC
 need_wt
+# merge-ready runs with the rules of origin/main, never a stale checkout
+timeout 240 git -C "$LEAD_WT" fetch -q origin main && git -C "$LEAD_WT" checkout -q --detach origin/main || { echo "LEAD_WT not on origin/main"; exit 1; }
 H=$(gh api "repos/$GH_REPO/pulls/$N" --jq .head.sha)
 gh api -X POST "repos/$GH_REPO/pulls/$N/ccr/ready_for_review" >/dev/null 2>&1
 o=""
@@ -22,15 +26,22 @@ done
 [ -n "$SC" ] && (cd "$LEAD_WT" && node tools/pr-rules/merge-ready.mjs "$N" --sync-confirm 2>&1 | tail -n 6)
 # after a sync-confirm, wait for merge-gate to re-run green on the head
 [ -n "$SC" ] && for i in $(seq 1 30); do g=$(gh api "repos/$GH_REPO/commits/$H/check-runs?check_name=merge-gate" --jq '[.check_runs[]]|max_by(.started_at)|"\(.status) \(.conclusion)"'); echo "gate $g"; [ "$g" = "completed success" ] && break; sleep 30; done
-mr=$(cd "$LEAD_WT" && node tools/pr-rules/merge-ready.mjs "$N" 2>&1); echo "$mr" | tail -n 15
-# merge-checklist: a cancelled run counts when a newer run of the same name succeeded on the head (latest-per-name loop above is green)
-fails=$(echo "$mr" | grep '^FAIL'); other=$(echo "$fails" | grep -v -E '^FAIL CI: not green on [0-9a-f]+: (traceability=cancelled(, )?)+$')
-# PRC-02 superseded rule (lib ciOn acceptSuperseded, lead decision 2026-12-11): only CI failing, and CI OK under it
-sup=$(node "$LEAD_DIR/ci-sup.mjs" "$N" 2>&1); echo "$sup"
-[ "$(echo "$fails" | wc -l)" = 1 ] && echo "$fails" | grep -q '^FAIL CI: not green' && echo "$sup" | grep -q "^$N OK " && { echo "SUPERSEDED accepted"; fails=""; mr="${mr//NOT READY/READY-SUP}"; }
-echo "$mr" | grep -q "NOT READY" && { [ -n "$fails" ] && [ -z "$other" ] && echo "TWIN cancelled traceability accepted (newer success on head)" || { echo "MERGE-READY NOT READY $H"; exit 1; }; }
+mr=$(cd "$LEAD_WT" && node tools/pr-rules/merge-ready.mjs "$N" 2>&1); mrc=$?; echo "$mr" | tail -n 15
+last=$(printf '%s\n' "$mr" | grep -v '^[[:space:]]*$' | tail -n 1)
+# Fail closed: merge only on merge-ready's own final line. READY (exit 0) merges; NOT READY (exit 1) may still pass the
+# superseded or twin-cancelled rule below; anything else (a crash, a usage error, no output) stops here.
+if [ "$mrc" = 0 ] && [ "$last" = READY ]; then :
+elif [ "$mrc" = 1 ] && [ "$last" = "NOT READY" ]; then
+  # merge-checklist: a cancelled run counts when a newer run of the same name succeeded on the head (latest-per-name loop above is green)
+  fails=$(printf '%s\n' "$mr" | grep '^FAIL'); other=$(printf '%s\n' "$fails" | grep -v -E '^FAIL CI: not green on [0-9a-f]+: (traceability=cancelled(, )?)+$')
+  # PRC-02 superseded rule (lib ciOn acceptSuperseded, lead decision 2026-12-11): only CI failing, and CI OK under it
+  sup=$(node "$LEAD_DIR/ci-sup.mjs" "$N" 2>&1); echo "$sup"
+  if [ -n "$fails" ] && [ "$(printf '%s\n' "$fails" | wc -l)" = 1 ] && printf '%s\n' "$fails" | grep -q '^FAIL CI: not green' && printf '%s\n' "$sup" | grep -q "^$N OK "; then echo "SUPERSEDED accepted"
+  elif [ -n "$fails" ] && [ -z "$other" ]; then echo "TWIN cancelled traceability accepted (newer success on head)"
+  else echo "MERGE-READY NOT READY $H"; exit 1; fi
+else echo "MERGE-READY FAILED (exit $mrc) $H"; exit 1; fi
 for t in 1 2 3; do
-  r=$(gh api -X PUT "repos/$GH_REPO/pulls/$N/merge" -f merge_method=squash -f sha="$H" -f commit_title="$(gh api "repos/$GH_REPO/pulls/$N" --jq .title) (#$N)" -f commit_message=$'Co-Authored-By: Claude '"${CLAUDE_MODEL_FAMILY:-Opus}"$'\nClaude-Session: '"$CLAUDE_SESSION_URL" --jq '"\(.merged) \(.sha)"' 2>&1)
+  r=$(gh api -X PUT "repos/$GH_REPO/pulls/$N/merge" -f merge_method=squash -f sha="$H" -f commit_title="$(gh api "repos/$GH_REPO/pulls/$N" --jq .title) (#$N)" -f commit_message=$'Co-Authored-By: Claude '"$F"$'\nClaude-Session: '"$CLAUDE_SESSION_URL" --jq '"\(.merged) \(.sha)"' 2>&1)
   echo "$r"; echo "$r" | grep -q '^true' && exit 0; sleep 60
 done
 exit 1

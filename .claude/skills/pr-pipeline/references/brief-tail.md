@@ -2,8 +2,8 @@
 
 **Створено:** 2026-12-19 · **Оновлено:** 2026-12-19
 
-Every brief to an author, fix agent, reviewer or confirmer ends with this text, with the placeholders filled in. It is
-a copy to paste, not a link for the agent to follow.
+Read when you write a brief. Every brief to an author, fix agent, reviewer or confirmer ends with this text, with the
+placeholders filled in. It is a copy to paste, not a link for the agent to follow.
 
 ```text
 Read only the files and sections this brief and your skill name; the brief's own folder is your scratch space. Never read or change `evaluator/`.

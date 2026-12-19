@@ -13,20 +13,22 @@ Requires `gh` (REST only) and `node`.
 | `mq.sh` | `N [N…]` | merges the PRs one by one with `mg.sh`; prints one line per PR; log in `$LEAD_LOG_DIR/mg-N.log` |
 | `mg.sh` | `N` | merged → stop; not behind `main` (or merge-ready says «no sync needed») → `go2.sh`; else `syncgo.sh` |
 | `go2.sh` | `N SHA` | waits for the checks of the head, marks ready, re-runs failed or cancelled merge-gate runs one at a time, then `ml.sh` |
-| `syncgo.sh` | `N` | `update-branch` of the PR, waits for the new head, `sconf.sh`, then `go2.sh` |
-| `sconf.sh` | `N OLD NEW [sec]` | checks that the PR's changed lines equal those of the old head, then posts `Verdict: Ready` (and `Security verdict: Ready` with `sec`) on the new head |
-| `ml.sh` | `N` | waits for the latest run of every check to be green, runs `merge-ready.mjs` (and `ci-sup.mjs` for the «superseded» rule), squash-merges on the exact head with three tries |
+| `syncgo.sh` | `N` | `update-branch` of the PR, waits for the new head, then `SC=1 go2.sh` (`ml.sh` runs `--sync-confirm` after CI) |
+| `sconf.sh` | `N` | runs `merge-ready.mjs N --sync-confirm` (all conditions of «The lead confirms a sync itself»; posts nothing when one fails) |
+| `ml.sh` | `N` | brings `$LEAD_WT` to `origin/main`, waits for the latest run of every check to be green, runs `merge-ready.mjs` (and `ci-sup.mjs` for the «superseded» rule); merges only on merge-ready's final `READY` (exit 0), or `NOT READY` (exit 1) accepted by the superseded or twin-cancelled rule; anything else stops; squash-merges on the exact head with three tries |
 | `ci-sup.mjs` | `N [N…]` | prints `N OK …` or `N NO …`: CI of the head under `acceptCancelled` and `acceptSuperseded` |
-| `env.sh` | — | sourced by the others: the variables below |
+| `env.sh` | — | sourced by the others: the variables below; `need_pr` (every script refuses a PR number that is not digits only) |
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `GH_REPO` | `minakovval/Willowsum` | `owner/repo` for every API call |
 | `LEAD_WT` | `${TMPDIR:-/tmp}/willowsum-lead-wt` | worktree used by merge-ready and sync confirmation: `git worktree add --detach "$LEAD_WT" origin/main` |
 | `LEAD_LOG_DIR` | `${TMPDIR:-/tmp}/willowsum-lead-logs` | logs of `mq.sh` |
-| `CLAUDE_SESSION_URL` | none, required by `ml.sh` | the `Claude-Session:` trailer of the merge commit (the coordinating session's URL); `ml.sh` stops with a message when it is unset |
-| `CLAUDE_MODEL_FAMILY` | `Opus` | the `Co-Authored-By: Claude <family>` trailer of the merge commit (no version digits) |
+| `CLAUDE_SESSION_URL` | none, required by `ml.sh` | the `Claude-Session:` trailer of the merge commit (the coordinating session's URL); `ml.sh` stops with a message when it is unset or not `https://claude.ai/code/session_<id>` |
+| `CLAUDE_MODEL_FAMILY` | `Opus` | the `Co-Authored-By: Claude <family>` trailer of the merge commit (letters only, no version digits; `ml.sh` refuses anything else) |
 | `SC` | empty | set to `1` after a sync confirmation: `ml.sh` also waits for `merge-gate` and runs `merge-ready --sync-confirm` |
 
 The repository root is taken from the script's location; no path is fixed. Test: `node --test 'tools/lead/**/*.test.mjs'`
-(syntax of every script, no absolute `/tmp/` or `/home/` path, the session-trailer guard).
+(syntax of every script, no absolute `/tmp/` or `/home/` path, the trailer and PR-number guards) and
+`lead-guards.test.mjs` (offline, a stub `gh`: `ml.sh` merges only on `READY`; `sconf.sh` and `syncgo.sh` post no review
+themselves; the sync checks of `--sync-confirm` refuse a head change that is not a mechanical merge of `main`).
