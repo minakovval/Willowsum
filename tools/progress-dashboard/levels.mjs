@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf } from '../token-report/records.mjs';
-import { FILES, weeklyData, buildLevels, buildOrFallback, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
+import { FILES, weeklyData, buildLevels, buildOrFallback, sourceAges, todayBlocks, loadTodayThresholds, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -31,7 +31,10 @@ const r = buildOrFallback(() => {
   const { resources, week } = weeklyData({ now, th, wth: loadWeekThresholds(readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8')),
     records: journal ? applyCorrections(journal) : null, journal: lines(arg('journal')), facts: lines(arg('facts')), dirsFile,
     prices: JSON.parse(readFileSync(arg('prices') ?? join(REPO, 'tools', 'token-report', 'prices.json'), 'utf8')), costOf });
-  return buildLevels({ now, th, resources, at: { github: state.asOf, limit: state.limit?.snapshot?.at }, blocks: { week } });
+  // D2: the five blocks of «Сьогодні» come from state.json and the A7 daily lines of the journal (a missing journal: «немає даних»)
+  const at = { github: state.asOf, limit: state.limit?.snapshot?.at };
+  const today = todayBlocks({ now, state, journal, ages: sourceAges(at, now, th), tth: loadTodayThresholds(readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8')) });
+  return buildLevels({ now, th, resources, at, blocks: { week, today } });
 }, prev, now, th);
 if (!r.files.meta) { console.error('no previous files and the build failed'); process.exit(1); }
 assertPublic(r.files);
