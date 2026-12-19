@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { LEAD_BRANCH, main as automerge, gitIn, leadLine, leadOpenPrs, parseArgs } from '../lib/automerge.mjs';
+import { LEAD_BRANCH, LEAD_BRANCHES, isLeadBranch, main as automerge, gitIn, leadLine, leadOpenPrs, parseArgs } from '../lib/automerge.mjs';
 import { SENSITIVE_SYNC_BODY_LINE, SIZE_LIMIT, ciVerdict, evaluate, main as mergeReady, roundsLine, sizeLine, syncConfirm } from '../lib/merge-ready.mjs';
 import { mainMergesOnly, sensitiveSync } from '../lib/sync-confirm.mjs';
 
@@ -432,6 +432,28 @@ test('automerge: after a merge prints the lead\'s open PR count; other branches 
   const line = out.find((l) => l.startsWith('LEAD open PRs'));
   assert.equal(line, 'LEAD open PRs: 2 of 7 (#9, #12); below 7: start up to 5 author(s) now, minus authors still without a PR');
   assert.ok(out.indexOf(line) > out.findIndex((l) => l.startsWith('MERGED #7')));
+});
+
+test('leadOpenPrs: project thread branches are counted with the lead\'s; look-alikes and other claude/* are not', async () => {
+  assert.deepEqual(LEAD_BRANCHES, [LEAD_BRANCH, 'claude/project-thread-']);
+  const open = [
+    openPr(1, 'claude/project-thread-move'), openPr(2, `${LEAD_BRANCH}-ui`), openPr(3, LEAD_BRANCH),
+    openPr(4, 'claude/project-threadX'), openPr(5, 'claude/project-thread-'), openPr(6, 'claude/project-thread'),
+    openPr(7, 'claude/other-task'), openPr(8, `x/${LEAD_BRANCH}`), openPr(9, 'claude/project-thread-a/b'),
+  ];
+  const gh = async () => JSON.stringify([open]);
+  assert.deepEqual(await leadOpenPrs(gh, 99), [1, 2, 3, 9]);
+  assert.deepEqual(await leadOpenPrs(gh, 1), [2, 3, 9]);
+  assert.deepEqual(await leadOpenPrs(gh, 99, { branches: ['claude/project-thread-'] }), [1, 9]);
+  assert.deepEqual(await leadOpenPrs(gh, 99, { branch: LEAD_BRANCH }), [2, 3]);
+  assert.equal(isLeadBranch(undefined), false);
+});
+
+test('automerge: the open PR count includes project thread branches', async () => {
+  const f = fakeGh({ open: [openPr(21, 'claude/project-thread-a'), openPr(9, LEAD_BRANCH), openPr(22, 'claude/project-threadb')] });
+  const out = [];
+  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
+  assert.ok(out.includes('LEAD open PRs: 2 of 7 (#9, #21); below 7: start up to 5 author(s) now, minus authors still without a PR'));
 });
 
 test('leadLine: at or over the limit no start hint; leadOpenPrs reads every page', async () => {

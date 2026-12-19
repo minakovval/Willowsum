@@ -18,16 +18,32 @@ const sleepReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 const ci = { acceptCancelled: true };
 const short = (s) => (s ?? '').slice(0, 7);
-/** The lead's working branches (AGENTS.md «Parallel branches»): this name and `<name>-<task>`. */
+/**
+ * Working branches counted by the 7-branch limit (AGENTS.md «Parallel branches»). A name without a trailing `-` is the
+ * lead's own: the name itself or `<name>-<task>`. A name ending in `-` is a prefix (project threads,
+ * `claude/project-thread-<task>`): the `<task>` part must be non-empty. Look-alikes (`claude/project-threadX`,
+ * `<name>x-other`) and other `claude/*` branches are not counted.
+ */
 export const LEAD_BRANCH = 'claude/adoring-cray-feh4dh';
+export const LEAD_BRANCHES = [LEAD_BRANCH, 'claude/project-thread-'];
 export const MAX_BRANCHES = 7;
 
-/** Open PRs whose head is a lead branch, without `merged` (GitHub may still list it as open for a moment). */
-export async function leadOpenPrs(gh, merged, { branch = LEAD_BRANCH } = {}) {
+/** Whether the head ref `ref` is a counted working branch (rule: `LEAD_BRANCHES`). */
+export function isLeadBranch(ref, branches = LEAD_BRANCHES) {
+  const r = String(ref ?? '');
+  return branches.some((b) => (b.endsWith('-') ? r.length > b.length && r.startsWith(b) : r === b || r.startsWith(`${b}-`)));
+}
+
+/**
+ * Open PRs whose head is a counted working branch, without `merged` (GitHub may still list it as open for a moment).
+ * `branches` replaces the list; the older single `branch` option is still accepted.
+ */
+export async function leadOpenPrs(gh, merged, { branches, branch } = {}) {
+  const names = branches ?? (branch ? [branch] : LEAD_BRANCHES);
   const pages = JSON.parse(await gh(['repos/{owner}/{repo}/pulls?state=open&per_page=100', '--paginate', '--slurp']));
   return pages.flat()
     .filter((p) => String(p.number) !== String(merged))
-    .filter((p) => p.head?.ref === branch || String(p.head?.ref ?? '').startsWith(`${branch}-`))
+    .filter((p) => isLeadBranch(p.head?.ref, names))
     .map((p) => p.number)
     .sort((a, b) => a - b);
 }

@@ -43,7 +43,8 @@ questions and proposals: [lead communication](references/lead-communication.md).
    body line `Рішення власника (YYYY-MM-DD): … size-exception …` quoting it. Priority: import, planning and
    recognition-rule rows first; other rows only if the whole PR can run on Sonnet.
 2. **Implementer**: a new `pr-author` agent with `implement-requirement`, in its own worktree on its own branch
-   (`claude/adoring-cray-feh4dh` or `claude/adoring-cray-feh4dh-<task>`, from up-to-date `main`).
+   (`claude/adoring-cray-feh4dh`, `claude/adoring-cray-feh4dh-<task>` or a project thread's
+   `claude/project-thread-<task>`, from up-to-date `main`).
    - **Agent types**: `pr-author` for authors and fix agents, `pr-reviewer` for reviewers and confirmations; a
      session without them: `general-purpose`.
    - **Brief**: first lines `Роль: <роль>` and `PR: #N` (`Гілка:` before the PR); the ID and slice; the exact files
