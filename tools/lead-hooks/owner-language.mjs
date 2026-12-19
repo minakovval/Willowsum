@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Створено: 2026-11-27 · Оновлено: 2026-11-27
+// Створено: 2026-11-27 · Оновлено: 2026-12-19
 // Stop hook (.claude/settings.json): in the Willowsum lead's session it blocks the end of a turn whose last message to
 // the owner is mostly Latin letters, so the lead rewrites it in Ukrainian (owner rule: SKILL.md «Мовчання в чаті»;
 // decision log 2026-11-27-owner-language-hook.md). Only the lead's Claude Code session runs it, never the product.
 // Lead session = the transcript shows the `pr-pipeline` skill loaded (a Skill tool call or the /pr-pipeline command).
+// Project sessions that took over the coordination are covered too (pr-pipeline «Project roles»): a transcript entry on a
+// branch `claude/project-thread-*`, or a session title starting «Willowsum · координатор», «Willowsum · гілка» or
+// «Willowsum · CI і синхронізація» (the coordinator loads pr-pipeline anyway; threads and the CI thread are found by these).
 // Subagents end with SubagentStop, not Stop, so they are not affected. It reads the transcript file only: no network,
 // no dependencies. Any error → exit 0 with no output (never break the session). Test: node --test tools/lead-hooks
 import { readFileSync } from "node:fs";
@@ -33,9 +36,17 @@ const blocks = (entry) => {
 
 const isPipelineSkill = (name) => name === "pr-pipeline" || String(name).endsWith(":pr-pipeline");
 
-/** Whether the transcript belongs to the lead: the `pr-pipeline` skill was loaded. */
+export const THREAD_BRANCH = /^claude\/project-thread-/;
+export const PROJECT_TITLE = /^\s*Willowsum\s*·\s*(координатор|гілка|CI і синхронізація)/i;
+
+const isProjectSession = (e) =>
+  (typeof e.gitBranch === "string" && THREAD_BRANCH.test(e.gitBranch)) ||
+  [e.customTitle, e.aiTitle, e.title].some((t) => typeof t === "string" && PROJECT_TITLE.test(t));
+
+/** Whether the transcript belongs to the lead or a project coordinator/thread: `pr-pipeline` loaded, thread branch or title. */
 export function isLeadSession(list) {
   for (const e of list) {
+    if (isProjectSession(e)) return true;
     for (const b of blocks(e)) {
       if (e.type === "assistant" && b.type === "tool_use" && b.name === "Skill" && isPipelineSkill(b.input?.skill)) {
         return true;

@@ -1,11 +1,12 @@
 # Restarts
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
 
 Read when the container restarted, you resume the pipeline, the context was compacted, or a lead session starts or
 finishes (a new session: also [new session](../../../references/new-lead-session.md)).
 
-Recover state from durable sources, not memory:
+Recover state from durable sources, not memory (with a project coordinating, #179 is the only handover: queue, open owner
+questions, where things live; no private files, [project roles](project-roles.md)):
 - open PRs and heads: `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | [.number, .head.ref, .head.sha] | @tsv'`;
 - the latest reviews per PR (`gh api repos/{owner}/{repo}/pulls/<n>/reviews`), their verdicts and SHAs;
 - CI status of each head; finished agents' output files in the session scratchpad;

@@ -5,10 +5,17 @@ description: The Willowsum lead agent's loop for delivering requirement parts as
 
 # PR pipeline (lead)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-19
 
 You are the lead. You do not write or review feature code: you start agents in separate sessions, batch their
 results and merge. Rules: AGENTS.md «Process».
+
+## Project roles
+
+Until the boundary the lead coordinates; after it a project does: a **coordinator**, one **thread** per PR and the
+thread «CI і синхронізація». One owner of repo work at a time. Who does and must not do what, slots, the language hook,
+#179 and `tools/lead/mq.sh`: [project roles](references/project-roles.md). Every brief ends with
+[brief tail](references/brief-tail.md).
 
 ## Мовчання в чаті
 
@@ -105,6 +112,8 @@ questions and proposals: [lead communication](references/lead-communication.md).
 
 Rare cases: [stacked PRs and CI that cannot run](../../references/stacked-and-blocked.md) (read when a PR depends on
 another open PR, or CI cannot run: then stop merging and tell the owner at once).
+
+**Merges** go through `tools/lead/mq.sh` ([README](../../../tools/lead/README.md)); state lives in #179.
 
 **Lead sessions**: [restarts](references/restarts.md) (read at the start, after a restart, a limit cut-off or a
 compaction); [new session](../../references/new-lead-session.md); [weekly review](../../references/weekly-review.md);

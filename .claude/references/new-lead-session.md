@@ -1,8 +1,10 @@
 # New lead session
 
-**Створено:** 2026-11-16 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-16 · **Оновлено:** 2026-12-19
 
 Read when a lead session must end and a new one start (a compaction: [restarts](../skills/pr-pipeline/references/restarts.md)).
+
+With a project coordinating, a new session reads only #179 ([project roles](../skills/pr-pipeline/references/project-roles.md)).
 
 **When**: only when the container is lost or the compaction did not happen well past its window
 ([restarts](../skills/pr-pipeline/references/restarts.md), «After compaction»; `get_session` →
