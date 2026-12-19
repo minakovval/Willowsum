@@ -884,30 +884,6 @@ docs/requirements/cmp/CMP-78.md|2 px
 docs/requirements/cmp/CMP-78.md|3 px
 docs/requirements/dat/DAT-01.md|520 px
 docs/requirements/dat/DAT-02.md|560 px
-docs/requirements/ds/DS-01.md|#0E7A3B
-docs/requirements/ds/DS-01.md|#2E7D32
-docs/requirements/ds/DS-01.md|#34A853
-docs/requirements/ds/DS-01.md|#387F5A
-docs/requirements/ds/DS-01.md|#3EAC79
-docs/requirements/ds/DS-01.md|#4CAF50
-docs/requirements/ds/DS-01.md|#7A0F08
-docs/requirements/ds/DS-01.md|#7CC242
-docs/requirements/ds/DS-01.md|#94130A
-docs/requirements/ds/DS-01.md|#9AA3AF
-docs/requirements/ds/DS-01.md|#9ACD32
-docs/requirements/ds/DS-01.md|#B5180C
-docs/requirements/ds/DS-01.md|#C34A48
-docs/requirements/ds/DS-01.md|#C5CAD1
-docs/requirements/ds/DS-01.md|#C9C21A
-docs/requirements/ds/DS-01.md|#D21C10
-docs/requirements/ds/DS-01.md|#DD7F7F
-docs/requirements/ds/DS-01.md|#DE7A6F
-docs/requirements/ds/DS-01.md|#E3A39B
-docs/requirements/ds/DS-01.md|#E5584A
-docs/requirements/ds/DS-01.md|#E6CF1A
-docs/requirements/ds/DS-01.md|#F2281A
-docs/requirements/ds/DS-01.md|#FBBC05
-docs/requirements/ds/DS-01.md|#FFD000
 docs/requirements/ds/DS-01.md|2 px
 docs/requirements/ds/DS-01.md|28 px
 docs/requirements/ds/DS-01.md|32 px
@@ -922,12 +898,8 @@ docs/requirements/ds/DS-01.md|748 px
 docs/requirements/ds/DS-01.md|844 px
 docs/requirements/ds/DS-01.md|900 px
 docs/requirements/ds/DS-01.md|96 px
-docs/requirements/ds/DS-02.md|#0B2545
-docs/requirements/ds/DS-02.md|#1D4E89
 docs/requirements/ds/DS-02.md|#9DB2C8
-docs/requirements/ds/DS-02.md|#E3A33B
 docs/requirements/ds/DS-02.md|#EBDFC6
-docs/requirements/ds/DS-02.md|#F6F1E8
 docs/requirements/ds/DS-02.md|14 px
 docs/requirements/ds/DS-02.md|16 px
 docs/requirements/ds/DS-02.md|24 px
@@ -944,54 +916,22 @@ docs/requirements/ds/DS-05.md|20 px
 docs/requirements/ds/DS-05.md|280 px
 docs/requirements/ds/DS-05.md|40 px
 docs/requirements/ds/DS-05.md|8 px
-docs/requirements/ds/DS-06.md|#0B2545
-docs/requirements/ds/DS-06.md|#1B3F6E
-docs/requirements/ds/DS-06.md|#1D4E89
-docs/requirements/ds/DS-06.md|#566174
-docs/requirements/ds/DS-06.md|#7A4505
-docs/requirements/ds/DS-06.md|#7B8494
 docs/requirements/ds/DS-06.md|#9DB2C8
-docs/requirements/ds/DS-06.md|#A15C07
-docs/requirements/ds/DS-06.md|#E3A33B
 docs/requirements/ds/DS-06.md|#EBDFC6
-docs/requirements/ds/DS-06.md|#F6F1E8
-docs/requirements/ds/DS-06.md|#FBF3E8
-docs/requirements/ds/DS-06.md|#FBFBFA
 docs/requirements/ds/DS-07.md|#045D2F
-docs/requirements/ds/DS-07.md|#097FCD
 docs/requirements/ds/DS-07.md|#099673
-docs/requirements/ds/DS-07.md|#0B2545
-docs/requirements/ds/DS-07.md|#0E9161
-docs/requirements/ds/DS-07.md|#0F899B
-docs/requirements/ds/DS-07.md|#12305A
-docs/requirements/ds/DS-07.md|#1B2230
-docs/requirements/ds/DS-07.md|#1D4E89
 docs/requirements/ds/DS-07.md|#2D5078
 docs/requirements/ds/DS-07.md|#3968C2
 docs/requirements/ds/DS-07.md|#415E85
 docs/requirements/ds/DS-07.md|#494BAB
 docs/requirements/ds/DS-07.md|#4E6C92
 docs/requirements/ds/DS-07.md|#516A8B
-docs/requirements/ds/DS-07.md|#566174
-docs/requirements/ds/DS-07.md|#5872D2
 docs/requirements/ds/DS-07.md|#5C7A9F
-docs/requirements/ds/DS-07.md|#678800
-docs/requirements/ds/DS-07.md|#6F8CB0
-docs/requirements/ds/DS-07.md|#7B8494
 docs/requirements/ds/DS-07.md|#959DA9
-docs/requirements/ds/DS-07.md|#9AA3AF
-docs/requirements/ds/DS-07.md|#9B5BB6
-docs/requirements/ds/DS-07.md|#9C7305
-docs/requirements/ds/DS-07.md|#9DB2C8
 docs/requirements/ds/DS-07.md|#A9AFB9
 docs/requirements/ds/DS-07.md|#B7BCC5
-docs/requirements/ds/DS-07.md|#BA4E84
 docs/requirements/ds/DS-07.md|#BDC2CA
-docs/requirements/ds/DS-07.md|#BE590F
-docs/requirements/ds/DS-07.md|#C35047
 docs/requirements/ds/DS-07.md|#D1D4DA
-docs/requirements/ds/DS-07.md|#EBDFC6
-docs/requirements/ds/DS-07.md|#FFFFFF
 docs/requirements/ds/DS-07.md|1 px
 docs/requirements/ds/DS-07.md|1,5 px
 docs/requirements/ds/DS-07.md|10 px
@@ -1014,21 +954,15 @@ docs/requirements/ds/DS-08.md|14 px
 docs/requirements/ds/DS-08.md|16 px
 docs/requirements/ds/DS-08.md|18 px
 docs/requirements/ds/DS-08.md|20 px
-docs/requirements/ds/DS-08.md|34 px
 docs/requirements/ds/DS-09.md|10 px
 docs/requirements/ds/DS-09.md|12 px
 docs/requirements/ds/DS-09.md|1200 px
-docs/requirements/ds/DS-09.md|16 px
 docs/requirements/ds/DS-09.md|2 px
 docs/requirements/ds/DS-09.md|212 px
-docs/requirements/ds/DS-09.md|24 px
-docs/requirements/ds/DS-09.md|4 px
 docs/requirements/ds/DS-09.md|44 px
 docs/requirements/ds/DS-09.md|48 px
 docs/requirements/ds/DS-09.md|6 px
 docs/requirements/ds/DS-09.md|64 px
-docs/requirements/ds/DS-09.md|8 px
-docs/requirements/ds/DS-09.md|999 px
 docs/requirements/ds/DS-10.md|1200 px
 docs/requirements/ds/DS-10.md|16 px
 docs/requirements/ds/DS-10.md|1600 px
