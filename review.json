@@ -1,11 +1,30 @@
 {
   "schema": 1,
   "level": "review",
-  "builtAt": "2026-12-19T07:25:42.473Z",
-  "blocks": [],
+  "builtAt": "2026-12-19T07:28:56.397Z",
+  "blocks": [
+    {
+      "id": "d7-batch",
+      "title": "Аркуш перегляду партії",
+      "question": "Що в партії чекає вашого «ОК»?",
+      "owner": "власник",
+      "href": "owner.html#batch",
+      "value": 20,
+      "unit": "пунктів чекають «ОК»"
+    },
+    {
+      "id": "d7-news",
+      "title": "Що нового в продукті",
+      "question": "Що змінилося в продукті за тиждень?",
+      "owner": "власник",
+      "href": "owner.html#news",
+      "value": 39,
+      "unit": "оновлень за тиждень"
+    }
+  ],
   "numbers": {
-    "blocks": 0,
-    "withValue": 0,
+    "blocks": 2,
+    "withValue": 2,
     "have": 0,
     "of": 0
   },
