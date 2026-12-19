@@ -1,6 +1,6 @@
 # Infrastructure
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-12-10 (C2b)
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-19
 
 Infrastructure as code for every environment of CICD-04 and both deployment profiles of ARC-08.
 
@@ -19,6 +19,8 @@ Rules for everything in this folder:
   SMTP, OpenTelemetry (ARC-08). Cloud-specific services only behind adapters.
 - No secrets in the repository: machines generate them (CICD-12).
 - Images and actions pinned by version and digest (CICD-03); licences from the allowed list (CICD-02).
-- Applying infrastructure (`tofu apply`), production deploys, and changes to the workflows that do them or
-  to their trust settings (OIDC, production secrets store) or production DNS need the owner's approval
-  comment on the PR (`AGENTS.md`). Code that is only validated here does not.
+- Infrastructure is applied only when the owner starts it by hand (`tofu apply` in `infra/start-owner`, the `apply`
+  run of `infra.yml`): that start is the approval, so a PR changing this code needs no approval on the PR (owner
+  decision 2026-12-19), except code under `infra/start/**`, which `infra.yml` plans with cloud credentials on push
+  (the OIDC token and the exchange and state secrets). Agents never start that run or `tofu apply`. What would act on the cloud automatically on merge or push needs the owner's approval on
+  the PR (`AGENTS.md` step 7).

@@ -1,6 +1,6 @@
 # Merge conditions and owner approval (AGENTS.md step 7, full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
 
 Read when you merge a PR, write an «Owner decision» section, a PR acts on the cloud or production, or you decide
 which reviews a PR gets («Review tiers» below).
@@ -13,16 +13,28 @@ which reviews a PR gets («Review tiers» below).
    log in `docs/decisions/` has it). A purely mechanical sync of a list in AGENTS.md that a test requires needs no
    owner decision: only adding or removing a CI job name in the job list of step 6; nothing else qualifies. The PR body still notes it under «Owner
    decision» as a mechanical sync. A critical technical decision needs no owner line, but a `Технічне рішення (…; схвалено незалежним рецензентом, review <id>)` line (`pr-pipeline` §2). Any change to a rule needs one. For a docs-only PR that moves scope between releases, a security review (when needed) covers only the moved lines that state a protection. The owner's approval on the PR is needed only for what acts on the
-   cloud or production. It is either a comment from the owner's own GitHub account with a line that is exactly
+   cloud or production automatically on merge or push. It is either a comment from the owner's own GitHub account with a line that is exactly
    «Схвалюю» or «Approved», or the owner's decision from chat recorded in the PR body as a line
    `Рішення власника (YYYY-MM-DD): схвалено …`. Agents never write a «Схвалюю» or
-   «Approved» line, and write the body line only for a decision the owner actually gave. Approval is needed for: applying
-   infrastructure (`tofu apply`), deploying or releasing to production, and changing the workflows that do
-   this or the trust settings they use (OIDC trust, the production secrets store) or production DNS. Code
-   that is only validated (infrastructure as code without apply, KMS and access rules described as code),
-   CI check jobs and the local environment need no approval. If the owner commented
-   «stop» or asked a question on the PR, do not merge until they answer. Production releases still need the
-   owner's approval. Never push to `main` directly. The repository is public, so GitHub can enforce this (branch
+   «Approved» line, and write the body line only for a decision the owner actually gave. Approval on the PR is needed for: a workflow that
+   applies infrastructure, deploys or releases to production, publishes an image or takes cloud trust (an OIDC
+   token, a secret other than the job token, the `production` environment) and that has any trigger other than
+   `workflow_dispatch` (push, schedule, `workflow_run`, `workflow_call`, …), so that the merge itself would act; and
+   production DNS changed by the merge. **Owner decision 2026-12-19 («Лише при запуску»,
+   [log](../../docs/decisions/log/2026-12-19-owner-approval-at-run.md)):** a PR that changes workflows, trust settings
+   or infrastructure code acting on the cloud or production needs no approval on the PR when nothing runs on merge
+   (so not code under `infra/start/**`, which `infra.yml` plans with cloud credentials on push),
+   that is, the action happens only when the owner starts it by hand (a `workflow_dispatch` run, `tofu apply` in
+   `infra/start-owner`, the `apply` input of `infra.yml`, a browser task the owner carries out): the owner's own
+   manual start is the approval. Agents never start a workflow that acts on the cloud or production (`gh workflow run`,
+   the dispatch API, a re-run) and never run `tofu apply`: only the owner does. Such a PR keeps its `sensitive` label and its `security-review`. No workflow may
+   start a manual-only cloud workflow by itself: only `ci-tags.yml` may hold `actions: write`, and it dispatches only
+   `tag-notes.yml`, named literally (`tools/pr-rules/test/owner-approval-at-run.test.mjs`), and none
+   applies on a push (`nfr11-environments.test.mjs`). CI check jobs and the local environment need no approval.
+   The daily check (`tools/pr-rules/lib/daily.mjs`) flags a merged PR by `ownerApprovalNeeded` in
+   `tools/pr-rules/lib/paths.mjs`; a workflow whose triggers it cannot read counts as automatic. If the owner commented
+   «stop» or asked a question on the PR, do not merge until they answer. A production release or deploy that
+   runs on merge still needs the owner's approval on the PR; one the owner starts by hand needs only that start. Never push to `main` directly. The repository is public, so GitHub can enforce this (branch
    protection: changes only through a PR, required checks); the owner switches it on
    ([browser task 02](../../docs/ops/browser-tasks/02-main-protection.md)). Until then, and for whatever
    the protection does not cover, the process is the protection.

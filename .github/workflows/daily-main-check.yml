@@ -9,7 +9,7 @@ name: Daily main check
 # `main-check` (opened by this workflow, or commented on while open). It reports:
 # - commits on main that are not the merge commit of a merged PR; force-pushes and direct pushes (activity log);
 # - merged PRs without green required CI on the last commit, without «Verdict: Ready», without
-#   «Security verdict: Ready» when sensitive (FR 4), or — when they act on the cloud or production — without
+#   «Security verdict: Ready» when sensitive (FR 4), or — when they act on the cloud or production automatically on merge — without
 #   the owner's approval (comment «Схвалюю»/«Approved» or the owner decision recorded in the body); a Ready
 #   given on an older commit than the merged one; rule or requirement changes without an owner decision;
 # - working branches older than 3 days (FR 1, for information).

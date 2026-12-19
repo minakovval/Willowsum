@@ -116,13 +116,13 @@ test('SEC87-B1: a verdict inside a fenced or indented code block or an HTML comm
   assert.equal(verdictOf('Example:\n\n    Verdict: Ready', 'review'), null);
   assert.equal(verdictOf('Verdict: Not ready\n<!--\nVerdict: Ready\n-->', 'review'), 'Not ready');
   // And end to end: the merged PR is reported.
-  const files = [{ filename: 'infra/start/x.tf', status: 'modified', patch: '+x' }];
+  const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
   const reviews = [review(1, 'Verdict: Ready'), review(2, fenced)];
   assert.equal(findings(input({ pulls: [pr({ files, reviews })] }))[0]?.rule, 'FR 4');
 });
 
 test('SEC87-N6: only the owner account’s reviews count (as for the approval comment)', () => {
-  const files = [{ filename: 'infra/start/x.tf', status: 'modified', patch: '+x' }];
+  const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
   const reviews = [review(1, 'Verdict: Ready'), review(2, 'Security verdict: Changes requested', { at: '2026-11-12T09:50:00Z' }),
     review(3, 'Security verdict: Ready', { user: 'some-app[bot]' })];
   assert.match(findings(input({ pulls: [pr({ files, reviews })] }))[0]?.message ?? '', /Changes requested/);
@@ -155,8 +155,8 @@ test('SEC87-B2: a PR whose file list was truncated is treated as sensitive and a
   assert.ok(f.some((x) => x.rule === 'FR 3' && /Схвалюю/.test(x.message)), JSON.stringify(f));
 });
 
-test('SEC87-B3: a large infrastructure diff without a patch needs the owner approval in the daily check', () => {
-  const files = [{ filename: 'infra/start/secrets.tf', status: 'modified', unreadable: true }]; // fetch sets `unreadable` when GitHub omits the patch
+test('SEC87-B3: a large workflow diff without a patch needs the owner approval in the daily check', () => {
+  const files = [{ filename: '.github/workflows/ops.yml', status: 'modified', unreadable: true }]; // fetch sets `unreadable` when GitHub omits the patch
   const f = findings(input({ pulls: [pr(security(files))] }));
   assert.equal(f.length, 1);
   assert.match(f[0].message, /Схвалюю/);
