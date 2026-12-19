@@ -43,7 +43,7 @@ function presentReleases(root) {
  * other path a «Перевіряється» line names (link-unknown-test checks that each exists). */
 function copyTree() {
   const dst = fs.mkdtempSync(path.join(os.tmpdir(), 'relkeys2-'));
-  for (const rel of ['docs/requirements', 'docs/ux', 'docs/plans/releases.md']) fs.cpSync(path.join(ROOT, rel), path.join(dst, rel), { recursive: true });
+  for (const rel of ['docs/requirements', 'docs/ux', 'docs/plans/releases.md', 'tools/req-check/token-baseline.txt']) fs.cpSync(path.join(ROOT, rel), path.join(dst, rel), { recursive: true });
   const walk = (rel) => {
     const abs = path.join(ROOT, rel);
     if (!fs.existsSync(abs)) return;
