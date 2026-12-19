@@ -37,6 +37,10 @@
 //                                                        after removing values: --check-token-baseline fails on any new pair
 //   node tools/req-check/index.mjs --check-token-baseline [base]  fail (exit 1) when token-baseline.txt has a «file|value»
 //                                                        line that the file on <base> (default origin/main) does not have
+//   node tools/req-check/index.mjs --check-test-value-baseline [base]  fail (exit 1) when a test of packages/ui or apps/web
+//                                                        asserts more hex/px literals than test-value-baseline.txt allows
+//                                                        («file|count»), or the list allows more than on <base> (row B1)
+//   node tools/req-check/index.mjs --update-test-value-baseline  rewrite that list from the tests (after removing values)
 //   node tools/req-check/index.mjs --check-mentions      fail (exit 1) on a test that names an item its requirement
 //                                                        does not have; prints file:line for each (CI, PRC-02)
 //                                                        or an item marked «не тестується» (docs/requirements/README.md)
@@ -73,6 +77,7 @@ import { runChecks } from './lib/run.mjs';
 import { readBaseline, applyBaseline, makeBaseline } from './lib/baseline.mjs';
 import { renderReport } from './lib/report.mjs';
 import { CHECKS } from './lib/findings.mjs';
+import { testValuesMain } from './lib/test-values.mjs';
 import { readTokenBaseline, parseTokenBaseline, renderTokenBaseline, collectValues, grownPairs } from './lib/checks/tokens.mjs';
 import { execFileSync } from 'node:child_process';
 import { loadRegistries } from './lib/registries.mjs';
@@ -417,6 +422,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     return bad.length ? 1 : 0;
   }
   if (argv.includes('--check-token-baseline')) return checkTokenBaselineGrowth(argv, log);
+  if (argv.includes('--check-test-value-baseline') || argv.includes('--update-test-value-baseline')) return testValuesMain(argv, log);
   const opts = parseArgs(argv);
   if (opts.help) {
     log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release <key>] [--changed-since <tag> [--release <key>] [--changed-json file.json]] [--release-map] [--root dir]');
