@@ -1,0 +1,50 @@
+# The application of the server (release cloud C5c part 2; ARC-02 FR 1: one API image, the role by the start command).
+# Installed by setup.sh into /opt/willowsum/app/compose.yaml, a compose project of its own (`willowsum-app`), apart
+# from the proxy project, so a re-run of setup.sh never stops or removes the application.
+# Started only by /opt/willowsum/deploy (ADR-0016), which writes the image reference into /opt/willowsum/app/.env as
+# WS_API_IMAGE=<registry>/<path>/api@sha256:<digest>: the image runs by digest, never by a tag that could move.
+# Configuration: /opt/willowsum/app/api.env (root only, mode 0600; the values come from the vault and the owner, never
+# from the repository). No port is published: the proxy reaches the API on the network `willowsum-app` (switch: C5d).
+# The web app (static files) is a later part of C5c: it needs its own image and registry repository.
+x-app: &app
+  image: ${WS_API_IMAGE:?WS_API_IMAGE is set by /opt/willowsum/deploy}
+  restart: unless-stopped
+  env_file:
+    - path: ./api.env
+      required: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  networks:
+    - app
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *app
+    command: ["--role", "api"]
+    healthcheck:
+      # /health/ready checks the database (CICD-05 FR3 «готовий»); busybox wget is in the node alpine image.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  worker:
+    <<: *app
+    command: ["--role", "worker"]
+  scheduler:
+    <<: *app
+    command: ["--role", "scheduler"]
+
+networks:
+  app:
+    name: willowsum-app

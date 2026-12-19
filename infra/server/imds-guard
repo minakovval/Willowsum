@@ -1,0 +1,13 @@
+#!/bin/sh
+# ADR-0016 point 4 (release cloud C5c part 2): the user that OCI Run Command runs commands as (`ocarun`) must not
+# reach the instance metadata over HTTP, or it would get the server's instance principal (the master key, the file
+# bucket). One outbound rule for that one user; nothing inbound, no other user, no flush. Installed by setup.sh as
+# /opt/willowsum/imds-guard and run at boot by willowsum-imds-guard.service, after the image's own rules are loaded.
+# Idempotent: -C checks first. Without the user (the Run Command plugin is off) there is nothing to guard.
+set -eu
+user=ocarun
+id -u "$user" >/dev/null 2>&1 || { echo "imds-guard: no user $user, nothing to do"; exit 0; }
+rule="OUTPUT -d 169.254.169.254/32 -p tcp --dport 80 -m owner --uid-owner $user -j REJECT"
+# shellcheck disable=SC2086 # the rule is split into words on purpose
+iptables -C $rule 2>/dev/null || iptables -I $rule
+echo "imds-guard: $user cannot reach the instance metadata"

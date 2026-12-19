@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# The one fixed delivery script of the server (ADR-0016; release cloud C5c part 2; CICD-05 FR1, FR6; CICD-08 FR3).
+# Installed by setup.sh as /opt/willowsum/deploy (root:root, 0755). OCI Run Command runs, as the agent user, exactly
+#   sudo /opt/willowsum/deploy <tag> <digest>
+# and sudoers lets that user run this file with these two arguments only. A rollback is the same call with the
+# previous tag and digest (the last lines of the release journal).
+#
+# Steps: check both arguments again; log in to the registry with the server's own instance principal (no stored
+# credential, no GitHub token on the server); check that the tag in the registry points at this very digest; pull by
+# digest; write WS_API_IMAGE=<repository>@<digest> into the app project; start it; wait for «готовий»; on failure go
+# back to the previous image. Every run appends one line to the release journal (time, tag, digest, result, previous).
+# The new version replaces the old one in place; side by side with a switch is C5d (CICD-05 FR3).
+# Files: /opt/willowsum/app/release.conf (one line WS_API_REPOSITORY=<region key>.ocir.io/<path>/api, written by the
+# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/current, /opt/willowsum/app/releases.log.
+set -euo pipefail
+umask 077
+
+app=/opt/willowsum/app
+journal="$app/releases.log"
+TAG_RE='^[0-9a-f]{7}$'
+DIGEST_RE='^sha256:[0-9a-f]{64}$'
+REPO_RE='^[a-z0-9-]+\.ocir\.io(/[a-z0-9]+([._-][a-z0-9]+)*)+/api$'
+
+say() { printf '== %s\n' "$*"; }
+journal_open=""
+recorded=""
+host="" # read by cleanup under set -u, set once release.conf is checked
+die() { # after the lock, a refusal is a line of the release journal too (CICD-08 FR4: the result of every action)
+  [ -z "$journal_open" ] || record "refused: $*"
+  printf 'ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+[ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
+[ "$#" -eq 2 ] || die "usage: deploy <tag> <digest>"
+tag="$1"
+digest="$2"
+[[ "$tag" =~ $TAG_RE ]] || die "the tag must be 7 lower-case hex characters"
+[[ "$digest" =~ $DIGEST_RE ]] || die "the digest must be sha256: and 64 lower-case hex characters"
+
+# One delivery at a time.
+exec 9>/run/willowsum-deploy.lock
+flock -n 9 || die "another delivery is running"
+
+work="$(mktemp -d)"
+export DOCKER_CONFIG="$work/docker"
+cleanup() {
+  local rc=$?
+  # Any other stop after the lock (set -e) is recorded too, without its output.
+  if [ "$rc" -ne 0 ] && [ -n "$journal_open" ] && [ -z "$recorded" ]; then record "failed (exit $rc)"; fi
+  [ -z "$host" ] || docker logout "$host" >/dev/null 2>&1 || true
+  [ -n "${work:-}" ] && [ -d "$work" ] && find "$work" -mindepth 1 -delete && rmdir "$work"
+}
+trap cleanup EXIT
+
+previous="$(cat "$app/current" 2>/dev/null || true)" # "<tag> <digest>" of the running release, empty on the first one
+record() { # record <result>
+  printf '%s tag=%s digest=%s result=%s previous=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tag" "$digest" "$1" "${previous%% *}" >>"$journal"
+  recorded=1
+  say "release journal: $1"
+}
+journal_open=1
+
+# The repository comes from the server's own file, never from the command: read one checked line, nothing is sourced.
+# Checked after the lock with the journal open, so a refusal for missing configuration is a journal line too.
+[ -f "$app/release.conf" ] || die "missing $app/release.conf (docs/ops/server-base.md)"
+repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
+[[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
+[ -f "$app/api.env" ] || die "missing $app/api.env (configuration of the application)"
+host="${repo%%/*}"
+path="${repo#*/}"
+# The metadata guard for the Run Command user again (idempotent): a firewall reload since boot drops it.
+/opt/willowsum/imds-guard >/dev/null || die "the instance metadata guard for ocarun could not be applied"
+
+imds() { curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' "http://169.254.169.254/opc/v2/$1"; }
+pem_body() { sed '/-----/d' "$1" | tr -d '\n'; }
+sign() { openssl dgst -sha256 -sign "$1" | base64 -w0; } # sign <key file>, signing string on stdin
+
+# Instance principal → session token (X.509 federation at the auth service of the region) → registry token, signed
+# with that session (the same token endpoint as the push job of image-build.yml). Oracle documents this flow for its
+# SDKs, not for a shell; verify on the first run (key id format «fed-x509-sha256» and the request body).
+registry_login() {
+  local region tenancy fp pub body_sha len date auth sig code
+  imds identity/cert.pem >"$work/leaf.pem"
+  imds identity/key.pem >"$work/leaf.key"
+  imds identity/intermediate.pem >"$work/inter.pem"
+  region="$(imds instance/canonicalRegionName)"
+  [[ "$region" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]] || die "unexpected region name from the instance metadata"
+  tenancy="$(openssl x509 -in "$work/leaf.pem" -noout -subject -nameopt RFC2253 | grep -oE 'opc-tenant:ocid1\.tenancy\.[a-z0-9._-]+' | head -n1 | cut -d: -f2)"
+  [ -n "$tenancy" ] || die "no tenancy in the instance certificate"
+  fp="$(openssl x509 -in "$work/leaf.pem" -noout -fingerprint -sha256 | cut -d= -f2)"
+  openssl genrsa -out "$work/session.pem" 2048 2>/dev/null
+  openssl rsa -in "$work/session.pem" -pubout -out "$work/session.pub" 2>/dev/null
+  pub="$(pem_body "$work/session.pub")"
+  jq -n --arg c "$(pem_body "$work/leaf.pem")" --arg p "$pub" --arg i "$(pem_body "$work/inter.pem")" \
+    '{certificate: $c, publicKey: $p, intermediateCertificates: [$i], purpose: "DEFAULT", fingerprintAlgorithm: "SHA256"}' >"$work/x509.json"
+  auth="auth.$region.oraclecloud.com"
+  body_sha="$(openssl dgst -sha256 -binary "$work/x509.json" | base64 -w0)"
+  len="$(wc -c <"$work/x509.json")"
+  date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
+  sig="$(printf 'date: %s\n(request-target): post /v1/x509\nhost: %s\nx-content-sha256: %s\ncontent-type: application/json\ncontent-length: %s' \
+    "$date" "$auth" "$body_sha" "$len" | sign "$work/leaf.key")"
+  code="$(printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"%s/fed-x509-sha256/%s\\",algorithm=\\"rsa-sha256\\",headers=\\"date (request-target) host x-content-sha256 content-type content-length\\",signature=\\"%s\\""\n' "$tenancy" "$fp" "$sig" \
+    | curl -sS -K - -o "$work/session.json" -w '%{http_code}' -X POST "https://$auth/v1/x509" -H "date: $date" \
+      -H "x-content-sha256: $body_sha" -H 'content-type: application/json' --data-binary "@$work/x509.json")" || code="no response"
+  [[ "$code" =~ ^2[0-9][0-9]$ ]] || die "instance principal session: HTTP $code"
+  jq -r '.token // empty' "$work/session.json" >"$work/session.token"
+  [ -s "$work/session.token" ] || die "instance principal session: no token"
+  date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
+  sig="$(printf 'date: %s\n(request-target): get /20180419/docker/token\nhost: %s' "$date" "$host" | sign "$work/session.pem")"
+  code="$(printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"ST$%s\\",algorithm=\\"rsa-sha256\\",headers=\\"date (request-target) host\\",signature=\\"%s\\""\n' "$(cat "$work/session.token")" "$sig" \
+    | curl -sS -K - -o "$work/registry.json" -w '%{http_code}' -H "date: $date" "https://$host/20180419/docker/token")" || code="no response"
+  [[ "$code" =~ ^2[0-9][0-9]$ ]] || die "registry token: HTTP $code"
+  jq -r '.token // empty' "$work/registry.json" >"$work/registry.token"
+  [ -s "$work/registry.token" ] || die "registry token: empty"
+  docker login --username BEARER_TOKEN --password-stdin "$host" <"$work/registry.token" >/dev/null
+}
+
+# The tag in the registry must point at the digest the pipeline passed (the tags are immutable, infra/start/registry.tf).
+check_tag() {
+  local accept='application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json'
+  local found
+  found="$(printf 'header = "Authorization: Bearer %s"\n' "$(cat "$work/registry.token")" \
+    | curl -fsS -K - -I -H "Accept: $accept" "https://$host/v2/$path/manifests/$tag" \
+    | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:"{print $2}')" || die "the tag $tag is not in the registry"
+  [ "$found" = "$digest" ] || die "the tag $tag points at another digest in the registry"
+}
+
+compose() { docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" "$@"; }
+
+# Point the app at an image and start it; 0 when the API is «готовий» and the background roles run.
+start() { # start <digest>
+  printf 'WS_API_IMAGE=%s@%s\n' "$repo" "$1" >"$app/.env.new"
+  mv "$app/.env.new" "$app/.env"
+  compose up -d --remove-orphans api worker scheduler >/dev/null || return 1
+  local api i
+  api="$(compose ps -q api)"
+  for i in $(seq 1 36); do
+    if [ "$(docker inspect -f '{{.State.Health.Status}}' "$api" 2>/dev/null)" = healthy ]; then
+      for role in worker scheduler; do
+        [ "$(docker inspect -f '{{.State.Running}}' "$(compose ps -q "$role")" 2>/dev/null)" = true ] || return 1
+      done
+      return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
+
+say "release $tag ($digest)"
+registry_login
+check_tag
+docker pull -q "$repo@$digest" >/dev/null || die "the pull of $tag failed"
+if start "$digest"; then
+  printf '%s %s\n' "$tag" "$digest" >"$app/current"
+  record ok
+  exit 0
+fi
+if [[ "$previous" =~ ^[0-9a-f]{7}\ sha256:[0-9a-f]{64}$ ]] && start "${previous#* }"; then
+  record "failed, back to ${previous%% *}"
+else
+  record "failed, no working previous release"
+fi
+exit 1
