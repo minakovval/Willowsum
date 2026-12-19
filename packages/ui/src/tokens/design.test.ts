@@ -7,10 +7,13 @@ import { buildTokensCss } from "./css.ts";
 import {
   DEFAULT_DESIGN,
   DESIGN_ATTRIBUTE,
+  DESIGN_QUERY_PARAM,
   designDifferences,
+  designOf,
   designOverrides,
   DESIGNS,
   designTokens,
+  isDesignName,
   type DesignSource,
 } from "./design.ts";
 import { shadows } from "./elevation.ts";
@@ -83,7 +86,7 @@ describe("B2 criterion «з одного джерела»", () => {
     expect(designDifferences()).toEqual({ colors: [], shadows: [], radii: [], fontFamilies: [] });
   });
 
-  it("B2 / DS-06@poc FR 4: every contrast pair holds in every version and theme", () => {
+  it("B2 / DS-06@ds FR 4: every contrast pair holds in every version and theme", () => {
     for (const design of DESIGNS) {
       const c = designTokens(design).colors;
       for (const theme of THEMES)
@@ -171,5 +174,22 @@ describe("B2 criterion «перемикач data-design»", () => {
       valueIn(css, `:root${a}:not([data-theme="light"]), :root${a} [data-theme]`, "brand", "@media print"),
     ).toBe(colors[brand(d)].light);
     expect(valueIn(css, `${a}[data-theme]:not(:root)`, "brand", "@media print")).toBe(colors[brand(d)].light);
+  });
+});
+
+describe("B2 criterion «галерея і знімки для обох»", () => {
+  const element = (value: string | null) => ({ getAttribute: () => value }) as unknown as Element;
+
+  it("B2: `?design=` names a known version; anything else is not a version", () => {
+    expect(DESIGN_QUERY_PARAM).toBe("design");
+    for (const design of DESIGNS) expect(isDesignName(design)).toBe(true);
+    for (const other of ["", "v3", "V2", 'v2" onload="x', null, 2]) expect(isDesignName(other)).toBe(false);
+  });
+
+  it("B2: an element draws in its own data-design; without it or with an unknown value — in the default version", () => {
+    expect(designOf(element("v2"))).toBe("v2");
+    expect(designOf(element("v1"))).toBe("v1");
+    expect(designOf(element(null))).toBe(DEFAULT_DESIGN);
+    expect(designOf(element("v9"))).toBe(DEFAULT_DESIGN);
   });
 });

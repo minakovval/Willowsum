@@ -2409,3 +2409,27 @@ code {
 .rec-skeleton-days > .ws-skeleton {
   block-size: var(--ws-space-8);
 }
+
+/* Release ds, row B2: the design version links of the gallery controls. */
+.gallery-design-links {
+  display: flex;
+  gap: var(--ws-space-4);
+  min-block-size: var(--ws-touch-target);
+  align-items: center;
+}
+
+.gallery-design-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--ws-touch-target);
+  min-block-size: var(--ws-touch-target);
+}
+
+/* The current version reads like the current page tab (DS-06 roles: brand on surface-300). */
+.gallery-design-links [aria-current="page"] {
+  color: var(--ws-brand);
+  font-weight: 600;
+  background: var(--ws-surface-300);
+  border-radius: var(--ws-radius-md);
+}

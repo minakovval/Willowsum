@@ -5,12 +5,15 @@ import {
   Amount,
   breakpoints,
   CHART_FILL_STEPS,
-  colors,
   COLOR_TOKEN_NAMES,
   componentTypeScale,
   CONTRAST_MINIMUM,
   CONTRAST_PAIRS,
   contrastRatio,
+  DESIGN_QUERY_PARAM,
+  designOf,
+  DESIGNS,
+  designTokens,
   cssVar,
   fontFamilies,
   formatRatio,
@@ -39,6 +42,7 @@ import {
   Logo,
   WillowsumMark,
   type ContrastPair,
+  type DesignName,
   type PocIconGroup,
   type ProductKind,
   type ThemeName,
@@ -159,18 +163,34 @@ export function Section({
   );
 }
 
-/** Renders its children in one theme, whatever the page theme is. */
+/**
+ * The design version the gallery shows: the root's `data-design`, set before the first paint from `?design=`
+ * (release ds, row B2). It does not change while the page is open: the version links reload the page.
+ */
+function usePageDesign(): DesignName {
+  const [design] = useState(() => designOf(document.documentElement));
+  return design;
+}
+
+/**
+ * A gallery frame: renders its children in one theme and in the page's design version, whatever the page theme is.
+ * The frame carries both `data-design` and `data-theme` (the frame rule of tokens.css). Nothing inside a frame may
+ * carry `data-theme`: such an element would take the root's version, not the frame's (decision log 2026-12-19,
+ * part 1); gallery.test.tsx checks it.
+ */
 function ThemePanel({ theme, children }: { theme: ThemeName; children: ReactNode }) {
   const { t } = useI18n();
+  const design = usePageDesign();
   return (
-    <div className="gallery-theme-panel" data-theme={theme}>
-      <h3>{t("gallery.themeColumn", { theme: t(THEME_LABEL[theme]) })}</h3>
+    <div className="gallery-theme-panel" data-design={design} data-theme={theme}>
+      <h3>{t("gallery.themeColumn", { theme: t(THEME_LABEL[theme]), design })}</h3>
       {children}
     </div>
   );
 }
 
 function ColorSwatches({ theme }: { theme: ThemeName }) {
+  const values = designTokens(usePageDesign()).colors;
   return (
     <ul className="gallery-swatches">
       {COLOR_TOKEN_NAMES.map((name) => (
@@ -178,7 +198,7 @@ function ColorSwatches({ theme }: { theme: ThemeName }) {
           <span className="gallery-chip" style={swatch(name)} aria-hidden="true" />
           <span className="gallery-swatch-text">
             <code>{name}</code>
-            <span className="ws-muted ws-tabular">{colors[name][theme]}</span>
+            <span className="ws-muted ws-tabular">{values[name][theme]}</span>
           </span>
         </li>
       ))}
@@ -188,6 +208,7 @@ function ColorSwatches({ theme }: { theme: ThemeName }) {
 
 function ContrastTable({ theme }: { theme: ThemeName }) {
   const { t } = useI18n();
+  const values = designTokens(usePageDesign()).colors;
   const pairs: ContrastPair[] = [...CONTRAST_PAIRS, ...THEME_ONLY_PAIRS.filter((p) => p.theme === theme)];
   const label = (key: MessageKey) => t(key);
   return (
@@ -204,7 +225,7 @@ function ContrastTable({ theme }: { theme: ThemeName }) {
         </thead>
         <tbody>
           {pairs.map((p) => {
-            const ratio = contrastRatio(colors[p.fg][theme], colors[p.bg][theme]);
+            const ratio = contrastRatio(values[p.fg][theme], values[p.bg][theme]);
             const min = CONTRAST_MINIMUM[p.kind];
             const pass = ratio >= min;
             return (
@@ -415,7 +436,36 @@ export function GalleryControls() {
         </div>
       </fieldset>
       <HideAmountsSwitch />
+      <DesignLinks />
     </section>
+  );
+}
+
+/**
+ * Release ds, row B2: the design version of the gallery. Each link reloads the gallery with `?design=`, so the
+ * version is on the root before the first paint, as in a screenshot run.
+ */
+function DesignLinks() {
+  const { t } = useI18n();
+  const current = usePageDesign();
+  return (
+    <div className="gallery-design" role="group" aria-labelledby="g-design-label">
+      <span id="g-design-label" className="ws-segmented-legend">
+        {t("gallery.design.label")}
+      </span>
+      <div className="gallery-design-links">
+        {DESIGNS.map((design) => (
+          <a
+            key={design}
+            className="ws-link"
+            href={`?${DESIGN_QUERY_PARAM}=${design}${hrefFor(GALLERY_TOKENS_PATH)}`}
+            aria-current={design === current ? "page" : undefined}
+          >
+            {design}
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
