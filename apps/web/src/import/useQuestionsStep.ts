@@ -34,6 +34,11 @@ export type QuestionsView =
       readonly files: readonly ReviewFile[];
       readonly readiness: Readiness;
       readonly data: ReadonlyMap<string, FileData>;
+      /**
+       * IMP-04@main-flows FR 3: the accepted, read files that may be a table imported before, the account-column ones
+       * included (they have no single account, so `files` leaves them out); each is compared with its last import.
+       */
+      readonly compared: readonly string[];
     };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -125,6 +130,10 @@ export function useQuestionsStep(batchId: string) {
           continue;
         }
         const files = reviewFiles(b.data, new Map(p.data.files.map((f) => [f.fileId, f as FileParse])));
+        const read = new Set(p.data.files.filter((f) => f.state === "parsed").map((f) => f.fileId));
+        const compared = b.data.fileList
+          .filter((f) => f.status === "accepted" && read.has(f.id))
+          .map((f) => f.id);
         const [r, d] = await Promise.all([
           bounded(loadReadiness(api, batchId)),
           bounded(loadDecisions(api, batchId)),
@@ -180,7 +189,13 @@ export function useQuestionsStep(batchId: string) {
           setView({ kind: "error", failure: failureOf(failed) });
           return;
         }
-        setView({ kind: "ready", files, readiness: r.data, data: new Map(entries as [string, FileData][]) });
+        setView({
+          kind: "ready",
+          files,
+          readiness: r.data,
+          data: new Map(entries as [string, FileData][]),
+          compared,
+        });
         return;
       }
     })();

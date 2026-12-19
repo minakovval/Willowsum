@@ -1736,6 +1736,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/files/{fileId}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Before «Застосувати» (IMP-04@main-flows FR 3, FR 4, AC4; IMP-18@main-flows FR 1): a parsed table compared by its rows' fingerprints with the rows imported from a table before into each of its accounts — every row «Без змін», «Змінені» (the one field and the default of «Взяти») or «Нові», the known rows «Зниклі з таблиці» (default «Лишити»), and the counts of the pills; the apply writes only the new rows. `reimport` false — no earlier import of this table (or a statement, or no account yet). Read only */
+        get: operations["getImportTableComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/files/{fileId}/duplicates": {
         parameters: {
             query?: never;
@@ -23055,6 +23072,163 @@ export interface operations {
             };
             /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImportTableComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The comparison of the file with its earlier import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        counts: {
+                            all: number;
+                            changed: number;
+                            missing: number;
+                            new: number;
+                            unchanged: number;
+                        };
+                        missing: {
+                            /** Format: uuid */
+                            accountId: string;
+                            /** @constant */
+                            decision: "keep";
+                            /** Format: uuid */
+                            transactionId: string;
+                        }[];
+                        reimport: boolean;
+                        rows: {
+                            /** Format: uuid */
+                            accountId: string;
+                            /** @enum {string} */
+                            field?: "date" | "amount" | "description" | "category";
+                            fingerprint: string;
+                            /** @enum {string} */
+                            kind: "unchanged" | "new" | "changed";
+                            /** Format: uuid */
+                            of?: string;
+                            row: number;
+                            sheet: {
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                category: string | null;
+                                /** Format: date */
+                                date: string;
+                                description: string | null;
+                            };
+                            /** @enum {string} */
+                            take?: "sheet" | "as-is" | "bank";
+                            yourChange?: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch covers too many transactions of the account at once (IMPORT_PLAN_TOO_LARGE) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

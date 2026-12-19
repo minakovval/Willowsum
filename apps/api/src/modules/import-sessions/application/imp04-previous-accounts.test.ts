@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import { fileRows } from "./apply.ts";
+import { previousAccountsOf } from "./previous-accounts-of.ts";
 import { PREVIOUS_FINGERPRINTS_MAX, PREVIOUS_SAMPLE, previousAccounts } from "./previous-accounts.ts";
 import type { FilePlan } from "./review.ts";
 
@@ -138,7 +140,7 @@ describe("IMP-04@main-flows FR 3: the accounts of the table's last import apply 
     ).toEqual([]);
   });
 
-  it("IMP-04@main-flows FR 3: a bank statement, a file with no account column and a space with no accounts are not looked up", async () => {
+  it("IMP-04@main-flows FR 3: a bank statement, an account column with no accounts and a space with no accounts are not looked up", async () => {
     const none = space(new Map());
     expect(
       await previousAccounts({
@@ -192,5 +194,44 @@ describe("IMP-04@main-flows FR 3: the accounts of the table's last import apply 
     expect(
       await previousAccounts({ events: updated, checks: c, candidates, lookup: space(held).lookup }),
     ).toEqual([{ key: "a0", accountId: CASH }]);
+  });
+
+  it("IMP-04@main-flows FR 3: the updated table uploaded without its account column gets the account its rows went to last time (key own)", async () => {
+    // The first import: a table with no account column, applied to the card account.
+    const own = { currency: null, card: { kind: "table" } } as unknown as StatementChecks;
+    const rows: StatementEvent[] = first.map((e) => {
+      const { account, ...rest } = e;
+      expect(account).toMatch(/^a\d$/);
+      return rest;
+    });
+    const plan: FilePlan = {
+      fileId: "f",
+      balance: null,
+      excluded: [],
+      flipped: [],
+      forced: [],
+      readings: [],
+      dateOrder: null,
+    };
+    const held = new Map(
+      fileRows(rows, plan, { accountCurrency: "UAH", checks: own, accountId: CARD }).rows.map(
+        (r) => [r.sheetFingerprint!, CARD] as const,
+      ),
+    );
+    // A month later: one amount changed, one row added.
+    const updated = [...rows.slice(0, 3), { ...rows[3]!, legs: [{ amount: "-44.00", currency: "UAH" }] }];
+    updated.push({ ...rows[0]!, row: 5, date: "2025-03-05", description: "Synthetic row 5" });
+    expect(
+      await previousAccounts({ events: updated, checks: own, candidates, lookup: space(held).lookup }),
+    ).toEqual([{ key: OWN_ACCOUNT, accountId: CARD }]);
+    // A new table without the column gets none.
+    expect(
+      await previousAccounts({ events: rows, checks: own, candidates, lookup: space(new Map()).lookup }),
+    ).toEqual([]);
+    // The checks keep `own` only for a file without an account column; a column's file keeps its own keys.
+    expect(previousAccountsOf([{ key: OWN_ACCOUNT, accountId: CARD }], new Set([OWN_ACCOUNT]))).toEqual({
+      previousAccounts: [{ key: OWN_ACCOUNT, accountId: CARD }],
+    });
+    expect(previousAccountsOf([{ key: OWN_ACCOUNT, accountId: CARD }], new Set(["a0"]))).toEqual({});
   });
 });

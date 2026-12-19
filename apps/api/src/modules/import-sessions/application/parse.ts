@@ -569,7 +569,8 @@ export async function runParse(
 
 /**
  * IMP-04@main-flows FR 3: the checks with the space account each account of a table imported before went to
- * (`previousAccounts`); unchanged for a statement, a file with no account column, or without the port.
+ * (`previousAccounts`) — or, for a table without an account column, the one its rows went to (key `own`); unchanged for
+ * a statement or without the port.
  */
 export async function withPreviousAccounts(
   ports: Pick<ParsePorts, "previousAccounts" | "account">,
@@ -578,9 +579,8 @@ export async function withPreviousAccounts(
   events: readonly StatementEvent[],
   candidates: readonly AccountCandidate[] | null,
 ): Promise<FileChecks> {
-  const keys = checks.accounts?.accounts.length ?? 0;
   if (!ports.previousAccounts || !candidates || candidates.length === 0) return checks;
-  if (checks.card?.kind !== "table" || keys === 0) return checks;
+  if (checks.card?.kind !== "table") return checks;
   const withCurrency = await Promise.all(
     candidates.map(async (c) => {
       const account = await ports.account(householdId, c.accountId);

@@ -271,6 +271,16 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         },
       };
     },
+    // IMP-04@main-flows FR 3: the file is not a table imported before.
+    [`GET ${FILE}/comparison`]: () => ({
+      status: 200,
+      body: {
+        reimport: false,
+        rows: [],
+        missing: [],
+        counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
+      },
+    }),
     [`GET /v1/transactions/${TX}`]: () => ({
       status: 200,
       body: {
@@ -771,5 +781,68 @@ describe("IMP-18@main-flows FR 3 — the new pairs after a 409 (web, #1872)", ()
     expect(await screen.findByText("New pairs: 2")).toBeTruthy();
     expect(await screen.findByText("Could not load the pairs.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+describe("IMP-04@main-flows FR 3 — a table imported before is compared on «Перевірка» (scenario 5, #1761)", () => {
+  const sheet = (date: string, amount: string, description: string) => ({
+    date,
+    amount: { amount, currency: "EUR" },
+    description,
+    category: null,
+  });
+  const FP = "s1:0123456789:20240405:0123456789:0123456789:0123456789:0";
+  const COMPARED = {
+    status: 200,
+    body: {
+      reimport: true,
+      rows: [
+        {
+          row: 2,
+          accountId: ACCOUNT,
+          kind: "unchanged",
+          of: TX,
+          fingerprint: FP,
+          sheet: sheet("2024-04-05", "-38.10", "SILPO book"),
+        },
+        {
+          row: 3,
+          accountId: ACCOUNT,
+          kind: "new",
+          fingerprint: FP,
+          sheet: sheet("2024-04-06", "-12", "Хліб"),
+        },
+      ],
+      missing: [],
+      counts: { all: 2, changed: 0, new: 1, missing: 0, unchanged: 1 },
+    },
+  };
+
+  it("IMP-04@main-flows FR 3: the step shows the file's «Усі», «Змінені», «Нові», «Зниклі з таблиці», «Без змін» with the server's counts, and its own «Застосувати» stays the only one", async () => {
+    const { client } = api(
+      { rows: 2 },
+      {
+        [`GET ${FILE}/comparison`]: () => COMPARED,
+        "POST /v1/import/bank-merge-plan": () => ({
+          status: 200,
+          body: { auto: [], doubtful: [], unpaired: ["row:3"] },
+        }),
+      },
+    );
+    show(client);
+    const tabs = await screen.findByRole("tablist", { name: "Які рядки показати" });
+    expect(
+      within(tabs)
+        .getAllByRole("tab")
+        .map((x) => x.getAttribute("aria-label")),
+    ).toEqual(["Усі, 2", "Змінені, 0", "Нові, 1", "Зниклі з таблиці, 0", "Без змін, 1"]);
+    expect(screen.getAllByText("Застосувати")).toHaveLength(1);
+  });
+
+  it("IMP-18@main-flows FR 1: a file that is not a table imported before adds nothing to the step", async () => {
+    const { client } = api({ rows: 2 });
+    show(client);
+    await screen.findByRole("heading", { level: 2 });
+    await waitFor(() => expect(screen.queryByRole("tablist", { name: "Які рядки показати" })).toBeNull());
   });
 });

@@ -4,13 +4,13 @@
  * cycles); the lookup itself is `previous-accounts.ts`.
  */
 export interface PreviousAccount {
-  /** The account's key in the file (`a0`…). */
+  /** The account's key in the file (`a0`…), or `own` — the one account of a table without an account column. */
   readonly key: string;
   /** The space's account the same table's rows of this account went to last time. */
   readonly accountId: string;
 }
 
-const KEY = /^a\d{1,3}$/;
+const KEY = /^(?:a\d{1,3}|own)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

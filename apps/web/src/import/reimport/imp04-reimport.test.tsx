@@ -415,8 +415,9 @@ describe("IMP-04@main-flows AC6 and #1702: «Взяти» carries the table's ca
     await screen.findByRole("tablist");
     await act(async () => screen.getByRole("button", { name: "Застосувати" }).click());
     await waitFor(() => expect(sent(api).length).toBe(1));
-    const d = decisionsOf(api).find((x) => x["transactionId"] === T_SPLIT)!;
-    expect("split" in d).toBe(false);
+    // AC6: without every part's id the category cannot be taken, so no decision for the row is sent at all — no split,
+    // and the fingerprint is not renewed (the table's split can be taken once the ids are known).
+    expect(decisionsOf(api).filter((x) => x["transactionId"] === T_SPLIT)).toEqual([]);
   });
 
   // that describe. On head 526b43b8 it fails (split: null and categoryId are sent); remove `.fails` with the patch.
@@ -468,6 +469,17 @@ describe("#1702: the table's split in the decisions of the model", () => {
     expect(decisionsOfShown(shown, new Map([["row:2", "sheet"]]))).toEqual([
       { kind: "take", transactionId: id(51), fingerprint: FP(2), take: "sheet", categoryId: id(41) },
     ]);
+  });
+});
+
+describe("IMP-04@main-flows AC6: a changed category without its id", () => {
+  it("IMP-04@main-flows AC6: a category the table changed whose id is unknown sends no decision, so its fingerprint is not renewed and the category can be taken later", () => {
+    const sheet: SheetRowInput = row(1, "2025-11-20", "-82.00", "Uklon", "Транспорт › Таксі");
+    const shown = [
+      { id: "row:1", group: "changed", sheet, transactionId: id(50), field: "category", fingerprint: FP(1) },
+    ] as const;
+    expect(decisionsOfShown(shown, new Map([["row:1", "as-is"]]))).toEqual([]);
+    expect(decisionsOfShown(shown, new Map())).toEqual([]);
   });
 });
 

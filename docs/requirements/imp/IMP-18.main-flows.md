@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-24
 - Сценарії: UC-IMP-12, UC-IMP-17
 - Модуль: duplicate-matching, import-sessions
-- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp18-sheet-fingerprint.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport.test.tsx`, `apps/web/src/import/g16-questions.test.tsx`, `apps/web/src/import/imp08c-result.test.tsx`, `apps/api/src/modules/import-sessions/application/imp18-table-fingerprints.test.ts`, `apps/api/src/modules/duplicate-matching/application/imp18-table-plan.test.ts`, `apps/api/test/imp18-table-then-statement.it.test.ts`
+- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp18-sheet-fingerprint.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport.test.tsx`, `apps/web/src/import/g16-questions.test.tsx`, `apps/web/src/import/imp08c-result.test.tsx`, `apps/api/src/modules/import-sessions/application/imp18-table-fingerprints.test.ts`, `apps/api/src/modules/duplicate-matching/application/imp18-table-plan.test.ts`, `apps/api/test/imp18-table-then-statement.it.test.ts`, `apps/api/src/modules/duplicate-matching/application/imp04-reimport-compare.test.ts`, `apps/api/test/imp04-reimport-accounts.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport-review.test.tsx`, `apps/web/e2e/acc-main-flows-05-updated-table.spec.ts`, `apps/api/src/modules/import-sessions/application/imp04-previous-accounts.test.ts`
 
 **Мета.** Як користувач, я хочу, щоб повторний імпорт тієї самої таблиці впізнавав рядки, а перекриті виписки й ручні записи не давали дублів, щоб операції не дублювались.
 
