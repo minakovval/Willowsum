@@ -21611,6 +21611,7 @@ export interface operations {
                                 from: string;
                                 to: string;
                             } | null;
+                            previousAccountId: string | null;
                             reissuedOf: string[];
                             rowCount: number | null;
                             /** @enum {string} */

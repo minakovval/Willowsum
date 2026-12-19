@@ -77,6 +77,22 @@ export function fingerprintRows(rows: readonly SheetRow[], sha256Hex: Sha256Hex)
   });
 }
 
+/**
+ * IMP-04@main-flows FR 3: the fingerprint `fingerprint` would be for the same row in `accountId` (only the account part
+ * changes) — a re-import of a table looks up which of the space's accounts its rows went to last time. Null — not a
+ * fingerprint of this version.
+ */
+export function fingerprintForAccount(
+  fingerprint: string,
+  accountId: string,
+  sha256Hex: Sha256Hex,
+): string | null {
+  if (parseFingerprint(fingerprint) === null) return null;
+  const parts = fingerprint.split(":");
+  parts[1] = sha256Hex(accountId).slice(0, 10);
+  return parts.join(":");
+}
+
 export interface FingerprintParts {
   readonly account: string;
   readonly date: string;

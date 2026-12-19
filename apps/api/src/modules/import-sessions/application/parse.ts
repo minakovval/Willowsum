@@ -38,7 +38,8 @@ import {
   type Handed,
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
-import { withAccountBalances } from "./account-balances.ts";
+import { withAccountBalances, type FileChecks } from "./account-balances.ts";
+import { PREVIOUS_FINGERPRINTS_MAX, previousAccounts } from "./previous-accounts.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import type { FileReview } from "./review.ts";
 
@@ -311,6 +312,11 @@ export interface ParsePorts {
    */
   candidates?(householdId: string): Promise<readonly AccountCandidate[]>;
   /**
+   * IMP-04@main-flows FR 3: the space's account holding each of these table-row fingerprints (transactions'
+   * `SheetFingerprintAccounts`); absent — a re-imported table's earlier accounts are not looked up.
+   */
+  sheetAccounts?(householdId: string, fingerprints: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
    * The parse in the isolated worker; the binding's opener is taken only once the worker's turn has come (#624). A
    * refusal is a `ParseRefused` with the file's rejection code.
    */
@@ -462,12 +468,14 @@ export async function runParse(
   let read: Read;
   let match: AccountPick | null = null;
   let reissued: readonly string[] = [];
+  let spaceCandidates: readonly AccountCandidate[] | null = null;
   try {
     read = await readFile(ports, householdId, parse, bytes, statementFor(chosen), accountId);
     // IMP-08 FR 2 (row 230b): the file's account among the space's accounts (`accountFor`). A file the person chose no
     // account for gets the one that fits, and is parsed again for it (its currencies and kind change the checks).
     if (ports.candidates) {
       const candidates = await ports.candidates(householdId);
+      spaceCandidates = candidates;
       match = accountFor(checkedDetected(read.parsed.checks, institutions), candidates);
       // IMP-08@main-flows FR 7 (G3 part 3): the accounts a new card number may be the re-issue of.
       reissued = reissuedFor(checkedDetected(read.parsed.checks, institutions), candidates);
@@ -539,14 +547,50 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    checks: withAccountBalances(
-      withMatch(parsed.checks, institutions, match, reissued),
+    checks: await withPreviousAccounts(
+      ports,
+      householdId,
+      withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
       parsed.events.events,
+      spaceCandidates,
     ),
   });
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
   return handOffs;
+}
+
+/**
+ * IMP-04@main-flows FR 3: the checks with the space account each account of a table imported before went to
+ * (`previousAccounts`); unchanged for a statement, a file with no account column, or without the port.
+ */
+export async function withPreviousAccounts(
+  ports: Pick<ParsePorts, "sheetAccounts" | "account">,
+  householdId: string,
+  checks: FileChecks,
+  events: readonly StatementEvent[],
+  candidates: readonly AccountCandidate[] | null,
+): Promise<FileChecks> {
+  const keys = checks.accounts?.accounts.length ?? 0;
+  if (!ports.sheetAccounts || !candidates || candidates.length === 0) return checks;
+  if (checks.card?.kind !== "table" || keys === 0 || keys * candidates.length > PREVIOUS_FINGERPRINTS_MAX)
+    return checks;
+  const withCurrency = await Promise.all(
+    candidates.map(async (c) => {
+      const account = await ports.account(householdId, c.accountId);
+      return {
+        accountId: c.accountId,
+        currency: account?.currencies.length === 1 ? account.currencies[0]! : null,
+      };
+    }),
+  );
+  const found = await previousAccounts({
+    events,
+    checks,
+    candidates: withCurrency,
+    lookup: (fingerprints) => ports.sheetAccounts!(householdId, fingerprints),
+  });
+  return found.length > 0 ? { ...checks, previousAccounts: found } : checks;
 }
 
 const BALANCE_CHECKS: ReadonlySet<string> = new Set([

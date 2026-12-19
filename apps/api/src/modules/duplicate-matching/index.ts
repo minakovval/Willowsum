@@ -23,6 +23,7 @@ export {
   type PlanRequest,
   planBankMerge,
   planSheetReimport,
+  fingerprintForAccount,
   fingerprintRows,
   sheetFingerprint,
   type SheetPlanDeps,

@@ -33,6 +33,7 @@ import {
 import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import type { AccountIbanTails } from "../domain/iban-tail.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
+import { previousAccountsOf } from "./previous-accounts.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
 /**
@@ -159,7 +160,8 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, accountBalances, currencies, card, ...rest } = checks as FileChecks;
+  const { userColumns, accounts, sheets, accountBalances, previousAccounts, currencies, card, ...rest } =
+    checks as FileChecks;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
@@ -167,6 +169,10 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
     ...(own.accounts
       ? accountBalancesOf(accountBalances, new Set(own.accounts.accounts.map((a) => a.key)))
+      : {}),
+    // IMP-04@main-flows FR 3: the earlier account of each of the file's accounts, for those it really has.
+    ...(own.accounts
+      ? previousAccountsOf(previousAccounts, new Set(own.accounts.accounts.map((a) => a.key)))
       : {}),
     account: {
       ...checks.account,
