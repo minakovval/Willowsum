@@ -397,16 +397,6 @@ function api(server: Server | Record<string, Server>, o: Options = {}) {
     handlers[`GET ${base}/rows`] = (_c, u) => s.fileRows(u);
     handlers[`GET ${base}/duplicates`] = () => s.dupes();
     handlers[`GET ${base}/review/original`] = (_c, u) => s.original(u);
-    // IMP-04@main-flows FR 3: none of these files is a table imported before.
-    handlers[`GET ${base}/comparison`] = () => ({
-      status: 200,
-      body: {
-        reimport: false,
-        rows: [],
-        missing: [],
-        counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
-      },
-    });
   }
   Object.assign(handlers, o.over ?? {});
   return fakeApi(handlers);

@@ -130,6 +130,10 @@ export function decisionsOf(
     if (r.group === "missing" && choice === "remove" && r.transactionId)
       out.push({ kind: "remove", transactionId: r.transactionId });
     if (r.group !== "changed" || !r.transactionId || !r.fingerprint) continue;
+    // IMP-04@main-flows AC6: a category the table changed whose id is unknown cannot be taken yet. Its fingerprint is
+    // not renewed, so the row stays «Змінені» and the table's category can still be taken once its id is known. A
+    // category the person set by hand (AC5, «ваша зміна») is kept and renewed as before.
+    if (r.field === "category" && !canTakeCategory(r) && !r.yourChange) continue;
     const take: Take = choice === "sheet" || choice === "bank" ? choice : "as-is";
     const sheet = r.sheet;
     // The category and the split are one field of the comparison (the fingerprint's category part): only a changed

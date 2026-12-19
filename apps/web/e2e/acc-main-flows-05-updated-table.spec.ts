@@ -17,7 +17,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const TABLE = "account-column.csv";
 
-test("IMP-18@main-flows scenario 5: the updated table skips the rows that are there, adds the new ones, shows the changed one and keeps the vanished", async ({
+test("IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows FR 1: scenario 5, the updated table skips the rows that are there, adds the new ones, shows the changed one and keeps the vanished", async ({
   browser,
 }) => {
   test.setTimeout(180_000);

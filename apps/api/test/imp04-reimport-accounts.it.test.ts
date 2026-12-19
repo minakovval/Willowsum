@@ -497,3 +497,47 @@ describe("#1761 scenario 5: «Перевірка» of the updated table and its 
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe("#1761 scenario 5 (security review): who may see the comparison and whose rows a decision may touch", () => {
+  it("IMP-04@main-flows FR 3: a scoped member gets 404 on the comparison, never the file's rows", async () => {
+    const space = await newSpace();
+    await appliedTable(space, TABLE);
+    const later = await decidedTable(space, LATER, "tablytsia-kviten.csv");
+    const res = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${later.batchId}/files/${later.fileId}/comparison`,
+      undefined,
+      true,
+    );
+    expect(res.statusCode).toBe(404);
+    expect(res.body).not.toContain("fingerprint");
+  });
+
+  it("IMP-04@main-flows FR 4: decisions naming another space's compared transactions change nothing there", async () => {
+    const victim = await newSpace();
+    await appliedTable(victim, TABLE);
+    const later = await decidedTable(victim, LATER, "tablytsia-kviten.csv");
+    const c = await comparisonOf(victim, later);
+    const changed = c.rows.find((r) => r.kind === "changed")!;
+    const before = await booksOf(victim);
+    const stranger = await newSpace();
+    for (const decisions of [
+      [{ kind: "remove", transactionId: c.missing[0]!.transactionId }],
+      [
+        {
+          kind: "take",
+          transactionId: changed.of,
+          fingerprint: changed.fingerprint,
+          take: "sheet",
+          amount: { amount: "-1.00", currency: "EUR" },
+        },
+      ],
+    ]) {
+      const res = await call(stranger, "POST", "/v1/import/sheet-decisions", { decisions });
+      expect(res.statusCode).toBe(404);
+    }
+    expect(await booksOf(victim)).toEqual(before);
+    expect((await comparisonOf(victim, later)).counts).toEqual(c.counts);
+  });
+});
