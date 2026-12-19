@@ -21,7 +21,7 @@ test('CICD-05@cloud FR1: the image tag is the first 7 characters of the commit h
 test('CICD-05@cloud FR1: the registry reference is host/path/name:tag, and a malformed part fails the build', () => {
   const ok = { host: 'eu-madrid-1.ocir.io', path: 'ns-example/willowsum', name: 'api', tag: 'abcdef0' };
   assert.equal(imageRef(ok), 'eu-madrid-1.ocir.io/ns-example/willowsum/api:abcdef0');
-  for (const patch of [{ host: 'https://x.io' }, { host: 'a..b' }, { host: 'u:p@x.io' }, { path: '../x' }, { path: 'a b' }, { name: 'API' }, { tag: 'latest' }, { tag: 'abcdef' }, { tag: undefined }])
+  for (const patch of [{ host: 'https://x.io' }, { host: 'a..b' }, { host: 'u:p@example.test' }, { path: '../x' }, { path: 'a b' }, { name: 'API' }, { tag: 'latest' }, { tag: 'abcdef' }, { tag: undefined }])
     assert.throws(() => imageRef({ ...ok, ...patch }), /malformed|7 lower-case/, JSON.stringify(patch));
 });
 
@@ -49,9 +49,26 @@ test('CICD-05@cloud FR1: the required jobs are the jobs of the PR workflows', ()
   for (const j of REQUIRED_JOBS) assert.ok(names.includes(j) || names.some((n) => n.startsWith(`${j} `)), j);
 });
 
-test('NFR-11@cloud FR1: the production web build needs a well-formed site key', () => {
+test('CICD-05@cloud FR1: the required jobs are exactly the ones AGENTS.md step 6 lists', () => {
+  const listed = /All CI checks green \(jobs ([^)]+)\)/.exec(read('AGENTS.md').replace(/\n\s*/g, ' '))?.[1] ?? '';
+  assert.deepEqual([...listed.matchAll(/`([\w-]+)`/g)].map((m) => m[1]).sort(), [...REQUIRED_JOBS].sort());
+});
+
+test('CICD-05@cloud FR1: only check runs of GitHub Actions count — a run of the same name from another app proves nothing', () => {
+  const actions = green.map((r) => ({ ...r, app: { slug: 'github-actions' } }));
+  assert.equal(checkGreen(actions).ok, true);
+  const foreign = actions.map((r) => (r.name === 'secrets' ? { ...r, app: { slug: 'some-other-app' } } : r));
+  assert.deepEqual(checkGreen(foreign).problems, ['secrets: no run']);
+  assert.equal(checkGreen([...actions, { name: 'api', conclusion: 'failure', app: { slug: 'some-other-app' } }]).ok, true, 'a foreign run neither proves nor blocks');
+});
+
+test('ACC-01 FR 12: the production web build needs a well-formed CAPTCHA site key, checked in the web job before the install', () => {
   assert.equal(checkCaptchaKey('0x4AAAAAAAexample_key'), '0x4AAAAAAAexample_key');
   for (const bad of ['', '  ', undefined, 'short', 'has space in it', 'x'.repeat(200)]) assert.throws(() => checkCaptchaKey(bad), /VITE_CAPTCHA_SITE_KEY/);
+  const web = /^  web:\n((?: {4}.*\n|\s*\n)*)/m.exec(code(wf))?.[1] ?? '';
+  const check = web.indexOf('node tools/release-build/index.mjs captcha-key');
+  assert.ok(check > 0, 'the web job runs the check');
+  assert.ok(check < web.indexOf('pnpm install'), 'before the install');
 });
 
 test('CICD-05@cloud FR1 / CICD-12: the workflow runs only by hand on main, never on a pull request, and holds no secret', () => {
@@ -80,15 +97,18 @@ test('CICD-05@cloud FR1: the image is arm64, built from the API Dockerfile with 
   assert.match(c, /fetch-depth: 0/);
 });
 
-test('NFR-11@cloud FR1: the web build is build:production with the key from a repository variable', () => {
+test('ACC-01 FR 12: the web build is build:production with the key from a repository variable', () => {
   const c = code(wf);
   assert.match(c, /VITE_CAPTCHA_SITE_KEY: \$\{\{ vars\.VITE_CAPTCHA_SITE_KEY \}\}/);
   assert.match(c, /pnpm --filter @willowsum\/web build:production/);
   assert.doesNotMatch(c, /VITE_CAPTCHA_SITE_KEY: \$\{\{ secrets/);
 });
 
-test('CICD-12: every action is pinned to a full commit hash and every job states its own permissions', () => {
+test('CICD-12: every action is pinned to a full commit hash, every container image by digest, and every job states its own permissions', () => {
   for (const m of code(wf).matchAll(/uses: (\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
+  const images = [...code(wf).matchAll(/docker run (?:--?[\w-]+ )*(\S+)|image=(\S+)/g)].map((m) => m[1] ?? m[2]);
+  assert.ok(images.length >= 2, 'binfmt and BuildKit');
+  for (const i of images) assert.match(i, /:[\w.-]+@sha256:[0-9a-f]{64}$/, i);
   for (const j of ['verify', 'web', 'api-image']) {
     const block = new RegExp(`^  ${j}:\\n((?: {4}.*\\n|\\s*\\n)*)`, 'm').exec(code(wf))?.[1];
     assert.match(block ?? '', /^ {4}permissions:\n {6}contents: read/m, j);

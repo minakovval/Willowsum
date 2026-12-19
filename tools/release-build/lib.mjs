@@ -39,12 +39,13 @@ export function checkFromMain({ ref, ancestor }) {
 
 /**
  * The verdict on the check runs of the merged PR's head: every required job has a run, and its last conclusion is
- * `success` or `skipped`. `runs` is the `check_runs` array of the GitHub API (name, conclusion, completed_at).
+ * `success` or `skipped`. `runs` is the `check_runs` array of the GitHub API (name, conclusion, app.slug); only runs
+ * of GitHub Actions count, so a check run of the same name from another app proves nothing.
  */
-export function checkGreen(runs, required = REQUIRED_JOBS) {
+export function checkGreen(runs, required = REQUIRED_JOBS, app = 'github-actions') {
   const problems = [];
   for (const job of required) {
-    const mine = (runs ?? []).filter((r) => r.name === job || r.name.startsWith(`${job} `));
+    const mine = (runs ?? []).filter((r) => (r.app?.slug ?? app) === app && (r.name === job || r.name.startsWith(`${job} `)));
     if (mine.length === 0) {
       problems.push(`${job}: no run`);
       continue;
@@ -59,4 +60,13 @@ export function checkCaptchaKey(value) {
   if (typeof value !== 'string' || value.trim() === '') throw new Error('VITE_CAPTCHA_SITE_KEY is empty: set the repository variable of that name');
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(value)) throw new Error('VITE_CAPTCHA_SITE_KEY is malformed');
   return value;
+}
+
+/**
+ * The pull request whose merge produced `sha` (`repos/{repo}/commits/{sha}/pulls`): merged, with `merge_commit_sha`
+ * equal to the built commit and a full head hash. Null otherwise: an open PR or one merged as another commit proves
+ * nothing about this commit's CI.
+ */
+export function mergedPrOf(prs, sha) {
+  return (prs ?? []).find((p) => Boolean(p?.merged_at) && p.merge_commit_sha === sha && FULL_SHA.test(p.head?.sha ?? '')) ?? null;
 }

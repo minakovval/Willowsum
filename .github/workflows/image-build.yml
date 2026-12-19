@@ -61,6 +61,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - name: The public CAPTCHA site key is set and well-formed (fails before the install)
+        env:
+          VITE_CAPTCHA_SITE_KEY: ${{ vars.VITE_CAPTCHA_SITE_KEY }}
+        run: node tools/release-build/index.mjs captcha-key
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - name: Build version (tools/build-version)
@@ -95,8 +99,14 @@ jobs:
           node-version: 22
       - name: Build version (tools/build-version)
         run: node tools/build-version/index.mjs --github-env
-      - name: Emulator for arm64 (verify the image digest before the first run: open question in the PR)
-        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v8.1.5 --install arm64
+      # Privileged containers run only by digest (security review of #2039): a repointed tag cannot reach the runner.
+      - name: Emulator for arm64
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v8.1.5@sha256:2d2918e86e5327d0661f7083d67a95280b0f7be8f77ed79a8418f81d7d90ce6f --install arm64
+      # The default `docker` driver cannot export an OCI-format tarball; the docker-container driver has, with BuildKit pinned by digest.
+      - name: Builder for the OCI-format export
+        run: |
+          docker buildx create --use --name willowsum --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
       - name: Build the API image (not pushed)
         run: |
           docker buildx build --platform linux/arm64 -f apps/api/Dockerfile \
