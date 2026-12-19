@@ -1,7 +1,8 @@
 name: Daily main check
 
-# CICD-01 FR 3 (ADR-0008): the free GitHub plan cannot block pushes to main, so once a day this checks main
-# and the PRs merged into it since the checked time ends (minus an hour, at most 7 days; 25 hours when no run
+# CICD-01 FR 3 (ADR-0008): the ruleset `main` already blocks direct pushes, force-pushes and merges without the
+# required checks (repository is public). GitHub cannot check what agents and the owner write on one account, so
+# once a day this checks main and the PRs merged into it since the checked time ends (minus an hour, at most 7 days; 25 hours when no run
 # checked a window). The check step leaves the window it read as an annotation on its job, so a manual run over
 # a gap and a run that read only part of a long window move the start too (#503); a long window is read day by
 # day and stops before the token's call limit. Transient GitHub errors (5xx, a dropped connection) are retried

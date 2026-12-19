@@ -5,7 +5,7 @@ description: Implement one Willowsum product requirement (e.g. BUD-03, ACC-10, A
 
 # Implement a requirement
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-19
 
 Input: a requirement ID (or a small group from one module). Output: one pushed PR titled with the ID, local checks
 green, every acceptance criterion covered by a test. No change to `apps/` or `packages/` for a release whose design the
@@ -53,8 +53,10 @@ Include where relevant:
 - Add the test files to «Перевіряється» in the **source** `<ID>.md` (one untagged line, or one per release range:
   `- [лише PoC] Перевіряється: …`), then `node tools/req-check/index.mjs --views`.
 - Before tests: `pg_lsclusters`; if the cluster is down, `pg_ctlcluster 16 main start`.
-- Checks, from the worktree (`cd <worktree> && pnpm typecheck`): typecheck, lint, unit, integration, e2e for UI,
-  `node --test tools/req-check`, `--views` and `--check-mentions` (0 errors), `--coverage` (every AC and EC of your view
+- Checks, from the worktree (`cd <worktree> && pnpm typecheck`): typecheck, lint, unit tests of the changed packages,
+  integration tests only of the changed or added test files (`pnpm db:test run -- pnpm --filter @willowsum/api exec vitest
+  run --config vitest.integration.config.ts <files>`). The full integration suite and the full e2e suite run only in CI
+  (owner, 2026-12-19): never run them locally, except one red CI job you are debugging. `node --test tools/req-check`, `--views` and `--check-mentions` (0 errors), `--coverage` (every AC and EC of your view
   covered). Without Docker: `WS_TEST_PG_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres pnpm db:test run -- <command>`.
   Traceability files and the report are not committed.
 - **Screen change: affected e2e specs.** A PR that changes a screen or UI component, before push: grep `apps/web/e2e/`

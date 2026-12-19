@@ -78,8 +78,7 @@ events: never import another module's internals or touch its schema. Shared code
 4. Branch `<ID>-<slug>` or the branch the lead names; the PR title starts with the ID (`BUD-03: safe-to-spend widget`).
    Every agent commit ends with exactly two trailer lines: `Co-Authored-By: Claude <family>` (family only, no version
    digits, no email: `Co-Authored-By: Claude Opus`) and `Claude-Session: <session URL>`. This overrides the session's
-   default attribution; CI checks it. A pushed bad commit is cleared by a later valid commit whose body has
-   `Trailer-Fix: <sha>` (no force-push).
+   default attribution. CI only warns about a wrong trailer (owner, 2026-12-19): never push a commit just to fix one.
 5. Review in a **different** session: `review-pr`; PRs labelled `sensitive` (set by CI from paths: auth, permissions,
    encryption, money, schema, pipeline, infrastructure) also `security-review`. Every review names the full head SHA
    and ends with its own line `Verdict: Ready` / `Verdict: Changes requested` (security: `Security verdict: …`).

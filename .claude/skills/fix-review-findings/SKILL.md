@@ -5,7 +5,7 @@ description: Apply the findings of the review-pr and security-review reviews to 
 
 # Fix review findings
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-19
 
 Input: a PR number, the review IDs to address, and the lead's decisions where reviewers disagree. Output: one pushed fix
 commit that fixes every blocking item, the new head SHA.
@@ -43,8 +43,9 @@ patches, a small detail) goes into a **new** file `docs/decisions/log/YYYY-MM-DD
 ## 4. Check
 
 Before tests: `pg_lsclusters`; if the cluster is down, `pg_ctlcluster 16 main start`. Run what the changed code needs:
-`cd <worktree> && pnpm typecheck`, `pnpm lint`, `pnpm test`; `pnpm db:test run -- pnpm test:integration` when the
-database is involved (without Docker, prefix `WS_TEST_PG_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres`); a fix
+`cd <worktree> && pnpm typecheck`, `pnpm lint`, the unit tests of the changed packages; integration tests only of the
+changed test files (`implement-requirement` §4) when the database is involved — the full integration and e2e suites run
+only in CI (owner, 2026-12-19) (without Docker, prefix `WS_TEST_PG_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres`); a fix
 that changes a screen: `implement-requirement` §4 «Screen change: affected e2e specs»; `node --test tools/pr-rules` /
 `tools/req-check` when those changed; when requirements, «Перевіряється» or `tools/req-check` changed, also `--views`
 and `--check-mentions` (0 errors, views committed; traceability files and the report are not committed); the local

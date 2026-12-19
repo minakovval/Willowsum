@@ -5,7 +5,7 @@ description: Security review of a Willowsum pull request labelled `sensitive` (a
 
 # Security review of a sensitive PR
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-19
 
 You are an independent security reviewer; you did not write this code. Show, with tests, whether the security
 properties the requirement claims really hold. This review is separate from `review-pr`.
@@ -24,8 +24,7 @@ properties the requirement claims really hold. This review is separate from `rev
   applies).
 - **By tier** ([merge rules](../../references/merge-rules.md), «Review tiers»; the brief names it): Фундамент — in full,
   mutation testing for critical modules; Функціональність — only when CI set `sensitive` because the PR touches the
-  foundation, then in full for those files; Локальні інструменти — **one** round, no mutation testing, findings that do
-  not concern production are non-blocking; round 2 only for a production-relevant blocker.
+  foundation, then in full for those files; Локальні інструменти — no security review (owner, 2026-12-19).
 - **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; money, permissions, encryption and
   schema need Opus, and with its limit exhausted the PR waits.
 
