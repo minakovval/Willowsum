@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf } from '../token-report/records.mjs';
-import { FILES, weeklyData, buildLevels, buildOrFallback, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
+import { FILES, breakdownData, loadBreakdownThresholds, weeklyData, buildLevels, buildOrFallback, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -31,7 +31,10 @@ const r = buildOrFallback(() => {
   const { resources, week } = weeklyData({ now, th, wth: loadWeekThresholds(readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8')),
     records: journal ? applyCorrections(journal) : null, journal: lines(arg('journal')), facts: lines(arg('facts')), dirsFile,
     prices: JSON.parse(readFileSync(arg('prices') ?? join(REPO, 'tools', 'token-report', 'prices.json'), 'utf8')), costOf });
-  return buildLevels({ now, th, resources, at: { github: state.asOf, limit: state.limit?.snapshot?.at }, blocks: { week } });
+  // D6: the «Розбір» breakdown from the same records, the A6 facts and the thresholds file; `--history` is an optional list of indicator values.
+  const thRaw = readFileSync(arg('thresholds') ?? join(HERE, 'thresholds.json'), 'utf8');
+  const breakdown = breakdownData({ now, th, bth: loadBreakdownThresholds(thRaw), records: journal ? applyCorrections(journal) : null, facts: lines(arg('facts')), dirsFile, history: lines(arg('history')) });
+  return buildLevels({ now, th, resources, breakdown, at: { github: state.asOf, limit: state.limit?.snapshot?.at }, blocks: { week } });
 }, prev, now, th);
 if (!r.files.meta) { console.error('no previous files and the build failed'); process.exit(1); }
 assertPublic(r.files);

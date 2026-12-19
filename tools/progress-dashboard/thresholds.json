@@ -5,6 +5,20 @@
   "publishBudgetMin": 10,
   "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5, "reviewSample": 10 },
   "resources": { "processSharePctMax": 15, "minPrsPerDirection": 5, "weekDays": 7, "leadTopPrs": 10, "microReleasePlans": ["release-dev-analytics", "release-dev-dashboard"] },
+  "breakdown": {
+    "periodDays": 28, "weekDays": 7, "listMax": 200,
+    "indicatorDefs": {
+      "sourceMaxAgeMin.github": { "definition": "Скільки хвилин минуло від знімка даних GitHub, з якого складено сторінку.", "formula": "now − state.asOf", "source": "state.json" },
+      "sourceMaxAgeMin.limit": { "definition": "Скільки хвилин минуло від останнього знімка тижневого ліміту.", "formula": "now − час знімка ліміту", "source": "знімок ліміту" },
+      "pageMaxAgeMin": { "definition": "Вік сторінки: скільки хвилин минуло від її останньої збірки.", "formula": "now − meta.builtAt", "source": "meta.json" },
+      "publishBudgetMin": { "definition": "Скільки хвилин триває публікація сторінки після злиття.", "formula": "час публікації − час злиття", "source": "meta.json" },
+      "week.reworkShareMax": { "definition": "Частка токенів виправлень і підтверджень у токенах PR тижня.", "formula": "токени ролей f і c ÷ токени всіх ролей", "source": "журнал токенів" },
+      "week.secondRoundShareMax": { "definition": "Частка PR тижня з другим колом рецензії.", "formula": "PR із rounds ≥ 2 ÷ PR тижня", "source": "факти GitHub, журнал токенів" },
+      "resources.processSharePctMax": { "definition": "Частка групи «Процес розробки» у токенах за тиждень.", "formula": "токени групи ÷ усі токени тижня × 100", "source": "журнал токенів, довідник напрямів" },
+      "completeness.priceMaxAgeDays": { "definition": "Скільки днів минуло від перевірки таблиці цін моделей.", "formula": "сьогодні − prices.checked", "source": "таблиця цін" },
+      "completeness.rulesLimit": { "definition": "Обсяг десяти файлів правил у знаках.", "formula": "сума знаків файлів правил", "source": "файли правил" }
+    }
+  },
   "completeness": { "lagDays": 2, "priceMaxAgeDays": 30, "rulesLimit": 105000, "shareWindowDays": 7 },
   "reaction": { "reactionHours": 24, "doneLinePrefix": "Що зроблено:", "doneBy": ["OWNER", "MEMBER"] },
   "register": [
