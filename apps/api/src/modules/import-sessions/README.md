@@ -1,6 +1,6 @@
 # Модуль import-sessions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19 (IMP-04@main-flows FR 3: рахунки таблиці з минулого імпорту, `checks.previousAccounts`, `previousAccountId`); раніше 2026-12-12 (IMP-01@main-flows FR 9: чернетка імпорту — одна на простір, лише тому, хто почав); раніше 2026-12-03 (IMP-09@poc FR 8: підпис формату зберігається, лише коли вписується в контракт; раніше, 2026-12-01 (IMP-09@poc FR 2: `…/review/table`); раніше 2026-11-30)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19 (IMP-04@main-flows FR 3, IMP-18@main-flows: порівняння повторної таблиці `GET …/comparison`, таблиця без колонки рахунку, рахунки таблиці з минулого імпорту, `checks.previousAccounts`, `previousAccountId`); раніше 2026-12-12 (IMP-01@main-flows FR 9: чернетка імпорту — одна на простір, лише тому, хто почав); раніше 2026-12-03 (IMP-09@poc FR 8: підпис формату зберігається, лише коли вписується в контракт; раніше, 2026-12-01 (IMP-09@poc FR 2: `…/review/table`); раніше 2026-11-30)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -411,13 +411,26 @@ sha256, біти версії 5; повтор або паралельне зас
 
 Повторний імпорт таблиці (IMP-04@main-flows FR 3, сценарій 5 `main-flows`): при розборі й повторному розборі таблиці з колонкою
 рахунку `withPreviousAccounts` (`parse.ts`, порт `ParsePorts.previousAccounts`, який адаптер `parse-ports.ts` будує з
-`application/previous-accounts.ts` і transactions `sheetAccounts`) для кожного рахунку файлу бере до `PREVIOUS_SAMPLE` = 10 перших
-рядків, будує їхні відбитки так, ніби рядки лягли на кожен з активних рахунків простору в його валюті (`fingerprintForAccount`), і
+`application/previous-accounts.ts` і transactions `sheetAccounts`) для кожного рахунку файлу бере до `PREVIOUS_SAMPLE` = 10 рядків,
+рівномірно від першого до останнього, будує їхні відбитки так, ніби рядки лягли на кожен з активних рахунків простору в його валюті (`fingerprintForAccount`), і
 питає transactions (`sheetAccounts`), на який рахунок вони вже лягли; рахунок файлу дістає рахунок простору, лише коли збіги є рівно
 в одного (усього до `PREVIOUS_FINGERPRINTS_MAX` = 5000 відбитків). Результат — `checks.previousAccounts[{key, accountId}]`
 (`maskedChecks` через `previous-accounts-of.ts` лишає тільки ключі файлу й UUID), у кроці «Рахунки» — `previousAccountId` рядка; вебкрок за ним типово ставить
-«Це мій наявний» з цим рахунком, якщо той відкритий. Таблиця без колонки рахунку (один рахунок) і порівняння «Змінені / Нові /
-Зниклі» у «Перевірці» — наступна частина (#1761).
+«Це мій наявний» з цим рахунком, якщо той відкритий. Таблиця без колонки рахунку (один рахунок; «таблиця» за карткою файлу —
+коли файл не називає банку й має колонки користувача, напр. категорію) має той самий пошук під ключем `own` (`OWN_ACCOUNT`):
+`previousAccounts[{key: "own"}]` стає `previousAccountId` рядка власного рахунку.
+
+Порівняння в «Перевірці» (IMP-04@main-flows FR 3–4, IMP-18@main-flows FR 1, #1761 частина 2): `GET
+/v1/import/batches/{batchId}/files/{fileId}/comparison` (лише читання, `household.data.read`; `review-routes.ts`,
+`tableComparisonOf` у `application/review-rows.ts`) для прочитаного файлу-таблиці ділить рядки на частини за рахунком, як
+крок застосування, і віддає `compareTableRows` модуля duplicate-matching: `rows[{row, accountId, kind, of?, field?, take?,
+yourChange?, fingerprint, sheet}]` (номер рядка — рядок файлу, заголовок — 1; `sheet` — значення таблиці для показу),
+`missing[{transactionId, accountId, decision: "keep"}]`, `counts`, `reimport` (є хоч один відомий рядок). Файл, що не є
+таблицею, чи таблиця, якої ще не імпортували, — `reimport: false`; файл не в стані розбору — 409 `BATCH_STATE_CONFLICT`;
+завеликий план — 409 `IMPORT_PLAN_TOO_LARGE`. Застосування не пише ні «без змін», ні «змінені» рядки (`planImport` дає їм
+`duplicate`); «Взяти» й «Прибрати» веб надсилає `POST /v1/import/sheet-decisions` перед `POST …/apply` (рішення
+`docs/decisions/log/2026-12-19-imp04-reimport-compare.md`). Тести: `application/imp04-previous-accounts.test.ts`,
+`test/imp04-reimport-accounts.it.test.ts`.
 
 ## Залежності
 
