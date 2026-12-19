@@ -105,7 +105,7 @@ export async function updateAccountDetails(
   input: DetailsRequest,
   /**
    * The space's today: the day the terms apply from (`liabilities.changeTerms` gets the same `validFrom`), so an amount
-   * in HRK only before 2023-01-01 (ACC-06@PoC v2 AC6).
+   * in HRK only before 2023-01-01 (ACC-06@accounts AC6).
    */
   today: string,
 ): Promise<DetailsResult> {

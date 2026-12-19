@@ -770,7 +770,7 @@ export const restoreTransactionRoute = defineRoute({
 });
 
 /**
- * One total of the list in the profile currency (DAT-01@PoC FR 12; DAT-01@PoC v2 FR 13, FR 14, EC5). `total.amount` is
+ * One total of the list in the profile currency (DAT-01@PoC FR 12; DAT-01@accounts FR 13, FR 14, EC5). `total.amount` is
  * the exact decimal, never rounded on the server (AGENTS.md «Money»); the screen rounds it to the currency's minor
  * units half to even (domain-kernel `Money.toDisplayDecimal`, NFR-06 FR 2). Null only when no record has a rate.
  */
@@ -780,13 +780,13 @@ export const totalSchema = z.object({
   converted: z.boolean(),
   /**
    * «приблизно»: some transaction was converted at the nearest earlier rate — which includes every rate older than
-   * 3 calendar days before the transaction's date (DAT-01@PoC v2 FR 14).
+   * 3 calendar days before the transaction's date (DAT-01@accounts FR 14).
    */
   approximate: z.boolean(),
   /** «N транзакцій за найближчим курсом». */
   nearestRateCount: z.number().int(),
   /**
-   * The sources of the official rates used, for the hint «конвертовано» (DAT-01@PoC v2 FR 13): `ECB` (major currencies,
+   * The sources of the official rates used, for the hint «конвертовано» (DAT-01@accounts FR 13): `ECB` (major currencies,
    * crossed through the euro), `NBU` (the hryvnia), `EU` (a fixed conversion of a replaced currency); sorted, each once.
    */
   rateSources: z.array(z.string()),
@@ -1005,7 +1005,7 @@ export const listTransactionsRoute = defineRoute({
       merchantNames,
       accountNames,
     } = transactionsServices(ctx);
-    // DAT-01@PoC v2 FR 14: «сьогодні» of the space (П-27), the day a rate's age is counted from.
+    // DAT-01@accounts FR 14: «сьогодні» of the space (П-27), the day a rate's age is counted from.
     const today = await deps.today(ctx.principal.householdId);
     const oneOffOn = await oneOffEnabled(ctx.principal.householdId);
     // FIN-03 FR 22 «Категорії»: the own categories are module categorization's, read before this module's transaction.

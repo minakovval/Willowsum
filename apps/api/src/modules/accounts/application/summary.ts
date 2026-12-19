@@ -75,11 +75,11 @@ export interface AccountsSummary {
   /** «Джерела даних» (FR 21): active accounts per source. */
   readonly sources: { readonly import: number; readonly manual: number };
   /**
-   * Net worth of the accounts (FIN-12@PoC v2 FR 10, AC9; FIN-01 business rules): every active account whose
+   * Net worth of the accounts (FIN-12@accounts FR 10, AC9; FIN-01 business rules): every active account whose
    * «Враховувати в net worth» is on — a hidden one too — in the profile currency, a card's and a loan's debt negative.
    */
   readonly netWorth: ReportedSum;
-  /** «Приховані · N» at the end of each group (FIN-12@PoC v2 FR 10): active hidden accounts per group. */
+  /** «Приховані · N» at the end of each group (FIN-12@accounts FR 10): active hidden accounts per group. */
   readonly hidden: { readonly cash: number; readonly credit: number };
 }
 
@@ -98,11 +98,11 @@ export interface AccountListItem {
   readonly updatedOn: string;
   /** «Обране» (FIN-01 FR 20): the page shows it at the top of its group; the list keeps the order of adding. */
   readonly favourite: boolean;
-  /** «Приховати» (FIN-12@PoC v2 FR 10): the page shows it only under «Приховані · N» of its group. */
+  /** «Приховати» (FIN-12@accounts FR 10): the page shows it only under «Приховані · N» of its group. */
   readonly hidden: boolean;
-  /** «Враховувати в net worth» (FIN-12@PoC v2 FR 10). */
+  /** «Враховувати в net worth» (FIN-12@accounts FR 10). */
   readonly includeInNetWorth: boolean;
-  /** «Активний», «Прихований», «Закритий» (FIN-12@PoC v2 FR 11): set only by the user. */
+  /** «Активний», «Прихований», «Закритий» (FIN-12@accounts FR 11): set only by the user. */
   readonly state: AccountState;
   /** The account's balance in the profile currency (a debt negative). */
   readonly inProfileCurrency: ReportedSum;
@@ -137,7 +137,7 @@ export interface AccountsListTx {
     householdId: string,
     filter: {
       readonly includeClosed: boolean;
-      /** FIN-12@PoC v2 FR 10: hidden accounts too (`include`, the default of callers before it), none, or only them. */
+      /** FIN-12@accounts FR 10: hidden accounts too (`include`, the default of callers before it), none, or only them. */
       readonly hidden?: HiddenFilter;
       readonly kinds: readonly AccountKind[] | null;
       readonly after: ListPosition | null;
@@ -266,7 +266,7 @@ export async function accountsSummary(
   // One «today» for the balances and for the rates they are converted at (ARC-03 FR 7).
   const date = await deps.today(householdId);
   const balanced = await withBalances(deps, tx, householdId, accounts, date);
-  // «Гроші разом» and the group headers sum what the groups show: a hidden account is out (FIN-12@PoC v2 FR 10).
+  // «Гроші разом» and the group headers sum what the groups show: a hidden account is out (FIN-12@accounts FR 10).
   const balancesWhere = (keep: (kind: AccountKind) => boolean) =>
     balanced
       .filter((b) => countsInGroup(b.account) && keep(b.account.kind))

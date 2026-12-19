@@ -25,6 +25,8 @@
   .periods { display: flex; gap: 4px; margin: 0 0 8px; }
   .periods button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; }
   .periods button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .row.over { color: var(--warn); background: var(--warn-bg); }
+  svg.chart { width: 100%; max-width: 320px; height: 48px; }
   .mark, .updated, .fallback { color: var(--mute); font-size: .875rem; }
 </style>
 </head>
@@ -44,6 +46,16 @@ import { STR, viewModel, resourcesView } from './levels-view.mjs';
 const LEVELS = ['today', 'week', 'review'];
 const get = (f) => fetch(`${f}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+// D5: the weekly chart with the change marks; every coordinate comes from chartView.
+const NS = 'http://www.w3.org/2000/svg';
+function chart(c) {
+  const svg = document.createElementNS(NS, 'svg'), mk = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, x] of Object.entries(a)) e.setAttribute(k, x); return e; };
+  svg.setAttribute('class', 'chart'); svg.setAttribute('viewBox', `0 0 ${c.w} ${c.h}`); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', c.marks.map((m) => m.label).join('; ') || 'графік');
+  svg.append(mk('polyline', { points: c.line, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }));
+  for (const m of c.marks) { const l = mk('line', { x1: m.x, x2: m.x, y1: 0, y2: c.h, stroke: 'currentColor', 'stroke-dasharray': '3 2' }); l.append(mk('title', {})); l.lastChild.textContent = m.label; svg.append(l); }
+  return svg;
+}
 let meta = null, period = 'week';
 const files = {};
 function draw() {
@@ -64,7 +76,10 @@ function draw() {
     for (const r of v.rows) {
       const row = el('div', 'row');
       row.append(el('span', '', r.title), el('span', '', r.noData ? STR.noData : `${r.value} ${r.unit}`.trim()));
+      if (r.over) row.classList.add('over');
       box.append(row);
+      if (r.thresholdText) box.append(el('p', 'mark', r.over ? `${r.thresholdText} · ${STR.d5.over}` : r.thresholdText));
+      if (r.chart) box.append(chart(r.chart));
       if (r.mark) box.append(el('p', 'mark', r.mark));
       for (const d of r.details) box.append(el('p', 'mark', d));
     }

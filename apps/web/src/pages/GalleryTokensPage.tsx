@@ -321,7 +321,7 @@ function IconButtonsDemo() {
   );
 }
 
-/** CMP-63@PoC v2: the column picker beside a table on synthetic values; «Назва» is required, the rest can be hidden. */
+/** CMP-63@accounts: the column picker beside a table on synthetic values; «Назва» is required, the rest can be hidden. */
 export function ColumnPickerDemo() {
   const { t } = useI18n();
   const columns = [

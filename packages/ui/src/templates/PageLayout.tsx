@@ -20,7 +20,7 @@ export interface LayoutArea {
   shape: LayoutShape;
 }
 
-/** The description of a page's layout: the one source of both the page and its skeleton (DS-24@PoC v2 FR 6). */
+/** The description of a page's layout: the one source of both the page and its skeleton (DS-24@ui-base FR 6). */
 export interface PageLayoutDescription {
   /** The number of equal columns of the grid (12 at 1280 px). */
   columns: number;
@@ -85,7 +85,7 @@ function Grid({
 }
 
 /**
- * DS-24@PoC v2 FR 6: the page places its blocks by the layout description: `slots` holds what each area shows.
+ * DS-24@ui-base FR 6: the page places its blocks by the layout description: `slots` holds what each area shows.
  * `PageLayoutSkeleton` draws the same grid from the same description, so the places, widths and heights of the areas
  * are the same while it loads and after.
  */
@@ -136,7 +136,7 @@ function AreaShape({ shape }: { shape: LayoutShape }) {
 }
 
 /**
- * CMP-22@PoC AC5 / DS-24@PoC v2 FR 6: the skeleton of a page. The same grid as `PageLayoutGrid`, then inside each
+ * CMP-22@PoC AC5 / DS-24@ui-base FR 6: the skeleton of a page. The same grid as `PageLayoutGrid`, then inside each
  * area the form of its content (table rows, calendar cells, list rows). One busy region and one «Завантаження» for
  * the whole page, the shapes hidden from screen readers; «Ще завантажується…» after 3 s, out of flow.
  */

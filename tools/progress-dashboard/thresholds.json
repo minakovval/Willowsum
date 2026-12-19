@@ -1,8 +1,31 @@
 {
-  "_note": "Д-55: thresholds of the level files; a change here needs no change of code. Minutes.",
+  "_note": "АН-12 (A10) and Д-55: the ONE thresholds file. The values are read by the dashboard (levels-lib.mjs) and by the daily completeness check (tools/token-report/completeness.mjs); neither has a threshold number in code. A change here needs no change of code. Minutes unless the key says otherwise. `register` names, per threshold, the five fields of АН-12: indicator, the value (read from `path`), action, owner, due.",
   "sourceMaxAgeMin": { "github": 120, "limit": 1560 },
   "pageMaxAgeMin": 130,
   "publishBudgetMin": 10,
-  "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5 },
-  "resources": { "processSharePctMax": 15, "minPrsPerDirection": 5, "weekDays": 7, "leadTopPrs": 10, "microReleasePlans": ["release-dev-analytics", "release-dev-dashboard"] }
+  "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5, "reviewSample": 10 },
+  "resources": { "processSharePctMax": 15, "minPrsPerDirection": 5, "weekDays": 7, "leadTopPrs": 10, "microReleasePlans": ["release-dev-analytics", "release-dev-dashboard"] },
+  "completeness": { "lagDays": 2, "priceMaxAgeDays": 30, "rulesLimit": 105000, "shareWindowDays": 7 },
+  "process": { "changeWindowDays": 90, "changeBlocksMax": 10, "chartWeeks": 8, "effectMinPct": 5, "violationsMax": 0, "sizeExceptionsMax": 0, "forecastShiftDaysMax": 7, "scopeChangeItemsMax": 20, "snapshotsMinPerWeek": 5, "limitShareMax": 1, "releaseEtaWeeksMax": 12, "completenessMinPct": 80, "restoredMax": 10, "restoredListMax": 10 },
+  "reaction": { "reactionHours": 24, "doneLinePrefix": "Що зроблено:", "doneBy": ["OWNER", "MEMBER"] },
+  "register": [
+    { "path": "sourceMaxAgeMin.github", "indicator": "Вік даних GitHub на сторінці, хв", "action": "банер «дані застаріли», запуск публікації вручну", "owner": "ведучий", "due": "наступний день" },
+    { "path": "sourceMaxAgeMin.limit", "indicator": "Вік знімка тижневого ліміту, хв", "action": "нагадати власнику внести показання ліміту", "owner": "ведучий", "due": "наступний день" },
+    { "path": "pageMaxAgeMin", "indicator": "Вік сторінки дашборда розробки, хв", "action": "банер «не оновлено», перевірити workflow публікації", "owner": "ведучий", "due": "наступний день" },
+    { "path": "publishBudgetMin", "indicator": "Тривалість публікації сторінки, хв", "action": "знайти повільний крок публікації", "owner": "ведучий", "due": "наступний день" },
+    { "path": "week.reworkShareMax", "indicator": "Переробка: частка токенів ролей f і c у PR тижня", "action": "розібрати PR з найбільшою переробкою, уточнити вимогу чи правило", "owner": "ведучий", "due": "наступний день" },
+    { "path": "week.secondRoundShareMax", "indicator": "Частка PR тижня з другим колом рецензії", "action": "розібрати причини зауважень рецензій", "owner": "ведучий", "due": "наступний день" },
+    { "path": "resources.processSharePctMax", "indicator": "Частка групи «Процес розробки» у токенах за тиждень, %", "action": "зменшити роботу над процесом, поки частка не впаде під межу", "owner": "ведучий", "due": "наступний день" },
+    { "path": "completeness.priceMaxAgeDays", "indicator": "Вік таблиці цін моделей, дні", "action": "оновити prices.json (`checked`)", "owner": "ведучий", "due": "наступний день" },
+    { "path": "completeness.rulesLimit", "indicator": "Обсяг десяти файлів правил, знаків", "action": "скоротити правила; PR, що збільшує обсяг понад межею, не зливається", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.effectMinPct", "indicator": "Зміна процесу: на скільки відсотків мають впасти токени на PR, щоб ефект справдився", "action": "переглянути очікуваний ефект зміни або відкотити її", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.forecastShiftDaysMax", "indicator": "Зсув прогнозної дати релізу за тиждень, днів", "action": "з'ясувати причину зсуву, оновити прогноз", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.scopeChangeItemsMax", "indicator": "Зміна обсягу релізів за тиждень, пунктів вимог", "action": "перевірити зміни обсягу з власником", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.snapshotsMinPerWeek", "indicator": "Днів зі знімком ліміту за тиждень", "action": "нагадати власнику внести показання ліміту", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.limitShareMax", "indicator": "Витрачено від тижневого ліміту, частка (1 = весь ліміт)", "action": "звузити обсяг тижня, перенести рядки плану", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.releaseEtaWeeksMax", "indicator": "Тижнів до готовності релізу за прогнозом", "action": "переглянути порядок і обсяг релізів", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.completenessMinPct", "indicator": "Повнота записів блоків тижня, %", "action": "дописати відсутні записи, перевірити джерело", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.restoredMax", "indicator": "Записів, відновлених заднім числом", "action": "перевірити джерело, що давало прогалини", "owner": "ведучий", "due": "наступний день" },
+    { "path": "reaction.reactionHours", "indicator": "Час від порушення до реакції ведучого, год", "action": "відповісти в issue рядком «Що зроблено:»", "owner": "ведучий", "due": "наступний день" }
+  ]
 }

@@ -64,9 +64,11 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `state-lib.mjs` | ~490 | Pure functions: parsing, SP, categories, spend split, forecasts, `publicState`. Everything here is unit-tested. |
 | `levels.html`, `levels-view.mjs` | ~90, ~30 | New «Дашборд розробки» shell (D1): three level frames «Сьогодні», «Тиждень», «Розбір». Published as `next.html`; the view model is a pure function. |
 | `levels-lib.mjs`, `levels.mjs` | ~130, ~30 | Pure functions of the level files (source ages, fallback, numbers shared with the reviewer queries, `assertPublic`) and the CLI that writes `today.json`, `week.json`, `review.json`, `meta.json`. |
-| `thresholds.json` | | Age thresholds of the sources and the build budget; `resources`: the process-share limit, the «мало даних» count, the week length, the lead's PR list length, the micro-release plan prefixes (Д-55: change here, not in code). |
+| `thresholds.json` | | Age thresholds of the sources and the build budget; `resources`: the process-share limit, the «мало даних» count, the week length, the lead's PR list length, the micro-release plan prefixes (Д-55: change here, not in code). АН-12 (A10): the one file of all thresholds — also `completeness` (the daily completeness check reads it, `tools/token-report/completeness.mjs`), `reaction` (the term and the form of the «Що зроблено:» line, АН-10) and `register` (per threshold: indicator, action, owner, due). Add keys, never rename: the readers name them. |
 | `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
 | `test/levels-week.test.mjs` | ~190 | One test group per Д-item of row D4 (Д-21, Д-23, Д-24, Д-25), the public-data test of the new fields. |
+| `levels-d5.mjs` | ~190 | D5 «Тиждень», процес і довіра: pure functions of Д-26…Д-29, Д-31…Д-33, Д-36 (separate module so D2, D5, D6 merge cleanly). |
+| `test/levels-d5.test.mjs` | ~230 | One test group per Д-item of row D5 and the public-data test of every new field. |
 | `test/levels-resources.test.mjs` | ~190 | One test per Д-item of row D3 (Д-20, Д-22, Д-30, Д-34, Д-35) and the public-data test of every new field. |
 | `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
@@ -95,6 +97,13 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
   - Д-30: the lead's tokens by PR and by reason (the `coord` of `lead-day`, top `resources.leadTopPrs` PRs and «інші PR»), by direction (`split`), and the sums of `compactions` and `restarts` (`null`, «невідомо», when no record has them).
   - Д-35: a file direction with fewer than `resources.minPrsPerDirection` PRs in the period is marked «мало даних»; the page shows numbers only (no medians or comparisons are built yet; those come with D4).
   The page (`levels-view.mjs` `resourcesView`) has the day / week switch and draws strings only. No texts, e-mails, session or agent IDs are published; the test plants a field in every kind of object.
+- **«Тиждень», процес і довіра (D5; `levels-d5.mjs`).** `levels.mjs` adds the D5 blocks to the week file after D4 (options `--change-log`, `--main-check`, `--snapshots`; defaults: `docs/process/change-log.jsonl`, none, `docs/metrics/limit-snapshots.jsonl`; the volume of the rule files from `tools/token-report/completeness.config.json`). All numbers are thresholds-driven: the `process` section of `thresholds.json` (read by `loadProcessThresholds`) plus `reaction.reactionHours`, `completeness.rulesLimit`, `sourceMaxAgeMin`; the register of АН-12 names each (zero thresholds `violationsMax`, `sizeExceptionsMax` are not in the register: it takes positive values only).
+  - Д-26: one block per change of the A8 log in the last `process.changeWindowDays`: date, expected effect and indicator (texts that fail the public check become «немає даних»), before and after = the median tokens per merged PR in `week.periodDays` before / after the date, state «справдилось» (fell by `effectMinPct`), «ні», «ще рано» (before `checkOn`, no closing line) or «немає даних». The indicator is the same for every change; a change measured otherwise is read from its own metric text by a human (closing line).
+  - Д-27: violations of the week by kind from the `main-check` lines (artifact of the daily check, `--main-check`; without them «немає даних»); time to reaction has no source yet (always «немає даних»); size exceptions = week PRs with the label `size-exception` in the A6 facts; the volume of the rules against `completeness.rulesLimit`.
+  - Д-28: current release (SP done of total, forecast date), releases ahead (weeks to ready from `state.limit.forecast`), the scope moved in the week (`state.scope`). Д-29: used share of the limit, the shift of the forecast date over the period (from `state.fcHistory`: the shift, not a true accuracy, until a forecast can be compared with a fact), days with a limit snapshot against `snapshotsMinPerWeek`.
+  - Д-31: age of `github` and `limit` against `sourceMaxAgeMin`, completeness (`have` of `of` over the week blocks) and the counts of fixed (`latest-totals`) and restored (`retro-step-split`) journal corrections. Д-36: the restored records are counted and named by target.
+  - Д-32: every D5 block carries `threshold` and `over`; the page shows the threshold under the number and marks an exceeded one. Д-33: `series` (one median per week, `process.chartWeeks`) and `marks` («<week> <date> <процес|визначення>»); `chartView` makes the coordinates, the page draws an SVG with dashed marks. Definition changes are accepted as input (`definitionChanges`) but no file feeds them yet.
+  - Public data: new block keys `over`, `series`, `marks` (list in `PUBLIC_KEYS`); a `null` or broken line of any input is skipped, never thrown on.
 - Limits of GitHub for a build within 10 minutes (Q-086): see the body of the D1 PR and the card's «Не перевірено».
 
 ## 4. Inputs of state.mjs
@@ -282,6 +291,8 @@ Never commit real register or ledger text into the fixture.
 node --test tools/pr-rules/test/*.test.mjs tools/progress-dashboard/test/*.test.mjs     # 564 pass
 # escaping probe (after pnpm install)
 node --test tools/progress-dashboard/test/owner-escape.dom.mjs                           # 18 pass
+# reviewer's query set (АН-14): five weekly tables + a sample of 10 PRs; --week <start YYYY-MM-DD>
+node tools/progress-dashboard/review-queries.mjs --week 2026-12-11
 # build state.json on live data (needs gh auth and full git history incl. tags)
 node tools/token-report/index.mjs dashboard --format json --jsonl docs/metrics/token-report.jsonl \
   --plans docs/plans --plan latest --history /tmp/history.json --events tools/progress-dashboard/events.json \

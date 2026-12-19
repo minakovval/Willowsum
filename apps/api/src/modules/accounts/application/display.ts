@@ -5,7 +5,7 @@ import { settingsHandOff } from "./settings.ts";
 
 /**
  * «Показ» of an account: «Обране» (FIN-01@PoC FR 20; owner decision 2026-11-16, item 2а), «Приховати» and «Враховувати
- * в net worth» (FIN-12@PoC v2 FR 4, FR 10). Each is a display flag the user alone sets (FR 11: no automatic state), so
+ * в net worth» (FIN-12@accounts FR 4, FR 10). Each is a display flag the user alone sets (FR 11: no automatic state), so
  * a closed account changes them too (FIN-12@PoC FR 8: «доступний лише для читання, крім прапорців показу»). In the
  * accounts transaction with the account's row locked, so two changes at once are applied one after the other and
  * neither is lost:

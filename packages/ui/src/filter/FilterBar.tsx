@@ -31,7 +31,7 @@ export interface FilterChipItem {
 }
 
 /**
- * DS-24@PoC v2 FR 1 / CMP-32@PoC AC4: a `ListPanelTemplate` offers a row of its own under the panel; a `FilterBar`
+ * DS-24@ui-base FR 1 / CMP-32@PoC AC4: a `ListPanelTemplate` offers a row of its own under the panel; a `FilterBar`
  * inside it draws its chips (and «Скинути все» last) there. Without a host the chips follow the button on a row of
  * their own inside the bar.
  */
@@ -48,7 +48,7 @@ export interface FilterBarProps {
   /** «Застосувати»: the consumer applies the draft and the panel closes; `false` — the draft is not valid, it stays open. */
   onApply: () => boolean | void;
   /**
-   * CMP-32@PoC v2: the text of the main button at the foot, «Показати 12 транзакцій» — the consumer recounts it from the
+   * CMP-32@accounts: the text of the main button at the foot, «Показати 12 транзакцій» — the consumer recounts it from the
    * draft on every change in the panel. Without it the button reads «Застосувати» (CMP-32@PoC), without a count.
    */
   applyLabel?: string | undefined;

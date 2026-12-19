@@ -29,7 +29,7 @@ export type DisclosureProps = PassThrough & {
 };
 
 /**
- * CMP-76@PoC v2 Disclosure: a `<button type="button">` that shows and hides a related block. `aria-expanded`
+ * CMP-76@ui-base Disclosure: a `<button type="button">` that shows and hides a related block. `aria-expanded`
  * follows the state; `aria-controls` points at the block while it is in the DOM. Enter and Space (native
  * button) and a click toggle; the focus stays on the button. The chevron is `aria-hidden`.
  */

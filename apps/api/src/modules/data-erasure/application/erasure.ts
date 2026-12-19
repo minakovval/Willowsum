@@ -187,7 +187,7 @@ export async function eraseSpaceData(
   // Debt payoff plans (BUD-19): they name the accounts by id only; the module publishes and consumes no events.
   await deps.platformAudit.spaceStep(householdId, "debt-payoff.records", reason);
   await deps.debtPayoff.eraseHousehold(householdId);
-  // Saved views and list columns (DAT-01@PoC v2 FR 7, FR 9): the users' own names and states of the lists; the module
+  // Saved views and list columns (DAT-01@accounts FR 7, FR 9): the users' own names and states of the lists; the module
   // publishes and consumes no events and has no queue.
   await deps.platformAudit.spaceStep(householdId, "saved-views.records", reason);
   await deps.savedViews.eraseHousehold(householdId);
