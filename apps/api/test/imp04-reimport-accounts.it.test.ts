@@ -293,4 +293,23 @@ describe("#1761 scenario 5: the accounts of an updated table", () => {
     await work(space.householdId);
     expect(await stepRows(space, TABLE)).toMatchObject([{ previousAccountId: null }]);
   });
+
+  it("IMP-04@main-flows FR 3: the fingerprint read answers only the asking space's rows, never another space's account", async () => {
+    const owner = await newSpace();
+    await appliedTable(owner, TABLE);
+    const { rows } = await db.owner.query<{ sheet_fingerprint: string }>(
+      "SELECT sheet_fingerprint FROM transactions.transactions WHERE household_id = $1 AND sheet_fingerprint IS NOT NULL",
+      [owner.householdId],
+    );
+    const prints = rows.map((r) => r.sheet_fingerprint);
+    expect(prints.length).toBeGreaterThan(0);
+    const read = createSheetFingerprintAccounts(db.databases.for("transactions"));
+    // The owner's own space holds them, in the account the table was applied to.
+    expect([...(await read.accountsOf(owner.householdId, prints)).values()]).toEqual(
+      prints.map(() => owner.eur),
+    );
+    // Another space asking the very same fingerprints learns nothing: no fingerprint, no account id.
+    const stranger = await newSpace();
+    expect((await read.accountsOf(stranger.householdId, prints)).size).toBe(0);
+  });
 });

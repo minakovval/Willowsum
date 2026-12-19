@@ -7,8 +7,8 @@ import type { PreviousAccount } from "./previous-accounts-of.ts";
 /**
  * IMP-04@main-flows FR 3 («Зіставлення рахунків … з минулого імпорту цієї таблиці діють знову»): a table imported before
  * is told by its rows' fingerprints (IMP-18@main-flows FR 1), not by the file's name. For each account of a table with
- * an account column (`checks.accounts`), the first rows of the account are fingerprinted as the apply would write them
- * into each of the space's accounts, and the space is asked which of those fingerprints it holds. An account whose known
+ * an account column (`checks.accounts`), up to {@link PREVIOUS_SAMPLE} rows spread from its first to its last are
+ * fingerprinted as the apply would write them into each of the space's accounts, and the space is asked which of those fingerprints it holds. An account whose known
  * rows all sit in one space account gets that account as its earlier one; none, or rows in two accounts — none (the
  * person chooses, as for a new table). The «Рахунки» step offers it as «Це мій наявний» (`AccountRow.previousAccountId`).
  *
@@ -23,6 +23,16 @@ export type { PreviousAccount };
 
 /** The space's account holding each fingerprint asked (transactions' `SheetFingerprintAccounts`). */
 export type SheetAccountsLookup = (fingerprints: readonly string[]) => Promise<ReadonlyMap<string, string>>;
+
+/**
+ * `n` rows spread evenly over `rows` (the first and the last among them): an updated table may add its new rows at the
+ * top or at the bottom, so the known rows are found either way.
+ */
+function spread<T>(rows: readonly T[], n: number): readonly T[] {
+  if (rows.length <= n) return rows;
+  if (n === 1) return [rows[0]!];
+  return Array.from({ length: n }, (_, i) => rows[Math.round((i * (rows.length - 1)) / (n - 1))]!);
+}
 
 /** Fingerprinted in place of the space account, then re-pointed to each candidate (`fingerprintForAccount`). */
 const PLACEHOLDER = "previous-import";
@@ -61,10 +71,10 @@ export async function previousAccounts(input: {
     };
     for (const currency of currencies) {
       const { rows } = fileRows(events, plan, { accountCurrency: currency, checks, accountId: PLACEHOLDER });
-      const prints = [...rows]
-        .sort((x, y) => x.row - y.row)
-        .slice(0, sample)
-        .flatMap((r) => (r.sheetFingerprint === undefined ? [] : [r.sheetFingerprint]));
+      const prints = spread(
+        [...rows].sort((x, y) => x.row - y.row),
+        sample,
+      ).flatMap((r) => (r.sheetFingerprint === undefined ? [] : [r.sheetFingerprint]));
       for (const fp of prints)
         for (const c of candidates) {
           if (c.currency !== currency) continue;

@@ -168,4 +168,29 @@ describe("IMP-04@main-flows FR 3: the accounts of the table's last import apply 
     await previousAccounts({ events: many, checks: checks(["a0"]), candidates: wide, lookup: t.lookup });
     expect(t.asked.flat().length).toBeLessThanOrEqual(PREVIOUS_FINGERPRINTS_MAX);
   });
+
+  it("IMP-04@main-flows FR 3: an account the lookup answers that is not the space account the fingerprint was asked for is never an earlier account", async () => {
+    const c = checks(["a0"]);
+    const FOREIGN = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f";
+    // A lookup that answers every asked fingerprint with an account outside the space's candidates (a defective or
+    // cross-space read) must not bind the file's account to it.
+    const foreign = async (fps: readonly string[]) => new Map(fps.map((fp) => [fp, FOREIGN] as const));
+    expect(await previousAccounts({ events: first, checks: c, candidates, lookup: foreign })).toEqual([]);
+  });
+
+  it("IMP-04@main-flows FR 3: an updated table with its new rows on top still gets the account of its last import", async () => {
+    const c = checks(["a0"]);
+    const known = Array.from({ length: 20 }, (_, i) =>
+      event(i + 1, "a0", `-${i + 1}.00`, { date: `2025-03-${String(20 - i).padStart(2, "0")}` }),
+    );
+    const held = new Map(written(known, c, "a0", CASH).map((fp) => [fp, CASH] as const));
+    // A month later: more new rows than PREVIOUS_SAMPLE, written above the known ones (newest first).
+    const fresh = Array.from({ length: PREVIOUS_SAMPLE + 2 }, (_, i) =>
+      event(i + 1, "a0", `-${100 + i}.00`, { date: `2025-04-${String(20 - i).padStart(2, "0")}` }),
+    );
+    const updated = [...fresh, ...known.map((e, i) => ({ ...e, row: fresh.length + i + 1 }))];
+    expect(
+      await previousAccounts({ events: updated, checks: c, candidates, lookup: space(held).lookup }),
+    ).toEqual([{ key: "a0", accountId: CASH }]);
+  });
 });
