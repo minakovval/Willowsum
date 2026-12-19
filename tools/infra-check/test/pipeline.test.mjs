@@ -112,8 +112,14 @@ test('CICD-12: workflow permissions are least privilege; only the jobs in the en
   }
   assert.doesNotMatch(wfText, /contents: write|packages: write|actions: write|checks: write/);
   // No job outside the environment may read an OIDC token. The one other trust (CICD-12@cloud FR 11, C5c) is the push
-  // job of image-build.yml in the environment `registry`; its rules: tools/pr-rules/test/cicd12-secrets.test.mjs.
+  // job of image-build.yml in the environment `registry`, and (CICD-12@cloud FR 12, C5c part 3) the deploy job of
+  // delivery.yml in `production-deploy`; their rules: tools/pr-rules/test/cicd12-secrets.test.mjs.
   for (const { name, text } of workflows.filter((w) => w.name !== 'infra.yml')) {
+    if (name === 'delivery.yml') {
+      assert.equal([...text.matchAll(/id-token:\s*write/g)].length, 1, `${name}: one job asks for an OIDC token`);
+      assert.match(text, /^ {2}deploy:\n(?: {4}.*\n)*? {4}environment: production-deploy\n {4}permissions:\n {6}id-token: write/m, `${name}: only the deploy job, in production-deploy`);
+      continue;
+    }
     if (name === 'image-build.yml') {
       const tokens = [...text.matchAll(/id-token:\s*write/g)].length;
       assert.equal(tokens, 1, `${name}: one job asks for an OIDC token`);
