@@ -22,7 +22,7 @@
     }
   },
   "completeness": { "lagDays": 2, "priceMaxAgeDays": 30, "rulesLimit": 105000, "shareWindowDays": 7 },
-  "process": { "changeWindowDays": 90, "changeBlocksMax": 10, "chartWeeks": 8, "effectMinPct": 5, "violationsMax": 0, "sizeExceptionsMax": 0, "forecastShiftDaysMax": 7, "scopeChangeItemsMax": 20, "snapshotsMinPerWeek": 5, "limitShareMax": 1, "releaseEtaWeeksMax": 12, "completenessMinPct": 80, "restoredMax": 10, "restoredListMax": 10 },
+  "process": { "changeWindowDays": 90, "changeBlocksMax": 10, "chartWeeks": 8, "effectMinPct": 5, "violationsMax": 0, "sizeExceptionsMax": 0, "forecastShiftDaysMax": 7, "scopeChangeItemsMax": 20, "snapshotsMinPerWeek": 5, "limitShareMax": 1, "releaseEtaWeeksMax": 12, "completenessMinPct": 80, "restoredMax": 10, "restoredListMax": 10, "changedSharePctMax": 30 },
   "reaction": { "reactionHours": 24, "doneLinePrefix": "Що зроблено:", "doneBy": ["OWNER", "MEMBER"] },
   "register": [
     { "path": "sourceMaxAgeMin.github", "indicator": "Вік даних GitHub на сторінці, хв", "action": "банер «дані застаріли», запуск публікації вручну", "owner": "ведучий", "due": "наступний день" },
@@ -40,6 +40,7 @@
     { "path": "process.effectMinPct", "indicator": "Зміна процесу: на скільки відсотків мають впасти токени на PR, щоб ефект справдився", "action": "переглянути очікуваний ефект зміни або відкотити її", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.forecastShiftDaysMax", "indicator": "Зсув прогнозної дати релізу за тиждень, днів", "action": "з'ясувати причину зсуву, оновити прогноз", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.scopeChangeItemsMax", "indicator": "Зміна обсягу релізів за тиждень, пунктів вимог", "action": "перевірити зміни обсягу з власником", "owner": "ведучий", "due": "наступний день" },
+    { "path": "process.changedSharePctMax", "indicator": "Частка вимог релізу, змінених після базової позначки req-baseline, %", "action": "з'ясувати зі змін, чи реліз ще не стабільний; погодити з власником", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.snapshotsMinPerWeek", "indicator": "Днів зі знімком ліміту за тиждень", "action": "нагадати власнику внести показання ліміту", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.limitShareMax", "indicator": "Витрачено від тижневого ліміту, частка (1 = весь ліміт)", "action": "звузити обсяг тижня, перенести рядки плану", "owner": "ведучий", "due": "наступний день" },
     { "path": "process.releaseEtaWeeksMax", "indicator": "Тижнів до готовності релізу за прогнозом", "action": "переглянути порядок і обсяг релізів", "owner": "ведучий", "due": "наступний день" },
