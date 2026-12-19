@@ -14,7 +14,7 @@ const ID: Record<Exclude<CategorySource, "none">, string> = {
 const SOURCES = ["manual", "file", "rule", "merchant", "bank", "dictionary"] as const;
 
 describe("FIN-03@poc categorization priority: manual, the user's rule, the merchant's last manual category, the provider's category, the dictionary", () => {
-  it("FIN-03@poc categorization priority: for every adjacent pair that both have a category the higher source wins, in both orders of writing", () => {
+  it("FIN-03@poc categorization priority, FIN-03@main-flows FR 6: for every adjacent pair that both have a category the higher source wins, in both orders of writing", () => {
     expect(CATEGORY_SOURCES).toEqual([...SOURCES, "none"]);
     SOURCES.slice(0, -1).forEach((higher, i) => {
       const lower = SOURCES[i + 1]!;
