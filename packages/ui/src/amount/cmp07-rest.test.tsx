@@ -7,6 +7,7 @@ import { formatMoney, I18nProvider, speakMoney } from "@willowsum/i18n";
 import { Amount, HideAmountsProvider } from "../privacy/HideAmounts.tsx";
 import { StatusMark } from "../status/StatusMark.tsx";
 import { UsageStatus } from "../status/UsageStatus.tsx";
+import { colors } from "../tokens/index.ts";
 import { formatCompactAmount } from "./compact.ts";
 import { FitAmount } from "./FitAmount.tsx";
 
@@ -34,10 +35,10 @@ describe("CMP-07@poc: colour of an amount", () => {
     const amount = container.querySelector<HTMLElement>(".ws-amount")!;
     expect(norm(amount.querySelector("[aria-hidden='true']")!.textContent)).toBe("−1 240,00 €");
     expect(amount.textContent).not.toContain("-");
-    // No tone class and no colour of its own: the amount inherits the page ink (--ws-ink, light 1B2230).
+    // No tone class and no colour of its own: the amount inherits the page ink (--ws-ink); its value is in the token snapshot.
     expect(amount.className).not.toMatch(/ws-(gain|loss)/);
     expect(rule(".ws-amount")).not.toMatch(/color/);
-    expect(lightToken("ink")).toBe("#1B2230");
+    expect(lightToken("ink")).toBe(colors.ink.light);
   });
 
   it("CMP-07@poc AC10: «! Дефіцит −43,00 €» is `loss` B23A3A; «−45,00 €» in the «Залишок» column stays ink, the state line has «✕ перевищено»", () => {
@@ -59,7 +60,7 @@ describe("CMP-07@poc: colour of an amount", () => {
     const shown = [...deficit.querySelectorAll("[aria-hidden='true']")].map((n) => norm(n.textContent));
     expect(shown.join(" ")).toBe("! Дефіцит −43,00 €");
     expect(rule('.ws-status[data-ink="loss"]')).toMatch(/color:\s*var\(--ws-loss\)/);
-    expect(lightToken("loss")).toBe("#B23A3A");
+    expect(lightToken("loss")).toBe(colors.loss.light);
 
     const left = container.querySelector<HTMLElement>("[data-testid=left] .ws-amount")!;
     expect(norm(left.textContent)).toBe("−45,00 €");

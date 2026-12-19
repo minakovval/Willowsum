@@ -47,7 +47,6 @@ apps/web/src/transactions/fin03c-transactions.test.tsx|5
 apps/web/src/transactions/fin03d-new-transaction.test.tsx|3
 apps/web/src/transactions/fin03d-transaction-detail.test.tsx|2
 apps/web/src/transactions/imp04-list-doubtful-mark.test.tsx|2
-packages/ui/src/amount/cmp07-rest.test.tsx|2
 packages/ui/src/amount/ds05-items.test.ts|2
 packages/ui/src/badge/Badge.test.tsx|7
 packages/ui/src/banner/Banner.css.test.ts|1
