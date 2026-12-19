@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ADM-02@cloud, ADM-03@cloud, SUB-01@family
+- Залежить від: ADM-02@admin, ADM-03@admin, SUB-01@family
 - Дизайн: S-271
 - Спільні правила: П-8, П-10, П-21, NFR-01
 - Сценарії: UC-ADM-24, UC-ADM-25, UC-ADM-26

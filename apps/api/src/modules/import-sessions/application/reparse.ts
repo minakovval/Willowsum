@@ -34,6 +34,7 @@ import {
   sealedRowsOf,
   statementOptionsFor,
   withMatch,
+  withPreviousAccounts,
   withRecipe,
   type FileParse,
   type ParseAccount,
@@ -433,7 +434,13 @@ async function checksOf(ctx: ReparseContext, parsed: StatementParse) {
   const detected = checkedDetected(parsed.checks, institutions);
   const match = candidates ? accountFor(detected, candidates) : null;
   const reissued = candidates ? reissuedFor(detected, candidates) : [];
-  return withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events);
+  return withPreviousAccounts(
+    ctx.ports,
+    ctx.householdId,
+    withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events),
+    parsed.events.events,
+    candidates,
+  );
 }
 
 const filesWith = (reviews: readonly FileReview[], review: FileReview) =>

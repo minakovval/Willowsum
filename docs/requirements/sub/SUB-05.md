@@ -22,10 +22,10 @@
 
 **Зв'язки**
 - [лише beta] Розширює: —
-- [лише beta] Залежить від: ACC-03@family, ACC-11@family, ADM-05@cloud, NOT-01@family
+- [лише beta] Залежить від: ACC-03@family, ACC-11@family, ADM-05@admin, NOT-01@family
 - [лише beta] Дизайн: S-184, S-266
 - [billing] Розширює: SUB-05@beta
-- [billing] Залежить від: ACC-03@family, ACC-11@family, ADM-05@cloud, NOT-01@family, SUB-02@family
+- [billing] Залежить від: ACC-03@family, ACC-11@family, ADM-05@admin, NOT-01@family, SUB-02@family
 - [billing] Дизайн: S-184, S-266, S-274, S-275
 - Спільні правила: П-5, П-6, П-8, П-10, NFR-01
 - [лише beta] Сценарії: UC-ADM-23, UC-SUB-23, UC-SUB-24, UC-SUB-25

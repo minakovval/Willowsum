@@ -194,11 +194,12 @@ describe("DS-01@poc FR 32: the palette of categorical series", () => {
     expect(new Set(values).size).toBe(8);
     expect(values).not.toContain(colors["chart-other"].light.toUpperCase());
     expect(values).not.toContain(colors.brand.light.toUpperCase());
-    expect(colors["chart-other"].light.toUpperCase()).toBe("#9AA3AF");
+    // The chart-other value is pinned in tokens/tokens.test.ts.
   });
 
   it("DS-01@poc FR 32: the plan, budget and goal-target lines are one neutral dark `chart-reference`: ink at 60 %", () => {
-    expect(colors["chart-reference"].light).toBe("rgba(27, 34, 48, 0.6)");
+    const ink = [1, 3, 5].map((i) => parseInt(colors.ink.light.slice(i, i + 2), 16)).join(", ");
+    expect(colors["chart-reference"].light).toBe(`rgba(${ink}, 0.6)`); // values pinned in tokens/tokens.test.ts
     expect(colors["chart-reference"].usage).toMatch(/dash 4\/4/);
     expect(colors["chart-reference"].usage).toMatch(/budget dash 12\/4/);
   });

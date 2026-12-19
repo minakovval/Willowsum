@@ -9,7 +9,6 @@ import {
   layout,
   radii,
   SCRIM_BLUR,
-  shadows,
   space,
 } from "../tokens/index.ts";
 
@@ -37,14 +36,13 @@ describe("CMP-21@poc Dialog styles", () => {
     expect(dialog).toContain("box-shadow: var(--ws-shadow-dialog);");
     expect(dialog).toContain("background: var(--ws-surface-200);");
     expect(radii["radius-xl"]).toBe(16);
-    expect(light("surface-200")).toBe("#FFFFFF");
-    expect(shadows["shadow-dialog"].light).toBe(
-      "0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20)",
-    );
+    // The surface-200 and shadow-dialog values are pinned in tokens/tokens.test.ts.
     const backdrop = rule(".ws-dialog::backdrop");
     expect(backdrop).toContain("background: var(--ws-scrim);");
     expect(backdrop).toContain("backdrop-filter: blur(var(--ws-scrim-blur));");
-    expect(light("scrim")).toBe("rgba(11, 37, 69, 0.36)");
+    // The scrim is navy (brand) at some opacity; 0.36 is pinned in tokens/tokens.test.ts.
+    const navy = [1, 3, 5].map((i) => parseInt(light("brand").slice(i, i + 2), 16)).join(", ");
+    expect(light("scrim")).toMatch(new RegExp(`^rgba\\(${navy}, 0\\.\\d+\\)$`));
     expect(SCRIM_BLUR).toBe(2);
   });
 

@@ -60,6 +60,34 @@ test('B1: a test title, a comment, a screen width and 0 px are not assertions of
   assert.deepEqual(testValues(text), [{ line: 6, value: '#123456' }]);
 });
 
+test('B1 (review #2029): an rgb() or rgba() colour asserted on a code line is counted, a CSS function without a number is not', () => {
+  const text = [
+    'expect(disc.style.backgroundColor).toBe("rgb(149, 159, 254)");',
+    'expect(scrim).toBe("rgba(11, 37, 69, 0.36)"); expect(x).toBe("rgba( 0,0,0,0.5)");',
+    'expect(c).toMatch(/^rgba\\(.+\\)$/); expect(v).toBe(`rgb(${rgb})`); expect(w).toBe("rgb(var(--ws-x))");',
+    'it("a title with rgb(1, 2, 3)", () => {}); // rgb(4, 5, 6)',
+  ].join('\n');
+  assert.deepEqual(testValues(text), [
+    { line: 1, value: 'rgb(149,159,254)' },
+    { line: 2, value: 'rgba(11,37,69,0.36)' },
+    { line: 2, value: 'rgba(0,0,0,0.5)' },
+  ]);
+});
+
+test('B1 (review #2029): a string in RegExp.prototype.test(…) or another call after a dot is code, not a test title', () => {
+  const text = [
+    'expect(/a/.test("#B23A3A")).toBe(true);',
+    'expect(re.test(`12px`)).toBe(false); suite.it("#0B2545");',
+    'test("a title with #FFFFFF", () => {}); it.each(rows)("the 4 px row", () => {});',
+  ].join('\n');
+  assert.deepEqual(testValues(text), [
+    { line: 1, value: '#B23A3A' },
+    { line: 2, value: '12 px' },
+    { line: 2, value: '#0B2545' },
+    { line: 3, value: '4 px' },
+  ]);
+});
+
 test('B1 criterion «значення лишаються лише в знімку токенів і тестах контрасту»: those two tests are not checked, other folders and non-tests neither', () => {
   const lit = 'expect(c).toBe("#123456");\n';
   const root = tmpRoot({
@@ -88,8 +116,8 @@ test('B1 criterion «запобіжник у CI з базовим списком
   ]);
   const errors = compareWithBaseline(new Map([['a.test.ts', 1], ['b.test.ts', 1], ['d.test.ts', 2]]), found);
   assert.equal(errors.length, 3);
-  assert.match(errors[0], /^a\.test\.ts: 2 hex\/px literals, the baseline allows 1;.*lines: 3 #FFFFFF, 9 4 px$/);
-  assert.match(errors[1], /^c\.test\.ts: 1 hex\/px literals, the baseline allows 0/);
+  assert.match(errors[0], /^a\.test\.ts: 2 hex\/px\/rgb literals, the baseline allows 1;.*lines: 3 #FFFFFF, 9 4 px$/);
+  assert.match(errors[1], /^c\.test\.ts: 1 hex\/px\/rgb literals, the baseline allows 0/);
   assert.match(errors[2], /«d\.test\.ts\|2» allows more than the file holds \(0\); lower it/);
   assert.deepEqual(compareWithBaseline(new Map([['a.test.ts', 2], ['b.test.ts', 1], ['c.test.ts', 1]]), found), []);
 });
@@ -119,7 +147,7 @@ test('B1 criterion «запобіжник у CI з базовим списком
     assert.equal(check(), 0, 'the base itself passes');
     fs.appendFileSync(path.join(root, t), 'expect(c).toBe("#222222");\n');
     assert.equal(check(), 1, 'a new literal in a listed test fails');
-    assert.ok(logs.some((l) => l.includes(`${t}: 3 hex/px literals, the baseline allows 2`)));
+    assert.ok(logs.some((l) => l.includes(`${t}: 3 hex/px/rgb literals, the baseline allows 2`)));
     fs.writeFileSync(path.join(root, TEST_VALUE_BASELINE_PATH), `# h\n${t}|3\n`);
     assert.equal(check(), 1, 'raising the count in the list fails against the base');
     assert.ok(logs.some((l) => l.includes(`«${t}|3» allows more than base (2)`)));
@@ -128,6 +156,14 @@ test('B1 criterion «запобіжник у CI з базовим списком
     assert.equal(main(['--update-test-value-baseline', '--root', root], () => {}), 0);
     assert.equal(fs.readFileSync(path.join(root, TEST_VALUE_BASELINE_PATH), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).join(), `${t}|1`);
     assert.equal(check(), 0, 'a shorter list passes');
+    // Review #2029, item 1: an rgb() colour and a string in RegExp.prototype.test(…) in a new test fail the CI step.
+    const probe = path.join(root, 'packages/ui/src/zz-probe.test.ts');
+    fs.mkdirSync(path.dirname(probe), { recursive: true });
+    fs.writeFileSync(probe, 'expect(c).toBe("rgb(178, 58, 58)"); expect(/a/.test("#B23A3A")).toBe(true);\n');
+    assert.equal(check(), 1, 'an rgb() literal and a .test("#…") string are counted by the CI step');
+    assert.ok(logs.some((l) => l.includes('packages/ui/src/zz-probe.test.ts: 2 hex/px/rgb literals, the baseline allows 0')));
+    fs.rmSync(probe);
+    assert.equal(check(), 0, 'without the probe the list passes again');
     fs.writeFileSync(path.join(root, 'apps/web/src/x.test.ts'), 'expect(x).toBe("#333");\n');
     assert.equal(main(['--update-test-value-baseline', '--root', root], () => {}), 0);
     assert.equal(check(), 1, '--update-test-value-baseline cannot absorb a new file: the base does not have it');

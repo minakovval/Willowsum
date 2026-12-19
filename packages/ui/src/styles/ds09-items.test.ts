@@ -2,7 +2,17 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cssDeclarations, layers, layout, radii, shadows, space, SCRIM_BLUR } from "../tokens/index.ts";
+import {
+  colors,
+  cssDeclarations,
+  layers,
+  layout,
+  radii,
+  shadows,
+  space,
+  SCRIM_BLUR,
+  widthClasses,
+} from "../tokens/index.ts";
 
 /**
  * DS-09@poc items 1–8 and criteria 1, 2, 3, 4 and 6 on the real stylesheets (light theme, 1280 px): the scales,
@@ -50,6 +60,9 @@ function px(value: string): number {
   if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error(`cannot resolve ${value}`);
   return Function(`return (${expr})`)() as number;
 }
+/** «R, G, B» of the light `brand` (navy): scrim, overlay and the shadows are navy at some opacity. */
+const navy = [1, 3, 5].map((i) => parseInt(colors.brand.light.slice(i, i + 2), 16)).join(", ");
+const navyAlphas = (value: string) => [...value.matchAll(/rgba\(([^)]*), [\d.]+\)/g)].map((m) => m[1]);
 const radius = (selector: string) => px(find(selector, "border-radius") ?? "");
 const z = (selector: string) => px(find(selector, "z-index") ?? "");
 
@@ -72,11 +85,15 @@ describe("DS-09@poc scales (stylesheets)", () => {
   });
 
   it("DS-09@poc FR 2: card padding and the grid gap are 16 px under 600 px and 24 px from 600 px", () => {
-    expect(vars.get("--ws-card-padding")).toBe("16px");
-    expect(vars.get("--ws-gutter")).toBe("16px");
-    const medium = cssDeclarations(tokensCss).filter((d) => d.atRules.includes("@media (min-width: 600px)"));
-    expect(medium.find((d) => d.property === "--ws-card-padding")?.value).toBe("24px");
-    expect(medium.find((d) => d.property === "--ws-gutter")?.value).toBe("24px");
+    // The 16 and 24 are pinned in tokens.test.ts (DS-10 width classes).
+    const { narrow, medium: m } = widthClasses;
+    expect(vars.get("--ws-card-padding")).toBe(`${narrow.cardPadding}px`);
+    expect(vars.get("--ws-gutter")).toBe(`${narrow.gutter}px`);
+    const medium = cssDeclarations(tokensCss).filter((d) =>
+      d.atRules.includes(`@media (min-width: ${m.from}px)`),
+    );
+    expect(medium.find((d) => d.property === "--ws-card-padding")?.value).toBe(`${m.cardPadding}px`);
+    expect(medium.find((d) => d.property === "--ws-gutter")?.value).toBe(`${m.gutter}px`);
     expect(find(".ws-card", "padding")).toBe("var(--ws-card-padding)");
   });
 
@@ -123,18 +140,18 @@ describe("DS-09@poc scales (stylesheets)", () => {
   });
 
   it("DS-09@poc FR 5: shadow levels — flat surface has none; raised, popover and dialog have the listed light values; scrim and overlay are navy", () => {
-    expect(shadows["shadow-raised"].light).toBe(
-      "0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06)",
-    );
-    expect(shadows["shadow-popover"].light).toBe("0 8px 24px rgba(11, 37, 69, 0.16)");
-    expect(shadows["shadow-dialog"].light).toBe(
-      "0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20)",
-    );
+    // The listed values are pinned in tokens.test.ts («canvas P0 tokens»); here every shadow is navy.
+    for (const level of ["shadow-raised", "shadow-popover", "shadow-dialog"] as const) {
+      expect(navyAlphas(shadows[level].light).length, level).toBeGreaterThan(0);
+      for (const c of navyAlphas(shadows[level].light)) expect(c, level).toBe(navy);
+    }
     expect(vars.get("--ws-shadow-raised")).toBe(shadows["shadow-raised"].light);
     expect(vars.get("--ws-shadow-popover")).toBe(shadows["shadow-popover"].light);
     expect(vars.get("--ws-shadow-dialog")).toBe(shadows["shadow-dialog"].light);
-    expect(vars.get("--ws-scrim")).toBe("rgba(11, 37, 69, 0.36)");
-    expect(vars.get("--ws-overlay")).toBe("rgba(11, 37, 69, 0.45)");
+    expect(vars.get("--ws-scrim")).toBe(colors.scrim.light);
+    expect(vars.get("--ws-overlay")).toBe(colors.overlay.light);
+    expect(navyAlphas(colors.scrim.light)).toEqual([navy]);
+    expect(navyAlphas(colors.overlay.light)).toEqual([navy]);
     expect(vars.get("--ws-scrim-blur")).toBe(`${SCRIM_BLUR}px`);
     // Level 0: a card is a 1 px `line` border without a shadow; only `.ws-card-raised` lifts it.
     expect(find(".ws-card", "border")).toBe("1px solid var(--ws-line)");
@@ -185,9 +202,9 @@ describe("DS-09@poc scales (stylesheets)", () => {
     expect(layout["content-max"]).toBe(1200);
     expect(layout["rail-width"]).toBe(64);
     expect(layout["sidebar-width"]).toBe(212);
-    expect(vars.get("--ws-content-max")).toBe("1200px");
-    expect(vars.get("--ws-rail-width")).toBe("64px");
-    expect(vars.get("--ws-sidebar-width")).toBe("212px");
+    expect(vars.get("--ws-content-max")).toBe(`${layout["content-max"]}px`);
+    expect(vars.get("--ws-rail-width")).toBe(`${layout["rail-width"]}px`);
+    expect(vars.get("--ws-sidebar-width")).toBe(`${layout["sidebar-width"]}px`);
     expect(find(".ws-main-inner", "max-width")).toBe("var(--ws-content-max)");
     expect(find(".ws-shell", "--ws-nav-width")).toBe("var(--ws-sidebar-width)");
     expect(find('.ws-shell[data-collapsed="true"]', "--ws-nav-width")).toBe("var(--ws-rail-width)");
@@ -232,7 +249,7 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     expect(find(".ws-dialog", "z-index")).toBeUndefined();
     expect(find(".ws-dialog::backdrop", "background")).toBe("var(--ws-scrim)");
     expect(find(".ws-dialog::backdrop", "backdrop-filter")).toBe("blur(var(--ws-scrim-blur))");
-    expect(vars.get("--ws-scrim-blur")).toBe("2px");
+    expect(vars.get("--ws-scrim-blur")).toBe(`${SCRIM_BLUR}px`); // 2 px: pinned in tokens.test.ts
     // A dialog sits in the browser's top layer, above any z-index; the page layers it covers are all below 1000.
     expect(Math.max(z(".ws-nav"), z(".ws-toast"), z(".ws-menu"))).toBeLessThan(layers["layer-top"]);
   });
@@ -253,10 +270,9 @@ describe("DS-09@poc criteria (stylesheets)", () => {
   it("DS-09@poc AC6: the dialog in the light theme — radius 16, shadow-dialog, scrim 0.36, a 2 px blur behind", () => {
     expect(radius(".ws-dialog")).toBe(16);
     expect(find(".ws-dialog", "box-shadow")).toBe("var(--ws-shadow-dialog)");
-    expect(vars.get("--ws-shadow-dialog")).toBe(
-      "0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20)",
-    );
-    expect(vars.get("--ws-scrim")).toBe("rgba(11, 37, 69, 0.36)");
+    // The light values (shadow-dialog, scrim 0.36) are pinned in tokens.test.ts.
+    expect(vars.get("--ws-shadow-dialog")).toBe(shadows["shadow-dialog"].light);
+    expect(vars.get("--ws-scrim")).toBe(colors.scrim.light);
     expect(find(".ws-dialog::backdrop", "background")).toBe("var(--ws-scrim)");
     expect(find(".ws-dialog::backdrop", "backdrop-filter")).toBe("blur(var(--ws-scrim-blur))");
   });
