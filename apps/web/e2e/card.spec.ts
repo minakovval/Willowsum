@@ -1,3 +1,4 @@
+import { space } from "@willowsum/ui/tokens";
 import { expect, test } from "./fixtures.ts";
 
 /**
@@ -33,7 +34,8 @@ test("CMP-53@poc AC2, AC4: the long card title is cut after two lines, the state
   expect(m.shortLines).toBe(1);
   expect(m.longLines).toBe(2);
   expect(m.longCut).toBe(true);
-  expect(m.radius).toBe("12px");
+  // The state card's radius is `space-3` (CMP-53@poc AC4; the value is in tokens.test.ts).
+  expect(m.radius).toBe(`${space["space-3"]}px`);
   expect(m.border).toBe("1px");
   expect(m.overflow).toBe(0);
 });

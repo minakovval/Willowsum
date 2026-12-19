@@ -3,6 +3,10 @@
 # the count or remove the line; never raise a count or add a file
 # (CI: node tools/req-check/index.mjs --check-test-value-baseline origin/main).
 # Regenerate after removing values: node tools/req-check/index.mjs --update-test-value-baseline
+apps/web/e2e/card.spec.ts|1
+apps/web/e2e/cmp72-budget-period.spec.ts|1
+apps/web/e2e/dat01-list.spec.ts|1
+apps/web/e2e/ugly-theme.spec.ts|8
 apps/web/src/accounts/fin12d-close-balance.test.tsx|2
 apps/web/src/accounts/imp17-statement-card.test.tsx|1
 apps/web/src/gallery.test.tsx|3

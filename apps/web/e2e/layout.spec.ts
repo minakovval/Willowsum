@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { layout as tokens, widthClasses } from "@willowsum/ui/tokens";
 import { answerSpace, expect, h1, test } from "./fixtures.ts";
 
 /** NFR-07@poc: the desktop layout at a window 1280 px wide (П-25), in Chromium and WebKit. */
@@ -38,7 +39,8 @@ test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
-    expect(layout.gutter).toBe("24px");
+    // 1280 px is the wide class (DS-10); its gutter and the content width are tokens (values: tokens.test.ts).
+    expect(layout.gutter).toBe(`${widthClasses.wide.gutter}px`);
     // The gutter as rendered: the gap between two cards side by side in a grid of the app (the design-system
     // gallery is the only screen with such a grid while the PoC pages are placeholders).
     await page.goto("/#/gallery/tokens");
@@ -48,9 +50,9 @@ test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
       );
       return a && b && Math.round(a.top) === Math.round(b.top) ? b.left - a.right : null;
     });
-    expect(gap).toBe(24);
-    expect(layout.maxWidth).toBe("1200px");
-    expect(layout.width).toBeLessThanOrEqual(1200);
+    expect(gap).toBe(widthClasses.wide.gutter);
+    expect(layout.maxWidth).toBe(`${tokens["content-max"]}px`);
+    expect(layout.width).toBeLessThanOrEqual(tokens["content-max"]);
     expect(layout.overflow).toBe(0);
   });
 

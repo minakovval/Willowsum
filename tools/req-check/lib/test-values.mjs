@@ -1,10 +1,12 @@
 // Release ds, row B1 (docs/plans/release-ds.md): a test checks a design value by its token role
 // (`var(--ws-brand)`, `colors.brand`), not by the literal hex colour or px size; the literal values live only in the
-// token snapshot test and the contrast test (EXEMPT). The tests of packages/ui and apps/web that still hold literals
-// when the guard came in are listed in tools/req-check/test-value-baseline.txt, one line «file|count» per file. The
+// token snapshot test and the contrast tests (EXEMPT). The tests of packages/ui and apps/web (the Playwright specs of
+// apps/web/e2e since part 5) that still hold literals when the guard came in are listed in tools/req-check/test-value-baseline.txt, one line «file|count» per file. The
 // list only shrinks: `--check-test-value-baseline <base>` fails when a file holds more literals than its line allows,
 // when a file not in the list holds any, when a line allows more than the file holds (lower it: the shrink is recorded),
-// and when the list allows more than the list on <base> (a grown count or a new file).
+// and when the list allows more than the list on <base> (a grown count or a new file). A file the list on <base> does
+// not name is allowed on <base> only the literals it held there: so a folder the guard starts to cover (apps/web/e2e)
+// enters the list with what it had, and a new file, or a file the guard already covered, still enters with 0.
 //
 // What is counted: the values of `lineValues` (check 8 «tokens»: `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `N px`, `Npx`; screen
 // widths left out) on the code lines of a test, and not `0 px`; also an `rgb(`/`rgba(` colour with a number inside
@@ -16,10 +18,18 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { lineValues } from './checks/tokens.mjs';
 
-/** Folders whose `*.test.ts` and `*.test.tsx` files are checked. */
-export const TEST_ROOTS = ['packages/ui/src', 'apps/web/src'];
-/** Tests where literal values belong: the token snapshot and the contrast pairs. */
-export const EXEMPT = ['packages/ui/src/tokens/tokens.test.ts', 'packages/ui/src/tokens/contrast.test.ts'];
+/** Folders and the test files checked in each: unit tests (`*.test.ts`, `*.test.tsx`) and Playwright specs. */
+export const TEST_ROOTS = [
+  { dir: 'packages/ui/src', name: /\.test\.tsx?$/ },
+  { dir: 'apps/web/src', name: /\.test\.tsx?$/ },
+  { dir: 'apps/web/e2e', name: /\.spec\.ts$/ },
+];
+/** Tests where literal values belong: the token snapshot, the contrast pairs and the contrast checker's own page. */
+export const EXEMPT = [
+  'packages/ui/src/tokens/tokens.test.ts',
+  'packages/ui/src/tokens/contrast.test.ts',
+  'apps/web/e2e/contrast-check.spec.ts',
+];
 export const TEST_VALUE_BASELINE_PATH = 'tools/req-check/test-value-baseline.txt';
 
 export const BASELINE_HEADER = [
@@ -61,13 +71,13 @@ export function testValues(text) {
   return out;
 }
 
-function walk(dir, out) {
+function walk(dir, name, out) {
   if (!fs.existsSync(dir)) return out;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name === 'node_modules') continue;
     const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full, out);
-    else if (/\.test\.tsx?$/.test(e.name)) out.push(full);
+    if (e.isDirectory()) walk(full, name, out);
+    else if (name.test(e.name)) out.push(full);
   }
   return out;
 }
@@ -75,8 +85,8 @@ function walk(dir, out) {
 /** Map «repository-relative file» → [{line, value}] for every checked test with at least one literal. */
 export function collectTestValues(root) {
   const found = new Map();
-  for (const dir of TEST_ROOTS) {
-    for (const full of walk(path.join(root, dir), [])) {
+  for (const { dir, name } of TEST_ROOTS) {
+    for (const full of walk(path.join(root, dir), name, [])) {
       const rel = path.relative(root, full).split(path.sep).join('/');
       if (EXEMPT.includes(rel)) continue;
       const values = testValues(fs.readFileSync(full, 'utf8'));
@@ -127,6 +137,16 @@ export function compareWithBaseline(allowed, found) {
   return errors;
 }
 
+/** The literals `file` held on commit `base`; 0 when the file is not there. */
+export function literalsAt(root, base, file) {
+  try {
+    const text = execFileSync('git', ['-C', root, 'show', `${base}:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return testValues(text).length;
+  } catch {
+    return 0;
+  }
+}
+
 function rootOf(argv) {
   return argv.includes('--root') ? path.resolve(argv[argv.indexOf('--root') + 1]) : process.cwd();
 }
@@ -163,7 +183,9 @@ export function testValuesMain(argv, log) {
     }
   }
   if (baseText !== null) {
-    for (const g of grownCounts(parseTestValueBaseline(baseText), head)) {
+    const allowedOnBase = parseTestValueBaseline(baseText);
+    for (const f of head.keys()) if (!allowedOnBase.has(f)) allowedOnBase.set(f, literalsAt(root, base, f));
+    for (const g of grownCounts(allowedOnBase, head)) {
       errors.push(`${TEST_VALUE_BASELINE_PATH}: «${g.file}|${g.now}» allows more than ${base} (${g.was}); the list only shrinks — check the token role instead`);
     }
   }
