@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-19
 
 The single rule set for every agent and human changing this repository; rarely needed parts are in
 `.claude/references/`, each linked with «read when …». A task that conflicts with these rules: stop and ask the owner.
@@ -107,8 +107,12 @@ events: never import another module's internals or touch its schema. Shared code
 7. The lead merges (squash) only with green CI and both verdicts Ready **on the exact head SHA**; any later commit needs
    a re-review, except a sync the merge checklist lets the lead confirm. PRs that change requirements, AGENTS.md or
    skills (label `owner-decision`) need a body line `Рішення власника (YYYY-MM-DD): …` and the decision log. Only what
-   acts on the cloud or production (`tofu apply`, deploy, release, the workflows and trust settings that do it,
-   production DNS) needs the owner's approval on the PR. Agents never write «Схвалюю» or «Approved», and write
+   acts on the cloud or production automatically on merge or push (a workflow with a non-manual trigger that applies,
+   deploys, releases, publishes an image or takes cloud trust; code under `infra/start/**`, which `infra.yml` plans
+   with cloud credentials on push; production DNS changed by the merge) needs the owner's approval on the PR; what
+   acts only when the owner starts it by hand (`workflow_dispatch`, `tofu apply`) needs none, as the owner's own
+   manual start is the approval; agents never start a workflow that acts on the cloud or production (`gh workflow
+   run`, the dispatch API, a re-run) and never run `tofu apply`: only the owner does; `security-review` stays. Agents never write «Схвалюю» or «Approved», and write
    `Рішення власника (…): схвалено …` only for a decision the owner gave. Never push to `main`. Full conditions:
    [merge rules](.claude/references/merge-rules.md) (read when you merge or write «Owner decision»).
 

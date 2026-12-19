@@ -105,7 +105,7 @@ test('owner 2026-11-12: «Ready» must stand on the merged commit — an older c
   const f = only(input({ pulls: [pr({ reviews: [review(1, 'Verdict: Ready', OLD)] })] }));
   assert.equal(f.severity, 'violation');
   assert.match(f.message, /дано на bbbbbbb, а злито aaaaaaa/);
-  const files = [{ filename: 'infra/start/x.tf', status: 'modified', patch: '+x' }];
+  const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
   const sec = only(input({ pulls: [pr({ files, reviews: [review(1, 'Verdict: Ready'), review(2, 'Security verdict: Ready', OLD)] })] }));
   assert.equal(sec.severity, 'violation');
   assert.equal(sec.rule, 'FR 4');
@@ -248,7 +248,7 @@ test('CICD-01 criterion «PR, що діє на хмару чи production, бе�
 });
 
 test('CICD-01 FR 3: infrastructure code without apply needs no approval comment', () => {
-  const files = [{ filename: 'infra/start/storage.tf', status: 'modified', patch: '+resource "oci_objectstorage_bucket" "x" {' }];
+  const files = [{ filename: 'infra/start-owner/storage.tf', status: 'modified', patch: '+resource "oci_objectstorage_bucket" "x" {' }];
   const reviews = [review(1, 'Verdict: Ready'), review(2, 'Security verdict: Ready')];
   assert.deepEqual(findings(input({ pulls: [pr({ files, reviews })] })), []);
 });
@@ -344,7 +344,7 @@ test('review #87 r3 blocking 1: a negative verdict with text after it is still a
   const f = only(input({ pulls: [pr({ reviews })] }));
   assert.equal(f.severity, 'violation');
   assert.match(f.message, /останній вердикт був «Not ready»/);
-  const files = [{ filename: 'infra/start/x.tf', status: 'modified', patch: '+x' }];
+  const files = [{ filename: 'infra/start-owner/x.tf', status: 'modified', patch: '+x' }];
   const sec = [review(1, 'Verdict: Ready'), review(2, 'Security verdict: Ready', HEAD, '2026-11-12T09:00:00Z'), review(3, 'Security verdict: Changes requested (B1)')];
   assert.match(only(input({ pulls: [pr({ files, reviews: sec })] })).message, /«Changes requested»/);
 });

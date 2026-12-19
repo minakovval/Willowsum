@@ -276,9 +276,14 @@ export function labelsFor(classification) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Cloud or production (CICD-01 FR 3, AGENTS.md step 7): applying infrastructure, deploying or releasing to
-// production, the workflows that do this and their trust settings (OIDC, the production secrets store), and
-// production DNS. Infrastructure code that is only validated, CI check jobs and the local environment are not.
+// Cloud or production (CICD-01 FR 3, AGENTS.md step 7): what acts on the cloud or production automatically on merge or
+// push needs the owner's approval on the PR — a workflow that applies infrastructure, deploys, releases, publishes an
+// image or takes cloud trust (OIDC, secrets) and has a trigger other than workflow_dispatch. Owner decision 2026-12-19
+// («Лише при запуску»): a workflow started only by hand and infrastructure code (applied only by hand: workflow_dispatch
+// with apply, or the owner's own tofu apply) need no approval on the PR; the owner's manual start is the approval.
+// Except infra/start/** (AUTO_RUN_PATHS): infra.yml plans it with cloud credentials on push. Backed by tests: no
+// workflow applies on a push (nfr11-environments); only ci-tags.yml holds `actions: write` and it dispatches only
+// tag-notes.yml (owner-approval-at-run).
 
 /** A workflow acts on the cloud or production when its text has one of these. */
 const WORKFLOW_SIGNALS = [
@@ -328,27 +333,61 @@ const signal = (re, text) => (typeof re === 'function' ? re(text) : re.test(text
 /** A workflow file whose name says it deploys, releases, applies or promotes. */
 const WORKFLOW_NAME = /^\.github\/workflows\/[^/]*(?:deploy|release|apply|promote|production)[^/]*\.ya?ml$/i;
 
-/** Infrastructure text about OIDC trust, the production secrets store or DNS records. */
-const INFRA_SIGNALS = [
-  [/\boidc\b|identity_provider|workload_identity|identity_domains?|token_exchange/i, 'OIDC trust'],
-  [/\boci_vault_secret\b|\bsecrets?[-_]store\b/i, 'production secrets store'],
-  [/\boci_dns_|\bcloudflare_(?:record|dns|zone)|\bdns_(?:record|zone)\b/i, 'DNS'],
-];
-const INFRA_NAME = /^infra\/(?!local\/)(?:[^/]+\/)*[^/]*(?:oidc|dns|secrets?-store|deploy)[^/]*$/i;
-
-/** Drop comment lines (`#`, `//`, also as diff lines `+# …`) so a remark about OIDC is not a change of it. */
-function withoutComments(text) {
-  return text
-    .split('\n')
-    .filter((line) => !/^[+\- ]?\s*(?:#|\/\/)/.test(line))
-    .join('\n');
+/**
+ * The events of a workflow's top-level `on:` (also `"on":`, `true:` as YAML 1.1 reads it), or null when they cannot be
+ * read (no `on:`, two of them, a flow mapping, an expression): the caller fails closed.
+ * @returns {string[] | null}
+ */
+export function workflowTriggers(text) {
+  const lines = String(text).split('\n');
+  // Every top-level line must be a plain key, a comment or blank: a quoted, escaped, tagged, complex or merge key, or a
+  // multi-line scalar running into column 0, could hide the real `on` key behind a decoy line (fail closed).
+  const TOP = /^(?:[A-Za-z_][\w-]*|(['"])on\1)\s*:(?:\s|$)/;
+  if (lines.some((l) => /^\S/.test(l) && !/^#/.test(l) && !TOP.test(l))) return null;
+  const KEY = /^(?:['"]?on['"]?|true)\s*:(.*)$/;
+  const at = lines.flatMap((l, i) => (KEY.test(l) ? [i] : []));
+  if (at.length !== 1) return null;
+  const rest = KEY.exec(lines[at[0]])[1].replace(/\s+#.*$/, '').trim();
+  const NAME = /^['"]?([a-z_]+)['"]?$/;
+  if (rest) {
+    const items = /^\[(.*)\]$/.exec(rest)?.[1].split(',') ?? [rest];
+    const names = items.map((x) => NAME.exec(x.trim())?.[1]);
+    return names.length && names.every(Boolean) ? names : null;
+  }
+  const names = [];
+  let indent;
+  for (const line of lines.slice(at[0] + 1)) {
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const width = /^ */.exec(line)[0].length;
+    if (width === 0) break;
+    indent ??= width;
+    if (width < indent) return null;
+    if (width > indent) continue;
+    const m = /^\s*(?:-\s*)?['"]?([a-z_]+)['"]?\s*(?::.*)?$/.exec(line.replace(/\s+#.*$/, ''));
+    if (!m) return null;
+    names.push(m[1]);
+  }
+  return names.length ? names : null;
 }
 
+/** Started only by hand: every trigger is workflow_dispatch (read from the whole text; unknown is not manual). */
+const manualOnly = (content) => {
+  const t = content ? workflowTriggers(content) : null;
+  return Boolean(t) && t.every((x) => x === 'workflow_dispatch');
+};
+
 /**
- * Does a PR act on the cloud or production? `files`: `{ filename, previous_filename?, patch?, content?,
- * unreadable? }` where `content` is the full text of a changed workflow (the patch shows only the changed
- * lines) and `unreadable` marks a change GitHub did not return (a large diff): it fails closed.
- * `truncated`: the file list itself is incomplete.
+ * Paths whose change runs with cloud credentials on merge: infra.yml runs `plan` on a push to main touching
+ * infra/start/** (OIDC token, exchange secret, state keys, environment production), executing tofu-run.sh, the
+ * providers and any data source of that root. Kept equal to infra.yml's push `paths:` by a test.
+ */
+export const AUTO_RUN_PATHS = ['infra/start/'];
+
+/**
+ * Does a PR act on the cloud or production automatically on merge or push? `files`: `{ filename, previous_filename?,
+ * patch?, content?, unreadable? }` where `content` is the full text of a changed workflow (the patch shows only the
+ * changed lines; without it the triggers are unknown and a cloud signal counts) and `unreadable` marks a workflow
+ * change GitHub did not return (a large diff): it fails closed. `truncated`: the file list itself is incomplete.
  * @returns {{ required: boolean, reasons: string[] }}
  */
 export function ownerApprovalNeeded(files, { truncated = false } = {}) {
@@ -357,17 +396,14 @@ export function ownerApprovalNeeded(files, { truncated = false } = {}) {
     const names = [f.filename, f.previous_filename].filter(Boolean);
     const text = [f.patch, f.content].filter(Boolean).join('\n');
     for (const name of names) {
-      if (name.startsWith('.github/workflows/')) {
-        if (f.unreadable && !text) reasons.push(`${name}: the change could not be read`);
-        if (WORKFLOW_NAME.test(name)) reasons.push(`${name}: a deploy/release/apply workflow`);
-        for (const [re, why] of WORKFLOW_SIGNALS) if (signal(re, text)) reasons.push(`${name}: ${why}`);
-      } else if (name.startsWith('infra/') && !name.startsWith('infra/local/')) {
-        if (INFRA_NAME.test(name)) reasons.push(`${name}: an OIDC, DNS, secrets-store or deploy file`);
-        if (/\.md$/i.test(name)) continue; // documentation does not change the cloud
-        if (f.unreadable && !text) reasons.push(`${name}: the change could not be read`);
-        const code = withoutComments(text);
-        for (const [re, why] of INFRA_SIGNALS) if (re.test(code)) reasons.push(`${name}: ${why}`);
+      if (AUTO_RUN_PATHS.some((p) => name.startsWith(p)) && !/\.md$/i.test(name)) {
+        reasons.push(`${name}: runs with cloud credentials on merge (infra.yml plan on push)`);
       }
+      if (!name.startsWith('.github/workflows/')) continue;
+      if (f.unreadable && !text) reasons.push(`${name}: the change could not be read`);
+      if (manualOnly(f.content)) continue; // the owner starts it by hand: that start is the approval
+      if (WORKFLOW_NAME.test(name)) reasons.push(`${name}: a deploy/release/apply workflow`);
+      for (const [re, why] of WORKFLOW_SIGNALS) if (signal(re, text)) reasons.push(`${name}: ${why}`);
     }
   }
   const unique = [...new Set(reasons)];
