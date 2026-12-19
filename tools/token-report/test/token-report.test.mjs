@@ -704,6 +704,48 @@ describe("accounting without gaps (owner, 2026-11-16, process review 15, proposa
     assert.equal(run([...args, "--prs", "none"]).code, 0);
   });
 
+  it("append --sessions: thread and coordinator rows from snapshots only; a duplicate thread row is refused; no --start counts from zero", () => {
+    const file = `${dir}/thread.md`;
+    fs.writeFileSync(file, body);
+    const base = ["append", "--body", file, "--sessions", "--end", end, "--prs", "101, #102"];
+    // A thread row: the same differences as «ведучий», the «сам ведучий» cell is «—» (no transcript is read).
+    const t = run([...base, "--segment", "гілка move-tokens", "--start", start, "--note", "потік"]);
+    assert.equal(t.code, 0, t.err);
+    assert.equal(t.out, row.replace("ведучий 14", "гілка move-tokens").replace("ретро — коментар 1", "потік"));
+    // The coordinator row of the same day is a different segment.
+    const c = run([...base, "--segment", "координатор", "--start", start]);
+    assert.equal(c.code, 0, c.err);
+    assert.match(c.out, /^\| координатор \| 2026-11-16 13:20 → 15:26 UTC \| 346,5 млн \| 3,0 млн \| — \|/);
+    // The same segment on the same day is refused, the file stays.
+    const before = fs.readFileSync(file, "utf8");
+    const dup = run([...base, "--segment", "гілка move-tokens", "--start", start]);
+    assert.equal(dup.code, 1);
+    assert.match(dup.err, /already has a row «гілка move-tokens» for 2026-11-16/);
+    assert.equal(fs.readFileSync(file, "utf8"), before);
+    // The same thread on another day is a new row; a «ведучий N» key stays the first cell alone.
+    const other = json("start-next.json", { at: "2026-11-17T08:00:00Z", usage: { cache_read_tokens: 0, output_tokens: 0, cost_usd: 0 } });
+    const next = json("end-next.json", { at: "2026-11-17T09:00:00Z", usage: { cache_read_tokens: 10_000_000, output_tokens: 100_000, cost_usd: 5 } });
+    const again = run(["append", "--body", file, "--sessions", "--segment", "гілка move-tokens", "--start", other, "--end", next, "--prs", "none"]);
+    assert.equal(again.code, 0, again.err);
+    assert.equal(run([...base, "--segment", "ведучий 14", "--start", start, "--lead", `${dir}/none.jsonl`]).code, 1);
+    // No --start: counts from zero at --started (or at created_at of the end snapshot); neither → refused.
+    fs.writeFileSync(file, body);
+    const z = run(["append", "--body", file, "--sessions", "--segment", "гілка a", "--end", end, "--prs", "none", "--started", "2026-11-16T14:26:00Z"]);
+    assert.equal(z.code, 0, z.err);
+    assert.match(z.out, /^\| гілка a \| 2026-11-16 14:26 → 15:26 UTC \| 1 346,5 млн \| 0,0 млн \| — \| 5,12 млн \| 555,8 \| 1,0 \|/);
+    const born = json("end-born.json", { ccr: { created_at: "2026-11-16T15:00:00Z", updated_at: "2026-11-16T15:30:00Z", external_metadata: { usage: { cache_read_tokens: 5_000_000, output_tokens: 10_000, cost_usd: 2 } } } });
+    const b = run(["append", "--body", file, "--sessions", "--segment", "гілка b", "--end", born, "--prs", "none"]);
+    assert.equal(b.code, 0, b.err);
+    assert.match(b.out, /^\| гілка b \| 2026-11-16 15:00 → 15:30 UTC \| 5,0 млн \|/);
+    const none = run(["append", "--body", file, "--sessions", "--segment", "гілка c", "--end", end, "--prs", "none"]);
+    assert.equal(none.code, 1);
+    assert.match(none.err, /counts from zero: give --started/);
+    // A thread never reads a transcript: --lead is refused, not read.
+    const lead = run([...base, "--segment", "гілка d", "--start", start, "--lead", `${dir}/missing.jsonl`]);
+    assert.equal(lead.code, 1);
+    assert.match(lead.err, /does not read a transcript/);
+  });
+
   it("append --sessions --row refuses an empty «Час агентів» or CI cell", () => {
     const hand = "| ведучий 13 | 2026-11-16 | — | — | — | — | 103,6 | 3,1 | — | — | 9 PR |";
     assert.throws(() => appendRow(body, hand, { table: "sessions" }), /«Час агентів, год» cell is empty/);
