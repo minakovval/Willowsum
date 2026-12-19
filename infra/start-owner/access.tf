@@ -28,6 +28,9 @@ resource "oci_identity_policy" "server" {
     # Off-site copies: the server may add and read copies, never delete or overwrite history, so a
     # compromised server cannot destroy the backups. Expiry is done by the lifecycle policy.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups}', target.bucket.name = '${local.bucket_secrets_backup}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+    # Delivery (ADR-0016, C5c part 2): /opt/willowsum/deploy pulls the API image with the server's own identity, so
+    # no registry credential is stored on the server. Read only, the one API repository: no push, no delete.
+    "Allow ${local.server_group} to read repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ'}}",
   ]
 }
 

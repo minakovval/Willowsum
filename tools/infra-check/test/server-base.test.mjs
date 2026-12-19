@@ -66,7 +66,10 @@ test('Q-067 / owner decision «в»: only TCP 80 and 443 are published, no HTTP/
       assert.doesNotMatch(code(f.text), /\b22\b.*(ingress|source)|ssh_authorized_keys/i, `${f.name}: no SSH rule or key in code`);
     }
   }
-  assert.doesNotMatch(stripShell(setup), /\b(iptables|ip6tables|nft|ufw|firewall-cmd|netfilter-persistent)\b/, 'the script does not touch the firewall');
+  // The only firewall code is infra/server/imds-guard (one outbound rule for the Run Command user, ADR-0016 point 4,
+  // tested in server-delivery.test.mjs); setup.sh names the image's rule loader only to order that unit after it.
+  const setupNoOrdering = stripShell(setup).replace(/^After=netfilter-persistent\.service network-pre\.target$/m, '');
+  assert.doesNotMatch(setupNoOrdering, /\b(iptables|ip6tables|nft|ufw|firewall-cmd|netfilter-persistent)\b/, 'the script does not touch the firewall');
   assert.doesNotMatch(stripShell(setup), /sshd_config|systemctl (restart|reload) (ssh|sshd)|ssh-keygen|authorized_keys|PermitRootLogin/, 'the script does not change SSH');
   assert.match(setup, /passwordauthentication/, 'it only checks that password login is off');
 });
@@ -112,7 +115,8 @@ test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the server fi
   ];
   assert.ok(files.length >= 7);
   for (const f of files) {
-    const t = read(f);
+    // The link-local metadata address and loopback are fixed, well-known addresses, not identifiers.
+    const t = read(f).replaceAll('169.254.169.254', '').replaceAll('127.0.0.1', '');
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc1\.[.a-z0-9]{6,}/, `${f}: OCID`);
     assert.doesNotMatch(t, /\b(?:\d{1,3}\.){3}\d{1,3}\b/, `${f}: IPv4 address`);
     assert.doesNotMatch(t, /[\w.+-]+@[\w-]+\.[\w.-]+/, `${f}: e-mail`);

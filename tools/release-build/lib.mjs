@@ -70,3 +70,56 @@ export function checkCaptchaKey(value) {
 export function mergedPrOf(prs, sha) {
   return (prs ?? []).find((p) => Boolean(p?.merged_at) && p.merge_commit_sha === sha && FULL_SHA.test(p.head?.sha ?? '')) ?? null;
 }
+
+// Release approval (CICD-05 FR1, FR6 «хто схвалив»; CICD-08 FR3, FR4; release cloud C5c part 2). The owner's own manual
+// start of the delivery workflow is the approval (owner decision 2026-12-19 «Лише при запуску», AGENTS.md step 7):
+// the run must be a `workflow_dispatch` started by the repository owner, and the owner types the first 7 characters
+// of the commit hash to confirm which release goes out.
+export const DIGEST = /^sha256:[0-9a-f]{64}$/;
+
+/** The run is a manual start by the repository owner: both the actor and the one who triggered this attempt. */
+export function checkInitiator({ event, actor, triggeringActor, owner }) {
+  if (event !== 'workflow_dispatch') return { ok: false, reason: `the run was started by ${String(event).slice(0, 40)}, not by hand (workflow_dispatch)` };
+  if (typeof owner !== 'string' || !/^[A-Za-z0-9-]{1,39}$/.test(owner)) return { ok: false, reason: 'the repository owner is unknown' };
+  for (const [what, login] of [['started', actor], ['re-run', triggeringActor]]) {
+    if (login !== owner) return { ok: false, reason: `the run was ${what} by ${String(login).slice(0, 39)}, not by the owner` };
+  }
+  return { ok: true };
+}
+
+/** The 7 characters the owner typed are the first 7 characters of the commit being released. */
+export function checkConfirm({ typed, sha }) {
+  if (typeof typed !== 'string' || !TAG.test(typed)) return { ok: false, reason: 'the confirmation must be 7 lower-case hex characters' };
+  if (typed !== tagOf(sha)) return { ok: false, reason: 'the confirmation differs from the first 7 characters of the commit on main' };
+  return { ok: true };
+}
+
+/** The image digest the owner copied from the push job's summary: one sha256 digest, nothing else. */
+export function checkDigest(digest) {
+  if (typeof digest !== 'string' || !DIGEST.test(digest)) return { ok: false, reason: 'the digest must be sha256: and 64 lower-case hex characters' };
+  return { ok: true };
+}
+
+/**
+ * The approval record of a release: who approved (the owner who started the run), when, which commit, tag and image
+ * digest, and the run that holds it. Plain values only, checked before; the lines go to the run summary and a JSON file.
+ */
+export function approvalRecord({ owner, sha, digest, runUrl, at }) {
+  const tag = tagOf(sha);
+  if (!DIGEST.test(digest ?? '')) throw new Error('the digest is malformed');
+  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+(\/attempts\/\d+)?$/.test(runUrl ?? '')) throw new Error('the run URL is malformed');
+  if (!(at instanceof Date) || Number.isNaN(at.getTime())) throw new Error('the time is not a date');
+  const record = { approvedBy: owner, how: 'workflow_dispatch', at: at.toISOString(), commit: sha, tag, digest, run: runUrl };
+  const lines = [
+    '## Схвалення випуску',
+    '',
+    // CICD-05 «Права доступу»: the record names the account that started the run; that the start is the owner's
+    // approval is the rule of 2026-12-19 (agents never start this workflow), not something the check can tell apart.
+    `- Хто схвалив: запуск \`workflow_dispatch\` від облікового запису \`${owner}\` (ініціатор; за правилом 2026-12-19 «Лише при запуску» ручний запуск власника і є схваленням, агенти цей процес не запускають)`,
+    `- Час (UTC): ${record.at}`,
+    `- Коміт: \`${sha}\` (тег \`${tag}\`, підтверджено введенням перших 7 символів)`,
+    `- Образ: \`${digest}\``,
+    `- Запуск: ${runUrl}`,
+  ];
+  return { record, markdown: `${lines.join('\n')}\n` };
+}

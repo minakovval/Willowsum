@@ -15,9 +15,9 @@ const statementsOf = (name) => {
   return [...p.body.matchAll(/^\s*"(Allow [^\n]*)",?$/gm)].map((m) => m[1]);
 };
 
-test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket and add/read on the copies", () => {
+test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies and read of the API image repository", () => {
   const st = statementsOf("server");
-  assert.equal(st.length, 3, "no extra server statement");
+  assert.equal(st.length, 4, "no extra server statement");
   const S = "\\$\\{local\\.server_group\\}";
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
@@ -29,6 +29,10 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
     ),
     new RegExp(
       `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
+    ),
+    // C5c part 2 (ADR-0016): the server pulls the API image by digest with its own principal — read only, one repository.
+    new RegExp(
+      `^Allow ${S} to read repos in ${C} where all \\{target\\.repo\\.name = '\\$\\{local\\.registry_repository\\}', any \\{request\\.permission = 'REPOSITORY_INSPECT', request\\.permission = 'REPOSITORY_READ'\\}\\}$`,
     ),
   ];
   for (const s of st)

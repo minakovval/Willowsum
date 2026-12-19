@@ -1,0 +1,69 @@
+# CICD-05 FR1, FR6, CICD-08 FR3, FR4 (release cloud C5c part 2): the release approval of a delivery to the server
+# (ADR-0016, OCI Run Command). The owner's own manual start of this workflow is the approval (owner decision
+# 2026-12-19 «Лише при запуску», AGENTS.md step 7): the job `approve` checks that the run is a `workflow_dispatch` on
+# `main` started by the repository owner, that the commit's PR passed every required job, that the typed confirmation
+# is the first 7 characters of the commit and that the digest is well-formed, and writes the approval record (who,
+# when, commit, tag, image digest, run) to the run summary and an artifact.
+#
+# Not here yet: the job that calls Run Command on the server (`sudo /opt/willowsum/deploy <tag> <digest>`). Its cloud
+# credential is an owner decision (docs/decisions/log/2026-12-19-c5c-part2-delivery.md); until then a run only
+# records the approval and changes nothing in the cloud. This job has no environment, no OIDC token and no secret.
+#
+# Trigger: a manual run on `main` only. No pull_request or push trigger, and no other workflow may start it.
+name: delivery
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Перші 7 символів хешу коміту main, який випускаєте (CICD-05 FR1)
+        required: true
+        type: string
+      digest:
+        description: Дайджест образу API з підсумку задачі api-push запуску image-build цього коміту (sha256:…)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: delivery
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the PR that merged the commit
+      checks: read # its check runs
+    outputs:
+      tag: ${{ steps.verify.outputs.tag }}
+      sha: ${{ steps.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # origin/main (the ancestry check)
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: The commit is on main and its CI was green
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release-build/index.mjs verify
+      # The inputs reach the step only through env (never ${{ inputs.* }} inside run:), ADR-0016 point 2.
+      - name: Approval — the owner started the run and confirmed the commit
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          DIGEST: ${{ inputs.digest }}
+        run: node tools/release-build/index.mjs approve "$RUNNER_TEMP/release-approval.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-approval-${{ steps.verify.outputs.tag }}
+          path: ${{ runner.temp }}/release-approval.json
+          retention-days: 90
+          if-no-files-found: error

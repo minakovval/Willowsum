@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Server base of the «Старт» server (release cloud C3; NFR-01 FR1, CICD-07 FR1): Docker, automatic security updates,
-# the reverse proxy with TLS and HSTS. Run by the owner in their own SSH session, as root:  sudo bash setup.sh
+# the reverse proxy with TLS and HSTS; since C5c part 2 also the fixed delivery script of ADR-0016 and its limits for
+# the Run Command user (step 4). Run by the owner in their own SSH session, as root:  sudo bash setup.sh
 # Idempotent: every step checks first and changes only what differs; running it twice changes nothing the second time.
 # Needs no secret and no token; it reads nothing from the cloud and does not touch the firewall, the SSH settings or the
-# cloud network. Steps and rollback: docs/ops/server-base.md.
+# cloud network (step 4 adds one outbound rule for the Run Command user only, in its own file). Steps and rollback:
+# docs/ops/server-base.md.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +18,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
-for f in compose.yaml Caddyfile placeholder/index.html; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in compose.yaml Caddyfile placeholder/index.html compose.app.yaml deploy imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -89,7 +91,53 @@ docker run --rm -v "$target/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" caddy va
 log "starting the proxy"
 docker compose up -d --remove-orphans
 
-# 4. Checks that only read: SSH stays key-only (set by the image; this script does not change it), proxy is up.
+# 4. Delivery (ADR-0016): the application project, the one delivery script and what the Run Command user may do.
+#    The script and its folder belong to root; the agent user (ocarun, made by the Oracle Cloud Agent when the owner
+#    enables the Run Command plugin) may run only that script with a tag and a digest, is not in the docker group
+#    (equal to root) and cannot reach the instance metadata. The app is started only by the script, never here.
+log "delivery script and application project"
+command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
+install -d -m 0700 /opt/willowsum/app
+cmp -s "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml 2>/dev/null || install -m 0644 "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml
+for f in deploy imds-guard; do
+  cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
+done
+chown root:root /opt/willowsum
+chmod 0755 /opt/willowsum
+sudoers="$(mktemp)"
+cat >"$sudoers" <<'CONF'
+# Willowsum (infra/server/setup.sh, ADR-0016): the Run Command user runs the delivery script with a tag and a digest only.
+ocarun ALL=(root) NOPASSWD: /opt/willowsum/deploy ^[0-9a-f]{7} sha256:[0-9a-f]{64}$
+CONF
+visudo -cqf "$sudoers" || { rm -f "$sudoers"; die "the sudoers rule does not parse"; }
+if cmp -s "$sudoers" /etc/sudoers.d/willowsum-deploy 2>/dev/null; then rm -f "$sudoers"; else install -m 0440 "$sudoers" /etc/sudoers.d/willowsum-deploy; rm -f "$sudoers"; fi
+write_if_changed /etc/systemd/system/willowsum-imds-guard.service <<'CONF'
+[Unit]
+Description=Willowsum: the Run Command user cannot reach the instance metadata (ADR-0016)
+After=netfilter-persistent.service network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/willowsum/imds-guard
+
+[Install]
+WantedBy=multi-user.target
+CONF
+systemctl daemon-reload
+systemctl enable willowsum-imds-guard.service >/dev/null 2>&1
+if id -u ocarun >/dev/null 2>&1; then
+  if id -nG ocarun | tr ' ' '\n' | grep -qx docker; then log "removing ocarun from the docker group"; gpasswd -d ocarun docker >/dev/null; fi
+  systemctl restart willowsum-imds-guard.service
+  if sudo -l -U ocarun 2>/dev/null | grep -v '/opt/willowsum/deploy' | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then
+    printf 'WARNING: another sudoers rule gives ocarun more than the delivery script. Not changed here: remove it by hand.\n' >&2
+  fi
+else
+  log "no Run Command user yet (plugin off): run this script again after enabling it (browser-task-12)"
+fi
+
+# 5. Checks that only read: SSH stays key-only (set by the image; this script does not change it), proxy is up.
 log "checks"
 if [ "$(sshd -T 2>/dev/null | awk '$1=="passwordauthentication"{print $2}')" != no ]; then
   printf 'WARNING: SSH password login is not disabled. Not changed here: fix it by hand, in a second session kept open.\n' >&2
