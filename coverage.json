@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-19T20:11:31.974Z",
-  "sha": "78b546beb34280956f9cb2e5e7b7b25b27a62b5b",
+  "generatedAt": "2026-12-19T20:21:56.327Z",
+  "sha": "263089da4c352ba2f3d39a35a1a2f46406d9e9d7",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "cloud",
       "slices": 16,
       "FR": {
-        "covered": 39,
+        "covered": 40,
         "total": 120
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 11
       },
       "items": {
-        "covered": 39,
+        "covered": 40,
         "total": 155
       }
     },
@@ -885,8 +885,8 @@
     }
   ],
   "distinct": {
-    "covered": 3091,
-    "mentions": 16236
+    "covered": 3092,
+    "mentions": 16254
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1792,6 +1792,7 @@
     "CICD-12:10402a796c032652",
     "CICD-12:219283a48e95659c",
     "CICD-12:222b59fa80884345",
+    "CICD-12:22618eb455c88413",
     "CICD-12:6045ba4714c0013c",
     "CICD-12:64cd41cf0907b526",
     "CICD-12:65518adf42711cff",
