@@ -420,8 +420,8 @@ export function weeklyData({ now, th, wth, records, journal, facts, dirsFile, pr
 export function loadBreakdownThresholds(raw) {
   const t = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const b = t?.breakdown, pos = (v) => Number.isInteger(v) && v > 0;
-  if (!pos(b?.periodDays) || !pos(b?.weekDays) || !pos(b?.listMax) || !b.indicatorDefs || typeof b.indicatorDefs !== 'object') throw new Error('thresholds: breakdown.periodDays, weekDays, listMax, indicatorDefs');
-  return { periodDays: b.periodDays, weekDays: b.weekDays, listMax: b.listMax, indicatorDefs: b.indicatorDefs, register: Array.isArray(t.register) ? t.register : [], root: t };
+  if (!pos(b?.periodDays) || !pos(b?.weekDays) || !pos(b?.secondRoundFrom) || !pos(b?.listMax) || !b.indicatorDefs || typeof b.indicatorDefs !== 'object') throw new Error('thresholds: breakdown.periodDays, weekDays, listMax, indicatorDefs');
+  return { periodDays: b.periodDays, weekDays: b.weekDays, secondRoundFrom: b.secondRoundFrom, listMax: b.listMax, indicatorDefs: b.indicatorDefs, register: Array.isArray(t.register) ? t.register : [], root: t };
 }
 const valueAt = (o, path) => path.split('.').reduce((a, k) => (a && typeof a === 'object' ? a[k] : undefined), o);
 const objs = (list) => (Array.isArray(list) ? list : []).filter((r) => r && typeof r === 'object' && !Array.isArray(r));
@@ -432,7 +432,7 @@ const timeOf = (s) => { const t = Date.parse(s ?? ''); return Number.isFinite(t)
 const iso = (s) => (timeOf(s) === null ? null : new Date(timeOf(s)).toISOString());
 
 // One PR of the period (Д-41, Д-44): timeline, runs by role, rounds and reason, CI, size, direction and lines by direction.
-export function breakdownPr(j, f, dirsFile) {
+export function breakdownPr(j, f, dirsFile, secondFrom) {
   const groups = new Map(objs(dirsFile?.directions).map((d) => [d.name, d.group]));
   const has = Array.isArray(j.tokens) && j.tokens.length > 0;
   const lines = ['test', 'src', 'doc'].every((k) => num(j.diff?.[k]) !== null) ? j.diff.test + j.diff.src + j.diff.doc : null;
@@ -447,7 +447,7 @@ export function breakdownPr(j, f, dirsFile) {
     // Q-076: a run of the security review is never archived, so it carries no link to the archive entry.
     roles: has ? sumRoles(j.tokens).map((r) => ({ ...r, ms: null, archive: r.role !== 's' })) : null,
     archive: has && sumRoles(j.tokens).some((r) => r.role !== 's') ? j.pr : null,
-    timeline, rounds, secondRound: rounds === null ? null : rounds >= 2, round2: typeof j.round2 === 'string' ? j.round2 : null,
+    timeline, rounds, secondRound: rounds === null ? null : rounds >= secondFrom, round2: typeof j.round2 === 'string' ? j.round2 : null,
     ciMin: num(f?.ciMin) ?? num(j.ci), ciRuns: num(f?.ciRuns), syncs: num(f?.syncs) ?? num(j.syncs), conflicts: num(f?.conflicts), durMin: num(j.dur),
     remarks: f?.remarks && typeof f.remarks === 'object' ? ['ready', 'changes', 'security', 'inline'].map((k) => ({ kind: k, count: num(f.remarks[k]) ?? 0 })) : null,
   };
@@ -460,7 +460,7 @@ export function breakdownData({ now, th, bth, records, facts, dirsFile, history 
   const dates = Array.from({ length: bth.periodDays }, (_, i) => dateOf(end - (bth.periodDays - 1 - i) * DAYMS));
   const inWin = new Set(dates), fMap = new Map(rowsOf(facts, 'gh-facts').map((f) => [f.pr, f]));
   const prRecs = recs.filter((r) => r.kind === 'pr' && Number.isInteger(r.pr));
-  const prs = prRecs.map((j) => ({ j, p: breakdownPr(j, fMap.get(j.pr), dirsFile) })).filter(({ p }) => p.date && inWin.has(p.date))
+  const prs = prRecs.map((j) => ({ j, p: breakdownPr(j, fMap.get(j.pr), dirsFile, bth.secondRoundFrom) })).filter(({ p }) => p.date && inWin.has(p.date))
     .sort((a, b) => b.p.date.localeCompare(a.p.date) || b.p.pr - a.p.pr).slice(0, bth.listMax);
   const entries = resourceEntries(recs, { directions: dirsFile, costOf: () => null, prices: {}, th, dates });
   const dirNames = [...objs(dirsFile.directions), ...objs(dirsFile.sessionDirections)];

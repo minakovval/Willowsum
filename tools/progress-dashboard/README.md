@@ -68,6 +68,7 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
 | `test/levels-week.test.mjs` | ~190 | One test group per Д-item of row D4 (Д-21, Д-23, Д-24, Д-25), the public-data test of the new fields. |
 | `test/levels-resources.test.mjs` | ~190 | One test per Д-item of row D3 (Д-20, Д-22, Д-30, Д-34, Д-35) and the public-data test of every new field. |
+| `test/levels-d6.test.mjs` | ~230 | One test group per Д-item of row D6 (Д-40…Д-47), null lines, and the public-data test of every new field. |
 | `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
 | `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
@@ -95,6 +96,12 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
   - Д-30: the lead's tokens by PR and by reason (the `coord` of `lead-day`, top `resources.leadTopPrs` PRs and «інші PR»), by direction (`split`), and the sums of `compactions` and `restarts` (`null`, «невідомо», when no record has them).
   - Д-35: a file direction with fewer than `resources.minPrsPerDirection` PRs in the period is marked «мало даних»; the page shows numbers only (no medians or comparisons are built yet; those come with D4).
   The page (`levels-view.mjs` `resourcesView`) has the day / week switch and draws strings only. No texts, e-mails, session or agent IDs are published; the test plants a field in every kind of object.
+- **«Розбір» (D6).** `breakdownData` in `levels-lib.mjs` (a separate section) puts `breakdown` into `review.json` from the corrected journal, the A6 facts (`--facts`), `directions.json`, the thresholds file (`breakdown.*`, `register`) and an optional `--history` list `{id, date, value}`; a null or broken line is skipped. Period: `breakdown.periodDays` ending on the last day with records. A gap is `null` and the page says «немає даних», never 0.
+  - Д-40: `directions[]` — PRs, tokens of PRs / lead steps / sessions, tokens by role, median duration, second rounds, rework share, lines.
+  - Д-41: `prs[]` — timeline, runs by role (tokens; the duration of a run has no source yet: `null`), rounds and reason (`round2`), CI, size, direction, lines by direction, `archive` = the PR number of the archive entry (A11; only the entry is named, never its content; the security review (`s`) has no link, Q-076). A second round is `rounds >= breakdown.secondRoundFrom`.
+  - Д-42: `leadDays[]` — steps by PR, reason and direction, compactions, restarts, waiting. Д-43: `sessions[]` — id = date and ordinal, name = the closed category (the title and the session id are never published), shares by direction, PRs named as `#N` in the purpose.
+  - Д-44: `filterPrs` (sort, group, direction, kind of work, period, second round). Д-45: `indicators[]` from the `register` of the thresholds file, definitions in `breakdown.indicatorDefs`. Д-46: `recordsLink` — every row of «Сьогодні» / «Тиждень» is a link to its records. Д-47: `parseHash` / `buildHash` — `#review?view=prs&dir=…&sort=…`; unknown parts are dropped.
+  - Public data (Д-57): `BREAKDOWN_KEYS` and `breakdownProblems` list every key of every kind of object; the test plants a key in each.
 - Limits of GitHub for a build within 10 minutes (Q-086): see the body of the D1 PR and the card's «Не перевірено».
 
 ## 4. Inputs of state.mjs

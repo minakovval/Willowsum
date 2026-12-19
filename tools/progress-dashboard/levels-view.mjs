@@ -80,7 +80,7 @@ export function viewModel(level, file, meta, now) {
     // D4: a missing fact reads «немає даних», never 0 or a dash; details are plain lines under the row.
     noData: b.value === null || b.value === undefined,
     details: [b.state, b.spread, ...(Array.isArray(b.parts) ? b.parts : []), Array.isArray(b.prs) && b.prs.length ? STR.prs(b.prs) : null].filter((x) => typeof x === 'string' && x) }));
-  const state = !rows.length && !file.resources ? 'empty' : rows.some((r) => r.partial) ? 'partial' : 'ok';
+  const state = !rows.length && !file.resources && !file.breakdown ? 'empty' : rows.some((r) => r.partial) ? 'partial' : 'ok';
   return { state, rows, banners, updated: shortAt(file.builtAt) };
 }
 

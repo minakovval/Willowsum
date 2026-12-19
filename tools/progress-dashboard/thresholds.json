@@ -6,7 +6,7 @@
   "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5, "reviewSample": 10 },
   "resources": { "processSharePctMax": 15, "minPrsPerDirection": 5, "weekDays": 7, "leadTopPrs": 10, "microReleasePlans": ["release-dev-analytics", "release-dev-dashboard"] },
   "breakdown": {
-    "periodDays": 28, "weekDays": 7, "listMax": 200,
+    "periodDays": 28, "weekDays": 7, "secondRoundFrom": 2, "listMax": 200,
     "indicatorDefs": {
       "sourceMaxAgeMin.github": { "definition": "Скільки хвилин минуло від знімка даних GitHub, з якого складено сторінку.", "formula": "now − state.asOf", "source": "state.json" },
       "sourceMaxAgeMin.limit": { "definition": "Скільки хвилин минуло від останнього знімка тижневого ліміту.", "formula": "now − час знімка ліміту", "source": "знімок ліміту" },
