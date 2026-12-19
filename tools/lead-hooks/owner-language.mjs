@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 export const REASON =
   "Повідомлення власнику має бути українською: перепиши його українською (код, шляхи й назви лишай як є).";
 export const CHAT_REASON =
-  "Повідомлення власнику в чаті проєкту має бути українською: виправ надіслане через edit_message (картку рішення — новою карткою з revises_message_id), код, шляхи й назви лишай як є.";
+  "Повідомлення власнику в чаті проєкту має бути українською: виправ надіслане через edit_message (картку рішення — новою карткою з revises_message_id, чекліст — новим update_progress_checklist), код, шляхи й назви лишай як є.";
 export const MIN_LETTERS = 40;
 
 const entries = (jsonl) =>
@@ -49,6 +49,7 @@ const CHAT_TOOL = /(?:^|__)hearthbot__/;
 const CHAT_FIELDS = {
   post_message: ["text"],
   edit_message: ["text"],
+  update_progress_checklist: ["text"],
   request_decision: ["question", "see_more", "context", "reason", "options"],
 };
 const chatTool = (name) => {
@@ -94,14 +95,16 @@ export function lastAssistantText(list) {
     .join("\n");
 }
 
-/** Every string in a value, nested ones included; a decision note's `kind` (pro, con, warn) is not text for the owner. */
+/** Keys of a nested object (a decision option or its note) whose strings the owner reads; ids, values and a note's `kind` are not. */
+const OWNER_KEYS = new Set(["label", "consequence", "notes", "text"]);
+/** Every owner-facing string in a value, nested ones included. */
 const strings = (v) =>
   typeof v === "string"
     ? [v]
     : Array.isArray(v)
       ? v.flatMap(strings)
       : v && typeof v === "object"
-        ? Object.entries(v).flatMap(([k, x]) => (k === "kind" ? [] : strings(x)))
+        ? Object.entries(v).flatMap(([k, x]) => (OWNER_KEYS.has(k) ? strings(x) : []))
         : [];
 
 /** Whether an entry is the person's (or a wake's) prompt, not a tool result: it starts a turn. */
@@ -136,7 +139,7 @@ export function prose(text) {
     .replace(/\bwww\.\S+/gi, " ")
     .replace(/<[^>\s]+>/g, " ") // <tags> and <autolinks>
     .replace(/@[\w.-]+(?:\/[\w.-]+)?/g, " ") // @-mentions, @scope/package
-    .replace(/(?:[~.]{0,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?/g, " ") // paths with a slash
+    .replace(/(?<![\w.@~/-])(?:[~.]{0,2}\/)?[\w.@-]+(?:\/[\w.@*-]+)+\/?/g, " ") // paths with a slash (start only at a run's start, else O(n²))
     .replace(/\b[\w-]+\.(?:mjs|cjs|js|ts|tsx|jsx|json|jsonl|md|ya?ml|sql|sh|css|html|txt|toml|lock)\b/gi, " ") // file names
     .replace(/\b[0-9a-f]{7,64}\b/gi, " ") // SHAs and hex ids
     .replace(/\b[A-Za-z]+[_-]?\d[\w-]*\b/g, " ") // ids with digits: session_01…, PRC-02, ARC-07, v2

@@ -105,11 +105,19 @@ describe("owner-language Stop hook", () => {
         call("mcp__hearthbot__request_decision", {
           question: "Злити зараз?",
           see_more,
-          options: [{ label: "Так", notes: [{ kind: "pro", text: "Швидше" }, { kind: "con", text: "Ризик" }] }, { label: "Ні" }],
+          options: [
+            { id: "merge now please", label: "Так", consequence: "Зливаємо одразу", notes: [{ kind: "pro", text: "Швидше" }, { kind: "con", text: "Ризик" }] },
+            { value: "wait for the next batch", label: "Ні" },
+          ],
           recommended: 0,
         });
       assert.equal(out([prompt("wake"), card(EN)]), BLOCK);
       assert.equal(out([prompt("wake"), card(UK)]), "");
+    });
+
+    it("checks the progress checklist the owner sees in the thread", () => {
+      assert.equal(out([prompt("wake"), call("mcp__hearthbot__update_progress_checklist", { text: EN })]), BLOCK);
+      assert.equal(out([prompt("wake"), call("mcp__hearthbot__update_progress_checklist", { text: UK })]), "");
     });
 
     it("only this turn counts: an English post before the last prompt does not block", () => {
@@ -127,6 +135,12 @@ describe("owner-language Stop hook", () => {
         say(EN),
       ];
       assert.equal(out(list), "");
+    });
+
+    it("a long run of word characters in a post (no slash) is checked in linear time, well inside the 10 s hook timeout", () => {
+      const t = Date.now();
+      assert.equal(out([prompt("wake"), call("mcp__hearthbot__post_message", { text: "a".repeat(200_000) })]), BLOCK);
+      assert.ok(Date.now() - t < 2000, `took ${Date.now() - t} ms`);
     });
 
     it("stop_hook_active true passes at once", () => {
