@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Button } from "../button/Button.tsx";
-import { colors } from "../tokens/index.ts";
 import { PageHeader } from "./PageHeader.tsx";
 
 /**
@@ -79,7 +78,6 @@ describe("CMP-10@poc PageHeader", () => {
     const token = (name: string) =>
       new RegExp(`--ws-${name}:\\s*#([0-9A-Fa-f]{6})`).exec(tokens)![1]!.toUpperCase();
     expect(token("ink-muted")).toBe("566174");
-    expect(colors["ink-muted"].light.toUpperCase()).toBe("#566174");
     expect(token("link")).toBe("1D4E89");
   });
 

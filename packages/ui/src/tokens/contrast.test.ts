@@ -19,6 +19,13 @@ describe("lighter greys that a control border must not take (DS-14)", () => {
   });
 });
 
+describe("the contrast function (NFR-08)", () => {
+  it("NFR-08@poc FR 3: the contrast function itself is right — black on white is 21 : 1 and a grey that is too light fails", () => {
+    expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
+    expect(contrastRatio("#8A8F99", "#FFFFFF")).toBeLessThan(CONTRAST_MINIMUM.text);
+  });
+});
+
 /** DS-06 item 4: every text pair ≥ 4.5:1, control borders, focus rings and data graphics ≥ 3:1, both themes. */
 describe("WCAG AA contrast of token pairs (DS-06 item 4, DS-07, DS-14 item 3)", () => {
   const cases = THEMES.flatMap((theme) =>

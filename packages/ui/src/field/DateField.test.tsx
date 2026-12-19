@@ -295,17 +295,19 @@ describe("CMP-02@poc Field, type «дата»", () => {
   });
 
   describe("CMP-02@poc AC10 (П-6 rule 3): the calendar is a layer, the arrows do not move", () => {
+    // The field's left edge; the calendar is placed from the field's rectangle.
+    const left = 40;
     const rect = (top: number, bottom: number) =>
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
         () =>
           ({
             top,
             bottom,
-            left: 40,
-            right: 340,
+            left,
+            right: left + 300,
             width: 300,
             height: bottom - top,
-            x: 40,
+            x: left,
             y: top,
             toJSON: () => ({}),
           }) as DOMRect,
@@ -315,12 +317,13 @@ describe("CMP-02@poc Field, type «дата»", () => {
     it("CMP-02@poc AC10: the layer is `position: fixed` (outside every scroll body) and is placed from the field, not left in the flow", () => {
       const css = readFileSync(join(HERE, "../styles/components.css"), "utf8");
       expect(/\.ws-dropdown-panel\.ws-calendar \{[^}]*position: fixed;/.test(css)).toBe(true);
-      rect(100, 140);
+      const bottom = 140;
+      rect(100, bottom);
       render(<Controlled />);
       fireEvent.click(field());
       const style = calendar().style;
-      expect(style.insetInlineStart).toBe("40px");
-      expect(style.insetBlockStart).toBe("140px");
+      expect(style.insetInlineStart).toBe(`${left}px`);
+      expect(style.insetBlockStart).toBe(`${bottom}px`);
       expect(style.visibility).toBe("");
     });
 

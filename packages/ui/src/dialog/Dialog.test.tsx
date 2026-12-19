@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useRef, useState, type ReactNode } from "react";
+import { space } from "../tokens/index.ts";
 import { Dialog, type DialogAction, type DialogProps } from "./Dialog.tsx";
 
 /**
@@ -407,6 +408,9 @@ describe("CMP-21@poc Dialog — alignment and sizes", () => {
 
   it("CMP-21@poc AC11: equal buttons whose labels do not fit one 560 px row stack full width, primary on top", () => {
     // The widest label is 200 px + 2 × 14 px padding + 2 × 1 px border = 230 px; 3 × 230 + 2 × 12 > 496.
+    // The gap (space-3) and the button padding (space-4 − space-1 / 2) come from the tokens the CSS names.
+    const gap = `${space["space-3"]}px`;
+    const pad = `${space["space-4"] - space["space-1"] / 2}px`;
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(496);
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return { width: this.classList.contains("ws-dialog-action-label") ? 200 : 0 } as DOMRect;
@@ -414,9 +418,9 @@ describe("CMP-21@poc Dialog — alignment and sizes", () => {
     vi.spyOn(window, "getComputedStyle").mockImplementation(
       (el) =>
         ({
-          columnGap: (el as HTMLElement).classList.contains("ws-dialog-actions") ? "12px" : "normal",
-          paddingLeft: "14px",
-          paddingRight: "14px",
+          columnGap: (el as HTMLElement).classList.contains("ws-dialog-actions") ? gap : "normal",
+          paddingLeft: pad,
+          paddingRight: pad,
           borderLeftWidth: "1px",
           borderRightWidth: "1px",
         }) as CSSStyleDeclaration,

@@ -152,6 +152,9 @@ jobs:
       # The build's version (owner, 2026-12-03): tools/build-version and its CI steps. Offline (a throwaway local git repo), instant.
       - name: Build version unit tests
         run: node --test 'tools/build-version/**/*.test.mjs'
+      # The release build (CICD-05 FR1, C5b): tag, main and green-CI rules, the static rules of image-build.yml. Offline.
+      - name: Release build unit tests
+        run: node --test 'tools/release-build/**/*.test.mjs'
       # Structure, release/priority, self-containedness, acceptance criteria, the fact registry
       # (tools/req-check/facts.json) and release slices with their link headers. Known findings are in tools/req-check/baseline.json; new ones fail.
       - name: Check docs/requirements

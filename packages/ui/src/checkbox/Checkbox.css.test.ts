@@ -33,7 +33,7 @@ describe("CMP-04@poc Checkbox styles", () => {
     );
     expect(checked["background"]).toBe("var(--ws-brand)");
     expect(checked["border-color"]).toBe("var(--ws-brand)");
-    expect(light("brand")).toBe("#0B2545");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     expect(rule(".ws-checkbox-box")["color"]).toBe("var(--ws-on-brand)");
     expect(contrastRatio(light("on-brand"), light("brand"))).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
@@ -55,7 +55,7 @@ describe("CMP-04@poc Checkbox styles", () => {
     const ring = rule(".ws-checkbox-input:focus-visible + .ws-checkbox-box");
     expect(ring["outline"]).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
     expect(ring["outline-offset"]).toBe("var(--ws-focus-ring-offset)");
-    expect(light("focus")).toBe("#1D4E89");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     // Forced colours: the ring is a real outline, which the system keeps (DS-14 EC2); no forced-colours rule
     // touches it, and the square keeps a border and a system-colour fill so it stays visible without its colours.
     const forced = cssDeclarations(components).filter(
@@ -82,8 +82,7 @@ describe("CMP-04@poc Checkbox styles", () => {
     expect(rule('.ws-checkbox[data-disabled="true"] .ws-checkbox-row')["color"]).toBe(
       "var(--ws-disabled-ink)",
     );
-    expect(light("disabled-bg")).toBe("#E7E1D3");
-    expect(light("disabled-ink")).toBe("#8A8F99");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
   });
 
   it("CMP-04@poc AC5: the label does not wrap — the truncation rule (one line, ellipsis) is the shared one", () => {
@@ -107,7 +106,7 @@ describe("CMP-04@poc Checkbox styles", () => {
     expect(sq["box-sizing"]).toBe("border-box");
     expect(radii["radius-sm"]).toBe(4);
     expect(sq["background"]).toBe("var(--ws-surface-200)");
-    expect(light("border-control")).toBe("#7B8494");
+    // The token values are pinned in tokens/tokens.test.ts (DS-06 table).
     expect(contrastRatio(light("border-control"), light("surface-200"))).toBeGreaterThanOrEqual(
       CONTRAST_MINIMUM.ui,
     );

@@ -235,7 +235,6 @@ describe("CMP-20@poc Toast", () => {
     expect(r).toContain("background-color: var(--ws-ink)");
     expect(r).toContain("color: var(--ws-surface-100)");
     expect(r).toContain("box-shadow: var(--ws-shadow-popover)");
-    expect(colors.ink.light.toUpperCase()).toBe("#1B2230");
     // 10 = 8 + 4 / 2 and 14 = 12 + 4 / 2 on the 4 px space scale.
     const root = getComputedStyle(document.documentElement);
     expect(root).toBeTruthy();

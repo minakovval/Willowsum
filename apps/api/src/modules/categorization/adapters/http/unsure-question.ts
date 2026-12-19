@@ -26,12 +26,14 @@ const MODULE = "categorization";
 const FEATURE = "categorization.rules";
 
 const params = z.object({ transactionId: z.uuid() });
+/** AC18: the category the person put in the row; absent — the merchant's most frequent one. */
+const chosenCategory = { categoryId: z.uuid().optional() };
 
 const questionSchema = z.object({
   transactionId: z.uuid(),
   /** The merchant's shown name. */
   merchant: z.string(),
-  /** The proposal: the most frequent category of the merchant's past purchases. */
+  /** The category asked about: the person's choice in the row, else the most frequent of the merchant's past purchases. */
   categoryId: z.uuid(),
   /** N of «в N з M»: past purchases with that category. */
   agreeing: z.number().int().min(1),
@@ -96,14 +98,19 @@ export const getUnsureQuestionRoute = defineRoute({
   path: "/v1/transaction-review/transactions/{transactionId}/rule-question",
   operationId: "getTransactionReviewRuleQuestion",
   summary:
-    "The question under a row of «До розбору»: whether to put the proposed category for the merchant always, with «в N з M» (BUD-21@main-flows FR 13)",
+    "The question under a row of «До розбору»: whether to put the chosen (or the most frequent) category for the merchant always, with «в N з M» (BUD-21@main-flows FR 13)",
   access: { permission: "household.data.read", feature: FEATURE },
-  request: { params },
+  request: { params, query: z.object(chosenCategory) },
   response: { status: 200, description: "The question", schema: questionSchema },
-  handler: async ({ params: p }, ctx) => {
+  handler: async ({ params: p, query }, ctx) => {
     refuseScoped(ctx);
     await enabled(ctx);
-    const question = await unsureQuestion(portsOf(ctx), ctx.principal.householdId, p.transactionId);
+    const question = await unsureQuestion(
+      portsOf(ctx),
+      ctx.principal.householdId,
+      p.transactionId,
+      query.categoryId ?? null,
+    );
     if (question === null) throw new ApiProblem("NOT_FOUND");
     return present(question);
   },
@@ -115,13 +122,13 @@ export const answerUnsureQuestionRoute = defineRoute({
   path: "/v1/transaction-review/transactions/{transactionId}/rule-question/create-rule",
   operationId: "createTransactionReviewQuestionRule",
   summary:
-    "«Створити правило» under the question: the rule «Мерчант дорівнює <назва>» → the proposed category, once (BUD-21@main-flows FR 13)",
+    "«Створити правило» under the question: the rule «Мерчант дорівнює <назва>» → the category asked about, once (BUD-21@main-flows FR 13)",
   access: { permission: "household.data.write", feature: FEATURE },
   bodyLimitBytes: 1024,
   problems: ["LIMIT_REACHED"],
-  request: { params, body: z.object({}).strict() },
+  request: { params, body: z.object(chosenCategory).strict() },
   response: { status: 200, description: "The rule, made now or found", schema: answerSchema },
-  handler: async ({ params: p }, ctx) => {
+  handler: async ({ params: p, body }, ctx) => {
     refuseScoped(ctx);
     await enabled(ctx);
     const householdId = ctx.principal.householdId;
@@ -129,6 +136,7 @@ export const answerUnsureQuestionRoute = defineRoute({
       householdId,
       actorAccountId: ctx.principal.userId,
       transactionId: p.transactionId,
+      categoryId: body.categoryId ?? null,
     });
     if (result.kind === "no-question") throw new ApiProblem("NOT_FOUND");
     if (result.kind === "limit") throw new ApiProblem("LIMIT_REACHED", { extensions: { limit: RULES_MAX } });

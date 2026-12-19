@@ -151,6 +151,50 @@ describe("exact DS values", () => {
     expect(colors.overlay).toMatchObject({ light: "rgba(11, 37, 69, 0.45)", dark: "rgba(0, 0, 0, 0.6)" });
   });
 
+  it("DS-01@poc AC1: the quiet button's `link` text is #1D4E89, dark #9DB2C8", () => {
+    expect(colors.link).toMatchObject({ light: "#1D4E89", dark: "#9DB2C8" });
+  });
+
+  it("DS-01@poc FR 25 and FR 26: the usage stops, the eight overspend shades and the soft steps in both themes", () => {
+    expect(
+      (["usage-0", "usage-30", "usage-55", "usage-75", "usage-95"] as const).map((n) => colors[n].light),
+    ).toEqual(["#0E7A3B", "#34A853", "#7CC242", "#C9C21A", "#FBBC05"]);
+    expect(([1, 2, 3, 4, 5, 6, 7, 8] as const).map((i) => colors[`over-${i}`].light)).toEqual([
+      "#E3A39B",
+      "#DE7A6F",
+      "#E5584A",
+      "#F2281A",
+      "#D21C10",
+      "#B5180C",
+      "#94130A",
+      "#7A0F08",
+    ]);
+    expect(colors["gain-soft"]).toMatchObject({ light: "#387F5A", dark: "#3EAC79" });
+    expect(colors["loss-soft"]).toMatchObject({ light: "#C34A48", dark: "#DD7F7F" });
+  });
+
+  it("DS-09 / CMP-11@accounts states: the touch target is 44 px and the focus ring 3 px wide", () => {
+    expect(layout["touch-target"]).toBe(44);
+    expect(layout["focus-ring-width"]).toBe(3);
+    const css = buildTokensCss();
+    expect(css).toContain("--ws-touch-target: 44px;");
+    expect(css).toContain("--ws-focus-ring-width: 3px;");
+  });
+
+  it("DS-14@poc FR 3: the focus ring is 3 px solid with a 2 px offset (`focus-ring-width`, `focus-ring-offset`)", () => {
+    expect(layout["focus-ring-width"]).toBe(3);
+    expect(layout["focus-ring-offset"]).toBe(2);
+    expect(buildTokensCss()).toContain("--ws-focus-ring-offset: 2px;");
+  });
+
+  it("DS-09@poc FR 8: the navigation rail is 64 px and the sidebar 212 px wide", () => {
+    expect(layout["rail-width"]).toBe(64);
+    expect(layout["sidebar-width"]).toBe(212);
+    const css = buildTokensCss();
+    expect(css).toContain("--ws-rail-width: 64px;");
+    expect(css).toContain("--ws-sidebar-width: 212px;");
+  });
+
   it("DS-06 / DS-07 chart scheme is kept exactly (owner, 2026-11-05) (DS-07@poc FR 15)", () => {
     expect(
       (

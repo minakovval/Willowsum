@@ -33,9 +33,6 @@ describe("CMP-13@poc Pagination styles", () => {
     expect(arrow["min-height"]).toBe("var(--ws-touch-target)");
     expect(arrow["min-width"]).toBe("var(--ws-touch-target)");
     expect(rule(".ws-pagination__size")["min-height"]).toBe("var(--ws-touch-target)");
-    expect(light("ink-muted")).toBe("#566174");
-    expect(light("disabled-bg")).toBe("#E7E1D3");
-    expect(light("disabled-ink")).toBe("#8A8F99");
   });
 
   it("CMP-13@poc DS-06: the info text on the page and the size control meet the contrast minimums", () => {

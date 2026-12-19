@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { colors } from "../tokens/index.ts";
+import { radii, space } from "../tokens/index.ts";
 import { Card } from "./Card.tsx";
 
 afterEach(() => {
@@ -49,14 +49,11 @@ describe("CMP-53@poc Card", () => {
   });
 
   it("CMP-53@poc AC4: an account card in the light theme — ground FFFFFF, 1 px E5E5E2 border, 8 px radius, title 13 px weight 500 in capitals in 566174; a state card has a 12 px radius", () => {
-    expect(colors["surface-200"].light).toBe("#FFFFFF");
-    expect(colors.line.light).toBe("#E5E5E2");
-    expect(colors["ink-muted"].light).toBe("#566174");
-    expect(tokens).toMatch(/--ws-radius-md: 8px;/);
+    expect(tokens).toContain(`--ws-radius-md: ${radii["radius-md"]}px;`);
     expect(tokens).toMatch(/--ws-text-label-size: 0\.8125rem;/);
     expect(tokens).toMatch(/--ws-text-label-weight: 500;/);
     expect(tokens).toMatch(/--ws-text-label-tracking: 0\.08em;/);
-    expect(tokens).toMatch(/--ws-space-3: 12px;/);
+    expect(tokens).toContain(`--ws-space-3: ${space["space-3"]}px;`);
     const card = rule(".ws-card");
     expect(card).toContain("border: 1px solid var(--ws-line);");
     expect(card).toContain("border-radius: var(--ws-radius-md);");

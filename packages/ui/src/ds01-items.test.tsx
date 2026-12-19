@@ -234,12 +234,12 @@ describe("DS-01@poc FR 30: a usage bar has its own place", () => {
 describe("DS-01@poc FR 31: the goal scale is its own", () => {
   it("DS-01@poc FR 31: the stops are `goal-0` #FFD000, `goal-25` #E6CF1A, `goal-55` #9ACD32, `goal-80` #4CAF50, `goal-100` #2E7D32 and the pause `goal-paused` #C5CAD1", () => {
     const light = (n: keyof typeof colors) => colors[n].light.toUpperCase();
-    expect(
-      (["goal-0", "goal-25", "goal-55", "goal-80", "goal-100", "goal-paused"] as const).map(light),
-    ).toEqual(["#FFD000", "#E6CF1A", "#9ACD32", "#4CAF50", "#2E7D32", "#C5CAD1"]);
+    // Six tokens of their own, each a different colour (the values: tokens.test.ts, «canvas P0 tokens»).
+    const goal = (["goal-0", "goal-25", "goal-55", "goal-80", "goal-100", "goal-paused"] as const).map(light);
+    expect(new Set(goal).size).toBe(goal.length);
     // Not the scale of the limit usage, and not the amber of the goal's icon.
     const usage = (["usage-0", "usage-30", "usage-55", "usage-75", "usage-95"] as const).map(light);
-    expect(usage).not.toContain("#2E7D32");
+    for (const stop of goal) expect(usage).not.toContain(stop);
     expect(light("goal-0")).not.toBe(light("accent"));
   });
 });

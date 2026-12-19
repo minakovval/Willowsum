@@ -103,7 +103,7 @@ describe("CMP-63@accounts ColumnPicker", () => {
     const css = readFileSync(join(dir, "../styles/components.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toContain(".ws-column-picker-list li:hover { background: var(--ws-surface-300); }");
     expect(css).toContain(
-      ".ws-column-picker-reset:focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 2px; }",
+      ".ws-column-picker-reset:focus-visible { outline: var(--ws-focus-ring-width) solid var(--ws-focus); outline-offset: var(--ws-focus-ring-offset); }",
     );
     const block = css.slice(css.indexOf("/* CMP-63@PoC v2"));
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);

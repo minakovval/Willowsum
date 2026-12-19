@@ -28,7 +28,6 @@ describe("CMP-26@poc Table styles", () => {
     expect(sum["border-block-end"]).toBeUndefined();
     expect(sum["font-weight"]).toBe("500");
     expect(sum.color).toBe("var(--ws-ink-muted)");
-    expect(light("line")).toBe("#E5E5E2");
   });
 
   it("CMP-26@poc FR «Розміри і стиль»: heading padding 12 × 16 (13/16 label token: no 12 px label token; the 12 px chart-axis and nav-bottom tokens belong to other roles), caps, 0.08 em tracking, ink-muted on surface-100; cell 52 px, 16 px sides, no line", () => {
@@ -85,7 +84,7 @@ describe("CMP-26@poc Table styles", () => {
 
   it("CMP-26@poc AC1: below 520 px of the container (a container query, not the window) a row is a card", () => {
     expect(layout["table-stack-below"]).toBe(520);
-    expect(raw).toContain("@container (max-width: 519px)");
+    expect(raw).toContain(`@container (max-width: ${layout["table-stack-below"] - 1}px)`);
     expect(rule(".ws-dtable-wrap")["container-type"]).toBe("inline-size");
     expect(raw).not.toMatch(/@media[^{]*max-width:\s*519/);
     const td = rule(`${CARD} .ws-dtable td`);

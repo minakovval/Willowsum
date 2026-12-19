@@ -579,9 +579,10 @@ describe("CHT-02@accounts states, accessibility and languages", () => {
   });
 
   it("CHT-02@accounts «Стани інтерфейсу»: loading is a skeleton of the same height, an error has «Спробувати ще раз», no days is the empty state and a value that is no decimal is the error state", () => {
-    const loading = chart({ loading: true, height: 280 }).container;
+    const height = 280;
+    const loading = chart({ loading: true, height }).container;
     const skeleton = loading.querySelector<HTMLElement>(".ws-skeleton")!;
-    expect(skeleton.style.height || skeleton.style.blockSize).toBe("280px");
+    expect(skeleton.style.height || skeleton.style.blockSize).toBe(`${height}px`);
     expect(loading.querySelector("svg[data-chart-plot]")).toBeNull();
     cleanup();
 

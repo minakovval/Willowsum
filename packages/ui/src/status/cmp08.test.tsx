@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "../privacy/HideAmounts.tsx";
 import { ListRow } from "../list/ListRow.tsx";
+import { colors } from "../tokens/index.ts";
 import { DeviationMark } from "./DeviationMark.tsx";
 
 /**
@@ -70,7 +71,7 @@ describe("CMP-08@poc: the change", () => {
     expect(container.textContent).not.toContain("−");
     expect(inkOf(container)).toBe("gain-soft");
     expect(container.querySelector(".ws-status")!.getAttribute("data-ink")).toBe("gain-soft");
-    expect(light("gain-soft")).toBe("#387F5A");
+    expect(light("gain-soft")).toBe(colors["gain-soft"].light); // value: tokens/tokens.test.ts
     expect(css).toMatch(
       /\.ws-deviation-amount\[data-ink="gain-soft"\]\s*\{\s*color:\s*var\(--ws-gain-soft\)/,
     );
@@ -81,7 +82,7 @@ describe("CMP-08@poc: the change", () => {
     expect(shown(container)).toBe("—");
     expect(container.querySelector(".ws-status")!.getAttribute("data-ink")).toBe("brand");
     expect(css).toMatch(/\.ws-status\[data-ink="brand"\]\s*\{\s*color:\s*var\(--ws-brand\)/);
-    expect(light("brand")).toBe("#0B2545");
+    expect(light("brand")).toBe(colors.brand.light); // value: tokens/tokens.test.ts
     expect(norm(container.querySelector(".ws-visually-hidden")!.textContent)).toContain("без змін");
   });
 
@@ -89,12 +90,12 @@ describe("CMP-08@poc: the change", () => {
     const value = mark({ value: "11250", base: "10000", kind: "income", amount: "12,5 %" });
     expect(shown(value.container)).toBe("▲ 12,5 %");
     expect(inkOf(value.container)).toBe("gain");
-    expect(light("gain")).toBe("#27704C");
+    expect(light("gain")).toBe(colors.gain.light); // value: tokens/tokens.test.ts
     cleanup();
     const spend = mark({ value: "1100", base: "1000", kind: "expense", amount: "10,0 %" });
     expect(shown(spend.container)).toBe("▲ 10,0 %");
     expect(inkOf(spend.container)).toBe("loss-soft");
-    expect(light("loss-soft")).toBe("#C34A48");
+    expect(light("loss-soft")).toBe(colors["loss-soft"].light); // value: tokens/tokens.test.ts
   });
 
   it("CMP-08@poc AC7: the step follows the shown percent: 10,04 % is «▲ 10,0 %» `loss-soft`, 10,06 % is «▲ 10,1 %» `loss`", () => {
@@ -105,6 +106,6 @@ describe("CMP-08@poc: the change", () => {
     const second = mark({ value: "11006", base: "10000", kind: "expense", amount: "10,1 %" });
     expect(shown(second.container)).toBe("▲ 10,1 %");
     expect(inkOf(second.container)).toBe("loss");
-    expect(light("loss")).toBe("#B23A3A");
+    expect(light("loss")).toBe(colors.loss.light); // value: tokens/tokens.test.ts
   });
 });
