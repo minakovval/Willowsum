@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: ADM-02@billing-2
-- Залежить від: ACC-02@mobile-apps, ADM-01@cloud, ADM-05@cloud
+- Залежить від: ACC-02@mobile-apps, ADM-01@admin, ADM-05@admin
 - Дизайн: S-261
 - Спільні правила: П-8, П-10, П-21, NFR-01
 - Сценарії: UC-ADM-05, UC-ADM-06, UC-ADM-07, UC-ADM-08

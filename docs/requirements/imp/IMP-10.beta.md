@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-10@import
-- Залежить від: ADM-05@cloud, IMP-06@family, IMP-07@import, IMP-11@import
+- Залежить від: ADM-05@admin, IMP-06@family, IMP-07@import, IMP-11@import
 - Дизайн: S-268, S-269, S-270
 - Спільні правила: П-10
 - Сценарії: UC-IMP-27, UC-IMP-39, UC-IMP-40, UC-IMP-41, UC-IMP-42, UC-IMP-43, UC-IMP-44

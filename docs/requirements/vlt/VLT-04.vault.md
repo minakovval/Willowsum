@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-01@family, ACC-03@family, ACC-04@beta, ACC-11@family, ADM-05@cloud
+- Залежить від: ACC-01@family, ACC-03@family, ACC-04@beta, ACC-11@family, ADM-05@admin
 - Дизайн: S-221, S-222, S-223, S-226, S-242
 - Спільні правила: П-5, П-6, П-10, ARC-01, NFR-01, NFR-02
 - Сценарії: UC-VLT-01, UC-VLT-14, UC-VLT-26, UC-VLT-27, UC-VLT-28, UC-VLT-29, UC-VLT-30, UC-VLT-31

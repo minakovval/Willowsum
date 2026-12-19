@@ -301,7 +301,7 @@ requirement is kept in the README of that module.
 | --- | --- | --- | --- | --- |
 | ACC | [acc/](acc/README.md) | Account, sign-in, 2FA, sessions, profile, household space, roles, scope, audit log | 12 | poc 5, accounts 1, family 4, mobile-apps 2 |
 | SUB | [sub/](sub/README.md) | Plans, entitlements, subscription lifecycle, billing and payments | 8 | family 3, beta 1, billing 3, advisors 1 |
-| ADM | [adm/](adm/README.md) | Platform admin panel: feature catalogue, plan x feature matrix, versions, staff | 9 | cloud 5, billing 4 |
+| ADM | [adm/](adm/README.md) | Platform admin panel: feature catalogue, plan x feature matrix, versions, staff | 9 | admin 5, billing 4 |
 | AST | [ast/](ast/README.md) | Physical assets, liabilities and collateral, lots, locations, groups, media | 17 | family 2, capital-1 5, capital-2 9, capital-6 1 |
 | VAL | [val/](val/README.md) | Valuation: observations, current-value policy, FX, ownership shares, net worth, map | 11 | poc 2, family 1, capital-1 6, capital-2 2 |
 | FIN | [fin/](fin/README.md) | Accounts, bank aggregation, transactions, journal, recurring payments | 19 | poc 4, accounts 1, family 3, capital-3 3, capital-4 1, capital-5 2, aggregators 1, capital-6 3, planning 1 |
@@ -318,7 +318,7 @@ requirement is kept in the README of that module.
 | IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, main-flows 1, import 3 |
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
 | PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | mobile-apps 2 |
-| GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | poc 5, cloud 1, family 1, capital-1 1 |
+| GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | poc 5, admin 1, family 1, capital-1 1 |
 | WGT | [wgt/](wgt/README.md) | Home widgets: widget framework, registry, edit mode, one file per widget | 25 | family 3, capital-1 19, capital-2 2, capital-3 1 |
 | CHT | [cht/](cht/README.md) | Charts: reusable chart components (time series, spending vs budget, composition) | 4 | poc 2, accounts 1, capital-1 1 |
 | L10N | [l10n/](l10n/README.md) | Localisation framework and translations | 2 | family 1, languages 1 |
