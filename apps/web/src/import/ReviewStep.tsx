@@ -44,7 +44,6 @@ import {
 import { rowsText } from "./model.ts";
 import { useReviewStep, type Failure } from "./useReviewStep.ts";
 import { armApply } from "./applyIntent.ts";
-import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import "./import.css";
 
 type StateKey = "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -289,9 +288,6 @@ export function ReviewStep({ batchId }: { batchId: string }) {
       />
 
       <Banners file={file} banners={banners} deciding={step.deciding} answer={step.answer} />
-
-      {/* IMP-04@main-flows FR 3 (scenario 5): a table imported before, against its last import. */}
-      <ReimportReview key={file.fileId} batchId={batchId} fileId={file.fileId} />
 
       {step.decisionFailure ? (
         <BannerMessage

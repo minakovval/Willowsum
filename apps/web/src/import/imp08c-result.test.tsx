@@ -99,7 +99,6 @@ const applied = (first = true) => ({
 });
 
 type Handlers = Record<string, (c: Call, u: URL) => Reply | Promise<Reply>>;
-/** A batch that is parsed and reviewed (not applied yet); `over` replaces any route. */
 /** IMP-04@main-flows FR 3: no file of the batch is a table imported before — no comparison, no decisions. */
 const NO_REIMPORT = {
   status: 200,
@@ -110,6 +109,7 @@ const NO_REIMPORT = {
     counts: { all: 0, changed: 0, new: 0, missing: 0, unchanged: 0 },
   },
 };
+/** A batch that is parsed and reviewed (not applied yet); `over` replaces any route. */
 function api(over: Handlers = {}, state = "needs-review") {
   return fakeApi({
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: detail(state) }),

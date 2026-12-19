@@ -8,9 +8,10 @@ import { addFiles, createAccounts, toAccountsStep, uploadBytes } from "./main-fl
  * Acceptance scenario 5 of the release card `main-flows` (G20 part 3): «Оновлена таблиця через місяць» (IMP-04@main-flows,
  * IMP-18@main-flows): the table `account-column.csv` is imported, then the same table with one amount changed, two rows
  * gone and two rows new. This part checks the accounts (IMP-04@main-flows FR 3): every account column of the updated
- * table is «Це мій наявний», nothing would be created. The comparison of «Перевірка» («Змінені», «Нові», «Зниклі з
- * таблиці») and the counts after the apply are the scenario's next part (#1761). Chromium at 1280 px, the real API and
- * worker.
+ * table is «Це мій наявний», nothing would be created; «Перевірка» compares the table with its last import («Без
+ * змін», «Змінені», «Нові», «Зниклі з таблиці», #1761 part 2) and «Застосувати» adds only the two new rows, takes the
+ * changed amount and keeps the vanished rows. The upload without the account column is the integration test's
+ * (`apps/api/test/imp04-reimport-accounts.it.test.ts`). Chromium at 1280 px, the real API and worker.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -50,10 +51,31 @@ test("IMP-18@main-flows scenario 5: the updated table skips the rows that are th
     for (const choice of await choices.all()) await expect(choice).toHaveValue(/existing|наявний/);
     await expect(page.getByText(/^Буде створено рахунків/)).toHaveCount(0);
     await page.getByRole("button", { name: /^Далі: перевірка/ }).click();
-    await expect(page.getByText(/Змінені/)).toBeVisible();
+    // The file's rows: one changed, two gone, two new; the rest are there already.
+    const rows = lines.length - 1;
+    const tabs = page.getByRole("tablist", { name: "Які рядки показати" });
+    await expect(tabs.getByRole("tab")).toHaveText(
+      [/Усі/, /Змінені/, /Нові/, /Зниклі з таблиці/, /Без змін/],
+      {
+        timeout: 25_000,
+      },
+    );
+    expect(
+      await tabs.getByRole("tab").evaluateAll((t) => t.map((x) => x.getAttribute("aria-label"))),
+    ).toEqual([`Усі, ${rows + 2}`, "Змінені, 1", "Нові, 2", "Зниклі з таблиці, 2", `Без змін, ${rows - 3}`]);
     await apply(page);
     expect(await count()).toBe(before + 2);
     expect(await accounts()).toBe(made);
+    // «З таблиці» of the changed row took the table's amount; the vanished rows are kept («Лишити»).
+    type Listed = { items: { amount: { amount: string } }[] };
+    const amounts: string[] = [];
+    for (let page1 = 1; amounts.length < before + 2 && page1 <= 5; page1++) {
+      const listed = await world.api<Listed>("GET", `/v1/transactions?page=${page1}&pageSize=100`);
+      if (listed.items.length === 0) break;
+      amounts.push(...listed.items.map((t) => t.amount.amount));
+    }
+    expect(amounts).toHaveLength(before + 2);
+    expect(amounts.filter((a) => a === "1.11")).toHaveLength(1);
   } finally {
     await world.close();
     data.remove();
