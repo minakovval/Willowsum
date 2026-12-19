@@ -144,7 +144,9 @@ export function accountRows(
         mergedFrom: [],
         reissuedOf: reissuedOf(f.checks.detected?.reissuedAccountIds).reissuedAccountIds ?? [],
         balanceMissing: decided?.action === "create" && (decided.balances ?? []).length === 0,
-        previousAccountId: null,
+        // IMP-04@main-flows FR 3: a table without an account column imported before — the account its rows went to.
+        previousAccountId:
+          (f.checks as FileChecks).previousAccounts?.find((p) => p.key === OWN_ACCOUNT)?.accountId ?? null,
       });
       continue;
     }

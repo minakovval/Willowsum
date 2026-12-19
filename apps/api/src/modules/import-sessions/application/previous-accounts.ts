@@ -1,5 +1,6 @@
 import { fingerprintForAccount } from "../../duplicate-matching/index.ts";
 import type { StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import { fileRows } from "./apply.ts";
 import type { FilePlan } from "./review.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
@@ -7,7 +8,7 @@ import type { PreviousAccount } from "./previous-accounts-of.ts";
 /**
  * IMP-04@main-flows FR 3 («Зіставлення рахунків … з минулого імпорту цієї таблиці діють знову»): a table imported before
  * is told by its rows' fingerprints (IMP-18@main-flows FR 1), not by the file's name. For each account of a table with
- * an account column (`checks.accounts`), up to {@link PREVIOUS_SAMPLE} rows spread from its first to its last are
+ * an account column (`checks.accounts`), or for the one account ({@link OWN_ACCOUNT}) of a table without one, up to {@link PREVIOUS_SAMPLE} rows spread from its first to its last are
  * fingerprinted as the apply would write them into each of the space's accounts, and the space is asked which of those fingerprints it holds. An account whose known
  * rows all sit in one space account gets that account as its earlier one; none, or rows in two accounts — none (the
  * person chooses, as for a new table). The «Рахунки» step offers it as «Це мій наявний» (`AccountRow.previousAccountId`).
@@ -48,7 +49,10 @@ export async function previousAccounts(input: {
   readonly lookup: SheetAccountsLookup;
 }): Promise<readonly PreviousAccount[]> {
   const { events, checks, candidates, lookup } = input;
-  const accounts = checks.accounts?.accounts ?? [];
+  // A table without an account column is one account of its own: all its rows (scenario 5, the table uploaded again
+  // without the column).
+  const column = checks.accounts?.accounts ?? null;
+  const accounts = column ?? [{ key: OWN_ACCOUNT }];
   if (checks.card?.kind !== "table" || accounts.length === 0 || candidates.length === 0) return [];
   const sample = Math.min(
     PREVIOUS_SAMPLE,
@@ -67,7 +71,7 @@ export async function previousAccounts(input: {
       forced: [],
       readings: [],
       dateOrder: null,
-      accounts: [{ key: a.key, accountId: PLACEHOLDER }],
+      ...(column ? { accounts: [{ key: a.key, accountId: PLACEHOLDER }] } : {}),
     };
     for (const currency of currencies) {
       const { rows } = fileRows(events, plan, { accountCurrency: currency, checks, accountId: PLACEHOLDER });
