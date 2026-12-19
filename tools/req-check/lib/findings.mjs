@@ -3,7 +3,7 @@
 /**
  * @typedef {object} Finding
  * @property {string} id         stable identifier used by the baseline (no line numbers)
- * @property {string} check      check group: structure | release | self-contained | criteria | facts | links
+ * @property {string} check      check group: structure | release | self-contained | criteria | facts | links | source | tokens
  * @property {string} rule       rule name inside the group
  * @property {'error'|'warning'} severity
  * @property {string} file       repository-relative path
@@ -12,7 +12,7 @@
  * @property {boolean} [baselined]
  */
 
-export const CHECKS = ['structure', 'release', 'self-contained', 'criteria', 'facts', 'links', 'source'];
+export const CHECKS = ['structure', 'release', 'self-contained', 'criteria', 'facts', 'links', 'source', 'tokens'];
 
 export const CHECK_TITLES = {
   structure: '1. File name, heading, unique IDs, module READMEs',
@@ -22,6 +22,7 @@ export const CHECK_TITLES = {
   facts: '5. Fact registry',
   links: '6. Release slices, cards and link headers',
   source: '7. Requirement sources and generated release views',
+  tokens: '8. Hex and px values outside token tables',
 };
 
 /** Collects findings and makes their ids unique (`#2`, `#3` … for repeats). */
