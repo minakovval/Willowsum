@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-19T16:28:04.711Z",
+  "builtAt": "2026-12-19T16:31:22.693Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -642,11 +642,11 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 203,
+      "value": 211,
       "unit": "SP із 227",
       "parts": [
         "прогноз: 2026-12-24",
-        "рядків плану: 25 із 29"
+        "рядків плану: 26 із 29"
       ],
       "threshold": 12,
       "over": false,
@@ -661,7 +661,7 @@
       "value": 0,
       "unit": "тижнів до готовності",
       "parts": [
-        "SP залишилось: 24",
+        "SP залишилось: 16",
         "прогноз: 2026-12-24",
         "стан: active"
       ],
@@ -929,7 +929,7 @@
         "aggregators: 0 дн.",
         "billing: 0 дн.",
         "vault: -7 дн.",
-        "mobile-apps: 0 дн."
+        "mobile-apps: -7 дн."
       ],
       "threshold": 7,
       "over": false,
@@ -955,7 +955,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 2,
+      "value": 1,
       "unit": "хв",
       "threshold": 120,
       "over": false,
@@ -967,7 +967,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 517,
+      "value": 520,
       "unit": "хв",
       "threshold": 1560,
       "over": false,
