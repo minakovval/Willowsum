@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-19T07:41:34.801Z",
-  "sha": "a1167342aebc5c64b9a8b05a45dd92a63162c4d9",
+  "generatedAt": "2026-12-19T07:54:07.536Z",
+  "sha": "087be11d02ab70ad9c1340a1e9cb73c673367641",
   "releases": [
     {
       "release": "PoC",
@@ -29,11 +29,11 @@
       "slices": 34,
       "FR": {
         "covered": 169,
-        "total": 169
+        "total": 170
       },
       "AC": {
         "covered": 207,
-        "total": 207
+        "total": 208
       },
       "EC": {
         "covered": 7,
@@ -41,7 +41,7 @@
       },
       "items": {
         "covered": 383,
-        "total": 383
+        "total": 385
       }
     },
     {
@@ -3360,6 +3360,7 @@
     "IMP-05:ff5f3c22bc618e20",
     "IMP-06:05344171e50353c2",
     "IMP-06:13268d55bcb55e9d",
+    "IMP-06:1f543144f4b1256a",
     "IMP-06:281e43798a61ac15",
     "IMP-06:3dd653cef9859ea5",
     "IMP-06:42a62a00c307d790",
@@ -3393,7 +3394,6 @@
     "IMP-06:e16ecf9a9335b48b",
     "IMP-06:e36d8f87a4d5093f",
     "IMP-06:ece8e834dd92feec",
-    "IMP-06:efa7238c6574e52c",
     "IMP-06:fa91ae2ebe8839ba",
     "IMP-06:fadce0285d952604",
     "IMP-06:fc20c5d5afbc3762",
