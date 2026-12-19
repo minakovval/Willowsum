@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "builtAt": "2026-12-19T13:04:41.143Z",
-  "lastGoodAt": "2026-12-19T13:04:41.143Z",
+  "builtAt": "2026-12-19T13:08:12.573Z",
+  "lastGoodAt": "2026-12-19T13:08:12.573Z",
   "ok": true,
   "sources": [
     {
       "id": "github",
-      "at": "2026-12-19T13:03:16.000Z",
+      "at": "2026-12-19T13:06:43.000Z",
       "ageMin": 1,
       "maxAgeMin": 120,
       "known": true,
@@ -15,7 +15,7 @@
     {
       "id": "limit",
       "at": "2026-12-19T07:51:06.000Z",
-      "ageMin": 314,
+      "ageMin": 317,
       "maxAgeMin": 1560,
       "known": true,
       "stale": false
