@@ -282,6 +282,8 @@ Never commit real register or ledger text into the fixture.
 node --test tools/pr-rules/test/*.test.mjs tools/progress-dashboard/test/*.test.mjs     # 564 pass
 # escaping probe (after pnpm install)
 node --test tools/progress-dashboard/test/owner-escape.dom.mjs                           # 18 pass
+# reviewer's query set (АН-14): five weekly tables + a sample of 10 PRs; --week <start YYYY-MM-DD>
+node tools/progress-dashboard/review-queries.mjs --week 2026-12-11
 # build state.json on live data (needs gh auth and full git history incl. tags)
 node tools/token-report/index.mjs dashboard --format json --jsonl docs/metrics/token-report.jsonl \
   --plans docs/plans --plan latest --history /tmp/history.json --events tools/progress-dashboard/events.json \
