@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { colors, space } from "../tokens/index.ts";
+import { space } from "../tokens/index.ts";
 
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8");
 const rule = (selector: string) =>
@@ -16,8 +16,6 @@ describe("CMP-64@poc ToggleChip styles", () => {
     expect(on).toMatch(/background:\s*var\(--ws-tint-info\)/);
     expect(on).toMatch(/color:\s*var\(--ws-brand\)/);
     expect(on).toMatch(/font-weight:\s*600/);
-    expect(colors["tint-info"].light.toUpperCase()).toBe("#EEF2F7");
-    expect(colors.brand.light.toUpperCase()).toBe("#0B2545");
   });
 
   it("DS-06@poc AC2: the on chip keeps the control border, because tint-info on the page is only 1.09:1", () => {

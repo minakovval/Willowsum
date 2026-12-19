@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { I18nProvider } from "@willowsum/i18n";
 import { useState } from "react";
 import { HideAmountsProvider } from "../privacy/HideAmounts.tsx";
+import { layout } from "../tokens/index.ts";
 import { describe, expect, it, vi } from "vitest";
 import { DataList, type DataListProps } from "./DataList.tsx";
 import {
@@ -156,8 +157,10 @@ describe("DAT-01@accounts DataList", () => {
       "utf8",
     );
     expect(css).toMatch(/\.ws-dtable-wrap\s*\{[^}]*container-type:\s*inline-size/);
+    // Below `table-stack-below` (520 px, tokens.test.ts) of the container.
+    const below = `@container \\(max-width: ${layout["table-stack-below"] - 1}px\\)`;
     expect(css).toMatch(
-      /@container \(max-width: 519px\)\s*\{[^@]*\.ws-dtable-wrap:not\(\.ws-dtable-wrap--flat\) \.ws-dtable/,
+      new RegExp(`${below}\\s*\\{[^@]*\\.ws-dtable-wrap:not\\(\\.ws-dtable-wrap--flat\\) \\.ws-dtable`),
     );
   });
 

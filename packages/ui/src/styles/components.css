@@ -4404,8 +4404,8 @@ button.ws-calendar-title:focus-visible,
 
 .ws-text-link:focus-visible,
 .ws-text-link[data-state="focus"] {
-  outline: 3px solid var(--ws-focus);
-  outline-offset: 2px;
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus);
+  outline-offset: var(--ws-focus-ring-offset);
 }
 
 .ws-text-link:disabled {
@@ -5457,8 +5457,8 @@ button.ws-calendar-title:focus-visible,
 }
 
 .ws-column-picker-reset:focus-visible {
-  outline: 3px solid var(--ws-focus);
-  outline-offset: 2px;
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus);
+  outline-offset: var(--ws-focus-ring-offset);
 }
 
 /* CHT-02@PoC v2 FR 6, FR 9: «Витрати проти бюджету» — the legend of three above the plot, beside the card title in the

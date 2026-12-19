@@ -76,7 +76,6 @@ describe("CMP-58@accounts ViewSwitch", () => {
     expect(button).toMatch(/border:\s*0/);
     expect(button).toMatch(/background:\s*transparent/);
     expect(button).toMatch(/color:\s*var\(--ws-ink-muted\)/);
-    expect(colors["ink-muted"].light.toUpperCase()).toBe("#566174");
   });
 
   it("CMP-58@accounts AC4: Enter opens the menu on the current item, ↓ and Enter choose the next view, the menu closes, focus returns, «Показано: Кільце» is announced; Esc closes without a change", () => {

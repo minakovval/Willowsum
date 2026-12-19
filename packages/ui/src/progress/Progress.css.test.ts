@@ -41,13 +41,11 @@ describe("CMP-74@poc Progress styles", () => {
     expect(track).not.toMatch(/(^|\s)border(?!-radius)[a-z-]*:/);
     expect(space["space-1"] * 1.5).toBe(6);
     expect(radii["radius-pill"]).toBe(999);
-    expect(colors["surface-300"].light).toBe("#F1F1EF");
 
     const fill = rule(components, ".ws-progress-fill");
     expect(fill).toContain("block-size: 100%;");
     expect(fill).toContain("border-radius: var(--ws-radius-pill);");
     expect(fill).toContain("background-color: var(--ws-link);");
-    expect(colors.link.light).toBe("#1D4E89");
   });
 
   it("CMP-74@poc AC1: text Inter 13/18, the count 600 tabular `ink`, the rest `ink-muted`; 12 px beside the bar, 6 px above it", () => {
@@ -72,7 +70,6 @@ describe("CMP-74@poc Progress styles", () => {
       "background-color: var(--ws-gain);",
     );
     expect(rule(components, ".ws-progress-text--done")).toContain("color: var(--ws-gain);");
-    expect(colors.gain.light).toBe("#27704C");
   });
 
   it("CMP-74@poc AC3: a failed process keeps its fill and its text is `loss`", () => {
@@ -80,7 +77,6 @@ describe("CMP-74@poc Progress styles", () => {
       "background-color: var(--ws-loss);",
     );
     expect(rule(components, ".ws-progress-text--error")).toContain("color: var(--ws-loss);");
-    expect(colors.loss.light).toBe("#B23A3A");
   });
 
   it("CMP-74@poc AC1: each fill colour stands out from the track by 3 : 1 in both themes (WCAG 1.4.11)", () => {

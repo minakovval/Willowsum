@@ -78,7 +78,7 @@ describe("DS-06@poc colour tokens", () => {
   });
 
   it("DS-06@poc AC4: the check rejects the accent on a border, an outline or a progress bar", () => {
-    expect(accentUsageViolations(".x { border: 1px solid var(--ws-accent); }")).toHaveLength(1);
+    expect(accentUsageViolations(".x { border: thin solid var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".x:focus { outline-color: var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".ws-goal-bar { background: var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".ws-mark-small { fill: var(--ws-mark-small); }")).toEqual([]);
@@ -88,7 +88,7 @@ describe("DS-06@poc colour tokens", () => {
     for (const [name, css] of sheets) expect(accentTextViolations(css!), name).toEqual([]);
     expect(accentTextViolations(".x { color: var(--ws-accent); }")).toHaveLength(1);
     expect(
-      accentTextViolations("@media (min-width: 1px) { .x { color: var(--ws-mark-small) } }"),
+      accentTextViolations("@media (min-width: 600px) { .x { color: var(--ws-mark-small) } }"),
     ).toHaveLength(1);
     expect(CONTRAST_PAIRS.some((p) => p.fg === "accent" && p.kind === "text")).toBe(false);
   });
@@ -168,9 +168,9 @@ describe("DS-06@poc colour tokens", () => {
     expect(border(".ws-switch-track")).toBe("1px solid var(--ws-border-control)");
     const controls = [/\.ws-(button|switch|input|field|checkbox|select|search|chip)/];
     for (const [name, sheet] of sheets) expect(controlBorderViolations(sheet!, controls), name).toEqual([]);
-    expect(controlBorderViolations(".ws-input { border: 1px solid var(--ws-line); }", controls)).toHaveLength(
-      1,
-    );
+    expect(
+      controlBorderViolations(".ws-input { border: thin solid var(--ws-line); }", controls),
+    ).toHaveLength(1);
   });
 
   it("DS-06@poc FR 7: one shared rule gives the focus ring `focus` on ordinary surfaces and `on-brand` on `brand`, in both themes, at least 3 : 1 to its surface", () => {

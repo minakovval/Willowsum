@@ -196,11 +196,12 @@ describe("CMP-47@poc BarChart", () => {
   });
 
   it("CHT-00@poc AC3: the chart fills the width of its container and keeps the height it was given", () => {
-    const { container } = chart({ height: 376, width: 500 });
+    const height = 376;
+    const { container } = chart({ height, width: 500 });
     const svg = container.querySelector("svg.ws-chart-svg")!;
-    expect(svg.getAttribute("height")).toBe("376");
+    expect(svg.getAttribute("height")).toBe(String(height));
     expect(svg.getAttribute("width")).toBe("500");
-    expect(container.querySelector<HTMLElement>(".ws-chart-plot")!.style.height).toBe("376px");
+    expect(container.querySelector<HTMLElement>(".ws-chart-plot")!.style.height).toBe(`${height}px`);
   });
 
   it("DS-16@poc FR 2: values from 1 000 are abbreviated with the full value in the tooltip, values below are not", () => {

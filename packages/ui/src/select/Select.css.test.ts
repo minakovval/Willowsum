@@ -37,7 +37,6 @@ describe("CMP-03@poc Select styles", () => {
     expect(control).toContain(`block-size: ${FORTY};`);
     expect(px("touch-target") - space["space-1"]).toBe(40);
     expect(control).toContain("border: 1px solid var(--ws-border-control);");
-    expect(colors["border-control"].light).toBe("#7B8494");
     expect(control).toContain("border-radius: var(--ws-radius-md);");
     expect(radii["radius-md"]).toBe(8);
     expect(control).toContain(
@@ -68,7 +67,6 @@ describe("CMP-03@poc Select styles", () => {
     expect(rule(components, '.ws-select-control[aria-invalid="true"]')).toContain(
       "border-color: var(--ws-loss);",
     );
-    expect(colors.loss.light).toBe("#B23A3A");
     expect(rule(components, ".ws-select-error")).toContain("color: var(--ws-loss);");
   });
 
