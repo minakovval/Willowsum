@@ -120,7 +120,8 @@ after agents repeat the same mechanical action three times, the lead proposes a 
 Work that does not fit one session is split by acceptance criteria into PRs, each green on its own; the PR body lists
 the criteria left.
 
-**Parallel branches:** up to 7 working branches (`claude/adoring-cray-feh4dh`, `claude/adoring-cray-feh4dh-<task>`),
+**Parallel branches:** up to 7 working branches (`claude/adoring-cray-feh4dh`, `claude/adoring-cray-feh4dh-<task>`, project threads
+`claude/project-thread-<task>`; `automerge.mjs` counts all of them),
 each in its own worktree with its own PR and test database (`pnpm db:test`; integration tests as
 `pnpm db:test run -- pnpm test:integration`). A branch is deleted after its PR is merged. At most 10 agents at once, plus
 up to 8 Sonnet agents; slots and ports: `pr-pipeline` §3.
