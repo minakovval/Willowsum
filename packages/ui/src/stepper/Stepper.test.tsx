@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
-import { space } from "../tokens/index.ts";
+import { colors, space } from "../tokens/index.ts";
 import { Stepper, type StepperStep, type StepState } from "./Stepper.tsx";
 
 /** CMP-14@poc «Індикатор кроків»: the criteria of docs/requirements/cmp/CMP-14.poc.md not covered by the status tests. */
@@ -43,15 +43,15 @@ describe("CMP-14@poc Stepper", () => {
     expect(rule('.ws-stepper-step[data-state="done"] .ws-stepper-mark')).toContain(
       "background: var(--ws-gain);",
     );
-    expect(light("gain")).toBe("#27704C");
+    expect(light("gain")).toBe(colors.gain.light); // value: tokens/tokens.test.ts
     expect(rule('.ws-stepper-step[data-state="current"]')).toContain("background: var(--ws-tint-info);");
-    expect(light("tint-info")).toBe("#EEF2F7");
+    expect(light("tint-info")).toBe(colors["tint-info"].light); // value: tokens/tokens.test.ts
     expect(rule('.ws-stepper-step[data-state="current"] .ws-stepper-mark')).toContain(
       "background: var(--ws-brand);",
     );
-    expect(light("brand")).toBe("#0B2545");
+    expect(light("brand")).toBe(colors.brand.light); // value: tokens/tokens.test.ts
     expect(rule(".ws-stepper-mark")).toContain("background: var(--ws-surface-300);");
-    expect(light("surface-300")).toBe("#F1F1EF");
+    expect(light("surface-300")).toBe(colors["surface-300"].light); // value: tokens/tokens.test.ts
   });
 
   it("CMP-14@poc AC2: a long step name in the `page` size wraps instead of pushing the next steps out of the row", () => {
@@ -124,7 +124,7 @@ describe("CMP-14@poc Stepper", () => {
     expect(r).toMatch(/background:\s*var\(--ws-tint-warning\)/);
     expect(r).toMatch(/color:\s*var\(--ws-on-warning\)/);
     expect(r).not.toMatch(/negative|loss/);
-    expect(light("tint-warning")?.toUpperCase()).toBe("#FBF3E8");
+    expect(light("tint-warning")?.toUpperCase()).toBe(colors["tint-warning"].light); // value: tokens/tokens.test.ts
     expect(norm(container.querySelector(".ws-visually-hidden")!.textContent)).toMatch(/— є помилка$/);
   });
 

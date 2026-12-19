@@ -89,6 +89,10 @@ const last4 = (name: string | null): string | null => /(\d{4})\s*$/.exec(name ??
  * «Створити рахунок». (Matching by bank, IBAN and the file's own mask is part 2: the answer has no such data yet.)
  */
 export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): Choice {
+  // IMP-04@main-flows FR 3: a table imported before — its account goes where its rows went last time, while open.
+  const previous = r.previousAccountId ?? null;
+  if (previous !== null && accounts.some((a) => a.id === previous))
+    return { action: "existing", accountId: previous };
   const tail = last4(r.name);
   if (tail) {
     const hit = accounts.filter((a) => a.number?.last4 === tail);

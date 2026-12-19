@@ -22,10 +22,15 @@ export interface Question {
 /** The question is never worth holding «Підтвердити»: a read slower than this (ms) is given up as «no question». */
 export const RULE_QUESTION_WAIT_MS = 1500;
 
-/** The question of a transaction, or `null` when it has none (or it could not be read in time: the question is never required). */
+/**
+ * The question of a transaction, or `null` when it has none (or it could not be read in time: the question is never
+ * required). `categoryId` — the category the person put in the row (AC18: the question asks about it); null — the
+ * merchant's most frequent one.
+ */
 export async function loadRuleQuestion(
   api: ReturnType<typeof useAuthApi>,
   transactionId: string,
+  categoryId: string | null,
 ): Promise<Question | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
@@ -33,7 +38,7 @@ export async function loadRuleQuestion(
   });
   const read = outcome(
     api.GET("/v1/transaction-review/transactions/{transactionId}/rule-question", {
-      params: { path: { transactionId } },
+      params: { path: { transactionId }, query: categoryId === null ? {} : { categoryId } },
     }),
   ).then((o) => (o.ok ? o.data : null));
   try {
@@ -65,7 +70,7 @@ export function RuleQuestion({
     const o = await outcome(
       api.POST("/v1/transaction-review/transactions/{transactionId}/rule-question/create-rule", {
         params: { path: { transactionId } },
-        body: {},
+        body: { categoryId: question.categoryId },
       }),
     );
     setState(o.ok ? (o.data.created ? "created" : "exists") : "error");

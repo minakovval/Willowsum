@@ -47729,6 +47729,18 @@
                           },
                           "balanceMissing": {
                             "type": "boolean"
+                          },
+                          "previousAccountId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -47749,7 +47761,8 @@
                           "mergedRows",
                           "mergedFrom",
                           "reissuedOf",
-                          "balanceMissing"
+                          "balanceMissing",
+                          "previousAccountId"
                         ],
                         "additionalProperties": false
                       }
@@ -90355,7 +90368,7 @@
     "/v1/transaction-review/transactions/{transactionId}/rule-question": {
       "get": {
         "operationId": "getTransactionReviewRuleQuestion",
-        "summary": "The question under a row of «До розбору»: whether to put the proposed category for the merchant always, with «в N з M» (BUD-21@main-flows FR 13)",
+        "summary": "The question under a row of «До розбору»: whether to put the chosen (or the most frequent) category for the merchant always, with «в N з M» (BUD-21@main-flows FR 13)",
         "tags": [
           "categorization"
         ],
@@ -90371,6 +90384,16 @@
             "name": "transactionId",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid",
@@ -90517,7 +90540,7 @@
     "/v1/transaction-review/transactions/{transactionId}/rule-question/create-rule": {
       "post": {
         "operationId": "createTransactionReviewQuestionRule",
-        "summary": "«Створити правило» under the question: the rule «Мерчант дорівнює <назва>» → the proposed category, once (BUD-21@main-flows FR 13)",
+        "summary": "«Створити правило» under the question: the rule «Мерчант дорівнює <назва>» → the category asked about, once (BUD-21@main-flows FR 13)",
         "tags": [
           "categorization"
         ],
@@ -90546,7 +90569,13 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "categoryId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
                 "additionalProperties": false
               }
             }

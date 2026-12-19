@@ -1150,6 +1150,11 @@ export const accountRowSchema = z.object({
   reissuedOf: z.array(z.uuid()).max(5),
   /** The account's balance is incomplete: it will be made or taken and has no balance for today yet (FR 8). */
   balanceMissing: z.boolean(),
+  /**
+   * IMP-04@main-flows FR 3: the space's account the same table's rows of this account went to on its last import (told
+   * by the rows' fingerprints); the step's default «Це мій наявний». Null — a new table, or none found.
+   */
+  previousAccountId: z.uuid().nullable(),
 });
 
 const accountCountsSchema = z.object({

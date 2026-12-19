@@ -15,7 +15,9 @@ import {
   type ImportRecipesReader,
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
+import type { SheetFingerprintAccounts } from "../../transactions/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
+import { previousAccounts } from "../application/previous-accounts.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 
 /**
@@ -36,6 +38,11 @@ export interface ParseModules {
   readonly banks?: () => readonly Institution[];
   /** IMP-08 FR 2 (row 230b): the space's accounts the file's account is matched among (`createAccountCandidates`). */
   readonly candidates?: AccountCandidates;
+  /**
+   * IMP-04@main-flows FR 3: transactions' table-row fingerprints by account, so a re-imported table's accounts are the
+   * ones of its last import; absent — not looked up.
+   */
+  readonly sheetAccounts?: SheetFingerprintAccounts;
   /** IMP-02@import FR 9, FR 10: the space's flag `import.legacy-currencies`; absent — off. */
   readonly legacyCurrencies?: (householdId: string) => Promise<boolean>;
 }
@@ -146,6 +153,18 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     ...(modules.legacyCurrencies ? { legacyCurrencies: modules.legacyCurrencies } : {}),
     ...(modules.candidates
       ? { candidates: (householdId: string) => modules.candidates!.candidates(householdId) }
+      : {}),
+    ...(modules.sheetAccounts
+      ? {
+          previousAccounts: (
+            householdId: string,
+            input: Omit<Parameters<typeof previousAccounts>[0], "lookup">,
+          ) =>
+            previousAccounts({
+              ...input,
+              lookup: (fingerprints) => modules.sheetAccounts!.accountsOf(householdId, fingerprints),
+            }),
+        }
       : {}),
     seal: (householdId, purpose, plaintext) => modules.keys.sealBytes(householdId, purpose, plaintext),
   };

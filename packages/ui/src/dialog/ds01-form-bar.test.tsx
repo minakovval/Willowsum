@@ -83,8 +83,7 @@ describe("DS-01@poc AC1: «Скасувати» next to the main action is quiet
     const hover = rule(components, ".ws-button-quiet:hover");
     expect(hover).toContain("background: var(--ws-surface-300);");
     expect(hover).toContain("text-decoration: underline;");
-    expect(colors.link.light).toBe("#1D4E89");
-    expect(colors.link.dark).toBe("#9DB2C8");
+    // The link values in both themes are pinned in tokens/tokens.test.ts.
     // The dialog bar adds no fill or border of its own that would turn it back into a secondary button.
     const action = rule(components, ".ws-dialog-action");
     expect(action).not.toMatch(/background|border/);
