@@ -4072,6 +4072,11 @@ export const en: Messages = {
   "importAccounts.confirm.text":
     "The accounts come from the columns of the file. Look at them before you go on to the check.",
   "importAccounts.confirm.action": "Confirm accounts",
+  "importAccounts.column.remove": "Remove column",
+  "importAccounts.column.remove.label": "Remove the column {name} from the accounts",
+  "importAccounts.column.restore": "Bring column back",
+  "importAccounts.column.restore.label": "Bring the column {name} back to the accounts",
+  "importAccounts.column.removed": "Column removed from the accounts: its rows are not imported.",
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",
   "importAccounts.saveFailed": "Error: could not save the choice. Try again.",
