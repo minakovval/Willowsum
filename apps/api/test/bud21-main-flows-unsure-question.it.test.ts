@@ -668,6 +668,52 @@ describe("BUD-21@main-flows FR 13: «Створити правило»", () => {
     expect(await ruleList(space)).toHaveLength(1);
   });
 
+  it("BUD-21@main-flows FR 13, AC18: the person chose another category in the row — the question asks about it with «в 8 з 20», and «Створити правило» after «Підтвердити» makes the rule for it", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    const cafes = await category(space, "Кафе і ресторани");
+    const res = await call(space, "GET", `${QUESTION(id)}?categoryId=${cafes}`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json() as Question).toEqual({
+      transactionId: id,
+      merchant: "Rozetka",
+      categoryId: cafes,
+      agreeing: 8,
+      matched: 20,
+    });
+    // The most frequent category chosen explicitly is the same question as none chosen.
+    const groceries = await category(space, "Продукти");
+    const same = await call(space, "GET", `${QUESTION(id)}?categoryId=${groceries}`);
+    expect(same.json()).toEqual((await call(space, "GET", QUESTION(id))).json());
+    await db.owner.query(`UPDATE transactions.transactions SET review = 'confirmed' WHERE id = $1`, [id]);
+    const answer = await call(space, "POST", ANSWER(id), { categoryId: cafes });
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json().created).toBe(true);
+    const rules = await ruleList(space);
+    expect(rules.map((r) => [r.categoryId, r.conditions])).toEqual([
+      [cafes, [{ field: "merchant", operator: "equals", value: "Rozetka" }]],
+    ]);
+  });
+
+  it("BUD-21@main-flows FR 13, AC18: a chosen category the merchant never had, another space's or an unknown one has no question and no rule; a malformed one — 400", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { id } = await unsure(space);
+    const fuel = await category(space, "Пальне");
+    const foreign = await category(other, "Кафе і ресторани");
+    for (const categoryId of [fuel, foreign, randomUUID()]) {
+      expect(
+        (await call(space, "GET", `${QUESTION(id)}?categoryId=${categoryId}`)).statusCode,
+        categoryId,
+      ).toBe(404);
+      expect((await call(space, "POST", ANSWER(id), { categoryId })).statusCode, categoryId).toBe(404);
+    }
+    expect((await call(space, "GET", `${QUESTION(id)}?categoryId=not-an-id`)).statusCode).toBe(400);
+    expect((await call(space, "POST", ANSWER(id), { categoryId: "not-an-id" })).statusCode).toBe(400);
+    expect((await call(space, "POST", ANSWER(id), { categoryId: fuel, other: 1 })).statusCode).toBe(400);
+    expect(await ruleList(space)).toEqual([]);
+  });
+
   it("BUD-21@main-flows FR 13: two answers at the same time make one rule, and a rule made at the same time by hand does not block them", async () => {
     const space = await newSpace();
     const { id } = await unsure(space);
