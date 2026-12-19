@@ -709,7 +709,7 @@ describe('publicState (#1290)', () => {
   it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
     assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
     assert.deepEqual([...L.STATE_KEYS].sort(), ['actions', 'answers', 'asOf', 'batch', 'cloud', 'cost', 'current', 'dataq', 'decisions', 'estimates', 'fcHistory', 'focus', 'limit', 'pace', 'pocTag',
-      'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste'].sort());
+      'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste', 'main'].sort());
   });
   it('PRC-02 (owner, 2026-12-06): the session notes of #180 stay out; a day keeps only its allowlisted fields', () => {
     const d = L.publicState(base).spend.split[0];

@@ -9,6 +9,7 @@ export const STR = {
   partial: (have, of) => `є для ${have} із ${of}`,
   stale: (id, age) => `джерело «${id}» старіше за поріг (${age === null ? 'час невідомий' : `${age} хв`})`,
   noData: 'немає даних',
+  norm: 'у нормі',
   prs: (list) => `PR ${list.map((n) => `#${n}`).join(', ')}`,
   notUpdated: (at) => `дані не оновлено з ${at ?? 'невідомо коли'}`,
   updated: (at) => `оновлено ${at}`,
@@ -88,12 +89,16 @@ export function viewModel(level, file, meta, now) {
   if (!file || !Array.isArray(file.blocks)) return { state: 'missing', rows: [], banners, updated: null };
   const rows = file.blocks.map((b) => ({ title: String(b.title ?? b.id ?? ''), value: b.value ?? null, unit: b.unit ?? '',
     link: recordsLink(b), // Д-46: one press to the records the number is made of
+    href: typeof b.href === 'string' && /^[\w.-]+\.html#[\w-]+$/u.test(b.href) ? b.href : null,
     mark: b.of > 0 ? STR.partial(b.have ?? 0, b.of) : null, partial: b.of > 0 && (b.have ?? 0) < b.of,
     // D4: a missing fact reads «немає даних», never 0 or a dash; details are plain lines under the row.
     noData: b.value === null || b.value === undefined,
+    norm: b.state === STR.norm,
     // D5 (Д-32): the threshold is always shown, an exceeded one is marked; Д-26/Д-33: a chart with the change marks.
     over: b.over === true, thresholdText: b.threshold === null || b.threshold === undefined ? null : STR.d5.threshold(b.threshold), chart: chartView(b),
     details: [b.state, b.spread, ...(Array.isArray(b.parts) ? b.parts : []), Array.isArray(b.prs) && b.prs.length ? STR.prs(b.prs) : null].filter((x) => typeof x === 'string' && x) }));
+  // Д-16: on «Сьогодні» a block in the norm is one line: its details are not drawn.
+  if (level === 'today') for (const r of rows) if (r.norm) r.details = [];
   const state = !rows.length && !file.resources && !file.breakdown ? 'empty' : rows.some((r) => r.partial) ? 'partial' : 'ok';
   return { state, rows, banners, updated: shortAt(file.builtAt) };
 }

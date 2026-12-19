@@ -577,3 +577,132 @@ export function recordsLink(item = {}) {
   if (item.lead) return buildHash({ level: 'review', view: 'lead' });
   return buildHash({ level: 'review', view: 'prs', period: 'week' });
 }
+
+// ---------- D2: «Сьогодні», п'ять блоків (Д-10…Д-14) ----------
+// Inputs: the published `state.json` (questions, decisions, stuck, limit, current, fcHistory, dataq, main), the journal lines
+// (`kind:"main-check"` of A7: the number of violations of the day) and the ages of the sources (`sourceAges`). Numbers and PR
+// numbers only. A fact the inputs do not have is «немає даних», never zero. `now` is passed in; no wall clock. A `null` line of
+// the journal is skipped. Thresholds: `today.*` of thresholds.json and `reaction.reactionHours` (Q-082, Q-083).
+export function loadTodayThresholds(raw) {
+  const t = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  const pos = (v) => typeof v === 'number' && v > 0;
+  const d = t?.today;
+  if (!pos(d?.waitDays) || !pos(d?.forecastShiftDays) || !pos(d?.incompleteShareMax) || !pos(t?.reaction?.reactionHours) || !pos(t?.resources?.weekDays)) {
+    throw new Error('thresholds: today.waitDays, forecastShiftDays, incompleteShareMax, reaction.reactionHours and resources.weekDays must be positive numbers');
+  }
+  return { waitDays: d.waitDays, forecastShiftDays: d.forecastShiftDays, incompleteShareMax: d.incompleteShareMax, reactionHours: t.reaction.reactionHours, weekDays: t.resources.weekDays };
+}
+
+const OVER = 'вище порога', NORM = 'у нормі';
+const isArr = Array.isArray;
+const ts = (v) => { const x = Date.parse(typeof v === 'string' ? v : ''); return Number.isFinite(x) ? x : null; };
+const daysSince = (at, now) => { const x = ts(at); return x === null ? null : Math.max(0, Math.floor((+now - x) / DAYMS)); };
+const dayN = (n) => `${n} дн`;
+const todayBlock = (id, title, question, href, o) => ({ id, title, question, owner: 'розробка', href, ...o });
+const todayNoData = (id, title, question, href, extra = {}) => todayBlock(id, title, question, href, { value: null, unit: '', state: NO_DATA, ...extra });
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// Д-10: what the owner has to do and for how long each thing has waited.
+export function ownerWaitBlock({ now, state, tth }) {
+  const [id, title, q, href] = ['d10-owner', 'Що потрібно від вас', 'Що потрібно від вас?', 'owner.html#focus'];
+  const qs = isArr(state?.questions) ? state.questions.filter((x) => x && x.blocking !== false) : null;
+  const dec = isArr(state?.decisions?.files) ? state.decisions.files : null;
+  const prs = isArr(state?.stuck) ? state.stuck.filter((p) => p && Number.isInteger(p.n) && isArr(p.why) && p.why.includes('owner')) : null;
+  if (qs === null && dec === null && prs === null) return todayNoData(id, title, q, href);
+  const qDays = qs?.map((x) => (finite(x.days) ? x.days : 0)) ?? [];
+  const decDays = dec?.flatMap((f) => { const d = daysSince(f.date, now); return Array(isArr(f.items) ? f.items.length : 0).fill(d); }) ?? [];
+  const decN = decDays.length;
+  const prDays = prs?.map((p) => (finite(p.age) ? Math.floor(p.age) : 0)) ?? [];
+  const max = (xs) => xs.reduce((m, x) => Math.max(m, x ?? 0), 0);
+  const unblock = qs?.reduce((s, x) => s + (finite(x.impact?.sp) ? x.impact.sp : 0), 0);
+  const total = (qs?.length ?? 0) + decN + (prs?.length ?? 0);
+  const over = Math.max(max(qDays), max(decDays), max(prDays)) > tth.waitDays;
+  return todayBlock(id, title, q, href, { value: total, unit: 'шт', threshold: tth.waitDays, state: over ? OVER : NORM,
+    prs: (prs ?? []).map((p) => p.n).slice(0, 10),
+    parts: [`питань: ${qs ? `${qs.length}, найдовше ${dayN(max(qDays))}` : NO_DATA}`, `рішень без схвалення: ${dec ? `${decN}, найдовше ${dayN(max(decDays))}` : NO_DATA}`,
+      `PR чекають власника: ${prs ? `${prs.length}, найдовше ${dayN(max(prDays))}` : NO_DATA}`, `розблокує: ${unblock === undefined ? NO_DATA : `${unblock} SP`}`] });
+}
+
+// The A7 daily lines: the open violations of the latest line and the day the unbroken run of days with violations began.
+export function violationRun(journal) {
+  const rows = (isArr(journal) ? journal : []).filter((r) => r && typeof r === 'object' && !isArr(r) && r.kind === 'main-check' && ts(r.date) !== null && finite(r.violations))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!rows.length) return null;
+  const last = rows.at(-1);
+  let since = null;
+  for (let i = rows.length - 1; i >= 0 && rows[i].violations > 0; i--) {
+    if (i < rows.length - 1 && ts(rows[i + 1].date) - ts(rows[i].date) > DAYMS) break;
+    since = rows[i].date;
+  }
+  return { count: last.violations, date: last.date, since: last.violations > 0 ? since : null };
+}
+
+// Д-11: is anything broken: the open violations of the rules (A7), the state of `main` (Q-091) and the stuck PRs.
+export function brokenBlock({ now, state, journal, tth }) {
+  const [id, title, q, href] = ['d11-broken', 'Чи щось зламано?', 'Чи щось зламано?', 'owner.html#risks'];
+  const run = violationRun(journal);
+  const m = state?.main && typeof state.main === 'object' && ['red', 'green', 'pending'].includes(state.main.state) ? state.main : null;
+  const stuck = isArr(state?.stuck) ? state.stuck.filter((p) => p && Number.isInteger(p.n) && isArr(p.why) && p.why.some((w) => w !== 'owner' && w !== 'lead')) : null;
+  if (!run && !m && stuck === null) return todayNoData(id, title, q, href);
+  const hours = run?.since ? (+now - ts(run.since)) / HOUR : 0;
+  const lateViol = !!run && run.count > 0 && hours > tth.reactionHours;
+  const over = lateViol || m?.state === 'red';
+  const redDays = m?.state === 'red' ? daysSince(m.since, now) : null;
+  return todayBlock(id, title, q, href, { value: run ? run.count : null, unit: 'шт', threshold: tth.reactionHours, state: over ? OVER : NORM,
+    prs: (stuck ?? []).map((p) => p.n).slice(0, 10),
+    parts: [run ? `порушень правил: ${run.count}${run.count > 0 ? `, відкриті ${dayN(Math.floor(hours / 24))}; відповідає: ведучий` : ''}` : `порушень правил: ${NO_DATA}`,
+      m ? `стан main: ${m.state === 'red' ? `червоний${redDays === null ? '' : `, ${dayN(redDays)}`}, перевірок ${m.red}` : m.state === 'green' ? 'зелений' : 'перевірка триває'}` : `стан main: ${NO_DATA}`,
+      `застряглі PR: ${stuck ? stuck.length : NO_DATA}`] });
+}
+
+// Д-12: will the weekly limit last. `weekSnapshots` of the limit box = the readings since the last reset.
+export function limitBlock({ now, state, tth }) {
+  const [id, title, q, href] = ['d12-limit', 'Чи вистачить ліміту?', 'Чи вистачить ліміту?', 'owner.html#limit'];
+  const l = state?.limit;
+  if (!l || !finite(l.cap) || !(l.cap > 0) || !finite(l.usedEst)) return todayNoData(id, title, q, href);
+  const reset = ts(l.nextReset), exhaust = ts(l.exhaustAt);
+  const willRunOut = exhaust !== null && reset !== null && exhaust < reset;
+  const days = reset === null ? null : Math.min(tth.weekDays, Math.max(1, Math.ceil((+now - (reset - tth.weekDays * DAYMS)) / DAYMS)));
+  const snaps = finite(l.weekSnapshots) ? l.weekSnapshots : null;
+  const few = snaps !== null && days !== null && snaps < days;
+  const flags = [willRunOut ? 'прогноз вище ліміту' : null, few ? 'знімків менше, ніж днів' : null].filter(Boolean);
+  const pct = Math.round((l.usedEst / l.cap) * 100);
+  return todayBlock(id, title, q, href, { value: pct, unit: '%', state: flags.length ? flags.join('; ') : NORM,
+    parts: [`прогноз: ${exhaust === null ? 'ліміт не вичерпається' : willRunOut ? `вичерпається ${dateOf(exhaust)} до скидання ${dateOf(reset)}` : `вичерпається ${dateOf(exhaust)}, після скидання`}`,
+      `знімків: ${snaps === null ? NO_DATA : `${snaps} за ${days ?? '?'} дн тижня`}`] });
+}
+
+// Д-13: will the current release be in time. The change per day is the move of the forecast date between the two newest history points.
+export function releaseBlock({ state, tth }) {
+  const [id, title, q, href] = ['d13-release', 'Чи встигаємо реліз?', 'Чи встигаємо реліз?', 'owner.html#limit'];
+  const c = state?.current;
+  if (!c || !finite(c.spDone) || !finite(c.spTotal) || !(c.spTotal > 0)) return todayNoData(id, title, q, href);
+  const fc = isArr(state.limit?.forecast) ? state.limit.forecast.find((r) => r && r.key === c.key) : null;
+  const eta = ts(fc?.eta?.mid);
+  const pts = (isArr(state.fcHistory) ? state.fcHistory : []).filter((p) => p && ts(p.date) !== null && typeof p.rel?.[c.key] === 'string' && ts(p.rel[c.key]) !== null)
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(-2);
+  const shift = pts.length === 2 ? Math.round((ts(pts[1].rel[c.key]) - ts(pts[0].rel[c.key])) / DAYMS) : null;
+  return todayBlock(id, title, q, href, { value: Math.round((c.spDone / c.spTotal) * 100), unit: '%', threshold: tth.forecastShiftDays,
+    state: shift !== null && shift > tth.forecastShiftDays ? OVER : NORM,
+    parts: [`зроблено ${c.spDone} із ${c.spTotal} SP`, `прогнозна дата: ${eta === null ? NO_DATA : dateOf(eta)}`,
+      `зміна за добу: ${shift === null ? NO_DATA : `${shift > 0 ? '+' : ''}${dayN(shift)}`}`] });
+}
+
+// Д-14: may the numbers be trusted today: the age of the data and the share of incomplete records.
+export function trustBlock({ ages, state, tth }) {
+  const [id, title, q, href] = ['d14-trust', 'Чи вірити цифрам сьогодні?', 'Чи вірити цифрам сьогодні?', 'owner.html#dataq'];
+  const d = state?.dataq;
+  const sessions = d && finite(d.sessions7) && d.sessions7 > 0 && finite(d.gaps7) ? d : null;
+  const stale = (isArr(ages) ? ages : []).some((a) => a.stale);
+  const age = (isArr(ages) ? ages : []).map((a) => `${a.id} ${a.ageMin === null ? 'час невідомий' : `${a.ageMin} хв`}`).join(', ');
+  if (!sessions && !isArr(ages)) return todayNoData(id, title, q, href);
+  const share = sessions ? sessions.gaps7 / sessions.sessions7 : null;
+  return todayBlock(id, title, q, href, { value: sessions ? sessions.gaps7 : null, unit: 'неповних', threshold: Math.round(tth.incompleteShareMax * 100),
+    state: stale || (share !== null && share > tth.incompleteShareMax) ? OVER : sessions ? NORM : NO_DATA,
+    parts: [`вік даних: ${age || NO_DATA}`, `неповних записів: ${sessions ? `${sessions.gaps7} із ${sessions.sessions7}` : NO_DATA}`] });
+}
+
+// The five blocks of «Сьогодні». `ages` = sourceAges(...) of the same build.
+export function todayBlocks({ now, state, journal, ages, tth }) {
+  return [ownerWaitBlock({ now, state, tth }), brokenBlock({ now, state, journal, tth }), limitBlock({ now, state, tth }), releaseBlock({ state, tth }), trustBlock({ ages, state, tth })];
+}

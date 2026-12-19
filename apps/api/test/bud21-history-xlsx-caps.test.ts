@@ -6,7 +6,7 @@ import { isolatedStatementParser, StatementParseError } from "../src/modules/fil
 describe("BUD-21@poc FR 3: an XLSX history book is read under the statement's ceilings", () => {
   // The parser's ceilings are the statement's (IMP-19@main-flows FR 2); a history file keeps its own 20 000 rows in
   // `runHistoryParse` (HISTORY_ROWS_MAX).
-  it("BUD-21@poc FR 3: an XLSX history book of more than 100 000 rows is refused with the ceiling", async () => {
+  it("BUD-21@poc FR 3, BUD-21@main-flows FR 3: an XLSX history book of more than 100 000 rows is refused with the ceiling", async () => {
     const rows: string[][] = [["Дата", "Сума", "Опис", "Категорія"]];
     for (let i = 0; i < 100_001; i++) rows.push(["01.03.2026", "-1,00", `Кава ${i}`, "Кафе"]);
     const refusal = await isolatedStatementParser()
@@ -38,7 +38,7 @@ describe("BUD-21@poc FR 3: an XLSX history book is read under the statement's ce
     );
   });
 
-  it("BUD-21@poc FR 3: a damaged XLSX history book is refused as damaged, with no cell in the refusal", async () => {
+  it("BUD-21@poc FR 3, BUD-21@main-flows FR 3: a damaged XLSX history book is refused as damaged, with no cell in the refusal", async () => {
     const book = new Uint8Array(
       xlsx({
         rows: [

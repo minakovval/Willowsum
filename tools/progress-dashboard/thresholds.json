@@ -4,6 +4,7 @@
   "pageMaxAgeMin": 130,
   "publishBudgetMin": 10,
   "week": { "periodDays": 7, "topN": 3, "reworkShareMax": 0.3, "secondRoundShareMax": 0.5, "reviewSample": 10 },
+  "today": { "waitDays": 2, "forecastShiftDays": 1, "incompleteShareMax": 0.2 },
   "resources": { "processSharePctMax": 15, "minPrsPerDirection": 5, "weekDays": 7, "leadTopPrs": 10, "microReleasePlans": ["release-dev-analytics", "release-dev-dashboard"] },
   "breakdown": {
     "periodDays": 28, "weekDays": 7, "secondRoundFrom": 2, "listMax": 200,
@@ -28,6 +29,9 @@
     { "path": "sourceMaxAgeMin.limit", "indicator": "Вік знімка тижневого ліміту, хв", "action": "нагадати власнику внести показання ліміту", "owner": "ведучий", "due": "наступний день" },
     { "path": "pageMaxAgeMin", "indicator": "Вік сторінки дашборда розробки, хв", "action": "банер «не оновлено», перевірити workflow публікації", "owner": "ведучий", "due": "наступний день" },
     { "path": "publishBudgetMin", "indicator": "Тривалість публікації сторінки, хв", "action": "знайти повільний крок публікації", "owner": "ведучий", "due": "наступний день" },
+    { "path": "today.waitDays", "indicator": "Скільки днів питання, рішення чи PR чекає власника", "action": "поставити питання першим у «Що потрібно від вас», нагадати власнику", "owner": "ведучий", "due": "наступний день" },
+    { "path": "today.forecastShiftDays", "indicator": "Зсув прогнозної дати поточного релізу за добу, дні", "action": "знайти причину зсуву в обсязі чи темпі, записати в картку релізу", "owner": "ведучий", "due": "наступний день" },
+    { "path": "today.incompleteShareMax", "indicator": "Частка неповних записів сесій за 7 днів", "action": "дописати пропущені записи обліку", "owner": "ведучий", "due": "наступний день" },
     { "path": "week.reworkShareMax", "indicator": "Переробка: частка токенів ролей f і c у PR тижня", "action": "розібрати PR з найбільшою переробкою, уточнити вимогу чи правило", "owner": "ведучий", "due": "наступний день" },
     { "path": "week.secondRoundShareMax", "indicator": "Частка PR тижня з другим колом рецензії", "action": "розібрати причини зауважень рецензій", "owner": "ведучий", "due": "наступний день" },
     { "path": "resources.processSharePctMax", "indicator": "Частка групи «Процес розробки» у токенах за тиждень, %", "action": "зменшити роботу над процесом, поки частка не впаде під межу", "owner": "ведучий", "due": "наступний день" },

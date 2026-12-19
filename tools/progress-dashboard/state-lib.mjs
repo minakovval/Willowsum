@@ -715,6 +715,13 @@ export function ownerIssues(labelled, ownRecent, marker) {
 export const OWNER_DECIDED = /^[ \t]*(?:[-*][ \t]*)?Рішення власника \(\d{4}-\d\d-\d\d\)/mu;
 export const STUCK_IDLE_H = 48;
 const RED = ['failure', 'timed_out', 'cancelled', 'action_required'];
+// D2 (Д-11): `{ state: 'red' | 'pending' | 'green', red: <number of red checks>, since: <date of the earliest red run> | null }`.
+export function mainState(runs) {
+  const last = latestRuns(Array.isArray(runs) ? runs : []);
+  const red = last.filter((r) => RED.includes(r.conclusion));
+  const since = red.map((r) => r.completed_at ?? r.started_at ?? '').filter(Boolean).sort()[0] ?? null;
+  return { state: red.length ? 'red' : last.some((r) => r.status !== 'completed') ? 'pending' : 'green', red: red.length, since };
+}
 // Only the newest run of each check name counts: a cancelled duplicate or a failure that was re-run green on the same
 // head is not red (#1183: traceability cancelled, then green twice). Newest = highest id (GitHub numbers runs in order),
 // then the later completed_at.
@@ -780,7 +787,7 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
-  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch'];
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch', 'main'];
 export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount', 'req', 'own'];
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));

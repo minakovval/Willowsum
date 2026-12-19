@@ -17,7 +17,7 @@ const carried: CarryRecord = {
 };
 
 describe("FIN-03@poc EC3: «Роз'єднати» takes the carried category off the bank's row", () => {
-  it("FIN-03@poc EC3: the bank's row still at the version the merge wrote — back to what it had before the merge", () => {
+  it("FIN-03@poc EC3, FIN-03@main-flows AC2: the bank's row (its own category «Супермаркети» before the merge) still at the version the merge wrote — back to what it had before the merge", () => {
     expect(carriedBack(carried, { version: 3 })).toEqual({ categoryId: null, source: "none", ruleId: null });
     const fromBank: CarryRecord = { ...carried, before: { categoryId: CAFE, source: "bank", ruleId: null } };
     expect(carriedBack(fromBank, { version: 3 })).toEqual({ categoryId: CAFE, source: "bank", ruleId: null });

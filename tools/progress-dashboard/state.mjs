@@ -55,6 +55,10 @@ const openRaw = ghAll('repos/{owner}/{repo}/pulls?state=open&per_page=100');
 const openPrs = openRaw.map((p) => ({ n: p.number, title: p.title, draft: p.draft, hours: Math.round((now - new Date(p.updated_at)) / 36e5) }));
 // ---- stuck PRs: waiting for the owner, red CI, or no movement for 2 days ----
 const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.head.sha}/check-runs?per_page=100`).check_runs, now);
+// D2 (Д-11): the state of `main`: the newest run of each check on the head of main; a failed read is «unknown», never green.
+const mainState = (() => {
+  try { return L.mainState(gh('repos/{owner}/{repo}/commits/main/check-runs?per_page=100').check_runs); } catch { return null; }
+})();
 
 // ---- journal, plans, register ----
 // read as token-report reads it: a correction line (the retro step split, #1505) replaces the record it names
@@ -263,7 +267,7 @@ const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst)
 const weeksUse = spend.weeks.map((w) => { const u = split.filter((d) => `${d.day}T12:00:00Z` >= w.start && `${d.day}T12:00:00Z` < w.end).reduce((a, d) => a + d.total, 0);
   return { start: w.start, end: w.end, current: w.current, usd: u, pct: cap ? u / cap : null, partial: w.partial, sp: w.sp }; });
 const limitBox = { cap, pctRec: cap ? usedRec / cap : null, pctEst: cap ? usedEst / cap : null, usedRec, usedEst, recordedUntil: cost.recordedUntil,
-  snapshot: limit, snapshots: snaps.length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
+  snapshot: limit, snapshots: snaps.length, weekSnapshots: snaps.filter((x) => Date.parse(x.at ?? `${x.date}T12:00:00Z`) >= +reset - 7 * DAY).length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
   idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: limPace.perDay, pace: { from: limPace.from, days: limPace.days, pct: limPace.pct ?? null },
   price: { mid: priceEst, lo, hi }, spPerWeek: cap && priceEst ? { mid: cap / priceEst, lo: cap / hi, hi: cap / lo } : null,
   forecast: fc.map((r) => ({ ...r, eta: r.eta && { early: new Date(r.eta.early).toISOString(), mid: new Date(r.eta.mid).toISOString(), late: new Date(r.eta.late).toISOString(), weeks: r.eta.weeks } })),
@@ -391,5 +395,5 @@ const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntr
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
   relPrice: { priceEst, factPrice: priceSp?.fact ?? null, weeks: priceSp?.weeks ?? 0, factVsEst: priceSp?.factVsEst ?? null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope }))}\n`);
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope, main: mainState }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);

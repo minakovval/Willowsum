@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf } from '../token-report/records.mjs';
 import { parseLog } from '../pr-rules/lib/process-changes.mjs';
 import { processTrustBlocks, loadProcessThresholds } from './levels-d5.mjs';
-import { FILES, breakdownData, loadBreakdownThresholds, sourceAges, weeklyData, buildLevels, buildOrFallback, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
+import { FILES, breakdownData, loadBreakdownThresholds, weeklyData, buildLevels, buildOrFallback, sourceAges, todayBlocks, loadTodayThresholds, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -45,7 +45,9 @@ const r = buildOrFallback(() => {
     sources: sourceAges(at, now, th), weekBlocks: week });
   // D6: the «Розбір» breakdown from the same records, the A6 facts and the thresholds file; `--history` is an optional list of indicator values.
   const breakdown = breakdownData({ now, th, bth: loadBreakdownThresholds(raw), records: journal ? applyCorrections(journal) : null, facts: lines(arg('facts')), dirsFile, history: lines(arg('history')) });
-  return buildLevels({ now, th, resources, breakdown, at, blocks: { week: [...week, ...d5] } });
+  // D2: the five blocks of «Сьогодні» come from state.json and the A7 daily lines of the journal (a missing journal: «немає даних»)
+  const today = todayBlocks({ now, state, journal, ages: sourceAges(at, now, th), tth: loadTodayThresholds(raw) });
+  return buildLevels({ now, th, resources, breakdown, at, blocks: { week: [...week, ...d5], today } });
 }, prev, now, th);
 if (!r.files.meta) { console.error('no previous files and the build failed'); process.exit(1); }
 assertPublic(r.files);
