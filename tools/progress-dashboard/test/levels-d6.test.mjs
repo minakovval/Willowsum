@@ -35,7 +35,7 @@ const fact = (pr, o = {}) => ({ kind: 'gh-facts', pr, createdAt: iso(NOW - 2 * D
 const facts = [fact(1), fact(2, { rounds: 1, mergedAt: iso(NOW - DAY + H) })];
 const build = (j = journal, f = facts) => L.breakdownData({ now: NOW, th, bth, records: j, facts: f, dirsFile, history: [] });
 const bd = build();
-const st = (h) => L.parseHash(h);
+const st = (h) => L.parseHash(h, bth.listMax);
 
 describe('Д-40: напрям', () => {
   it('Д-40: a direction holds its PRs, the steps of the lead and the sessions, tokens by role, time, quality and lines', () => {
@@ -197,6 +197,10 @@ describe('Д-47: адреса зберігає вид і відбір', () => {
     assert.deepEqual(st('#review?view=x&sort=evil&order=up&pr=abc&day=1&ids=1,a,2&period=year'), { level: 'review', view: 'directions', ids: [1, 2] });
     assert.deepEqual(st('#nope'), { level: 'today' }); assert.deepEqual(st(''), { level: 'today' }); assert.deepEqual(st('#week'), { level: 'week' });
     assert.equal(L.buildHash({ level: 'week' }), '#week');
+    // АН-12: the number of PR ids an address keeps is `breakdown.listMax` (published in the breakdown), not a literal in code; no cap known, no ids.
+    const many = Array.from({ length: bth.listMax + 5 }, (_, i) => i + 1).join(',');
+    assert.equal(st(`#review?view=prs&ids=${many}`).ids.length, bth.listMax); assert.equal(bd.listMax, bth.listMax);
+    assert.equal(L.parseHash('#review?view=prs&ids=1,2').ids, undefined);
   });
 });
 
@@ -236,7 +240,7 @@ describe('Д-57 for D6: public data', () => {
     assert.ok(plant((b) => { b.indicators[0].history = [{ date: 'd', value: 1, text: 'x' }]; }));
   });
   it('a secret-shaped or e-mail text in a name is refused; the breakdown only belongs to the review file', () => {
-    const f = files(); f.review.breakdown.sessions[0].name = 'a@b.cc'; assert.ok(L.publicProblems(f).some((p) => p.includes('e-mail')));
+    const f = files(); f.review.breakdown.sessions[0].name = 'a@example.test'; assert.ok(L.publicProblems(f).some((p) => p.includes('e-mail')));
     const g = { week: L.levelFile('week', { now: NOW, blocks: [], breakdown: build() }) };
     assert.ok(L.publicProblems(g).some((p) => p.includes('only the review file')));
   });

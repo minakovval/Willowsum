@@ -97,7 +97,7 @@ function draw() {
 }
 // Д-47: the view and the filter live in the address (#review?view=prs&dir=…), so a link can be shared.
 function drawBreakdown(box) {
-  const st = parseHash(location.hash);
+  const st = parseHash(location.hash, files.review?.breakdown?.listMax);
   if (st.level !== 'review') return;
   const bv = breakdownView(files.review?.breakdown, st), tabs = el('div', 'tabs'); tabs.setAttribute('role', 'navigation');
   tabs.setAttribute('aria-label', 'Види розбору');

@@ -502,12 +502,12 @@ export function breakdownData({ now, th, bth, records, facts, dirsFile, history 
     const def = bth.indicatorDefs[x.path], v = valueAt(bth.root, x.path), h = hist.filter((e) => e.id === x.path && typeof e.date === 'string' && num(e.value) !== null).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ date: e.date, value: e.value }));
     return { id: x.path, name: x.indicator, definition: def?.definition ?? null, formula: def?.formula ?? null, source: def?.source ?? null, threshold: num(v), history: h.length ? h : null };
   });
-  return { schema: 1, anchor: win.anchor, from: dates[0], to: win.anchor, directions: directions.sort(byTokens), prs: prs.map(({ p }) => p), leadDays, sessions, indicators };
+  return { schema: 1, anchor: win.anchor, from: dates[0], to: win.anchor, listMax: bth.listMax, directions: directions.sort(byTokens), prs: prs.map(({ p }) => p), leadDays, sessions, indicators };
 }
 
 // Д-57: the keys of the breakdown, by the kind of object.
 export const BREAKDOWN_KEYS = {
-  breakdown: ['schema', 'anchor', 'from', 'to', 'directions', 'prs', 'leadDays', 'sessions', 'indicators'],
+  breakdown: ['schema', 'anchor', 'from', 'to', 'listMax', 'directions', 'prs', 'leadDays', 'sessions', 'indicators'],
   direction: ['name', 'group', 'prs', 'tokens', 'prTokens', 'leadTokens', 'sessionTokens', 'roles', 'lines', 'durMedianMin', 'qualityPrs', 'secondRound', 'reworkShare'],
   pr: ['pr', 'date', 'work', 'dir', 'group', 'dirLines', 'lines', 'sp', 'tokens', 'roles', 'archive', 'timeline', 'rounds', 'secondRound', 'round2', 'ciMin', 'ciRuns', 'syncs', 'conflicts', 'durMin', 'remarks'],
   role: ['role', 'tokens', 'ms', 'archive'], dirLine: ['name', 'lines'], event: ['kind', 'at'], remark: ['kind', 'count'],
@@ -544,7 +544,8 @@ export function filterPrs(prs, f = {}, anchor) {
 // Д-47: the address keeps the level, the view and the filter. Unknown or broken parts are dropped, so a shared link never breaks the page.
 export const BD_VIEWS = ['directions', 'prs', 'pr', 'lead', 'session', 'indicator'];
 const HASH_KEYS = ['view', 'pr', 'dir', 'group', 'work', 'period', 'sort', 'order', 'round2', 'ids', 'day', 'session', 'indicator'];
-export function parseHash(hash) {
+// `idsMax` is `breakdown.listMax` of the published breakdown (АН-12: no limit in code); without it the PR ids are dropped.
+export function parseHash(hash, idsMax) {
   const [head, query = ''] = String(hash ?? '').replace(/^#/u, '').split('?');
   const level = LEVELS.includes(head) ? head : 'today', p = new URLSearchParams(query), s = { level };
   if (level !== 'review') return s;
@@ -556,7 +557,7 @@ export function parseHash(hash) {
   if (PR_SORTS.includes(p.get('sort'))) s.sort = p.get('sort');
   if (['asc', 'desc'].includes(p.get('order'))) s.order = p.get('order');
   if (p.get('round2') === '1') s.round2 = true;
-  const ids = (p.get('ids') ?? '').split(',').filter((x) => /^\d{1,7}$/u.test(x)).map(Number).slice(0, 200);
+  const ids = (p.get('ids') ?? '').split(',').filter((x) => /^\d{1,7}$/u.test(x)).map(Number).slice(0, Number.isInteger(idsMax) && idsMax > 0 ? idsMax : 0);
   if (ids.length) s.ids = ids;
   return s;
 }
