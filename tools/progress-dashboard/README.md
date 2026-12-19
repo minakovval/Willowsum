@@ -28,7 +28,7 @@ The review-pr minor items on #1294 are fixed in its review-fix round:
 3. `reworkCost` counts a PR with no entry in `prCost` as 0, not NaN; a test covers it.
 4. `reworkCost` and `estimateAccuracy` both look PRs up through a `byN` Map.
 
-The old page is still published as `legacy.html` (from `tools/progress-dashboard/index.html`). It is kept for reference and is not maintained.
+The old page `legacy.html` (source `index.html`) is removed (D7, Q-085, no grace period); its script libraries and their tests went with it. `history.mjs`, `history-seed.json`, `events.json` and `blocks.json` stay: `token-report` and the workflow read them.
 
 ## 3. Architecture and pipeline
 
@@ -45,10 +45,10 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
          7. node tools/progress-dashboard/levels.mjs --state state.json --prev-dir published → today/week/review/meta.json (D1, new page)
          8. upload artifact
        publish job (contents: write) — only copies twelve files to gh-pages:
-         index.html  = tools/progress-dashboard/owner.html
-         legacy.html = tools/progress-dashboard/index.html
+         index.html  = tools/progress-dashboard/levels.html (the main page «Дашборд розробки», D7)
+         owner.html  = tools/progress-dashboard/owner.html (answers, owner key, limit reading, batch sheet, product news)
          coverage.json, history.json, dashboard.json, state.json
-         next.html = levels.html (new page, D1), levels-view.mjs, levels-lib.mjs, today.json, week.json, review.json, meta.json
+         levels-view.mjs, levels-lib.mjs, today.json, week.json, review.json, meta.json
 ```
 
 - The build job has no write rights. The publish job runs no repository code; it only copies files. Keep that split: anything that reads issues, PRs or the repo belongs in build.
@@ -59,10 +59,10 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 
 | File | Lines | Role |
 |---|---|---|
-| `owner.html` | ~940 | The page: HTML, CSS, one inline script. Published as `index.html`. |
+| `owner.html` | ~1300 | The owner-actions page: HTML, CSS, one inline script. Published as `owner.html`; linked from the main page. |
 | `state.mjs` | ~340 | The build script: reads every input, calls state-lib, writes `state.json`. Side effects (git, gh, files) live here. |
 | `state-lib.mjs` | ~490 | Pure functions: parsing, SP, categories, spend split, forecasts, `publicState`. Everything here is unit-tested. |
-| `levels.html`, `levels-view.mjs` | ~90, ~30 | New «Дашборд розробки» shell (D1): three level frames «Сьогодні», «Тиждень», «Розбір». Published as `next.html`; the view model is a pure function. |
+| `levels.html`, `levels-view.mjs` | ~90, ~30 | New «Дашборд розробки» shell (D1): three level frames «Сьогодні», «Тиждень», «Розбір». Published as `index.html`; the view model is a pure function. |
 | `levels-lib.mjs`, `levels.mjs` | ~130, ~30 | Pure functions of the level files (source ages, fallback, numbers shared with the reviewer queries, `assertPublic`) and the CLI that writes `today.json`, `week.json`, `review.json`, `meta.json`. |
 | `thresholds.json` | | Age thresholds of the sources and the build budget; `resources`: the process-share limit, the «мало даних» count, the week length, the lead's PR list length, the micro-release plan prefixes (Д-55: change here, not in code). АН-12 (A10): the one file of all thresholds — also `completeness` (the daily completeness check reads it, `tools/token-report/completeness.mjs`), `reaction` (the term and the form of the «Що зроблено:» line, АН-10) and `register` (per threshold: indicator, action, owner, due). Add keys, never rename: the readers name them. |
 | `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
@@ -72,20 +72,21 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `test/levels-d5.test.mjs` | ~230 | One test group per Д-item of row D5 and the public-data test of every new field. |
 | `test/levels-resources.test.mjs` | ~190 | One test per Д-item of row D3 (Д-20, Д-22, Д-30, Д-34, Д-35) and the public-data test of every new field. |
 | `test/levels-d6.test.mjs` | ~230 | One test group per Д-item of row D6 (Д-40…Д-47), null lines, and the public-data test of every new field. |
-| `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
-| `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
-| `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
+| `levels-d7.mjs` | ~35 | D7: the blocks that have no row in D2…D6 — «Хмара» (one line among the releases, В3) and the two links of «Розбір» (batch sheet, product news). Build-time, not imported by the page. |
+| `test/levels-d7.test.mjs` | ~120 | One assertion per block of the card table «Чинні 18 блоків», the publish lists, the removed page, the public-data test. |
+| `history.mjs`, `history-seed.json` | | Builds `history.json` (input of `token-report dashboard`). |
+| `blocks.json`, `events.json` | | Data for the dashboard blocks and the process versions. |
 | `test/state-lib.test.mjs` | ~450 | Unit tests of state-lib and the wiring of state.mjs. |
 | `test/owner-escape.dom.mjs` | ~180 | Escaping probe in jsdom (§7.2). |
 | `test/fixtures/state-probe.json` | | Cut-down state.json of the real shape, no real text. |
 | `test/mkfix.mjs` | ~20 | Trims a real state.json into that fixture (§7.2). Not a test. |
-| `test/dashboard-blocks…, efficiency…, history-v2…, next-release…, sec772-hardening….test.mjs` | | Tests of the legacy parts and of token-report blocks. |
+| `test/dashboard-blocks…, efficiency…, history-v2…, sec772-hardening….test.mjs` | | Tests of the history builder and of the dashboard publish step (their page parts went with the old page). |
 
 Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `state.mjs` only gathers inputs and calls it. #1293 moved the last four inline functions out of state.mjs.
 
 ### The new page (micro-release `dev-dashboard`, `docs/plans/release-dev-dashboard.md`)
 
-- D1 builds the foundation only; the blocks of the levels come with D2…D6. The current page stays the home page; `next.html` is the new shell.
+- D1 builds the foundation only; the blocks of the levels come with D2…D6. D7 made the new shell the home page (`index.html`); the page of the owner's actions stays as `owner.html`.
 - Level files: `today.json`, `week.json`, `review.json` (each with `blocks` and `numbers`) and `meta.json` (age of every source: `github` = `state.json` `asOf`, `limit` = the last limit snapshot; `ok`, `lastGoodAt`). «Сьогодні» does not wait for the others (Д-51).
 - If the build of the level files fails, the previous files stay and `meta.json` says `ok:false` with `lastGoodAt`; the page shows «дані не оновлено з …». The page also says it when `meta.json` is older than `pageMaxAgeMin` (hourly schedule plus slack).
 - What may be published (Д-57, П8): `assertPublic` in `levels-lib.mjs` — a list of keys per place, a scan of every string (e-mail, service token, OCID, IP, local path, session log, foreign URL, repository name, text over 120 characters). The test plants each of them. A new field is added to `PUBLIC_KEYS` on purpose.
@@ -336,7 +337,7 @@ node tools/progress-dashboard/state.mjs --dashboard /tmp/dash.json --prev <old s
 - Plan rows are linked to PRs by «Рядок плану:» / the token-report `plan` field. A PR without either does not close its row, and the runway overstates work left.
 - Category depends on «Вид роботи:» or title patterns; `dataq.kindExplicit` shows the coverage.
 - Days the ledger does not cover are gaps; their spend is unknown, not zero, and they are excluded from prices.
-- The legacy page and `history.mjs` are kept but not maintained; remove them only by an owner decision.
+- The legacy page is removed (D7, Q-085); `history.mjs` is kept as the input of `token-report dashboard`.
 
 ## 11. Decisions and history
 
@@ -344,3 +345,8 @@ node tools/progress-dashboard/state.mjs --dashboard /tmp/dash.json --prev <old s
 - Earlier logs: 2026-11-19 (coverage), 2026-11-27 (features and no-items), 2026-11-28 (token efficiency), 2026-12-04 (accounts, dashboard publish).
 - Follow-up issues: #1290, #1291, #1293 (all closed by #1294 when it merges).
 - #1298 (owner, 2026-12-06): the owner answered Q-034 on GitHub's mobile site, the issue lost its label and the question still looked unanswered, and the page had sent the owner to GitHub. Since then answers are found by the marker in the owner's own issues, sends are remembered in the browser until a build shows them, a marked issue rebuilds the page, and without a key the page offers the setup instead of leaving.
+
+### D7: the transition
+
+- The 18 blocks of the old owner page move by the card table «Чинні 18 блоків» (Q-084, блок В); `test/levels-d7.test.mjs` checks each against the built level files. «Аркуш перегляду партії» and «Що нового в продукті» are two rows of «Розбір» (`d7-batch`, `d7-news`) that lead to `owner.html#batch` and `#news`; «Хмара» is `d28-cloud` among the releases («не розгорнуто, через N релізів»).
+- The main page is `levels.html` as `index.html`. Every module `levels.html` or `levels-view.mjs` imports (`levels-view.mjs`, `levels-lib.mjs`) is in the four publish lists of the workflow (`levels-published-imports.test.mjs`).

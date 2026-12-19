@@ -43,7 +43,7 @@ describe('Д-2: the row reaches the page within the budget', () => {
   });
   it('the workflow builds on a push to main and publishes the level files in the same run', () => {
     assert.match(WF, /push:\s*\n\s*branches: \[main\]/u);
-    for (const f of ['today.json', 'week.json', 'review.json', 'meta.json', 'next.html', 'levels-view.mjs']) assert.ok(WF.includes(f), f);
+    for (const f of ['today.json', 'week.json', 'review.json', 'meta.json', 'owner.html', 'levels-view.mjs']) assert.ok(WF.includes(f), f);
   });
 });
 
@@ -179,7 +179,7 @@ describe('Д-55: thresholds change without a code change', () => {
 describe('Д-56: the README describes the level files', () => {
   it('names every file and the page', () => {
     const r = readFileSync(join(DIR, 'README.md'), 'utf8');
-    for (const f of [...Object.values(L.FILES), 'next.html', 'levels-lib.mjs', 'thresholds.json']) assert.ok(r.includes(f), f);
+    for (const f of [...Object.values(L.FILES), 'levels.html', 'levels-lib.mjs', 'thresholds.json']) assert.ok(r.includes(f), f);
   });
 });
 

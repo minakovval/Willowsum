@@ -8,6 +8,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyCorrections, costOf } from '../token-report/records.mjs';
 import { parseLog } from '../pr-rules/lib/process-changes.mjs';
+import { cloudBlock, reviewBlocks } from './levels-d7.mjs';
 import { processTrustBlocks, loadProcessThresholds } from './levels-d5.mjs';
 import { FILES, breakdownData, loadBreakdownThresholds, weeklyData, buildLevels, buildOrFallback, sourceAges, todayBlocks, loadTodayThresholds, loadThresholds, loadWeekThresholds, assertPublic } from './levels-lib.mjs';
 
@@ -50,7 +51,10 @@ const r = buildOrFallback(() => {
   const breakdown = breakdownData({ now, th, bth: loadBreakdownThresholds(raw), records: journal ? applyCorrections(journal) : null, facts: lines(arg('facts')), dirsFile, history: lines(arg('history')) });
   // D2: the five blocks of «Сьогодні» come from state.json and the A7 daily lines of the journal (a missing journal: «немає даних»)
   const today = todayBlocks({ now, state, journal, ages: sourceAges(at, now, th), tth: loadTodayThresholds(raw) });
-  return buildLevels({ now, th, resources, breakdown, at, blocks: { week: [...week, ...d5], today } });
+  // D7 (В3): «Хмара» is one line among the releases: right after the last d28 row, at the end only when there is none.
+  const wk = [...week, ...d5], last = wk.findLastIndex((b) => /^d28-/u.test(b?.id ?? ''));
+  wk.splice(last < 0 ? wk.length : last + 1, 0, cloudBlock(state));
+  return buildLevels({ now, th, resources, breakdown, at, blocks: { week: wk, today, review: reviewBlocks(state) } });
 }, prev, now, th);
 if (!r.files.meta) { console.error('no previous files and the build failed'); process.exit(1); }
 assertPublic(r.files);
