@@ -1,6 +1,6 @@
 # Модуль duplicate-matching
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-21 (#696, IMP-04 п. 1: `IncomingRow.legacyDescription` — рядок без збігу за ключем перевіряється ще раз ключем з описом першої колонки опису, як до об'єднання колонок); 2026-11-20 (IMP-04 c, #654 п. 6: збіг ключа з ручною — `duplicate` з `merge`; `KnownTransaction.merged`; #654, #655: залишок у ключі дубля — спершу значення, потім для кредитної картки модуль, `creditCard`; крок застосування import-sessions викликає `planImport`; IMP-04 FR 6: допуск min(0,25; 10 % суми), рішення власника 2026-11-20, п. 8; раніше IMP-04 a: план партії імпорту, рядок 43; раніше FIN-03 b: «Можливий дубль», рядок 16c)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19 (IMP-04@main-flows FR 3: `fingerprintForAccount` — той самий відбиток рядка таблиці, перенесений на інший рахунок); 2026-11-21 (#696, IMP-04 п. 1: `IncomingRow.legacyDescription` — рядок без збігу за ключем перевіряється ще раз ключем з описом першої колонки опису, як до об'єднання колонок); 2026-11-20 (IMP-04 c, #654 п. 6: збіг ключа з ручною — `duplicate` з `merge`; `KnownTransaction.merged`; #654, #655: залишок у ключі дубля — спершу значення, потім для кредитної картки модуль, `creditCard`; крок застосування import-sessions викликає `planImport`; IMP-04 FR 6: допуск min(0,25; 10 % суми), рішення власника 2026-11-20, п. 8; раніше IMP-04 a: план партії імпорту, рядок 43; раніше FIN-03 b: «Можливий дубль», рядок 16c)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -45,7 +45,7 @@ IMP-04@poc a) (хвиля 2, рядок 43): п. 1–6 — план партії
   (`planImportBankMerge`: `auto` — однозначні пари виписка↔таблиця/ручна; `doubtful` — з причиною `date`/`amount`/`ambiguous`/
   `refund`/`transfer`, типово «Лишити обидві»; `unpaired`) і `POST /v1/import/sheet-comparison` (`planImportSheetComparison`:
   нові / змінені / без змін / відсутні рядки таблиці, лічильники, типові «Взяти»; кожен рядок несе новий відбиток `fingerprint` для рішення «Взяти», G19 частина 2). Службові: `planBankMerge`, `planSheetReimport`,
-  `SheetPlanDeps` (`importCandidates` — сторінкове читання transactions), `fingerprintRows`/`sheetFingerprint`/`parseFingerprint`
+  `SheetPlanDeps` (`importCandidates` — сторінкове читання transactions), `fingerprintRows`/`sheetFingerprint`/`parseFingerprint`/`fingerprintForAccount`
   (відбиток рядка таблиці `s1:…`, IMP-18), `pairSides`, `compareSheet`, `defaultTake`; `KnownTransaction.sheet` / `isSheetOnly` —
   рядок лише з таблиці не є ключовим дублем виписки (її пара — через план злиття).
 - `createDuplicateMatchingServices({ candidates })` → `DuplicateMatchingServices` (`src/api.ts` → `ctx.services`; `main.ts`):

@@ -1,6 +1,6 @@
 # Модуль import-sessions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-12 (IMP-01@main-flows FR 9: чернетка імпорту — одна на простір, лише тому, хто почав); раніше 2026-12-03 (IMP-09@poc FR 8: підпис формату зберігається, лише коли вписується в контракт; раніше, 2026-12-01 (IMP-09@poc FR 2: `…/review/table`); раніше 2026-11-30)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19 (IMP-04@main-flows FR 3: рахунки таблиці з минулого імпорту, `checks.previousAccounts`, `previousAccountId`); раніше 2026-12-12 (IMP-01@main-flows FR 9: чернетка імпорту — одна на простір, лише тому, хто почав); раніше 2026-12-03 (IMP-09@poc FR 8: підпис формату зберігається, лише коли вписується в контракт; раніше, 2026-12-01 (IMP-09@poc FR 2: `…/review/table`); раніше 2026-11-30)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -185,7 +185,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 - `createImportSessionsServices({ …, parse? })` — `parse`: `recipes.forParse`, `accounts.postingAccount`, `keys.openBytes` для
   `parse.ibanTails` (`createAccountIbanTails`, IMP-15@main-flows п. 4, рішення власника 2026-12-18, «5. в») — останні 4 символи IBAN рахунку й закріпленого в його налаштуванні імпорту; «Це мій наявний» для рахунку файлу з кількома рахунками відхиляється `ACCOUNT_IBAN_MISMATCH` (`IMPORT_DECISION_INVALID`), якщо хвіст IBAN у файлі інший (спершу порівнюється IBAN рахунку, без нього — закріплений). Розбіжність залишку рахунку такого файлу не блокує: `readiness.files[].balanceWarnings` (IMP-17@main-flows, рішення «6. в»).
   маршрутів розбору (без них — 500). `createImportSessionsWorkerQueue(db, audit, parse?)` — з `parse` (`modules`: file-storage
-  `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `now`, `newId`) воркер виконує `import-sessions.parse-file`
+  `read`, рецепти, рахунки, ключі `fieldOpener` / `sealBytes`, парсер, `banks?` — довідник банків accounts `bankDirectory` для `detected.bank`; `candidates?` — accounts `createAccountCandidates` (установа і 4 останні символи активних рахунків) для `accountFor`; `sheetAccounts?` — transactions `createSheetFingerprintAccounts` для рахунків таблиці з минулого імпорту; `now`, `newId`) воркер виконує `import-sessions.parse-file`
   (`PARSE_FILE_JOB`); мертві задачі розбору щодня повертає та сама задача відновлення.
 - Сира таблиця XLSX для редактора правил (IMP-09@poc FR 2 (server window), EC1, EC2; лише читання, `OriginalService.table`,
   `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/table?sheet=&from=&rows=` — вікно одного аркуша: `rows` рядків від
@@ -408,6 +408,15 @@ sha256, біти версії 5; повтор або паралельне зас
 завершенням. `GET …/{batchId}/rollback` віддає ще `pairs` і `removal` (для обох режимів: що зникне, що лишиться з причинами
 `changed | elsewhere | rule | recurring | budget | merged | system`). `recoverStuckApplications` тепер ставить залишки рахунків
 партії після збою (ідемпотентно).
+
+Повторний імпорт таблиці (IMP-04@main-flows FR 3, сценарій 5 `main-flows`): при розборі й повторному розборі таблиці з колонкою
+рахунку `application/previous-accounts.ts` (`withPreviousAccounts`) для кожного рахунку файлу бере до `PREVIOUS_SAMPLE` = 10 перших
+рядків, будує їхні відбитки так, ніби рядки лягли на кожен з активних рахунків простору в його валюті (`fingerprintForAccount`), і
+питає transactions (`sheetAccounts`), на який рахунок вони вже лягли; рахунок файлу дістає рахунок простору, лише коли збіги є рівно
+в одного (усього до `PREVIOUS_FINGERPRINTS_MAX` = 5000 відбитків). Результат — `checks.previousAccounts[{key, accountId}]`
+(`maskedChecks` лишає тільки ключі файлу й UUID), у кроці «Рахунки» — `previousAccountId` рядка; вебкрок за ним типово ставить
+«Це мій наявний» з цим рахунком, якщо той відкритий. Таблиця без колонки рахунку (один рахунок) і порівняння «Змінені / Нові /
+Зниклі» у «Перевірці» — наступна частина (#1761).
 
 ## Залежності
 
