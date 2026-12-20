@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Runs INSIDE the throwaway container of restore-drill (release cloud C7a; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8).
+# The container has no network at all: the repository was downloaded before it started, and the folder /drill is the
+# only thing it sees. It restores the latest state with pgBackRest (the same PostgreSQL major version as production),
+# starts the database on a socket only, checks the ledger and writes /drill/result.env: numbers only, no names, no
+# amounts per account. Never talks to the production database.
+set -euo pipefail
+umask 077
+db="${WS_DRILL_DB:-willowsum}"
+conf=/drill/conf/pgbackrest.conf
+sock=/drill/sock
+
+pgbackrest --config="$conf" --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off \
+  --target-action=promote restore
+pg_ctl -D /drill/pgdata -w -t 3000 -l /drill/postgres.log \
+  -o "-c listen_addresses= -c unix_socket_directories=$sock -c archive_mode=off -c archive_command=/bin/true -c fsync=off" start
+q() { psql -h "$sock" -U postgres -d "$db" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
+
+# Recovery ended: the commit time of the last replayed change is the restored point in time (RPO is measured from it).
+replay="$(q "select coalesce(extract(epoch from pg_last_xact_replay_timestamp())::bigint, extract(epoch from (select max(recorded_at) from ledger.entries))::bigint, 0)")"
+# Integrity of the journal (FIN-04, ARC-11): nothing without its parent, an entry has postings, the balance cache equals the postings.
+orphan="$(q "select count(*) from ledger.postings p where not exists (select 1 from ledger.entries e where e.household_id = p.household_id and e.id = p.entry_id)")"
+empty="$(q "select count(*) from ledger.entries e where not exists (select 1 from ledger.postings p where p.household_id = e.household_id and p.entry_id = e.id)")"
+# Each posting debits and credits the same amount, so a per-currency sum of the journal is zero by construction and
+# proves nothing. The independent check is the balance cache (ARC-11, the same comparison as the module's daily check):
+# for every cached account, the latest day's totals equal the sums of its postings.
+cache="$(q "with legs as (select household_id, debit_account_id account_id, amount d, 0::numeric c from ledger.postings union all select household_id, credit_account_id, 0, amount from ledger.postings), moves as (select household_id, account_id, sum(d) debits, sum(c) credits from legs group by 1, 2), latest as (select distinct on (household_id, account_id) household_id, account_id, debits, credits from ledger.daily_balances order by household_id, account_id, day desc) select count(*) from ledger.balance_versions v left join moves m using (household_id, account_id) left join latest l using (household_id, account_id) where coalesce(m.debits, 0) <> coalesce(l.debits, 0) or coalesce(m.credits, 0) <> coalesce(l.credits, 0)")"
+{
+  printf 'replay_epoch=%s\n' "$replay"
+  printf 'orphan_postings=%s\nempty_entries=%s\ncache_mismatch=%s\n' "$orphan" "$empty" "$cache"
+  printf 'entries=%s\n' "$(q "select count(*) from ledger.entries")"
+  printf 'postings=%s\n' "$(q "select count(*) from ledger.postings")"
+  printf 'accounts=%s\n' "$(q "select count(*) from ledger.accounts")"
+} >/drill/result.env.tmp
+mv /drill/result.env.tmp /drill/result.env
+pg_ctl -D /drill/pgdata -m immediate stop >/dev/null 2>&1 || true

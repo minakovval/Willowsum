@@ -86,7 +86,7 @@ describe("icon registry by role (release ds, row B4)", () => {
       const node = ICON_SVG[role];
       if (node.some(isBadge)) continue; // composed: drawn by DS-12 item 5, checked below
       const viaIcon = mainMarkup(<IconSvg name={role as IconName} px={24} />);
-      const viaNode = mainMarkup(<NodeSvg node={node} px={24} />);
+      const viaNode = mainMarkup(<NodeSvg node={node} nodeV1={node} px={24} />);
       expect(viaIcon, role).toBe(viaNode);
     }
   });

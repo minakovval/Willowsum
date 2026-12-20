@@ -135,10 +135,12 @@ describe("DS-12@poc no photos, uploads or illustrations", () => {
     // glyph of a registered icon role (ICON_NAMES), never a picture: parseSvg throws on anything but outline shapes
     // with their geometry attributes. Release ds, row C2a prep: svg-v1/ holds design v1's frozen copy, same rule.
     // Release ds, row C2b part 1: svg-category-v1/ holds the category glyphs, each the glyph of a category icon name.
+    // Release ds, row C2b part 2: svg-category/ holds the design v2 category glyphs, same rule.
     const glyphDirs = [
       "packages/ui/src/icons/svg/",
       "packages/ui/src/icons/svg-v1/",
       "packages/ui/src/icons/svg-category-v1/",
+      "packages/ui/src/icons/svg-category/",
     ];
     const dirOf = (f: string) => glyphDirs.find((d) => f.startsWith(d) && !f.slice(d.length).includes("/"));
     const glyphs = all.filter((f) => dirOf(f) !== undefined);

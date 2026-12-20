@@ -115,3 +115,34 @@ The optional alert hook of the deliveries (`/opt/willowsum/app/alert`, called by
 counters) and sends none of it. `deploy` and `watch` name the event in `WS_ALERT_KIND` and the tag in `WS_ALERT_TAG`; the hook
 passes `event=<kind> tag=<tag>` to `alert-send`, which runs `apps/api/scripts/ops-alert.ts` in the image, and the text is
 fixed in `apps/api/scripts/lib/ops-alert.ts` (CICD-07 FR 6). `setup.sh` installs it over an older hook of the owner.
+
+
+## Weekly restore drill (C7a, part 1; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8)
+
+`/opt/willowsum/restore-drill` (installed by `setup-backup.sh`, which also lets the Run Command user run it with no
+arguments) restores the latest copy into a throwaway environment **on this same server**: there is no staging (Q-068 «а»),
+the environment counts as production (same cloud, region, encrypted disks, no access for a person or an outside system).
+
+1. A folder `drill-*` left by an earlier run is destroyed; if it was older than 6 hours the owner gets the letter through
+   `alert-send` with the kind `drill=<minutes>`. This is the only place the age is checked: **the alarm for an environment
+   older than 6 hours comes when the next drill run finds the leftover** (up to a week later; a run killed or rebooted leaves
+   the decrypted copy until then). A periodic sweep between the weekly runs is part 2. A leftover that cannot be destroyed
+   sends the letter first, then fails the run with `step=leftover destroyed=no`; no new drill starts next to it.
+2. `pgbackrest/` and the newest `pgbackrest-info/` snapshot (by the time the bucket set) are downloaded with the server's
+   instance principal (read only; the script has no write call), the copy passphrase is copied into the throwaway folder.
+3. One container of the image `WS_DRILL_IMAGE` (pinned by digest: PostgreSQL 16 and pgBackRest) runs with `--network none`,
+   no capabilities, a read-only root and the folder as its only volume: so «outbound network only to the copy bucket and KMS»
+   holds because the container has none and the download is done by the host. It restores the latest state, starts
+   PostgreSQL on a socket and checks `ledger`: no posting without its entry, no entry without postings, and the balance cache of
+   every cached account equals the sums of its postings (a per-currency sum of the journal is zero by construction).
+4. The restored `entries`, `postings` and `accounts` counts must not be below the live counts up to the restored moment
+   (the journal is append-only; the live query is `start transaction read only; select …; commit`, so a write is refused by the server).
+5. **RPO** = drill start minus the restored moment; **RTO** = drill start to the end of the checks. The last line
+   (`== restore drill: <UTC time> result=ok|failed step=… rpo_seconds=… rto_seconds=… entries=… postings=… accounts=…`) is in the
+   Run Command output and in `/var/lib/willowsum-restore-drill/last-result`. Numbers only, no names or amounts.
+6. The container and the folder are destroyed on every exit, a failure included; one that cannot be destroyed fails the run.
+
+The drill reads no application secret and never writes to the live database or the buckets. **Not done yet (part 2 of C7a):** the
+weekly workflow with the short-lived read-only OIDC session, the policy of that session, the kind `drill` in the letter
+of C6c (`backup-alert`; until then `alert-send` refuses `drill=<minutes>`, so the 6-hour letter is not sent either), a periodic
+sweep of old environments between the weekly runs, the letter for a failed drill, and the first run (the owner pins the image and sets `WS_DRILL_IMAGE`).

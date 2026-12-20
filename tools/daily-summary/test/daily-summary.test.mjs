@@ -100,7 +100,8 @@ test("PR list cut at 5 pages is reported, not silent", async () => {
   const page = Array.from({ length: 100 }, (_, i) => ({ number: i + 1, title: "t", merged_at: `${D}T10:00:00Z`, updated_at: `${D}T10:00:00Z` }));
   let reads = 0;
   const api = async (path) => {
-    if (path.includes("/pulls?")) return reads++, page;
+    if (path.includes("/pulls?state=closed")) return reads++, page;
+    if (path.includes("/pulls?state=open")) return [];
     if (path.includes("/files")) return [];
     throw new Error("HTTP 404");
   };

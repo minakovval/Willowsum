@@ -27,7 +27,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in pgbackrest.conf postgresql-archive.conf backup-upload backup.env.example \
   willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
-  files-sync secrets-package backup-health alert-send willowsum-backup-health.service willowsum-backup-health.timer willowsum-backup-files.service willowsum-backup-files.timer \
+  files-sync secrets-package restore-drill restore-drill-inside backup-health alert-send willowsum-backup-health.service willowsum-backup-health.timer willowsum-backup-files.service willowsum-backup-files.timer \
   willowsum-secrets-package.service willowsum-secrets-package.timer willowsum-secrets-package.path; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server/backup folder"
 done
@@ -90,6 +90,16 @@ done
 for p in backup-health alert-send; do # C6c: the age check and the letter
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
+for p in restore-drill restore-drill-inside; do
+  cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
+done
+
+# The weekly restore drill (C7a): the Run Command user (ocarun) of the drill workflow may run this one script with no
+# arguments, nothing else added to what infra/server/setup.sh gives it.
+drill_sudoers="$(mktemp)"
+printf '# Willowsum (setup-backup.sh, C7a): the weekly restore drill, no arguments.\nocarun ALL=(root) NOPASSWD: /opt/willowsum/restore-drill ""\n' >"$drill_sudoers"
+visudo -cqf "$drill_sudoers" || { rm -f "$drill_sudoers"; die "the sudoers rule does not parse"; }
+if cmp -s "$drill_sudoers" /etc/sudoers.d/willowsum-restore-drill 2>/dev/null; then rm -f "$drill_sudoers"; else install -m 0440 "$drill_sudoers" /etc/sudoers.d/willowsum-restore-drill; rm -f "$drill_sudoers"; fi
 
 # 3. WAL archiving. archive_mode needs a restart, which the owner does at a quiet moment; until then: stop here.
 write_if_changed "$pgconf" 0644 postgres:postgres <"$here/postgresql-archive.conf"
