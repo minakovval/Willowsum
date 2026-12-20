@@ -119,3 +119,91 @@ describe("B2 criterion «галерея і знімки для обох»: /gall
     expect(document.querySelectorAll(`[${DESIGN_ATTRIBUTE}]`).length).toBe(all.length + 1);
   });
 });
+
+describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute("data-theme");
+    installMatchMedia({ width: 1280 });
+  });
+  afterEach(() => {
+    cleanup();
+    document.documentElement.removeAttribute(DESIGN_ATTRIBUTE);
+  });
+
+  const assets = Object.keys(designTokens("v2").addedColors);
+
+  it("DS-07@ds FR 16: a v2 frame lists the asset colours with their values; a v1 frame has none", () => {
+    for (const design of DESIGNS) {
+      document.documentElement.setAttribute(DESIGN_ATTRIBUTE, design);
+      const { container } = renderGallery(<ColorsSection />);
+      const [light, dark] = frames(container);
+      const added = designTokens(design).addedColors;
+      for (const name of assets) {
+        expect(light!.textContent!.includes(name), `${design} ${name}`).toBe(design === "v2");
+        if (design === "v2") {
+          expect(light!.textContent).toContain(added[name]!.light);
+          expect(dark!.textContent).toContain(added[name]!.dark);
+        }
+      }
+      cleanup();
+    }
+  });
+
+  it("DS-06@ds AC13: the v2 contrast table checks disabled-ink on disabled-bg and every asset colour on surface-200, all passing", () => {
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v2");
+    const { container } = renderGallery(<ContrastSection />);
+    for (const frame of frames(container)) {
+      const rows = [...frame.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
+      const row = (pair: string) => rows.find((r) => r.includes(pair));
+      expect(row("disabled-ink на disabled-bg")).toContain("Проходить");
+      for (const name of assets.filter((n) => !n.endsWith("-tint")))
+        expect(row(`${name} на surface-200`), name).toContain("Проходить");
+    }
+  });
+
+  it("DS-07@ds FR 16: the dark v2 contrast table checks every asset colour on its own tone, all passing; the light one has no such row", () => {
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v2");
+    const { container } = renderGallery(<ContrastSection />);
+    const [light, dark] = frames(container).map((f) =>
+      [...f.querySelectorAll("tbody tr")].map((r) => r.textContent ?? ""),
+    );
+    for (const name of assets.filter((n) => !n.endsWith("-tint"))) {
+      expect(
+        dark!.find((r) => r.includes(`${name} на ${name}-tint`)),
+        name,
+      ).toContain("Проходить");
+      expect(
+        light!.some((r) => r.includes(`${name} на ${name}-tint`)),
+        name,
+      ).toBe(false);
+    }
+  });
+
+  it("DS-09@ds FR 3: in v2 the radius scale shows radius-control, radius-card and radius-banner in order; v1 does not", () => {
+    for (const design of DESIGNS) {
+      document.documentElement.setAttribute(DESIGN_ATTRIBUTE, design);
+      window.location.hash = "#/gallery/tokens";
+      render(<App />);
+      const names = [...document.querySelectorAll('section[aria-labelledby="g-radii"] code')].map(
+        (c) => c.textContent,
+      );
+      expect(names).toEqual(
+        design === "v2"
+          ? [
+              "radius-none",
+              "radius-sm",
+              "radius-md",
+              "radius-control",
+              "radius-lg",
+              "radius-xl",
+              "radius-card",
+              "radius-banner",
+              "radius-pill",
+            ]
+          : ["radius-none", "radius-sm", "radius-md", "radius-lg", "radius-xl", "radius-pill"],
+      );
+      cleanup();
+    }
+  });
+});

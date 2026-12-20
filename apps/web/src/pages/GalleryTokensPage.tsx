@@ -9,6 +9,7 @@ import {
   componentTypeScale,
   CONTRAST_MINIMUM,
   CONTRAST_PAIRS,
+  colorValue,
   contrastRatio,
   DESIGN_QUERY_PARAM,
   designOf,
@@ -31,7 +32,6 @@ import {
   Percent,
   POC_ICON_GROUPS,
   PRODUCT_ICONS,
-  radii,
   space,
   THEME_ONLY_PAIRS,
   THEMES,
@@ -43,6 +43,7 @@ import {
   WillowsumMark,
   type ContrastPair,
   type DesignName,
+  type DesignTokens,
   type PocIconGroup,
   type ProductKind,
   type ThemeName,
@@ -195,15 +196,16 @@ function ThemePanel({ theme, children }: { theme: ThemeName; children: ReactNode
 }
 
 function ColorSwatches({ theme }: { theme: ThemeName }) {
-  const values = designTokens(usePageDesign()).colors;
+  const tokens = designTokens(usePageDesign());
+  // Release ds, row C1: a version's own tokens (v2 asset colours) follow the shared ones.
   return (
     <ul className="gallery-swatches">
-      {COLOR_TOKEN_NAMES.map((name) => (
+      {[...COLOR_TOKEN_NAMES, ...Object.keys(tokens.addedColors)].map((name) => (
         <li key={name} className="gallery-swatch">
           <span className="gallery-chip" style={swatch(name)} aria-hidden="true" />
           <span className="gallery-swatch-text">
             <code>{name}</code>
-            <span className="ws-muted ws-tabular">{values[name][theme]}</span>
+            <span className="ws-muted ws-tabular">{colorValue(tokens, name, theme)}</span>
           </span>
         </li>
       ))}
@@ -211,10 +213,37 @@ function ColorSwatches({ theme }: { theme: ThemeName }) {
   );
 }
 
+/** A pair of the contrast table; release ds, row C1 adds v2 pairs of tokens v1 has not got. */
+type GalleryPair = Pick<ContrastPair, "kind"> & { fg: string; bg: string };
+
+/**
+ * The v2 pairs of row C1: the disabled field text (DS-06@ds item 2) and every asset colour on surface-200
+ * (DS-07@ds item 16); in the dark theme also each asset colour on its own tone, the second condition of the dark
+ * derivation rule (item 16).
+ */
+const designPairs = (tokens: DesignTokens, design: DesignName, theme: ThemeName): GalleryPair[] =>
+  design === "v1"
+    ? []
+    : [
+        { fg: "disabled-ink", bg: "disabled-bg", kind: "text" },
+        ...Object.keys(tokens.addedColors)
+          .filter((n) => n.startsWith("asset-") && !n.endsWith("-tint"))
+          .flatMap((fg): GalleryPair[] => [
+            { fg, bg: "surface-200", kind: "ui" },
+            ...(theme === "dark" ? [{ fg, bg: `${fg}-tint`, kind: "ui" } as const] : []),
+          ]),
+      ];
+
 function ContrastTable({ theme }: { theme: ThemeName }) {
   const { t } = useI18n();
-  const values = designTokens(usePageDesign()).colors;
-  const pairs: ContrastPair[] = [...CONTRAST_PAIRS, ...THEME_ONLY_PAIRS.filter((p) => p.theme === theme)];
+  const design = usePageDesign();
+  const tokens = designTokens(design);
+  const value = (name: string) => colorValue(tokens, name, theme) ?? "";
+  const pairs: GalleryPair[] = [
+    ...CONTRAST_PAIRS,
+    ...THEME_ONLY_PAIRS.filter((p) => p.theme === theme),
+    ...designPairs(tokens, design, theme),
+  ];
   const label = (key: MessageKey) => t(key);
   return (
     <div className="ws-table-wrap">
@@ -230,7 +259,7 @@ function ContrastTable({ theme }: { theme: ThemeName }) {
         </thead>
         <tbody>
           {pairs.map((p) => {
-            const ratio = contrastRatio(values[p.fg][theme], values[p.bg][theme]);
+            const ratio = contrastRatio(value(p.fg), value(p.bg));
             const min = CONTRAST_MINIMUM[p.kind];
             const pass = ratio >= min;
             return (
@@ -542,6 +571,11 @@ export function AmountsSection() {
 /** DS-22: the design-system sample page. Not linked from the app navigation; closed to indexing. */
 export function GalleryTokensPage() {
   const { t } = useI18n();
+  const pageTokens = designTokens(usePageDesign());
+  // DS-09@ds item 3: a version's own radii (v2 control, card, banner) take their place in the scale.
+  const pageRadii = Object.entries({ ...pageTokens.radii, ...pageTokens.addedRadii }).sort(
+    ([, a], [, b]) => a - b,
+  );
 
   useEffect(() => {
     const meta = document.createElement("meta");
@@ -769,7 +803,7 @@ export function GalleryTokensPage() {
 
       <Section id="g-radii" component="DS-09" title={t("gallery.section.radii")}>
         <ul className="gallery-boxes">
-          {Object.entries(radii).map(([name, px]) => (
+          {pageRadii.map(([name, px]) => (
             <li key={name}>
               <span
                 className="gallery-radius-box"

@@ -12,6 +12,7 @@
  */
 import { CHART_FILL_STEPS, COLOR_TOKEN_NAMES, type ThemeName } from "./color.ts";
 import {
+  colorValue,
   DEFAULT_DESIGN,
   DESIGN_ATTRIBUTE,
   designDifferences,
@@ -125,7 +126,11 @@ const typeStyles = (): [string, TypeStyle][] => [
 
 const designAttr = (design: DesignName): string => `[${DESIGN_ATTRIBUTE}="${design}"]`;
 
-/** The theme-independent tokens of a version that differ between versions; a type family that uses a changed font follows it. */
+/**
+ * The theme-independent tokens of a version that differ between versions; a type family that uses a changed font
+ * follows it. An added token the version lacks is `initial`, so a frame of that version inside a root of another
+ * does not inherit it and a `var(--ws-…, fallback)` takes the fallback.
+ */
 function designBaseDeclarations(tokens: DesignTokens, diff: DesignDifferences): string[] {
   return [
     ...diff.fontFamilies.map((f) => decl(`font-${f}`, tokens.fontFamilies[f])),
@@ -133,25 +138,37 @@ function designBaseDeclarations(tokens: DesignTokens, diff: DesignDifferences): 
       .filter(([, s]) => diff.fontFamilies.includes(s.family))
       .map(([n, s]) => decl(`text-${n}-family`, cssVar(`font-${s.family}`))),
     ...diff.radii.map((r) => decl(r, `${tokens.radii[r]}px`)),
+    ...diff.addedRadii.map((r) => {
+      const v = tokens.addedRadii[r];
+      return decl(r, v === undefined ? "initial" : `${v}px`);
+    }),
   ];
 }
 
 /**
- * The per-theme tokens of a version that differ between versions. Values derived from colour tokens (chart fills,
- * heat map) need no repeat: every element these rules match also matches a theme block above, which derives them on
- * that element from its own colours.
+ * The per-theme tokens of a version whose value in that theme differs between versions (an added token a version
+ * lacks is `initial`). Values derived from colour tokens (chart fills, heat map) need no repeat: every element these
+ * rules match also matches a theme block above, which derives them on that element from its own colours.
  */
-function designThemeDeclarations(theme: ThemeName, tokens: DesignTokens, diff: DesignDifferences): string[] {
+function designThemeDeclarations(
+  theme: ThemeName,
+  tokens: DesignTokens,
+  diff: DesignDifferences,
+  all: readonly DesignTokens[],
+): string[] {
+  const value = (t: DesignTokens, c: string) => colorValue(t, c, theme) ?? "initial";
+  const inTheme = (names: readonly string[], v: (t: DesignTokens, n: string) => string) =>
+    names.filter((n) => new Set(all.map((t) => v(t, n))).size > 1).map((n) => decl(n, v(tokens, n)));
   return [
-    ...diff.colors.map((c) => decl(c, tokens.colors[c][theme])),
-    ...diff.shadows.map((s) => decl(s, tokens.shadows[s][theme])),
+    ...inTheme([...diff.colors, ...diff.addedColors], value),
+    ...inTheme(diff.shadows, (t, n) => t.shadows[n as keyof DesignTokens["shadows"]][theme]),
   ];
 }
 
 /** CSS of the design versions (B2): empty of rules while no token differs between versions. */
 function designBlocks(source: DesignSource): { base: string[]; themes: string[]; print: string[] } {
   const diff = designDifferences(source);
-  const changed = diff.colors.length + diff.shadows.length + diff.radii.length + diff.fontFamilies.length > 0;
+  const changed = Object.values(diff).some((names: readonly string[]) => names.length > 0);
   if (!changed)
     return {
       base: [],
@@ -159,37 +176,45 @@ function designBlocks(source: DesignSource): { base: string[]; themes: string[];
       print: [],
     };
   const sets = DESIGNS.map((d) => ({ d, a: designAttr(d), t: designTokens(d, source) }));
-  const themed = diff.colors.length + diff.shadows.length > 0;
+  const themed = diff.colors.length + diff.addedColors.length + diff.shadows.length > 0;
   const base = sets
     .map(({ a, t }) => ({ a, lines: designBaseDeclarations(t, diff) }))
     .filter(({ lines }) => lines.length > 0)
     .map(({ a, lines }) => block(a, lines));
   if (!themed) return { base, themes: [], print: [] };
-  const light = (t: DesignTokens) => designThemeDeclarations("light", t, diff);
-  const dark = (t: DesignTokens) => designThemeDeclarations("dark", t, diff);
+  const all = sets.map(({ t }) => t);
+  const frameLight = (t: DesignTokens) => designThemeDeclarations("light", t, diff, all);
+  const frameDark = (t: DesignTokens) => designThemeDeclarations("dark", t, diff, all);
+  // `initial` only stops a frame inheriting another version's added token; the root has nothing to inherit.
+  const own = (lines: string[]) => lines.filter((l) => !l.endsWith(": initial;"));
+  const light = (t: DesignTokens) => own(frameLight(t));
+  const dark = (t: DesignTokens) => own(frameDark(t));
+  // A version whose values in a theme equal every other version's writes no rule for that theme.
+  const rule = (selector: string, lines: string[]): string => (lines.length ? block(selector, lines) : "");
   const themes = [
     "/* B2: design versions on the root element, its chosen theme and themed subtrees. */",
     ...sets.flatMap(({ a, t }) => [
-      block(`:root${a}:not([data-theme="dark"]),\n:root${a} [data-theme="light"]`, light(t)),
-      block(`:root${a}[data-theme="dark"],\n:root${a} [data-theme="dark"]`, dark(t)),
+      rule(`:root${a}:not([data-theme="dark"]),\n:root${a} [data-theme="light"]`, light(t)),
+      rule(`:root${a}[data-theme="dark"],\n:root${a} [data-theme="dark"]`, dark(t)),
     ]),
     "/* B2: design version on the root element with the system theme. */",
     `@media (prefers-color-scheme: dark) {\n${sets
-      .map(({ a, t }) => indent(block(`:root${a}:not([data-theme="light"])`, dark(t))))
+      .map(({ a, t }) => indent(rule(`:root${a}:not([data-theme="light"])`, dark(t))))
+      .filter(Boolean)
       .join("\n")}\n}`,
     "/* B2: an element with its own design version and theme (gallery frame). */",
     ...sets.flatMap(({ a, t }) => [
-      block(`${a}[data-theme="light"]:not(:root)`, light(t)),
-      block(`${a}[data-theme="dark"]:not(:root)`, dark(t)),
+      rule(`${a}[data-theme="light"]:not(:root)`, frameLight(t)),
+      rule(`${a}[data-theme="dark"]:not(:root)`, frameDark(t)),
     ]),
-  ];
+  ].filter(Boolean);
   // Root rules of every version first, frame rules after: a frame's own version wins over the root's in print too.
   const print = [
     ...sets.map(({ a, t }) =>
-      indent(block(`:root${a}:not([data-theme="light"]),\n:root${a} [data-theme]`, light(t))),
+      indent(rule(`:root${a}:not([data-theme="light"]),\n:root${a} [data-theme]`, light(t))),
     ),
-    ...sets.map(({ a, t }) => indent(block(`${a}[data-theme]:not(:root)`, light(t)))),
-  ];
+    ...sets.map(({ a, t }) => indent(rule(`${a}[data-theme]:not(:root)`, frameLight(t)))),
+  ].filter(Boolean);
   return { base, themes, print };
 }
 
@@ -197,8 +222,7 @@ export function buildTokensCss(source: DesignSource = designOverrides): string {
   const tokens = designTokens(DEFAULT_DESIGN, source);
   const designs = designBlocks(source);
   const base: string[] = [
-    decl("font-display", tokens.fontFamilies.display),
-    decl("font-sans", tokens.fontFamilies.sans),
+    ...Object.entries(tokens.fontFamilies).map(([n, v]) => decl(`font-${n}`, v)),
     ...typeStyles().flatMap(([n, s]) => typeDeclarations(n, s)),
     ...Object.entries(space).map(([n, v]) => decl(n, `${v}px`)),
     ...Object.entries(tokens.radii).map(([n, v]) => decl(n, `${v}px`)),
