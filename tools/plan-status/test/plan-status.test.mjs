@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { run as runCli } from '../index.mjs';
-import { readDirection, planProblems } from '../../pr-rules/lib/direction-line.mjs';
+import { readDirection, planProblems, directionProblems } from '../../pr-rules/lib/direction-line.mjs';
 import { applyBlocks, mergedPrs, parseCoverage, planRows, renderExit, rowsByTag, rowsExplicit } from '../lib.mjs';
 
 const INDEX = fileURLToPath(new URL('../index.mjs', import.meta.url));
@@ -187,4 +187,13 @@ test('plan-status-sync.yml: the bot PR body has the description check lines «Н
     .join('\n');
   assert.equal(readDirection(printed).value, 'Планування');
   assert.deepEqual(planProblems(printed), []);
+});
+
+test('plan-status-sync.yml: «Напрям: Планування» matches the files the bot PR changes (АН-2 against files; review #2091)', () => {
+  const wf = readFileSync(fileURLToPath(new URL('../../../.github/workflows/plan-status-sync.yml', import.meta.url)), 'utf8');
+  assert.match(wf, /^ *git add docs\/plans$/mu);
+  const printed = [...wf.matchAll(/^ *printf '%s\\n' (.*)$/gmu)]
+    .flatMap((m) => [...m[1].matchAll(/'([^']*)'/gu)].map((x) => x[1]))
+    .join('\n');
+  assert.deepEqual(directionProblems(printed, [{ filename: 'docs/plans/wave-9.md', additions: 4, deletions: 4 }, { filename: 'docs/plans/releases.md', additions: 1, deletions: 1 }]), []);
 });
