@@ -1,6 +1,7 @@
 // Release cloud C7a, part 2 (CICD-07@cloud FR 3, NFR-16@cloud FR 6): the weekly workflow only starts the drill's Run Command
 // (owner decision 2026-12-20 «Читає сам сервер»), the policy of its principal names nothing else. The documents are checked in c7a-restore-drill-docs.test.mjs.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { test } from 'node:test';
 
@@ -84,4 +85,30 @@ test('CICD-07@cloud FR 3: the drill image build is a manual run on main, off by 
   assert.match(c, /@sha256:\[0-9a-f\]\{64\}\$/);
   assert.match(c, /--platform linux\/arm64/);
   assert.match(c, /infra\/server\/backup\/drill-image\/Dockerfile/);
+});
+
+test('CICD-07@cloud FR 3: the drill image build stops on a base image without a digest and on a tarball without exactly one manifest', () => {
+  const c = code(read('.github/workflows/drill-image.yml'));
+  assert.match(c, /\[\[ "\$PG_IMAGE" =~ \^\[a-z0-9\.\/_-\]\+\(:\[A-Za-z0-9\._-\]\+\)\?@sha256:\[0-9a-f\]\{64\}\$ \]\] \\\n\s+\|\| \{ echo "::error::[^"]*"; exit 1; \}/);
+  assert.match(c, /\[\[ "\$digest" =~ \^sha256:\[0-9a-f\]\{64\}\$ \]\] \|\| \{ echo "::error::[^"]*"; exit 1; \}/);
+});
+
+test('CICD-07@cloud FR 3: the drill image build runs only in this repository, holds only contents: read, refuses an unpinned base and runs privileged containers by digest', () => {
+  const c = code(read('.github/workflows/drill-image.yml'));
+  assert.match(c, /if: \$\{\{ github\.repository == 'minakovval\/Willowsum' && /);
+  // the job's permissions are exactly contents: read (an added line such as packages: write fails)
+  assert.match(c, /^ {4}permissions:\n {6}contents: read\n {4}env:$/m);
+  assert.doesNotMatch(c, /: write\b/);
+  // the base check is run as written: a tag, a missing value or a shell tail fail it; a digest passes
+  const step = c.match(/- name: The base image is pinned by digest[^\n]*\n {8}run: \|\n((?: {10}[^\n]*\n)+)/);
+  assert.ok(step, 'the base check step exists');
+  const script = step[1].replace(/^ {10}/gm, '');
+  const pin = `postgres:16@sha256:${'a'.repeat(64)}`;
+  const check = (v) => spawnSync('bash', ['-c', script], { env: { PATH: process.env.PATH, PG_IMAGE: v }, encoding: 'utf8' }).status;
+  assert.equal(check(pin), 0);
+  for (const bad of ['', 'postgres:16', `${pin};id`, `${pin}\nx`, `postgres:16@sha256:${'a'.repeat(63)}`]) assert.equal(check(bad), 1, JSON.stringify(bad));
+  // every privileged container and the BuildKit image are pinned by digest
+  const pinned = [...c.matchAll(/docker run --privileged --rm (\S+)|--driver-opt image=(\S+)/g)].map((m) => m[1] ?? m[2]);
+  assert.equal(pinned.length, 2);
+  for (const image of pinned) assert.match(image, /^[a-z0-9./_-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/);
 });

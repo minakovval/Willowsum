@@ -168,7 +168,7 @@ unless the base is PostgreSQL 16 and `pgbackrest version` answers, and the conta
 arm64 image, keeps it as the artifact `drill-image` (7 days) and prints its digest in the run summary. What the owner does, once, before the first drill:
 
 1. Repository variables: `WS_DRILL_BASE_IMAGE` = the PostgreSQL 16 image pinned by digest (`postgres:16@sha256:…`, an index digest that has arm64), `DRILL_IMAGE_BUILD_ENABLED` = `true`.
-2. Actions → drill-image → Run workflow (`main`); download the artifact `drill-image` (`drill-image.tar`, an OCI layout).
+2. Actions → drill-image → Run workflow (`main`); download the artifact `drill-image` (`drill-image.tar`, an OCI layout) only from a run you started yourself whose page shows the branch `main` and the head of `main` (a run dispatched on another branch uses that branch's copy of the workflow, without its `main` guard).
 3. Publish it to the private registry with the owner's own login: `skopeo copy --preserve-digests oci-archive:drill-image.tar docker://<registry>/<path>/drill:<tag>`; the digest of the registry copy is the one in the run summary.
 4. On the server, in `/etc/willowsum/backup.env`: `WS_DRILL_IMAGE=<registry>/<path>/drill@sha256:<digest>` (the drill refuses a tag); the server must be able to pull it (registry login of the server, as for the application image).
 5. Only then the repository variable `OCI_DRILL_ENABLED` = `true`; the first run is by hand (Actions → restore-drill → Run workflow, `main`), the result line is read on the server (`/var/lib/willowsum-restore-drill/last-result`).
