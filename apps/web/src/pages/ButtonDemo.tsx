@@ -83,7 +83,10 @@ export function ButtonDemo() {
 
       <div className="gallery-button__grid">
         <figure className="gallery-button__case" data-case="button-sizes">
-          <figcaption className="ws-text-label ws-muted">{t("gallery.button.sizes")}</figcaption>
+          <figcaption className="ws-text-label ws-muted">
+            <span className="gallery-button__sizes-v1">{t("gallery.button.sizes")}</span>
+            <span className="gallery-button__sizes-v2">{t("gallery.button.sizesV2")}</span>
+          </figcaption>
           <div className="gallery-button__row">
             <Button variant="primary" label={t("gallery.button.confirm")} icon="check" />
             <Button size="sm" label={t("gallery.button.no")} />
