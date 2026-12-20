@@ -25,12 +25,12 @@
 - [cloud] Спільні правила: ARC-02, ARC-03, CICD-12
 - Сценарії: —
 - Модуль: —
-- [cloud] Перевіряється: tools/release-build/test/release-build.test.mjs, tools/release-build/test/release-build-sec.test.mjs, tools/release-build/test/release-approval.test.mjs, tools/infra-check/test/server-delivery.test.mjs, tools/infra-check/test/cicd05-release-switch.test.mjs, apps/api/test/cicd05-restore-point.it.test.ts, apps/api/test/cicd05-restore-point-sec.it.test.ts, tools/infra-check/test/sec2073-migration-credentials.test.mjs, tools/infra-check/test/cicd05-smoke-rollback.test.mjs, tools/infra-check/test/sec2078-stale-route.test.mjs, tools/release-build/test/cicd05-release-journal.test.mjs
+- [cloud] Перевіряється: tools/release-build/test/release-build.test.mjs, tools/release-build/test/release-build-sec.test.mjs, tools/release-build/test/release-approval.test.mjs, tools/infra-check/test/server-delivery.test.mjs, tools/infra-check/test/cicd05-release-switch.test.mjs, apps/api/test/cicd05-restore-point.it.test.ts, apps/api/test/cicd05-restore-point-sec.it.test.ts, tools/infra-check/test/sec2073-migration-credentials.test.mjs, tools/infra-check/test/cicd05-smoke-rollback.test.mjs, tools/infra-check/test/sec2078-stale-route.test.mjs, tools/release-build/test/cicd05-release-journal.test.mjs, apps/api/src/platform/cicd05-smoke.test.ts, tools/infra-check/test/cicd05-watch.test.mjs, tools/pr-rules/test/cicd05-5xx-threshold.test.mjs
 
 #. [cloud] Розгортання запускається вручну для конкретного образу з main, який пройшов усі перевірки CI (окремого staging немає: рішення власника 2026-12-10, Q-068 а; випуск — у час, вільний для родини). Конвеєр перевіряє, що запуск ініціював власник, і вимагає ввести перші 7 символів хешу коміту для підтвердження.
 #. [cloud] Перед розгортанням створюється точка відновлення БД; міграції виконуються окремим кроком до заміни коду.
 #. [cloud] Нова версія піднімається поруч ізі старою; трафік перемикається після успішної перевірки «готовий». Простою немає.
-#. [cloud] Після перемикання автоматичні smoke-тести перевіряють вхід, Головну, створення запису в тестовому просторі та фонову задачу. Якщо тести або частка помилок 5xx за 10 хв виходять за поріг, трафік автоматично повертається на попередню версію.
+#. [cloud] Після перемикання автоматичні smoke-тести перевіряють вхід, Головну, створення запису в тестовому просторі та фонову задачу. Трафік автоматично повертається на попередню версію, якщо тести не пройшли або протягом 10 хв після перемикання відповіді 5xx становлять щонайменше 5 % запитів і таких помилок щонайменше 5 (рішення власника 2026-12-20, «5 % і не менше 5 помилок»).
 #. [cloud] Відкат коду завжди можливий без відкату схеми БД, бо міграції сумісні з попередньою версією коду.
 #. [cloud] Кожне розгортання записується в журнал релізів: версія, час, хто схвалив, список PR і ID вимог, результат smoke-тестів.
 

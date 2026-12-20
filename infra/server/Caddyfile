@@ -5,6 +5,10 @@
 # application (release cloud C5d, CICD-05 FR3), named in upstream/active.caddy, which only /opt/willowsum/deploy writes
 # before it reloads the proxy (a graceful reload: open connections finish on the old route).
 {
+	# Per-status counters of the answers, read by /opt/willowsum/watch inside the container (admin port, not
+	# published): the 5xx share of the 10 minutes after a release (C5e, CICD-05 FR4). No log, no address of a person.
+	# The global option: `servers { metrics }` is deprecated in Caddy 2.10.
+	metrics
 	# HTTP/1.1 and HTTP/2 only: the cloud security list opens TCP 80 and 443, not UDP 443.
 	servers {
 		protocols h1 h2

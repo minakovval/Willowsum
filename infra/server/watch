@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# The 5xx watch of a release (release cloud C5e part 3; CICD-05 FR4: owner decision 2026-12-20, «5 % і не менше 5
+# помилок»). Started by /opt/willowsum/deploy after a release that passed its smoke test, as the unit willowsum-watch
+#   /opt/willowsum/watch <tag>
+# For 10 minutes it counts the API answers of the proxy (Caddy's own counters, read inside its container: no request
+# of ours, no log, no address of a person) and rolls the release back with `/opt/willowsum/deploy rollback <previous
+# tag>` as soon as the answers 5xx are at least 5 % of the requests AND at least 5 in number (both). It ends quietly
+# when another release has taken over, and loudly (the alert hook, the journal) when it cannot read the counters or
+# the rollback fails. Installed by setup.sh (root:root, 0755); no argument but the tag, no input from outside.
+set -euo pipefail
+umask 077
+
+app=/opt/willowsum/app
+deploy=/opt/willowsum/deploy
+window=600   # seconds after the switch
+every=30     # seconds between two readings
+min_errors=5 # at least this many 5xx answers ...
+percent=5    # ... and at least this share of the requests
+TAG_RE='^[0-9a-f]{7}$'
+tag="${1:-}"
+[ "$#" -eq 1 ] && [[ "$tag" =~ $TAG_RE ]] || { printf 'ERROR: usage: watch <tag>\n' >&2; exit 1; }
+
+alert() {
+  printf 'ALERT: %s\n' "$*" >&2
+  if [ -x "$app/alert" ]; then timeout -k 5 30 "$app/alert" "$*" >/dev/null 2>&1 || true; fi
+}
+journal() { # journal <result>: the same line form as deploy's (the result from the fixed alphabet)
+  printf '%s action=watch tag=%s digest=- previous=%s restore=- smoke=- seconds=%s result=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$tag" "${prev_tag:--}" "$(($(date +%s) - started))" "$1" >>"$app/releases.log"
+}
+
+# "<requests> <5xx answers>" of the site so far (Caddy's counters of the answers by status code). Caddy 2.10 counts
+# only the outermost handler of a route, and a Caddyfile site is one `subroute`: its series hold every answer of the
+# site (the API, /healthz, the placeholder), a 502 of an unreachable slot too. The HTTP-to-HTTPS redirect of port 80
+# (`static_response`) is left out. There is no `reverse_proxy` series behind a Caddyfile site.
+read_counters() {
+  docker exec willowsum-caddy wget -q -O - http://localhost:2019/metrics | awk '
+    /^caddy_http_request_duration_seconds_count\{/ && /handler="subroute"/ {
+      n = $NF + 0; total += n
+      if (match($0, /code="5[0-9][0-9]"/)) five += n
+    }
+    END { printf "%d %d\n", total, five }'
+}
+
+started="$(date +%s)"
+prev_tag="$(cut -d' ' -f1 "$app/previous" 2>/dev/null || true)"
+base="$(read_counters)" || { journal "failed: no counters"; alert "5xx watch of release $tag could not read the counters: no automatic rollback on errors"; exit 1; }
+base_total="${base% *}"
+base_five="${base#* }"
+while [ "$(($(date +%s) - started))" -lt "$window" ]; do
+  sleep "$every"
+  # Another release has taken over: its own watch counts from now on.
+  [ "$(cut -d' ' -f1 "$app/current" 2>/dev/null || true)" = "$tag" ] || exit 0
+  now="$(read_counters)" || continue # one missed reading is no reason to act
+  total="${now% *}"
+  five="${now#* }"
+  if [ "$total" -lt "$base_total" ] || [ "$five" -lt "$base_five" ]; then base_total=0; base_five=0; fi # the proxy restarted
+  requests=$((total - base_total))
+  errors=$((five - base_five))
+  if [ "$errors" -ge "$min_errors" ] && [ "$((errors * 100))" -ge "$((requests * percent))" ]; then
+    journal "5xx $errors of $requests requests; rolling back to $prev_tag"
+    if [[ "$prev_tag" =~ $TAG_RE ]] && "$deploy" rollback "$prev_tag"; then
+      alert "release $tag was rolled back to $prev_tag: $errors of $requests requests answered 5xx within 10 minutes"
+    else
+      journal "failed: automatic rollback"
+      alert "release $tag answers 5xx ($errors of $requests requests) and the automatic rollback failed or has no target: roll back by hand"
+      exit 1
+    fi
+    exit 0
+  fi
+done
+journal "ok: 5xx below the threshold for 10 minutes"
