@@ -526,6 +526,11 @@ export const uk = {
   "field.required": "обов’язкове поле",
   "field.error.word": "Помилка.",
   "field.counter": "{count} / {max}",
+  "field.currency.zone": "Валюта: {name}",
+  "field.currency.list": "Валюта",
+  "field.currency.recent": "Останні",
+  "field.currency.option": "{symbol} · {code} · {name}",
+  "field.currency.all": "Усі валюти…",
   "field.amount.approx": "≈ {value}",
   "field.amount.error.number": "Введіть число, наприклад {example}.",
   "field.amount.error.places": "Використовуйте до {places} знаків після коми для {currency}.",
@@ -2225,6 +2230,15 @@ export const uk = {
   "gallery.progress.fail": "Зупинити помилкою",
   "gallery.progress.reset": "Почати знову",
   "gallery.field.title": "Поле введення",
+  "gallery.dateV2.intro":
+    "Дизайн v2: дата ліворуч, іконка календаря праворуч, без шеврона; так само «Від» і «До» фільтра «Період».",
+  "gallery.dateV2.longLabel": "Дата першого платежу за договором оренди квартири на Подолі з меблями",
+  "gallery.dateV2.from": "Від",
+  "gallery.dateV2.to": "До",
+  "gallery.amountCurrency.intro":
+    "Дизайн v2: валюту можна змінити — символ і шеврон в окремій зоні поля; список «Останні» і «Усі валюти…».",
+  "gallery.amountCurrency.longLabel":
+    "Сума внеску на депозит у банку з найдовшою назвою в Україні та за кордоном",
   "gallery.date.title": "Поле дати",
   "gallery.date.intro":
     "Поле «Дата»: друк «ДД.ММ.РРРР» і календар шаром; сьогодні, порожнє обов’язкове з помилкою, вимкнене з причиною, необов’язкове без дати, лише місяць (12 місяців, день не обирається) і скелетон завантаження. Натисніть на «Грудень 2026 ▾» у календарі, щоб обрати місяць і рік.",

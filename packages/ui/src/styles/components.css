@@ -1805,6 +1805,92 @@
 }
 
 /*
+ * CMP-02@ds FR 3, AC 16: the currency zone of an amount field whose currency can be changed — the symbol and a 16 px
+ * chevron on the full height of the field, on the side of the symbol, apart from the number by a 1 px `line`; its hit
+ * area is 44 × 44 px; the focus ring is around the whole field. The list under the field: 36 px rows, «Останні» at
+ * the top, «Усі валюти…» after a 1 px `line`.
+ */
+.ws-field-box[data-zone="end"] {
+  padding-inline-end: 0;
+}
+
+.ws-field-box[data-zone="start"] {
+  padding-inline-start: 0;
+}
+
+.ws-field-box:has(.ws-currency-zone:focus-visible) {
+  border-color: var(--ws-ink);
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* The divider is the wrapper's, not the button's: the button is told by its symbol, not by a 3 : 1 outline. */
+.ws-currency-zone-wrap {
+  display: inline-flex;
+  flex: none;
+  border-inline-start: 1px solid var(--ws-line);
+}
+
+.ws-currency-zone-wrap[data-start] {
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--ws-line);
+}
+
+.ws-currency-zone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--ws-space-1) / 2);
+  box-sizing: border-box;
+  min-inline-size: var(--ws-touch-target);
+  block-size: var(--ws-touch-target);
+  margin: 0;
+  padding-block: 0;
+  padding-inline: var(--ws-space-3) calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border: 0;
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ws-currency-zone[data-start] {
+  padding-inline: var(--ws-space-3) var(--ws-space-2);
+}
+
+.ws-currency-zone:focus-visible {
+  outline: 0;
+}
+
+.ws-currency-zone:disabled {
+  color: inherit;
+  cursor: not-allowed;
+}
+
+.ws-currency-anchor {
+  position: relative;
+  block-size: 0;
+}
+
+.ws-dropdown-panel.ws-currency-list {
+  inset-inline: auto 0;
+  inline-size: calc(var(--ws-space-8) * 4 - var(--ws-space-4));
+}
+
+.ws-field-box[data-zone="start"] + .ws-currency-anchor .ws-currency-list {
+  inset-inline: 0 auto;
+}
+
+.ws-currency-list .ws-select-option {
+  min-block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+}
+
+.ws-currency-all {
+  padding-block-start: var(--ws-space-1);
+  border-block-start: 1px solid var(--ws-line);
+}
+
+/*
  * AC3: an abbreviated amount, not being edited, has a dotted underline. Browsers do not draw text-decoration in
  * an input, so the input takes the height and width of its text and draws the dots as its bottom border; the
  * unit stays on the right, and the box's strips below keep the 44 px touch area.
@@ -3656,6 +3742,50 @@ button.ws-stepper-step[aria-disabled="true"] {
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+/*
+ * CMP-02@ds FR 7, AC 18 (design v2, DS12 «дата · календар праворуч»): the date on the left, the 16 px ink-muted calendar
+ * on the right by the 12 px padding of the field, no chevron. The display is set through custom properties on
+ * `[data-design]` (inherited, the nearest version wins), so a v1 frame inside a v2 root keeps the icon on the left and
+ * the chevron.
+ */
+[data-design="v1"] {
+  --ws-date-v1-display: initial;
+  --ws-date-end-display: initial;
+  --ws-date-trigger-end: initial;
+}
+
+[data-design="v2"] {
+  --ws-date-v1-display: none;
+  --ws-date-end-display: inline-flex;
+  --ws-date-trigger-end: var(--ws-space-3);
+}
+
+.ws-date-frame > .ws-icon:first-child,
+.ws-date .ws-select-trigger > .ws-icon:first-child,
+.ws-date .ws-select-chevron {
+  display: var(--ws-date-v1-display, inline-flex);
+}
+
+.ws-date-open {
+  display: var(--ws-date-v1-display, inline-grid);
+}
+
+.ws-date .ws-select-trigger {
+  padding-inline-end: var(--ws-date-trigger-end, calc(var(--ws-space-6) + var(--ws-space-2)));
+}
+
+.ws-date-end {
+  display: var(--ws-date-end-display, none);
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+}
+
+.ws-date-frame[data-disabled] .ws-date-end {
+  cursor: not-allowed;
 }
 
 /* The month calendar: a 300 px layer over the page or the dialog (fixed: never inside a scroll body), 34 px days, the

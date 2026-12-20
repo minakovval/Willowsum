@@ -30,6 +30,7 @@ import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
+import { AmountCurrencyDemo, DateFieldV2Demo } from "./pages/FieldV2Demo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
 import { ChoiceDemo } from "./pages/ChoiceDemo.tsx";
@@ -945,6 +946,23 @@ describe("/gallery/tokens (DS-22)", () => {
       within(section as HTMLElement).getByRole("button", { name: /^Місяць разового платежу/ }).textContent,
     ).toContain("Березень 2027");
     expect(section.querySelectorAll(".ws-skeleton").length).toBeGreaterThan(0);
+  });
+
+  it("CMP-02@ds AC18, AC16 gallery: the v2 cases — dates with the calendar after the value (a long label, «Від»–«До») and the amount field with the currency zone", () => {
+    const { container } = renderDemo("g-date", "gallery.date.title", <DateFieldV2Demo />);
+    const dates = container.querySelector<HTMLElement>('[data-case="date-v2"]')!;
+    expect(within(dates).getByRole<HTMLInputElement>("textbox", { name: "Дата" }).value).toBe(
+      "17 груд. 2026 р.",
+    );
+    expect(within(dates).getByRole("textbox", { name: /^Дата першого платежу/ })).toBeTruthy();
+    expect(within(dates).getByRole("textbox", { name: "Від" })).toBeTruthy();
+    expect(dates.querySelectorAll(".ws-date-end")).toHaveLength(4);
+    cleanup();
+    const amounts = renderDemo("g-field", "gallery.field.title", <AmountCurrencyDemo />).container;
+    const zone = within(amounts).getByRole("button", { name: "Валюта: євро" });
+    act(() => zone.click());
+    expect(within(amounts).getByRole("group", { name: "Останні" })).toBeTruthy();
+    expect(within(amounts).getByRole("button", { name: "Валюта: гривня" })).toBeTruthy();
   });
 
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

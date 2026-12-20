@@ -83,6 +83,11 @@ function weeksOf(month: string): (string | null)[][] {
  * the limit line under it. The days are a `grid`: arrows move by a day or a week, Home / End to the start or end of the
  * week, PageUp / PageDown by a month, Enter chooses, Esc closes and gives the focus back to the field. `mode="month"`
  * opens the 12 months at once and chooses only a month.
+ *
+ * CMP-02@ds FR 7, AC 18 (design v2, decision 2026-12-20 «Як на дошці DS12»): the date on the left, the 16 px `ink-muted`
+ * calendar on the right (`.ws-date-end`, `aria-hidden`, no hit area of its own: a press on it opens the calendar as a
+ * press on the text does) and no chevron. Both drawings are in the markup; `components.css` shows one by the nearest
+ * `[data-design]`, so design v1 keeps the icon on the left and the chevron.
  */
 export function DateField(props: DateFieldProps) {
   const { value, onChange, today, max, chips, limitNote, id, disabled } = props;
@@ -313,6 +318,13 @@ export function DateField(props: DateFieldProps) {
     hint: typing && parseTypedDate(draft) === null ? t("date.formatHint") : props.hint,
   };
 
+  // Design v2: the calendar on the right, decorative (CMP-02@ds FR 7); hidden in design v1.
+  const endIcon = (
+    <span className="ws-date-end" aria-hidden="true">
+      <Icon name="calendar" size={16} tone="muted" />
+    </span>
+  );
+
   return (
     <SelectFrame base={base} props={frameProps}>
       {({ control, label, describedBy, invalid }) => (
@@ -345,8 +357,9 @@ export function DateField(props: DateFieldProps) {
                 .join(" ")}
               aria-haspopup="dialog"
               aria-expanded={open}
+              // `aria-required` is not allowed on a button (axe `aria-allowed-attr`, #2114): «обов'язкове» is in the label,
+              // which names the button.
               aria-labelledby={`${label} ${control}-value`}
-              aria-required={props.required || undefined}
               aria-invalid={invalid || undefined}
               aria-describedby={describedBy}
               disabled={disabled}
@@ -365,12 +378,22 @@ export function DateField(props: DateFieldProps) {
               <span className="ws-select-chevron">
                 <Icon name={open ? "chevron-up" : "chevron-down"} size={16} tone="muted" />
               </span>
+              {endIcon}
             </button>
           ) : (
             <div
               className="ws-select-control ws-date-frame"
               data-invalid={invalid || undefined}
               data-disabled={disabled || undefined}
+              onMouseDown={(e) => {
+                // CMP-02@ds AC 18: the calendar on the right is no button; a press on it opens the calendar as a press
+                // on the text does, the focus goes to the field.
+                if (disabled || !(e.target instanceof Element) || !e.target.closest(".ws-date-end")) return;
+                e.preventDefault();
+                trigger.current?.focus();
+                if (open) close(true);
+                else openCalendar(false);
+              }}
             >
               <Icon name="calendar" size={16} tone="muted" />
               <input
@@ -388,7 +411,8 @@ export function DateField(props: DateFieldProps) {
                 value={shown}
                 placeholder={editing ? t("date.format") : empty}
                 aria-haspopup="dialog"
-                aria-expanded={open}
+                // `aria-expanded` is not allowed on a text field (axe `aria-allowed-attr`, #2114): the open calendar
+                // is its own `dialog`, named by the month.
                 aria-required={props.required || undefined}
                 aria-invalid={invalid || undefined}
                 aria-describedby={describedBy}
@@ -422,6 +446,7 @@ export function DateField(props: DateFieldProps) {
                 }}
               />
               {showToday ? <span className="ws-date-today">{t("date.todaySuffix")}</span> : null}
+              {endIcon}
               <button
                 type="button"
                 className="ws-date-open"

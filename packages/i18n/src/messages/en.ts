@@ -526,6 +526,11 @@ export const en: Messages = {
   "field.required": "required",
   "field.error.word": "Error.",
   "field.counter": "{count} / {max}",
+  "field.currency.zone": "Currency: {name}",
+  "field.currency.list": "Currency",
+  "field.currency.recent": "Recent",
+  "field.currency.option": "{symbol} · {code} · {name}",
+  "field.currency.all": "All currencies…",
   "field.amount.approx": "≈ {value}",
   "field.amount.error.number": "Enter a number, for example {example}.",
   "field.amount.error.places": "Use up to {places} decimal places for {currency}.",
@@ -2242,6 +2247,15 @@ export const en: Messages = {
   "gallery.progress.fail": "Stop with an error",
   "gallery.progress.reset": "Start again",
   "gallery.field.title": "Field",
+  "gallery.dateV2.intro":
+    "Design v2: the date on the left, the calendar icon on the right, no chevron; the same for «From» and «To» of the «Period» filter.",
+  "gallery.dateV2.longLabel": "Date of the first payment under the lease of the furnished flat in Podil",
+  "gallery.dateV2.from": "From",
+  "gallery.dateV2.to": "To",
+  "gallery.amountCurrency.intro":
+    "Design v2: the currency can be changed — the symbol and the chevron in a zone of their own; the list «Recent» and «All currencies…».",
+  "gallery.amountCurrency.longLabel":
+    "Amount of the deposit contribution at the bank with the longest name at home and abroad",
   "gallery.date.title": "Date field",
   "gallery.date.intro":
     "The “Date” field: typed DD.MM.YYYY and a calendar layer; today, an empty required one with its error, a disabled one with its reason, an optional one without a date, month only (12 months, no day) and the loading skeleton. Press “December 2026 ▾” in the calendar to choose a month and a year.",

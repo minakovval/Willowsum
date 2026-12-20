@@ -22,6 +22,7 @@ import {
   type AmountProblem,
 } from "./amount.ts";
 import { limitName, nameLength } from "./graphemes.ts";
+import { useCurrencyZone, type CurrencyChoice } from "./CurrencyZone.tsx";
 
 export interface FieldProps {
   /** The visible label above the field; never moved into it or replaced by the placeholder. */
@@ -82,6 +83,8 @@ interface ViewProps extends Omit<FieldProps, "value" | "onChange" | "onBlur"> {
    * reads its name with the error.
    */
   onSubmitForm?: (() => boolean) | undefined;
+  /** CMP-02@ds FR 3: the currency zone (a button) inside the box, on the side of the symbol; its panel after the box. */
+  zone?: { button: ReactNode; panel: ReactNode; start: boolean } | undefined;
 }
 
 /**
@@ -159,6 +162,7 @@ function FieldView({
   size = "default",
   labelHidden = false,
   className,
+  zone,
 }: ViewProps) {
   const { t, locale } = useI18n();
   const autoId = useId();
@@ -237,13 +241,16 @@ function FieldView({
       <div
         className="ws-field-box"
         data-size={size}
+        data-zone={zone ? (zone.start ? "start" : "end") : undefined}
         onMouseDown={(e) => {
           // A press on the box outside the input (beside a short amount, on the unit) puts the caret in it.
           if (e.target === inputRef.current || disabled) return;
+          if (e.target instanceof Element && e.target.closest(".ws-currency-zone-wrap")) return;
           e.preventDefault();
           inputRef.current?.focus();
         }}
       >
+        {zone?.start ? zone.button : null}
         {prefix && (
           <span className="ws-field-prefix" aria-hidden="true">
             {prefix}
@@ -300,7 +307,9 @@ function FieldView({
             {suffix}
           </span>
         )}
+        {zone && !zone.start ? zone.button : null}
       </div>
+      {zone?.panel}
       {/* Reaching the limit is said once, politely; the counter itself is read with the field (`aria-describedby`). */}
       {showCounter && (
         <span className="ws-field-counter-live ws-visually-hidden" aria-live="polite">
@@ -360,6 +369,11 @@ export interface AmountFieldProps extends Omit<
   /** Shown on the right in `ink-muted`; default: the currency symbol of the language («€», «₴»). */
   suffix?: ReactNode;
   /**
+   * CMP-02@ds FR 3: the currency can be changed in the field — the zone «€ ˅» (on the side where the language puts the
+   * symbol) instead of the symbol alone.
+   */
+  currencyChoice?: CurrencyChoice | undefined;
+  /**
    * Text typed before the first render (a restored draft, a gallery case), checked at once: «3 000,005» for euro
    * shows the decimals error without a key press. Read only on the first render.
    */
@@ -383,6 +397,7 @@ export function AmountField({
   suffix,
   error,
   initialText,
+  currencyChoice,
   ...rest
 }: AmountFieldProps) {
   const { t, locale } = useI18n();
@@ -467,6 +482,7 @@ export function AmountField({
     draft ?? (shown ? (shown.approx ? t("field.amount.approx", { value: shown.text }) : shown.text) : "");
   const short = draft === null && value !== null ? formatCompactNumber({ value, locale }) : null;
 
+  const zone = useCurrencyZone({ currency, choice: currencyChoice, disabled: rest.disabled });
   const nameKey = `amount.spoken.currency.${currency}.other`;
   const named = translate(locale, nameKey as MessageKey);
   const ownError =
@@ -485,7 +501,8 @@ export function AmountField({
       numeric
       text={text}
       short={short}
-      suffix={suffix ?? currencySymbolOf(locale, currency)}
+      suffix={currencyChoice ? undefined : (suffix ?? currencySymbolOf(locale, currency))}
+      zone={zone.zone ? { button: zone.zone, panel: zone.panel, start: zone.start } : undefined}
       error={error ?? ownError}
       onFocus={() => {
         setFocused(true);
