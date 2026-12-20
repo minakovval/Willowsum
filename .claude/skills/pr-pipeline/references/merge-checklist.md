@@ -19,7 +19,7 @@ Merge (squash) only when all hold on the **current head SHA**:
 **The merge itself**: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>] [--sync-confirm]`, as a background
 command; read its `READ` lines before you start it. It marks a draft ready, waits for CI on the head, runs the same
 checks, merges with squash on the exact head and resets the main clone and the worktree to the new `origin/main`;
-it prints `MERGED …` and `LEAD open PRs: N of 7` (SKILL.md §3), or `FAIL` lines and `NOT MERGED`. State of all open
+it prints `MERGED …`, `LEAD open PRs: N of 15` and `LEAD open PRs by release: … M of 5` (SKILL.md §3), or `FAIL` lines and `NOT MERGED`. State of all open
 PRs in one call: `node tools/pipeline-status/index.mjs [<PR> …]`.
 
 **Order**: code PRs with Ready before docs PRs; a docs PR with decisions that code depends on — at once. Among code
