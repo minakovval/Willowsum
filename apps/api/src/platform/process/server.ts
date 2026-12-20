@@ -62,6 +62,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   const hops = options.trustedProxyHops ?? 0;
   if (!Number.isInteger(hops) || hops < 0) throw new Error("trustedProxyHops is a non-negative integer");
   const headers = { hsts: options.hsts ?? false };
+  const access = options.access;
   const app = Fastify({
     logger: false,
     // NFR-15 FR 17: request bodies up to 1 MiB (Fastify's default, made explicit); larger → 413.
@@ -115,8 +116,17 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       const reply = frameworkReply as unknown as FastifyReply;
       traceRequest(request);
       applySecurityHeaders(reply, headers);
-      void sendProblem(request, reply, "NOT_FOUND");
-      finishRequestTrace(request, reply);
+      // C9b: these errors come before any hook, so the Access check runs here too: without a valid token the answer is
+      // the same 401 as on every other path, never a 404 that tells a known route (a too-long parameter) apart.
+      const answer = (code: ProblemCode) => {
+        void sendProblem(request, reply, code);
+        finishRequestTrace(request, reply);
+      };
+      if (!access) return answer("NOT_FOUND");
+      access.allows(request).then(
+        (allowed) => answer(allowed ? "NOT_FOUND" : "UNAUTHENTICATED"),
+        () => answer("UNAUTHENTICATED"),
+      );
     },
   });
   app.server.headersTimeout = REQUEST_HEADERS_TIMEOUT_MS;
@@ -133,7 +143,6 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   });
   // C9b: the first check of every request, after the trace (so the 401 has a support id): a request that did not come
   // through Cloudflare Access (a direct call to the server's address) learns nothing, not even that a path exists.
-  const access = options.access;
   if (access)
     app.addHook("onRequest", async (request, reply) => {
       if (await access.allows(request)) return;

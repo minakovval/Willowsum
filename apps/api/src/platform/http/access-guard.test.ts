@@ -499,3 +499,71 @@ describe("C9b: configuration", () => {
     expect(vars({ WS_ACCESS_CHECK: "yes" })).toEqual(["WS_ACCESS_CHECK"]);
   });
 });
+
+const byId = defineRoute({
+  module: null,
+  method: "GET",
+  path: "/v1/probe/{id}",
+  operationId: "probeById",
+  summary: "Stand-in for a route with a path parameter",
+  access: { public: "Stand-in" },
+  request: { params: z.object({ id: z.string() }) },
+  response: { status: 200, description: "ok", schema: z.object({ ok: z.literal(true) }) },
+  handler: async () => ({ ok: true as const }),
+});
+
+describe("C9b: errors raised before the hooks", () => {
+  it("on: a too-long path parameter or an undecodable URL is refused 401 like any path, so known routes do not stand out", async () => {
+    const { v } = verifier([good.jwk]);
+    const app = buildServer({
+      readiness: async () => ({ ready: true }),
+      access: createAccessGuard(v, () => NOW_MS),
+      api: (a) => registerApi(a, testApiOptions([byId], { allowedOrigins: new Set() })),
+    });
+    await app.ready();
+    const long = "x".repeat(500);
+    const get = (url: string, headers: Record<string, string> = {}) =>
+      app.inject({ method: "GET", url, headers, remoteAddress: "203.0.113.9" });
+    for (const url of [`/v1/probe/${long}`, `/v1/nothing/${long}`, "/v1/probe/%zz", "/%zz"])
+      expect((await get(url)).statusCode, url).toBe(401);
+    // With a valid token the framework's own answer stays NOT_FOUND.
+    expect((await get(`/v1/probe/${long}`, withToken())).statusCode).toBe(404);
+    expect((await get("/v1/probe/%zz", withToken())).statusCode).toBe(404);
+  });
+});
+
+describe("C9b: security review survivors", () => {
+  it("refuses a token exactly 30 s past exp (the leeway boundary)", async () => {
+    expect(await verifier().v.check(token(good, { exp: NOW_S - 30 }))).toEqual({
+      ok: false,
+      reason: "expired",
+    });
+  });
+
+  it("refuses a well-formed, validly signed token over the size limit", async () => {
+    const big = token(good, { pad: "p".repeat(9000) });
+    expect(await verifier().v.check(big)).toEqual({ ok: false, reason: "malformed" });
+  });
+
+  it("drops a key removed from the published set once the cached set is older than 10 minutes", async () => {
+    let t = NOW_MS;
+    let set: AccessJwk[] = [good.jwk, other.jwk];
+    const cache = createAccessKeyCache({ now: () => t, source: async () => set });
+    expect(await cache.find("kid-other")).toBeDefined();
+    set = [good.jwk]; // a manual rotation took the other key out
+    t += 600_000;
+    expect(await cache.find("kid-other")).toBeUndefined();
+  });
+
+  it("refuses a key document with a bad status even if its body is a valid key set", async () => {
+    const reply = (init: ResponseInit) => async () =>
+      new Response(JSON.stringify({ keys: [good.jwk] }), init);
+    await expect(fetchAccessKeys(TEAM, reply({ status: 500 }))()).rejects.toThrow();
+    await expect(fetchAccessKeys(TEAM, reply({ status: 200 }))()).resolves.toHaveLength(1);
+  });
+
+  it("refuses a key document over the size cap even if it is a valid key set", async () => {
+    const body = JSON.stringify({ keys: [good.jwk], pad: "p".repeat(70_000) });
+    await expect(fetchAccessKeys(TEAM, async () => new Response(body))()).rejects.toThrow();
+  });
+});

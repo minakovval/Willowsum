@@ -276,26 +276,26 @@ export function modulePasswordVariable(module: string): string {
   return `WS_DB_PASSWORD_${schemaName(module).toUpperCase()}`;
 }
 
-/**
- * Reads the configuration of one process. `modules` are the declared modules (module-rules.json): each
- * needs the password of its database role.
- */
-/**
- * The vault's settings of a deployed process in `live` mode (ARC-06 FR 1; CICD-12 FR 3): without them the process
- * does not start, and the error names the variables, never a value.
- */
 /** A Cloudflare Access team host (`<team>.cloudflareaccess.com` or a custom one): a lowercase DNS name, no scheme or path. */
 const ACCESS_TEAM_DOMAIN_RE =
   /^(?=.{4,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 /** The application's Audience (AUD) tag: a long hexadecimal string. */
 const ACCESS_AUD_RE = /^[0-9a-f]{32,128}$/;
 
+/**
+ * The vault's settings of a deployed process in `live` mode (ARC-06 FR 1; CICD-12 FR 3): without them the process
+ * does not start, and the error names the variables, never a value.
+ */
 export function requireVault(config: Pick<Config, "kms">): NonNullable<Config["kms"]["vault"]> {
   if (config.kms.vault === undefined)
     throw new ConfigError(["WS_KMS_CRYPTO_ENDPOINT", "WS_KMS_KEY_ID", "WS_KMS_MANAGEMENT_ENDPOINT"]);
   return config.kms.vault;
 }
 
+/**
+ * Reads the configuration of one process. `modules` are the declared modules (module-rules.json): each
+ * needs the password of its database role.
+ */
 export function loadConfig(
   env: Readonly<Record<string, string | undefined>>,
   role: string,
