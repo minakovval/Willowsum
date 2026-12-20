@@ -35,7 +35,7 @@ case "$*" in
     [ -z "$BREAK_OLD_SLOT" ] || touch "$T/unhealthy/api-$([ "$slot" = a ] && echo b || echo a)"
     [ -z "$FAIL_SMOKE" ] || exit 1
     # The same check as scripts/smoke.ts step 0 (the version), against the slot itself.
-    curl -fsS "http://127.0.0.1:$(cat "$T/ports/$slot")/health/live" | grep -q "\\"commit\\":\\"$want" ;;
+    curl -fsS "http://127.0.0.1:$(cat "$T/ports/$slot")/health/live" | grep -q "\\"commit\\":\\"$want" || exit 1 ;;
   *" ps -q "*) echo "cid-\${@: -1}" ;;
   "inspect -f {{.State.Health.Status}} cid-api-"*) if [ -e "$T/unhealthy/\${4#cid-}" ]; then echo unhealthy; else echo healthy; fi ;;
   "inspect -f {{.State.Running}} cid-"*) if [ -e "$T/run/\${4#cid-}" ]; then echo true; else echo false; fi ;;
@@ -130,7 +130,7 @@ export async function createRehearsal() {
     })();
     fs.rmSync(path.join(T, 'sleeps'), { force: true });
     const t0 = Date.now();
-    const child = spawn('bash', ['-c', script], { env: { PATH: `${path.join(T, 'bin')}:${process.env.PATH}`, T, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('bash', ['-c', script], { env: { PATH: `${path.join(T, 'bin')}:${process.env.PATH}`, T, ...env }, stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000, killSignal: 'SIGKILL' });
     let err = '';
     child.stderr.on('data', (c) => (err += c));
     const status = await new Promise((resolve) => child.on('close', resolve));

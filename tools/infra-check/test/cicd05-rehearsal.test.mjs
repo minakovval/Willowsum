@@ -1,4 +1,4 @@
-// Release cloud C5f (CICD-05@cloud FR 4, FR 5, FR 6; NFR-11@beta FR 1; acceptance scenarios 3 and 4 of release cloud):
+// Release cloud C5f (CICD-05@cloud FR 4, FR 5, FR 6; acceptance scenarios 3 and 4 of release cloud):
 // the rehearsal of a release and of a rollback in CI, on a production-shaped environment built inside the runner
 // (lib/rehearsal.mjs: the real delivery script, two API slots, a proxy, a client sending requests all the time; no
 // staging, no cloud). The time of the rollback is recorded in the step summary and must stay within 5 minutes.
@@ -35,7 +35,7 @@ test('CICD-05@cloud FR 4 scenario 3: the first release and a new release — the
   assert.match(env.log(), /systemd-run .*willowsum-watch .*watch abcdef0/, 'the 5xx watch started after the release');
 });
 
-test('CICD-05@cloud FR 5, FR 6 scenario 4 and NFR-11@beta FR 1: the rollback brings the previous version back within 5 minutes, the data and the schema are untouched, the time is recorded', async () => {
+test('CICD-05@cloud FR 5, FR 6 scenario 4: the rollback brings the previous version back within 5 minutes, the data and the schema are untouched, the time is recorded', async () => {
   const schemaBefore = env.file('data/schema');
   const rollback = await env.run({ action: 'rollback', tag: v1.tag });
   assert.equal(rollback.status, 0, rollback.err + env.log());
