@@ -69,6 +69,7 @@ import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
+import { AmountCurrencyDemo, DateFieldV2Demo } from "./FieldV2Demo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
 import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
@@ -764,10 +765,12 @@ export function GalleryTokensPage() {
 
       <Section id="g-field" component="CMP-02" title={t("gallery.field.title")}>
         <FieldDemo />
+        {pageDesign === "v2" && <AmountCurrencyDemo />}
       </Section>
 
       <Section id="g-date" component="CMP-02" title={t("gallery.date.title")}>
         <DateFieldDemo />
+        {pageDesign === "v2" && <DateFieldV2Demo />}
       </Section>
 
       <Section id="g-list-row" component="CMP-27" title={t("gallery.listRow.title")}>
