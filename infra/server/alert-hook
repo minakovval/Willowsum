@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The alert hook of the deliveries (release cloud C8b; CICD-09@cloud FR 1, CICD-07@cloud FR 6). Installed by setup.sh as
+# /opt/willowsum/app/alert; `deploy` and `watch` call it with one line of text and, in the environment, WS_ALERT_KIND (a
+# closed kind) and WS_ALERT_TAG (the release tag). The line is never sent: only the kind and the tag go to alert-send
+# (the app's mail adapter), so no text of a caller, count, address or path reaches a letter. An unknown kind or tag is
+# refused (exit 2); a call without a kind has nothing to say to the owner (exit 0). Without the app image (before the
+# first release) alert-send fails: the hook then only fails, and the delivery ignores it.
+set -euo pipefail
+kind="${WS_ALERT_KIND:-}"
+tag="${WS_ALERT_TAG:-}"
+[ -n "$kind" ] || exit 0
+[[ "$kind" =~ ^(migration-failed|deploy-failed|rolled-back|rollback-failed|give-up|give-up-open|watch-blind)$ ]] || { echo "alert-hook: unknown kind" >&2; exit 2; }
+[[ "$tag" =~ ^[0-9a-f]{7}$ ]] || { echo "alert-hook: bad tag" >&2; exit 2; }
+# WS_ALERT_SEND is a test seam only: sudo env_reset drops it, so it is unreachable in production.
+exec "${WS_ALERT_SEND:-/opt/willowsum/alert-send}" "event=$kind" "tag=$tag"
