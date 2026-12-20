@@ -7,7 +7,8 @@
 # only, mode 0600; the values come from the vault and the owner, never from the repository). No port is published.
 # Release cloud C5d (CICD-05@cloud FR 2, FR 3): the API runs in two slots, `api-a` and `api-b`; a release starts the new
 # image in the free slot next to the old one and the proxy (network `willowsum-app`) is switched to it only once it is
-# «готовий». `release` runs the restore point and the migrations in the new image before that, as the migration role.
+# «готовий». `release` runs the restore point and the migrations in the new image before that, as the migration role;
+# `smoke` tests the new slot after the switch (C5e).
 # The web app (static files) is a later part of C5c: it needs its own image and registry repository.
 # The worker and the scheduler run the live release (WS_API_IMAGE); the API slots and `release` set their own.
 x-app: &app
@@ -75,6 +76,18 @@ services:
     restart: "no"
     env_file:
       - path: ./migrate.env
+        required: true
+    entrypoint: ["node"]
+  # The smoke test after the switch (C5e; CICD-05@cloud FR 4), never started by `up`: `docker compose run --rm smoke
+  # scripts/smoke.ts http://api-<slot>:8080` in the image now live, against its slot on this network. It signs in as the
+  # smoke account of the test space (smoke.env: that account only, no database connection, no app configuration).
+  smoke:
+    <<: *app
+    image: ${WS_RELEASE_IMAGE:?WS_RELEASE_IMAGE is set by /opt/willowsum/deploy}
+    profiles: ["release"]
+    restart: "no"
+    env_file:
+      - path: ./smoke.env
         required: true
     entrypoint: ["node"]
 
