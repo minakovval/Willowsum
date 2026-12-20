@@ -1,0 +1,10 @@
+# Release cloud C6a: the full copy once a day at 02:15 UTC, before the 03:30 reboot window of the security updates.
+[Unit]
+Description=Willowsum: daily full copy of the database
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
