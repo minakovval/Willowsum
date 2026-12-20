@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T03:54:15.443Z",
-  "sha": "bb261750969f37225f7ad4becb2891d8a01877e0",
+  "generatedAt": "2026-12-20T04:19:08.776Z",
+  "sha": "9bc544c87d1f07a16de93248bb871223f2daecc7",
   "releases": [
     {
       "release": "PoC",
@@ -146,22 +146,22 @@
     },
     {
       "release": "ds",
-      "slices": 22,
+      "slices": 29,
       "FR": {
-        "covered": 98,
-        "total": 212
+        "covered": 107,
+        "total": 276
       },
       "AC": {
-        "covered": 68,
-        "total": 209
+        "covered": 67,
+        "total": 279
       },
       "EC": {
         "covered": 17,
-        "total": 26
+        "total": 27
       },
       "items": {
-        "covered": 183,
-        "total": 447
+        "covered": 191,
+        "total": 582
       }
     },
     {
@@ -189,19 +189,19 @@
       "slices": 103,
       "FR": {
         "covered": 334,
-        "total": 1190
+        "total": 1191
       },
       "AC": {
-        "covered": 335,
-        "total": 1218
+        "covered": 330,
+        "total": 1219
       },
       "EC": {
-        "covered": 101,
+        "covered": 100,
         "total": 329
       },
       "items": {
-        "covered": 770,
-        "total": 2737
+        "covered": 764,
+        "total": 2739
       }
     },
     {
@@ -229,19 +229,19 @@
       "slices": 56,
       "FR": {
         "covered": 110,
-        "total": 276
+        "total": 332
       },
       "AC": {
-        "covered": 295,
-        "total": 538
+        "covered": 252,
+        "total": 553
       },
       "EC": {
         "covered": 19,
         "total": 43
       },
       "items": {
-        "covered": 424,
-        "total": 857
+        "covered": 381,
+        "total": 928
       }
     },
     {
@@ -372,7 +372,7 @@
         "total": 422
       },
       "AC": {
-        "covered": 80,
+        "covered": 79,
         "total": 328
       },
       "EC": {
@@ -380,7 +380,7 @@
         "total": 88
       },
       "items": {
-        "covered": 238,
+        "covered": 237,
         "total": 838
       }
     },
