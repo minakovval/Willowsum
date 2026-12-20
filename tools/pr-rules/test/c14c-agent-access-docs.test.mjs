@@ -2,7 +2,9 @@
 // C14c (CICD-08@cloud FR 1, FR 2; CICD-09@cloud): rule and runbook for agent access and incidents. In pr-rules, not
 // infra-check, because the infra job reads nothing under docs/ (ci-paths.test.mjs).
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { personalDataIn } from '../lib/passed-lines.mjs';
@@ -33,13 +35,34 @@ test('CICD-08@cloud FR 2: the owner passes only log lines without personal data,
   assert.deepEqual(personalDataIn('a\nb x@example.org').map((f) => f.line), [2]);
 });
 
-test('CICD-09@cloud FR 1: the runbook names who, the alert channels with the existing Resend path, and no new channel', () => {
+test('CICD-08@cloud FR 2: the script exits 1 on a finding also when run from a path with a space and Cyrillic', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'c14c-'));
+  try {
+    const sub = path.join(dir, 'Мої проєкти');
+    fs.mkdirSync(sub);
+    const script = path.join(sub, 'passed-lines.mjs');
+    fs.copyFileSync(path.join(ROOT, 'tools/pr-rules/lib/passed-lines.mjs'), script);
+    const file = path.join(dir, 'lines.txt');
+    fs.writeFileSync(file, 'ok\nlogin user@example.com failed\n');
+    const r = spawnSync(process.execPath, [script, file], { encoding: 'utf8' });
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /рядок 2: схоже на email/);
+    fs.writeFileSync(file, 'ok request_id=abc status=200\n');
+    assert.equal(spawnSync(process.execPath, [script, file], { encoding: 'utf8' }).status, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// CICD-09 п. 1 (Telegram, terms of service) and п. 2 (the agent creates the record automatically) are not built: these two
+// tests check the runbook only and carry no item number, so the coverage report does not count those items.
+test('C14c: the incidents runbook names who, the alert channels with the existing Resend path, and no new channel', () => {
   const doc = read('docs/ops/incidents.md');
   for (const w of ['Власник продукту', 'AI-агент', 'Конвеєр', 'WS_ALERT_EMAIL', 'Resend', 'Telegram', 'робочий час']) assert.ok(doc.includes(w), w);
   assert.match(doc, /Нового каналу не заводимо/);
 });
 
-test('CICD-09@cloud FR 2: the incident record template has symptoms, timeline, last deploy, cause hypothesis and an allowed action', () => {
+test('C14c: the incident record template has symptoms, timeline, last deploy, cause hypothesis and an allowed action', () => {
   const doc = read('docs/ops/incidents.md');
   for (const w of ['Симптоми', 'Часова лінія', 'Останнє розгортання', 'Гіпотеза причини', 'Запропонована дія (з переліку)']) assert.ok(doc.includes(w), w);
   assert.match(doc, /перелік/);
