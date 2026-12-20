@@ -477,7 +477,9 @@ describe("design v2 values (release ds, row C1 part 1)", () => {
   });
 
   it("DS-07@ds FR 16: six asset categories, each a colour and a tone, light and dark as in the table", () => {
-    expect(v2.addedColors).toEqual({
+    expect(
+      Object.fromEntries(Object.entries(v2.addedColors).filter(([n]) => n.startsWith("asset-"))),
+    ).toEqual({
       "asset-property": { light: "#3F6FD8", dark: "#5385F0" },
       "asset-property-tint": { light: "#EEF1F6", dark: "#1C3E72" },
       "asset-investments": { light: "#13A37F", dark: "#13A37F" },

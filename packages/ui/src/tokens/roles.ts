@@ -180,3 +180,35 @@ export function transitionDurationViolations(css: string): string[] {
     })
     .map(show);
 }
+
+const V1 = '[data-design="v1"]';
+
+/**
+ * A stylesheet as design v1 (the default) computes it: `var(--ws-x, fallback)` of a property that design v1 sets to
+ * `initial` (a token or component size only v2 has, release ds rows C1 and C3a) becomes its fallback. The `@poc`
+ * checks of a stylesheet read v1 through it; pass the sheets that hold the `[data-design="v1"]` rules (tokens.css).
+ */
+export function asDesignV1(css: string, ...sheets: readonly string[]): string {
+  const v2Only = new Set(
+    [css, ...sheets]
+      .flatMap((s) => cssDeclarations(s))
+      .filter((d) => d.selector === V1 && d.value === "initial")
+      .map((d) => d.property),
+  );
+  let out = css;
+  for (let from = 0; ;) {
+    const m = /var\((--ws-[a-z0-9-]+),\s*/g;
+    m.lastIndex = from;
+    const hit = m.exec(out);
+    if (!hit) return out;
+    if (!v2Only.has(hit[1]!)) {
+      from = hit.index + 1;
+      continue;
+    }
+    let depth = 1;
+    let end = m.lastIndex;
+    for (; end < out.length && depth > 0; end++) depth += out[end] === "(" ? 1 : out[end] === ")" ? -1 : 0;
+    out = out.slice(0, hit.index) + out.slice(m.lastIndex, end - 1).trim() + out.slice(end);
+    from = hit.index;
+  }
+}

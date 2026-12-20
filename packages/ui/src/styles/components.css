@@ -35,6 +35,29 @@
   --ws-glyph-main-display: inline;
 }
 
+/*
+ * Design v2 sizes of «Дія і введення» (release ds, row C3a): read as `var(--ws-…, <v1 value>)`, so an element without
+ * a version, or in a v1 frame (`initial`), keeps v1. Colours that change with the version: `[data-design="v2"]` rules.
+ */
+[data-design="v1"] {
+  --ws-button-md: initial;
+  --ws-button-weight: initial;
+  --ws-icon-button-size: initial;
+  --ws-small-icon-radius: initial;
+}
+
+/*
+ * CMP-01@ds FR 2: `md` is `control-md` tall (also square when icon-only), its label weight 500 (`action`, DS-08@ds);
+ * DS-14@ds FR 7: an icon button is 36 px;
+ * DS-09@ds FR 4: a small icon button (28–32 px) has `radius-sm`.
+ */
+[data-design="v2"] {
+  --ws-button-md: var(--ws-control-md);
+  --ws-button-weight: var(--ws-text-action-weight);
+  --ws-icon-button-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+  --ws-small-icon-radius: var(--ws-radius-sm);
+}
+
 .ws-glyph-v1 {
   display: var(--ws-glyph-v1-display, inline);
 }
@@ -106,18 +129,19 @@
 
 /*
  * CMP-59@PoC icon-only button: 32 × 32 px visible (28 px compact), the hit area 44 × 44 px (an invisible
- * extension, DS-14 item 7), quiet hover (DS-14 item 2).
+ * extension, DS-14 item 7), quiet hover (DS-14 item 2). Design v2: 36 px and `radius-control` (DS-14@ds FR 7,
+ * DS-09@ds FR 4).
  */
 .ws-icon-button {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--ws-space-6);
-  min-height: var(--ws-space-6);
+  min-width: var(--ws-icon-button-size, var(--ws-space-6));
+  min-height: var(--ws-icon-button-size, var(--ws-space-6));
   padding: 0;
   border: 0;
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: transparent;
   color: var(--ws-ink-muted);
   cursor: pointer;
@@ -155,6 +179,14 @@
   background: transparent;
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+/* DS-14@ds FR 5: in design v2 a disabled icon button has `disabled-bg` under a `disabled-ink` icon, not a dimmed look. */
+[data-design="v2"] .ws-icon-button[aria-disabled="true"],
+[data-design="v2"] .ws-icon-button[aria-disabled="true"]:hover {
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+  opacity: 1;
 }
 
 /*
@@ -264,6 +296,7 @@
  * CMP-01@PoC Button. md: 36 px visible, radius 8, 14/20 px 600, one line; the hit area stays 44 px (an
  * invisible extension). The default (secondary) is white with a 1 px border-control border (3:1, DS-14) and
  * ink text, 14 px side padding (`--ws-button-pad`; primary 16, quiet 12, sm 12).
+ * CMP-01@ds (design v2): md is `control-md` (40 px), radius `radius-control`, weight 500 (`action`, DS-08@ds).
  */
 .ws-button {
   --ws-button-pad: calc(var(--ws-space-4) - var(--ws-space-1) / 2);
@@ -273,16 +306,16 @@
   align-items: center;
   justify-content: center;
   gap: var(--ws-space-2);
-  min-height: calc(var(--ws-touch-target) - var(--ws-space-2));
+  min-height: var(--ws-button-md, calc(var(--ws-touch-target) - var(--ws-space-2)));
   padding: 0 var(--ws-button-pad);
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
-  font-weight: 600;
+  font-weight: var(--ws-button-weight, 600);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
@@ -380,14 +413,15 @@
   font-size: var(--ws-text-label-size);
 }
 
-/* An icon-only button is square (36 or 32 px); `::after` takes it to 44 × 44 px. */
+/* An icon-only button is square (36 or 32 px; v2 `md`: 40 px); `::after` takes it to 44 × 44 px. */
 .ws-button-icon-only {
   --ws-button-pad: 0;
-  min-width: calc(var(--ws-touch-target) - var(--ws-space-2));
+  min-width: var(--ws-button-md, calc(var(--ws-touch-target) - var(--ws-space-2)));
 }
 
 .ws-button-sm.ws-button-icon-only {
   min-width: var(--ws-space-6);
+  border-radius: var(--ws-small-icon-radius, var(--ws-radius-md));
 }
 
 /* The 16 px icon slot; while loading it holds the spinner instead of the icon. */
@@ -2352,6 +2386,35 @@
 .ws-dialog-action[data-variant="danger"]:not([aria-disabled="true"]) {
   border: 1.5px solid var(--ws-loss);
   color: var(--ws-loss);
+}
+
+/*
+ * CMP-01@ds FR 2, 3, AC12 (design v2): `danger` stands only in the action bar of a confirmation dialog — a solid `loss`
+ * fill, `surface-200` text, no border; hover `danger-hover`, pressed `danger-pressed`; disabled: the same at 35 %.
+ * Outside a dialog the v1 outlined look stays until the screens use `secondary` there (PR body, follow-up).
+ */
+[data-design="v2"] .ws-dialog-action[data-variant="danger"],
+[data-design="v2"] .ws-dialog-actions .ws-button-danger {
+  --ws-button-pad: var(--ws-space-4);
+  border: 1px solid transparent;
+  background: var(--ws-loss);
+  color: var(--ws-surface-200);
+}
+
+[data-design="v2"]
+  .ws-dialog-action[data-variant="danger"]:not([aria-disabled="true"], [aria-busy="true"]):hover,
+[data-design="v2"]
+  .ws-dialog-actions
+  .ws-button-danger:not([aria-disabled="true"], [aria-busy="true"]):hover {
+  background: var(--ws-danger-hover);
+}
+
+[data-design="v2"]
+  .ws-dialog-action[data-variant="danger"]:not([aria-disabled="true"], [aria-busy="true"]):active,
+[data-design="v2"]
+  .ws-dialog-actions
+  .ws-button-danger:not([aria-disabled="true"], [aria-busy="true"]):active {
+  background: var(--ws-danger-pressed);
 }
 
 /* The running main action keeps its look and shows its busy label. */

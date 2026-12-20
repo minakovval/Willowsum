@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  asDesignV1,
   colors,
   cssDeclarations,
   layers,
@@ -32,9 +33,11 @@ const sheetFiles = [
   ...walk(here("../")).filter((f) => f.endsWith(".css") && !f.endsWith("tokens.css")),
   ...walk(here("../../../../apps/web/src/")).filter((f) => f.endsWith(".css")),
 ];
-const decls = sheetFiles.flatMap((f) => cssDeclarations(read(f)));
+/** Design v1 (the default): a size only design v2 has takes its v1 fallback. */
+const v1 = (file: string) => asDesignV1(read(file), tokensCss);
+const decls = sheetFiles.flatMap((f) => cssDeclarations(v1(f)));
 const uiDecls = ["base.css", "components.css", "shell.css"].flatMap((f) =>
-  cssDeclarations(read(here(`./${f}`))),
+  cssDeclarations(v1(here(`./${f}`))),
 );
 const find = (selector: string, property: string) =>
   uiDecls.find((d) => d.selector === selector && d.property === property && d.atRules.length === 0)?.value;
