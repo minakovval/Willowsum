@@ -118,6 +118,19 @@ describe("ARC-01 FR 3: the module pools share one connection budget", () => {
     expect(await moduleConnections()).toBeLessThanOrEqual(2);
   });
 
+  it("C11 part 2 measurement: the eviction counter and the pool statistics show what ADR-0017 asks to measure", async () => {
+    const dbs = open(2);
+    await dbs.for("alpha").transaction((q) => q.query("SELECT 1"));
+    await dbs.for("beta").transaction((q) => q.query("SELECT 1"));
+    expect(dbs.connections.evictions).toBe(0);
+    await dbs.for("homes").transaction((q) => q.query("SELECT 1"));
+    expect(dbs.connections.evictions).toBe(1);
+    const stats = dbs.poolStats();
+    expect(stats.map((s) => s.module)).toEqual(["alpha", "beta", "homes"]);
+    expect(stats.reduce((sum, s) => sum + s.open, 0)).toBeLessThanOrEqual(2);
+    expect(stats.every((s) => s.waiting === 0 && s.idle <= s.open && s.open <= s.max)).toBe(true);
+  });
+
   it("ARC-01 FR 3: a wait that outlasts the connection timeout fails with a timeout error and gives nothing back wrong", async () => {
     const dbs = open(1, 1_000);
     const holder = dbs.for("alpha").transaction((q) => q.query("SELECT pg_sleep(2)"));

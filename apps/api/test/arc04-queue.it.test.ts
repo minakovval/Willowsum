@@ -219,6 +219,12 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
       "utf8",
     );
     expect(importRecipesSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
+    // The snapshot refresh jobs of reports (ARC-10@accounts FR 2, C11 part 2, ARC-04 FR 2, FR 3).
+    const reportsSql = readFileSync(
+      `${apiDir}/src/modules/reports/adapters/db/migrations/0002_queue.sql`,
+      "utf8",
+    );
+    expect(reportsSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
     const tables = await rows<{ schema: string; table: string; rls: boolean; forced: boolean }>(
       `SELECT n.nspname AS schema, c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -242,6 +248,7 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
         "queue_consumer",
         "queue_producer",
         "recurring",
+        "reports",
         "transactions",
       ].flatMap((schema) =>
         ["jobs", "outbox_events"].map((table) => ({ schema, table, rls: true, forced: true })),

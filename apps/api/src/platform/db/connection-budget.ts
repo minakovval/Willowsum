@@ -91,6 +91,8 @@ export class ConnectionBudget {
   private used = 0;
   /** Idle connections already told to close whose slots have not come back yet. */
   private closing = 0;
+  /** Idle connections closed so far to give their slot to a waiting request (ADR-0017, «Що виміряти в хмарі», item 2). */
+  private evicted = 0;
   private readonly waiters: Waiter[] = [];
   private readonly pools = new Set<Evictable>();
 
@@ -107,6 +109,11 @@ export class ConnectionBudget {
 
   get waiting(): number {
     return this.waiters.length;
+  }
+
+  /** How many idle connections the budget has closed for waiters since the start: the neighbour-eviction counter. */
+  get evictions(): number {
+    return this.evicted;
   }
 
   /** Registers a pool as a source of evictable idle connections. */
@@ -250,6 +257,7 @@ export class ConnectionBudget {
     for (const pool of pools) {
       while (missing > 0 && pool.idleCount > 0) {
         pool.evictOneIdle();
+        this.evicted += 1;
         this.closing += 1;
         missing -= 1;
       }
