@@ -2,12 +2,17 @@
 # setup-backup.sh. Root: it asks PostgreSQL and pgBackRest as postgres and starts the one-off alert container of Docker.
 [Unit]
 Description=Willowsum: check the age of the copies and write to the owner when one is stale
+Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart=/opt/willowsum/backup-health
+# A oneshot has no start timeout by default: a hung run would hold the unit and silence every later check.
+TimeoutStartSec=8min
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
-ReadWritePaths=/var/lib/willowsum/backup
+# Its own state (lock, last letter) is root only, never in the postgres-owned /var/lib/willowsum/backup.
+StateDirectory=willowsum-backup-health
+StateDirectoryMode=0700

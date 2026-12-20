@@ -17,11 +17,13 @@ const NOW = 1_800_000_000;
 const iso = (secondsAgo) => new Date((NOW - secondsAgo) * 1000).toISOString().replace('.000Z', 'Z');
 
 const PSQL = `#!/usr/bin/env bash
+[ "\${FAKE_PSQL_HANG:-0}" = 1 ] && exec sleep 30
 case "$*" in *pg_logical_emit_message*) echo emit >>"$FAKE_LOG"; exit 0 ;; esac
 [ "\${FAKE_PSQL_FAIL:-0}" = 1 ] && exit 2
 echo "\${FAKE_WAL_EPOCH:-0}"
 `;
 const PGBACKREST = `#!/usr/bin/env bash
+[ "\${FAKE_BASE_HANG:-0}" = 1 ] && exec sleep 30
 [ "\${FAKE_BASE_STOP:-}" = none ] && { echo '[]'; exit 0; }
 printf '[{"archive":[{"database":{"id":1},"id":"16-1","max":"000000010000000000000009","min":"000000010000000000000001"}],"backup":[{"archive":{"start":"000000010000000000000003","stop":"000000010000000000000004"},"label":"20261219-021500F","timestamp":{"start":%s,"stop":%s},"type":"full"}],"name":"willowsum","status":{"code":0}}]\\n' "$((\${FAKE_BASE_STOP} - 60))" "$FAKE_BASE_STOP"
 `;
@@ -52,6 +54,7 @@ function sandbox({ enabled = '1', wal = 240, upload = 180, files = 120, base = 2
         PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
         WS_BACKUP_ENV: path.join(root, 'backup.env'),
         WS_BACKUP_STATE: path.join(root, 'state'),
+        WS_HEALTH_STATE: path.join(root, 'health'),
         WS_HEALTH_PGRUN: '',
         WS_HEALTH_NOW: String(NOW),
         WS_ALERT_SEND: path.join(root, 'alert-send'),
@@ -84,16 +87,28 @@ test('NFR-16@cloud FR 5: the last WAL segment older than 15 minutes gives one le
   const r = s.run();
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(s.alerts(), ['ALERT wal=16']);
-  // 15 minutes and 59 seconds is still 15 whole minutes: fresh.
-  const edge = sandbox({ wal: 15 * 60 + 59 });
+  // Exactly 15 minutes is fresh; a second more is older than 15 minutes (compared in seconds, not whole minutes).
+  const edge = sandbox({ wal: 15 * 60 });
   assert.equal(edge.run().status, 0);
   assert.deepEqual(edge.alerts(), []);
+  const over = sandbox({ wal: 15 * 60 + 1 });
+  assert.equal(over.run().status, 0);
+  assert.deepEqual(over.alerts(), ['ALERT wal=15']);
 });
 
 test('NFR-16@cloud FR 5 / CICD-07@cloud FR 2: the last send to the bucket and the last file copy older than 15 minutes each give a letter', () => {
   const s = sandbox({ upload: 40 * 60, files: 20 * 60 });
   s.run();
   assert.deepEqual(s.alerts(), ['ALERT upload=40 files=20']);
+});
+
+test('CICD-07@cloud FR 2: the base backup is stale after exactly 26 hours, in seconds', () => {
+  const fresh = sandbox({ base: 26 * 3600 });
+  fresh.run();
+  assert.ok(!fresh.alerts().some((l) => l.includes('base=')));
+  const over = sandbox({ base: 26 * 3600 + 1 });
+  over.run();
+  assert.deepEqual(over.alerts(), ['ALERT base=1560']);
 });
 
 test('CICD-07@cloud FR 2: the base backup is stale after 26 hours, not 15 minutes (it is daily)', () => {
@@ -114,6 +129,16 @@ test('NFR-16@cloud FR 5: an age that cannot be read counts as stale (no file, no
   assert.deepEqual(never.alerts(), ['ALERT wal=?']);
 });
 
+test('NFR-16@cloud FR 5: a hung psql or pgbackrest is an unreadable age: the run ends and the letter goes out', () => {
+  const s = sandbox();
+  const started = Date.now();
+  const r = s.run({ FAKE_PSQL_HANG: '1', FAKE_BASE_HANG: '1', WS_HEALTH_TIMEOUT: '1' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(Date.now() - started < 15_000, 'the check does not wait for a hung command');
+  assert.deepEqual(s.alerts(), ['ALERT wal=? base=?']);
+  assert.match(ini(read('infra/server/backup/willowsum-backup-health.service')), /^TimeoutStartSec=\S+$/m);
+});
+
 test('CICD-07@cloud FR 6: one letter per set of stale kinds; again after 24 hours, or at once when the set changes; a fresh run ends it', () => {
   const s = sandbox({ wal: 3600 });
   s.run();
@@ -123,13 +148,13 @@ test('CICD-07@cloud FR 6: one letter per set of stale kinds; again after 24 hour
   assert.equal(s.alerts().length, 2, 'a changed set is news');
   s.run({ WS_HEALTH_NOW: String(NOW + 86400 + 1000), FAKE_WAL_EPOCH: String(NOW - 3600), FAKE_BASE_STOP: String(NOW - 40 * 3600) });
   assert.equal(s.alerts().length, 3, 'a day later it is repeated');
-  assert.ok(fs.existsSync(path.join(s.root, 'state/health.alerted')));
+  assert.ok(fs.existsSync(path.join(s.root, 'health/health.alerted')));
   const later = NOW + 90000;
   s.w('state/last-success', new Date((later - 60) * 1000).toISOString());
   s.w('state/files-last-success', new Date((later - 60) * 1000).toISOString());
   const fresh = s.run({ WS_HEALTH_NOW: String(NOW + 90000), FAKE_WAL_EPOCH: String(NOW + 90000 - 60), FAKE_BASE_STOP: String(NOW + 90000 - 3600) });
   assert.equal(fresh.status, 0);
-  assert.ok(!fs.existsSync(path.join(s.root, 'state/health.alerted')), 'a fresh run ends the episode');
+  assert.ok(!fs.existsSync(path.join(s.root, 'health/health.alerted')), 'a fresh run ends the episode');
 });
 
 test('CICD-07@cloud FR 6: a letter that could not be sent fails the run and is tried again at the next one', () => {
@@ -137,7 +162,7 @@ test('CICD-07@cloud FR 6: a letter that could not be sent fails the run and is t
   const failed = s.run({ FAKE_ALERT_FAIL: '1' });
   assert.equal(failed.status, 1);
   assert.match(failed.stderr + failed.stdout, /the letter was not sent/);
-  assert.ok(!fs.existsSync(path.join(s.root, 'state/health.alerted')));
+  assert.ok(!fs.existsSync(path.join(s.root, 'health/health.alerted')));
   assert.equal(s.run().status, 0);
   assert.equal(s.alerts().length, 2);
 });
@@ -165,4 +190,47 @@ test('NFR-16@cloud FR 5: the timer runs every 10 minutes, the unit and the insta
   assert.match(send, /run --rm --no-deps -T alert scripts\/backup-alert\.ts/);
   assert.match(ini(read('infra/server/compose.app.yaml')), /^ {2}alert:\n {4}<<: \*app\n {4}profiles: \["release"\]/m);
   assert.match(read('apps/api/Dockerfile'), /COPY apps\/api\/scripts\/backup-alert\.ts/);
+});
+
+test('NFR-16@cloud FR 5 (sec #2116): the root check never writes through a link planted in the postgres-owned upload folder', () => {
+  const s = sandbox({ wal: 3600 });
+  for (const name of ['health.lock', 'health.alerted']) {
+    s.w(`victim-${name}`, 'precious\n');
+    fs.symlinkSync(path.join(s.root, `victim-${name}`), path.join(s.root, 'state', name));
+  }
+  assert.equal(s.run().status, 0);
+  assert.equal(s.alerts().length, 1);
+  for (const name of ['health.lock', 'health.alerted']) assert.equal(fs.readFileSync(path.join(s.root, `victim-${name}`), 'utf8'), 'precious\n');
+  assert.ok(fs.existsSync(path.join(s.root, 'health/health.alerted')));
+  assert.equal(fs.statSync(path.join(s.root, 'health')).mode & 0o777, 0o700);
+  // Its own folder as a link is refused, and nothing is sent.
+  const t = sandbox({ wal: 3600 });
+  fs.mkdirSync(path.join(t.root, 'elsewhere'));
+  fs.symlinkSync(path.join(t.root, 'elsewhere'), path.join(t.root, 'health'));
+  const r = t.run();
+  assert.equal(r.status, 1);
+  assert.deepEqual(t.alerts(), []);
+  assert.deepEqual(fs.readdirSync(path.join(t.root, 'elsewhere')), []);
+});
+
+test('CICD-07@cloud FR 6 (sec #2116): the same set is repeated after 24 hours, not before', () => {
+  const s = sandbox({ wal: 3600 });
+  s.run();
+  const at = (dt) => ({ WS_HEALTH_NOW: String(NOW + dt), FAKE_WAL_EPOCH: String(NOW - 3600) });
+  const fresh = (dt) => {
+    s.w('state/last-success', iso(60 - dt));
+    s.w('state/files-last-success', iso(60 - dt));
+  };
+  fresh(86400 - 60);
+  s.run({ ...at(86400 - 60), FAKE_BASE_STOP: String(NOW + 86400 - 3600) });
+  assert.equal(s.alerts().length, 1, 'less than a day: silent');
+  fresh(86400 + 60);
+  s.run({ ...at(86400 + 60), FAKE_BASE_STOP: String(NOW + 86400 - 3600) });
+  assert.deepEqual(s.alerts().slice(1), ['ALERT wal=1501'], 'a day later: the same set again');
+});
+
+test('NFR-16@cloud FR 5 (sec #2116): a time in the future is not an age: it counts as stale', () => {
+  const s = sandbox();
+  s.run({ FAKE_WAL_EPOCH: String(NOW + 3600) });
+  assert.deepEqual(s.alerts(), ['ALERT wal=?']);
 });

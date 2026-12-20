@@ -100,6 +100,8 @@ A stale copy sends one letter to the owner through the app's mail adapter: `/opt
 key of its own. The text holds only the kinds of copies and minutes, never a sum, an account name or personal data, and the
 script accepts nothing but `kind=minutes` arguments. One letter per set of stale kinds, again every 24 hours while it
 lasts (author's choice); a run that could not send fails `willowsum-backup-health.service` and tries again in 10 minutes.
+The check keeps its own lock and last letter in `/var/lib/willowsum-backup-health` (root only, `StateDirectory=`), never
+in the `upload` folder, which postgres owns and so could plant a link there for this root unit to write through.
 Before the first delivery there is no live image, so there is no letter either: the failure is in the journal
 (`journalctl -u willowsum-backup-health`), as is every run's line with the four ages.
 
