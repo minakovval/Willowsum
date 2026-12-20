@@ -121,7 +121,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("CA scenario 1 (NFR-01@cloud FR 1; ACC-01): the app opened over HTTPS — sign-in and sign-out work", () => {
+describe("CA scenario 1: the app opened over HTTPS — sign-in and sign-out work", () => {
   it("CA scenario 1: sign-in sets a Secure HttpOnly cookie; sign-out on HTTPS clears that same cookie name and the old value is dead", async () => {
     const server = await boot();
     const { cookie } = await signedIn(server, "ca1.sign-in", "Олена Синтетична");
@@ -147,7 +147,7 @@ describe("CA scenario 1 (NFR-01@cloud FR 1; ACC-01): the app opened over HTTPS �
   });
 });
 
-describe("CA scenario 2 (ARC-06; NFR-06): data and the session live in the database, not in the process", () => {
+describe("CA scenario 2: data and the session live in the database, not in the process", () => {
   it("CA scenario 2: after the server process is restarted the signed-in session and the saved profile are still there, each account its own", async () => {
     const before = await boot();
     const first = await signedIn(before, "ca2.first", "Перша Синтетична");
