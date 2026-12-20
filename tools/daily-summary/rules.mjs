@@ -2,6 +2,7 @@
 // Розділ «Правила: що потребує дії» денного підсумку. Рішення власника 2026-12-20
 // (docs/decisions/log/2026-12-20-owner-cheaper-rules.md): правила, які можна перевірити запитом до GitHub, перевіряє
 // скрипт, а не сесія Claude; сесія береться лише за червоні рядки. Чисті функції, без мережі (дані — index.mjs).
+import { unapprovedDecisions } from "../progress-dashboard/state-lib.mjs";
 import { readWorkKind } from "../pr-rules/lib/work-kind.mjs";
 import { dayWindow, inDay, noData, safe } from "./lib.mjs";
 
@@ -10,6 +11,8 @@ export const PROCESS_SHARE = 0.15; // token-economy.md, «Daily budget»
 export const PROCESS_KIND = "накладні";
 export const TOKEN_COMMENT = "Облік токенів PR";
 export const DONE_PREFIX = "Що зроблено:";
+export const IN_WORK = "## PR у роботі";
+export const WEIGHTY = ["гроші", "дані"];
 const DAY_MS = 86_400_000;
 
 const issueLink = (i) => `[#${i.number}](${i.html_url ?? `https://github.com/minakovval/Willowsum/issues/${i.number}`}) ${safe(i.title)}`;
@@ -50,8 +53,27 @@ export function stateStale(prs, issue) {
 export const withoutTokenComment = (prs, comments) =>
   prs.filter((p) => !(comments.get(p.number) ?? []).some((b) => String(b).split("\n")[0].trim() === `${TOKEN_COMMENT} #${p.number}`));
 
+/** S1: номери #N розділу «PR у роботі» тіла #179, яких немає серед відкритих PR (злиті чи закриті). */
+export function staleInWork(body, openNumbers) {
+  const text = String(body ?? "");
+  const at = text.indexOf(IN_WORK);
+  if (at < 0) return [];
+  const rest = text.slice(at + IN_WORK.length);
+  const end = rest.search(/^## /mu);
+  const nums = [...new Set([...(end < 0 ? rest : rest.slice(0, end)).matchAll(/#(\d+)/gu)].map((m) => Number(m[1])))];
+  const open = new Set(openNumbers);
+  return nums.filter((n) => !open.has(n));
+}
+
 /**
- * Рядки розділу. data: { prs, issues, mainCheck, runs: { e2e, evaluator }, state, tokenComments }; кожне — { value } або
+ * Рішення ведучого (чи іншого агента) без схвалення власника з вагою «гроші» чи «дані», ухвалені цієї доби: їх
+ * перелічують власнику в наступному повідомленні (pr-pipeline §2). logs: [{ file, md }] із docs/decisions/log.
+ */
+export const weightyDecisions = (logs, date) =>
+  logs.flatMap((x) => unapprovedDecisions(x.md).filter((d) => d.date === date && WEIGHTY.includes(d.w)).map((d) => ({ ...d, file: x.file })));
+
+/**
+ * Рядки розділу. data: { prs, issues, mainCheck, runs: { e2e, evaluator }, state, openPrs, tokenComments, decisions }; кожне — { value } або
  * { error }. Порожній список проблем дає один рядок «усе виконано».
  */
 export function ruleLines(date, data) {
@@ -76,11 +98,27 @@ export function ruleLines(date, data) {
     else if (redRun(r.value)) found.push(`- ${id}: останній запуск ${name} червоний (${safe(r.value.conclusion)}): ${r.value.html_url ?? ""}`.trimEnd());
   }
   if (data.state.error) gap(`#${STATE_ISSUE}: ${data.state.error}`);
-  else if (!data.prs.error && stateStale(data.prs.value, data.state.value)) found.push(`- S1: #${STATE_ISSUE} не оновлено після останнього злиття доби.`);
+  else {
+    if (!data.prs.error && stateStale(data.prs.value, data.state.value)) found.push(`- S1: #${STATE_ISSUE} не оновлено після останнього злиття доби.`);
+    if (data.openPrs?.error) gap(`відкриті PR: ${data.openPrs.error}`);
+    else if (data.openPrs) {
+      const gone = staleInWork(data.state.value.body, data.openPrs.value);
+      if (gone.length) found.push(`- S1: у #${STATE_ISSUE} «PR у роботі» вже злиті чи закриті ${gone.map((n) => `#${n}`).join(", ")}: переписати розділ за відкритими PR.`);
+    }
+  }
   if (data.tokenComments.error) gap(`коментарі «${TOKEN_COMMENT}»: ${data.tokenComments.error}`);
   else if (!data.prs.error) {
     const miss = withoutTokenComment(data.prs.value, data.tokenComments.value);
     if (miss.length) found.push(`- S3: без коментаря «${TOKEN_COMMENT}» ${miss.length} з ${data.prs.value.length} злитих PR: ${miss.map((p) => `#${p.number}`).join(", ")}.`);
+  }
+  if (data.decisions?.error) gap(`журнал рішень: ${data.decisions.error}`);
+  else {
+    const byFile = new Map();
+    for (const d of data.decisions?.value ?? []) byFile.set(d.file, [...(byFile.get(d.file) ?? []), d]);
+    for (const [file, ds] of byFile) {
+      const ws = [...new Set(ds.map((d) => `«${d.w}»`))].join(", ");
+      found.push(`- O1: ${safe(file)}: рішень без схвалення з вагою ${ws}: ${ds.length}; перелічити власнику в наступному повідомленні; перше: ${safe(ds[0].text.slice(0, 160))}`);
+    }
   }
   out.push(...(found.length ? found : ["- Усі перевірені правила виконано."]));
   return out;

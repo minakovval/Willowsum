@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../levels-lib.mjs';
 import { STR, viewModel } from '../levels-view.mjs';
-import { mainState } from '../state-lib.mjs';
+import { mainState, chatWaits, OWNER_WAITS } from '../state-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), DIR = join(HERE, '..');
 const RAW = readFileSync(join(DIR, 'thresholds.json'), 'utf8');
@@ -36,7 +36,22 @@ describe('Д-10: «Що потрібно від вас?»', () => {
     const b = by(blocks(), 'd10-owner');
     assert.equal(b.value, 2 + 2 + 1);
     assert.deepEqual(b.prs, [11]);
-    assert.deepEqual(b.parts, ['питань: 2, найдовше 5 дн', 'рішень без схвалення: 2, найдовше 1 дн', 'PR чекають власника: 1, найдовше 3 дн', 'розблокує: 38 SP']);
+    assert.deepEqual(b.parts, ['питань: 2, найдовше 5 дн', 'рішень без схвалення: 2, найдовше 1 дн', 'PR чекають власника: 1, найдовше 3 дн', 'картки в чаті: немає даних', 'розблокує: 38 SP']);
+  });
+  it('Д-10: decision cards waiting in project threads come from the daily task block in #1669: count and age only, old block = no data', () => {
+    const body = (lines) => `Денний підсумок\n${OWNER_WAITS}\n${lines.join('\n')}\n<!-- /owner-waits -->`;
+    const c = (lines, at, assoc = 'OWNER') => ({ body: body(lines), updated_at: at, author_association: assoc });
+    const now = new Date('2026-12-20T12:00:00Z');
+    const fresh = [c(['- Старий заголовок · з 2026-12-01'], '2026-12-19T05:30:00Z'), c(['- Зробити <b>щось</b> · з 2026-12-18', '- Інше · з 2026-12-20', 'не рядок · з 2026-01-01'], '2026-12-20T05:30:00Z'),
+      c(['- Чужий · з 2026-11-01'], '2026-12-20T06:00:00Z', 'NONE')];
+    assert.deepEqual(chatWaits(fresh, now), { n: 2, maxDays: 2, at: '2026-12-20T05:30:00.000Z' });
+    assert.equal(chatWaits([c(['- А · з 2026-12-01'], '2026-12-17T05:30:00Z')], now), null);
+    assert.equal(chatWaits('x', now), null);
+    const b = by(blocks(withState({ chat: { n: 3, maxDays: 9 } })), 'd10-owner');
+    assert.equal(b.value, 2 + 2 + 1 + 3);
+    assert.equal(b.parts[3], 'картки в чаті: 3, найдовше 9 дн');
+    const only = L.ownerWaitBlock({ now: NOW, state: { chat: { n: 0, maxDays: 0 } }, tth });
+    assert.equal(only.value, 0); assert.equal(only.state, 'у нормі');
   });
   it('Д-10: the waiting threshold comes from thresholds.json (a changed value changes the state)', () => {
     assert.equal(tth.waitDays, JSON.parse(RAW).today.waitDays);

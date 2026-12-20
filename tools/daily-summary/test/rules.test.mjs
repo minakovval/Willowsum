@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isDoneComment, processShare, redRun, ruleLines, silentMainChecks, stateStale, unlabelledIssues, withoutTokenComment } from "../rules.mjs";
+import { isDoneComment, processShare, redRun, ruleLines, silentMainChecks, staleInWork, stateStale, unlabelledIssues, weightyDecisions, withoutTokenComment } from "../rules.mjs";
 
 const D = "2026-12-20";
 const pr = (number, kind, merged = `${D}T10:00:00Z`) => ({ number, title: `PR ${number}`, merged_at: merged, body: `Вид роботи: ${kind}` });
@@ -108,4 +108,30 @@ test("collectRules: P12 since the UTC day start, C2/C3 last scheduled run on mai
   }
   assert.equal(r.mainCheck.value[0].doneLine, true);
   assert.equal(r.runs.e2e.value.conclusion, "failure");
+});
+
+test("S1: «PR у роботі» of #179 names PRs that are no longer open", () => {
+  const body = "# Стан\n\n## PR у роботі\n- #2090 готовий\n- #2088 і #2091\n\n## Злито\n- #2001\n";
+  assert.deepEqual(staleInWork(body, [2088]), [2090, 2091]);
+  assert.deepEqual(staleInWork("## Злито\n- #1", []), []);
+  const t = ruleLines(D, { ...green, state: { value: { ...green.state.value, body } }, openPrs: { value: [2088] } }).join("\n");
+  assert.match(t, /S1: у #179 «PR у роботі» вже злиті чи закриті #2090, #2091/);
+  assert.match(ruleLines(D, { ...green, openPrs: { error: "HTTP 500" } }).join("\n"), /немає даних.*відкриті PR: HTTP 500/);
+});
+
+test("O1: today's unapproved decisions weighted money or data, escaped", () => {
+  const md = [
+    "# Рішення",
+    `- Рішення ведучого (${D}; власник не схвалював; вага: гроші; PR #1): ліміт <b>5</b> USD; бо так.`,
+    `- Рішення ведучого (${D}; власник не схвалював; вага: дрібне; PR #1): відступ 8 px.`,
+    "- Рішення ведучого (2026-12-19; власник не схвалював; вага: дані; PR #2): учора.",
+    `- Рішення ведучого (${D}; власник не схвалював; вага: дані; PR #3): зберігати 30 днів.`,
+  ].join("\n");
+  const ds = weightyDecisions([{ file: `${D}-x.md`, md }], D);
+  assert.deepEqual(ds.map((d) => d.w), ["гроші", "дані"]);
+  const t = ruleLines(D, { ...green, decisions: { value: ds } }).join("\n");
+  assert.match(t, /O1: 2026-12-20-x\.md: рішень без схвалення з вагою «гроші», «дані»: 2;/);
+  assert.match(t, /\\<b\\>5\\<\/b\\>/);
+  assert.doesNotMatch(t, /Усі перевірені правила виконано/);
+  assert.match(ruleLines(D, { ...green, decisions: { value: [] } }).join("\n"), /Усі перевірені правила виконано/);
 });
