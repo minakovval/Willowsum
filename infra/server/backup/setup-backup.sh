@@ -13,7 +13,7 @@ env_file=/etc/willowsum/backup.env
 base=/var/lib/willowsum/backup
 cipher=/etc/pgbackrest/conf.d/willowsum-cipher.conf
 pgconf=/etc/postgresql/16/main/conf.d/willowsum-archive.conf
-timers="willowsum-backup-full.timer willowsum-backup-upload.timer"
+timers="willowsum-backup-full.timer willowsum-backup-upload.timer willowsum-backup-files.timer willowsum-secrets-package.timer willowsum-secrets-package.path"
 # rclone, the one upload tool with the OCI instance principal (no stored key). Pinned: version released at least 7
 # days before it was locked, the sha256 of downloads.rclone.org/v1.76.1/SHA256SUMS, checked before it is installed.
 rclone_version=v1.76.1
@@ -26,7 +26,9 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in pgbackrest.conf postgresql-archive.conf backup-upload backup.env.example \
-  willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer; do
+  willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
+  files-sync secrets-package willowsum-backup-files.service willowsum-backup-files.timer \
+  willowsum-secrets-package.service willowsum-secrets-package.timer willowsum-secrets-package.path; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server/backup folder"
 done
 
@@ -55,7 +57,8 @@ write_if_changed() { # write_if_changed <file> <mode> <owner:group> (content on 
 }
 
 # 1. pgBackRest from the Ubuntu archive (signed by apt) and rclone, pinned by its sha256.
-command -v pgbackrest >/dev/null 2>&1 || { log "installing pgBackRest"; apt-get update -qq; apt-get install -y -qq pgbackrest unzip >/dev/null; }
+command -v pgbackrest >/dev/null 2>&1 || { log "installing pgBackRest"; apt-get update -qq; apt-get install -y -qq pgbackrest unzip age >/dev/null; }
+command -v age >/dev/null 2>&1 || apt-get install -y -qq age >/dev/null
 command -v unzip >/dev/null 2>&1 || apt-get install -y -qq unzip >/dev/null
 if [ "$(/opt/willowsum/bin/rclone version 2>/dev/null | awk 'NR==1{print $2}')" != "$rclone_version" ]; then
   [ "$(dpkg --print-architecture)" = arm64 ] || die "the pinned rclone is for arm64 (the «Старт» server)"
@@ -81,6 +84,9 @@ if [ ! -s "$cipher" ]; then
   printf 'NOTE: copy the passphrase into the password manager now: sudo cat %s (README.md, step 3).\n' "$cipher" >&2
 fi
 cmp -s "$here/backup-upload" /opt/willowsum/backup-upload 2>/dev/null || install -o root -g root -m 0755 "$here/backup-upload" /opt/willowsum/backup-upload
+for p in files-sync secrets-package; do
+  cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
+done
 
 # 3. WAL archiving. archive_mode needs a restart, which the owner does at a quiet moment; until then: stop here.
 write_if_changed "$pgconf" 0644 postgres:postgres <"$here/postgresql-archive.conf"
@@ -94,11 +100,18 @@ fi
 log "stanza and check"
 sudo -u postgres pgbackrest --stanza=willowsum stanza-create >/dev/null
 sudo -u postgres pgbackrest --stanza=willowsum check
-for f in willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer; do
+install -d -m 0755 /var/lib/willowsum/files
+for f in willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
+  willowsum-backup-files.service willowsum-backup-files.timer willowsum-secrets-package.service willowsum-secrets-package.timer \
+  willowsum-secrets-package.path; do
   write_if_changed "/etc/systemd/system/$f" 0644 root:root <"$here/$f"
 done
 systemctl daemon-reload
-for t in $timers; do systemctl enable --now "$t" >/dev/null; done
+# The secrets package needs the owner's PUBLIC key (secrets-recipient.pub); until it is there only that part waits.
+for t in $timers; do
+  case "$t" in willowsum-secrets-package.*) [ -s /etc/willowsum/secrets-recipient.pub ] || { log "no owner public key in /etc/willowsum/secrets-recipient.pub: the secrets package waits (docs/ops/recovery-kit.md)"; continue; } ;; esac
+  systemctl enable --now "$t" >/dev/null
+done
 if ! sudo -u postgres pgbackrest --stanza=willowsum info --output=json | grep -q '"type":"full"'; then
   log "first full copy (this can take a while)"
   systemctl start willowsum-backup-full.service

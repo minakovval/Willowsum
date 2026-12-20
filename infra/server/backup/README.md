@@ -69,3 +69,15 @@ multipart uploads.
 `WS_BACKUP_REGION` and `WS_BACKUP_BUCKET` name the bucket; only `eu-*` regions are accepted. The Frankfurt bucket and its
 access rules are part 2 of C6a (infra code behind a switch that stays off); moving there is required before users
 outside the family (CICD-07 FR 2, Q-065 «а»).
+
+## Files and the secrets package (C6b; NFR-16@cloud FR 1–4)
+
+| What | How | Where |
+| --- | --- | --- |
+| Document and export files | `willowsum-backup-files.timer`, every 5 min: `files-sync` sends only new or changed files of `WS_FILES_DIR` (default `/var/lib/willowsum/files`, read-only) to `files/<UTC time>-<pid>/<path>`; never overwrites or deletes | copy bucket |
+| Secrets package | `willowsum-secrets-package.timer` daily 02:45 UTC and the `.path` unit after a change of `backup.env` or the copy passphrase: `/etc/willowsum` and `/etc/pgbackrest/conf.d` as a tar, encrypted by `age` with the owner's public key in `/etc/willowsum/secrets-recipient.pub`, sent as `secrets-package/<UTC time>-<pid>.tar.age`; only when the content or the day changed | secrets bucket `WS_SECRETS_BUCKET` |
+
+The private key is never on the server: the script refuses a recipient file that holds one. The owner makes the key on their
+own computer and keeps it in the password manager and on sealed paper (OW7); the template of the recovery kit is
+[docs/ops/recovery-kit.md](../../../docs/ops/recovery-kit.md). Without `secrets-recipient.pub` only the secrets timers wait
+(setup says so); the rest runs. Restore of files: for each path take the newest `files/` object by `timeCreated`.
