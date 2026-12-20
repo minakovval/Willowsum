@@ -1,7 +1,9 @@
 export * from "./tokens/index.ts";
 export {
+  assetTypeIcon,
   Icon,
   IconSvg,
+  ICON_FALLBACK,
   ICON_GROUPS,
   ICON_NAMES,
   ICON_PARENT_CHILD,

@@ -1,6 +1,5 @@
 import { act, cleanup, fireEvent, queryAllByRole, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { SlidersHorizontal } from "lucide";
 import { I18nProvider } from "@willowsum/i18n";
 import { MenuButton } from "../shell/MenuButton.tsx";
 import { Icon } from "./Icon.tsx";
@@ -13,13 +12,14 @@ describe("CMP-59@poc IconButton", () => {
     const { container } = render(<IconButton icon="options" label="Параметри" />);
     const more = render(<Icon name="more" size={20} inButton />);
     const svg = container.querySelector("svg")!;
-    for (const [, attrs] of SlidersHorizontal) {
-      const parts = Object.values(attrs as Record<string, string>).map(String);
-      expect(parts.some((v) => svg.innerHTML.includes(v))).toBe(true);
-    }
-    expect(svg.querySelectorAll("line").length).toBe(
-      SlidersHorizontal.filter(([tag]) => tag === "line").length,
+    // The board DS11 «options» (C2a part 2): three rails, each with a round knob (r 2), no dots.
+    const main = svg.querySelector(":scope > .ws-glyph-main") ?? svg;
+    const rails = [...main.querySelectorAll("path")].flatMap(
+      (p) => p.getAttribute("d")!.match(/M[\d.]+ [\d.]+h/g) ?? [],
     );
+    expect(new Set(rails.map((m) => m.split(" ")[1])).size).toBe(3);
+    expect([...main.querySelectorAll("circle")].map((c) => c.getAttribute("r"))).toEqual(["2", "2", "2"]);
+    expect(main.innerHTML).not.toContain("h.01");
     expect(svg.innerHTML).not.toBe(more.container.querySelector("svg")!.innerHTML);
     expect(container.textContent).not.toMatch(/…|⋯|\.\.\./);
   });

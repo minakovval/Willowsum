@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { render, screen } from "@testing-library/react";
-import { Laptop, Shield, ShoppingBag } from "lucide";
 import { I18nProvider } from "@willowsum/i18n";
 import { AppShell } from "../shell/AppShell.tsx";
 import { colors } from "../tokens/color.ts";
@@ -284,16 +283,12 @@ describe("CMP-33@poc / DS-12@poc icon set", () => {
     expect(poc.has("columns")).toBe(true);
   });
 
-  it("DS-12@poc FR 1, FR 4: the goal glyphs plane, bag, laptop and shield are in the PoC set: the board's plane (C2a part 1), Lucide's shopping-bag, laptop and shield", () => {
+  it("DS-12@poc FR 1, FR 4: the goal glyphs plane, bag, laptop and shield are in the PoC set, each drawn from its registry file (the board DS11 glyph since C2a)", () => {
     const poc = new Set<string>(Object.values(POC_ICON_GROUPS).flat());
-    expect(poc.has("plane")).toBe(true);
-    const html = render(<IconSvg name="plane" px={24} />).container.innerHTML;
-    for (const d of dsOf(ICON_SVG.plane)) expect(html).toContain(d);
-    const lucide = { bag: ShoppingBag, laptop: Laptop, shield: Shield } as const;
-    for (const [name, node] of Object.entries(lucide)) {
+    for (const name of ["plane", "bag", "laptop", "shield"] as const) {
       expect(poc.has(name), name).toBe(true);
-      const html = render(<IconSvg name={name as keyof typeof lucide} px={24} />).container.innerHTML;
-      for (const d of dsOf(node)) expect(html, name).toContain(d);
+      const html = render(<IconSvg name={name} px={24} />).container.innerHTML;
+      for (const d of dsOf(ICON_SVG[name])) expect(html, name).toContain(d);
     }
   });
 });

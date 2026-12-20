@@ -6,14 +6,21 @@ import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
 import { byDesign, drawV1, glyphV1, strokeV1 } from "./design-v1.tsx";
 
 /**
- * The Willowsum icon set — DS-12: 24 px grid, round caps and joins, outline only, `currentColor`, so icons follow the
- * theme without separate files. The stroke goes by size in grid units (CMP-33@ds FR 1, Q-101: `iconStroke`): 2 at
- * 16 px, 1.8 at 20 px, 1.6 at 24 px and above. Release ds, row C2a: the sections, asset types, card, plane and the
- * composed glyphs are the board DS11 «Основи» set; the other roles are still the Lucide glyphs B4 seeded (C2a part 2).
+ * The Willowsum icon set (DS-12@ds, CMP-33@ds): 24 px grid, round caps and joins, outline only, `currentColor`, so
+ * icons follow the light and dark theme without separate files (DS-12@ds FR 2, AC 7).
  *
- * Registry by role (release ds, row B4): every role is drawn from its file `svg/<role>.svg` through the generated
- * `registry.generated.ts` (`svg(role)`). A board role's file is the board cell as is (`nodeFromBoard`). A composed
- * glyph's file holds the parent glyph and, marked `data-part="badge"`, its badge (`registry.ts`).
+ * - **Glyphs.** 97 roles (DS-12@ds AC 9; owner, 2026-12-20, «Так, 97 з 'Інше'»): the 96 glyphs of the board DS11
+ *   «Основи» under the board's names, in its five groups (`ICON_GROUPS`: 22 sections, 12 asset types, 9 money and
+ *   cover, 47 actions and views, 6 navigation and status), and `other`, the fallback outside the groups for a type
+ *   without an icon of its own (`assetTypeIcon`, `productIcon`). No glyph comes from a third-party set at run time.
+ * - **Registry** (release ds, row B4): every role is drawn from its file `svg/<role>.svg` through the generated
+ *   `registry.generated.ts` (`svg(role)`). A board role's file is the board cell as is (`nodeFromBoard`, written by
+ *   `scripts/generate-icon-registry.ts --from-board`). A composed glyph's file holds the parent glyph and, marked
+ *   `data-part="badge"`, its badge (`registry.ts`).
+ * - **Stroke** by size in grid units (CMP-33@ds FR 1, Q-101: `iconStroke`): 2 at 16 px, 1.8 at 18 and 20 px, 1.6 at
+ *   24 px and above; «+» and «✓» inside buttons draw 1.5 px on screen (`inButton`). Dots (tiny circles or zero-length
+ *   segments) become solid 2.5 px dots (`draw`, DS-12@ds FR 2).
+ * - **Design v1** stays as it was (`design-v1.tsx`, `svg-v1/`): under `[data-design="v1"]` the v1 layer is shown.
  *
  * Where the board DS11 and the requirement differ, the requirement is drawn (release ds, row C2a):
  * - child icons, composed from the parent glyph (DS-12@ds FR 5): mortgage = debts + a house badge; public / private
@@ -22,8 +29,6 @@ import { byDesign, drawV1, glyphV1, strokeV1 } from "./design-v1.tsx";
  *   home = home, vehicle = vehicle, travel = its suitcase; owner, 2026-12-20) + the board's shield badge (Q-102);
  * - plain «insurance» = the board shield with a «✓» (CMP-33@ds AC5), so it differs from `shield`.
  * The badges follow the set's rules: 24 px grid, round joins, whole or half pixel coordinates.
- *
- * Dots (tiny circles or zero-length segments) become solid 2.5 px dots (`draw`).
  */
 
 export type IconName =
@@ -125,7 +130,7 @@ export type IconName =
   | "sign-out"
   | "other";
 
-/** A glyph's elements: a registry node, or a Lucide node for the category icons (`NodeSvg`). */
+/** A glyph's elements: a registry node, or a category glyph node (`NodeSvg`). */
 type DrawNode = readonly (readonly [
   tag: string,
   attrs: Readonly<Record<string, string | number | undefined>>,
@@ -137,7 +142,7 @@ type Glyph = (ctx: GlyphContext) => ReactNode;
 
 const camel = (attr: string) => attr.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
-/** Lucide's other dot form: zero-length segments ("M3 5h.01"). */
+/** The other dot form: zero-length segments ("M3 5h.01"). */
 const DOT_PATH = /^(M[\d.]+[ ,][\d.]+h\.01)+$/;
 
 /**
@@ -169,8 +174,8 @@ function scaled(scale: number, x: number, y: number, sw: number, children: React
 }
 
 /**
- * DS-12 item 5: child = parent glyph at 75 % (top left) + a badge in the bottom-right 8 px box (14…22, as Lucide draws
- * its modifiers); the parent is cut back 1.5 px around the badge.
+ * DS-12 item 5: child = parent glyph at 75 % (top left) + a badge in the bottom-right 8 px box (14…22) of the 24
+ * grid; the parent is cut back 1.5 px around the badge.
  */
 const withBadge =
   (parent: DrawNode, badge: DrawNode): Glyph =>
@@ -269,7 +274,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   grid: svg("grid"),
   pie: svg("pie"),
   bars: svg("bars"),
-  // CMP-58@accounts: the view button of a chart card (Lucide chart-no-axes-column) and the icons of its menu items.
+  // CMP-58@accounts: the view button of a chart card and the icons of its menu items.
   "chart-view": svg("chart-view"),
   "chart-stacked": svg("chart-stacked"),
   "chart-waterfall": svg("chart-waterfall"),
@@ -288,7 +293,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   star: svg("star"),
   minus: svg("minus"),
   target: svg("target"),
-  // DS-12@PoC (owner, 2026-11-19, goal glyphs): the glyphs of the goal templates and the goal list (BUD-05), Lucide's own.
+  // DS-12@PoC (owner, 2026-11-19, goal glyphs): the glyphs of the goal templates and the goal list (BUD-05).
   plane: svg("plane"),
   bag: svg("bag"),
   laptop: svg("laptop"),
@@ -302,14 +307,17 @@ const GLYPHS: Record<IconName, Glyph> = {
   options: svg("options"),
   columns: svg("columns"),
   "sign-out": svg("sign-out"),
-  // DS-12@PoC business rule: the generic «інше» for a product without an icon of its own.
+  // DS-12 business rule and EC 1: the generic «інше», outside the five groups (DS-12@ds AC 9, owner 2026-12-20).
   other: svg("other"),
 };
 
 /** Every icon name, in the design board's order. */
 export const ICON_NAMES = Object.keys(GLYPHS) as IconName[];
 
-/** DS-12 item 4: icon groups. */
+/**
+ * DS-12@ds FR 4: the board DS11 groups, 96 glyphs (22, 12, 9, 47, 6); `other` is the fallback outside them
+ * (`ICON_FALLBACK`, DS-12@ds AC 9).
+ */
 export const ICON_GROUPS = {
   sections: [
     "home",
@@ -409,9 +417,9 @@ export const ICON_GROUPS = {
     "columns",
     "sign-out",
   ],
-  /** UX-09@PoC / DS-12 item 4: PoC L1 sections and L2 pages without an icon in the sections group. */
+  /** The board's «навігація і стан» (6): L1 sections and L2 pages without a section glyph (UX-09), then the status. */
   navigation: ["money", "planning", "recurring", "afford"],
-  status: ["check", "warning", "close", "info"],
+  status: ["warning", "info"],
 } as const satisfies Record<string, readonly IconName[]>;
 
 export type IconGroup = keyof typeof ICON_GROUPS;
@@ -426,7 +434,7 @@ export const POC_ICON_GROUPS = {
   money: ["card", "mortgage"],
   actions: ICON_GROUPS.actions,
   navigation: ICON_GROUPS.navigation,
-  status: ICON_GROUPS.status,
+  status: ["check", "warning", "close", "info"],
 } as const satisfies Record<string, readonly IconName[]>;
 
 export type PocIconGroup = keyof typeof POC_ICON_GROUPS;
@@ -446,6 +454,13 @@ export const PRODUCT_ICONS: Readonly<Record<ProductKind, IconName>> = {
 /** DS-12@PoC business rule and EC1: a product without an icon of its own shows the generic «інше». */
 export const productIcon = (kind: string): IconName =>
   Object.prototype.hasOwnProperty.call(PRODUCT_ICONS, kind) ? PRODUCT_ICONS[kind as ProductKind] : "other";
+
+/** DS-12@ds AC 9: the one role outside the five groups. */
+export const ICON_FALLBACK = "other" satisfies IconName;
+
+/** DS-12 business rule and EC 1: an asset type shows its own glyph (the key of the type); any other type, «інше». */
+export const assetTypeIcon = (type: string): IconName =>
+  (ICON_GROUPS.assetTypes as readonly string[]).includes(type) ? (type as IconName) : ICON_FALLBACK;
 
 /** DS-12 item 5: parent → child pairs. */
 export const ICON_PARENT_CHILD: readonly (readonly [IconName, IconName])[] = [

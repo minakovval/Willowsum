@@ -34,7 +34,9 @@ export interface ContrastProblem {
   readonly background: string;
 }
 
-export function findContrastProblems(): ContrastProblem[] {
+export function findContrastProblems(
+  options: { readonly disabledFieldValues?: boolean } | void,
+): ContrastProblem[] {
   type Rgba = [number, number, number, number];
   const problems: ContrastProblem[] = [];
 
@@ -166,9 +168,11 @@ export function findContrastProblems(): ContrastProblem[] {
   );
   for (const el of fields) {
     if (el instanceof HTMLInputElement && NO_TEXT_INPUTS.includes(el.type)) continue;
-    if (!visible(el) || inactive(el)) continue;
+    if (!visible(el)) continue;
     const placeholder = "placeholder" in el ? el.placeholder : "";
     const shown = el instanceof HTMLSelectElement ? (el.selectedOptions[0]?.text ?? "") : el.value;
+    // NFR-08@ds FR 3: a person reads the value of a disabled field, so the WCAG exemption does not cover it there.
+    if (inactive(el) && !(options && options.disabledFieldValues && shown.trim())) continue;
     const source = shown.trim() ? "value" : placeholder.trim() ? "placeholder" : null;
     if (!source) continue;
     const colour = getComputedStyle(el, source === "placeholder" ? "::placeholder" : null).color;

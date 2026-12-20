@@ -1,5 +1,14 @@
 import { render } from "@testing-library/react";
-import { Icon, ICON_GROUPS, ICON_NAMES, ICON_PARENT_CHILD, IconSvg, type IconName } from "./Icon.tsx";
+import {
+  assetTypeIcon,
+  Icon,
+  ICON_FALLBACK,
+  ICON_GROUPS,
+  ICON_NAMES,
+  ICON_PARENT_CHILD,
+  IconSvg,
+  type IconName,
+} from "./Icon.tsx";
 import { ICON_SVG } from "./registry.generated.ts";
 
 /** An icon's main (v2) drawing: `:scope > .ws-glyph-main` of its `<svg>` when the design v1 drawing differs, else the `<svg>`. */
@@ -73,10 +82,30 @@ describe("icon set (DS-12)", () => {
     },
   );
 
-  it("has the 22 section, 12 asset-type and 9 money-and-cover icons", () => {
-    expect(ICON_GROUPS.sections).toHaveLength(22);
-    expect(ICON_GROUPS.assetTypes).toHaveLength(12);
-    expect(ICON_GROUPS.moneyAndCover).toHaveLength(9);
+  it("DS-12@ds AC 9, FR 4: 96 icons in the board's five groups (22, 12, 9, 47, 6), each once, and «інше» the one icon outside them", () => {
+    const { sections, assetTypes, moneyAndCover, actions, navigation, status } = ICON_GROUPS;
+    expect([sections, assetTypes, moneyAndCover, actions].map((g) => g.length)).toEqual([22, 12, 9, 47]);
+    // The board's «навігація і стан»: four pages without a section glyph and the two status glyphs.
+    expect([...navigation, ...status]).toEqual([
+      "money",
+      "planning",
+      "recurring",
+      "afford",
+      "warning",
+      "info",
+    ]);
+    const grouped = Object.values(ICON_GROUPS).flat();
+    expect(new Set(grouped).size).toBe(96);
+    expect(ICON_NAMES.filter((n) => !(grouped as string[]).includes(n))).toEqual([ICON_FALLBACK]);
+    expect(ICON_NAMES).toHaveLength(97);
+  });
+
+  it("DS-12@ds EC 1 and business rule: an asset type shows its own glyph, a type without one the generic «інше»", () => {
+    for (const type of ICON_GROUPS.assetTypes) expect(assetTypeIcon(type), type).toBe(type);
+    for (const type of ["yacht-share", "", "toString", "__proto__"])
+      expect(assetTypeIcon(type), type).toBe("other");
+    const other = render(<IconSvg name={assetTypeIcon("yacht-share")} px={24} />).container.innerHTML;
+    for (const [, attrs] of ICON_SVG.other) if (attrs.d) expect(other).toContain(attrs.d);
   });
 
   it("child icons contain the parent glyph (DS-12 item 5)", () => {
