@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T10:48:29.641Z",
-  "sha": "852a329ca3f9fe6a0e73a864f5d7d0b09babd048",
+  "generatedAt": "2026-12-20T10:57:15.612Z",
+  "sha": "f5e1ba54cf282424e6cfc7256d5d81e9542e3f92",
   "releases": [
     {
       "release": "PoC",
@@ -368,7 +368,7 @@
       "release": "beta",
       "slices": 43,
       "FR": {
-        "covered": 142,
+        "covered": 143,
         "total": 422
       },
       "AC": {
@@ -380,7 +380,7 @@
         "total": 88
       },
       "items": {
-        "covered": 253,
+        "covered": 254,
         "total": 838
       }
     },
@@ -468,7 +468,7 @@
       "release": "mobile-apps",
       "slices": 88,
       "FR": {
-        "covered": 90,
+        "covered": 91,
         "total": 977
       },
       "AC": {
@@ -480,7 +480,7 @@
         "total": 289
       },
       "items": {
-        "covered": 209,
+        "covered": 210,
         "total": 2178
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3149,
-    "mentions": 16595
+    "covered": 3150,
+    "mentions": 16608
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3850,6 +3850,7 @@
     "NFR-11:a179952e1572727b",
     "NFR-11:a6b01efce2c884e9",
     "NFR-11:c81a2637a97fa768",
+    "NFR-11:d17a3a4b78d5d13f",
     "NFR-11:eab313c6c6a4273a",
     "NFR-12:298a57514f7c0e8a",
     "NFR-12:5d193e233483578c",
