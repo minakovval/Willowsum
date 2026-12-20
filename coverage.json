@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T15:19:37.785Z",
-  "sha": "b19883d7602061f1c45027ea66871617185340e2",
+  "generatedAt": "2026-12-20T16:08:42.792Z",
+  "sha": "b7a7777e0e4d1c81dcee8f784762856f9217ef86",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "cloud",
       "slices": 16,
       "FR": {
-        "covered": 61,
+        "covered": 64,
         "total": 121
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 11
       },
       "items": {
-        "covered": 61,
+        "covered": 64,
         "total": 156
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3201,
-    "mentions": 16814
+    "covered": 3204,
+    "mentions": 16846
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1800,6 +1800,7 @@
     "CICD-07:16b28c5f9fc8c1b4",
     "CICD-07:2e89de960e359677",
     "CICD-07:4ec5a2cf35fbcaaa",
+    "CICD-07:650fcb5097f82235",
     "CICD-07:85183f64f849f423",
     "CICD-07:8f3eb05c84163219",
     "CICD-07:9197fa4825d8ac38",
@@ -3959,7 +3960,9 @@
     "NFR-16:7739b43a6bc8e5c1",
     "NFR-16:7cb1f25c9e4374c2",
     "NFR-16:a064a0f1659a3f60",
+    "NFR-16:b17a1a0c9fb07927",
     "NFR-16:df878befa9cf91fb",
+    "NFR-16:e7e98db7e9143159",
     "NFR-17:b4bc5da4741145a9",
     "NFR-17:f93817584cb6451f",
     "PRC-01:1e66a47ea0a23d9f",
