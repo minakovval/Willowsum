@@ -5,18 +5,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { answerFor } from "./fixtures.mjs";
-import { CONTEXT, FIXED_TIME, FREEZE_CSS, LIBRARY_SHEET, fileOf, libraryOf, librarySheetHtml, manifestOf, sha256, sheetHtml, targets } from "./lib.mjs";
+import { CONTEXT, DEFAULT_DESIGN, FIXED_TIME, FREEZE_CSS, LIBRARY_SHEET, designId, designUrl, fileOf, libraryOf, librarySheetHtml, manifestOf, parseDesigns, sha256, sheetHtml, targets } from "./lib.mjs";
 
 /**
  * S1: shoots the pages of the app and the `/gallery/` page at 1280 px on fictional data and writes the sheet.
  *
- *   node tools/screenshots/capture.mjs [--dist apps/web/dist] [--out <folder>] [--only <id,id>]
+ *   node tools/screenshots/capture.mjs [--dist apps/web/dist] [--out <folder>] [--only <id,id>] [--design v1,v2]
  *
  * Needs the static build (`pnpm --filter @willowsum/web exec vite build --mode ci`). It serves `dist` itself on a free
  * port of 127.0.0.1, answers `/v1/**` from fixtures.mjs and aborts every other request: no network, no real server.
  * Output: `pages/*.png`, `components/*.png` (one per gallery section: the sheet «бібліотека» of S1л),
  * `manifest.json` (ids, files, sizes, hashes) and `sheet.html`. Nothing is committed; the folder is a CI artifact.
  * `WS_E2E_CHROMIUM_PATH` points at an installed Chromium; without it Playwright's own one is used.
+ * `--design` (release ds, row B2 part 3): the design versions to shoot, each opened with `?design=<version>`; default all.
+ * The library sheet is made of the default version's gallery sections.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -29,6 +31,7 @@ const out = path.resolve(opt("out", path.join(root, "screenshots-out")));
 const only = opt("only", "")
   .split(",")
   .filter(Boolean);
+const designs = parseDesigns(opt("design", ""));
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -59,9 +62,9 @@ function serve() {
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-async function shoot(locator, kind, id, extra = {}) {
+async function shoot(locator, kind, id, design, extra = {}) {
   // `locator` is a Page (whole page) or an element.
-  const file = fileOf(kind, id);
+  const file = fileOf(kind, id, design);
   const bytes = await locator.screenshot({ animations: "disabled", caret: "hide", ...extra });
   writeFileSync(path.join(out, file), bytes);
   const width = bytes.readUInt32BE(16);
@@ -99,11 +102,16 @@ try {
     return route.continue();
   });
   const selected = targets().filter((t) => only.length === 0 || only.includes(t.id));
-  for (const t of selected) {
+  // B2 part 3: every target once per design version, the versions one after another.
+  const runs = designs.flatMap((design) => selected.map((t) => ({ ...t, design })));
+  for (const t of runs) {
     // A page of its own for every shot: no state of the earlier page (storage is per context, cleared below).
     const page = await context.newPage();
     await page.clock.setFixedTime(new Date(FIXED_TIME));
-    await page.goto(t.url, { waitUntil: "load" });
+    await page.goto(designUrl(t.url, t.design), { waitUntil: "load" });
+    // B2 part 3: the version must be on the root (theme-init.js); otherwise the shot would be of another version.
+    const onRoot = await page.evaluate(() => document.documentElement.getAttribute("data-design"));
+    if (onRoot !== t.design) throw new Error(`${t.id}: the page opened in design «${onRoot}», not «${t.design}»`);
     await page.addStyleTag({ content: FREEZE_CSS });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForLoadState("networkidle");
@@ -114,12 +122,14 @@ try {
       await page.waitForLoadState("networkidle");
     }
     await page.evaluate(() => window.scrollTo(0, 0));
-    const r = await shoot(page, "page", t.id, { fullPage: t.kind !== "gallery" });
-    entries.push({ kind: t.kind, id: t.id, path: t.path, file: r.file, width: r.width, height: r.height, sha256: sha256(r.bytes) });
+    const r = await shoot(page, "page", t.id, t.design, { fullPage: t.kind !== "gallery" });
+    entries.push({ kind: t.kind, id: designId(t.id, t.design), path: t.path, design: t.design, file: r.file, width: r.width, height: r.height, sha256: sha256(r.bytes) });
     if (t.kind === "gallery") {
       const sections = page.locator("section.gallery-section");
       const count = await sections.count();
-      for (let i = 0; i < count; i++) galleryIds.push((await sections.nth(i).getAttribute("aria-labelledby")) ?? `section-${i}`);
+      if (t.design === DEFAULT_DESIGN) {
+        for (let i = 0; i < count; i++) galleryIds.push((await sections.nth(i).getAttribute("aria-labelledby")) ?? `section-${i}`);
+      }
       for (let i = 0; i < count; i++) {
         const section = sections.nth(i);
         const id = (await section.getAttribute("aria-labelledby")) ?? `section-${i}`;
@@ -130,15 +140,16 @@ try {
         if (!(await section.isVisible())) throw new Error(`gallery section «${id}» is not visible: it cannot be shot`);
         const title = (await section.locator("h2").first().innerText()).trim();
         await section.scrollIntoViewIfNeeded();
-        const c = await shoot(section, "component", id);
-        entries.push({ kind: "component", id, path: `${t.path}#${id}`, file: c.file, width: c.width, height: c.height, sha256: sha256(c.bytes), components, title });
+        const c = await shoot(section, "component", id, t.design);
+        entries.push({ kind: "component", id: designId(id, t.design), path: `${t.path}#${id}`, design: t.design, file: c.file, width: c.width, height: c.height, sha256: sha256(c.bytes), components, title });
       }
     }
     await page.close();
   }
-  const manifest = manifestOf(entries, { browser: `chromium ${browser.version()}` });
-  // S1л: a new top-level key (additive); T1 and B1 read it. Only when the gallery was shot.
-  if (entries.some((e) => e.kind === "component")) manifest.library = libraryOf(manifest.shots, galleryIds);
+  const manifest = manifestOf(entries, { browser: `chromium ${browser.version()}`, designs });
+  // S1л: a new top-level key (additive); T1 and B1 read it. Only when the gallery was shot in the default version.
+  const library = manifest.shots.filter((e) => e.design === DEFAULT_DESIGN);
+  if (library.some((e) => e.kind === "component")) manifest.library = libraryOf(library, galleryIds);
   writeFileSync(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   writeFileSync(path.join(out, "sheet.html"), sheetHtml(manifest));
   if (manifest.library) writeFileSync(path.join(out, LIBRARY_SHEET), librarySheetHtml(manifest));

@@ -16,6 +16,8 @@ const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 export const FILE_RE = /^(pages|components)\/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.png$/;
 const SHA_RE = /^[0-9a-f]{64}$/;
 const KINDS = new Set(["page", "gallery", "component"]);
+/** Release ds, row B2 part 3: the design version of a shot (optional; artifacts made before it have none). */
+const DESIGN_RE = /^v[0-9]{1,2}$/;
 
 /** Does a path inside an artifact zip belong to the format of `tools/screenshots/README.md`? */
 export const allowedArtifactPath = (name) => FIXED_FILES.includes(name) || FILE_RE.test(name) || name === "pages/" || name === "components/";
@@ -45,11 +47,13 @@ export function validateManifest(m) {
     if ((s.kind === "component") !== s.file.startsWith("components/")) fail(`shot ${i}: kind and file disagree`);
     if (typeof s.sha256 !== "string" || !SHA_RE.test(s.sha256)) fail(`shot ${i}: bad sha256`);
     if (!Number.isInteger(s.width) || !Number.isInteger(s.height) || s.width < 1 || s.height < 1) fail(`shot ${i}: bad size`);
+    if (s.design !== undefined && (typeof s.design !== "string" || !DESIGN_RE.test(s.design))) fail(`shot ${i}: bad design`);
     if (ids.has(`${s.kind}:${s.id}`)) fail(`shot ${i}: duplicate id`);
     if (files.has(s.file)) fail(`shot ${i}: duplicate file`);
     ids.add(`${s.kind}:${s.id}`);
     files.add(s.file);
-    return { kind: s.kind, id: s.id, file: s.file, sha256: s.sha256, width: s.width, height: s.height };
+    const shot = { kind: s.kind, id: s.id, file: s.file, sha256: s.sha256, width: s.width, height: s.height };
+    return s.design === undefined ? shot : { ...shot, design: s.design };
   });
   return { version: 1, viewport: { width: vp.width, height: vp.height }, browser: m.browser, shots };
 }
