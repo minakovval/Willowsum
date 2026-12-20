@@ -34,8 +34,8 @@ case "$1" in
     echo "$vol" >"$FAKE_VOL"
     [ "\${FAKE_RESTORE_FAIL:-0}" = 1 ] && exit 3
     sleep "\${FAKE_RESTORE_SLEEP:-0}"
-    printf 'replay_epoch=%s\\norphan_postings=%s\\nempty_entries=0\\nnet_nonzero=%s\\nentries=%s\\npostings=%s\\naccounts=%s\\n' \\
-      "\${FAKE_REPLAY:-1799999700}" "\${FAKE_ORPHAN:-0}" "\${FAKE_NET:-0}" "\${FAKE_ENTRIES:-120}" "\${FAKE_POSTINGS:-240}" "\${FAKE_ACCOUNTS:-8}" >"$vol/result.env" ;;
+    printf 'replay_epoch=%s\\norphan_postings=%s\\nempty_entries=0\\ncache_mismatch=%s\\nentries=%s\\npostings=%s\\naccounts=%s\\n' \\
+      "\${FAKE_REPLAY:-1799999700}" "\${FAKE_ORPHAN:-0}" "\${FAKE_CACHE:-0}" "\${FAKE_ENTRIES:-120}" "\${FAKE_POSTINGS:-240}" "\${FAKE_ACCOUNTS:-8}" >"$vol/result.env" ;;
   ps) [ "\${FAKE_PS_LEFT:-0}" = 1 ] && echo abc123; exit 0 ;;
 esac
 `;
@@ -114,7 +114,7 @@ test('CICD-07@cloud FR 3: the throwaway container has no network, no capabilitie
   assert.ok(run.includes(IMAGE));
   assert.doesNotMatch(run, /--privileged|--env-file|-p |--publish|\/var\/lib\/postgresql|\/opt\/willowsum\/app|docker\.sock/);
   // the live database is only read: a read-only transaction
-  assert.match(s.log().find((l) => l.startsWith('PSQL')), /default_transaction_read_only = on/);
+  assert.match(s.log().find((l) => l.startsWith('PSQL')), /-c start transaction read only; select .*; commit$/);
 });
 
 test('CICD-07@cloud FR 3: the environment is destroyed after a good run, after a failed restore, a failed check and a failed download', () => {
@@ -122,7 +122,7 @@ test('CICD-07@cloud FR 3: the environment is destroyed after a good run, after a
     [{}, 'done'],
     [{ FAKE_RESTORE_FAIL: '1' }, 'restore'],
     [{ FAKE_ORPHAN: '2' }, 'verify'],
-    [{ FAKE_NET: '1' }, 'verify'],
+    [{ FAKE_CACHE: '1' }, 'verify'],
     [{ FAKE_RCLONE_FAIL: '1' }, 'download'],
   ]) {
     const s = sandbox();
@@ -142,9 +142,9 @@ test('CICD-07@cloud FR 3: a container or folder that cannot be destroyed fails t
   assert.match(r.stdout, /result=failed .*destroyed=no/);
 });
 
-test('NFR-16@cloud FR 8: the ledger is checked for orphans, entries without postings and spaces off balance', () => {
+test('NFR-16@cloud FR 8: the ledger is checked for orphans, entries without postings and accounts whose balance cache differs from the postings', () => {
   const s = sandbox();
-  for (const extra of [{ FAKE_ORPHAN: '1' }, { FAKE_NET: '3' }]) {
+  for (const extra of [{ FAKE_ORPHAN: '1' }, { FAKE_CACHE: '3' }]) {
     const r = s.run(extra);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /the ledger is not intact/);
@@ -215,6 +215,9 @@ test('CICD-07@cloud FR 3: static rules of the script', () => {
   const inside = code(read('restore-drill-inside'));
   assert.match(inside, /listen_addresses=/);
   assert.match(inside, /archive_mode=off/);
+  // the integrity check compares two tables written independently, not a sum that is zero by construction
+  assert.match(inside, /ledger\.daily_balances/);
+  assert.doesNotMatch(inside, /net_nonzero/);
   assert.doesNotMatch(inside, /curl|rclone|wget|ssh/);
 });
 

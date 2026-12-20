@@ -51,34 +51,23 @@ install -d -m 0700 "$state"
 exec 9>"$state/drill.lock"
 flock -n 9 || { log "another drill is running"; exit 0; }
 
-destroy() { # destroy <folder>: the container named after the folder, then the folder
+# destroy <folder>: the container named after the folder, then the folder. Never fails by itself (errexit would end the
+# EXIT trap before the result line and skip the letter); the caller checks with `left` that nothing is there.
+destroy() {
   "$docker" rm -f "willowsum-$(basename "$1")" >/dev/null 2>&1 || true
-  rm -rf "$1"
+  rm -rf "$1" 2>/dev/null || true
 }
-
-# 1. Leftovers of an earlier run: destroyed in any case; older than 6 hours is an alarm.
-stale=()
-for d in "$state"/drill-*; do
-  [ -d "$d" ] || continue
-  age=$(($(now) - $(stat -c %Y "$d")))
-  [ "$age" -gt "$limit" ] && stale+=("drill=$((age / 60))")
-  destroy "$d"
-done
-if [ ${#stale[@]} -gt 0 ]; then
-  log "STALE: ${stale[*]}"
-  timeout -k 5 60 "$alert" "${stale[@]}" || log "ERROR: the letter was not sent"
-fi
+left() { [ -e "$1" ] || "$docker" ps -aq --filter "name=willowsum-$(basename "$1")" 2>/dev/null | grep -q .; }
 
 id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 work="$state/drill-$id"
-started="$(now)"
-step=start
+step=leftover
 result="failed"
 extra=""
 finish() {
   local rc=$?
   destroy "$work"
-  if [ -e "$work" ] || "$docker" ps -aq --filter "name=willowsum-drill-$id" 2>/dev/null | grep -q .; then
+  if left "$work"; then
     printf 'restore-drill: ERROR: the throwaway environment is still there\n' >&2
     rc=1
     result=failed
@@ -92,6 +81,24 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
+
+# 1. Leftovers of an earlier run: destroyed in any case; older than 6 hours is an alarm; one that cannot be destroyed
+#    fails the run after the letter.
+stale=()
+stuck=0
+for d in "$state"/drill-*; do
+  [ -d "$d" ] || continue
+  age=$(($(now) - $(stat -c %Y "$d")))
+  [ "$age" -gt "$limit" ] && stale+=("drill=$((age / 60))")
+  destroy "$d"
+  if left "$d"; then stuck=1; fi
+done
+if [ ${#stale[@]} -gt 0 ]; then
+  log "STALE: ${stale[*]}"
+  timeout -k 5 60 "$alert" "${stale[@]}" || log "ERROR: the letter was not sent"
+fi
+if [ "$stuck" -ne 0 ]; then extra=" destroyed=no"; die "an earlier throwaway environment cannot be destroyed"; fi
+started="$(now)"
 
 # 2. Download: read only, the server's own instance principal; nothing is written to the buckets.
 step=download
@@ -130,16 +137,16 @@ timeout -k 30 "$wait_s" "$docker" run --rm --name "$name" --network none --cap-d
   >"$work/inside.log" 2>&1 || die "the restore or its checks failed (the container's log is destroyed with it)"
 [ -s "$work/result.env" ] || die "the container wrote no result"
 r() { sed -n "s/^$1=\\([0-9]\\{1,20\\}\\)\$/\\1/p" "$work/result.env" | tail -n1; }
-replay="$(r replay_epoch)"; orphan="$(r orphan_postings)"; empty="$(r empty_entries)"; net="$(r net_nonzero)"
+replay="$(r replay_epoch)"; orphan="$(r orphan_postings)"; empty="$(r empty_entries)"; cache="$(r cache_mismatch)"
 entries="$(r entries)"; postings="$(r postings)"; accounts="$(r accounts)"
-for v in "$replay" "$orphan" "$empty" "$net" "$entries" "$postings" "$accounts"; do [ -n "$v" ] || die "the result is incomplete"; done
+for v in "$replay" "$orphan" "$empty" "$cache" "$entries" "$postings" "$accounts"; do [ -n "$v" ] || die "the result is incomplete"; done
 
 # 4. Integrity and counts. Live counts up to the restored moment, read-only (the journal is append-only).
 step=verify
 [ "$replay" -gt 0 ] || die "the restored state has no point in time"
-[ "$orphan" -eq 0 ] && [ "$empty" -eq 0 ] && [ "$net" -eq 0 ] || die "the ledger is not intact (orphan postings $orphan, entries without postings $empty, spaces off balance $net)"
+[ "$orphan" -eq 0 ] && [ "$empty" -eq 0 ] && [ "$cache" -eq 0 ] || die "the ledger is not intact (orphan postings $orphan, entries without postings $empty, accounts whose balance cache differs from the postings $cache)"
 # shellcheck disable=SC2086 # $pgrun is a command prefix
-live="$($pgrun psql -XAtq -d "$db" -v ON_ERROR_STOP=1 -c "set default_transaction_read_only = on; select (select count(*) from ledger.entries where recorded_at <= to_timestamp($replay)) || ' ' || (select count(*) from ledger.postings p join ledger.entries e on e.household_id = p.household_id and e.id = p.entry_id where e.recorded_at <= to_timestamp($replay)) || ' ' || (select count(*) from ledger.accounts where created_at <= to_timestamp($replay))" | tail -n1)" || die "the live counts could not be read"
+live="$($pgrun psql -XAtq -d "$db" -v ON_ERROR_STOP=1 -c "start transaction read only; select (select count(*) from ledger.entries where recorded_at <= to_timestamp($replay)) || ' ' || (select count(*) from ledger.postings p join ledger.entries e on e.household_id = p.household_id and e.id = p.entry_id where e.recorded_at <= to_timestamp($replay)) || ' ' || (select count(*) from ledger.accounts where created_at <= to_timestamp($replay)); commit" | tail -n1)" || die "the live counts could not be read"
 read -r live_entries live_postings live_accounts <<<"$live"
 for v in "$live_entries" "$live_postings" "$live_accounts"; do [[ "$v" =~ ^[0-9]+$ ]] || die "the live counts are not numbers"; done
 [ "$entries" -ge "$live_entries" ] && [ "$postings" -ge "$live_postings" ] && [ "$accounts" -ge "$live_accounts" ] \
