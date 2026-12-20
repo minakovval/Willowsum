@@ -1,13 +1,19 @@
 import { render } from "@testing-library/react";
-import { Car, HeartPulse, House, Plane, Shield, UserRound } from "lucide";
-import { Icon, ICON_GROUPS, ICON_NAMES, ICON_PARENT_CHILD, IconSvg } from "./Icon.tsx";
+import { Icon, ICON_GROUPS, ICON_NAMES, ICON_PARENT_CHILD, IconSvg, type IconName } from "./Icon.tsx";
+import { ICON_SVG } from "./registry.generated.ts";
+
+/** An icon's main (v2) drawing: `:scope > .ws-glyph-main` of its `<svg>` when the design v1 drawing differs, else the `<svg>`. */
+const mainOf = (container: Element): Element => {
+  const svg = container.querySelector("svg")!;
+  return svg.querySelector(":scope > .ws-glyph-main") ?? svg;
+};
 
 describe("icon set (DS-12)", () => {
-  it.each(ICON_NAMES)("%s: 24 px grid, 1.25 px round stroke, outline, currentColor", (name) => {
+  it.each(ICON_NAMES)("%s: 24 px grid, round stroke 1.6 at 24 px, outline, currentColor", (name) => {
     const { container } = render(<IconSvg name={name} px={24} />);
     const svg = container.querySelector("svg")!;
     expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
-    expect(svg.getAttribute("stroke-width")).toBe("1.25");
+    expect(svg.getAttribute("stroke-width")).toBe("1.6");
     expect(svg.getAttribute("stroke-linecap")).toBe("round");
     expect(svg.getAttribute("stroke-linejoin")).toBe("round");
     expect(svg.getAttribute("fill")).toBe("none");
@@ -19,10 +25,16 @@ describe("icon set (DS-12)", () => {
     }
   });
 
-  it("keeps a 1.25 px line at every size (absolute stroke)", () => {
-    for (const px of [16, 20, 24, 32, 40]) {
+  it("draws the stroke by size in grid units (2 / 1.8 / 1.6 / 1.6 / 1.6 at 16 / 20 / 24 / 32 / 40 px)", () => {
+    for (const [px, sw] of [
+      [16, "2"],
+      [20, "1.8"],
+      [24, "1.6"],
+      [32, "1.6"],
+      [40, "1.6"],
+    ] as const) {
       const svg = render(<IconSvg name="home" px={px} />).container.querySelector("svg")!;
-      expect(Number(svg.getAttribute("stroke-width")) * (px / 24)).toBeCloseTo(1.25, 2);
+      expect(svg.getAttribute("stroke-width"), `${px}`).toBe(sw);
     }
     const thin = render(<IconSvg name="property" px={96} stroke={1.1} absoluteStroke={false} />);
     expect(thin.container.querySelector("svg")!.getAttribute("stroke-width")).toBe("1.1");
@@ -36,32 +48,30 @@ describe("icon set (DS-12)", () => {
   });
 
   it.each([
-    ["insurance-health", HeartPulse],
-    ["insurance-life", UserRound],
-    ["insurance-home", House],
-    ["insurance-vehicle", Car],
-    ["insurance-travel", Plane],
+    ["insurance-health", null],
+    ["insurance-life", null],
+    ["insurance-home", "home"],
+    ["insurance-vehicle", "vehicle"],
+    ["insurance-travel", null],
   ] as const)(
     "%s = the insured object + a shield badge (one rule for every insurance kind)",
-    (name, object) => {
-      const svg = render(<IconSvg name={name} px={24} />).container.querySelector("svg")!;
+    (name, object: IconName | null) => {
+      // The main (v2) drawing: the frozen design v1 layer, if any, is not this set's (`design-v1.tsx`).
+      const svg = mainOf(render(<IconSvg name={name} px={24} />).container);
       expect(svg.querySelector("mask"), "the object is cut back around the badge").not.toBeNull();
       const html = svg.innerHTML;
-      for (const [, attrs] of object) if (attrs.d) expect(html).toContain(String(attrs.d));
-      const badge = render(
-        <IconSvg name={name === "insurance-health" ? "insurance-travel" : "insurance-health"} px={24} />,
+      if (object) for (const [, attrs] of ICON_SVG[object]) if (attrs.d) expect(html).toContain(attrs.d);
+      const badge = mainOf(
+        render(
+          <IconSvg name={name === "insurance-health" ? "insurance-travel" : "insurance-health"} px={24} />,
+        ).container,
       )
-        .container.querySelector("svg > path:last-of-type")!
+        .querySelector(":scope > path:last-of-type")!
         .getAttribute("d");
       expect(html).toContain(badge!);
-      expect(html, "no full-size shield any more").not.toContain(String(Shield[0]![1].d));
+      expect(html, "no full-size shield any more").not.toContain(ICON_SVG.insurance[0]![1].d);
     },
   );
-
-  it("is based on the Lucide set", () => {
-    const html = render(<IconSvg name="home" px={24} />).container.innerHTML;
-    for (const [, attrs] of House) expect(html).toContain(String(attrs.d));
-  });
 
   it("has the 22 section, 12 asset-type and 9 money-and-cover icons", () => {
     expect(ICON_GROUPS.sections).toHaveLength(22);

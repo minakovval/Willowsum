@@ -74,8 +74,12 @@ export const layout = {
 
 export const iconSizes = [16, 20, 24, 32, 40] as const;
 export type IconSize = (typeof iconSizes)[number];
-/** CMP-33@PoC «Стиль»: 1.25 px stroke; «+» and «✓» inside buttons use 1.5 px. */
-export const ICON_STROKE = 1.25;
+/**
+ * CMP-33@ds FR 1, DS-12@ds FR 2 (owner, 2026-12-18, Q-101: «як на дошках v2»): the icon stroke by size, in units of the
+ * 24 grid (`stroke-width`): 2 at 16 px and below, 1.8 at 18 and 20 px, 1.6 at 24 px and above.
+ */
+export const iconStroke = (px: number): number => (px <= 16 ? 2 : px <= 20 ? 1.8 : 1.6);
+/** CMP-33@ds FR 1: «+» and «✓» inside buttons draw a 1.5 px line on screen. */
 export const ICON_STROKE_BUTTON = 1.5;
 /** DS-12@PoC item 2: dots («ще», «список», «інфо») are solid dots 2.5 px across on screen. */
 export const ICON_DOT = 2.5;

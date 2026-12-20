@@ -40,7 +40,7 @@ describe("DS-01@poc FR27: the chart view button", () => {
         expect(button.getAttribute("aria-haspopup")).toBeNull();
         expect(button.classList.contains("ws-icon-button")).toBe(true);
         expect(button.classList.contains("ws-chart-view")).toBe(true);
-        const icon = render(<Icon name={NAMES[view].icon} size={20} inButton />);
+        const icon = render(<Icon name={NAMES[view].icon} size={16} inButton />);
         expect(button.querySelector("svg")!.innerHTML).toBe(icon.container.querySelector("svg")!.innerHTML);
         icon.unmount();
         fireEvent.mouseEnter(button);
