@@ -25,9 +25,10 @@ COPY packages/domain-kernel/src packages/domain-kernel/src
 COPY apps/api/package.json apps/api/module-rules.json apps/api/
 COPY apps/api/src apps/api/src
 # The release steps /opt/willowsum/deploy runs in this image before the switch (CICD-05@cloud FR 2): the restore point
-# and the migrations, as the migration role (`docker compose run release scripts/…`).
+# and the migrations, as the migration role (`docker compose run release scripts/…`), and the smoke test after the
+# switch (C5e, `docker compose run smoke scripts/smoke.ts`; needs nothing but the Node runtime).
 COPY apps/api/schema-exemptions.json apps/api/
-COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/
+COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/smoke.ts apps/api/scripts/
 WORKDIR /app/apps/api
 # Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
 #   eval "$(node tools/build-version/index.mjs)"   # WS_VERSION from git describe --tags --match 'wave-*', WS_COMMIT

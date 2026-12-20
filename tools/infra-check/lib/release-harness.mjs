@@ -24,7 +24,7 @@ case "$*" in
   "inspect -f {{.State.Running}} cid-"*)
     n="$(cat "$T/roles" 2>/dev/null || echo 0)"; echo $((n + 1)) >"$T/roles"
     if [ -n "$FAIL_ROLES_ONCE" ] && [ "$n" -lt 1 ]; then echo false; else echo true; fi ;;
-  "exec willowsum-caddy caddy reload"*) printf 'route: %s\\n' "$(grep -o 'api-[ab]' "$T/proxy/upstream/active.caddy")" >>"$T/log"; [ -z "$FAIL_RELOAD" ] || exit 1 ;;
+  "exec willowsum-caddy caddy reload"*) printf 'route: %s\\n' "$(grep -o 'api-[ab]' "$T/proxy/upstream/active.caddy")" >>"$T/log"; [ -z "$FAIL_RELOAD" ] || exit 1; if [ -n "$FAIL_CLOSE" ] && grep -q 'Not deployed' "$T/proxy/upstream/active.caddy"; then exit 1; fi ;;
 esac
 exit 0
 `;
@@ -46,6 +46,8 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(T, 'app', name), text);
   fs.writeFileSync(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  // C5e part 3: the 5xx watch is started as a unit of its own; the fake only logs the call (FAIL_WATCH makes it fail).
+  fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/sh\nprintf "systemd-run %s\\n" "$*" >>"$T/log"\n[ -z "$FAIL_WATCH" ]\n', { mode: 0o755 });
   const part = deploy.slice(deploy.indexOf('\ncompose() {'));
   assert.ok(part.length > 100, 'the release part is in the delivery script');
   const script = [
@@ -55,6 +57,7 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
     `say() { :; }; registry_login() { :; }; check_tag() { :; }`,
     `record() { printf 'STATE smoke=%s digest=%s\\nRECORD %s restore=%s\\n' "$smoke" "$digest" "$1" "\${restore:--}" >>"$T/log"; }`,
     `die() { record "refused: $*"; exit 1; }`,
+    `alert() { printf 'ALERT %s\\n' "$*" >>"$T/log"; }`,
     part,
   ].join('\n');
   const r = spawnSync('bash', ['-c', script], { env: { PATH: `${bin}:${process.env.PATH}`, T, ...env }, encoding: 'utf8' });
