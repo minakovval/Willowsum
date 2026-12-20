@@ -118,15 +118,19 @@ describe("DS-11@ds theme stylesheet and pre-paint script", () => {
     return tokensCss.slice(at, tokensCss.indexOf("}", at));
   };
 
-  it("DS-11@ds FR 1: light — paper surface-100 with white cards; dark — deep navy with lighter cards", () => {
-    expect(colors["surface-100"]).toMatchObject({ light: "#FBFBFA", dark: "#0B2545" });
-    expect(colors["surface-200"]).toMatchObject({ light: "#FFFFFF", dark: "#12305A" });
+  it("DS-11@ds FR 1: light — paper surface-100 with white cards (surface-200); dark — deep navy with lighter cards; the values are the ones FR 1 names", () => {
+    // The four values in the order FR 1 of the view gives them: light page, light card, dark page, dark card.
+    const view = readFileSync(join(webRoot, "..", "..", "docs", "requirements", "ds", "DS-11.ds.md"), "utf8");
+    const fr1 = view.split("\n").find((l) => l.startsWith("1. Дві теми:")) ?? "";
+    const named = fr1.match(/#[0-9A-F]{6}/g);
+    const [page, card] = [colors["surface-100"], colors["surface-200"]];
+    expect(named).toEqual([page.light, card.light, page.dark, card.dark]);
     const light = block(':root,\n[data-theme="light"]');
-    expect(light).toContain("--ws-surface-100: #FBFBFA;");
-    expect(light).toContain("--ws-surface-200: #FFFFFF;");
+    expect(light).toContain(`--ws-surface-100: ${page.light};`);
+    expect(light).toContain(`--ws-surface-200: ${card.light};`);
     const dark = block('[data-theme="dark"]');
-    expect(dark).toContain("--ws-surface-100: #0B2545;");
-    expect(dark).toContain("--ws-surface-200: #12305A;");
+    expect(dark).toContain(`--ws-surface-100: ${page.dark};`);
+    expect(dark).toContain(`--ws-surface-200: ${card.dark};`);
   });
 
   it("DS-11@ds FR 5: the theme is chosen only by data-theme on the root (or the system scheme); no component stylesheet has theme logic", () => {
@@ -152,7 +156,7 @@ describe("DS-11@ds theme stylesheet and pre-paint script", () => {
     );
   });
 
-  it("DS-11@ds FR 7, AC1: before the app's code — no stored choice leaves the root to the system dark rule (surface-100 #0B2545); a stored «Темна» is on the root at once", () => {
+  it("DS-11@ds FR 7, AC1: before the app's code — no stored choice leaves the root to the system dark rule (dark surface-100); a stored «Темна» is on the root at once", () => {
     const script = readFileSync(join(webRoot, "public", "theme-init.js"), "utf8");
     const html = readFileSync(join(webRoot, "index.html"), "utf8");
     // A classic blocking script in <head>, before the module bundle.
@@ -165,7 +169,9 @@ describe("DS-11@ds theme stylesheet and pre-paint script", () => {
     expect(system).toMatch(
       /^@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{/,
     );
-    expect(system.slice(0, system.indexOf("}"))).toContain("--ws-surface-100: #0B2545;");
+    expect(system.slice(0, system.indexOf("}"))).toContain(
+      `--ws-surface-100: ${colors["surface-100"].dark};`,
+    );
     localStorage.setItem(THEME_STORAGE_KEY, "dark");
     new Function(script)();
     expect(root.getAttribute(THEME_ATTRIBUTE)).toBe("dark");
@@ -196,6 +202,6 @@ describe("DS-11@ds theme stylesheet and pre-paint script", () => {
     expect(print).toMatch(
       /^@media print \{\s*:root:not\(\[data-theme="light"\]\),\s*:root,\s*\[data-theme\] \{/,
     );
-    expect(print.slice(0, print.indexOf("}"))).toContain("--ws-surface-100: #FBFBFA;");
+    expect(print.slice(0, print.indexOf("}"))).toContain(`--ws-surface-100: ${colors["surface-100"].light};`);
   });
 });
