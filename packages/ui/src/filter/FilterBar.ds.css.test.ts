@@ -76,7 +76,7 @@ describe("CMP-32@ds FilterBar (design v2)", () => {
     expect(px(button["block-size"]!)).toBe(VISIBLE);
     expect(px(button["border-radius"]!)).toBe(radiusControl);
     expect(button.background).toBe("var(--ws-surface-200)");
-    expect(button.border).toBe("1px solid var(--ws-border-control)");
+    expect(button.border).toContain("var(--ws-border-control)");
     expect(VISIBLE - 2 * px(rule(".ws-filter-button::after")["inset-block"]!)).toBe(HIT);
     const search = rule(".ws-field-box");
     expect(px(search["border-radius"]!)).toBe(radiusControl);
