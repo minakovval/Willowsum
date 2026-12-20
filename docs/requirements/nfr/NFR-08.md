@@ -48,7 +48,9 @@
 - Сценарії: —
 - Модуль: —
 - [лише poc] Перевіряється: apps/web/e2e/nfr08-accessibility.spec.ts, apps/web/src/nfr08-accessibility.test.tsx, packages/ui/src/nfr08-accessibility.test.tsx, packages/ui/src/tokens/contrast.test.ts
-- [accounts] Перевіряється: —
+- [лише accounts] Перевіряється: —
+- [лише ds] Перевіряється: apps/web/e2e/ds06-a11y-v2.spec.ts
+- [beta] Перевіряється: —
 
 **Мета.** Як користувач зі зниженим зором або без миші, я хочу виконувати всі основні дії в застосунку з клавіатури чи екранного читача, щоб продукт був придатний для всіх.
 
