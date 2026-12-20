@@ -112,3 +112,15 @@ test('CICD-07@cloud FR 3: the drill image build runs only in this repository, ho
   assert.equal(pinned.length, 2);
   for (const image of pinned) assert.match(image, /^[a-z0-9./_-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/);
 });
+
+test('CICD-07@cloud FR 3 (sec #2149): the digest filter gives a digest only for exactly one manifest, run as written', () => {
+  const c = code(read('.github/workflows/drill-image.yml'));
+  const m = c.match(/index\.json \| jq -r '([^']+)'\)"/);
+  assert.ok(m, 'the digest filter is in the workflow');
+  const one = { digest: `sha256:${'b'.repeat(64)}` };
+  const pick = (manifests) =>
+    spawnSync('jq', ['-r', m[1]], { input: JSON.stringify({ manifests }), encoding: 'utf8' }).stdout.trim();
+  assert.equal(pick([one]), one.digest);
+  assert.equal(pick([]), '');
+  assert.equal(pick([one, { digest: `sha256:${'c'.repeat(64)}` }]), '', 'two manifests: no digest, the step fails');
+});

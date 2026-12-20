@@ -24,6 +24,12 @@ test('NFR-16@cloud FR 7: scenario A restores to a UTC moment or to the latest st
   assert.match(a, /rm -rf[^\n]*before-restore/); // removed only after the signed protocol, the last step
   assert.ok(a.indexOf('mv /var/lib') < a.indexOf('--target-action'), 'the old data is moved aside before the restore');
   assert.match(runbook, /Той самий реліз коду/);
+  // a new server: the old passphrase before setup-backup.sh, which installs pgBackRest and rclone; the bucket copy is
+  // handed to postgres; the copy timers are stopped while the repository changes
+  assert.ok(a.indexOf('willowsum-cipher.conf /etc/pgbackrest') < a.indexOf('sudo bash setup-backup.sh'), 'the passphrase goes in before setup-backup.sh');
+  assert.match(a, /\/opt\/willowsum\/bin\/rclone copy ":oracleobjectstorage:\$WS_BACKUP_BUCKET\/pgbackrest" \/var\/lib\/willowsum\/backup\/repo/);
+  assert.ok(a.indexOf('chown -R postgres:postgres /var/lib/willowsum/backup/repo') > a.indexOf('rclone copy'), 'the downloaded repository is handed to postgres');
+  assert.match(a, /systemctl stop willowsum-backup-full\.timer willowsum-backup-upload\.timer/);
 });
 
 test('NFR-16@cloud FR 7: the target time is checked, on the owner’s computer, before anything is touched; the command rejects a wrong time', () => {
@@ -41,16 +47,20 @@ test('NFR-16@cloud FR 9: scenario A reapplies the erasure journal and names the 
   assert.match(a, /reapply/);
   assert.match(a, /Стоп-умова/);
   assert.match(a, /Сесії, створені після `T`/);
+  assert.match(a, /Сесії, \*\*завершені\*\* після `T`/);
 });
 
-test('NFR-16@cloud FR 10: scenario C replaces session, storage and copy keys first and leaves the master key to re-encryption only', () => {
+test('NFR-16@cloud FR 10: scenario C replaces storage keys before the restore, ends every session and changes role and copy passwords after it, and leaves the master key to re-encryption only', () => {
   const c = section('C. Відновлення після компрометації: заміна ключів');
-  for (const w of ['Ключ підпису сесій', 'WS_S3_SECRET_ACCESS_KEY', 'WS_FILE_LINK_KEY', 'willowsum-cipher.conf', 'перешифрування']) assert.ok(c.includes(w), w);
-  assert.match(c, /Спершу \*\*ключі\*\*, потім дані/);
+  for (const w of ['WS_S3_SECRET_ACCESS_KEY', 'WS_FILE_LINK_KEY', 'willowsum-cipher.conf', 'перешифрування', '\\password <роль>']) assert.ok(c.includes(w), w);
+  assert.match(c, /Спершу \*\*ключі поза базою\*\*, потім дані/);
+  assert.match(c, /\| Сесії \(ключа підпису немає\) \| після A[^|]*\|[^\n]*update identity\.sessions set ended_at = now\(\), end_reason = 'signed-out' where ended_at is null/);
+  assert.match(c, /\| Паролі ролей бази \| після A \|/);
+  assert.doesNotMatch(c, /Перевірити:\*\* у конфігурації застосунку/);
   assert.match(c, /не міняти окремо/);
 });
 
-test('NFR-16@cloud FR 11: partial restore goes to an isolated environment and back through the API with an audit record, not by copying tables', () => {
+test('NFR-16@cloud scenario B, partial restore (its item stays open until the isolated environment has a restore-to-a-moment command): partial restore goes to an isolated environment and back through the API with an audit record, not by copying tables', () => {
   const b = section('B. Часткове відновлення в ізольоване середовище');
   assert.match(b, /--network none/);
   assert.match(b, /не зупиняється і не перезаписується/);
@@ -76,4 +86,29 @@ test('CICD-07@cloud FR 3: the runbook names where each step runs and the weekly 
   assert.match(runbook, /sudo \/opt\/willowsum\/restore-drill/);
   assert.match(runbook, /\/var\/lib\/willowsum-restore-drill\/last-result/);
   for (const [file, link] of [['docs/ops/recovery-kit.md', 'restore-runbook.md'], ['docs/ops/README.md', 'restore-runbook.md'], ['infra/server/backup/README.md', 'docs/ops/restore-runbook.md']]) assert.ok(read(file).includes(link), file);
+});
+
+test('NFR-16@cloud FR 10 (sec #2149): scenario C revokes every secret of the inventory, ends sessions in the database and restores on a new server', () => {
+  const c = section('C. Відновлення після компрометації: заміна ключів');
+  // the inventory (docs/ops/integrations.md, CICD-12) and the app's secret settings (config.ts)
+  const inventory = ['WS_DB_PASSWORD_', 'WS_DB_PROBE_PASSWORD', 'WS_DB_CONTEXT_PASSWORD', 'WS_ERASURE_ADMIN_URL', 'WS_S3_ACCESS_KEY_ID',
+    'WS_S3_SECRET_ACCESS_KEY', 'WS_FILE_LINK_KEY', 'WS_MAIL_API_KEY', 'WS_CAPTCHA_SECRET', 'WS_OTLP_AUTHORIZATION', 'willowsum-cipher.conf',
+    'client_secret', 'production-deploy', 'restore-drill', 'registry', 'willowsum-tofu-state', 'willowsum-tofu-state-passphrase',
+    'willowsum-state-owner', 'OWNER_ANSWERS_PR_TOKEN', 'willowsum-edge-access', 'willowsum-smoke', 'SSH', 'інстанс-принципал', 'age'];
+  for (const w of inventory) assert.ok(c.includes(w), w);
+  assert.match(c, /update identity\.sessions set ended_at = now\(\), end_reason = 'signed-out' where ended_at is null/);
+  assert.match(c, /на \*\*новому\*\* сервері/);
+  assert.match(c, /відкликають/);
+  assert.doesNotMatch(c, /Ключ підпису сесій \|/);
+});
+
+test('NFR-16@cloud FR 11 (sec #2149): the partial restore never runs the server’s pgBackRest; it restores inside a no-network container without archiving', () => {
+  const b = section('B. Часткове відновлення в ізольоване середовище');
+  assert.doesNotMatch(b, /sudo -u postgres pgbackrest/);
+  assert.doesNotMatch(b, /крок 4 сценарію A/);
+  assert.match(b, /docker run -d --name willowsum-partial --network none --cap-drop ALL [^`]*-v "\$W:\/drill"/);
+  assert.match(b, /docker exec willowsum-partial pgbackrest --config=\/drill\/conf\/pgbackrest\.conf [^`]*--archive-mode=off --type=time "--target=\$T"/);
+  assert.match(b, /-c archive_mode=off/);
+  assert.match(b, /pg1-path=\/drill\/pgdata/);
+  assert.match(b, /docker rm -f willowsum-partial; rm -rf "\$W"/);
 });
