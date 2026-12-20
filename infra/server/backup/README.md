@@ -81,3 +81,38 @@ The private key is never on the server: the script refuses a recipient file that
 own computer and keeps it in the password manager and on sealed paper (OW7); the template of the recovery kit is
 [docs/ops/recovery-kit.md](../../../docs/ops/recovery-kit.md). Without `secrets-recipient.pub` only the secrets timers wait
 (setup says so); the rest runs. Restore of files: for each path take the newest `files/` object by `timeCreated`. The newest object also brings back a file that was deleted later (no tombstones: the copy never learns of deletions); objects of erased spaces stay unreadable because their keys are destroyed. The C7 drill must account for it.
+
+## Age of the copies and the alarm (C6c; NFR-16@cloud FR 5, CICD-07@cloud FR 2, FR 6)
+
+`willowsum-backup-health.timer` runs `/opt/willowsum/backup-health` every 10 minutes (installed with the other timers
+behind the same switch). Four ages, each stale past its limit or when it cannot be read:
+
+| Kind | Age of | Limit |
+| --- | --- | --- |
+| `wal` | the last WAL segment PostgreSQL archived (`pg_stat_archiver`); the check first writes one tiny WAL record, so `archive_timeout` closes a segment on an idle database too | 15 min |
+| `upload` | the last successful send to the copy bucket (`upload/last-success`): the newest WAL off the machine | 15 min |
+| `files` | the last file copy (`upload/files-last-success`, written by `files-sync`) | 15 min |
+| `base` | the last pgBackRest base backup (daily 02:15 UTC) | 26 h (author's choice: the daily copy plus a day's slack for a late run) |
+
+A stale copy sends one letter to the owner through the app's mail adapter: `/opt/willowsum/alert-send` runs the one-off
+`alert` service of the app's compose project in the live image with `api.env`
+(`apps/api/scripts/backup-alert.ts`: `WS_MAIL_API_KEY`, `WS_MAIL_FROM`, `WS_ALERT_EMAIL`, Resend). The host holds no mail
+key of its own. The text holds only the kinds of copies and minutes, never a sum, an account name or personal data, and the
+script accepts nothing but `kind=minutes` arguments. One letter per set of stale kinds, again every 24 hours while it
+lasts (author's choice); a run that could not send fails `willowsum-backup-health.service` and tries again in 10 minutes.
+The check keeps its own lock and last letter in `/var/lib/willowsum-backup-health` (root only, `StateDirectory=`), never
+in the `upload` folder, which postgres owns and so could plant a link there for this root unit to write through.
+Before the first delivery there is no live image, so there is no letter either: the failure is in the journal
+(`journalctl -u willowsum-backup-health`), as is every run's line with the four ages.
+
+**Перевірити на першому запуску:** that `pg_logical_emit_message` runs under the `postgres` role with `wal_level = replica`
+and makes `archive_timeout` close a segment on an idle database; that the root service can start `docker compose run`
+(the `alert` service reads `api.env` as root); that the 26-hour limit does not fire in the first day before the first
+full copy ends (the first run of the setup takes it).
+
+The optional alert hook of the deliveries (`/opt/willowsum/app/alert`, called by `deploy` and `watch` as
+`timeout -k 5 30 alert "<one line>"`) is not wired to `alert-send`, on purpose: it receives free text (release tag,
+counters), and the letter's script accepts only `kind=minutes` of a closed vocabulary, so that no text of a caller can
+reach a letter (CICD-07 FR 6). Wiring it takes a new kind (failed delivery, rollback, migration) in
+`apps/api/scripts/lib/backup-alert.ts` and a hook that maps the event to it: C8b. Until then the owner's own hook, if any,
+is independent of this one.

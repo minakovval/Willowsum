@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Sends the letter about a stale copy through the app's mail adapter (release cloud C6c; NFR-16@cloud FR 5, CICD-07@cloud
+# FR 6). Installed by setup-backup.sh as /opt/willowsum/alert-send; called by backup-health with `wal=22 base=?`: kinds of
+# copies and minutes, nothing else (the script in the image refuses other arguments). It runs the one-off `alert` service
+# of the app's compose project in the live image with api.env (mail key and sender, WS_ALERT_EMAIL): no key of its own
+# on the host. Before the first delivery there is no image: the call fails and backup-health reports it in the journal.
+set -euo pipefail
+app="${WS_APP_DIR:-/opt/willowsum/app}"
+[ -r "$app/.env" ] || { echo "alert-send: no release is live yet ($app/.env): the letter cannot be sent" >&2; exit 1; }
+exec docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" \
+  run --rm --no-deps -T alert scripts/backup-alert.ts "$@"
