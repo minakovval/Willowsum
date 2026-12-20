@@ -1,0 +1,14 @@
+# State backend of the edge root: the owner's own private, versioned bucket (the same as infra/start-owner), its own
+# key. No CI principal has any access to it. Copy to env/production.s3.tfbackend (git-ignored). Credentials never go in
+# this file: use the customer secret key of the dedicated user willowsum-state-owner in AWS_ACCESS_KEY_ID /
+# AWS_SECRET_ACCESS_KEY (read -rs). The state is also encrypted on the client with the owner's passphrase (versions.tf).
+bucket                      = "willowsum-tofu-state-owner"
+key                         = "edge/<environment>.tfstate"
+region                      = "eu-madrid-3"
+endpoints                   = { s3 = "https://axpdlp0dnaa8.compat.objectstorage.eu-madrid-3.oraclecloud.com" }
+use_path_style              = true
+skip_region_validation      = true
+skip_credentials_validation = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
+skip_s3_checksum            = true

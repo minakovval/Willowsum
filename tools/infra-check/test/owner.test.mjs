@@ -219,8 +219,8 @@ test('C2b: the owner root README names the order, the import and the plan, and s
 test('C2b: CI checks both roots statically: fmt, init without a backend and validate', () => {
   const wf = readRepo('.github/workflows/pr-checks.yml');
   const infra = /^ {2}infra:\n([^]*?)(?=^ {2}[a-z0-9-]+:\n|(?![^]))/m.exec(wf)?.[1] ?? '';
-  assert.match(infra, /for root in infra\/start infra\/start-owner; do\s*\n\s*tofu fmt -check -recursive -diff "\$root"/);
-  assert.match(infra, /for root in infra\/start infra\/start-owner; do\s*\n\s*tofu -chdir="\$root" init -backend=false -input=false -lockfile=readonly\s*\n\s*tofu -chdir="\$root" validate/);
+  assert.match(infra, /for root in infra\/start infra\/start-owner(?: infra\/edge)?; do\s*\n\s*tofu fmt -check -recursive -diff "\$root"/);
+  assert.match(infra, /for root in infra\/start infra\/start-owner(?: infra\/edge)?; do\s*\n\s*tofu -chdir="\$root" init -backend=false -input=false -lockfile=readonly\s*\n\s*tofu -chdir="\$root" validate/);
   assert.doesNotMatch(infra, /secrets\.|id-token|environment:|OCI_|tofu[^\n]*(plan|apply)/, 'static only: no secrets, no plan');
 });
 
