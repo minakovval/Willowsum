@@ -44,7 +44,8 @@ const BOARD_SHIELD = "M18 13.2 14.4 14.5v2.6c0 2.3 1.6 3.7 3.6 4.2 2-.5 3.6-1.9 
 
 /**
  * Row C2a part 1: the composed glyphs (DS-12@ds FR 5) and the board role each parent glyph is, `null` for a parent that
- * is no role of its own (health: the wishlist heart with a pulse; life: a person), and plain «insurance».
+ * is no role of its own (health: the board's medical kit; life: the board's heart; travel: the board's suitcase — owner,
+ * 2026-12-20, «Як на дошці»), and plain «insurance».
  */
 const COMPOSED: Readonly<Record<string, SvgRole | null>> = {
   mortgage: "debts",
@@ -54,7 +55,7 @@ const COMPOSED: Readonly<Record<string, SvgRole | null>> = {
   "insurance-life": null,
   "insurance-home": "home",
   "insurance-vehicle": "vehicle",
-  "insurance-travel": "plane",
+  "insurance-travel": null,
 };
 
 /** The Lucide glyph each role not yet on the board glyph was seeded from in row B4 (C2a part 2 replaces them). */
@@ -172,9 +173,20 @@ describe("icon registry by role (release ds, row B4)", () => {
       if (role.startsWith("insurance-"))
         expect(node.filter(isBadge), role).toEqual([["path", { d: BOARD_SHIELD, "data-part": "badge" }]]);
     }
-    // Health: the wishlist heart with a pulse line; life: one person (the household's first figure, centred).
-    expect(parentOf(ICON_SVG["insurance-health"])[0]).toEqual(ICON_SVG.wishlist[0]);
-    expect(parentOf(ICON_SVG["insurance-life"])[0]).toEqual(["circle", { cx: "12", cy: "8", r: "3.5" }]);
+    // The insured objects as the board DS11 draws them (owner, 2026-12-20, «Як на дошці»): health = a medical kit
+    // (case, handle, cross), life = a heart, travel = a suitcase (case, handle, two straps); the full-size glyph at 75 %.
+    expect(parentOf(ICON_SVG["insurance-health"])).toEqual([
+      ["rect", { x: "2", y: "7", width: "20", height: "15", rx: "2.5" }],
+      ["path", { d: "M8.5 7V5h7v2" }],
+      ["path", { d: "M12 10.5v8M8 14.5h8" }],
+    ]);
+    expect(parentOf(ICON_SVG["insurance-life"])).toEqual([
+      ["path", { d: "M12 22S3 16.5 3 10.5a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 6-9 11.5-9 11.5Z" }],
+    ]);
+    expect(parentOf(ICON_SVG["insurance-travel"])).toEqual([
+      ["rect", { x: "2", y: "8", width: "20", height: "14", rx: "2.5" }],
+      ["path", { d: "M8 8V5h8v3M8 8v14M16 8v14" }],
+    ]);
     // Plain «insurance»: the board shield with a «✓» (CMP-33@ds FR 4), so it is not the `shield` glyph.
     expect(ICON_SVG.insurance).toHaveLength(2);
     expect(ICON_SVG.insurance[0]).not.toEqual(ICON_SVG.shield[0]);

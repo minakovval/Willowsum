@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="12" cy="8" r="3.5" />
-  <path d="M5.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5" />
+  <path d="M12 22S3 16.5 3 10.5a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 6-9 11.5-9 11.5Z" />
   <path d="M18 13.2 14.4 14.5v2.6c0 2.3 1.6 3.7 3.6 4.2 2-.5 3.6-1.9 3.6-4.2v-2.6Z" data-part="badge" />
 </svg>

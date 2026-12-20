@@ -321,7 +321,6 @@ describe("CMP-33@ds / DS-12@ds icon set (release ds, row C2a part 1)", () => {
     const objects = {
       "insurance-home": "home",
       "insurance-vehicle": "vehicle",
-      "insurance-travel": "plane",
     } as const;
     const badges = new Set<string>();
     for (const kind of kinds) {
@@ -338,9 +337,15 @@ describe("CMP-33@ds / DS-12@ds icon set (release ds, row C2a part 1)", () => {
     const [shield] = [...badges];
     // The badge is a shield in the bottom-right box (x 14.4…21.6, y 13.2…21.3), not a sign inside a shield.
     expect(shield).toContain('d="M18 13.2 14.4 14.5v2.6c0 2.3 1.6 3.7 3.6 4.2 2-.5 3.6-1.9 3.6-4.2v-2.6Z"');
-    // Health: the heart with a pulse; life: a person (head and shoulders).
-    expect(composed("insurance-health").parent).toContain(dsOf(ICON_SVG.wishlist)[0]);
-    expect(composed("insurance-life").parent).toMatch(/<circle cx="12" cy="8" r="3.5"/);
+    // Health, life, travel: the board's medical kit, heart and suitcase (owner, 2026-12-20, «Як на дошці»).
+    expect(composed("insurance-health").parent).toContain('d="M12 10.5v8M8 14.5h8"');
+    expect(composed("insurance-life").parent).toContain(
+      'd="M12 22S3 16.5 3 10.5a5 5 0 0 1 9-2 5 5 0 0 1 9 2c0 6-9 11.5-9 11.5Z"',
+    );
+    expect(composed("insurance-travel").parent).toContain('d="M8 8V5h8v3M8 8v14M16 8v14"');
+    expect(composed("insurance-travel").parent, "travel is no plane any more").not.toContain(
+      dsOf(ICON_SVG.plane)[0],
+    );
 
     const plain = svgOf(render(<Icon name="insurance" />).container);
     expect(plain.querySelector("mask"), "plain insurance is no composed glyph").toBeNull();

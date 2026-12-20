@@ -16,8 +16,8 @@ import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
  * Where the board DS11 and the requirement differ, the requirement is drawn (release ds, row C2a):
  * - child icons, composed from the parent glyph (DS-12@ds FR 5): mortgage = debts + a house badge; public / private
  *   investment = investments + a globe / padlock badge (parent at 75 %, badge in the bottom-right 8 px box, the parent
- *   cut back around it); every insurance kind = the insured object (health = the wishlist heart with a pulse, life = a
- *   person, home = home, vehicle = vehicle, travel = plane) + the board's shield badge (Q-102);
+ *   cut back around it); every insurance kind = the insured object (health = the board's medical kit, life = its heart,
+ *   home = home, vehicle = vehicle, travel = its suitcase; owner, 2026-12-20) + the board's shield badge (Q-102);
  * - plain «insurance» = the board shield with a «✓» (CMP-33@ds AC5), so it differs from `shield`.
  * The badges follow the set's rules: 24 px grid, round joins, whole or half pixel coordinates.
  *
@@ -450,10 +450,9 @@ export const ICON_PARENT_CHILD: readonly (readonly [IconName, IconName])[] = [
   ["debts", "mortgage"],
   ["investments", "investment-public"],
   ["investments", "investment-private"],
-  // Insurance kinds: object + shield badge; the house, the car and the plane are icons of their own too.
+  // Insurance kinds: object + shield badge; the house and the car are icons of their own too.
   ["home", "insurance-home"],
   ["vehicle", "insurance-vehicle"],
-  ["plane", "insurance-travel"],
 ];
 
 export const isIconName = (v: unknown): v is IconName =>

@@ -42,11 +42,11 @@ describe("icon set (DS-12)", () => {
   });
 
   it.each([
-    ["insurance-health", "wishlist"],
+    ["insurance-health", null],
     ["insurance-life", null],
     ["insurance-home", "home"],
     ["insurance-vehicle", "vehicle"],
-    ["insurance-travel", "plane"],
+    ["insurance-travel", null],
   ] as const)(
     "%s = the insured object + a shield badge (one rule for every insurance kind)",
     (name, object: IconName | null) => {

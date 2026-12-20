@@ -32,3 +32,20 @@ test('release ds C2a: plain «insurance» is the board shield with a check (Q-10
   assert.deepEqual(check, ['path', { d: 'm8.5 12 2.5 2.5 4.5-5' }]);
   assert.deepEqual(rest, []);
 });
+
+test('release ds C2a: the insured objects of health, life and travel are the board objects (owner, 2026-12-20, «Як на дошці»)', () => {
+  // The board cell draws the object already at 75 % inside `<g mask>`; the file holds the full-size object that
+  // `Icon.tsx` scales to 75 %, so the shapes are compared by kind and count, the geometry by the unit test.
+  const objectOf = (role) => {
+    const end = board.indexOf(`</svg></span>${role}</div>`);
+    const cell = board.slice(board.lastIndexOf('<svg', end), end);
+    const group = /<g mask="url\(#[^"]+\)">([\s\S]*?)<\/g><path/.exec(cell)?.[1] ?? '';
+    return [...group.matchAll(/<(rect|path|circle)\b/g)].map((m) => m[1]);
+  };
+  const fileObject = (role) => svg(role).filter(([, a]) => a['data-part'] !== 'badge').map(([tag]) => tag);
+  assert.deepEqual(objectOf('insurance-health'), ['rect', 'path', 'path']); // case, cross, handle
+  assert.deepEqual(objectOf('insurance-life'), ['path']); // heart
+  assert.deepEqual(objectOf('insurance-travel'), ['rect', 'path']); // case, handle and straps
+  for (const role of ['insurance-health', 'insurance-life', 'insurance-travel'])
+    assert.deepEqual(fileObject(role).sort(), objectOf(role).sort(), role);
+});
