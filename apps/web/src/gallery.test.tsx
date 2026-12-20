@@ -990,21 +990,34 @@ describe("/gallery/tokens (DS-22)", () => {
     ]);
   });
 
-  it("CMP-09@ds AC1, AC2, AC3, AC6 gallery: the v2 goal bars — in progress, reached, behind the plan, paused, empty, a debt and a long name", () => {
+  it("CMP-09@ds AC1, AC2, AC3, AC6 gallery: the v2 goal bars — in progress, reached, behind the plan, paused, empty and a debt; then the rows with the plate: a link, a long name and the skeleton", () => {
     const { container } = renderDemo("g-progress", "gallery.progress.title", <GoalProgressDemo />);
-    const bars = [
-      ...container.querySelectorAll<HTMLElement>('[data-case="goal-progress"] .ws-goal-progress'),
-    ];
-    expect(bars.map((b) => b.dataset["state"])).toEqual([
-      "active",
-      "reached",
-      "active",
-      "paused",
-      "active",
-      "active",
-      "active",
-    ]);
+    const states = [
+      ...container.querySelectorAll<HTMLElement>(
+        '[data-case="goal-progress"] > .gallery-goal-progress:not([data-case]) .ws-goal-progress',
+      ),
+    ].map((b) => b.dataset["state"]);
+    expect(states).toEqual(["active", "reached", "active", "paused", "active", "active"]);
     expect(within(container).getByRole("progressbar", { name: "Погашення кредиту" })).toBeTruthy();
+  });
+
+  it("CMP-09@ds AC5, AC7 gallery: the rows show the 36 px plate, the 40-character name in a narrow widget, a link row and the loading skeleton; the texts are messages, so the English page has no Ukrainian", () => {
+    const { container } = renderDemo("g-progress", "gallery.progress.title", <GoalProgressDemo />);
+    const rows = container.querySelector<HTMLElement>('[data-case="goal-rows"]')!;
+    expect(rows.querySelectorAll(".ws-icon-plate")).toHaveLength(2);
+    expect(rows.querySelector("a.ws-goal-line")).not.toBeNull();
+    expect(rows.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
+    expect(rows.querySelector('[data-state="loading"]')!.getAttribute("aria-busy")).toBe("true");
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <HideAmountsProvider>
+          <GoalProgressDemo />
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
+    expect(en.container.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
   });
 
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

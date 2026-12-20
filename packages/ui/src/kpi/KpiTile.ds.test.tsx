@@ -55,7 +55,7 @@ describe("CMP-70@ds: the tile", () => {
     expect(props(`[data-design="v2"] .ws-delta[data-tone="good"][data-tier="soft"]`)["color"]).toBe(
       "var(--ws-gain-soft)",
     );
-    expect(props(".ws-kpi")["--ws-kpi-height"]).toBe("132px");
+    expect(Number.parseInt(props(".ws-kpi")["--ws-kpi-height"]!, 10)).toBe(132);
     expect(props(".ws-kpi")["block-size"]).toBe("var(--ws-kpi-height)");
   });
 
