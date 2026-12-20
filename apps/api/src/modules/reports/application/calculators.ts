@@ -55,22 +55,6 @@ export interface HistoryValue {
   readonly points: readonly NetWorthValue[];
 }
 
-/** The value of the «report» snapshot: net worth on `date` split into cash and credit accounts. */
-export interface ReportValue {
-  readonly date: string;
-  readonly currency: string;
-  readonly total: NetWorthValue;
-  readonly groups: readonly { readonly group: "cash" | "credit"; readonly sum: ReportedSum }[];
-}
-
-/** The sum of a point, without its date. */
-const sumOf = (p: NetWorthValue): ReportedSum => ({
-  currency: p.currency,
-  total: p.total,
-  approximate: p.approximate,
-  unavailableCount: p.unavailableCount,
-});
-
 /** A debt lowers net worth: the natural balance of a credit account (positive when owed) counts negated. */
 const signed = (a: NetWorthAccount, balance: string): string =>
   a.group === "credit" ? Money.of(balance, a.currency).negated().toDecimalString() : balance;
@@ -115,25 +99,6 @@ export async function computeHistory(sources: SnapshotSources, householdId: stri
   return { currency: points[0]!.currency, points };
 }
 
-export async function computeReport(sources: SnapshotSources, householdId: string): Promise<ReportValue> {
-  const today = await sources.today(householdId);
-  const accounts = await sources.accounts(householdId);
-  const [total] = await seriesOf(sources, householdId, accounts, [today], today);
-  const groups = await Promise.all(
-    (["cash", "credit"] as const).map(async (group) => {
-      const [point] = await seriesOf(
-        sources,
-        householdId,
-        accounts.filter((a) => a.group === group),
-        [today],
-        today,
-      );
-      return { group, sum: sumOf(point!) };
-    }),
-  );
-  return { date: today, currency: total!.currency, total: total!, groups };
-}
-
 /** The calculators as the job's recompute: one per snapshot kind (a missing kind is a bug, not a silent skip). */
 export function snapshotCalculators(sources: SnapshotSources): Recompute {
   return async (key: SnapshotKey) => {
@@ -143,7 +108,8 @@ export function snapshotCalculators(sources: SnapshotSources): Recompute {
       case "history":
         return computeHistory(sources, key.householdId);
       case "report":
-        return computeReport(sources, key.householdId);
+        // The «report» snapshot is defined together with RPT-01 (release capital-1); nothing marks it stale before.
+        throw new Error("snapshot kind «report» is not computed before RPT-01 (capital-1)");
     }
   };
 }

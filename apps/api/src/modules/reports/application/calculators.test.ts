@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  computeHistory,
-  computeNetWorth,
-  computeReport,
-  snapshotCalculators,
-  type SnapshotSources,
-} from "./calculators.ts";
+import { computeHistory, computeNetWorth, snapshotCalculators, type SnapshotSources } from "./calculators.ts";
 
 const H = "space-a";
 const TODAY = "2026-02-10";
@@ -35,7 +29,7 @@ function sources(calls: string[] = []): SnapshotSources {
   };
 }
 
-describe("C11 part 2b: the three calculators of the summary snapshots", () => {
+describe("C11 part 2b: the two calculators of the summary snapshots", () => {
   it("C11 part 2b: net worth on today sums the balances of the accounts counted in it", async () => {
     expect(await computeNetWorth(sources(), H)).toEqual({
       date: TODAY,
@@ -63,20 +57,10 @@ describe("C11 part 2b: the three calculators of the summary snapshots", () => {
     expect(calls).toEqual(["balances:cash:12", "balances:card:12"]);
   });
 
-  it("C11 part 2b: the report splits net worth into cash and credit accounts", async () => {
-    const value = await computeReport(sources(), H);
-    expect(value.total.total).toBe("70.25");
-    expect(value.groups.map((g) => [g.group, g.sum.total])).toEqual([
-      ["cash", "100.50"],
-      ["credit", "-30.25"],
-    ]);
-  });
-
   it("C11 part 2b: one calculator answers each snapshot kind", async () => {
     const recompute = snapshotCalculators(sources());
     const signal = new AbortController().signal;
     expect(await recompute({ householdId: H, kind: "net-worth" }, signal)).toHaveProperty("date", TODAY);
     expect(await recompute({ householdId: H, kind: "history" }, signal)).toHaveProperty("points");
-    expect(await recompute({ householdId: H, kind: "report" }, signal)).toHaveProperty("groups");
   });
 });

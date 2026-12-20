@@ -29,17 +29,13 @@ function recordingStore() {
 describe("C11 part 2b: the pass, its budget and the order of its locks", () => {
   it("C11 part 2b lock order: the kinds of an event are marked in one fixed order whatever order the caller names them", async () => {
     const { store, log } = recordingStore();
-    await onDataChanged(store, [key("report"), key("net-worth"), key("history")], () => T0);
-    expect(log.filter((l) => l.startsWith("save:"))).toEqual([
-      "save:history",
-      "save:net-worth",
-      "save:report",
-    ]);
+    await onDataChanged(store, [key("history"), key("net-worth")], () => T0);
+    expect(log.filter((l) => l.startsWith("save:"))).toEqual(["save:history", "save:net-worth"]);
   });
 
   it("C11 part 2b lock order: the pass saves in the same order and only after every recomputation, so no row is locked while a calculator runs", async () => {
     const { store, log } = recordingStore();
-    await onDataChanged(store, [key("net-worth"), key("history"), key("report")], () => T0);
+    await onDataChanged(store, [key("net-worth"), key("history")], () => T0);
     log.length = 0;
     await runPass(
       store,
@@ -52,13 +48,9 @@ describe("C11 part 2b: the pass, its budget and the order of its locks", () => {
     );
     const computes = log.filter((l) => l.startsWith("compute:")).length;
     const firstSave = log.findIndex((l) => l.startsWith("save:"));
-    expect(computes).toBe(3);
-    expect(log.slice(0, firstSave).filter((l) => l.startsWith("compute:"))).toHaveLength(3);
-    expect(log.filter((l) => l.startsWith("save:"))).toEqual([
-      "save:history",
-      "save:net-worth",
-      "save:report",
-    ]);
+    expect(computes).toBe(2);
+    expect(log.slice(0, firstSave).filter((l) => l.startsWith("compute:"))).toHaveLength(2);
+    expect(log.filter((l) => l.startsWith("save:"))).toEqual(["save:history", "save:net-worth"]);
   });
 
   it("C11 part 2b budget: a recomputation that outlives the budget fails, stays stale for the next pass and does not stop the others", async () => {

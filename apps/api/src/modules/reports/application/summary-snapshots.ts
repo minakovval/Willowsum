@@ -25,7 +25,7 @@ export interface SnapshotStore {
 }
 
 /**
- * Recomputes one snapshot (net worth, history, report) and returns its value (undefined: nothing to store); throws on
+ * Recomputes one snapshot (net worth, history) and returns its value (undefined: nothing to store); throws on
  * failure. `signal` aborts when the recomputation outlives its budget; a calculator that ignores it is still cut off
  * (`runPass` stops waiting for it).
  */

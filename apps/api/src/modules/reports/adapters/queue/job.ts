@@ -28,8 +28,8 @@ import { databaseSnapshotStore } from "../db/snapshot-store.ts";
  */
 export const REFRESH_JOB = defineJob({ name: "reports.refresh-snapshots", schema: z.strictObject({}) });
 
-/** Every snapshot kind: a change of the journal moves them all (net worth, its history and the report). */
-export const ALL_KINDS: readonly SnapshotKind[] = ["net-worth", "history", "report"];
+/** Every snapshot kind: a change of the journal moves them all (net worth and its history; the «report» kind waits for RPT-01, capital-1). */
+export const ALL_KINDS: readonly SnapshotKind[] = ["net-worth", "history"];
 
 /**
  * «Проводку записано» of module ledger (`ledger.entry-recorded` v1), one job per event: the space's snapshots become

@@ -64,7 +64,7 @@ describe("C11 part 2b conditional save and erasure", () => {
 
   it("C11 part 2b erased during the recomputation: the pass does not bring the erased state back", async () => {
     const h = randomUUID();
-    await reports().inHousehold(h, (q) => markSnapshotsStale(q, ["report"], () => T0));
+    await reports().inHousehold(h, (q) => markSnapshotsStale(q, ["history"], () => T0));
     await reports().inHousehold(h, (q) =>
       runPass(
         databaseSnapshotStore(q),
@@ -77,7 +77,7 @@ describe("C11 part 2b conditional save and erasure", () => {
         () => at(60_000),
       ),
     );
-    expect(await load(h, "report")).toBeUndefined();
+    expect(await load(h, "history")).toBeUndefined();
     const rows = await db.owner.query("SELECT 1 FROM reports.snapshot_states WHERE household_id = $1", [h]);
     expect(rows.rows).toEqual([]);
   });

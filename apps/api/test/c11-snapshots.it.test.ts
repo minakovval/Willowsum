@@ -69,7 +69,7 @@ describe("C11 part 2b: snapshots on PostgreSQL", () => {
     expect(await reader.read(h, "net-worth")).toMatchObject({ stale: true, value: { total: "10.00" } });
   });
 
-  it("C11 part 2b: the ledger event marks the three snapshots stale and queues the refresh one pass later", async () => {
+  it("C11 part 2b: the ledger event marks the two snapshots stale and queues the refresh one pass later", async () => {
     const h = randomUUID();
     const handler = reportsWorkerQueue(
       reports(),
@@ -132,20 +132,20 @@ describe("C11 part 2b: snapshots on PostgreSQL", () => {
     const before = await count(randomUUID());
     await db.owner.query(
       `INSERT INTO reports.snapshot_states (household_id, kind, stale_since, changed_at)
-       SELECT gen_random_uuid(), k, now(), now() FROM generate_series(1, 10000) g, unnest(ARRAY['net-worth','history','report']) k`,
+       SELECT gen_random_uuid(), k, now(), now() FROM generate_series(1, 10000) g, unnest(ARRAY['net-worth','history']) k`,
     );
     const other = randomUUID();
-    await reports().inHousehold(other, (q) => markSnapshotsStale(q, ["report"], () => T0));
+    await reports().inHousehold(other, (q) => markSnapshotsStale(q, ["history"], () => T0));
     const totalBefore = Number(
       (await db.owner.query("SELECT count(*)::int n FROM reports.snapshot_states")).rows[0].n,
     );
     const after = await count(randomUUID());
     expect(after).toBe(before);
-    // Only the space's own three rows were added; no other space's row was read for update.
+    // Only the space's own two rows were added; no other space's row was read for update.
     const totalAfter = Number(
       (await db.owner.query("SELECT count(*)::int n FROM reports.snapshot_states")).rows[0].n,
     );
-    expect(totalAfter - totalBefore).toBe(3);
-    expect(totalBefore).toBeGreaterThanOrEqual(30_000);
+    expect(totalAfter - totalBefore).toBe(2);
+    expect(totalBefore).toBeGreaterThanOrEqual(20_000);
   });
 });
