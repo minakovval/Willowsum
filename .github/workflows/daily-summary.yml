@@ -1,7 +1,7 @@
 name: Daily summary
 
 # PRC-02: once a day the owner gets one comment on issue #1669 «Денний підсумок для власника»: merged PRs,
-# what the owner can click, the approximate cost of the sessions
+# what the owner can click, the approximate cost of the sessions, the rules that need action
 # (tools/daily-summary, docs/ops/daily-summary.md). A second run for the same date updates the comment.
 # The only write is that comment. No secrets beyond the job token; the date input goes through env, never into `run:`.
 
@@ -29,6 +29,7 @@ jobs:
       contents: read # the checkout: token-report records, prices, ARTIFACTS.md
       issues: write # the comment on #1669 (reads #180)
       pull-requests: read # merged PRs and their files
+      actions: read # the last scheduled e2e-main and evaluator runs (section «Правила: що потребує дії»)
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

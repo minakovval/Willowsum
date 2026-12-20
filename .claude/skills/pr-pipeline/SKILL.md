@@ -159,16 +159,16 @@ write a brief).
   on the issue and close it; a requirement text that must change goes to `change-requirement`. Before a decision
   about money, data or scope that rests on such an issue, list those answers in the next message to the owner for
   confirmation.
-- **An answer the owner gives in chat**: in the same turn, before anything else, run
-  `node tools/owner-answers/mark.mjs Q-NNN --pick <letter> --text "<option text>"` (without `--pick` for a free
-  answer, `--comment` for the owner's words) for each question answered; then the steps above.
+- **An answer the owner gives in chat or on a card**: record it in the same turn by the steps above (the PR body line
+  `Рішення власника (YYYY-MM-DD): …` with the owner's words verbatim, and the decision log); `tools/owner-answers/mark.mjs`
+  is not required (owner, 2026-12-20).
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store unavailable»).
 
 ## 3. Parallel branches
 
 Limits: AGENTS.md «Parallel branches»; more wait in a queue.
-- **Slots**: give each of the first ten agents a slot `k` (1–10) in its brief; a Sonnet agent beyond the ten has no
-  slot, no dev-server port and runs only `pnpm db:test`. Keep a table slot → agent → branch → worktree. Ports and
+- **Slots**: give each of the first ten agents a slot `k` (1–10) in its brief; an agent beyond the ten has no
+  slot, no dev-server port and runs only `pnpm db:test`. A project thread: [project roles](references/project-roles.md), «Slots». Keep a table slot → agent → branch → worktree. Ports and
   processes: [own ports](../../references/own-ports.md).
 - **Keep the limits busy**: after each merge or finished agent count the active branches (the open PRs printed by
   `automerge.mjs` in total and per release, plus authors without a PR yet); a release below 5 and the repository below

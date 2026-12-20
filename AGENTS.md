@@ -128,8 +128,8 @@ the criteria left.
 15 in the repository; a working branch is any `claude/<task>` (the lead's, project threads `claude/project-thread-<task>`,
 a thread's extra branches); `automerge.mjs` counts them in total and per release,
 each in its own worktree with its own PR and test database (`pnpm db:test`; integration tests as
-`pnpm db:test run -- pnpm test:integration`). A branch is deleted after its PR is merged. At most 10 agents at once, plus
-up to 8 Sonnet agents; slots and ports: `pr-pipeline` §3.
+`pnpm db:test run -- pnpm test:integration`). A branch is deleted after its PR is merged. Agents at once: the limit of
+the wave plan, per thread; no repository-wide agent counter (owner, 2026-12-20); slots and ports: `pr-pipeline` §3.
 **Worktree cleanup**: a reviewer first restores every mutant and probe it applied, then removes its worktree
 (`git worktree remove <path>`, never `--force`); an author or fix agent removes its worktree after its final push unless
 the brief says keep it. A worktree with uncommitted changes is not removed: report it.
