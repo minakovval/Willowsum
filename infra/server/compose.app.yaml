@@ -24,6 +24,8 @@ x-app: &app
     - ALL
   security_opt:
     - no-new-privileges:true
+  # A runaway process cannot fork the host out of process slots (C14b); Node needs a few dozen threads at most.
+  pids_limit: 512
   networks:
     - app
   # The output goes to journald (C8a; CICD-07@cloud FR 8): the host keeps it 30 days under a size cap (logs/journald-willowsum.conf);
