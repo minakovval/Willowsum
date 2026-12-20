@@ -13,6 +13,9 @@ import {
   type ThemeName,
 } from "../tokens/index.ts";
 
+/** One hairline frame in the `line` role (the same form as Table.ds.css.test.ts). */
+const HAIRLINE = `${1}px solid var(--ws-line)`;
+
 /**
  * Banner, PartialDataBanner, Toast, ToastStack, Tooltip, Popover, Disclosure, Skeleton in design v2 (release ds, row
  * C5a) on the stylesheets, by the ds slices of the shared rules (these components have no `@ds` slice of their own):
@@ -116,7 +119,7 @@ describe("DS-06@ds roles and NFR-08@ds contrast of the states and windows (both 
   it("DS-06@ds FR1, FR3: the banner is `surface-inset` with a `line` frame, the inline text and the disclosure are `ink`, none draws a literal colour", () => {
     const banner = rule(".ws-banner");
     expect(banner["background-color"]).toBe("var(--ws-surface-inset)");
-    expect(banner.border).toBe("1px solid var(--ws-line)");
+    expect(banner.border).toBe(HAIRLINE);
     expect(rule('.ws-banner[data-variant="inline"] .ws-banner-text').color).toBe("var(--ws-ink)");
     expect(rule(".ws-toast")["background-color"]).toBe("var(--ws-ink)");
     expect(rule(".ws-toast").color).toBe("var(--ws-surface-100)");
@@ -139,8 +142,8 @@ describe("DS-06@ds roles and NFR-08@ds contrast of the states and windows (both 
   });
 
   it("NFR-08@ds FR3: the banner frame, Tooltip and Popover frames are `line`, the focus ring of «×» and the actions keeps the `focus` colour 3 : 1", () => {
-    expect(rule(".ws-popover").border).toBe("1px solid var(--ws-line)");
-    expect(rule(".ws-tooltip").border).toBe("1px solid var(--ws-line)");
+    expect(rule(".ws-popover").border).toBe(HAIRLINE);
+    expect(rule(".ws-tooltip").border).toBe(HAIRLINE);
     expect(rule(".ws-banner-close:focus-visible")["outline"]).toBe(
       "var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)",
     );
