@@ -288,6 +288,12 @@
   cursor: not-allowed;
 }
 
+/* DS-14@ds FR 5 (design v2): a disabled icon button has `disabled-bg` under the icon. */
+[data-design="v2"] .ws-view-button[aria-disabled="true"],
+[data-design="v2"] .ws-view-button[aria-disabled="true"]:hover {
+  background: var(--ws-disabled-bg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ws-view-button {
     transition: none;
@@ -1536,6 +1542,15 @@
   margin-block-start: var(--ws-space-5);
 }
 
+/* CMP-11@ds FR 6 (design v2): a disabled page tab is `disabled-bg` under `disabled-ink` with a not-allowed cursor. */
+[data-design="v2"] .ws-page-tab[aria-disabled="true"],
+[data-design="v2"] .ws-page-tab[aria-disabled="true"]:hover {
+  border-color: transparent;
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
 /*
  * CMP-11@PoC v2 «Вкладки картки»: tabs over a 1 px line divider; a tab is at least 44 px tall, 12 px at the sides, 8 px
  * apart, 16/24 px in 500, ink-muted; the selected one is ink in 600 with a 3 px brand underline; hover changes only the
@@ -1605,6 +1620,61 @@
 
 .ws-tabs-panel {
   margin-block-start: var(--ws-space-5);
+}
+
+/*
+ * CMP-11@ds «Вкладки картки» in design v2 (release ds, row C3a part 2): a tab is as wide as its label and count (no
+ * side padding), `tab-gap` (space-5 + space-1) apart, `action` 15/20 in 500 whether selected or not (the width does not
+ * jump); the selected tab has an `ink` underline `tab-indicator` thick (twice the 1 px divider) with round ends and
+ * the tab's exact width, lying on the divider. Focus: the 3 px ring outside the tab with a 1 px offset and radius-sm (it
+ * fits in the gap; the row's block padding keeps it from the clip of the sideways scroll). Disabled: `disabled-bg`
+ * 4 px wider than the label on each side, behind it. The sliding of the underline is row C7.
+ */
+[data-design="v2"] .ws-tabs {
+  gap: var(--ws-tab-gap);
+  padding-block: var(--ws-space-1);
+}
+
+[data-design="v2"] .ws-tab {
+  position: relative;
+  padding: 0;
+  border-bottom: 0;
+  font-size: var(--ws-text-action-size);
+  line-height: var(--ws-text-action-line);
+  font-weight: var(--ws-text-action-weight);
+}
+
+[data-design="v2"] .ws-tab[aria-selected="true"] {
+  font-weight: var(--ws-text-action-weight);
+}
+
+[data-design="v2"] .ws-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(var(--ws-space-1) * -1);
+  block-size: var(--ws-tab-indicator);
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-ink);
+}
+
+[data-design="v2"] .ws-tab:focus-visible {
+  outline-offset: 1px;
+}
+
+/* The label and the count are positioned too, so they paint over the disabled ground (no z-index needed). */
+[data-design="v2"] .ws-tab__label,
+[data-design="v2"] .ws-tab__count {
+  position: relative;
+}
+
+[data-design="v2"] .ws-tab[aria-disabled="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--ws-space-2);
+  inset-inline: calc(var(--ws-space-1) * -1);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-disabled-bg);
 }
 
 /*
@@ -6130,6 +6200,11 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-pill-tab:disabled {
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
+}
+
+/* DS-14@ds FR 5 (design v2): a disabled pill tab has `disabled-bg` under its label, not only grey ink. */
+[data-design="v2"] .ws-pill-tab:disabled {
+  background: var(--ws-disabled-bg);
 }
 
 .ws-pill-count {

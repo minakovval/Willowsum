@@ -82,7 +82,7 @@ export function Tabs({
               }}
               onKeyDown={(e) => onKeyDown(e, index)}
             >
-              {tab.label}
+              <span className="ws-tab__label">{tab.label}</span>
               {tab.count === undefined ? null : (
                 <span className="ws-tab__count" aria-hidden="true">
                   {tab.count}

@@ -32,6 +32,8 @@ test('every colour, shadow and size value comes from the source, nothing else is
   assert.equal(byName(json.spacing.tokens, 'space-4').value, `${real.space['space-4']}px`);
   assert.equal(byName(json.radius.tokens, 'radius-lg').value, `${real.radii['radius-lg']}px`);
   assert.equal(byName(json.layout.tokens, 'dialog-width').value, `${real.layout['dialog-width']}px`);
+  // Row C3a part 2 (#2083): the card tabs' gap and underline thickness.
+  for (const name of ['tab-gap', 'tab-indicator']) assert.equal(byName(json.layout.tokens, name).value, `${real.layout[name]}px`, name);
   assert.equal(byName(json.layout.tokens, 'columns').value, String(real.widthClasses.narrow.columns));
   assert.equal(byName(json.zIndex.tokens, 'layer-top').value, String(real.layers['layer-top']));
   assert.equal(byName(json.duration.tokens, 'duration-reduced').value, `${real.motion['duration-reduced']}ms`);
