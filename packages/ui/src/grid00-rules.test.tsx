@@ -72,12 +72,14 @@ describe("GRID-00@poc FR 16: parameters are sliders, not «…»", () => {
   const svgOf = (name: "options" | "more") => render(<Icon name={name} />).container.querySelector("svg")!;
 
   it("GRID-00@poc FR 16: the parameters icon draws sliders (bars with knobs), the «…» glyph (three dots) is another icon", () => {
-    const options = svgOf("options");
-    expect(options.querySelectorAll("circle")).toHaveLength(0);
-    // Three rails (`h`/`H` strokes) and their knobs (`v` strokes).
-    const paths = [...options.querySelectorAll("path")].map((p) => p.getAttribute("d")!);
-    expect(paths.filter((d) => /^M[\d.]+ [\d.]+[Hh]/.test(d)).length).toBeGreaterThanOrEqual(3);
-    expect(paths.filter((d) => /^M[\d.]+ [\d.]+v/.test(d)).length).toBeGreaterThanOrEqual(3);
+    const svg = svgOf("options");
+    // The board DS11 «options» (C2a part 2): three rails (`h` strokes) at three heights, each with a round knob.
+    const options = svg.querySelector(":scope > .ws-glyph-main") ?? svg;
+    const rails = [...options.querySelectorAll("path")].flatMap(
+      (p) => p.getAttribute("d")!.match(/M[\d.]+ [\d.]+h/g) ?? [],
+    );
+    expect(new Set(rails.map((m) => m.split(" ")[1])).size).toBe(3);
+    expect([...options.querySelectorAll("circle")].map((c) => c.getAttribute("r"))).toEqual(["2", "2", "2"]);
     cleanup();
     // The board's «…»: three solid dots, one zero-length segment each (DS-12@ds FR 2).
     const more = [...svgOf("more").querySelectorAll("path")].map((p) => p.getAttribute("d")!);
