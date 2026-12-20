@@ -1,0 +1,75 @@
+# NFR-18@beta criterion «Безпека» (release cloud C14a): the OWASP ZAP baseline scan of the deployed app (the synthetic
+# family only). Trigger: a manual run on `main` by the repository owner and nothing else — no pull_request, push or
+# schedule, and no other workflow starts it. It never takes the address from an input: the target is the repository
+# variable ZAP_TARGET_URL (a bare https origin, checked by tools/release-build/zap-report.mjs), and the job is skipped
+# until the owner sets ZAP_SCAN_ENABLED to `true` after the first delivery. No secret, no environment, no OIDC token.
+# Baseline = passive scan (spider plus passive rules): it sends ordinary requests and changes no data; an active scan
+# stays out until the owner agrees (docs/ops/zap-scan.md). Cloudflare Access: while it is off the app is reachable and
+# the scan works; once it is on, the scan needs its own policy and service token, which do not exist yet (same file).
+# The raw ZAP report may hold addresses, parameters and response excerpts, so it is deleted before the upload: only the
+# allow-listed copy (names, risk, counts, id-free paths) is published, kept 30 days. A High alert without an unexpired
+# exception from .github/zap/exceptions.json fails the run.
+name: zap-scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Введіть scan — підтвердження, що скануєте розгорнутий застосунок вигаданої родини
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: zap-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && vars.ZAP_SCAN_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      ZAP_TARGET_URL: ${{ vars.ZAP_TARGET_URL }}
+      CONFIRM: ${{ inputs.confirm }}
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.16.1@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Only the owner's own manual run, with the typed confirmation, on a checked target
+        run: |
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]] || { echo "::error::only the owner's own manual run scans"; exit 1; }
+          [ "$CONFIRM" = scan ] || { echo "::error::type scan to confirm"; exit 1; }
+          # Scan exactly the origin the check printed, not the raw variable (the URL parser drops tabs and newlines).
+          origin=$(node tools/release-build/zap-report.mjs check-target "$ZAP_TARGET_URL")
+          echo "ZAP_ORIGIN=$origin" >>"$GITHUB_ENV"
+      - name: ZAP baseline scan (passive)
+        run: |
+          mkdir -m 0777 "$RUNNER_TEMP/zap"
+          # ZAP exits non-zero for warnings; the verdict comes from the next step, so only a missing report fails here.
+          # ZAP's console output lists the alert URLs with their query strings and the run log of this public repository
+          # is readable by anyone: -s drops the URL lines and the rest goes to a file that is deleted with the raw report.
+          docker run --rm -v "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGE" zap-baseline.py -t "$ZAP_ORIGIN" -J raw.json -I -s -m 5 >"$RUNNER_TEMP/zap/console.log" 2>&1 || true
+          test -s "$RUNNER_TEMP/zap/raw.json" || { echo "::error::ZAP produced no report"; exit 1; }
+      - name: Report without personal data and the blocking threshold
+        run: |
+          set +e
+          node tools/release-build/zap-report.mjs evaluate "$RUNNER_TEMP/zap/raw.json" .github/zap/exceptions.json "$RUNNER_TEMP/zap-report.json" "$RUNNER_TEMP/zap-summary.md"
+          code=$?
+          rm -rf "$RUNNER_TEMP/zap"
+          [ -f "$RUNNER_TEMP/zap-summary.md" ] && cat "$RUNNER_TEMP/zap-summary.md" >>"$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: zap-report
+          path: ${{ runner.temp }}/zap-report.json
+          retention-days: 30
+          if-no-files-found: ignore
