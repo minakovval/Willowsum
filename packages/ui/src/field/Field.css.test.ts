@@ -46,7 +46,7 @@ describe("CMP-02@poc Field styles", () => {
     expect(box).toMatch(/block-size:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-1\)\)/);
     expect(box).toMatch(/box-sizing:\s*border-box/);
     expect(layout["touch-target"] - space["space-1"]).toBe(40);
-    expect(box).toMatch(/border-radius:\s*var\(--ws-radius-md\)/);
+    expect(box).toMatch(/border-radius:\s*var\(--ws-radius-control, var\(--ws-radius-md\)\)/);
     expect(radii["radius-md"]).toBe(8);
     expect(box).toMatch(/border:\s*1px solid var\(--ws-border-control\)/);
     expect(box).toMatch(/padding-inline:\s*var\(--ws-space-3\)/);
