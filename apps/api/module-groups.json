@@ -1,0 +1,29 @@
+{
+  "$comment": "ADR-0017 (Q-063 а): one database role per group of close modules; a module in `solo` keeps its own role. Checked by scripts/check-modules.ts (src/platform/modules/groups.ts).",
+  "status": "proposed",
+  "poolSize": 3,
+  "solo": ["audit", "data-erasure", "identity", "ledger", "staff-admin"],
+  "groups": {
+    "money": ["accounts", "debt-payoff", "fx-rates", "liabilities", "transactions", "transfer-matching"],
+    "budget": [
+      "budget",
+      "cashflow",
+      "categories",
+      "categorization",
+      "goals",
+      "merchants",
+      "recurring",
+      "reports"
+    ],
+    "imports": ["duplicate-matching", "file-parsers", "file-storage", "import-recipes", "import-sessions"],
+    "platform": [
+      "access-scope",
+      "bulk-actions",
+      "feature-flags",
+      "household",
+      "notification-delivery",
+      "plan-catalog",
+      "saved-views"
+    ]
+  }
+}

@@ -4,6 +4,11 @@ import { pathToFileURL } from "node:url";
 import { catalogueProblems, type EventSnapshot } from "../../src/platform/events/catalogue.ts";
 import { readCatalogue } from "../../src/platform/modules/catalogue.ts";
 import type { ModuleDefinition } from "../../src/platform/modules/define.ts";
+import {
+  foreignSchemaProblems,
+  groupProblems,
+  type ModuleGroups,
+} from "../../src/platform/modules/groups.ts";
 import { validateRules, type ModuleRules } from "../../src/platform/modules/rules.ts";
 import { analyzeImports, analyzeWorkspaceSdks } from "./analyze.ts";
 import { readProviderSdks } from "./provider-sdks.ts";
@@ -18,6 +23,10 @@ export async function checkModules(apiDir: string, repoRoot: string): Promise<st
   problems.push(...validateRules(rules, readCatalogue(repoRoot)).map((p) => `module-rules.json: ${p}`));
 
   const modulesDir = path.join(apiDir, "src/modules");
+  // ARC-10 FR 1 (ADR-0017): the role grouping and the boundary the database no longer keeps inside a group.
+  const groups = JSON.parse(readFileSync(path.join(apiDir, "module-groups.json"), "utf8")) as ModuleGroups;
+  problems.push(...groupProblems(groups, rules));
+  problems.push(...foreignSchemaProblems(readModuleSources(modulesDir), Object.keys(rules.modules)));
   const folders = readdirSync(modulesDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name);
@@ -54,4 +63,19 @@ export async function checkModules(apiDir: string, repoRoot: string): Promise<st
   ) as EventSnapshot;
   problems.push(...catalogueProblems(registry.modules, snapshot).map((p) => `events: ${p}`));
   return problems;
+}
+
+/** Non-test sources and SQL of every module: path relative to `src/modules` → text. */
+function readModuleSources(modulesDir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|sql)$/.test(entry.name) && !/\.(test|it\.test)\.ts$|test-helper/.test(entry.name))
+        files.set(path.relative(modulesDir, full).split(path.sep).join("/"), readFileSync(full, "utf8"));
+    }
+  };
+  walk(modulesDir);
+  return files;
 }
