@@ -83,7 +83,7 @@ export function buildTokensJson(t, notes) {
       attribute: t.DESIGN_ATTRIBUTE,
       default: t.DEFAULT_DESIGN,
       ...groupNote('designs'),
-      versions: t.DESIGNS.map((id) => ({ id, overrides: overridesOf(t.designOverrides[id] ?? {}) })),
+      versions: t.DESIGNS.map((id) => ({ id, overrides: overridesOf(t.designTokens(id), base) })),
     },
     color: { themes: t.THEMES.map((id) => ({ id, name: notes.themes?.[id] ?? id })), tokens: color },
     type: { fonts: [], families: { ...base.fontFamilies }, groups },
@@ -109,14 +109,19 @@ export function buildTokensJson(t, notes) {
   return out;
 }
 
-/** A design version's overrides in the file's shape; empty groups are left out. */
-function overridesOf(o) {
+/** What a design version changes against the values at the top (the default version); empty groups are left out. */
+function overridesOf(v, base) {
   const out = {};
-  const themed = (rec) => Object.entries(rec).map(([name, v]) => ({ name, value: { light: lowerHex(v.light), dark: lowerHex(v.dark) } }));
-  if (Object.keys(o.colors ?? {}).length) out.color = themed(o.colors);
-  if (Object.keys(o.shadows ?? {}).length) out.shadow = themed(o.shadows);
-  if (Object.keys(o.radii ?? {}).length) out.radius = Object.entries(o.radii).map(([name, v]) => ({ name, value: `${v}px` }));
-  if (Object.keys(o.fontFamilies ?? {}).length) out.families = { ...o.fontFamilies };
+  const differs = (rec, b) => Object.entries(rec).filter(([n, x]) => JSON.stringify(x) !== JSON.stringify(b[n]));
+  const themed = (list) => list.map(([name, x]) => ({ name, value: { light: lowerHex(x.light), dark: lowerHex(x.dark) } }));
+  const colors = differs(v.colors, base.colors);
+  const shadows = differs(v.shadows, base.shadows);
+  const radii = differs(v.radii, base.radii);
+  const families = differs(v.fontFamilies, base.fontFamilies);
+  if (colors.length) out.color = themed(colors);
+  if (shadows.length) out.shadow = themed(shadows);
+  if (radii.length) out.radius = radii.map(([name, x]) => ({ name, value: `${x}px` }));
+  if (families.length) out.families = Object.fromEntries(families);
   return out;
 }
 

@@ -61,6 +61,7 @@ test('design versions: the default version and each version with only its own ov
     ...real,
     designOverrides: { v1: {}, v2: { colors: { brand: { light: '#ABCDEF', dark: '#123456' } }, radii: { 'radius-md': 12 } } },
   };
+  fake.designTokens = (d) => real.designTokens(d, fake.designOverrides);
   const v2 = buildTokensJson(fake, notes).designs.versions.find((v) => v.id === 'v2');
   assert.deepEqual(v2.overrides, {
     color: [{ name: 'brand', value: { light: '#abcdef', dark: '#123456' } }],
@@ -78,4 +79,19 @@ test('notes: they order and describe tokens; a token without a note keeps the so
 
 test('a note for a token the source does not have fails the generation', () => {
   assert.throws(() => buildTokensJson(real, { tokens: { 'series-1': 'стара лінія' } }), /series-1/);
+});
+
+test('design versions: when the default is v2, v1 lists what it changes against v2', () => {
+  const src = { v1: {}, v2: { colors: { brand: { light: '#ABCDEF', dark: '#123456' } } } };
+  const fake = { ...real, DEFAULT_DESIGN: 'v2', designOverrides: src, designTokens: (d) => real.designTokens(d, src) };
+  const json = buildTokensJson(fake, notes);
+  const v = Object.fromEntries(json.designs.versions.map((x) => [x.id, x.overrides]));
+  assert.deepEqual(byName(json.color.tokens, 'brand').value, { light: '#abcdef', dark: '#123456' });
+  assert.deepEqual(v.v2, {});
+  assert.deepEqual(v.v1.color, [{ name: 'brand', value: { light: real.colors.brand.light.toLowerCase(), dark: real.colors.brand.dark.toLowerCase() } }]);
+});
+
+test('notes: no description says a token is still missing or only proposed', () => {
+  const stale = Object.entries(notes.tokens ?? {}).filter(([, text]) => /ще немає|пропозиці/i.test(text));
+  assert.deepEqual(stale.map(([name]) => name), []);
 });
