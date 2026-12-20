@@ -13,7 +13,7 @@ env_file=/etc/willowsum/backup.env
 base=/var/lib/willowsum/backup
 cipher=/etc/pgbackrest/conf.d/willowsum-cipher.conf
 pgconf=/etc/postgresql/16/main/conf.d/willowsum-archive.conf
-timers="willowsum-backup-full.timer willowsum-backup-upload.timer willowsum-backup-files.timer willowsum-secrets-package.timer willowsum-secrets-package.path"
+timers="willowsum-backup-full.timer willowsum-backup-upload.timer willowsum-backup-files.timer willowsum-backup-health.timer willowsum-secrets-package.timer willowsum-secrets-package.path"
 # rclone, the one upload tool with the OCI instance principal (no stored key). Pinned: version released at least 7
 # days before it was locked, the sha256 of downloads.rclone.org/v1.76.1/SHA256SUMS, checked before it is installed.
 rclone_version=v1.76.1
@@ -27,7 +27,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in pgbackrest.conf postgresql-archive.conf backup-upload backup.env.example \
   willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
-  files-sync secrets-package restore-drill restore-drill-inside willowsum-backup-files.service willowsum-backup-files.timer \
+  files-sync secrets-package restore-drill restore-drill-inside backup-health alert-send willowsum-backup-health.service willowsum-backup-health.timer willowsum-backup-files.service willowsum-backup-files.timer \
   willowsum-secrets-package.service willowsum-secrets-package.timer willowsum-secrets-package.path; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server/backup folder"
 done
@@ -87,6 +87,9 @@ cmp -s "$here/backup-upload" /opt/willowsum/backup-upload 2>/dev/null || install
 for p in files-sync secrets-package; do
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
+for p in backup-health alert-send; do # C6c: the age check and the letter
+  cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
+done
 for p in restore-drill restore-drill-inside; do
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
@@ -111,7 +114,7 @@ log "stanza and check"
 sudo -u postgres pgbackrest --stanza=willowsum stanza-create >/dev/null
 sudo -u postgres pgbackrest --stanza=willowsum check
 for f in willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
-  willowsum-backup-files.service willowsum-backup-files.timer willowsum-secrets-package.service willowsum-secrets-package.timer \
+  willowsum-backup-files.service willowsum-backup-files.timer willowsum-backup-health.service willowsum-backup-health.timer willowsum-secrets-package.service willowsum-secrets-package.timer \
   willowsum-secrets-package.path; do
   write_if_changed "/etc/systemd/system/$f" 0644 root:root <"$here/$f"
 done

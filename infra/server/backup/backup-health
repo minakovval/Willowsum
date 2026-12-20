@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Check of the copies' age every 10 minutes (release cloud C6c; NFR-16@cloud FR 5, CICD-07@cloud FR 2, FR 6). Installed by
+# setup-backup.sh as /opt/willowsum/backup-health, run as root by willowsum-backup-health.timer. Four ages, in minutes:
+#   wal     the last WAL segment archived by PostgreSQL (pg_stat_archiver); the check first writes one tiny WAL record, so
+#           that archive_timeout closes a segment even on an idle database and a quiet night is not a false alarm;
+#   upload  the last successful send to the copy bucket (backup-upload, last-success): the newest WAL off the machine;
+#   files   the last successful copy of document and export files (files-sync, files-last-success);
+#   base    the last base backup of pgBackRest (daily at 02:15 UTC, so the limit is 26 hours).
+# Past the limit, or when an age cannot be read, the owner gets one letter through the app's mail adapter
+# (/opt/willowsum/alert-send; the text holds only the kinds and minutes). One letter per set of stale kinds, again every
+# 24 hours while it lasts; a failed letter is tried again by the next run and fails this unit.
+set -euo pipefail
+umask 077
+
+env_file="${WS_BACKUP_ENV:-/etc/willowsum/backup.env}"
+state="${WS_BACKUP_STATE:-/var/lib/willowsum/backup/upload}" # read only: owned by postgres
+# The check's own lock and last letter: root only, outside the postgres-owned folders, so a link planted there is
+# never opened for writing by this root unit (StateDirectory= of willowsum-backup-health.service).
+own="${WS_HEALTH_STATE:-/var/lib/willowsum-backup-health}"
+pgrun="${WS_HEALTH_PGRUN-runuser -u postgres --}" # empty in tests
+alert="${WS_ALERT_SEND:-/opt/willowsum/alert-send}"
+now="${WS_HEALTH_NOW:-$(date +%s)}"
+wait_s="${WS_HEALTH_TIMEOUT:-30}" # a hung psql or pgbackrest is an unreadable age (stale), never a silent check
+
+log() { printf 'backup-health: %s\n' "$*"; }
+value() { sed -n "s/^$1=\\(.*\\)\$/\\1/p" "$env_file" | tail -n1; }
+
+[ -r "$env_file" ] || { log "no $env_file: copies are off"; exit 0; }
+[ "$(value WS_BACKUP_ENABLED)" = 1 ] || { log "WS_BACKUP_ENABLED is not 1: copies are off"; exit 0; }
+[ ! -L "$own" ] || { log "ERROR: $own is a link"; exit 1; }
+install -d -m 0700 "$own"
+[ -O "$own" ] || { log "ERROR: $own is not owned by $(id -un)"; exit 1; }
+exec 9>"$own/health.lock"
+flock -n 9 || { log "another check is running"; exit 0; }
+
+secs() { # secs <epoch seconds>: the age in seconds, or ? when it is not a number or lies in the future
+  [[ "${1:-}" =~ ^[0-9]+$ ]] && [ "$1" -le "$now" ] && echo $((now - $1)) || echo '?'
+}
+minutes() { [ "$1" = '?' ] && echo '?' || echo $(($1 / 60)); } # minutes <seconds or ?>: whole minutes, for the log and the letter
+file_epoch() { # file_epoch <file>: the UTC time written in the file as epoch seconds; nothing when unreadable
+  [ -r "$1" ] && date -u -d "$(head -c 40 "$1")" +%s 2>/dev/null || true
+}
+
+# shellcheck disable=SC2086 # $pgrun is a command prefix
+$pgrun timeout -k 5 "$wait_s" psql -XAtqc "select pg_logical_emit_message(false, 'willowsum-backup-health', '')" >/dev/null 2>&1 || true
+# shellcheck disable=SC2086
+wal_epoch="$($pgrun timeout -k 5 "$wait_s" psql -XAtqc "select coalesce(extract(epoch from last_archived_time)::bigint, 0) from pg_stat_archiver" 2>/dev/null || true)"
+[ "$wal_epoch" = 0 ] && wal_epoch=""
+# shellcheck disable=SC2086
+base_epoch="$($pgrun timeout -k 5 "$wait_s" pgbackrest --stanza=willowsum info --output=json 2>/dev/null | grep -o '"stop":[0-9]*' | cut -d: -f2 | sort -n | tail -n1 || true)"
+
+# Compared in seconds: «older than 15 minutes» is exactly more than 900 s, not 15 whole minutes and 59 seconds.
+declare -A sec=([wal]="$(secs "$wal_epoch")" [upload]="$(secs "$(file_epoch "$state/last-success")")"
+  [files]="$(secs "$(file_epoch "$state/files-last-success")")" [base]="$(secs "$base_epoch")")
+declare -A limit=([wal]=900 [upload]=900 [files]=900 [base]=93600) # 15 min; 26 h (the base backup is daily)
+
+stale=()
+declare -A age=()
+for kind in wal upload base files; do
+  age[$kind]="$(minutes "${sec[$kind]}")"
+  if [ "${sec[$kind]}" = '?' ] || [ "${sec[$kind]}" -gt "${limit[$kind]}" ]; then stale+=("$kind=${age[$kind]}"); fi
+done
+log "ages in minutes: wal=${age[wal]} upload=${age[upload]} base=${age[base]} files=${age[files]}"
+
+mark="$own/health.alerted"
+if [ ${#stale[@]} -eq 0 ]; then rm -f "$mark"; log "all copies are fresh"; exit 0; fi
+
+kinds="$(printf '%s\n' "${stale[@]}" | cut -d= -f1 | tr '\n' ',')"
+if [ -r "$mark" ]; then
+  read -r was_kinds was_at <"$mark" || true
+  if [ "${was_kinds:-}" = "$kinds" ] && [[ "${was_at:-}" =~ ^[0-9]+$ ]] && [ $((now - was_at)) -lt 86400 ]; then
+    log "stale (${stale[*]}); the letter for this set went out less than 24 hours ago"
+    exit 0
+  fi
+fi
+log "STALE: ${stale[*]}"
+if timeout -k 5 60 "$alert" "${stale[@]}"; then
+  printf '%s %s\n' "$kinds" "$now" >"$mark"
+else
+  log "ERROR: the letter was not sent; the next run tries again"
+  exit 1
+fi
