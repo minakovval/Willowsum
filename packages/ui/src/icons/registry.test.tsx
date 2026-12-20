@@ -27,13 +27,11 @@ const files = readdirSync(dir)
   .filter((f) => f.endsWith(".svg"))
   .map((f) => ({ role: f.slice(0, -4), text: readFileSync(`${dir}${f}`, "utf8") }));
 
-/** The approved board snapshot of DS11 «Основи» (design/canvas-proposals/2026-12-18, owner 2026-12-18). */
-const board = readFileSync(
-  resolve(process.cwd(), "../../design/canvas-proposals/2026-12-18/DS11.dc.html"),
-  "utf8",
-);
-
-/** Row C2a part 1: the roles whose file is the board cell as is (`nodeFromBoard`). */
+/**
+ * Row C2a part 1: the roles whose file is the board cell as is (`nodeFromBoard`). That each file equals its cell of the
+ * approved DS11 snapshot is checked by `tools/req-check/test/ds-c2a-board-icons.test.mjs`: a heavy job reads nothing
+ * under the design folder (`tools/pr-rules/test/ci-paths.test.mjs`).
+ */
 const FROM_BOARD = [
   ...["home", "accounts", "transactions", "budget", "goals", "assets", "investments", "debts", "locations"],
   ...["documents", "vault", "reports", "notifications", "assistant", "household", "settings", "plans"],
@@ -156,9 +154,9 @@ describe("icon registry by role (release ds, row B4)", () => {
     }
   });
 
-  it("DS-12@ds FR 1: the sections, asset types, card and plane are the board DS11 «Основи» glyphs, under the board's names", () => {
+  it("DS-12@ds FR 1: the sections, asset types, card and plane are the board DS11 «Основи» glyphs under the board's names, none of them a Lucide glyph", () => {
     for (const role of FROM_BOARD) {
-      expect(ICON_SVG[role], role).toEqual(nodeFromBoard(board, role));
+      expect(SVG_ROLES, role).toContain(role);
       expect(
         Object.values(lucide).some((g) => JSON.stringify(g) === JSON.stringify(ICON_SVG[role])),
         role,
@@ -178,8 +176,9 @@ describe("icon registry by role (release ds, row B4)", () => {
     expect(parentOf(ICON_SVG["insurance-health"])[0]).toEqual(ICON_SVG.wishlist[0]);
     expect(parentOf(ICON_SVG["insurance-life"])[0]).toEqual(["circle", { cx: "12", cy: "8", r: "3.5" }]);
     // Plain «insurance»: the board shield with a «✓» (CMP-33@ds FR 4), so it is not the `shield` glyph.
-    expect(ICON_SVG.insurance[0]).toEqual(nodeFromBoard(board, "shield")[0]);
     expect(ICON_SVG.insurance).toHaveLength(2);
+    expect(ICON_SVG.insurance[0]).not.toEqual(ICON_SVG.shield[0]);
+    expect(ICON_SVG.insurance[1]).toEqual(["path", { d: "m8.5 12 2.5 2.5 4.5-5" }]);
   });
 
   it("DS-12@ds FR 1, FR 2: the board reader keeps outline geometry only and moves a path's dots to a path of their own", () => {

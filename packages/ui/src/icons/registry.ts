@@ -101,7 +101,7 @@ const BOARD_DOT = /^M[\d.]+[ ,][\d.]+h\.01$/;
 
 /**
  * The glyph of `role` as the board DS11 «Основи» draws it in its icon set (release ds, row C2a; DS-12@ds FR 1): the
- * cell `<svg …>…</svg></span>role</div>` of the board file (`design/canvas-proposals/<date>/DS11.dc.html`). Outline
+ * cell `<svg …>…</svg></span>role</div>` of the board file (the DS11 «Основи» snapshot of a canvas-proposals date). Outline
  * geometry only: the board's own `stroke-width` is dropped (the size sets it, CMP-33@ds FR 1), and the dots of a path
  * («M12 8h.01») move to a path of their own after it, so `Icon.tsx` draws them as solid dots (DS-12@ds FR 2). A cell
  * that is missing or holds anything but outline shapes (a composed glyph's mask) throws.
