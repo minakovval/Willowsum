@@ -25,8 +25,11 @@ test('NFR-18@beta criterion «Безпека» C14a: every action is pinned by c
   assert.match(code, /ZAP_IMAGE: ghcr\.io\/zaproxy\/zaproxy:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}/);
 });
 
-test('CICD-08@cloud FR 2 C14a: the raw report is deleted before the upload and only the sanitised copy is published', () => {
-  assert.ok(code.indexOf('rm -f "$RUNNER_TEMP/zap/raw.json"') < code.indexOf('upload-artifact'));
+test('NFR-18@beta criterion «Безпека» C14a (CICD-08@cloud п. 2 stays open): the raw report is deleted before the upload, only the sanitised copy is published and the log shows no example URLs', () => {
+  const rm = code.indexOf('rm -rf "$RUNNER_TEMP/zap"');
+  assert.ok(rm > 0 && rm < code.indexOf('upload-artifact'));
+  assert.match(code, /zap-baseline\.py -t "\$ZAP_ORIGIN" [^\n]*-s\b[^\n]*>"\$RUNNER_TEMP\/zap\/console\.log" 2>&1/);
+  assert.doesNotMatch(code, /-t "\$ZAP_TARGET_URL"/, 'the scan uses the checked origin');
   assert.match(code, /path: \$\{\{ runner\.temp \}\}\/zap-report\.json/);
 });
 

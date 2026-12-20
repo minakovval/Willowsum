@@ -50,12 +50,13 @@ test('NFR-18@beta criterion «Безпека»: an exception needs a 30-characte
   assert.notDeepEqual(checkExceptions([exception(), exception()], TODAY).errors, [], 'a plugin listed twice');
   assert.notDeepEqual(checkExceptions({}, TODAY).errors, []);
   assert.equal(checkExceptions([exception({ expires: '2026-12-19' })], TODAY).active.size, 0, 'expired');
+  assert.ok(checkExceptions([exception({ expires: TODAY })], TODAY).active.has('10038'), 'still applies on its expiry day');
   const clean = sanitizeReport(zap(alert('10038', 3)));
   assert.equal(evaluate(clean, checkExceptions([exception()], TODAY).active).ok, true);
   assert.equal(evaluate(clean, checkExceptions([exception({ expires: '2026-12-19' })], TODAY).active).ok, false);
 });
 
-test('CICD-08@cloud FR 2: the CLI writes only the sanitised report and the summary, and fails on a blocking alert', () => {
+test('NFR-18@beta criterion «Безпека» (C14a; CICD-08@cloud п. 2 stays open): the CLI writes only the sanitised report and the summary, and fails on a blocking alert', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zap-'));
   const p = (n) => path.join(dir, n);
   fs.writeFileSync(p('raw.json'), JSON.stringify(zap(alert('1', 3), alert('2', 1))));
@@ -69,6 +70,10 @@ test('CICD-08@cloud FR 2: the CLI writes only the sanitised report and the summa
   assert.equal(run('evaluate', p('raw.json'), p('exc.json'), p('clean.json'), p('sum.md')).status, 0);
   assert.equal(run('check-target', 'http://app.example.org').status, 1);
   assert.equal(run('check-target', 'https://app.example.org').status, 0);
+  fs.rmSync(p('clean.json'));
+  fs.writeFileSync(p('raw.json'), JSON.stringify(zap({ ...alert('2', 1), name: 'Leak maria@example.org' })));
+  assert.equal(run('evaluate', p('raw.json'), p('exc.json'), p('clean.json'), p('sum.md')).status, 1, 'a sanitised report that still holds an e-mail is not published');
+  assert.equal(fs.existsSync(p('clean.json')), false);
   fs.rmSync(dir, { recursive: true });
 });
 

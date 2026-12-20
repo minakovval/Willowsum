@@ -47,19 +47,23 @@ jobs:
         run: |
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]] || { echo "::error::only the owner's own manual run scans"; exit 1; }
           [ "$CONFIRM" = scan ] || { echo "::error::type scan to confirm"; exit 1; }
-          node tools/release-build/zap-report.mjs check-target "$ZAP_TARGET_URL"
+          # Scan exactly the origin the check printed, not the raw variable (the URL parser drops tabs and newlines).
+          origin=$(node tools/release-build/zap-report.mjs check-target "$ZAP_TARGET_URL")
+          echo "ZAP_ORIGIN=$origin" >>"$GITHUB_ENV"
       - name: ZAP baseline scan (passive)
         run: |
           mkdir -m 0777 "$RUNNER_TEMP/zap"
           # ZAP exits non-zero for warnings; the verdict comes from the next step, so only a missing report fails here.
-          docker run --rm -v "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGE" zap-baseline.py -t "$ZAP_TARGET_URL" -J raw.json -I -m 5 || true
+          # ZAP's console output lists the alert URLs with their query strings and the run log of this public repository
+          # is readable by anyone: -s drops the URL lines and the rest goes to a file that is deleted with the raw report.
+          docker run --rm -v "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGE" zap-baseline.py -t "$ZAP_ORIGIN" -J raw.json -I -s -m 5 >"$RUNNER_TEMP/zap/console.log" 2>&1 || true
           test -s "$RUNNER_TEMP/zap/raw.json" || { echo "::error::ZAP produced no report"; exit 1; }
       - name: Report without personal data and the blocking threshold
         run: |
           set +e
           node tools/release-build/zap-report.mjs evaluate "$RUNNER_TEMP/zap/raw.json" .github/zap/exceptions.json "$RUNNER_TEMP/zap-report.json" "$RUNNER_TEMP/zap-summary.md"
           code=$?
-          rm -f "$RUNNER_TEMP/zap/raw.json"
+          rm -rf "$RUNNER_TEMP/zap"
           [ -f "$RUNNER_TEMP/zap-summary.md" ] && cat "$RUNNER_TEMP/zap-summary.md" >>"$GITHUB_STEP_SUMMARY"
           exit "$code"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -9,6 +9,8 @@ export const RISK = { Informational: 0, Low: 1, Medium: 2, High: 3 };
 export const THRESHOLD = 'High'; // NFR-18@beta «0 відкритих зауважень High і вище»
 export const MAX_EXCEPTION_DAYS = 90;
 const DAY = 86_400_000;
+// A real calendar date: Date.parse rolls 2027-02-31 over to 2027-03-03, so the text must survive the round trip.
+const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
 
 /** The target is the base address of the deployed app: https, a host name, nothing else. */
 export function checkTarget(raw) {
@@ -16,7 +18,7 @@ export function checkTarget(raw) {
   try { u = new URL(String(raw ?? '')); } catch { return { ok: false, error: 'the target is not a URL' }; }
   if (u.protocol !== 'https:') return { ok: false, error: 'the target must be https' };
   if (u.username || u.password || u.search || u.hash || (u.pathname !== '/' && u.pathname !== '')) return { ok: false, error: 'the target is a bare origin: no credentials, path, query or fragment' };
-  if (u.port && u.port !== '443') return { ok: false, error: 'the target uses the default port' };
+  if (u.port && u.port !== '443') return { ok: false, error: 'the target must use the default port' };
   const h = u.hostname;
   if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(h) || /^localhost$|\.local$|\.internal$/.test(h)) return { ok: false, error: 'the target is a public host name, not an address or a local name' };
   return { ok: true, origin: u.origin };
@@ -37,7 +39,9 @@ export function checkExceptions(list, today) {
     if (typeof e.reason !== 'string' || e.reason.trim().length < 30) return errors.push(`${at}: the justification is at least 30 characters`);
     const added = Date.parse(`${e.added}T00:00:00Z`);
     const expires = Date.parse(`${e.expires}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.added ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(e.expires ?? '') || Number.isNaN(added) || Number.isNaN(expires)) return errors.push(`${at}: added and expires are dates YYYY-MM-DD`);
+    if (!isDay(e.added) || !isDay(e.expires) || Number.isNaN(added) || Number.isNaN(expires)) return errors.push(`${at}: added and expires are dates YYYY-MM-DD`);
+    // Otherwise a future «added» keeps an exception alive far beyond 90 days from today.
+    if (added > Date.parse(`${today}T00:00:00Z`)) return errors.push(`${at}: the date added is not in the future`);
     if (expires < added || (expires - added) / DAY > MAX_EXCEPTION_DAYS) return errors.push(`${at}: the expiry is within ${MAX_EXCEPTION_DAYS} days of the date added`);
     if (expires >= Date.parse(`${today}T00:00:00Z`)) active.add(id);
   });
@@ -61,7 +65,7 @@ export function sanitizeReport(zap) {
       alerts.push({
         pluginid: String(a.pluginid ?? ''),
         name: String(a.name ?? a.alert ?? '').slice(0, 120),
-        risk: ['Informational', 'Low', 'Medium', 'High'][risk] ?? 'Informational',
+        risk: ['Informational', 'Low', 'Medium', 'High'][risk] ?? 'High', // an unknown risk code fails closed
         confidence: Number(a.confidence) || 0,
         count: Number(a.count) || (a.instances ?? []).length,
         instances: (a.instances ?? []).slice(0, 10).map((i) => ({ method: String(i.method ?? 'GET').slice(0, 7), path: cleanPath(i.uri) })),
