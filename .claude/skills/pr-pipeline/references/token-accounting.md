@@ -26,9 +26,10 @@ details: [README](../../../../tools/token-report/README.md); tests `node --test 
    - owner day: `owner-gaps --jsonl docs/metrics/token-report.jsonl`; for a day without an `owner-session` record,
      `owner-day` / `owner-import` ([runbook](../../../../docs/ops/owner-cloud-sessions-daily.md)); `get_session` JSON only
      for Willowsum sessions; category «Вимоги» unless `--category <session-id>=<category>`;
-   - `limit-snapshot` from the `owner-limit` issue into `limit-snapshots.jsonl`, and the forecast row that `batch
-     --jsonl` writes into `forecast-journal.jsonl`;
-   - the `main-check` journal line of the completeness check (АН-8), and a «Що зроблено:» comment on its open issue.
+   - on Mondays only (owner, 2026-12-20): `limit-snapshot` from the `owner-limit` issue into `limit-snapshots.jsonl`,
+     and the forecast row that `batch --jsonl` writes into `forecast-journal.jsonl`;
+   - the `main-check` journal line of the completeness check (АН-8), and a «Що зроблено:» comment on every open
+     `main-check` issue (completeness and violations; the C1 line of the daily summary lists the silent ones).
    `wakes` and `lead-day` read a lead transcript and are not run while there is no lead.
 
 `subagent_tokens` in a completion notice is the agent's final context, not its spend; the spend is the `usage` of
