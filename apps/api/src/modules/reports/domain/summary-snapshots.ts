@@ -30,7 +30,10 @@ export const keyOf = (key: SnapshotKey): string => `${key.householdId}:${key.kin
 /** A change event: many events for one key before a pass keep the first time, so they cost one recomputation. */
 export function markStale(state: SnapshotState | undefined, key: SnapshotKey, at: Date): SnapshotState {
   const base = state ?? { key, staleSince: null, changedAt: null, computedAt: null };
-  return { ...base, staleSince: base.staleSince ?? at, changedAt: at };
+  // Events may arrive out of order: the first change and the latest change are kept whatever the order.
+  const staleSince = base.staleSince === null || at < base.staleSince ? at : base.staleSince;
+  const changedAt = base.changedAt === null || at > base.changedAt ? at : base.changedAt;
+  return { ...base, staleSince, changedAt };
 }
 
 /** The moment by which the snapshot must be current again; null while it is current. */
@@ -59,6 +62,21 @@ export function afterRecompute(state: SnapshotState, startedAt: Date, finishedAt
     changedAt: missed ? state.changedAt : null,
     computedAt: finishedAt,
   };
+}
+
+/** The job that recomputes a household's stale snapshots: one per stale period, a pass after its first change. */
+export interface RefreshPlan {
+  /** The job's dedupe key: one job per stale period, however many events came in it. */
+  readonly key: string;
+  readonly runAfter: Date;
+}
+
+/** The refresh a household needs now; null while every snapshot is current. */
+export function planRefresh(states: readonly SnapshotState[]): RefreshPlan | null {
+  const first = planPass(states)[0];
+  if (first === undefined) return null;
+  const since = states.find((s) => keyOf(s.key) === keyOf(first))!.staleSince!;
+  return { key: `refresh:${since.getTime()}`, runAfter: new Date(since.getTime() + SNAPSHOT_PASS_MS) };
 }
 
 /** A read answers from the snapshot; `stale` tells the caller the value is older than a change that is being applied. */
