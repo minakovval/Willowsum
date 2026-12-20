@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseRecords } from "../token-report/records.mjs";
 import { BOT_LOGIN, TARGET_ISSUE, SESSIONS_ISSUE, compose, dayWindow, inDay, isDate, parseSessions, plan, today } from "./lib.mjs";
-import { STATE_ISSUE } from "./rules.mjs";
+import { STATE_ISSUE, isDoneComment } from "./rules.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -78,7 +78,11 @@ export async function collect(api, repo, date, { readText = (p) => readFileSync(
 export async function collectRules(api, repo, date, prs) {
   const { from } = dayWindow(date);
   const issues = await attempt(() => pages(api, `/repos/${repo}/issues?state=all&since=${from.toISOString()}`, 5));
-  const mainCheck = await attempt(() => pages(api, `/repos/${repo}/issues?labels=main-check&state=open`, 2));
+  const mainCheck = await attempt(async () => {
+    const open = (await pages(api, `/repos/${repo}/issues?labels=main-check&state=open`, 2)).filter((i) => !i.pull_request);
+    for (const i of open) i.doneLine = (await pages(api, `/repos/${repo}/issues/${i.number}/comments`, 3)).some(isDoneComment);
+    return open;
+  });
   const run = (file) => attempt(async () => (await api(`/repos/${repo}/actions/workflows/${file}/runs?branch=main&event=schedule&status=completed&per_page=1`)).workflow_runs?.[0] ?? null);
   const runs = { e2e: await run("e2e-main.yml"), evaluator: await run("evaluator.yml") };
   const state = await attempt(() => api(`/repos/${repo}/issues/${STATE_ISSUE}`));

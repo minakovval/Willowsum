@@ -19,7 +19,7 @@ session starts or finishes.
    - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; a first security review waits for
      Opus unless the PR is `sensitive:pipeline` only.
    - **Fable**: short briefs that state the goal; compare its rows in #180 by the per-model split.
-   - **Sonnet reviews**: a Sonnet confirmation of a `sensitive` PR that finds a change to code outside tests confirms
+   - **Sonnet reviews**: a Sonnet confirmation of a `sensitive` PR (other than `sensitive:pipeline` only) that finds a change to code outside tests confirms
      `review-pr` and hands the security part back to you for an Opus agent; a Sonnet reviewer checks that no assertion was removed or weakened (the test
      diff against the head it last reviewed) and says so in its report; for a screen, the 1280 px screenshot is
      compared with the board (`screen-from-canvas` §6).

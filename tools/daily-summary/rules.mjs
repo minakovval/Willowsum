@@ -9,6 +9,7 @@ export const STATE_ISSUE = 179;
 export const PROCESS_SHARE = 0.15; // token-economy.md, «Daily budget»
 export const PROCESS_KIND = "накладні";
 export const TOKEN_COMMENT = "Облік токенів PR";
+export const DONE_PREFIX = "Що зроблено:";
 const DAY_MS = 86_400_000;
 
 const issueLink = (i) => `[#${i.number}](${i.html_url ?? `https://github.com/minakovval/Willowsum/issues/${i.number}`}) ${safe(i.title)}`;
@@ -23,14 +24,21 @@ export function processShare(prs) {
 export const unlabelledIssues = (issues, date) =>
   issues.filter((i) => !i.pull_request && inDay(i.created_at, date) && !(i.labels ?? []).length);
 
-/** C1: відкриті issues `main-check`, старші за добу на кінець дня, без жодного коментаря («Що зроблено»). */
+/** C1: коментар людини (не бота), що починається з «Що зроблено:» і має текст далі. Звіти workflow не рахуються. */
+export const isDoneComment = (c) => c?.user?.type !== "Bot" && String(c?.body ?? "").trim().startsWith(DONE_PREFIX) && String(c.body).trim().length > DONE_PREFIX.length;
+
+/**
+ * C1: відкриті issues `main-check`, старші за добу на кінець дня, без жодного коментаря «Що зроблено:».
+ * `doneLine` ставить index.mjs за коментарями issue: workflow (e2e-main, daily-main-check, completeness) самі коментують
+ * відкрите issue, тож кількість коментарів нічого не каже.
+ */
 export function silentMainChecks(issues, date) {
   const limit = dayWindow(date).to.getTime() - DAY_MS;
-  return issues.filter((i) => i.state === "open" && Date.parse(i.created_at) <= limit && (i.comments ?? 0) === 0);
+  return issues.filter((i) => i.state === "open" && Date.parse(i.created_at) <= limit && !i.doneLine);
 }
 
-/** C2, C3: останній завершений запуск workflow червоний. */
-export const redRun = (run) => Boolean(run && run.conclusion && !["success", "skipped", "neutral"].includes(run.conclusion));
+/** C2, C3: останній завершений запуск workflow червоний; скасований (cancel-in-progress evaluator) — не червоний. */
+export const redRun = (run) => Boolean(run && run.conclusion && !["success", "skipped", "neutral", "cancelled"].includes(run.conclusion));
 
 /** S1: #179 оновлено після останнього злиття доби. */
 export function stateStale(prs, issue) {

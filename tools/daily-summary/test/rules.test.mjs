@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { processShare, redRun, ruleLines, silentMainChecks, stateStale, unlabelledIssues, withoutTokenComment } from "../rules.mjs";
+import { isDoneComment, processShare, redRun, ruleLines, silentMainChecks, stateStale, unlabelledIssues, withoutTokenComment } from "../rules.mjs";
 
 const D = "2026-12-20";
 const pr = (number, kind, merged = `${D}T10:00:00Z`) => ({ number, title: `PR ${number}`, merged_at: merged, body: `Вид роботи: ${kind}` });
@@ -41,7 +41,7 @@ test("C1: an open main-check issue older than a day with no comment", () => {
   const list = [
     { number: 1, state: "open", created_at: "2026-12-19T10:00:00Z", comments: 0 },
     { number: 2, state: "open", created_at: `${D}T10:00:00Z`, comments: 0 }, // younger than a day at the end of D
-    { number: 3, state: "open", created_at: "2026-12-18T10:00:00Z", comments: 1 },
+    { number: 3, state: "open", created_at: "2026-12-18T10:00:00Z", comments: 1, doneLine: true },
   ];
   assert.deepEqual(silentMainChecks(list, D).map((i) => i.number), [1]);
 });
@@ -49,6 +49,7 @@ test("C1: an open main-check issue older than a day with no comment", () => {
 test("C2/C3, S1, S3: red run, stale #179, missing token comment (exact number, #2 is not #20)", () => {
   assert.equal(redRun({ conclusion: "failure" }), true);
   assert.equal(redRun({ conclusion: "success" }), false);
+  assert.equal(redRun({ conclusion: "cancelled" }), false); // evaluator: cancel-in-progress
   assert.equal(redRun(null), false);
   assert.equal(stateStale([pr(1, "робота", `${D}T12:00:00Z`)], { updated_at: `${D}T11:00:00Z` }), true);
   assert.equal(stateStale([], { updated_at: `${D}T11:00:00Z` }), false);
@@ -73,4 +74,38 @@ test("P12: unlabelled issues are one line of numbers", () => {
   const bare = (n) => ({ number: n, title: "t", created_at: `${D}T01:00:00Z`, labels: [] });
   const t = ruleLines(D, { ...green, issues: { value: [bare(5), bare(6)] } }).join("\n");
   assert.match(t, /- P12: 2 нових issues без мітки .*: #5, #6\./);
+});
+
+test("C1: workflow alert comments are not a «Що зроблено:» answer", () => {
+  const bot = { user: { login: "github-actions[bot]", type: "Bot" }, body: "Що зроблено: звіт" };
+  const human = { user: { login: "owner", type: "User" }, body: "Що зроблено: виправлено в #10" };
+  assert.equal(isDoneComment(bot), false);
+  assert.equal(isDoneComment({ user: { type: "User" }, body: "Що зроблено:" }), false);
+  assert.equal(isDoneComment({ user: { type: "User" }, body: "дивлюсь" }), false);
+  assert.equal(isDoneComment(human), true);
+  const issue = { number: 7, state: "open", created_at: "2026-12-18T10:00:00Z", comments: 3 }; // three bot reports
+  assert.deepEqual(silentMainChecks([issue], D).map((i) => i.number), [7]);
+});
+
+test("collectRules: P12 since the UTC day start, C2/C3 last scheduled run on main, C1 reads the issue comments", async () => {
+  const { collectRules } = await import("../index.mjs");
+  const calls = [];
+  const api = async (path) => {
+    calls.push(path);
+    if (path.includes("labels=main-check")) return [{ number: 7, state: "open", title: "t", created_at: "2026-12-18T10:00:00Z", comments: 2 }];
+    if (path.startsWith("/repos/o/r/issues/7/comments")) return [{ user: { type: "Bot" }, body: "звіт" }, { user: { type: "User" }, body: "Що зроблено: виправлено" }];
+    if (path.includes("/actions/workflows/")) return { workflow_runs: [{ conclusion: "failure", html_url: "https://example.test/run" }] };
+    if (path === "/repos/o/r/issues/179") return { updated_at: `${D}T23:00:00Z` };
+    return [];
+  };
+  const r = await collectRules(api, "o/r", D, { value: [] });
+  assert.ok(calls.some((p) => p.startsWith(`/repos/o/r/issues?state=all&since=${D}T00:00:00.000Z`)));
+  for (const f of ["e2e-main.yml", "evaluator.yml"]) {
+    const p = calls.find((c) => c.includes(`/actions/workflows/${f}/runs?`));
+    assert.match(p, /[?&]branch=main(&|$)/);
+    assert.match(p, /[?&]event=schedule(&|$)/);
+    assert.match(p, /[?&]status=completed(&|$)/);
+  }
+  assert.equal(r.mainCheck.value[0].doneLine, true);
+  assert.equal(r.runs.e2e.value.conclusion, "failure");
 });
