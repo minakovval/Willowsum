@@ -762,10 +762,11 @@ jobs:
         with:
           tofu_version: "1.13.2"
           tofu_wrapper: false
-      # Both roots: infra/start (applied by CI after the merge) and infra/start-owner (applied by the owner locally).
+      # All roots: infra/start (applied by CI after the merge), infra/start-owner and infra/edge (applied by the owner
+      # locally; infra/edge is Cloudflare Access, C9a).
       - name: Formatting
         run: |
-          for root in infra/start infra/start-owner; do
+          for root in infra/start infra/start-owner infra/edge; do
             tofu fmt -check -recursive -diff "$root"
           done
       - name: Init without backend and validate
@@ -774,7 +775,7 @@ jobs:
           TF_VAR_state_passphrase="$(openssl rand -base64 33)"
           echo "::add-mask::$TF_VAR_state_passphrase"
           export TF_VAR_state_passphrase
-          for root in infra/start infra/start-owner; do
+          for root in infra/start infra/start-owner infra/edge; do
             tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
             tofu -chdir="$root" validate
           done
