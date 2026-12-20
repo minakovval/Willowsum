@@ -3,6 +3,7 @@
 :root {
   --ws-font-display: "Inter Tight", system-ui, sans-serif;
   --ws-font-sans: "Inter", system-ui, sans-serif;
+  --ws-font-wordmark: "Inter Tight", system-ui, sans-serif;
   --ws-text-display-xl-family: var(--ws-font-display);
   --ws-text-display-xl-size: 3.5rem;
   --ws-text-display-xl-line: 3.75rem;
@@ -180,12 +181,76 @@
 }
 
 [data-design="v1"] {
+  --ws-font-display: "Inter Tight", system-ui, sans-serif;
+  --ws-font-sans: "Inter", system-ui, sans-serif;
+  --ws-text-display-xl-family: var(--ws-font-display);
+  --ws-text-display-l-family: var(--ws-font-display);
+  --ws-text-heading-1-family: var(--ws-font-display);
+  --ws-text-heading-2-family: var(--ws-font-display);
+  --ws-text-heading-3-family: var(--ws-font-display);
+  --ws-text-body-family: var(--ws-font-sans);
+  --ws-text-body-sm-family: var(--ws-font-sans);
+  --ws-text-label-family: var(--ws-font-sans);
+  --ws-text-action-family: var(--ws-font-sans);
+  --ws-text-amount-xl-family: var(--ws-font-display);
+  --ws-text-amount-l-family: var(--ws-font-display);
+  --ws-text-amount-m-family: var(--ws-font-display);
+  --ws-text-amount-s-family: var(--ws-font-sans);
+  --ws-text-chart-axis-family: var(--ws-font-sans);
+  --ws-text-subline-family: var(--ws-font-sans);
+  --ws-text-tooltip-family: var(--ws-font-sans);
+  --ws-text-badge-family: var(--ws-font-sans);
+  --ws-text-map-cluster-family: var(--ws-font-sans);
+  --ws-text-nav-bottom-family: var(--ws-font-sans);
+  --ws-text-nav-rail-family: var(--ws-font-sans);
+  --ws-text-nav-sidebar-family: var(--ws-font-sans);
+  --ws-text-nav-count-family: var(--ws-font-sans);
+  --ws-text-label-size: 0.8125rem;
+  --ws-text-label-line: 1rem;
+  --ws-text-label-weight: 500;
+  --ws-text-label-tracking: 0.08em;
+  --ws-text-amount-s-size: 0.875rem;
+  --ws-text-amount-s-line: 1.25rem;
+  --ws-text-amount-s-weight: 600;
+  --ws-text-amount-s-tracking: 0em;
   --ws-radius-control: initial;
   --ws-radius-card: initial;
   --ws-radius-banner: initial;
 }
 
 [data-design="v2"] {
+  --ws-font-display: "Onest", system-ui, sans-serif;
+  --ws-font-sans: "Onest", system-ui, sans-serif;
+  --ws-text-display-xl-family: var(--ws-font-display);
+  --ws-text-display-l-family: var(--ws-font-display);
+  --ws-text-heading-1-family: var(--ws-font-display);
+  --ws-text-heading-2-family: var(--ws-font-display);
+  --ws-text-heading-3-family: var(--ws-font-display);
+  --ws-text-body-family: var(--ws-font-sans);
+  --ws-text-body-sm-family: var(--ws-font-sans);
+  --ws-text-label-family: var(--ws-font-sans);
+  --ws-text-action-family: var(--ws-font-sans);
+  --ws-text-amount-xl-family: var(--ws-font-display);
+  --ws-text-amount-l-family: var(--ws-font-display);
+  --ws-text-amount-m-family: var(--ws-font-display);
+  --ws-text-amount-s-family: var(--ws-font-sans);
+  --ws-text-chart-axis-family: var(--ws-font-sans);
+  --ws-text-subline-family: var(--ws-font-sans);
+  --ws-text-tooltip-family: var(--ws-font-sans);
+  --ws-text-badge-family: var(--ws-font-sans);
+  --ws-text-map-cluster-family: var(--ws-font-sans);
+  --ws-text-nav-bottom-family: var(--ws-font-sans);
+  --ws-text-nav-rail-family: var(--ws-font-sans);
+  --ws-text-nav-sidebar-family: var(--ws-font-sans);
+  --ws-text-nav-count-family: var(--ws-font-sans);
+  --ws-text-label-size: 0.75rem;
+  --ws-text-label-line: 1rem;
+  --ws-text-label-weight: 500;
+  --ws-text-label-tracking: 0.08em;
+  --ws-text-amount-s-size: 0.875rem;
+  --ws-text-amount-s-line: 1.25rem;
+  --ws-text-amount-s-weight: 400;
+  --ws-text-amount-s-tracking: 0em;
   --ws-radius-control: 12px;
   --ws-radius-card: 20px;
   --ws-radius-banner: 24px;

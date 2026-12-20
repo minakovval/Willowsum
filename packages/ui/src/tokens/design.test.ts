@@ -67,6 +67,7 @@ describe("B2 criterion «з одного джерела»", () => {
       radii,
       addedRadii: {},
       fontFamilies,
+      typeStyles: { ...typeScale, ...componentTypeScale },
     });
   });
 
@@ -87,10 +88,11 @@ describe("B2 criterion «з одного джерела»", () => {
       radii: ["radius-md"],
       addedRadii: [],
       fontFamilies: ["sans"],
+      typeStyles: [],
     });
   });
 
-  it("C1: v2 differs from v1 only in the @ds tokens of row C1 part 1 — the disabled field, the asset colours and three new radii; shadows, fonts and every other token keep v1 (values: tokens.test.ts)", () => {
+  it("C1: v2 differs from v1 only in the @ds tokens of row C1 — the disabled field, the asset colours, three new radii, the Onest font and the `label` and `amount-s` styles; shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts)", () => {
     expect(designOverrides.v1).toEqual({});
     expect(designDifferences()).toEqual({
       colors: ["disabled-bg", "disabled-ink"],
@@ -98,7 +100,8 @@ describe("B2 criterion «з одного джерела»", () => {
       shadows: [],
       radii: [],
       addedRadii: ["radius-control", "radius-card", "radius-banner"],
-      fontFamilies: [],
+      fontFamilies: ["display", "sans"],
+      typeStyles: ["label", "amount-s"],
     });
     expect(designTokens("v1").addedColors).toEqual({});
     expect(designTokens("v1").addedRadii).toEqual({});
@@ -140,8 +143,17 @@ describe("B2 criterion «tokens.css для обох»", () => {
         .filter((d) => d.selector.includes(DESIGN_ATTRIBUTE))
         .map((d) => d.property),
     );
+    const styles = Object.keys({ ...typeScale, ...componentTypeScale });
     expect([...names].sort()).toEqual(
-      [...diff.colors, ...diff.addedColors, ...diff.addedRadii].map((n) => `--ws-${n}`).sort(),
+      [
+        ...[...diff.colors, ...diff.addedColors, ...diff.addedRadii].map((n) => `--ws-${n}`),
+        ...diff.fontFamilies.map((f) => `--ws-font-${f}`),
+        // Both families changed, so every style's family is written again (a var() is computed where it is declared).
+        ...styles.map((n) => `--ws-text-${n}-family`),
+        ...diff.typeStyles.flatMap((n) =>
+          ["size", "line", "weight", "tracking"].map((p) => `--ws-text-${n}-${p}`),
+        ),
+      ].sort(),
     );
   });
 
@@ -163,6 +175,18 @@ describe("B2 criterion «tokens.css для обох»", () => {
       ].sort(),
     );
     for (const d of DESIGNS) expect(designed.some((x) => x.selector.includes(attr(d)))).toBe(true);
+  });
+
+  it("C1: a type style a version changes is written again with all its metrics for every version", () => {
+    const css = buildTokensCss({ v1: {}, v2: { typeStyles: { body: { weight: 500 } } } });
+    for (const [d, weight] of [
+      ["v1", "400"],
+      ["v2", "500"],
+    ] as const) {
+      expect(valueIn(css, attr(d), "text-body-weight")).toBe(weight);
+      expect(valueIn(css, attr(d), "text-body-size")).toBe("1rem");
+      expect(valueIn(css, attr(d), "text-body-family")).toBeUndefined();
+    }
   });
 
   it("B2: theme-independent tokens of a version are set on the element with the attribute", () => {

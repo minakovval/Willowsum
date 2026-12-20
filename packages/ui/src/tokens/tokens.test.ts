@@ -460,8 +460,8 @@ describe("design v2 values (release ds, row C1 part 1)", () => {
       "radius-banner": 24,
       "radius-pill": 999,
     });
-    expect(buildTokensCss()).toContain(
-      '[data-design="v2"] {\n  --ws-radius-control: 12px;\n  --ws-radius-card: 20px;\n  --ws-radius-banner: 24px;\n}',
+    expect(buildTokensCss()).toMatch(
+      /\[data-design="v2"\] \{[^}]*\n {2}--ws-radius-control: 12px;\n {2}--ws-radius-card: 20px;\n {2}--ws-radius-banner: 24px;\n\}/,
     );
   });
 

@@ -15,7 +15,7 @@ import {
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { I18nProvider } from "@willowsum/i18n";
 import { App } from "./App.tsx";
-import { ColorsSection, ContrastSection, GalleryControls } from "./pages/GalleryTokensPage.tsx";
+import { ColorsSection, ContrastSection, GalleryControls, TypeSection } from "./pages/GalleryTokensPage.tsx";
 
 /**
  * Release ds, row B2, criterion «галерея і знімки для обох»: /gallery/ shows v1 and v2. The version is the root's
@@ -132,6 +132,39 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
   });
 
   const assets = Object.keys(designTokens("v2").addedColors);
+
+  it("DS-08@ds FR 3: the v2 type gallery shows every style in Onest, `label` 12 / 16 px and `amount-s` weight 400; v1 keeps Inter and Inter Tight", () => {
+    const meta = (container: HTMLElement, name: string) =>
+      [...container.querySelectorAll(".gallery-type-row")]
+        .find((row) => row.querySelector("code")?.textContent === name)
+        ?.querySelector(".ws-muted")
+        ?.textContent?.replace(/\u00a0/g, " ");
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v2");
+    let { container } = renderGallery(<TypeSection />);
+    expect(container.querySelectorAll(".gallery-type-row")).toHaveLength(
+      Object.keys(designTokens("v2").typeStyles).length,
+    );
+    for (const row of container.querySelectorAll(".gallery-type-row"))
+      expect(row.querySelector(".ws-muted")!.textContent).toMatch(/^Onest, /);
+    const v2 = designTokens("v2").typeStyles;
+    expect(v2.label).toMatchObject({ size: 12, lineHeight: 16, weight: 500 });
+    expect(v2["amount-s"]).toMatchObject({ weight: 400 });
+    const px = (key: string) => `${v2[key]!.size} / ${v2[key]!.lineHeight} px`;
+    expect(meta(container, "label")).toBe(`Onest, ${px("label")}, 500, трекінг 8 %`);
+    expect(meta(container, "amount-s")).toBe(`Onest, ${px("amount-s")}, 400, трекінг 0 %`);
+    expect(container.textContent).toContain('"Inter Tight", system-ui, sans-serif');
+    cleanup();
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v1");
+    ({ container } = renderGallery(<TypeSection />));
+    const v1 = designTokens("v1").typeStyles;
+    expect(v1.label).toMatchObject({ size: 13, lineHeight: 16 });
+    expect(meta(container, "label")).toBe(
+      `Inter, ${v1.label!.size} / ${v1.label!.lineHeight} px, 500, трекінг 8 %`,
+    );
+    expect(meta(container, "heading-1")).toBe(
+      `Inter Tight, ${v1["heading-1"]!.size} / ${v1["heading-1"]!.lineHeight} px, 600, трекінг -2 %`,
+    );
+  });
 
   it("DS-07@ds FR 16: a v2 frame lists the asset colours with their values; a v1 frame has none", () => {
     for (const design of DESIGNS) {

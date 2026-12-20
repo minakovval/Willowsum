@@ -6,7 +6,6 @@ import {
   breakpoints,
   CHART_FILL_STEPS,
   COLOR_TOKEN_NAMES,
-  componentTypeScale,
   CONTRAST_MINIMUM,
   CONTRAST_PAIRS,
   colorValue,
@@ -16,7 +15,6 @@ import {
   DESIGNS,
   designTokens,
   cssVar,
-  fontFamilies,
   formatRatio,
   HideAmountsSwitch,
   Icon,
@@ -36,7 +34,6 @@ import {
   THEME_ONLY_PAIRS,
   THEMES,
   ThemeSwitch,
-  typeScale,
   useMediaQuery,
   widthClasses,
   Logo,
@@ -320,7 +317,11 @@ function ChartPalette() {
   );
 }
 
-function TypeRow({ name, style }: { name: string; style: TypeStyle }) {
+/** The first font of a stack, without quotes («"Onest", system-ui, sans-serif» → «Onest»). */
+const firstFont = (stack: string): string => stack.split(",")[0]!.trim().replace(/^"|"$/g, "");
+
+/** DS-08: one style of the page's design version, with the font that version gives its family. */
+function TypeRow({ name, style, tokens }: { name: string; style: TypeStyle; tokens: DesignTokens }) {
   const { t } = useI18n();
   return (
     <li className="gallery-type-row">
@@ -328,7 +329,7 @@ function TypeRow({ name, style }: { name: string; style: TypeStyle }) {
       <span className={`ws-text-${name} gallery-type-sample`}>{t("gallery.typeSample")}</span>
       <span className="ws-muted">
         {t("gallery.typeMeta", {
-          family: style.family === "display" ? "Inter Tight" : "Inter",
+          family: firstFont(tokens.fontFamilies[style.family]),
           size: style.size,
           lineHeight: style.lineHeight,
           weight: style.weight,
@@ -500,6 +501,27 @@ function DesignLinks() {
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * DS-08: the fonts and the type scale of the page's design version (v2: Onest, `label` 12/16, `amount-s` 400 —
+ * DS-08@ds); the wordmark keeps its own font in every version.
+ */
+export function TypeSection() {
+  const tokens = designTokens(usePageDesign());
+  const { display, sans, wordmark } = tokens.fontFamilies;
+  return (
+    <>
+      <p className="ws-muted">
+        <code>{display}</code> · <code>{sans}</code> · <code>{wordmark}</code>
+      </p>
+      <ul className="gallery-type">
+        {Object.entries(tokens.typeStyles).map(([name, style]) => (
+          <TypeRow key={name} name={name} style={style} tokens={tokens} />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -776,17 +798,7 @@ export function GalleryTokensPage() {
       </Section>
 
       <Section id="g-type" component="DS-08" title={t("gallery.section.typography")}>
-        <p className="ws-muted">
-          <code>{fontFamilies.display}</code> · <code>{fontFamilies.sans}</code>
-        </p>
-        <ul className="gallery-type">
-          {Object.entries(typeScale).map(([name, style]) => (
-            <TypeRow key={name} name={name} style={style} />
-          ))}
-          {Object.entries(componentTypeScale).map(([name, style]) => (
-            <TypeRow key={name} name={name} style={style} />
-          ))}
-        </ul>
+        <TypeSection />
       </Section>
 
       <Section id="g-space" component="DS-09" title={t("gallery.section.spacing")}>
