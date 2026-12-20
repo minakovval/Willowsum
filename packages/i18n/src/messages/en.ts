@@ -2336,8 +2336,15 @@ export const en: Messages = {
   "gallery.goalProgress.empty": "English courses",
   "gallery.goalProgress.debt": "Loan repayment",
   "gallery.goalProgress.debtSummary": "34 % repaid",
-  "gallery.goalProgress.long":
-    "Savings for a first-class holiday for the whole family in the Carpathian mountains in summer",
+  "gallery.goalProgress.long": "Savings for a family trip to New Zealand",
+  "gallery.goalProgress.over": "+ €200.00 over the goal",
+  "gallery.goalProgress.behindAmount": "€300.00",
+  "gallery.goalProgress.sums.goal": "€1,860.00 of €3,000.00",
+  "gallery.goalProgress.sums.reached": "€3,200.00 of €3,000.00",
+  "gallery.goalProgress.sums.behind": "€1,500.00 of €3,000.00",
+  "gallery.goalProgress.sums.paused": "€1,200.00 of €3,000.00",
+  "gallery.goalProgress.sums.empty": "€0.00 of €3,000.00",
+  "gallery.goalProgress.sums.long": "€2,250.00 of €3,000.00",
   "gallery.date.title": "Date field",
   "gallery.date.intro":
     "The “Date” field: typed DD.MM.YYYY and a calendar layer; today, an empty required one with its error, a disabled one with its reason, an optional one without a date, month only (12 months, no day) and the loading skeleton. Press “December 2026 ▾” in the calendar to choose a month and a year.",

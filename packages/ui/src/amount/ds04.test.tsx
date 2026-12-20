@@ -110,7 +110,10 @@ describe("DS-04@poc: the change with an arrow", () => {
     const { container } = ui(<Delta percent="0" />);
     const delta = container.querySelector(".ws-delta")!;
     expect(delta.classList.contains("ws-muted")).toBe(true);
-    expect(plain(delta.querySelector("[aria-hidden='true']")!.textContent)).toBe("– 0,0 %");
+    // Design v1 shows the «–» layer; design v2 the «—» one (CMP-08@ds FR 1).
+    const shown = delta.querySelector("[aria-hidden='true']")!.cloneNode(true) as HTMLElement;
+    shown.querySelector(".ws-glyph-main")!.remove();
+    expect(plain(shown.textContent)).toBe("– 0,0 %");
     expect(delta.querySelector(".ws-visually-hidden")!.textContent).toBe("без змін");
   });
 

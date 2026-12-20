@@ -2319,8 +2319,15 @@ export const uk = {
   "gallery.goalProgress.empty": "Курси англійської",
   "gallery.goalProgress.debt": "Погашення кредиту",
   "gallery.goalProgress.debtSummary": "сплачено 34 %",
-  "gallery.goalProgress.long":
-    "Накопичення на першокласну відпустку для всієї родини в горах Закарпаття влітку",
+  "gallery.goalProgress.long": "Накопичення на подорож до Нової Зеландії",
+  "gallery.goalProgress.over": "+ 200,00 € понад ціль",
+  "gallery.goalProgress.behindAmount": "300,00 €",
+  "gallery.goalProgress.sums.goal": "1 860,00 € з 3 000,00 €",
+  "gallery.goalProgress.sums.reached": "3 200,00 € з 3 000,00 €",
+  "gallery.goalProgress.sums.behind": "1 500,00 € з 3 000,00 €",
+  "gallery.goalProgress.sums.paused": "1 200,00 € з 3 000,00 €",
+  "gallery.goalProgress.sums.empty": "0,00 € з 3 000,00 €",
+  "gallery.goalProgress.sums.long": "2 250,00 € з 3 000,00 €",
   "gallery.date.title": "Поле дати",
   "gallery.date.intro":
     "Поле «Дата»: друк «ДД.ММ.РРРР» і календар шаром; сьогодні, порожнє обов’язкове з помилкою, вимкнене з причиною, необов’язкове без дати, лише місяць (12 місяців, день не обирається) і скелетон завантаження. Натисніть на «Грудень 2026 ▾» у календарі, щоб обрати місяць і рік.",

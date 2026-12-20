@@ -2,6 +2,9 @@ import { formatPercent, useI18n } from "@willowsum/i18n";
 import type { CSSProperties, ReactNode } from "react";
 import { Badge } from "../badge/Badge.tsx";
 import { goalProgressColour } from "../chart/math.ts";
+import type { IconName } from "../icons/Icon.tsx";
+import { IconPlate } from "../icons/IconTile.tsx";
+import { TruncatedText } from "../tooltip/Tooltip.tsx";
 
 export interface GoalProgressProps {
   /** The accessible name of the bar: the goal or the debt («Відпустка», «Погашено кредит»). */
@@ -17,6 +20,13 @@ export interface GoalProgressProps {
   /** Behind the plan: how much less is saved than planned today and where the plan stands on the bar (percent). */
   behind?: { amount: string; planPercent: number };
   paused?: boolean;
+  /**
+   * A row of the goals list (FR 1): the icon plate (36 px) and the name (`label`, up to 40 characters, FR 5) before the
+   * bar. `href` makes the whole row one link: hover `surface-300`, the 3 px focus ring.
+   */
+  row?: { icon: IconName; href?: string };
+  /** Loading: a skeleton of the name and of the bar (FR 4); the bar is not announced as a value. */
+  loading?: boolean;
 }
 
 /**
@@ -34,6 +44,8 @@ export function GoalProgress({
   over,
   behind,
   paused = false,
+  row,
+  loading = false,
 }: GoalProgressProps) {
   const { t, locale } = useI18n();
   const shown = Number.isFinite(percent) ? Math.max(0, percent) : 0;
@@ -42,8 +54,20 @@ export function GoalProgress({
   const text = formatPercent(locale, String(Math.round(fill)), { digits: 0 });
   const colour = paused ? "var(--ws-goal-paused)" : goalProgressColour(fill);
   const state = paused ? "paused" : reached ? "reached" : "active";
-  return (
-    <div className="ws-goal-progress" data-state={state}>
+  if (loading)
+    return (
+      <div className="ws-goal-progress" data-state="loading" aria-busy="true">
+        <span className="ws-skeleton ws-goal-skeleton-name" aria-hidden="true" />
+        <span className="ws-skeleton ws-goal-skeleton-bar" aria-hidden="true" />
+      </div>
+    );
+  const body = (
+    <div className="ws-goal-body">
+      {row ? (
+        <span className="ws-goal-name">
+          <TruncatedText text={label} maxLines={2} />
+        </span>
+      ) : null}
       <div className="ws-goal-row">
         <div
           className="ws-goal-track"
@@ -84,5 +108,27 @@ export function GoalProgress({
         {paused && <Badge tone="neutral" label={t("goal.paused")} />}
       </div>
     </div>
+  );
+  return (
+    <div className="ws-goal-progress" data-state={state} data-row={row ? "" : undefined}>
+      {row ? (
+        <ListRow href={row.href}>
+          <IconPlate icon={row.icon} />
+          {body}
+        </ListRow>
+      ) : (
+        body
+      )}
+    </div>
+  );
+}
+
+function ListRow({ href, children }: { href?: string | undefined; children: ReactNode }) {
+  return href ? (
+    <a className="ws-goal-line" href={href}>
+      {children}
+    </a>
+  ) : (
+    <div className="ws-goal-line">{children}</div>
   );
 }

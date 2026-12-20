@@ -1,10 +1,27 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { goalProgressColour } from "../chart/math.ts";
 import { GoalProgress, type GoalProgressProps } from "./GoalProgress.tsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+const tooltip = () => document.querySelector<HTMLElement>(".ws-tooltip:not([hidden])");
+/** A name box 200 px wide with 20 px lines: `lines` is how many lines the text needs at the two-line step. */
+function layout(lines: number) {
+  const fit = (el: HTMLElement) => el.dataset["fit"] ?? "one";
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return fit(this) === "two" || lines === 1 ? 200 : 400;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+    return fit(this) === "two" ? lines * 20 : 20;
+  });
+}
+const LONG = "Накопичення на подорож до Нової Зеландії";
 
 const SUMS = "1 860,00 € з 3 000,00 €";
 function bar(props: Partial<GoalProgressProps> & { percent: number }, locale: "uk" | "en" = "uk") {
@@ -79,5 +96,44 @@ describe("CMP-09@ds: the goal bar", () => {
     cleanup();
     const behind = bar({ percent: 20, behind: { amount: "€300.00", planPercent: 50 } }, "en");
     expect(behind.container.querySelector(".ws-badge")!.textContent).toBe("!Behind · €300.00");
+  });
+
+  it("CMP-09@ds AC5: a 40-character name that does not fit two lines is cut with an ellipsis and the full name appears in a tooltip; a name that fits has none", () => {
+    expect(LONG).toHaveLength(40);
+    layout(3);
+    const { container } = bar({ label: LONG, percent: 62, row: { icon: "plane" } });
+    const name = container.querySelector<HTMLElement>(".ws-goal-name .ws-truncate")!;
+    expect(name.dataset["fit"]).toBe("two");
+    expect(name.getAttribute("tabindex")).toBe("0");
+    fireEvent.mouseEnter(name);
+    expect(tooltip()!.textContent).toBe(LONG);
+    expect(container.querySelector(".ws-goal-percent")!.textContent).toBe("62\u00A0%");
+    cleanup();
+    layout(1);
+    const short = bar({ label: "Відпустка", percent: 62, row: { icon: "plane" } });
+    const fits = short.container.querySelector<HTMLElement>(".ws-goal-name .ws-truncate")!;
+    fireEvent.mouseEnter(fits);
+    expect(fits.hasAttribute("tabindex")).toBe(false);
+    expect(tooltip()).toBeNull();
+  });
+
+  it("CMP-09@ds AC7: a goals-list row has the icon plate before the name and the bar; the plate is decorative", () => {
+    const { container } = bar({ percent: 62, row: { icon: "plane" } });
+    const line = container.querySelector(".ws-goal-line")!;
+    expect(line.firstElementChild!.className).toBe("ws-icon-plate");
+    expect(line.firstElementChild!.getAttribute("aria-hidden")).toBe("true");
+    expect(line.querySelector(".ws-goal-name")!.textContent).toBe("Відпустка");
+    expect(screen.getByRole("progressbar", { name: "Відпустка" })).toBeTruthy();
+  });
+
+  it("CMP-09@ds FR 4: a link row is one link; loading is a skeleton of the name and the bar, busy, with no value announced", () => {
+    const { container } = bar({ percent: 62, row: { icon: "plane", href: "#/goals/vacation" } });
+    expect(container.querySelector("a.ws-goal-line")!.getAttribute("href")).toBe("#/goals/vacation");
+    expect(container.querySelector("a.ws-goal-line .ws-icon-plate")).not.toBeNull();
+    cleanup();
+    const loading = bar({ percent: 62, loading: true, row: { icon: "plane" } });
+    expect(loading.container.querySelector(".ws-goal-progress")!.getAttribute("aria-busy")).toBe("true");
+    expect(loading.container.querySelectorAll(".ws-skeleton")).toHaveLength(2);
+    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });

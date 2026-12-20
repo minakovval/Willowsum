@@ -56,14 +56,16 @@ describe("CMP-53@poc Card", () => {
     expect(tokens).toContain(`--ws-space-3: ${space["space-3"]}px;`);
     const card = rule(".ws-card");
     expect(card).toContain("border: 1px solid var(--ws-line);");
-    expect(card).toContain("border-radius: var(--ws-radius-md);");
+    expect(card).toContain("border-radius: var(--ws-card-radius, var(--ws-radius-md));");
     expect(card).toContain("background: var(--ws-surface-200);");
     const title = rule(".ws-card-title");
     expect(title).toContain("color: var(--ws-ink-muted);");
     expect(title).toContain("font-size: var(--ws-text-label-size);");
     expect(title).toContain("font-weight: var(--ws-text-label-weight);");
     expect(title).toContain("text-transform: uppercase;");
-    expect(rule('.ws-card[data-kind="state"]')).toContain("border-radius: var(--ws-space-3);");
+    expect(rule('.ws-card[data-kind="state"]')).toContain(
+      "border-radius: var(--ws-card-radius, var(--ws-space-3));",
+    );
     const { container } = render(<Card title="Поточний" />);
     expect(container.querySelector(".ws-card")!.getAttribute("data-kind")).toBe("default");
     cleanup();

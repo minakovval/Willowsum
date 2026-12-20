@@ -376,6 +376,14 @@ button.app-quiet-link {
   gap: var(--ws-space-4) var(--ws-gutter);
 }
 
+.gallery-goal-progress + .gallery-goal-progress {
+  margin-block-start: var(--ws-space-4);
+}
+
+.gallery-goal-narrow {
+  max-inline-size: 16rem;
+}
+
 .gallery-type {
   display: grid;
   gap: var(--ws-space-4);
