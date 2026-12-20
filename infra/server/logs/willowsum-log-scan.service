@@ -1,0 +1,18 @@
+# The weekly scan of the server's JSON log lines for personal data (release cloud C8a; CICD-07@cloud FR 7). Installed by
+# setup.sh. Root: it reads the journal and starts the one-off `logscan` container of Docker.
+[Unit]
+Description=Willowsum: scan the logs of the last week for personal data and write to the owner on a finding
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/willowsum/log-scan
+# A oneshot has no start timeout by default: a hung scan would hold the unit and silence every later week.
+TimeoutStartSec=20min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+# Its own state (the end of the last window) is root only.
+StateDirectory=willowsum-log-scan
+StateDirectoryMode=0700

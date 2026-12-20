@@ -32,11 +32,11 @@ services:
     networks:
       - default
       - app
+    # journald, kept 30 days under a size cap by the host (C8a; CICD-07@cloud FR 8; logs/journald-willowsum.conf).
     logging:
-      driver: json-file
+      driver: journald
       options:
-        max-size: "10m"
-        max-file: "3"
+        tag: willowsum-proxy
 
 volumes:
   caddy_data:

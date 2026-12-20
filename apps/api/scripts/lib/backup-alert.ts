@@ -59,12 +59,18 @@ export function backupAlertMessage(stale: readonly StaleCopy[]): { subject: stri
   };
 }
 
-/** Sends the letter to `WS_ALERT_EMAIL`; throws without it (the caller's exit code tells the server script). */
-export async function sendBackupAlert(
-  stale: readonly StaleCopy[],
+/** Sends a letter to `WS_ALERT_EMAIL`; throws without it (the caller's exit code tells the server script). */
+export async function sendAlert(
+  letter: { subject: string; text: string },
   mail: MailSender,
   recipient: string | undefined,
 ): Promise<void> {
   if (!recipient) throw new Error("WS_ALERT_EMAIL is not set");
-  await mail.send({ to: recipient, ...backupAlertMessage(stale) });
+  await mail.send({ to: recipient, ...letter });
 }
+
+export const sendBackupAlert = (
+  stale: readonly StaleCopy[],
+  mail: MailSender,
+  recipient: string | undefined,
+) => sendAlert(backupAlertMessage(stale), mail, recipient);

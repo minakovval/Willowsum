@@ -31,10 +31,12 @@ COPY apps/api/schema-exemptions.json apps/api/
 COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/smoke.ts apps/api/scripts/
 # The letter about a stale copy (NFR-16@cloud FR 5): /opt/willowsum/alert-send runs `docker compose run alert` with it.
 COPY apps/api/scripts/backup-alert.ts apps/api/scripts/
-COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/
+COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/log-alert.ts apps/api/scripts/lib/log-scan.ts apps/api/scripts/lib/
 # The letter about a failed delivery step (CICD-09@cloud FR 1): infra/server/alert-hook runs it through alert-send.
 COPY apps/api/scripts/ops-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/ops-alert.ts apps/api/scripts/lib/
+# The weekly scan of the logs for personal data (CICD-07@cloud FR 7): /opt/willowsum/log-scan runs `docker compose run logscan`.
+COPY apps/api/scripts/log-scan.ts apps/api/scripts/
 WORKDIR /app/apps/api
 # Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
 #   eval "$(node tools/build-version/index.mjs)"   # WS_VERSION from git describe --tags --match 'wave-*', WS_COMMIT
