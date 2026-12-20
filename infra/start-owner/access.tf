@@ -11,6 +11,10 @@ resource "oci_identity_dynamic_group" "server" {
 locals {
   server_group = "dynamic-group ${oci_identity_dynamic_group.server.name}"
   compartment  = "compartment id ${local.compartment_id}"
+  # A group name in one form: lower case, without the optional 'Default'/ prefix and quotes. The same group written as
+  # 'Default'/'x' or x compares equal in the delivery precondition.
+  delivery_group_key      = replace(replace(lower(var.delivery_group), "/^'default'//", ""), "'", "")
+  registry_push_group_key = replace(replace(lower(var.registry_push_group), "/^'default'//", ""), "'", "")
 }
 
 resource "oci_identity_policy" "server" {
@@ -31,6 +35,9 @@ resource "oci_identity_policy" "server" {
     # Delivery (ADR-0016, C5c part 2): /opt/willowsum/deploy pulls the API image with the server's own identity, so
     # no registry credential is stored on the server. Read only, the one API repository: no push, no delete.
     "Allow ${local.server_group} to read repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ'}}",
+    # Delivery (ADR-0016, C5c part 3): the Run Command plugin of the server fetches and answers only the commands
+    # addressed to this very instance (the form of the Oracle documentation; verify on the owner's first run).
+    "Allow ${local.server_group} to use instance-agent-command-execution-family in ${local.compartment} where request.instance.id = target.instance.id",
   ]
 }
 
@@ -64,4 +71,37 @@ resource "oci_identity_policy" "registry_push" {
   statements = [
     "Allow group ${var.registry_push_group} to use repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}}",
   ]
+}
+
+# CICD-12@cloud FR 12 (release cloud C5c part 3; owner decision 2026-12-19 «Окремий ключ для доставки»): the only
+# principal that may create an OCI Run Command. A group in the identity domain holding only the delivery service user
+# that the trust rule of the environment `production-deploy` maps to (primary variant) or whose API key is the
+# fallback secret; not the group of infra.yml (willowsum-ci) and not the push group. It may create a command for the
+# one server and read that command's state and output, nothing else: no delete, no other instance, no other resource.
+# Off until the owner names the group (delivery_group); the owner applies this root by hand.
+# Verify on the first apply and run: that instance-agent-command-family accepts the target.instance.id condition (if it
+# does not, no request matches and the delivery fails closed), that the commands are created in this compartment while
+# the server stays in the root compartment, and that these permission names are what create and status need.
+resource "oci_identity_policy" "delivery" {
+  count          = var.delivery_group == "" ? 0 : 1
+  compartment_id = local.compartment_id
+  name           = "${local.name}-delivery"
+  description    = "Run Command of the Willowsum ${var.environment} delivery script on the one server only (managed by OpenTofu)"
+  freeform_tags  = local.tags
+
+  statements = [
+    "Allow group ${var.delivery_group} to manage instance-agent-command-family in ${local.compartment} where all {target.instance.id = '${var.server_ocid}', any {request.permission = 'INSTANCE_AGENT_COMMAND_CREATE', request.permission = 'INSTANCE_AGENT_COMMAND_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_READ', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_READ'}}",
+  ]
+
+  # Its own group: not the push group of the registry login, not the group of infra.yml.
+  lifecycle {
+    precondition {
+      condition     = local.delivery_group_key != local.registry_push_group_key
+      error_message = "delivery_group must not be the push group."
+    }
+    precondition {
+      condition     = !can(regex("willowsum-ci'?$", var.delivery_group))
+      error_message = "delivery_group must not be the group of infra.yml."
+    }
+  }
 }

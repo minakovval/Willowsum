@@ -1,6 +1,6 @@
 # Зовнішні сервіси та інтеграції
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-19
 
 Єдиний перелік усіх сторонніх сервісів, з якими Willowsum взаємодіє: для чого, через який
 обліковий запис, яким способом, де лежать облікові дані, які дані йдуть назовні і в якому стані
@@ -84,4 +84,5 @@
 | browser-task-11 | Правило `main` на GitHub: додати шосту обов'язкову перевірку `merge-gate` (вердикти на точному head, розмір, раунди; без стану CI) після злиття PR із `merge-gate.yml` (рішення власника 2026-12-12). **Виконано 2026-12-13:** обов'язкових перевірок шість, `merge-gate` серед них | [`browser-tasks/11-merge-gate-required-check.md`](browser-tasks/11-merge-gate-required-check.md) |
 | browser-task-12 | Run Command на сервері `willowsum` (плагін Oracle Cloud Agent): доставка образу без SSH із CI (ADR-0016, OW6); політика `willowsum-ci-access` не змінюється, оператори для окремого принципала розгортання з'являться після C5c. **Не виконано** | [`browser-tasks/12-oci-run-command-delivery.md`](browser-tasks/12-oci-run-command-delivery.md) |
 | browser-task-13 | Перевірка стану OCI лише на читання (OW4): ліміт версій ключів HSM у Vault, ключ диска сервера, IMDS v2, дослівний текст квоти `willowsum-always-free-only` (розбіжності 6, 9, 17 картки); нічого не змінює. **Не виконано** | [`browser-tasks/13-oci-read-only-state-check.md`](browser-tasks/13-oci-read-only-state-check.md) |
+| browser-task-14 | Середовище GitHub `production-deploy` (лише `main`, один секрет — копія `client_secret` обміну, п'ять змінних), службовий користувач доставки `willowsum-deploy-svc` у групі `willowsum-deploy`, третє правило довіри (лише `:environment:production-deploy`); далі власник: `delivery_group` і `tofu apply` в `infra/start-owner`, змінна `OCI_DELIVERY_ENABLED` (CICD-12@cloud FR 12, C5c частина 3). **Не виконано** | [`browser-tasks/14-oci-production-deploy.md`](browser-tasks/14-oci-production-deploy.md) |
 | OCI account | Обліковий запис OCI, MFA, бюджет 1 EUR; другий регіон (Франкфурт) не підключено, див. §5 (інструкція для власника, створена до рішення 2026-11-12, оновлена 2026-12-10) | [`infra/start/owner-setup.md`](../../infra/start/owner-setup.md) |
