@@ -10,6 +10,7 @@ import { SETTINGS_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { initialsOf, isSignedOut, useProfile, type Profile } from "./api.ts";
+import { AppearanceSection } from "./AppearanceSection.tsx";
 import { PasswordChange } from "./PasswordChange.tsx";
 import { ProfileLoadError } from "./parts.tsx";
 import "./settings.css";
@@ -18,7 +19,8 @@ import "./settings.css";
  * S-187 «Профіль» (ACC-05@PoC FR 1, 2, 4, 5; board PocProfilePassword): initials, the name with «Зберегти», the
  * email read-only (no «Змінити email» in this release) and «Змінити пароль». No photo and no phone. The states of
  * the view: field placeholders while loading, «Профіль збережено», «Не вдалося зберегти. Спробуйте ще раз» with
- * the typed name kept. The profile is read again when the tab gets the focus back (FR 2).
+ * the typed name kept. The profile is read again when the tab gets the focus back (FR 2). Release ds: the third
+ * card «Вигляд» with the theme switch (ACC-05@ds FR 7, board DSP01).
  */
 export function ProfilePage() {
   const t = useT();
@@ -51,6 +53,7 @@ export function ProfilePage() {
             <PasswordChange />
           </>
         )}
+        <AppearanceSection />
       </div>
     </AppLayout>
   );

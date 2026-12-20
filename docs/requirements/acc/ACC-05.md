@@ -49,7 +49,9 @@
 - [family] Сценарії: UC-ACC-25, UC-ACC-27, UC-ACC-28, UC-ACC-29, UC-ACC-30, UC-L10N-01, UC-L10N-02, UC-L10N-03, UC-L10N-04
 - Модуль: identity
 - [лише poc] Перевіряється: apps/api/src/modules/identity/acc05-profile.it.test.ts, apps/api/test/acc05-calendar-dates.it.test.ts, apps/api/src/modules/identity/domain/step-up.test.ts, apps/web/src/settings/acc05b-settings.test.tsx, apps/web/src/settings/acc05b-step-up-secrets.test.tsx, apps/web/e2e/contrast.spec.ts
-- [accounts] Перевіряється: —
+- [лише accounts] Перевіряється: —
+- [лише ds] Перевіряється: apps/web/src/settings/ds11-appearance.test.tsx, apps/web/e2e/ds11-theme.spec.ts
+- [family] Перевіряється: —
 
 [лише poc] **Мета.** Як користувач, я хочу керувати своїм профілем і паролем, щоб зміна пароля не відкривала шлях для захоплення акаунта.
 [accounts…ds] **Мета.** Як користувач, я хочу керувати своїм профілем, адресою email і паролем, щоб зміна email чи пароля не відкривала шлях для захоплення акаунта.
