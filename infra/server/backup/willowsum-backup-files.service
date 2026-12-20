@@ -1,0 +1,15 @@
+# Incremental copy of document and export files (release cloud C6b; NFR-16@cloud). Installed by setup-backup.sh.
+# Bucket to bucket with the instance principal; writes only its own state.
+[Unit]
+Description=Willowsum: copy changed document and export files to the copy bucket
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/willowsum/files-sync
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/willowsum/backup
