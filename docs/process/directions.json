@@ -13,7 +13,7 @@
     { "name": "Інтерфейс (екрани продукту)", "group": "Продукт", "dirs": ["apps/web", "packages/i18n"] },
     { "name": "Дизайн-система (спільні компоненти)", "group": "Продукт", "dirs": ["packages/ui"] },
     { "name": "Інструменти якості продукту", "group": "Продукт", "dirs": ["tools/req-check", "tools/ui-guards", "tools/screenshots", "tools/test-guards", "tools/codemods", "tools/synthetic"] },
-    { "name": "Безпека: сканери й модель загроз", "group": "Продукт", "dirs": ["tools/security-scan", "docs/security", "docs/privacy"] },
+    { "name": "Безпека: сканери й модель загроз", "group": "Продукт", "dirs": ["tools/security-scan", "docs/security", "docs/privacy", "docs/legal"] },
     { "name": "Вимоги (лише коли більше нічого немає)", "group": "Вимоги й плани", "companion": true, "dirs": ["docs/requirements", "docs/traceability", "docs/validation"] },
     { "name": "Планування", "group": "Вимоги й плани", "dirs": ["docs/plans", "tools/plan-status"] },
     { "name": "Дизайн і флоу", "group": "Вимоги й плани", "dirs": ["docs/design", "design", "docs/ux", "tools/design"] },

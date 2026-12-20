@@ -31,8 +31,8 @@ describe("DS-02@poc the logo", () => {
     expect(name.textContent).toBe("Willowsum");
     expect(container.querySelector("img")).toBeNull();
     const nameRule = declarations(".ws-wordmark-name");
-    expect(nameRule).toMatch(/font-family:\s*var\(--ws-font-display\)/);
-    expect(tokens).toMatch(/--ws-font-display:\s*"?Inter Tight/);
+    expect(nameRule).toMatch(/font-family:\s*var\(--ws-font-wordmark\)/);
+    expect(tokens).toMatch(/--ws-font-wordmark:\s*"?Inter Tight/);
     expect(nameRule).toMatch(/font-weight:\s*600/);
     expect(nameRule).toMatch(/letter-spacing:\s*-0\.02em/);
     expect(declarations(".ws-wordmark")).toMatch(/color:\s*var\(--ws-ink\)/);

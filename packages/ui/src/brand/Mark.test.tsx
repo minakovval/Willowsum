@@ -41,10 +41,10 @@ describe("CMP-71@poc the mark and the name", () => {
     expect(container.querySelectorAll("img")).toHaveLength(0);
     expect(screen.queryByRole("img")).toBeNull();
     const style = rule(".ws-wordmark-name");
-    expect(style).toContain("font-family: var(--ws-font-display);");
+    expect(style).toContain("font-family: var(--ws-font-wordmark);");
     expect(style).toContain("font-weight: 600;");
     expect(style).toContain("letter-spacing: -0.02em;");
-    expect(tokens).toMatch(/--ws-font-display:\s*"Inter Tight"/);
+    expect(tokens).toMatch(/--ws-font-wordmark:\s*"Inter Tight"/);
   });
 
   it("CMP-71@poc AC5, DS-02@poc AC7: the mark in the code is the mark of the brand assets (light mark, favicon) — the same three paths — and no other source file draws its own copy", () => {

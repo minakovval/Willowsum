@@ -137,6 +137,15 @@ function designBaseDeclarations(tokens: DesignTokens, diff: DesignDifferences): 
     ...typeStyles()
       .filter(([, s]) => diff.fontFamilies.includes(s.family))
       .map(([n, s]) => decl(`text-${n}-family`, cssVar(`font-${s.family}`))),
+    ...diff.typeStyles.flatMap((n) => {
+      const s = tokens.typeStyles[n]!;
+      return [
+        decl(`text-${n}-size`, rem(s.size)),
+        decl(`text-${n}-line`, rem(s.lineHeight)),
+        decl(`text-${n}-weight`, s.weight),
+        decl(`text-${n}-tracking`, `${s.tracking}em`),
+      ];
+    }),
     ...diff.radii.map((r) => decl(r, `${tokens.radii[r]}px`)),
     ...diff.addedRadii.map((r) => {
       const v = tokens.addedRadii[r];

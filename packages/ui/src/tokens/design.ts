@@ -7,7 +7,8 @@
  * tokens that differ between versions.
  *
  * v2 (release ds, row C1) is the `@ds` requirement tables: DS-06 (the disabled field), DS-07 item 16 (asset
- * category colours), DS-09 (`radius-control`, `radius-card`, `radius-banner`); DS-08 (Onest) is C1 part 2.
+ * category colours), DS-08 (Onest, `label` 12/16, `amount-s` 400; the wordmark stays Inter Tight), DS-09
+ * (`radius-control`, `radius-card`, `radius-banner`).
  * Tokens v1 has no counterpart for are `added*`: only v2 defines them, so v1 stays as it was (decision log
  * 2026-12-20-ds-c1-tokens).
  */
@@ -15,7 +16,13 @@ import { assetColors } from "./assets.ts";
 import { colors, COLOR_TOKEN_NAMES, type ColorToken, type ColorTokenName, type ThemeName } from "./color.ts";
 import { shadows, type ShadowToken } from "./elevation.ts";
 import { radii, type RadiusToken } from "./spacing.ts";
-import { fontFamilies, type FontFamilyName } from "./typography.ts";
+import {
+  componentTypeScale,
+  fontFamilies,
+  typeScale,
+  type FontFamilyName,
+  type TypeStyle,
+} from "./typography.ts";
 
 export type DesignName = "v1" | "v2";
 export const DESIGNS: readonly DesignName[] = ["v1", "v2"];
@@ -42,8 +49,14 @@ export function designOf(element: Element): DesignName {
 /** A value for each theme. */
 export type ThemeValues = Readonly<Record<ThemeName, string>>;
 
+/** Every type style of DS-08 (scale and component sizes). */
+const TYPE_STYLES = { ...typeScale, ...componentTypeScale } as Readonly<Record<string, TypeStyle>>;
+export type TypeStyleKey = keyof typeof typeScale | keyof typeof componentTypeScale;
+/** What a version may change in a type style; the family follows `fontFamilies`. */
+export type TypeStyleOverride = Partial<Pick<TypeStyle, "size" | "lineHeight" | "weight" | "tracking">>;
+
 /**
- * What a design version may change. Theme-independent tokens (radii, fonts) and per-theme ones
+ * What a design version may change. Theme-independent tokens (radii, fonts, type styles) and per-theme ones
  * (colours, shadows). `addedColors` and `addedRadii` are tokens of this version only.
  */
 export interface DesignOverrides {
@@ -53,9 +66,13 @@ export interface DesignOverrides {
   readonly radii?: Partial<Record<RadiusToken, number>>;
   readonly addedRadii?: Readonly<Record<string, number>>;
   readonly fontFamilies?: Partial<Record<FontFamilyName, string>>;
+  readonly typeStyles?: Partial<Record<TypeStyleKey, TypeStyleOverride>>;
 }
 
 export type DesignSource = Readonly<Record<DesignName, DesignOverrides>>;
+
+/** DS-08@ds item 2: Onest for all interface text, then the system font. */
+export const ONEST_STACK = '"Onest", system-ui, sans-serif';
 
 /** The single source of design versions: v1 is the base files, so its overrides stay empty. */
 export const designOverrides: DesignSource = {
@@ -67,6 +84,8 @@ export const designOverrides: DesignSource = {
     },
     addedColors: assetColors,
     addedRadii: { "radius-control": 12, "radius-card": 20, "radius-banner": 24 },
+    fontFamilies: { display: ONEST_STACK, sans: ONEST_STACK },
+    typeStyles: { label: { size: 12 }, "amount-s": { weight: 400 } },
   },
 };
 
@@ -78,6 +97,7 @@ export interface DesignTokens {
   readonly radii: Readonly<Record<RadiusToken, number>>;
   readonly addedRadii: Readonly<Record<string, number>>;
   readonly fontFamilies: Readonly<Record<FontFamilyName, string>>;
+  readonly typeStyles: Readonly<Record<string, TypeStyle>>;
 }
 
 const BASE = { colors, shadows, radii, fontFamilies };
@@ -91,6 +111,7 @@ export function designTokens(design: DesignName, source: DesignSource = designOv
       return [name, v ? { ...colors[name], light: v.light, dark: v.dark } : colors[name]];
     }),
   ) as Record<ColorTokenName, ColorToken>;
+  const typeOverrides: Readonly<Record<string, TypeStyleOverride | undefined>> = o.typeStyles ?? {};
   return {
     colors: overridden,
     addedColors: o.addedColors ?? {},
@@ -98,6 +119,9 @@ export function designTokens(design: DesignName, source: DesignSource = designOv
     radii: { ...BASE.radii, ...o.radii },
     addedRadii: o.addedRadii ?? {},
     fontFamilies: { ...BASE.fontFamilies, ...o.fontFamilies },
+    typeStyles: Object.fromEntries(
+      Object.entries(TYPE_STYLES).map(([n, s]) => [n, { ...s, ...typeOverrides[n] }]),
+    ),
   };
 }
 
@@ -109,6 +133,8 @@ export interface DesignDifferences {
   readonly radii: readonly RadiusToken[];
   readonly addedRadii: readonly string[];
   readonly fontFamilies: readonly FontFamilyName[];
+  /** Type styles whose size, line height, weight or tracking differs (a family change: `fontFamilies`). */
+  readonly typeStyles: readonly string[];
 }
 
 export function designDifferences(source: DesignSource = designOverrides): DesignDifferences {
@@ -119,6 +145,8 @@ export function designDifferences(source: DesignSource = designOverrides): Desig
   const added = (group: (t: DesignTokens) => Readonly<Record<string, unknown>>) => [
     ...new Set(sets.flatMap((t) => Object.keys(group(t)))),
   ];
+  const metrics = ({ size, lineHeight, weight, tracking }: TypeStyle) =>
+    `${size}|${lineHeight}|${weight}|${tracking}`;
   return {
     colors: differs(COLOR_TOKEN_NAMES, (t, k) => pair(t.colors[k])),
     addedColors: differs(
@@ -132,6 +160,7 @@ export function designDifferences(source: DesignSource = designOverrides): Desig
       (t, k) => String(t.addedRadii[k] ?? ""),
     ),
     fontFamilies: differs(Object.keys(fontFamilies) as FontFamilyName[], (t, k) => t.fontFamilies[k]),
+    typeStyles: differs(Object.keys(TYPE_STYLES), (t, k) => metrics(t.typeStyles[k]!)),
   };
 }
 
