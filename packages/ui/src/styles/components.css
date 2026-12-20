@@ -5357,6 +5357,63 @@ button.ws-calendar-title:focus-visible,
   flex: none;
 }
 
+/*
+ * DS-07@ds items 6, 7; DS-16@ds item 11, Q-108 (release ds, row C6, design v2): the first series is `chart-cat-1`
+ * (design v1: `brand-2`) at the width `chart-line`, the area under it a gradient `chart-area` (18 % → 2 %), the step
+ * points are drawn only at the step under the pointer or the focus (`chart-point`), the last point of a series
+ * always (`chart-marker-last`). Design v1 draws none of these rules.
+ */
+.ws-chart-marker-v2 {
+  display: none;
+}
+
+[data-design="v2"] .ws-chart-line[data-tone="brand-2"],
+[data-design="v2"] .ws-chart-swatch-stroke[data-tone="brand-2"] {
+  stroke: var(--ws-chart-cat-1);
+}
+
+[data-design="v2"] .ws-chart-line[data-weight="line"] {
+  stroke-width: var(--ws-chart-line);
+}
+
+[data-design="v2"] .ws-chart-area {
+  fill: var(--ws-chart-area-fill);
+  fill-opacity: 1;
+}
+
+[data-design="v2"] .ws-chart-step-dot,
+[data-design="v2"] .ws-chart-marker-minor,
+[data-design="v2"] .ws-chart-marker-v1.ws-chart-marker-point {
+  display: none;
+}
+
+[data-design="v2"] .ws-chart-marker-v2 {
+  display: inline;
+  r: var(--ws-chart-point);
+  stroke: var(--ws-surface-200);
+  stroke-width: 2px;
+}
+
+[data-design="v2"] .ws-chart-marker-last[data-tone="brand-2"],
+[data-design="v2"] .ws-chart-marker-v2[data-tone="brand-2"],
+[data-design="v2"] .ws-chart-swatch-marker[data-tone="brand-2"] {
+  fill: var(--ws-chart-cat-1);
+}
+
+[data-design="v2"] .ws-chart-marker-last {
+  stroke-width: 2px;
+}
+
+[data-design="v2"] .ws-chart-marker-last[data-marker="circle"] {
+  r: var(--ws-chart-marker-last);
+}
+
+[data-design="v2"] .ws-chart-marker-last:not([data-marker="circle"]) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1.1);
+}
+
 .ws-chart-legend-item > .ws-muted,
 .ws-chart-legend-button > span {
   min-inline-size: 0;

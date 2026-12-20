@@ -71,6 +71,18 @@ export const DERIVED_COLOR_TOKENS: readonly (readonly [string, string])[] = [
 /** DS-07: opacity of the area under the first series of a line chart (`brand-2`). */
 export const CHART_AREA_OPACITY = 0.14;
 
+/**
+ * DS-07@ds item 6, 7 and the DS-16@ds token table (release ds, row C6): the chart tokens of design v2. They are written
+ * for every design version and only `[data-design="v2"]` rules read them, so v1 draws as it did.
+ */
+export const CHART_TOKENS_V2: ReadonlyArray<readonly [string, string | number]> = [
+  ["chart-line", "2.5px"],
+  ["chart-area-top", 0.18],
+  ["chart-area-bottom", 0.02],
+  ["chart-point", "5px"],
+  ["chart-marker-last", "5.5px"],
+];
+
 /** Colour-dependent properties for one theme, including values derived from tokens (DS-07). */
 function themeDeclarations(theme: ThemeName, tokens: DesignTokens): string[] {
   const lines = [`  color-scheme: ${theme};`];
@@ -240,6 +252,7 @@ export function buildTokensCss(source: DesignSource = designOverrides): string {
     ...Object.entries(easings).map(([n, v]) => decl(n, v)),
     ...Object.entries(layout).map(([n, v]) => decl(n, `${v}px`)),
     decl("chart-area-opacity", CHART_AREA_OPACITY),
+    ...CHART_TOKENS_V2.map(([n, v]) => decl(n, v)),
     decl("scrim-blur", `${SCRIM_BLUR}px`),
     ...widthDeclarations("narrow"),
   ];
