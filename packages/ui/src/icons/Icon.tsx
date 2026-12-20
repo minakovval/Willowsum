@@ -1,33 +1,27 @@
 import { createElement, useId, type ReactNode } from "react";
-import { ICON_DOT, ICON_STROKE, ICON_STROKE_BUTTON, type IconSize } from "../tokens/layout.ts";
+import { ICON_DOT, ICON_STROKE_BUTTON, iconStroke, type IconSize } from "../tokens/layout.ts";
 import { isBadge, PART } from "./registry.ts";
 import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
 
 /**
- * The Willowsum icon set — DS-12. Based on the open-source Lucide set (lucide.dev, ISC licence,
- * pinned in package.json): 24 px grid, round caps and joins, outline only, `currentColor`, so
- * icons follow the theme without separate files. The stroke is 1.25 px *absolute* (canvas P0): the SVG
- * stroke width is scaled by 24 / size, so 16, 20, 24, 32 and 40 px icons all draw the same
- * 1.25 px line (Lucide's `absoluteStrokeWidth`).
+ * The Willowsum icon set — DS-12: 24 px grid, round caps and joins, outline only, `currentColor`, so icons follow the
+ * theme without separate files. The stroke goes by size in grid units (CMP-33@ds FR 1, Q-101: `iconStroke`): 2 at
+ * 16 px, 1.8 at 20 px, 1.6 at 24 px and above. Release ds, row C2a: the sections, asset types, card, plane and the
+ * composed glyphs are the board DS11 «Основи» set; the other roles are still the Lucide glyphs B4 seeded (C2a part 2).
  *
  * Registry by role (release ds, row B4): every role is drawn from its file `svg/<role>.svg` through the generated
- * `registry.generated.ts` (`svg(role)`); the files were seeded from the same Lucide glyphs, so nothing looks different.
- * A composed glyph's file holds the parent glyph and, marked `data-part="badge"`, its badge (`registry.ts`).
+ * `registry.generated.ts` (`svg(role)`). A board role's file is the board cell as is (`nodeFromBoard`). A composed
+ * glyph's file holds the parent glyph and, marked `data-part="badge"`, its badge (`registry.ts`).
  *
- * Every name maps to one Lucide glyph, except:
- * - child icons, composed from the parent glyph: mortgage = debts + a house badge; public /
- *   private investment = investments + a globe / padlock badge (parent at 75 %, badge in the
- *   bottom-right 8 px box, the parent cut back around it); every insurance kind = the insured
- *   object (health = heart-pulse, life = person, home = house, vehicle = car, travel = plane)
- *   + a shield badge; plain «insurance» = Lucide shield-check;
- * - `metals` (gold bars), drawn for the set because Lucide has no bullion glyph;
- * - the shield badge of the insurance kinds, drawn for the set because Lucide's shield does not fit the 8 px box
- *   (x 14.5–21.5, y 14–22, half-pixel grid). The other badges are Lucide's: shield-house's house (mortgage), the
- *   globe at 40 % (public), folder-lock's padlock (private).
- * Custom drawing follows Lucide's rules: 24 px grid, 1 px padding, round joins, whole or half
- * pixel coordinates, no detail closer than 2 px to another.
+ * Where the board DS11 and the requirement differ, the requirement is drawn (release ds, row C2a):
+ * - child icons, composed from the parent glyph (DS-12@ds FR 5): mortgage = debts + a house badge; public / private
+ *   investment = investments + a globe / padlock badge (parent at 75 %, badge in the bottom-right 8 px box, the parent
+ *   cut back around it); every insurance kind = the insured object (health = the wishlist heart with a pulse, life = a
+ *   person, home = home, vehicle = vehicle, travel = plane) + the board's shield badge (Q-102);
+ * - plain «insurance» = the board shield with a «✓» (CMP-33@ds AC5), so it differs from `shield`.
+ * The badges follow the set's rules: 24 px grid, round joins, whole or half pixel coordinates.
  *
- * Lucide draws a few dots as tiny circles or zero-length segments; each becomes a solid 2.5 px dot (`draw`).
+ * Dots (tiny circles or zero-length segments) become solid 2.5 px dots (`draw`).
  */
 
 export type IconName =
@@ -135,8 +129,8 @@ type DrawNode = readonly (readonly [
   attrs: Readonly<Record<string, string | number | undefined>>,
 ])[];
 
-/** What a glyph gets to draw with: a unique id for masks and the SVG stroke width in grid units. */
-type GlyphContext = { id: string; sw: number };
+/** What a glyph gets to draw with: a unique id for masks, the SVG stroke width and the dot size, in grid units. */
+type GlyphContext = { id: string; sw: number; dot: number };
 type Glyph = (ctx: GlyphContext) => ReactNode;
 
 const camel = (attr: string) => attr.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
@@ -145,13 +139,11 @@ const camel = (attr: string) => attr.replace(/-([a-z])/g, (_, c: string) => c.to
 const DOT_PATH = /^(M[\d.]+[ ,][\d.]+h\.01)+$/;
 
 /**
- * Lucide node → React elements. `fill` is dropped so the set stays outline only. Every dot — a circle of
- * radius ≤ 1, or a zero-length segment — becomes a solid dot `ICON_DOT` (2.5 px) across on screen, not a ring
- * (DS-12@PoC item 2): a circle whose own stroke covers its centre, or a round cap as wide as the dot. `sw` is the
- * 1.25 px line in grid units, so the dot scales with it.
+ * Glyph node → React elements. `fill` is dropped so the set stays outline only. Every dot — a circle of
+ * radius ≤ 1, or a zero-length segment — becomes a solid dot `dot` grid units across (`ICON_DOT`, 2.5 px on screen),
+ * not a ring (DS-12@ds FR 2): a circle whose own stroke covers its centre, or a round cap as wide as the dot.
  */
-function draw(node: DrawNode, sw: number): ReactNode[] {
-  const dot = (ICON_DOT * sw) / ICON_STROKE;
+function draw(node: DrawNode, dot: number): ReactNode[] {
   return node.map(([tag, attrs], i) => {
     const props: Record<string, unknown> = { key: i };
     for (const [k, v] of Object.entries(attrs)) if (k !== "fill" && k !== PART) props[camel(k)] = v;
@@ -180,16 +172,16 @@ function scaled(scale: number, x: number, y: number, sw: number, children: React
  */
 const withBadge =
   (parent: DrawNode, badge: DrawNode): Glyph =>
-  ({ id, sw }) => (
+  ({ id, sw, dot }) => (
     <>
       <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="white" />
         <g fill="black" stroke="black" strokeWidth={sw + 3}>
-          {draw(badge, sw)}
+          {draw(badge, dot)}
         </g>
       </mask>
-      <g mask={`url(#${id})`}>{scaled(0.75, 0.5, 0.5, sw, draw(parent, sw / 0.75))}</g>
-      {draw(badge, sw)}
+      <g mask={`url(#${id})`}>{scaled(0.75, 0.5, 0.5, sw, draw(parent, dot / 0.75))}</g>
+      {draw(badge, dot)}
     </>
   );
 
@@ -205,7 +197,7 @@ function svg(role: SvgRole): Glyph {
       node.filter((el) => !isBadge(el)),
       badge,
     );
-  return ({ sw }) => draw(node, sw);
+  return ({ dot }) => draw(node, dot);
 }
 
 const GLYPHS: Record<IconName, Glyph> = {
@@ -243,7 +235,6 @@ const GLYPHS: Record<IconName, Glyph> = {
   cash: svg("cash"),
   crypto: svg("crypto"),
   pension: svg("pension"),
-  // Custom: three bars in a pyramid; Lucide has no bullion glyph.
   metals: svg("metals"),
   plus: svg("plus"),
   close: svg("close"),
@@ -459,19 +450,24 @@ export const ICON_PARENT_CHILD: readonly (readonly [IconName, IconName])[] = [
   ["debts", "mortgage"],
   ["investments", "investment-public"],
   ["investments", "investment-private"],
-  // Insurance kinds: object + shield badge; only the car is also an icon of its own (asset type `vehicle`).
+  // Insurance kinds: object + shield badge; the house, the car and the plane are icons of their own too.
+  ["home", "insurance-home"],
   ["vehicle", "insurance-vehicle"],
+  ["plane", "insurance-travel"],
 ];
 
 export const isIconName = (v: unknown): v is IconName =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(GLYPHS, v);
 
+/** Grid units of `screenPx` on screen at `px`, rounded to 0.001. */
+const grid = (screenPx: number, px: number) => Math.round(((screenPx * 24) / px) * 1000) / 1000;
+
 /**
- * A Lucide node drawn as the set draws its glyphs (DS-12: outline, 1.25 px absolute line, solid dots), for the icons
- * that are data rather than interface names: the category icons of BUD-01@PoC FR 10 (`CategoryDisc`).
+ * A glyph node drawn as the set draws its glyphs (DS-12: outline, stroke by size, solid dots), for the icons that are
+ * data rather than interface names: the category icons of BUD-01@PoC FR 10 (`CategoryDisc`).
  */
 export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
-  const sw = Math.round(((ICON_STROKE * 24) / px) * 1000) / 1000;
+  const sw = iconStroke(px);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -485,7 +481,7 @@ export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
       focusable="false"
       aria-hidden="true"
     >
-      {draw(node, sw)}
+      {draw(node, grid(ICON_DOT, px))}
     </svg>
   );
 }
@@ -493,21 +489,21 @@ export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
 /** DS-12 item 3: tones. */
 export type IconTone = "default" | "muted" | "brand" | "on-brand";
 
-/** DS-12@PoC item 2: «+» and «✓» inside buttons draw a 1.5 px line. */
+/** CMP-33@ds FR 1: «+» and «✓» inside buttons draw a 1.5 px line. */
 const BUTTON_STROKE: ReadonlySet<IconName> = new Set<IconName>(["plus", "check"]);
 
 /** DS-12 item 9: only pointing icons mirror in right-to-left languages. */
 const DIRECTIONAL: ReadonlySet<IconName> = new Set<IconName>(["chevron-left", "chevron-right"]);
 
 /**
- * The bare SVG. `stroke` is the line weight in screen pixels at any `px` (absolute, DS-12 item 2);
- * pass `absoluteStroke={false}` to treat it as grid units instead (a large, thin picture such as
- * the photo placeholder).
+ * The bare SVG. Without `stroke` the line goes by size (`iconStroke`, CMP-33@ds FR 1). `stroke` is a line weight in
+ * screen pixels at any `px` («+» and «✓» in buttons); pass `absoluteStroke={false}` to treat it as grid units instead
+ * (a large, thin picture such as the photo placeholder, whose dots keep twice its line).
  */
 export function IconSvg({
   name,
   px,
-  stroke = ICON_STROKE,
+  stroke,
   absoluteStroke = true,
 }: {
   name: IconName;
@@ -516,7 +512,8 @@ export function IconSvg({
   absoluteStroke?: boolean;
 }) {
   const id = `ws-m-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const sw = absoluteStroke ? Math.round(((stroke * 24) / px) * 1000) / 1000 : stroke;
+  const sw = stroke === undefined ? iconStroke(px) : absoluteStroke ? grid(stroke, px) : stroke;
+  const dot = absoluteStroke ? grid(ICON_DOT, px) : 2 * sw;
   return (
     <svg
       viewBox="0 0 24 24"
@@ -530,7 +527,7 @@ export function IconSvg({
       focusable="false"
       aria-hidden="true"
     >
-      {GLYPHS[name]({ id, sw })}
+      {GLYPHS[name]({ id, sw, dot })}
     </svg>
   );
 }
@@ -539,7 +536,7 @@ export function IconSvg({
  * `<Icon name size tone label inButton>`. Sizes 16 (text, chips), 20 (buttons), 24 (navigation, rows —
  * default), 32 and 40 (empty states). Decorative (hidden from screen readers) unless `label` is
  * given — then it is one image with that name (DS-12 item 6). `inButton`: the icon sits inside a button, so
- * «+» and «✓» draw 2 px (DS-12@PoC item 2).
+ * «+» and «✓» draw 1.5 px (CMP-33@ds FR 1).
  */
 export function Icon({
   name,
@@ -566,7 +563,7 @@ export function Icon({
       <IconSvg
         name={name}
         px={size}
-        stroke={inButton && BUTTON_STROKE.has(name) ? ICON_STROKE_BUTTON : ICON_STROKE}
+        {...(inButton && BUTTON_STROKE.has(name) ? { stroke: ICON_STROKE_BUTTON } : {})}
       />
     </span>
   );

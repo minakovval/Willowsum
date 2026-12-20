@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M16 7h6v6" />
-  <path d="m22 7-8.5 8.5-5-5L2 17" />
+  <path d="M3 3v18h18" />
+  <path d="m7 15 4-4 3 3 5-6" />
   <circle cx="18" cy="18" r="4" data-part="badge" />
-  <path d="M18 14a5.8 5.8 0 0 0 0 8 5.8 5.8 0 0 0 0-8" data-part="badge" />
   <path d="M14 18h8" data-part="badge" />
+  <path d="M18 14c1.2 1.2 1.7 2.5 1.7 4s-.5 2.8-1.7 4c-1.2-1.2-1.7-2.5-1.7-4s.5-2.8 1.7-4Z" data-part="badge" />
 </svg>

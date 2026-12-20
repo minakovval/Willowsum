@@ -79,7 +79,9 @@ describe("GRID-00@poc FR 16: parameters are sliders, not «…»", () => {
     expect(paths.filter((d) => /^M[\d.]+ [\d.]+[Hh]/.test(d)).length).toBeGreaterThanOrEqual(3);
     expect(paths.filter((d) => /^M[\d.]+ [\d.]+v/.test(d)).length).toBeGreaterThanOrEqual(3);
     cleanup();
-    expect(svgOf("more").querySelectorAll("circle")).toHaveLength(3);
+    // The board's «…»: three solid dots, one zero-length segment each (DS-12@ds FR 2).
+    const more = [...svgOf("more").querySelectorAll("path")].map((p) => p.getAttribute("d")!);
+    expect(more.join("").match(/h\.01/g)).toHaveLength(3);
   });
 });
 
