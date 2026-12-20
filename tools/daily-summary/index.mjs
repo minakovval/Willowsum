@@ -4,11 +4,11 @@
 // Складає денний підсумок для власника і коментує #1669 (оновлює коментар цієї дати, якщо він є).
 // Потрібен GITHUB_TOKEN (чи `gh`); без залежностей. docs/ops/daily-summary.md.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseRecords } from "../token-report/records.mjs";
 import { BOT_LOGIN, TARGET_ISSUE, SESSIONS_ISSUE, compose, dayWindow, inDay, isDate, parseSessions, plan, today } from "./lib.mjs";
-import { STATE_ISSUE, isDoneComment } from "./rules.mjs";
+import { STATE_ISSUE, isDoneComment, weightyDecisions } from "./rules.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -48,7 +48,10 @@ async function pages(api, path, max = 5) {
 }
 
 /** Дані доби: кожна група окремо, збій однієї не ховає решту. */
-export async function collect(api, repo, date, { readText = (p) => readFileSync(`${root}/${p}`, "utf8") } = {}) {
+const LOG_DIR = "docs/decisions/log";
+const listLogs = () => readdirSync(`${root}/${LOG_DIR}`);
+
+export async function collect(api, repo, date, { readText = (p) => readFileSync(`${root}/${p}`, "utf8"), listDir = listLogs } = {}) {
   const found = await attempt(async () => {
     const { from } = dayWindow(date);
     const closed = [];
@@ -71,11 +74,11 @@ export async function collect(api, repo, date, { readText = (p) => readFileSync(
   const sessions = await attempt(async () => parseSessions((await api(`/repos/${repo}/issues/${SESSIONS_ISSUE}`)).body));
   const records = await attempt(() => parseRecords(readText("docs/metrics/token-report.jsonl")));
   const prices = JSON.parse(readText("tools/token-report/prices.json"));
-  return { prs, web, sessions, records, prices, rules: await collectRules(api, repo, date, prs) };
+  return { prs, web, sessions, records, prices, rules: await collectRules(api, repo, date, prs, { readText, listDir }) };
 }
 
 /** Дані розділу «Правила: що потребує дії» (rules.mjs); кожна група окремо. */
-export async function collectRules(api, repo, date, prs) {
+export async function collectRules(api, repo, date, prs, { readText = (p) => readFileSync(`${root}/${p}`, "utf8"), listDir = listLogs } = {}) {
   const { from } = dayWindow(date);
   const issues = await attempt(() => pages(api, `/repos/${repo}/issues?state=all&since=${from.toISOString()}`, 5));
   const mainCheck = await attempt(async () => {
@@ -86,12 +89,15 @@ export async function collectRules(api, repo, date, prs) {
   const run = (file) => attempt(async () => (await api(`/repos/${repo}/actions/workflows/${file}/runs?branch=main&event=schedule&status=completed&per_page=1`)).workflow_runs?.[0] ?? null);
   const runs = { e2e: await run("e2e-main.yml"), evaluator: await run("evaluator.yml") };
   const state = await attempt(() => api(`/repos/${repo}/issues/${STATE_ISSUE}`));
+  const openPrs = await attempt(async () => (await pages(api, `/repos/${repo}/pulls?state=open`, 3)).map((p) => p.number));
+  // файли журналу з датою доби в назві: рішення зазвичай записують у файл того ж дня
+  const decisions = await attempt(async () => weightyDecisions(listDir().filter((f) => f.startsWith(date) && f.endsWith(".md")).map((file) => ({ file, md: readText(`${LOG_DIR}/${file}`) })), date));
   const tokenComments = prs.error ? prs : await attempt(async () => {
     const map = new Map();
     for (const p of prs.value) map.set(p.number, (await pages(api, `/repos/${repo}/issues/${p.number}/comments`, 3)).map((c) => c.body));
     return map;
   });
-  return { prs, issues, mainCheck, runs, state, tokenComments };
+  return { prs, issues, mainCheck, runs, state, openPrs, tokenComments, decisions };
 }
 
 /** Додає коментар чи оновлює коментар цієї дати. */

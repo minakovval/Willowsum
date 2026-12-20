@@ -16,8 +16,10 @@ session starts or finishes.
    | `security-review`, first review | only `sensitive:pipeline` | every other PR, `sensitive:money`, `permissions`, `auth`, `encryption`, `schema` included, by an agent other than the `review-pr` one; the limit exhausted → such a PR waits, never Sonnet; a diff that changes only test titles and/or requirement wording with no item added or removed: you check it mechanically (`security-review` §0) | — |
    | Confirmation (who: SKILL.md step 5) | every confirmation, `sensitive` PRs too | only the security part when the diff since the last reviewed head changes code of a `sensitive` PR other than `sensitive:pipeline` | never |
 
+   - **From 85 % of the weekly limit**: only product PRs start, no process PRs (owner, 2026-12-20).
    - **From 95 % of the weekly limit**: start no new tasks, `sensitive` ones included; a first security review waits for
      Opus unless the PR is `sensitive:pipeline` only.
+   - **Owner's local sessions**: Sonnet by default, Opus only for a hard task; a new session per topic (owner, 2026-12-20).
    - **Fable**: short briefs that state the goal; compare its rows in #180 by the per-model split.
    - **Sonnet reviews**: a Sonnet confirmation of a `sensitive` PR (other than `sensitive:pipeline` only) that finds a change to code outside tests confirms
      `review-pr` and hands the security part back to you for an Opus agent; a Sonnet reviewer checks that no assertion was removed or weakened (the test

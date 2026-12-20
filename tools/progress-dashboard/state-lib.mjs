@@ -787,8 +787,25 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
-  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch', 'main'];
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch', 'main', 'chat'];
 export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount', 'req', 'own'];
+// Д-10 (owner «ок», 2026-12-20, docs/decisions/log/2026-12-20-owner-lead-leftovers.md): decision cards in project threads
+// that wait for the owner. The daily task writes a block into its #1669 comment:
+//   <!-- owner-waits --> … one line per card «- <thread title> · з YYYY-MM-DD» … <!-- /owner-waits -->
+// Only the count and the oldest date are read, never the titles; a block older than 2 days is no data (null).
+export const OWNER_WAITS = '<!-- owner-waits -->';
+export function chatWaits(comments, now) {
+  const ok = (c) => c && typeof c.body === 'string' && c.body.includes(OWNER_WAITS) && ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(c.author_association)
+    && Number.isFinite(Date.parse(c.updated_at ?? c.created_at));
+  const at = (c) => Date.parse(c.updated_at ?? c.created_at);
+  const last = (Array.isArray(comments) ? comments : []).filter(ok).sort((a, b) => at(a) - at(b)).at(-1);
+  if (!last || +now - at(last) > 2 * DAY) return null;
+  const block = last.body.slice(last.body.indexOf(OWNER_WAITS) + OWNER_WAITS.length).split('<!-- /owner-waits -->')[0];
+  const dates = [...block.matchAll(/^\s*-\s.*·\s*з\s*(\d{4}-\d{2}-\d{2})\s*$/gmu)].map((m) => Date.parse(`${m[1]}T00:00:00Z`)).filter(Number.isFinite);
+  const days = dates.map((d) => Math.max(0, Math.floor((+now - d) / DAY)));
+  return { n: dates.length, maxDays: days.reduce((m, x) => Math.max(m, x), 0), at: new Date(at(last)).toISOString() };
+}
+
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
   if (extra.length) throw new Error(`state.json: keys not on the list of what the page shows: ${extra.join(', ')}`);
