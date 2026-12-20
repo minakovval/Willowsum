@@ -175,6 +175,11 @@
   --ws-dialog-width-split: 640px;
   --ws-dialog-width-wide: 900px;
   --ws-chart-area-opacity: 0.14;
+  --ws-chart-line: 2.5px;
+  --ws-chart-area-top: 0.18;
+  --ws-chart-area-bottom: 0.02;
+  --ws-chart-point: 5px;
+  --ws-chart-marker-last: 5.5px;
   --ws-scrim-blur: 2px;
   --ws-columns: 4;
   --ws-page-margin: 16px;

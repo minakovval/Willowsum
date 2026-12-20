@@ -160,6 +160,8 @@ export function Swatch({
   return (
     <svg width="22" height="12" aria-hidden="true" className="ws-chart-swatch-line">
       <line
+        className="ws-chart-swatch-stroke"
+        data-tone={tone}
         x1="0"
         y1="6"
         x2="22"
@@ -169,7 +171,16 @@ export function Swatch({
         strokeDasharray={dash ? dash.join(" ") : undefined}
       />
       {marker ? (
-        <MarkerShapeSvg shape={marker} x={11} y={6} size={6} color={color} outline="var(--ws-surface-200)" />
+        <MarkerShapeSvg
+          shape={marker}
+          x={11}
+          y={6}
+          size={6}
+          color={color}
+          outline="var(--ws-surface-200)"
+          tone={tone}
+          className="ws-chart-swatch-marker"
+        />
       ) : null}
     </svg>
   );
@@ -184,6 +195,8 @@ export function MarkerShapeSvg({
   color,
   outline,
   outlineWidth = 1.5,
+  className,
+  tone,
 }: {
   shape: MarkerShape;
   x: number;
@@ -192,9 +205,20 @@ export function MarkerShapeSvg({
   color: string;
   outline: string;
   outlineWidth?: number;
+  /** DS-16@ds: a class the v2 rules draw with (`ws-chart-marker-last`, `ws-chart-marker-point`). */
+  className?: string;
+  /** The tone name, so the v2 rules can paint the first series in `chart-cat-1`. */
+  tone?: ChartColour;
 }) {
   const h = size / 2;
-  const common = { fill: color, stroke: outline, strokeWidth: outlineWidth, "data-marker": shape } as const;
+  const common = {
+    fill: color,
+    stroke: outline,
+    strokeWidth: outlineWidth,
+    "data-marker": shape,
+    className,
+    "data-tone": tone,
+  } as const;
   if (shape === "circle") return <circle cx={x} cy={y} r={h} {...common} />;
   if (shape === "square") return <rect x={x - h} y={y - h} width={size} height={size} rx={2} {...common} />;
   return <path d={`M${x} ${y - h - 1}L${x + h + 1} ${y}L${x} ${y + h + 1}L${x - h - 1} ${y}Z`} {...common} />;
