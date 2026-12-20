@@ -132,7 +132,13 @@ describe("DS-09@poc scales (stylesheets)", () => {
       if (d.property !== "border-radius") continue;
       const parts = d.value.match(/calc\((?:[^()]|\([^()]*\))*\)|var\([^)]*\)|[\d.]+(?:px|%)?/g) ?? [];
       expect(parts.length, `${d.selector}: ${d.value}`).toBeGreaterThan(0);
-      for (const part of parts) if (!part.endsWith("%")) values.add(px(part));
+      for (const part of parts) {
+        if (part.endsWith("%")) continue;
+        const v = px(part);
+        // CMP-70@ds FR 5: the 2 px KPI handle exists only under design v2, which DS-09@poc FR 4 does not govern.
+        if (v === 2 && d.selector === '[data-design="v2"] .ws-kpi-handle') continue;
+        values.add(v);
+      }
     }
     const allowed = new Set([0, 4, 6, 8, 10, 12, 14, 16, 999]);
     for (const v of values)
