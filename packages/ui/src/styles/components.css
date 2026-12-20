@@ -67,10 +67,16 @@
  */
 [data-design="v1"] {
   --ws-card-radius: initial;
+  --ws-table-row: initial;
 }
 
+/*
+ * CMP-26@ds FR 2 (row C4b part 1): a table row is 48 px (owner decision 2026-12-20), not `space-7` (the DS-09 page-band
+ * gap). The line between rows is drawn by `.ws-dtable-row` rules of design v2 below.
+ */
 [data-design="v2"] {
   --ws-card-radius: var(--ws-radius-card);
+  --ws-table-row: calc(var(--ws-space-1) * 12);
 }
 
 .ws-glyph-v1 {
@@ -921,7 +927,7 @@
 }
 
 .ws-dtable td {
-  block-size: calc(var(--ws-space-1) * 13);
+  block-size: var(--ws-table-row, calc(var(--ws-space-1) * 13));
   padding: 0 var(--ws-space-4);
   vertical-align: middle;
   overflow: hidden;
@@ -1083,6 +1089,11 @@
   text-align: end;
 }
 
+/* CMP-26@ds FR 2: design v2 draws a 1 px `line` between rows (none under the summary or the heading, none before a row's own detail). */
+[data-design="v2"] .ws-dtable tbody .ws-dtable-row:not(:first-child) {
+  border-block-start: 1px solid var(--ws-line);
+}
+
 .ws-dtable-row:hover {
   background: var(--ws-surface-100);
 }
@@ -1132,6 +1143,27 @@
 .ws-sort-header-arrow {
   display: inline-flex;
   flex: none;
+}
+
+/*
+ * CMP-26@ds FR 3: design v2 draws the direction as the text marks «▲» «▼» and the grey «↕» (a pseudo-element of the
+ * button, so design v1 keeps the chevron icon and the markup holds no glyph text; CMP-26@main-flows AC10).
+ */
+[data-design="v2"] .ws-sort-header-arrow svg {
+  display: none;
+}
+
+[data-design="v2"] .ws-sort-header-arrow::before {
+  content: "\2195";
+  line-height: 1;
+}
+
+[data-design="v2"] .ws-sort-header[data-sort="asc"] .ws-sort-header-arrow::before {
+  content: "\25B2";
+}
+
+[data-design="v2"] .ws-sort-header[data-sort="desc"] .ws-sort-header-arrow::before {
+  content: "\25BC";
 }
 
 .ws-sort-header[data-sort="none"] .ws-sort-header-arrow {
@@ -1216,6 +1248,11 @@
 
   .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable tbody tr:last-child {
     border-block-end: 0;
+  }
+
+  /* The card rule above already draws the line between cards: design v2's row line is not doubled. */
+  .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable tbody .ws-dtable-row:not(:first-child) {
+    border-block-start: 0;
   }
 
   .ws-dtable-wrap:not(.ws-dtable-wrap--flat) .ws-dtable td {

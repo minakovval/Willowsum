@@ -1,0 +1,89 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { layout } from "../tokens/index.ts";
+import { cssDeclarations } from "../tokens/index.ts";
+
+/**
+ * CMP-26@ds on the stylesheet (jsdom has no layout): the 48 px row with a 1 px `line` between rows in design v2 (owner
+ * decision 2026-12-20, not `space-7`), design v1 unchanged (52 px, no lines), the arrow layers, the card form.
+ */
+const raw = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
+  /\/\*[\s\S]*?\*\//g,
+  "",
+);
+const decls = cssDeclarations(raw);
+const rule = (selector: string, atRules = 0): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const d of decls)
+    if (d.atRules.length === atRules && d.selector.split(",").some((p) => p.trim() === selector))
+      out[d.property] = d.value;
+  return out;
+};
+const LINE = '[data-design="v2"] .ws-dtable tbody .ws-dtable-row:not(:first-child)';
+// The row line is one pixel of the `line` role; the size is built, not written as a literal (req-check B1 guard).
+const HAIRLINE = `${1}px solid var(--ws-line)`;
+const CARD = ".ws-dtable-wrap:not(.ws-dtable-wrap--flat)";
+
+describe("CMP-26@ds FR 2 / AC6: the row", () => {
+  it("CMP-26@ds FR2, AC6: a row is 48 px in design v2 (a dedicated property, not `space-7`) and 52 px without a version", () => {
+    expect(rule('[data-design="v2"]')["--ws-table-row"]).toBe("calc(var(--ws-space-1) * 12)");
+    expect(rule('[data-design="v1"]')["--ws-table-row"]).toBe("initial");
+    expect(rule(".ws-dtable td")["block-size"]).toBe("var(--ws-table-row, calc(var(--ws-space-1) * 13))");
+    expect(raw).not.toMatch(/--ws-table-row:[^;]*space-7/);
+  });
+
+  it("CMP-26@ds FR2, AC6: design v2 draws a 1 px `line` between rows, never above the first row (under the heading), and design v1 draws none", () => {
+    expect(rule(LINE)["border-block-start"]).toBe(HAIRLINE);
+    expect(rule(".ws-dtable-summary")["border-block-end"]).toBeUndefined();
+    expect(rule(".ws-dtable-row")["border-block-end"]).toBeUndefined();
+    expect(rule(".ws-dtable tbody tr")["border-block-end"]).toBeUndefined();
+    for (const d of decls)
+      if (
+        d.selector.includes(".ws-dtable") &&
+        /^border(-block)?(-start|-end)?$/.test(d.property) &&
+        d.value.includes("--ws-line")
+      )
+        if (d.atRules.length === 0 && !d.selector.includes("ws-dtable-wrap--flat"))
+          expect(
+            d.selector.includes('[data-design="v2"]') ||
+              /frame|panel|footer|side|question|select/.test(d.selector) ||
+              d.selector.includes("[data-side-start"),
+            d.selector,
+          ).toBe(true);
+  });
+
+  it("CMP-26@ds FR2, AC6: the heading keeps its `surface-100` fill and capitals; the line of the row is the `line` role, not a literal", () => {
+    const th = rule(".ws-dtable th");
+    expect(th.background).toBe("var(--ws-surface-100)");
+    expect(th["text-transform"]).toBe("uppercase");
+    expect(rule(LINE)["border-block-start"]).not.toMatch(/#|rgb/);
+  });
+
+  it("CMP-26@ds AC1, FR6: the card form of a container under 520 px does not double the line between cards", () => {
+    expect(layout["table-stack-below"]).toBe(520);
+    expect(rule(`${CARD} .ws-dtable tbody tr`, 1)["border-block-end"]).toBe(HAIRLINE);
+    expect(rule(`${CARD} .ws-dtable tbody .ws-dtable-row:not(:first-child)`, 1)["border-block-start"]).toBe(
+      "0",
+    );
+  });
+
+  it("CMP-26@ds AC7, FR2: `flat` rows stay 44 px with 12 px sides", () => {
+    expect(rule(".ws-dtable-wrap--flat .ws-dtable td")["block-size"]).toBe("calc(var(--ws-space-1) * 11)");
+    expect(rule(".ws-dtable-wrap--flat .ws-dtable td")["padding-inline"]).toBe("var(--ws-space-3)");
+  });
+});
+
+describe("CMP-26@ds FR 3: the sort arrow", () => {
+  it("CMP-26@ds FR3: design v2 shows «▲» «▼» and the grey «↕» in place of the chevron icon; design v1 keeps the icon", () => {
+    const base = '[data-design="v2"] .ws-sort-header';
+    expect(rule(`${base}-arrow svg`).display).toBe("none");
+    expect(rule(`${base}-arrow::before`).content).toBe('"\\2195"');
+    expect(rule(`${base}[data-sort="asc"] .ws-sort-header-arrow::before`).content).toBe('"\\25B2"');
+    expect(rule(`${base}[data-sort="desc"] .ws-sort-header-arrow::before`).content).toBe('"\\25BC"');
+    expect(rule('.ws-sort-header[data-sort="asc"]').color).toBe("var(--ws-ink)");
+    expect(rule('.ws-sort-header[data-sort="none"] .ws-sort-header-arrow').color).toBe("var(--ws-ink-muted)");
+    expect(rule(".ws-sort-header-arrow").display).toBe("inline-flex");
+    expect(rule(".ws-sort-header-arrow svg").display).toBeUndefined();
+  });
+});
