@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T19:16:59.176Z",
-  "sha": "9f40813057def1fcb52d707bb9d07bf7e8495b42",
+  "generatedAt": "2026-12-20T19:50:17.531Z",
+  "sha": "e2d8386d99456af80b9337bd9dd988cbdc9dfaac",
   "releases": [
     {
       "release": "PoC",
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 29,
       "FR": {
-        "covered": 168,
+        "covered": 175,
         "total": 276
       },
       "AC": {
-        "covered": 136,
+        "covered": 146,
         "total": 281
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 27
       },
       "items": {
-        "covered": 324,
+        "covered": 341,
         "total": 584
       }
     },
@@ -228,11 +228,11 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 140,
+        "covered": 147,
         "total": 332
       },
       "AC": {
-        "covered": 287,
+        "covered": 297,
         "total": 555
       },
       "EC": {
@@ -240,7 +240,7 @@
         "total": 43
       },
       "items": {
-        "covered": 446,
+        "covered": 463,
         "total": 930
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3240,
-    "mentions": 17006
+    "covered": 3257,
+    "mentions": 17045
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2061,25 +2061,42 @@
     "CMP-25:cc18824640de3fb4",
     "CMP-25:e420badbc39edc0f",
     "CMP-26:06a8b34c00f47eb4",
+    "CMP-26:07d0369303d55fb8",
     "CMP-26:10c2f4f70786bbd2",
+    "CMP-26:1d88d939e757fbfd",
     "CMP-26:259f5ccdb19dd371",
     "CMP-26:2a54c985fed7b27d",
+    "CMP-26:2bdb95816629f888",
+    "CMP-26:36750ad31b0f3599",
+    "CMP-26:3f616c629b846ee8",
     "CMP-26:4737739bdb151dbd",
     "CMP-26:52b33acf8af6e749",
     "CMP-26:52fb24db12b78a22",
+    "CMP-26:57585af0e11e9f85",
+    "CMP-26:59d1cb1f5088988a",
     "CMP-26:5a7ef65454f40368",
+    "CMP-26:62198e66a3ba640b",
     "CMP-26:647b131f5bf9160b",
     "CMP-26:652426832f917d3c",
+    "CMP-26:6d8355dd9022e278",
     "CMP-26:6e871840e8096601",
     "CMP-26:78b93911014e7b33",
     "CMP-26:8daaa2753d5b8b75",
     "CMP-26:9f8819a7a4c62fa1",
     "CMP-26:aceda494e37424f3",
+    "CMP-26:aea162e0452e7267",
     "CMP-26:c0abe1ab03f8fb3f",
+    "CMP-26:c334a7532966671a",
     "CMP-26:d1db1f54d4a93e2c",
+    "CMP-26:d50d1f2a63b3b14b",
+    "CMP-26:d5d40c0609c0463c",
+    "CMP-26:d80b2036cfd42b99",
     "CMP-26:dad5fde30ea08cc4",
     "CMP-26:e0e5a32c25fb6649",
+    "CMP-26:e94d24e146b431c8",
     "CMP-26:efd8e37664d02ff6",
+    "CMP-26:f71d7d71bf8d870a",
+    "CMP-26:fd5752faca439aa4",
     "CMP-27:797018da69f09972",
     "CMP-27:c5622b94b91f6f27",
     "CMP-27:d17b0fe6d95fb041",
