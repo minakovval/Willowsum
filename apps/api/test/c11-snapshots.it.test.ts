@@ -13,7 +13,7 @@ import { SNAPSHOT_PASS_MS } from "../src/modules/reports/domain/index.ts";
 import { createReportsRecovery, createSnapshotReader } from "../src/modules/reports/index.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
-/** ARC-10@accounts FR 2 on PostgreSQL: the value of a snapshot, the event that marks it stale, the recovery. */
+/** C11 part 2b on PostgreSQL: the value of a snapshot, the event that marks it stale, the recovery. */
 let db: RealModulesDatabase;
 const T0 = new Date("2026-01-10T10:00:00Z");
 
@@ -26,8 +26,8 @@ afterAll(async () => {
 
 const reports = () => db.databases.for("reports");
 
-describe("ARC-10@accounts FR 2: snapshots on PostgreSQL", () => {
-  it("ARC-10@accounts FR 2: the reader returns the value stored by the pass, and a refused save leaves the old value", async () => {
+describe("C11 part 2b: snapshots on PostgreSQL", () => {
+  it("C11 part 2b: the reader returns the value stored by the pass, and a refused save leaves the old value", async () => {
     const h = randomUUID();
     const reader = createSnapshotReader(reports());
     expect(await reader.read(h, "net-worth")).toMatchObject({ available: false, value: null });
@@ -69,7 +69,7 @@ describe("ARC-10@accounts FR 2: snapshots on PostgreSQL", () => {
     expect(await reader.read(h, "net-worth")).toMatchObject({ stale: true, value: { total: "10.00" } });
   });
 
-  it("ARC-10@accounts FR 2: the ledger event marks the three snapshots stale and queues the refresh one pass later", async () => {
+  it("C11 part 2b: the ledger event marks the three snapshots stale and queues the refresh one pass later", async () => {
     const h = randomUUID();
     const handler = reportsWorkerQueue(
       reports(),
@@ -95,7 +95,7 @@ describe("ARC-10@accounts FR 2: snapshots on PostgreSQL", () => {
     expect(jobs.rows.map((r) => r.run_after)).toEqual([new Date(T0.getTime() + SNAPSHOT_PASS_MS)]);
   });
 
-  it("ARC-10@accounts FR 2: the daily recovery puts a dead refresh job back in the queue", async () => {
+  it("C11 part 2b: the daily recovery puts a dead refresh job back in the queue", async () => {
     const h = randomUUID();
     await db.owner.query(
       `INSERT INTO reports.jobs (household_id, name, dedupe_key, payload, state, attempts, finished_at)
@@ -108,7 +108,7 @@ describe("ARC-10@accounts FR 2: snapshots on PostgreSQL", () => {
     expect(row.rows).toEqual([{ state: "queued", attempts: 0 }]);
   });
 
-  it("ARC-10@accounts FR 1: the work for one space does not grow with the number of spaces (10 000 spaces seeded)", async () => {
+  it("C11 part 2b scale: the work for one space does not grow with the number of spaces (10 000 spaces seeded)", async () => {
     const count = async (h: string): Promise<number> => {
       let n = 0;
       await reports().inHousehold(h, async (q) => {

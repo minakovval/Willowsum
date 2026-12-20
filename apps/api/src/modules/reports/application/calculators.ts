@@ -1,3 +1,4 @@
+import { Money } from "@willowsum/domain-kernel";
 import { monthEnds } from "../domain/calculators.ts";
 import type { SnapshotKey } from "../domain/summary-snapshots.ts";
 import type { Recompute } from "./summary-snapshots.ts";
@@ -26,7 +27,10 @@ export interface ReportedSum {
 export interface SnapshotSources {
   today(householdId: string): Promise<string>;
   accounts(householdId: string): Promise<readonly NetWorthAccount[]>;
-  /** The balance of a ledger account at the end of each date, in the order given. */
+  /**
+   * The ledger's natural balance of a ledger account at the end of each date, in the order given: a credit account's
+   * (a liability's) debt is positive, so the calculators subtract it (as `shownBalance` of accounts, FIN-12 AC9).
+   */
   balances(
     householdId: string,
     ledgerAccountId: string,
@@ -67,6 +71,10 @@ const sumOf = (p: NetWorthValue): ReportedSum => ({
   unavailableCount: p.unavailableCount,
 });
 
+/** A debt lowers net worth: the natural balance of a credit account (positive when owed) counts negated. */
+const signed = (a: NetWorthAccount, balance: string): string =>
+  a.group === "credit" ? Money.of(balance, a.currency).negated().toDecimalString() : balance;
+
 async function seriesOf(
   sources: SnapshotSources,
   householdId: string,
@@ -82,7 +90,7 @@ async function seriesOf(
       date,
       ...(await sources.convert(
         householdId,
-        accounts.map((a, k) => ({ amount: balances[k]![i]!, currency: a.currency, date })),
+        accounts.map((a, k) => ({ amount: signed(a, balances[k]![i]!), currency: a.currency, date })),
         today,
       )),
     })),
