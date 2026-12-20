@@ -3,8 +3,9 @@
 # CICD-07@cloud FR 2, NFR-16@cloud FR 1, FR 2). Installed by setup-backup.sh as /opt/willowsum/backup-upload and run as
 # postgres by willowsum-backup-upload.timer (every 5 minutes) and after each full copy.
 #
-# The copy bucket keeps every object 35 days and the server may only add and read objects (infra/start/storage.tf,
-# infra/start-owner/access.tf), so nothing is ever overwritten:
+# The copy bucket keeps every object under a retention rule, 34 days from part 2 of C6a so that a copy is gone within
+# 35 days (ARC-06 FR 5; infra/start/storage.tf), and the server may only add and read objects
+# (infra/start-owner/access.tf), so nothing is ever overwritten:
 # - files that never change once written (WAL segments, the files of a finished copy, history) go to
 #   pgbackrest/<path in the repository>; a copy is sent only after its backup.manifest exists (pgBackRest writes it
 #   last), and the manifest goes in a pass after the copy's other files;
@@ -56,15 +57,20 @@ send() { # send <source dir> <destination prefix> <list file>: copy the listed f
 
 is_info() { case "${1##*/}" in backup.info | backup.info.copy | archive.info | archive.info.copy) return 0 ;; esac; return 1; }
 
+# The info files first, copied before the repository is listed: every file a snapshot names then exists already and is
+# sent in this run before the snapshot, even when pgBackRest finishes a copy while this run is sending.
+(cd "$repo" && find . -type f \( -name backup.info -o -name backup.info.copy -o -name archive.info -o -name archive.info.copy \) \
+  -printf '%P\n' | LC_ALL=C sort) >"$work/info"
+(cd "$repo" && while IFS= read -r f; do mkdir -p "$work/snap/${f%/*}" && cp -p "$f" "$work/snap/$f"; done <"$work/info")
+
 # Every regular file of the repository, as a path relative to it, sorted; temporary files of a write in progress are
 # left out.
 (cd "$repo" && find . -type f ! -name '*.tmp' -printf '%P\n' | LC_ALL=C sort) >"$work/all"
 
 : >"$work/files"
 : >"$work/manifests"
-: >"$work/info"
 while IFS= read -r f; do
-  if is_info "$f"; then printf '%s\n' "$f" >>"$work/info"; continue; fi
+  is_info "$f" && continue
   # A file of a copy (backup/<stanza>/<label>/...) waits until that copy is finished.
   if [[ "$f" =~ ^(backup/[^/]+/[0-9]{8}-[0-9]{6}F[^/]*)/ ]]; then
     [ -f "$repo/${BASH_REMATCH[1]}/backup.manifest" ] || continue
@@ -84,8 +90,7 @@ LC_ALL=C comm -12 <(LC_ALL=C sort -u "$sent") "$work/all" >"$work/sent" && cat "
 
 # The info files: a new snapshot when they changed since the last one sent.
 if [ -s "$work/info" ]; then
-  # Copied first, so the digest and the snapshot are the same bytes even if pgBackRest rewrites a file meanwhile.
-  (cd "$repo" && while IFS= read -r f; do mkdir -p "$work/snap/${f%/*}" && cp -p "$f" "$work/snap/$f"; done <"$work/info")
+  # The digest is of the copied bytes: the snapshot is exactly what was compared.
   digest="$(cd "$work/snap" && while IFS= read -r f; do printf '%s ' "$f"; sha256sum <"$f"; done <"$work/info" | sha256sum | cut -d' ' -f1)"
   if [ "$digest" != "$(cat "$state/info.sha256" 2>/dev/null || true)" ]; then
     snap="$(date -u +%Y%m%dT%H%M%SZ)"

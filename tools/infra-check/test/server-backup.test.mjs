@@ -32,6 +32,8 @@ list=""; args="$*"
 while [ $# -gt 0 ]; do [ "$1" = --files-from-raw ] && list="$2"; shift; done
 prefix="\${dst#:oracleobjectstorage:}"; prefix="\${prefix#*/}"
 printf 'CALL %s %s\\n' "$prefix" "$args" >>"$FAKE_LOG"
+# FAKE_DURING_SEND: a script run once, during the first send, as pgBackRest working at the same time.
+if [ -n "\${FAKE_DURING_SEND:-}" ] && [ ! -e "$FAKE_DURING_SEND.done" ]; then bash "$FAKE_DURING_SEND"; : >"$FAKE_DURING_SEND.done"; fi
 while IFS= read -r f; do
   out="$FAKE_BUCKET/$prefix/$f"
   if [ -e "$out" ]; then cmp -s "$src/$f" "$out" || { echo "immutable: $prefix/$f differs" >&2; exit 1; }; continue; fi
@@ -246,4 +248,38 @@ test('CICD-07@cloud FR 2: a failed upload is not recorded as sent and is retried
     fs.readFileSync(s.bucket('pgbackrest/archive/willowsum/16-1/0000000100000000/000000010000000000000001-aaaa.zst'), 'utf8'),
     'archive/willowsum/16-1/0000000100000000/000000010000000000000001-aaaa.zst',
   );
+});
+
+test('CICD-07@cloud FR 2: an info snapshot never names a copy whose files are not in the bucket yet, even when pgBackRest finishes a copy during the upload', () => {
+  const s = sandbox();
+  seed(s);
+  const hook = path.join(s.root, 'during-send.sh');
+  const r2 = (rel) => JSON.stringify(path.join(s.repo, rel));
+  fs.writeFileSync(
+    hook,
+    [
+      `printf done >${r2('backup/willowsum/20261220-021500F/pg_data/base/1/1259.zst')}`,
+      `printf done >${r2('backup/willowsum/20261220-021500F/backup.manifest')}`,
+      `printf backup-info-2 >${r2('backup/willowsum/backup.info')}`,
+      `printf backup-info-2 >${r2('backup/willowsum/backup.info.copy')}`,
+    ].join('\n'),
+  );
+  assert.equal(s.run({ FAKE_DURING_SEND: hook }).status, 0);
+  const manifest = s.bucket('pgbackrest/backup/willowsum/20261220-021500F/backup.manifest');
+  for (const snap of fs.readdirSync(s.bucket('pgbackrest-info'))) {
+    const info = fs.readFileSync(s.bucket(`pgbackrest-info/${snap}/backup/willowsum/backup.info`), 'utf8');
+    if (info === 'backup-info-2') assert.ok(fs.existsSync(manifest), `snapshot ${snap} names a copy not in the bucket`);
+  }
+  spawnSync('sleep', ['1.1']);
+  assert.equal(s.run().status, 0);
+  assert.ok(fs.existsSync(manifest), 'the finished copy follows on the next run');
+  const latest = fs.readdirSync(s.bucket('pgbackrest-info')).sort().at(-1);
+  assert.equal(fs.readFileSync(s.bucket(`pgbackrest-info/${latest}/backup/willowsum/backup.info`), 'utf8'), 'backup-info-2', 'and then the info that names it');
+});
+
+test('NFR-16@cloud FR 2: the programs root runs are root-owned, the repository and the upload state are closed to other users', () => {
+  assert.match(setup, /install -o root -g root -m 0755 "\$tmp\/rclone-\$rclone_version-linux-arm64\/rclone" \/opt\/willowsum\/bin\/rclone/, 'postgres cannot replace the rclone that setup runs as root');
+  assert.match(setup, /install -o root -g root -m 0755 "\$here\/backup-upload" \/opt\/willowsum\/backup-upload/);
+  assert.match(setup, /install -d -m 0750 -o postgres -g postgres "\$base" "\$base\/repo" "\$base\/upload"/);
+  assert.match(upload, /^umask 077$/m);
 });
