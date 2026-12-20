@@ -52,13 +52,36 @@ test('CICD-05@cloud FR 4: a failed smoke test goes back to the previous release 
   assert.match(r.lines.at(-1), /^RECORD failed: smoke, back to abc1234 restore=willowsum-abcdef0-/);
 });
 
-test('CICD-05@cloud FR 4: a failed smoke test of the very first release has nothing to go back to — the run fails and says so', () => {
-  const r = release({ previous: '', slot: '' });
-  assert.equal(r.status, 0, r.log);
-  const first = release({ previous: '', slot: '', env: { FAIL_SMOKE: '1' } });
-  assert.equal(first.status, 1, first.log);
-  assert.match(first.lines.at(-1), /^RECORD failed: smoke, no previous release to go back to/);
-  assert.equal(first.current, '');
+test('CICD-05@cloud FR 4: a failed smoke test of the first release fails closed — the proxy answers 503 again, the worker, the scheduler and the new slot stop', () => {
+  const ok = release({ previous: '', slot: '' });
+  assert.equal(ok.status, 0, ok.log);
+  const r = release({ previous: '', slot: '', env: { FAIL_SMOKE: '1' } });
+  assert.equal(r.status, 1, r.log);
+  assert.equal(r.live, '', 'the untested release is not served');
+  assert.match(r.route, /respond "Not deployed" 503/);
+  const smoke = at(r.lines, /smoke\.ts/);
+  assert.ok(at(r.lines, /stop worker scheduler$/) > smoke && at(r.lines, /stop api-a$/) > smoke, r.log);
+  assert.equal(r.current, '');
+  assert.match(r.lines.at(-1), /^RECORD failed: smoke, nothing to go back to; not served \(503\)/);
+});
+
+test('CICD-05@cloud FR 4: when the worker and the scheduler fail on the first release, the run fails closed too — 503, the new slot stopped', () => {
+  const r = release({ previous: '', slot: '', env: { FAIL_ROLES_ONCE: '1' } });
+  assert.equal(r.status, 1, r.log);
+  assert.equal(r.live, '', 'the release that failed is not served');
+  assert.match(r.route, /respond "Not deployed" 503/);
+  assert.ok(at(r.lines, /stop api-a$/) >= 0, r.log);
+  assert.equal(r.current, '');
+  assert.match(r.lines.at(-1), /^RECORD failed, nothing to go back to; not served \(503\)/);
+});
+
+test('CICD-05@cloud FR 5: delivering the live digest again keeps the manual rollback target, a new image records the release it replaced', () => {
+  const again = release({ digest: OLD, tag: 'abc1234', files: { previous: `1234567 ${NEW}\n` } });
+  assert.equal(again.status, 0, again.log);
+  assert.equal(again.previousFile, `1234567 ${NEW}\n`, 'the release before the live one is still the rollback target');
+  const fresh = release();
+  assert.equal(fresh.status, 0, fresh.log);
+  assert.equal(fresh.previousFile, `abc1234 ${OLD}\n`, 'a new image records the release it replaced');
 });
 
 test('CICD-05@cloud FR 5, CICD-08@cloud FR 3: the manual rollback goes back to the release before the live one — no restore point, no migrations, the old image in the free slot, then the same switch and smoke test', () => {

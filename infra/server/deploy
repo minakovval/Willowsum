@@ -15,8 +15,10 @@
 # old slot stopped after its last requests. Until the switch the previous release serves; a failure after it goes back
 # to the previous image without touching the schema. After the switch the smoke test of the new image (C5e; CICD-05
 # FR4: sign-in, Home, a write in the test space, a background job — scripts/smoke.ts against the new slot) decides:
-# failed → back to the previous release automatically. Every run appends one line to the release journal (time, action,
-# tag, digest, previous, restore point, smoke, seconds, result — the result last, it may hold spaces).
+# failed → back to the previous release automatically (its image put back in its slot first); with none before it the
+# proxy answers 503 again and the new slot, the worker and the scheduler stop (fail closed). Every run appends one line
+# to the release journal (time, action, tag, digest, previous, restore point, smoke, seconds, result — the result last,
+# it may hold spaces).
 # Files: /opt/willowsum/app/release.conf (one line WS_API_REPOSITORY=<region key>.ocir.io/<path>/api, written by the
 # owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/migrate.env (the migration role's
 # connection), /opt/willowsum/app/smoke.env (the smoke account of the test space), /opt/willowsum/app/current (the live
@@ -236,9 +238,24 @@ live_slot() { sed -n 's/^reverse_proxy api-\([ab]\):8080 {$/\1/p' "$proxy/upstre
 smoke_test() { compose run --rm --no-deps -T smoke scripts/smoke.ts "http://api-$new_slot:8080"; }
 
 # Back to the previous release without touching the schema: route, worker and scheduler, then the new slot stops.
+# The old slot is brought to the previous release's image first: after an interrupted run the slot the route names may
+# run an image that never passed its smoke test (no-op when it already runs that image and is «готовий»).
 back() {
   img_roles="$old_img"
-  [ -n "$old_slot" ] && route "$old_slot" && roles || return 1
+  [ -n "$old_slot" ] || return 1
+  save_env
+  start_slot "$old_slot" && route "$old_slot" && roles || return 1
+  stop_slot "$new_slot"
+}
+
+# Nothing to go back to (the first release): the proxy answers 503 again and what this run started stops (fail closed).
+close() {
+  local up="$proxy/upstream/active.caddy"
+  printf '# Written by /opt/willowsum/deploy (C5e): no working release.\nrespond "Not deployed" 503\n' >"$up.new"
+  chmod 0644 "$up.new"
+  mv -f "$up.new" "$up"
+  docker exec willowsum-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null || return 1
+  compose stop worker scheduler >/dev/null 2>&1 || true
   stop_slot "$new_slot"
 }
 
@@ -289,7 +306,13 @@ if ! route "$new_slot"; then
 fi
 img_roles="$new_img"
 if ! roles; then
-  if back; then record "failed, back to $prev_tag"; else record "failed, no working previous release"; fi
+  if back; then
+    record "failed, back to $prev_tag"
+  elif [ -z "$old_slot" ] && close; then
+    record "failed, nothing to go back to; not served (503)"
+  else
+    record "failed, no working previous release"
+  fi
   exit 1
 fi
 # 4. The smoke test (CICD-05 FR4): failed → back to the previous release automatically, the schema untouched.
@@ -297,7 +320,13 @@ if smoke_test; then
   smoke=ok
 else
   smoke=failed
-  if back; then record "failed: smoke, back to $prev_tag"; else record "failed: smoke, no previous release to go back to"; fi
+  if back; then
+    record "failed: smoke, back to $prev_tag"
+  elif [ -z "$old_slot" ] && close; then
+    record "failed: smoke, nothing to go back to; not served (503)"
+  else
+    record "failed: smoke, no previous slot to go back to"
+  fi
   exit 1
 fi
 # 5. The old slot stops after the requests it still has are answered (stop_grace_period of compose.app.yaml); the
@@ -307,7 +336,12 @@ sleep 10
 compose up -d --no-deps --remove-orphans "api-$new_slot" >/dev/null || true
 printf '%s %s\n' "$tag" "$digest" >"$app/current"
 rm -f "$app/slot" # C5d's record of the slot; the route names it now
-# The manual rollback target: the release just left; after a rollback there is none (one step back only).
-if [ "$action" = release ] && [ "$old_img" != "$new_img" ]; then printf '%s\n' "$previous" >"$app/previous"; else rm -f "$app/previous"; fi
+# The manual rollback target: the release just left; after a rollback there is none (one step back only). Delivering the
+# live digest again leaves the target as it was.
+if [ "$action" = rollback ]; then
+  rm -f "$app/previous"
+elif [ "$old_img" != "$new_img" ]; then
+  printf '%s\n' "$previous" >"$app/previous"
+fi
 record ok
 exit 0
