@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "today",
-  "builtAt": "2026-12-20T04:20:10.804Z",
+  "builtAt": "2026-12-20T05:25:15.408Z",
   "blocks": [
     {
       "id": "d10-owner",
@@ -48,7 +48,7 @@
       "question": "Чи вистачить ліміту?",
       "owner": "розробка",
       "href": "owner.html#limit",
-      "value": 72,
+      "value": 73,
       "unit": "%",
       "state": "прогноз вище ліміту; знімків менше, ніж днів",
       "parts": [
@@ -83,7 +83,7 @@
       "threshold": 20,
       "state": "у нормі",
       "parts": [
-        "вік даних: github 2 хв, limit 1229 хв",
+        "вік даних: github 2 хв, limit 1294 хв",
         "неповних записів: 0 із 5"
       ]
     }

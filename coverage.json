@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T04:19:08.776Z",
-  "sha": "9bc544c87d1f07a16de93248bb871223f2daecc7",
+  "generatedAt": "2026-12-20T05:24:09.343Z",
+  "sha": "be8ae8d3b35489d9f58bde54d124aafed909fc4f",
   "releases": [
     {
       "release": "PoC",
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 29,
       "FR": {
-        "covered": 107,
+        "covered": 110,
         "total": 276
       },
       "AC": {
-        "covered": 67,
+        "covered": 69,
         "total": 279
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 27
       },
       "items": {
-        "covered": 191,
+        "covered": 196,
         "total": 582
       }
     },
@@ -188,7 +188,7 @@
       "release": "family",
       "slices": 103,
       "FR": {
-        "covered": 334,
+        "covered": 335,
         "total": 1191
       },
       "AC": {
@@ -200,7 +200,7 @@
         "total": 329
       },
       "items": {
-        "covered": 764,
+        "covered": 765,
         "total": 2739
       }
     },
@@ -228,7 +228,7 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 110,
+        "covered": 111,
         "total": 332
       },
       "AC": {
@@ -240,7 +240,7 @@
         "total": 43
       },
       "items": {
-        "covered": 381,
+        "covered": 382,
         "total": 928
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3105,
-    "mentions": 16371
+    "covered": 3108,
+    "mentions": 16385
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2435,6 +2435,7 @@
     "DS-06:0d07a7bc329a9cd6",
     "DS-06:21d0a1580f2af293",
     "DS-06:268af84a1e8ae99b",
+    "DS-06:30942c19aafef8e8",
     "DS-06:4494ee7184a40d47",
     "DS-06:4546c50169144287",
     "DS-06:4cdcfa01e6538b8b",
@@ -2444,7 +2445,7 @@
     "DS-06:775a27f32b667e67",
     "DS-06:9912ac6f5e7d654b",
     "DS-06:a6dd40b5adc19b43",
-    "DS-06:a9d764de4585a658",
+    "DS-06:adb38d63844c597e",
     "DS-06:b2d11e3a4a54c404",
     "DS-06:bb971b76c75df497",
     "DS-06:c3b9edd6d3d4a46b",
@@ -2467,6 +2468,7 @@
     "DS-07:7cfc0797ab34196b",
     "DS-07:bd581336eb6b33fa",
     "DS-07:c420f099500bd633",
+    "DS-07:c8080df2b1500b07",
     "DS-07:ca00c6067d4a0843",
     "DS-07:d533e71363f62c36",
     "DS-07:d879b799d913c9fd",
