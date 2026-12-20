@@ -6,6 +6,7 @@ name: screenshots
 # runs only here, on the runner, with no network access of its own for the page (the tool aborts every foreign request).
 # The same job runs on `push` to `main`: that artifact is the «before» of screenshots-diff.yml (S1 part 2), which compares it
 # with the artifact of the PR and posts one comment. Both runs are the same job on the same runner image, so their browsers match.
+# Release ds, row B2 part 3: every page is shot in both design versions (v1 keeps its ids and files, v2 shots end in `.v2`).
 
 on:
   pull_request:
@@ -36,7 +37,7 @@ concurrency:
 jobs:
   sheet:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25 # B2 part 3: twice the shots
     continue-on-error: true # shows the sheet; a failure here must not block a merge
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -55,7 +56,7 @@ jobs:
       - name: Tool tests (builds the app and shoots twice)
         run: node --test 'tools/screenshots/**/*.test.mjs'
       - name: Screenshots and the sheet
-        run: node tools/screenshots/capture.mjs --out "$RUNNER_TEMP/screenshots"
+        run: node tools/screenshots/capture.mjs --design v1,v2 --out "$RUNNER_TEMP/screenshots"
       - name: The sheet as an artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
