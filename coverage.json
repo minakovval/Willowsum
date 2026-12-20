@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T06:35:05.902Z",
-  "sha": "94fd71aa5989a963c7f184e76773e3a6078fdcc1",
+  "generatedAt": "2026-12-20T07:48:02.341Z",
+  "sha": "bea84762a49825191c2a71dedaef86b5f0e0e4a8",
   "releases": [
     {
       "release": "PoC",
@@ -148,19 +148,19 @@
       "release": "ds",
       "slices": 29,
       "FR": {
-        "covered": 113,
+        "covered": 121,
         "total": 276
       },
       "AC": {
-        "covered": 73,
+        "covered": 81,
         "total": 279
       },
       "EC": {
-        "covered": 17,
+        "covered": 19,
         "total": 27
       },
       "items": {
-        "covered": 203,
+        "covered": 221,
         "total": 582
       }
     },
@@ -188,7 +188,7 @@
       "release": "family",
       "slices": 103,
       "FR": {
-        "covered": 335,
+        "covered": 336,
         "total": 1191
       },
       "AC": {
@@ -200,7 +200,7 @@
         "total": 329
       },
       "items": {
-        "covered": 765,
+        "covered": 766,
         "total": 2739
       }
     },
@@ -468,19 +468,19 @@
       "release": "mobile-apps",
       "slices": 88,
       "FR": {
-        "covered": 82,
+        "covered": 89,
         "total": 977
       },
       "AC": {
-        "covered": 72,
+        "covered": 78,
         "total": 912
       },
       "EC": {
-        "covered": 39,
+        "covered": 41,
         "total": 289
       },
       "items": {
-        "covered": 193,
+        "covered": 208,
         "total": 2178
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3115,
-    "mentions": 16398
+    "covered": 3133,
+    "mentions": 16444
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -955,11 +955,14 @@
     "ACC-05:016000a2defd94b7",
     "ACC-05:031b41a6597d61d3",
     "ACC-05:20fbc9fe1e413d6d",
+    "ACC-05:2bf20e5053d30b97",
     "ACC-05:468d4168450a4274",
     "ACC-05:4706ad5fa318901b",
     "ACC-05:55acadf100d3e65d",
+    "ACC-05:74e2cb8a347a31fd",
     "ACC-05:7dd46f52005000fb",
     "ACC-05:8a57ce8728699f25",
+    "ACC-05:9bdad42edb49e4a8",
     "ACC-05:9fd6f2582895ea4d",
     "ACC-05:b39271d6bef73671",
     "ACC-05:d50e23ae79e823d2",
@@ -2518,8 +2521,23 @@
     "DS-09:db7075a093f12787",
     "DS-09:f7e6b7f896d2c19c",
     "DS-10:5695f9c1132b3509",
+    "DS-11:00242557b390afcf",
+    "DS-11:09e0a685601bde55",
+    "DS-11:1f85e88d792869e4",
+    "DS-11:258641660a06e552",
+    "DS-11:2843d90ab3fc6700",
+    "DS-11:3e7ec4f3c2908e71",
+    "DS-11:46158e4ff3847f17",
+    "DS-11:7238c975b61bdafa",
+    "DS-11:768184a73cc77411",
+    "DS-11:85caccd421da114a",
+    "DS-11:8afad2b7ed3259d0",
     "DS-11:a0bf68acb5c4ea30",
+    "DS-11:a3b22980b2149946",
+    "DS-11:c3a50b7734f3efda",
     "DS-11:caf0c0d56414ba56",
+    "DS-11:d6c9759a7f0c99a6",
+    "DS-11:f802b7f1847b1b09",
     "DS-11:f8042cc3eb8c9427",
     "DS-12:259f4f94942d6b8d",
     "DS-12:32c7d5979fbf3661",
