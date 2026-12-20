@@ -71,6 +71,8 @@ async function mainSha(gh) {
 async function candidate(gh, evaluate, n, ci) {
   const pr = await json(gh, [`repos/{owner}/{repo}/pulls/${n}`]);
   if (pr.state !== 'open') return { n, r: { lines: [`FAIL PR is ${pr.merged ? 'merged' : pr.state}`], stop: false }, files: [], title: pr.title };
+  // A fork's head would run in the test PR's CI as a branch of this repository: never admitted.
+  if (pr.head?.repo && pr.head.repo.full_name !== pr.base?.repo?.full_name) return { n, r: { lines: ['FAIL head is in a fork'], stop: false }, files: [], title: pr.title };
   const objs = JSON.parse(await gh([`repos/{owner}/{repo}/pulls/${n}/files?per_page=100`, '--paginate', '--slurp'])).flat();
   const r = await evaluate(n, { gh, ci });
   return { n, r, head: r.head, title: pr.title, files: filesOf(objs) };
@@ -99,13 +101,23 @@ function build(git, base, group, trailers) {
   return { head: git(['rev-parse', 'HEAD']).trim(), merged, conflicts };
 }
 
-/** Squash-merge PR `c` on its exact head; `{ ok, sha, text }`. */
-async function squash(gh, c, trailers, sleep) {
+/**
+ * Squash-merge PR `c` on its exact head while `main` is still `expect`; `{ ok, sha, text, moved }`. The merge API has
+ * no base precondition, so `main` is read right before every attempt and the new commit's parent is checked after it:
+ * `moved` = another commit landed under this merge (the rest of the group must stop).
+ */
+async function squash(gh, c, trailers, sleep, expect) {
   let text = '';
   for (let t = 0; t < 2; t++) {
+    const now = await mainSha(gh);
+    if (now !== expect) return { ok: false, sha: null, text: `main moved to ${short(now)} (not by this group)` };
     try {
       const r = await json(gh, ['-X', 'PUT', `repos/{owner}/{repo}/pulls/${c.n}/merge`, '-f', 'merge_method=squash', '-f', `sha=${c.head}`, '-f', `commit_title=${c.title} (#${c.n})`, '-f', `commit_message=${trailers}`]);
-      if (r.merged) return { ok: true, sha: r.sha, text: '' };
+      if (r.merged) {
+        let parent = null;
+        try { parent = (await json(gh, [`repos/{owner}/{repo}/commits/${r.sha}`])).parents?.[0]?.sha ?? null; } catch { /* unknown: fail closed */ }
+        return { ok: true, sha: r.sha, text: '', moved: parent !== expect };
+      }
       text = r.message ?? 'not merged';
     } catch (e) {
       text = String(e.message).slice(0, 200);
@@ -138,19 +150,21 @@ async function runGroup(group, o) {
   const base = await mainSha(gh);
   const b = build(git, base, group, trailers);
   for (const c of b.conflicts) out(`SKIP #${c.n}: conflicts with the group; normal path (sync-branch)`);
+  o.left.push(...b.conflicts);
   if (b.merged.length === 0) return { merged: [], red: false, rest: [] };
   const branch = `mq/batch-${stamp}-${o.runs}`;
-  git(['push', '-q', 'origin', `HEAD:refs/heads/${branch}`]);
   const nums = b.merged.map((c) => `#${c.n}`).join(', ');
   const body = `Group merge check (merge checklist «Batch merge»): ${nums} on main ${short(base)}. Never merged; closed and deleted by tools/lead/batch.mjs.`;
-  const pr = await json(gh, ['-X', 'POST', 'repos/{owner}/{repo}/pulls', '-f', `title=Batch check ${nums} (not for merge)`, '-f', `head=${branch}`, '-f', 'base=main', '-f', `body=${body}`, '-F', 'draft=true']);
-  out(`BATCH #${pr.number} ${branch} ${short(b.head)}: ${nums} on main ${short(base)}`);
+  let pr = null;
   let v;
   try {
+    git(['push', '-q', 'origin', `HEAD:refs/heads/${branch}`]);
+    pr = await json(gh, ['-X', 'POST', 'repos/{owner}/{repo}/pulls', '-f', `title=Batch check ${nums} (not for merge)`, '-f', `head=${branch}`, '-f', 'base=main', '-f', `body=${body}`, '-F', 'draft=true']);
+    out(`BATCH #${pr.number} ${branch} ${short(b.head)}: ${nums} on main ${short(base)}`);
     v = await waitBatch(gh, b.head, o);
   } finally {
-    await gh(['-X', 'PATCH', `repos/{owner}/{repo}/pulls/${pr.number}`, '-f', 'state=closed']).catch(() => {});
-    await gh(['-X', 'DELETE', `repos/{owner}/{repo}/git/refs/heads/${branch}`]).catch(() => {});
+    if (pr) await gh(['-X', 'PATCH', `repos/{owner}/{repo}/pulls/${pr.number}`, '-f', 'state=closed']).catch((e) => out(`LEFT test PR #${pr.number} open: ${String(e.message).slice(0, 200)}`));
+    await gh(['-X', 'DELETE', `repos/{owner}/{repo}/git/refs/heads/${branch}`]).catch((e) => out(`LEFT branch ${branch}: ${String(e.message).slice(0, 200)}`));
   }
   if (!v.ok) {
     out(`RED ${nums}: ${v.text}`);
@@ -175,13 +189,17 @@ async function runGroup(group, o) {
       out(`STOP #${c.n}: ${why}; not merged: ${rest.map((x) => `#${x.n}`).join(', ')}`);
       return { merged, red: false, rest };
     }
-    const m = await squash(gh, c, trailers, sleep);
+    const m = await squash(gh, c, trailers, sleep, expect);
     if (!m.ok) {
-      out(`STOP: #${c.n} not merged: ${m.text}`);
+      out(`STOP: #${c.n} not merged: ${m.text}; not merged: ${rest.map((x) => `#${x.n}`).join(', ')}`);
       return { merged, red: false, rest };
     }
     out(`MERGED #${c.n} ${m.sha}`);
     merged.push(c.n);
+    if (m.moved) {
+      out(`STOP: #${c.n} merged on a main moved by someone else (parent of ${short(m.sha)} is not ${short(expect)}); check main; not merged: ${rest.slice(1).map((x) => `#${x.n}`).join(', ') || '—'}`);
+      return { merged, red: false, rest: rest.slice(1) };
+    }
     expect = m.sha;
   }
   return { merged, red: false, rest: [] };
@@ -194,6 +212,7 @@ async function runGroup(group, o) {
  */
 export async function batchMerge(numbers, o) {
   const { gh, git, evaluate, out, session, family = 'Opus', now = () => Date.now(), dryRun = false } = o;
+  // Both merge-ready switches (automerge's, the CLI's): a failed run counts only beside a newer green run of its job; a failed security job stays red.
   const ci = { acceptCancelled: true, acceptSuperseded: true };
   const trailers = `Co-Authored-By: Claude ${family}\nClaude-Session: ${session}`;
   const cands = [];
@@ -205,11 +224,13 @@ export async function batchMerge(numbers, o) {
     return 1;
   }
   out(`GROUP ${group.map((c) => `#${c.n}`).join(', ')}`);
+  // Comments posted before the start are not checked by the script: the lead reads these lines (merge checklist).
+  for (const c of group) c.r.lines.filter((l) => l.startsWith('READ') || l.startsWith('     ')).forEach((l) => out(`#${c.n} ${l}`));
   if (dryRun) return 0;
-  const ctx = { ...o, ci, trailers, stamp: o.stamp ?? now(), startedAt: now(), runs: 0, sleep: o.sleep, pollMs: o.pollMs ?? 60000, tries: o.tries ?? 120, log: o.log ?? (() => {}) };
+  const left = [];
+  const ctx = { ...o, ci, trailers, left, stamp: o.stamp ?? now(), startedAt: now(), runs: 0, sleep: o.sleep, pollMs: o.pollMs ?? 60000, tries: o.tries ?? 120, log: o.log ?? (() => {}) };
   const queue = [group];
   const done = [];
-  const left = [];
   try {
     while (queue.length) {
       const g = queue.shift();

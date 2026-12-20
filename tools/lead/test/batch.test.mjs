@@ -45,12 +45,13 @@ describe("the test PR's CI", () => {
 });
 
 /** A fake repository: PRs with heads and evaluate results, main moved by merges, CI decided by `redIf(group)`. */
-function world({ prs, redIf = () => false, moveMainAfter = null, evalAtMerge = null }) {
+function world({ prs, redIf = () => false, moveMainAfter = null, evalAtMerge = null, conflictOn = [] }) {
   const calls = [];
   let main = "m0";
   let merging = false;
   let built = [];
   const heads = new Map();
+  const parents = new Map();
   const gh = async (args) => {
     calls.push(args.join(" "));
     const a = args.join(" ");
@@ -60,9 +61,12 @@ function world({ prs, redIf = () => false, moveMainAfter = null, evalAtMerge = n
     }
     if (a.startsWith("-X PUT")) {
       const n = /pulls\/(\d+)\/merge/.exec(a)[1];
+      parents.set(`m-${n}`, main);
       main = `m-${n}`;
       return JSON.stringify({ merged: true, sha: main });
     }
+    const commit = /repos\/\{owner\}\/\{repo\}\/commits\/([^ ?]+)$/.exec(a);
+    if (commit) return JSON.stringify({ sha: commit[1], parents: [{ sha: parents.get(commit[1]) }] });
     if (a.startsWith("-X POST") && a.includes("/pulls")) return JSON.stringify({ number: 900 + calls.length });
     if (a.startsWith("-X PATCH") || a.startsWith("-X DELETE")) return "{}";
     if (a.includes("actions/runs?head_sha=")) {
@@ -80,6 +84,7 @@ function world({ prs, redIf = () => false, moveMainAfter = null, evalAtMerge = n
   const git = (args) => {
     calls.push(`git ${args.join(" ")}`);
     if (args[0] === "checkout") built = [];
+    if (args[0] === "merge" && conflictOn.some((n) => args.includes(head(n)))) throw new Error("CONFLICT");
     if (args[0] === "merge" && args[1] !== "--abort") built.push(Number(/merge #(\d+)/.exec(args.find((x) => x.startsWith("Batch check")))[1]));
     if (args[0] === "rev-parse" && args[1].startsWith("refs/batch/")) return `${head(args[1].split("/")[2])}\n`;
     if (args[0] === "rev-parse") {
@@ -143,5 +148,70 @@ describe("group merge", () => {
     const w2 = world({ prs: { 1: { files: ["a"], sync: true }, 2: { files: ["b"], sync: true } } });
     assert.equal(await batchMerge(["1", "2"], { ...opts(w2, []), dryRun: true }), 0);
     assert.equal(w.calls.concat(w2.calls).filter((c) => c.startsWith("-X") || c.startsWith("git")).length, 0);
+  });
+  it("a failed squash try is not retried when another merge moved main meanwhile; the rest stops", async () => {
+  let main = "m0";
+  let puts = 0;
+  const calls = [];
+  const gh = async (args) => {
+    const a = args.join(" ");
+    calls.push(a);
+    if (a.includes("git/ref/heads/main") && !a.includes("DELETE")) return JSON.stringify({ object: { sha: main } });
+    if (a.startsWith("-X PUT")) {
+      puts++;
+      if (puts === 1) { main = "other"; throw new Error("gh api: HTTP 409 Base branch was modified"); }
+      main = `m-${puts}`;
+      return JSON.stringify({ merged: true, sha: main });
+    }
+    if (a.startsWith("-X POST")) return JSON.stringify({ number: 900 });
+    if (a.startsWith("-X PATCH") || a.startsWith("-X DELETE")) return "{}";
+    if (a.includes("actions/runs?head_sha=")) return JSON.stringify([{ workflow_runs: [run(PRC, "success")] }]);
+    const files = /pulls\/(\d+)\/files/.exec(a);
+    if (files) return JSON.stringify([[{ filename: `f${files[1]}` }]]);
+    const pr = /pulls\/(\d+)$/.exec(a);
+    if (pr) return JSON.stringify({ state: "open", title: `T${pr[1]}` });
+    throw new Error(`unexpected gh ${a}`);
+  };
+  const git = (args) => (args[0] === "rev-parse" ? (args[1].startsWith("refs/batch/") ? head(args[1].split("/")[2]) : "bh") + "\n" : "");
+  const evaluate = async (n) => ({ lines: ["FAIL sync: x (PR file)"], head: head(n), stop: false, comments: [] });
+  const out = [];
+  const code = await batchMerge(["1", "2"], { gh, git, evaluate, sleep: async () => {}, out: (s) => out.push(s), session: SESSION, stamp: 1, pollMs: 0, tries: 3 });
+  assert.equal(code, 1);
+  assert.equal(puts, 1);
+  assert.ok(out.some((l) => l.startsWith("STOP: #1 not merged:") && l.includes("main moved")));
+});
+  it("a PR that conflicts with the group is skipped and listed as not merged", async () => {
+    const w = world({ prs: { 1: { files: ["a"], sync: true }, 2: { files: ["b"], sync: true }, 3: { files: ["c"], sync: true } }, conflictOn: [3] });
+    const out = [];
+    assert.equal(await batchMerge(["1", "2", "3"], opts(w, out)), 1);
+    assert.ok(out.includes("SKIP #3: conflicts with the group; normal path (sync-branch)"));
+    assert.ok(out.includes("NOT MERGED (normal path or run again): #3"));
+    assert.ok(w.calls.some((c) => c === "git merge --abort"));
+  });
+  it("after 6 test runs the rest of a red group is not merged and listed", async () => {
+    const prs = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [n, { files: [`f${n}`], sync: true }]));
+    const w = world({ prs, redIf: () => true });
+    const out = [];
+    assert.equal(await batchMerge(["1", "2", "3", "4", "5"], opts(w, out)), 1);
+    assert.equal(w.calls.filter((c) => c.startsWith("-X POST")).length, 6);
+    assert.ok(out.includes("NOT MERGED (normal path or run again): #4, #5"));
+    assert.equal(w.calls.filter((c) => c.startsWith("-X PUT")).length, 0);
+  });
+  it("prints each group PR's READ and comment lines, also on a dry run", async () => {
+    const w = world({ prs: { 1: { files: ["a"], sync: true }, 2: { files: ["b"], sync: true } } });
+    const read = { lines: ["FAIL sync: x", "READ 1 comment(s) since the last review", "     owner: a question"], stop: false, comments: [] };
+    w.evaluate = async (n) => ({ ...read, head: head(n) });
+    const out = [];
+    assert.equal(await batchMerge(["1", "2"], { ...opts(w, out), dryRun: true }), 0);
+    assert.deepEqual(out.slice(1), ["#1 READ 1 comment(s) since the last review", "#1      owner: a question", "#2 READ 1 comment(s) since the last review", "#2      owner: a question"]);
+  });
+  it("a PR whose head is in a fork is never admitted", async () => {
+    const w = world({ prs: { 1: { files: ["a"], sync: true }, 2: { files: ["b"], sync: true }, 3: { files: ["c"], sync: true } } });
+    const gh0 = w.gh;
+    w.gh = async (args) => (args[0].endsWith("pulls/3") ? JSON.stringify({ state: "open", title: "T3", head: { repo: { full_name: "x/fork" } }, base: { repo: { full_name: "o/r" } } }) : gh0(args));
+    const out = [];
+    assert.equal(await batchMerge(["1", "2", "3"], { ...opts(w, out), dryRun: true }), 0);
+    assert.ok(out.includes("SKIP #3: head is in a fork"));
+    assert.ok(out.includes("GROUP #1, #2"));
   });
 });

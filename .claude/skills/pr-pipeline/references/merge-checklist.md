@@ -42,7 +42,8 @@ env as `ml.sh`; [tools/lead](../../../../tools/lead/README.md)). It builds one t
 draft PR, never merged, closed and deleted afterwards). Green, and `main` moved only by the group's own merges → each
 PR is squash-merged on its own head without a sync, as long as `merge-ready` shows no failure other than the sync
 line. Red → the group is split in halves and checked again on the current `main`; the PR red alone (`CULPRIT`), and
-any PR stopped by another failure, a moved `main` or a changed head → the normal path above. Reviews stay per PR.
+any PR stopped by another failure, a moved `main` or a changed head → the normal path above. Reviews stay per PR. Read the `READ` lines it prints at `GROUP` (run `--dry-run` first): a comment posted before the
+start is not checked by the script.
 
 **The lead confirms a sync itself**, with no agent, only when `merge-ready.mjs --sync-check <old> <new>` prints
 `unchanged` (a `sensitive` PR: with `--sensitive`, also `ok`) and CI is green on `new`: it posts a PR **review**
