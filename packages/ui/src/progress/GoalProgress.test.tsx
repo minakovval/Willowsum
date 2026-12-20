@@ -136,4 +136,19 @@ describe("CMP-09@ds: the goal bar", () => {
     expect(loading.container.querySelectorAll(".ws-skeleton")).toHaveLength(2);
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
+
+  it("CMP-09@ds FR2: the selected row is marked `aria-current` and the «Головна» goal has a plate with a star and the word; neither is in a plain row", () => {
+    const sel = bar({
+      percent: 62,
+      row: { icon: "plane", href: "#/goals/vacation", selected: true, home: true },
+    });
+    expect(sel.container.querySelector("a.ws-goal-line")!.getAttribute("aria-current")).toBe("true");
+    const plate = sel.container.querySelector(".ws-goal-home")!;
+    expect(plate.textContent).toBe("★ Головна");
+    expect(plate.querySelector('[aria-hidden="true"]')!.textContent).toBe("★");
+    cleanup();
+    const plain = bar({ percent: 62, row: { icon: "plane" } });
+    expect(plain.container.querySelector(".ws-goal-line")!.hasAttribute("aria-current")).toBe(false);
+    expect(plain.container.querySelector(".ws-goal-home")).toBeNull();
+  });
 });

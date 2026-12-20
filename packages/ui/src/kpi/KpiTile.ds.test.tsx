@@ -153,4 +153,9 @@ describe("CMP-70@ds: the tile", () => {
     expect(props(".ws-card")["border-radius"]).toBe(fallback);
     expect(props(".ws-kpi-panel")["border-radius"]).toBe(fallback);
   });
+
+  it("CMP-70@ds FR5: the handle has a 2 px radius in design v2 (half of the 4 px step); design v1 keeps `radius-sm`", () => {
+    expect(props(".ws-kpi-handle")["border-radius"]).toBe("var(--ws-radius-sm)");
+    expect(props('[data-design="v2"] .ws-kpi-handle')["border-radius"]).toBe("calc(var(--ws-space-1) / 2)");
+  });
 });

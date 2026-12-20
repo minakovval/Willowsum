@@ -1548,6 +1548,38 @@ a.ws-goal-line:focus-visible {
   outline-offset: var(--ws-focus-ring-offset);
 }
 
+/* CMP-09@ds FR 2: the «Головна» plate, `brand` on `tint-info`, with a star. */
+.ws-goal-home {
+  display: inline-block;
+  margin-inline-start: var(--ws-space-2);
+  padding-inline: var(--ws-space-2);
+  border-radius: var(--ws-radius-sm);
+  background-color: var(--ws-tint-info);
+  color: var(--ws-brand);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 600;
+}
+
+/* CMP-09@ds FR 2 (design v2): the selected row — `tint-info` and the inner 3 px `brand-2` line at the inline start. */
+[data-design="v2"] .ws-goal-line[aria-current="true"] {
+  position: relative;
+  background-color: var(--ws-tint-info);
+}
+
+[data-design="v2"] a.ws-goal-line[aria-current="true"]:hover {
+  background-color: var(--ws-tint-info);
+}
+
+[data-design="v2"] .ws-goal-line[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--ws-focus-ring-width);
+  background-color: var(--ws-brand-2);
+}
+
 .ws-goal-body {
   flex: 1 1 0;
   min-inline-size: 0;
@@ -6394,6 +6426,11 @@ button.ws-kpi:focus-visible {
   margin-inline-start: calc(var(--ws-space-6) / -2);
   border-radius: var(--ws-radius-sm);
   background: var(--ws-border-control);
+}
+
+/* CMP-70@ds FR 5 (design v2): the handle radius is 2 px, half of the 4 px step. */
+[data-design="v2"] .ws-kpi-handle {
+  border-radius: calc(var(--ws-space-1) / 2);
 }
 
 button.ws-kpi[data-open] {

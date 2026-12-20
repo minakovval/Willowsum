@@ -515,6 +515,7 @@ export const en: Messages = {
   "goal.reached": "Reached",
   "goal.behind": "Behind · {amount}",
   "goal.paused": "Paused",
+  "goal.home": "Main",
   "progress.count": "{done} of {total}",
   "progress.countEstimated": "{done} of ~{total}",
   "progress.left": "· {left} left",
@@ -2328,7 +2329,7 @@ export const en: Messages = {
   "gallery.deltaV2.flat": "no change",
   "gallery.deltaV2.liability": "liabilities went down — that is better",
   "gallery.goalProgress.intro":
-    "Design v2: the goal bar — 6 px, coloured by the goal scale at the percent; the same bar for a debt.",
+    "Design v2: the goal bar — 6 px, coloured by the goal scale at the percent; the same bar for a debt. In the list: the selected goal has an info tint and a 3 px line, the main goal a plate with a star.",
   "gallery.goalProgress.goal": "Holiday",
   "gallery.goalProgress.reached": "Safety cushion",
   "gallery.goalProgress.behind": "Kitchen renovation",

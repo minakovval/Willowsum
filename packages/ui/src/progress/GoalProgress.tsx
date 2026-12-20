@@ -22,9 +22,11 @@ export interface GoalProgressProps {
   paused?: boolean;
   /**
    * A row of the goals list (FR 1): the icon plate (36 px) and the name (`label`, up to 40 characters, FR 5) before the
-   * bar. `href` makes the whole row one link: hover `surface-300`, the 3 px focus ring.
+   * bar. `href` makes the whole row one link: hover `surface-300`, the 3 px focus ring. `selected` marks the chosen
+   * row of the list (`aria-current`; design v2: `tint-info` and a 3 px `brand-2` line, FR 2); `home` adds the plate
+   * «★ Головна».
    */
-  row?: { icon: IconName; href?: string };
+  row?: { icon: IconName; href?: string; selected?: boolean; home?: boolean };
   /** Loading: a skeleton of the name and of the bar (FR 4); the bar is not announced as a value. */
   loading?: boolean;
 }
@@ -66,6 +68,11 @@ export function GoalProgress({
       {row ? (
         <span className="ws-goal-name">
           <TruncatedText text={label} maxLines={2} />
+          {row.home && (
+            <span className="ws-goal-home">
+              <span aria-hidden="true">★</span> {t("goal.home")}
+            </span>
+          )}
         </span>
       ) : null}
       <div className="ws-goal-row">
@@ -112,7 +119,7 @@ export function GoalProgress({
   return (
     <div className="ws-goal-progress" data-state={state} data-row={row ? "" : undefined}>
       {row ? (
-        <ListRow href={row.href}>
+        <ListRow href={row.href} selected={row.selected}>
           <IconPlate icon={row.icon} />
           {body}
         </ListRow>
@@ -123,12 +130,23 @@ export function GoalProgress({
   );
 }
 
-function ListRow({ href, children }: { href?: string | undefined; children: ReactNode }) {
+function ListRow({
+  href,
+  selected,
+  children,
+}: {
+  href?: string | undefined;
+  selected?: boolean | undefined;
+  children: ReactNode;
+}) {
+  const current = selected ? ("true" as const) : undefined;
   return href ? (
-    <a className="ws-goal-line" href={href}>
+    <a className="ws-goal-line" href={href} aria-current={current}>
       {children}
     </a>
   ) : (
-    <div className="ws-goal-line">{children}</div>
+    <div className="ws-goal-line" aria-current={current}>
+      {children}
+    </div>
   );
 }

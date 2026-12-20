@@ -57,4 +57,22 @@ describe("CMP-09@ds FR 2: the goal bar (stylesheet)", () => {
     expect(focus["outline"]).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
     expect(focus["outline-offset"]).toBe("var(--ws-focus-ring-offset)");
   });
+
+  it("CMP-09@ds FR2: in design v2 the selected row is `tint-info` with a 3 px `brand-2` line on the inline start; the «Головна» plate is `brand` on `tint-info`", () => {
+    const row = rule('[data-design="v2"] .ws-goal-line[aria-current="true"]');
+    expect(row["background-color"]).toBe("var(--ws-tint-info)");
+    expect(row["position"]).toBe("relative");
+    const line = rule('[data-design="v2"] .ws-goal-line[aria-current="true"]::before');
+    expect(line["inset-inline-start"]).toBe("0");
+    expect(line["inline-size"]).toBe("var(--ws-focus-ring-width)");
+    expect(line["background-color"]).toBe("var(--ws-brand-2)");
+    const home = rule(".ws-goal-home");
+    expect(home["background-color"]).toBe("var(--ws-tint-info)");
+    expect(home["color"]).toBe("var(--ws-brand)");
+  });
+
+  it("CMP-09@ds FR2: the selected link row in design v2 stays `tint-info` on hover", () => {
+    const hover = rule('[data-design="v2"] a.ws-goal-line[aria-current="true"]:hover');
+    expect(hover["background-color"]).toBe("var(--ws-tint-info)");
+  });
 });
