@@ -12,7 +12,7 @@ describe("CMP-19@poc Banner styles", () => {
     const r = rule(".ws-banner");
     expect(r).toMatch(/background-color:\s*var\(--ws-surface-inset\)/);
     expect(r).toMatch(/border:\s*1px solid var\(--ws-line\)/);
-    expect(r).toMatch(/border-radius:\s*var\(--ws-radius-md\)/);
+    expect(r).toMatch(/border-radius:\s*var\(--ws-radius-banner, var\(--ws-radius-md\)\)/);
     expect(r).toMatch(/padding:\s*var\(--ws-space-4\)/);
     expect(css).not.toMatch(/\.ws-banner[^{]*\{[^}]*border-(inline|block|left|right|top|bottom)[a-z-]*:/);
     expect(rule('.ws-banner[data-variant="page"] .ws-banner-marker svg')).toMatch(

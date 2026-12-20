@@ -5866,7 +5866,8 @@ button.ws-calendar-title:focus-visible,
   box-sizing: border-box;
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
+  /* DS-09@ds FR 3, 4, AC 1 (design v2, release ds row C5a): a banner is `radius-banner` (24 px); design v1 keeps `radius-md`. */
+  border-radius: var(--ws-radius-banner, var(--ws-radius-md));
   background-color: var(--ws-surface-inset);
   color: var(--ws-ink);
 }
