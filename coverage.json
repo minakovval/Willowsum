@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T13:17:34.932Z",
-  "sha": "ff29519bb9fbbcf497087126e3f20eccbb44b860",
+  "generatedAt": "2026-12-20T13:49:05.232Z",
+  "sha": "4d3ea86c6e0f9c8d8d56ed7613b4eed1d92c7679",
   "releases": [
     {
       "release": "PoC",
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 29,
       "FR": {
-        "covered": 137,
+        "covered": 143,
         "total": 276
       },
       "AC": {
-        "covered": 98,
+        "covered": 104,
         "total": 280
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 27
       },
       "items": {
-        "covered": 255,
+        "covered": 267,
         "total": 583
       }
     },
@@ -228,11 +228,11 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 115,
+        "covered": 121,
         "total": 332
       },
       "AC": {
-        "covered": 260,
+        "covered": 266,
         "total": 554
       },
       "EC": {
@@ -240,7 +240,7 @@
         "total": 43
       },
       "items": {
-        "covered": 394,
+        "covered": 406,
         "total": 929
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3173,
-    "mentions": 16753
+    "covered": 3184,
+    "mentions": 16776
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1901,11 +1901,22 @@
     "CMP-10:53531013e3cc5f7a",
     "CMP-10:962ffd5caacf4849",
     "CMP-10:b6ac0c6ba100e5c0",
+    "CMP-11:1097ab579b97c87d",
+    "CMP-11:1c167c1b51d2b9ba",
     "CMP-11:2119a7178b4f5592",
+    "CMP-11:24158b6d09d20f0c",
+    "CMP-11:3c46b889ed51dbe2",
+    "CMP-11:7116cd14a83be963",
     "CMP-11:77ecb3f3facef98e",
+    "CMP-11:7caee4b9e06f49bd",
     "CMP-11:85572f1a970652f6",
+    "CMP-11:95a99e52b412b2f6",
     "CMP-11:9acc8ddce21f438d",
+    "CMP-11:b96a3b76520b63db",
+    "CMP-11:cf24b3b81637ee0b",
+    "CMP-11:d2af6cbfc84b4e60",
     "CMP-11:d46e8d96466ec93b",
+    "CMP-11:d6d2f33b68765c23",
     "CMP-11:fceef8dab1303922",
     "CMP-12:128c538e25a22dbf",
     "CMP-12:215b423791b02fa0",
