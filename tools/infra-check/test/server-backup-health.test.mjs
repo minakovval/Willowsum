@@ -234,3 +234,49 @@ test('NFR-16@cloud FR 5 (sec #2116): a time in the future is not an age: it coun
   s.run({ FAKE_WAL_EPOCH: String(NOW + 3600) });
   assert.deepEqual(s.alerts(), ['ALERT wal=?']);
 });
+
+// C7a part 2 (CICD-07@cloud FR 3): «no successful drill for N hours» is the drill's own letter, checked once the drill is on.
+const DRILL_IMAGE_LINE = `WS_DRILL_IMAGE=example.invalid/pg16-pgbackrest@sha256:${'a'.repeat(64)}\n`;
+function drillSandbox({ image = true, success = null } = {}) {
+  const s = sandbox();
+  if (image) s.w('backup.env', `WS_BACKUP_ENABLED=1\nWS_BACKUP_NAMESPACE=synthns\n${DRILL_IMAGE_LINE}`);
+  if (success !== null) s.w('drill/last-success', `${NOW - success}\n`);
+  const env = { WS_DRILL_STATE: path.join(s.root, 'drill') };
+  return { ...s, run: (extra = {}) => s.run({ ...env, ...extra }), drill: () => s.alerts().filter((l) => l.includes('nodrill')) };
+}
+
+test('CICD-07@cloud FR 3: no successful drill for more than 8 days gives the letter nodrill=<hours>, exactly 8 days none', () => {
+  const edge = drillSandbox({ success: 8 * 86400 });
+  assert.equal(edge.run().status, 0);
+  assert.deepEqual(edge.drill(), []);
+  const over = drillSandbox({ success: 8 * 86400 + 3600 });
+  const r = over.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(over.drill(), ['ALERT nodrill=193']);
+  // the same letter is not repeated within 24 hours, and is sent again after a day
+  over.run();
+  assert.equal(over.drill().length, 1);
+  over.run({ WS_HEALTH_NOW: String(NOW + 86400 + 1) });
+  assert.equal(over.drill().length, 2);
+});
+
+test('CICD-07@cloud FR 3: a drill that never ran is an alarm only 8 days after the check first saw it switched on; switched off, never', () => {
+  const fresh = drillSandbox();
+  fresh.run();
+  assert.deepEqual(fresh.drill(), []);
+  assert.equal(fresh.run({ WS_HEALTH_NOW: String(NOW + 8 * 86400) }).status, 0);
+  assert.deepEqual(fresh.drill(), []);
+  fresh.run({ WS_HEALTH_NOW: String(NOW + 8 * 86400 + 7200) });
+  assert.deepEqual(fresh.drill(), ['ALERT nodrill=194']);
+  const off = drillSandbox({ image: false });
+  off.run({ WS_HEALTH_NOW: String(NOW + 30 * 86400) });
+  assert.deepEqual(off.drill(), []);
+});
+
+test('CICD-07@cloud FR 3: the drill letter is separate from the copies, and a failed one fails the unit after the copies are checked', () => {
+  const s = drillSandbox({ success: 9 * 86400 });
+  s.w('state/last-success', iso(40 * 60) + '\n');
+  const r = s.run({ FAKE_ALERT_FAIL: '1' });
+  assert.equal(r.status, 1);
+  assert.deepEqual(s.alerts(), ['ALERT nodrill=216', 'ALERT upload=40']);
+});

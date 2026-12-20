@@ -10,7 +10,8 @@
 #   4. the counts of the restored journal are compared with the live ones up to the restored moment (an append-only journal:
 #      the restored state may not hold fewer rows than production held at that moment);
 #   5. actual RPO (now minus the restored moment) and RTO (start to the end of the checks) are written;
-#   6. the container and the folder are destroyed on every exit, a failure included, and a leftover fails the run.
+#   6. the container and the folder are destroyed on every exit, a failure included, and a leftover fails the run;
+#   7. a failed run sends the letter `drillfail=<step>`; a good one writes last-success (backup-health: no good drill for 8 days).
 # No application secret is read or passed; the passphrase of the copies is copied into the throwaway folder only.
 # The output holds numbers only: no names, amounts or ids of the data.
 set -euo pipefail
@@ -77,7 +78,19 @@ finish() {
   # One line, fixed form, numbers and fixed words only: the Run Command output and the journal read it.
   line="$(date -u +%Y-%m-%dT%H:%M:%SZ) result=$result step=$step$extra"
   printf '%s\n' "$line" >"$state/last-result.tmp" && mv -f "$state/last-result.tmp" "$state/last-result"
+  # The time of the last good drill (epoch seconds): backup-health alarms when it is older than 8 days (CICD-07 FR 3).
+  if [ "$rc" -eq 0 ] && [ "$result" = ok ]; then
+    printf '%s\n' "$(now)" >"$state/last-success.tmp" && mv -f "$state/last-success.tmp" "$state/last-success"
+  fi
   printf '== restore drill: %s\n' "$line"
+  # A failed drill: the letter names the step (a fixed word), never a message. A failed letter does not change the result.
+  if [ "$rc" -ne 0 ]; then
+    case "$step$letter" in
+      leftover1) ;; # the letter about the old environment is the letter of this failure
+      leftover? | download? | restore? | verify?)
+        timeout -k 5 60 "$alert" "drillfail=$step" || printf 'restore-drill: ERROR: the letter was not sent\n' >&2 ;;
+    esac
+  fi
   exit "$rc"
 }
 trap finish EXIT
@@ -86,6 +99,7 @@ trap finish EXIT
 #    fails the run after the letter.
 stale=()
 stuck=0
+letter=0 # the letter about an old environment is already out: no second one for the same leftover
 for d in "$state"/drill-*; do
   [ -d "$d" ] || continue
   age=$(($(now) - $(stat -c %Y "$d")))
@@ -94,6 +108,7 @@ for d in "$state"/drill-*; do
   if left "$d"; then stuck=1; fi
 done
 if [ ${#stale[@]} -gt 0 ]; then
+  letter=1
   log "STALE: ${stale[*]}"
   timeout -k 5 60 "$alert" "${stale[@]}" || log "ERROR: the letter was not sent"
 fi

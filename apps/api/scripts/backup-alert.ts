@@ -6,6 +6,7 @@
  */
 import { mailSender } from "../src/platform/adapters/mail/index.ts";
 import { backupAlertMessage, parseStale, sendAlert } from "./lib/backup-alert.ts";
+import { drillAlertMessage, isDrillArgs, parseDrill } from "./lib/drill-alert.ts";
 import { logAlertMessage, parseLogFindings } from "./lib/log-alert.ts";
 
 /** `config` for the settings this script checks itself, `provider` for anything raised while sending. */
@@ -18,9 +19,12 @@ let letter;
 try {
   // `logpii=<field>:<detector>` arguments are the findings of the weekly log scan (CICD-07@cloud FR 7), the rest are copies.
   const args = process.argv.slice(2);
+  // `drill=`, `nodrill=` and `drillfail=` arguments are the weekly restore drill (CICD-07@cloud FR 3).
   letter = args[0]?.startsWith("logpii=")
     ? logAlertMessage(parseLogFindings(args))
-    : backupAlertMessage(parseStale(args));
+    : isDrillArgs(args)
+      ? drillAlertMessage(parseDrill(args))
+      : backupAlertMessage(parseStale(args));
 } catch (error) {
   console.error((error as Error).message);
   process.exit(2);

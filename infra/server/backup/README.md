@@ -117,7 +117,7 @@ passes `event=<kind> tag=<tag>` to `alert-send`, which runs `apps/api/scripts/op
 fixed in `apps/api/scripts/lib/ops-alert.ts` (CICD-07 FR 6). `setup.sh` installs it over an older hook of the owner.
 
 
-## Weekly restore drill (C7a, part 1; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8)
+## Weekly restore drill (C7a, parts 1 and 2; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8)
 
 `/opt/willowsum/restore-drill` (installed by `setup-backup.sh`, which also lets the Run Command user run it with no
 arguments) restores the latest copy into a throwaway environment **on this same server**: there is no staging (Q-068 «а»),
@@ -126,7 +126,7 @@ the environment counts as production (same cloud, region, encrypted disks, no ac
 1. A folder `drill-*` left by an earlier run is destroyed; if it was older than 6 hours the owner gets the letter through
    `alert-send` with the kind `drill=<minutes>`. This is the only place the age is checked: **the alarm for an environment
    older than 6 hours comes when the next drill run finds the leftover** (up to a week later; a run killed or rebooted leaves
-   the decrypted copy until then). A periodic sweep between the weekly runs is part 2. A leftover that cannot be destroyed
+   the decrypted copy until then). A periodic sweep between the weekly runs is not done yet (part 2b). A leftover that cannot be destroyed
    sends the letter first, then fails the run with `step=leftover destroyed=no`; no new drill starts next to it.
 2. `pgbackrest/` and the newest `pgbackrest-info/` snapshot (by the time the bucket set) are downloaded with the server's
    instance principal (read only; the script has no write call), the copy passphrase is copied into the throwaway folder.
@@ -142,7 +142,25 @@ the environment counts as production (same cloud, region, encrypted disks, no ac
    Run Command output and in `/var/lib/willowsum-restore-drill/last-result`. Numbers only, no names or amounts.
 6. The container and the folder are destroyed on every exit, a failure included; one that cannot be destroyed fails the run.
 
-The drill reads no application secret and never writes to the live database or the buckets. **Not done yet (part 2 of C7a):** the
-weekly workflow with the short-lived read-only OIDC session, the policy of that session, the kind `drill` in the letter
-of C6c (`backup-alert`; until then `alert-send` refuses `drill=<minutes>`, so the 6-hour letter is not sent either), a periodic
-sweep of old environments between the weekly runs, the letter for a failed drill, and the first run (the owner pins the image and sets `WS_DRILL_IMAGE`).
+The drill reads no application secret and never writes to the live database or the buckets.
+
+### Who starts it, who reads (part 2)
+
+- **The server reads** the copies and the passphrase (instance principal of the server, the policy `server` in `infra/start-owner`
+  adds and reads, never deletes; the passphrase is the local `willowsum-cipher.conf`). Owner decision 2026-12-20 «Читає сам сервер».
+- **The workflow only starts it:** `.github/workflows/restore-drill.yml` (Sunday 03:30 UTC and by hand, **off** until the repository
+  variable `OCI_DRILL_ENABLED` is `true`) takes a short-lived session in the environment `restore-drill` and creates one Run Command,
+  `sudo -n /opt/willowsum/restore-drill`. The policy of that session (`oci_identity_policy.drill`, off until `drill_group` is set)
+  names the Run Command permissions for the one server and no object, key or secret. Steps for the owner: `docs/ops/browser-tasks/15-oci-restore-drill.md`.
+  Limit: a Run Command policy cannot name the command text; what may run is the sudoers rule of `ocarun` (this script, and the delivery script with checked arguments).
+- **Letters** (`alert-send`, kind `drill`, closed vocabulary of `apps/api/scripts/lib/drill-alert.ts`): `drill=<minutes>` an environment older than 6 hours was found;
+  `drillfail=<step>` the run failed (`leftover`, `download`, `restore`, `verify`); `nodrill=<hours|?>` no successful drill for more than 8 days
+  (`backup-health`, every 10 minutes, once `WS_DRILL_IMAGE` is set; the age counts from `/var/lib/willowsum-restore-drill/last-success`, or from the first
+  time the check saw the drill switched on; one letter per 24 hours while it lasts). A drill that never starts (workflow off, OIDC failure) is caught by the last one.
+
+### Drill image
+
+`drill-image/Dockerfile` builds PostgreSQL 16 + pgBackRest from a base image pinned by digest (`--build-arg PG_IMAGE=…`; no default). The owner builds it,
+puts it in the registry or loads it on the server, and sets `WS_DRILL_IMAGE=<repository>@sha256:<digest>` in `/etc/willowsum/backup.env`; the drill refuses a tag.
+Until it is set the drill does nothing useful and `backup-health` does not ask for it. **Not done yet (part 2b):** building and publishing the image by the pipeline,
+a periodic sweep of old environments between the weekly runs, the first real run on the server (owner).
