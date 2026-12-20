@@ -1,14 +1,19 @@
 // Release ds, row B4 (docs/plans/release-ds.md): the icon registry by role. Each role with a file in svg/ is drawn
-// from the generated module; the module is regenerated from the folder and must match it. Row C2a part 1: the
-// sections, asset types, card and plane are the board DS11 «Основи» cells and the composed glyphs are built on them;
-// the other roles still draw the Lucide glyph B4 seeded (C2a part 2).
+// from the generated module; the module is regenerated from the folder and must match it. Row C2a: every role is a
+// board DS11 «Основи» cell or a composed glyph built on them, except the fallback «інше» (DS-12@ds AC 9).
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render } from "@testing-library/react";
-import * as lucide from "lucide";
-import type { IconNode } from "lucide";
 import { describe, expect, it } from "vitest";
-import { ICON_NAMES, ICON_PARENT_CHILD, IconSvg, NodeSvg, type IconName } from "./Icon.tsx";
+import {
+  ICON_FALLBACK,
+  ICON_GROUPS,
+  ICON_NAMES,
+  ICON_PARENT_CHILD,
+  IconSvg,
+  NodeSvg,
+  type IconName,
+} from "./Icon.tsx";
 import { ICON_SVG, SVG_ROLES, type SvgRole } from "./registry.generated.ts";
 import {
   buildRegistryModule,
@@ -28,16 +33,13 @@ const files = readdirSync(dir)
   .map((f) => ({ role: f.slice(0, -4), text: readFileSync(`${dir}${f}`, "utf8") }));
 
 /**
- * Row C2a part 1: the roles whose file is the board cell as is (`nodeFromBoard`). That each file equals its cell of the
- * approved DS11 snapshot is checked by `tools/req-check/test/ds-c2a-board-icons.test.mjs`: a heavy job reads nothing
- * under the design folder (`tools/pr-rules/test/ci-paths.test.mjs`).
+ * Row C2a: the roles whose file is the board cell as is (`nodeFromBoard`), from the five groups (DS-12@ds FR 4). That
+ * each file equals its cell of the approved DS11 snapshot is checked by `tools/req-check/test/ds-c2a-board-icons.test.mjs`:
+ * a heavy job reads nothing under the design folder (`tools/pr-rules/test/ci-paths.test.mjs`).
  */
-const FROM_BOARD = [
-  ...["home", "accounts", "transactions", "budget", "goals", "assets", "investments", "debts", "locations"],
-  ...["documents", "vault", "reports", "notifications", "assistant", "household", "settings", "plans"],
-  ...["wishlist", "integrations", "search", "more", "property", "art", "wine", "collectable", "watch"],
-  ...["vehicle", "boat", "company", "cash", "crypto", "pension", "metals", "card", "plane"],
-] as const;
+const FROM_BOARD = (Object.values(ICON_GROUPS).flat() as string[]).filter(
+  (role) => !/^(insurance|investment-|mortgage)/.test(role),
+);
 
 /** The board's shield badge of the insurance kinds (DS11 cells `insurance-*`; Q-102). */
 const BOARD_SHIELD = "M18 13.2 14.4 14.5v2.6c0 2.3 1.6 3.7 3.6 4.2 2-.5 3.6-1.9 3.6-4.2v-2.6Z";
@@ -58,66 +60,6 @@ const COMPOSED: Readonly<Record<string, SvgRole | null>> = {
   "insurance-travel": null,
 };
 
-/** The Lucide glyph each role not yet on the board glyph was seeded from in row B4 (C2a part 2 replaces them). */
-const SEEDED_FROM: Readonly<Record<string, keyof typeof lucide>> = {
-  map: "Map",
-  plus: "Plus",
-  close: "X",
-  check: "Check",
-  calendar: "Calendar",
-  "chevron-left": "ChevronLeft",
-  "chevron-right": "ChevronRight",
-  "chevron-up": "ChevronUp",
-  "chevron-down": "ChevronDown",
-  "chevrons-up-down": "ChevronsUpDown",
-  eye: "Eye",
-  "eye-off": "EyeOff",
-  edit: "Pencil",
-  tag: "Tag",
-  note: "StickyNote",
-  trash: "Trash2",
-  upload: "Upload",
-  download: "Download",
-  camera: "Camera",
-  image: "Image",
-  filter: "ListFilter",
-  sort: "ArrowUpDown",
-  share: "Share",
-  info: "Info",
-  warning: "TriangleAlert",
-  external: "ExternalLink",
-  lock: "Lock",
-  expand: "Maximize",
-  play: "Play",
-  grid: "LayoutGrid",
-  pie: "ChartPie",
-  bars: "ChartColumn",
-  "chart-view": "ChartNoAxesColumn",
-  "chart-stacked": "ChartBarStacked",
-  "chart-waterfall": "ChartBarDecreasing",
-  table: "Table",
-  trend: "ChartLine",
-  list: "List",
-  star: "Star",
-  minus: "Minus",
-  target: "Target",
-  bag: "ShoppingBag",
-  laptop: "Laptop",
-  shield: "Shield",
-  money: "Coins",
-  planning: "CalendarRange",
-  recurring: "Repeat",
-  afford: "Scale",
-  collapse: "PanelLeftClose",
-  options: "SlidersHorizontal",
-  columns: "Columns3",
-  "sign-out": "LogOut",
-  other: "Shapes",
-};
-
-/** `fill` is the one attribute left out of the files (outline only; Icon.tsx drew Lucide's dots solid anyway). */
-const outline = (node: IconNode) =>
-  node.map(([tag, attrs]) => [tag, Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== "fill"))]);
 const parentOf = (node: GlyphNode) => node.filter((el) => !isBadge(el));
 
 const markup = (el: React.ReactElement) => render(el).container.innerHTML;
@@ -144,33 +86,19 @@ describe("icon registry by role (release ds, row B4)", () => {
       const node = ICON_SVG[role];
       if (node.some(isBadge)) continue; // composed: drawn by DS-12 item 5, checked below
       const viaIcon = mainMarkup(<IconSvg name={role as IconName} px={24} />);
-      const viaNode = mainMarkup(<NodeSvg node={node as unknown as IconNode} px={24} />);
+      const viaNode = mainMarkup(<NodeSvg node={node} px={24} />);
       expect(viaIcon, role).toBe(viaNode);
     }
   });
 
-  it("release ds B4 criterion «поточні гліфи поки з lucide»: each role not yet on the board draws the Lucide glyph it drew before, at every size", () => {
-    expect(
-      [...Object.keys(SEEDED_FROM), ...FROM_BOARD, ...Object.keys(COMPOSED), "insurance"].sort(),
-    ).toEqual([...SVG_ROLES]);
-    for (const role of Object.keys(SEEDED_FROM) as SvgRole[]) {
-      const reference = lucide[SEEDED_FROM[role]!] as unknown as IconNode;
-      expect(ICON_SVG[role], role).toEqual(outline(reference));
-      for (const px of [16, 20, 24, 32, 40]) {
-        expect(markup(<IconSvg name={role as IconName} px={px} />), `${role} ${px}`).toBe(
-          markup(<NodeSvg node={reference} px={px} />),
-        );
-      }
-    }
-  });
-
-  it("DS-12@ds FR 1: the sections, asset types, card and plane are the board DS11 «Основи» glyphs under the board's names, none of them a Lucide glyph", () => {
-    for (const role of FROM_BOARD) {
-      expect(SVG_ROLES, role).toContain(role);
-      expect(
-        Object.values(lucide).some((g) => JSON.stringify(g) === JSON.stringify(ICON_SVG[role])),
-        role,
-      ).toBe(false);
+  it("DS-12@ds AC 9, FR 1: 97 roles — the 96 board glyphs (87 cells as is, 8 composed, plain «insurance») and the fallback «інше» outside the groups; no icon module imports a third-party set", () => {
+    expect(FROM_BOARD).toHaveLength(87);
+    expect([...FROM_BOARD, ...Object.keys(COMPOSED), "insurance", ICON_FALLBACK].sort()).toEqual([
+      ...SVG_ROLES,
+    ]);
+    expect(SVG_ROLES).toHaveLength(97);
+    for (const f of ["Icon.tsx", "registry.ts", "registry.generated.ts", "IconButton.tsx", "IconTile.tsx"]) {
+      expect(readFileSync(resolve(here, f), "utf8"), f).not.toMatch(/from "lucide"|import\("lucide"\)/);
     }
   });
 
@@ -197,8 +125,7 @@ describe("icon registry by role (release ds, row B4)", () => {
       ["path", { d: "M8 8V5h8v3M8 8v14M16 8v14" }],
     ]);
     // Plain «insurance»: the board shield with a «✓» (CMP-33@ds FR 4), so it is not the `shield` glyph.
-    expect(ICON_SVG.insurance).toHaveLength(2);
-    expect(ICON_SVG.insurance[0]).not.toEqual(ICON_SVG.shield[0]);
+    expect(ICON_SVG.insurance).toEqual([...ICON_SVG.shield, ["path", { d: "m8.5 12 2.5 2.5 4.5-5" }]]);
     expect(ICON_SVG.insurance[1]).toEqual(["path", { d: "m8.5 12 2.5 2.5 4.5-5" }]);
   });
 
@@ -285,7 +212,10 @@ describe("icon registry by role (release ds, row B4)", () => {
     expect(() => svgFromNode([parent, badge, parent])).toThrow(/come last/);
   });
   it("release ds B4 criterion «згенерований модуль»: a glyph with a `line` (digit attribute names x1..y2) round-trips through its file", () => {
-    const card = lucide.CreditCard as unknown as Parameters<typeof svgFromNode>[0];
+    const card: GlyphNode = [
+      ["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }],
+      ["line", { x1: "2", x2: "22", y1: "10", y2: "10" }],
+    ];
     expect(parseSvg("card", svgFromNode(card))).toEqual(card);
   });
 });

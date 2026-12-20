@@ -1,5 +1,5 @@
 // Release ds, row C2a prep: when the current icon set (svg/, Icon.tsx line) moves on, design v1 still draws its own
-// glyphs and line. The new set is simulated here: `home` redrawn in svg/, `search` kept as v1 draws it, and a 1.6 px
+// glyphs and line. The new set is simulated here: `home` redrawn in svg/, `search` and `plus` kept as v1 draws them, and a 1.6 px
 // line (`ICON_STROKE` now, `iconStroke` after row C2a part 1); the nearest [data-design] ancestor picks the layer
 // through components.css. The simulation does not read the real svg/ or line, so it holds before and after #2088.
 import { readFileSync } from "node:fs";
@@ -21,7 +21,7 @@ const { NEW_HOME, NEW_LINE } = vi.hoisted(() => ({
 vi.mock("./registry.generated.ts", async (original) => {
   const m = await original<typeof Registry>();
   const { ICON_SVG_V1: v1 } = await import("./registry-v1.generated.ts");
-  return { ...m, ICON_SVG: { ...m.ICON_SVG, home: NEW_HOME, search: v1.search } };
+  return { ...m, ICON_SVG: { ...m.ICON_SVG, home: NEW_HOME, search: v1.search, plus: v1.plus! } };
 });
 vi.mock("../tokens/layout.ts", async (original) => ({
   ...(await original<typeof Layout>()),

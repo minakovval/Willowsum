@@ -54,6 +54,7 @@ import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
+import { IconSetV2Demo } from "./IconSetV2Demo.tsx";
 import { KpiTileDemo, PillTabsDemo } from "./KpiPillsDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { DataListDemo } from "./DataListDemo.tsx";
@@ -600,7 +601,8 @@ export function AmountsSection() {
 /** DS-22: the design-system sample page. Not linked from the app navigation; closed to indexing. */
 export function GalleryTokensPage() {
   const { t } = useI18n();
-  const pageTokens = designTokens(usePageDesign());
+  const pageDesign = usePageDesign();
+  const pageTokens = designTokens(pageDesign);
   // DS-09@ds item 3: a version's own radii (v2 control, card, banner) take their place in the scale.
   const pageRadii = Object.entries({ ...pageTokens.radii, ...pageTokens.addedRadii }).sort(
     ([, a], [, b]) => a - b,
@@ -956,19 +958,22 @@ export function GalleryTokensPage() {
       </Section>
 
       <Section id="g-icons" component="CMP-33" title={t("gallery.section.icons")}>
-        {(Object.keys(POC_ICON_GROUPS) as PocIconGroup[]).map((group) => (
-          <div key={group} className="gallery-icon-group">
-            <h3>{t(ICON_GROUP_LABEL[group])}</h3>
-            <ul className="gallery-icons">
-              {POC_ICON_GROUPS[group].map((name) => (
-                <li key={name}>
-                  <Icon name={name} size={24} />
-                  <code>{name}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {/* Release ds, row C2a: v2 shows the board set; v1 keeps its PoC groups and pairs. */}
+        {pageDesign === "v2" && <IconSetV2Demo />}
+        {pageDesign === "v1" &&
+          (Object.keys(POC_ICON_GROUPS) as PocIconGroup[]).map((group) => (
+            <div key={group} className="gallery-icon-group">
+              <h3>{t(ICON_GROUP_LABEL[group])}</h3>
+              <ul className="gallery-icons">
+                {POC_ICON_GROUPS[group].map((name) => (
+                  <li key={name}>
+                    <Icon name={name} size={24} />
+                    <code>{name}</code>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         <h3>{t("gallery.icons.products")}</h3>
         <ul className="gallery-icons">
           {(Object.keys(PRODUCT_ICONS) as ProductKind[]).map((kind) => (
@@ -978,20 +983,24 @@ export function GalleryTokensPage() {
             </li>
           ))}
         </ul>
-        <h3>{t("gallery.icons.parentChild")}</h3>
-        <ul className="gallery-icons gallery-icons--pairs">
-          {POC_PAIRS.map(([parent, child]) => (
-            <li key={child}>
-              <span className="gallery-icon-pair">
-                <Icon name={parent} size={32} />
-                <Icon name={child} size={32} />
-              </span>
-              <code>
-                {parent} → {child}
-              </code>
-            </li>
-          ))}
-        </ul>
+        {pageDesign === "v1" && (
+          <>
+            <h3>{t("gallery.icons.parentChild")}</h3>
+            <ul className="gallery-icons gallery-icons--pairs">
+              {POC_PAIRS.map(([parent, child]) => (
+                <li key={child}>
+                  <span className="gallery-icon-pair">
+                    <Icon name={parent} size={32} />
+                    <Icon name={child} size={32} />
+                  </span>
+                  <code>
+                    {parent} → {child}
+                  </code>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <h3>{t("gallery.icons.sizes")}</h3>
         <ul className="gallery-icon-sizes">
           {([16, 20, 24, 32, 40] as const).map((size) => (
