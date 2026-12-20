@@ -3,7 +3,8 @@
  * src/icons/registry-v1.generated.ts from src/icons/svg-v1/ (design v1 frozen, release ds, row C2a prep).
  * Run: `node scripts/generate-icon-registry.ts`.
  * It also writes src/icons/registry-category-v1.generated.ts from src/icons/svg-category-v1/ (the category glyphs,
- * release ds, row C2b part 1).
+ * release ds, row C2b part 1), and src/icons/registry-category.generated.ts from src/icons/svg-category/ (the design v2
+ * category glyphs, row C2b part 2).
  * Take a role from the board DS11 «Основи» (release ds, row C2a):
  * `node scripts/generate-icon-registry.ts --from-board ../../design/canvas-proposals/2026-12-18/DS11.dc.html home budget`.
  */
@@ -49,4 +50,11 @@ if (args[0] === "--from-board") {
   const catTarget = fileURLToPath(new URL("../src/icons/registry-category-v1.generated.ts", import.meta.url));
   writeFileSync(catTarget, buildCategoryModule(cat));
   console.log(`registry-category-v1.generated.ts written (${cat.length} names)`);
+  const cat2Dir = fileURLToPath(new URL("../src/icons/svg-category/", import.meta.url));
+  const cat2 = readdirSync(cat2Dir)
+    .filter((f) => f.endsWith(".svg"))
+    .map((f) => ({ role: f.slice(0, -4), text: readFileSync(`${cat2Dir}${f}`, "utf8") }));
+  const cat2Target = fileURLToPath(new URL("../src/icons/registry-category.generated.ts", import.meta.url));
+  writeFileSync(cat2Target, buildCategoryModule(cat2, "v2"));
+  console.log(`registry-category.generated.ts written (${cat2.length} names)`);
 }

@@ -55,6 +55,7 @@ import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { IconSetV2Demo } from "./IconSetV2Demo.tsx";
+import { CategoryGlyphsV2Demo } from "./CategoryGlyphsV2Demo.tsx";
 import { KpiTileDemo, PillTabsDemo } from "./KpiPillsDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { DataListDemo } from "./DataListDemo.tsx";
@@ -968,6 +969,13 @@ export function GalleryTokensPage() {
       <Section id="g-icons" component="CMP-33" title={t("gallery.section.icons")}>
         {/* Release ds, row C2a: v2 shows the board set; v1 keeps its PoC groups and pairs. */}
         {pageDesign === "v2" && <IconSetV2Demo />}
+        {/* Release ds, row C2b part 2: the category icons, v1 beside v2, for the owner's review (decision 2026-12-20). */}
+        {pageDesign === "v2" && (
+          <div className="gallery-icon-group">
+            <h3 id="g-category-glyphs">{t("gallery.section.categoryGlyphs")}</h3>
+            <CategoryGlyphsV2Demo />
+          </div>
+        )}
         {pageDesign === "v1" &&
           (Object.keys(POC_ICON_GROUPS) as PocIconGroup[]).map((group) => (
             <div key={group} className="gallery-icon-group">
