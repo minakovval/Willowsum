@@ -19,6 +19,7 @@ import {
   widthClasses,
   widthClassOf,
   breakpoints,
+  designTokens,
   type ColorTokenName,
 } from "./index.ts";
 
@@ -354,5 +355,142 @@ describe("exact DS values", () => {
     expect(widthClasses.medium.cardPadding).toBe(24);
     expect(widthClasses.narrow.gutter).toBe(16);
     expect(widthClasses.medium.gutter).toBe(24);
+  });
+});
+
+/** DS-06@ds item 2: the token table, light and dark columns (copied here: a test must not read docs/). */
+const DS06_DS_TABLE: readonly (readonly [string, string, string])[] = [
+  ["surface-100", "#FBFBFA", "#0B2545"],
+  ["surface-200", "#FFFFFF", "#12305A"],
+  ["surface-300", "#F1F1EF", "#1B3F6E"],
+  ["ink", "#1B2230", "#F6F1E8"],
+  ["ink-muted", "#566174", "#9DB2C8"],
+  ["line", "#E5E5E2", "#24456F"],
+  ["border-control", "#7B8494", "#6F8CB0"],
+  ["brand", "#0B2545", "#EBDFC6"],
+  ["brand-hover", "#173A66", "#F3EAD6"],
+  ["brand-pressed", "#061833", "#D8CBAE"],
+  ["brand-tint", "#E6ECF4", "#1B3F6E"],
+  ["on-brand", "#F6F1E8", "#0B2545"],
+  ["brand-2", "#1D4E89", "#9DB2C8"],
+  ["accent", "#E3A33B", "#E3A33B"],
+  ["on-accent", "#0B2545", "#0B2545"],
+  ["link", "#1D4E89", "#9DB2C8"],
+  ["focus", "#1D4E89", "#E3A33B"],
+  ["gain", "#27704C", "#58C38F"],
+  ["loss", "#B23A3A", "#F09090"],
+  ["gain-soft", "#387F5A", "#3EAC79"],
+  ["loss-soft", "#C34A48", "#DD7F7F"],
+  ["usage-0", "#0E7A3B", "#0E7A3B"],
+  ["usage-30", "#34A853", "#34A853"],
+  ["usage-55", "#7CC242", "#7CC242"],
+  ["usage-75", "#C9C21A", "#C9C21A"],
+  ["usage-95", "#FBBC05", "#FBBC05"],
+  ["over-1", "#E3A39B", "#E3A39B"],
+  ["over-2", "#DE7A6F", "#DE7A6F"],
+  ["over-3", "#E5584A", "#E5584A"],
+  ["over-4", "#F2281A", "#F2281A"],
+  ["over-5", "#D21C10", "#D21C10"],
+  ["over-6", "#B5180C", "#B5180C"],
+  ["over-7", "#94130A", "#94130A"],
+  ["over-8", "#7A0F08", "#7A0F08"],
+  ["chart-cat-1", "#5872D2", "#5872D2"],
+  ["chart-cat-2", "#0E9161", "#0E9161"],
+  ["chart-cat-3", "#9C7305", "#9C7305"],
+  ["chart-cat-4", "#097FCD", "#097FCD"],
+  ["chart-cat-5", "#C35047", "#C35047"],
+  ["chart-cat-6", "#9B5BB6", "#9B5BB6"],
+  ["chart-cat-7", "#0F899B", "#0F899B"],
+  ["chart-cat-8", "#678800", "#678800"],
+  ["chart-group-income-1", "#BA4E84", "#BA4E84"],
+  ["chart-group-income-2", "#BE590F", "#BE590F"],
+  ["chart-transfer", "#9DB2C8", "#9DB2C8"],
+  ["chart-other", "#9AA3AF", "#9AA3AF"],
+  ["chart-reference", "rgba(27, 34, 48, 0.6)", "rgba(246, 241, 232, 0.6)"],
+  ["goal-0", "#FFD000", "#FFD000"],
+  ["goal-25", "#E6CF1A", "#E6CF1A"],
+  ["goal-55", "#9ACD32", "#9ACD32"],
+  ["goal-80", "#4CAF50", "#4CAF50"],
+  ["goal-100", "#2E7D32", "#2E7D32"],
+  ["goal-paused", "#C5CAD1", "#C5CAD1"],
+  ["on-warning", "#7A4505", "#F2C27A"],
+  ["tint-warning", "#FBF3E8", "#3A3122"],
+  ["warning-line", "#A15C07", "#E0A04A"],
+  ["disabled-bg", "#EEEFF2", "#1B3F6E"],
+  ["disabled-ink", "#566174", "#9DB2C8"],
+  ["overlay", "rgba(11, 37, 69, 0.45)", "rgba(0, 0, 0, 0.6)"],
+  ["scrim", "rgba(11, 37, 69, 0.36)", "rgba(0, 0, 0, 0.55)"],
+  ["surface-inset", "#FAFAF8", "#0F2B50"],
+  ["tint-info", "#EEF2F7", "#1B3F6E"],
+  ["tint-positive", "#E9F3EE", "#173F36"],
+  ["tint-negative", "#F8ECEC", "#4A2532"],
+  ["skeleton", "#ECEEF1", "#1B3F6E"],
+];
+
+describe("design v2 values (release ds, row C1 part 1)", () => {
+  const v2 = designTokens("v2");
+
+  it("DS-06@ds AC1: in v2 every token of the table has exactly its light and its dark value", () => {
+    expect(DS06_DS_TABLE).toHaveLength(COLOR_TOKEN_NAMES.length);
+    for (const [name, light, dark] of DS06_DS_TABLE) {
+      expect(COLOR_TOKEN_NAMES, name).toContain(name);
+      expect(v2.colors[name as ColorTokenName], name).toMatchObject({ light, dark });
+    }
+  });
+
+  it("DS-06@ds AC1: the v2 disabled field is #EEEFF2 / #1B3F6E with text #566174 / #9DB2C8 on the root with data-design", () => {
+    const css = buildTokensCss();
+    expect(css).toContain(
+      ':root[data-design="v2"]:not([data-theme="dark"]),\n:root[data-design="v2"] [data-theme="light"] {\n  --ws-disabled-bg: #EEEFF2;\n  --ws-disabled-ink: #566174;',
+    );
+    expect(css).toContain(
+      ':root[data-design="v2"][data-theme="dark"],\n:root[data-design="v2"] [data-theme="dark"] {\n  --ws-disabled-ink: #9DB2C8;',
+    );
+  });
+
+  it("DS-09@ds FR 3: the v2 radius scale is 0, 4, 8, control 12, 14, 16, card 20, banner 24 and 999 px", () => {
+    expect({ ...v2.radii, ...v2.addedRadii }).toEqual({
+      "radius-none": 0,
+      "radius-sm": 4,
+      "radius-md": 8,
+      "radius-control": 12,
+      "radius-lg": 14,
+      "radius-xl": 16,
+      "radius-card": 20,
+      "radius-banner": 24,
+      "radius-pill": 999,
+    });
+    expect(buildTokensCss()).toContain(
+      '[data-design="v2"] {\n  --ws-radius-control: 12px;\n  --ws-radius-card: 20px;\n  --ws-radius-banner: 24px;\n}',
+    );
+  });
+
+  it("DS-09@ds FR 5: the v2 shadows are the table values, the same as v1", () => {
+    expect(v2.shadows).toEqual(shadows);
+    expect(v2.shadows["shadow-raised"].light).toBe(
+      "0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06)",
+    );
+    expect(v2.shadows["shadow-popover"].light).toBe("0 8px 24px rgba(11, 37, 69, 0.16)");
+    expect(v2.shadows["shadow-dialog"].light).toBe(
+      "0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20)",
+    );
+  });
+
+  it("DS-07@ds FR 16: six asset categories, each a colour and a tone, light and dark as in the table", () => {
+    expect(v2.addedColors).toEqual({
+      "asset-property": { light: "#3F6FD8", dark: "#5385F0" },
+      "asset-property-tint": { light: "#EEF1F6", dark: "#1C3E72" },
+      "asset-investments": { light: "#13A37F", dark: "#13A37F" },
+      "asset-investments-tint": { light: "#E8F5F0", dark: "#124260" },
+      "asset-cash": { light: "#7A8699", dark: "#7D899C" },
+      "asset-cash-tint": { light: "#F0F2F4", dark: "#233E65" },
+      "asset-vehicles": { light: "#C76E18", dark: "#C76E18" },
+      "asset-vehicles-tint": { light: "#FBF0E4", dark: "#2F3A4F" },
+      "asset-collectibles": { light: "#9446AE", dark: "#B465CF" },
+      "asset-collectibles-tint": { light: "#F5EAF8", dark: "#2C386D" },
+      "asset-crypto": { light: "#A88507", dark: "#A88507" },
+      "asset-crypto-tint": { light: "#FBF5DC", dark: "#2A3E4D" },
+    });
+    expect(designTokens("v1").addedColors).toEqual({});
   });
 });

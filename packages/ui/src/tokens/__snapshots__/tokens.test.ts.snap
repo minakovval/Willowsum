@@ -182,6 +182,18 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-card-padding: 16px;
 }
 
+[data-design="v1"] {
+  --ws-radius-control: initial;
+  --ws-radius-card: initial;
+  --ws-radius-banner: initial;
+}
+
+[data-design="v2"] {
+  --ws-radius-control: 12px;
+  --ws-radius-card: 20px;
+  --ws-radius-banner: 24px;
+}
+
 /* DS-11: light theme by default and when chosen. */
 :root,
 [data-theme="light"] {
@@ -452,7 +464,144 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   }
 }
 
-/* B2: design versions v1, v2 — no token differs between them yet. */
+/* B2: design versions on the root element, its chosen theme and themed subtrees. */
+
+:root[data-design="v1"]:not([data-theme="dark"]),
+:root[data-design="v1"] [data-theme="light"] {
+  --ws-disabled-bg: #E7E1D3;
+  --ws-disabled-ink: #8A8F99;
+}
+
+:root[data-design="v1"][data-theme="dark"],
+:root[data-design="v1"] [data-theme="dark"] {
+  --ws-disabled-ink: #6F86A6;
+}
+
+:root[data-design="v2"]:not([data-theme="dark"]),
+:root[data-design="v2"] [data-theme="light"] {
+  --ws-disabled-bg: #EEEFF2;
+  --ws-disabled-ink: #566174;
+  --ws-asset-property: #3F6FD8;
+  --ws-asset-property-tint: #EEF1F6;
+  --ws-asset-investments: #13A37F;
+  --ws-asset-investments-tint: #E8F5F0;
+  --ws-asset-cash: #7A8699;
+  --ws-asset-cash-tint: #F0F2F4;
+  --ws-asset-vehicles: #C76E18;
+  --ws-asset-vehicles-tint: #FBF0E4;
+  --ws-asset-collectibles: #9446AE;
+  --ws-asset-collectibles-tint: #F5EAF8;
+  --ws-asset-crypto: #A88507;
+  --ws-asset-crypto-tint: #FBF5DC;
+}
+
+:root[data-design="v2"][data-theme="dark"],
+:root[data-design="v2"] [data-theme="dark"] {
+  --ws-disabled-ink: #9DB2C8;
+  --ws-asset-property: #5385F0;
+  --ws-asset-property-tint: #1C3E72;
+  --ws-asset-investments: #13A37F;
+  --ws-asset-investments-tint: #124260;
+  --ws-asset-cash: #7D899C;
+  --ws-asset-cash-tint: #233E65;
+  --ws-asset-vehicles: #C76E18;
+  --ws-asset-vehicles-tint: #2F3A4F;
+  --ws-asset-collectibles: #B465CF;
+  --ws-asset-collectibles-tint: #2C386D;
+  --ws-asset-crypto: #A88507;
+  --ws-asset-crypto-tint: #2A3E4D;
+}
+
+/* B2: design version on the root element with the system theme. */
+
+@media (prefers-color-scheme: dark) {
+  :root[data-design="v1"]:not([data-theme="light"]) {
+    --ws-disabled-ink: #6F86A6;
+  }
+  :root[data-design="v2"]:not([data-theme="light"]) {
+    --ws-disabled-ink: #9DB2C8;
+    --ws-asset-property: #5385F0;
+    --ws-asset-property-tint: #1C3E72;
+    --ws-asset-investments: #13A37F;
+    --ws-asset-investments-tint: #124260;
+    --ws-asset-cash: #7D899C;
+    --ws-asset-cash-tint: #233E65;
+    --ws-asset-vehicles: #C76E18;
+    --ws-asset-vehicles-tint: #2F3A4F;
+    --ws-asset-collectibles: #B465CF;
+    --ws-asset-collectibles-tint: #2C386D;
+    --ws-asset-crypto: #A88507;
+    --ws-asset-crypto-tint: #2A3E4D;
+  }
+}
+
+/* B2: an element with its own design version and theme (gallery frame). */
+
+[data-design="v1"][data-theme="light"]:not(:root) {
+  --ws-disabled-bg: #E7E1D3;
+  --ws-disabled-ink: #8A8F99;
+  --ws-asset-property: initial;
+  --ws-asset-property-tint: initial;
+  --ws-asset-investments: initial;
+  --ws-asset-investments-tint: initial;
+  --ws-asset-cash: initial;
+  --ws-asset-cash-tint: initial;
+  --ws-asset-vehicles: initial;
+  --ws-asset-vehicles-tint: initial;
+  --ws-asset-collectibles: initial;
+  --ws-asset-collectibles-tint: initial;
+  --ws-asset-crypto: initial;
+  --ws-asset-crypto-tint: initial;
+}
+
+[data-design="v1"][data-theme="dark"]:not(:root) {
+  --ws-disabled-ink: #6F86A6;
+  --ws-asset-property: initial;
+  --ws-asset-property-tint: initial;
+  --ws-asset-investments: initial;
+  --ws-asset-investments-tint: initial;
+  --ws-asset-cash: initial;
+  --ws-asset-cash-tint: initial;
+  --ws-asset-vehicles: initial;
+  --ws-asset-vehicles-tint: initial;
+  --ws-asset-collectibles: initial;
+  --ws-asset-collectibles-tint: initial;
+  --ws-asset-crypto: initial;
+  --ws-asset-crypto-tint: initial;
+}
+
+[data-design="v2"][data-theme="light"]:not(:root) {
+  --ws-disabled-bg: #EEEFF2;
+  --ws-disabled-ink: #566174;
+  --ws-asset-property: #3F6FD8;
+  --ws-asset-property-tint: #EEF1F6;
+  --ws-asset-investments: #13A37F;
+  --ws-asset-investments-tint: #E8F5F0;
+  --ws-asset-cash: #7A8699;
+  --ws-asset-cash-tint: #F0F2F4;
+  --ws-asset-vehicles: #C76E18;
+  --ws-asset-vehicles-tint: #FBF0E4;
+  --ws-asset-collectibles: #9446AE;
+  --ws-asset-collectibles-tint: #F5EAF8;
+  --ws-asset-crypto: #A88507;
+  --ws-asset-crypto-tint: #FBF5DC;
+}
+
+[data-design="v2"][data-theme="dark"]:not(:root) {
+  --ws-disabled-ink: #9DB2C8;
+  --ws-asset-property: #5385F0;
+  --ws-asset-property-tint: #1C3E72;
+  --ws-asset-investments: #13A37F;
+  --ws-asset-investments-tint: #124260;
+  --ws-asset-cash: #7D899C;
+  --ws-asset-cash-tint: #233E65;
+  --ws-asset-vehicles: #C76E18;
+  --ws-asset-vehicles-tint: #2F3A4F;
+  --ws-asset-collectibles: #B465CF;
+  --ws-asset-collectibles-tint: #2C386D;
+  --ws-asset-crypto: #A88507;
+  --ws-asset-crypto-tint: #2A3E4D;
+}
 
 /* DS-10: width classes. */
 @media (min-width: 600px) {
@@ -572,6 +721,60 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-mark-large: var(--ws-brand);
     --ws-mark-middle: var(--ws-brand-2);
     --ws-mark-small: var(--ws-accent);
+  }
+  :root[data-design="v1"]:not([data-theme="light"]),
+  :root[data-design="v1"] [data-theme] {
+    --ws-disabled-bg: #E7E1D3;
+    --ws-disabled-ink: #8A8F99;
+  }
+  :root[data-design="v2"]:not([data-theme="light"]),
+  :root[data-design="v2"] [data-theme] {
+    --ws-disabled-bg: #EEEFF2;
+    --ws-disabled-ink: #566174;
+    --ws-asset-property: #3F6FD8;
+    --ws-asset-property-tint: #EEF1F6;
+    --ws-asset-investments: #13A37F;
+    --ws-asset-investments-tint: #E8F5F0;
+    --ws-asset-cash: #7A8699;
+    --ws-asset-cash-tint: #F0F2F4;
+    --ws-asset-vehicles: #C76E18;
+    --ws-asset-vehicles-tint: #FBF0E4;
+    --ws-asset-collectibles: #9446AE;
+    --ws-asset-collectibles-tint: #F5EAF8;
+    --ws-asset-crypto: #A88507;
+    --ws-asset-crypto-tint: #FBF5DC;
+  }
+  [data-design="v1"][data-theme]:not(:root) {
+    --ws-disabled-bg: #E7E1D3;
+    --ws-disabled-ink: #8A8F99;
+    --ws-asset-property: initial;
+    --ws-asset-property-tint: initial;
+    --ws-asset-investments: initial;
+    --ws-asset-investments-tint: initial;
+    --ws-asset-cash: initial;
+    --ws-asset-cash-tint: initial;
+    --ws-asset-vehicles: initial;
+    --ws-asset-vehicles-tint: initial;
+    --ws-asset-collectibles: initial;
+    --ws-asset-collectibles-tint: initial;
+    --ws-asset-crypto: initial;
+    --ws-asset-crypto-tint: initial;
+  }
+  [data-design="v2"][data-theme]:not(:root) {
+    --ws-disabled-bg: #EEEFF2;
+    --ws-disabled-ink: #566174;
+    --ws-asset-property: #3F6FD8;
+    --ws-asset-property-tint: #EEF1F6;
+    --ws-asset-investments: #13A37F;
+    --ws-asset-investments-tint: #E8F5F0;
+    --ws-asset-cash: #7A8699;
+    --ws-asset-cash-tint: #F0F2F4;
+    --ws-asset-vehicles: #C76E18;
+    --ws-asset-vehicles-tint: #FBF0E4;
+    --ws-asset-collectibles: #9446AE;
+    --ws-asset-collectibles-tint: #F5EAF8;
+    --ws-asset-crypto: #A88507;
+    --ws-asset-crypto-tint: #FBF5DC;
   }
 }
 
