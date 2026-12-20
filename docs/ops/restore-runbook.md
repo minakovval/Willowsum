@@ -50,8 +50,12 @@
 
 Де: **на сервері**, від `root` (`sudo -i`); сервер — старий або новий.
 
-0. **Лише новий сервер** (повна втрата), після [server-base.md](server-base.md): з розшифрованої теки пакета
-   (підготовка, крок 1) покласти `install -D -o root -g root -m 0644 <тека>/etc/willowsum/backup.env /etc/willowsum/backup.env`
+0. **Лише новий сервер** (повна втрата), після [server-base.md](server-base.md), яка PostgreSQL не ставить:
+   `apt-get update && apt-get install -y postgresql-16` (Ubuntu 24.04; створює кластер `16/main`, без нього
+   `setup-backup.sh` зупиняється, а групи `postgres` немає). Налаштувань підключення застосунку з `/etc/postgresql/16/main`
+   старого сервера в копії немає: **перевірити на першій репетиції**. Розшифровану теку пакета (підготовка, крок 1) перенести
+   з комп'ютера власника: `tar -C <тека> -cf - . | ssh <сервер> 'sudo install -d -m 0700 /root/restore-pkg && sudo tar -x -C /root/restore-pkg'`
+   (далі `<тека>` = `/root/restore-pkg`; знищити `rm -rf /root/restore-pkg` разом із текою на комп'ютері). З неї покласти `install -D -o root -g root -m 0644 <тека>/etc/willowsum/backup.env /etc/willowsum/backup.env`
    і `install -D -o root -g postgres -m 0640 <тека>/etc/pgbackrest/conf.d/willowsum-cipher.conf /etc/pgbackrest/conf.d/willowsum-cipher.conf`,
    а файли `<тека>/opt/willowsum/app/{api,migrate,smoke}.env` і `release.conf` — у `/opt/willowsum/app/` (`0600`, root).
    Пароль копій кладуть **до** `setup-backup.sh`: без нього скрипт створить новий, і копій не прочитати. Потім один
@@ -123,7 +127,9 @@
    `docker run -d --name willowsum-partial --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp --user 999:999 -v "$W:/drill" --entrypoint sleep "$WS_DRILL_IMAGE" infinity`;
    у ньому відновити на `T` без архівування і запустити базу лише на сокеті теки:
    `docker exec willowsum-partial pgbackrest --config=/drill/conf/pgbackrest.conf --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off --type=time "--target=$T" --target-action=promote restore`,
-   `docker exec willowsum-partial pg_ctl -D /drill/pgdata -w -l /drill/postgres.log -o "-c listen_addresses= -c unix_socket_directories=/drill/sock -c archive_mode=off -c archive_command=/bin/true" start`.
+   у копії немає `postgresql.conf` і `pg_hba.conf` (на Ubuntu вони в `/etc/postgresql/16/main`, pgBackRest їх не копіює), тож
+   спершу `docker exec willowsum-partial sh -c ': > /drill/pgdata/postgresql.conf; echo "local all postgres peer" > /drill/pgdata/pg_hba.conf'`,
+   `docker exec willowsum-partial pg_ctl -D /drill/pgdata -w -t 3000 -l /drill/postgres.log -o "-c listen_addresses= -c unix_socket_directories=/drill/sock -c archive_mode=off -c archive_command=/bin/true" start`.
 5. Знайти потрібні дані лише читанням: `docker exec -it willowsum-partial psql -h /drill/sock -U postgres -d willowsum`
    (`start transaction read only;`). Вивід не копіювати в чат, лист, issue, протокол чи файл.
 6. Передати їх у робочу базу **через API застосунку** з записом в аудит, а не копіюванням таблиць чи SQL-вставкою (Права

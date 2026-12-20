@@ -30,6 +30,10 @@ test('NFR-16@cloud FR 7: scenario A restores to a UTC moment or to the latest st
   assert.match(a, /\/opt\/willowsum\/bin\/rclone copy ":oracleobjectstorage:\$WS_BACKUP_BUCKET\/pgbackrest" \/var\/lib\/willowsum\/backup\/repo/);
   assert.ok(a.indexOf('chown -R postgres:postgres /var/lib/willowsum/backup/repo') > a.indexOf('rclone copy'), 'the downloaded repository is handed to postgres');
   assert.match(a, /systemctl stop willowsum-backup-full\.timer willowsum-backup-upload\.timer/);
+  // a new server has no PostgreSQL after server-base.md, and the decrypted package is on the owner's computer
+  assert.ok(a.indexOf('apt-get install -y postgresql-16') > -1 && a.indexOf('apt-get install -y postgresql-16') < a.indexOf('-g postgres -m 0640'), 'PostgreSQL 16 is installed before the postgres group is used');
+  assert.match(a, /tar -C <тека> -cf - \. \| ssh <сервер> 'sudo install -d -m 0700 \/root\/restore-pkg && sudo tar -x -C \/root\/restore-pkg'/);
+  assert.match(a, /rm -rf \/root\/restore-pkg/);
 });
 
 test('NFR-16@cloud FR 7: the target time is checked, on the owner’s computer, before anything is touched; the command rejects a wrong time', () => {
@@ -109,6 +113,9 @@ test('NFR-16@cloud FR 11 (sec #2149): the partial restore never runs the server�
   assert.match(b, /docker run -d --name willowsum-partial --network none --cap-drop ALL [^`]*-v "\$W:\/drill"/);
   assert.match(b, /docker exec willowsum-partial pgbackrest --config=\/drill\/conf\/pgbackrest\.conf [^`]*--archive-mode=off --type=time "--target=\$T"/);
   assert.match(b, /-c archive_mode=off/);
+  // the copy of an Ubuntu cluster has no postgresql.conf or pg_hba.conf: without them the database does not start
+  assert.ok(b.indexOf('/drill/pgdata/pg_hba.conf') > b.indexOf('--archive-mode=off') && b.indexOf('/drill/pgdata/pg_hba.conf') < b.indexOf('pg_ctl -D /drill/pgdata'), 'config files are written between restore and start');
+  assert.match(b, /: > \/drill\/pgdata\/postgresql\.conf/);
   assert.match(b, /pg1-path=\/drill\/pgdata/);
   assert.match(b, /docker rm -f willowsum-partial; rm -rf "\$W"/);
 });
