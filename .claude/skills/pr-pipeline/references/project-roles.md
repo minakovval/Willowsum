@@ -1,6 +1,6 @@
 # Project roles
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-19
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-20
 
 Read when the pipeline is coordinated by a project, not by one lead session. Rules, reviews and quality gates are the
 same as in [SKILL.md](../SKILL.md); only who coordinates changes. Exactly one owner of repo work at any time: the lead
@@ -10,16 +10,24 @@ until the boundary, then the project; a rollback is the reverse.
 | --- | --- | --- |
 | Lead (until the boundary) | the whole pipeline of SKILL.md; hands over in #179 | work after the boundary |
 | Coordinator | keeps the queue (at most 7 PR threads at once), talks to the owner by cards, writes the daily summary, starts the threads | write code; touch the repo while the lead still owns it |
-| PR thread (one per PR, branch `claude/project-thread-<task>`) | author → reviews → one fix → confirmation → merge (`tools/lead/mq.sh`) → report | open a second PR; take a second task |
-| «CI і синхронізація» thread | red CI outside PRs, branch syncs, clean-up, daily cost accounting | have a PR of its own |
+| PR thread (one task or one release card, branch `claude/project-thread-<task>`) | author → reviews → one fix → confirmation → merge (`tools/lead/mq.sh`) → report; the next PR of the same card | grow its context past the handover point below |
+| «CI і синхронізація» thread | red CI outside PRs, branch syncs, clean-up | have a PR of its own |
+| Daily scheduled task (05:23 Madrid, a new thread per run) | cost accounting in #180, rewrites #179, «Що потребує уваги» in #1669; one PR a day moving the «Облік PR» records of #180 into `docs/metrics/token-report.jsonl`, merged with `mq.sh` | other PRs, set labels |
 
+- **Handover**: a thread that runs many PRs re-reads its whole context on every step, so cost grows with context. A fresh
+  thread starts at about 90 000 tokens; at about 140 000 (start + 50 000), or when a card row is merged, the thread
+  writes its state to project memory and #179 (open PRs, running agents, owner questions, next row) and the
+  coordinator starts a fresh thread for the rest. Never hand over in the middle of a fix or a merge.
+- **Models**: every Agent call names its `model` by [token economy](token-economy.md) item 1; `pr-author` defaults to
+  Sonnet, so pass `opus` for the Opus column (server, sensitive, money); `pr-reviewer` has no default.
 - **Subscription**: a thread subscribes to its own PR only while it waits for the merge, never to others.
 - **Slots**: each thread container runs one thread alone, so it uses slot `k=1` (ports: [own ports](../../../references/own-ports.md)).
 - **Language**: the owner-language Stop hook (`tools/lead-hooks/owner-language.mjs`) also checks the coordinator and the
   threads: a session on a `claude/project-thread-*` branch or titled `Willowsum · координатор …`, `Willowsum · гілка …`
   or `Willowsum · CI і синхронізація …`, besides any session that loaded `pr-pipeline`.
 - **State** lives in issue #179: the queue, open owner questions, where things live. Rewrite it as in
-  [lead state](lead-state.md); a new session reads only it.
+  [lead state](lead-state.md); a new session reads only it. `mq.sh` adds each merged PR under «## Злито» itself, then posts the merged PRs' token records (per role and model, from
+  this thread's agents) as one #180 comment «Облік PR …» (`pr-tokens.sh`): only the thread that ran the agents has them.
 - **Merges** go through `tools/lead/mq.sh` ([README](../../../../tools/lead/README.md)); set `CLAUDE_SESSION_URL` to the
   coordinating session's URL first.
 - **Briefs** end with [brief tail](brief-tail.md).
