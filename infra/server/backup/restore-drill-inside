@@ -10,6 +10,10 @@ db="${WS_DRILL_DB:-willowsum}"
 conf=/drill/conf/pgbackrest.conf
 sock=/drill/sock
 
+# The image must be what the drill assumes: PostgreSQL 16 (the server's major version) and a pgBackRest that answers; else fail before any restore.
+postgres --version | grep -q ' 16\.' || { echo "the image is not PostgreSQL 16" >&2; exit 1; }
+pgbackrest version | grep -q '^pgBackRest [0-9]' || { echo "the image has no working pgBackRest" >&2; exit 1; }
+
 pgbackrest --config="$conf" --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off \
   --target-action=promote restore
 pg_ctl -D /drill/pgdata -w -t 3000 -l /drill/postgres.log \

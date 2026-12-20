@@ -126,7 +126,8 @@ the environment counts as production (same cloud, region, encrypted disks, no ac
 1. A folder `drill-*` left by an earlier run is destroyed; if it was older than 6 hours the owner gets the letter through
    `alert-send` with the kind `drill=<minutes>`. This is the only place the age is checked: **the alarm for an environment
    older than 6 hours comes when the next drill run finds the leftover** (up to a week later; a run killed or rebooted leaves
-   the decrypted copy until then). A periodic sweep between the weekly runs is not done yet (part 2b). A leftover that cannot be destroyed
+   the decrypted copy until then). Between the weekly runs `backup-health` (every 10 minutes, once `WS_DRILL_IMAGE` is set) looks at the same folders and sends
+   the letter `drill=<minutes>` of the oldest one when it is older than 6 hours, at most once in 24 hours; it only looks, the next drill destroys it. A leftover that cannot be destroyed
    sends the letter first, then fails the run with `step=leftover destroyed=no`; no new drill starts next to it.
 2. `pgbackrest/` and the newest `pgbackrest-info/` snapshot (by the time the bucket set) are downloaded with the server's
    instance principal (read only; the script has no write call), the copy passphrase is copied into the throwaway folder.
@@ -160,7 +161,17 @@ The drill reads no application secret and never writes to the live database or t
 
 ### Drill image
 
-`drill-image/Dockerfile` builds PostgreSQL 16 + pgBackRest from a base image pinned by digest (`--build-arg PG_IMAGE=…`; no default). The owner builds it,
-puts it in the registry or loads it on the server, and sets `WS_DRILL_IMAGE=<repository>@sha256:<digest>` in `/etc/willowsum/backup.env`; the drill refuses a tag.
-Until it is set the drill does nothing useful and `backup-health` does not ask for it. **Not done yet (part 2b):** building and publishing the image by the pipeline,
-a periodic sweep of old environments between the weekly runs, the first real run on the server (owner).
+`drill-image/Dockerfile` builds PostgreSQL 16 + pgBackRest from a base image pinned by digest (`--build-arg PG_IMAGE=…`; no default); the build fails
+unless the base is PostgreSQL 16 and `pgbackrest version` answers, and the container checks both again before any restore.
+
+**Build by the pipeline (off by default):** `.github/workflows/drill-image.yml`, a manual run on `main`, has no cloud trust, secret, environment or push: it builds the
+arm64 image, keeps it as the artifact `drill-image` (7 days) and prints its digest in the run summary. What the owner does, once, before the first drill:
+
+1. Repository variables: `WS_DRILL_BASE_IMAGE` = the PostgreSQL 16 image pinned by digest (`postgres:16@sha256:…`, an index digest that has arm64), `DRILL_IMAGE_BUILD_ENABLED` = `true`.
+2. Actions → drill-image → Run workflow (`main`); download the artifact `drill-image` (`drill-image.tar`, an OCI layout).
+3. Publish it to the private registry with the owner's own login: `skopeo copy --preserve-digests oci-archive:drill-image.tar docker://<registry>/<path>/drill:<tag>`; the digest of the registry copy is the one in the run summary.
+4. On the server, in `/etc/willowsum/backup.env`: `WS_DRILL_IMAGE=<registry>/<path>/drill@sha256:<digest>` (the drill refuses a tag); the server must be able to pull it (registry login of the server, as for the application image).
+5. Only then the repository variable `OCI_DRILL_ENABLED` = `true`; the first run is by hand (Actions → restore-drill → Run workflow, `main`), the result line is read on the server (`/var/lib/willowsum-restore-drill/last-result`).
+6. Afterwards delete `DRILL_IMAGE_BUILD_ENABLED`, unless the image is to be rebuilt.
+
+Until `WS_DRILL_IMAGE` is set the drill does nothing useful and `backup-health` does not ask for it. **Not done (after part 2b):** the first real run on the server (owner).

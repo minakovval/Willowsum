@@ -1,0 +1,61 @@
+# Release cloud C7a part 2b (CICD-07@cloud FR 3, NFR-16@cloud FR 6): the build of the image of the weekly restore drill
+# (infra/server/backup/drill-image/Dockerfile: PostgreSQL 16 and pgBackRest, arm64 for the Ampere server).
+#
+# Off by default: nothing runs until the owner sets the repository variable DRILL_IMAGE_BUILD_ENABLED to `true` and
+# WS_DRILL_BASE_IMAGE to the PostgreSQL 16 base image pinned by digest. Trigger: a manual run on `main` only; no
+# pull_request or push trigger, so a PR never runs this.
+#
+# No cloud trust and no secret: no environment, no OIDC token, no registry login, no repository secret. The image is built
+# and kept as an OCI tarball artifact; its digest is in the run summary. The owner publishes it from there by hand
+# (infra/server/backup/README.md «Drill image») and sets WS_DRILL_IMAGE on the server. Agents never start this workflow.
+name: drill-image
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: drill-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && vars.DRILL_IMAGE_BUILD_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PG_IMAGE: ${{ vars.WS_DRILL_BASE_IMAGE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The base image is pinned by digest (a tag can move)
+        run: |
+          [[ "$PG_IMAGE" =~ ^[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$ ]] \
+            || { echo "::error::the repository variable WS_DRILL_BASE_IMAGE must be the PostgreSQL 16 image pinned by digest"; exit 1; }
+      # Privileged containers run only by digest (security review of #2039): a repointed tag cannot reach the runner.
+      - name: Emulator for arm64
+        run: docker run --privileged --rm tonistiigi/binfmt:qemu-v8.1.5@sha256:2d2918e86e5327d0661f7083d67a95280b0f7be8f77ed79a8418f81d7d90ce6f --install arm64
+      - name: Builder for the OCI-format export
+        run: |
+          docker buildx create --use --name willowsum --driver docker-container \
+            --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - name: Build the drill image (not pushed)
+        run: |
+          docker buildx build --platform linux/arm64 -f infra/server/backup/drill-image/Dockerfile \
+            --build-arg PG_IMAGE="$PG_IMAGE" --provenance=false \
+            --output "type=oci,dest=$RUNNER_TEMP/drill-image.tar" infra/server/backup/drill-image
+      - name: Digest of the image
+        run: |
+          digest="$(tar -xOf "$RUNNER_TEMP/drill-image.tar" index.json | jq -r 'if (.manifests | length) == 1 then .manifests[0].digest else "" end')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the image tarball has not exactly one manifest"; exit 1; }
+          { echo "### Drill image"; echo "- digest: \`$digest\`"; echo "- base: \`$PG_IMAGE\`"; } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: drill-image
+          path: ${{ runner.temp }}/drill-image.tar
+          retention-days: 7
+          if-no-files-found: error

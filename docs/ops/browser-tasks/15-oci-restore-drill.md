@@ -30,7 +30,7 @@
 4. **Група** `willowsum-drill`: учасник лише `willowsum-drill-svc`; він не входить до `willowsum-ci`, `willowsum-deploy` чи групи пуша.
 5. **Правило довіри** у наявній довірі `willowsum-github-actions`: додай **один** запис `impersonationServiceUsers` — `rule` = `sub eq "<те саме sub, що в правилі production, із закінченням :environment:restore-drill>"`, `value` = `id` користувача `willowsum-drill-svc`; решту не чіпай. Домен не приймає четвертого правила — ЗУПИНКА з точним повідомленням.
 6. **`tofu apply` (лише власник)** в `infra/start-owner`: `drill_group = "'Default'/'willowsum-drill'"` у `secrets.auto.tfvars`; очікуване в `tofu plan`: create `oci_identity_policy.drill`, без replace і destroy.
-7. **Увімкнення (лише власник):** спершу образ перевірки (`WS_DRILL_IMAGE` на сервері, README копій «Drill image»), потім змінна репозиторію `OCI_DRILL_ENABLED` = `true`. Перший запуск — вручну (Actions → restore-drill → Run workflow, `main`) і перевірка результату на сервері. Скасування: видалити змінну.
+7. **Увімкнення (лише власник):** спершу образ перевірки: змінні репозиторію `WS_DRILL_BASE_IMAGE` і `DRILL_IMAGE_BUILD_ENABLED` = `true`, запуск `drill-image` вручну, публікація образу власним входом у реєстр і `WS_DRILL_IMAGE` на сервері (кроки 1–6 у README копій «Drill image»), потім змінна репозиторію `OCI_DRILL_ENABLED` = `true`. Перший запуск — вручну (Actions → restore-drill → Run workflow, `main`) і перевірка результату на сервері. Скасування: видалити змінну.
 
 ## Звіт власнику
 
