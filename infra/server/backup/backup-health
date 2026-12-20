@@ -9,6 +9,8 @@
 # Past the limit, or when an age cannot be read, the owner gets one letter through the app's mail adapter
 # (/opt/willowsum/alert-send; the text holds only the kinds and minutes). One letter per set of stale kinds, again every
 # 24 hours while it lasts; a failed letter is tried again by the next run and fails this unit.
+# The weekly restore drill (C7a) has its own check below the copies: no successful drill for 8 days (192 hours) is a second
+# letter, `nodrill=<hours>`, with its own mark; it is checked only once WS_DRILL_IMAGE is set (the owner has switched the drill on).
 set -euo pipefail
 umask 077
 
@@ -62,15 +64,40 @@ for kind in wal upload base files; do
 done
 log "ages in minutes: wal=${age[wal]} upload=${age[upload]} base=${age[base]} files=${age[files]}"
 
+# The restore drill: age of the last good one (epoch in last-success, written by restore-drill), or of the first time this
+# check saw the drill switched on, so that a drill that never ran is an alarm after 8 days and not at once. One letter per
+# 24 hours while it lasts. A failure of this part is reported after the copies' own letter, never instead of it.
+drill_state="${WS_DRILL_STATE:-/var/lib/willowsum-restore-drill}"
+drill_rc=0
+drill_check() {
+  if [ -z "$(value WS_DRILL_IMAGE)" ]; then rm -f "$own/drill.alerted" "$own/drill.first-seen"; return 0; fi
+  [ -r "$own/drill.first-seen" ] || printf '%s\n' "$now" >"$own/drill.first-seen"
+  local ok first base_epoch hours
+  ok="$(sed -n '1s/^\([0-9]\{1,12\}\)$/\1/p' "$drill_state/last-success" 2>/dev/null || true)"
+  first="$(sed -n '1s/^\([0-9]\{1,12\}\)$/\1/p' "$own/drill.first-seen" 2>/dev/null || true)"
+  base_epoch="${ok:-$first}"
+  hours="$(secs "$base_epoch")"
+  if [ "$hours" != '?' ] && [ "$hours" -le 691200 ]; then rm -f "$own/drill.alerted"; return 0; fi # 8 days
+  [ "$hours" = '?' ] || hours=$((hours / 3600))
+  if [ -r "$own/drill.alerted" ]; then
+    read -r was_at <"$own/drill.alerted" || true
+    if [[ "${was_at:-}" =~ ^[0-9]+$ ]] && [ $((now - was_at)) -lt 86400 ]; then log "no good drill for ${hours}h; the letter went out less than 24 hours ago"; return 0; fi
+  fi
+  log "STALE: nodrill=$hours"
+  if timeout -k 5 60 "$alert" "nodrill=$hours"; then printf '%s\n' "$now" >"$own/drill.alerted"
+  else log "ERROR: the drill letter was not sent; the next run tries again"; drill_rc=1; fi
+}
+drill_check
+
 mark="$own/health.alerted"
-if [ ${#stale[@]} -eq 0 ]; then rm -f "$mark"; log "all copies are fresh"; exit 0; fi
+if [ ${#stale[@]} -eq 0 ]; then rm -f "$mark"; log "all copies are fresh"; exit "$drill_rc"; fi
 
 kinds="$(printf '%s\n' "${stale[@]}" | cut -d= -f1 | tr '\n' ',')"
 if [ -r "$mark" ]; then
   read -r was_kinds was_at <"$mark" || true
   if [ "${was_kinds:-}" = "$kinds" ] && [[ "${was_at:-}" =~ ^[0-9]+$ ]] && [ $((now - was_at)) -lt 86400 ]; then
     log "stale (${stale[*]}); the letter for this set went out less than 24 hours ago"
-    exit 0
+    exit "$drill_rc"
   fi
 fi
 log "STALE: ${stale[*]}"
@@ -80,3 +107,4 @@ else
   log "ERROR: the letter was not sent; the next run tries again"
   exit 1
 fi
+exit "$drill_rc"

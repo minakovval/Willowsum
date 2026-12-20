@@ -34,7 +34,8 @@ test('NFR-11@poc FR 1: local, CI and production are described by code in the rep
 test('NFR-11@poc FR 1: no staging and no restore-check environment in this release', () => {
   const infra = fs.readdirSync(path.join(ROOT, 'infra'));
   assert.deepEqual(infra.filter((n) => /staging|restore/i.test(n)), []);
-  for (const w of WORKFLOWS) assert.doesNotMatch(path.basename(w), /staging|restore/i, w);
+  // release cloud C7a: the weekly drill is a workflow of the server's own check (a Run Command), not a second environment.
+  for (const w of WORKFLOWS.filter((n) => !n.endsWith('/restore-drill.yml'))) assert.doesNotMatch(path.basename(w), /staging|restore/i, w);
   for (const w of WORKFLOWS) assert.doesNotMatch(noComments(read(w)), /environment:\s*['"]?staging/i, w);
 });
 
@@ -54,7 +55,7 @@ test('NFR-11@beta FR 1: two environments, dev and production, each described by 
 
 // The GitHub environments of the cloud release (CICD-12@cloud FR 11, FR 12): `production` (infra.yml), `registry` (the
 // image push) and `production-deploy` (the delivery). No staging, no other environment.
-const CLOUD_ENVS = ['production', 'registry', 'production-deploy'];
+const CLOUD_ENVS = ['production', 'registry', 'production-deploy', 'restore-drill'];
 
 test('NFR-11@poc FR 1: the workflows target only the environments production, registry and production-deploy, each from one workflow', () => {
   const where = {};
@@ -67,6 +68,7 @@ test('NFR-11@poc FR 1: the workflows target only the environments production, re
     production: ['infra.yml'],
     registry: ['image-build.yml'],
     'production-deploy': ['delivery.yml'],
+    'restore-drill': ['restore-drill.yml'],
   });
 });
 
@@ -175,6 +177,12 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
     }
     // owner-answers-pr.yml (PRC-02, owner decision 2026-12-12) uses one narrow repo token to open a docs PR: only that reason
     // plan-status-sync.yml (PRC-02, owner decision 2026-12-15) sends the plan statuses the same way
+    // restore-drill.yml (release cloud C7a part 2) starts one Run Command by a schedule: it is always flagged, a PR that changes it
+    // needs the owner's approval on the PR.
+    if (path.basename(w) === 'restore-drill.yml') {
+      assert.equal(found.required, true, `${w} must ask for the owner's approval`);
+      continue;
+    }
     if (['owner-answers-pr.yml', 'plan-status-sync.yml'].includes(path.basename(w))) {
       assert.deepEqual(found.reasons, [`.github/workflows/${path.basename(w)}: uses a secret other than GITHUB_TOKEN`], w);
       continue;

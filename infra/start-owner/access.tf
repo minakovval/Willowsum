@@ -15,6 +15,7 @@ locals {
   # 'Default'/'x' or x compares equal in the delivery precondition.
   delivery_group_key      = replace(replace(lower(var.delivery_group), "/^'default'//", ""), "'", "")
   registry_push_group_key = replace(replace(lower(var.registry_push_group), "/^'default'//", ""), "'", "")
+  drill_group_key         = replace(replace(lower(var.drill_group), "/^'default'//", ""), "'", "")
 }
 
 resource "oci_identity_policy" "server" {
@@ -110,6 +111,40 @@ resource "oci_identity_policy" "delivery" {
     precondition {
       condition     = !can(regex("willowsum-ci'?$", var.delivery_group))
       error_message = "delivery_group must not be the group of infra.yml."
+    }
+  }
+}
+
+# CICD-07@cloud FR 3 (release cloud C7a part 2; owner decision 2026-12-20 «Читає сам сервер»): the principal of the weekly
+# restore drill workflow. A group in the identity domain holding only the drill service user that the trust rule of the
+# environment `restore-drill` maps to; not the delivery group, not the push group, not the group of infra.yml. It may only
+# START the drill: create a Run Command for the one server and read that command's state and output. It reads no object
+# (no copy, no key, no secret) and no key of KMS: the drill reads the copies on the server with the server's own principal
+# (policy "server" above: add and read only, never delete). This statement names no `objects`, `keys` or `secret` resource.
+# What the command may run is fixed on the server, not here (sudoers of the user `ocarun`: this script with no arguments and
+# the delivery script with its checked arguments); a Run Command policy cannot name the command text.
+# Off until the owner names the group (drill_group); the owner applies this root by hand. Verify on the first run, as for
+# the delivery policy, that the permission names and the instance condition are what create and status need.
+resource "oci_identity_policy" "drill" {
+  count          = var.drill_group == "" ? 0 : 1
+  compartment_id = local.compartment_id
+  name           = "${local.name}-drill"
+  description    = "Run Command of the Willowsum ${var.environment} restore drill on the one server only (managed by OpenTofu)"
+  freeform_tags  = local.tags
+
+  statements = [
+    "Allow group ${var.drill_group} to manage instance-agent-command-family in ${local.compartment} where all {target.instance.id = '${var.server_ocid}', any {request.permission = 'INSTANCE_AGENT_COMMAND_CREATE', request.permission = 'INSTANCE_AGENT_COMMAND_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_READ', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_INSPECT', request.permission = 'INSTANCE_AGENT_COMMAND_EXECUTION_READ'}}",
+  ]
+
+  # Its own group: not the delivery group, not the push group, not the group of infra.yml.
+  lifecycle {
+    precondition {
+      condition     = local.drill_group_key != local.delivery_group_key && local.drill_group_key != local.registry_push_group_key
+      error_message = "drill_group must not be the delivery group or the push group."
+    }
+    precondition {
+      condition     = !can(regex("willowsum-ci'?$", var.drill_group))
+      error_message = "drill_group must not be the group of infra.yml."
     }
   }
 }

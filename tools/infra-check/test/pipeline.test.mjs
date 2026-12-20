@@ -120,6 +120,12 @@ test('CICD-12: workflow permissions are least privilege; only the jobs in the en
       assert.match(text, /^ {2}deploy:\n(?: {4}.*\n)*? {4}environment: production-deploy\n {4}permissions:\n {6}id-token: write/m, `${name}: only the deploy job, in production-deploy`);
       continue;
     }
+    if (name === 'restore-drill.yml') {
+      // CICD-07@cloud FR 3 (C7a part 2): the drill job, in `restore-drill`, starts one Run Command; nothing else asks for a token.
+      assert.equal([...text.matchAll(/id-token:\s*write/g)].length, 1, `${name}: one job asks for an OIDC token`);
+      assert.match(text, /^ {2}drill:\n(?: {4}.*\n)*? {4}environment: restore-drill\n {4}permissions:\n {6}id-token: write/m, `${name}: only the drill job, in restore-drill`);
+      continue;
+    }
     if (name === 'image-build.yml') {
       const tokens = [...text.matchAll(/id-token:\s*write/g)].length;
       assert.equal(tokens, 1, `${name}: one job asks for an OIDC token`);

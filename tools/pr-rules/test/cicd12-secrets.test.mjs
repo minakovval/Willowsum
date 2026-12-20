@@ -76,6 +76,9 @@ const PUSH_JOB = 'api-push';
 // The delivery (CICD-12@cloud FR 12, release cloud C5c part 3). Its deploy job is the only reader of the delivery secret.
 const DELIVERY = 'delivery.yml';
 const DEPLOY_JOB = 'deploy';
+// The weekly restore drill (CICD-07@cloud FR 3, release cloud C7a part 2): only its job `drill` has the environment `restore-drill`
+// and the session; structure and the open requirement question (a fifth stored value): c7a-restore-drill-workflow.test.mjs.
+const DRILL = 'restore-drill.yml';
 
 // The owner-answers PR workflow (PRC-02, owner decision 2026-12-12) reads one fine-grained, single-repo token (contents and
 // pull-requests write) to open the register PR so that the required checks run; absent, it creates nothing.
@@ -102,6 +105,10 @@ test('CICD-12@poc FR 6: no workflow reads a secret other than the run token, so 
     if (name === DELIVERY) {
       // CICD-12@cloud FR 12: the delivery session, primary variant (another copy of the exchange client secret).
       assert.deepEqual(used, ['OCI_EXCHANGE_CLIENT_SECRET'], `${name}: only the delivery secret, once`);
+      continue;
+    }
+    if (name === DRILL) {
+      assert.deepEqual(used, ['OCI_EXCHANGE_CLIENT_SECRET'], `${name}: only the drill secret, once`);
       continue;
     }
     assert.deepEqual(used, [], `${name} reads a repository secret`);
@@ -136,6 +143,13 @@ test('CICD-12@poc FR 6: PoC has no production deploy in the pipeline — no envi
         assert.doesNotMatch(block, /^\s+environment:|id-token/m, `${name}: ${key}`);
       }
       assert.match(jobs[DEPLOY_JOB] ?? '', /^ {4}environment: production-deploy$/m);
+      assert.doesNotMatch(c, /\b(tofu|terraform) apply\b|oci-cli|aws-actions|google-github-actions\/auth/, `${name} acts on a cloud`);
+      continue;
+    }
+    if (name === DRILL) {
+      const jobs = jobsOf(text);
+      assert.deepEqual(Object.keys(jobs), ['drill'], `${name}: one job`);
+      assert.match(jobs['drill'], /^ {4}environment: restore-drill$/m);
       assert.doesNotMatch(c, /\b(tofu|terraform) apply\b|oci-cli|aws-actions|google-github-actions\/auth/, `${name} acts on a cloud`);
       continue;
     }
@@ -310,18 +324,21 @@ test('CICD-12@cloud FR 11: the rule check is not hollow — each broken rule is 
   }
 });
 
-test('CICD-12@cloud FR 11, FR 12, criterion «Секрети хмари в GitHub»: at most four stored cloud secret values, only in production, registry and production-deploy, one in each of the last two', () => {
+test('CICD-12@cloud FR 11, FR 12, criterion «Секрети хмари в GitHub»: at most five stored cloud secret values, only in production, registry, production-deploy and restore-drill, one in each of the last three', () => {
   const stored = new Set();
   for (const { name, text } of workflows) {
     for (const [key, block] of Object.entries(jobsOf(text))) {
       const used = secretsIn(block);
       if (!used.length) continue;
       const env = /^ {4}environment: (\S+)$/m.exec(block)?.[1];
-      assert.ok(CLOUD_ENVS.includes(env), `${name} ${key}: a cloud secret outside production, registry and production-deploy`);
+      // restore-drill is the drill's environment only: no other workflow may put a secret there, and the drill nowhere else.
+      const allowed = name === DRILL ? ['restore-drill'] : CLOUD_ENVS;
+      assert.ok(allowed.includes(env), `${name} ${key}: a cloud secret outside ${allowed.join(', ')}`);
       for (const s of used) stored.add(`${env}/${s}`);
     }
   }
-  assert.ok(stored.size <= 4, [...stored].join(', '));
+  assert.ok(stored.size <= 5, [...stored].join(', '));
+  assert.deepEqual([...stored].filter((s) => s.startsWith('restore-drill/')), ['restore-drill/OCI_EXCHANGE_CLIENT_SECRET'], 'the drill keeps one copy of the exchange client_secret');
   const registry = [...stored].filter((s) => s.startsWith('registry/'));
   assert.equal(registry.length, 1, registry.join(', '));
   assert.ok(REGISTRY_SECRETS.includes(registry[0].split('/')[1]));
@@ -525,6 +542,11 @@ test('CICD-12@cloud FR 12: no other workflow uses production-deploy, creates a R
       assert.deepEqual(where(/instanceAgentCommands/), [DEPLOY_JOB]);
       continue;
     }
+    if (name === DRILL) {
+      // Its own environment and its own script; it never touches the delivery environment or the deploy script.
+      assert.doesNotMatch(c, /production-deploy|\/opt\/willowsum\/deploy/, name);
+      continue;
+    }
     assert.doesNotMatch(c, /production-deploy|instanceAgentCommands|\/opt\/willowsum\/deploy/, name);
   }
 });
@@ -624,7 +646,9 @@ test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім
   assert.notEqual(dk("'Other'/'willowsum-push'"), pk('willowsum-push'), 'another domain is another group');
   assert.match(delivery.body, /precondition \{\n\s+condition\s+= !can\(regex\("willowsum-ci'\?\$", var\.delivery_group\)\)/, 'never the group of infra.yml (willowsum-ci)');
   // Nobody else: no other policy of the owner root names Run Command creation; the server only fetches its own commands.
-  for (const { name, body } of policies.filter((x) => x.name !== 'delivery')) {
+  // The drill policy (allowed by the changed criterion, owner decision 2026-12-20) is the one
+  // more principal that starts a Run Command, only on the one server: its shape is checked in c7a-restore-drill-workflow.test.mjs.
+  for (const { name, body } of policies.filter((x) => !['delivery', 'drill'].includes(x.name))) {
     for (const s of [...body.matchAll(/"(Allow [^"]+)"/g)].map((m) => m[1])) {
       if (!/instance-agent-command/.test(s)) continue;
       assert.equal(name, 'server', `${name}: ${s}`);

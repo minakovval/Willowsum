@@ -107,6 +107,16 @@ variable "delivery_group" {
   }
 }
 
+variable "drill_group" {
+  description = "Group of the restore-drill service user (CICD-07@cloud FR 3, C7a part 2), as a policy names it: 'Domain'/'group' or a bare name. It may only start the Run Command of the drill on the one server; the server reads the copies itself. Empty: no policy (the default until the owner sets the user up)."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^$|^('[A-Za-z0-9 ._-]+'/)?'[A-Za-z0-9._-]+'$|^[A-Za-z0-9._-]+$", var.drill_group))
+    error_message = "drill_group must be empty, a group name or 'Domain'/'group'."
+  }
+}
+
 variable "budget_amount" {
   description = "Monthly budget in the account currency (EUR). The real one is 1 (owner, 2026-12-10)."
   type        = number

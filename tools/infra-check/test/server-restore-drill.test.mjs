@@ -226,3 +226,27 @@ test('NFR-16@cloud FR 6: setup installs the drill and lets the Run Command user 
   assert.match(setup, /restore-drill/);
   assert.match(setup, /ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/restore-drill ""/);
 });
+
+test('CICD-07@cloud FR 3: a failed drill sends one letter with the failed step, a good one none and writes the time of the last success', () => {
+  for (const [extra, step] of [
+    [{ FAKE_RCLONE_FAIL: '1' }, 'download'],
+    [{ FAKE_RESTORE_FAIL: '1' }, 'restore'],
+    [{ FAKE_ORPHAN: '2' }, 'verify'],
+  ]) {
+    const s = sandbox();
+    const r = s.run(extra);
+    assert.equal(r.status, 1, JSON.stringify(extra));
+    assert.deepEqual(s.log().filter((l) => l.startsWith('ALERT')), [`ALERT drillfail=${step}`]);
+    assert.ok(!fs.existsSync(path.join(s.root, 'state/last-success')), 'a failed drill is not a success');
+  }
+  // a letter that cannot be sent does not turn a failed drill into a good one, and does not hide its result line
+  const s = sandbox();
+  s.w('alert-send', '#!/usr/bin/env bash\nexit 1\n', 0o755);
+  const r = s.run({ FAKE_ORPHAN: '2' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /result=failed step=verify/);
+  const good = sandbox();
+  assert.equal(good.run().status, 0);
+  assert.equal(good.log().filter((l) => l.startsWith('ALERT')).length, 0);
+  assert.equal(fs.readFileSync(path.join(good.root, 'state/last-success'), 'utf8').trim(), String(NOW));
+});
