@@ -90,6 +90,14 @@ services:
       - path: ./smoke.env
         required: true
     entrypoint: ["node"]
+  # The letter about a stale copy (C6c; NFR-16@cloud FR 5), never started by `up`: /opt/willowsum/alert-send runs
+  # `docker compose run --rm alert scripts/backup-alert.ts wal=22` in the live image with the app configuration
+  # (api.env: the mail key and sender, WS_ALERT_EMAIL), so the letter goes through the app's own mail adapter.
+  alert:
+    <<: *app
+    profiles: ["release"]
+    restart: "no"
+    entrypoint: ["node"]
 
 networks:
   app:

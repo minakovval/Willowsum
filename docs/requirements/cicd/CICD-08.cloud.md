@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-9, CICD-12
 - Сценарії: —
 - Модуль: —
-- Перевіряється: tools/release-build/test/release-approval.test.mjs, tools/infra-check/test/server-delivery.test.mjs, tools/infra-check/test/cicd05-smoke-rollback.test.mjs, tools/release-build/test/cicd05-release-journal.test.mjs, tools/release-build/test/zap-report.test.mjs, tools/pr-rules/test/c14a-zap-docs.test.mjs
+- Перевіряється: tools/release-build/test/release-approval.test.mjs, tools/infra-check/test/server-delivery.test.mjs, tools/infra-check/test/cicd05-smoke-rollback.test.mjs, tools/release-build/test/cicd05-release-journal.test.mjs, tools/release-build/test/zap-report.test.mjs, tools/pr-rules/test/c14a-zap-docs.test.mjs, tools/pr-rules/test/c14c-agent-access-docs.test.mjs
 
 1. Агенти працюють із кодом, локальним середовищем, CI і середовищами із синтетичними даними; прямого доступу до production агент не має, у production він діє лише так, як описано в п. 3 і 4 (фіксований перелік дій, схвалення власника, конвеєр).
 2. Логи лишаються на сервері, тож у production агент нічого не читає напряму; власник може передати агенту рядки журналу сервера, у яких немає персональних даних. Доступу до БД, секретів, ключів, файлів користувачів і командного рядка серверів агент не має.
