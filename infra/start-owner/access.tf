@@ -23,7 +23,7 @@ resource "oci_identity_policy" "server" {
   description    = "What the Willowsum ${var.environment} server may do (managed by OpenTofu)"
   freeform_tags  = local.tags
 
-  statements = [
+  statements = concat([
     # The KMS adapter wraps and unwraps space keys with the master key and reads its current version; the key never
     # leaves KMS. Only those three permissions, on that one key: no signing, no export, no other key (ARC-06 FR 1).
     "Allow ${local.server_group} to use keys in ${local.compartment} where all {target.key.id = '${var.master_key_id}', any {request.permission = 'KEY_ENCRYPT', request.permission = 'KEY_DECRYPT', request.permission = 'KEY_READ'}}",
@@ -38,7 +38,11 @@ resource "oci_identity_policy" "server" {
     # Delivery (ADR-0016, C5c part 3): the Run Command plugin of the server fetches and answers only the commands
     # addressed to this very instance (the form of the Oracle documentation; verify on the owner's first run).
     "Allow ${local.server_group} to use instance-agent-command-execution-family in ${local.compartment} where request.instance.id = target.instance.id",
-  ]
+    ], var.backup_region_enabled ? [
+    # The copy buckets in the second EU region (CICD-07 FR2; off until users outside the family, Q-065 «а»): the same
+    # add and read only as in Madrid, never delete or overwrite.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups_second_region}', target.bucket.name = '${local.bucket_secrets_backup_second_region}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+  ] : [])
 }
 
 # Cloud services that need the keys or run the lifecycle rules.
@@ -48,10 +52,14 @@ resource "oci_identity_policy" "services" {
   description    = "Cloud services used by Willowsum ${var.environment} (managed by OpenTofu)"
   freeform_tags  = local.tags
 
-  statements = [
+  statements = concat([
     "Allow service blockstorage, objectstorage-${var.region} to use keys in ${local.compartment} where target.key.id = '${var.storage_key_id}'",
     "Allow service objectstorage-${var.region} to manage object-family in ${local.compartment}",
-  ]
+    ], var.backup_region_enabled ? [
+    # The lifecycle rules of the copy buckets in the second EU region (CICD-07 FR2; off, Q-065 «а»). Those buckets use
+    # no storage key, so the service needs no key statement there.
+    "Allow service objectstorage-${var.backup_region} to manage object-family in ${local.compartment}",
+  ] : [])
 }
 
 # CICD-12@cloud FR 11 (release cloud C5c): the push-only principal of the registry login. A group in the identity

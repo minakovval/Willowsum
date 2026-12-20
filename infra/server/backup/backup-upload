@@ -3,7 +3,7 @@
 # CICD-07@cloud FR 2, NFR-16@cloud FR 1, FR 2). Installed by setup-backup.sh as /opt/willowsum/backup-upload and run as
 # postgres by willowsum-backup-upload.timer (every 5 minutes) and after each full copy.
 #
-# The copy bucket keeps every object under a retention rule, 34 days from part 2 of C6a so that a copy is gone within
+# The copy bucket keeps every object under a retention rule, 34 days, so that a copy is gone within
 # 35 days (ARC-06 FR 5; infra/start/storage.tf), and the server may only add and read objects
 # (infra/start-owner/access.tf), so nothing is ever overwritten:
 # - files that never change once written (WAL segments, the files of a finished copy, history) go to

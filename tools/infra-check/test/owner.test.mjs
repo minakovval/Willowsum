@@ -179,9 +179,11 @@ test('Q-064 «в»: the owner root does not manage or import the manual server, 
 test('NFR-16 / CICD-07 FR2: the server can add and read copies but cannot delete them', () => {
   const statements = statementsOf('server');
   const backup = statements.filter((s) => /bucket_backups|bucket_secrets_backup/.test(s));
-  assert.equal(backup.length, 1);
-  assert.match(backup[0], /request\.permission = 'OBJECT_CREATE'/);
-  assert.doesNotMatch(backup[0], /OBJECT_DELETE|OBJECT_OVERWRITE/);
+  assert.equal(backup.length, 2, 'Madrid and the second region (behind its switch)');
+  for (const b of backup) {
+    assert.match(b, /request\.permission = 'OBJECT_CREATE'/);
+    assert.doesNotMatch(b, /OBJECT_DELETE|OBJECT_OVERWRITE/);
+  }
   for (const s of statements) assert.match(s, / where /, `scoped: ${s.slice(0, 60)}`);
   for (const s of statements) assert.doesNotMatch(s, /\bin tenancy\b/, 'never tenancy-wide');
 });

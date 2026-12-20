@@ -71,6 +71,22 @@ variable "region" {
   }
 }
 
+variable "backup_region_enabled" {
+  description = "Grant access to the copy buckets in the second EU region (backup_region). false until users outside the family (owner decision Q-065 «а», 2026-12-10); set true together with infra/start's switch, after the owner has subscribed the region."
+  type        = bool
+  default     = false
+}
+
+variable "backup_region" {
+  description = "Second EU region of the copies (CICD-07 FR2: Frankfurt); the same value as in infra/start."
+  type        = string
+  default     = "eu-frankfurt-1"
+  validation {
+    condition     = can(regex("^eu-[a-z]+-[0-9]+$", var.backup_region))
+    error_message = "backup_region must be an EU region (eu-*)."
+  }
+}
+
 variable "registry_push_group" {
   description = "Group of the push-only registry service user (CICD-12@cloud FR 11), as a policy names it: 'Domain'/'group' or a bare name. Empty: no policy (the default until the owner sets the user up)."
   type        = string
