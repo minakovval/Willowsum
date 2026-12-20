@@ -84,14 +84,16 @@ export function journalEntry({ approval, server, job, changes }) {
 
 /**
  * The one writer of the journal. `api(method, route, body)` returns the parsed JSON answer (index.mjs: gh api).
- * github-deployment: a deployment of the released commit in `production` with the record as its payload, then its status.
+ * github-deployment: a deployment in `production` with the record as its payload, then its status. The deployment ref is
+ * `main`, because `production` allows deployments only from branch main (lead decision 2026-12-20); the released or
+ * rolled-back commit is `payload.version.commit`.
  */
 export function writeJournal(entry, { repo, api, place = JOURNAL_PLACE }) {
   if (place !== 'github-deployment') throw new Error(`unknown journal place ${String(place).slice(0, 40)}`);
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') || repo.includes('..')) throw new Error('the repository name is malformed');
   const { record, description, state } = entry;
   const created = api('POST', `repos/${repo}/deployments`, {
-    ref: record.version.commit,
+    ref: 'main',
     task: record.action === 'rollback' ? 'deploy:rollback' : 'deploy',
     environment: ENVIRONMENT,
     auto_merge: false,

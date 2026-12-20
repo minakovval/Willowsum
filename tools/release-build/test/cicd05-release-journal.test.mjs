@@ -179,7 +179,7 @@ test('CICD-05@cloud FR 5, FR 6: a rollback record carries the time of the rollba
   assert.match(e.markdown, /Час відкату: 71 с/);
 });
 
-test('CICD-05@cloud FR 6 (owner decision 2026-12-20 «Розгортання в GitHub»): the journal is a GitHub deployment record in production, behind one writer whose place can be switched', () => {
+test('CICD-05@cloud FR 6 (owner decision 2026-12-20 «Розгортання в GitHub»): the journal is a GitHub deployment record in production, behind one writer whose place can be switched; the ref is main (lead decision 2026-12-20)', () => {
   assert.equal(JOURNAL_PLACE, 'github-deployment');
   const calls = [];
   const api = (method, route, body) => {
@@ -193,16 +193,18 @@ test('CICD-05@cloud FR 6 (owner decision 2026-12-20 «Розгортання в 
   assert.deepEqual([create.method, create.route], ['POST', 'repos/example-owner/example-repo/deployments']);
   assert.deepEqual(
     { ...create.body, payload: undefined },
-    { ref: SHA, task: 'deploy', environment: 'production', auto_merge: false, required_contexts: [], production_environment: true, transient_environment: false, description: e.description, payload: undefined },
+    { ref: 'main', task: 'deploy', environment: 'production', auto_merge: false, required_contexts: [], production_environment: true, transient_environment: false, description: e.description, payload: undefined },
   );
   assert.deepEqual(create.body.payload, e.record);
+  assert.equal(create.body.payload.version.commit, SHA, 'the released commit is in the payload, not in the ref');
   assert.deepEqual([status.method, status.route], ['POST', 'repos/example-owner/example-repo/deployments/42/statuses']);
   assert.deepEqual(status.body, { state: 'success', environment: 'production', log_url: RUN, description: e.description });
   const back = journalEntry({ approval: { ...approval, action: 'rollback', commit: PREV, tag: '1234567', digest: null }, server: parseServerLine(BACK), job: 'success', changes: null });
   calls.length = 0;
   writeJournal(back, { repo: 'example-owner/example-repo', api });
   assert.equal(calls[0].body.task, 'deploy:rollback');
-  assert.equal(calls[0].body.ref, PREV);
+  assert.equal(calls[0].body.ref, 'main', 'production allows deployments only from branch main');
+  assert.equal(calls[0].body.payload.version.commit, PREV, 'the rolled-back-to commit is in the payload');
   assert.throws(() => writeJournal(e, { repo: 'example-owner/example-repo', api, place: 'file' }), /unknown journal place/);
   assert.throws(() => writeJournal(e, { repo: '../x', api }), /repository/);
   assert.throws(() => writeJournal(e, { repo: 'example-owner/example-repo', api: () => ({}) }), /deployment id/);
@@ -244,5 +246,84 @@ test('CICD-05@cloud FR 6: the command step keeps the last server journal line on
   assert.equal(run(`== pull\n== release journal: ${BACK}\n== release journal: ${LINE}\n`), `server_line=${LINE}\n`);
   assert.equal(run(`== release journal: ${LINE.replace('result=ok', 'result=ok $(id)')}\n`), 'server_line=\n');
   assert.equal(run('== no journal\n'), 'server_line=\n');
+  fs.rmSync(dir, { recursive: true });
+});
+
+// Security review round 1 (PR #2099): each layer of the rollback digest check and of the journal guards fails on its own.
+test('CICD-05@cloud FR 5: the approval job hands on no digest for a rollback and only a well-formed one for a release', () => {
+  const body = stepRun('Hand the approved digest to the delivery job');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approved-digest-'));
+  const go = (env) => {
+    const out = path.join(dir, 'out');
+    fs.writeFileSync(out, '');
+    const r = spawnSync('bash', ['-c', body], { env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, ...env }, encoding: 'utf8' });
+    return { status: r.status, out: fs.readFileSync(out, 'utf8') };
+  };
+  assert.deepEqual(go({ ACTION: 'rollback', DIGEST: '' }), { status: 0, out: 'digest=\n' });
+  assert.deepEqual(go({ ACTION: 'release', DIGEST }), { status: 0, out: `digest=${DIGEST}\n` });
+  for (const env of [{ ACTION: 'rollback', DIGEST }, { ACTION: 'rollback', DIGEST: 'x' }, { ACTION: 'release', DIGEST: '' }]) {
+    const r = go(env);
+    assert.notEqual(r.status, 0, JSON.stringify(env));
+    assert.equal(r.out, '', JSON.stringify(env));
+  }
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('CICD-05@cloud FR 5, CICD-08@cloud FR 3: the command step itself builds only the two fixed forms and refuses a rollback with a digest', () => {
+  const cmd = stepRun('Run the delivery command on the server and wait for its result').split('\n');
+  const from = cmd.findIndex((l) => l.startsWith('case "$ACTION" in'));
+  const to = cmd.findIndex((l, i) => i > from && l.startsWith('esac'));
+  assert.ok(from >= 0 && to > from);
+  const body = `set -euo pipefail\n${cmd.slice(from, to + 1).join('\n')}\nprintf 'ARGS=%s' "$args"`;
+  const go = (env) => spawnSync('bash', ['-c', body], { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' });
+  assert.equal(go({ ACTION: 'rollback', TAG: '1234567', DIGEST: '' }).stdout, 'ARGS=rollback 1234567');
+  assert.equal(go({ ACTION: 'release', TAG: 'abcdef0', DIGEST }).stdout, `ARGS=abcdef0 ${DIGEST}`);
+  for (const env of [{ ACTION: 'rollback', TAG: '1234567', DIGEST }, { ACTION: 'release', TAG: 'abcdef0', DIGEST: '' }, { ACTION: 'rollback', TAG: '1234567;id', DIGEST: '' }, { ACTION: 'restart', TAG: 'abcdef0', DIGEST }]) {
+    const r = go(env);
+    assert.notEqual(r.status, 0, JSON.stringify(env));
+    assert.doesNotMatch(r.stdout, /ARGS=/, JSON.stringify(env));
+  }
+});
+
+test('CICD-05@cloud FR 6: a server line of another action, or one that does not say ok, is never a success record', () => {
+  const back = { ...approval, action: 'rollback', digest: null };
+  assert.equal(journalEntry({ approval: back, server: parseServerLine(LINE), job: 'success', changes: null }).state, 'error', 'a release line for a rollback run');
+  const notOk = parseServerLine(LINE.replace('result=ok', 'result=failed: smoke, back to 1234567'));
+  assert.equal(journalEntry({ approval, server: notOk, job: 'success', changes: null }).state, 'failure', 'the server did not say ok');
+});
+
+test('CICD-05@cloud FR 6, CICD-08@cloud FR 4: the journal command writes nothing to GitHub when an approval output is malformed', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'journal-cli-'));
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  const calls = path.join(dir, 'calls');
+  // A fake gh: records each call and answers with a deployment id.
+  fs.writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env bash\ncat >/dev/null\necho "$*" >>"${calls}"\necho '{"id":7}'\n`, { mode: 0o755 });
+  const cli = fileURLToPath(new URL('tools/release-build/index.mjs', root));
+  const env = {
+    PATH: `${bin}:${process.env.PATH}`, ACTION: 'release', TAG: 'abcdef0', COMMIT: SHA, DIGEST, APPROVED_BY: OWNER, APPROVED_AT: approval.at, SERVER_LINE: LINE,
+    DEPLOY_RESULT: 'success', GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'example-owner/example-repo', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1',
+  };
+  const go = (patch) => {
+    fs.rmSync(calls, { force: true });
+    const r = spawnSync(process.execPath, [cli, 'journal'], { cwd: dir, env: { ...env, ...patch }, encoding: 'utf8' });
+    return { status: r.status, calls: fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : [] };
+  };
+  // SERVER_LINE names previous=1234567, which this empty directory cannot resolve: no git log, the record has no changes.
+  const ok = go({});
+  assert.equal(ok.status, 0);
+  assert.equal(ok.calls.length, 2, 'one deployment and its status');
+  for (const patch of [
+    { COMMIT: `1${SHA.slice(1)}` }, // the commit does not start with the tag
+    { APPROVED_BY: 'example owner' },
+    { APPROVED_BY: 'a\nb' },
+    { APPROVED_AT: '2026-12-20' },
+    { DIGEST: 'sha256:x' },
+    { ACTION: 'restart' },
+  ]) {
+    const r = go(patch);
+    assert.notEqual(r.status, 0, JSON.stringify(patch));
+    assert.deepEqual(r.calls, [], JSON.stringify(patch));
+  }
   fs.rmSync(dir, { recursive: true });
 });
