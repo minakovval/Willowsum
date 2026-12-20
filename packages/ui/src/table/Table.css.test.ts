@@ -37,7 +37,7 @@ describe("CMP-26@poc Table styles", () => {
     expect(th["letter-spacing"]).toBe("var(--ws-text-label-tracking)");
     expect(th.background).toBe("var(--ws-surface-100)");
     const td = rule(".ws-dtable td");
-    expect(td["block-size"]).toBe("calc(var(--ws-space-1) * 13)");
+    expect(td["block-size"]).toBe("var(--ws-table-row, calc(var(--ws-space-1) * 13))");
     expect(td.padding).toBe("0 var(--ws-space-4)");
     expect(td["border-block-end"]).toBeUndefined();
   });
