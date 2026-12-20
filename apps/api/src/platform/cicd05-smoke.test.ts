@@ -26,6 +26,8 @@ function fake(
     const method = init.method ?? "GET";
     calls.push(`${method} ${path}`);
     cookies.push(new Headers(init.headers).get("cookie"));
+    if (path === "/health/live")
+      return json(200, { status: "live", version: "wave-9", commit: "abcdef0123456789" });
     if (method === "POST" && path === "/v1/sessions") {
       const status = opts.signIn ?? 200;
       return status === 200
@@ -115,6 +117,19 @@ describe("CICD-05@cloud FR 4: smoke test after the switch", () => {
     await expect(runSmoke({ ...base, fetch: wrongKey, log: () => {} })).rejects.toThrow(
       "record: no balance in UAH",
     );
+  });
+
+  it("CICD-05@cloud FR 4 (C5f): the version is checked first — /health/live must name the commit of the release; another commit fails before any sign-in", async () => {
+    const ok = fake({ jobAfter: 2 });
+    const lines: string[] = [];
+    await run(ok, { expectCommit: "abcdef0", log: (l: string) => lines.push(l) });
+    expect(ok.calls[0]).toBe("GET /health/live");
+    expect(lines[0]).toBe("smoke: version ok");
+    const old = fake();
+    await expect(run(old, { expectCommit: "abc1234" })).rejects.toThrow(
+      "version: the slot runs another commit than the release",
+    );
+    expect(old.calls).toEqual(["GET /health/live"]);
   });
 
   it("CICD-05@cloud FR 4: a refused sign-in fails the test without a second request", async () => {

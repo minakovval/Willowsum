@@ -170,6 +170,9 @@ import { createLifecycle } from "./platform/process/lifecycle.ts";
 import { createWorker, DEFAULT_CONCURRENCY, pgWakeups } from "./platform/queue/index.ts";
 import { createApiRateLimits } from "./platform/http/rate-limit.ts";
 import { createListTotals } from "./platform/lists/list-total.ts";
+import { fetchAccessKeys } from "./platform/adapters/access-keys.ts";
+import { createAccessGuard } from "./platform/http/access-guard.ts";
+import { createAccessVerifier } from "./platform/http/access-jwt.ts";
 import { buildServer } from "./platform/process/server.ts";
 import { logEvent } from "./platform/telemetry/signals.ts";
 import { startTelemetry } from "./platform/telemetry/telemetry.ts";
@@ -669,8 +672,19 @@ const lifecycle = createLifecycle(config.shutdownTimeoutMs);
 lifecycle.onStop(() => telemetry.shutdown());
 // NFR-14 FR 9: rate limits are off only by the explicit load-test setting (never in production, config.ts).
 if (config.http.rateLimits !== "on") logEvent("rate_limits.disabled", "warn", { "ws.role": config.role });
+// C9b: off unless WS_ACCESS_CHECK=on (config.http.access is then set, role api only).
+const accessGuard = config.http.access
+  ? createAccessGuard(
+      createAccessVerifier({
+        teamDomain: config.http.access.teamDomain,
+        audience: config.http.access.audience,
+        keys: fetchAccessKeys(config.http.access.teamDomain),
+      }),
+    )
+  : undefined;
 const server = buildServer({
   build: config.build,
+  ...(accessGuard ? { access: accessGuard } : {}),
   // A protected route's caller is the session's account in its space (ACC-01 part c, ADR-0010).
   ...(config.role === "api"
     ? {

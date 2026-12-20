@@ -244,9 +244,9 @@ stop_slot() { compose stop "api-$1" >/dev/null 2>&1 || true; }
 live_slot() { sed -n 's/^reverse_proxy api-\([ab]\):8080 {$/\1/p' "$proxy/upstream/active.caddy" | head -n1; }
 
 # CICD-05@cloud FR 4 (C5e): the smoke test of the image now live, against its own slot on the application network:
-# sign-in, Home, a write in the test space, a background job (scripts/smoke.ts of that image, the smoke account of
+# the version (the slot runs the commit of the tag), sign-in, Home, a write in the test space, a background job (scripts/smoke.ts of that image, the smoke account of
 # smoke.env). 0 = passed.
-smoke_test() { compose run --rm --no-deps -T smoke scripts/smoke.ts "http://api-$new_slot:8080"; }
+smoke_test() { compose run --rm --no-deps -T smoke scripts/smoke.ts "http://api-$new_slot:8080" "$tag"; }
 
 # Back to the previous release without touching the schema: route, worker and scheduler, then the new slot stops.
 # The old slot is brought to the previous release's image first: after an interrupted run the slot the route names may
