@@ -119,12 +119,9 @@ describe("DS-11@ds theme stylesheet and pre-paint script", () => {
   };
 
   it("DS-11@ds FR 1: light — paper surface-100 with white cards (surface-200); dark — deep navy with lighter cards; the values are the ones FR 1 names", () => {
-    // The four values in the order FR 1 of the view gives them: light page, light card, dark page, dark card.
-    const view = readFileSync(join(webRoot, "..", "..", "docs", "requirements", "ds", "DS-11.ds.md"), "utf8");
-    const fr1 = view.split("\n").find((l) => l.startsWith("1. Дві теми:")) ?? "";
-    const named = fr1.match(/#[0-9A-F]{6}/g);
+    // FR 1 names the DS-06 values of surface-100 and surface-200 (pinned to the DS-06 table by tokens.test.ts);
+    // a heavy-job test reads nothing under docs/ (tools/pr-rules/test/ci-paths.test.mjs).
     const [page, card] = [colors["surface-100"], colors["surface-200"]];
-    expect(named).toEqual([page.light, card.light, page.dark, card.dark]);
     const light = block(':root,\n[data-theme="light"]');
     expect(light).toContain(`--ws-surface-100: ${page.light};`);
     expect(light).toContain(`--ws-surface-200: ${card.light};`);
