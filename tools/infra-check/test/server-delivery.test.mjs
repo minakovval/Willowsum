@@ -49,7 +49,11 @@ test('CICD-05@cloud FR1 / ADR-0016: the delivery script takes exactly a 7-charac
 test('CICD-05@cloud FR1 / ADR-0016: the image runs by digest, the registry tag must point at that digest, and the repository comes from the server\'s own file, never sourced', () => {
   assert.match(deployCode, /check_tag\(\)[^]*docker-content-digest[^]*\[ "\$found" = "\$digest" \]/);
   assert.match(deployCode, /docker pull -q "\$repo@\$digest"/);
-  assert.match(deployCode, /printf 'WS_API_IMAGE=%s@%s\\n' "\$repo" "\$1"/);
+  // C5d: every image of the app project (two API slots, worker and scheduler, release steps) is <repository>@<digest>.
+  assert.match(deployCode, /^new_img="\$repo@\$digest"$/m);
+  assert.match(deployCode, /^ {2}old_img="\$repo@\$\{previous#\* \}"$/m);
+  assert.match(deployCode, /printf 'WS_API_IMAGE_A=%s\\nWS_API_IMAGE_B=%s\\nWS_API_IMAGE=%s\\nWS_RELEASE_IMAGE=%s\\n' "\$img_a" "\$img_b" "\$img_roles" "\$new_img"/);
+  assert.doesNotMatch(deployCode, /^\s*img_\w+="(?!\$(new_img|old_img)")/m, 'a slot gets only the new or the previous digest');
   assert.doesNotMatch(deployCode, /\$repo:\$tag|:latest/, 'never by a tag');
   assert.match(deployCode, /sed -n 's\/\^WS_API_REPOSITORY=\/\/p' "\$app\/release\.conf"/);
   assert.doesNotMatch(deployCode, /^\s*(source|\.)\s+\S/m, 'no file is sourced');
@@ -70,22 +74,25 @@ test('CICD-12@cloud / CICD-07@cloud FR6: the server pulls with its own instance 
 });
 
 test('CICD-05@cloud FR6 (server journal; CICD-08@cloud п. 4 stays open until the Run Command job): every delivery after the lock writes one journal line — tag, digest, result, previous — also when refused or failed', () => {
-  assert.match(deployCode, /printf '%s tag=%s digest=%s result=%s previous=%s\\n'/);
+  assert.match(deployCode, /printf '%s tag=%s digest=%s result=%s previous=%s restore=%s\\n'/);
   assert.match(deployCode, /record ok/);
   assert.match(deployCode, /die\(\) \{[^]*record "refused: \$\*"/);
   assert.match(deployCode, /cleanup\(\) \{[^]*record "failed \(exit \$rc\)"/);
   assert.match(deployCode, /record "failed, back to/);
 });
 
-test('CICD-05@cloud, groundwork for п. 4–5 (in place until C5d; migration compatibility is not checked here): a release that is not «готовий» goes back to the previous image', () => {
-  assert.match(deployCode, /Health\.Status[^]*healthy/);
-  assert.match(deployCode, /\[\[ "\$previous" =~ \^\[0-9a-f\]\{7\}\\ sha256:\[0-9a-f\]\{64\}\$ \]\] && start "\$\{previous#\* \}"/);
+test('CICD-05@cloud FR 3, FR 5 (C5d; behaviour in cicd05-release-switch.test.mjs): a release that is not «готовий» never gets traffic, and only a well-formed previous release is gone back to', () => {
+  assert.match(deployCode, /Health\.Status[^]*healthy\) return 0/);
+  assert.match(deployCode, /if \[\[ "\$previous" =~ \^\[0-9a-f\]\{7\}\\ sha256:\[0-9a-f\]\{64\}\$ \]\]; then\n\s+old_img="\$repo@\$\{previous#\* \}"/);
   assert.match(deployCode, /printf '%s %s\\n' "\$tag" "\$digest" >"\$app\/current"/, 'the previous release is remembered only after a success');
 });
 
 test('ARC-02 FR 1 / hardening: the application runs one image in three roles, by digest, unprivileged, read-only, with no published port and bounded logs', () => {
   assert.match(appCode, /image: \$\{WS_API_IMAGE:\?/);
-  for (const role of ['api', 'worker', 'scheduler']) assert.match(appCode, new RegExp(`^ {2}${role}:\\n {4}<<: \\*app\\n {4}command: \\["--role", "${role}"\\]`, 'm'));
+  for (const role of ['worker', 'scheduler']) assert.match(appCode, new RegExp(`^ {2}${role}:\\n {4}<<: \\*app\\n {4}command: \\["--role", "${role}"\\]`, 'm'));
+  // C5d: the API role in two slots (api-a, api-b), both from the same anchor on top of the app settings.
+  assert.match(appCode, /^x-api: &api\n {2}<<: \*app\n {2}command: \["--role", "api"\]/m);
+  for (const slot of ['a', 'b']) assert.match(appCode, new RegExp(`^ {2}api-${slot}:\\n {4}<<: \\*api\\n`, 'm'));
   assert.match(appCode, /cap_drop:\n\s+- ALL/);
   assert.doesNotMatch(appCode, /cap_add|privileged|docker\.sock|network_mode|pid:\s*host|ports:|user:\s*root/);
   assert.match(appCode, /read_only: true/);

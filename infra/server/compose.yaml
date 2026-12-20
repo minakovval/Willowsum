@@ -14,6 +14,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./placeholder:/srv/placeholder:ro
+      # The route to the live API slot (C5d): a folder, not one file, so a file replaced by rename is seen by a reload.
+      - ./upstream:/etc/caddy/upstream:ro
       # Certificates and the ACME account: losing this volume means a new certificate request (rate limits), not data loss.
       - caddy_data:/data
       - caddy_config:/config
@@ -26,6 +28,10 @@ services:
       - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges:true
+    # The application network (made by setup.sh): the proxy reaches the API slots by name; nothing is published there.
+    networks:
+      - default
+      - app
     logging:
       driver: json-file
       options:
@@ -35,3 +41,8 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+
+networks:
+  app:
+    name: willowsum-app
+    external: true

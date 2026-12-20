@@ -25,7 +25,7 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [CMP-01](CMP-01.md) | Button — Кнопка | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, темна тема) | M |
+| [CMP-01](CMP-01.md) | Button — Кнопка | poc (десктоп від 1280 px, світла тема); ds (темна тема, вигляд v2 за ролями токенів); web-mobile (вузькі й середні ширини) | M |
 | [CMP-02](CMP-02.md) | Field — Поле введення | poc (десктоп від 1280 px, світла тема); accounts (введення дати з клавіатури з перевіркою); web-mobile (вузькі й середні ширини) | M |
 | [CMP-03](CMP-03.md) | Select — Список вибору | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, сенсорні екрани, темна тема) | M |
 | [CMP-04](CMP-04.md) | Checkbox — Прапорець | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини) | M |
