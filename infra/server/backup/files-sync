@@ -42,9 +42,11 @@ trap 'rm -rf "$work"' EXIT
 oos=(--oos-provider instance_principal_auth --oos-namespace "$namespace" --oos-region "$region")
 remote() { printf ':oracleobjectstorage:%s' "$1"; }
 
-# One line per object: path, size, time (rclone lsf --format pst). An object written again gets a new line, so it is sent again.
-"$rclone" lsf "$(remote "$source_bucket/spaces")" -R --files-only --format pst --separator $'\t' "${oos[@]}" --log-level ERROR \
-  | sed 's|^|spaces/|' | LC_ALL=C sort >"$work/all" || [ "$?" = 3 ] || die "listing the files bucket failed; the next run tries again"
+# One line per object of spaces/: path, size, time (rclone lsf --format pst). An object written again gets a new line, so
+# it is sent again. The bucket root is listed (an empty bucket lists fine): Object Storage answers 404 both for a missing
+# bucket and for one the server may not read, rclone turns that into exit 3, and that must fail, not look like «nothing new».
+"$rclone" lsf "$(remote "$source_bucket")" -R --files-only --include '/spaces/**' --format pst --separator $'\t' "${oos[@]}" \
+  --log-level ERROR | LC_ALL=C sort >"$work/all" || die "listing the files bucket failed; the next run tries again"
 LC_ALL=C comm -23 "$work/all" <(LC_ALL=C sort -u "$sent") >"$work/new"
 if [ ! -s "$work/new" ]; then log "nothing new"; date -u +%Y-%m-%dT%H:%M:%SZ >"$state/files-last-success"; exit 0; fi
 cut -f1 "$work/new" >"$work/list"

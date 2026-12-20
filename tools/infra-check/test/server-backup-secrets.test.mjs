@@ -175,12 +175,14 @@ test('NFR-16@cloud FR 1 (secrets row «налаштування середови
   s.w('fsroot/etc/pgbackrest/conf.d/willowsum-cipher.conf', 'repo1-cipher-pass=synthetic\n');
   s.w('fsroot/opt/willowsum/app/api.env', 'WS_FILE_LINK_KEY=synthetic\n');
   s.w('fsroot/opt/willowsum/app/migrate.env', 'DATABASE_URL=synthetic\n');
+  s.w('fsroot/opt/willowsum/app/smoke.env', 'WS_SMOKE=synthetic\n');
+  s.w('fsroot/opt/willowsum/app/release.conf', 'RELEASE=synthetic\n');
   const r = s.run(SECRETS, { WS_SECRETS_SOURCES: '', WS_SECRETS_ROOT: path.join(s.root, 'fsroot') });
   assert.equal(r.status, 0, r.stderr);
   const out = path.join(s.root, 'bucket', s.puts()[0]);
   fs.writeFileSync(path.join(s.root, 'id.key'), `${priv}\n`);
   const list = spawnSync('bash', ['-c', `age -d -i "${path.join(s.root, 'id.key')}" "${out}" | tar -t`], { encoding: 'utf8' }).stdout;
-  for (const f of ['etc/willowsum/backup.env', 'etc/pgbackrest/conf.d/willowsum-cipher.conf', 'opt/willowsum/app/api.env', 'opt/willowsum/app/migrate.env']) assert.match(list, new RegExp(`^${f.replace(/\./g, '\\.')}$`, 'm'), f);
+  for (const f of ['etc/willowsum/backup.env', 'etc/pgbackrest/conf.d/willowsum-cipher.conf', 'opt/willowsum/app/api.env', 'opt/willowsum/app/migrate.env', 'opt/willowsum/app/smoke.env', 'opt/willowsum/app/release.conf']) assert.match(list, new RegExp(`^${f.replace(/\./g, '\\.')}$`, 'm'), f);
   const watch = ini(read('willowsum-secrets-package.path'));
   for (const f of ['api.env', 'migrate.env', 'smoke.env', 'release.conf']) assert.match(watch, new RegExp(`^PathChanged=/opt/willowsum/app/${f.replace('.', '\\.')}$`, 'm'), f);
 });
@@ -205,4 +207,35 @@ test('NFR-16@cloud FR 3 / FR 4: the setup installs the new units and age behind 
   assert.match(setup, /for p in files-sync secrets-package; do[^]*install -o root -g root -m 0755 "\$here\/\$p" "\/opt\/willowsum\/\$p"/);
   assert.match(setup, /secrets-recipient\.pub/);
   assert.doesNotMatch(setup, /age-keygen/);
+});
+
+test('NFR-16@cloud FR 1 (files): a files bucket that cannot be listed (missing or not allowed: Object Storage answers 404 for both, rclone exits 3) fails the run and records no success', () => {
+  const s = sandbox();
+  s.w('src-buckets/willowsum-production-files/spaces/doc/a.bin', 'aaa');
+  const env = path.join(s.root, 'backup.env');
+  fs.writeFileSync(env, fs.readFileSync(env, 'utf8').replace('WS_FILES_BUCKET=willowsum-production-files', 'WS_FILES_BUCKET=willowsum-production-filez'));
+  const r = s.run(FILES);
+  assert.notEqual(r.status, 0, 'a wrong or unreadable source bucket must not look like «nothing new»');
+  assert.match(r.stderr, /listing the files bucket failed/);
+  assert.ok(!fs.existsSync(path.join(s.root, 'state/files-last-success')), 'no success stamp');
+  assert.deepEqual(s.puts(), []);
+  // An existing files bucket with nothing under spaces/ yet is an empty, successful run.
+  const e = sandbox();
+  fs.mkdirSync(path.join(e.root, 'src-buckets/willowsum-production-files'), { recursive: true });
+  const er = e.run(FILES);
+  assert.equal(er.status, 0, er.stderr);
+  assert.ok(fs.existsSync(path.join(e.root, 'state/files-last-success')));
+  assert.ok(e.logLines().some((l) => /^CALL lsf willowsum-production-files .*--include \/spaces\/\*\*/.test(l)), 'the bucket root is listed, only spaces/ kept');
+});
+
+test('NFR-16@cloud FR 1 (files): a files bucket name that is empty or holds a path is refused before anything is listed', () => {
+  for (const bad of ['', 'willowsum-production-files/spaces', 'a:b']) {
+    const s = sandbox();
+    const env = path.join(s.root, 'backup.env');
+    fs.writeFileSync(env, fs.readFileSync(env, 'utf8').replace('WS_FILES_BUCKET=willowsum-production-files', `WS_FILES_BUCKET=${bad}`));
+    const r = s.run(FILES);
+    assert.notEqual(r.status, 0, bad);
+    assert.match(r.stderr, /WS_FILES_BUCKET is not a bucket name/);
+    assert.deepEqual(s.logLines(), [], 'nothing listed or sent');
+  }
 });
