@@ -69,6 +69,7 @@ import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./FieldV2Demo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
@@ -571,6 +572,7 @@ export function ContrastSection() {
 
 export function AmountsSection() {
   const { t } = useI18n();
+  const design = usePageDesign();
   return (
     <Section id="g-amounts" component="CMP-07 CMP-08" title={t("gallery.section.amounts")}>
       <dl className="gallery-amounts">
@@ -600,6 +602,12 @@ export function AmountsSection() {
           </dd>
         </div>
       </dl>
+      {design === "v2" && (
+        <>
+          <AmountDisplayDemo />
+          <DeltaV2Demo />
+        </>
+      )}
     </Section>
   );
 }
@@ -684,8 +692,9 @@ export function GalleryTokensPage() {
         <PopoverDemo />
       </Section>
 
-      <Section id="g-progress" component="CMP-74" title={t("gallery.progress.title")}>
+      <Section id="g-progress" component="CMP-74 CMP-09" title={t("gallery.progress.title")}>
         <ProgressDemo />
+        {pageDesign === "v2" && <GoalProgressDemo />}
       </Section>
 
       <Section id="g-charts" component="CMP-47" title={t("gallery.charts.title")}>

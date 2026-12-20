@@ -512,6 +512,9 @@ export const en: Messages = {
   "gallery.states.budget.cardValue": "UAH 12,480.00",
   "gallery.states.partial.text": "One of the sources is unavailable, the available data is shown.",
 
+  "goal.reached": "Reached",
+  "goal.behind": "Behind · {amount}",
+  "goal.paused": "Paused",
   "progress.count": "{done} of {total}",
   "progress.countEstimated": "{done} of ~{total}",
   "progress.left": "· {left} left",
@@ -2311,6 +2314,30 @@ export const en: Messages = {
     "Design v2: the currency can be changed — the symbol and the chevron in a zone of their own; the list «Recent» and «All currencies…».",
   "gallery.amountCurrency.longLabel":
     "Amount of the deposit contribution at the bank with the longest name at home and abroad",
+  "gallery.amountDisplay.intro":
+    "Design v2: the display amount — the currency symbol is 55 % of the digits, on their baseline; after the number in «uk-UA» and before it in «en-GB».",
+  "gallery.amountDisplay.uk": "display · format «uk-UA»",
+  "gallery.amountDisplay.en": "display · format «en-GB»",
+  "gallery.amountDisplay.l": "l · symbol the size of the digits",
+  "gallery.deltaV2.intro":
+    "Design v2: the colour of a change says better or worse, not the direction, in two steps: up to 10 % inclusive — light, above 10 % — saturated; no change — brand.",
+  "gallery.deltaV2.betterSoft": "better, up to 10 %",
+  "gallery.deltaV2.betterStrong": "better, above 10 %",
+  "gallery.deltaV2.worseSoft": "worse, up to 10 %",
+  "gallery.deltaV2.worseStrong": "worse, above 10 %",
+  "gallery.deltaV2.flat": "no change",
+  "gallery.deltaV2.liability": "liabilities went down — that is better",
+  "gallery.goalProgress.intro":
+    "Design v2: the goal bar — 6 px, coloured by the goal scale at the percent; the same bar for a debt.",
+  "gallery.goalProgress.goal": "Holiday",
+  "gallery.goalProgress.reached": "Safety cushion",
+  "gallery.goalProgress.behind": "Kitchen renovation",
+  "gallery.goalProgress.paused": "New bicycle",
+  "gallery.goalProgress.empty": "English courses",
+  "gallery.goalProgress.debt": "Loan repayment",
+  "gallery.goalProgress.debtSummary": "34 % repaid",
+  "gallery.goalProgress.long":
+    "Savings for a first-class holiday for the whole family in the Carpathian mountains in summer",
   "gallery.date.title": "Date field",
   "gallery.date.intro":
     "The “Date” field: typed DD.MM.YYYY and a calendar layer; today, an empty required one with its error, a disabled one with its reason, an optional one without a date, month only (12 months, no day) and the loading skeleton. Press “December 2026 ▾” in the calendar to choose a month and a year.",

@@ -542,6 +542,35 @@
   white-space: normal;
 }
 
+/*
+ * CMP-08@ds FR 2, 3, AC 1–8 (design v2): the colour says better or worse, in two steps — the soft one (`gain-soft`,
+ * `loss-soft`) up to 10 % of the percent as the user sees it, the saturated one (`gain`, `loss`) above it — and no
+ * change is `brand`. Weight 500 (`action`). Design v1 keeps one step: the `ws-gain` / `ws-loss` classes.
+ */
+[data-design="v2"] .ws-delta {
+  font-weight: var(--ws-text-action-weight);
+}
+
+[data-design="v2"] .ws-delta[data-tone="good"][data-tier="soft"] {
+  color: var(--ws-gain-soft);
+}
+
+[data-design="v2"] .ws-delta[data-tone="bad"][data-tier="soft"] {
+  color: var(--ws-loss-soft);
+}
+
+[data-design="v2"] .ws-delta[data-tone="none"] {
+  color: var(--ws-brand);
+}
+
+/*
+ * CMP-07@ds FR 2, AC 11: only the `display` size draws the currency sign at 55 % of the digits, on their baseline (an
+ * inline span keeps the baseline), after the number («412 380 €») and before it («€412,380») alike.
+ */
+.ws-amount-fit[data-size="display"] .ws-amount-currency {
+  font-size: 0.55em;
+}
+
 /* CMP-07, DS-08 item 11: one unbreakable run; after a label it moves to a new line as a whole. */
 .ws-amount-fit {
   position: relative;
@@ -1398,6 +1427,77 @@
   inset-block-start: 100%;
   inset-inline-start: 0;
   margin: var(--ws-space-1) 0 0;
+}
+
+/*
+ * CMP-09@ds FR 2–4: the goal bar — a 6 px pill (radius-pill) on `surface-300`, no border; the percent 12/16 600 `ink`
+ * beside it; the sums line 12/16 `ink-muted`; gaps 8 px. The fill takes its colour from the goal scale (set by the
+ * component); a plan mark is a 2 px `ink` line; the reached text is `gain`.
+ */
+.ws-goal-progress {
+  container-type: inline-size;
+  inline-size: 100%;
+}
+
+.ws-goal-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+.ws-goal-track {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border-radius: var(--ws-radius-pill);
+  background-color: var(--ws-surface-300);
+}
+
+.ws-goal-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--ws-radius-pill);
+  transition: inline-size var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-goal-mark {
+  position: absolute;
+  inset-block: calc(var(--ws-space-1) / -2);
+  inline-size: calc(var(--ws-space-1) / 2);
+  background-color: var(--ws-ink);
+}
+
+.ws-goal-percent {
+  flex: none;
+  font-family: var(--ws-text-subline-family);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ws-ink);
+}
+
+.ws-goal-reached {
+  color: var(--ws-gain);
+}
+
+.ws-goal-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-1) var(--ws-space-2);
+  margin-block-start: var(--ws-space-1);
+  font-family: var(--ws-text-subline-family);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink-muted);
+}
+
+.ws-goal-over {
+  color: var(--ws-gain);
 }
 
 /*

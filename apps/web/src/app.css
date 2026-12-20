@@ -365,6 +365,17 @@ button.app-quiet-link {
   overflow-wrap: anywhere;
 }
 
+/* Release ds, row C4a: the v2 data demos (amounts, changes, goal bars). */
+.gallery-data-v2 {
+  margin-block-start: var(--ws-space-4);
+}
+
+.gallery-goal-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--ws-space-4) var(--ws-gutter);
+}
+
 .gallery-type {
   display: grid;
   gap: var(--ws-space-4);

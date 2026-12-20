@@ -512,6 +512,9 @@ export const uk = {
   "gallery.states.budget.cardValue": "12 480,00 ₴",
   "gallery.states.partial.text": "Одне з джерел недоступне, показано наявні дані.",
 
+  "goal.reached": "Досягнуто",
+  "goal.behind": "Відстає · {amount}",
+  "goal.paused": "На паузі",
   "progress.count": "{done} з {total}",
   "progress.countEstimated": "{done} з ~{total}",
   "progress.left": "· лишилось {left}",
@@ -2294,6 +2297,30 @@ export const uk = {
     "Дизайн v2: валюту можна змінити — символ і шеврон в окремій зоні поля; список «Останні» і «Усі валюти…».",
   "gallery.amountCurrency.longLabel":
     "Сума внеску на депозит у банку з найдовшою назвою в Україні та за кордоном",
+  "gallery.amountDisplay.intro":
+    "Дизайн v2: дисплейна сума — символ валюти 55 % розміру цифр, на їхній базовій лінії; після числа в «uk-UA» і перед ним в «en-GB».",
+  "gallery.amountDisplay.uk": "display · формат «uk-UA»",
+  "gallery.amountDisplay.en": "display · формат «en-GB»",
+  "gallery.amountDisplay.l": "l · символ розміру цифр",
+  "gallery.deltaV2.intro":
+    "Дизайн v2: колір зміни каже «краще» чи «гірше», а не напрям, у два щаблі: до 10 % включно — світлий, понад 10 % — насичений; без змін — brand.",
+  "gallery.deltaV2.betterSoft": "краще, до 10 %",
+  "gallery.deltaV2.betterStrong": "краще, понад 10 %",
+  "gallery.deltaV2.worseSoft": "гірше, до 10 %",
+  "gallery.deltaV2.worseStrong": "гірше, понад 10 %",
+  "gallery.deltaV2.flat": "без змін",
+  "gallery.deltaV2.liability": "зобов'язання зменшились — це краще",
+  "gallery.goalProgress.intro":
+    "Дизайн v2: смуга цілі — 6 px, колір за шкалою цілі в точці відсотка; та сама смуга для боргу.",
+  "gallery.goalProgress.goal": "Відпустка",
+  "gallery.goalProgress.reached": "Подушка безпеки",
+  "gallery.goalProgress.behind": "Ремонт кухні",
+  "gallery.goalProgress.paused": "Новий велосипед",
+  "gallery.goalProgress.empty": "Курси англійської",
+  "gallery.goalProgress.debt": "Погашення кредиту",
+  "gallery.goalProgress.debtSummary": "сплачено 34 %",
+  "gallery.goalProgress.long":
+    "Накопичення на першокласну відпустку для всієї родини в горах Закарпаття влітку",
   "gallery.date.title": "Поле дати",
   "gallery.date.intro":
     "Поле «Дата»: друк «ДД.ММ.РРРР» і календар шаром; сьогодні, порожнє обов’язкове з помилкою, вимкнене з причиною, необов’язкове без дати, лише місяць (12 місяців, день не обирається) і скелетон завантаження. Натисніть на «Грудень 2026 ▾» у календарі, щоб обрати місяць і рік.",

@@ -30,6 +30,7 @@ import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./pages/DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./pages/FieldV2Demo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
@@ -963,6 +964,47 @@ describe("/gallery/tokens (DS-22)", () => {
     act(() => zone.click());
     expect(within(amounts).getByRole("group", { name: "Останні" })).toBeTruthy();
     expect(within(amounts).getByRole("button", { name: "Валюта: гривня" })).toBeTruthy();
+  });
+
+  it("CMP-07@ds AC11, CMP-08@ds AC1, AC2, AC5, AC7 gallery: the v2 cases — the display amounts in uk and en, and the change in both steps, no change and a liability", () => {
+    const { container } = render(
+      <I18nProvider>
+        <HideAmountsProvider>
+          <AmountDisplayDemo />
+          <DeltaV2Demo />
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    const display = container.querySelector<HTMLElement>('[data-case="amount-display"]')!;
+    expect(display.querySelectorAll('.ws-amount-fit[data-size="display"] .ws-amount-currency')).toHaveLength(
+      2,
+    );
+    const changes = [...container.querySelectorAll<HTMLElement>('[data-case="delta-v2"] .ws-delta')];
+    expect(changes.map((c) => `${c.dataset["tone"]}/${c.dataset["tier"]}`)).toEqual([
+      "good/soft",
+      "good/strong",
+      "bad/soft",
+      "bad/strong",
+      "none/soft",
+      "good/soft",
+    ]);
+  });
+
+  it("CMP-09@ds AC1, AC2, AC3, AC6 gallery: the v2 goal bars — in progress, reached, behind the plan, paused, empty, a debt and a long name", () => {
+    const { container } = renderDemo("g-progress", "gallery.progress.title", <GoalProgressDemo />);
+    const bars = [
+      ...container.querySelectorAll<HTMLElement>('[data-case="goal-progress"] .ws-goal-progress'),
+    ];
+    expect(bars.map((b) => b.dataset["state"])).toEqual([
+      "active",
+      "reached",
+      "active",
+      "paused",
+      "active",
+      "active",
+      "active",
+    ]);
+    expect(within(container).getByRole("progressbar", { name: "Погашення кредиту" })).toBeTruthy();
   });
 
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

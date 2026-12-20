@@ -51,7 +51,7 @@ export { MoreActions, RowActions } from "./shell/MoreActions.tsx";
 export { useMediaQuery } from "./useMediaQuery.ts";
 export { keepNumbersTogether } from "@willowsum/i18n";
 export { FitAmount } from "./amount/FitAmount.tsx";
-export { Delta } from "./amount/Delta.tsx";
+export { Delta, changeTier, type DeltaProps } from "./amount/Delta.tsx";
 export { formatCompactAmount, formatCompactNumber } from "./amount/compact.ts";
 export { chooseFit } from "./amount/fit.ts";
 export { formatPeriodMonth, formatPeriodRange } from "./period/period.ts";
@@ -79,6 +79,7 @@ export type { ColumnChoice, ColumnPickerProps } from "./columns/ColumnPicker.tsx
 export { Popover } from "./popover/Popover.tsx";
 export type { PopoverProps } from "./popover/Popover.tsx";
 export { Progress } from "./progress/Progress.tsx";
+export { GoalProgress, type GoalProgressProps } from "./progress/GoalProgress.tsx";
 export type { ProgressProps, ProgressState } from "./progress/Progress.tsx";
 export { PageTabs } from "./tabs/PageTabs.tsx";
 export type { PageTab } from "./tabs/PageTabs.tsx";
