@@ -182,6 +182,14 @@ log "checks"
 if [ "$(sshd -T 2>/dev/null | awk '$1=="passwordauthentication"{print $2}')" != no ]; then
   printf 'WARNING: SSH password login is not disabled. Not changed here: fix it by hand, in a second session kept open.\n' >&2
 fi
+# C14b: the other two ways a password or a root login would get in with port 22 open to the internet.
+if [ "$(sshd -T 2>/dev/null | awk '$1=="kbdinteractiveauthentication"{print $2}')" != no ]; then
+  printf 'WARNING: SSH keyboard-interactive login is not disabled. Not changed here: fix it by hand, in a second session kept open.\n' >&2
+fi
+case "$(sshd -T 2>/dev/null | awk '$1=="permitrootlogin"{print $2}')" in
+  no | prohibit-password | without-password) ;;
+  *) printf 'WARNING: SSH root login with a password is allowed. Not changed here: fix it by hand, in a second session kept open.\n' >&2 ;;
+esac
 timeout 20 sh -c 'until [ "$(docker inspect -f "{{.State.Running}}" willowsum-caddy 2>/dev/null)" = true ]; do sleep 1; done' \
   || die "the proxy container is not running: docker logs willowsum-caddy"
 unattended-upgrade --dry-run >/dev/null 2>&1 || printf 'WARNING: unattended-upgrade dry run reported a problem; run it by hand to read it.\n' >&2

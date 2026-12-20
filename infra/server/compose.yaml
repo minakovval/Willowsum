@@ -28,6 +28,8 @@ services:
       - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges:true
+    # No fork bomb from a compromised proxy process (C14b).
+    pids_limit: 512
     # The application network (made by setup.sh): the proxy reaches the API slots by name; nothing is published there.
     networks:
       - default
