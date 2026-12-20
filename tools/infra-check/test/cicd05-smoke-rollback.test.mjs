@@ -16,7 +16,7 @@ const stripShell = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n
 const deployCode = stripShell(deploy);
 const appCompose = stripShell(read('infra/server/compose.app.yaml'));
 const caddyfile = stripShell(read('infra/server/Caddyfile'));
-const SMOKE = /run --rm --no-deps -T smoke scripts\/smoke\.ts http:\/\/api-([ab]):8080$/;
+const SMOKE = /run --rm --no-deps -T smoke scripts\/smoke\.ts http:\/\/api-([ab]):8080 [0-9a-f]{7}$/;
 const service = (name) => {
   const start = appCompose.search(new RegExp(`^ {2}${name}:$`, 'm'));
   assert.ok(start >= 0, `service ${name}`);
