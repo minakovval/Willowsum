@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Incremental copy of document and export files, bucket to bucket (release cloud C6b; NFR-16@cloud «Що і як
+# копіюється», row «Файли документів і експортів»; FR 1). Installed by setup-backup.sh as /opt/willowsum/files-sync,
+# started every 5 minutes by willowsum-backup-files.timer. In staging and production the application keeps files in the
+# files bucket (ARC-06 FR 4, prefix spaces/), not on the server disk: the source is that bucket (WS_FILES_BUCKET), the
+# target the copy bucket, both with the server's instance principal. The server reads the files bucket and only adds to
+# the copy bucket. The files are already encrypted with the space keys by the application (NFR-16 FR 2), so they go
+# as they are. Only objects new or changed since the last successful run (path, size, time from rclone lsf --format pst)
+# are copied. The copy bucket keeps every object under a retention rule and the server may not overwrite, so each run
+# copies to its own prefix files/<UTC time>-<pid>/ and never deletes: a restore takes, for each path, the newest object
+# (README.md).
+set -euo pipefail
+umask 077
+
+env_file="${WS_BACKUP_ENV:-/etc/willowsum/backup.env}"
+state="${WS_BACKUP_STATE:-/var/lib/willowsum/backup/upload}"
+rclone="${WS_RCLONE:-/opt/willowsum/bin/rclone}"
+
+log() { printf 'files-sync: %s\n' "$*"; }
+die() { printf 'files-sync: ERROR: %s\n' "$*" >&2; exit 1; }
+value() { sed -n "s/^$1=\\(.*\\)\$/\\1/p" "$env_file" | tail -n1; }
+
+[ -r "$env_file" ] || { log "no $env_file: copies are off"; exit 0; }
+[ "$(value WS_BACKUP_ENABLED)" = 1 ] || { log "WS_BACKUP_ENABLED is not 1: copies are off"; exit 0; }
+bucket="$(value WS_BACKUP_BUCKET)"
+region="$(value WS_BACKUP_REGION)"
+namespace="$(value WS_BACKUP_NAMESPACE)"
+source_bucket="$(value WS_FILES_BUCKET)"
+[[ "$bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_BACKUP_BUCKET is not a bucket name"
+[[ "$region" =~ ^eu-[a-z]+-[0-9]+$ ]] || die "WS_BACKUP_REGION must be an EU region (eu-*)"
+[[ "$namespace" =~ ^[a-z0-9]+$ ]] || die "WS_BACKUP_NAMESPACE is not set"
+[[ "$source_bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_FILES_BUCKET is not a bucket name"
+
+mkdir -p "$state"
+exec 9>"$state/files.lock"
+flock -n 9 || { log "another run is going"; exit 0; }
+sent="$state/files-sent.list"
+touch "$sent"
+work="$(mktemp -d "$state/files-run.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+
+oos=(--oos-provider instance_principal_auth --oos-namespace "$namespace" --oos-region "$region")
+remote() { printf ':oracleobjectstorage:%s' "$1"; }
+
+# One line per object of spaces/: path, size, time (rclone lsf --format pst). An object written again gets a new line, so
+# it is sent again. The bucket root is listed (an empty bucket lists fine): Object Storage answers 404 both for a missing
+# bucket and for one the server may not read, rclone turns that into exit 3, and that must fail, not look like «nothing new».
+"$rclone" lsf "$(remote "$source_bucket")" -R --files-only --include '/spaces/**' --format pst --separator $'\t' "${oos[@]}" \
+  --log-level ERROR | LC_ALL=C sort >"$work/all" || die "listing the files bucket failed; the next run tries again"
+LC_ALL=C comm -23 "$work/all" <(LC_ALL=C sort -u "$sent") >"$work/new"
+if [ ! -s "$work/new" ]; then log "nothing new"; date -u +%Y-%m-%dT%H:%M:%SZ >"$state/files-last-success"; exit 0; fi
+cut -f1 "$work/new" >"$work/list"
+
+prefix="files/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+"$rclone" copy "$(remote "$source_bucket")" "$(remote "$bucket/$prefix")" \
+  --files-from-raw "$work/list" --no-traverse --immutable --oos-no-check-bucket "${oos[@]}" \
+  --retries 3 --low-level-retries 5 --log-level ERROR || die "sending failed; the next run tries again"
+
+cat "$work/new" >>"$sent"
+# Forget lines of files that are gone or changed, so the list does not grow without end.
+LC_ALL=C comm -12 <(LC_ALL=C sort -u "$sent") "$work/all" >"$work/keep" && cat "$work/keep" >"$sent"
+date -u +%Y-%m-%dT%H:%M:%SZ >"$state/files-last-success"
+log "sent $(wc -l <"$work/list") file(s) to $prefix"

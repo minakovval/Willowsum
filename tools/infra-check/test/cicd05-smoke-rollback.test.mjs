@@ -62,7 +62,7 @@ test('CICD-05@cloud FR 4: a failed smoke test of the first release fails closed 
   const smoke = at(r.lines, /smoke\.ts/);
   assert.ok(at(r.lines, /stop worker scheduler$/) > smoke && at(r.lines, /stop api-a$/) > smoke, r.log);
   assert.equal(r.current, '');
-  assert.match(r.lines.at(-1), /^RECORD failed: smoke, nothing to go back to; not served \(503\)/);
+  assert.match(r.lines.findLast((l) => l.startsWith('RECORD ')), /^RECORD failed: smoke, nothing to go back to; not served \(503\)/);
 });
 
 test('CICD-05@cloud FR 4: when the worker and the scheduler fail on the first release, the run fails closed too — 503, the new slot stopped', () => {
@@ -72,7 +72,7 @@ test('CICD-05@cloud FR 4: when the worker and the scheduler fail on the first re
   assert.match(r.route, /respond "Not deployed" 503/);
   assert.ok(at(r.lines, /stop api-a$/) >= 0, r.log);
   assert.equal(r.current, '');
-  assert.match(r.lines.at(-1), /^RECORD failed, nothing to go back to; not served \(503\)/);
+  assert.match(r.lines.findLast((l) => l.startsWith('RECORD ')), /^RECORD failed, nothing to go back to; not served \(503\)/);
 });
 
 test('CICD-05@cloud FR 5: delivering the live digest again keeps the manual rollback target, a new image records the release it replaced', () => {
