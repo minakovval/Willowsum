@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OLD, REPO, at, release } from '../lib/release-harness.mjs';
 
-const SMOKE = /run --rm --no-deps -T smoke scripts\/smoke\.ts http:\/\/api-([ab]):8080$/;
+const SMOKE = /run --rm --no-deps -T smoke scripts\/smoke\.ts http:\/\/api-([ab]):8080 [0-9a-f]{7}$/;
 
 test('CICD-05@cloud FR 4: a failed smoke test brings the old slot back to the previous release image, «готовий», before the route goes to it', () => {
   // The route names b (left by an interrupted run), `current` names abc1234: b may run another image than abc1234.

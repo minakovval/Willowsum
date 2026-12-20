@@ -38,6 +38,20 @@ test('NFR-11@poc FR 1: no staging and no restore-check environment in this relea
   for (const w of WORKFLOWS) assert.doesNotMatch(noComments(read(w)), /environment:\s*['"]?staging/i, w);
 });
 
+test('NFR-11@beta FR 1: two environments, dev and production, each described by code and brought up by a script; no staging', () => {
+  // dev: the local environment, one command, and CI brings it up the same way.
+  assert.equal(pkg.scripts['local:up'], 'node tools/local-env/index.mjs up');
+  assert.ok(exists('infra/local/compose.yaml'), 'dev is a compose file');
+  assert.match(checks, /run: node tools\/local-env\/index\.mjs up/);
+  // production: the cloud resources around the server and the server itself (base, application, delivery) are code.
+  assert.ok(exists('infra/start/kms.tf'), 'the cloud resources are OpenTofu code');
+  for (const f of ['setup.sh', 'compose.yaml', 'compose.app.yaml', 'deploy'])
+    assert.ok(exists(`infra/server/${f}`), `the production server: infra/server/${f}`);
+  // no staging: no folder, workflow or GitHub environment of that name.
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'infra')).filter((n) => /staging/i.test(n)), []);
+  for (const w of WORKFLOWS) assert.doesNotMatch(noComments(read(w)), /staging/i, w);
+});
+
 // The GitHub environments of the cloud release (CICD-12@cloud FR 11, FR 12): `production` (infra.yml), `registry` (the
 // image push) and `production-deploy` (the delivery). No staging, no other environment.
 const CLOUD_ENVS = ['production', 'registry', 'production-deploy'];
