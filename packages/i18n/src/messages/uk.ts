@@ -2300,7 +2300,7 @@ export const uk = {
   "gallery.button.history": "Історія імпорту",
   "gallery.button.deleteAccount": "Видалити рахунок",
   "gallery.button.reason": "Заповніть назву цілі",
-  "gallery.button.sizes": "Розміри: 36 і 32 px",
+  "gallery.button.sizes": "Розміри: md і sm",
   "gallery.button.confirm": "Підтвердити",
   "gallery.button.no": "Ні",
   "gallery.button.credit": "Зарахувати",

@@ -63,6 +63,13 @@ function px(value: string): number {
 
 const tone = (name: string, theme: ThemeName) => colorValue(v2, name, theme)!;
 const ratio = (fg: string, bg: string, theme: ThemeName) => contrastRatio(tone(fg, theme), tone(bg, theme));
+const radiusControl = v2.addedRadii["radius-control"]!;
+const radiusSm = v2.radii["radius-sm"];
+/** A `border` shorthand as width in px (a line width has no token role), style and colour. */
+function border(value: string): [number, string, string] {
+  const [width, style, colour] = value.split(" ");
+  return [px(width!), style!, colour!];
+}
 
 const DANGER = '[data-design="v2"] .ws-dialog-action[data-variant="danger"]';
 const DANGER_IN_BAR = '[data-design="v2"] .ws-dialog-actions .ws-button-danger';
@@ -73,7 +80,7 @@ describe("CMP-01@ds Button styles (design v2)", () => {
     const md = rule(".ws-button");
     expect(layout["control-md"]).toBe(40);
     expect(px(md["min-height"]!)).toBe(layout["control-md"]);
-    expect(inV2(md["border-radius"]!)).toBe("12px");
+    expect(px(md["border-radius"]!)).toBe(radiusControl);
     expect(inV2(md["font-weight"]!)).toBe("500");
     expect(v2.typeStyles["action"]!.weight).toBe(500);
     expect(md["font-size"]).toBe("var(--ws-text-body-sm-size)");
@@ -87,7 +94,7 @@ describe("CMP-01@ds Button styles (design v2)", () => {
   it("CMP-01@ds AC10: `secondary` is surface-200 with a 1 px border-control border and ink text", () => {
     const md = rule(".ws-button");
     expect(md["background"]).toBe("var(--ws-surface-200)");
-    expect(md["border"]).toBe("1px solid var(--ws-border-control)");
+    expect(border(md["border"]!)).toEqual([1, "solid", "var(--ws-border-control)"]);
     expect(md["color"]).toBe("var(--ws-ink)");
   });
 
@@ -95,7 +102,7 @@ describe("CMP-01@ds Button styles (design v2)", () => {
     expect(px(rule(".ws-button-sm")["min-height"]!)).toBe(32);
     const small = rule(".ws-button-sm.ws-button-icon-only");
     expect(px(small["min-width"]!)).toBe(32);
-    expect(inV2(small["border-radius"]!)).toBe("4px");
+    expect(px(small["border-radius"]!)).toBe(radiusSm);
   });
 
   it("CMP-01@ds FR 2, AC7: an icon-only `md` button is square at control-md, so a row of `md` buttons is one height", () => {
@@ -113,11 +120,8 @@ describe("CMP-01@ds Button styles (design v2)", () => {
   it("CMP-01@ds AC12: in a confirmation dialog's action bar `danger` is a solid loss fill, surface-200 text, no visible border; hover danger-hover, pressed danger-pressed", () => {
     for (const selector of [`${DANGER},\n${DANGER_IN_BAR}`]) {
       const rest = rule(selector.replace("\n", " "));
-      expect(rest).toMatchObject({
-        background: "var(--ws-loss)",
-        color: "var(--ws-surface-200)",
-        border: "1px solid transparent",
-      });
+      expect(rest).toMatchObject({ background: "var(--ws-loss)", color: "var(--ws-surface-200)" });
+      expect(border(rest["border"]!)).toEqual([1, "solid", "transparent"]);
     }
     expect(rule(`${DANGER}${notInert}:hover, ${DANGER_IN_BAR}${notInert}:hover`)["background"]).toBe(
       "var(--ws-danger-hover)",
@@ -128,8 +132,7 @@ describe("CMP-01@ds Button styles (design v2)", () => {
   });
 
   it("CMP-01@ds AC12, DS-06@ds: danger-hover 9A2F2F / F1A09E and danger-pressed 7F2626 / F2ADAA; surface-200 on loss, danger-hover and danger-pressed at least 4.5 : 1 (5.9 / 5.7, 7.4 / 6.4, 9.5 / 7.1)", () => {
-    expect(v2.addedColors["danger-hover"]).toEqual({ light: "#9A2F2F", dark: "#F1A09E" });
-    expect(v2.addedColors["danger-pressed"]).toEqual({ light: "#7F2626", dark: "#F2ADAA" });
+    // The hex values of danger-hover and danger-pressed: tokens.test.ts («design v2 values»).
     expect(designTokens("v1").addedColors["danger-hover"]).toBeUndefined();
     const expected: Record<string, [number, number]> = {
       loss: [5.9, 5.7],
@@ -204,7 +207,7 @@ describe("CMP-59 IconButton, DS-14@ds (design v2)", () => {
     const button = rule(".ws-icon-button");
     expect(px(button["min-width"]!)).toBe(36);
     expect(px(button["min-height"]!)).toBe(36);
-    expect(inV2(button["border-radius"]!)).toBe("12px");
+    expect(px(button["border-radius"]!)).toBe(radiusControl);
     const compact = rule(".ws-icon-button-compact");
     expect(px(compact["min-width"]!)).toBe(28);
     expect(compact["border-radius"]).toBe("var(--ws-radius-sm)");
@@ -212,6 +215,50 @@ describe("CMP-59 IconButton, DS-14@ds (design v2)", () => {
       width: "var(--ws-touch-target)",
       height: "var(--ws-touch-target)",
     });
+  });
+
+  it("DS-09@ds FR 3, FR 4: every icon button drawn 28–32 px visible (compact, chart view, the compact «…» of «Дохід») has radius-sm in design v2 and keeps its v1 radius", () => {
+    const budgetCss = readFileSync(
+      fileURLToPath(new URL("../../../../apps/web/src/planning/budget/budget.css", import.meta.url)),
+      "utf8",
+    );
+    const decls = cssDeclarations([componentsCss, shellCss, budgetCss].join("\n")).filter(
+      (d) => d.atRules.length === 0,
+    );
+    const value = (selector: string, property: string) =>
+      decls.find((d) => d.selector === selector && d.property === property)?.value;
+    const small = new Set(
+      decls
+        .filter(
+          (d) =>
+            d.selector.includes(".ws-icon-button") &&
+            !d.selector.includes("::") &&
+            /^min-(width|inline-size)$/.test(d.property) &&
+            px(d.value) > 0 &&
+            px(d.value) <= 32,
+        )
+        .map((d) => d.selector),
+    );
+    expect([...small].sort()).toEqual(
+      [
+        ".bud-income-figures .ws-icon-button",
+        ".ws-chart-view.ws-icon-button",
+        ".ws-icon-button-compact",
+      ].sort(),
+    );
+    const base = value(".ws-icon-button", "border-radius")!;
+    for (const selector of small) {
+      const own = value(selector, "border-radius");
+      const v2 = value(`[data-design="v2"] ${selector}`, "border-radius") ?? own ?? base;
+      expect(px(v2), selector).toBe(radiusSm);
+      // Design v1 keeps the radius it had before C3a: radius-sm for the compact one, radius-md for the others.
+      const v1 = cssDeclarations(
+        asDesignV1(`.x { border-radius: ${own ?? base}; }`, componentsCss, tokensCss),
+      )[0]!.value;
+      expect(v1, selector).toBe(
+        selector === ".ws-icon-button-compact" ? "var(--ws-radius-sm)" : "var(--ws-radius-md)",
+      );
+    }
   });
 
   it("DS-14@ds FR 5: a disabled icon button has disabled-bg under a disabled-ink icon (not only dimmed), «not allowed» cursor; at least 4.5 : 1", () => {
@@ -256,8 +303,8 @@ describe("Link, MenuButton, MoreActions (design v2: no value of their own change
 describe("asDesignV1", () => {
   it("replaces a v2-only property by its fallback and leaves every other var() alone", () => {
     const sheet =
-      '[data-design="v1"] { --ws-a: initial; }\n.x { height: var(--ws-a, calc(var(--ws-b) - 1px)); color: var(--ws-c, red); }';
-    expect(asDesignV1(sheet)).toContain("height: calc(var(--ws-b) - 1px);");
+      '[data-design="v1"] { --ws-a: initial; }\n.x { height: var(--ws-a, calc(var(--ws-b) * 2)); color: var(--ws-c, red); }';
+    expect(asDesignV1(sheet)).toContain("height: calc(var(--ws-b) * 2);");
     expect(asDesignV1(sheet)).toContain("color: var(--ws-c, red);");
   });
 });

@@ -476,6 +476,13 @@ describe("design v2 values (release ds, row C1 part 1)", () => {
     );
   });
 
+  it("DS-06@ds, CMP-01@ds FR 3: danger-hover 9A2F2F / F1A09E and danger-pressed 7F2626 / F2ADAA; design v1 has neither", () => {
+    expect(v2.addedColors["danger-hover"]).toEqual({ light: "#9A2F2F", dark: "#F1A09E" });
+    expect(v2.addedColors["danger-pressed"]).toEqual({ light: "#7F2626", dark: "#F2ADAA" });
+    expect(designTokens("v1").addedColors["danger-hover"]).toBeUndefined();
+    expect(designTokens("v1").addedColors["danger-pressed"]).toBeUndefined();
+  });
+
   it("DS-07@ds FR 16: six asset categories, each a colour and a tone, light and dark as in the table", () => {
     expect(
       Object.fromEntries(Object.entries(v2.addedColors).filter(([n]) => n.startsWith("asset-"))),

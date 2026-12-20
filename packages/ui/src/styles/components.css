@@ -199,6 +199,8 @@
   flex: none;
   min-width: calc(var(--ws-space-5) + var(--ws-space-1));
   min-height: calc(var(--ws-space-5) + var(--ws-space-1));
+  /* DS-09@ds FR 4: a small icon button (28–32 px) has `radius-sm` in design v2; v1 keeps radius-md. */
+  border-radius: var(--ws-small-icon-radius, var(--ws-radius-md));
 }
 
 .ws-chart-view.ws-icon-button::after {

@@ -2317,7 +2317,7 @@ export const en: Messages = {
   "gallery.button.history": "Import history",
   "gallery.button.deleteAccount": "Delete account",
   "gallery.button.reason": "Enter the goal name",
-  "gallery.button.sizes": "Sizes: 36 and 32 px",
+  "gallery.button.sizes": "Sizes: md and sm",
   "gallery.button.confirm": "Confirm",
   "gallery.button.no": "No",
   "gallery.button.credit": "Credit",
