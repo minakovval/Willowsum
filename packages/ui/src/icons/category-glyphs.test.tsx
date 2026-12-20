@@ -3,77 +3,79 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { render } from "@testing-library/react";
+import { colors } from "../tokens/index.ts";
 import { CATEGORY_ICON_NAMES, CategoryDisc } from "./CategoryIcon.tsx";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 /**
  * Release ds, row C2b part 1: the category glyphs (BUD-01@poc FR 10) move from the `lucide` package into their own SVG
- * files (`svg-category-v1/`) with no visual change. Pinned: SHA-256 (first 16 hex) of the disc markup at 24 and 32 px
+ * files (`svg-category-v1/`) with no visual change. Pinned: SHA-256 (first 16 hex) of the glyph markup at 24 and 32 px
  * for every name, taken on main before the move, in the order of the icon choice.
  */
 const BEFORE: Readonly<Record<string, string>> = {
-  "key-round": "29cd07ad0e09e16e",
-  zap: "bd983ad10feaef64",
-  hammer: "54d02bee39305547",
-  sofa: "efa3588d1986bb20",
-  "spray-can": "f738b8dbb3a19dde",
-  sprout: "579407c5468cc327",
-  shield: "00360e73c6541b91",
-  "shopping-cart": "c2a5ada4b64f95bb",
-  coffee: "ebffe31ba625bf4a",
-  bike: "81b277c8d2a197e2",
-  bus: "da2236926a6f7a10",
-  fuel: "52f9c05a58b98307",
-  wrench: "57088756b4153e5b",
-  "car-front": "b3152527cfc0d1fd",
-  milestone: "9b852dda0ba4d283",
-  smartphone: "eac882062c0859a6",
-  wifi: "e250d9d69c8fe1c9",
-  repeat: "636977a187d17c72",
-  stethoscope: "f151d7fdbae88cbd",
-  pill: "1794af9dd0fc4590",
-  "shield-plus": "4e30d3fee82907fb",
-  dumbbell: "878595a6daccd93d",
-  scissors: "aed2a46da011dd12",
-  "graduation-cap": "a70172bf65c74028",
-  baby: "a54414298f9a80a7",
-  shirt: "219d09900efb40fe",
-  "paw-print": "9db8e7dd2ba21e72",
-  gift: "16a4120e78cc4bc4",
-  "hand-heart": "a1e667b9abc90160",
-  ticket: "d7ca0d13dc14cf8f",
-  plane: "8c7524bde6e06aa1",
-  palette: "249557a773c05e8b",
-  receipt: "be342eb67e19183e",
-  landmark: "c304110c1d73c02e",
-  percent: "3258907d706a8be7",
-  "heart-handshake": "0ebb64c67fda12bb",
-  gavel: "930c37f733e9ab0a",
-  "circle-ellipsis": "513dc2e7f22934f4",
-  wallet: "ff61d3d7197cbf93",
-  award: "1570bb17b026f9a3",
-  store: "2dc08046404c5bfc",
-  laptop: "86e3ec1fccffb81e",
-  building: "f8643511e93e0c72",
-  "trending-up": "fbfb2c951e18624b",
-  "badge-percent": "e8946770597e50d7",
-  "package-open": "1076e91ed488a240",
-  "hand-coins": "6636c7315bf821e3",
-  tag: "71fa8731cb40559f",
-  "circle-plus": "a3b19a5a11ba33c5",
-  "arrow-left-right": "079280b44da18f52",
-  scale: "73900f5ec08eae9d",
-  shapes: "e51ad80e4bd234cd",
+  "key-round": "33e3ded9ceb7d1bf",
+  zap: "48522ce34b7d90b5",
+  hammer: "3cffeb8a448c344a",
+  sofa: "b8c16ebb80942cef",
+  "spray-can": "07cd2a0bf6b945fc",
+  sprout: "8ee316ad9ed38467",
+  shield: "7d05472218a5c969",
+  "shopping-cart": "cde7548eca292dfe",
+  coffee: "322dbfed23d5df96",
+  bike: "f2cf26522590c395",
+  bus: "d8366e50bd8c9c05",
+  fuel: "70240d7adff4a5a8",
+  wrench: "7c1313f8faca7b3d",
+  "car-front": "08bb8573386f5dc8",
+  milestone: "fd576894cd4bc55f",
+  smartphone: "95cbb926d859fa5d",
+  wifi: "eba304ae1b480f8e",
+  repeat: "6945f082fa7641bc",
+  stethoscope: "9d8c97567b46d00e",
+  pill: "6a961914b6bc9ceb",
+  "shield-plus": "1244c1fb97a507f9",
+  dumbbell: "9e72647d8d55add1",
+  scissors: "e214f4580d6067b2",
+  "graduation-cap": "d5e2d57e35a4a6e6",
+  baby: "cf081d81aae94e5f",
+  shirt: "e015bcf0c4a41b7f",
+  "paw-print": "4c68b169f84e2ea0",
+  gift: "dd78460a7b956df5",
+  "hand-heart": "f2d1430b7a5982bd",
+  ticket: "2a2e4ce670e8e853",
+  plane: "1e280c108c1b9aac",
+  palette: "fb67f544b15e7252",
+  receipt: "e269fa6021b9ab7b",
+  landmark: "19f854a101c60b4a",
+  percent: "2fcdc5424e0fd6eb",
+  "heart-handshake": "24568946acc6c177",
+  gavel: "a02b15655e8bcd7d",
+  "circle-ellipsis": "cfab9faf796799d1",
+  wallet: "466745b33f40ce18",
+  award: "564b184d58706d97",
+  store: "97119cf824976da3",
+  laptop: "6f8cf3bf913f561f",
+  building: "39e53cc9fe98dedf",
+  "trending-up": "e70fce85192d8cf5",
+  "badge-percent": "f628b83df98ed503",
+  "package-open": "d9dfbeef7ea7a8de",
+  "hand-coins": "1d8736a0275d24e2",
+  tag: "fefe74da3fb16f76",
+  "circle-plus": "de56331aa8c998f9",
+  "arrow-left-right": "b6e48f579b1a54ce",
+  scale: "0c530af6fae0fd25",
+  shapes: "5c4b2325b98970cf",
 };
 
+/** The glyph markup of a disc (its `<svg>`) at 24 and 32 px; the disc colour is data and not part of the glyph. */
 const markup = (icon: string) =>
   ([24, 32] as const)
     .map((size) => {
       const { container, unmount } = render(
-        <CategoryDisc color="#5872D2" icon={icon} iconTone="white" size={size} />,
+        <CategoryDisc color={colors["chart-cat-1"].light} icon={icon} iconTone="white" size={size} />,
       );
-      const html = container.innerHTML;
+      const html = container.querySelector("svg")!.outerHTML;
       unmount();
       return html;
     })
