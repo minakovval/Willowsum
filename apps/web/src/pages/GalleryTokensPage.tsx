@@ -714,6 +714,10 @@ export function GalleryTokensPage() {
             id,
             label: t(`debts.tab.${id}`),
             href: hrefFor(GALLERY_TOKENS_PATH),
+            // CMP-11@ds FR 6: a disabled page tab (design v2: `disabled-bg` under the label).
+            ...(id === "progress"
+              ? { disabled: true, disabledReason: t("gallery.tabs.card.disabledReason") }
+              : {}),
           }))}
         >
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
