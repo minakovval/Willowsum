@@ -9,10 +9,10 @@ until the boundary, then the project; a rollback is the reverse.
 | Role | Does | Must not |
 | --- | --- | --- |
 | Lead (until the boundary) | the whole pipeline of SKILL.md; hands over in #179 | work after the boundary |
-| Coordinator | keeps the queue (at most 7 PR threads at once), talks to the owner by cards, writes the daily summary, starts the threads | write code; touch the repo while the lead still owns it |
+| Coordinator | keeps the queue (at most 7 PR threads at once), talks to the owner by cards, writes the daily summary, starts the threads; on every wake checks «2 hours with nothing merged while PRs wait» and acts on it; on 2026-12-26 09:00 Madrid brings the owner a card with the week's summary to decide migration stage 5 (keep the project mode or not) | write code; touch the repo while the lead still owns it |
 | PR thread (one task or one release card, branch `claude/project-thread-<task>`) | author → reviews → one fix → confirmation → merge (`tools/lead/mq.sh`) → report; the next PR of the same card | grow its context past the handover point below |
 | «CI і синхронізація» thread | red CI outside PRs, branch syncs, clean-up | have a PR of its own |
-| Daily scheduled task (05:23 Madrid, a new thread per run, Sonnet) | acts only on the lines of «Правила: що потребує дії» in the #1669 daily summary (the script checks the rules, [daily summary](../../../../docs/ops/daily-summary.md)), a «Що зроблено:» comment on every open `main-check` issue; cost accounting in #180, rewrites #179, «Що потребує уваги» in #1669; one PR a day moving the «Облік токенів PR» comments of merged PRs into `docs/metrics/token-report.jsonl` and the #180 body, merged with `mq.sh` | other PRs, set labels |
+| Daily scheduled task (05:23 Madrid, a new thread per run, Sonnet) | acts only on the lines of «Правила: що потребує дії» in the #1669 daily summary (the script checks the rules, [daily summary](../../../../docs/ops/daily-summary.md)), a «Що зроблено:» comment on every open `main-check` issue; cost accounting in #180, rewrites #179 (also «PR у роботі» when line S1 names merged or closed PRs), lists the O1 lead decisions weighted «гроші»/«дані» to the owner, writes the `<!-- owner-waits -->` block (one line «- thread title · з YYYY-MM-DD» per decision card waiting for the owner) into its #1669 comment for the dashboard, «Що потребує уваги» in #1669; one PR a day moving the «Облік токенів PR» comments of merged PRs into `docs/metrics/token-report.jsonl` and the #180 body, merged with `mq.sh` | other PRs, set labels |
 
 - **Handover**: a thread that runs many PRs re-reads its whole context on every step, so cost grows with context. A fresh
   thread starts at about 90 000 tokens; at about 140 000 (start + 50 000), or when a card row is merged, the thread
@@ -25,6 +25,8 @@ until the boundary, then the project; a rollback is the reverse.
   itself, and the PR body says so with the command output.
 - **Agents at once**: the limit of the wave plan (`docs/plans/wave-N.md`) for the thread, the thread itself included;
   nobody counts agents across threads (owner, 2026-12-20).
+- **Owner cards stay in their threads**: each thread asks the owner on its own card; nobody batches them into one
+  numbered message (owner, 2026-12-20, [log](../../../../docs/decisions/log/2026-12-20-owner-lead-leftovers.md)).
 - **Weekly review**: on Sonnet; its «Питання власнику» come as ready cards (question, 2–4 options, advice), and the
   coordinator posts them in the same day ([weekly review](../../../references/weekly-review.md)).
 - **Subscription**: a thread subscribes to its own PR only while it waits for the merge, never to others.
