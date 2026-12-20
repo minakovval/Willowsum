@@ -1,9 +1,9 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * Release ds, row C2b part 2, in a real browser at 1280 px: the «Іконки категорій» section of the gallery in design v2,
- * where the owner reviews the category icons (owner decision 2026-12-20): each icon's frozen v1 drawing is visible beside
- * its v2 drawing, the v2 discs show the v2 layer only, and design v1 has no such section.
+ * Release ds, row C2b part 2, in a real browser at 1280 px: the «Іконки категорій» group of the gallery's «Іконки»
+ * section in design v2, where the owner reviews the category icons (owner decision 2026-12-20): each icon's frozen v1
+ * drawing is visible beside its v2 drawing, the v2 discs show the v2 layer only, and design v1 has no such group.
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -14,7 +14,7 @@ test("DS-12@ds: ?design=v2 shows every category icon, v1 beside v2, with its nam
   page,
 }) => {
   await page.goto("/?design=v2#/gallery/tokens");
-  const section = page.locator("section").filter({ has: page.locator("#g-category-glyphs") });
+  const section = page.locator(".gallery-icon-group").filter({ has: page.locator("#g-category-glyphs") });
   await expect(section.getByRole("heading", { name: "Іконки категорій" })).toBeVisible();
   const rows = section.locator("[data-testid='category-glyphs'] > li");
   await expect(rows).toHaveCount(ICON_COUNT);
