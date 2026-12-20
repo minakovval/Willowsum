@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T16:38:06.936Z",
-  "sha": "91d473f3ccf337386de5563df867118c10717c73",
+  "generatedAt": "2026-12-20T16:51:05.800Z",
+  "sha": "ca46adb296b7edf9034cccdf343ce2f7a3a2c187",
   "releases": [
     {
       "release": "PoC",
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 29,
       "FR": {
-        "covered": 151,
+        "covered": 155,
         "total": 276
       },
       "AC": {
-        "covered": 114,
+        "covered": 117,
         "total": 281
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 27
       },
       "items": {
-        "covered": 285,
+        "covered": 292,
         "total": 584
       }
     },
@@ -228,11 +228,11 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 129,
+        "covered": 133,
         "total": 332
       },
       "AC": {
-        "covered": 275,
+        "covered": 278,
         "total": 555
       },
       "EC": {
@@ -240,7 +240,7 @@
         "total": 43
       },
       "items": {
-        "covered": 423,
+        "covered": 430,
         "total": 930
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3204,
-    "mentions": 16857
+    "covered": 3211,
+    "mentions": 16906
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1843,18 +1843,23 @@
     "CMP-01:d9258fa96d84aa9d",
     "CMP-01:e6eac48df3c98497",
     "CMP-01:e9d505c5f2c9e99f",
+    "CMP-02:021aa8d500e6e43d",
     "CMP-02:05ee47892d8df382",
     "CMP-02:0f3d831c75365617",
+    "CMP-02:1238e3811ca757a9",
     "CMP-02:1980985adc40f35e",
     "CMP-02:2368d479898fbfd2",
     "CMP-02:2414cb751d306b78",
     "CMP-02:31c7404196fcc716",
+    "CMP-02:4357d5b05f19224c",
     "CMP-02:44cf6f9e67c2ef71",
     "CMP-02:46c35176e4e3c3ca",
+    "CMP-02:474f79a2b11e9a08",
     "CMP-02:4dbf459a43584488",
     "CMP-02:549df2c5fde0a6a8",
     "CMP-02:6a5c0196fc6fd31c",
     "CMP-02:6e17f411eaf920f7",
+    "CMP-02:84557799934905ac",
     "CMP-02:8b92f5ef0d703a7c",
     "CMP-02:8d114698d880ea9e",
     "CMP-02:99ddf78be90c0c38",
@@ -1871,10 +1876,12 @@
     "CMP-03:28b75713253f3566",
     "CMP-03:339a3568105c533d",
     "CMP-03:38cb6694aae41284",
+    "CMP-03:3f2a92e164bb08dc",
     "CMP-03:4f59e4b4e506be4a",
     "CMP-03:4f8983703682b1e5",
     "CMP-03:6b3384c07191f62f",
     "CMP-03:7e76d5236257603b",
+    "CMP-03:83ea6a9fabf48d3c",
     "CMP-03:913602dfa19a9025",
     "CMP-03:95696018c8b9d13c",
     "CMP-03:c7eca8c6cc8b9f81",
