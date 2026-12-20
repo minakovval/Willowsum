@@ -48,13 +48,14 @@ export function planPass(states: readonly SnapshotState[]): SnapshotKey[] {
 
 /**
  * The state after a recomputation that began at `startedAt` and finished at `finishedAt`. A change that arrived while
- * it ran (`changedAt` later than `startedAt`) is not covered by it: the key stays stale from that change on.
+ * it ran (`changedAt` later than `startedAt`) is not covered by it: the key stays stale. Only the latest change is
+ * kept, so the first missed one is not known; `startedAt` is no later than it, which keeps the 5-minute deadline.
  */
 export function afterRecompute(state: SnapshotState, startedAt: Date, finishedAt: Date): SnapshotState {
   const missed = state.changedAt !== null && state.changedAt > startedAt;
   return {
     key: state.key,
-    staleSince: missed ? state.changedAt : null,
+    staleSince: missed ? startedAt : null,
     changedAt: missed ? state.changedAt : null,
     computedAt: finishedAt,
   };
