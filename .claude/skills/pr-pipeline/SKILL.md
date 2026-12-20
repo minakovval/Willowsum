@@ -102,8 +102,8 @@ questions and proposals: [lead communication](references/lead-communication.md).
    The PR's «Follow-ups»: money, data or security → an issue each; the rest → the module's issue
    ([process limits](../../references/process-limits.md), «Follow-ups»), linked from the merged PR. Unmerged
    **reviewer probes and tests** go on that issue at once inside `<details>`, split if over 65 000 characters.
-   **Token accounting** (mandatory): each agent's description or label names its PR (`PR #N`); `batch` and `wakes`
-   once a day ([token accounting](references/token-accounting.md)).
+   **Token accounting** (mandatory): each agent's description or label names its PR (`PR #N`); records after
+   merge and the daily metrics PR: [token accounting](references/token-accounting.md).
 8. **Report to the owner**: «Мовчання в чаті»; questions: §2.
 9. **Follow-ups**: an open follow-up about money or data loss gets a plan row (next wave's queue; urgent: `plan-wave`
    §4a); the rest go once to closed or the MVP list. A `main-check` issue gets the lead's comment «Що зроблено: …»

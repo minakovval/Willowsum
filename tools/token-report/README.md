@@ -150,9 +150,9 @@
 
 ## JSONL-записи (схема 2; А2, власник, 2026-12-03, «давай трекати все»)
 
-Файл `docs/metrics/token-report.jsonl`, рядок — один JSON-запис, лише дописується (`journal-check --base`). Ведучий
-дописує записи в щоденному PR обліку: `batch … --jsonl docs/metrics/token-report.jsonl` і
-`lead-day <журнал ведучого> --date <учора> --jsonl docs/metrics/token-report.jsonl`. Один запис на PR і один на день.
+Файл `docs/metrics/token-report.jsonl`, рядок — один JSON-запис, лише дописується (`journal-check --base`). Записи PR
+пише тред після злиття (`tools/lead/pr-tokens.sh`, коментар на злитому PR), а щоденна задача переносить їх у журнал
+щоденним PR обліку; `lead-day <журнал ведучого> --date <учора> --jsonl …` — лише коли є сесія ведучого. Один запис на PR і один на день.
 
 | Поле | Запис `"kind":"pr"` |
 | --- | --- |

@@ -13,6 +13,9 @@ w="$(mktemp -d)"
 gh api "repos/$GH_REPO/issues/180" --jq .body > "$w/body.md" 2>/dev/null || { echo "== tokens: #180 not read"; exit 0; }
 for n in "$@"; do
   [ -n "$(gh api "repos/$GH_REPO/pulls/$n" --jq '.merged_at // empty' 2>/dev/null)" ] || { echo "== tokens $n: not merged"; continue; }
+  if gh api "repos/$GH_REPO/issues/$n/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -q "^Облік токенів PR #$n\$"; then
+    echo "== tokens $n: already posted"; continue
+  fi
   # gh-facts (АН-7): CI facts of the merged PR into the cache the daily PR reads
   node "$LEAD_REPO_ROOT/tools/token-report/index.mjs" gh-facts --prs "$n" > "$w/facts-$n.log" 2>&1 || echo "== facts $n: see $w/facts-$n.log"
   cp "$w/body.md" "$w/body-$n.md"

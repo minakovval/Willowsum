@@ -32,7 +32,7 @@ export function addMerged(body, merged, { today, limit = LEAD_STATE_LIMIT } = {}
   const has = (n) => bullets.some((l) => new RegExp(`#${n}(?!\\d)`).test(l));
   const fresh = merged
     .filter((m) => !has(m.number))
-    .map((m) => `- #${m.number} ${String(m.title).replace(/\s+/g, ' ').trim()} (${String(m.mergedAt).slice(0, 16).replace('T', ' ')} UTC)`);
+    .map((m) => `- #${m.number} ${String(m.title).replace(/\s+/g, ' ').trim().replace(/@/g, '@\u200b')} (${String(m.mergedAt).slice(0, 16).replace('T', ' ')} UTC)`);
   const all = [...fresh, ...bullets];
   const build = (list) => {
     const tail = lines.slice(end);
