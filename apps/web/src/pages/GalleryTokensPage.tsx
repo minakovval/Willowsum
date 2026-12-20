@@ -217,13 +217,17 @@ type GalleryPair = Pick<ContrastPair, "kind"> & { fg: string; bg: string };
 /**
  * The v2 pairs of row C1: the disabled field text (DS-06@ds item 2) and every asset colour on surface-200
  * (DS-07@ds item 16); in the dark theme also each asset colour on its own tone, the second condition of the dark
- * derivation rule (item 16).
+ * derivation rule (item 16). Row C3a: the label of the filled `danger` button, surface-200 on danger-hover and on
+ * danger-pressed (DS-06@ds table, FR 4; CMP-01@ds FR 4).
  */
 const designPairs = (tokens: DesignTokens, design: DesignName, theme: ThemeName): GalleryPair[] =>
   design === "v1"
     ? []
     : [
         { fg: "disabled-ink", bg: "disabled-bg", kind: "text" },
+        ...Object.keys(tokens.addedColors)
+          .filter((n) => n.startsWith("danger-"))
+          .map((bg): GalleryPair => ({ fg: "surface-200", bg, kind: "text" })),
         ...Object.keys(tokens.addedColors)
           .filter((n) => n.startsWith("asset-") && !n.endsWith("-tint"))
           .flatMap((fg): GalleryPair[] => [
@@ -710,6 +714,10 @@ export function GalleryTokensPage() {
             id,
             label: t(`debts.tab.${id}`),
             href: hrefFor(GALLERY_TOKENS_PATH),
+            // CMP-11@ds FR 6: a disabled page tab (design v2: `disabled-bg` under the label).
+            ...(id === "progress"
+              ? { disabled: true, disabledReason: t("gallery.tabs.card.disabledReason") }
+              : {}),
           }))}
         >
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>

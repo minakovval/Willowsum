@@ -153,7 +153,7 @@ test('NFR-01@cloud FR 1 / hardening: the proxy container is not privileged and h
   assert.match(c, /read_only:\s*true/);
   assert.doesNotMatch(c, /privileged|docker\.sock|network_mode|pid:\s*host|\/etc:|:\/host/);
   assert.match(c, /restart:\s*unless-stopped/, 'comes back after the night reboot of the updates');
-  assert.match(c, /max-size:\s*"10m"[^]*max-file:\s*"3"/, 'bounded logs of the proxy');
+  assert.match(c, /driver:\s*journald/, 'logs of the proxy go to journald, bounded by the host (C8a)');
   for (const v of c.matchAll(/^\s*-\s*(\.\/[^:\s]+):[^\s]*$/gm)) {
     assert.match(v[0], /:ro\s*$/, `${v[1]}: configuration is mounted read-only`);
   }

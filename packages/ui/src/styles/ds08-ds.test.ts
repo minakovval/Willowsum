@@ -43,7 +43,7 @@ const SCALE: readonly (readonly [string, number, number, number, string])[] = [
   ["body", 16, 24, 400, "0em"],
   ["body-sm", 14, 20, 400, "0em"],
   ["label", 12, 16, 500, "0.08em"],
-  ["action", 15, 20, 600, "0em"],
+  ["action", 15, 20, 500, "0em"],
   ["amount-xl", 32, 40, 600, "-0.02em"],
   ["amount-l", 24, 30, 600, "-0.01em"],
   ["amount-m", 18, 24, 600, "-0.01em"],

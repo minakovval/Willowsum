@@ -168,6 +168,9 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-sidebar-item-height: 40px;
   --ws-sidebar-header-height: 64px;
   --ws-touch-target: 44px;
+  --ws-control-md: 40px;
+  --ws-tab-gap: 28px;
+  --ws-tab-indicator: 2px;
   --ws-focus-ring-width: 3px;
   --ws-focus-ring-offset: 2px;
   --ws-table-stack-below: 520px;
@@ -212,6 +215,10 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-text-label-line: 1rem;
   --ws-text-label-weight: 500;
   --ws-text-label-tracking: 0.08em;
+  --ws-text-action-size: 0.9375rem;
+  --ws-text-action-line: 1.25rem;
+  --ws-text-action-weight: 600;
+  --ws-text-action-tracking: 0em;
   --ws-text-amount-s-size: 0.875rem;
   --ws-text-amount-s-line: 1.25rem;
   --ws-text-amount-s-weight: 600;
@@ -250,6 +257,10 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-text-label-line: 1rem;
   --ws-text-label-weight: 500;
   --ws-text-label-tracking: 0.08em;
+  --ws-text-action-size: 0.9375rem;
+  --ws-text-action-line: 1.25rem;
+  --ws-text-action-weight: 500;
+  --ws-text-action-tracking: 0em;
   --ws-text-amount-s-size: 0.875rem;
   --ws-text-amount-s-line: 1.25rem;
   --ws-text-amount-s-weight: 400;
@@ -558,6 +569,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-asset-collectibles-tint: #F5EAF8;
   --ws-asset-crypto: #A88507;
   --ws-asset-crypto-tint: #FBF5DC;
+  --ws-danger-hover: #9A2F2F;
+  --ws-danger-pressed: #7F2626;
 }
 
 :root[data-design="v2"][data-theme="dark"],
@@ -575,6 +588,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-asset-collectibles-tint: #2C386D;
   --ws-asset-crypto: #A88507;
   --ws-asset-crypto-tint: #2A3E4D;
+  --ws-danger-hover: #F1A09E;
+  --ws-danger-pressed: #F2ADAA;
 }
 
 /* B2: design version on the root element with the system theme. */
@@ -597,6 +612,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-asset-collectibles-tint: #2C386D;
     --ws-asset-crypto: #A88507;
     --ws-asset-crypto-tint: #2A3E4D;
+    --ws-danger-hover: #F1A09E;
+    --ws-danger-pressed: #F2ADAA;
   }
 }
 
@@ -617,6 +634,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-asset-collectibles-tint: initial;
   --ws-asset-crypto: initial;
   --ws-asset-crypto-tint: initial;
+  --ws-danger-hover: initial;
+  --ws-danger-pressed: initial;
 }
 
 [data-design="v1"][data-theme="dark"]:not(:root) {
@@ -633,6 +652,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-asset-collectibles-tint: initial;
   --ws-asset-crypto: initial;
   --ws-asset-crypto-tint: initial;
+  --ws-danger-hover: initial;
+  --ws-danger-pressed: initial;
 }
 
 [data-design="v2"][data-theme="light"]:not(:root) {
@@ -650,6 +671,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-asset-collectibles-tint: #F5EAF8;
   --ws-asset-crypto: #A88507;
   --ws-asset-crypto-tint: #FBF5DC;
+  --ws-danger-hover: #9A2F2F;
+  --ws-danger-pressed: #7F2626;
 }
 
 [data-design="v2"][data-theme="dark"]:not(:root) {
@@ -666,6 +689,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-asset-collectibles-tint: #2C386D;
   --ws-asset-crypto: #A88507;
   --ws-asset-crypto-tint: #2A3E4D;
+  --ws-danger-hover: #F1A09E;
+  --ws-danger-pressed: #F2ADAA;
 }
 
 /* DS-10: width classes. */
@@ -808,6 +833,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-asset-collectibles-tint: #F5EAF8;
     --ws-asset-crypto: #A88507;
     --ws-asset-crypto-tint: #FBF5DC;
+    --ws-danger-hover: #9A2F2F;
+    --ws-danger-pressed: #7F2626;
   }
   [data-design="v1"][data-theme]:not(:root) {
     --ws-disabled-bg: #E7E1D3;
@@ -824,6 +851,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-asset-collectibles-tint: initial;
     --ws-asset-crypto: initial;
     --ws-asset-crypto-tint: initial;
+    --ws-danger-hover: initial;
+    --ws-danger-pressed: initial;
   }
   [data-design="v2"][data-theme]:not(:root) {
     --ws-disabled-bg: #EEEFF2;
@@ -840,6 +869,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-asset-collectibles-tint: #F5EAF8;
     --ws-asset-crypto: #A88507;
     --ws-asset-crypto-tint: #FBF5DC;
+    --ws-danger-hover: #9A2F2F;
+    --ws-danger-pressed: #7F2626;
   }
 }
 
@@ -1452,6 +1483,7 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
   "layout": {
     "bottom-bar-height": 56,
     "content-max": 1200,
+    "control-md": 40,
     "dialog-width": 560,
     "dialog-width-split": 640,
     "dialog-width-wide": 900,
@@ -1462,6 +1494,8 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "sidebar-header-height": 64,
     "sidebar-item-height": 40,
     "sidebar-width": 212,
+    "tab-gap": 28,
+    "tab-indicator": 2,
     "table-stack-below": 520,
     "top-bar-height": 56,
     "touch-target": 44,

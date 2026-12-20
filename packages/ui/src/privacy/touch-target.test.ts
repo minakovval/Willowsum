@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { asDesignV1 } from "../tokens/index.ts";
 
 /** DS-14 item 7, DS-10 AC7: the hidden-amount button is a touch target of at least 44 × 44 px. */
 describe("hidden amount touch target", () => {
@@ -16,7 +17,10 @@ describe("hidden amount touch target", () => {
 
 /** CMP-01 (canvas P0): a 40 px visible button keeps a 44 px hit area; its border is border-control (3:1). */
 describe("button size and hit area", () => {
-  const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8");
+  const sheet = (name: string) =>
+    readFileSync(fileURLToPath(new URL(`../styles/${name}`, import.meta.url)), "utf8");
+  // Design v1 (the default).
+  const css = asDesignV1(sheet("components.css"), sheet("tokens.css"));
   const rule = (selector: string) =>
     css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
 

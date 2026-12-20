@@ -97,7 +97,7 @@ test('ARC-02 FR 1 / hardening: the application runs one image in three roles, by
   assert.doesNotMatch(appCode, /cap_add|privileged|docker\.sock|network_mode|pid:\s*host|ports:|user:\s*root/);
   assert.match(appCode, /read_only: true/);
   assert.match(appCode, /no-new-privileges:true/);
-  assert.match(appCode, /max-size: "10m"[^]*max-file: "3"/);
+  assert.match(appCode, /driver: journald\n\s+options:\n\s+tag: willowsum-app/); // bounded by the host (C8a)
   assert.match(appCode, /path: \.\/api\.env\n\s+required: true/, 'configuration from the server file, not the repository');
   assert.match(appCode, /\/health\/ready/);
 });

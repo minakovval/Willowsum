@@ -8,7 +8,8 @@
  *
  * v2 (release ds, row C1) is the `@ds` requirement tables: DS-06 (the disabled field), DS-07 item 16 (asset
  * category colours), DS-08 (Onest, `label` 12/16, `amount-s` 400; the wordmark stays Inter Tight), DS-09
- * (`radius-control`, `radius-card`, `radius-banner`).
+ * (`radius-control`, `radius-card`, `radius-banner`); row C3a: DS-06@ds `danger-hover` and `danger-pressed` (the
+ * filled `danger` button of a confirmation dialog, CMP-01@ds FR 2, 3) and DS-08@ds `action` weight 500.
  * Tokens v1 has no counterpart for are `added*`: only v2 defines them, so v1 stays as it was (decision log
  * 2026-12-20-ds-c1-tokens).
  */
@@ -82,10 +83,14 @@ export const designOverrides: DesignSource = {
       "disabled-bg": { light: "#EEEFF2", dark: "#1B3F6E" },
       "disabled-ink": { light: "#566174", dark: "#9DB2C8" },
     },
-    addedColors: assetColors,
+    addedColors: {
+      ...assetColors,
+      "danger-hover": { light: "#9A2F2F", dark: "#F1A09E" },
+      "danger-pressed": { light: "#7F2626", dark: "#F2ADAA" },
+    },
     addedRadii: { "radius-control": 12, "radius-card": 20, "radius-banner": 24 },
     fontFamilies: { display: ONEST_STACK, sans: ONEST_STACK },
-    typeStyles: { label: { size: 12 }, "amount-s": { weight: 400 } },
+    typeStyles: { label: { size: 12 }, "amount-s": { weight: 400 }, action: { weight: 500 } },
   },
 };
 

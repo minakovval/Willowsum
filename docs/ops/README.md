@@ -11,6 +11,7 @@
 | Інструкції власнику для команд у його власному терміналі (без браузера): застосування кореня `infra/start-owner` (IAM, бюджет, квота) | [`owner-infra-apply.md`](owner-infra-apply.md) |
 | Облік сесій власника: щоденне завдання для хмарних сесій; ретроспектива й щоденний запуск локальних на комп'ютері власника | [`owner-cloud-sessions-daily.md`](owner-cloud-sessions-daily.md), [`owner-local-sessions-retro.md`](owner-local-sessions-retro.md) |
 | Денний підсумок для власника: коментар у #1669 щодня (GitHub Actions), запуск, межі | [`daily-summary.md`](daily-summary.md) |
+| Доступ агентів до середовищ (правило, передача рядків журналу) і інциденти (хто, що, кого повідомити) | [`agent-access.md`](agent-access.md), [`incidents.md`](incidents.md), [`incident-log/`](incident-log/) |
 
 Нова інструкція — файл `browser-tasks/NN-<тема>.md` з рядком «Створено/Оновлено» і рядком у таблиці
 «Інструкції для браузера» в `integrations.md`.

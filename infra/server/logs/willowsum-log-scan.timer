@@ -1,0 +1,11 @@
+# Release cloud C8a: weekly, Monday morning (CICD-07@cloud FR 7). Persistent=: a week missed in a reboot runs at boot.
+[Unit]
+Description=Willowsum: weekly scan of the logs for personal data
+
+[Timer]
+OnCalendar=Mon 05:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

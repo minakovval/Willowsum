@@ -685,6 +685,11 @@
   vertical-align: middle;
 }
 
+/* DS-09@ds FR 4: in design v2 this 32 px «…» is a small icon button with `radius-sm`; design v1 keeps radius-md. */
+[data-design="v2"] .bud-income-figures .ws-icon-button {
+  border-radius: var(--ws-radius-sm);
+}
+
 /* The menu root is as wide as its button (the sidebar menus' width: 100% would take a whole line). */
 .bud-income-figures .ws-menu-root,
 .bud-row-actions .ws-menu-root {

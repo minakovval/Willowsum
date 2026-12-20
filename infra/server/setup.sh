@@ -19,6 +19,9 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in compose.yaml Caddyfile placeholder/index.html compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
+  [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
+done
 
 export DEBIAN_FRONTEND=noninteractive
 
@@ -77,6 +80,27 @@ Unattended-Upgrade::Automatic-Reboot-Time "03:30";
 CONF
 systemctl enable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null
 
+# 2b. Logs of the host (C8a; CICD-07@cloud FR 7, FR 8): the containers write to journald (`journald` log driver), which keeps
+#     30 days under a size cap; the weekly scan of the lines for personal data and its timer. Before the proxy (step 3), so
+#     its first start already logs there. The effective setting is read back: a drop-in that does not apply fails the run.
+log "host logs: 30 days, a size cap, weekly scan"
+install -d -m 0755 /etc/systemd/journald.conf.d
+if ! cmp -s "$here/logs/journald-willowsum.conf" /etc/systemd/journald.conf.d/willowsum.conf 2>/dev/null; then
+  install -m 0644 "$here/logs/journald-willowsum.conf" /etc/systemd/journald.conf.d/willowsum.conf
+  systemctl restart systemd-journald
+fi
+for k in MaxRetentionSec=30day MaxFileSec=1day; do
+  systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -qx "$k" \
+    || die "journald does not keep the logs 30 days ($k): systemd-analyze cat-config systemd/journald.conf"
+done
+install -d -m 0755 /opt/willowsum
+for p in logs/log-scan:log-scan backup/alert-send:alert-send; do # the letter is sent by the same alert-send as the backup alarm
+  cmp -s "$here/${p%%:*}" "/opt/willowsum/${p##*:}" 2>/dev/null || install -o root -g root -m 0755 "$here/${p%%:*}" "/opt/willowsum/${p##*:}"
+done
+for f in willowsum-log-scan.service willowsum-log-scan.timer; do write_if_changed "/etc/systemd/system/$f" <"$here/logs/$f"; done
+systemctl daemon-reload
+systemctl enable --now willowsum-log-scan.timer >/dev/null 2>&1
+
 # 3. The reverse proxy: files into /opt/willowsum/proxy, check the config, start or update the container.
 log "reverse proxy files"
 install -d -m 0755 /opt/willowsum /opt/willowsum/proxy /opt/willowsum/proxy/placeholder
@@ -112,6 +136,9 @@ cmp -s "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml 2>/dev/null || i
 for f in deploy watch imds-guard; do
   cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
 done
+# The hook of deploy and watch: a closed event kind and the release tag to alert-send, never their free text (C8b).
+[ -f "$here/alert-hook" ] || die "missing $here/alert-hook: copy the whole infra/server folder"
+cmp -s "$here/alert-hook" /opt/willowsum/app/alert 2>/dev/null || install -o root -g root -m 0755 "$here/alert-hook" /opt/willowsum/app/alert
 chown root:root /opt/willowsum
 chmod 0755 /opt/willowsum
 sudoers="$(mktemp)"

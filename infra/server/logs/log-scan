@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# The weekly scan of the logs for personal data (release cloud C8a; CICD-07@cloud FR 7, ARC-09@cloud FR 4). Installed by
+# setup.sh as /opt/willowsum/log-scan, run as root by willowsum-log-scan.timer. It reads the JSON lines of the app from
+# journald since the end of the last scan (7 days the first time, never more than 30), pipes them to the one-off `logscan`
+# container of the live image, which runs the detectors of the exporter filter and prints `<field>:<detector>` lines, never
+# a value. A finding is one letter through /opt/willowsum/alert-send (the app's mail adapter; the host holds no mail key).
+# The window moves on only after a clean scan or a sent letter; a failure fails the unit and the next run reads it again.
+set -euo pipefail
+umask 077
+
+app="${WS_APP_DIR:-/opt/willowsum/app}"
+own="${WS_LOGSCAN_STATE:-/var/lib/willowsum-log-scan}"
+now="${WS_LOGSCAN_NOW:-$(date +%s)}"
+alert="${WS_ALERT_SEND:-/opt/willowsum/alert-send}"
+
+log() { printf 'log-scan: %s\n' "$*"; }
+scan() {
+  if [ -n "${WS_LOGSCAN_CMD:-}" ]; then "$WS_LOGSCAN_CMD"; return; fi # tests
+  docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" \
+    run --rm --no-deps -T logscan scripts/log-scan.ts
+}
+
+[ -r "$app/.env" ] || { log "no release is live yet ($app/.env): nothing to scan"; exit 0; }
+[ ! -L "$own" ] || { log "ERROR: $own is a link"; exit 1; }
+install -d -m 0700 "$own"
+[ -O "$own" ] || { log "ERROR: $own is not owned by $(id -un)"; exit 1; }
+exec 9>"$own/scan.lock"
+flock -n 9 || { log "another scan is running"; exit 0; }
+
+since=$((now - 7 * 86400))
+if [ -r "$own/last-scan" ]; then
+  read -r was <"$own/last-scan" || true
+  [[ "${was:-}" =~ ^[0-9]+$ ]] && [ "$was" -le "$now" ] && since="$was"
+fi
+[ "$since" -ge $((now - 30 * 86400)) ] || since=$((now - 30 * 86400)) # the journal keeps 30 days
+
+# awk ends the stream with a `#end` line: the scanner answers `#complete skipped=<n>` only when it read up to it, so a stdin
+# that never reached the container, or was cut, fails the run instead of reading as a clean week.
+found="$(journalctl --no-pager -o cat --since "@$since" --until "@$now" SYSLOG_IDENTIFIER=willowsum-app \
+  | awk '{ print } END { print "#end" }' | scan)" \
+  || { log "ERROR: the journal could not be read or the scan failed; the next run reads the same window"; exit 1; }
+
+# Only <field>:<detector> lines go on (the scanner is trusted, but its output is also a command line of the letter). Any
+# other line is counted, never printed, and fails the run after the letter: a finding is never dropped as «no findings».
+args=()
+bad=0
+complete=""
+line_re='^[A-Za-z_][][A-Za-z0-9_.-]{0,127}:[a-z-]{1,20}$'
+done_re='^#complete skipped=([0-9]+)$'
+while IFS= read -r l; do
+  if [ -z "$l" ]; then continue
+  elif [[ "$l" =~ $line_re ]]; then args+=("logpii=$l")
+  elif [[ "$l" =~ $done_re ]]; then complete="${BASH_REMATCH[1]}"
+  else bad=$((bad + 1))
+  fi
+done <<<"$found"
+args=("${args[@]:0:20}")
+[ -n "$complete" ] || { log "ERROR: the scanner did not read the whole journal; the next run reads the same window"; exit 1; }
+[ "$complete" -eq 0 ] || log "window since $since: $complete line(s) not JSON objects, not judged"
+
+if [ "${#args[@]}" -eq 0 ]; then
+  log "window since $since: no findings"
+elif timeout -k 5 60 "$alert" "${args[@]}"; then
+  log "window since $since: ${#args[@]} finding(s), the letter is sent"
+else
+  log "ERROR: the letter was not sent; the next run reads the same window"
+  exit 1
+fi
+if [ "$bad" -gt 0 ]; then
+  log "ERROR: $bad line(s) of the scanner output not understood; the next run reads the same window"
+  exit 1
+fi
+printf '%s\n' "$now" >"$own/last-scan"

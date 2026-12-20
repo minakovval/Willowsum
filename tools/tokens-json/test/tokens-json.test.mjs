@@ -32,6 +32,8 @@ test('every colour, shadow and size value comes from the source, nothing else is
   assert.equal(byName(json.spacing.tokens, 'space-4').value, `${real.space['space-4']}px`);
   assert.equal(byName(json.radius.tokens, 'radius-lg').value, `${real.radii['radius-lg']}px`);
   assert.equal(byName(json.layout.tokens, 'dialog-width').value, `${real.layout['dialog-width']}px`);
+  // Row C3a part 2 (#2083): the card tabs' gap and underline thickness.
+  for (const name of ['tab-gap', 'tab-indicator']) assert.equal(byName(json.layout.tokens, name).value, `${real.layout[name]}px`, name);
   assert.equal(byName(json.layout.tokens, 'columns').value, String(real.widthClasses.narrow.columns));
   assert.equal(byName(json.zIndex.tokens, 'layer-top').value, String(real.layers['layer-top']));
   assert.equal(byName(json.duration.tokens, 'duration-reduced').value, `${real.motion['duration-reduced']}ms`);
@@ -98,11 +100,14 @@ test('design v2 (C1): the disabled field, asset category colours, radii, Onest a
   const hex = (c) => ({ light: c.light.toLowerCase(), dark: c.dark.toLowerCase() });
   for (const name of ['disabled-bg', 'disabled-ink']) assert.deepEqual(byName(v2.color, name).value, hex(src.colors[name]), name);
   for (const [name, c] of Object.entries(real.assetColors)) assert.deepEqual(byName(v2.color, name)?.value, hex(c), name);
-  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length);
+  // Row C3a: the filled danger button's hover and pressed roles (DS-06@ds, CMP-01@ds FR 2, 3).
+  for (const name of ['danger-hover', 'danger-pressed']) assert.deepEqual(byName(v2.color, name)?.value, hex(src.addedColors[name]), name);
+  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length + 2);
   assert.deepEqual(v2.radius, Object.entries(src.addedRadii).map(([name, x]) => ({ name, value: `${x}px` })));
   assert.deepEqual(v2.families, { display: real.ONEST_STACK, sans: real.ONEST_STACK });
   assert.deepEqual(v2.type, [
     { name: 'label', fontSize: real.rem(src.typeStyles.label.size) },
+    { name: 'action', fontWeight: src.typeStyles.action.weight },
     { name: 'amount-s', fontWeight: src.typeStyles['amount-s'].weight },
   ]);
   assert.equal(v2.absent, undefined);
@@ -123,7 +128,7 @@ test('design versions: with v2 as the default its own tokens and type metrics ar
   assert.equal(byName(json.radius.tokens, 'radius-card').value, '20px');
   const styles = json.type.groups.flatMap((g) => g.styles);
   assert.equal(byName(styles, 'amount-s').fontWeight, 400);
-  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'radius-control', 'radius-card', 'radius-banner']);
+  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'danger-hover', 'danger-pressed', 'radius-control', 'radius-card', 'radius-banner']);
   assert.deepEqual(byName(v.v1.type, 'amount-s'), { name: 'amount-s', fontWeight: real.typeScale['amount-s'].weight });
 });
 

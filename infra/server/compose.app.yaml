@@ -26,11 +26,12 @@ x-app: &app
     - no-new-privileges:true
   networks:
     - app
+  # The output goes to journald (C8a; CICD-07@cloud FR 8): the host keeps it 30 days under a size cap (logs/journald-willowsum.conf);
+  # the one tag is how the weekly scan finds the app's lines.
   logging:
-    driver: json-file
+    driver: journald
     options:
-      max-size: "10m"
-      max-file: "3"
+      tag: willowsum-app
 
 x-api: &api
   <<: *app
@@ -94,6 +95,13 @@ services:
   # `docker compose run --rm alert scripts/backup-alert.ts wal=22` in the live image with the app configuration
   # (api.env: the mail key and sender, WS_ALERT_EMAIL), so the letter goes through the app's own mail adapter.
   alert:
+    <<: *app
+    profiles: ["release"]
+    restart: "no"
+    entrypoint: ["node"]
+  # The weekly scan of the logs for personal data (C8a; CICD-07@cloud FR 7), never started by `up`: /opt/willowsum/log-scan
+  # pipes the journal lines of the app into `docker compose run -T logscan scripts/log-scan.ts` in the live image.
+  logscan:
     <<: *app
     profiles: ["release"]
     restart: "no"

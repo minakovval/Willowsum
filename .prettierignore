@@ -9,6 +9,7 @@ tools
 **/*.md
 packages/ui/src/styles/tokens.css
 packages/ui/src/icons/registry.generated.ts
+packages/ui/src/icons/registry-category-v1.generated.ts
 design
 packages/api-contract/openapi.json
 packages/api-contract/src/schema.ts

@@ -11,7 +11,7 @@
 | `@fontsource/inter` | 5.3.0 | шрифт Inter 400, 500, 600 (дизайн v1) | SIL OFL 1.1 | Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) |
 | `@fontsource/inter-tight` | 5.3.0 | шрифт Inter Tight 600 (дизайн v1; словесний знак логотипа в обох версіях) | SIL OFL 1.1 | Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight) |
 | `@fontsource/onest` | 5.3.2 | шрифт Onest 400, 500, 600 (дизайн v2, DS-08@ds) | SIL OFL 1.1 | Copyright 2021 The Onest Project Authors (https://github.com/simpals/onest) |
-| `lucide` | 1.59.0 | іконки (до заміни набором дошки в рядку C2b) | ISC; іконки, похідні від Feather, — MIT | Copyright (c) 2026 Lucide Icons and Contributors; Feather: Copyright (c) 2013-present Cole Bemis |
+| `lucide` (пакет прибрано, рядок C2b) | 1.59.0 | геометрія гліфів дизайну v1, скопійована в репозиторій: `packages/ui/src/icons/svg-v1/` і категорії `svg-category-v1/` | ISC; іконки, похідні від Feather, — MIT | Copyright (c) 2026 Lucide Icons and Contributors; Feather: Copyright (c) 2013-present Cole Bemis |
 
 Умови, що стосуються продукту:
 
@@ -21,8 +21,10 @@
   перевірено в `onest-latin-400-normal.woff`), як OFL дозволяє. Зарезервованих назв шрифтів (Reserved Font
   Name) ці три файли ліцензій не мають. Змінений шрифт (зокрема власні підмножини гліфів) — лише під OFL 1.1.
 - **ISC і MIT.** Повідомлення про авторські права і дозвіл зберігаються в усіх копіях.
-- Ліцензію `lucide` прибирають із переліку разом із пакетом (рядок C2b картки ds); набір із 96 гліфів дошки — власна
-  робота.
+- Пакет `lucide` прибрано із залежностей (рядок C2b картки ds, частина 1); набір із 96 гліфів дошки — власна робота.
+  Але гліфи дизайну v1 (`svg-v1/`) і гліфи категорій (`svg-category-v1/`) — це скопійована геометрія Lucide, тож
+  повідомлення ISC і MIT нижче лишається, доки ці файли роздаються: до власних гліфів категорій (C2b, частина 2) і
+  вилучення дизайну v1 (Q-096).
 
 ## SIL Open Font License 1.1 (Inter, Inter Tight, Onest)
 

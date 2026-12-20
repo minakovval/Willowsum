@@ -2301,6 +2301,7 @@ export const uk = {
   "gallery.button.deleteAccount": "Видалити рахунок",
   "gallery.button.reason": "Заповніть назву цілі",
   "gallery.button.sizes": "Розміри: 36 і 32 px",
+  "gallery.button.sizesV2": "Розміри: 40 і 36 px",
   "gallery.button.confirm": "Підтвердити",
   "gallery.button.no": "Ні",
   "gallery.button.credit": "Зарахувати",
