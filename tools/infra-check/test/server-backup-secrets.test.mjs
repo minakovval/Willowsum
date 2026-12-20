@@ -1,6 +1,7 @@
 // Release cloud C6b (NFR-16@cloud FR 3, FR 4 and the «Що і як копіюється» rows for files and secrets; ARC-06@cloud FR 5):
 // the incremental copy of document and export files, the secrets package encrypted with the owner's public key, the
-// recovery kit template. Synthetic data only; the age keys are generated for each test run and thrown away.
+// recovery kit template (its FR 4 test: tools/pr-rules/test/c6b-recovery-kit-docs.test.mjs; the infra job reads nothing
+// under docs/). Synthetic data only; the age keys are generated for each test run and thrown away.
 // Scripts run against temporary folders with a fake rclone that keeps the «bucket» in a folder. Nothing touches a cloud.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,21 +17,34 @@ const ini = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n'
 const FILES = path.join(DIR, 'files-sync');
 const SECRETS = path.join(DIR, 'secrets-package');
 const setup = ini(read('setup-backup.sh'));
-const KIT = path.join(REPO_ROOT, 'docs/ops/recovery-kit.md');
 const hasAge = spawnSync('age-keygen', ['--version']).status === 0;
+// CI installs age (pr-checks.yml, job infra): there a missing age fails the run instead of skipping the FR 3 tests.
+if (process.env.CI && !hasAge) throw new Error('age is not installed: the FR 3 tests of the secrets package would be skipped');
 
+// The fake keeps both buckets in folders: FAKE_SRC/<files bucket>/ is the source, FAKE_BUCKET/<copy bucket>/ the target.
+// lsf prints «path<TAB>size<TAB>time» like rclone lsf --format pst; copy puts the listed paths, never overwriting.
 const FAKE = `#!/usr/bin/env bash
 set -eu
 [ "\${FAKE_FAIL:-0}" = 1 ] && exit 1
-src="$2"; dst="$3"; shift 3
+verb="$1"; src="$2"; shift 2
+if [ "$verb" = lsf ]; then
+  loc="\${src#:oracleobjectstorage:}"
+  printf 'CALL lsf %s %s\\n' "$loc" "$*" >>"$FAKE_LOG"
+  [ -d "$FAKE_SRC/$loc" ] || exit 3
+  (cd "$FAKE_SRC/$loc" && find . -type f -printf '%P\\t%s\\t%T@\\n')
+  exit 0
+fi
+dst="$1"; shift
 list=""; args="$*"
 while [ $# -gt 0 ]; do [ "$1" = --files-from-raw ] && list="$2"; shift; done
 loc="\${dst#:oracleobjectstorage:}"; bucket="\${loc%%/*}"; prefix="\${loc#*/}"
-printf 'CALL %s %s\\n' "$loc" "$args" >>"$FAKE_LOG"
+srcloc="\${src#:oracleobjectstorage:}"
+printf 'CALL %s %s %s\\n' "$verb" "$loc" "$args" >>"$FAKE_LOG"
 while IFS= read -r f; do
+  if [ -d "$FAKE_SRC/$srcloc" ]; then from="$FAKE_SRC/$srcloc/$f"; else from="$src/$f"; fi
   out="$FAKE_BUCKET/$bucket/$prefix/$f"
-  if [ -e "$out" ]; then cmp -s "$src/$f" "$out" || { echo "immutable: $prefix/$f differs" >&2; exit 1; }; continue; fi
-  mkdir -p "$(dirname "$out")"; cp "$src/$f" "$out"; printf 'PUT %s/%s/%s\\n' "$bucket" "$prefix" "$f" >>"$FAKE_LOG"
+  if [ -e "$out" ]; then cmp -s "$from" "$out" || { echo "immutable: $prefix/$f differs" >&2; exit 1; }; continue; fi
+  mkdir -p "$(dirname "$out")"; cp "$from" "$out"; printf 'PUT %s/%s/%s\\n' "$bucket" "$prefix" "$f" >>"$FAKE_LOG"
 done <"$list"
 `;
 
@@ -43,7 +57,7 @@ function sandbox({ enabled = '1', secretsBucket = 'willowsum-production-secrets-
   fs.mkdirSync(path.join(root, 'bucket'));
   w('rclone', FAKE);
   fs.chmodSync(path.join(root, 'rclone'), 0o755);
-  w('backup.env', `WS_BACKUP_ENABLED=${enabled}\nWS_BACKUP_BUCKET=willowsum-production-backups\nWS_BACKUP_REGION=eu-madrid-3\nWS_BACKUP_NAMESPACE=synthns\nWS_SECRETS_BUCKET=${secretsBucket}\nWS_FILES_DIR=${path.join(root, 'files')}\n`);
+  w('backup.env', `WS_BACKUP_ENABLED=${enabled}\nWS_BACKUP_BUCKET=willowsum-production-backups\nWS_BACKUP_REGION=eu-madrid-3\nWS_BACKUP_NAMESPACE=synthns\nWS_SECRETS_BUCKET=${secretsBucket}\nWS_FILES_BUCKET=willowsum-production-files\n`);
   const env = (extra) => ({
     PATH: process.env.PATH,
     WS_BACKUP_ENV: path.join(root, 'backup.env'),
@@ -52,6 +66,7 @@ function sandbox({ enabled = '1', secretsBucket = 'willowsum-production-secrets-
     WS_SECRETS_SOURCES: path.join(root, 'src'),
     WS_SECRETS_RECIPIENT: path.join(root, 'recipient.pub'),
     FAKE_BUCKET: path.join(root, 'bucket'),
+    FAKE_SRC: path.join(root, 'src-buckets'),
     FAKE_LOG: path.join(root, 'log'),
     ...extra,
   });
@@ -66,22 +81,23 @@ test('NFR-16@cloud FR 1 (files, every 5 min): the copy of document and export fi
   const svc = ini(read('willowsum-backup-files.service'));
   assert.match(svc, /^ExecStart=\/opt\/willowsum\/files-sync$/m);
   for (const k of ['NoNewPrivileges=yes', 'ProtectSystem=strict', 'ProtectHome=yes', 'PrivateTmp=yes']) assert.match(svc, new RegExp(`^${k}$`, 'm'));
-  assert.match(svc, /^ReadOnlyPaths=\/var\/lib\/willowsum\/files$/m, 'the copy cannot change the files it copies');
+  assert.ok(!/ReadOnlyPaths=|\/var\/lib\/willowsum\/files/.test(svc), 'no local files folder: production keeps files in the files bucket');
+  assert.deepEqual(svc.match(/^ReadWritePaths=.*$/gm), ['ReadWritePaths=/var/lib/willowsum/backup']);
 });
 
 test('NFR-16@cloud FR 1 (files): only files changed since the last run go to the copy bucket, each under a new prefix, so nothing is overwritten', () => {
   const s = sandbox();
-  s.w('files/doc/a.bin', 'aaa');
-  s.w('files/export/b.csv', 'bbb');
+  s.w('src-buckets/willowsum-production-files/spaces/doc/a.bin', 'aaa');
+  s.w('src-buckets/willowsum-production-files/spaces/export/b.csv', 'bbb');
   let r = s.run(FILES);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(s.puts().length, 2);
-  assert.ok(s.puts().every((p) => /^willowsum-production-backups\/files\/\d{8}T\d{6}Z-\d+\//.test(p)));
+  assert.ok(s.puts().every((p) => /^willowsum-production-backups\/files\/\d{8}T\d{6}Z-\d+\/spaces\//.test(p)));
   r = s.run(FILES);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(s.puts().length, 2, 'an unchanged folder sends nothing');
-  s.w('files/doc/c.bin', 'ccc');
-  fs.writeFileSync(path.join(s.root, 'files/doc/a.bin'), 'a2a2');
+  s.w('src-buckets/willowsum-production-files/spaces/doc/c.bin', 'ccc');
+  fs.writeFileSync(path.join(s.root, 'src-buckets/willowsum-production-files/spaces/doc/a.bin'), 'a2a2');
   r = s.run(FILES);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(s.puts().length, 4, 'the new and the changed file, not the unchanged one');
@@ -91,13 +107,13 @@ test('NFR-16@cloud FR 1 (files): only files changed since the last run go to the
 
 test('NFR-16@cloud FR 1 (files): a failed send is not recorded and the files go again on the next run; with the switch off nothing is sent', () => {
   const s = sandbox();
-  s.w('files/doc/a.bin', 'aaa');
+  s.w('src-buckets/willowsum-production-files/spaces/doc/a.bin', 'aaa');
   assert.notEqual(s.run(FILES, { FAKE_FAIL: '1' }).status, 0);
   assert.equal(s.puts().length, 0);
   assert.equal(s.run(FILES).status, 0);
   assert.equal(s.puts().length, 1);
   const off = sandbox({ enabled: '0' });
-  off.w('files/doc/a.bin', 'aaa');
+  off.w('src-buckets/willowsum-production-files/spaces/doc/a.bin', 'aaa');
   const r = off.run(FILES);
   assert.equal(r.status, 0);
   assert.deepEqual(off.logLines(), []);
@@ -150,6 +166,25 @@ test('NFR-16@cloud FR 3 (secrets): sent again only when the content changed or t
   assert.deepEqual(none.logLines(), []);
 });
 
+test('NFR-16@cloud FR 1 (secrets row «налаштування середовища») / FR 4: the package holds the copy settings, the copy passphrase and the application configuration, so the kit and the package are enough to restore', { skip: !hasAge }, () => {
+  const s = sandbox();
+  const keys = spawnSync('age-keygen', [], { encoding: 'utf8' });
+  const priv = /^(AGE-SECRET-KEY-\S+)$/m.exec(keys.stdout)[1];
+  s.w('recipient.pub', `${/public key: (age1\S+)/.exec(keys.stderr + keys.stdout)[1]}\n`);
+  s.w('fsroot/etc/willowsum/backup.env', 'WS_BACKUP_ENABLED=1\n');
+  s.w('fsroot/etc/pgbackrest/conf.d/willowsum-cipher.conf', 'repo1-cipher-pass=synthetic\n');
+  s.w('fsroot/opt/willowsum/app/api.env', 'WS_FILE_LINK_KEY=synthetic\n');
+  s.w('fsroot/opt/willowsum/app/migrate.env', 'DATABASE_URL=synthetic\n');
+  const r = s.run(SECRETS, { WS_SECRETS_SOURCES: '', WS_SECRETS_ROOT: path.join(s.root, 'fsroot') });
+  assert.equal(r.status, 0, r.stderr);
+  const out = path.join(s.root, 'bucket', s.puts()[0]);
+  fs.writeFileSync(path.join(s.root, 'id.key'), `${priv}\n`);
+  const list = spawnSync('bash', ['-c', `age -d -i "${path.join(s.root, 'id.key')}" "${out}" | tar -t`], { encoding: 'utf8' }).stdout;
+  for (const f of ['etc/willowsum/backup.env', 'etc/pgbackrest/conf.d/willowsum-cipher.conf', 'opt/willowsum/app/api.env', 'opt/willowsum/app/migrate.env']) assert.match(list, new RegExp(`^${f.replace(/\./g, '\\.')}$`, 'm'), f);
+  const watch = ini(read('willowsum-secrets-package.path'));
+  for (const f of ['api.env', 'migrate.env', 'smoke.env', 'release.conf']) assert.match(watch, new RegExp(`^PathChanged=/opt/willowsum/app/${f.replace('.', '\\.')}$`, 'm'), f);
+});
+
 test('NFR-16@cloud FR 3: the secrets go to their own bucket, daily and after a change, with the server identity; no private key or passphrase text in the scripts', () => {
   const secrets = read('secrets-package');
   assert.match(secrets, /--oos-provider instance_principal_auth/);
@@ -170,14 +205,4 @@ test('NFR-16@cloud FR 3 / FR 4: the setup installs the new units and age behind 
   assert.match(setup, /for p in files-sync secrets-package; do[^]*install -o root -g root -m 0755 "\$here\/\$p" "\/opt\/willowsum\/\$p"/);
   assert.match(setup, /secrets-recipient\.pub/);
   assert.doesNotMatch(setup, /age-keygen/);
-});
-
-test('NFR-16@cloud FR 4: the recovery kit template lists the private key, the secrets store address, its password and the read keys, with no real value, and points to OW7', () => {
-  const kit = fs.readFileSync(KIT, 'utf8');
-  for (const item of ['Приватний ключ пакета секретів', 'Адреса сховища секретів', 'Пароль сховища секретів', 'Ключі доступу на читання']) assert.ok(kit.includes(item), item);
-  assert.match(kit, /OW7/);
-  assert.match(kit, /менеджер паролів/i);
-  assert.match(kit, /паперов/i);
-  assert.doesNotMatch(kit, /AGE-SECRET-KEY-1\S{10,}|age1[0-9a-z]{50,}|ocid1\./, 'a template, not a kit');
-  assert.match(kit, /<[^>]+>/, 'placeholders in angle brackets');
 });

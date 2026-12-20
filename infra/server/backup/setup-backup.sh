@@ -100,7 +100,6 @@ fi
 log "stanza and check"
 sudo -u postgres pgbackrest --stanza=willowsum stanza-create >/dev/null
 sudo -u postgres pgbackrest --stanza=willowsum check
-install -d -m 0755 /var/lib/willowsum/files
 for f in willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
   willowsum-backup-files.service willowsum-backup-files.timer willowsum-secrets-package.service willowsum-secrets-package.timer \
   willowsum-secrets-package.path; do

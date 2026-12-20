@@ -752,6 +752,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # NFR-16@cloud FR 3 (C6b): the secrets-package tests encrypt and open a package with age; without it they would
+      # be skipped (the test file fails the run under CI when age is missing). Ubuntu archive, signed by apt.
+      - name: Install age (secrets package tests)
+        run: sudo apt-get install -y -qq --no-install-recommends age >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends age >/dev/null; }
       - name: Static infrastructure rules
         run: node --test tools/infra-check
       # CICD-03 FR3: the CLI lock must be complete. The script resolves it as `infra.yml` installs it (CPython 3.12,
