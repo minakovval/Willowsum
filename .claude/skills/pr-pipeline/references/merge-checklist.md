@@ -1,6 +1,6 @@
 # Merge checklist (step 6)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-20
 
 Read when you are about to merge. Merge conditions and approvals: AGENTS.md step 7 and
 [merge rules](../../../references/merge-rules.md).
@@ -36,10 +36,13 @@ prints `no sync needed` → merge, even with `behind_by` > 0, no confirmation; `
 the lead updates itself, otherwise an agent; when a fix round is due anyway, the fix agent syncs. **A red `main` is
 the top priority**: stop merging, start `investigate-ci-failure` on `main`, merge again only when `main` is green.
 
-**Batch merge** (owner, 2026-12-17): the lead may check 4–5 Ready PRs with disjoint files in one test branch from
-the current `main` (a draft PR, never merged, closed afterwards). When its CI is green and `main` has not moved since
-the batch was built, each PR is squash-merged on its own head without a sync, as long as `merge-ready` shows no
-failure other than the sync line. Any other failure, a moved `main` or a changed head → the normal path above.
+**Batch merge** (owner, 2026-12-17; script 2026-12-20): when 2–5 PRs are Ready except for the sync line, with
+disjoint files, check them together instead of syncing each: `node tools/lead/batch.mjs N N […]` (background; same
+env as `ml.sh`; [tools/lead](../../../../tools/lead/README.md)). It builds one test branch from the current `main` (a
+draft PR, never merged, closed and deleted afterwards). Green, and `main` moved only by the group's own merges → each
+PR is squash-merged on its own head without a sync, as long as `merge-ready` shows no failure other than the sync
+line. Red → the group is split in halves and checked again on the current `main`; the PR red alone (`CULPRIT`), and
+any PR stopped by another failure, a moved `main` or a changed head → the normal path above. Reviews stay per PR.
 
 **The lead confirms a sync itself**, with no agent, only when `merge-ready.mjs --sync-check <old> <new>` prints
 `unchanged` (a `sensitive` PR: with `--sensitive`, also `ok`) and CI is green on `new`: it posts a PR **review**

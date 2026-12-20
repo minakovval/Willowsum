@@ -1,6 +1,6 @@
 # tools/lead — merge scripts of the coordinator
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-19
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-20
 
 Bash and Node helpers that merge PRs for whoever coordinates the pipeline (the lead, then the project's coordinator;
 [roles](../../.claude/skills/pr-pipeline/references/project-roles.md)). They sit behind
@@ -16,6 +16,7 @@ Requires `gh` (REST only) and `node`.
 | `syncgo.sh` | `N` | `update-branch` of the PR, waits for the new head, then `SC=1 go2.sh` (`ml.sh` runs `--sync-confirm` after CI) |
 | `sconf.sh` | `N` | runs `merge-ready.mjs N --sync-confirm` (all conditions of «The lead confirms a sync itself»; posts nothing when one fails) |
 | `ml.sh` | `N` | brings `$LEAD_WT` to `origin/main`, waits for the latest run of every check to be green, runs `merge-ready.mjs` (and `ci-sup.mjs` for the «superseded» rule); merges only on merge-ready's final `READY` (exit 0), or `NOT READY` (exit 1) accepted by the superseded or twin-cancelled rule; anything else stops; squash-merges on the exact head with three tries |
+| `batch.mjs` | `[--dry-run] N N [N…]` | group merge ([merge checklist](../../.claude/skills/pr-pipeline/references/merge-checklist.md) «Batch merge»): admits PRs whose only merge-ready failures are `sync:` lines, files disjoint, at most 5; builds one test branch `mq/batch-<stamp>` from `main` in `$LEAD_WT` (a `--no-ff` merge of each head with the two trailers), opens a draft test PR, waits for its CI (the PR's own description, gate and label workflows do not count), closes and deletes it; green → squash-merges each PR on its exact head while `main` moved only by these merges; red → halves on the current `main` until the culprit is alone (`CULPRIT #N`: normal path); at most 6 test runs; any other failure stops the rest of the group. `--dry-run` only prints the group |
 | `ci-sup.mjs` | `N [N…]` | prints `N OK …` or `N NO …`: CI of the head under `acceptCancelled` and `acceptSuperseded` |
 | `env.sh` | — | sourced by the others: the variables below; `need_pr` (every script refuses a PR number that is not digits only) |
 
@@ -24,11 +25,13 @@ Requires `gh` (REST only) and `node`.
 | `GH_REPO` | `minakovval/Willowsum` | `owner/repo` for every API call |
 | `LEAD_WT` | `${TMPDIR:-/tmp}/willowsum-lead-wt` | worktree used by merge-ready and sync confirmation: `git worktree add --detach "$LEAD_WT" origin/main` |
 | `LEAD_LOG_DIR` | `${TMPDIR:-/tmp}/willowsum-lead-logs` | logs of `mq.sh` |
-| `CLAUDE_SESSION_URL` | none, required by `ml.sh` | the `Claude-Session:` trailer of the merge commit (the coordinating session's URL); `ml.sh` stops with a message when it is unset or not `https://claude.ai/code/session_<id>` |
+| `CLAUDE_SESSION_URL` | none, required by `ml.sh` and `batch.mjs` | the `Claude-Session:` trailer of the merge commit (the coordinating session's URL); `ml.sh` stops with a message when it is unset or not `https://claude.ai/code/session_<id>` |
 | `CLAUDE_MODEL_FAMILY` | `Opus` | the `Co-Authored-By: Claude <family>` trailer of the merge commit (letters only, no version digits; `ml.sh` refuses anything else) |
 | `SC` | empty | set to `1` after a sync confirmation: `ml.sh` also waits for `merge-gate` and runs `merge-ready --sync-confirm` |
 
 The repository root is taken from the script's location; no path is fixed. Test: `node --test 'tools/lead/**/*.test.mjs'`
 (syntax of every script, no absolute `/tmp/` or `/home/` path, the trailer and PR-number guards) and
 `lead-guards.test.mjs` (offline, a stub `gh`: `ml.sh` merges only on `READY`; `sconf.sh` and `syncgo.sh` post no review
-themselves; the sync checks of `--sync-confirm` refuse a head change that is not a mechanical merge of `main`).
+themselves; the sync checks of `--sync-confirm` refuse a head change that is not a mechanical merge of `main`) and
+`batch.test.mjs` (offline, fake `gh`, `git` and merge-ready: selection, the test PR's CI, green merge on exact heads,
+halving a red group, a moved `main` or a new failure stops).
