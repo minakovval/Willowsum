@@ -131,7 +131,8 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
     document.documentElement.removeAttribute(DESIGN_ATTRIBUTE);
   });
 
-  const assets = Object.keys(designTokens("v2").addedColors);
+  // DS-07@ds FR 16: the asset colours among the v2-only roles (row C3a adds danger-hover and danger-pressed).
+  const assets = Object.keys(designTokens("v2").addedColors).filter((n) => n.startsWith("asset-"));
 
   it("DS-08@ds FR 3: the v2 type gallery shows every style in Onest, `label` 12 / 16 px and `amount-s` weight 400; v1 keeps Inter and Inter Tight", () => {
     const meta = (container: HTMLElement, name: string) =>
@@ -201,6 +202,23 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
       expect(row("disabled-ink на disabled-bg")).toContain("Проходить");
       for (const name of assets.filter((n) => !n.endsWith("-tint")))
         expect(row(`${name} на surface-200`), name).toContain("Проходить");
+    }
+  });
+
+  it("DS-06@ds FR 4, CMP-01@ds FR 4: the v2 contrast table checks surface-200 on danger-hover and on danger-pressed in both themes, all passing; v1 has no such row", () => {
+    for (const design of DESIGNS) {
+      document.documentElement.setAttribute(DESIGN_ATTRIBUTE, design);
+      const { container } = renderGallery(<ContrastSection />);
+      for (const frame of frames(container)) {
+        const rows = [...frame.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
+        for (const bg of ["danger-hover", "danger-pressed"]) {
+          // The table binds «на» to the role before it with a no-break space.
+          const row = rows.find((r) => /surface-200\s+на\s+/.test(r) && r.includes(bg));
+          if (design === "v2") expect(row, bg).toContain("Проходить");
+          else expect(row, bg).toBeUndefined();
+        }
+      }
+      cleanup();
     }
   });
 

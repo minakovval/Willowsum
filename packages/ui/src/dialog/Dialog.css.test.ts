@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  asDesignV1,
   colors,
   CONTRAST_PAIRS,
   contrastRatio,
@@ -16,10 +17,13 @@ import {
  * CMP-21@poc Dialog: sizes, colours and motion on the stylesheet (jsdom does not resolve `var(--ws-…)`), and the
  * token values those rules name. The real 1280 px rendering is checked in the gallery (screenshot, e2e contrast).
  */
-const components = readFileSync(
-  fileURLToPath(new URL("../styles/components.css", import.meta.url)),
-  "utf8",
-).replace(/\/\*[\s\S]*?\*\//g, "");
+const sheet = (name: string) =>
+  readFileSync(fileURLToPath(new URL(`../styles/${name}`, import.meta.url)), "utf8").replace(
+    /\/\*[\s\S]*?\*\//g,
+    "",
+  );
+/** Design v1 (the default); the danger action of design v2: button/Button.ds.css.test.ts. */
+const components = asDesignV1(sheet("components.css"), sheet("tokens.css"));
 
 /** The declarations of the first rule whose selector is exactly `selector`. */
 function rule(selector: string): string {

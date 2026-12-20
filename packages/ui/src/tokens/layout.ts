@@ -60,6 +60,11 @@ export const layout = {
   "sidebar-header-height": 64,
   /** DS-10 item 9, DS-14 item 7. */
   "touch-target": 44,
+  /**
+   * DS-14@ds FR 7, CMP-01@ds FR 2: the visible height of the default `md` button in design v2 (the hit area is still
+   * `touch-target`). v1 does not use it.
+   */
+  "control-md": 40,
   "focus-ring-width": 3,
   "focus-ring-offset": 2,
   /** DS-10 item 7: a table becomes a stack of cards below this container width. */

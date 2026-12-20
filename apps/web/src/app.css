@@ -1633,6 +1633,15 @@ code {
   margin: 0;
 }
 
+/* The sizes caption names the pixels of the version in force (inherited display switches of components.css). */
+.gallery-button__sizes-v1 {
+  display: var(--ws-glyph-v1-display, inline);
+}
+
+.gallery-button__sizes-v2 {
+  display: var(--ws-glyph-main-display, none);
+}
+
 .gallery-button__row {
   display: flex;
   flex-wrap: wrap;

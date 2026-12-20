@@ -92,16 +92,20 @@ describe("B2 criterion «з одного джерела»", () => {
     });
   });
 
-  it("C1: v2 differs from v1 only in the @ds tokens of row C1 — the disabled field, the asset colours, three new radii, the Onest font and the `label` and `amount-s` styles; shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts)", () => {
+  it("C1, C3a: v2 differs from v1 only in the @ds tokens of rows C1 and C3a — the disabled field, the asset colours, the danger button fills, three new radii, the Onest font and the `label`, `action` and `amount-s` styles; shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts, button/Button.ds.test.ts)", () => {
     expect(designOverrides.v1).toEqual({});
     expect(designDifferences()).toEqual({
       colors: ["disabled-bg", "disabled-ink"],
-      addedColors: ASSET_CATEGORIES.flatMap((c) => [`asset-${c}`, `asset-${c}-tint`]),
+      addedColors: [
+        ...ASSET_CATEGORIES.flatMap((c) => [`asset-${c}`, `asset-${c}-tint`]),
+        "danger-hover",
+        "danger-pressed",
+      ],
       shadows: [],
       radii: [],
       addedRadii: ["radius-control", "radius-card", "radius-banner"],
       fontFamilies: ["display", "sans"],
-      typeStyles: ["label", "amount-s"],
+      typeStyles: ["label", "action", "amount-s"],
     });
     expect(designTokens("v1").addedColors).toEqual({});
     expect(designTokens("v1").addedRadii).toEqual({});

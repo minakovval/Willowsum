@@ -108,7 +108,7 @@ describe("contrast maths", () => {
 describe("design v2 contrast (release ds, row C1 part 1)", () => {
   const v2 = designTokens("v2");
   const asset = (name: string) => v2.addedColors[name]!;
-  const assets = Object.keys(v2.addedColors).filter((n) => !n.endsWith("-tint"));
+  const assets = Object.keys(v2.addedColors).filter((n) => n.startsWith("asset-") && !n.endsWith("-tint"));
 
   it("DS-06@ds AC13: disabled-ink on disabled-bg is at least 4.5 : 1 in both themes — 5.44 and 4.86 : 1", () => {
     const r = (t: "light" | "dark") =>
