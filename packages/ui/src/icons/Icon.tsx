@@ -479,11 +479,26 @@ export const isIconName = (v: unknown): v is IconName =>
 const grid = (screenPx: number, px: number) => Math.round(((screenPx * 24) / px) * 1000) / 1000;
 
 /**
- * A glyph node drawn as the set draws its glyphs (DS-12: outline, stroke by size, solid dots), for the icons that are
- * data rather than interface names: the category icons of BUD-01@PoC FR 10 (`CategoryDisc`).
+ * A glyph drawn as the set draws its glyphs (DS-12: outline, stroke by size, solid dots), for the icons that are data
+ * rather than interface names: the category icons of BUD-01@PoC FR 10 (`CategoryDisc`). Design v2 draws `node` — a
+ * glyph node of `svg-category/`, or a registry role of the same meaning (composed ones with their badge) — and design
+ * v1 draws `nodeV1` (`svg-category-v1/`) with the v1 line, exactly as before row C2b part 2 (`byDesign`).
  */
-export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
+export function NodeSvg({
+  node,
+  nodeV1,
+  px,
+  v1Only = false,
+}: {
+  node: DrawNode | IconName;
+  nodeV1: DrawNode;
+  px: number;
+  /** Draw only the design v1 drawing, whatever the design (the gallery's v1 beside v2 review). */
+  v1Only?: boolean;
+}) {
+  const id = `ws-m-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const sw = iconStroke(px);
+  const dot = grid(ICON_DOT, px);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -497,12 +512,16 @@ export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
       focusable="false"
       aria-hidden="true"
     >
-      {byDesign(
-        draw(node, grid(ICON_DOT, px)),
-        sw,
-        () => drawV1(node, strokeV1(px, undefined)),
-        strokeV1(px, undefined),
-        "",
+      {v1Only ? (
+        <g strokeWidth={strokeV1(px, undefined)}>{drawV1(nodeV1, strokeV1(px, undefined))}</g>
+      ) : (
+        byDesign(
+          typeof node === "string" ? GLYPHS[node]({ id, sw, dot }) : draw(node, dot),
+          sw,
+          () => drawV1(nodeV1, strokeV1(px, undefined)),
+          strokeV1(px, undefined),
+          "",
+        )
       )}
     </svg>
   );

@@ -55,6 +55,7 @@ import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { IconSetV2Demo } from "./IconSetV2Demo.tsx";
+import { CategoryGlyphsV2Demo } from "./CategoryGlyphsV2Demo.tsx";
 import { KpiTileDemo, PillTabsDemo } from "./KpiPillsDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { DataListDemo } from "./DataListDemo.tsx";
@@ -1030,6 +1031,13 @@ export function GalleryTokensPage() {
           </li>
         </ul>
       </Section>
+
+      {/* Release ds, row C2b part 2: the category icons, v1 beside v2, for the owner's review (decision 2026-12-20). */}
+      {pageDesign === "v2" && (
+        <Section id="g-category-glyphs" component="DS-12" title={t("gallery.section.categoryGlyphs")}>
+          <CategoryGlyphsV2Demo />
+        </Section>
+      )}
 
       <Section id="g-icon-buttons" component="CMP-59" title={t("gallery.section.iconButtons")}>
         <IconButtonsDemo />
