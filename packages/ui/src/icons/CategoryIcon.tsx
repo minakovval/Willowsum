@@ -1,122 +1,27 @@
-import {
-  ArrowLeftRight,
-  Award,
-  Baby,
-  BadgePercent,
-  Bike,
-  Building,
-  Bus,
-  CarFront,
-  CircleEllipsis,
-  CirclePlus,
-  Coffee,
-  Dumbbell,
-  Fuel,
-  Gavel,
-  Gift,
-  GraduationCap,
-  Hammer,
-  HandCoins,
-  HandHeart,
-  HeartHandshake,
-  KeyRound,
-  Landmark,
-  Laptop,
-  Milestone,
-  PackageOpen,
-  Palette,
-  PawPrint,
-  Percent,
-  Pill,
-  Plane,
-  Receipt,
-  Repeat,
-  Scale,
-  Scissors,
-  Shapes,
-  Shield,
-  ShieldPlus,
-  Shirt,
-  ShoppingCart,
-  Smartphone,
-  Sofa,
-  SprayCan,
-  Sprout,
-  Stethoscope,
-  Store,
-  Tag,
-  Ticket,
-  TrendingUp,
-  Wallet,
-  Wifi,
-  Wrench,
-  Zap,
-  type IconNode,
-} from "lucide";
 import { NodeSvg } from "./Icon.tsx";
+import { CATEGORY_SVG_V1, type CategorySvgName } from "./registry-category-v1.generated.ts";
+import type { GlyphNode } from "./registry.ts";
 
 /**
- * BUD-01@PoC FR 10: the category icons — the Lucide glyphs the system tree uses (one per system category,
- * `apps/api/src/modules/categories/domain/catalogue.ts`) and `shapes`, the icon of a new custom category. The API
- * stores the Lucide name; a name outside this set is drawn as `shapes`.
+ * BUD-01@PoC FR 10: the category icons — one glyph per icon name of the system tree
+ * (`apps/api/src/modules/categories/domain/catalogue.ts`) and `shapes`, the icon of a new custom category. The API
+ * stores the name; a name outside this set is drawn as `shapes`. The glyphs are SVG files in `svg-category-v1/`
+ * (`registry-category-v1.generated.ts`), as the pinned Lucide set drew them before the package was removed (release
+ * ds, row C2b part 1). The order is the order of the icon choice (system tree order, then `shapes`).
  */
-export const CATEGORY_ICONS = {
-  "key-round": KeyRound,
-  zap: Zap,
-  hammer: Hammer,
-  sofa: Sofa,
-  "spray-can": SprayCan,
-  sprout: Sprout,
-  shield: Shield,
-  "shopping-cart": ShoppingCart,
-  coffee: Coffee,
-  bike: Bike,
-  bus: Bus,
-  fuel: Fuel,
-  wrench: Wrench,
-  "car-front": CarFront,
-  milestone: Milestone,
-  smartphone: Smartphone,
-  wifi: Wifi,
-  repeat: Repeat,
-  stethoscope: Stethoscope,
-  pill: Pill,
-  "shield-plus": ShieldPlus,
-  dumbbell: Dumbbell,
-  scissors: Scissors,
-  "graduation-cap": GraduationCap,
-  baby: Baby,
-  shirt: Shirt,
-  "paw-print": PawPrint,
-  gift: Gift,
-  "hand-heart": HandHeart,
-  ticket: Ticket,
-  plane: Plane,
-  palette: Palette,
-  receipt: Receipt,
-  landmark: Landmark,
-  percent: Percent,
-  "heart-handshake": HeartHandshake,
-  gavel: Gavel,
-  "circle-ellipsis": CircleEllipsis,
-  wallet: Wallet,
-  award: Award,
-  store: Store,
-  laptop: Laptop,
-  building: Building,
-  "trending-up": TrendingUp,
-  "badge-percent": BadgePercent,
-  "package-open": PackageOpen,
-  "hand-coins": HandCoins,
-  tag: Tag,
-  "circle-plus": CirclePlus,
-  "arrow-left-right": ArrowLeftRight,
-  scale: Scale,
-  shapes: Shapes,
-} as const satisfies Record<string, IconNode>;
+// prettier-ignore
+export const CATEGORY_ICON_NAMES = [
+  "key-round", "zap", "hammer", "sofa", "spray-can", "sprout", "shield", "shopping-cart", "coffee", "bike", "bus",
+  "fuel", "wrench", "car-front", "milestone", "smartphone", "wifi", "repeat", "stethoscope", "pill", "shield-plus",
+  "dumbbell", "scissors", "graduation-cap", "baby", "shirt", "paw-print", "gift", "hand-heart", "ticket", "plane",
+  "palette", "receipt", "landmark", "percent", "heart-handshake", "gavel", "circle-ellipsis", "wallet", "award",
+  "store", "laptop", "building", "trending-up", "badge-percent", "package-open", "hand-coins", "tag", "circle-plus",
+  "arrow-left-right", "scale", "shapes",
+] as const satisfies readonly CategorySvgName[];
 
-export type CategoryIconName = keyof typeof CATEGORY_ICONS;
-export const CATEGORY_ICON_NAMES = Object.keys(CATEGORY_ICONS) as CategoryIconName[];
+export type CategoryIconName = (typeof CATEGORY_ICON_NAMES)[number];
+
+const CATEGORY_ICONS: Readonly<Record<CategoryIconName, GlyphNode>> = CATEGORY_SVG_V1;
 
 export const isCategoryIcon = (v: unknown): v is CategoryIconName =>
   typeof v === "string" && Object.prototype.hasOwnProperty.call(CATEGORY_ICONS, v);

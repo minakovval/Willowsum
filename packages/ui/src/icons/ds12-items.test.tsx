@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { STATUS_DICTIONARY } from "../status/dictionary.ts";
 import { StatusMark } from "../status/StatusMark.tsx";
+import { CATEGORY_ICON_NAMES } from "./CategoryIcon.tsx";
 import { ICON_NAMES } from "./Icon.tsx";
 import { parseSvg } from "./registry.ts";
 
@@ -133,12 +134,18 @@ describe("DS-12@poc no photos, uploads or illustrations", () => {
     // Release ds, row B4: icon glyphs live one per role in packages/ui/src/icons/svg/; each file there must be the
     // glyph of a registered icon role (ICON_NAMES), never a picture: parseSvg throws on anything but outline shapes
     // with their geometry attributes. Release ds, row C2a prep: svg-v1/ holds design v1's frozen copy, same rule.
-    const glyphDirs = ["packages/ui/src/icons/svg/", "packages/ui/src/icons/svg-v1/"];
+    // Release ds, row C2b part 1: svg-category-v1/ holds the category glyphs, each the glyph of a category icon name.
+    const glyphDirs = [
+      "packages/ui/src/icons/svg/",
+      "packages/ui/src/icons/svg-v1/",
+      "packages/ui/src/icons/svg-category-v1/",
+    ];
     const dirOf = (f: string) => glyphDirs.find((d) => f.startsWith(d) && !f.slice(d.length).includes("/"));
     const glyphs = all.filter((f) => dirOf(f) !== undefined);
     for (const f of glyphs) {
       const name = f.slice(dirOf(f)!.length, -".svg".length);
-      expect(ICON_NAMES, f).toContain(name);
+      const names: readonly string[] = dirOf(f)!.includes("category") ? CATEGORY_ICON_NAMES : ICON_NAMES;
+      expect(names, f).toContain(name);
       expect(parseSvg(name, readFileSync(join(root, f), "utf8")).length, f).toBeGreaterThan(0);
     }
     const svgs = all.filter((f) => !glyphs.includes(f));
