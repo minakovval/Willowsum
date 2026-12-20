@@ -89,8 +89,10 @@ if ! cmp -s "$here/logs/journald-willowsum.conf" /etc/systemd/journald.conf.d/wi
   install -m 0644 "$here/logs/journald-willowsum.conf" /etc/systemd/journald.conf.d/willowsum.conf
   systemctl restart systemd-journald
 fi
-systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -qx 'MaxRetentionSec=30day' \
-  || die "journald does not keep the logs 30 days: systemd-analyze cat-config systemd/journald.conf"
+for k in MaxRetentionSec=30day MaxFileSec=1day; do
+  systemd-analyze cat-config systemd/journald.conf 2>/dev/null | grep -qx "$k" \
+    || die "journald does not keep the logs 30 days ($k): systemd-analyze cat-config systemd/journald.conf"
+done
 install -d -m 0755 /opt/willowsum
 for p in logs/log-scan:log-scan backup/alert-send:alert-send; do # the letter is sent by the same alert-send as the backup alarm
   cmp -s "$here/${p%%:*}" "/opt/willowsum/${p##*:}" 2>/dev/null || install -o root -g root -m 0755 "$here/${p%%:*}" "/opt/willowsum/${p##*:}"

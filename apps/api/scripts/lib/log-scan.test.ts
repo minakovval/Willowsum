@@ -4,7 +4,7 @@ import { logAlertMessage, parseLogFindings, sendLogAlert } from "./log-alert.ts"
 import { scanLogLines } from "./log-scan.ts";
 
 // CICD-07@cloud FR 7 (the weekly scan of the server's JSON log lines with the detectors of the exporter filter; a finding
-// names the field and the detector, never the value), ARC-09@cloud FR 6 (the alert is a letter through the mail adapter).
+// names the field and the detector, never the value), ARC-09@cloud FR 4 (the alert is a letter through the mail adapter).
 // Every value below is synthetic.
 const line = (o: Record<string, unknown>) => JSON.stringify(o);
 const clean = line({
@@ -61,7 +61,7 @@ describe("log scan for personal data", () => {
     ]);
   });
 
-  it("ARC-09@cloud FR 6: the report never holds the value, and a key that looks like data is replaced", () => {
+  it("ARC-09@cloud FR 4: the report never holds the value, and a key that looks like data is replaced", () => {
     const value = "owner@example.com";
     const l = line({ [value]: value, [`k${"1".repeat(8)}`]: "ok", attributes: { x: `${value} UAH 12.50` } });
     const out = JSON.stringify(scanLogLines([l]));
@@ -85,7 +85,7 @@ describe("log scan for personal data", () => {
 describe("log scan letter", () => {
   const findings = ["logpii=attributes.ws.module:email", "logpii=a.b[]:digit-run"];
 
-  it("ARC-09@cloud FR 6: the letter names the field and the detector in words", () => {
+  it("ARC-09@cloud FR 4: the letter names the field and the detector in words", () => {
     const { subject, text } = logAlertMessage(parseLogFindings(findings));
     expect(subject).toBe("Willowsum: у логах сервера знайдено персональні дані");
     expect(text).toContain("поле attributes.ws.module — детектор email");
@@ -93,7 +93,7 @@ describe("log scan letter", () => {
     expect(text).not.toMatch(/@/);
   });
 
-  it("ARC-09@cloud FR 6: only the closed vocabulary gets in; a value, a free detector, repeats and no arguments are refused", () => {
+  it("ARC-09@cloud FR 4: only the closed vocabulary gets in; a value, a free detector, repeats and no arguments are refused", () => {
     for (const bad of [
       [],
       ["logpii=f:nope"],

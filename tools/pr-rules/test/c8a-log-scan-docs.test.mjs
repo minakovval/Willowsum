@@ -1,5 +1,5 @@
 // Створено: 2026-12-20 · Оновлено: 2026-12-20
-// C8a (CICD-07@cloud FR 7, FR 8; ARC-09@cloud FR 6): the docs of the log rotation and the weekly scan. They live here, not
+// C8a (CICD-07@cloud FR 7, FR 8; ARC-09@cloud FR 4): the docs of the log rotation and the weekly scan. They live here, not
 // in tools/infra-check, because the infra job reads nothing under docs/ (ci-paths.test.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

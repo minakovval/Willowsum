@@ -4,7 +4,7 @@ import { sendAlert } from "./backup-alert.ts";
 import type { Finding } from "./log-scan.ts";
 
 /**
- * The owner's letter about a finding of the weekly log scan (CICD-07@cloud FR 7; ARC-09@cloud FR 6: a letter through the
+ * The owner's letter about a finding of the weekly log scan (CICD-07@cloud FR 7; ARC-09@cloud FR 4: a letter through the
  * app's mail adapter). `infra/server/logs/log-scan` passes the findings to `alert-send` as `logpii=<field>:<detector>`;
  * the field is a path of plain names and the detector one of a closed list, so a value cannot reach the text.
  */
