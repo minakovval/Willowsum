@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "today",
-  "builtAt": "2026-12-20T00:45:53.869Z",
+  "builtAt": "2026-12-20T00:57:04.588Z",
   "blocks": [
     {
       "id": "d10-owner",
@@ -82,7 +82,7 @@
       "threshold": 20,
       "state": "у нормі",
       "parts": [
-        "вік даних: github 1 хв, limit 1015 хв",
+        "вік даних: github 13 хв, limit 1026 хв",
         "неповних записів: 0 із 5"
       ]
     }
