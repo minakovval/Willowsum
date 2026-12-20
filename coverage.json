@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T03:04:57.479Z",
-  "sha": "809f0df8470fe70ae39d90cc8ae55a420a2e7621",
+  "generatedAt": "2026-12-20T03:54:15.443Z",
+  "sha": "bb261750969f37225f7ad4becb2891d8a01877e0",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "cloud",
       "slices": 16,
       "FR": {
-        "covered": 48,
+        "covered": 50,
         "total": 121
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 11
       },
       "items": {
-        "covered": 48,
+        "covered": 50,
         "total": 156
       }
     },
@@ -92,7 +92,7 @@
         "total": 518
       },
       "AC": {
-        "covered": 386,
+        "covered": 385,
         "total": 551
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 84
       },
       "items": {
-        "covered": 812,
+        "covered": 811,
         "total": 1153
       }
     },
@@ -146,22 +146,22 @@
     },
     {
       "release": "ds",
-      "slices": 13,
+      "slices": 22,
       "FR": {
-        "covered": 66,
-        "total": 127
+        "covered": 98,
+        "total": 212
       },
       "AC": {
-        "covered": 44,
-        "total": 123
+        "covered": 68,
+        "total": 209
       },
       "EC": {
-        "covered": 9,
-        "total": 18
+        "covered": 17,
+        "total": 26
       },
       "items": {
-        "covered": 119,
-        "total": 268
+        "covered": 183,
+        "total": 447
       }
     },
     {
@@ -188,11 +188,11 @@
       "release": "family",
       "slices": 103,
       "FR": {
-        "covered": 336,
+        "covered": 334,
         "total": 1190
       },
       "AC": {
-        "covered": 337,
+        "covered": 335,
         "total": 1218
       },
       "EC": {
@@ -200,7 +200,7 @@
         "total": 329
       },
       "items": {
-        "covered": 774,
+        "covered": 770,
         "total": 2737
       }
     },
@@ -228,20 +228,20 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 113,
-        "total": 233
+        "covered": 110,
+        "total": 276
       },
       "AC": {
-        "covered": 324,
-        "total": 529
+        "covered": 295,
+        "total": 538
       },
       "EC": {
         "covered": 19,
         "total": 43
       },
       "items": {
-        "covered": 456,
-        "total": 805
+        "covered": 424,
+        "total": 857
       }
     },
     {
@@ -288,20 +288,20 @@
       "release": "capital-3",
       "slices": 12,
       "FR": {
-        "covered": 9,
+        "covered": 7,
         "total": 87
       },
       "AC": {
         "covered": 7,
-        "total": 82
+        "total": 83
       },
       "EC": {
         "covered": 3,
         "total": 26
       },
       "items": {
-        "covered": 19,
-        "total": 195
+        "covered": 17,
+        "total": 196
       }
     },
     {
@@ -731,9 +731,9 @@
     },
     {
       "release": "ds",
-      "total": 3,
+      "total": 4,
       "byType": {
-        "D4": 2,
+        "D4": 3,
         "D1": 1
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3103,
-    "mentions": 16354
+    "covered": 3105,
+    "mentions": 16371
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1712,51 +1712,51 @@
     "CHT-00:b06e95498531defa",
     "CHT-00:dbbadb59cd39aaf3",
     "CHT-01:0029e160248f1de3",
-    "CHT-01:05bf3db2b576fd3b",
     "CHT-01:070b5f6cb5d0b26e",
-    "CHT-01:11ea5a2f9625c911",
     "CHT-01:1879cd8b8988139c",
     "CHT-01:18a7c8ff8c624d7b",
+    "CHT-01:3280d76c8c166989",
     "CHT-01:4629c29800bfcb79",
-    "CHT-01:481c8d63473bc31b",
     "CHT-01:48e55064f2441be8",
-    "CHT-01:57660a3c4151ab4b",
+    "CHT-01:4c45519791ff6b74",
     "CHT-01:684af60178b0c590",
     "CHT-01:696d4ff409a9edea",
-    "CHT-01:6c4571c924f77fdf",
-    "CHT-01:743e23b47ba9b623",
+    "CHT-01:69f4d0089c01a138",
+    "CHT-01:6e292355111a7cb6",
     "CHT-01:7a4f7f8d221cb3d7",
+    "CHT-01:7c1752d522a8c541",
     "CHT-01:80062f334178887d",
-    "CHT-01:8650fd8e44eb5645",
-    "CHT-01:8eca45351ff4f977",
-    "CHT-01:940f3f4e2360d992",
-    "CHT-01:b4eb55dba9206773",
+    "CHT-01:8c024d94fb521bec",
+    "CHT-01:981581daacd82368",
+    "CHT-01:ad7b86b7217b8f26",
     "CHT-01:bcaa484bec475f06",
-    "CHT-01:c27a1d086a926537",
-    "CHT-01:de6532163f523e72",
-    "CHT-01:eac7f2be8b97acd4",
+    "CHT-01:c3330c653ba01462",
+    "CHT-01:cde85ec9aed41a05",
+    "CHT-01:e1849f315066eb9a",
+    "CHT-01:e44e1a80a84f2722",
+    "CHT-01:f93aef4576a40b4a",
     "CHT-01:ffa9a7c33644e4a5",
-    "CHT-02:0305bf8d5e4e4384",
     "CHT-02:03e3abe2cc85efaa",
+    "CHT-02:0a5cb41f94ccb948",
     "CHT-02:1114186ed82df859",
     "CHT-02:1375d13932ba2d01",
+    "CHT-02:149ef79f5b9b6fa0",
+    "CHT-02:178266b145d08817",
     "CHT-02:17a0e455fb847bcc",
-    "CHT-02:24e0499dec48fd19",
+    "CHT-02:1b7ea457d4e8f85a",
     "CHT-02:2789ec22f6097726",
     "CHT-02:3acb0015c37df575",
-    "CHT-02:45195735e56a0771",
-    "CHT-02:4b0a28a552fe3e3c",
+    "CHT-02:3d0ed4db9a1f7ec8",
+    "CHT-02:4f09ef0f356cd47a",
     "CHT-02:4f9d4e267b09723a",
-    "CHT-02:58818ad3eb110f39",
     "CHT-02:59227b750c5fb701",
     "CHT-02:5d460e3db5e01660",
+    "CHT-02:6e2b1a14a146d05c",
     "CHT-02:aaae05c15c4c1f1e",
-    "CHT-02:b0acbf9101e61354",
-    "CHT-02:b8c9250dd042ae38",
-    "CHT-02:c1d2624fc8f78e6e",
-    "CHT-02:c67e5993e4637b36",
-    "CHT-02:dd1d8f5c18d26680",
+    "CHT-02:ea6c16e217738c6b",
     "CHT-02:ebfc9267a8b4cd34",
+    "CHT-02:ef1491f75abe658c",
+    "CHT-02:fff2287f11630d6c",
     "CICD-01:636b6c2ec4b322a4",
     "CICD-01:8318ac89e09c400e",
     "CICD-01:8f0db5b65e7cdeab",
@@ -1785,6 +1785,7 @@
     "CICD-04:dbcc84b133b68614",
     "CICD-04:f538159fb93bbe68",
     "CICD-05:3b2e2d27d27c6f4e",
+    "CICD-05:4f9fd333cf59907e",
     "CICD-05:5de5f7bbc2974f79",
     "CICD-05:b1f33a812003a864",
     "CICD-05:f4b0f23b59dbc317",
@@ -1797,6 +1798,7 @@
     "CICD-07:8f3eb05c84163219",
     "CICD-07:b5b457d48739adad",
     "CICD-07:c4655fa376bf767f",
+    "CICD-08:5d4b6fe70ebe8c1c",
     "CICD-12:10402a796c032652",
     "CICD-12:219283a48e95659c",
     "CICD-12:222b59fa80884345",
@@ -2586,25 +2588,25 @@
     "DS-15:ecea10c442cd545f",
     "DS-15:ff70f50f825fc559",
     "DS-16:1ae4ac44c3b1bb4b",
+    "DS-16:1be67c341932821d",
+    "DS-16:26dd53a1d1e14fe3",
     "DS-16:28057190ecdbdffd",
-    "DS-16:2aadb7d929d86d52",
+    "DS-16:2aadef6def7dc13f",
     "DS-16:2fb6f5c215d418a3",
     "DS-16:3e747a82bbb1097a",
     "DS-16:44f1c05c453e6e0f",
-    "DS-16:6411c111eca802f4",
     "DS-16:68d40f42c1ee07af",
-    "DS-16:703a9e525f011cf8",
-    "DS-16:723c42228bde5cdf",
-    "DS-16:9c3543551a55a05e",
-    "DS-16:b49331c9ec07d198",
+    "DS-16:8b4a34529dfb519e",
+    "DS-16:a12208fc3895c026",
     "DS-16:bd48be0c14df14f3",
+    "DS-16:c2e38605e947c3f9",
+    "DS-16:d23abeb3031446e4",
     "DS-16:d56f445362185c36",
-    "DS-16:d641dc2a7da85ab1",
+    "DS-16:e4283e1945ac39d1",
     "DS-16:e5855916708059da",
-    "DS-16:e705d4e214bd1acb",
+    "DS-16:e9e62af3745a12f3",
     "DS-16:ec9656cc05d87844",
     "DS-16:ed7c0f557b5677c2",
-    "DS-16:ee4e709abf050211",
     "DS-17:1668c6ed1bbdb3bf",
     "DS-17:80e1bf2729fea9f1",
     "DS-17:fe803aca673efe99",
@@ -7866,7 +7868,7 @@
       "total": 518
     },
     "AC": {
-      "covered": 386,
+      "covered": 385,
       "total": 551
     },
     "EC": {
@@ -7874,7 +7876,7 @@
       "total": 84
     },
     "items": {
-      "covered": 812,
+      "covered": 811,
       "total": 1153
     },
     "features": [
@@ -8189,7 +8191,7 @@
           "total": 13
         },
         "AC": {
-          "covered": 8,
+          "covered": 7,
           "total": 13
         },
         "EC": {
@@ -8197,7 +8199,7 @@
           "total": 3
         },
         "items": {
-          "covered": 21,
+          "covered": 20,
           "total": 29
         },
         "fingerprintErrors": 0,
