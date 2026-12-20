@@ -103,18 +103,21 @@ export const REDACTED = "redacted";
  * grammar but looks like an email, an IBAN, a card or account number, an amount, a token or coordinates is
  * still dropped.
  */
-const DETECTORS: readonly RegExp[] = [
-  /[^\s@]+@[^\s@]+\.[^\s@]+/, // email
-  /\b[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b/i, // IBAN
-  /(?:\d[ -]?){12,19}/, // card or account number (also grouped)
-  /\d{6,}/, // any long digit run: account numbers, phone numbers, amounts in minor units
-  /\d+[.,]\d+/, // decimal: an amount or a coordinate
-  /[$€£₴]|\b(UAH|EUR|USD|GBP|PLN|CHF|BTC|ETH)\b/i, // currency
-  /\beyJ[A-Za-z0-9_-]{4,}/, // JWT
-  /\b(bearer|basic)\s+\S/i, // an Authorization value
-  /\b(api[_-]?key|access[_-]?token|token|secret|password)\s*[:=]\s*\S/i, // a credential by name
-  /[?&#=]/, // a query string or URL parameters
-];
+export const DETECTORS = [
+  { name: "email", re: /[^\s@]+@[^\s@]+\.[^\s@]+/ },
+  { name: "iban", re: /\b[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b/i },
+  { name: "card-number", re: /(?:\d[ -]?){12,19}/ }, // card or account number (also grouped)
+  { name: "digit-run", re: /\d{6,}/ }, // account numbers, phone numbers, amounts in minor units
+  { name: "decimal", re: /\d+[.,]\d+/ }, // an amount or a coordinate
+  { name: "currency", re: /[$€£₴]|\b(UAH|EUR|USD|GBP|PLN|CHF|BTC|ETH)\b/i },
+  { name: "jwt", re: /\beyJ[A-Za-z0-9_-]{4,}/ },
+  { name: "auth-header", re: /\b(bearer|basic)\s+\S/i }, // an Authorization value
+  { name: "credential", re: /\b(api[_-]?key|access[_-]?token|token|secret|password)\s*[:=]\s*\S/i }, // by name
+  { name: "query-string", re: /[?&#=]/ }, // a query string or URL parameters
+] as const;
+/** The names of the detectors, `opaque-token` last: the closed vocabulary of the log scan (CICD-07@cloud FR 7). */
+export const DETECTOR_NAMES = [...DETECTORS.map((d) => d.name), "opaque-token"] as const;
+export type DetectorName = (typeof DETECTOR_NAMES)[number];
 
 /** A long opaque run of letters and digits (both): a key, a token, a hash, a trace or session id. */
 function opaqueToken(value: string): boolean {
@@ -124,7 +127,13 @@ function opaqueToken(value: string): boolean {
 }
 
 export function looksPersonal(value: string): boolean {
-  return DETECTORS.some((re) => re.test(value)) || opaqueToken(value);
+  return DETECTORS.some((d) => d.re.test(value)) || opaqueToken(value);
+}
+
+/** Which detectors fire on a value: the same checks as `looksPersonal`, by name. */
+export function firedDetectors(value: string): DetectorName[] {
+  const names: DetectorName[] = DETECTORS.filter((d) => d.re.test(value)).map((d) => d.name);
+  return opaqueToken(value) ? [...names, "opaque-token"] : names;
 }
 
 function allowedValue(rule: Rule, value: AttributeValue | AnyValue | undefined): boolean {
