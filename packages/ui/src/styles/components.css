@@ -1632,7 +1632,10 @@
  */
 [data-design="v2"] .ws-tabs {
   gap: var(--ws-tab-gap);
-  padding-block: var(--ws-space-1);
+  /* Room for the focus ring and the disabled ground of the first and the last tab inside the sideways clip; the negative
+     inline margin keeps the labels on the content edge. */
+  padding: var(--ws-space-1);
+  margin-inline: calc(var(--ws-space-1) * -1);
 }
 
 [data-design="v2"] .ws-tab {

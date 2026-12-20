@@ -84,7 +84,7 @@ describe("CMP-11@ds card tabs (design v2)", () => {
     expect(bar["inset-inline"]).toBe("0");
     expect(bar["position"]).toBe("absolute");
     // On the divider: the underline's bottom edge is the row's inner bottom edge, right above the line.
-    expect(px(bar["inset-block-end"]!)).toBe(-px(rule(`${V2} .ws-tabs`)["padding-block"]!));
+    expect(px(bar["inset-block-end"]!)).toBe(-px(rule(`${V2} .ws-tabs`)["padding"]!));
     expect(rule(".ws-tab")["color"]).toBe("var(--ws-ink-muted)");
     expect(rule('.ws-tab[aria-selected="true"]')["color"]).toBe("var(--ws-ink)");
     expect(rule(".ws-tab:hover")["color"]).toBe("var(--ws-ink)");
@@ -98,9 +98,11 @@ describe("CMP-11@ds card tabs (design v2)", () => {
     expect(offset).toBe(divider());
     expect(2 * (layout["focus-ring-width"] + offset)).toBeLessThan(layout["tab-gap"]);
     // The row clips sideways (overflow-x), so it keeps room for the ring above and below the tabs.
-    expect(px(rule(`${V2} .ws-tabs`)["padding-block"]!)).toBeGreaterThanOrEqual(
-      layout["focus-ring-width"] + offset,
-    );
+    const row = rule(`${V2} .ws-tabs`);
+    expect(px(row["padding"]!)).toBeGreaterThanOrEqual(layout["focus-ring-width"] + offset);
+    // Also at the sides: the first and the last tab's ring is not cut by the sideways clip, and the labels stay on the
+    // content edge.
+    expect(px(row["margin-inline"]!)).toBe(-px(row["padding"]!));
   });
 
   it("CMP-11@ds AC4, DS-14@ds FR 5: a disabled card tab has disabled-bg 4 px wider than the label on each side with radius-sm, disabled-ink, a not-allowed cursor; at least 4.5 : 1 in both themes", () => {
