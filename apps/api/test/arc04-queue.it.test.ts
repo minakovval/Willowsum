@@ -219,7 +219,7 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
       "utf8",
     );
     expect(importRecipesSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
-    // The snapshot refresh jobs of reports (ARC-10@accounts FR 2, C11 part 2, ARC-04 FR 2, FR 3).
+    // The snapshot refresh jobs of reports (C11 part 2, ARC-04 FR 2, FR 3).
     const reportsSql = readFileSync(
       `${apiDir}/src/modules/reports/adapters/db/migrations/0002_queue.sql`,
       "utf8",

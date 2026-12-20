@@ -10,7 +10,7 @@ import { SNAPSHOT_PASS_MS, dueBy, SNAPSHOT_DEADLINE_MS } from "../src/modules/re
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * C11 part 2 (ARC-10@accounts FR 2, the table of snapshot states): the conditional update of the table adapter and the
+ * C11 part 2 (the table of snapshot states): the conditional update of the table adapter and the
  * refresh job on a real PostgreSQL. Synthetic space ids, fixed clock. Named «C11 part 2», not by the requirement item:
  * the reading from a snapshot and the calculators are part 2b, so `--coverage` does not count ARC-10 covered yet.
  */
