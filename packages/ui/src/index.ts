@@ -79,6 +79,7 @@ export type { ColumnChoice, ColumnPickerProps } from "./columns/ColumnPicker.tsx
 export { Popover } from "./popover/Popover.tsx";
 export type { PopoverProps } from "./popover/Popover.tsx";
 export { Progress } from "./progress/Progress.tsx";
+export { GoalProgress, type GoalProgressProps } from "./progress/GoalProgress.tsx";
 export type { ProgressProps, ProgressState } from "./progress/Progress.tsx";
 export { PageTabs } from "./tabs/PageTabs.tsx";
 export type { PageTab } from "./tabs/PageTabs.tsx";

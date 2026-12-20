@@ -1,5 +1,5 @@
 import { useT } from "@willowsum/i18n";
-import { Delta, FitAmount } from "@willowsum/ui";
+import { Delta, FitAmount, GoalProgress } from "@willowsum/ui";
 
 /**
  * CMP-07@ds FR 2, AC 11 in the gallery, design v2 only (v1 screenshots stay as they are): the display amount with the
@@ -86,6 +86,62 @@ export function DeltaV2Demo() {
           </dd>
         </div>
       </dl>
+    </div>
+  );
+}
+
+/**
+ * CMP-09@ds FR 2–4, AC 1–4, 6 in the gallery, design v2 only: the goal bar — in progress, reached, exceeded, behind the
+ * plan, paused, 0 %, and a debt repaid; one case with a long name.
+ */
+export function GoalProgressDemo() {
+  const t = useT();
+  const sums = "1 860,00 € з 3 000,00 €";
+  return (
+    <div className="gallery-data-v2" data-case="goal-progress">
+      <p className="ws-muted">{t("gallery.goalProgress.intro")}</p>
+      <div className="gallery-goal-progress">
+        <GoalProgress label={t("gallery.goalProgress.goal")} percent={62} summary={sums} summaryText={sums} />
+        <GoalProgress
+          label={t("gallery.goalProgress.reached")}
+          percent={106.7}
+          summary="3 200,00 € з 3 000,00 €"
+          summaryText="3 200,00 € з 3 000,00 €"
+          over="+ 200,00 € понад ціль"
+        />
+        <GoalProgress
+          label={t("gallery.goalProgress.behind")}
+          percent={50}
+          summary="1 500,00 € з 3 000,00 €"
+          summaryText="1 500,00 € з 3 000,00 €"
+          behind={{ amount: "300,00 €", planPercent: 60 }}
+        />
+        <GoalProgress
+          label={t("gallery.goalProgress.paused")}
+          percent={40}
+          summary="1 200,00 € з 3 000,00 €"
+          summaryText="1 200,00 € з 3 000,00 €"
+          paused
+        />
+        <GoalProgress
+          label={t("gallery.goalProgress.empty")}
+          percent={0}
+          summary="0,00 € з 3 000,00 €"
+          summaryText="0,00 € з 3 000,00 €"
+        />
+        <GoalProgress
+          label={t("gallery.goalProgress.debt")}
+          percent={34}
+          summary={t("gallery.goalProgress.debtSummary")}
+          summaryText={t("gallery.goalProgress.debtSummary")}
+        />
+        <GoalProgress
+          label={t("gallery.goalProgress.long")}
+          percent={75}
+          summary="2 250,00 € з 3 000,00 €"
+          summaryText="2 250,00 € з 3 000,00 €"
+        />
+      </div>
     </div>
   );
 }

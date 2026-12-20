@@ -512,6 +512,9 @@ export const uk = {
   "gallery.states.budget.cardValue": "12 480,00 ₴",
   "gallery.states.partial.text": "Одне з джерел недоступне, показано наявні дані.",
 
+  "goal.reached": "Досягнуто",
+  "goal.behind": "Відстає · {amount}",
+  "goal.paused": "На паузі",
   "progress.count": "{done} з {total}",
   "progress.countEstimated": "{done} з ~{total}",
   "progress.left": "· лишилось {left}",
@@ -2307,6 +2310,17 @@ export const uk = {
   "gallery.deltaV2.worseStrong": "гірше, понад 10 %",
   "gallery.deltaV2.flat": "без змін",
   "gallery.deltaV2.liability": "зобов'язання зменшились — це краще",
+  "gallery.goalProgress.intro":
+    "Дизайн v2: смуга цілі — 6 px, колір за шкалою цілі в точці відсотка; та сама смуга для боргу.",
+  "gallery.goalProgress.goal": "Відпустка",
+  "gallery.goalProgress.reached": "Подушка безпеки",
+  "gallery.goalProgress.behind": "Ремонт кухні",
+  "gallery.goalProgress.paused": "Новий велосипед",
+  "gallery.goalProgress.empty": "Курси англійської",
+  "gallery.goalProgress.debt": "Погашення кредиту",
+  "gallery.goalProgress.debtSummary": "сплачено 34 %",
+  "gallery.goalProgress.long":
+    "Накопичення на першокласну відпустку для всієї родини в горах Закарпаття влітку",
   "gallery.date.title": "Поле дати",
   "gallery.date.intro":
     "Поле «Дата»: друк «ДД.ММ.РРРР» і календар шаром; сьогодні, порожнє обов’язкове з помилкою, вимкнене з причиною, необов’язкове без дати, лише місяць (12 місяців, день не обирається) і скелетон завантаження. Натисніть на «Грудень 2026 ▾» у календарі, щоб обрати місяць і рік.",

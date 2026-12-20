@@ -69,7 +69,7 @@ import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
-import { AmountDisplayDemo, DeltaV2Demo } from "./DataV2Demo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./DataV2Demo.tsx";
 import { AmountCurrencyDemo, DateFieldV2Demo } from "./FieldV2Demo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
@@ -692,8 +692,9 @@ export function GalleryTokensPage() {
         <PopoverDemo />
       </Section>
 
-      <Section id="g-progress" component="CMP-74" title={t("gallery.progress.title")}>
+      <Section id="g-progress" component="CMP-74 CMP-09" title={t("gallery.progress.title")}>
         <ProgressDemo />
+        {pageDesign === "v2" && <GoalProgressDemo />}
       </Section>
 
       <Section id="g-charts" component="CMP-47" title={t("gallery.charts.title")}>

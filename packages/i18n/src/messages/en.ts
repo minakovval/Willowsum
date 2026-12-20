@@ -512,6 +512,9 @@ export const en: Messages = {
   "gallery.states.budget.cardValue": "UAH 12,480.00",
   "gallery.states.partial.text": "One of the sources is unavailable, the available data is shown.",
 
+  "goal.reached": "Reached",
+  "goal.behind": "Behind · {amount}",
+  "goal.paused": "Paused",
   "progress.count": "{done} of {total}",
   "progress.countEstimated": "{done} of ~{total}",
   "progress.left": "· {left} left",
@@ -2324,6 +2327,17 @@ export const en: Messages = {
   "gallery.deltaV2.worseStrong": "worse, above 10 %",
   "gallery.deltaV2.flat": "no change",
   "gallery.deltaV2.liability": "liabilities went down — that is better",
+  "gallery.goalProgress.intro":
+    "Design v2: the goal bar — 6 px, coloured by the goal scale at the percent; the same bar for a debt.",
+  "gallery.goalProgress.goal": "Holiday",
+  "gallery.goalProgress.reached": "Safety cushion",
+  "gallery.goalProgress.behind": "Kitchen renovation",
+  "gallery.goalProgress.paused": "New bicycle",
+  "gallery.goalProgress.empty": "English courses",
+  "gallery.goalProgress.debt": "Loan repayment",
+  "gallery.goalProgress.debtSummary": "34 % repaid",
+  "gallery.goalProgress.long":
+    "Savings for a first-class holiday for the whole family in the Carpathian mountains in summer",
   "gallery.date.title": "Date field",
   "gallery.date.intro":
     "The “Date” field: typed DD.MM.YYYY and a calendar layer; today, an empty required one with its error, a disabled one with its reason, an optional one without a date, month only (12 months, no day) and the loading skeleton. Press “December 2026 ▾” in the calendar to choose a month and a year.",
