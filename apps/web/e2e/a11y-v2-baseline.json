@@ -1,0 +1,40 @@
+{
+  "без сесії|dark|/gallery/tokens": {
+    "axe|aria-allowed-attr": "дефект",
+    "axe|color-contrast": "C4c",
+    "contrast|text|div.ws-toolbar.ws-selection-bar > div.ws-toolbar-start > span.ws-selection-sum.ws-selection-sum-updating > span.ws-tabular": "C4c"
+  },
+  "без сесії|light|/gallery/tokens": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "з даними|dark|/money/transactions/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "з даними|dark|/planning/budget/plan": {
+    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "C4b"
+  },
+  "з даними|dark|/planning/recurring/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "з даними|light|/money/transactions/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "з даними|light|/planning/budget/plan": {
+    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "C4b"
+  },
+  "з даними|light|/planning/recurring/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "порожній|dark|/money/transactions/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "порожній|dark|/planning/recurring/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "порожній|light|/money/transactions/new": {
+    "axe|aria-allowed-attr": "дефект"
+  },
+  "порожній|light|/planning/recurring/new": {
+    "axe|aria-allowed-attr": "дефект"
+  }
+}
