@@ -86,16 +86,14 @@ test('heavy jobs read nothing under docs/, design/ or .claude/ except the ARC-01
   const ROOTS = ['apps', 'packages', 'infra', 'tools/infra-check', 'tools/local-env', 'tools/observability', 'tools/synthetic', 'tools/test-guards', 'tools/design'];
   const SKIP = new Set(['node_modules', 'dist', 'coverage', '.state', '.terraform']);
   const CODE = /\.(m?[jt]sx?|json|ya?ml|tf|sh)$/;
-  // A path literal (`"docs/x"`, `"../design"`), or a bare root name as a path segment (`path.join(ROOT, "docs")`,
-  // `resolve(dir, "../.claude")`). A bare word elsewhere is not a path: the `data-design` attribute's query
-  // parameter `"design"` (release ds, row B2) reads no folder.
-  const PATH = /["'`](?:\.\.\/)*(docs|design|\.claude)\/[^"'`]*["'`]|["'`](?:\.\.\/)+(docs|design|\.claude)["'`]/g;
-  const SEGMENT = /\b(?:join|resolve)\([^()]*?(["'`](?:docs|design|\.claude)["'`])/g;
-  const literals = (text) => [...text.matchAll(PATH), ...[...text.matchAll(SEGMENT)].map((m) => [m[1]])];
-  // The narrowing keeps every path form and drops only a bare word that is not a path segment.
+  // Every literal naming a root counts, a bare word included: the repo idiom
+  // `join(dirname(fileURLToPath(import.meta.url)), "../../..", "docs")` has no slash next to the word and a nested call
+  // before it. Fail closed: a bare word that is not a path is listed by file in the expected hits below.
+  const LITERAL = /["'`](?:\.\.\/)*(docs|design|\.claude)(?:\/[^"'`]*)?["'`]/g;
+  const literals = (text) => [...text.matchAll(LITERAL)];
   assert.deepEqual(
-    literals('join(ROOT, "docs", "x"); read("design/a.json"); resolve(d, `../.claude`); q.get("design"); "docs"').map((m) => m[0]),
-    ['"design/a.json"', '`../.claude`', '"docs"'],
+    literals('join(dirname(fileURLToPath(import.meta.url)), "../..", "docs"); readdirSync("design"); r(`../.claude/x`); q.get("docs/a")').map((m) => m[0]),
+    ['"docs"', '"design"', '`../.claude/x`', '"docs/a"'],
   );
   const hits = [];
   const walk = (dir) => {
@@ -110,6 +108,12 @@ test('heavy jobs read nothing under docs/, design/ or .claude/ except the ARC-01
     }
   };
   ROOTS.forEach(walk);
-  assert.deepEqual(hits, ['apps/api/src/platform/modules/catalogue.ts: "docs/requirements/arc"']);
+  // Release ds, row B2: the `?design=` query parameter name (DESIGN_QUERY_PARAM), not the design/ folder.
+  assert.deepEqual(hits.sort(), [
+    'apps/api/src/platform/modules/catalogue.ts: "docs/requirements/arc"',
+    'apps/web/public/theme-init.js: "design"',
+    'packages/ui/src/tokens/design.test.ts: "design"',
+    'packages/ui/src/tokens/design.ts: "design"',
+  ]);
   assert.equal(isDocsOnly('docs/requirements/arc/ARC-01.md'), false);
 });
