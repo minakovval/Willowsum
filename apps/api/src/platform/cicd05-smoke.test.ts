@@ -39,6 +39,7 @@ function fake(
           {
             id: ID,
             closedOn: null,
+            // The list item's currencies (convertedSchema): the smoke test reads only `currency` here.
             currencies: [{ currency: "UAH", amount: { amount: "10.00", currency: "UAH" } }],
           },
         ],
@@ -48,14 +49,24 @@ function fake(
     if (path === `/v1/accounts/${ID}`) {
       reads += 1;
       const done = reads > (opts.jobAfter ?? 1);
+      // The shape of GET /v1/accounts/{accountId} (accounts routes.ts, accountSchema): the balance is `balance`.
       return json(200, {
-        currencies: [{ currency: "UAH", amount: { amount: done ? "10.01" : "10.00", currency: "UAH" } }],
+        id: ID,
+        currencies: [
+          {
+            currency: "UAH",
+            balance: { amount: done ? "10.01" : "10.00", currency: "UAH" },
+            balanceDate: "2026-12-20",
+            balanceSet: true,
+          },
+        ],
       });
     }
     if (method === "POST" && path === "/v1/transactions") return json(opts.create ?? 201, { id: TX });
     if (method === "DELETE" && path === `/v1/transactions/${TX}`)
       return json(200, { deleted: true, restorableUntil: null });
-    if (method === "DELETE" && path === "/v1/session") return new Response(null, { status: 204 });
+    // DELETE /v1/session answers 200 { status: "signed-out" } (identity routes.ts, signOutRoute).
+    if (method === "DELETE" && path === "/v1/session") return json(200, { status: "signed-out" });
     return json(404, {});
   }) as unknown as typeof fetch;
   return { calls, cookies, fetch: f };
@@ -89,6 +100,21 @@ describe("CICD-05@cloud FR 4: smoke test after the switch", () => {
       "DELETE /v1/session",
     ]);
     expect(f.cookies[1]).toBe("ws_session=synthetic-token");
+  });
+
+  it("CICD-05@cloud FR 4: the balance is read from `balance` of GET /v1/accounts/{id}, as the API answers it — a balance only under another key fails the step", async () => {
+    const lines: string[] = [];
+    await run(fake({ jobAfter: 2 }), { log: (l: string) => lines.push(l) });
+    expect(lines).toEqual(["smoke: sign-in ok", "smoke: home ok", "smoke: record ok", "smoke: job ok"]);
+    const wrongKey = (async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (path === `/v1/accounts/${ID}`)
+        return json(200, { currencies: [{ currency: "UAH", amount: { amount: "10.00", currency: "UAH" } }] });
+      return fake().fetch(url, init);
+    }) as unknown as typeof fetch;
+    await expect(runSmoke({ ...base, fetch: wrongKey, log: () => {} })).rejects.toThrow(
+      "record: no balance in UAH",
+    );
   });
 
   it("CICD-05@cloud FR 4: a refused sign-in fails the test without a second request", async () => {

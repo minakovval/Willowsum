@@ -94,7 +94,8 @@ export async function runSmoke(options: SmokeOptions): Promise<void> {
     const w = (Array.isArray(one["currencies"]) ? one["currencies"] : [])
       .map(object)
       .find((c) => c["currency"] === currency);
-    const amount = object(w?.["amount"])["amount"];
+    // GET /v1/accounts/{accountId}: currencies[] = { currency, balance: { amount, currency }, … } (accountSchema).
+    const amount = object(w?.["balance"])["amount"];
     if (typeof amount !== "string") throw new SmokeFailure(`${step}: no balance in ${currency}`);
     return amount;
   };
@@ -125,12 +126,15 @@ export async function runSmoke(options: SmokeOptions): Promise<void> {
     }
   } finally {
     // The test record goes either way, so the test space does not fill up.
-    await call("cleanup", "DELETE", `/v1/transactions/${transactionId}`, 200).catch(() => undefined);
+    await call("cleanup", "DELETE", `/v1/transactions/${transactionId}`, 200).catch((e: unknown) => {
+      // Fixed texts only (step and HTTP status), never a body.
+      log(`smoke: cleanup failed (${e instanceof SmokeFailure ? e.message : "no answer"})`);
+    });
   }
   if (!done) throw new SmokeFailure(`job: the balance did not change within ${JOB_WAIT_MS / 1000} s`);
   log("smoke: job ok");
 
-  await call("sign-out", "DELETE", "/v1/session", 204).catch(() => undefined);
+  await call("sign-out", "DELETE", "/v1/session", 200).catch(() => undefined);
 }
 
 export { SmokeFailure };

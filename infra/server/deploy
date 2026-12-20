@@ -42,7 +42,7 @@ say() { printf '== %s\n' "$*"; }
 # missing or failing hook never changes the result of the run; the line is on stderr too (the Run Command output).
 alert() {
   printf 'ALERT: %s\n' "$*" >&2
-  if [ -x "$app/alert" ]; then timeout 30 "$app/alert" "$*" >/dev/null 2>&1 || true; fi
+  if [ -x "$app/alert" ]; then timeout -k 5 30 "$app/alert" "$*" >/dev/null 2>&1 || true; fi
 }
 journal_open=""
 recorded=""

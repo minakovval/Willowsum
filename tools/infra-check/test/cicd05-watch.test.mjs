@@ -14,7 +14,14 @@ import { OLD, at, deploy, release } from '../lib/release-harness.mjs';
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 const watchSource = read('infra/server/watch');
 const code = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
-const metric = (status, n, handler = 'reverse_proxy') => `caddy_http_request_duration_seconds_count{code="${status}",handler="${handler}",method="GET",server="srv0"} ${n}`;
+// Verbatim lines of caddy:2.10.2 (the pinned image) behind the Caddyfile of infra/server, a 502 from an unreachable slot
+// included: a Caddyfile site is counted as one `subroute`; there is no `reverse_proxy` series (review of #2112).
+const CADDY_2_10_2 = [
+  '# HELP caddy_http_request_duration_seconds Histogram of round-trip request durations.',
+  'caddy_http_request_duration_seconds_count{code="200",handler="subroute",method="GET",server="srv0"} 6',
+  'caddy_http_request_duration_seconds_count{code="500",handler="subroute",method="GET",server="srv0"} 5',
+  'caddy_http_request_duration_seconds_count{code="502",handler="subroute",method="GET",server="srv0"} 1',
+];
 
 /**
  * Runs infra/server/watch. `readings` are the cumulative counters [requests, 5xx] of each reading (the last repeats);
@@ -44,9 +51,10 @@ const v = r[Math.min(Number(process.argv[1]), r.length - 1)];
 if (v === null) process.exit(1);
 const line = (s, n, h) => "caddy_http_request_duration_seconds_count{code=\\"" + s + "\\",handler=\\"" + h + "\\",method=\\"GET\\",server=\\"srv0\\"} " + n;
 console.log("# HELP caddy_http_request_duration_seconds x");
-console.log(line(200, v[0] - v[1], "reverse_proxy"));
-console.log(line(503, v[1], "reverse_proxy"));
-console.log(line(500, 9999, "file_server"));
+console.log(line(200, v[0] - v[1], "subroute"));
+console.log(line(503, v[1], "subroute"));
+console.log(line(308, 7777, "static_response"));
+console.log(line(500, 9999, "static_response"));
 ' "$n"`,
   );
   sh('deploy', `printf 'deploy %s\\n' "$*" >>"$T/log"\n${deployFails ? 'exit 1' : 'exit 0'}`);
@@ -82,11 +90,21 @@ test('CICD-05@cloud FR 4: both conditions are needed — 4 errors of 40 requests
   }
 });
 
-test('CICD-05@cloud FR 4: only the API answers count (other handlers and other status codes do not), and counters since the start of the watch, not since the proxy started', () => {
-  assert.match(watchSource, /handler="reverse_proxy"/);
-  const r = watch({ readings: [[50_000, 4000], [50_100, 4002], [50_200, 4003]] }); // the fake adds 9999 5xx of file_server: ignored
+test('CICD-05@cloud FR 4: the answers of the site count (not the redirect of port 80, other status codes are not 5xx), and counters since the start of the watch, not since the proxy started', () => {
+  assert.match(watchSource, /handler="subroute"/);
+  const r = watch({ readings: [[50_000, 4000], [50_100, 4002], [50_200, 4003]] }); // the fake adds 9999 5xx of static_response: ignored
   assert.equal(rolledBack(r), false, r.log);
   assert.match(r.journal, /result=ok: 5xx below the threshold for 10 minutes$/m);
+});
+
+test('CICD-05@cloud FR 4: the counters are read from what Caddy 2.10.2 really prints behind this Caddyfile — 12 answers, 6 of them 5xx', () => {
+  const fn = watchSource.slice(watchSource.indexOf('read_counters() {'), watchSource.indexOf('\n}\n', watchSource.indexOf('read_counters() {')) + 3);
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'c5e-caddy-'));
+  fs.writeFileSync(path.join(T, 'docker'), `#!/bin/sh\ncat <<'X'\n${CADDY_2_10_2.join('\n')}\nX\n`, { mode: 0o755 });
+  const r = spawnSync('bash', ['-c', `set -euo pipefail\n${fn}\nread_counters`], { env: { PATH: `${T}:${process.env.PATH}` }, encoding: 'utf8' });
+  fs.rmSync(T, { recursive: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '12 6\n');
 });
 
 test('CICD-05@cloud FR 4: the watch lasts 10 minutes after the switch, reads every 30 seconds, and ends with an ok line when nothing happened', () => {
@@ -139,7 +157,7 @@ test('CICD-05@cloud FR 4: the watch takes one argument, a 7-character tag, and i
 });
 
 test('CICD-05@cloud FR 4: the proxy counts answers per status code without a log, the watch is installed by setup.sh and started as its own unit by a release that passed its smoke test', () => {
-  assert.match(code(read('infra/server/Caddyfile')), /servers \{\n\t\tprotocols h1 h2\n\t\tmetrics\n\t\}/);
+  assert.match(code(read('infra/server/Caddyfile')), /^\{\n\tmetrics\n\tservers \{\n\t\tprotocols h1 h2\n\t\}/);
   assert.doesNotMatch(code(read('infra/server/Caddyfile')), /^\s*log\b/m, 'no access log of the proxy (no address of a person)');
   const setup = read('infra/server/setup.sh');
   assert.match(setup, /compose\.app\.yaml deploy watch imds-guard; do/);
@@ -185,8 +203,8 @@ test('CICD-05@cloud FR 4: the same when the worker and the scheduler fail and th
 
 test('CICD-05@cloud FR 4: the optional alert hook never decides the run — it is called with one line, only when it is an executable, and a failing hook is ignored', () => {
   const src = code(deploy);
-  assert.match(src, /if \[ -x "\$app\/alert" \]; then timeout 30 "\$app\/alert" "\$\*" >\/dev\/null 2>&1 \|\| true; fi/);
-  assert.match(code(watchSource), /if \[ -x "\$app\/alert" \]; then timeout 30 "\$app\/alert" "\$\*" >\/dev\/null 2>&1 \|\| true; fi/);
+  assert.match(src, /if \[ -x "\$app\/alert" \]; then timeout -k 5 30 "\$app\/alert" "\$\*" >\/dev\/null 2>&1 \|\| true; fi/);
+  assert.match(code(watchSource), /if \[ -x "\$app\/alert" \]; then timeout -k 5 30 "\$app\/alert" "\$\*" >\/dev\/null 2>&1 \|\| true; fi/);
 });
 
 test('CICD-05@cloud FR 6: every text the delivery script can put in the release journal after the lock (a refusal or a result) keeps the alphabet [A-Za-z0-9 ,;:()._/-]; no apostrophe', () => {
