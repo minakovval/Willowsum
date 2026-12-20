@@ -14,13 +14,13 @@ const read = (rel) => readFileSync(path.join(root, rel), "utf8");
 
 /** Builds the app (a second or two) and shoots the listed ids into a new folder; the folder is removed by the caller. */
 let built = false;
-function capture(only) {
+function capture(only, design = "v1") {
   if (!built) {
     execFileSync("pnpm", ["--filter", "@willowsum/web", "exec", "vite", "build", "--mode", "ci"], { cwd: root, stdio: "pipe", timeout: 180_000 });
     built = true;
   }
   const out = mkdtempSync(path.join(tmpdir(), "ws-shots-"));
-  execFileSync("node", [path.join(root, "tools/screenshots/capture.mjs"), "--out", out, "--only", only], {
+  execFileSync("node", [path.join(root, "tools/screenshots/capture.mjs"), "--out", out, "--only", only, "--design", design], {
     cwd: path.join(root, "apps/web"),
     stdio: "pipe",
     timeout: 120_000,
@@ -200,4 +200,45 @@ test("S1 CI: the workflow only shows — pull_request, read-only token, continue
   assert.match(wf, /continue-on-error: true/);
   assert.match(wf, /upload-artifact/);
   assert.match(read(".gitignore"), /^\/?screenshots-out\/?$/m);
+});
+
+test("ds B2 part 3: --design v1,v2 shoots every target in both versions; v1 keeps its ids and bytes, the library is v1's", async () => {
+  const both = capture("budget,gallery", "v1,v2");
+  const v1 = capture("budget,gallery", "v1");
+  try {
+    const m = JSON.parse(readFileSync(path.join(both, "manifest.json"), "utf8"));
+    const only1 = JSON.parse(readFileSync(path.join(v1, "manifest.json"), "utf8"));
+    assert.deepEqual(m.designs, ["v1", "v2"]);
+    const v2 = m.shots.filter((s) => s.design === "v2");
+    assert.equal(v2.length, m.shots.length / 2, "every shot once per version");
+    for (const s of v2) {
+      assert.match(s.id, /\.v2$/);
+      assert.match(s.file, /\.v2\.png$/);
+      assert.ok(readdirSync(path.join(both, path.dirname(s.file))).includes(path.basename(s.file)), s.file);
+    }
+    // The default version is shot as before: same ids, same files, same bytes as a run of v1 alone.
+    const sha = new Map(m.shots.map((s) => [s.id, s.sha256]));
+    for (const s of only1.shots) assert.equal(sha.get(s.id), s.sha256, `${s.id} of v1 changed when v2 was shot too`);
+    assert.ok(m.library.entries.length > 0 && m.library.entries.every((e) => !e.id.endsWith(".v2")), "the library sheet is the default version's");
+    const html = readFileSync(path.join(both, "sheet.html"), "utf8");
+    assert.match(html, /Сторінки · v2/);
+    assert.match(html, /pages\/budget\.v2\.png/);
+    // Until row A2 brings v2 values, v2 draws as v1: an app page is the same picture in both versions.
+    const { designDifferences } = await import(path.join(root, "packages/ui/src/tokens/design.ts"));
+    if (Object.values(designDifferences()).every((names) => names.length === 0)) {
+      assert.equal(sha.get("budget.v2"), sha.get("budget"), "v2 has no values of its own yet, so the page must not differ");
+    }
+  } finally {
+    rmSync(both, { recursive: true, force: true });
+    rmSync(v1, { recursive: true, force: true });
+  }
+});
+
+test("ds B2 part 3: capture.mjs opens each version with ?design= and refuses a page whose root is in another version", () => {
+  const src = read("tools/screenshots/capture.mjs");
+  assert.match(src, /page\.goto\(designUrl\(t\.url, t\.design\)/);
+  assert.match(src, /getAttribute\("data-design"\)/);
+  assert.match(src, /the page opened in design/);
+  const wf = read(".github/workflows/screenshots.yml");
+  assert.match(wf, /capture\.mjs --design v1,v2 /, "CI shoots both versions");
 });
