@@ -126,11 +126,35 @@ test.describe("E2 check itself", () => {
       ],
     );
     expect(keys).toEqual([
-      "axe|color-contrast",
+      "axe|color-contrast|#a",
       "contrast|text|main > p#total",
       "contrast|ui|main > input.ws-field",
     ]);
     expect(stablePath("div#:r12: > span")).toBe("div > span");
+    expect(stablePath("#ws-date_r_kd_-control")).toBe("#ws-date-control");
+    // A listed rule broken by another element is a new finding, not the listed one.
+    const listed = { "axe|aria-allowed-attr|#ws-date-control": "дефект" };
+    const found = findingKeys(
+      [
+        {
+          rule: "aria-allowed-attr",
+          impact: "critical",
+          help: "",
+          targets: ["#ws-date_r_kd_-control", "h1"],
+        },
+      ],
+      [],
+    );
+    expect(compare(found, listed)).toEqual({ added: ["axe|aria-allowed-attr|h1"], stale: [] });
+  });
+
+  test("NFR-08@ds FR 3: the value of a disabled field is held to 4.5 : 1, its WCAG exemption does not apply", async ({
+    page,
+  }) => {
+    await page.setContent(`<!doctype html><html lang="uk"><head><title>t</title></head><body><main>
+      <h1>Перевірка</h1><label>Валюта <input disabled value="EUR" style="color:silver;background:white"></label>
+      </main></body></html>`);
+    expect((await measure(page)).keys).toContain("contrast|text|main > label > input");
   });
 
   test("DS-06@ds AC2: a new finding fails, a listed one that is gone fails too, so the baseline only shrinks", () => {
@@ -148,7 +172,7 @@ test.describe("E2 check itself", () => {
       expect(routes, key).toContain(route);
       expect(Object.keys(findings), key).toEqual(Object.keys(findings).sort());
       for (const [finding, owner] of Object.entries(findings)) {
-        expect(finding, key).toMatch(/^(axe\|[a-z0-9-]+|contrast\|(text|ui|unmeasurable)\|.+)$/);
+        expect(finding, key).toMatch(/^(axe\|[a-z0-9-]+\|.+|contrast\|(text|ui|unmeasurable)\|.+)$/);
         expect(owner, `${key} ${finding}`).toMatch(OWNER);
       }
     }

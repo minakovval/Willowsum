@@ -1,40 +1,48 @@
 {
   "без сесії|dark|/gallery/tokens": {
-    "axe|aria-allowed-attr": "дефект",
-    "axe|color-contrast": "C4c",
-    "contrast|text|div.ws-toolbar.ws-selection-bar > div.ws-toolbar-start > span.ws-selection-sum.ws-selection-sum-updating > span.ws-tabular": "C4c"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114",
+    "axe|color-contrast|.ws-selection-sum-updating > .ws-tabular": "C4c",
+    "contrast|text|div.ws-toolbar.ws-selection-bar > div.ws-toolbar-start > span.ws-selection-sum.ws-selection-sum-updating > span.ws-tabular": "C4c",
+    "contrast|text|figure > div.ws-select > span.ws-select-box > select#ws-select-control.ws-select-control": "C3b",
+    "contrast|text|figure.gallery-pagination__case > nav.ws-pagination > label.ws-pagination__size > select.ws-pagination__select": "C4b"
   },
   "без сесії|light|/gallery/tokens": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114",
+    "contrast|text|figure > div.ws-select > span.ws-select-box > select#ws-select-control.ws-select-control": "C3b",
+    "contrast|text|figure.gallery-pagination__case > nav.ws-pagination > label.ws-pagination__size > select.ws-pagination__select": "C4b"
   },
   "з даними|dark|/money/transactions/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114",
+    "axe|aria-allowed-attr|#ws-search-select-control": "дефект #2114"
   },
   "з даними|dark|/planning/budget/plan": {
-    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "C4b"
+    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "дефект #2115"
   },
   "з даними|dark|/planning/recurring/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114"
   },
   "з даними|light|/money/transactions/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114",
+    "axe|aria-allowed-attr|#ws-search-select-control": "дефект #2114"
   },
   "з даними|light|/planning/budget/plan": {
-    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "C4b"
+    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "дефект #2115"
   },
   "з даними|light|/planning/recurring/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114"
   },
   "порожній|dark|/money/transactions/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114",
+    "axe|aria-allowed-attr|#ws-search-select-control": "дефект #2114"
   },
   "порожній|dark|/planning/recurring/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114"
   },
   "порожній|light|/money/transactions/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114",
+    "axe|aria-allowed-attr|#ws-search-select-control": "дефект #2114"
   },
   "порожній|light|/planning/recurring/new": {
-    "axe|aria-allowed-attr": "дефект"
+    "axe|aria-allowed-attr|#ws-date-control": "дефект #2114"
   }
 }
