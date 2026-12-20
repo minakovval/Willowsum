@@ -2,6 +2,8 @@ import { createElement, useId, type ReactNode } from "react";
 import { ICON_DOT, ICON_STROKE, ICON_STROKE_BUTTON, type IconSize } from "../tokens/layout.ts";
 import { isBadge, PART } from "./registry.ts";
 import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
+// Release ds, row C2a prep: design v1 keeps its own glyphs and line (`design-v1.tsx`, `svg-v1/`).
+import { byDesign, drawV1, glyphV1, strokeV1 } from "./design-v1.tsx";
 
 /**
  * The Willowsum icon set — DS-12. Based on the open-source Lucide set (lucide.dev, ISC licence,
@@ -485,7 +487,7 @@ export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
       focusable="false"
       aria-hidden="true"
     >
-      {draw(node, sw)}
+      {byDesign(draw(node, sw), sw, () => drawV1(node, strokeV1(px, undefined)), strokeV1(px, undefined), "")}
     </svg>
   );
 }
@@ -500,14 +502,14 @@ const BUTTON_STROKE: ReadonlySet<IconName> = new Set<IconName>(["plus", "check"]
 const DIRECTIONAL: ReadonlySet<IconName> = new Set<IconName>(["chevron-left", "chevron-right"]);
 
 /**
- * The bare SVG. `stroke` is the line weight in screen pixels at any `px` (absolute, DS-12 item 2);
- * pass `absoluteStroke={false}` to treat it as grid units instead (a large, thin picture such as
- * the photo placeholder).
+ * The bare SVG. `stroke` is the line weight in screen pixels at any `px` (absolute, DS-12 item 2), by default the
+ * line of the design (v1: `design-v1.tsx`); pass `absoluteStroke={false}` to treat it as grid units instead (a large,
+ * thin picture such as the photo placeholder).
  */
 export function IconSvg({
   name,
   px,
-  stroke = ICON_STROKE,
+  stroke,
   absoluteStroke = true,
 }: {
   name: IconName;
@@ -516,7 +518,9 @@ export function IconSvg({
   absoluteStroke?: boolean;
 }) {
   const id = `ws-m-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const sw = absoluteStroke ? Math.round(((stroke * 24) / px) * 1000) / 1000 : stroke;
+  const line = stroke ?? ICON_STROKE;
+  const sw = absoluteStroke ? Math.round(((line * 24) / px) * 1000) / 1000 : line;
+  const v1Sw = strokeV1(px, stroke, absoluteStroke);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -530,7 +534,7 @@ export function IconSvg({
       focusable="false"
       aria-hidden="true"
     >
-      {GLYPHS[name]({ id, sw })}
+      {byDesign(GLYPHS[name]({ id, sw }), sw, (maskId) => glyphV1(name, maskId, v1Sw), v1Sw, id)}
     </svg>
   );
 }
@@ -566,7 +570,7 @@ export function Icon({
       <IconSvg
         name={name}
         px={size}
-        stroke={inButton && BUTTON_STROKE.has(name) ? ICON_STROKE_BUTTON : ICON_STROKE}
+        {...(inButton && BUTTON_STROKE.has(name) ? { stroke: ICON_STROKE_BUTTON } : {})}
       />
     </span>
   );
