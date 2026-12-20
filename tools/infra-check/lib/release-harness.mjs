@@ -1,0 +1,75 @@
+// Release part of infra/server/deploy (from `compose()` on) run against a fake `docker` that logs each call (release
+// cloud C5d, C5e; tests cicd05-release-switch.test.mjs, cicd05-smoke-rollback.test.mjs). Synthetic values only: nothing
+// reaches a cloud, a registry, Docker or a database.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { REPO_ROOT } from './hcl.mjs';
+
+export const REPO = 'xx.ocir.io/ns/willowsum/api';
+export const OLD = `sha256:${'0a'.repeat(32)}`;
+export const NEW = `sha256:${'0b'.repeat(32)}`;
+export const deploy = fs.readFileSync(path.join(REPO_ROOT, 'infra/server/deploy'), 'utf8');
+
+const FAKE_DOCKER = `#!/usr/bin/env bash
+printf '%s\\n' "$*" >>"$T/log"
+case "$*" in
+  *" run "*restore-point.ts*) [ -z "$FAIL_RP" ] || exit 1; echo "restore point made" ;;
+  *" run "*migrate.ts*) [ -z "$FAIL_MIGRATE" ] || exit 1 ;;
+  *" run "*smoke.ts*) [ -z "$FAIL_SMOKE" ] || exit 1 ;;
+  *" ps -q "*) echo "cid-\${@: -1}" ;;
+  "inspect -f {{.State.Health.Status}} cid-api-"*) v="HEALTH_\${4#cid-api-}"; echo "\${!v:-healthy}" ;;
+  "inspect -f {{.State.Running}} cid-"*)
+    n="$(cat "$T/roles" 2>/dev/null || echo 0)"; echo $((n + 1)) >"$T/roles"
+    if [ -n "$FAIL_ROLES_ONCE" ] && [ "$n" -lt 1 ]; then echo false; else echo true; fi ;;
+  "exec willowsum-caddy caddy reload"*) printf 'route: %s\\n' "$(grep -o 'api-[ab]' "$T/proxy/upstream/active.caddy")" >>"$T/log"; [ -z "$FAIL_RELOAD" ] || exit 1 ;;
+esac
+exit 0
+`;
+
+const routeFile = (slot) => (slot ? `reverse_proxy api-${slot}:8080 {\n\tlb_try_duration 10s\n}\n` : 'respond "Not deployed" 503\n');
+const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
+
+/**
+ * Runs the release part with the fake docker. `slot` is the live slot of the proxy route ('' = none); `files` are extra
+ * files of /opt/willowsum/app (e.g. a stale `slot`, `previous`). Returns the call log, the exit status and the files.
+ */
+export function release({ action = 'release', tag = 'abcdef0', digest = NEW, previous = `abc1234 ${OLD}`, slot = 'a', files = {}, env = {} } = {}) {
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'c5e-'));
+  const bin = path.join(T, 'bin');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(path.join(T, 'app'));
+  fs.mkdirSync(path.join(T, 'proxy/upstream'), { recursive: true });
+  fs.writeFileSync(path.join(T, 'proxy/upstream/active.caddy'), routeFile(slot));
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(T, 'app', name), text);
+  fs.writeFileSync(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const part = deploy.slice(deploy.indexOf('\ncompose() {'));
+  assert.ok(part.length > 100, 'the release part is in the delivery script');
+  const script = [
+    'set -euo pipefail',
+    `app='${T}/app'; proxy='${T}/proxy'; repo='${REPO}'; action='${action}'; tag='${tag}'; digest='${digest}'; previous='${previous}'; restore=''`,
+    `prev_tag="\${previous%% *}"; smoke='-'`,
+    `say() { :; }; registry_login() { :; }; check_tag() { :; }`,
+    `record() { printf 'STATE smoke=%s digest=%s\\nRECORD %s restore=%s\\n' "$smoke" "$digest" "$1" "\${restore:--}" >>"$T/log"; }`,
+    `die() { record "refused: $*"; exit 1; }`,
+    part,
+  ].join('\n');
+  const r = spawnSync('bash', ['-c', script], { env: { PATH: `${bin}:${process.env.PATH}`, T, ...env }, encoding: 'utf8' });
+  const log = readIf(path.join(T, 'log'));
+  const route = fs.readFileSync(path.join(T, 'proxy/upstream/active.caddy'), 'utf8');
+  const state = {
+    env: readIf(path.join(T, 'app/.env')),
+    current: readIf(path.join(T, 'app/current')),
+    previousFile: readIf(path.join(T, 'app/previous')),
+    slotFile: fs.existsSync(path.join(T, 'app/slot')),
+    route,
+    live: (route.match(/^reverse_proxy api-([ab]):8080 \{$/m) ?? [])[1] ?? '',
+  };
+  fs.rmSync(T, { recursive: true });
+  return { status: r.status, stderr: r.stderr, log, lines: log.trim().split('\n'), ...state };
+}
+
+export const at = (lines, re) => lines.findIndex((l) => re.test(l));

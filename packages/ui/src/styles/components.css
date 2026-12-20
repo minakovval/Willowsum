@@ -50,7 +50,7 @@
 }
 
 .ws-wordmark-name {
-  font-family: var(--ws-font-display);
+  font-family: var(--ws-font-wordmark);
   font-weight: 600;
   font-size: var(--ws-text-heading-3-size);
   line-height: var(--ws-text-heading-3-line);

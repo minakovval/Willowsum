@@ -4,8 +4,11 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   buildTokensCss,
   colors,
+  colorValue,
   COLOR_TOKEN_NAMES,
+  DEFAULT_DESIGN,
   DESIGN_ATTRIBUTE,
+  designTokens,
   radii,
   type DesignSource,
 } from "@willowsum/ui/tokens";
@@ -110,17 +113,25 @@ test.describe("B2 criterion «перемикач data-design»", () => {
   });
 });
 
-test("B2 criterion «tokens.css для обох»: with the committed tokens.css v2 draws every colour exactly as v1", async ({
+test("B2 criterion «tokens.css для обох» / C1: with the committed tokens.css each version draws its own colours and radii; a v1 frame under a v2 root has none of the v2-only tokens", async ({
   page,
 }) => {
   const path = fileURLToPath(new URL("../../../packages/ui/src/styles/tokens.css", import.meta.url));
   await load(page, readFileSync(path, "utf8"));
-  for (const theme of ["light", "dark"]) {
-    const all = async (design: string | null) => {
-      const out: string[] = [];
-      for (const name of COLOR_TOKEN_NAMES) out.push(await read(page, { design, theme }, "html", name));
-      return out;
-    };
-    expect(await all("v2")).toEqual(await all(null));
+  const v2 = designTokens("v2");
+  const added = [...Object.keys(v2.addedColors), ...Object.keys(v2.addedRadii)];
+  for (const theme of ["light", "dark"] as const) {
+    for (const design of [null, "v1", "v2"] as const) {
+      const tokens = designTokens(design ?? DEFAULT_DESIGN);
+      for (const name of [...COLOR_TOKEN_NAMES, ...Object.keys(v2.addedColors)])
+        expect(await read(page, { design, theme }, "html", name), `${design} ${theme} ${name}`).toBe(
+          colorValue(tokens, name, theme) ?? "",
+        );
+      for (const [name, px] of Object.entries(v2.addedRadii))
+        expect(await read(page, { design, theme }, "html", name)).toBe(design === "v2" ? `${px}px` : "");
+    }
+    // The v1 frame is dark; a v2 root in either theme must not leak its own tokens into it.
+    for (const name of added)
+      expect(await read(page, { design: "v2", theme }, "#frame-v1", name), name).toBe("");
   }
 });

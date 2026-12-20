@@ -31,7 +31,9 @@ willowsum.mina.yachts {
 		respond "ok" 200
 	}
 
-	@app path /v1/* /health/*
+	# Only the API and the liveness probe (version, commit) are public; /health/ready (a database check) stays on the
+	# application network for Docker's probe (C5e).
+	@app path /v1/* /health/live
 	handle @app {
 		import /etc/caddy/upstream/active.caddy
 	}

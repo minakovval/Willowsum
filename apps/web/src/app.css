@@ -579,6 +579,11 @@ code {
   overflow-wrap: anywhere;
 }
 
+/* DS-08@ds FR 1: design v2 has no fonts besides Onest and the wordmark, so token names in /gallery/ use Onest too. */
+[data-design="v2"] code {
+  font-family: var(--ws-font-sans);
+}
+
 /* CMP-07 demo: boxes of fixed widths (may scroll sideways on a phone, inside their own row). */
 .gallery-fit__grid {
   display: flex;
