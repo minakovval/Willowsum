@@ -20,6 +20,7 @@ TAG_RE='^[0-9a-f]{7}$'
 tag="${1:-}"
 [ "$#" -eq 1 ] && [[ "$tag" =~ $TAG_RE ]] || { printf 'ERROR: usage: watch <tag>\n' >&2; exit 1; }
 
+# The caller names the event for the owner's letter (C8b): `WS_ALERT_KIND=<kind> WS_ALERT_TAG=$tag alert "…"`, see deploy.
 alert() {
   printf 'ALERT: %s\n' "$*" >&2
   if [ -x "$app/alert" ]; then timeout -k 5 30 "$app/alert" "$*" >/dev/null 2>&1 || true; fi
@@ -44,7 +45,7 @@ read_counters() {
 
 started="$(date +%s)"
 prev_tag="$(cut -d' ' -f1 "$app/previous" 2>/dev/null || true)"
-base="$(read_counters)" || { journal "failed: no counters"; alert "5xx watch of release $tag could not read the counters: no automatic rollback on errors"; exit 1; }
+base="$(read_counters)" || { journal "failed: no counters"; WS_ALERT_KIND=watch-blind WS_ALERT_TAG="$tag" alert "5xx watch of release $tag could not read the counters: no automatic rollback on errors"; exit 1; }
 base_total="${base% *}"
 base_five="${base#* }"
 while [ "$(($(date +%s) - started))" -lt "$window" ]; do
@@ -60,10 +61,10 @@ while [ "$(($(date +%s) - started))" -lt "$window" ]; do
   if [ "$errors" -ge "$min_errors" ] && [ "$((errors * 100))" -ge "$((requests * percent))" ]; then
     journal "5xx $errors of $requests requests; rolling back to $prev_tag"
     if [[ "$prev_tag" =~ $TAG_RE ]] && "$deploy" rollback "$prev_tag"; then
-      alert "release $tag was rolled back to $prev_tag: $errors of $requests requests answered 5xx within 10 minutes"
+      WS_ALERT_KIND=rolled-back WS_ALERT_TAG="$tag" alert "release $tag was rolled back to $prev_tag: $errors of $requests requests answered 5xx within 10 minutes"
     else
       journal "failed: automatic rollback"
-      alert "release $tag answers 5xx ($errors of $requests requests) and the automatic rollback failed or has no target: roll back by hand"
+      WS_ALERT_KIND=rollback-failed WS_ALERT_TAG="$tag" alert "release $tag answers 5xx ($errors of $requests requests) and the automatic rollback failed or has no target: roll back by hand"
       exit 1
     fi
     exit 0

@@ -7,5 +7,10 @@
 set -euo pipefail
 app="${WS_APP_DIR:-/opt/willowsum/app}"
 [ -r "$app/.env" ] || { echo "alert-send: no release is live yet ($app/.env): the letter cannot be sent" >&2; exit 1; }
+# `event=<kind> tag=<tag>` (the hook of the deliveries, C8b) is the letter about a failed delivery step; the rest is a stale copy.
+case "${1:-}" in
+  event=*) exec docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" \
+    run --rm --no-deps -T alert scripts/ops-alert.ts "$@" ;;
+esac
 exec docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" \
   run --rm --no-deps -T alert scripts/backup-alert.ts "$@"

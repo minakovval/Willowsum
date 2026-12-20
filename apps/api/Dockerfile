@@ -32,6 +32,9 @@ COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scri
 # The letter about a stale copy (NFR-16@cloud FR 5): /opt/willowsum/alert-send runs `docker compose run alert` with it.
 COPY apps/api/scripts/backup-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/
+# The letter about a failed delivery step (CICD-09@cloud FR 1): infra/server/alert-hook runs it through alert-send.
+COPY apps/api/scripts/ops-alert.ts apps/api/scripts/
+COPY apps/api/scripts/lib/ops-alert.ts apps/api/scripts/lib/
 WORKDIR /app/apps/api
 # Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
 #   eval "$(node tools/build-version/index.mjs)"   # WS_VERSION from git describe --tags --match 'wave-*', WS_COMMIT

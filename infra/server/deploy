@@ -40,6 +40,8 @@ REPO_RE='^[a-z0-9-]+\.ocir\.io(/[a-z0-9]+([._-][a-z0-9]+)*)+/api$'
 say() { printf '== %s\n' "$*"; }
 # The optional alert hook: $app/alert, an executable of the owner (root, 0700 folder), called with one line of text. A
 # missing or failing hook never changes the result of the run; the line is on stderr too (the Run Command output).
+# The caller names the event for the owner's letter (C8b, CICD-09@cloud FR 1): `WS_ALERT_KIND=<kind> WS_ALERT_TAG=$tag alert "…"`;
+# /opt/willowsum/app/alert (infra/server/alert-hook) sends only that closed kind and the tag, never the line.
 alert() {
   printf 'ALERT: %s\n' "$*" >&2
   if [ -x "$app/alert" ]; then timeout -k 5 30 "$app/alert" "$*" >/dev/null 2>&1 || true; fi
@@ -265,11 +267,11 @@ give_up() {
   local why="previous release not ready"
   [ -n "$old_slot" ] || why="nothing to go back to"
   if close; then
+    WS_ALERT_KIND=give-up WS_ALERT_TAG="$tag" alert "release $tag failed$1 and $why: the proxy answers 503, nothing is served"
     record "failed$1, $why; not served (503)"
-    alert "release $tag failed$1 and $why: the proxy answers 503, nothing is served"
   else
+    WS_ALERT_KIND=give-up-open WS_ALERT_TAG="$tag" alert "release $tag failed$1, $why, and the proxy could not be closed: the failed release may still serve"
     record "failed$1, $why; the proxy could not be closed"
-    alert "release $tag failed$1, $why, and the proxy could not be closed: the failed release may still serve"
   fi
 }
 
@@ -311,9 +313,10 @@ save_env
 # 1. Restore point, 2. migrations: the previous release keeps serving through both (its code works with the new schema,
 #    ARC-03 FR 4), and a failure here changes no code (CICD-05 FR 5: no schema rollback). A rollback skips both.
 if [ "$action" = release ]; then
-  restore_point || die "no restore point (WAL archive off, never archived a segment or failing, or the database refused); nothing changed"
+  restore_point || { WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag refused: no restore point"; die "no restore point (WAL archive off, never archived a segment or failing, or the database refused); nothing changed"; }
   say "restore point $restore"
   if ! migrate_schema; then
+    WS_ALERT_KIND=migration-failed WS_ALERT_TAG="$tag" alert "release $tag: the migrations failed; $serving still serves"
     record "failed: migrations; $serving still serves"
     exit 1
   fi
@@ -321,17 +324,22 @@ fi
 # 3. The new version next to the old one; the proxy is switched only when it is «готовий».
 if ! start_slot "$new_slot"; then
   stop_slot "$new_slot"
+  WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag failed: not ready; $serving still serves"
   record "failed: not ready; $serving still serves"
   exit 1
 fi
 if ! route "$new_slot"; then
   stop_slot "$new_slot"
+  WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag failed: proxy switch; $serving still serves"
   record "failed: proxy switch; $serving still serves"
   exit 1
 fi
 img_roles="$new_img"
 if ! roles; then
-  if back; then record "failed, back to $prev_tag"; else give_up ""; fi
+  if back; then
+    WS_ALERT_KIND=rolled-back WS_ALERT_TAG="$tag" alert "release $tag failed and went back to $prev_tag"
+    record "failed, back to $prev_tag"
+  else give_up ""; fi
   exit 1
 fi
 # 4. The smoke test (CICD-05 FR4): failed → back to the previous release automatically, the schema untouched.
@@ -339,7 +347,10 @@ if smoke_test; then
   smoke=ok
 else
   smoke=failed
-  if back; then record "failed: smoke, back to $prev_tag"; else give_up ": smoke"; fi
+  if back; then
+    WS_ALERT_KIND=rolled-back WS_ALERT_TAG="$tag" alert "release $tag failed the smoke test and went back to $prev_tag"
+    record "failed: smoke, back to $prev_tag"
+  else give_up ": smoke"; fi
   exit 1
 fi
 # 5. The old slot stops after the requests it still has are answered (stop_grace_period of compose.app.yaml); the

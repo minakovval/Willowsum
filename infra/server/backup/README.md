@@ -111,8 +111,7 @@ and makes `archive_timeout` close a segment on an idle database; that the root s
 full copy ends (the first run of the setup takes it).
 
 The optional alert hook of the deliveries (`/opt/willowsum/app/alert`, called by `deploy` and `watch` as
-`timeout -k 5 30 alert "<one line>"`) is not wired to `alert-send`, on purpose: it receives free text (release tag,
-counters), and the letter's script accepts only `kind=minutes` of a closed vocabulary, so that no text of a caller can
-reach a letter (CICD-07 FR 6). Wiring it takes a new kind (failed delivery, rollback, migration) in
-`apps/api/scripts/lib/backup-alert.ts` and a hook that maps the event to it: C8b. Until then the owner's own hook, if any,
-is independent of this one.
+`timeout -k 5 30 alert "<one line>"`) is `infra/server/alert-hook` since C8b (CICD-09@cloud FR 1): it receives free text (release tag,
+counters) and sends none of it. `deploy` and `watch` name the event in `WS_ALERT_KIND` and the tag in `WS_ALERT_TAG`; the hook
+passes `event=<kind> tag=<tag>` to `alert-send`, which runs `apps/api/scripts/ops-alert.ts` in the image, and the text is
+fixed in `apps/api/scripts/lib/ops-alert.ts` (CICD-07 FR 6). `setup.sh` installs it over an older hook of the owner.

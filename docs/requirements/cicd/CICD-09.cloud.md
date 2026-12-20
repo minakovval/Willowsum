@@ -10,7 +10,7 @@
 - Спільні правила: П-8, ARC-09, NFR-02, NFR-10
 - Сценарії: —
 - Модуль: —
-- Перевіряється: tools/pr-rules/test/c14c-agent-access-docs.test.mjs
+- Перевіряється: tools/pr-rules/test/c14c-agent-access-docs.test.mjs, tools/infra-check/test/c8b-ops-alert.test.mjs, apps/api/scripts/lib/ops-alert.test.ts, tools/pr-rules/test/c8b-alert-docs.test.mjs
 
 1. Алерти надходять у Telegram; критичні (сервіс недоступний, бекап не зроблено, підозра на витік даних) — також на email. Реагування — у робочий час власника; це відображено в умовах сервісу до появи SLA.
 2. На кожен алерт AI-агент автоматично створює запис інциденту: симптоми, часова лінія, останнє розгортання, гіпотеза причини, запропонована дія з переліку дозволених.
