@@ -370,7 +370,7 @@ fi
 # 6. The 5xx watch of the first 10 minutes (CICD-05 FR4), a unit of its own so this run ends now; a release only.
 if [ "$action" = release ]; then
   systemd-run --quiet --collect --unit=willowsum-watch /opt/willowsum/watch "$tag" \
-    || alert "release $tag is live but the 5xx watch could not be started: no automatic rollback on errors"
+    || WS_ALERT_KIND=watch-blind WS_ALERT_TAG="$tag" alert "release $tag is live but the 5xx watch could not be started: no automatic rollback on errors"
 fi
 record ok
 exit 0

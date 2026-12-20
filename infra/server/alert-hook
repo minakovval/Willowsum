@@ -11,4 +11,5 @@ tag="${WS_ALERT_TAG:-}"
 [ -n "$kind" ] || exit 0
 [[ "$kind" =~ ^(migration-failed|deploy-failed|rolled-back|rollback-failed|give-up|give-up-open|watch-blind)$ ]] || { echo "alert-hook: unknown kind" >&2; exit 2; }
 [[ "$tag" =~ ^[0-9a-f]{7}$ ]] || { echo "alert-hook: bad tag" >&2; exit 2; }
+# WS_ALERT_SEND is a test seam only: sudo env_reset drops it, so it is unreachable in production.
 exec "${WS_ALERT_SEND:-/opt/willowsum/alert-send}" "event=$kind" "tag=$tag"

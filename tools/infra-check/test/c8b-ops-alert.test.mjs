@@ -84,6 +84,12 @@ test('CICD-09@cloud FR 1: when nothing is left to go back to the letter says «g
   assert.deepEqual(open.kinds, ['give-up-open abcdef0']);
 });
 
+test('CICD-09@cloud FR 1: a live release whose 5xx watch could not be started gives a «watch-blind» letter', () => {
+  const r = release({ env: { FAIL_WATCH: '1' } });
+  assert.equal(r.status, 0, r.log);
+  assert.deepEqual(r.kinds, ['watch-blind abcdef0']);
+});
+
 test('CICD-09@cloud FR 1: a successful release sends no letter', () => {
   const r = release();
   assert.equal(r.status, 0, r.log);

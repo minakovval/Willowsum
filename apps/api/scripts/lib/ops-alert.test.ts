@@ -37,6 +37,8 @@ describe("delivery alert letter", () => {
       ["event=give-up", "tag=abcdef0", "extra"],
       ["event=toString", "tag=abcdef0"],
       ["event=__proto__", "tag=abcdef0"],
+      // An inherited name that fits the kind pattern: only the own-key check refuses it.
+      ["event=constructor", "tag=abcdef0"],
     ])
       expect(() => parseOpsAlert(bad)).toThrow();
   });
