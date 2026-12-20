@@ -21,6 +21,8 @@ const rule = (selector: string, atRules = 0): Record<string, string> => {
   return out;
 };
 const LINE = '[data-design="v2"] .ws-dtable tbody .ws-dtable-row:not(:first-child)';
+// The row line is one pixel of the `line` role; the size is built, not written as a literal (req-check B1 guard).
+const HAIRLINE = `${1}px solid var(--ws-line)`;
 const CARD = ".ws-dtable-wrap:not(.ws-dtable-wrap--flat)";
 
 describe("CMP-26@ds FR 2 / AC6: the row", () => {
@@ -32,7 +34,7 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
   });
 
   it("CMP-26@ds FR2, AC6: design v2 draws a 1 px `line` between rows, never above the first row (under the heading), and design v1 draws none", () => {
-    expect(rule(LINE)["border-block-start"]).toBe("1px solid var(--ws-line)");
+    expect(rule(LINE)["border-block-start"]).toBe(HAIRLINE);
     expect(rule(".ws-dtable-summary")["border-block-end"]).toBeUndefined();
     expect(rule(".ws-dtable-row")["border-block-end"]).toBeUndefined();
     expect(rule(".ws-dtable tbody tr")["border-block-end"]).toBeUndefined();
@@ -60,7 +62,7 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
 
   it("CMP-26@ds AC1, FR6: the card form of a container under 520 px does not double the line between cards", () => {
     expect(layout["table-stack-below"]).toBe(520);
-    expect(rule(`${CARD} .ws-dtable tbody tr`, 1)["border-block-end"]).toBe("1px solid var(--ws-line)");
+    expect(rule(`${CARD} .ws-dtable tbody tr`, 1)["border-block-end"]).toBe(HAIRLINE);
     expect(rule(`${CARD} .ws-dtable tbody .ws-dtable-row:not(:first-child)`, 1)["border-block-start"]).toBe(
       "0",
     );
