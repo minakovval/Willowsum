@@ -73,8 +73,8 @@ test('CICD-12@cloud / CICD-07@cloud FR6: the server pulls with its own instance 
   assert.match(deployCode, /umask 077/);
 });
 
-test('CICD-05@cloud FR6 (server journal; CICD-08@cloud п. 4 stays open until the Run Command job): every delivery after the lock writes one journal line — tag, digest, result, previous — also when refused or failed', () => {
-  assert.match(deployCode, /printf '%s tag=%s digest=%s result=%s previous=%s restore=%s\\n'/);
+test('CICD-05@cloud FR6 (server journal; CICD-08@cloud п. 4 stays open until the Run Command job): every delivery after the lock writes one journal line — action, tag, digest, previous, restore point, smoke, seconds, result — also when refused or failed', () => {
+  assert.match(deployCode, /printf '%s action=%s tag=%s digest=%s previous=%s restore=%s smoke=%s seconds=%s result=%s'/);
   assert.match(deployCode, /record ok/);
   assert.match(deployCode, /die\(\) \{[^]*record "refused: \$\*"/);
   assert.match(deployCode, /cleanup\(\) \{[^]*record "failed \(exit \$rc\)"/);
@@ -102,10 +102,11 @@ test('ARC-02 FR 1 / hardening: the application runs one image in three roles, by
   assert.match(appCode, /\/health\/ready/);
 });
 
-test('ADR-0016 point 4: setup.sh lets the Run Command user run only the delivery script with a tag and a digest, keeps it out of the docker group and from the instance metadata', () => {
+test('ADR-0016 point 4: setup.sh lets the Run Command user run only the delivery script with a tag and a digest (or `rollback` and a tag, C5e), keeps it out of the docker group and from the instance metadata', () => {
   const body = stripShell(setup);
   assert.match(body, /^ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/deploy \^\[0-9a-f\]\{7\} sha256:\[0-9a-f\]\{64\}\$$/m);
-  assert.equal([...body.matchAll(/NOPASSWD/g)].length, 2, 'one rule (and the check for broader ones)');
+  assert.match(body, /^ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/deploy \^rollback \[0-9a-f\]\{7\}\$$/m);
+  assert.equal([...body.matchAll(/NOPASSWD/g)].length, 3, 'two rules (and the check for broader ones)');
   assert.match(body, /visudo -cqf "\$sudoers"/, 'checked before it is installed');
   assert.match(body, /install -m 0440 "\$sudoers" \/etc\/sudoers\.d\/willowsum-deploy/);
   assert.match(body, /install -o root -g root -m 0755 "\$here\/\$f" "\/opt\/willowsum\/\$f"/, 'root owns the script');

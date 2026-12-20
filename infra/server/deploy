@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # The one fixed delivery script of the server (ADR-0016; release cloud C5c part 2; CICD-05 FR1, FR6; CICD-08 FR3).
 # Installed by setup.sh as /opt/willowsum/deploy (root:root, 0755). OCI Run Command runs, as the agent user, exactly
-#   sudo /opt/willowsum/deploy <tag> <digest>
-# and sudoers lets that user run this file with these two arguments only. A rollback is the same call with the
-# previous tag and digest (the last lines of the release journal).
+#   sudo /opt/willowsum/deploy <tag> <digest>      a release
+#   sudo /opt/willowsum/deploy rollback <tag>      the manual code rollback (C5e; CICD-05 FR5, CICD-08 FR3)
+# and sudoers lets that user run this file with these arguments only. A rollback goes back to the release before the
+# live one (/opt/willowsum/app/previous), named by its tag; the digest comes from that file, never from the command. It
+# makes no restore point and runs no migrations: the schema stays as it is, the previous code works on it (ARC-03 FR 4).
 #
 # Steps: check both arguments again; log in to the registry with the server's own instance principal (no stored
 # credential, no GitHub token on the server); check that the tag in the registry points at this very digest; pull by
@@ -11,12 +13,17 @@
 # WAL archive is on and working), the migrations as a step of their own, the new image in the free API slot next to
 # the live one, the proxy switched to it once Docker's probe says «готовий», the worker and the scheduler replaced, the
 # old slot stopped after its last requests. Until the switch the previous release serves; a failure after it goes back
-# to the previous image without touching the schema. Every run appends one line to the release journal (time, tag,
-# digest, result, previous, restore point).
+# to the previous image without touching the schema. After the switch the smoke test of the new image (C5e; CICD-05
+# FR4: sign-in, Home, a write in the test space, a background job — scripts/smoke.ts against the new slot) decides:
+# failed → back to the previous release automatically (its image put back in its slot first); with none before it the
+# proxy answers 503 again and the new slot, the worker and the scheduler stop (fail closed). Every run appends one line
+# to the release journal (time, action, tag, digest, previous, restore point, smoke, seconds, result — the result last,
+# it may hold spaces).
 # Files: /opt/willowsum/app/release.conf (one line WS_API_REPOSITORY=<region key>.ocir.io/<path>/api, written by the
 # owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/migrate.env (the migration role's
-# connection), /opt/willowsum/app/current, /opt/willowsum/app/slot (a or b), /opt/willowsum/app/releases.log and the
-# proxy route /opt/willowsum/proxy/upstream/active.caddy.
+# connection), /opt/willowsum/app/smoke.env (the smoke account of the test space), /opt/willowsum/app/current (the live
+# release), /opt/willowsum/app/previous (the one before it), /opt/willowsum/app/releases.log and the proxy route
+# /opt/willowsum/proxy/upstream/active.caddy, which alone names the live slot (a or b).
 set -euo pipefail
 umask 077
 
@@ -39,11 +46,18 @@ die() { # after the lock, a refusal is a line of the release journal too (CICD-0
 }
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
-[ "$#" -eq 2 ] || die "usage: deploy <tag> <digest>"
-tag="$1"
-digest="$2"
+[ "$#" -eq 2 ] || die "usage: deploy <tag> <digest> | deploy rollback <tag>"
+if [ "$1" = rollback ]; then
+  action=rollback
+  tag="$2"
+  digest="" # from /opt/willowsum/app/previous, once the lock is held
+else
+  action=release
+  tag="$1"
+  digest="$2"
+fi
 [[ "$tag" =~ $TAG_RE ]] || die "the tag must be 7 lower-case hex characters"
-[[ "$digest" =~ $DIGEST_RE ]] || die "the digest must be sha256: and 64 lower-case hex characters"
+[ "$action" = rollback ] || [[ "$digest" =~ $DIGEST_RE ]] || die "the digest must be sha256: and 64 lower-case hex characters"
 
 # One delivery at a time.
 exec 9>/run/willowsum-deploy.lock
@@ -61,10 +75,17 @@ cleanup() {
 trap cleanup EXIT
 
 previous="$(cat "$app/current" 2>/dev/null || true)" # "<tag> <digest>" of the running release, empty on the first one
+prev_tag="${previous%% *}"
+started="$(date +%s)"
+smoke="-" # the smoke test of this run: ok, failed, or - when it did not run
+# CICD-05 FR6, CICD-08 FR4: one line per run; the time of every rollback (seconds) is in it too (CICD-05 criterion).
 record() { # record <result>
-  printf '%s tag=%s digest=%s result=%s previous=%s restore=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tag" "$digest" "$1" "${previous%% *}" "${restore:--}" >>"$journal"
+  local line
+  line="$(printf '%s action=%s tag=%s digest=%s previous=%s restore=%s smoke=%s seconds=%s result=%s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$action" "$tag" "${digest:--}" "${prev_tag:--}" "${restore:--}" "$smoke" "$(($(date +%s) - started))" "$1")"
+  printf '%s\n' "$line" >>"$journal"
   recorded=1
-  say "release journal: $1"
+  say "release journal: $line"
 }
 journal_open=1
 
@@ -75,6 +96,7 @@ repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
 [[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
 [ -f "$app/api.env" ] || die "missing $app/api.env (configuration of the application)"
 [ -f "$app/migrate.env" ] || die "missing $app/migrate.env (the migration role's connection, docs/ops/server-base.md)"
+[ -f "$app/smoke.env" ] || die "missing $app/smoke.env (the smoke account of the test space, docs/ops/server-base.md)"
 [ -f "$proxy/upstream/active.caddy" ] || die "missing the proxy route: run infra/server/setup.sh again (C5d)"
 host="${repo%%/*}"
 path="${repo#*/}"
@@ -137,6 +159,17 @@ check_tag() {
 
 compose() { docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" "$@"; }
 
+# CICD-05@cloud FR 5 (C5e): the manual rollback goes back to the release before the live one, and only to it: the tag
+# must name it, and its digest is the server's own record. No restore point, no migrations, no schema change.
+rollback_target() {
+  local back
+  back="$(cat "$app/previous" 2>/dev/null || true)"
+  [[ "$back" =~ ^[0-9a-f]{7}\ sha256:[0-9a-f]{64}$ ]] || die "no release to go back to (none before the live one, or it was rolled back already)"
+  [ "${back%% *}" = "$tag" ] || die "the release before the live one is ${back%% *}, not $tag"
+  [[ "$previous" =~ ^[0-9a-f]{7}\ sha256:[0-9a-f]{64}$ ]] || die "no live release to roll back from"
+  digest="${back#* }"
+}
+
 # The images of the two API slots, of the worker and scheduler, and of the release steps, by digest (compose.app.yaml).
 save_env() {
   printf 'WS_API_IMAGE_A=%s\nWS_API_IMAGE_B=%s\nWS_API_IMAGE=%s\nWS_RELEASE_IMAGE=%s\n' "$img_a" "$img_b" "$img_roles" "$new_img" >"$app/.env.new"
@@ -156,9 +189,10 @@ migrate_schema() { compose run --rm --no-deps -T release scripts/migrate.ts; }
 
 # CICD-05@cloud FR 3: the new image in its own slot next to the live one; 0 once Docker's probe calls it «готовий».
 # The delivery reads the probe's result and sends no request of its own (CICD-07 FR9: no extra load on the database).
+# No --remove-orphans here: the `api` container of the in-place layout of C5c serves until the new slot has taken over.
 start_slot() { # start_slot <a|b>
   local c i
-  compose up -d --no-deps --remove-orphans "api-$1" >/dev/null || return 1
+  compose up -d --no-deps "api-$1" >/dev/null || return 1
   c="$(compose ps -q "api-$1")"
   for i in $(seq 1 36); do
     case "$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null)" in
@@ -195,23 +229,53 @@ roles() {
 
 stop_slot() { compose stop "api-$1" >/dev/null 2>&1 || true; }
 
-say "release $tag ($digest)"
+# The live slot is the one the proxy route names: a `slot` file could lag behind the route after an interrupted run.
+live_slot() { sed -n 's/^reverse_proxy api-\([ab]\):8080 {$/\1/p' "$proxy/upstream/active.caddy" | head -n1; }
+
+# CICD-05@cloud FR 4 (C5e): the smoke test of the image now live, against its own slot on the application network:
+# sign-in, Home, a write in the test space, a background job (scripts/smoke.ts of that image, the smoke account of
+# smoke.env). 0 = passed.
+smoke_test() { compose run --rm --no-deps -T smoke scripts/smoke.ts "http://api-$new_slot:8080"; }
+
+# Back to the previous release without touching the schema: route, worker and scheduler, then the new slot stops.
+# The old slot is brought to the previous release's image first: after an interrupted run the slot the route names may
+# run an image that never passed its smoke test (no-op when it already runs that image and is «готовий»).
+back() {
+  img_roles="$old_img"
+  [ -n "$old_slot" ] || return 1
+  save_env
+  start_slot "$old_slot" && route "$old_slot" && roles || return 1
+  stop_slot "$new_slot"
+}
+
+# Nothing to go back to (the first release): the proxy answers 503 again and what this run started stops (fail closed).
+close() {
+  local up="$proxy/upstream/active.caddy"
+  printf '# Written by /opt/willowsum/deploy (C5e): no working release.\nrespond "Not deployed" 503\n' >"$up.new"
+  chmod 0644 "$up.new"
+  mv -f "$up.new" "$up"
+  docker exec willowsum-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null || return 1
+  compose stop worker scheduler >/dev/null 2>&1 || true
+  stop_slot "$new_slot"
+}
+
+[ "$action" = release ] || rollback_target
+say "$action $tag ($digest)"
 registry_login
 check_tag
 docker pull -q "$repo@$digest" >/dev/null || die "the pull of $tag failed"
 
 new_img="$repo@$digest"
-live="${previous%% *}"
-[ -n "$live" ] || live="no release"
-old_slot="" # the live slot of the previous release; empty on the first release (or after the in-place layout of C5c)
+serving="${prev_tag:-no release}"
+live="$(live_slot)" # the slot the proxy serves now; empty before the first release and in the C5c layout
+old_slot=""         # the slot of the previous release to go back to; empty when there is none
 old_img="$new_img"
 if [[ "$previous" =~ ^[0-9a-f]{7}\ sha256:[0-9a-f]{64}$ ]]; then
   old_img="$repo@${previous#* }"
-  old_slot="$(cat "$app/slot" 2>/dev/null || true)"
-  [[ "$old_slot" =~ ^[ab]$ ]] || old_slot=""
+  old_slot="$live"
 fi
 new_slot=a
-[ "$old_slot" = a ] && new_slot=b
+[ "$live" = a ] && new_slot=b
 img_a="$new_img"
 img_b="$new_img"
 [ "$old_slot" = a ] && img_a="$old_img"
@@ -220,40 +284,64 @@ img_roles="$old_img"
 save_env
 
 # 1. Restore point, 2. migrations: the previous release keeps serving through both (its code works with the new schema,
-#    ARC-03 FR 4), and a failure here changes no code (CICD-05 FR 5: no schema rollback).
-restore_point || die "no restore point (WAL archive off, never archived a segment or failing, or the database refused); nothing changed"
-say "restore point $restore"
-if ! migrate_schema; then
-  record "failed: migrations; $live still serves"
-  exit 1
+#    ARC-03 FR 4), and a failure here changes no code (CICD-05 FR 5: no schema rollback). A rollback skips both.
+if [ "$action" = release ]; then
+  restore_point || die "no restore point (WAL archive off, never archived a segment or failing, or the database refused); nothing changed"
+  say "restore point $restore"
+  if ! migrate_schema; then
+    record "failed: migrations; $serving still serves"
+    exit 1
+  fi
 fi
 # 3. The new version next to the old one; the proxy is switched only when it is «готовий».
 if ! start_slot "$new_slot"; then
   stop_slot "$new_slot"
-  record "failed: not ready; $live still serves"
+  record "failed: not ready; $serving still serves"
   exit 1
 fi
 if ! route "$new_slot"; then
   stop_slot "$new_slot"
-  record "failed: proxy switch; $live still serves"
+  record "failed: proxy switch; $serving still serves"
   exit 1
 fi
 img_roles="$new_img"
 if ! roles; then
-  # Back to the previous release without touching the schema: route, worker and scheduler, then the new slot stops.
-  img_roles="$old_img"
-  if [ -n "$old_slot" ] && route "$old_slot" && roles; then
-    stop_slot "$new_slot"
-    record "failed, back to ${previous%% *}"
+  if back; then
+    record "failed, back to $prev_tag"
+  elif [ -z "$old_slot" ] && close; then
+    record "failed, nothing to go back to; not served (503)"
   else
     record "failed, no working previous release"
   fi
   exit 1
 fi
-# 4. The old slot stops after the requests it still has are answered (stop_grace_period of compose.app.yaml).
+# 4. The smoke test (CICD-05 FR4): failed → back to the previous release automatically, the schema untouched.
+if smoke_test; then
+  smoke=ok
+else
+  smoke=failed
+  if back; then
+    record "failed: smoke, back to $prev_tag"
+  elif [ -z "$old_slot" ] && close; then
+    record "failed: smoke, nothing to go back to; not served (503)"
+  else
+    record "failed: smoke, no previous slot to go back to"
+  fi
+  exit 1
+fi
+# 5. The old slot stops after the requests it still has are answered (stop_grace_period of compose.app.yaml); the
+#    `api` container of the C5c layout goes now, not before the new slot served.
 sleep 10
-[ -z "$old_slot" ] || stop_slot "$old_slot"
+[ -z "$live" ] || stop_slot "$live"
+compose up -d --no-deps --remove-orphans "api-$new_slot" >/dev/null || true
 printf '%s %s\n' "$tag" "$digest" >"$app/current"
-printf '%s\n' "$new_slot" >"$app/slot"
+rm -f "$app/slot" # C5d's record of the slot; the route names it now
+# The manual rollback target: the release just left; after a rollback there is none (one step back only). Delivering the
+# live digest again leaves the target as it was.
+if [ "$action" = rollback ]; then
+  rm -f "$app/previous"
+elif [ "$old_img" != "$new_img" ]; then
+  printf '%s\n' "$previous" >"$app/previous"
+fi
 record ok
 exit 0
