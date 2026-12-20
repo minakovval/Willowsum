@@ -152,10 +152,19 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
     const px = (key: string) => `${v2[key]!.size} / ${v2[key]!.lineHeight} px`;
     expect(meta(container, "label")).toBe(`Onest, ${px("label")}, 500, трекінг 8 %`);
     expect(meta(container, "amount-s")).toBe(`Onest, ${px("amount-s")}, 400, трекінг 0 %`);
-    expect(container.textContent).toContain('"Inter Tight", system-ui, sans-serif');
+    const stacks = (container: HTMLElement) =>
+      [...container.querySelectorAll(".gallery-type-stacks code")].map((code) => code.textContent);
+    expect(stacks(container)).toEqual([
+      '"Onest", system-ui, sans-serif',
+      '"Inter Tight", system-ui, sans-serif',
+    ]);
     cleanup();
     document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v1");
     ({ container } = renderGallery(<TypeSection />));
+    expect(stacks(container)).toEqual([
+      '"Inter Tight", system-ui, sans-serif',
+      '"Inter", system-ui, sans-serif',
+    ]);
     const v1 = designTokens("v1").typeStyles;
     expect(v1.label).toMatchObject({ size: 13, lineHeight: 16 });
     expect(meta(container, "label")).toBe(

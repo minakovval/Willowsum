@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   PageTabs,
@@ -511,10 +511,17 @@ function DesignLinks() {
 export function TypeSection() {
   const tokens = designTokens(usePageDesign());
   const { display, sans, wordmark } = tokens.fontFamilies;
+  // Each stack once: v1 lists the same two stacks as before (its wordmark stack is `display`), v2 lists Onest and the wordmark's.
+  const stacks = [...new Set([display, sans, wordmark])];
   return (
     <>
-      <p className="ws-muted">
-        <code>{display}</code> · <code>{sans}</code> · <code>{wordmark}</code>
+      <p className="ws-muted gallery-type-stacks">
+        {stacks.map((stack, i) => (
+          <Fragment key={stack}>
+            {i > 0 && " · "}
+            <code>{stack}</code>
+          </Fragment>
+        ))}
       </p>
       <ul className="gallery-type">
         {Object.entries(tokens.typeStyles).map(([name, style]) => (
