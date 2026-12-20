@@ -3,6 +3,7 @@
 environment = "production"
 app_host    = "willowsum.mina.yachts"
 
-# Off until the owner's Cloudflare account and zone are ready (OW9, docs/ops/browser-tasks/15-cloudflare-access.md);
-# a reviewed PR turns it on. While false, a plan creates nothing.
+# Off until the owner's Cloudflare account and zone are ready (OW9, docs/ops/browser-tasks/15-cloudflare-access.md)
+# and the owner has answered NFR-17 (Cloudflare would receive the family's e-mail addresses; the NFR-17 Cloudflare row
+# names only IP and request data); a reviewed PR turns it on. While false, a plan creates nothing.
 access_enabled = false

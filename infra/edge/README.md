@@ -10,8 +10,9 @@ as they are). The third OpenTofu root, a sibling of [`../start`](../start/README
 job `infra` of `pr-checks.yml` only runs fmt, `init -backend=false` and `validate`).
 
 **Nothing is applied yet, and the code is off:** `access_enabled = false` in `env/production.tfvars`, so a plan
-creates nothing. It waits for OW9 (the owner's Cloudflare account and zone, [browser task 15](../../docs/ops/browser-tasks/15-cloudflare-access.md)).
-A reviewed PR sets `access_enabled = true` after that.
+creates nothing. It waits for OW9 (the owner's Cloudflare account and zone, [browser task 15](../../docs/ops/browser-tasks/15-cloudflare-access.md))
+and for the owner's answer on NFR-17 (Cloudflare would receive the family's e-mail addresses; the NFR-17 Cloudflare row
+names only IP and request data). A reviewed PR sets `access_enabled = true` after both.
 
 | What | Where |
 | --- | --- |
@@ -33,7 +34,8 @@ key of `willowsum-state-owner` as in [owner-infra-apply.md](../../docs/ops/owner
 `tofu init -backend-config=env/production.s3.tfbackend`, and after the PR that turns the switch on,
 `tofu plan -var-file=env/production.tfvars`: only creates (three or four policies, two applications); any change or
 destroy: stop. Then `tofu apply`. Check at once from a private browser window: the host asks for the e-mail code;
-`curl -sI https://<host>/healthz` answers 200 without a login.
+`curl -sI https://<host>/healthz` answers 200 without a login, while `curl -sI https://<host>/healthz/x` and
+`curl -sI https://<host>/healthzx` answer with a redirect to the Access login (the bypass covers the one path only).
 
 **Rollback:** set `access_enabled = false` and apply (removes Access; the app is then open as before), or switch the
 application off in the console.
@@ -47,3 +49,9 @@ application off in the console.
   request without it is C9b; closing the server's ports to everyone but Cloudflare is not planned yet.
 - With the Cloudflare proxy in front, the reverse proxy's own certificate (Let's Encrypt, HTTP-01) and the SSL mode
   «Full (strict)» are to verify when the switch is turned on.
+- The Cloudflare account is shared with other projects, and the application sets no `allowed_idps`: an identity
+  provider added to that account later would also be offered here (the address list still applies). When the switch
+  is turned on, consider pinning `allowed_idps` to the One-time PIN provider, its ID kept in the git-ignored secrets
+  file (security review of #2067, non-blocking 2).
+- When C9b adds the app's token check, its one exception must also be the exact path `/healthz`, which the reverse
+  proxy answers itself (security review of #2067, non-blocking 3).

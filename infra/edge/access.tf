@@ -5,7 +5,7 @@ locals {
   on   = var.access_enabled ? 1 : 0
   name = "willowsum-${var.environment}"
   # The smoke policy exists only when the owner has made the service token.
-  smoke = var.access_enabled && var.smoke_service_token_id != "" ? 1 : 0
+  smoke = var.access_enabled && nonsensitive(var.smoke_service_token_id != "") ? 1 : 0
 }
 
 # Family login: one include rule per address, never a domain or a wildcard. No exclude, no require: the app's own
@@ -43,13 +43,18 @@ resource "cloudflare_zero_trust_access_policy" "liveness" {
   include    = [{ everyone = {} }]
 }
 
-# The whole host.
+# The whole host, and every path below the liveness path: Access matches an application path with all its subpaths, so
+# without the second, more specific destination the bypass of /healthz would also open /healthz/<anything>, which the
+# reverse proxy hands to the app (its `handle /healthz` is exact).
 resource "cloudflare_zero_trust_access_application" "app" {
-  count                      = local.on
-  account_id                 = var.cloudflare_account_id
-  name                       = local.name
-  type                       = "self_hosted"
-  destinations               = [{ type = "public", uri = var.app_host }]
+  count      = local.on
+  account_id = var.cloudflare_account_id
+  name       = local.name
+  type       = "self_hosted"
+  destinations = [
+    { type = "public", uri = var.app_host },
+    { type = "public", uri = "${var.app_host}/healthz/*" },
+  ]
   session_duration           = var.session_duration
   app_launcher_visible       = false
   http_only_cookie_attribute = true

@@ -46,6 +46,7 @@ variable "cloudflare_account_id" {
   description = "ID of the owner's Cloudflare account, TF_VAR_cloudflare_account_id or secrets.auto.tfvars; never committed. Empty while access_enabled is false."
   type        = string
   default     = ""
+  sensitive   = true
   validation {
     condition     = var.cloudflare_account_id == "" || can(regex("^[0-9a-f]{32}$", var.cloudflare_account_id))
     error_message = "cloudflare_account_id must be empty or a 32-character hexadecimal account ID."
@@ -67,6 +68,7 @@ variable "smoke_service_token_id" {
   description = "ID of the Access service token the owner creates in the console for the post-deploy smoke tests (CICD-05@cloud); its secret never leaves the owner's password manager and the delivery secrets. Empty: no smoke policy (smoke tests then cannot pass Access)."
   type        = string
   default     = ""
+  sensitive   = true
   validation {
     condition     = var.smoke_service_token_id == "" || can(regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", var.smoke_service_token_id))
     error_message = "smoke_service_token_id must be empty or a service token UUID."

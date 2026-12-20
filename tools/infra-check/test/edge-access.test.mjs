@@ -33,7 +33,8 @@ test('ACC-01 C9a: the edge root is off by default: committed access_enabled = fa
   assert.match(code(read('env/production.tfvars')), /^access_enabled\s*=\s*false\s*$/m, 'production.tfvars keeps it off');
   const locals = code(allBlocks(EDGE_DIR).find((b) => b.kind === 'locals').body);
   assert.match(locals, /\bon\s*=\s*var\.access_enabled \? 1 : 0/);
-  assert.match(locals, /\bsmoke\s*=\s*var\.access_enabled && var\.smoke_service_token_id != "" \? 1 : 0/);
+  // The token ID is sensitive (security review of #2067); only «is it set» leaves it, so count still works.
+  assert.match(locals, /\bsmoke\s*=\s*var\.access_enabled && nonsensitive\(var\.smoke_service_token_id != ""\) \? 1 : 0/);
   const all = allBlocks(EDGE_DIR).filter((b) => b.kind === 'resource' || b.kind === 'data' || b.kind === 'module');
   assert.ok(all.length >= 5);
   for (const r of all) assert.match(code(r.body), /^\s*count\s*=\s*local\.(on|smoke)\s*$/m, `${r.labels.join('.')} is behind the switch`);
@@ -63,7 +64,7 @@ test('ACC-01 C9a: the family policy allows only the listed addresses, which come
 test('ACC-01 C9a: the app application covers the whole host with the family policy (and the smoke one), never the bypass', () => {
   const app = one('cloudflare_zero_trust_access_application', 'app');
   assert.match(app.body, /type\s*=\s*"self_hosted"/);
-  assert.match(app.body, /destinations\s*=\s*\[\{ type = "public", uri = var\.app_host \}\]/);
+  assert.match(app.body, /destinations\s*=\s*\[\s*\{ type = "public", uri = var\.app_host \},/);
   assert.match(app.body, /cloudflare_zero_trust_access_policy\.family\[0\]\.id/);
   assert.match(app.body, /cloudflare_zero_trust_access_policy\.smoke/);
   assert.doesNotMatch(app.body, /liveness/, 'the bypass is never attached to the whole host');
@@ -115,6 +116,8 @@ test('NFR-01 C9a: no secret, account ID, address or token ID in the folder; the 
   }
   assert.match(variable('cloudflare_account_id'), /default\s*=\s*""/);
   assert.match(variable('state_passphrase'), /sensitive\s*=\s*true/);
+  // Security review of #2067, non-blocking 1: the IDs stay out of plan output, chats and reports.
+  for (const name of ['cloudflare_account_id', 'smoke_service_token_id']) assert.match(variable(name), /sensitive\s*=\s*true/, `${name} is sensitive`);
   assert.match(read('versions.tf'), /encryption\s*\{[^]*enforced = true[^]*enforced = true/, 'the state (it holds the addresses) is encrypted');
   assert.match(read('env/backend.s3.tfbackend.example'), /key\s*=\s*"edge\/<environment>\.tfstate"/, 'its own key in the owner bucket');
 });
@@ -139,5 +142,41 @@ test('ACC-01 C9a: the README says nothing is applied, names the switch, the owne
   const guide = read('README.md');
   for (const re of [/Nothing is applied/, /access_enabled/, /15-cloudflare-access\.md/, /C9b/, /\/healthz/, /tofu plan/]) assert.match(guide, re);
   assert.match(readRepo('infra/README.md'), /\[`edge\/`\]\(edge\/README\.md\)/);
-  assert.match(readRepo('docs/ops/integrations.md'), /15-cloudflare-access\.md/);
+  // Review of #2067, non-blocking 1: NFR-17 is a condition for turning it on, next to OW9.
+  assert.match(guide, /OW9[^]*NFR-17[^]*A reviewed PR sets `access_enabled = true` after both/);
+  assert.match(read('env/production.tfvars'), /OW9[^]*NFR-17[^]*a reviewed PR turns it on/);
+  // The integrations row lives in tools/pr-rules/test/c9a-edge-docs.test.mjs: the infra job reads nothing under docs/.
+});
+
+// Security review of #2067. Access matches an application path together with all its subpaths, so the bypass
+// application on /healthz also covers /healthz/<anything>, which the reverse proxy (exact `handle /healthz`) passes on to
+// the default handler, later the app. A more specific destination on the family application closes it.
+test('ACC-01 C9a (security): the bypass covers /healthz alone; every path below it stays behind the family login', () => {
+  const app = one('cloudflare_zero_trust_access_application', 'app');
+  const uris = [...app.body.matchAll(/uri = ("[^"]*"|var\.[a-z_]+)/g)].map((m) => m[1]);
+  assert.deepEqual(uris, ['var.app_host', '"${var.app_host}/healthz/*"'], 'whole host plus a more specific /healthz/* in the family application');
+  const live = one('cloudflare_zero_trust_access_application', 'liveness');
+  const liveUris = [...live.body.matchAll(/uri = ("[^"]*")/g)].map((m) => m[1]);
+  assert.deepEqual(liveUris, ['"${var.app_host}${var.liveness_path}"'], 'the bypass application has the one exact path, no wildcard');
+  assert.match(readRepo('infra/edge/README.md'), /\/healthz\/x/, 'the README check after apply proves a subpath still asks for the login');
+});
+
+// Security review of #2067. OpenTofu also loads *.tofu and *.tf.json files (a *.tofu file replaces the *.tf file of the
+// same name), which lib/hcl.mjs does not read: such a file would change the policies without any rule above noticing.
+test('ACC-01 C9a (security): the edge root holds only files the static rules read', () => {
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === '.terraform' ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.relative(EDGE_DIR, path.join(dir, e.name))]));
+  for (const f of walk(EDGE_DIR)) {
+    assert.doesNotMatch(f, /\.tofu$|\.json$|(^|[/_])override\.tf$/, `${f}: a file OpenTofu loads but the static rules do not read`);
+    assert.match(f, /^[a-z]+\.tf$|^\.terraform\.lock\.hcl$|^README\.md$|^env\/[a-z0-9.]+\.(tfvars|example)$|^[a-z]+\.auto\.tfvars$|^env\/[a-z]+\.s3\.tfbackend$/, `${f}: unexpected file in infra/edge`);
+  }
+});
+
+test('ACC-01 C9a (security): the cookie and preflight settings and the session ceiling stay as decided', () => {
+  for (const name of ['app', 'liveness']) {
+    const a = one('cloudflare_zero_trust_access_application', name).body;
+    assert.match(a, /http_only_cookie_attribute\s*=\s*true/, `${name}: HttpOnly`);
+    assert.match(a, /same_site_cookie_attribute\s*=\s*"lax"/, `${name}: SameSite=Lax`);
+  }
+  assert.match(one('cloudflare_zero_trust_access_application', 'app').body, /options_preflight_bypass\s*=\s*false/, 'no unauthenticated OPTIONS to the app');
+  assert.match(validation('session_duration'), /<= 168$/, 'an Access login lasts at most a week');
 });
