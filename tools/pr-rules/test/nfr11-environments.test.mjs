@@ -38,6 +38,24 @@ test('NFR-11@poc FR 1: no staging and no restore-check environment in this relea
   for (const w of WORKFLOWS) assert.doesNotMatch(noComments(read(w)), /environment:\s*['"]?staging/i, w);
 });
 
+// The GitHub environments of the cloud release (CICD-12@cloud FR 11, FR 12): `production` (infra.yml), `registry` (the
+// image push) and `production-deploy` (the delivery). No staging, no other environment.
+const CLOUD_ENVS = ['production', 'registry', 'production-deploy'];
+
+test('NFR-11@poc FR 1: the workflows target only the environments production, registry and production-deploy, each from one workflow', () => {
+  const where = {};
+  for (const w of WORKFLOWS)
+    for (const m of noComments(read(w)).matchAll(/^\s+environment:\s*['"]?([A-Za-z0-9_-]+)/gm)) {
+      assert.ok(CLOUD_ENVS.includes(m[1]), `${w}: environment ${m[1]}`);
+      (where[m[1]] ??= new Set()).add(path.basename(w));
+    }
+  assert.deepEqual(Object.fromEntries(Object.entries(where).map(([e, ws]) => [e, [...ws]])), {
+    production: ['infra.yml'],
+    registry: ['image-build.yml'],
+    'production-deploy': ['delivery.yml'],
+  });
+});
+
 test('NFR-11@poc FR 2: a pull request runs unit, integration and end-to-end tests, types, lint, security scans and the untranslated-string check', () => {
   assert.match(checks, /^on:\n {2}pull_request:/m);
   for (const command of [
@@ -130,11 +148,15 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
     }
     // image-build.yml (release cloud C5c, CICD-12@cloud FR 11) pushes the API image to the cloud registry from its push job,
     // but only when the owner starts it by hand (workflow_dispatch only): that start is the approval (owner decision
-    // 2026-12-19), so a PR that changes it needs none. With any automatic trigger it would need it for these two reasons.
-    if (path.basename(w) === 'image-build.yml') {
+    // 2026-12-19), so a PR that changes it needs none. With any automatic trigger it would need it for these reasons.
+    // delivery.yml (release cloud C5c part 3, CICD-12@cloud FR 12) creates the Run Command of the delivery from its deploy
+    // job in `production-deploy`, by hand only (owner decision 2026-12-19 «Лише при запуску»): the same rule as image-build.
+    if (['image-build.yml', 'delivery.yml'].includes(path.basename(w))) {
       assert.deepEqual(found, { required: false, reasons: [] }, w);
       const auto = ownerApprovalNeeded([{ filename: w, content: read(w).replace(/^on:\n {2}workflow_dispatch:\n/m, 'on:\n  push:\n  workflow_dispatch:\n') }]);
-      assert.deepEqual(auto.reasons, [`${w}: requests an OIDC token (id-token: write)`, `${w}: uses a secret other than GITHUB_TOKEN`], w);
+      // production-deploy also reads as a production environment: one more reason for delivery.yml.
+      const env = path.basename(w) === 'delivery.yml' ? [`${w}: uses the production environment`] : [];
+      assert.deepEqual(auto.reasons, [`${w}: requests an OIDC token (id-token: write)`, ...env, `${w}: uses a secret other than GITHUB_TOKEN`], w);
       continue;
     }
     // owner-answers-pr.yml (PRC-02, owner decision 2026-12-12) uses one narrow repo token to open a docs PR: only that reason

@@ -3,11 +3,17 @@
 # 2026-12-19 «Лише при запуску», AGENTS.md step 7): the job `approve` checks that the run is a `workflow_dispatch` on
 # `main` started by the repository owner, that the commit's PR passed every required job, that the typed confirmation
 # is the first 7 characters of the commit and that the digest is well-formed, and writes the approval record (who,
-# when, commit, tag, image digest, run) to the run summary and an artifact.
+# when, commit, tag, image digest, run) to the run summary and an artifact. It has no environment, no OIDC token and
+# no secret.
 #
-# Not here yet: the job that calls Run Command on the server (`sudo /opt/willowsum/deploy <tag> <digest>`). Its cloud
-# credential is an owner decision (docs/decisions/log/2026-12-19-c5c-part2-delivery.md); until then a run only
-# records the approval and changes nothing in the cloud. This job has no environment, no OIDC token and no secret.
+# CICD-12@cloud FR 12 (release cloud C5c part 3; owner decision 2026-12-19 «Окремий ключ для доставки»,
+# docs/decisions/log/2026-12-19-c5c-delivery-key.md): only the job `deploy`, in the GitHub environment
+# `production-deploy` (deployment branches: main only), after `approve`, gets a short-lived cloud session by token
+# exchange (a trust rule of its own, mapped to the delivery-only service user) and creates one OCI Run Command on the
+# one server: `sudo -n /opt/willowsum/deploy <tag> <digest>` with the approved tag and digest. It waits for the result
+# and reports it. No checkout, no install, no repository code; hosts and identifiers are checked before any request.
+# Structure: tools/pr-rules/test/cicd12-secrets.test.mjs. Until the owner sets the repository variable
+# OCI_DELIVERY_ENABLED to `true` the job is skipped and a run only records the approval.
 #
 # Trigger: a manual run on `main` only. No pull_request or push trigger, and no other workflow may start it.
 name: delivery
@@ -42,6 +48,7 @@ jobs:
     outputs:
       tag: ${{ steps.verify.outputs.tag }}
       sha: ${{ steps.verify.outputs.sha }}
+      digest: ${{ steps.approved.outputs.digest }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -61,9 +68,162 @@ jobs:
           CONFIRM: ${{ inputs.confirm }}
           DIGEST: ${{ inputs.digest }}
         run: node tools/release-build/index.mjs approve "$RUNNER_TEMP/release-approval.json"
+      # Only after the approval above passed: the digest it checked goes to the delivery job as a job output.
+      - name: Hand the approved digest to the delivery job
+        id: approved
+        env:
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed digest"; exit 1; }
+          echo "digest=$DIGEST" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-approval-${{ steps.verify.outputs.tag }}
           path: ${{ runner.temp }}/release-approval.json
           retention-days: 90
           if-no-files-found: error
+
+  deploy:
+    # CICD-12@cloud FR 12: the only job that creates an OCI Run Command. Environment `production-deploy` (deployment
+    # branches: main only; it holds the one delivery secret). No checkout, no install, no repository code: a step here
+    # only uses the preinstalled curl, openssl and jq of the runner image.
+    needs: approve
+    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && vars.OCI_DELIVERY_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production-deploy
+    permissions:
+      id-token: write # the GitHub OIDC token for the exchange; no other job of this workflow has it
+    env:
+      TAG: ${{ needs.approve.outputs.tag }}
+      DIGEST: ${{ needs.approve.outputs.digest }}
+      OCI_REGION: ${{ vars.OCI_REGION }}
+      OCI_DOMAIN_URL: ${{ vars.OCI_DOMAIN_URL }}
+      OCI_EXCHANGE_CLIENT_ID: ${{ vars.OCI_EXCHANGE_CLIENT_ID }}
+      OCI_DEPLOY_COMPARTMENT_ID: ${{ vars.OCI_DEPLOY_COMPARTMENT_ID }}
+      OCI_DEPLOY_INSTANCE_ID: ${{ vars.OCI_DEPLOY_INSTANCE_ID }}
+    steps:
+      # Every value that reaches a request or the server command is checked first; the hosts are fixed patterns, so a
+      # wrong variable cannot send the token or the session anywhere else.
+      - name: Check the approved release and the delivery target
+        run: |
+          # A re-run of this job alone does not re-run `approve`: the one who started this attempt must be the owner too.
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]] || { echo "::error::only the owner's own manual run delivers"; exit 1; }
+          [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed tag or digest from the approval job"; exit 1; }
+          [[ "$OCI_REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]] || { echo "::error::OCI_REGION is missing or not a region name"; exit 1; }
+          [[ "$OCI_DOMAIN_URL" =~ ^https://idcs-[0-9a-f]{32}\.identity\.oraclecloud\.com(:443)?$ ]] || { echo "::error::OCI_DOMAIN_URL is missing or not an identity domain URL"; exit 1; }
+          [[ "$OCI_EXCHANGE_CLIENT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::OCI_EXCHANGE_CLIENT_ID is missing or malformed"; exit 1; }
+          [[ "$OCI_DEPLOY_COMPARTMENT_ID" =~ ^ocid1\.compartment\.oc1\.\.[a-z0-9]+$ ]] || { echo "::error::OCI_DEPLOY_COMPARTMENT_ID is missing or not a compartment OCID"; exit 1; }
+          [[ "$OCI_DEPLOY_INSTANCE_ID" =~ ^ocid1\.instance\.oc1\.[a-z0-9-]+\.[a-z0-9]+$ ]] || { echo "::error::OCI_DEPLOY_INSTANCE_ID is missing or not an instance OCID"; exit 1; }
+          echo "release $TAG ($DIGEST) approved; delivering to the one server"
+      # The only step with the secret (its env). GitHub OIDC token -> session token (UPST) at the identity domain, with a
+      # key pair made here; the trust rule for `production-deploy` maps it to the delivery-only service user. The
+      # client secret and the tokens go to curl on stdin, never on a command line; error output names the HTTP code
+      # and the OAuth error fields only. The session key and token stay in a 0700 folder until the last step.
+      - name: Get a delivery session (token exchange, no stored cloud key)
+        env:
+          OCI_EXCHANGE_CLIENT_SECRET: ${{ secrets.OCI_EXCHANGE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [ -n "${OCI_EXCHANGE_CLIENT_SECRET:-}" ] || { echo "::error::missing OCI_EXCHANGE_CLIENT_SECRET (a secret of the environment production-deploy)"; exit 1; }
+          case "$OCI_EXCHANGE_CLIENT_SECRET" in *[\"\\$'\n'$'\r']*) echo "::error::OCI_EXCHANGE_CLIENT_SECRET has a quote, backslash or line break"; exit 1 ;; esac
+          [[ "$OCI_DOMAIN_URL" =~ ^https://idcs-[0-9a-f]{32}\.identity\.oraclecloud\.com(:443)?$ ]] || { echo "::error::OCI_DOMAIN_URL is not an identity domain URL"; exit 1; }
+          work="$RUNNER_TEMP/deploy-session"
+          mkdir -m 0700 "$work"
+          fail() { # label code body-file
+            echo "::error::$1 failed: HTTP $2"
+            jq -r '(.error // empty | strings | "  error: " + .[0:200]), (.error_description // empty | strings | "  error_description: " + .[0:500])' "$3" 2>/dev/null || true
+            exit 1
+          }
+          code="$(printf 'header = "Authorization: bearer %s"\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" | curl -sS -K - \
+            -o "$work/oidc.json" -w '%{http_code}' "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OCI_DOMAIN_URL")" || code="no response"
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || fail "OIDC token request" "$code" /dev/null
+          jwt="$(jq -r '.value // empty' "$work/oidc.json")"
+          rm -f "$work/oidc.json"
+          [ -n "$jwt" ] || { echo "::error::empty OIDC token"; exit 1; }
+          echo "::add-mask::$jwt"
+          openssl genrsa -out "$work/session.pem" 2048 2>/dev/null
+          public_key="$(openssl rsa -in "$work/session.pem" -pubout -outform DER 2>/dev/null | base64 -w0)"
+          code="$(printf 'user = "%s:%s"\ndata-urlencode = "subject_token=%s"\n' "$OCI_EXCHANGE_CLIENT_ID" "$OCI_EXCHANGE_CLIENT_SECRET" "$jwt" \
+            | curl -sS -K - -o "$work/exchange.json" -w '%{http_code}' -X POST "$OCI_DOMAIN_URL/oauth2/v1/token" \
+              --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+              --data-urlencode "requested_token_type=urn:oci:token-type:oci-upst" \
+              --data-urlencode "subject_token_type=jwt" \
+              --data-urlencode "public_key=$public_key")" || code="no response"
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || fail "UPST exchange" "$code" "$work/exchange.json"
+          upst="$(jq -r '.token // .access_token // empty' "$work/exchange.json")"
+          rm -f "$work/exchange.json"
+          [ -n "$upst" ] || { echo "::error::the exchange returned no token"; exit 1; }
+          echo "::add-mask::$upst"
+          printf '%s' "$upst" >"$work/session.token"
+      # Run Command: one fixed command, built here from the checked tag and digest only (ADR-0016 points 2 and 4; the
+      # server's sudoers rule allows exactly this script with these two arguments). Requests are signed with the
+      # session key and go only to the compute host of the region. The result: state, exit code and the last lines of
+      # the script's output (printed with workflow commands stopped), also in the run summary.
+      - name: Run the delivery command on the server and wait for its result
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/deploy-session"
+          [ -s "$work/session.token" ] && [ -s "$work/session.pem" ] || { echo "::error::no delivery session"; exit 1; }
+          [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed tag or digest"; exit 1; }
+          host="iaas.$OCI_REGION.oraclecloud.com"
+          [[ "$host" =~ ^iaas\.[a-z]{2}-[a-z]+-[0-9]+\.oraclecloud\.com$ ]] || { echo "::error::the compute host is not an OCI host"; exit 1; }
+          call() { # method path output [body] -> HTTP code; OCI request signature with the session key
+            local date sig headers extra=()
+            date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
+            if [ "$1" = post ]; then
+              local sha len
+              sha="$(openssl dgst -sha256 -binary "$4" | base64 -w0)"
+              len="$(wc -c <"$4" | tr -d ' ')"
+              sig="$(printf 'date: %s\n(request-target): post %s\nhost: %s\nx-content-sha256: %s\ncontent-type: application/json\ncontent-length: %s' \
+                "$date" "$2" "$host" "$sha" "$len" | openssl dgst -sha256 -sign "$work/session.pem" | base64 -w0)"
+              headers='date (request-target) host x-content-sha256 content-type content-length'
+              extra=(-X POST -H "x-content-sha256: $sha" -H 'content-type: application/json' --data-binary "@$4")
+            else
+              sig="$(printf 'date: %s\n(request-target): get %s\nhost: %s' "$date" "$2" "$host" | openssl dgst -sha256 -sign "$work/session.pem" | base64 -w0)"
+              headers='date (request-target) host'
+            fi
+            printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"ST$%s\\",algorithm=\\"rsa-sha256\\",headers=\\"%s\\",signature=\\"%s\\""\n' \
+              "$(cat "$work/session.token")" "$headers" "$sig" \
+              | curl -sS -K - -o "$3" -w '%{http_code}' -H "date: $date" "${extra[@]}" "https://$host$2"
+          }
+          jq -n --arg c "$OCI_DEPLOY_COMPARTMENT_ID" --arg i "$OCI_DEPLOY_INSTANCE_ID" --arg n "willowsum-deploy-$TAG" \
+            --arg t "sudo -n /opt/willowsum/deploy $TAG $DIGEST" \
+            '{compartmentId: $c, displayName: $n, executionTimeOutInSeconds: 900, target: {instanceId: $i},
+              content: {source: {sourceType: "TEXT", text: $t}, output: {outputType: "TEXT"}}}' >"$work/command.json"
+          code="$(call post /20180530/instanceAgentCommands "$work/created.json" "$work/command.json")" || code="no response"
+          [[ "$code" =~ ^2[0-9][0-9]$ ]] || { echo "::error::creating the Run Command failed: HTTP $code"; jq -r '.code // empty, (.message // empty | .[0:300])' "$work/created.json" 2>/dev/null || true; exit 1; }
+          id="$(jq -r '.id // empty' "$work/created.json")"
+          [[ "$id" =~ ^ocid1\.instanceagentcommand\.oc1\.[a-z0-9-]+\.[a-z0-9]+$ ]] || { echo "::error::the Run Command id is malformed"; exit 1; }
+          echo "Run Command $id created; waiting for the server"
+          state=""
+          for _ in $(seq 1 72); do
+            sleep 15
+            code="$(call get "/20180530/instanceAgentCommands/$id/status?instanceId=$OCI_DEPLOY_INSTANCE_ID" "$work/status.json")" || code="no response"
+            if [[ ! "$code" =~ ^2[0-9][0-9]$ ]]; then echo "status: HTTP $code"; continue; fi
+            state="$(jq -r '.lifecycleState // empty' "$work/status.json")"
+            # Printed outside the stop-commands fence: only a known state, anything else as a fixed word.
+            case "$state" in '' | ACCEPTED | IN_PROGRESS | SUCCEEDED | FAILED | TIMED_OUT | CANCELED) ;; *) state=unexpected ;; esac
+            echo "status: ${state:-unknown}"
+            case "$state" in SUCCEEDED | FAILED | TIMED_OUT | CANCELED) break ;; esac
+          done
+          exit_code="$(jq -r '.content.exitCode // empty' "$work/status.json" 2>/dev/null || true)"
+          [[ -z "$exit_code" || "$exit_code" =~ ^[0-9]{1,3}$ ]] || exit_code=unexpected
+          stop="$(openssl rand -hex 16)"
+          echo "::stop-commands::$stop"
+          jq -r '.content.text // empty' "$work/status.json" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013-\037\177' | tail -n 60 || true
+          echo "::$stop::"
+          {
+            echo "### Delivery $TAG"
+            echo "- digest: \`$DIGEST\`"
+            echo "- Run Command: \`$id\`"
+            echo "- state: ${state:-unknown}, exit code: ${exit_code:-none}"
+          } >>"$GITHUB_STEP_SUMMARY"
+          [ "$state" = SUCCEEDED ] && [ "$exit_code" = 0 ] \
+            || { echo "::error::the delivery did not succeed (state ${state:-unknown}, exit code ${exit_code:-none}); the server goes back to the previous image by itself (releases.log)"; exit 1; }
+          echo "delivered $TAG ($DIGEST)"
+      - name: Remove the delivery session
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/deploy-session"

@@ -66,13 +66,15 @@ test('CICD-05@cloud FR1: the approve command refuses a run started by someone el
   fs.rmSync(dir, { recursive: true });
 });
 
-test('CICD-05@cloud FR1 / CICD-12: the delivery workflow runs only by hand on main, takes the inputs through env, holds no secret, no OIDC token and no environment', () => {
+test('CICD-05@cloud FR1 / CICD-12: the delivery workflow runs only by hand on main, takes the inputs through env, the approval job holds no secret, no OIDC token and no environment', () => {
   const c = code(wf);
+  const approveJob = /^ {2}approve:\n((?: {4}.*\n|\s*\n)*)/m.exec(c)?.[1] ?? '';
+  assert.ok(approveJob, 'the approval job exists');
   assert.match(c, /^on:\n {2}workflow_dispatch:\n/m);
   assert.doesNotMatch(c, /^ {2}(push|pull_request|pull_request_target|schedule|workflow_call|workflow_run|repository_dispatch):/m, 'manual only');
   assert.match(c, /^permissions: \{\}$/m);
   assert.match(c, /if: \$\{\{ github\.repository == 'minakovval\/Willowsum' && github\.ref == 'refs\/heads\/main' \}\}/);
-  assert.doesNotMatch(c, /secrets\.|id-token|environment:|: write\b/, 'the approval job has no credential');
+  assert.doesNotMatch(approveJob, /secrets\.|id-token|environment:|: write\b/, 'the approval job has no credential');
   for (const line of c.split('\n').filter((l) => /inputs\./.test(l))) assert.match(line, /^\s+(CONFIRM|DIGEST): \$\{\{ inputs\.(confirm|digest) \}\}$/, `inputs only through env: ${line.trim()}`);
   assert.match(c, /run: node tools\/release-build\/index\.mjs verify\n/, 'the commit is on main and its CI was green');
   assert.match(c, /run: node tools\/release-build\/index\.mjs approve "\$RUNNER_TEMP\/release-approval\.json"/);
@@ -80,6 +82,11 @@ test('CICD-05@cloud FR1 / CICD-12: the delivery workflow runs only by hand on ma
   for (const m of c.matchAll(/uses:\s*(\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
 });
 
-test('CICD-08@cloud п. 3 not yet: the delivery workflow does not reach the server or the cloud yet — the Run Command job waits for the owner\'s decision on its credential', () => {
-  assert.doesNotMatch(code(wf), /instanceAgentCommands|oraclecloud\.com|\/opt\/willowsum\/deploy|curl|ssh /);
+test('CICD-05@cloud FR1: the server is reached only after the approval — the approval job has no cloud call, the deploy job needs it and takes its tag and digest', () => {
+  const c = code(wf);
+  const approveJob = /^ {2}approve:\n((?: {4}.*\n|\s*\n)*)/m.exec(c)?.[1] ?? '';
+  assert.doesNotMatch(approveJob, /instanceAgentCommands|oraclecloud\.com|\/opt\/willowsum\/deploy|curl|ssh /);
+  assert.match(c, /^ {2}deploy:\n {4}needs: approve\n/m);
+  assert.match(approveJob, /digest: \$\{\{ steps\.approved\.outputs\.digest \}\}/);
+  assert.doesNotMatch(c, /ssh |scp /, 'no SSH from CI (ADR-0016)');
 });
