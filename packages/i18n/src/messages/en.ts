@@ -2336,7 +2336,7 @@ export const en: Messages = {
   "gallery.goalProgress.empty": "English courses",
   "gallery.goalProgress.debt": "Loan repayment",
   "gallery.goalProgress.debtSummary": "34 % repaid",
-  "gallery.goalProgress.long": "Saving for a family trip to New Zealand!",
+  "gallery.goalProgress.long": "Savings for a family trip to New Zealand",
   "gallery.goalProgress.over": "+ €200.00 over the goal",
   "gallery.goalProgress.behindAmount": "€300.00",
   "gallery.goalProgress.sums.goal": "€1,860.00 of €3,000.00",
