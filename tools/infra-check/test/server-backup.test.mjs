@@ -100,6 +100,16 @@ test('CICD-07@cloud FR 2: WAL is archived continuously through pgBackRest and a 
   assert.match(setup, /show archive_timeout'\)" != 5min/, 'the setup refuses to start the timers until the 5-minute segment is in force');
 });
 
+test('CICD-07@cloud FR 2: the setup archives the first WAL segment (pgbackrest check, under set -e) before it starts the timers, so the first delivery finds an archived segment', () => {
+  assert.match(setup, /^set -euo pipefail$/m, 'a failed check stops the script');
+  const stanza = setup.indexOf('pgbackrest --stanza=willowsum stanza-create');
+  const check = setup.search(/^sudo -u postgres pgbackrest --stanza=willowsum check$/m);
+  const timers = setup.indexOf('systemctl enable --now');
+  assert.ok(stanza > 0 && check > stanza, 'check after the stanza exists');
+  assert.ok(timers > check, 'the timers start only after a segment reached the repository');
+  assert.ok(setup.indexOf("show archive_mode") < check, 'check only once archive_mode is on');
+});
+
 test('CICD-07@cloud FR 2 / NFR-16@cloud FR 1: a full copy every day and an upload every 5 minutes, both as postgres, the upload also after each full copy', () => {
   const full = ini(read('willowsum-backup-full.timer'));
   const up = ini(read('willowsum-backup-upload.timer'));

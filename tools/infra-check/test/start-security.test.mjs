@@ -17,7 +17,7 @@ const statementsOf = (name) => {
 
 test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files bucket, add/read on the copies, read of the API image repository and its own Run Commands", () => {
   const st = statementsOf("server");
-  assert.equal(st.length, 5, "no extra server statement");
+  assert.equal(st.length, 6, "no extra server statement (the sixth only with the second-region switch)");
   const S = "\\$\\{local\\.server_group\\}";
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
@@ -29,6 +29,10 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
     ),
     new RegExp(
       `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
+    ),
+    // CICD-07@cloud FR 2: the copy buckets in the second EU region, the same add/read only (off, Q-065 «а»).
+    new RegExp(
+      `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups_second_region\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup_second_region\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
     ),
     // C5c part 2 (ADR-0016): the server pulls the API image by digest with its own principal — read only, one repository.
     new RegExp(
@@ -99,15 +103,35 @@ test("CICD-04: the IaC compartment is the one passed in or the one created, neve
   }
 });
 
-test("NFR-17: the region variable accepts only EU regions", () => {
-  const src = /variable "region"[^]*?can\(regex\("((?:[^"\\]|\\.)*)", var\.region\)\)/.exec(
-    read("variables.tf"),
-  )?.[1];
-  assert.ok(src, "region has a regex validation");
-  const re = new RegExp(src.replaceAll("\\\\", "\\"));
-  for (const ok of ["eu-madrid-3", "eu-frankfurt-1"]) assert.ok(re.test(ok), ok);
-  for (const bad of ["us-ashburn-1", "uk-london-1", "ap-tokyo-1", "eu-madrid-3x"])
-    assert.ok(!re.test(bad), bad);
+test("NFR-17 / CICD-07@cloud FR 2: the region and the second copy region accept only EU regions, in both roots", () => {
+  for (const [root, text] of [["infra/start", read("variables.tf")], ["infra/start-owner", readOwner("variables.tf")]]) {
+    for (const v of ["region", "backup_region"]) {
+      const src = new RegExp(`variable "${v}"\\s*\\{[^]*?can\\(regex\\("((?:[^"\\\\]|\\\\.)*)", var\\.${v}\\)\\)`).exec(text)?.[1];
+      assert.ok(src, `${root}: ${v} has a regex validation`);
+      const re = new RegExp(src.replaceAll("\\\\", "\\"));
+      for (const ok of ["eu-madrid-3", "eu-frankfurt-1"]) assert.ok(re.test(ok), `${root} ${v}: ${ok}`);
+      for (const bad of ["us-ashburn-1", "uk-london-1", "ap-tokyo-1", "eu-madrid-3x"])
+        assert.ok(!re.test(bad), `${root} ${v}: ${bad}`);
+    }
+  }
+});
+
+test("CICD-07@cloud FR 2 / Q-065 «а»: the owner root grants nothing in the second region while its switch is off", () => {
+  const access = readOwner("access.tf");
+  assert.match(/variable "backup_region_enabled"\s*\{([^]*?)\n\}/.exec(readOwner("variables.tf"))?.[1] ?? "", /default\s*=\s*false/);
+  assert.doesNotMatch(code(readOwner("env/production.tfvars")), /backup_region/, "production keeps the default (off)");
+  for (const name of ["server", "services"]) {
+    const [p] = resources("oci_identity_policy", OWNER_DIR).filter((x) => x.labels[1] === name);
+    const [always, gated] = p.body.split(/\], var\.backup_region_enabled \? \[/);
+    assert.ok(gated, `${name}: the second-region statements sit behind the switch`);
+    assert.doesNotMatch(always, /second_region|backup_region/, `${name}: nothing about the second region outside the switch`);
+    assert.match(gated, /\] : \[\]\)\s*$/, `${name}: off means no statement`);
+  }
+  assert.match(access, /"Allow service objectstorage-\$\{var\.backup_region\} to manage object-family in \$\{local\.compartment\}",\n\s*\] : \[\]\)/);
+  const locals = readOwner("locals.tf");
+  assert.match(locals, /bucket_backups_second_region\s*=\s*"\$\{local\.name\}-backups-second-region"/);
+  assert.match(locals, /bucket_secrets_backup_second_region\s*=\s*"\$\{local\.name\}-secrets-backup-second-region"/);
+  assert.match(read("storage.tf"), /name\s*=\s*"\$\{local\.name\}-\$\{each\.key\}-second-region"/, "infra/start makes those names");
 });
 
 test("CICD-12 FR1: examples and docs in infra/start and infra/start-owner hold placeholders only, no OCID or e-mail address", () => {

@@ -3,12 +3,14 @@ output "object_storage_namespace" {
 }
 
 output "buckets" {
-  description = "Bucket names: files and copies, all in the primary region (Madrid)."
+  description = "Bucket names: files and copies in the primary region (Madrid); the copies in the second region are null while backup_region_enabled is false."
 
   value = {
-    files          = one(oci_objectstorage_bucket.files[*].name)
-    backups        = oci_objectstorage_bucket.backups.name
-    secrets_backup = oci_objectstorage_bucket.secrets_backup.name
+    files                        = one(oci_objectstorage_bucket.files[*].name)
+    backups                      = oci_objectstorage_bucket.backups.name
+    secrets_backup               = oci_objectstorage_bucket.secrets_backup.name
+    backups_second_region        = try(oci_objectstorage_bucket.copies_second_region["backups"].name, null)
+    secrets_backup_second_region = try(oci_objectstorage_bucket.copies_second_region["secrets-backup"].name, null)
   }
 }
 

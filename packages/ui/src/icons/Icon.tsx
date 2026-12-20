@@ -2,6 +2,8 @@ import { createElement, useId, type ReactNode } from "react";
 import { ICON_DOT, ICON_STROKE_BUTTON, iconStroke, type IconSize } from "../tokens/layout.ts";
 import { isBadge, PART } from "./registry.ts";
 import { ICON_SVG, type SvgRole } from "./registry.generated.ts";
+// Release ds, row C2a prep: design v1 keeps its own glyphs and line (`design-v1.tsx`, `svg-v1/`).
+import { byDesign, drawV1, glyphV1, strokeV1 } from "./design-v1.tsx";
 
 /**
  * The Willowsum icon set — DS-12: 24 px grid, round caps and joins, outline only, `currentColor`, so icons follow the
@@ -480,7 +482,13 @@ export function NodeSvg({ node, px }: { node: DrawNode; px: number }) {
       focusable="false"
       aria-hidden="true"
     >
-      {draw(node, grid(ICON_DOT, px))}
+      {byDesign(
+        draw(node, grid(ICON_DOT, px)),
+        sw,
+        () => drawV1(node, strokeV1(px, undefined)),
+        strokeV1(px, undefined),
+        "",
+      )}
     </svg>
   );
 }
@@ -513,6 +521,7 @@ export function IconSvg({
   const id = `ws-m-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const sw = stroke === undefined ? iconStroke(px) : absoluteStroke ? grid(stroke, px) : stroke;
   const dot = absoluteStroke ? grid(ICON_DOT, px) : 2 * sw;
+  const v1Sw = strokeV1(px, stroke, absoluteStroke);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -526,7 +535,7 @@ export function IconSvg({
       focusable="false"
       aria-hidden="true"
     >
-      {GLYPHS[name]({ id, sw, dot })}
+      {byDesign(GLYPHS[name]({ id, sw, dot }), sw, (maskId) => glyphV1(name, maskId, v1Sw), v1Sw, id)}
     </svg>
   );
 }

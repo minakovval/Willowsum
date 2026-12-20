@@ -2,6 +2,12 @@ import { render } from "@testing-library/react";
 import { Icon, ICON_GROUPS, ICON_NAMES, ICON_PARENT_CHILD, IconSvg, type IconName } from "./Icon.tsx";
 import { ICON_SVG } from "./registry.generated.ts";
 
+/** An icon's main (v2) drawing: `:scope > .ws-glyph-main` of its `<svg>` when the design v1 drawing differs, else the `<svg>`. */
+const mainOf = (container: Element): Element => {
+  const svg = container.querySelector("svg")!;
+  return svg.querySelector(":scope > .ws-glyph-main") ?? svg;
+};
+
 describe("icon set (DS-12)", () => {
   it.each(ICON_NAMES)("%s: 24 px grid, round stroke 1.6 at 24 px, outline, currentColor", (name) => {
     const { container } = render(<IconSvg name={name} px={24} />);
@@ -50,14 +56,17 @@ describe("icon set (DS-12)", () => {
   ] as const)(
     "%s = the insured object + a shield badge (one rule for every insurance kind)",
     (name, object: IconName | null) => {
-      const svg = render(<IconSvg name={name} px={24} />).container.querySelector("svg")!;
+      // The main (v2) drawing: the frozen design v1 layer, if any, is not this set's (`design-v1.tsx`).
+      const svg = mainOf(render(<IconSvg name={name} px={24} />).container);
       expect(svg.querySelector("mask"), "the object is cut back around the badge").not.toBeNull();
       const html = svg.innerHTML;
       if (object) for (const [, attrs] of ICON_SVG[object]) if (attrs.d) expect(html).toContain(attrs.d);
-      const badge = render(
-        <IconSvg name={name === "insurance-health" ? "insurance-travel" : "insurance-health"} px={24} />,
+      const badge = mainOf(
+        render(
+          <IconSvg name={name === "insurance-health" ? "insurance-travel" : "insurance-health"} px={24} />,
+        ).container,
       )
-        .container.querySelector("svg > path:last-of-type")!
+        .querySelector(":scope > path:last-of-type")!
         .getAttribute("d");
       expect(html).toContain(badge!);
       expect(html, "no full-size shield any more").not.toContain(ICON_SVG.insurance[0]![1].d);

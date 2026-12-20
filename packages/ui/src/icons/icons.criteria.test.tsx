@@ -39,6 +39,12 @@ const shellCss = readFileSync(
 );
 
 const svgOf = (el: Element | null) => el!.querySelector("svg")!;
+/**
+ * The main (v2) drawing of an icon's `<svg>`: an icon whose design v1 drawing differs has two layers, and the v1 layer
+ * is frozen (`design-v1.tsx`), so the criteria of this set read `:scope > .ws-glyph-main`; an icon with one drawing has
+ * no layer.
+ */
+const mainOf = (svg: SVGSVGElement): Element => svg.querySelector(":scope > .ws-glyph-main") ?? svg;
 /** Line weight on screen: the SVG stroke is in 24-unit grid space, scaled to the rendered size. */
 const screenStroke = (svg: SVGSVGElement) =>
   Number(svg.getAttribute("stroke-width")) * (Number(svg.getAttribute("width")) / 24);
@@ -92,7 +98,7 @@ describe("CMP-33@poc / DS-12@poc icon set", () => {
     for (const size of iconSizes) {
       const scale = size / 24;
       for (const name of ICON_NAMES) {
-        const svg = svgOf(render(<Icon name={name} size={size} />).container);
+        const svg = mainOf(svgOf(render(<Icon name={name} size={size} />).container));
         for (const dot of [...svg.querySelectorAll("circle")].filter(
           (c) => Number(c.getAttribute("r")) <= 1,
         )) {
@@ -134,7 +140,7 @@ describe("CMP-33@poc / DS-12@poc icon set", () => {
   });
 
   it("CMP-33@poc AC4, DS-12@poc AC4, CMP-33@ds AC4: mortgage = the loan glyph at 75 % top left + a house in the bottom-right 8 px box; loan and card differ", () => {
-    const mortgage = svgOf(render(<Icon name={PRODUCT_ICONS.mortgage} />).container);
+    const mortgage = mainOf(svgOf(render(<Icon name={PRODUCT_ICONS.mortgage} />).container));
     const parent = mortgage.querySelector('g[transform="translate(0.5 0.5) scale(0.75)"]');
     expect(parent, "the parent glyph, scaled to 75 % at the top left").not.toBeNull();
     for (const d of dsOf(ICON_SVG.debts)) expect(parent!.innerHTML).toContain(d);
@@ -145,8 +151,8 @@ describe("CMP-33@poc / DS-12@poc icon set", () => {
     // The house badge is not the full-size house.
     expect(mortgage.innerHTML).not.toContain(dsOf(ICON_SVG.home)[0]);
 
-    const loan = render(<Icon name={PRODUCT_ICONS.loan} />).container.innerHTML;
-    const card = render(<Icon name={PRODUCT_ICONS.card} />).container.innerHTML;
+    const loan = mainOf(svgOf(render(<Icon name={PRODUCT_ICONS.loan} />).container)).innerHTML;
+    const card = mainOf(svgOf(render(<Icon name={PRODUCT_ICONS.card} />).container)).innerHTML;
     for (const d of dsOf(ICON_SVG.debts)) expect(loan).toContain(d);
     expect(card).toContain('rx="2"');
     expect(dsOf(ICON_SVG.card).every((d) => card.includes(d))).toBe(true);
@@ -298,7 +304,7 @@ const tokensCss = readFileSync(
 );
 /** The markup of a composed glyph: its parent group at 75 % and the paths drawn after it (the badge). */
 const composed = (name: (typeof ICON_NAMES)[number]) => {
-  const svg = svgOf(render(<Icon name={name} />).container);
+  const svg = mainOf(svgOf(render(<Icon name={name} />).container));
   return {
     parent: svg.querySelector('g[mask] > g[transform="translate(0.5 0.5) scale(0.75)"]')?.innerHTML ?? "",
     badge: [...svg.querySelectorAll(":scope > path, :scope > circle, :scope > rect")].map(
@@ -347,7 +353,7 @@ describe("CMP-33@ds / DS-12@ds icon set (release ds, row C2a part 1)", () => {
       dsOf(ICON_SVG.plane)[0],
     );
 
-    const plain = svgOf(render(<Icon name="insurance" />).container);
+    const plain = mainOf(svgOf(render(<Icon name="insurance" />).container));
     expect(plain.querySelector("mask"), "plain insurance is no composed glyph").toBeNull();
     expect([...plain.querySelectorAll("path")].map((p) => p.getAttribute("d"))).toEqual(
       dsOf(ICON_SVG.insurance),

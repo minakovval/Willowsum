@@ -328,3 +328,8 @@
 .value-row-action {
   margin-block: calc(var(--ws-space-2) * -1);
 }
+
+/* ACC-05@ds FR 7 «Вигляд» (board DSP01): the hint under the title, then the theme switch. */
+.appearance-hint {
+  margin: 0 0 var(--ws-space-3);
+}

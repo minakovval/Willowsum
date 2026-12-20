@@ -1835,6 +1835,8 @@ export const en: Messages = {
   "profile.email.note": "Your sign-in address; it cannot be changed",
   "profile.save": "Save",
   "profile.saved": "Profile saved",
+  "profile.appearance.title": "Appearance",
+  "profile.appearance.hint": "The theme changes at once and is kept on this device.",
   "profile.error.save": "Could not save. Try again",
   "profile.password.change": "Change password",
   "profile.password.intro":

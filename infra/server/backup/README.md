@@ -11,9 +11,9 @@ owner runs `setup-backup.sh` on the server, and only with the switch on.
 | Full copy | `willowsum-backup-full.timer`, daily 02:15 UTC; two latest stay on the server (`repo1-retention-full=2`) | local repository, then the copy bucket |
 | Upload | `willowsum-backup-upload.timer`, every 5 min, and after each full copy; `rclone` with the instance principal | `willowsum-production-backups`, Madrid (Q-065 «а») |
 | Encryption | pgBackRest `aes-256-cbc` on the server, before upload; the passphrase in `/etc/pgbackrest/conf.d/willowsum-cipher.conf` (root:postgres 0640), never in the bucket | — |
-| Retention | bucket: retention rule and lifecycle (`infra/start/storage.tf`), 34 days from part 2 so a copy is gone within 35 days (ARC-06 FR 5); server: two latest full copies and the WAL since the older one | — |
+| Retention | bucket: retention rule and lifecycle (`infra/start/storage.tf`), 34 days, so a copy is gone within 35 days (ARC-06 FR 5); server: two latest full copies and the WAL since the older one | — |
 
-The bucket keeps every object for the retention period (34 days from part 2, lead's decision «а») and the server may
+The bucket keeps every object for the retention period (34 days, lead's decision «а») and the server may
 only add and read objects (`infra/start-owner/access.tf`), so `backup-upload` never overwrites: files that never change go to `pgbackrest/<path>`; the info files pgBackRest
 rewrites go as a new snapshot to `pgbackrest-info/<UTC time>/<path>` only when they changed, after the files they name
 (the info files are copied before the repository is listed, so a copy finished during an upload waits for the next
@@ -32,7 +32,8 @@ A full copy is sent only after its `backup.manifest` exists, and the manifest la
    it moves into the secrets package when that exists (NFR-16 FR 4, a later part).
 4. Restart PostgreSQL at a quiet moment (`systemctl restart postgresql@16-main`, `archive_mode` needs it) and run the
    script a third time: it checks that a WAL segment reaches the repository, starts both timers and takes the first
-   full copy.
+   full copy. That check (`pgbackrest check`) switches and archives the first WAL segment, which the delivery needs:
+   until one segment is archived, `/opt/willowsum/deploy` refuses the release (no restore point, C5d).
 5. Check: `systemctl list-timers 'willowsum-backup-*'`, `cat /var/lib/willowsum/backup/upload/last-success`.
 
 Off again: `WS_BACKUP_ENABLED=0` and run the script; it stops the timers and changes nothing else. WAL archiving stays

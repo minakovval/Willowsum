@@ -121,6 +121,15 @@ const outline = (node: IconNode) =>
 const parentOf = (node: GlyphNode) => node.filter((el) => !isBadge(el));
 
 const markup = (el: React.ReactElement) => render(el).container.innerHTML;
+/**
+ * The `<svg>` element itself (its attributes) and its main (v2) drawing: an icon whose design v1 drawing differs has
+ * two layers, and the v1 layer is frozen (`design-v1.tsx`, `registry-v1.generated.ts`), so only `:scope > .ws-glyph-main`
+ * is this set's drawing; an icon with one drawing has no layer.
+ */
+const mainMarkup = (el: React.ReactElement) => {
+  const svg = render(el).container.querySelector("svg")!;
+  return `${(svg.cloneNode(false) as Element).outerHTML}${(svg.querySelector(":scope > .ws-glyph-main") ?? svg).innerHTML}`;
+};
 
 describe("icon registry by role (release ds, row B4)", () => {
   it("release ds B4 criterion «згенерований модуль»: registry.generated.ts is what the svg folder generates (run `pnpm --filter @willowsum/ui build`)", () => {
@@ -134,8 +143,8 @@ describe("icon registry by role (release ds, row B4)", () => {
       expect(ICON_NAMES).toContain(role);
       const node = ICON_SVG[role];
       if (node.some(isBadge)) continue; // composed: drawn by DS-12 item 5, checked below
-      const viaIcon = markup(<IconSvg name={role as IconName} px={24} />);
-      const viaNode = markup(<NodeSvg node={node as unknown as IconNode} px={24} />);
+      const viaIcon = mainMarkup(<IconSvg name={role as IconName} px={24} />);
+      const viaNode = mainMarkup(<NodeSvg node={node as unknown as IconNode} px={24} />);
       expect(viaIcon, role).toBe(viaNode);
     }
   });

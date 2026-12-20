@@ -42,9 +42,16 @@ resource "oci_objectstorage_object_lifecycle_policy" "files" {
   }
 }
 
+# The copy buckets keep and expire a copy after 34 days, one day before the 35-day term of CICD-07 FR2: the lifecycle
+# runs asynchronously, so expiry at 34 days keeps every copy gone within 35 days (ARC-06 FR5: «≤ 35 днів»; lead's
+# decision «а», PR #2072). The files bucket keeps old versions for the term itself (not a copy).
+locals {
+  copy_keep_days = var.backup_retention_days - 1
+}
+
 # Copies in separate buckets of the same region, Madrid (owner decision Q-065 «а», 2026-12-10; the «other
-# region» of CICD-07 FR2 follows when Frankfurt is connected): WAL segments, daily base copies and the
-# incremental copy of files. Encrypted by the backup tool before they are sent; kept 35 days.
+# region» of CICD-07 FR2 is the switch backup_region_enabled below, off until users outside the family): WAL
+# segments, daily base copies and the incremental copy of files. Encrypted by the backup tool before they are sent.
 # No versioning on the copy buckets: the server cannot overwrite or delete copies (infra/start-owner/access.tf), and
 # without versions a copy expires exactly after the retention period (ARC-06 FR5: within 35 days).
 resource "oci_objectstorage_bucket" "backups" {
@@ -55,13 +62,13 @@ resource "oci_objectstorage_bucket" "backups" {
   versioning     = "Disabled"
   freeform_tags  = local.tags
 
-  # While this rule is in place nobody can delete or change a copy before it is 35 days old. Only someone
+  # While this rule is in place nobody can delete or change a copy before it is 34 days old. Only someone
   # who can manage the bucket can remove the rule first; the server cannot. The rule is not locked, so it
   # can still be adjusted by a reviewed PR.
   retention_rules {
-    display_name = "keep-${var.backup_retention_days}-days"
+    display_name = "keep-${local.copy_keep_days}-days"
     duration {
-      time_amount = var.backup_retention_days
+      time_amount = local.copy_keep_days
       time_unit   = "DAYS"
     }
   }
@@ -82,13 +89,13 @@ resource "oci_objectstorage_bucket" "secrets_backup" {
   versioning     = "Disabled"
   freeform_tags  = local.tags
 
-  # While this rule is in place nobody can delete or change a copy before it is 35 days old. Only someone
+  # While this rule is in place nobody can delete or change a copy before it is 34 days old. Only someone
   # who can manage the bucket can remove the rule first; the server cannot. The rule is not locked, so it
   # can still be adjusted by a reviewed PR.
   retention_rules {
-    display_name = "keep-${var.backup_retention_days}-days"
+    display_name = "keep-${local.copy_keep_days}-days"
     duration {
-      time_amount = var.backup_retention_days
+      time_amount = local.copy_keep_days
       time_unit   = "DAYS"
     }
   }
@@ -114,7 +121,62 @@ resource "oci_objectstorage_object_lifecycle_policy" "backups" {
     action      = "DELETE"
     target      = "objects"
     is_enabled  = true
-    time_amount = var.backup_retention_days
+    time_amount = local.copy_keep_days
+    time_unit   = "DAYS"
+  }
+}
+
+# The second EU region of the copies (CICD-07 FR2, NFR-16: «інший регіон ЄС», Frankfurt). Off: until users outside
+# the family the copies stay in the Madrid buckets above (owner decision Q-065 «а», 2026-12-10), and nothing here is
+# planned. On (a reviewed PR, after the owner has subscribed the region and applied infra/start-owner with the same
+# switch): the same two buckets in backup_region with the same protection — private, no versions, the 34-day
+# retention rule, prevent_destroy — and the same expiry. Names differ from the Madrid ones by «-second-region»; the
+# owner root grants the server add and read only (infra/start-owner/access.tf). Sending copies there is a later
+# change on the server (infra/server/backup).
+locals {
+  second_region_copies = var.backup_region_enabled ? toset(["backups", "secrets-backup"]) : toset([])
+}
+
+resource "oci_objectstorage_bucket" "copies_second_region" {
+  for_each       = local.second_region_copies
+  provider       = oci.backup
+  compartment_id = local.compartment_id
+  namespace      = local.namespace
+  name           = "${local.name}-${each.key}-second-region"
+  access_type    = "NoPublicAccess"
+  versioning     = "Disabled"
+  freeform_tags  = local.tags
+
+  # The same rule as the Madrid copy buckets: nobody can delete or change a copy before it is 34 days old.
+  retention_rules {
+    display_name = "keep-${local.copy_keep_days}-days"
+    duration {
+      time_amount = local.copy_keep_days
+      time_unit   = "DAYS"
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+    precondition {
+      condition     = var.backup_region != var.region
+      error_message = "backup_region must differ from the primary region (CICD-07 FR2: another EU region)."
+    }
+  }
+}
+
+resource "oci_objectstorage_object_lifecycle_policy" "copies_second_region" {
+  for_each  = var.owner_iam_applied ? local.second_region_copies : toset([])
+  provider  = oci.backup
+  namespace = local.namespace
+  bucket    = oci_objectstorage_bucket.copies_second_region[each.key].name
+
+  rules {
+    name        = "expire-copies"
+    action      = "DELETE"
+    target      = "objects"
+    is_enabled  = true
+    time_amount = local.copy_keep_days
     time_unit   = "DAYS"
   }
 }

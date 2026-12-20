@@ -132,11 +132,12 @@ describe("DS-12@poc no photos, uploads or illustrations", () => {
       .sort();
     // Release ds, row B4: icon glyphs live one per role in packages/ui/src/icons/svg/; each file there must be the
     // glyph of a registered icon role (ICON_NAMES), never a picture: parseSvg throws on anything but outline shapes
-    // with their geometry attributes.
-    const glyphDir = "packages/ui/src/icons/svg/";
-    const glyphs = all.filter((f) => f.startsWith(glyphDir) && !f.slice(glyphDir.length).includes("/"));
+    // with their geometry attributes. Release ds, row C2a prep: svg-v1/ holds design v1's frozen copy, same rule.
+    const glyphDirs = ["packages/ui/src/icons/svg/", "packages/ui/src/icons/svg-v1/"];
+    const dirOf = (f: string) => glyphDirs.find((d) => f.startsWith(d) && !f.slice(d.length).includes("/"));
+    const glyphs = all.filter((f) => dirOf(f) !== undefined);
     for (const f of glyphs) {
-      const name = f.slice(glyphDir.length, -".svg".length);
+      const name = f.slice(dirOf(f)!.length, -".svg".length);
       expect(ICON_NAMES, f).toContain(name);
       expect(parseSvg(name, readFileSync(join(root, f), "utf8")).length, f).toBeGreaterThan(0);
     }
