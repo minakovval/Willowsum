@@ -41,7 +41,7 @@ test('CICD-05@cloud FR1: the image is named by one sha256 digest and nothing els
 test('CICD-05@cloud FR6 (approval part; CICD-08@cloud п. 4 stays open until the Run Command job): the approval record names who approved (the account that started the run), when, the commit, tag, digest and the run', () => {
   const at = new Date('2026-12-19T20:00:00Z');
   const { record, markdown } = approvalRecord({ owner: OWNER, sha: SHA, digest: DIGEST, runUrl: RUN, at });
-  assert.deepEqual(record, { approvedBy: OWNER, how: 'workflow_dispatch', at: '2026-12-19T20:00:00.000Z', commit: SHA, tag: 'abcdef0', digest: DIGEST, run: RUN });
+  assert.deepEqual(record, { action: 'release', approvedBy: OWNER, how: 'workflow_dispatch', at: '2026-12-19T20:00:00.000Z', commit: SHA, tag: 'abcdef0', digest: DIGEST, run: RUN });
   assert.match(markdown, /Хто схвалив: запуск `workflow_dispatch` від облікового запису `example-owner` \(ініціатор/);
   for (const v of [SHA, 'abcdef0', DIGEST, RUN, '2026-12-19T20:00:00.000Z']) assert.ok(markdown.includes(v), v);
   assert.doesNotMatch(markdown, /Схвалюю|Approved/, 'the record never claims an approval in the words only the owner writes');
@@ -75,10 +75,10 @@ test('CICD-05@cloud FR1 / CICD-12: the delivery workflow runs only by hand on ma
   assert.match(c, /^permissions: \{\}$/m);
   assert.match(c, /if: \$\{\{ github\.repository == 'minakovval\/Willowsum' && github\.ref == 'refs\/heads\/main' \}\}/);
   assert.doesNotMatch(approveJob, /secrets\.|id-token|environment:|: write\b/, 'the approval job has no credential');
-  for (const line of c.split('\n').filter((l) => /inputs\./.test(l))) assert.match(line, /^\s+(CONFIRM|DIGEST): \$\{\{ inputs\.(confirm|digest) \}\}$/, `inputs only through env: ${line.trim()}`);
+  for (const line of c.split('\n').filter((l) => /inputs\./.test(l))) assert.match(line, /^\s+(ACTION|CONFIRM|DIGEST): \$\{\{ inputs\.(action|confirm|digest) \}\}$/, `inputs only through env: ${line.trim()}`);
   assert.match(c, /run: node tools\/release-build\/index\.mjs verify\n/, 'the commit is on main and its CI was green');
   assert.match(c, /run: node tools\/release-build\/index\.mjs approve "\$RUNNER_TEMP\/release-approval\.json"/);
-  assert.match(c, /name: release-approval-\$\{\{ steps\.verify\.outputs\.tag \}\}[^]*retention-days: 90/);
+  assert.match(c, /name: release-approval-\$\{\{ steps\.approval\.outputs\.action \}\}-\$\{\{ steps\.approval\.outputs\.tag \}\}[^]*retention-days: 90/);
   for (const m of c.matchAll(/uses:\s*(\S+)/g)) assert.match(m[1], /@[0-9a-f]{40}$/, m[1]);
 });
 

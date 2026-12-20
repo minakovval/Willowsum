@@ -52,7 +52,7 @@ printf 200
   fs.writeFileSync(path.join(work, 'session.token'), 'synthetic-session');
   const env = {
     PATH: `${bin}:${process.env.PATH}`, CALLS: path.join(dir, 'calls'), WORK: work, RUNNER_TEMP: dir,
-    GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), TAG: tag, DIGEST: `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1',
+    GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), GITHUB_OUTPUT: path.join(dir, 'output'), ACTION: 'release', TAG: tag, DIGEST: `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1',
     OCI_DEPLOY_COMPARTMENT_ID: 'ocid1.compartment.oc1..synthetic', OCI_DEPLOY_INSTANCE_ID: 'ocid1.instance.oc1.xx-test-1.synthetic',
   };
   const r = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' });

@@ -393,7 +393,8 @@ test('CICD-12@cloud FR 11 (security review #2046): the registry token reaches do
 // Owner decision 2026-12-19 «Окремий ключ для доставки»: only the deploy job of delivery.yml, in `production-deploy`
 // (main only), after the approval, gets a cloud session of its own and creates the one fixed Run Command. Structure,
 // plus one run of its command step against a stub `curl` (nothing reaches a network).
-const DEPLOY_HEAD_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'environment', 'permissions', 'env'];
+// `outputs`: the server journal line for the journal job (C5e part 2, CICD-05@cloud FR 6).
+const DEPLOY_HEAD_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'environment', 'permissions', 'outputs', 'env'];
 const IDCS_URL = 'https:\/\/idcs-[0-9a-f]{32}\\.identity\\.oraclecloud\\.com(:443)?$';
 
 /** Every rule of FR 12 on the text of delivery.yml; [] when it holds. */
@@ -424,6 +425,7 @@ function deployRuleProblems(text) {
   if (/secrets\./.test(head)) p.push('deploy: a secret outside a step');
   if (!/^ {6}TAG: \$\{\{ needs\.approve\.outputs\.tag \}\}$/m.test(head) || !/^ {6}DIGEST: \$\{\{ needs\.approve\.outputs\.digest \}\}$/m.test(head))
     p.push('deploy: the tag and digest do not come from the approval job');
+  if (!/^ {6}ACTION: \$\{\{ needs\.approve\.outputs\.action \}\}$/m.test(head)) p.push('deploy: the action does not come from the approval job');
   if (/inputs\./.test(deploy)) p.push('deploy: reads the run inputs directly');
   const steps = stepsOf(deploy);
   for (const s of steps) {
@@ -457,7 +459,10 @@ function deployRuleProblems(text) {
   if (/\bsecrets\.|OCI_EXCHANGE_CLIENT_SECRET/.test(command)) p.push('deploy: the command step sees the secret');
   const hostCheck = cmd.indexOf('[[ "$host" =~ ^iaas\\.[a-z]{2}-[a-z]+-[0-9]+\\.oraclecloud\\.com$ ]] || { echo "::error::');
   if (hostCheck < 0 || hostCheck > cmd.indexOf('jq -n')) p.push('deploy: the compute host is not pinned before the first request');
-  if (!cmd.includes('--arg t "sudo -n /opt/willowsum/deploy $TAG $DIGEST"')) p.push('deploy: the command is not the one fixed delivery script with the tag and digest');
+  // C5e part 2 (CICD-08@cloud FR 3): two fixed forms only — a release with the tag and digest, a rollback with the tag.
+  const args = [...cmd.matchAll(/args="([^"]*)"/g)].map((m) => m[1]);
+  if (!cmd.includes('--arg t "sudo -n /opt/willowsum/deploy $args"') || args.join('|') !== '$TAG $DIGEST|rollback $TAG')
+    p.push('deploy: the command is not the one fixed delivery script with the tag and digest (or rollback and the tag)');
   if ((cmd.match(/\/opt\/willowsum\/deploy/g) ?? []).length !== 1) p.push('deploy: more than one server command');
   if (!/\[ "\$state" = SUCCEEDED \] && \[ "\$exit_code" = 0 \] \\\n\s*\|\| \{ echo "::error::[^"]*"; exit 1; \}/.test(cmd)) p.push('deploy: a failed delivery does not fail the job');
   if (!/::stop-commands::\$stop/.test(cmd)) p.push('deploy: the server output is printed with workflow commands on');
@@ -496,7 +501,9 @@ test('CICD-12@cloud FR 12: the delivery rule check is not hollow — each broken
     'no identity domain check': text.replace(/^ {10}\[\[ "\$OCI_DOMAIN_URL" =~ [^\n]*\n/gm, ''),
     'no instance check': text.replace(/^ {10}\[\[ "\$OCI_DEPLOY_INSTANCE_ID" =~ [^\n]*\n/m, ''),
     'no compute host check': text.replace(/^ {10}\[\[ "\$host" =~ \^iaas[^\n]*\n/m, ''),
-    'a free command': swap('--arg t "sudo -n /opt/willowsum/deploy $TAG $DIGEST"', '--arg t "$COMMAND"'),
+    'a free command': swap('--arg t "sudo -n /opt/willowsum/deploy $args"', '--arg t "$COMMAND"'),
+    'a free rollback argument': swap('args="rollback $TAG"', 'args="rollback $TAG $EXTRA"'),
+    'action from the run input': swap('      ACTION: ${{ needs.approve.outputs.action }}', '      ACTION: ${{ inputs.action }}'),
     'a failure passes': swap('[ "$state" = SUCCEEDED ] && [ "$exit_code" = 0 ] \\', '[ "$state" = SUCCEEDED ] || true \\'),
     'output with workflow commands on': swap('echo "::stop-commands::$stop"', 'true'),
     'no cleanup': text.replace(/(      - name: Remove the delivery session\n) {8}if: always\(\)\n/, '$1'),
@@ -536,7 +543,7 @@ test('CICD-12@cloud FR 12: the delivery session never reaches a command line or 
 });
 
 /** The command step's shell text, run with a stub curl that plays the compute API (no network). */
-function runCommandStep({ final, exit }) {
+function runCommandStep({ final, exit, action = 'release' }) {
   const step = stepsOf(jobsOf(deliveryText())[DEPLOY_JOB]).find((s) => /^Run the delivery command/.test(nameOf(s)));
   const script = runOf(step).split('\n').map((l) => l.replace(/^ {10}/, '')).join('\n');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cicd12-deploy-'));
@@ -560,7 +567,8 @@ printf 200
   fs.writeFileSync(path.join(work, 'session.token'), 'synthetic-session');
   const env = {
     PATH: `${bin}:${process.env.PATH}`, CALLS: path.join(dir, 'calls'), BODY: path.join(dir, 'body.json'), FINAL: final, EXIT: String(exit),
-    RUNNER_TEMP: dir, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), TAG: 'abcdef1', DIGEST: `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1',
+    RUNNER_TEMP: dir, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), GITHUB_OUTPUT: path.join(dir, 'output'), ACTION: action, TAG: 'abcdef1',
+    DIGEST: action === 'rollback' ? '' : `sha256:${'a'.repeat(64)}`, OCI_REGION: 'xx-test-1',
     OCI_DEPLOY_COMPARTMENT_ID: 'ocid1.compartment.oc1..synthetic', OCI_DEPLOY_INSTANCE_ID: 'ocid1.instance.oc1.xx-test-1.synthetic',
   };
   const r = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' });
@@ -585,6 +593,10 @@ test('CICD-12@cloud FR 12: the deploy job sends exactly the fixed command with t
   assert.match(failed.stdout, /::error::the delivery did not succeed \(state FAILED, exit code 1\)/);
   const nonzero = runCommandStep({ final: 'SUCCEEDED', exit: 3 });
   assert.equal(nonzero.status, 1, 'a non-zero exit code fails the job');
+  // C5e part 2 (CICD-08@cloud FR 3): the rollback is the second fixed form, with the tag and no digest.
+  const back = runCommandStep({ final: 'SUCCEEDED', exit: 0, action: 'rollback' });
+  assert.equal(back.status, 0, back.stderr);
+  assert.deepEqual(JSON.parse(back.body).content.source, { sourceType: 'TEXT', text: 'sudo -n /opt/willowsum/deploy rollback abcdef1' });
 });
 
 test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім принципала доставки, що мають право створювати Run Command»: only the delivery group may create a Run Command, only on the one server, off until the owner names the group', () => {

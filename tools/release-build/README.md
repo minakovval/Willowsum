@@ -1,6 +1,6 @@
 # tools/release-build — збірка образів для випуску
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-19 (команда `approve`, `delivery.yml`)
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-20 (дія `rollback`, команда `journal`)
 
 Правила збірки випуску (CICD-05 FR1, NFR-11 FR1, CICD-12; рядок C5b плану хвилі 9). Чисті функції `lib.mjs` і тонка
 обгортка `index.mjs`; нічого не пише в хмару.
@@ -10,6 +10,7 @@ node tools/release-build/index.mjs verify     # у CI: HEAD на origin/main, з
 node tools/release-build/index.mjs captcha-key  # у job web до встановлення: VITE_CAPTCHA_SITE_KEY задана і має правильну форму
 node tools/release-build/index.mjs image-ref  # REGISTRY_HOST, REGISTRY_PATH, TAG → <host>/<path>/api:<tag>
 node tools/release-build/index.mjs approve [file]  # у delivery.yml: ініціатор — власник, CONFIRM = 7 символів хешу, DIGEST; запис схвалення в опис запуску і file
+node tools/release-build/index.mjs journal         # у delivery.yml, задача journal: запис журналу випусків (journal.mjs) в опис запуску і розгортання GitHub
 ```
 
 - Теґ образу — перші 7 символів хеша коміту (це ж 7 символів, які вводить власник, і перший аргумент сценарію `deploy` на сервері, другий — дайджест, ADR-0016).
@@ -27,3 +28,9 @@ node tools/release-build/index.mjs approve [file]  # у delivery.yml: ініці
   застосунку `github-actions`. CI доведено на голові злитого PR, а не на squash-коміті в `main`: це одне й те саме, доки
   ввімкнено «require branches up to date» (перевірити до C5c).
 - Привілейовані контейнери (`tonistiigi/binfmt`, BuildKit для `docker buildx create`) запускаються лише за дайджестом.
+- Відкат (C5e частина 2; CICD-05 FR5, CICD-08 FR3): `delivery.yml` з `action` = `rollback`, `confirm` — 7 символів
+  коміту main, на який повертаються, `digest` порожній; сервер виконує `deploy rollback <тег>` лише на випуск перед живим.
+- Журнал випусків (C5e частина 2; CICD-05 FR6, CICD-08 FR4; рішення власника 2026-12-20 «Розгортання в GitHub»):
+  `journal.mjs` збирає запис із виходів `approve`, рядка журналу сервера і результату `deploy`; PR і ID вимог — з тем
+  комітів main від попереднього живого випуску. Пише лише `writeJournal`: розгортання в середовищі `production` зі
+  статусом; щоб змінити місце, міняється лише вона.
