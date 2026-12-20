@@ -20,6 +20,7 @@ export {
   requestContext,
   requestTraceId,
 } from "./http.ts";
+export { registerPoolGauges, type PoolCounters } from "./pool-gauges.ts";
 export { jobTraceCarrier, runJob, runScheduled } from "./jobs.ts";
 export type { JobTraceCarrier } from "./jobs.ts";
 export { TELEMETRY_MODES } from "./modes.ts";

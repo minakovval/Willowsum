@@ -8,6 +8,7 @@ interface Row {
   stale_since: Date | null;
   changed_at: Date | null;
   computed_at: Date | null;
+  value?: unknown;
 }
 
 const COLUMNS = "household_id, kind, stale_since, changed_at, computed_at";
@@ -40,7 +41,7 @@ export function databaseSnapshotStore(q: HouseholdQueryRunner): SnapshotStore {
   };
   return {
     load,
-    save: async (state, loaded) => {
+    save: async (state, loaded, value) => {
       own(state.key.householdId);
       const values = [
         state.key.householdId,
@@ -49,23 +50,42 @@ export function databaseSnapshotStore(q: HouseholdQueryRunner): SnapshotStore {
         state.changedAt,
         state.computedAt,
       ];
+      // `value` undefined keeps the stored value; a value is stored as JSON in the same statement as the state.
+      const json = value === undefined ? null : JSON.stringify(value);
       if (loaded === undefined) {
         const inserted = await q.query(
-          `INSERT INTO snapshot_states (${COLUMNS}) VALUES ($1, $2, $3, $4, $5)
+          `INSERT INTO snapshot_states (${COLUMNS}, value) VALUES ($1, $2, $3, $4, $5, $6::jsonb)
            ON CONFLICT (household_id, kind) DO NOTHING`,
-          values,
+          [...values, json],
         );
         return inserted.rowCount === 1;
       }
       const updated = await q.query(
-        `UPDATE snapshot_states SET stale_since = $3, changed_at = $4, computed_at = $5
+        `UPDATE snapshot_states SET stale_since = $3, changed_at = $4, computed_at = $5,
+                value = CASE WHEN $9::boolean THEN $10::jsonb ELSE value END
           WHERE household_id = $1 AND kind = $2
             AND changed_at IS NOT DISTINCT FROM $6::timestamptz
             AND computed_at IS NOT DISTINCT FROM $7::timestamptz
             AND stale_since IS NOT DISTINCT FROM $8::timestamptz`,
-        [...values, loaded.changedAt, loaded.computedAt, loaded.staleSince],
+        [
+          ...values.slice(0, 5),
+          loaded.changedAt,
+          loaded.computedAt,
+          loaded.staleSince,
+          value !== undefined,
+          json,
+        ],
       );
       return updated.rowCount === 1;
+    },
+    value: async (key) => {
+      own(key.householdId);
+      const { rows } = await q.query<Row>(
+        `SELECT ${COLUMNS}, value FROM snapshot_states WHERE household_id = $1 AND kind = $2`,
+        [key.householdId, key.kind],
+      );
+      const row = rows[0];
+      return row === undefined ? undefined : { state: toState(row), value: row.value ?? null };
     },
     stale: async (householdId) => {
       own(householdId);
