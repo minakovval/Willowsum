@@ -218,16 +218,20 @@ type GalleryPair = Pick<ContrastPair, "kind"> & { fg: string; bg: string };
 
 /**
  * The v2 pairs of row C1: the disabled field text (DS-06@ds item 2) and every asset colour on surface-200
- * (DS-07@ds item 16).
+ * (DS-07@ds item 16); in the dark theme also each asset colour on its own tone, the second condition of the dark
+ * derivation rule (item 16).
  */
-const designPairs = (tokens: DesignTokens, design: DesignName): GalleryPair[] =>
+const designPairs = (tokens: DesignTokens, design: DesignName, theme: ThemeName): GalleryPair[] =>
   design === "v1"
     ? []
     : [
         { fg: "disabled-ink", bg: "disabled-bg", kind: "text" },
         ...Object.keys(tokens.addedColors)
           .filter((n) => n.startsWith("asset-") && !n.endsWith("-tint"))
-          .map((fg): GalleryPair => ({ fg, bg: "surface-200", kind: "ui" })),
+          .flatMap((fg): GalleryPair[] => [
+            { fg, bg: "surface-200", kind: "ui" },
+            ...(theme === "dark" ? [{ fg, bg: `${fg}-tint`, kind: "ui" } as const] : []),
+          ]),
       ];
 
 function ContrastTable({ theme }: { theme: ThemeName }) {
@@ -238,7 +242,7 @@ function ContrastTable({ theme }: { theme: ThemeName }) {
   const pairs: GalleryPair[] = [
     ...CONTRAST_PAIRS,
     ...THEME_ONLY_PAIRS.filter((p) => p.theme === theme),
-    ...designPairs(tokens, design),
+    ...designPairs(tokens, design, theme),
   ];
   const label = (key: MessageKey) => t(key);
   return (

@@ -162,6 +162,24 @@ describe("release ds, row C1 part 1: the v2 tokens in /gallery/", () => {
     }
   });
 
+  it("DS-07@ds FR 16: the dark v2 contrast table checks every asset colour on its own tone, all passing; the light one has no such row", () => {
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v2");
+    const { container } = renderGallery(<ContrastSection />);
+    const [light, dark] = frames(container).map((f) =>
+      [...f.querySelectorAll("tbody tr")].map((r) => r.textContent ?? ""),
+    );
+    for (const name of assets.filter((n) => !n.endsWith("-tint"))) {
+      expect(
+        dark!.find((r) => r.includes(`${name} на ${name}-tint`)),
+        name,
+      ).toContain("Проходить");
+      expect(
+        light!.some((r) => r.includes(`${name} на ${name}-tint`)),
+        name,
+      ).toBe(false);
+    }
+  });
+
   it("DS-09@ds FR 3: in v2 the radius scale shows radius-control, radius-card and radius-banner in order; v1 does not", () => {
     for (const design of DESIGNS) {
       document.documentElement.setAttribute(DESIGN_ATTRIBUTE, design);
