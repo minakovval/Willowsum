@@ -36,6 +36,23 @@ test('DS-12@ds AC 9, FR 1: the svg folder holds the 96 board glyphs under the bo
   assert.throws(() => nodeFromBoard(board, 'other'), /no cell/); // «інше» is no board cell: the fallback outside the groups
 });
 
+test('DS-12@ds AC 9, FR 1: the fallback «інше», the one glyph with no board cell, is drawn by the set rules, not taken from a third-party set', () => {
+  // FR 1: a new glyph follows the set rules: 24 grid with 1 px margin, rectangle corners 2 px, coordinates on whole
+  // or half grid units. The B4 seed (Lucide «Shapes»: 8.3, .626 …, rect rx 1) breaks them; the board cells are checked above.
+  const node = svg('other');
+  assert.ok(node.length > 0);
+  for (const [tag, attrs] of node) {
+    if (tag === 'rect') assert.equal(String(attrs.rx), '2', 'rect rx');
+    for (const [key, value] of Object.entries(attrs)) {
+      for (const n of String(value).match(/-?\d*\.?\d+/g) ?? []) {
+        assert.equal(Number(n) * 2, Math.round(Number(n) * 2), `${tag} ${key}: ${n} is not on a whole or half unit`);
+        if (key !== 'd' && key !== 'rx' && key !== 'r' && key !== 'width' && key !== 'height')
+          assert.ok(Number(n) >= 1 && Number(n) <= 23, `${tag} ${key}: ${n} inside the 1 px margin`);
+      }
+    }
+  }
+});
+
 test('release ds C2a: plain «insurance» is the board shield with a check (Q-102)', () => {
   const [shield, check, ...rest] = svg('insurance');
   assert.deepEqual(shield, nodeFromBoard(board, 'shield')[0]);

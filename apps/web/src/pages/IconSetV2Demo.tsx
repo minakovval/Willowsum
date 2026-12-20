@@ -8,15 +8,14 @@ import {
   type IconName,
 } from "@willowsum/ui";
 
-/** DS-12@ds FR 4: the board DS11 group names. */
-const GROUP_LABEL: Record<IconGroup, MessageKey> = {
-  sections: "gallery.icons.group.sections",
-  assetTypes: "gallery.icons.group.assetTypes",
-  moneyAndCover: "gallery.icons.group.moneyAndCover",
-  actions: "gallery.icons.group.actionsViews",
-  navigation: "gallery.icons.group.navigationV2",
-  status: "gallery.icons.group.statusV2",
-};
+/** DS-12@ds FR 4: the board DS11 groups; the board's one group «навігація і стан» joins the code groups `navigation` and `status`. */
+const BOARD_GROUPS: readonly (readonly [MessageKey, readonly IconGroup[]])[] = [
+  ["gallery.icons.group.sections", ["sections"]],
+  ["gallery.icons.group.assetTypes", ["assetTypes"]],
+  ["gallery.icons.group.moneyAndCover", ["moneyAndCover"]],
+  ["gallery.icons.group.actionsViews", ["actions"]],
+  ["gallery.icons.group.navigationStatus", ["navigation", "status"]],
+];
 
 /** DS-12@ds FR 5, CMP-33@ds AC 5: the five insurance kinds (object + shield badge) and plain «insurance» (shield + ✓). */
 const INSURANCE: readonly IconName[] = [
@@ -43,10 +42,10 @@ export function IconSetV2Demo() {
   );
   return (
     <>
-      {(Object.keys(ICON_GROUPS) as IconGroup[]).map((group) => (
-        <div key={group} className="gallery-icon-group">
-          <h3>{t(GROUP_LABEL[group])}</h3>
-          {list(ICON_GROUPS[group])}
+      {BOARD_GROUPS.map(([label, groups]) => (
+        <div key={label} className="gallery-icon-group">
+          <h3>{t(label)}</h3>
+          {list(groups.flatMap((group) => ICON_GROUPS[group]))}
         </div>
       ))}
       <div className="gallery-icon-group">

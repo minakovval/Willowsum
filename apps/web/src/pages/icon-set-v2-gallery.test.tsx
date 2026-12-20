@@ -20,14 +20,13 @@ describe("CMP-33@ds, DS-12@ds: gallery icon section in design v2", () => {
       "Типи активів",
       "Гроші і покриття",
       "Дії й вигляди",
-      "Навігація",
-      "Стан",
+      "Навігація і стан",
       "Запасна іконка поза групами",
       "Страхування: п'ять видів і загальне",
     ]);
-    const counts = groups.slice(0, 6).map((g) => g.querySelectorAll("li").length);
-    expect(counts).toEqual([22, 12, 9, 47, 4, 2]);
-    expect(codesIn(groups[6]!)).toEqual(["other"]);
+    const counts = groups.slice(0, 5).map((g) => g.querySelectorAll("li").length);
+    expect(counts).toEqual([22, 12, 9, 47, 6]);
+    expect(codesIn(groups[5]!)).toEqual(["other"]);
     for (const icon of root.querySelectorAll(".ws-icon"))
       expect(icon.getAttribute("aria-hidden")).toBe("true");
   });

@@ -76,7 +76,7 @@ export const ICON_SVG: Readonly<Record<SvgRole, GlyphNode>> = {
   "note": [["path",{"d":"M5 3h14v13l-5 5H5Z"}],["path",{"d":"M14 21v-5h5M8.5 8h7M8.5 12h4"}]],
   "notifications": [["path",{"d":"M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z"}],["path",{"d":"M10 21h4"}]],
   "options": [["path",{"d":"M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"}],["circle",{"cx":"16","cy":"6","r":"2"}],["circle",{"cx":"10","cy":"12","r":"2"}],["circle",{"cx":"18","cy":"18","r":"2"}]],
-  "other": [["path",{"d":"M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"}],["rect",{"x":"3","y":"14","width":"7","height":"7","rx":"1"}],["circle",{"cx":"17.5","cy":"17.5","r":"3.5"}]],
+  "other": [["path",{"d":"M12 3 16.5 10h-9Z"}],["rect",{"x":"3","y":"14","width":"7","height":"7","rx":"2"}],["circle",{"cx":"17.5","cy":"17.5","r":"3.5"}]],
   "pension": [["path",{"d":"M7 3h10M7 21h10M8 3v3l4 6-4 6v3M16 3v3l-4 6 4 6v3"}]],
   "pie": [["path",{"d":"M12 3v9h9a9 9 0 1 1-9-9Z"}],["path",{"d":"M15 3.5A9 9 0 0 1 20.5 9H15Z"}]],
   "plane": [["path",{"d":"M21 15.5 13.5 11V5.5a1.5 1.5 0 0 0-3 0V11L3 15.5V17l7.5-2.5v4L8.5 20v1l3.5-1 3.5 1v-1l-2-1.5v-4L21 17Z"}]],
