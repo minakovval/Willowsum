@@ -89,6 +89,27 @@ drill_check() {
 }
 drill_check
 
+# The sweep between the weekly runs (C7a part 2b): a throwaway drill environment (folder `drill-*` of the drill's state, decrypted
+# copy inside) older than 6 hours is a letter, `drill=<minutes>` of the oldest one, at most one per 24 hours while it lasts. The
+# check only looks and writes to the owner; the weekly drill destroys it (restore-drill step 1). Only once WS_DRILL_IMAGE is set.
+drill_sweep() {
+  local d oldest=0 a
+  if [ -z "$(value WS_DRILL_IMAGE)" ]; then rm -f "$own/drill.leftover-alerted"; return 0; fi
+  for d in "$drill_state"/drill-*; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    a=$((now - $(stat -c %Y "$d"))); [ "$a" -gt "$oldest" ] && oldest="$a"
+  done
+  if [ "$oldest" -le 21600 ]; then rm -f "$own/drill.leftover-alerted"; return 0; fi # 6 hours
+  if [ -r "$own/drill.leftover-alerted" ]; then
+    read -r was_at <"$own/drill.leftover-alerted" || true
+    if [[ "${was_at:-}" =~ ^[0-9]+$ ]] && [ $((now - was_at)) -lt 86400 ]; then log "an old drill environment; the letter went out less than 24 hours ago"; return 0; fi
+  fi
+  log "STALE: drill=$((oldest / 60))"
+  if timeout -k 5 60 "$alert" "drill=$((oldest / 60))"; then printf '%s\n' "$now" >"$own/drill.leftover-alerted"
+  else log "ERROR: the drill letter was not sent; the next run tries again"; drill_rc=1; fi
+}
+drill_sweep
+
 mark="$own/health.alerted"
 if [ ${#stale[@]} -eq 0 ]; then rm -f "$mark"; log "all copies are fresh"; exit "$drill_rc"; fi
 

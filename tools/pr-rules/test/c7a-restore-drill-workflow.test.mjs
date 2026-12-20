@@ -66,3 +66,22 @@ test('CICD-07@cloud FR 3: the drill image has no default base, one major version
   assert.match(d, /^USER postgres$/m);
   assert.doesNotMatch(d, /^(COPY|ADD|ENV|EXPOSE)\b|@sha256:|:latest/m);
 });
+
+test('CICD-07@cloud FR 3: a run whose Run Command exits 0 without ` result=ok ` in the result line fails the workflow', () => {
+  const c = code(wf);
+  assert.match(c, /\[ "\$state" = SUCCEEDED \] && \[ "\$exit_code" = 0 \] && \[\[ "\$line" =~ \\ result=ok\\  \]\]/);
+});
+
+test('CICD-07@cloud FR 3: the drill image build is a manual run on main, off by default, with no cloud trust, no secret and no push', () => {
+  const c = code(read('.github/workflows/drill-image.yml'));
+  assert.match(c, /^on:\n {2}workflow_dispatch:\n\npermissions: \{\}$/m);
+  assert.doesNotMatch(c, /pull_request|push:|schedule|workflow_run|workflow_call/);
+  assert.match(c, /vars\.DRILL_IMAGE_BUILD_ENABLED == 'true'/);
+  assert.match(c, /github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(c, /\bsecrets\.|environment:|id-token|docker login|skopeo|docker push|--push|type=registry/);
+  assert.match(c, /^ {4}permissions:\n {6}contents: read$/m);
+  // the base is pinned by digest, the platform is the server's
+  assert.match(c, /@sha256:\[0-9a-f\]\{64\}\$/);
+  assert.match(c, /--platform linux\/arm64/);
+  assert.match(c, /infra\/server\/backup\/drill-image\/Dockerfile/);
+});
