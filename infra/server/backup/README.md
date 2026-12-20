@@ -108,6 +108,9 @@ and makes `archive_timeout` close a segment on an idle database; that the root s
 (the `alert` service reads `api.env` as root); that the 26-hour limit does not fire in the first day before the first
 full copy ends (the first run of the setup takes it).
 
-The deploy script (`/opt/willowsum/deploy`) has no alert hook on `main` at this commit, so there is nothing to wire:
-`alert-send` is the one place that sends a letter from the host, and a later hook (C8b: failed deploy, migration, copies,
-integrity check) can call it, with a new kind added to the closed vocabulary of `backup-alert.ts`.
+The optional alert hook of the deliveries (`/opt/willowsum/app/alert`, called by `deploy` and `watch` as
+`timeout -k 5 30 alert "<one line>"`) is not wired to `alert-send`, on purpose: it receives free text (release tag,
+counters), and the letter's script accepts only `kind=minutes` of a closed vocabulary, so that no text of a caller can
+reach a letter (CICD-07 FR 6). Wiring it takes a new kind (failed delivery, rollback, migration) in
+`apps/api/scripts/lib/backup-alert.ts` and a hook that maps the event to it: C8b. Until then the owner's own hook, if any,
+is independent of this one.

@@ -25,9 +25,10 @@ COPY packages/domain-kernel/src packages/domain-kernel/src
 COPY apps/api/package.json apps/api/module-rules.json apps/api/
 COPY apps/api/src apps/api/src
 # The release steps /opt/willowsum/deploy runs in this image before the switch (CICD-05@cloud FR 2): the restore point
-# and the migrations, as the migration role (`docker compose run release scripts/…`).
+# and the migrations, as the migration role (`docker compose run release scripts/…`), and the smoke test after the
+# switch (C5e, `docker compose run smoke scripts/smoke.ts`; needs nothing but the Node runtime).
 COPY apps/api/schema-exemptions.json apps/api/
-COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/
+COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/smoke.ts apps/api/scripts/
 # The letter about a stale copy (NFR-16@cloud FR 5): /opt/willowsum/alert-send runs `docker compose run alert` with it.
 COPY apps/api/scripts/backup-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/
