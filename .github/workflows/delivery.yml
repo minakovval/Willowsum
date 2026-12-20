@@ -15,19 +15,35 @@
 # Structure: tools/pr-rules/test/cicd12-secrets.test.mjs. Until the owner sets the repository variable
 # OCI_DELIVERY_ENABLED to `true` the job is skipped and a run only records the approval.
 #
+# CICD-05@cloud FR 5, FR 6, CICD-08@cloud FR 3, FR 4 (wave-9 row C5e, part 2): the input `action` chooses one of two
+# fixed actions. `release` as above; `rollback` goes back to the release before the live one: `confirm` names that
+# release (7 characters of its commit on main), `digest` stays empty, and the server runs `deploy rollback <tag>`
+# (its digest from the server's own record, no schema rollback). The job `journal` (only `deployments: write`, no
+# environment, no secret) then writes the release journal record — version, time, who approved, the PRs and
+# requirement IDs since the previous live release, smoke and result — as a GitHub deployment record in `production`
+# (owner decision 2026-12-20 «Розгортання в GitHub»; tools/release-build/journal.mjs).
+#
 # Trigger: a manual run on `main` only. No pull_request or push trigger, and no other workflow may start it.
 name: delivery
 
 on:
   workflow_dispatch:
     inputs:
+      action:
+        description: Дія — release (випуск) або rollback (відкат коду на випуск перед поточним, без відкату схеми)
+        required: true
+        type: choice
+        default: release
+        options:
+          - release
+          - rollback
       confirm:
-        description: Перші 7 символів хешу коміту main, який випускаєте (CICD-05 FR1)
+        description: Перші 7 символів хешу коміту main — того, що випускаєте, або (rollback) того, на який повертаєтеся
         required: true
         type: string
       digest:
-        description: Дайджест образу API з підсумку задачі api-push запуску image-build цього коміту (sha256:…)
-        required: true
+        description: Дайджест образу API з підсумку задачі api-push запуску image-build цього коміту (sha256:…); для rollback — порожньо
+        required: false
         type: string
 
 permissions: {}
@@ -46,7 +62,11 @@ jobs:
       pull-requests: read # the PR that merged the commit
       checks: read # its check runs
     outputs:
-      tag: ${{ steps.verify.outputs.tag }}
+      action: ${{ steps.approval.outputs.action }}
+      tag: ${{ steps.approval.outputs.tag }}
+      commit: ${{ steps.approval.outputs.commit }}
+      approved_by: ${{ steps.approval.outputs.approved_by }}
+      approved_at: ${{ steps.approval.outputs.approved_at }}
       sha: ${{ steps.verify.outputs.sha }}
       digest: ${{ steps.approved.outputs.digest }}
     steps:
@@ -63,8 +83,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node tools/release-build/index.mjs verify
       # The inputs reach the step only through env (never ${{ inputs.* }} inside run:), ADR-0016 point 2.
+      # A rollback: CONFIRM names the commit of main to go back to and DIGEST must be empty (index.mjs approve).
       - name: Approval — the owner started the run and confirmed the commit
+        id: approval
         env:
+          ACTION: ${{ inputs.action }}
           CONFIRM: ${{ inputs.confirm }}
           DIGEST: ${{ inputs.digest }}
         run: node tools/release-build/index.mjs approve "$RUNNER_TEMP/release-approval.json"
@@ -72,13 +95,18 @@ jobs:
       - name: Hand the approved digest to the delivery job
         id: approved
         env:
+          ACTION: ${{ steps.approval.outputs.action }}
           DIGEST: ${{ inputs.digest }}
         run: |
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed digest"; exit 1; }
+          if [ "$ACTION" = rollback ]; then
+            [ -z "$DIGEST" ] || { echo "::error::a rollback takes no digest: the server uses its own record"; exit 1; }
+          else
+            [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed digest"; exit 1; }
+          fi
           echo "digest=$DIGEST" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: release-approval-${{ steps.verify.outputs.tag }}
+          name: release-approval-${{ steps.approval.outputs.action }}-${{ steps.approval.outputs.tag }}
           path: ${{ runner.temp }}/release-approval.json
           retention-days: 90
           if-no-files-found: error
@@ -94,7 +122,10 @@ jobs:
     environment: production-deploy
     permissions:
       id-token: write # the GitHub OIDC token for the exchange; no other job of this workflow has it
+    outputs:
+      server_line: ${{ steps.command.outputs.server_line }}
     env:
+      ACTION: ${{ needs.approve.outputs.action }}
       TAG: ${{ needs.approve.outputs.tag }}
       DIGEST: ${{ needs.approve.outputs.digest }}
       OCI_REGION: ${{ vars.OCI_REGION }}
@@ -109,13 +140,17 @@ jobs:
         run: |
           # A re-run of this job alone does not re-run `approve`: the one who started this attempt must be the owner too.
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]] || { echo "::error::only the owner's own manual run delivers"; exit 1; }
-          [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed tag or digest from the approval job"; exit 1; }
+          case "$ACTION" in
+            release) [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed tag or digest from the approval job"; exit 1; } ;;
+            rollback) [[ "$TAG" =~ ^[0-9a-f]{7}$ && -z "$DIGEST" ]] || { echo "::error::a rollback takes a tag and no digest"; exit 1; } ;;
+            *) echo "::error::the action is neither release nor rollback"; exit 1 ;;
+          esac
           [[ "$OCI_REGION" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]] || { echo "::error::OCI_REGION is missing or not a region name"; exit 1; }
           [[ "$OCI_DOMAIN_URL" =~ ^https://idcs-[0-9a-f]{32}\.identity\.oraclecloud\.com(:443)?$ ]] || { echo "::error::OCI_DOMAIN_URL is missing or not an identity domain URL"; exit 1; }
           [[ "$OCI_EXCHANGE_CLIENT_ID" =~ ^[0-9a-f]{32}$ ]] || { echo "::error::OCI_EXCHANGE_CLIENT_ID is missing or malformed"; exit 1; }
           [[ "$OCI_DEPLOY_COMPARTMENT_ID" =~ ^ocid1\.compartment\.oc1\.\.[a-z0-9]+$ ]] || { echo "::error::OCI_DEPLOY_COMPARTMENT_ID is missing or not a compartment OCID"; exit 1; }
           [[ "$OCI_DEPLOY_INSTANCE_ID" =~ ^ocid1\.instance\.oc1\.[a-z0-9-]+\.[a-z0-9]+$ ]] || { echo "::error::OCI_DEPLOY_INSTANCE_ID is missing or not an instance OCID"; exit 1; }
-          echo "release $TAG ($DIGEST) approved; delivering to the one server"
+          echo "$ACTION $TAG ${DIGEST:-(digest from the server record)} approved; delivering to the one server"
       # The only step with the secret (its env). GitHub OIDC token -> session token (UPST) at the identity domain, with a
       # key pair made here; the trust rule for `production-deploy` maps it to the delivery-only service user. The
       # client secret and the tokens go to curl on stdin, never on a command line; error output names the HTTP code
@@ -162,12 +197,18 @@ jobs:
       # session key and go only to the compute host of the region. The result: state, exit code and the last lines of
       # the script's output (printed with workflow commands stopped), also in the run summary.
       - name: Run the delivery command on the server and wait for its result
+        id: command
         run: |
           set -euo pipefail
           umask 077
           work="$RUNNER_TEMP/deploy-session"
           [ -s "$work/session.token" ] && [ -s "$work/session.pem" ] || { echo "::error::no delivery session"; exit 1; }
-          [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed tag or digest"; exit 1; }
+          # The two fixed server commands (CICD-08 FR 3); the server's sudoers rules allow exactly these forms.
+          case "$ACTION" in
+            release) [[ "$TAG" =~ ^[0-9a-f]{7}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::malformed tag or digest"; exit 1; }; args="$TAG $DIGEST" ;;
+            rollback) [[ "$TAG" =~ ^[0-9a-f]{7}$ && -z "$DIGEST" ]] || { echo "::error::malformed rollback tag"; exit 1; }; args="rollback $TAG" ;;
+            *) echo "::error::the action is neither release nor rollback"; exit 1 ;;
+          esac
           host="iaas.$OCI_REGION.oraclecloud.com"
           [[ "$host" =~ ^iaas\.[a-z]{2}-[a-z]+-[0-9]+\.oraclecloud\.com$ ]] || { echo "::error::the compute host is not an OCI host"; exit 1; }
           call() { # method path output [body] -> HTTP code; OCI request signature with the session key
@@ -189,8 +230,8 @@ jobs:
               "$(cat "$work/session.token")" "$headers" "$sig" \
               | curl -sS -K - -o "$3" -w '%{http_code}' -H "date: $date" "${extra[@]}" "https://$host$2"
           }
-          jq -n --arg c "$OCI_DEPLOY_COMPARTMENT_ID" --arg i "$OCI_DEPLOY_INSTANCE_ID" --arg n "willowsum-deploy-$TAG" \
-            --arg t "sudo -n /opt/willowsum/deploy $TAG $DIGEST" \
+          jq -n --arg c "$OCI_DEPLOY_COMPARTMENT_ID" --arg i "$OCI_DEPLOY_INSTANCE_ID" --arg n "willowsum-$ACTION-$TAG" \
+            --arg t "sudo -n /opt/willowsum/deploy $args" \
             '{compartmentId: $c, displayName: $n, executionTimeOutInSeconds: 900, target: {instanceId: $i},
               content: {source: {sourceType: "TEXT", text: $t}, output: {outputType: "TEXT"}}}' >"$work/command.json"
           code="$(call post /20180530/instanceAgentCommands "$work/created.json" "$work/command.json")" || code="no response"
@@ -215,9 +256,15 @@ jobs:
           echo "::stop-commands::$stop"
           jq -r '.content.text // empty' "$work/status.json" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013-\037\177' | tail -n 60 || true
           echo "::$stop::"
+          # CICD-05 FR 6: the server's journal line goes to the journal job only in its fixed form (no quotes, `$`,
+          # backticks or line breaks); anything else is handed on as nothing.
+          journal_re='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z action=(release|rollback) tag=[0-9a-f]{7} digest=(sha256:[0-9a-f]{64}|-) previous=([0-9a-f]{7}|-) restore=[A-Za-z0-9_.-]{1,80} smoke=(ok|failed|-) seconds=[0-9]{1,6} result=[A-Za-z0-9 ,;:()._/-]{1,200}$'
+          line="$(jq -r '.content.text // empty' "$work/status.json" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed -n 's/^== release journal: //p' | tail -n 1 || true)"
+          [[ "$line" =~ $journal_re ]] || line=""
+          echo "server_line=$line" >>"$GITHUB_OUTPUT"
           {
-            echo "### Delivery $TAG"
-            echo "- digest: \`$DIGEST\`"
+            echo "### Delivery $TAG ($ACTION)"
+            echo "- digest: \`${DIGEST:-from the server record}\`"
             echo "- Run Command: \`$id\`"
             echo "- state: ${state:-unknown}, exit code: ${exit_code:-none}"
           } >>"$GITHUB_STEP_SUMMARY"
@@ -227,3 +274,35 @@ jobs:
       - name: Remove the delivery session
         if: always()
         run: rm -rf "$RUNNER_TEMP/deploy-session"
+
+  journal:
+    # CICD-05@cloud FR 6, CICD-08@cloud FR 4 (C5e part 2): the release journal record of this run, after the delivery
+    # whatever its result (not when it was skipped or the approval failed). Only `deployments: write`: no environment,
+    # no OIDC token, no secret; the server line arrives already checked and is parsed again (journal.mjs).
+    needs: [approve, deploy]
+    if: ${{ always() && github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && needs.approve.result == 'success' && needs.deploy.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: write # the journal record: a deployment in production and its status; no other job has it
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # the subjects of main between the previous live release and this one
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Write the release journal record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ needs.approve.outputs.action }}
+          TAG: ${{ needs.approve.outputs.tag }}
+          COMMIT: ${{ needs.approve.outputs.commit }}
+          DIGEST: ${{ needs.approve.outputs.digest }}
+          APPROVED_BY: ${{ needs.approve.outputs.approved_by }}
+          APPROVED_AT: ${{ needs.approve.outputs.approved_at }}
+          SERVER_LINE: ${{ needs.deploy.outputs.server_line }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+        run: node tools/release-build/index.mjs journal

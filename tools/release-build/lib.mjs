@@ -101,24 +101,44 @@ export function checkDigest(digest) {
 }
 
 /**
- * The approval record of a release: who approved (the owner who started the run), when, which commit, tag and image
- * digest, and the run that holds it. Plain values only, checked before; the lines go to the run summary and a JSON file.
+ * CICD-05@cloud FR 5, CICD-08@cloud FR 3 (C5e part 2): the target of a manual rollback. The owner types the 7
+ * characters of the release to go back to; `resolved` is the full commit git found for them, `onMain` whether it is on
+ * origin/main. No digest: the server takes it from its own record of the release before the live one.
  */
-export function approvalRecord({ owner, sha, digest, runUrl, at }) {
+export function checkRollbackTarget({ typed, resolved, onMain, digest }) {
+  if (typeof typed !== 'string' || !TAG.test(typed)) return { ok: false, reason: 'the rollback target must be 7 lower-case hex characters' };
+  if (typeof resolved !== 'string' || !FULL_SHA.test(resolved) || !resolved.startsWith(typed)) return { ok: false, reason: `no single commit ${typed}` };
+  if (onMain !== true) return { ok: false, reason: `the commit ${typed} is not on origin/main` };
+  if (digest !== '' && digest !== undefined) return { ok: false, reason: 'a rollback takes no digest: the server uses its own record' };
+  return { ok: true };
+}
+
+export const ACTIONS = ['release', 'rollback'];
+
+/**
+ * The approval record of a release or a rollback: who approved (the owner who started the run), when, which action,
+ * commit, tag and image digest (none for a rollback), and the run that holds it. Plain values only, checked before;
+ * the lines go to the run summary and a JSON file.
+ */
+export function approvalRecord({ owner, sha, digest, runUrl, at, action = 'release' }) {
+  if (!ACTIONS.includes(action)) throw new Error('the action is neither release nor rollback');
   const tag = tagOf(sha);
-  if (!DIGEST.test(digest ?? '')) throw new Error('the digest is malformed');
+  if (action === 'release' && !DIGEST.test(digest ?? '')) throw new Error('the digest is malformed');
+  if (action === 'rollback' && digest != null) throw new Error('a rollback takes no digest');
   if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/\d+(\/attempts\/\d+)?$/.test(runUrl ?? '')) throw new Error('the run URL is malformed');
   if (!(at instanceof Date) || Number.isNaN(at.getTime())) throw new Error('the time is not a date');
-  const record = { approvedBy: owner, how: 'workflow_dispatch', at: at.toISOString(), commit: sha, tag, digest, run: runUrl };
+  const record = { action, approvedBy: owner, how: 'workflow_dispatch', at: at.toISOString(), commit: sha, tag, digest: digest ?? null, run: runUrl };
   const lines = [
-    '## Схвалення випуску',
+    action === 'rollback' ? '## Схвалення відкату' : '## Схвалення випуску',
     '',
     // CICD-05 «Права доступу»: the record names the account that started the run; that the start is the owner's
     // approval is the rule of 2026-12-19 (agents never start this workflow), not something the check can tell apart.
     `- Хто схвалив: запуск \`workflow_dispatch\` від облікового запису \`${owner}\` (ініціатор; за правилом 2026-12-19 «Лише при запуску» ручний запуск власника і є схваленням, агенти цей процес не запускають)`,
     `- Час (UTC): ${record.at}`,
-    `- Коміт: \`${sha}\` (тег \`${tag}\`, підтверджено введенням перших 7 символів)`,
-    `- Образ: \`${digest}\``,
+    action === 'rollback'
+      ? `- Відкат на коміт \`${sha}\` (тег \`${tag}\`, введено перші 7 символів; сервер приймає лише випуск перед поточним)`
+      : `- Коміт: \`${sha}\` (тег \`${tag}\`, підтверджено введенням перших 7 символів)`,
+    action === 'rollback' ? '- Образ: з запису сервера (`/opt/willowsum/app/previous`), не з запуску' : `- Образ: \`${digest}\``,
     `- Запуск: ${runUrl}`,
   ];
   return { record, markdown: `${lines.join('\n')}\n` };
