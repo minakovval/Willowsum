@@ -77,6 +77,8 @@ jobs:
           fi
           {
             printf '%s\n' '## Requirement' '' 'Автоматичне оновлення статусів рядків планів після злиттів; PRC-02. Генерує `node tools/plan-status/index.mjs --write --prs-file …` ([README](tools/plan-status/README.md)); текст не правити руками.' ''
+            # АН-2, АН-3 (tools/pr-rules/lib/direction-line.mjs): the description check needs both lines on every PR since 2026-12-19
+            printf '%s\n' 'Напрям: Планування' 'Рядок плану: поза планом' ''
             printf '%s\n' '## Owner decision' '' 'Рішення власника (2026-12-15): після злиття статус рядка плану ставиться автоматично (п. 2 «так»); перевірка розбіжності статусів з історією злиттів (п. 3 «так»).' ''
             printf '%s\n' '## Acceptance criteria covered' '' 'n/a: оновлення планів, не вимога продукту.' ''
             printf '%s\n' '## Size estimate (SP)' '' 'SP: 1 (P10 1 · P50 4 · P90 12 рядків)' '' 'Вид роботи: накладні' ''
