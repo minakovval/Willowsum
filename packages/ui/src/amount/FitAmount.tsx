@@ -4,7 +4,17 @@ import { Amount, useHideAmounts } from "../privacy/HideAmounts.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { chooseFit, type FitChoice } from "./fit.ts";
 
-type FitSize = "amount-xl" | "amount-l" | "amount-m" | "amount-s";
+type FitSize = "display" | "amount-xl" | "amount-l" | "amount-m" | "amount-s";
+
+/**
+ * CMP-07@ds FR 2: the currency sign of a value, apart from the number — «412 380 €» → «412 380 » and «€», «€412,380»
+ * → «» and «€». Only the `display` size draws it smaller; the text is the same either way.
+ */
+export function splitCurrency(text: string): { before: string; sign: string; after: string } {
+  const m = /^(.*?)(\p{Sc})(.*)$/su.exec(text);
+  if (!m) return { before: text, sign: "", after: "" };
+  return { before: m[1]!, sign: m[2]!, after: m[3]! };
+}
 
 /**
  * CMP-07 «Великі значення», DS-08 item 11. An amount that never breaks across lines. After a label in
@@ -68,13 +78,14 @@ export function FitAmount({
     triggerProps?.ref(el);
   };
 
-  if (hidden) return <Amount value={value} size={size} />;
+  if (hidden) return <Amount value={value} size={size === "display" ? "amount-xl" : size} />;
   return (
     <>
       <span
         {...triggerProps}
         ref={setOuter}
-        className={`ws-amount-fit ws-text-${size}`}
+        className={`ws-amount-fit ws-text-${size === "display" ? "amount-xl" : size}`}
+        data-size={size === "display" ? "display" : undefined}
         tabIndex={choice.abbreviated ? 0 : undefined}
       >
         <span
@@ -82,12 +93,24 @@ export function FitAmount({
           style={{ fontSize: `${choice.scale}em` }}
           aria-hidden={choice.abbreviated ? true : undefined}
         >
-          {choice.text}
+          {size === "display" ? <WithSmallCurrency text={choice.text} /> : choice.text}
         </span>
         {choice.abbreviated ? <span className="ws-visually-hidden">{full}</span> : null}
         <span ref={probe} className="ws-amount-fit__probe ws-amount ws-tabular" aria-hidden="true" />
       </span>
       {tooltip}
+    </>
+  );
+}
+
+function WithSmallCurrency({ text }: { text: string }) {
+  const { before, sign, after } = splitCurrency(text);
+  if (!sign) return <>{text}</>;
+  return (
+    <>
+      {before}
+      <span className="ws-amount-currency">{sign}</span>
+      {after}
     </>
   );
 }

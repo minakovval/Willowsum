@@ -542,6 +542,35 @@
   white-space: normal;
 }
 
+/*
+ * CMP-08@ds FR 2, 3, AC 1–8 (design v2): the colour says better or worse, in two steps — the soft one (`gain-soft`,
+ * `loss-soft`) up to 10 % of the percent as the user sees it, the saturated one (`gain`, `loss`) above it — and no
+ * change is `brand`. Weight 500 (`action`). Design v1 keeps one step: the `ws-gain` / `ws-loss` classes.
+ */
+[data-design="v2"] .ws-delta {
+  font-weight: var(--ws-text-action-weight);
+}
+
+[data-design="v2"] .ws-delta[data-tone="good"][data-tier="soft"] {
+  color: var(--ws-gain-soft);
+}
+
+[data-design="v2"] .ws-delta[data-tone="bad"][data-tier="soft"] {
+  color: var(--ws-loss-soft);
+}
+
+[data-design="v2"] .ws-delta[data-tone="none"] {
+  color: var(--ws-brand);
+}
+
+/*
+ * CMP-07@ds FR 2, AC 11: only the `display` size draws the currency sign at 55 % of the digits, on their baseline (an
+ * inline span keeps the baseline), after the number («412 380 €») and before it («€412,380») alike.
+ */
+.ws-amount-fit[data-size="display"] .ws-amount-currency {
+  font-size: 0.55em;
+}
+
 /* CMP-07, DS-08 item 11: one unbreakable run; after a label it moves to a new line as a whole. */
 .ws-amount-fit {
   position: relative;

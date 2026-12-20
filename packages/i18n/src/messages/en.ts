@@ -2311,6 +2311,19 @@ export const en: Messages = {
     "Design v2: the currency can be changed — the symbol and the chevron in a zone of their own; the list «Recent» and «All currencies…».",
   "gallery.amountCurrency.longLabel":
     "Amount of the deposit contribution at the bank with the longest name at home and abroad",
+  "gallery.amountDisplay.intro":
+    "Design v2: the display amount — the currency symbol is 55 % of the digits, on their baseline; after the number in «uk-UA» and before it in «en-GB».",
+  "gallery.amountDisplay.uk": "display · format «uk-UA»",
+  "gallery.amountDisplay.en": "display · format «en-GB»",
+  "gallery.amountDisplay.l": "l · symbol the size of the digits",
+  "gallery.deltaV2.intro":
+    "Design v2: the colour of a change says better or worse, not the direction, in two steps: up to 10 % inclusive — light, above 10 % — saturated; no change — brand.",
+  "gallery.deltaV2.betterSoft": "better, up to 10 %",
+  "gallery.deltaV2.betterStrong": "better, above 10 %",
+  "gallery.deltaV2.worseSoft": "worse, up to 10 %",
+  "gallery.deltaV2.worseStrong": "worse, above 10 %",
+  "gallery.deltaV2.flat": "no change",
+  "gallery.deltaV2.liability": "liabilities went down — that is better",
   "gallery.date.title": "Date field",
   "gallery.date.intro":
     "The “Date” field: typed DD.MM.YYYY and a calendar layer; today, an empty required one with its error, a disabled one with its reason, an optional one without a date, month only (12 months, no day) and the loading skeleton. Press “December 2026 ▾” in the calendar to choose a month and a year.",

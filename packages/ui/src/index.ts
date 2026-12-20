@@ -51,7 +51,7 @@ export { MoreActions, RowActions } from "./shell/MoreActions.tsx";
 export { useMediaQuery } from "./useMediaQuery.ts";
 export { keepNumbersTogether } from "@willowsum/i18n";
 export { FitAmount } from "./amount/FitAmount.tsx";
-export { Delta } from "./amount/Delta.tsx";
+export { Delta, changeTier, type DeltaProps } from "./amount/Delta.tsx";
 export { formatCompactAmount, formatCompactNumber } from "./amount/compact.ts";
 export { chooseFit } from "./amount/fit.ts";
 export { formatPeriodMonth, formatPeriodRange } from "./period/period.ts";
