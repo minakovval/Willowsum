@@ -154,7 +154,8 @@ jobs:
             echo "- state: ${state:-unknown}, exit code: ${exit_code:-none}"
             echo "- result: \`$line\`"
           } >>"$GITHUB_STEP_SUMMARY"
-          [ "$state" = SUCCEEDED ] && [ "$exit_code" = 0 ] \
+          # exit 0 without `result=ok` (copies off, another drill running) is not a drill: fail, the server's nodrill letter follows
+          [ "$state" = SUCCEEDED ] && [ "$exit_code" = 0 ] && [[ "$line" =~ \ result=ok\  ]] \
             || { echo "::error::the drill did not succeed (state ${state:-unknown}, exit code ${exit_code:-none}); the server sends its own letter"; exit 1; }
           echo "drill finished: $line"
       - name: Remove the drill session

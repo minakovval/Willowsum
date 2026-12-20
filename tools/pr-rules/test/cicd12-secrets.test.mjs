@@ -324,19 +324,21 @@ test('CICD-12@cloud FR 11: the rule check is not hollow — each broken rule is 
   }
 });
 
-test('CICD-12@cloud FR 11, FR 12, criterion «Секрети хмари в GitHub»: at most four stored cloud secret values, only in production, registry and production-deploy, one in each of the last two', () => {
+test('CICD-12@cloud FR 11, FR 12, criterion «Секрети хмари в GitHub»: at most five stored cloud secret values, only in production, registry, production-deploy and restore-drill, one in each of the last three', () => {
   const stored = new Set();
   for (const { name, text } of workflows) {
     for (const [key, block] of Object.entries(jobsOf(text))) {
       const used = secretsIn(block);
       if (!used.length) continue;
       const env = /^ {4}environment: (\S+)$/m.exec(block)?.[1];
-      if (name === DRILL) continue; // the drill's value is counted in c7a-restore-drill-workflow.test.mjs
-      assert.ok(CLOUD_ENVS.includes(env), `${name} ${key}: a cloud secret outside production, registry and production-deploy`);
+      // restore-drill is the drill's environment only: no other workflow may put a secret there, and the drill nowhere else.
+      const allowed = name === DRILL ? ['restore-drill'] : CLOUD_ENVS;
+      assert.ok(allowed.includes(env), `${name} ${key}: a cloud secret outside ${allowed.join(', ')}`);
       for (const s of used) stored.add(`${env}/${s}`);
     }
   }
-  assert.ok(stored.size <= 4, [...stored].join(', '));
+  assert.ok(stored.size <= 5, [...stored].join(', '));
+  assert.deepEqual([...stored].filter((s) => s.startsWith('restore-drill/')), ['restore-drill/OCI_EXCHANGE_CLIENT_SECRET'], 'the drill keeps one copy of the exchange client_secret');
   const registry = [...stored].filter((s) => s.startsWith('registry/'));
   assert.equal(registry.length, 1, registry.join(', '));
   assert.ok(REGISTRY_SECRETS.includes(registry[0].split('/')[1]));
@@ -644,8 +646,8 @@ test('CICD-12@cloud FR 12, criterion «Принципали хмари, крім
   assert.notEqual(dk("'Other'/'willowsum-push'"), pk('willowsum-push'), 'another domain is another group');
   assert.match(delivery.body, /precondition \{\n\s+condition\s+= !can\(regex\("willowsum-ci'\?\$", var\.delivery_group\)\)/, 'never the group of infra.yml (willowsum-ci)');
   // Nobody else: no other policy of the owner root names Run Command creation; the server only fetches its own commands.
-  // The drill policy (CICD-07@cloud FR 3, C7a part 2) is the one more principal that starts a Run Command: its shape is checked in
-  // c7a-restore-drill-workflow.test.mjs. This criterion of CICD-12@cloud (0 principals but delivery) is awaiting the owner's decision.
+  // The drill policy (allowed by the changed criterion, owner decision 2026-12-20) is the one
+  // more principal that starts a Run Command, only on the one server: its shape is checked in c7a-restore-drill-workflow.test.mjs.
   for (const { name, body } of policies.filter((x) => !['delivery', 'drill'].includes(x.name))) {
     for (const s of [...body.matchAll(/"(Allow [^"]+)"/g)].map((m) => m[1])) {
       if (!/instance-agent-command/.test(s)) continue;

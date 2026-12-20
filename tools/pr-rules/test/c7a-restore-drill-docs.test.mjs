@@ -26,3 +26,15 @@ test('CICD-07@cloud FR 3: the env example has the drill image placeholder, no re
   const t = read('infra/server/backup/backup.env.example');
   assert.match(t, /^WS_DRILL_IMAGE=$/m);
 });
+
+test('CICD-07@cloud FR 3: the documents say the server reads, the workflow only starts, and what is left', () => {
+  const readme = read('infra/server/backup/README.md');
+  const section = readme.slice(readme.indexOf('### Who starts it, who reads'));
+  for (const word of ['The server reads', 'only starts it', 'OCI_DRILL_ENABLED', 'drillfail=<step>', 'nodrill=<hours|?>', 'Drill image', 'part 2b']) assert.ok(section.includes(word), word);
+  assert.match(read('docs/plans/wave-10.md'), /C7a: Щотижнева[^\n]*читає сам сервер[^\n]*лише запускає Run Command/);
+  assert.doesNotMatch(read('docs/plans/wave-10.md'), /лише OIDC-доступ на читання копій/);
+  assert.match(read('docs/ops/integrations.md'), /browser-task-15[^\n]*restore-drill/);
+  const d = read('docs/decisions/log/2026-12-20-c7a-drill-part2.md');
+  assert.doesNotMatch(d, /^.*Рішення власника \(/m);
+  assert.doesNotMatch(d, /Схвалюю|Approved/);
+});

@@ -1,5 +1,5 @@
 // Release cloud C7a, part 2 (CICD-07@cloud FR 3, NFR-16@cloud FR 6): the weekly workflow only starts the drill's Run Command
-// (owner decision 2026-12-20 «Читає сам сервер»), the policy of its principal names nothing else, the documents say so.
+// (owner decision 2026-12-20 «Читає сам сервер»), the policy of its principal names nothing else. The documents are checked in c7a-restore-drill-docs.test.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
@@ -65,16 +65,4 @@ test('CICD-07@cloud FR 3: the drill image has no default base, one major version
   assert.match(d, /apt-get install -y --no-install-recommends pgbackrest/);
   assert.match(d, /^USER postgres$/m);
   assert.doesNotMatch(d, /^(COPY|ADD|ENV|EXPOSE)\b|@sha256:|:latest/m);
-});
-
-test('CICD-07@cloud FR 3: the documents say the server reads, the workflow only starts, and what is left', () => {
-  const readme = read('infra/server/backup/README.md');
-  const section = readme.slice(readme.indexOf('### Who starts it, who reads'));
-  for (const word of ['The server reads', 'only starts it', 'OCI_DRILL_ENABLED', 'drillfail=<step>', 'nodrill=<hours|?>', 'Drill image', 'part 2b']) assert.ok(section.includes(word), word);
-  assert.match(read('docs/plans/wave-10.md'), /C7a: Щотижнева[^\n]*читає сам сервер[^\n]*лише запускає Run Command/);
-  assert.doesNotMatch(read('docs/plans/wave-10.md'), /лише OIDC-доступ на читання копій/);
-  assert.match(read('docs/ops/integrations.md'), /browser-task-15[^\n]*restore-drill/);
-  const d = read('docs/decisions/log/2026-12-20-c7a-drill-part2.md');
-  assert.doesNotMatch(d, /^.*Рішення власника \(/m);
-  assert.doesNotMatch(d, /Схвалюю|Approved/);
 });
