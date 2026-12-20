@@ -12,6 +12,13 @@
 	# HTTP/1.1 and HTTP/2 only: the cloud security list opens TCP 80 and 443, not UDP 443.
 	servers {
 		protocols h1 h2
+		# Slow-client limits (C14b: Caddy's defaults are one minute for the request header and five minutes idle, so a
+		# client that trickles its header holds a connection that long): ten seconds for the request header, two minutes
+		# idle on a kept-alive connection. No `read_body` and no `write`: uploads and slow downloads must finish.
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
 	}
 }
 

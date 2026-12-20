@@ -1,16 +1,1 @@
-{
-  "без сесії|dark|/gallery/tokens": {
-    "axe|color-contrast|.ws-selection-sum-updating > .ws-tabular": "C4c",
-    "contrast|text|div.ws-toolbar.ws-selection-bar > div.ws-toolbar-start > span.ws-selection-sum.ws-selection-sum-updating > span.ws-tabular": "C4c",
-    "contrast|text|figure.gallery-pagination__case > nav.ws-pagination > label.ws-pagination__size > select.ws-pagination__select": "C4b"
-  },
-  "без сесії|light|/gallery/tokens": {
-    "contrast|text|figure.gallery-pagination__case > nav.ws-pagination > label.ws-pagination__size > select.ws-pagination__select": "C4b"
-  },
-  "з даними|dark|/planning/budget/plan": {
-    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "дефект #2115"
-  },
-  "з даними|light|/planning/budget/plan": {
-    "contrast|ui|tbody > tr.plan-row > td > input.plan-cell": "дефект #2115"
-  }
-}
+{}
