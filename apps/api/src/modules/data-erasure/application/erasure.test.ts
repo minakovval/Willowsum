@@ -39,6 +39,7 @@ function fakeDeps(calls: string[]): ErasureDeps {
     categorization: erase("categorization"),
     merchants: erase("merchants"),
     goals: erase("goals"),
+    reports: erase("reports"),
     budget: erase("budget"),
     recurring: erase("recurring"),
     debtPayoff: erase("debt-payoff"),
@@ -60,7 +61,7 @@ function fakeDeps(calls: string[]): ErasureDeps {
 }
 
 describe("NFR-12@poc FR 3 (#296 no. 11, #306 no. 4): the queue consumers are swept after the last step", () => {
-  it("NFR-12@poc FR 3: after the space's key the consumers of the queues (categorization, goals, recurring) are erased once more, the log last", async () => {
+  it("NFR-12@poc FR 3: after the space's key the consumers of the queues (categorization, goals, reports, recurring) are erased once more, the log last", async () => {
     const calls: string[] = [];
     await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
     const after = calls.slice(calls.indexOf("space") + 1);
@@ -69,11 +70,24 @@ describe("NFR-12@poc FR 3 (#296 no. 11, #306 no. 4): the queue consumers are swe
       "categorization",
       "step:goals.records:erasure-sweep",
       "goals",
+      "step:reports.records:erasure-sweep",
+      "reports",
       "step:recurring.records:erasure-sweep",
       "recurring",
       "step:audit.log:erasure-sweep",
       "audit",
     ]);
+  });
+});
+
+describe("C11 part 2b: the snapshots of summaries", () => {
+  it("C11 part 2b erasure: the reports of a space are erased after the journal that feeds their queue and before the space's key", async () => {
+    const calls: string[] = [];
+    await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
+    const at = calls.indexOf("reports");
+    expect(calls[at - 1]).toBe("step:reports.records:erasure-request");
+    expect(at).toBeGreaterThan(calls.indexOf("ledger"));
+    expect(at).toBeLessThan(calls.indexOf("space"));
   });
 });
 

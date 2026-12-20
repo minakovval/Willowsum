@@ -175,6 +175,7 @@ import { createAccessGuard } from "./platform/http/access-guard.ts";
 import { createAccessVerifier } from "./platform/http/access-jwt.ts";
 import { buildServer } from "./platform/process/server.ts";
 import { logEvent } from "./platform/telemetry/signals.ts";
+import { registerPoolGauges } from "./platform/telemetry/pool-gauges.ts";
 import { startTelemetry } from "./platform/telemetry/telemetry.ts";
 import {
   contextPoolOptions,
@@ -669,6 +670,9 @@ const importedCategories = createImportedCategoryRemoval({
 
 const lifecycle = createLifecycle(config.shutdownTimeoutMs);
 // Stop hooks run in reverse order: telemetry is flushed last, after the server and the pools.
+// ARC-10 FR 1, ADR-0017: the connection counters of the module pools, read at each metrics export.
+const stopPoolGauges = registerPoolGauges(databases);
+lifecycle.onStop(async () => stopPoolGauges());
 lifecycle.onStop(() => telemetry.shutdown());
 // NFR-14 FR 9: rate limits are off only by the explicit load-test setting (never in production, config.ts).
 if (config.http.rateLimits !== "on") logEvent("rate_limits.disabled", "warn", { "ws.role": config.role });
