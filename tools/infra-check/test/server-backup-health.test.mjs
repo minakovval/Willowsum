@@ -280,3 +280,31 @@ test('CICD-07@cloud FR 3: the drill letter is separate from the copies, and a fa
   assert.equal(r.status, 1);
   assert.deepEqual(s.alerts(), ['ALERT nodrill=216', 'ALERT upload=40']);
 });
+
+test('CICD-07@cloud FR 3: a drill environment older than 6 hours gives the letter drill=<minutes> between the weekly runs, once a day; exactly 6 hours none; the drill off, none', () => {
+  const touch = (s, name, ageSeconds) => {
+    s.w(`drill/${name}/x`, 'synthetic');
+    const t = NOW - ageSeconds;
+    fs.utimesSync(path.join(s.root, 'drill', name), t, t);
+  };
+  const leftover = (s) => s.alerts().filter((l) => /ALERT drill=/.test(l));
+  const edge = drillSandbox({ success: 3600 });
+  touch(edge, 'drill-20261220T000000Z-1', 6 * 3600);
+  assert.equal(edge.run().status, 0);
+  assert.deepEqual(leftover(edge), []);
+  const old = drillSandbox({ success: 3600 });
+  touch(old, 'drill-20261219T000000Z-1', 6 * 3600 + 60);
+  touch(old, 'drill-20261220T000000Z-2', 7 * 3600);
+  const r = old.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(leftover(old), ['ALERT drill=420']);
+  assert.ok(fs.existsSync(path.join(old.root, 'drill/drill-20261219T000000Z-1')), 'the check only looks: the weekly drill destroys it');
+  old.run();
+  assert.equal(leftover(old).length, 1);
+  old.run({ WS_HEALTH_NOW: String(NOW + 86400 + 1) });
+  assert.equal(leftover(old).length, 2);
+  const off = drillSandbox({ image: false });
+  touch(off, 'drill-20261219T000000Z-1', 9 * 3600);
+  off.run();
+  assert.deepEqual(leftover(off), []);
+});

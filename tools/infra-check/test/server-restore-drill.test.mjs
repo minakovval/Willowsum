@@ -250,3 +250,14 @@ test('CICD-07@cloud FR 3: a failed drill sends one letter with the failed step, 
   assert.equal(good.log().filter((l) => l.startsWith('ALERT')).length, 0);
   assert.equal(fs.readFileSync(path.join(good.root, 'state/last-success'), 'utf8').trim(), String(NOW));
 });
+
+test('NFR-16@cloud FR 6: the container checks PostgreSQL 16 and a working pgBackRest before any restore, and the image build fails without them', () => {
+  const inside = code(read('restore-drill-inside'));
+  const pg = inside.search(/postgres --version \| grep -q ' 16\\\.' \|\|/);
+  const bk = inside.search(/pgbackrest version \| grep -q '\^pgBackRest \[0-9\]' \|\|/);
+  const restore = inside.search(/^pgbackrest --config=/m);
+  assert.ok(pg >= 0 && bk >= 0, 'both version checks exist');
+  assert.ok(pg < restore && bk < restore, 'both run before the restore');
+  const dockerfile = code(read('drill-image/Dockerfile'));
+  assert.match(dockerfile, /^RUN postgres --version \| grep -q ' 16\\\.' && pgbackrest version \| grep -q '\^pgBackRest \[0-9\]'$/m);
+});

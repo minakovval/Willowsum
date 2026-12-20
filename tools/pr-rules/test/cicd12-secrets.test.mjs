@@ -77,7 +77,7 @@ const PUSH_JOB = 'api-push';
 const DELIVERY = 'delivery.yml';
 const DEPLOY_JOB = 'deploy';
 // The weekly restore drill (CICD-07@cloud FR 3, release cloud C7a part 2): only its job `drill` has the environment `restore-drill`
-// and the session; structure and the open requirement question (a fifth stored value): c7a-restore-drill-workflow.test.mjs.
+// and the session; structure and the fifth stored value (owner answer «Власний ключ перевірки»): c7a-restore-drill-workflow.test.mjs.
 const DRILL = 'restore-drill.yml';
 
 // The owner-answers PR workflow (PRC-02, owner decision 2026-12-12) reads one fine-grained, single-repo token (contents and
