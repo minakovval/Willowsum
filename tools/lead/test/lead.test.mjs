@@ -1,4 +1,4 @@
-// Створено: 2026-12-19 · Оновлено: 2026-12-19
+// Створено: 2026-12-19 · Оновлено: 2026-12-20
 // tools/lead: the coordinator's merge scripts. Offline: syntax, no fixed paths, the session-trailer guard. Run: node --test 'tools/lead/**/*.test.mjs'
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ const shells = files.filter((f) => f.endsWith(".sh"));
 
 describe("tools/lead scripts", () => {
   it("ship every script", () => {
-    for (const f of ["mq.sh", "mg.sh", "go2.sh", "syncgo.sh", "ml.sh", "sconf.sh", "env.sh", "ci-sup.mjs"]) {
+    for (const f of ["mq.sh", "mg.sh", "go2.sh", "syncgo.sh", "ml.sh", "sconf.sh", "env.sh", "ci-sup.mjs", "batch.mjs"]) {
       assert.ok(files.includes(f), f);
     }
   });
@@ -22,10 +22,12 @@ describe("tools/lead scripts", () => {
       assert.equal(r.status, 0, r.stderr);
     });
   }
-  it("ci-sup.mjs passes node --check", () => {
-    const r = spawnSync(process.execPath, ["--check", `${DIR}ci-sup.mjs`], { encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  });
+  for (const f of ["ci-sup.mjs", "batch.mjs", "lib/batch.mjs"]) {
+    it(`${f} passes node --check`, () => {
+      const r = spawnSync(process.execPath, ["--check", `${DIR}${f}`], { encoding: "utf8" });
+      assert.equal(r.status, 0, r.stderr);
+    });
+  }
   it("hard-code no absolute /tmp/ or /home/ path and no session id", () => {
     for (const f of files) {
       const text = readFileSync(`${DIR}${f}`, "utf8");

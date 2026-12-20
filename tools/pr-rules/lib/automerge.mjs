@@ -3,13 +3,24 @@
 // ready for review, wait for CI on the head, the merge-ready checks (`evaluate`), optional `--sync-confirm`, squash
 // merge on the exact head SHA, then reset the main clone and the given worktree to the new `origin/main`. It
 // merges only on READY (a cancelled run counts only with a newer successful run of the same job on the head); `gh` and `git` are injected so the tests never call GitHub. After a merge it prints the
-// lead's open PR count (owner, 2026-12-03: fewer than 7 active branches → the lead starts the next authors).
+// lead's open PR count (owner, 2026-12-03: below the branch limit → the lead starts the next authors; 2026-12-20: up to
+// 5 branches per release and 15 in the repository, so it also prints the count per release).
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { checkRuns, ciVerdict, evaluate, ghApi, syncConfirm } from './merge-ready.mjs';
+import { bodyWaves, waveRelease } from './release-gate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+/** A file of the main clone's tree, or null. */
+const readTree = (root) => (p) => {
+  try {
+    return readFileSync(path.join(root, p), 'utf8');
+  } catch {
+    return null;
+  }
+};
 const sleepReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * A cancelled run of any job counts as passed when a run of the same name and app succeeded on the same head and
@@ -19,41 +30,89 @@ const sleepReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ci = { acceptCancelled: true };
 const short = (s) => (s ?? '').slice(0, 7);
 /**
- * Working branches counted by the 7-branch limit (AGENTS.md «Parallel branches»). A name without a trailing `-` is the
- * lead's own: the name itself or `<name>-<task>`. A name ending in `-` is a prefix (project threads,
- * `claude/project-thread-<task>`): the `<task>` part must be non-empty. Look-alikes (`claude/project-threadX`,
- * `<name>x-other`) and other `claude/*` branches are not counted.
+ * Working branches counted by the branch limits (AGENTS.md «Parallel branches»; owner, 2026-12-20: up to 5 per
+ * release, up to 15 in the repository). Every agent branch is `claude/<task>` (the lead's `claude/adoring-cray-feh4dh*`,
+ * project threads `claude/project-thread-<task>`, a thread's extra branches such as `claude/ds-<task>`), so the
+ * prefix `claude/` counts them all. A name ending in `-` or `/` is a prefix: the part after it must be non-empty. Any
+ * other name is a branch: the name itself or `<name>-<task>`. Look-alikes (`x/claude/…`, `claude-x`) are not counted.
  */
 export const LEAD_BRANCH = 'claude/adoring-cray-feh4dh';
-export const LEAD_BRANCHES = [LEAD_BRANCH, 'claude/project-thread-'];
-export const MAX_BRANCHES = 7;
+export const LEAD_BRANCHES = ['claude/'];
+/** Open working branches in the whole repository. */
+export const MAX_BRANCHES = 15;
+/** Open working branches of one release (the release of the wave named by the PR's «Рядок плану»). */
+export const MAX_PER_RELEASE = 5;
 
 /** Whether the head ref `ref` is a counted working branch (rule: `LEAD_BRANCHES`). */
 export function isLeadBranch(ref, branches = LEAD_BRANCHES) {
   const r = String(ref ?? '');
-  return branches.some((b) => (b.endsWith('-') ? r.length > b.length && r.startsWith(b) : r === b || r.startsWith(`${b}-`)));
+  return branches.some((b) => (/[-/]$/.test(b) ? r.length > b.length && r.startsWith(b) : r === b || r.startsWith(`${b}-`)));
 }
 
-/**
- * Open PRs whose head is a counted working branch, without `merged` (GitHub may still list it as open for a moment).
- * `branches` replaces the list; the older single `branch` option is still accepted.
- */
-export async function leadOpenPrs(gh, merged, { branches, branch } = {}) {
+/** Open PRs (objects) with a counted head, without `merged` (GitHub may still list it as open for a moment). */
+async function openWorkPrs(gh, merged, { branches, branch } = {}) {
   const names = branches ?? (branch ? [branch] : LEAD_BRANCHES);
   const pages = JSON.parse(await gh(['repos/{owner}/{repo}/pulls?state=open&per_page=100', '--paginate', '--slurp']));
   return pages.flat()
     .filter((p) => String(p.number) !== String(merged))
     .filter((p) => isLeadBranch(p.head?.ref, names))
-    .map((p) => p.number)
-    .sort((a, b) => a - b);
+    .sort((a, b) => a.number - b.number);
 }
 
-/** `LEAD open PRs: N of 7 (#…)`, and how many authors to start when below the limit. */
+/**
+ * Open PRs whose head is a counted working branch, without `merged`. `branches` replaces the list; the older single
+ * `branch` option is still accepted.
+ */
+export async function leadOpenPrs(gh, merged, opts = {}) {
+  return (await openWorkPrs(gh, merged, opts)).map((p) => p.number);
+}
+
+/**
+ * The same PRs grouped by release: `[{ release, numbers }]`, releases by name, then `release: null` (no wave in
+ * «Рядок плану», a wave of no release, or a wave plan that cannot be read). The release of a wave is the key in the
+ * first line of `docs/plans/wave-N.md` (`waveRelease`, as the release gate reads it); `readFile(path)` → text or null.
+ * A PR naming waves of two releases counts in each.
+ */
+export async function leadOpenPrsByRelease(gh, merged, { readFile, ...opts } = {}) {
+  const groups = new Map();
+  const add = (key, n) => {
+    if (!groups.has(key)) groups.set(key, []);
+    if (!groups.get(key).includes(n)) groups.get(key).push(n);
+  };
+  for (const p of await openWorkPrs(gh, merged, opts)) {
+    const keys = new Set();
+    for (const w of bodyWaves(p.body ?? '')) {
+      const key = waveRelease((await readFile(`docs/plans/wave-${w}.md`)) ?? '');
+      if (key) keys.add(key);
+    }
+    if (!keys.size) add(null, p.number);
+    for (const k of keys) add(k, p.number);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === null) - (b === null) || String(a).localeCompare(String(b)))
+    .map(([release, numbers]) => ({ release, numbers }));
+}
+
+const prList = (numbers) => (numbers.length ? ` (${numbers.map((n) => `#${n}`).join(', ')})` : '');
+
+/** `LEAD open PRs: N of 15 (#…)`, and how many authors to start when below the limit. */
 export function leadLine(numbers, max = MAX_BRANCHES) {
-  const list = numbers.length ? ` (${numbers.map((n) => `#${n}`).join(', ')})` : '';
   const free = max - numbers.length;
   const next = free > 0 ? `; below ${max}: start up to ${free} author(s) now, minus authors still without a PR` : '';
-  return `LEAD open PRs: ${numbers.length} of ${max}${list}${next}`;
+  return `LEAD open PRs: ${numbers.length} of ${max}${prList(numbers)}${next}`;
+}
+
+/**
+ * `LEAD open PRs by release: cloud 3 of 5 (#…), ds 5 of 5 (#…) full; no release 2 (#…)` — a release at or over its
+ * limit starts no new branch until one of its PRs merges, whatever the repository count says.
+ */
+export function releaseLine(groups, max = MAX_PER_RELEASE) {
+  if (!groups.length) return 'LEAD open PRs by release: none';
+  const rel = groups.filter((g) => g.release !== null)
+    .map((g) => `${g.release} ${g.numbers.length} of ${max}${prList(g.numbers)}${g.numbers.length >= max ? ' full' : ''}`);
+  const none = groups.find((g) => g.release === null);
+  const parts = [rel.join(', '), none ? `no release ${none.numbers.length}${prList(none.numbers)}` : ''].filter(Boolean);
+  return `LEAD open PRs by release: ${parts.join('; ')}`;
 }
 
 /**
@@ -97,7 +156,7 @@ async function waitHead(gh, sha, { sleep, intervalMs, tries, log }) {
  */
 export async function main(argv, {
   gh = ghApi, git = gitIn, root = ROOT, sleep = sleepReal, out = (s) => console.log(s), err = (s) => console.error(s),
-  intervalMs = 60000, tries = 90, syncOptions = {}, now = () => Date.now(), facts = null,
+  intervalMs = 60000, tries = 90, syncOptions = {}, now = () => Date.now(), facts = null, readFile = null,
 } = {}) {
   const o = parseArgs(argv);
   if (!o) {
@@ -157,7 +216,9 @@ export async function main(argv, {
   out(`MERGED #${n} ${head} → ${res.sha}`);
   r.lines.filter((l) => l.startsWith('READ')).forEach((l) => out(l));
   try {
-    out(leadLine(await leadOpenPrs(gh, n)));
+    const groups = await leadOpenPrsByRelease(gh, n, { readFile: readFile ?? readTree(root) });
+    out(leadLine([...new Set(groups.flatMap((g) => g.numbers))].sort((a, b) => a - b)));
+    out(releaseLine(groups));
   } catch (e) {
     out(`LEAD open PRs: unknown (${String(e.message).split('\n')[0].slice(0, 200)})`);
   }

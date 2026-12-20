@@ -66,6 +66,33 @@ export const PAGES = [
 
 export const GALLERY_PATH = "/gallery/tokens";
 
+/**
+ * Release ds, row B2 part 3: the design versions every shot is made in. Same names and default as `DESIGNS` and
+ * `DEFAULT_DESIGN` of `packages/ui/src/tokens/design.ts` (tested). A shot of the default version keeps its plain id and
+ * file (`budget`, `pages/budget.png`), so the approved set and the artifacts of `main` stay comparable; a shot of another
+ * version gets the version as a suffix (`budget.v2`, `pages/budget.v2.png`), which the artifact format already allows.
+ */
+export const DESIGNS = ["v1", "v2"];
+export const DEFAULT_DESIGN = "v1";
+
+/** `--design v1,v2` → the listed versions in the order of `DESIGNS`; empty → all; an unknown or repeated name throws. */
+export function parseDesigns(arg) {
+  const names = String(arg ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (names.length === 0) return [...DESIGNS];
+  for (const n of names) if (!DESIGNS.includes(n)) throw new Error(`--design: unknown design version «${n}» (known: ${DESIGNS.join(", ")})`);
+  if (new Set(names).size !== names.length) throw new Error("--design: a version is listed twice");
+  return DESIGNS.filter((d) => names.includes(d));
+}
+
+/** The id of a shot in a design version: plain for the default version, `<id>.<version>` for another. */
+export const designId = (id, design = DEFAULT_DESIGN) => (design === DEFAULT_DESIGN ? id : `${id}.${design}`);
+
+/** The address that opens a target in a design version: `?design=` before the hash route (read by theme-init.js). */
+export const designUrl = (url, design) => `/?design=${design}${url.replace(/^\//, "")}`;
+
 /** The shots of the app pages (whole page) and the top of the gallery page (58 000 px tall: its sections are shot one by one); the gallery's sections are added from the page itself. */
 export function targets() {
   return [
@@ -82,7 +109,8 @@ export const slug = (s) =>
     .replace(/^-|-$/g, "");
 
 /** The relative file of a shot: pages and the gallery page in `pages/`, gallery sections in `components/`. */
-export const fileOf = (kind, id) => `${kind === "component" ? "components" : "pages"}/${slug(id)}.png`;
+export const fileOf = (kind, id, design = DEFAULT_DESIGN) =>
+  `${kind === "component" ? "components" : "pages"}/${slug(id)}${design === DEFAULT_DESIGN ? "" : `.${design}`}.png`;
 
 export const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -98,6 +126,8 @@ export function manifestOf(entries, env) {
     locale: CONTEXT.locale,
     timezone: CONTEXT.timezoneId,
     browser: env.browser,
+    // B2 part 3: the versions shot (an added key); a shot without `design` is of the default version.
+    designs: env.designs ?? [DEFAULT_DESIGN],
     shots: [...entries].sort((a, b) => a.file.localeCompare(b.file)),
   };
 }
@@ -109,14 +139,20 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
  * `groups` are `[heading, kind]` pairs — «pages» (S1) and «components» (S1л, the sheet «бібліотека»).
  */
 export function sheetHtml(manifest, { title = "Знімки застосунку", groups } = {}) {
-  const sets = groups ?? [
-    ["Сторінки", "page"],
-    ["Галерея", "gallery"],
-    ["Компоненти", "component"],
-  ];
+  const designs = manifest.designs ?? [DEFAULT_DESIGN];
+  // B2 part 3: with more than one design version, every group is repeated per version («Сторінки · v2»).
+  const sets =
+    groups ??
+    designs.flatMap((d) =>
+      [
+        ["Сторінки", "page"],
+        ["Галерея", "gallery"],
+        ["Компоненти", "component"],
+      ].map(([heading, kind]) => [designs.length > 1 ? `${heading} · ${d}` : heading, kind, d]),
+    );
   const body = sets
-    .map(([heading, kind]) => {
-      const items = manifest.shots.filter((s) => s.kind === kind);
+    .map(([heading, kind, design]) => {
+      const items = manifest.shots.filter((s) => s.kind === kind && (design === undefined || (s.design ?? DEFAULT_DESIGN) === design));
       if (items.length === 0) return "";
       const cells = items
         .map(

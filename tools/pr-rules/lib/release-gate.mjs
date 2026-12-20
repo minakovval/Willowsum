@@ -21,6 +21,11 @@ const PLAN_WAVE = /^[ \t]{0,8}(?:[-*][ \t]{1,4})?(?:\*\*)?Рядок плану:
 /** Code: any changed file outside docs/ and design/. */
 const isCode = (name) => !/^(docs|design)\//.test(name);
 
+/** The wave numbers named by the «Рядок плану» lines of a PR body (e.g. `['15']`), without repeats. */
+export function bodyWaves(body) {
+  return [...new Set(bodyLines(body).flatMap((l) => (l.length <= 300 ? (PLAN_WAVE.exec(l)?.[1] ?? []) : [])))];
+}
+
 /** The release key of a wave plan's first line, or null. */
 export function waveRelease(waveText) {
   const first = (waveText ?? '').split('\n', 1)[0];
@@ -40,7 +45,7 @@ const SEE = 'plan-release §4a';
  */
 export async function releaseGateProblems({ body, files, createdAt, readFile, isMerged, qualityErrors, notice = console.log }) {
   if (!gateApplies(createdAt) || !files?.some((f) => [f.filename, f.previous_filename].some((n) => n && isCode(n)))) return [];
-  const waves = [...new Set(bodyLines(body).flatMap((l) => (l.length <= 300 ? (PLAN_WAVE.exec(l)?.[1] ?? []) : [])))];
+  const waves = bodyWaves(body);
   const out = [];
   for (const w of waves) {
     const wave = await readFile(`docs/plans/wave-${w}.md`);
