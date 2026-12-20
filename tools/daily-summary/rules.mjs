@@ -60,7 +60,7 @@ export function staleInWork(body, openNumbers) {
   if (at < 0) return [];
   const rest = text.slice(at + IN_WORK.length);
   const end = rest.search(/^## /mu);
-  const nums = [...new Set([...(end < 0 ? rest : rest.slice(0, end)).matchAll(/#(\d+)/gu)].map((m) => Number(m[1])))];
+  const nums = [...new Set([...(end < 0 ? rest : rest.slice(0, end)).matchAll(/^\s*[-*]\s*#(\d+)/gmu)].map((m) => Number(m[1])))];
   const open = new Set(openNumbers);
   return nums.filter((n) => !open.has(n));
 }
