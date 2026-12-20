@@ -43,7 +43,7 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 | [CMP-16](CMP-16.md) | CommandPalette — Командна панель | family | S |
 | [CMP-17](CMP-17.md) | Tree — Дерево | capital-1 | M |
 | [CMP-18](CMP-18.md) | Badge — Бейдж статусу | poc | M |
-| [CMP-19](CMP-19.md) | Banner — Банер | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, режим «Приховати суми») | M |
+| [CMP-19](CMP-19.md) | Banner — Банер | poc (десктоп від 1280 px, світла тема); ds (банер за дошкою DS14: тло тону без рамки, радіус 14 px, іконка 20 px); web-mobile (вузькі й середні ширини, режим «Приховати суми») | M |
 | [CMP-20](CMP-20.md) | Toast — Спливне повідомлення | poc (десктоп від 1280 px, світла тема); web-mobile (ролі й учасники простору; вузькі й середні ширини, темна тема) | M |
 | [CMP-21](CMP-21.md) | Dialog — Діалог | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, сенсорні екрани, темна тема) | M |
 | [CMP-22](CMP-22.md) | Skeleton — Скелетон завантаження | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини) | M |
