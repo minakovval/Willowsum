@@ -57,11 +57,12 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
     `say() { :; }; registry_login() { :; }; check_tag() { :; }`,
     `record() { printf 'STATE smoke=%s digest=%s\\nRECORD %s restore=%s\\n' "$smoke" "$digest" "$1" "\${restore:--}" >>"$T/log"; }`,
     `die() { record "refused: $*"; exit 1; }`,
-    `alert() { printf 'ALERT %s\\n' "$*" >>"$T/log"; }`,
+    `alert() { printf 'ALERT %s\\n' "$*" >>"$T/log"; printf '%s %s\\n' "\${WS_ALERT_KIND:-}" "\${WS_ALERT_TAG:-}" >>"$T/kinds"; }`,
     part,
   ].join('\n');
   const r = spawnSync('bash', ['-c', script], { env: { PATH: `${bin}:${process.env.PATH}`, T, ...env }, encoding: 'utf8' });
   const log = readIf(path.join(T, 'log'));
+  const kinds = readIf(path.join(T, 'kinds')).trim().split('\n').filter(Boolean); // C8b: the kind and tag each alert call carried
   const route = fs.readFileSync(path.join(T, 'proxy/upstream/active.caddy'), 'utf8');
   const state = {
     env: readIf(path.join(T, 'app/.env')),
@@ -72,7 +73,7 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
     live: (route.match(/^reverse_proxy api-([ab]):8080 \{$/m) ?? [])[1] ?? '',
   };
   fs.rmSync(T, { recursive: true });
-  return { status: r.status, stderr: r.stderr, log, lines: log.trim().split('\n'), ...state };
+  return { status: r.status, stderr: r.stderr, log, kinds, lines: log.trim().split('\n'), ...state };
 }
 
 export const at = (lines, re) => lines.findIndex((l) => re.test(l));

@@ -136,6 +136,9 @@ cmp -s "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml 2>/dev/null || i
 for f in deploy watch imds-guard; do
   cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
 done
+# The hook of deploy and watch: a closed event kind and the release tag to alert-send, never their free text (C8b).
+[ -f "$here/alert-hook" ] || die "missing $here/alert-hook: copy the whole infra/server folder"
+cmp -s "$here/alert-hook" /opt/willowsum/app/alert 2>/dev/null || install -o root -g root -m 0755 "$here/alert-hook" /opt/willowsum/app/alert
 chown root:root /opt/willowsum
 chmod 0755 /opt/willowsum
 sudoers="$(mktemp)"
