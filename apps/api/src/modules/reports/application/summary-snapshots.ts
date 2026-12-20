@@ -112,8 +112,13 @@ export async function runPass(
   const done: { key: SnapshotKey; startedAt: Date; value: unknown }[] = [];
   for (const key of planPass(await store.stale(householdId))) {
     const startedAt = now();
+    const left = budgetMs - (startedAt.getTime() - passStart);
+    if (left <= 0) {
+      failed.push(keyOf(key));
+      continue;
+    }
     try {
-      const value = await withinBudget(recompute, key, budgetMs - (startedAt.getTime() - passStart));
+      const value = await withinBudget(recompute, key, left);
       done.push({ key, startedAt, value });
     } catch {
       failed.push(keyOf(key));

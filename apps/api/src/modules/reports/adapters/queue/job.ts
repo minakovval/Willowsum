@@ -71,12 +71,6 @@ export function reportsWorkerQueue(
   return {
     store: postgresJobStore(db),
     handlers: [
-      // The time of the mark is the time the event is handled, never the entry's own: a recomputation that began before
-      // the mark read the journal before the entry was handed over, so the mark must come after its start to be seen.
-      defineJobHandler({
-        job: ENTRY_RECORDED_JOB,
-        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
-      }),
       defineJobHandler({
         job: REFRESH_JOB,
         run: async (job, q) => {
@@ -101,6 +95,12 @@ export function reportsWorkerQueue(
               },
             );
         },
+      }),
+      // The time of the mark is the time the event is handled, never the entry's own: a recomputation that began before
+      // the mark read the journal before the entry was handed over, so the mark must come after its start to be seen.
+      defineJobHandler({
+        job: ENTRY_RECORDED_JOB,
+        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
       }),
     ],
   };
