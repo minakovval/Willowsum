@@ -31,7 +31,7 @@ canvas, build or review a screen against a board, or run a batch of design chang
 | Traceability, build sequence, coverage, req-check report (generated, **not committed**) | `node tools/req-check/index.mjs --quiet --traceability --report docs/validation/req-check-report.md` (git-ignored output) |
 | ARC, CICD, NFR; design system, components, flows | `docs/requirements/arc/`, `cicd/`, `nfr/`; `ds/`, `cmp/`, `flw/`, `jrn/`, `scr/` |
 | Architecture decisions | `docs/adr/`: do not contradict an accepted ADR; propose a new one |
-| Decision log | one new file per decision: `docs/decisions/log/YYYY-MM-DD-<slug>.md` (numeric suffix if taken); the lead's small decisions of a day in one file `YYYY-MM-DD-lead-<slug>.md`; never append to `docs/decisions/state-2026-11-05.md` |
+| Decision log | one new file per owner decision: `docs/decisions/log/YYYY-MM-DD-<slug>.md` (numeric suffix if taken); a thread's or agent's own decisions go in the PR body, not in a file (owner, 2026-12-20); never append to `docs/decisions/state-2026-11-05.md` |
 | Screens, use cases, journeys | `docs/ux/` |
 | Design artifacts and snapshots | `docs/design/ARTIFACTS.md`; `design/` |
 | External services, owner browser tasks | `docs/ops/`: [rules](.claude/references/external-services.md) (read when a PR adds a service or the owner must act in a console) |
@@ -124,12 +124,12 @@ after agents repeat the same mechanical action three times, the lead proposes a 
 Work that does not fit one session is split by acceptance criteria into PRs, each green on its own; the PR body lists
 the criteria left.
 
-**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану») and up to
+**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану»; at most 3 until 2026-12-24 03:00 Madrid, owner, 2026-12-20, [log](docs/decisions/log/2026-12-20-owner-cost-plan.md)) and up to
 15 in the repository; a working branch is any `claude/<task>` (the lead's, project threads `claude/project-thread-<task>`,
 a thread's extra branches); `automerge.mjs` counts them in total and per release,
 each in its own worktree with its own PR and test database (`pnpm db:test`; integration tests as
-`pnpm db:test run -- pnpm test:integration`). A branch is deleted after its PR is merged. At most 10 agents at once, plus
-up to 8 Sonnet agents; slots and ports: `pr-pipeline` §3.
+`pnpm db:test run -- pnpm test:integration`). A branch is deleted after its PR is merged. Agents at once: the limit of
+the wave plan, per thread; no repository-wide agent counter (owner, 2026-12-20); slots and ports: `pr-pipeline` §3.
 **Worktree cleanup**: a reviewer first restores every mutant and probe it applied, then removes its worktree
 (`git worktree remove <path>`, never `--force`); an author or fix agent removes its worktree after its final push unless
 the brief says keep it. A worktree with uncommitted changes is not removed: report it.

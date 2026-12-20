@@ -2,6 +2,7 @@
 // Денний підсумок для власника (PRC-02; .claude/skills/pr-pipeline/SKILL.md «Мовчання в чаті», пункт e).
 // Чисті функції: складання тексту з даних, без мережі. Мережа і файли — в index.mjs.
 import { costOf } from "../token-report/records.mjs";
+import { ruleLines } from "./rules.mjs";
 
 export const TARGET_ISSUE = 1669;
 export const SESSIONS_ISSUE = 180;
@@ -128,6 +129,7 @@ export function compose(date, data) {
       if (c.unpriced) out.push(noData(`для ${c.unpriced} записів немає ціни моделі, їх не враховано`));
     }
   }
+  if (data.rules) out.push(...ruleLines(date, data.rules));
   out.push("", "_Складено автоматично: tools/daily-summary, docs/ops/daily-summary.md._");
   return out.join("\n");
 }

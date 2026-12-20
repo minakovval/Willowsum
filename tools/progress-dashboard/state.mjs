@@ -56,6 +56,10 @@ const openPrs = openRaw.map((p) => ({ n: p.number, title: p.title, draft: p.draf
 // ---- stuck PRs: waiting for the owner, red CI, or no movement for 2 days ----
 const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.head.sha}/check-runs?per_page=100`).check_runs, now);
 // D2 (Д-11): the state of `main`: the newest run of each check on the head of main; a failed read is «unknown», never green.
+// Д-10: decision cards in project threads that wait for the owner, from the daily task's block in #1669 (count and age only).
+const chat = (() => {
+  try { return L.chatWaits(gh(`repos/{owner}/{repo}/issues/1669/comments?per_page=100&since=${new Date(+now - 3 * DAY).toISOString()}`), now); } catch { return null; }
+})();
 const mainState = (() => {
   try { return L.mainState(gh('repos/{owner}/{repo}/commits/main/check-runs?per_page=100').check_runs); } catch { return null; }
 })();
@@ -395,5 +399,5 @@ const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntr
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
   relPrice: { priceEst, factPrice: priceSp?.fact ?? null, weeks: priceSp?.weeks ?? 0, factVsEst: priceSp?.factVsEst ?? null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope, main: mainState }))}\n`);
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope, main: mainState, chat }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);

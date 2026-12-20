@@ -10,6 +10,7 @@ import {
 } from "react";
 import { currencySymbolOf, formatNumber, translate, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
+import { ReasonLock } from "../icons/ReasonLock.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
 import { formatCompactNumber } from "../amount/compact.ts";
 import {
@@ -317,6 +318,7 @@ function FieldView({
       </div>
       {!invalid && hint && (
         <span className="ws-field-hint" id={messageId}>
+          {disabled && <ReasonLock />}
           {hint}
         </span>
       )}

@@ -37,7 +37,7 @@ describe("CMP-03@poc Select styles", () => {
     expect(control).toContain(`block-size: ${FORTY};`);
     expect(px("touch-target") - space["space-1"]).toBe(40);
     expect(control).toContain("border: 1px solid var(--ws-border-control);");
-    expect(control).toContain("border-radius: var(--ws-radius-md);");
+    expect(control).toContain("border-radius: var(--ws-radius-control, var(--ws-radius-md));");
     expect(radii["radius-md"]).toBe(8);
     expect(control).toContain(
       "padding-inline: var(--ws-space-3) calc(var(--ws-space-6) + var(--ws-space-2));",
@@ -94,7 +94,7 @@ describe("CMP-03@poc Select styles", () => {
     expect(button).toContain(`block-size: ${THIRTY_SIX};`);
     expect(px("touch-target") - space["space-2"]).toBe(36);
     expect(button).toContain("border: 1px solid var(--ws-border-control);");
-    expect(button).toContain("border-radius: var(--ws-radius-md);");
+    expect(button).toContain("border-radius: var(--ws-radius-control, var(--ws-radius-md));");
     expect(button).toContain("padding: 0 var(--ws-space-3);");
     expect(rule(components, ".ws-list-button::after")).toContain(
       "inset-block: calc(var(--ws-space-1) * -1);",
