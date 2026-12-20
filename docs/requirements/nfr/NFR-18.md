@@ -46,7 +46,7 @@
 - Сценарії: —
 - Модуль: —
 - [poc–family] Перевіряється: —
-- [лише beta] Перевіряється: tools/release-build/test/zap-report.test.mjs, tools/pr-rules/test/c14a-zap-docs.test.mjs
+- [лише beta] Перевіряється: tools/release-build/test/zap-report.test.mjs, tools/pr-rules/test/c14a-zap-docs.test.mjs, tools/infra-check/test/c14b-review.test.mjs, tools/pr-rules/test/c14b-review-docs.test.mjs
 
 **Мета.** Як власник продукту, я хочу мати вимірювані критерії, після виконання яких кожен реліз можна запускати (PoC і PoC v2 — локально, MVP — публічно), щоб рішення про запуск ґрунтувалося на фактах, а не на відчуттях.
 

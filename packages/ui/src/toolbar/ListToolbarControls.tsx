@@ -61,7 +61,8 @@ export interface ListToolbarControlsProps {
 
 /**
  * CMP-60@accounts «Будова»: the quiet controls at the end of the list toolbar, composed of the shared pieces — the sort
- * menu (CMP-62, only in the cards view), the ColumnPicker (CMP-63, only in the table view), the ViewSwitch group
+ * menu (CMP-62: in the cards view; in the table view only in design v2, CMP-62@ds FR 1 — hidden by the `hidden`
+ * attribute that the v2 stylesheet overrides), the ColumnPicker (CMP-63, only in the table view), the ViewSwitch group
  * (CMP-58) and «Параметри». Put it in `ListToolbar`'s `end`; ← and → walk through its buttons.
  */
 export function ListToolbarControls(p: ListToolbarControlsProps) {
@@ -83,8 +84,8 @@ export function ListToolbarControls(p: ListToolbarControlsProps) {
   ];
   return (
     <>
-      {!table && p.sort ? (
-        <span className="ws-toolbar-sort">
+      {p.sort ? (
+        <span className="ws-toolbar-sort" {...(table ? { hidden: true } : {})}>
           <MenuButton
             menuLabel={t("toolbar.sort")}
             ariaLabel={t("toolbar.sort.current", { value: p.sort.current })}

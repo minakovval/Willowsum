@@ -12,6 +12,7 @@
 | Облік сесій власника: щоденне завдання для хмарних сесій; ретроспектива й щоденний запуск локальних на комп'ютері власника | [`owner-cloud-sessions-daily.md`](owner-cloud-sessions-daily.md), [`owner-local-sessions-retro.md`](owner-local-sessions-retro.md) |
 | Денний підсумок для власника: коментар у #1669 щодня (GitHub Actions), запуск, межі | [`daily-summary.md`](daily-summary.md) |
 | Ранбук відновлення бази (на момент у UTC, часткове, після компрометації) і шаблон протоколу квартальної репетиції з RPO/RTO | [`restore-runbook.md`](restore-runbook.md), [`restore-rehearsal-protocol.md`](restore-rehearsal-protocol.md) |
+| Внутрішнє рев'ю безпеки хмарного стеку за чеклістом NFR-18: чекліст, знахідки, список «перевірити після першого запуску» | [`security-review-cloud.md`](security-review-cloud.md) |
 | Доступ агентів до середовищ (правило, передача рядків журналу) і інциденти (хто, що, кого повідомити) | [`agent-access.md`](agent-access.md), [`incidents.md`](incidents.md), [`incident-log/`](incident-log/) |
 
 Нова інструкція — файл `browser-tasks/NN-<тема>.md` з рядком «Створено/Оновлено» і рядком у таблиці
