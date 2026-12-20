@@ -30,7 +30,8 @@
 - [beta] Спільні правила: П-24, NFR-04
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- [лише accounts] Перевіряється: apps/api/test/c11-snapshots.it.test.ts, apps/api/test/c11-snapshot-cas.it.test.ts, apps/api/test/c11-snapshot-store.it.test.ts, apps/api/src/modules/reports/application/snapshot-pass.test.ts, apps/api/src/modules/reports/application/calculators.test.ts, apps/api/src/modules/reports/application/summary-snapshots.test.ts, apps/api/src/modules/reports/domain/calculators.test.ts
+- [beta] Перевіряється: —
 
 #. [accounts] Архітектура розрахована на 10 000 просторів і до 1 000 одночасних користувачів без змін архітектури; ресурси збільшуються за рахунок додавання екземплярів API і воркерів та потужності БД.
 #. [accounts] Важкі підсумки (net worth на дату, історія, звіти) беруться з попередньо розрахованих знімків, які перераховуються подією після зміни даних (≤ 5 хв).

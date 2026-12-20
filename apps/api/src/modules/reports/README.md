@@ -19,15 +19,15 @@
 
 C11, частина 1 (до ARC-10@accounts п. 2): правила знімків підсумків (`domain/summary-snapshots.ts`: подія робить знімок застарілим, прохід задачі перераховує протягом 5 хв, зміна під час перерахунку не губиться) і випадки використання з портом `SnapshotStore` (`application/summary-snapshots.ts`).
 
-C11, частина 2 (до ARC-10@accounts п. 2): таблиця `snapshot_states` (стан знімка на простір і вид: застарілий від, остання зміна, обчислено), адаптер з умовним оновленням (`adapters/db/snapshot-store.ts`: запис лише поки рядок такий, яким його прочитали; інакше повтор на свіжому стані), черга модуля (`adapters/db/migrations/0002_queue.sql`) і задача `reports.refresh-snapshots` (`adapters/queue/job.ts`: прохід по застарілих знімках простору, наступний прохід за тим, що лишилось). Обробники подій змін даних, розрахунки (net worth, історія, звіт), читання зі знімка і підключення задачі у воркер (`src/wiring.ts`) — частина 2б.
+C11, частина 2 (до ARC-10@accounts п. 2): таблиця `snapshot_states` (стан знімка на простір і вид: застарілий від, остання зміна, обчислено), адаптер з умовним оновленням (`adapters/db/snapshot-store.ts`: запис лише поки рядок такий, яким його прочитали; інакше повтор на свіжому стані), черга модуля (`adapters/db/migrations/0002_queue.sql`) і задача `reports.refresh-snapshots` (`adapters/queue/job.ts`: прохід по застарілих знімках простору, наступний прохід за тим, що лишилось). C11, частина 2б (до ARC-10@accounts п. 2): обробник події `ledger.entry-recorded` (`reports.entry-recorded`: усі три знімки простору застарілі; час позначки — час обробки, не `recordedAt`), три розрахунки (`application/calculators.ts`: net worth з рахунків «у чистих активах» через `FxReporting.total`, історія — 12 кінців місяців, звіт — готівкові й кредитні рахунки окремо), значення знімка в колонці `value` (міграція `0003_snapshot_value.sql`, пишеться тією ж умовною зміною, що й стан), читання зі знімка (`createSnapshotReader`), бюджет `SNAPSHOT_RECOMPUTE_BUDGET_MS` на ключ і на прохід, прохід у два етапи (розрахунок без блокувань, потім короткі умовні записи у порядку видів), щоденне відновлення мертвих задач (`createReportsRecovery`), стирання (`createReportsErasure`, крок `reports.records` у `data-erasure`), підключення у `src/wiring.ts`. Лічильники пулів з'єднань — `platform/telemetry/pool-gauges.ts`.
 
 ## Публічний інтерфейс
 
-`index.ts`: `reportsModule`. Адаптери (`adapters/index.ts`): `markSnapshotsStale` (позначає знімки простору застарілими й ставить задачу в транзакції зміни), `reportsWorkerQueue`, `eraseHouseholdReports` (підключення до `data-erasure` — частина 2б).
+`index.ts`: `reportsModule`, `createReportsWorkerQueue(db, sources)`, `reportsSubscriptions`, `createReportsRecovery`, `createSnapshotReader(db).read(householdId, kind)`, `createReportsErasure(db)`. Адаптери (`adapters/index.ts`): `markSnapshotsStale` (позначає знімки простору застарілими й ставить задачу в транзакції зміни), `reportsWorkerQueue`, `eraseHouseholdReports`.
 
 ## Залежності
 
-Шар: process. Модулі: — (`apps/api/module-rules.json`).
+Шар: process. Модулі: ledger (подія `ledger.entry-recorded`) (`apps/api/module-rules.json`).
 
 ## Події
 
@@ -35,9 +35,9 @@ C11, частина 2 (до ARC-10@accounts п. 2): таблиця `snapshot_sta
 | -------- | ------ | ---- |
 | —        |        |      |
 
-| Споживає | Версія | Навіщо |
-| -------- | ------ | ------ |
-| —        |        |        |
+| Споживає                | Версія | Навіщо                                 |
+| ----------------------- | ------ | -------------------------------------- |
+| `ledger.entry-recorded` | 1      | знімки простору застарілі, перерахунок |
 
 ## Власні таблиці
 
