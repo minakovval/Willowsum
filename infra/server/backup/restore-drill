@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Weekly check that the latest copy can be restored (release cloud C7a; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8).
+# Installed by setup-backup.sh as /opt/willowsum/restore-drill; the Run Command user may run it with no arguments only
+# (sudoers, setup-backup.sh). There is no staging (Q-068 «а»): the throwaway environment is one container and one folder
+# on this same server, part of production. Steps:
+#   1. an environment left by an earlier run older than 6 hours is destroyed and the owner gets the letter (kind `drill`);
+#   2. the copy repository and the newest info snapshot are downloaded with the server's instance principal (read only);
+#   3. one container with NO network (`--network none`), no capabilities, the pinned image, the folder as its only volume,
+#      restores the latest state, starts PostgreSQL on a socket and checks the ledger (restore-drill-inside);
+#   4. the counts of the restored journal are compared with the live ones up to the restored moment (an append-only journal:
+#      the restored state may not hold fewer rows than production held at that moment);
+#   5. actual RPO (now minus the restored moment) and RTO (start to the end of the checks) are written;
+#   6. the container and the folder are destroyed on every exit, a failure included, and a leftover fails the run.
+# No application secret is read or passed; the passphrase of the copies is copied into the throwaway folder only.
+# The output holds numbers only: no names, amounts or ids of the data.
+set -euo pipefail
+umask 077
+
+env_file="${WS_BACKUP_ENV:-/etc/willowsum/backup.env}"
+state="${WS_DRILL_STATE:-/var/lib/willowsum-restore-drill}" # root only, outside the postgres-owned folders
+rclone="${WS_RCLONE:-/opt/willowsum/bin/rclone}"
+docker="${WS_DRILL_DOCKER:-docker}"
+alert="${WS_ALERT_SEND:-/opt/willowsum/alert-send}"
+inside="${WS_DRILL_INSIDE:-/opt/willowsum/restore-drill-inside}"
+cipher="${WS_DRILL_CIPHER:-/etc/pgbackrest/conf.d/willowsum-cipher.conf}"
+pgrun="${WS_DRILL_PGRUN-runuser -u postgres --}" # empty in tests
+uid="${WS_DRILL_UID:-999}"                         # the postgres user of the image
+limit="${WS_DRILL_STALE:-21600}"                   # 6 h: an environment older than this is an alarm (CICD-07 FR 3)
+wait_s="${WS_DRILL_TIMEOUT:-10800}"                # 3 h of the 4 h RTO
+
+log() { printf 'restore-drill: %s\n' "$*"; }
+die() { printf 'restore-drill: ERROR: %s\n' "$*" >&2; exit 1; }
+value() { sed -n "s/^$1=\\(.*\\)\$/\\1/p" "$env_file" | tail -n1; }
+now() { echo "${WS_DRILL_NOW:-$(date +%s)}"; }
+
+[ -r "$env_file" ] || { log "no $env_file: copies are off"; exit 0; }
+[ "$(value WS_BACKUP_ENABLED)" = 1 ] || { log "WS_BACKUP_ENABLED is not 1: copies are off"; exit 0; }
+bucket="$(value WS_BACKUP_BUCKET)"; region="$(value WS_BACKUP_REGION)"; namespace="$(value WS_BACKUP_NAMESPACE)"
+image="$(value WS_DRILL_IMAGE)"; db="$(value WS_DRILL_DB)"; db="${db:-willowsum}"
+[[ "$bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_BACKUP_BUCKET is not a bucket name"
+[[ "$region" =~ ^eu-[a-z]+-[0-9]+$ ]] || die "WS_BACKUP_REGION must be an EU region (eu-*)"
+[[ "$namespace" =~ ^[a-z0-9]+$ ]] || die "WS_BACKUP_NAMESPACE is not set"
+[[ "$db" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || die "WS_DRILL_DB is not a database name"
+# The image is pinned by digest (a tag can move) and holds PostgreSQL 16 and pgBackRest, as the server does.
+[[ "$image" =~ ^[a-z0-9./_-]+@sha256:[0-9a-f]{64}$ ]] || die "WS_DRILL_IMAGE must be an image pinned by digest (README.md)"
+[ -r "$cipher" ] || die "no copy passphrase at $cipher"
+
+[ ! -L "$state" ] || die "$state is a link"
+install -d -m 0700 "$state"
+[ -O "$state" ] || die "$state is not owned by $(id -un)"
+exec 9>"$state/drill.lock"
+flock -n 9 || { log "another drill is running"; exit 0; }
+
+# destroy <folder>: the container named after the folder, then the folder. Never fails by itself (errexit would end the
+# EXIT trap before the result line and skip the letter); the caller checks with `left` that nothing is there.
+destroy() {
+  "$docker" rm -f "willowsum-$(basename "$1")" >/dev/null 2>&1 || true
+  rm -rf "$1" 2>/dev/null || true
+}
+left() { [ -e "$1" ] || "$docker" ps -aq --filter "name=willowsum-$(basename "$1")" 2>/dev/null | grep -q .; }
+
+id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+work="$state/drill-$id"
+step=leftover
+result="failed"
+extra=""
+finish() {
+  local rc=$?
+  destroy "$work"
+  if left "$work"; then
+    printf 'restore-drill: ERROR: the throwaway environment is still there\n' >&2
+    rc=1
+    result=failed
+    extra="$extra destroyed=no"
+  fi
+  [ "$rc" -eq 0 ] || result=failed
+  # One line, fixed form, numbers and fixed words only: the Run Command output and the journal read it.
+  line="$(date -u +%Y-%m-%dT%H:%M:%SZ) result=$result step=$step$extra"
+  printf '%s\n' "$line" >"$state/last-result.tmp" && mv -f "$state/last-result.tmp" "$state/last-result"
+  printf '== restore drill: %s\n' "$line"
+  exit "$rc"
+}
+trap finish EXIT
+
+# 1. Leftovers of an earlier run: destroyed in any case; older than 6 hours is an alarm; one that cannot be destroyed
+#    fails the run after the letter.
+stale=()
+stuck=0
+for d in "$state"/drill-*; do
+  [ -d "$d" ] || continue
+  age=$(($(now) - $(stat -c %Y "$d")))
+  [ "$age" -gt "$limit" ] && stale+=("drill=$((age / 60))")
+  destroy "$d"
+  if left "$d"; then stuck=1; fi
+done
+if [ ${#stale[@]} -gt 0 ]; then
+  log "STALE: ${stale[*]}"
+  timeout -k 5 60 "$alert" "${stale[@]}" || log "ERROR: the letter was not sent"
+fi
+if [ "$stuck" -ne 0 ]; then extra=" destroyed=no"; die "an earlier throwaway environment cannot be destroyed"; fi
+started="$(now)"
+
+# 2. Download: read only, the server's own instance principal; nothing is written to the buckets.
+step=download
+mkdir -m 0700 "$work"
+mkdir "$work/repo" "$work/conf" "$work/conf/conf.d" "$work/sock" "$work/pgdata" "$work/lock" "$work/log"
+oos=(--oos-provider instance_principal_auth --oos-namespace "$namespace" --oos-region "$region" --oos-no-check-bucket
+  --retries 3 --low-level-retries 5 --log-level ERROR)
+remote() { printf ':oracleobjectstorage:%s/%s' "$bucket" "$1"; }
+"$rclone" copy "$(remote pgbackrest)" "$work/repo" "${oos[@]}" || die "downloading the copy failed"
+# The info files are the newest snapshot, chosen by the time the bucket set (README.md «Restore»).
+newest="$("$rclone" lsf "$(remote pgbackrest-info)" -R --files-only --format pt --separator $'\t' "${oos[@]}" \
+  | LC_ALL=C sort -t$'\t' -k2 | tail -n1 | cut -f1 | cut -d/ -f1)" || die "listing the info snapshots failed"
+[[ "$newest" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die "no info snapshot in the copy bucket"
+"$rclone" copy "$(remote "pgbackrest-info/$newest")" "$work/repo" "${oos[@]}" || die "downloading the info snapshot failed"
+install -m 0600 "$cipher" "$work/conf/conf.d/willowsum-cipher.conf"
+cat >"$work/conf/pgbackrest.conf" <<CONF
+[global]
+repo1-path=/drill/repo
+repo1-cipher-type=aes-256-cbc
+lock-path=/drill/lock
+log-path=/drill/log
+spool-path=/drill/lock
+[willowsum]
+pg1-path=/drill/pgdata
+CONF
+cp "$inside" "$work/inside.sh"
+[ "$(id -u)" -ne 0 ] || chown -R "$uid:$uid" "$work" || die "cannot hand the folder to the container user"
+
+# 3. The throwaway container: no network, no capabilities, read-only root, the folder only, a memory and process cap.
+step=restore
+name="willowsum-drill-$id"
+rm -f "$work/result.env"
+timeout -k 30 "$wait_s" "$docker" run --rm --name "$name" --network none --cap-drop ALL \
+  --security-opt no-new-privileges --read-only --tmpfs /tmp --user "$uid:$uid" --pids-limit 512 --memory 2g \
+  -e "WS_DRILL_DB=$db" -v "$work:/drill" --entrypoint bash "$image" /drill/inside.sh \
+  >"$work/inside.log" 2>&1 || die "the restore or its checks failed (the container's log is destroyed with it)"
+[ -s "$work/result.env" ] || die "the container wrote no result"
+r() { sed -n "s/^$1=\\([0-9]\\{1,20\\}\\)\$/\\1/p" "$work/result.env" | tail -n1; }
+replay="$(r replay_epoch)"; orphan="$(r orphan_postings)"; empty="$(r empty_entries)"; cache="$(r cache_mismatch)"
+entries="$(r entries)"; postings="$(r postings)"; accounts="$(r accounts)"
+for v in "$replay" "$orphan" "$empty" "$cache" "$entries" "$postings" "$accounts"; do [ -n "$v" ] || die "the result is incomplete"; done
+
+# 4. Integrity and counts. Live counts up to the restored moment, read-only (the journal is append-only).
+step=verify
+[ "$replay" -gt 0 ] || die "the restored state has no point in time"
+[ "$orphan" -eq 0 ] && [ "$empty" -eq 0 ] && [ "$cache" -eq 0 ] || die "the ledger is not intact (orphan postings $orphan, entries without postings $empty, accounts whose balance cache differs from the postings $cache)"
+# shellcheck disable=SC2086 # $pgrun is a command prefix
+live="$($pgrun psql -XAtq -d "$db" -v ON_ERROR_STOP=1 -c "start transaction read only; select (select count(*) from ledger.entries where recorded_at <= to_timestamp($replay)) || ' ' || (select count(*) from ledger.postings p join ledger.entries e on e.household_id = p.household_id and e.id = p.entry_id where e.recorded_at <= to_timestamp($replay)) || ' ' || (select count(*) from ledger.accounts where created_at <= to_timestamp($replay)); commit" | tail -n1)" || die "the live counts could not be read"
+read -r live_entries live_postings live_accounts <<<"$live"
+for v in "$live_entries" "$live_postings" "$live_accounts"; do [[ "$v" =~ ^[0-9]+$ ]] || die "the live counts are not numbers"; done
+[ "$entries" -ge "$live_entries" ] && [ "$postings" -ge "$live_postings" ] && [ "$accounts" -ge "$live_accounts" ] \
+  || die "the restored journal holds fewer rows than production held at that moment"
+
+# 5. Actual RPO and RTO.
+ended="$(now)"
+rpo=$((started - replay)); [ "$rpo" -ge 0 ] || rpo=0
+rto=$((ended - started))
+extra=" rpo_seconds=$rpo rto_seconds=$rto entries=$entries postings=$postings accounts=$accounts"
+result=ok
+step=done
+log "restored and checked: RPO ${rpo}s, RTO ${rto}s"
