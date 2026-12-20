@@ -609,19 +609,21 @@ export function ownerWaitBlock({ now, state, tth }) {
   const qs = isArr(state?.questions) ? state.questions.filter((x) => x && x.blocking !== false) : null;
   const dec = isArr(state?.decisions?.files) ? state.decisions.files : null;
   const prs = isArr(state?.stuck) ? state.stuck.filter((p) => p && Number.isInteger(p.n) && isArr(p.why) && p.why.includes('owner')) : null;
-  if (qs === null && dec === null && prs === null) return todayNoData(id, title, q, href);
+  const chat = state?.chat && Number.isInteger(state.chat.n) && finite(state.chat.maxDays) ? state.chat : null;
+  if (qs === null && dec === null && prs === null && chat === null) return todayNoData(id, title, q, href);
   const qDays = qs?.map((x) => (finite(x.days) ? x.days : 0)) ?? [];
   const decDays = dec?.flatMap((f) => { const d = daysSince(f.date, now); return Array(isArr(f.items) ? f.items.length : 0).fill(d); }) ?? [];
   const decN = decDays.length;
   const prDays = prs?.map((p) => (finite(p.age) ? Math.floor(p.age) : 0)) ?? [];
   const max = (xs) => xs.reduce((m, x) => Math.max(m, x ?? 0), 0);
   const unblock = qs?.reduce((s, x) => s + (finite(x.impact?.sp) ? x.impact.sp : 0), 0);
-  const total = (qs?.length ?? 0) + decN + (prs?.length ?? 0);
-  const over = Math.max(max(qDays), max(decDays), max(prDays)) > tth.waitDays;
+  const total = (qs?.length ?? 0) + decN + (prs?.length ?? 0) + (chat?.n ?? 0);
+  const over = Math.max(max(qDays), max(decDays), max(prDays), chat?.n ? chat.maxDays : 0) > tth.waitDays;
   return todayBlock(id, title, q, href, { value: total, unit: 'шт', threshold: tth.waitDays, state: over ? OVER : NORM,
     prs: (prs ?? []).map((p) => p.n).slice(0, 10),
     parts: [`питань: ${qs ? `${qs.length}, найдовше ${dayN(max(qDays))}` : NO_DATA}`, `рішень без схвалення: ${dec ? `${decN}, найдовше ${dayN(max(decDays))}` : NO_DATA}`,
-      `PR чекають власника: ${prs ? `${prs.length}, найдовше ${dayN(max(prDays))}` : NO_DATA}`, `розблокує: ${unblock === undefined ? NO_DATA : `${unblock} SP`}`] });
+      `PR чекають власника: ${prs ? `${prs.length}, найдовше ${dayN(max(prDays))}` : NO_DATA}`,
+      `картки в чаті: ${chat ? `${chat.n}, найдовше ${dayN(chat.n ? chat.maxDays : 0)}` : NO_DATA}`, `розблокує: ${unblock === undefined ? NO_DATA : `${unblock} SP`}`] });
 }
 
 // The A7 daily lines: the open violations of the latest line and the day the unbroken run of days with violations began.
