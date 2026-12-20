@@ -1026,7 +1026,7 @@
   margin-block-start: var(--ws-space-3);
   padding: var(--ws-space-3) var(--ws-space-4);
   border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 
@@ -1036,6 +1036,70 @@
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Design v2, release ds row C4b part 2. The panel under a table is a card (`radius-card`, DS-09@ds FR 4) with a 36 px
+ * button, as the controls of the toolbar over the table (DS13 «Таблиця»).
+ */
+[data-design="v2"] .ws-dtable-panel .ws-button {
+  min-height: calc(var(--ws-space-1) * 9);
+}
+
+/*
+ * E2 finding (DS-06@ds AC2, CMP-03@ds AC 13 for the same native control): the browser draws a disabled page-size list at
+ * 0.7 opacity, which turns `disabled-ink` into 2.96 : 1 on `disabled-bg`; the value is read, so it keeps the full colour.
+ * The list is 36 px with `radius-control`, as the list of CMP-03 and the controls over the table.
+ */
+[data-design="v2"] .ws-pagination__select {
+  block-size: calc(var(--ws-space-1) * 9);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+}
+
+[data-design="v2"] .ws-pagination__select:disabled {
+  opacity: 1;
+}
+
+/*
+ * CMP-62@ds FR 1, CMP-63@ds FR 1: «Сортувати» and «Колонки» are two icon buttons over the table (36 px, `radius-control`
+ * from `.ws-icon-button`), the glyph 20 px. Design v1 shows the sort button over cards only: over the table its wrapper
+ * carries `hidden`, which design v2 overrides.
+ */
+.ws-toolbar-sort[hidden] {
+  display: none;
+}
+
+[data-design="v2"] .ws-toolbar-sort[hidden] {
+  display: contents;
+}
+
+[data-design="v2"] .ws-toolbar-sort .ws-icon-button svg,
+[data-design="v2"] .ws-column-picker > .ws-icon-button svg {
+  inline-size: calc(var(--ws-space-1) * 5);
+  block-size: calc(var(--ws-space-1) * 5);
+}
+
+/*
+ * CMP-63@ds FR 2: the title is a `label` in `ink-muted`; a row is 36 px (the checkbox row inside it too); the quiet reset
+ * stands under a `line` divider.
+ */
+[data-design="v2"] .ws-column-picker-title {
+  color: var(--ws-ink-muted);
+  font-weight: var(--ws-text-label-weight);
+}
+
+[data-design="v2"] .ws-column-picker-list li,
+[data-design="v2"] .ws-column-picker-list .ws-checkbox-row {
+  min-block-size: calc(var(--ws-space-1) * 9);
+}
+
+[data-design="v2"] .ws-column-picker-list {
+  padding-block-end: var(--ws-space-2);
+  border-block-end: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] .ws-column-picker-reset {
+  min-block-size: calc(var(--ws-space-1) * 9);
 }
 
 /* The question under a row: a card on the row's tint. */
