@@ -20,6 +20,29 @@
   color: var(--ws-on-brand);
 }
 
+/*
+ * Design v1 icons (release ds, row C2a prep): v1 keeps its glyphs and line until the version switch. An icon whose
+ * v1 drawing differs holds both layers (`icons/design-v1.tsx`); the nearest [data-design] ancestor shows one, through
+ * inherited custom properties, so a v1 gallery frame inside a v2 root shows v1. No attribute: the default, v1.
+ */
+[data-design="v1"] {
+  --ws-glyph-v1-display: inline;
+  --ws-glyph-main-display: none;
+}
+
+[data-design="v2"] {
+  --ws-glyph-v1-display: none;
+  --ws-glyph-main-display: inline;
+}
+
+.ws-glyph-v1 {
+  display: var(--ws-glyph-v1-display, inline);
+}
+
+.ws-glyph-main {
+  display: var(--ws-glyph-main-display, none);
+}
+
 [dir="rtl"] .ws-dir-flip svg {
   transform: scaleX(-1);
 }
