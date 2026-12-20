@@ -224,6 +224,42 @@ describe("release ds C2b: category glyphs from their own files, design v2 drawn 
     }
   });
 
+  it("DS-12@ds FR 1 «Гліфи Lucide … не використовуються»: no own v2 category glyph is a Lucide glyph redrawn — same elements with every number within half a unit, a line written as a path", () => {
+    const shape = ([tag, attrs]: readonly [string, Readonly<Record<string, string>>]) => {
+      const [t, v] =
+        tag === "line"
+          ? ["path", `d=M${attrs.x1} ${attrs.y1} ${attrs.x2} ${attrs.y2}`]
+          : [
+              tag,
+              Object.entries(attrs)
+                .map(([k, x]) => `${k}=${x}`)
+                .join(" "),
+            ];
+      return { kind: `${t} ${v.replace(/-?\d*\.?\d+/g, "#")}`, n: numbers(v) };
+    };
+    const near = (a: GlyphNode, b: GlyphNode) => {
+      if (a.length !== b.length) return false;
+      const rest = b.map(shape);
+      return a.map(shape).every((e) => {
+        const i = rest.findIndex(
+          (r) => r.kind === e.kind && r.n.every((x, k) => Math.abs(x - e.n[k]!) <= 0.5),
+        );
+        return i >= 0 && rest.splice(i, 1).length === 1;
+      });
+    };
+    const lucide = [...folder("svg-category-v1"), ...folder("svg-v1")].map((f) => ({
+      name: f.role,
+      node: parseSvg(f.role, f.text),
+    }));
+    for (const { role, text } of folder("svg-category")) {
+      const node = parseSvg(role, text);
+      expect(
+        lucide.filter((l) => near(node, l.node)).map((l) => l.name),
+        role,
+      ).toEqual([]);
+    }
+  });
+
   it("DS-12@ds FR 1 «Одна іконка — одне значення»: no two category glyphs of design v2 draw the same, and no own one copies a registry role", () => {
     const own = Object.values(CATEGORY_SVG_V2 as Readonly<Record<string, GlyphNode>>).map((n) =>
       JSON.stringify(n),

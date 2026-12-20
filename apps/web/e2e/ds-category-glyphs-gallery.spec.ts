@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.ts";
 
 /**
@@ -40,4 +42,55 @@ test("DS-12@ds: ?design=v2 shows every category icon, v1 beside v2, with its nam
   await page.goto("/?design=v1#/gallery/tokens");
   await expect(page.locator("#g-icons")).toBeVisible();
   await expect(page.locator("#g-category-glyphs")).toHaveCount(0);
+});
+
+/**
+ * DS-12@ds FR 1 «деталі не ближче 2 px одна до одної», measured in the browser on the source files of `svg-category/`:
+ * every two details (elements, and the `M` subpaths of a path) either join (closer than 0.3 grid units: a stroke that
+ * starts on another) or keep at least 2 grid units between their lines.
+ */
+test("DS-12@ds FR 1: no two details of an own v2 category glyph are closer than 2 grid units unless they join", async ({
+  page,
+}) => {
+  const dir = fileURLToPath(new URL("../../../packages/ui/src/icons/svg-category/", import.meta.url));
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".svg"))
+    .map((f) => [f, readFileSync(`${dir}${f}`, "utf8")] as const);
+  expect(files.length).toBeGreaterThan(40);
+  await page.setContent("<div id='h'></div>");
+  const close = await page.evaluate((files) => {
+    const NS = "http://www.w3.org/2000/svg";
+    const host = document.getElementById("h")!;
+    return files.flatMap(([f, text]) => {
+      host.innerHTML = text;
+      const svg = host.querySelector("svg")!;
+      const parts = [...svg.children].flatMap((el) => {
+        if (el.tagName !== "path") return [el as SVGGeometryElement];
+        return el
+          .getAttribute("d")!
+          .split(/(?=M)/)
+          .map((d) => {
+            const sub = document.createElementNS(NS, "path");
+            sub.setAttribute("d", d);
+            svg.appendChild(sub);
+            return sub;
+          });
+      });
+      const points = parts.map((el) => {
+        const len = el.getTotalLength();
+        const n = Math.max(2, Math.ceil(len * 8));
+        return Array.from({ length: n + 1 }, (_, i) => el.getPointAtLength((len * i) / n));
+      });
+      const out: string[] = [];
+      for (let i = 0; i < points.length; i++)
+        for (let j = i + 1; j < points.length; j++) {
+          let min = Infinity;
+          for (const a of points[i]!)
+            for (const b of points[j]!) min = Math.min(min, Math.hypot(a.x - b.x, a.y - b.y));
+          if (min >= 0.3 && min < 2) out.push(`${f}: details ${i} and ${j} are ${min.toFixed(2)} apart`);
+        }
+      return out;
+    });
+  }, files);
+  expect(close).toEqual([]);
 });
