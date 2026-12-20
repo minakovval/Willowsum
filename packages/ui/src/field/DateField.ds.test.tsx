@@ -74,7 +74,7 @@ describe("CMP-02@ds FR 7, AC 18: the date field of design v2", () => {
     ).toBeTruthy();
   });
 
-  it("CMP-02@ds AC12, FR 7: «Від» and «До» of the filter «Період» are the same date field with the calendar after the date", () => {
+  it("CMP-02@ds FR 7: «Від» and «До» of the filter «Період» are the same date field with the calendar after the date", () => {
     const { container } = render(
       <FilterDateRange fromLabel="Від" toLabel="До" from="2026-12-01" to="" today={TODAY} onChange={noop} />,
     );
