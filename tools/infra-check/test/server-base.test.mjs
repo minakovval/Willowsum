@@ -48,11 +48,11 @@ test('NFR-01@family FR 19, criterion «Гібридний обмін ключа�
   assert.doesNotMatch(caddyCode, /mlkem768\s*$|only/i);
 });
 
-test('NFR-01@cloud FR 1: the placeholder site and the health page need no application; the app is not deployed (C5)', () => {
+test('NFR-01@cloud FR 1: the placeholder site and the health page need no application; the route to the app is only the file the delivery writes (C5d)', () => {
   assert.match(caddyCode, /handle\s+\/healthz\s*\{\s*respond\s+"ok"\s+200\s*\}/);
   assert.match(caddyCode, /file_server/);
   assert.ok(fs.existsSync(path.join(SERVER_DIR, 'placeholder/index.html')));
-  assert.doesNotMatch(caddyCode, /reverse_proxy/, 'the app is C5, not here');
+  assert.doesNotMatch(caddyCode, /reverse_proxy/, 'the upstream is upstream/active.caddy, written by /opt/willowsum/deploy (C5d), not here');
   assert.doesNotMatch(read('infra/server/placeholder/index.html'), /<script|https?:\/\//i, 'a static page with no script and no outside link');
 });
 
