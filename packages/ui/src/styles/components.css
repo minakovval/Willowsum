@@ -1513,6 +1513,68 @@
 }
 
 /*
+ * CMP-09@ds FR 1, 2, 4, 5 and AC 7: the list row — the 36 px icon plate (`radius-md`, `surface-300`) before the body, the
+ * name 14/20 in 600 (the long-name ladder is `TruncatedText`: one line, 85 %, two lines, the ellipsis), gaps 8 px. A
+ * link row: hover `surface-300`, focus the 3 px ring. Loading: the skeleton of the name and of the 6 px bar.
+ */
+.ws-icon-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+  border-radius: var(--ws-radius-md);
+  background-color: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+.ws-goal-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-2);
+  border-radius: var(--ws-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.ws-goal-line:hover {
+  background-color: var(--ws-surface-300);
+}
+
+a.ws-goal-line:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-goal-body {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.ws-goal-name {
+  display: block;
+  min-inline-size: 0;
+  margin-block-end: var(--ws-space-1);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-goal-skeleton-name {
+  display: block;
+  inline-size: 40%;
+  margin-block-end: var(--ws-space-2);
+}
+
+.ws-goal-skeleton-bar {
+  display: block;
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+}
+
+/*
  * CMP-74@PoC: Progress — a 6 px pill on a `surface-300` track with no border, the fill in `link` (`gain` when done,
  * `loss` where an error stopped it), the status text Inter 13/18 (the `tooltip` type size) beside the bar (12 px)
  * or above it (6 px). No shimmer in any mode; the fill eases its width in the DS-13 interaction time, and not at all

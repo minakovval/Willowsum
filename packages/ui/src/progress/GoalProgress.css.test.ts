@@ -39,4 +39,22 @@ describe("CMP-09@ds FR 2: the goal bar (stylesheet)", () => {
     expect(rule(".ws-goal-over")["color"]).toBe("var(--ws-gain)");
     expect(rule(".ws-goal-mark")["background-color"]).toBe("var(--ws-ink)");
   });
+
+  it("CMP-09@ds AC7: the icon plate is 36 px (the 44 px target less 8) with `radius-md` on `surface-300`", () => {
+    const plate = rule(".ws-icon-plate");
+    expect(plate["inline-size"]).toBe("calc(var(--ws-touch-target) - var(--ws-space-2))");
+    expect(plate["block-size"]).toBe(plate["inline-size"]);
+    expect(plate["border-radius"]).toBe("var(--ws-radius-md)");
+    expect(plate["background-color"]).toBe("var(--ws-surface-300)");
+  });
+
+  it("CMP-09@ds FR 2, FR 4: the name is 14/20 in 600; a link row is `surface-300` on hover and has the 3 px focus ring", () => {
+    const name = rule(".ws-goal-name");
+    expect(name["font-size"]).toBe("var(--ws-text-body-sm-size)");
+    expect(name["font-weight"]).toBe("600");
+    expect(rule("a.ws-goal-line:hover")["background-color"]).toBe("var(--ws-surface-300)");
+    const focus = rule("a.ws-goal-line:focus-visible");
+    expect(focus["outline"]).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
+    expect(focus["outline-offset"]).toBe("var(--ws-focus-ring-offset)");
+  });
 });

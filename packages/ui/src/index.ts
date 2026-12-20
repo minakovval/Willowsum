@@ -14,7 +14,7 @@ export {
 } from "./icons/Icon.tsx";
 export type { IconGroup, IconName, IconTone, PocIconGroup, ProductKind } from "./icons/Icon.tsx";
 export { IconButton } from "./icons/IconButton.tsx";
-export { IconTile } from "./icons/IconTile.tsx";
+export { IconPlate, IconTile } from "./icons/IconTile.tsx";
 export {
   CATEGORY_ICON_NAMES,
   CATEGORY_ICON_ROLES,
