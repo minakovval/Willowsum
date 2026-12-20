@@ -12,10 +12,11 @@ export const synthetic = [
     perHousehold: KINDS.length,
     *rows({ household, count }) {
       for (let i = 0; i < count; i++) {
-        const stale = KINDS[i % KINDS.length] === "history";
+        const kind: string = KINDS[i % KINDS.length] ?? "report";
+        const stale = kind === "history";
         yield {
           household_id: household.id,
-          kind: KINDS[i % KINDS.length],
+          kind,
           stale_since: stale ? "2026-10-15T10:00:00Z" : null,
           changed_at: stale ? "2026-10-15T10:00:30Z" : null,
           computed_at: "2026-10-15T09:00:00Z",
