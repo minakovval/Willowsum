@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T06:17:33.781Z",
-  "sha": "be8ae8d3b35489d9f58bde54d124aafed909fc4f",
+  "generatedAt": "2026-12-20T06:35:05.902Z",
+  "sha": "94fd71aa5989a963c7f184e76773e3a6078fdcc1",
   "releases": [
     {
       "release": "PoC",
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 29,
       "FR": {
-        "covered": 110,
+        "covered": 113,
         "total": 276
       },
       "AC": {
-        "covered": 69,
+        "covered": 73,
         "total": 279
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 27
       },
       "items": {
-        "covered": 196,
+        "covered": 203,
         "total": 582
       }
     },
@@ -368,11 +368,11 @@
       "release": "beta",
       "slices": 43,
       "FR": {
-        "covered": 135,
+        "covered": 138,
         "total": 422
       },
       "AC": {
-        "covered": 79,
+        "covered": 83,
         "total": 328
       },
       "EC": {
@@ -380,7 +380,7 @@
         "total": 88
       },
       "items": {
-        "covered": 237,
+        "covered": 244,
         "total": 838
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3108,
-    "mentions": 16385
+    "covered": 3115,
+    "mentions": 16398
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2484,6 +2484,7 @@
     "DS-08:3cd61895bc2a8f25",
     "DS-08:4427b9e7ce4b82c6",
     "DS-08:5c60d7dad097865e",
+    "DS-08:62e4dd558d7ae411",
     "DS-08:6987e893f2793813",
     "DS-08:69e8c53035687894",
     "DS-08:7424dadb869e1c11",
@@ -2492,9 +2493,14 @@
     "DS-08:94504d6cdc722416",
     "DS-08:9d0c0685a33655eb",
     "DS-08:a56cf6eaadb6b97c",
+    "DS-08:aab4e40efcf1451e",
     "DS-08:aca3644af0b819b8",
     "DS-08:d880345f04763ea4",
+    "DS-08:dc3a36b1e247b48a",
     "DS-08:e41e029294790d8a",
+    "DS-08:eee86a13fb97b417",
+    "DS-08:f401d778b8c359a3",
+    "DS-08:f72bc55f33dde785",
     "DS-09:04aad50583ca81b7",
     "DS-09:08910d59efbd81d9",
     "DS-09:14a37ded0afe1fdc",
