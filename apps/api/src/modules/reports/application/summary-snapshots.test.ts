@@ -27,7 +27,7 @@ function memoryStore(): SnapshotStore & { rows: Map<string, SnapshotState> } {
   };
 }
 
-describe("C11 part 1, snapshot rules (behaviour of ARC-10 item 2 lands in part 2)", () => {
+describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () => {
   it("C11 part 1 snapshot rules: a change marks the snapshot stale and the deadline is 5 minutes after the first change", async () => {
     const store = memoryStore();
     await onDataChanged(store, [net], () => T0);
