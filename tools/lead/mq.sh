@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: mq.sh N [N...] — merge PRs one after another (mg.sh each), one result line per PR; logs in $LEAD_LOG_DIR/mg-N.log; then adds the merged ones to #179 and posts their token records to #180
+# usage: mq.sh N [N...] — merge PRs one after another (mg.sh each), one result line per PR; logs in $LEAD_LOG_DIR/mg-N.log; then adds the merged ones to #179 and posts token records on each merged PR
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 mkdir -p "$LEAD_LOG_DIR"
@@ -10,5 +10,5 @@ for n in "$@"; do
 done
 # #179 «Стан роботи»: list what merged (never fails the merges above)
 node "$LEAD_DIR/state-merged.mjs" "$@" || echo "== #179 not updated"
-# #180: token records of the merged PRs for the daily journal PR (never fails either)
+# token records (and gh-facts) of each merged PR, as a comment on that PR, for the daily metrics PR (never fails either)
 bash "$LEAD_DIR/pr-tokens.sh" "$@" || true

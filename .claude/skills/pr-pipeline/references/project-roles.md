@@ -12,7 +12,7 @@ until the boundary, then the project; a rollback is the reverse.
 | Coordinator | keeps the queue (at most 7 PR threads at once), talks to the owner by cards, writes the daily summary, starts the threads | write code; touch the repo while the lead still owns it |
 | PR thread (one task or one release card, branch `claude/project-thread-<task>`) | author → reviews → one fix → confirmation → merge (`tools/lead/mq.sh`) → report; the next PR of the same card | grow its context past the handover point below |
 | «CI і синхронізація» thread | red CI outside PRs, branch syncs, clean-up | have a PR of its own |
-| Daily scheduled task (05:23 Madrid, a new thread per run) | cost accounting in #180, rewrites #179, «Що потребує уваги» in #1669; one PR a day moving the «Облік PR» records of #180 into `docs/metrics/token-report.jsonl`, merged with `mq.sh` | other PRs, set labels |
+| Daily scheduled task (05:23 Madrid, a new thread per run) | cost accounting in #180, rewrites #179, «Що потребує уваги» in #1669; one PR a day moving the «Облік токенів PR» comments of merged PRs into `docs/metrics/token-report.jsonl` and the #180 body, merged with `mq.sh` | other PRs, set labels |
 
 - **Handover**: a thread that runs many PRs re-reads its whole context on every step, so cost grows with context. A fresh
   thread starts at about 90 000 tokens; at about 140 000 (start + 50 000), or when a card row is merged, the thread
@@ -27,7 +27,7 @@ until the boundary, then the project; a rollback is the reverse.
   or `Willowsum · CI і синхронізація …`, besides any session that loaded `pr-pipeline`.
 - **State** lives in issue #179: the queue, open owner questions, where things live. Rewrite it as in
   [lead state](lead-state.md); a new session reads only it. `mq.sh` adds each merged PR under «## Злито» itself, then
-  posts the merged PRs' token records (per role and model, from this thread's agents) as one #180 comment «Облік PR …»
+  posts the merged PRs' token records (per role and model, from this thread's agents) as a comment «Облік токенів PR #N» on each merged PR (never on #180)
   (`pr-tokens.sh`): only the thread that ran the agents has them.
 - **Merges** go through `tools/lead/mq.sh` ([README](../../../../tools/lead/README.md)); set `CLAUDE_SESSION_URL` to the
   coordinating session's URL first.

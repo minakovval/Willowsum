@@ -12,7 +12,7 @@ Requires `gh` (REST only) and `node`.
 | --- | --- | --- |
 | `mq.sh` | `N [N…]` | merges the PRs one by one with `mg.sh`; prints one line per PR; log in `$LEAD_LOG_DIR/mg-N.log`; then `state-merged.mjs` and `pr-tokens.sh` with the same numbers |
 | `state-merged.mjs` | `N [N…]` | adds each merged PR (title, UTC time) under «## Злито» in #179, newest first, no duplicates; sets the title date to today; drops the oldest merged lines to stay within 5 000 characters; never fails `mq.sh` |
-| `pr-tokens.sh` | `N [N…]` | `token-report batch` for the merged PRs with this session's agents (`WS_SUBAGENTS_DIR`, default the newest `~/.claude/projects/*/*/subagents`); posts the records as one #180 comment «Облік PR #a,#b» with a jsonl block for the daily journal PR; always exits 0 |
+| `pr-tokens.sh` | `N [N…]` | `token-report batch` for the merged PRs with this session's agents (`WS_SUBAGENTS_DIR`, default the newest `~/.claude/projects/*/*/subagents`); runs `gh-facts` and posts the records as a comment «Облік токенів PR #N» with a jsonl block on each merged PR (never on #180) for the daily metrics PR; always exits 0 |
 | `mg.sh` | `N` | merged → stop; not behind `main` (or merge-ready says «no sync needed») → `go2.sh`; else `syncgo.sh` |
 | `go2.sh` | `N SHA` | waits for the checks of the head, marks ready, re-runs failed or cancelled merge-gate runs one at a time, then `ml.sh` |
 | `syncgo.sh` | `N` | `update-branch` of the PR, waits for the new head, then `SC=1 go2.sh` (`ml.sh` runs `--sync-confirm` after CI) |
