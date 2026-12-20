@@ -34,6 +34,7 @@ export interface ErasureDeps {
   readonly categorization: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly merchants: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly goals: { eraseHousehold(householdId: string): Promise<unknown> };
+  readonly reports: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly budget: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly recurring: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly debtPayoff: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -60,6 +61,7 @@ export interface ErasureDeps {
         | "recurring.records"
         | "categories.records"
         | "goals.records"
+        | "reports.records"
         | "budget.records"
         | "debt-payoff.records"
         | "saved-views.records"
@@ -180,6 +182,11 @@ export async function eraseSpaceData(
   // They name accounts and transactions by id only.
   await deps.platformAudit.spaceStep(householdId, "goals.records", reason);
   await deps.goals.eraseHousehold(householdId);
+  // Snapshots of summaries (ARC-10@accounts FR 2): after the journal, whose outbox («ledger.entry-recorded») feeds the
+  // reports queue — a publisher before its consumer. The states hold the computed values; a recomputation that reads the
+  // erased journal finds its row gone and brings nothing back.
+  await deps.platformAudit.spaceStep(householdId, "reports.records", reason);
+  await deps.reports.eraseHousehold(householdId);
   // The budget (BUD-02): it publishes and consumes no events; it names categories and accounts by id only. Its
   // worker writes only audit entries (swept with the log below), so it needs no second pass.
   await deps.platformAudit.spaceStep(householdId, "budget.records", reason);
@@ -218,6 +225,8 @@ export async function eraseSpaceData(
   await deps.categorization.eraseHousehold(householdId);
   await deps.platformAudit.spaceStep(householdId, "goals.records", "erasure-sweep");
   await deps.goals.eraseHousehold(householdId);
+  await deps.platformAudit.spaceStep(householdId, "reports.records", "erasure-sweep");
+  await deps.reports.eraseHousehold(householdId);
   await deps.platformAudit.spaceStep(householdId, "recurring.records", "erasure-sweep");
   await deps.recurring.eraseHousehold(householdId);
   await deps.platformAudit.spaceStep(householdId, "audit.log", "erasure-sweep");

@@ -121,6 +121,7 @@ describe("NFR-12@poc FR 3: erasure on the person's request, through the product 
       "merchants.records",
       "recurring.records",
       "goals.records",
+      "reports.records",
       "budget.records",
       "debt-payoff.records",
       "import-recipes.records",
@@ -131,7 +132,10 @@ describe("NFR-12@poc FR 3: erasure on the person's request, through the product 
     ]) {
       // The consumers of the queues are swept once more after the key (#296 no. 11, #306 no. 4).
       const swept =
-        type === "categorization.records" || type === "goals.records" || type === "recurring.records";
+        type === "categorization.records" ||
+        type === "goals.records" ||
+        type === "reports.records" ||
+        type === "recurring.records";
       expect(
         (await audit.platformEntriesFor({ type, id: person.householdId })).map((e) => [
           e.action,
