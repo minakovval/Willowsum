@@ -251,5 +251,9 @@ test("B1 status: the committed register.json of 2026-12-11 marks every main-flow
   assert.equal(reg.counts.openItems, 0);
   assert.ok(item("Files.dc.html").link.startsWith("G13: #1613"));
   assert.ok(item("RulesStep1.dc.html").link.startsWith("G18: #1768"));
+  assert.ok(
+    item("RuleGaps.dc.html").link.startsWith("G0а: #1558; G11: #1592"),
+    "CMP/SCR rule gaps: G0а requirements, G11/G12/G15 builds",
+  );
   assert.equal(reg.counts.rulesNotUpdated, 0);
 });
