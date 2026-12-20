@@ -1,0 +1,13 @@
+# The age of the copies, and the letter to the owner when one is stale (release cloud C6c; NFR-16@cloud FR 5). Installed by
+# setup-backup.sh. Root: it asks PostgreSQL and pgBackRest as postgres and starts the one-off alert container of Docker.
+[Unit]
+Description=Willowsum: check the age of the copies and write to the owner when one is stale
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/willowsum/backup-health
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ReadWritePaths=/var/lib/willowsum/backup

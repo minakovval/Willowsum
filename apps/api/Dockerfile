@@ -28,6 +28,9 @@ COPY apps/api/src apps/api/src
 # and the migrations, as the migration role (`docker compose run release scripts/…`).
 COPY apps/api/schema-exemptions.json apps/api/
 COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/
+# The letter about a stale copy (NFR-16@cloud FR 5): /opt/willowsum/alert-send runs `docker compose run alert` with it.
+COPY apps/api/scripts/backup-alert.ts apps/api/scripts/
+COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/
 WORKDIR /app/apps/api
 # Version and commit of the build (owner decision 2026-12-03), shown by /health/live and checked at start:
 #   eval "$(node tools/build-version/index.mjs)"   # WS_VERSION from git describe --tags --match 'wave-*', WS_COMMIT

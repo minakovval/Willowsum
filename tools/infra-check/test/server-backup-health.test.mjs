@@ -1,0 +1,168 @@
+// Release cloud C6c (NFR-16@cloud FR 5; CICD-07@cloud FR 2, FR 6): the check of the copies' age every 10 minutes and the
+// letter to the owner. The check is run against temporary folders with a fake psql, pgbackrest and alert-send; the
+// letter itself is tested in apps/api/scripts/lib/backup-alert.test.ts. Synthetic data only; nothing touches a cloud.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { REPO_ROOT } from '../lib/hcl.mjs';
+
+const DIR = path.join(REPO_ROOT, 'infra/server/backup');
+const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+const ini = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+const HEALTH = path.join(DIR, 'backup-health');
+const NOW = 1_800_000_000;
+const iso = (secondsAgo) => new Date((NOW - secondsAgo) * 1000).toISOString().replace('.000Z', 'Z');
+
+const PSQL = `#!/usr/bin/env bash
+case "$*" in *pg_logical_emit_message*) echo emit >>"$FAKE_LOG"; exit 0 ;; esac
+[ "\${FAKE_PSQL_FAIL:-0}" = 1 ] && exit 2
+echo "\${FAKE_WAL_EPOCH:-0}"
+`;
+const PGBACKREST = `#!/usr/bin/env bash
+[ "\${FAKE_BASE_STOP:-}" = none ] && { echo '[]'; exit 0; }
+printf '[{"archive":[{"database":{"id":1},"id":"16-1","max":"000000010000000000000009","min":"000000010000000000000001"}],"backup":[{"archive":{"start":"000000010000000000000003","stop":"000000010000000000000004"},"label":"20261219-021500F","timestamp":{"start":%s,"stop":%s},"type":"full"}],"name":"willowsum","status":{"code":0}}]\\n' "$((\${FAKE_BASE_STOP} - 60))" "$FAKE_BASE_STOP"
+`;
+const ALERT = `#!/usr/bin/env bash
+echo "ALERT $*" >>"$FAKE_LOG"
+[ "\${FAKE_ALERT_FAIL:-0}" = 1 ] && exit 1
+exit 0
+`;
+
+// Ages of a healthy server, in seconds: WAL 4 min, upload 3 min, files 2 min, base 20 h.
+function sandbox({ enabled = '1', wal = 240, upload = 180, files = 120, base = 20 * 3600 } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'c6c-'));
+  const w = (rel, body, mode) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), body, { mode });
+  };
+  w('bin/psql', PSQL, 0o755);
+  w('bin/pgbackrest', PGBACKREST, 0o755);
+  w('alert-send', ALERT, 0o755);
+  w('backup.env', `WS_BACKUP_ENABLED=${enabled}\nWS_BACKUP_NAMESPACE=synthns\n`);
+  if (upload !== null) w('state/last-success', iso(upload) + '\n');
+  if (files !== null) w('state/files-last-success', iso(files) + '\n');
+  const defaults = { FAKE_WAL_EPOCH: String(NOW - wal), FAKE_BASE_STOP: String(NOW - base) };
+  const run = (extra = {}) =>
+    spawnSync('bash', [HEALTH], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        WS_BACKUP_ENV: path.join(root, 'backup.env'),
+        WS_BACKUP_STATE: path.join(root, 'state'),
+        WS_HEALTH_PGRUN: '',
+        WS_HEALTH_NOW: String(NOW),
+        WS_ALERT_SEND: path.join(root, 'alert-send'),
+        FAKE_LOG: path.join(root, 'log'),
+        ...defaults,
+        ...extra,
+      },
+    });
+  const log = () => (fs.existsSync(path.join(root, 'log')) ? fs.readFileSync(path.join(root, 'log'), 'utf8').trim().split('\n') : []);
+  const alerts = () => log().filter((l) => l.startsWith('ALERT '));
+  return { root, w, run, alerts, log };
+}
+
+test('NFR-16@cloud FR 5: fresh copies (WAL, upload, files, base) send no letter', () => {
+  const s = sandbox();
+  const r = s.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /ages in minutes: wal=4 upload=3 base=1200 files=2/);
+  assert.deepEqual(s.alerts(), []);
+});
+
+test('NFR-16@cloud FR 5: the check writes a WAL record first, so an idle database still closes a segment', () => {
+  const s = sandbox();
+  s.run();
+  assert.equal(s.log()[0], 'emit');
+});
+
+test('NFR-16@cloud FR 5: the last WAL segment older than 15 minutes gives one letter naming the kind and its age', () => {
+  const s = sandbox({ wal: 16 * 60 + 5 });
+  const r = s.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(s.alerts(), ['ALERT wal=16']);
+  // 15 minutes and 59 seconds is still 15 whole minutes: fresh.
+  const edge = sandbox({ wal: 15 * 60 + 59 });
+  assert.equal(edge.run().status, 0);
+  assert.deepEqual(edge.alerts(), []);
+});
+
+test('NFR-16@cloud FR 5 / CICD-07@cloud FR 2: the last send to the bucket and the last file copy older than 15 minutes each give a letter', () => {
+  const s = sandbox({ upload: 40 * 60, files: 20 * 60 });
+  s.run();
+  assert.deepEqual(s.alerts(), ['ALERT upload=40 files=20']);
+});
+
+test('CICD-07@cloud FR 2: the base backup is stale after 26 hours, not 15 minutes (it is daily)', () => {
+  const ok = sandbox({ base: 25 * 3600 });
+  assert.equal(ok.run().status, 0);
+  assert.deepEqual(ok.alerts(), []);
+  const s = sandbox({ base: 27 * 3600 });
+  s.run();
+  assert.deepEqual(s.alerts(), ['ALERT base=1620']);
+});
+
+test('NFR-16@cloud FR 5: an age that cannot be read counts as stale (no file, no archive time, no base copy, PostgreSQL down)', () => {
+  const s = sandbox({ files: null });
+  s.run({ FAKE_BASE_STOP: 'none', FAKE_PSQL_FAIL: '1' });
+  assert.deepEqual(s.alerts(), ['ALERT wal=? base=? files=?']);
+  const never = sandbox();
+  never.run({ FAKE_WAL_EPOCH: '0' });
+  assert.deepEqual(never.alerts(), ['ALERT wal=?']);
+});
+
+test('CICD-07@cloud FR 6: one letter per set of stale kinds; again after 24 hours, or at once when the set changes; a fresh run ends it', () => {
+  const s = sandbox({ wal: 3600 });
+  s.run();
+  s.run({ WS_HEALTH_NOW: String(NOW + 600), FAKE_WAL_EPOCH: String(NOW - 3600) });
+  assert.equal(s.alerts().length, 1, 'the second run is silent');
+  s.run({ WS_HEALTH_NOW: String(NOW + 600), FAKE_WAL_EPOCH: String(NOW - 3600), FAKE_BASE_STOP: String(NOW - 40 * 3600) });
+  assert.equal(s.alerts().length, 2, 'a changed set is news');
+  s.run({ WS_HEALTH_NOW: String(NOW + 86400 + 1000), FAKE_WAL_EPOCH: String(NOW - 3600), FAKE_BASE_STOP: String(NOW - 40 * 3600) });
+  assert.equal(s.alerts().length, 3, 'a day later it is repeated');
+  assert.ok(fs.existsSync(path.join(s.root, 'state/health.alerted')));
+  const later = NOW + 90000;
+  s.w('state/last-success', new Date((later - 60) * 1000).toISOString());
+  s.w('state/files-last-success', new Date((later - 60) * 1000).toISOString());
+  const fresh = s.run({ WS_HEALTH_NOW: String(NOW + 90000), FAKE_WAL_EPOCH: String(NOW + 90000 - 60), FAKE_BASE_STOP: String(NOW + 90000 - 3600) });
+  assert.equal(fresh.status, 0);
+  assert.ok(!fs.existsSync(path.join(s.root, 'state/health.alerted')), 'a fresh run ends the episode');
+});
+
+test('CICD-07@cloud FR 6: a letter that could not be sent fails the run and is tried again at the next one', () => {
+  const s = sandbox({ wal: 3600 });
+  const failed = s.run({ FAKE_ALERT_FAIL: '1' });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr + failed.stdout, /the letter was not sent/);
+  assert.ok(!fs.existsSync(path.join(s.root, 'state/health.alerted')));
+  assert.equal(s.run().status, 0);
+  assert.equal(s.alerts().length, 2);
+});
+
+test('CICD-07@cloud FR 6: the letter carries only kinds and minutes: the script prints nothing else and the unit reads no secret', () => {
+  const s = sandbox({ wal: 3600 });
+  const r = s.run();
+  for (const line of s.alerts()) assert.match(line, /^ALERT( (wal|upload|base|files)=(\d+|\?))+$/);
+  assert.doesNotMatch(r.stdout + r.stderr, /synthns|@/);
+});
+
+test('NFR-16@cloud FR 5: with the copies off the check does nothing', () => {
+  const s = sandbox({ enabled: '0', wal: 99999 });
+  const r = s.run();
+  assert.equal(r.status, 0);
+  assert.deepEqual(s.log(), []);
+});
+
+test('NFR-16@cloud FR 5: the timer runs every 10 minutes, the unit and the installer are wired and the alert goes through the app\'s compose', () => {
+  assert.match(ini(read('infra/server/backup/willowsum-backup-health.timer')), /^OnCalendar=\*:0\/10$/m);
+  assert.match(ini(read('infra/server/backup/willowsum-backup-health.service')), /^ExecStart=\/opt\/willowsum\/backup-health$/m);
+  const setup = ini(read('infra/server/backup/setup-backup.sh'));
+  for (const f of ['backup-health', 'alert-send', 'willowsum-backup-health.service', 'willowsum-backup-health.timer']) assert.ok(setup.includes(f), f);
+  const send = ini(read('infra/server/backup/alert-send'));
+  assert.match(send, /run --rm --no-deps -T alert scripts\/backup-alert\.ts/);
+  assert.match(ini(read('infra/server/compose.app.yaml')), /^ {2}alert:\n {4}<<: \*app\n {4}profiles: \["release"\]/m);
+  assert.match(read('apps/api/Dockerfile'), /COPY apps\/api\/scripts\/backup-alert\.ts/);
+});

@@ -1,0 +1,10 @@
+# Release cloud C6c: every 10 minutes (NFR-16@cloud FR 5). No Persistent=: a missed run after a reboot is the next one.
+[Unit]
+Description=Willowsum: check the age of the copies every 10 minutes
+
+[Timer]
+OnCalendar=*:0/10
+Persistent=false
+
+[Install]
+WantedBy=timers.target
