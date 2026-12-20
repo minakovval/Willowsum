@@ -1,6 +1,6 @@
 # «Старт» profile: production
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-12-10
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-20
 
 CICD-07@PoC: the cloud infrastructure around the «Старт» server as OpenTofu code, in Oracle Cloud
 Infrastructure. One environment, production (owner decision Q-068 «а», 2026-12-10: no staging stack).
@@ -16,16 +16,20 @@ decision «в» 2026-12-10) and the public address are set by hand or in later r
 | Compartment for what IaC manages (created, or an existing one in `compartment_ocid`; never the root) | `compartment.tf` | CICD-04 |
 | OCI Vault with HSM keys: application master key, storage key | `kms.tf` | ARC-06 FR1, CICD-12 FR4, NFR-16 FR2 |
 | Files bucket (private, KMS-encrypted, versions kept 35 days) | `storage.tf` | ARC-06 FR4 |
-| Copies and the secrets package in **separate Madrid buckets** (private, kept 35 days, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5; owner decision Q-065 «а» |
+| Copies and the secrets package in **separate Madrid buckets** (private, kept and expired after 34 days so each is gone within the 35-day term, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5; owner decision Q-065 «а» |
+| The same two copy buckets in the **second EU region** (`backup_region`, default Frankfurt; provider alias `oci.backup`) with the same protection, behind `backup_region_enabled`, **off**: nothing is planned until users outside the family | `storage.tf`, `providers.tf` | CICD-07 FR2, NFR-16; owner decision Q-065 «а» |
 | **Not here (C2b):** server identity (dynamic group), the least-privilege policies, the budget and the quota are in the **owner root** [`../start-owner`](../start-owner/README.md), applied by the owner locally; CI never touches it | `../start-owner` | CICD-12, NFR-16, release cloud C1 |
 | State in Object Storage, encrypted on the client (AES-GCM), enforced | `versions.tf` | CICD-12 |
 | The vault, both keys, all buckets, the compartment, the budget and the quota have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `compartment.tf` (the budget and the quota in the owner root) | ARC-06 FR1, CICD-07 FR2 |
 
 Region: **eu-madrid-3**, the tenancy's home region (NFR-17), for everything. Losing the whole Madrid region
 (and with it the master key and the copies) is an accepted risk for «Старт» (owner, 2026-11-06; for copies
-in the same region, 2026-12-10, Q-065 «а»). Frankfurt is not subscribed and not in the code; adding it is a
-reviewed code change before users outside the family (CICD-07 FR2 then holds again). Everything stays inside
-Always Free in the home region, under the 1 EUR budget.
+in the same region, 2026-12-10, Q-065 «а»). Frankfurt is not subscribed; its copy buckets are declared behind
+`backup_region_enabled = false` and the provider alias makes no call while they are off. Turning it on, before users
+outside the family (CICD-07 FR2 then holds again): the owner subscribes the region, applies `infra/start-owner` with
+its own `backup_region_enabled = true` (the server's add/read statement and the lifecycle service statement), then a
+reviewed PR sets the switch here, and a later server change sends the copies there. Copies in Frankfurt are outside
+Always Free and the 1 EUR budget; until then everything stays inside Always Free in the home region.
 
 ## Variables
 
@@ -110,16 +114,9 @@ policies, state bucket and key, environment `production`) and [05](../../docs/op
 ## Not in this folder yet (next CICD-07 PRs)
 
 - Daily drift check that finds manual changes (CICD-07 FR1).
-- WAL archiving, daily base copy and incremental file copy on the server, **encrypted before sending**
-  (CICD-07 FR2, NFR-16), and the age alarms (≤ 15 min, checked every 10 min). Until then the copy
-  buckets rely only on the cloud's encryption at rest. The layout must fit the copy buckets, where nothing
-  can be overwritten or deleted before 35 days: pgBackRest rewrites `backup.info` and runs `expire`, so
-  either a scheme that never overwrites (timestamped names, a full backup often enough that one restorable
-  full is always inside the window) or a separate bucket without retention for pgBackRest metadata. The
-  daily secrets package likewise needs unique object names.
-- Timing note: lifecycle deletes objects *older than* 35 days and runs asynchronously, so a copy can
-  outlive day 35 slightly, while ARC-06 FR5 says «≤ 35 днів» and CICD-07 FR2 «термін 35 днів». Settle the
-  wording of the two requirements (or 34 days for both rules) with the WAL/base copies PR.
+- The incremental file copy and the age alarms (≤ 15 min, checked every 10 min; CICD-07 FR2, NFR-16 FR5). WAL
+  archiving and the daily base copy, encrypted before sending, are in [`../server/backup`](../server/backup/README.md)
+  (C6a part 1); they never overwrite a copy (timestamped snapshots of the info files).
 - The daily secrets package, encrypted with the owner's public key (NFR-16, CICD-12): the bucket
   exists, the job does not.
 - Weekly automatic restore into a temporary environment, with RPO/RTO recorded and an alarm on
@@ -127,6 +124,6 @@ policies, state bucket and key, environment `production`) and [05](../../docs/op
 - Narrowing the server's key permission to encrypt/decrypt only. (The state bucket key is the one long-lived
   key, accepted by the owner in Q-066 «а′»: it reaches only the state bucket, and the state is encrypted on the client.)
 - Copies in a **separate cloud account** with its own rights (CICD-07 FR2): the copies now use a
-  separate bucket in the same region (Madrid) and a policy that forbids the server to delete them; moving
-  them to a second region (Frankfurt) or account needs the owner to create it.
+  separate bucket in the same region (Madrid) and a policy that forbids the server to delete them; the second-region
+  buckets are declared and off (above); a separate account needs the owner to create it (Q-110 «б», beta).
 - A CDN in front of the server and narrowing the security list (the list is manual, not in IaC). The reserved address, Docker, security updates and the TLS proxy are C3: [`../start-owner/network.tf`](../start-owner/network.tf), [`../server/`](../server/), guide [server-base.md](../../docs/ops/server-base.md).

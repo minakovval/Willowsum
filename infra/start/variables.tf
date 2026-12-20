@@ -47,8 +47,24 @@ variable "region" {
   }
 }
 
+variable "backup_region_enabled" {
+  description = "Plan the copy buckets in the second EU region (backup_region). Stays false until users outside the family (owner decision Q-065 «а», 2026-12-10: copies first in Madrid). Set true by a reviewed PR only after the owner has subscribed the region and applied infra/start-owner with its own backup_region_enabled = true."
+  type        = bool
+  default     = false
+}
+
+variable "backup_region" {
+  description = "Second EU region for the copies when backup_region_enabled is true (CICD-07 FR2: another EU region, Frankfurt). Not the primary region."
+  type        = string
+  default     = "eu-frankfurt-1"
+  validation {
+    condition     = can(regex("^eu-[a-z]+-[0-9]+$", var.backup_region))
+    error_message = "backup_region must be an EU region (eu-*)."
+  }
+}
+
 variable "backup_retention_days" {
-  description = "How long off-site copies are kept (CICD-07 FR2: 35 days)."
+  description = "The retention term of off-site copies (CICD-07 FR2: 35 days). The copy buckets keep and expire objects one day earlier (local.copy_keep_days in storage.tf), so a copy is gone within the term (ARC-06 FR5)."
   type        = number
   default     = 35
   validation {
