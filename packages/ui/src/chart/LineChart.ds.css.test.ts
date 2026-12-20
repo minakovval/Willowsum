@@ -98,8 +98,13 @@ describe("NFR-08@ds FR3, DS-16@ds FR11: the line colour against its ground in bo
     expect(ratio("surface-100", "dark")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
   });
 
-  it("NFR-08@ds FR3: on a dark card (`surface-200`) the line is just under 3 : 1 — the value is fixed by DS-07 item 15 (PR body, owner question)", () => {
-    expect(ratio("surface-200", "dark")).toBeGreaterThan(CONTRAST_MINIMUM.ui - 0.1);
-    expect(ratio("surface-200", "dark")).toBeLessThan(CONTRAST_MINIMUM.ui);
+  it("NFR-08@ds FR3: on a dark card (`surface-200`) the line and the markers of `chart-cat-1` are at least 3 : 1 too — v2 lightens the dark value, v1 and the light value stay (value table: tokens.test.ts)", () => {
+    expect(ratio("surface-200", "dark")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
+    const v1 = designTokens("v1");
+    expect(colorValue(v1, "chart-cat-1", "dark")).not.toBe(colorValue(v2, "chart-cat-1", "dark"));
+    expect(colorValue(v1, "chart-cat-1", "light")).toBe(colorValue(v2, "chart-cat-1", "light"));
+    expect(
+      contrastRatio(colorValue(v1, "chart-cat-1", "dark")!, colorValue(v1, "surface-200", "dark")!),
+    ).toBeLessThan(CONTRAST_MINIMUM.ui);
   });
 });
