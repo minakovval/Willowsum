@@ -1,0 +1,121 @@
+import type { ReactNode } from "react";
+import { cleanup, render, within } from "@testing-library/react";
+import {
+  COLOR_TOKEN_NAMES,
+  contrastRatio,
+  CONTRAST_PAIRS,
+  DESIGN_ATTRIBUTE,
+  DESIGNS,
+  designTokens,
+  formatRatio,
+  HideAmountsProvider,
+  ThemeProvider,
+  type DesignName,
+} from "@willowsum/ui";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { I18nProvider } from "@willowsum/i18n";
+import { App } from "./App.tsx";
+import { ColorsSection, ContrastSection, GalleryControls } from "./pages/GalleryTokensPage.tsx";
+
+/**
+ * Release ds, row B2, criterion «галерея і знімки для обох»: /gallery/ shows v1 and v2. The version is the root's
+ * `data-design` (set before the first paint from `?design=`, ds-design-init.test.ts); every gallery frame carries
+ * both `data-design` and `data-theme`, and nothing inside a frame carries `data-theme` (such an element would take
+ * the root's version, decision log 2026-12-19 part 1). The real cascade: apps/web/e2e/ds-design-gallery.spec.ts.
+ */
+const renderGallery = (parts: ReactNode) =>
+  render(
+    <I18nProvider initialLocale="uk">
+      <ThemeProvider>
+        <HideAmountsProvider>{parts}</HideAmountsProvider>
+      </ThemeProvider>
+    </I18nProvider>,
+  );
+
+const frames = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>(".gallery-theme-panel")];
+
+describe("B2 criterion «галерея і знімки для обох»: /gallery/ for v1 and v2", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute("data-theme");
+    installMatchMedia({ width: 1280 });
+  });
+  afterEach(() => {
+    cleanup();
+    document.documentElement.removeAttribute(DESIGN_ATTRIBUTE);
+  });
+
+  it.each(DESIGNS)(
+    "B2: with the root in %s every frame carries that version and a theme",
+    (design: DesignName) => {
+      document.documentElement.setAttribute(DESIGN_ATTRIBUTE, design);
+      const { container } = renderGallery(
+        <>
+          <ColorsSection />
+          <ContrastSection />
+        </>,
+      );
+      const all = frames(container);
+      expect(all).toHaveLength(4);
+      expect(all.map((f) => [f.getAttribute(DESIGN_ATTRIBUTE), f.getAttribute("data-theme")])).toEqual([
+        [design, "light"],
+        [design, "dark"],
+        [design, "light"],
+        [design, "dark"],
+      ]);
+      // Only a v2 frame names its version: v1 headings stay as on main, so v1 screenshots do not change.
+      expect(all[0]!.querySelector("h3")!.textContent).toBe(
+        design === "v2" ? "Тема: Світла · дизайн v2" : "Тема: Світла",
+      );
+      expect(all[1]!.querySelector("h3")!.textContent).toBe(
+        design === "v2" ? "Тема: Темна · дизайн v2" : "Тема: Темна",
+      );
+      // The values shown are that version's values, not the base files'.
+      const c = designTokens(design).colors;
+      for (const name of COLOR_TOKEN_NAMES) {
+        expect(all[0]!.textContent).toContain(c[name].light);
+        expect(all[1]!.textContent).toContain(c[name].dark);
+      }
+      const p = CONTRAST_PAIRS[0]!;
+      expect(all[3]!.textContent).toContain(`${formatRatio(contrastRatio(c[p.fg].dark, c[p.bg].dark))} : 1`);
+    },
+  );
+
+  it("B2: without the attribute the frames show the default version v1", () => {
+    const { container } = renderGallery(<ColorsSection />);
+    expect(frames(container).map((f) => f.getAttribute(DESIGN_ATTRIBUTE))).toEqual(["v1", "v1"]);
+  });
+
+  it("B2: the version links reload the gallery with ?design=; the current version is marked", () => {
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v2");
+    renderGallery(<GalleryControls />);
+    const group = within(document.querySelector<HTMLElement>("section.gallery-controls")!).getByRole(
+      "group",
+      {
+        name: "Версія дизайну",
+      },
+    );
+    const links = within(group).getAllByRole("link");
+    expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual(
+      [
+        ["v1", "?design=v1#/gallery/tokens", null],
+        ["v2", "?design=v2#/gallery/tokens", "page"],
+      ],
+    );
+  });
+
+  it("B2: on the whole page every frame has both attributes and no element inside a frame carries data-theme", () => {
+    document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v2");
+    window.location.hash = "#/gallery/tokens";
+    render(<App />);
+    const all = frames(document);
+    expect(all.length).toBeGreaterThanOrEqual(10);
+    for (const frame of all) {
+      expect(frame.getAttribute(DESIGN_ATTRIBUTE)).toBe("v2");
+      expect(frame.getAttribute("data-theme")).toMatch(/^(light|dark)$/);
+      expect(frame.querySelector("[data-theme], [data-design]")).toBeNull();
+    }
+    // No other element of the gallery chooses a version.
+    expect(document.querySelectorAll(`[${DESIGN_ATTRIBUTE}]`).length).toBe(all.length + 1);
+  });
+});

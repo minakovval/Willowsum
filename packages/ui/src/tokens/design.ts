@@ -19,6 +19,22 @@ export const DESIGNS: readonly DesignName[] = ["v1", "v2"];
 /** The version without a `data-design` attribute. v2 becomes the default at the end of the release (row B2). */
 export const DEFAULT_DESIGN: DesignName = "v1";
 export const DESIGN_ATTRIBUTE = "data-design";
+/**
+ * The URL query parameter that opens the app in a given version, for screenshots and the gallery
+ * (`./?design=v2#/gallery/tokens`). `apps/web/public/theme-init.js` copies a known value onto the root element
+ * before the first paint; the choice is not stored, so the next load without the parameter is the default again.
+ */
+export const DESIGN_QUERY_PARAM = "design";
+
+export function isDesignName(value: unknown): value is DesignName {
+  return typeof value === "string" && (DESIGNS as readonly string[]).includes(value);
+}
+
+/** The version an element draws in: its own `data-design`, else the default (a gallery frame, or the root). */
+export function designOf(element: Element): DesignName {
+  const value = element.getAttribute(DESIGN_ATTRIBUTE);
+  return isDesignName(value) ? value : DEFAULT_DESIGN;
+}
 
 /** A value for each theme. */
 export type ThemeValues = Readonly<Record<ThemeName, string>>;

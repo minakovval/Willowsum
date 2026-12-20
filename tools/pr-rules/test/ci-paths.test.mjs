@@ -86,7 +86,15 @@ test('heavy jobs read nothing under docs/, design/ or .claude/ except the ARC-01
   const ROOTS = ['apps', 'packages', 'infra', 'tools/infra-check', 'tools/local-env', 'tools/observability', 'tools/synthetic', 'tools/test-guards', 'tools/design'];
   const SKIP = new Set(['node_modules', 'dist', 'coverage', '.state', '.terraform']);
   const CODE = /\.(m?[jt]sx?|json|ya?ml|tf|sh)$/;
+  // Every literal naming a root counts, a bare word included: the repo idiom
+  // `join(dirname(fileURLToPath(import.meta.url)), "../../..", "docs")` has no slash next to the word and a nested call
+  // before it. Fail closed: a bare word that is not a path is listed by file in the expected hits below.
   const LITERAL = /["'`](?:\.\.\/)*(docs|design|\.claude)(?:\/[^"'`]*)?["'`]/g;
+  const literals = (text) => [...text.matchAll(LITERAL)];
+  assert.deepEqual(
+    literals('join(dirname(fileURLToPath(import.meta.url)), "../..", "docs"); readdirSync("design"); r(`../.claude/x`); q.get("docs/a")').map((m) => m[0]),
+    ['"docs"', '"design"', '`../.claude/x`', '"docs/a"'],
+  );
   const hits = [];
   const walk = (dir) => {
     if (!fs.existsSync(path.join(ROOT, dir))) return;
@@ -95,11 +103,17 @@ test('heavy jobs read nothing under docs/, design/ or .claude/ except the ARC-01
       if (e.isDirectory()) {
         if (!SKIP.has(e.name)) walk(rel);
       } else if (CODE.test(e.name)) {
-        for (const m of read(rel).matchAll(LITERAL)) hits.push(`${rel}: ${m[0]}`);
+        for (const m of literals(read(rel))) hits.push(`${rel}: ${m[0]}`);
       }
     }
   };
   ROOTS.forEach(walk);
-  assert.deepEqual(hits, ['apps/api/src/platform/modules/catalogue.ts: "docs/requirements/arc"']);
+  // Release ds, row B2: the `?design=` query parameter name (DESIGN_QUERY_PARAM), not the design/ folder.
+  assert.deepEqual(hits.sort(), [
+    'apps/api/src/platform/modules/catalogue.ts: "docs/requirements/arc"',
+    'apps/web/public/theme-init.js: "design"',
+    'packages/ui/src/tokens/design.test.ts: "design"',
+    'packages/ui/src/tokens/design.ts: "design"',
+  ]);
   assert.equal(isDocsOnly('docs/requirements/arc/ARC-01.md'), false);
 });

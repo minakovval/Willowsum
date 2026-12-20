@@ -25,14 +25,14 @@ rewrites.
 | `/verify` | `#/verify?token=…` | The confirmation link of the letter; S-003 «Посилання недійсне»; a used link opens `/login` (or «Бюджет» with a session). The token is in the fragment and leaves the address bar once read |
 | `/login` | `#/login` | S-004 «Вхід» with the lockout, CAPTCHA and «Спершу підтвердіть email» states |
 | anything else | | «Сторінку не знайдено» with «На Бюджет» |
-| `/gallery/tokens` | `#/gallery/tokens` | DS-22 sample page: colours of both themes with computed contrast, chart palette, amounts, type scale, spacing, radii, shadows and overlay, layers, motion, breakpoints, icons, the mark. Theme, language and «Приховати суми» switches. Not linked from the navigation; `noindex` |
+| `/gallery/tokens` | `#/gallery/tokens` | DS-22 sample page: colours of both themes with computed contrast, chart palette, amounts, type scale, spacing, radii, shadows and overlay, layers, motion, breakpoints, icons, the mark. Theme, language and «Приховати суми» switches; design version links v1 / v2 (release ds, row B2: every token frame carries `data-design` and `data-theme`). Not linked from the navigation; `noindex` |
 
 ## Requirements covered
 
 | ID | Status | Notes |
 | --- | --- | --- |
 | DS-22 | Partly | Token gallery as above. Still to add: photo placeholders, charts, map, interaction states, automated axe and screenshot checks |
-| DS-11 | Item 7 | `index.html` applies the stored theme before the first paint (`public/theme-init.js`, a blocking script in `<head>`; not inline, so the CSP allows scripts from `'self'` only) |
+| DS-11 | Item 7 | `index.html` applies the stored theme before the first paint (`public/theme-init.js`, a blocking script in `<head>`; not inline, so the CSP allows scripts from `'self'` only). The same script opens the app in a design version for screenshots: `?design=v2#/gallery/tokens` puts `data-design` on the root before the first paint (release ds, row B2); nothing is stored |
 | NFR-14@PoC | FR 2–4, criterion 4 | `security-headers.ts`: the headers and CSP of every static path (HSTS, nosniff, Referrer-Policy, closed Permissions-Policy, COOP, `X-Frame-Options: DENY`, CSP of the table; HTML shell `no-cache`, hashed `assets/` immutable). `vite preview` sends them; the CSP check runs in CI (`src/security-headers.test.ts`). The staging server or CDN must send exactly `webHeaders(path)` — checked on staging by CICD-07 (ADR-0007) |
 | ACC-01@PoC | Part a2 | Client side of AC2, AC4–AC7, AC10, AC12–AC15, AC18–AC24, FR 3, FR 11, FR 12 and the UI states of S-001…S-004 (`src/auth/*.test.tsx`); server side in `apps/api` (part a1). «Забули пароль?» comes with part b |
 | NFR-09@PoC | FR 1–3 | The pseudo-locale `en-XA` is offered in development, test and CI builds (`src/i18n/languages.ts`): `?lang=en-XA#/planning/budget` opens the app in it, and the gallery language switch lists it; the production build never offers it and ignores `?lang=`. `src/i18n/pseudoLocale.test.tsx` opens every app screen in it and fails on any text that is not pseudo-localised. ESLint rule `willowsum/no-hardcoded-ui-strings` (root config) forbids hard-coded interface text in `apps/web/src` and `packages/ui/src`; `src/i18n/noHardcodedStrings.test.ts` checks the rule and that it applies to every interface file |

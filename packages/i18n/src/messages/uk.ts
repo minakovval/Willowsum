@@ -1945,6 +1945,8 @@ export const uk = {
   "gallery.section.brand": "Знак",
   "gallery.section.amounts": "Суми і відсотки",
   "gallery.themeColumn": "Тема: {theme}",
+  "gallery.themeColumnDesign": "Тема: {theme} · дизайн {design}",
+  "gallery.design.label": "Версія дизайну",
   "gallery.col.token": "Токен",
   "gallery.col.value": "Значення",
   "gallery.col.usage": "Призначення",

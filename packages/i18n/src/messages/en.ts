@@ -1961,6 +1961,8 @@ export const en: Messages = {
   "gallery.section.brand": "Mark",
   "gallery.section.amounts": "Amounts and percentages",
   "gallery.themeColumn": "Theme: {theme}",
+  "gallery.themeColumnDesign": "Theme: {theme} · design {design}",
+  "gallery.design.label": "Design version",
   "gallery.col.token": "Token",
   "gallery.col.value": "Value",
   "gallery.col.usage": "Usage",
