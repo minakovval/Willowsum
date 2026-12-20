@@ -116,8 +116,9 @@ describe("CMP-70@main-flows KpiTile", () => {
     );
     const tile = screen.getByRole("region");
     expect(tile.hasAttribute("data-lower-better")).toBe(true);
-    expect(tile.querySelector(".ws-delta")?.className).toContain("ws-loss");
-    expect(rule(".ws-kpi[data-lower-better] .ws-delta.ws-loss")).toMatch(/color:\s*var\(--ws-gain\)/);
+    // The change itself knows which way is good (CMP-08@ds FR 3): a fall of spending is `good` in both designs.
+    expect(tile.querySelector(".ws-delta")?.className).toContain("ws-gain");
+    expect(tile.querySelector<HTMLElement>(".ws-delta")?.dataset["tone"]).toBe("good");
   });
 
   it("CMP-70@main-flows look: loading is three skeleton bars in a busy tile of the same height; empty shows «–» and the hint; stale shows «≈» and the age", () => {

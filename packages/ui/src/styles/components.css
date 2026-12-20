@@ -61,6 +61,18 @@
   --ws-checkbox-size: calc(var(--ws-space-4) + var(--ws-space-1));
 }
 
+/*
+ * Design v2 data surfaces (release ds, row C4a part 2): DS-09@ds FR 4 — every card, a KPI tile (CMP-70@ds FR 1) and the
+ * panel under a tile has `radius-card`; the goal icon plate (CMP-09@ds FR 1) is 36 px. Read as `var(--ws-…, <v1 value>)`.
+ */
+[data-design="v1"] {
+  --ws-card-radius: initial;
+}
+
+[data-design="v2"] {
+  --ws-card-radius: var(--ws-radius-card);
+}
+
 .ws-glyph-v1 {
   display: var(--ws-glyph-v1-display, inline);
 }
@@ -542,6 +554,35 @@
   white-space: normal;
 }
 
+/*
+ * CMP-08@ds FR 2, 3, AC 1–8 (design v2): the colour says better or worse, in two steps — the soft one (`gain-soft`,
+ * `loss-soft`) up to 10 % of the percent as the user sees it, the saturated one (`gain`, `loss`) above it — and no
+ * change is `brand`. Weight 500 (`action`). Design v1 keeps one step: the `ws-gain` / `ws-loss` classes.
+ */
+[data-design="v2"] .ws-delta {
+  font-weight: var(--ws-text-action-weight);
+}
+
+[data-design="v2"] .ws-delta[data-tone="good"][data-tier="soft"] {
+  color: var(--ws-gain-soft);
+}
+
+[data-design="v2"] .ws-delta[data-tone="bad"][data-tier="soft"] {
+  color: var(--ws-loss-soft);
+}
+
+[data-design="v2"] .ws-delta[data-tone="none"] {
+  color: var(--ws-brand);
+}
+
+/*
+ * CMP-07@ds FR 2, AC 11: only the `display` size draws the currency sign at 55 % of the digits, on their baseline (an
+ * inline span keeps the baseline), after the number («412 380 €») and before it («€412,380») alike.
+ */
+.ws-amount-fit[data-size="display"] .ws-amount-currency {
+  font-size: 0.55em;
+}
+
 /* CMP-07, DS-08 item 11: one unbreakable run; after a label it moves to a new line as a whole. */
 .ws-amount-fit {
   position: relative;
@@ -732,7 +773,7 @@
   min-width: 0;
   padding: var(--ws-card-padding);
   border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 
@@ -764,7 +805,7 @@
 }
 
 .ws-card[data-kind="state"] {
-  border-radius: var(--ws-space-3);
+  border-radius: var(--ws-card-radius, var(--ws-space-3));
 }
 
 /* DS-10 item 7: a table becomes a stack of cards when its container is narrower than 520 px. */
@@ -1401,6 +1442,139 @@
 }
 
 /*
+ * CMP-09@ds FR 2–4: the goal bar — a 6 px pill (radius-pill) on `surface-300`, no border; the percent 12/16 600 `ink`
+ * beside it; the sums line 12/16 `ink-muted`; gaps 8 px. The fill takes its colour from the goal scale (set by the
+ * component); a plan mark is a 2 px `ink` line; the reached text is `gain`.
+ */
+.ws-goal-progress {
+  container-type: inline-size;
+  inline-size: 100%;
+}
+
+.ws-goal-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+
+.ws-goal-track {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border-radius: var(--ws-radius-pill);
+  background-color: var(--ws-surface-300);
+}
+
+.ws-goal-fill {
+  display: block;
+  block-size: 100%;
+  border-radius: var(--ws-radius-pill);
+  transition: inline-size var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-goal-mark {
+  position: absolute;
+  inset-block: calc(var(--ws-space-1) / -2);
+  inline-size: calc(var(--ws-space-1) / 2);
+  background-color: var(--ws-ink);
+}
+
+.ws-goal-percent {
+  flex: none;
+  font-family: var(--ws-text-subline-family);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ws-ink);
+}
+
+.ws-goal-reached {
+  color: var(--ws-gain);
+}
+
+.ws-goal-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-1) var(--ws-space-2);
+  margin-block-start: var(--ws-space-1);
+  font-family: var(--ws-text-subline-family);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink-muted);
+}
+
+.ws-goal-over {
+  color: var(--ws-gain);
+}
+
+/*
+ * CMP-09@ds FR 1, 2, 4, 5 and AC 7: the list row — the 36 px icon plate (`radius-md`, `surface-300`) before the body, the
+ * name 14/20 in 600 (the long-name ladder is `TruncatedText`: one line, 85 %, two lines, the ellipsis), gaps 8 px. A
+ * link row: hover `surface-300`, focus the 3 px ring. Loading: the skeleton of the name and of the 6 px bar.
+ */
+.ws-icon-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+  border-radius: var(--ws-radius-md);
+  background-color: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+.ws-goal-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-2);
+  border-radius: var(--ws-radius-md);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.ws-goal-line:hover {
+  background-color: var(--ws-surface-300);
+}
+
+a.ws-goal-line:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-goal-body {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.ws-goal-name {
+  display: block;
+  min-inline-size: 0;
+  margin-block-end: var(--ws-space-1);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-goal-skeleton-name {
+  display: block;
+  inline-size: 40%;
+  margin-block-end: var(--ws-space-2);
+}
+
+.ws-goal-skeleton-bar {
+  display: block;
+  block-size: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+}
+
+/*
  * CMP-74@PoC: Progress — a 6 px pill on a `surface-300` track with no border, the fill in `link` (`gain` when done,
  * `loss` where an error stopped it), the status text Inter 13/18 (the `tooltip` type size) beside the bar (12 px)
  * or above it (6 px). No shimmer in any mode; the fill eases its width in the DS-13 interaction time, and not at all
@@ -1802,6 +1976,92 @@
   border-color: var(--ws-ink);
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/*
+ * CMP-02@ds FR 3, AC 16: the currency zone of an amount field whose currency can be changed — the symbol and a 16 px
+ * chevron on the full height of the field, on the side of the symbol, apart from the number by a 1 px `line`; its hit
+ * area is 44 × 44 px; the focus ring is around the whole field. The list under the field: 36 px rows, «Останні» at
+ * the top, «Усі валюти…» after a 1 px `line`.
+ */
+.ws-field-box[data-zone="end"] {
+  padding-inline-end: 0;
+}
+
+.ws-field-box[data-zone="start"] {
+  padding-inline-start: 0;
+}
+
+.ws-field-box:has(.ws-currency-zone:focus-visible) {
+  border-color: var(--ws-ink);
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* The divider is the wrapper's, not the button's: the button is told by its symbol, not by a 3 : 1 outline. */
+.ws-currency-zone-wrap {
+  display: inline-flex;
+  flex: none;
+  border-inline-start: 1px solid var(--ws-line);
+}
+
+.ws-currency-zone-wrap[data-start] {
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--ws-line);
+}
+
+.ws-currency-zone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--ws-space-1) / 2);
+  box-sizing: border-box;
+  min-inline-size: var(--ws-touch-target);
+  block-size: var(--ws-touch-target);
+  margin: 0;
+  padding-block: 0;
+  padding-inline: var(--ws-space-3) calc(var(--ws-space-1) + var(--ws-space-1) / 2);
+  border: 0;
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ws-currency-zone[data-start] {
+  padding-inline: var(--ws-space-3) var(--ws-space-2);
+}
+
+.ws-currency-zone:focus-visible {
+  outline: 0;
+}
+
+.ws-currency-zone:disabled {
+  color: inherit;
+  cursor: not-allowed;
+}
+
+.ws-currency-anchor {
+  position: relative;
+  block-size: 0;
+}
+
+.ws-dropdown-panel.ws-currency-list {
+  inset-inline: auto 0;
+  inline-size: calc(var(--ws-space-8) * 4 - var(--ws-space-4));
+}
+
+.ws-field-box[data-zone="start"] + .ws-currency-anchor .ws-currency-list {
+  inset-inline: 0 auto;
+}
+
+.ws-currency-list .ws-select-option {
+  min-block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+}
+
+.ws-currency-all {
+  padding-block-start: var(--ws-space-1);
+  border-block-start: 1px solid var(--ws-line);
 }
 
 /*
@@ -3656,6 +3916,50 @@ button.ws-stepper-step[aria-disabled="true"] {
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+/*
+ * CMP-02@ds FR 7, AC 18 (design v2, DS12 «дата · календар праворуч»): the date on the left, the 16 px ink-muted calendar
+ * on the right by the 12 px padding of the field, no chevron. The display is set through custom properties on
+ * `[data-design]` (inherited, the nearest version wins), so a v1 frame inside a v2 root keeps the icon on the left and
+ * the chevron.
+ */
+[data-design="v1"] {
+  --ws-date-v1-display: initial;
+  --ws-date-end-display: initial;
+  --ws-date-trigger-end: initial;
+}
+
+[data-design="v2"] {
+  --ws-date-v1-display: none;
+  --ws-date-end-display: inline-flex;
+  --ws-date-trigger-end: var(--ws-space-3);
+}
+
+.ws-date-frame > .ws-icon:first-child,
+.ws-date .ws-select-trigger > .ws-icon:first-child,
+.ws-date .ws-select-chevron {
+  display: var(--ws-date-v1-display, inline-flex);
+}
+
+.ws-date-open {
+  display: var(--ws-date-v1-display, inline-grid);
+}
+
+.ws-date .ws-select-trigger {
+  padding-inline-end: var(--ws-date-trigger-end, calc(var(--ws-space-6) + var(--ws-space-2)));
+}
+
+.ws-date-end {
+  display: var(--ws-date-end-display, none);
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ws-ink-muted);
+  cursor: pointer;
+}
+
+.ws-date-frame[data-disabled] .ws-date-end {
+  cursor: not-allowed;
 }
 
 /* The month calendar: a 300 px layer over the page or the dialog (fixed: never inside a scroll body), 34 px days, the
@@ -6001,7 +6305,7 @@ button.ws-calendar-title:focus-visible,
   margin: 0;
   padding: var(--ws-space-4);
   border: var(--ws-kpi-border) solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   font: inherit;
@@ -6056,14 +6360,7 @@ button.ws-calendar-title:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-/* A decrease is good (spending, liabilities): the change swaps its colours. */
-.ws-kpi[data-lower-better] .ws-delta.ws-gain {
-  color: var(--ws-loss);
-}
-
-.ws-kpi[data-lower-better] .ws-delta.ws-loss {
-  color: var(--ws-gain);
-}
+/* A decrease is good (spending, liabilities): the tile gives the change `better="down"`, so its colours are right in both designs. */
 
 a.ws-kpi:hover,
 button.ws-kpi:hover {
@@ -6173,7 +6470,7 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-kpi-panel {
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-ink);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 

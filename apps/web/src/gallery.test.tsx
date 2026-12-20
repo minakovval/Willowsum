@@ -30,6 +30,8 @@ import { ButtonDemo } from "./pages/ButtonDemo.tsx";
 import { CheckboxDemo } from "./pages/CheckboxDemo.tsx";
 import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./pages/DataV2Demo.tsx";
+import { AmountCurrencyDemo, DateFieldV2Demo } from "./pages/FieldV2Demo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
 import { ChoiceDemo } from "./pages/ChoiceDemo.tsx";
@@ -945,6 +947,77 @@ describe("/gallery/tokens (DS-22)", () => {
       within(section as HTMLElement).getByRole("button", { name: /^Місяць разового платежу/ }).textContent,
     ).toContain("Березень 2027");
     expect(section.querySelectorAll(".ws-skeleton").length).toBeGreaterThan(0);
+  });
+
+  it("CMP-02@ds AC18, AC16 gallery: the v2 cases — dates with the calendar after the value (a long label, «Від»–«До») and the amount field with the currency zone", () => {
+    const { container } = renderDemo("g-date", "gallery.date.title", <DateFieldV2Demo />);
+    const dates = container.querySelector<HTMLElement>('[data-case="date-v2"]')!;
+    expect(within(dates).getByRole<HTMLInputElement>("textbox", { name: "Дата" }).value).toBe(
+      "17 груд. 2026 р.",
+    );
+    expect(within(dates).getByRole("textbox", { name: /^Дата першого платежу/ })).toBeTruthy();
+    expect(within(dates).getByRole("textbox", { name: "Від" })).toBeTruthy();
+    expect(dates.querySelectorAll(".ws-date-end")).toHaveLength(4);
+    cleanup();
+    const amounts = renderDemo("g-field", "gallery.field.title", <AmountCurrencyDemo />).container;
+    const zone = within(amounts).getByRole("button", { name: "Валюта: євро" });
+    act(() => zone.click());
+    expect(within(amounts).getByRole("group", { name: "Останні" })).toBeTruthy();
+    expect(within(amounts).getByRole("button", { name: "Валюта: гривня" })).toBeTruthy();
+  });
+
+  it("CMP-07@ds AC11, CMP-08@ds AC1, AC2, AC5, AC7 gallery: the v2 cases — the display amounts in uk and en, and the change in both steps, no change and a liability", () => {
+    const { container } = render(
+      <I18nProvider>
+        <HideAmountsProvider>
+          <AmountDisplayDemo />
+          <DeltaV2Demo />
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    const display = container.querySelector<HTMLElement>('[data-case="amount-display"]')!;
+    expect(display.querySelectorAll('.ws-amount-fit[data-size="display"] .ws-amount-currency')).toHaveLength(
+      2,
+    );
+    const changes = [...container.querySelectorAll<HTMLElement>('[data-case="delta-v2"] .ws-delta')];
+    expect(changes.map((c) => `${c.dataset["tone"]}/${c.dataset["tier"]}`)).toEqual([
+      "good/soft",
+      "good/strong",
+      "bad/soft",
+      "bad/strong",
+      "none/soft",
+      "good/soft",
+    ]);
+  });
+
+  it("CMP-09@ds AC1, AC2, AC3, AC6 gallery: the v2 goal bars — in progress, reached, behind the plan, paused, empty and a debt; then the rows with the plate: a link, a long name and the skeleton", () => {
+    const { container } = renderDemo("g-progress", "gallery.progress.title", <GoalProgressDemo />);
+    const states = [
+      ...container.querySelectorAll<HTMLElement>(
+        '[data-case="goal-progress"] > .gallery-goal-progress:not([data-case]) .ws-goal-progress',
+      ),
+    ].map((b) => b.dataset["state"]);
+    expect(states).toEqual(["active", "reached", "active", "paused", "active", "active"]);
+    expect(within(container).getByRole("progressbar", { name: "Погашення кредиту" })).toBeTruthy();
+  });
+
+  it("CMP-09@ds AC5, AC7 gallery: the rows show the 36 px plate, the 40-character name in a narrow widget, a link row and the loading skeleton; the texts are messages, so the English page has no Ukrainian", () => {
+    const { container } = renderDemo("g-progress", "gallery.progress.title", <GoalProgressDemo />);
+    const rows = container.querySelector<HTMLElement>('[data-case="goal-rows"]')!;
+    expect(rows.querySelectorAll(".ws-icon-plate")).toHaveLength(2);
+    expect(rows.querySelector("a.ws-goal-line")).not.toBeNull();
+    expect(rows.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
+    expect(rows.querySelector('[data-state="loading"]')!.getAttribute("aria-busy")).toBe("true");
+    cleanup();
+    const en = render(
+      <I18nProvider initialLocale="en">
+        <HideAmountsProvider>
+          <GoalProgressDemo />
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
+    expect(en.container.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
   });
 
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

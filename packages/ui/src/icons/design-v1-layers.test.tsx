@@ -104,7 +104,9 @@ describe("design v1 icons beside a new icon set (release ds, row C2a prep)", () 
   });
 
   it("category icons (NodeSvg) keep the v1 line under v1 too", () => {
-    const svg = svgOf(<NodeSvg node={[["path", { d: "M4 12h16" }]]} px={20} />);
+    const svg = svgOf(
+      <NodeSvg node={[["path", { d: "M4 12h16" }]]} nodeV1={[["path", { d: "M4 12h16" }]]} px={20} />,
+    );
     expect(svg.querySelector(":scope > .ws-glyph-v1")!.getAttribute("stroke-width")).toBe(grid(1.25, 20));
     expect(svg.getAttribute("stroke-width")).toBe(grid(NEW_LINE, 20));
   });

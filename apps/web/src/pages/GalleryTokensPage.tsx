@@ -55,6 +55,7 @@ import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
 import { IconSetV2Demo } from "./IconSetV2Demo.tsx";
+import { CategoryGlyphsV2Demo } from "./CategoryGlyphsV2Demo.tsx";
 import { KpiTileDemo, PillTabsDemo } from "./KpiPillsDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { DataListDemo } from "./DataListDemo.tsx";
@@ -68,6 +69,8 @@ import { TemplatesDemo } from "./TemplatesDemo.tsx";
 import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
+import { AmountDisplayDemo, DeltaV2Demo, GoalProgressDemo } from "./DataV2Demo.tsx";
+import { AmountCurrencyDemo, DateFieldV2Demo } from "./FieldV2Demo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
 import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
@@ -569,6 +572,7 @@ export function ContrastSection() {
 
 export function AmountsSection() {
   const { t } = useI18n();
+  const design = usePageDesign();
   return (
     <Section id="g-amounts" component="CMP-07 CMP-08" title={t("gallery.section.amounts")}>
       <dl className="gallery-amounts">
@@ -598,6 +602,12 @@ export function AmountsSection() {
           </dd>
         </div>
       </dl>
+      {design === "v2" && (
+        <>
+          <AmountDisplayDemo />
+          <DeltaV2Demo />
+        </>
+      )}
     </Section>
   );
 }
@@ -682,8 +692,9 @@ export function GalleryTokensPage() {
         <PopoverDemo />
       </Section>
 
-      <Section id="g-progress" component="CMP-74" title={t("gallery.progress.title")}>
+      <Section id="g-progress" component="CMP-74 CMP-09" title={t("gallery.progress.title")}>
         <ProgressDemo />
+        {pageDesign === "v2" && <GoalProgressDemo />}
       </Section>
 
       <Section id="g-charts" component="CMP-47" title={t("gallery.charts.title")}>
@@ -763,10 +774,12 @@ export function GalleryTokensPage() {
 
       <Section id="g-field" component="CMP-02" title={t("gallery.field.title")}>
         <FieldDemo />
+        {pageDesign === "v2" && <AmountCurrencyDemo />}
       </Section>
 
       <Section id="g-date" component="CMP-02" title={t("gallery.date.title")}>
         <DateFieldDemo />
+        {pageDesign === "v2" && <DateFieldV2Demo />}
       </Section>
 
       <Section id="g-list-row" component="CMP-27" title={t("gallery.listRow.title")}>
@@ -968,6 +981,13 @@ export function GalleryTokensPage() {
       <Section id="g-icons" component="CMP-33" title={t("gallery.section.icons")}>
         {/* Release ds, row C2a: v2 shows the board set; v1 keeps its PoC groups and pairs. */}
         {pageDesign === "v2" && <IconSetV2Demo />}
+        {/* Release ds, row C2b part 2: the category icons, v1 beside v2, for the owner's review (decision 2026-12-20). */}
+        {pageDesign === "v2" && (
+          <div className="gallery-icon-group">
+            <h3 id="g-category-glyphs">{t("gallery.section.categoryGlyphs")}</h3>
+            <CategoryGlyphsV2Demo />
+          </div>
+        )}
         {pageDesign === "v1" &&
           (Object.keys(POC_ICON_GROUPS) as PocIconGroup[]).map((group) => (
             <div key={group} className="gallery-icon-group">

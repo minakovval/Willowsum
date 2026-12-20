@@ -302,8 +302,40 @@ export class ModuleDatabases {
   }
 
   /** Connections the module pools hold now and the most they may hold. */
-  get connections(): { readonly open: number; readonly budget: number; readonly waiting: number } {
-    return { open: this.budget.open, budget: this.budget.capacity, waiting: this.budget.waiting };
+  get connections(): {
+    readonly open: number;
+    readonly budget: number;
+    readonly waiting: number;
+    readonly evictions: number;
+  } {
+    return {
+      open: this.budget.open,
+      budget: this.budget.capacity,
+      waiting: this.budget.waiting,
+      evictions: this.budget.evictions,
+    };
+  }
+
+  /**
+   * The measurement hook of ADR-0017 («Що виміряти в хмарі»): per module pool its size limit, connections open, idle and
+   * requests waiting for a connection of the pool. Counts only: no SQL, no space ids, no role passwords.
+   */
+  poolStats(): {
+    readonly module: string;
+    readonly max: number;
+    readonly open: number;
+    readonly idle: number;
+    readonly waiting: number;
+  }[] {
+    return [...this.pools.entries()]
+      .map(([module, { pool }]) => ({
+        module,
+        max: pool.options.max ?? 10,
+        open: pool.totalCount,
+        idle: pool.idleCount,
+        waiting: pool.waitingCount,
+      }))
+      .sort((a, b) => a.module.localeCompare(b.module));
   }
 
   async end(): Promise<void> {

@@ -9,6 +9,7 @@ import {
   type SnapshotKey,
   type SnapshotState,
 } from "../domain/summary-snapshots.ts";
+import { markStale, planRefresh } from "../domain/summary-snapshots.ts";
 import { onDataChanged, runPass, type SnapshotStore } from "./summary-snapshots.ts";
 
 const T0 = new Date("2026-01-10T10:00:00Z");
@@ -22,8 +23,21 @@ function memoryStore(): SnapshotStore & { rows: Map<string, SnapshotState> } {
   return {
     rows,
     load: async (k) => rows.get(keyOf(k)),
-    save: async (s) => void rows.set(keyOf(s.key), s),
-    stale: async () => [...rows.values()].filter((s) => s.staleSince !== null),
+    save: async (s, loaded) => {
+      const stored = rows.get(keyOf(s.key));
+      const t = (d: Date | null | undefined) => d?.getTime() ?? null;
+      const same =
+        stored === undefined
+          ? loaded === undefined
+          : loaded !== undefined &&
+            t(stored.staleSince) === t(loaded.staleSince) &&
+            t(stored.changedAt) === t(loaded.changedAt) &&
+            t(stored.computedAt) === t(loaded.computedAt);
+      if (same) rows.set(keyOf(s.key), s);
+      return same;
+    },
+    stale: async (householdId) =>
+      [...rows.values()].filter((s) => s.staleSince !== null && s.key.householdId === householdId),
   };
 }
 
@@ -44,6 +58,7 @@ describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () =
     for (let i = 0; i < 5; i += 1) await onDataChanged(store, [net], () => at(i * 1000));
     const failed = await runPass(
       store,
+      "space-a",
       async (k) => void done.push(keyOf(k)),
       () => at(SNAPSHOT_PASS_MS),
     );
@@ -60,6 +75,7 @@ describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () =
     let clock = at(SNAPSHOT_PASS_MS);
     await runPass(
       store,
+      "space-a",
       async () => {
         clock = at(SNAPSHOT_PASS_MS + 5000);
         await onDataChanged(store, [net], () => clock);
@@ -70,6 +86,7 @@ describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () =
     const done: string[] = [];
     await runPass(
       store,
+      "space-a",
       async (k) => void done.push(keyOf(k)),
       () => at(2 * SNAPSHOT_PASS_MS),
     );
@@ -80,13 +97,11 @@ describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () =
   it("C11 part 1 snapshot rules: a failed recomputation stays stale and does not stop the other snapshots", async () => {
     const store = memoryStore();
     await onDataChanged(store, [net, history, otherSpace], () => T0);
-    const failed = await runPass(
-      store,
-      async (k) => {
-        if (k.kind === "history") throw new Error("boom");
-      },
-      () => at(SNAPSHOT_PASS_MS),
-    );
+    const recompute = async (k: SnapshotKey): Promise<void> => {
+      if (k.kind === "history") throw new Error("boom");
+    };
+    const failed = await runPass(store, "space-a", recompute, () => at(SNAPSHOT_PASS_MS));
+    await runPass(store, "space-b", recompute, () => at(SNAPSHOT_PASS_MS));
     expect(failed).toEqual([keyOf(history)]);
     expect(store.rows.get(keyOf(history))!.staleSince).toEqual(T0);
     expect(store.rows.get(keyOf(net))!.staleSince).toBeNull();
@@ -106,6 +121,7 @@ describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () =
     let clock = at(SNAPSHOT_PASS_MS);
     await runPass(
       store,
+      "space-a",
       async () => {
         clock = at(SNAPSHOT_PASS_MS + 1000);
         await onDataChanged(store, [net], () => clock);
@@ -120,5 +136,48 @@ describe("C11 part 1, snapshot rules (the full behaviour lands in part 2)", () =
 
   it("C11 part 1 snapshot rules: pass interval plus the recomputation budget fit the 5-minute deadline", () => {
     expect(SNAPSHOT_PASS_MS + SNAPSHOT_RECOMPUTE_BUDGET_MS).toBe(SNAPSHOT_DEADLINE_MS);
+  });
+
+  it("C11 part 2 rules: changes arriving out of order keep the earliest first-change time and the latest change time", () => {
+    const first = markStale(undefined, net, at(30_000));
+    const state = markStale(markStale(first, net, at(5_000)), net, at(10_000));
+    expect(state).toMatchObject({ staleSince: at(5_000), changedAt: at(30_000) });
+  });
+
+  it("C11 part 2 rules: the refresh is planned one pass after the earliest stale snapshot and only while one is stale", () => {
+    expect(planRefresh([])).toBeNull();
+    const a = markStale(undefined, net, at(20_000));
+    const b = markStale(undefined, history, at(8_000));
+    expect(planRefresh([a, b])).toEqual({
+      key: `refresh:${at(8_000).getTime()}`,
+      runAfter: at(8_000 + SNAPSHOT_PASS_MS),
+    });
+  });
+
+  it("C11 part 2 rules: a save refused because the state changed since the load is retried on the fresh state, nothing is lost", async () => {
+    const store = memoryStore();
+    await onDataChanged(store, [net], () => T0);
+    let raced = false;
+    const racing: SnapshotStore = {
+      ...store,
+      save: async (s, loaded) => {
+        if (!raced) {
+          raced = true;
+          await onDataChanged(store, [net], () => at(SNAPSHOT_PASS_MS + 1000));
+        }
+        return store.save(s, loaded);
+      },
+    };
+    await runPass(
+      racing,
+      "space-a",
+      async () => undefined,
+      () => at(SNAPSHOT_PASS_MS),
+    );
+    expect(raced).toBe(true);
+    expect(store.rows.get(keyOf(net))).toMatchObject({
+      staleSince: at(SNAPSHOT_PASS_MS),
+      changedAt: at(SNAPSHOT_PASS_MS + 1000),
+    });
   });
 });

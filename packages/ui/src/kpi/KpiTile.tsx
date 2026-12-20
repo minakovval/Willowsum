@@ -108,7 +108,11 @@ export function KpiTile(props: KpiTileProps & { toggle?: Toggle | undefined }) {
           <FitAmount value={value} compact={compact} size="amount-l" />
         </span>
         <span className="ws-kpi-change">
-          {delta ? <Delta {...delta} /> : <span className="ws-muted">{props.note ?? "—"}</span>}
+          {delta ? (
+            <Delta {...delta} better={lowerIsBetter ? "down" : "up"} />
+          ) : (
+            <span className="ws-muted">{props.note ?? "—"}</span>
+          )}
         </span>
       </>
     );
