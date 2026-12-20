@@ -44,18 +44,21 @@
   --ws-button-weight: initial;
   --ws-icon-button-size: initial;
   --ws-small-icon-radius: initial;
+  --ws-checkbox-size: initial;
 }
 
 /*
  * CMP-01@ds FR 2: `md` is `control-md` tall (also square when icon-only), its label weight 500 (`action`, DS-08@ds);
  * DS-14@ds FR 7: an icon button is 36 px;
- * DS-09@ds FR 4: a small icon button (28–32 px) has `radius-sm`.
+ * DS-09@ds FR 4: a small icon button (28–32 px) has `radius-sm`;
+ * CMP-63@ds FR 2: the checkbox square is 20 px (`radius-sm`, 1.5 px `border-control`).
  */
 [data-design="v2"] {
   --ws-button-md: var(--ws-control-md);
   --ws-button-weight: var(--ws-text-action-weight);
   --ws-icon-button-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   --ws-small-icon-radius: var(--ws-radius-sm);
+  --ws-checkbox-size: calc(var(--ws-space-4) + var(--ws-space-1));
 }
 
 .ws-glyph-v1 {
@@ -504,6 +507,27 @@
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
+}
+
+/*
+ * CMP-02@ds FR 4, CMP-03@ds FR 3 (design v2): the reason beside a disabled field has the lock icon first; design v1
+ * draws the text alone (the icon is in the markup, hidden).
+ */
+.ws-reason-lock {
+  display: none;
+}
+
+[data-design="v2"] .ws-reason-lock {
+  display: inline-flex;
+  flex: none;
+  margin-block-start: calc(var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-select .ws-disabled-reason,
+[data-design="v2"] .ws-field[data-state="disabled"] .ws-field-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
 }
 
 /* DS-18: amounts and their hidden form. */
@@ -1717,7 +1741,7 @@
   block-size: calc(var(--ws-touch-target) - var(--ws-space-1));
   padding-inline: var(--ws-space-3);
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   cursor: text;
@@ -1951,7 +1975,7 @@
   padding-block: 0;
   padding-inline: var(--ws-space-3) calc(var(--ws-space-6) + var(--ws-space-2));
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
@@ -1994,6 +2018,15 @@
   background: var(--ws-disabled-bg);
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
+}
+
+/*
+ * CMP-03@ds FR 3, AC 13 (design v2): the browser draws a disabled native list at 0.7 opacity, which turns the
+ * `disabled-ink` value into 2.96 : 1 on `disabled-bg` (E2 finding, a11y-v2 baseline). The value is read by a person, so it
+ * keeps the full 4.5 : 1 colour.
+ */
+[data-design="v2"] .ws-select-control:disabled {
+  opacity: 1;
 }
 
 .ws-select-value {
@@ -2062,7 +2095,7 @@
   block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   padding: 0 calc(var(--ws-space-2) + var(--ws-space-1) / 2);
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 
@@ -2202,7 +2235,7 @@
   block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   padding: 0 var(--ws-space-3);
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
@@ -5224,8 +5257,8 @@ button.ws-calendar-title:focus-visible,
 .ws-checkbox-control {
   position: relative;
   flex: none;
-  inline-size: var(--ws-space-4);
-  block-size: var(--ws-space-4);
+  inline-size: var(--ws-checkbox-size, var(--ws-space-4));
+  block-size: var(--ws-checkbox-size, var(--ws-space-4));
 }
 
 .ws-checkbox-input {
@@ -5514,7 +5547,7 @@ button.ws-calendar-title:focus-visible,
 
 .ws-checkbox-hint {
   display: block;
-  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  padding-inline-start: calc(var(--ws-checkbox-size, var(--ws-space-4)) + var(--ws-space-3));
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-tooltip-size);
   line-height: var(--ws-text-tooltip-line);
@@ -5524,7 +5557,7 @@ button.ws-calendar-title:focus-visible,
   display: flex;
   align-items: flex-start;
   gap: var(--ws-space-1);
-  padding-inline-start: calc(var(--ws-space-4) + var(--ws-space-3));
+  padding-inline-start: calc(var(--ws-checkbox-size, var(--ws-space-4)) + var(--ws-space-3));
   color: var(--ws-loss);
   font-size: var(--ws-text-tooltip-size);
   line-height: var(--ws-text-tooltip-line);
@@ -6233,7 +6266,7 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   inline-size: 100%;
   padding: var(--ws-space-3);
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-lg);
+  border-radius: var(--ws-radius-card, var(--ws-radius-lg));
   background: var(--ws-surface-200);
   color: inherit;
   font: inherit;

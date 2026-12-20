@@ -19,7 +19,7 @@ describe("CMP-78@ui-base ChoiceCard styles", () => {
     expect(rule(".ws-choice-card")).toMatchObject({
       padding: "var(--ws-space-3)",
       border: "1px solid var(--ws-border-control)",
-      "border-radius": "var(--ws-radius-lg)",
+      "border-radius": "var(--ws-radius-card, var(--ws-radius-lg))",
       background: "var(--ws-surface-200)",
     });
     expect(

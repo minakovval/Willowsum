@@ -96,8 +96,8 @@ describe("CMP-04@poc Checkbox styles", () => {
 
   it("CMP-04@poc AC6: 16 × 16 px square, 4 px radius, 1.5 px border-control 7B8494 (at least 3 : 1), row at least 44 px", () => {
     expect(rule(".ws-checkbox-control")).toMatchObject({
-      "inline-size": "var(--ws-space-4)",
-      "block-size": "var(--ws-space-4)",
+      "inline-size": "var(--ws-checkbox-size, var(--ws-space-4))",
+      "block-size": "var(--ws-checkbox-size, var(--ws-space-4))",
     });
     expect(space["space-4"]).toBe(16);
     const sq = rule(".ws-checkbox-box");
@@ -123,7 +123,7 @@ describe("CMP-04@poc Checkbox styles", () => {
 
   it("CMP-04@poc FR «Підказка»: the hint is indented 28 px (16 + 12) and the error text is loss", () => {
     expect(rule(".ws-checkbox-hint")["padding-inline-start"]).toBe(
-      "calc(var(--ws-space-4) + var(--ws-space-3))",
+      "calc(var(--ws-checkbox-size, var(--ws-space-4)) + var(--ws-space-3))",
     );
     expect(space["space-4"] + space["space-3"]).toBe(28);
     expect(rule(".ws-checkbox-error")["color"]).toBe("var(--ws-loss)");

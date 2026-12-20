@@ -1,6 +1,7 @@
 import { useEffect, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useT } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
+import { ReasonLock } from "../icons/ReasonLock.tsx";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
 
 /** One choice of a list. `label` is the text the field shows when it is chosen. */
@@ -225,6 +226,7 @@ export function SelectFrame({
   const reason =
     disabled && disabledReason ? (
       <p id={ids.reason} className="ws-disabled-reason">
+        <ReasonLock />
         {disabledReason}
       </p>
     ) : null;

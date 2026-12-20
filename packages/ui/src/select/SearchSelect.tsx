@@ -160,8 +160,9 @@ export function SearchSelect(props: SearchSelectProps) {
             aria-haspopup="listbox"
             aria-expanded={open}
             aria-controls={open ? listId : undefined}
+            // `aria-required` is not allowed on a button (axe `aria-allowed-attr`, #2114): «обов'язкове» is in the label,
+            // which names the button.
             aria-labelledby={`${label} ${control}-value`}
-            aria-required={props.required || undefined}
             aria-invalid={invalid || undefined}
             aria-describedby={describedBy}
             disabled={disabled}
