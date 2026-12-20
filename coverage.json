@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-20T11:47:02.059Z",
-  "sha": "65cbe65517f5f57db3485ff5fcb5ab368033ec71",
+  "generatedAt": "2026-12-20T12:05:56.649Z",
+  "sha": "918d94f2cd101319acdc31f177a11ae0b514fed5",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "cloud",
       "slices": 16,
       "FR": {
-        "covered": 57,
+        "covered": 60,
         "total": 121
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 11
       },
       "items": {
-        "covered": 57,
+        "covered": 60,
         "total": 156
       }
     },
@@ -68,7 +68,7 @@
       "release": "admin",
       "slices": 9,
       "FR": {
-        "covered": 19,
+        "covered": 20,
         "total": 85
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 14
       },
       "items": {
-        "covered": 19,
+        "covered": 20,
         "total": 153
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3154,
-    "mentions": 16651
+    "covered": 3157,
+    "mentions": 16696
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1060,6 +1060,7 @@
     "ARC-07:fe2f01649b84cf76",
     "ARC-09:26b114bdecb2f25f",
     "ARC-09:4d2ee6644f622a31",
+    "ARC-09:539ec8d0a6eea37e",
     "ARC-09:6ae3c7af9e53b041",
     "ARC-09:93946a42c2350a82",
     "ARC-09:cffe73772bbc806c",
@@ -1796,6 +1797,8 @@
     "CICD-06:0a12b68e3783465e",
     "CICD-06:2a04d349b3d76e5a",
     "CICD-06:5522337792fbf26f",
+    "CICD-07:16b28c5f9fc8c1b4",
+    "CICD-07:2e89de960e359677",
     "CICD-07:4ec5a2cf35fbcaaa",
     "CICD-07:85183f64f849f423",
     "CICD-07:8f3eb05c84163219",
