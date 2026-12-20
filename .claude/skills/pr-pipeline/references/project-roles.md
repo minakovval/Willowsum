@@ -26,8 +26,9 @@ until the boundary, then the project; a rollback is the reverse.
   threads: a session on a `claude/project-thread-*` branch or titled `Willowsum · координатор …`, `Willowsum · гілка …`
   or `Willowsum · CI і синхронізація …`, besides any session that loaded `pr-pipeline`.
 - **State** lives in issue #179: the queue, open owner questions, where things live. Rewrite it as in
-  [lead state](lead-state.md); a new session reads only it. `mq.sh` adds each merged PR under «## Злито» itself, then posts the merged PRs' token records (per role and model, from
-  this thread's agents) as one #180 comment «Облік PR …» (`pr-tokens.sh`): only the thread that ran the agents has them.
+  [lead state](lead-state.md); a new session reads only it. `mq.sh` adds each merged PR under «## Злито» itself, then
+  posts the merged PRs' token records (per role and model, from this thread's agents) as one #180 comment «Облік PR …»
+  (`pr-tokens.sh`): only the thread that ran the agents has them.
 - **Merges** go through `tools/lead/mq.sh` ([README](../../../../tools/lead/README.md)); set `CLAUDE_SESSION_URL` to the
   coordinating session's URL first.
 - **Briefs** end with [brief tail](brief-tail.md).
