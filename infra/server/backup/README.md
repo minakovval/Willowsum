@@ -54,7 +54,7 @@ that a failed large (multipart) upload does not retry forever and leaves no orph
 server cannot abort a multipart upload (no `OBJECT_DELETE`), so the bucket lifecycle has to remove uncommitted
 multipart uploads.
 
-## Restore (outline; the procedure is NFR-16 FR 6–13, a later part)
+## Restore (outline; the full procedure is the owner's runbook [docs/ops/restore-runbook.md](../../../docs/ops/restore-runbook.md))
 
 1. Download `pgbackrest/` of the bucket into an empty repository folder.
 2. Take the info snapshot `pgbackrest-info/<time>/` just after the target moment (for the latest state, the newest)
