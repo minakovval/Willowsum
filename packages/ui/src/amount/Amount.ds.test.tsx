@@ -59,6 +59,20 @@ describe("CMP-08@ds: the change colours", () => {
     expect(spoken(container).trim()).toBe("без змін");
   });
 
+  it("CMP-08@ds AC6, FR 1: the no-change marker is «—» in design v2 and «–» in design v1 — two layers, the design shows one", () => {
+    const { container } = render(wrap(<Delta percent="0" />));
+    const mark = delta(container).firstElementChild!;
+    expect(mark.querySelector(".ws-glyph-main")!.textContent).toBe("\u2014");
+    expect(mark.querySelector(".ws-glyph-v1")!.textContent).toBe("\u2013");
+    expect(
+      mark
+        .textContent!.replace(/[\u2013\u2014]/g, "")
+        .replace(/\u00A0/g, " ")
+        .trim(),
+    ).toBe("0,0 %");
+    expect(shown(render(wrap(<Delta percent="2.4" />)).container)).toBe("▲ 2,4 %");
+  });
+
   it("CMP-08@ds AC7: value up 12,5 % is saturated; spending up 10,0 % is still soft (10 % is inclusive)", () => {
     const value = render(wrap(<Delta percent="12.5" />)).container;
     const spend = render(wrap(<Delta better="down" percent="10.0" />)).container;

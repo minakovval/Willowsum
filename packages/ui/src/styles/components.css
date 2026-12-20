@@ -61,6 +61,18 @@
   --ws-checkbox-size: calc(var(--ws-space-4) + var(--ws-space-1));
 }
 
+/*
+ * Design v2 data surfaces (release ds, row C4a part 2): DS-09@ds FR 4 — every card, a KPI tile (CMP-70@ds FR 1) and the
+ * panel under a tile has `radius-card`; the goal icon plate (CMP-09@ds FR 1) is 36 px. Read as `var(--ws-…, <v1 value>)`.
+ */
+[data-design="v1"] {
+  --ws-card-radius: initial;
+}
+
+[data-design="v2"] {
+  --ws-card-radius: var(--ws-radius-card);
+}
+
 .ws-glyph-v1 {
   display: var(--ws-glyph-v1-display, inline);
 }
@@ -761,7 +773,7 @@
   min-width: 0;
   padding: var(--ws-card-padding);
   border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 
@@ -793,7 +805,7 @@
 }
 
 .ws-card[data-kind="state"] {
-  border-radius: var(--ws-space-3);
+  border-radius: var(--ws-card-radius, var(--ws-space-3));
 }
 
 /* DS-10 item 7: a table becomes a stack of cards when its container is narrower than 520 px. */
@@ -6231,7 +6243,7 @@ button.ws-calendar-title:focus-visible,
   margin: 0;
   padding: var(--ws-space-4);
   border: var(--ws-kpi-border) solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   font: inherit;
@@ -6286,14 +6298,7 @@ button.ws-calendar-title:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-/* A decrease is good (spending, liabilities): the change swaps its colours. */
-.ws-kpi[data-lower-better] .ws-delta.ws-gain {
-  color: var(--ws-loss);
-}
-
-.ws-kpi[data-lower-better] .ws-delta.ws-loss {
-  color: var(--ws-gain);
-}
+/* A decrease is good (spending, liabilities): the tile gives the change `better="down"`, so its colours are right in both designs. */
 
 a.ws-kpi:hover,
 button.ws-kpi:hover {
@@ -6403,7 +6408,7 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-kpi-panel {
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-ink);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 

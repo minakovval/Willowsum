@@ -7,6 +7,10 @@ const TONE = { good: "ws-gain", bad: "ws-loss", none: "ws-muted" } as const;
 /** CMP-08@ds FR 3: the step of the colour — up to 10 % inclusive of the percent as the user sees it is soft. */
 export const SOFT_CHANGE_LIMIT = 10;
 
+/** CMP-08@ds FR 1: the «no change» marker is «—» in design v2; design v1 keeps «–» (DS-04), the version layers show one. */
+const FLAT_V1 = "\u2013";
+const FLAT_V2 = "\u2014";
+
 export interface DeltaProps extends DeltaInput {
   /** Which way is good: «up» for value, income (the default), «down» for spending, debt and liabilities. */
   better?: Extract<DeltaDirection, "up" | "down">;
@@ -48,7 +52,17 @@ export function Delta(props: DeltaProps) {
       data-tone={tone}
       data-tier={changeTier(shown.percent)}
     >
-      <span aria-hidden="true">{text}</span>
+      <span aria-hidden="true">
+        {direction === "none" && text.startsWith(FLAT_V1) ? (
+          <>
+            <span className="ws-glyph-v1">{FLAT_V1}</span>
+            <span className="ws-glyph-main">{FLAT_V2}</span>
+            {text.slice(FLAT_V1.length)}
+          </>
+        ) : (
+          text
+        )}
+      </span>
       <span className="ws-visually-hidden">{label}</span>
     </span>
   );
