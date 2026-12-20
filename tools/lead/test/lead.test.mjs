@@ -12,7 +12,7 @@ const shells = files.filter((f) => f.endsWith(".sh"));
 
 describe("tools/lead scripts", () => {
   it("ship every script", () => {
-    for (const f of ["mq.sh", "mg.sh", "go2.sh", "syncgo.sh", "ml.sh", "sconf.sh", "env.sh", "ci-sup.mjs", "batch.mjs"]) {
+    for (const f of ["mq.sh", "mg.sh", "go2.sh", "syncgo.sh", "ml.sh", "sconf.sh", "env.sh", "ci-sup.mjs", "batch.mjs", "state-merged.mjs", "pr-tokens.sh"]) {
       assert.ok(files.includes(f), f);
     }
   });
@@ -22,7 +22,7 @@ describe("tools/lead scripts", () => {
       assert.equal(r.status, 0, r.stderr);
     });
   }
-  for (const f of ["ci-sup.mjs", "batch.mjs", "lib/batch.mjs"]) {
+  for (const f of ["ci-sup.mjs", "batch.mjs", "lib/batch.mjs", "state-merged.mjs"]) {
     it(`${f} passes node --check`, () => {
       const r = spawnSync(process.execPath, ["--check", `${DIR}${f}`], { encoding: "utf8" });
       assert.equal(r.status, 0, r.stderr);
