@@ -1001,12 +1001,14 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(container).getByRole("progressbar", { name: "Погашення кредиту" })).toBeTruthy();
   });
 
-  it("CMP-09@ds AC5, AC7 gallery: the rows show the 36 px plate, the 40-character name in a narrow widget, a link row and the loading skeleton; the texts are messages, so the English page has no Ukrainian", () => {
+  it("CMP-09@ds AC5, AC7 gallery: the rows show the 36 px plate, the 40-character name in a narrow widget, a link row and the loading skeleton, CMP-09@ds FR2 the selected row and the «Головна» plate (FR 2); the texts are messages, so the English page has no Ukrainian", () => {
     const { container } = renderDemo("g-progress", "gallery.progress.title", <GoalProgressDemo />);
     const rows = container.querySelector<HTMLElement>('[data-case="goal-rows"]')!;
-    expect(rows.querySelectorAll(".ws-icon-plate")).toHaveLength(2);
+    expect(rows.querySelectorAll(".ws-icon-plate")).toHaveLength(3);
     expect(rows.querySelector("a.ws-goal-line")).not.toBeNull();
     expect(rows.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
+    expect(rows.querySelector('a.ws-goal-line[aria-current="true"]')).not.toBeNull();
+    expect(rows.querySelector(".ws-goal-home")!.textContent).toBe("★ Головна");
     expect(rows.querySelector('[data-state="loading"]')!.getAttribute("aria-busy")).toBe("true");
     cleanup();
     const en = render(
@@ -1018,6 +1020,7 @@ describe("/gallery/tokens (DS-22)", () => {
     );
     expect(en.container.textContent).not.toMatch(/[А-Яа-яІіЇїЄє]/);
     expect(en.container.querySelector(".gallery-goal-narrow .ws-goal-name")!.textContent).toHaveLength(40);
+    expect(en.container.querySelector(".ws-goal-home")!.textContent).toBe("★ Main");
   });
 
   it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

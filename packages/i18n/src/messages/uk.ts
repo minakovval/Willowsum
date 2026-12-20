@@ -515,6 +515,7 @@ export const uk = {
   "goal.reached": "Досягнуто",
   "goal.behind": "Відстає · {amount}",
   "goal.paused": "На паузі",
+  "goal.home": "Головна",
   "progress.count": "{done} з {total}",
   "progress.countEstimated": "{done} з ~{total}",
   "progress.left": "· лишилось {left}",
@@ -2311,7 +2312,7 @@ export const uk = {
   "gallery.deltaV2.flat": "без змін",
   "gallery.deltaV2.liability": "зобов'язання зменшились — це краще",
   "gallery.goalProgress.intro":
-    "Дизайн v2: смуга цілі — 6 px, колір за шкалою цілі в точці відсотка; та сама смуга для боргу.",
+    "Дизайн v2: смуга цілі — 6 px, колір за шкалою цілі в точці відсотка; та сама смуга для боргу. У списку: вибрана ціль — інформаційне тло і лінія 3 px, «Головна» — плашка з зірочкою.",
   "gallery.goalProgress.goal": "Відпустка",
   "gallery.goalProgress.reached": "Подушка безпеки",
   "gallery.goalProgress.behind": "Ремонт кухні",

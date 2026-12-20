@@ -127,6 +127,9 @@ export function GoalProgressDemo() {
         {bar("goal", 62, { row: { icon: "plane", href: "#/gallery/tokens#g-progress" } })}
         <div className="gallery-goal-narrow">{bar("long", 75, { row: { icon: "plane" } })}</div>
         {bar("goal", 62, { row: { icon: "plane" }, loading: true })}
+        {bar("goal", 62, {
+          row: { icon: "plane", href: "#/gallery/tokens#g-progress", selected: true, home: true },
+        })}
       </div>
     </div>
   );
