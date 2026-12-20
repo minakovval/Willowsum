@@ -15,7 +15,7 @@ describe("CMP-32@poc FilterBar styles", () => {
     expect(button).toMatch(/block-size:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-2\)\)/);
     expect(button).toMatch(/padding:\s*0 var\(--ws-space-3\)/);
     expect(button).toMatch(/border:\s*1px solid var\(--ws-border-control\)/);
-    expect(button).toMatch(/border-radius:\s*var\(--ws-radius-md\)/);
+    expect(button).toMatch(/border-radius:\s*var\(--ws-radius-control, var\(--ws-radius-md\)\)/);
     expect(button).toMatch(/background:\s*var\(--ws-surface-200\)/);
     expect(button).toMatch(/font-weight:\s*600/);
     expect(rule(".ws-filter-button::after")).toMatch(/inset-block:\s*calc\(var\(--ws-space-1\) \* -1\)/);

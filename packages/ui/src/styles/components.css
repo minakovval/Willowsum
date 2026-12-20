@@ -4323,6 +4323,12 @@ button.ws-calendar-title:focus-visible,
   color: color-mix(in srgb, var(--ws-on-brand) 60%, var(--ws-brand));
 }
 
+/* E2 finding (a11y-v2 baseline, row C4c): the 60 % mix was 3.87 : 1 to `brand` in the dark theme; 70 % keeps the muted look and is 5.1 : 1 there
+   (7.4 : 1 light). Design v1 keeps its value. */
+[data-design="v2"] .ws-selection-sum-updating .ws-tabular {
+  color: color-mix(in srgb, var(--ws-on-brand) 70%, var(--ws-brand));
+}
+
 .ws-selection-link {
   min-block-size: var(--ws-touch-target);
   padding: 0;
@@ -4435,7 +4441,7 @@ button.ws-calendar-title:focus-visible,
   block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   padding: 0 var(--ws-space-3);
   border: 1px solid var(--ws-border-control);
-  border-radius: var(--ws-radius-md);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   font-family: var(--ws-font-sans);
@@ -4467,6 +4473,12 @@ button.ws-calendar-title:focus-visible,
 .ws-filter-row__button:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* CMP-32@ds FR 3 (design v2): the glyph of «×» on a chip is 14 px (v1: 16 px); the 24 px circle and the 44 × 44 px hit area stay. */
+[data-design="v2"] .ws-filter-chip__remove svg {
+  inline-size: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
 }
 
 /* The chips: a list named «Застосовані фільтри» (CMP-64), 8 px apart, wrapping. */
