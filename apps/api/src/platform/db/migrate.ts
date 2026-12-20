@@ -10,6 +10,7 @@ import {
   ownerRoleName,
   schemaName,
 } from "../modules/rules.ts";
+import { grantRestorePoint } from "./restore-point.ts";
 import { schemaProblems, type SchemaExemptions } from "./schema-rules.ts";
 import {
   CONTEXT_ROLE,
@@ -287,6 +288,8 @@ export async function bootstrapDatabase(client: pg.ClientBase): Promise<void> {
   if (!rows[0]?.su) throw new Error("db:bootstrap runs once per database as a superuser");
   await revokeLargeObjects(client);
   await installGuard(client);
+  // CICD-05@cloud FR 2: the migration role makes the restore point of each release (restore-point.ts).
+  await grantRestorePoint(client);
 }
 
 /**
