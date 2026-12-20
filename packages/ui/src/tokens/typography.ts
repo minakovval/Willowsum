@@ -4,10 +4,12 @@
  */
 
 export const fontFamilies = {
-  /** Headings, large numbers, wordmark. */
+  /** Headings, large numbers. */
   display: '"Inter Tight", system-ui, sans-serif',
   /** Interface text, captions, tables, amounts. */
   sans: '"Inter", system-ui, sans-serif',
+  /** The wordmark «Willowsum» (DS-02 item 7); stays Inter Tight in every design version (DS-08@ds item 1). */
+  wordmark: '"Inter Tight", system-ui, sans-serif',
 } as const;
 
 export type FontFamilyName = keyof typeof fontFamilies;

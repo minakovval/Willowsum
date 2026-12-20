@@ -1,0 +1,70 @@
+# Database copies on the server
+
+**Створено:** 2026-12-20 · **Оновлено:** 2026-12-20
+
+Release cloud C6a, part 1 (CICD-07@cloud FR 2, NFR-16@cloud FR 1, FR 2, ARC-06 FR 5). Nothing here runs by itself: the
+owner runs `setup-backup.sh` on the server, and only with the switch on.
+
+| What | How | Where |
+| --- | --- | --- |
+| WAL | `archive_command` → pgBackRest, a segment closed at least every 5 min (`archive_timeout = 300`) | local repository, then the copy bucket |
+| Full copy | `willowsum-backup-full.timer`, daily 02:15 UTC; two latest stay on the server (`repo1-retention-full=2`) | local repository, then the copy bucket |
+| Upload | `willowsum-backup-upload.timer`, every 5 min, and after each full copy; `rclone` with the instance principal | `willowsum-production-backups`, Madrid (Q-065 «а») |
+| Encryption | pgBackRest `aes-256-cbc` on the server, before upload; the passphrase in `/etc/pgbackrest/conf.d/willowsum-cipher.conf` (root:postgres 0640), never in the bucket | — |
+| Retention | bucket: retention rule and lifecycle (`infra/start/storage.tf`), 34 days from part 2 so a copy is gone within 35 days (ARC-06 FR 5); server: two latest full copies and the WAL since the older one | — |
+
+The bucket keeps every object for the retention period (34 days from part 2, lead's decision «а») and the server may
+only add and read objects (`infra/start-owner/access.tf`), so `backup-upload` never overwrites: files that never change go to `pgbackrest/<path>`; the info files pgBackRest
+rewrites go as a new snapshot to `pgbackrest-info/<UTC time>/<path>` only when they changed, after the files they name
+(the info files are copied before the repository is listed, so a copy finished during an upload waits for the next
+snapshot).
+A full copy is sent only after its `backup.manifest` exists, and the manifest last.
+
+## Turning it on (owner, once, after PostgreSQL 16 runs on the server)
+
+1. Copy the folder `infra/server/backup` to the server and run `sudo bash setup-backup.sh`. The first run writes
+   `/etc/willowsum/backup.env` with the copies off and stops.
+2. In that file set `WS_BACKUP_NAMESPACE` (Object Storage namespace from the console; it stays on the server) and
+   `WS_BACKUP_ENABLED=1`; run the script again. It installs pgBackRest and rclone (checked by sha256), the
+   configuration, and generates the passphrase.
+3. Copy the passphrase into the password manager in the same session (`sudo cat
+   /etc/pgbackrest/conf.d/willowsum-cipher.conf`), never into chat or a file elsewhere. Without it no copy can be read;
+   it moves into the secrets package when that exists (NFR-16 FR 4, a later part).
+4. Restart PostgreSQL at a quiet moment (`systemctl restart postgresql@16-main`, `archive_mode` needs it) and run the
+   script a third time: it checks that a WAL segment reaches the repository, starts both timers and takes the first
+   full copy.
+5. Check: `systemctl list-timers 'willowsum-backup-*'`, `cat /var/lib/willowsum/backup/upload/last-success`.
+
+Off again: `WS_BACKUP_ENABLED=0` and run the script; it stops the timers and changes nothing else. WAL archiving stays
+on: PostgreSQL keeps pushing segments into the local repository, and nothing expires them without a full copy, so the
+repository grows until the disk is full. To stop archiving too, remove
+`/etc/postgresql/16/main/conf.d/willowsum-archive.conf` and restart PostgreSQL (`systemctl restart
+postgresql@16-main`); a reload alone is not enough, because with `archive_mode` on and no `archive_command` PostgreSQL
+keeps the segments in `pg_wal`. Doing this in the script is a follow-up.
+
+A failed upload after the full copy (`ExecStartPost`) marks `willowsum-backup-full.service` failed even when the copy
+itself succeeded. Judge the copies by `/var/lib/willowsum/backup/upload/last-success` and `pgbackrest info`, not by the
+unit state (the copy-age alarm, NFR-16 FR 5, a later part, reads the same).
+
+**Перевірити на першому запуску:** that rclone 1.76 `oracleobjectstorage` uploads with `instance_principal_auth`
+under the server policy (`OBJECT_CREATE`, `OBJECT_INSPECT`, `OBJECT_READ`, no overwrite), that `--immutable` skips an
+identical object without an overwrite request, and that the Ubuntu pgBackRest reads `/etc/pgbackrest/conf.d`. Also
+that a failed large (multipart) upload does not retry forever and leaves no orphan parts that nothing cleans up: the
+server cannot abort a multipart upload (no `OBJECT_DELETE`), so the bucket lifecycle has to remove uncommitted
+multipart uploads.
+
+## Restore (outline; the procedure is NFR-16 FR 6–13, a later part)
+
+1. Download `pgbackrest/` of the bucket into an empty repository folder.
+2. Take the info snapshot `pgbackrest-info/<time>/` just after the target moment (for the latest state, the newest)
+   and copy its files over the same paths. Choose it by the object's `timeCreated`, which the bucket sets, not by the
+   name in the path, and from before a suspected compromise of the server: a compromised server can add forged
+   snapshots, though it cannot change or delete existing objects.
+3. Put the passphrase into `conf.d` and run `pgbackrest --stanza=willowsum restore` (with `--type=time --target=…` for
+   a moment in UTC).
+
+## Switch to another region
+
+`WS_BACKUP_REGION` and `WS_BACKUP_BUCKET` name the bucket; only `eu-*` regions are accepted. The Frankfurt bucket and its
+access rules are part 2 of C6a (infra code behind a switch that stays off); moving there is required before users
+outside the family (CICD-07 FR 2, Q-065 «а»).

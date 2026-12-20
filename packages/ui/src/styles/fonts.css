@@ -1,10 +1,14 @@
 /*
- * DS-08: Inter (400, 500, 600) and Inter Tight (600), self-hosted from the @fontsource packages —
- * no third-party font service at runtime. Fontsource uses font-display: swap, so text is never
- * invisible while a font loads (DS-08 acceptance 7). Unicode ranges keep downloads to the scripts
- * on the page (Cyrillic and Latin).
+ * DS-08: Inter (400, 500, 600) and Inter Tight (600) for design v1 and the wordmark, Onest (400, 500, 600) for
+ * design v2 (DS-08@ds item 2), self-hosted from the @fontsource packages — no third-party font service at runtime
+ * (CSP font-src 'self'). Fontsource uses font-display: swap, so text is never invisible while a font loads
+ * (DS-08 acceptance 7). Unicode ranges keep downloads to the scripts on the page (Cyrillic and Latin); a browser
+ * downloads only the faces the page uses. Weight budget: decision log 2026-12-20-ds-c1-tokens.
  */
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
 @import "@fontsource/inter-tight/600.css";
+@import "@fontsource/onest/400.css";
+@import "@fontsource/onest/500.css";
+@import "@fontsource/onest/600.css";

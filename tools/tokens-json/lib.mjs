@@ -41,11 +41,14 @@ export function buildTokensJson(t, notes) {
       const c = base.colors[name];
       return { name, value: { light: lowerHex(c.light), dark: lowerHex(c.dark) }, ...usage(name, c.usage) };
     }),
+    // Tokens only some versions have (DS-07@ds item 16 asset colours): at the top when the default version has them.
+    ...Object.entries(base.addedColors ?? {}).map(([name, c]) => ({ name, value: { light: lowerHex(c.light), dark: lowerHex(c.dark) }, ...usage(name) })),
     ...t.DERIVED_COLOR_TOKENS.map(([name, v]) => ({ name, value: { light: ref(v), dark: ref(v) }, ...usage(name) })),
   ]);
   const styles = [
-    ...Object.entries(t.typeScale).map(([n, s]) => [n, s, false]),
-    ...Object.entries(t.componentTypeScale).map(([n, s]) => [n, s, true]),
+    // The default version's metrics (a version may change size, line height, weight or tracking of a style).
+    ...Object.entries(t.typeScale).map(([n, s]) => [n, base.typeStyles?.[n] ?? s, false]),
+    ...Object.entries(t.componentTypeScale).map(([n, s]) => [n, base.typeStyles?.[n] ?? s, true]),
   ];
   const groups = TYPE_GROUPS.map((name) => {
     const own = styles.filter(([n, , component]) => groupOf(n, component) === name);
@@ -83,12 +86,12 @@ export function buildTokensJson(t, notes) {
       attribute: t.DESIGN_ATTRIBUTE,
       default: t.DEFAULT_DESIGN,
       ...groupNote('designs'),
-      versions: t.DESIGNS.map((id) => ({ id, overrides: overridesOf(t.designTokens(id), base) })),
+      versions: t.DESIGNS.map((id) => ({ id, overrides: overridesOf(t.designTokens(id), base, t.rem) })),
     },
     color: { themes: t.THEMES.map((id) => ({ id, name: notes.themes?.[id] ?? id })), tokens: color },
     type: { fonts: [], families: { ...base.fontFamilies }, groups },
     spacing: { tokens: flat(Object.entries(t.space), px) },
-    radius: { tokens: flat(Object.entries(base.radii), px) },
+    radius: { tokens: flat([...Object.entries(base.radii), ...Object.entries(base.addedRadii ?? {})], px) },
     shadow: { tokens: ordered(Object.entries(base.shadows).map(([name, v]) => ({ name, value: { ...v }, ...usage(name) }))) },
     layout: {
       ...groupNote('layout'),
@@ -110,7 +113,7 @@ export function buildTokensJson(t, notes) {
 }
 
 /** What a design version changes against the values at the top (the default version); empty groups are left out. */
-function overridesOf(v, base) {
+function overridesOf(v, base, rem) {
   const out = {};
   const differs = (rec, b) => Object.entries(rec).filter(([n, x]) => JSON.stringify(x) !== JSON.stringify(b[n]));
   const themed = (list) => list.map(([name, x]) => ({ name, value: { light: lowerHex(x.light), dark: lowerHex(x.dark) } }));
@@ -118,10 +121,26 @@ function overridesOf(v, base) {
   const shadows = differs(v.shadows, base.shadows);
   const radii = differs(v.radii, base.radii);
   const families = differs(v.fontFamilies, base.fontFamilies);
-  if (colors.length) out.color = themed(colors);
+  // Tokens of this version only (`added*` in design.ts): listed with the overrides; those the default has and this
+  // version lacks are named in `absent`.
+  const addedColors = differs(v.addedColors ?? {}, base.addedColors ?? {});
+  const addedRadii = differs(v.addedRadii ?? {}, base.addedRadii ?? {});
+  const absent = [
+    ...Object.keys(base.addedColors ?? {}).filter((n) => !(n in (v.addedColors ?? {}))),
+    ...Object.keys(base.addedRadii ?? {}).filter((n) => !(n in (v.addedRadii ?? {}))),
+  ];
+  const METRICS = [['size', 'fontSize', rem], ['lineHeight', 'lineHeight', rem], ['weight', 'fontWeight', (x) => x], ['tracking', 'letterSpacing', (x) => `${x}em`]];
+  const styles = Object.entries(v.typeStyles ?? {}).flatMap(([name, s]) => {
+    const b = base.typeStyles?.[name];
+    const changed = METRICS.filter(([k]) => b && s[k] !== b[k]);
+    return changed.length ? [{ name, ...Object.fromEntries(changed.map(([k, key, f]) => [key, f(s[k])])) }] : [];
+  });
+  if (colors.length + addedColors.length) out.color = themed([...colors, ...addedColors]);
   if (shadows.length) out.shadow = themed(shadows);
-  if (radii.length) out.radius = radii.map(([name, x]) => ({ name, value: `${x}px` }));
+  if (radii.length + addedRadii.length) out.radius = [...radii, ...addedRadii].map(([name, x]) => ({ name, value: `${x}px` }));
   if (families.length) out.families = Object.fromEntries(families);
+  if (styles.length) out.type = styles;
+  if (absent.length) out.absent = absent;
   return out;
 }
 

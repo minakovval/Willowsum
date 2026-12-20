@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Server base of the «Старт» server (release cloud C3; NFR-01 FR1, CICD-07 FR1): Docker, automatic security updates,
 # the reverse proxy with TLS and HSTS; since C5c part 2 also the fixed delivery script of ADR-0016 and its limits for
-# the Run Command user (step 4). Run by the owner in their own SSH session, as root:  sudo bash setup.sh
+# the Run Command user (step 4); since C5d the application network and the proxy route to the live API slot. Run by the owner in their own SSH session, as root:  sudo bash setup.sh
 # Idempotent: every step checks first and changes only what differs; running it twice changes nothing the second time.
 # Needs no secret and no token; it reads nothing from the cloud and does not touch the firewall, the SSH settings or the
 # cloud network (step 4 adds one outbound rule for the Run Command user only, in its own file). Steps and rollback:
@@ -83,18 +83,28 @@ install -d -m 0755 /opt/willowsum /opt/willowsum/proxy /opt/willowsum/proxy/plac
 for f in compose.yaml Caddyfile placeholder/index.html; do
   cmp -s "$here/$f" "$target/$f" 2>/dev/null || install -m 0644 "$here/$f" "$target/$f"
 done
+# The route to the API (C5d): /opt/willowsum/deploy writes upstream/active.caddy at each release; until the first one it
+# answers 503. An existing route is never overwritten here, so a re-run keeps the live slot.
+install -d -m 0755 "$target/upstream"
+if [ ! -f "$target/upstream/active.caddy" ]; then
+  printf '# Written by /opt/willowsum/deploy at each release (C5d); no release yet.\nrespond "Not deployed" 503\n' >"$target/upstream/active.caddy"
+  chmod 0644 "$target/upstream/active.caddy"
+fi
+# The application network, shared by the proxy and the application projects (neither removes it).
+docker network inspect willowsum-app >/dev/null 2>&1 || docker network create willowsum-app >/dev/null
 cd "$target"
 docker compose config -q
 image="$(docker compose config --images | head -n1)"
 docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null
-docker run --rm -v "$target/Caddyfile:/etc/caddy/Caddyfile:ro" "$image" caddy validate --config /etc/caddy/Caddyfile >/dev/null
+docker run --rm -v "$target/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$target/upstream:/etc/caddy/upstream:ro" "$image" \
+  caddy validate --config /etc/caddy/Caddyfile >/dev/null
 log "starting the proxy"
 docker compose up -d --remove-orphans
 
 # 4. Delivery (ADR-0016): the application project, the one delivery script and what the Run Command user may do.
 #    The script and its folder belong to root; the agent user (ocarun, made by the Oracle Cloud Agent when the owner
-#    enables the Run Command plugin) may run only that script with a tag and a digest, is not in the docker group
-#    (equal to root) and cannot reach the instance metadata. The app is started only by the script, never here.
+#    enables the Run Command plugin) may run only that script with a tag and a digest (or `rollback` and a tag), is
+#    not in the docker group (equal to root) and cannot reach the instance metadata. The app is started only by the script, never here.
 log "delivery script and application project"
 command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
 install -d -m 0700 /opt/willowsum/app
@@ -106,8 +116,10 @@ chown root:root /opt/willowsum
 chmod 0755 /opt/willowsum
 sudoers="$(mktemp)"
 cat >"$sudoers" <<'CONF'
-# Willowsum (infra/server/setup.sh, ADR-0016): the Run Command user runs the delivery script with a tag and a digest only.
+# Willowsum (infra/server/setup.sh, ADR-0016): the Run Command user runs the delivery script with a tag and a digest
+# (a release) or with `rollback` and a tag (the manual code rollback, C5e) only.
 ocarun ALL=(root) NOPASSWD: /opt/willowsum/deploy ^[0-9a-f]{7} sha256:[0-9a-f]{64}$
+ocarun ALL=(root) NOPASSWD: /opt/willowsum/deploy ^rollback [0-9a-f]{7}$
 CONF
 visudo -cqf "$sudoers" || { rm -f "$sudoers"; die "the sudoers rule does not parse"; }
 if cmp -s "$sudoers" /etc/sudoers.d/willowsum-deploy 2>/dev/null; then rm -f "$sudoers"; else install -m 0440 "$sudoers" /etc/sudoers.d/willowsum-deploy; rm -f "$sudoers"; fi

@@ -30,6 +30,11 @@ infra/start-owner/env/*.s3.tfbackend
 infra/start-owner/*.auto.tfvars
 infra/start-owner/terraform.tfvars
 infra/start-owner/env/*.auto.tfvars
+# Edge root (C9a, Cloudflare Access): account ID, family addresses, smoke token ID, backend of the owner bucket.
+infra/edge/env/*.s3.tfbackend
+infra/edge/*.auto.tfvars
+infra/edge/terraform.tfvars
+infra/edge/env/*.auto.tfvars
 
 # Playwright end-to-end output (apps/web/e2e, NFR-07)
 playwright-report/

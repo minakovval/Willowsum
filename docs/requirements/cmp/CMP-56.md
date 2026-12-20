@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише family] Розширює: —
-- [лише family] Залежить від: CMP-01@poc, CMP-18@poc, CMP-53@poc
+- [лише family] Залежить від: CMP-01@ds, CMP-18@poc, CMP-53@poc
 - [web-mobile] Розширює: CMP-56@family
 - [web-mobile] Залежить від: CMP-01@web-mobile, CMP-18@poc, CMP-53@web-mobile
 - Дизайн: S-060

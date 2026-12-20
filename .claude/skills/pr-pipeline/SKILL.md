@@ -170,9 +170,9 @@ Limits: AGENTS.md «Parallel branches»; more wait in a queue.
 - **Slots**: give each of the first ten agents a slot `k` (1–10) in its brief; a Sonnet agent beyond the ten has no
   slot, no dev-server port and runs only `pnpm db:test`. Keep a table slot → agent → branch → worktree. Ports and
   processes: [own ports](../../references/own-ports.md).
-- **Keep 7 busy**: after each merge or finished agent count the active branches (the lead's open PRs, printed by
-  `automerge.mjs`, plus authors without a PR yet); fewer than 7 → start the next authors from the «Lead state» queue
-  in the same turn.
+- **Keep the limits busy**: after each merge or finished agent count the active branches (the open PRs printed by
+  `automerge.mjs` in total and per release, plus authors without a PR yet); a release below 5 and the repository below
+  15 → start the next authors of that release from the «Lead state» queue in the same turn.
 - **Different files**: choose parts in different modules; two PRs that change the same files go one after the other; before starting an author, check
   the brief's files against the open PRs' files (`gh api repos/{owner}/{repo}/pulls/N/files`).
 - **UI in parallel**: 3–4 UI authors alongside the server rows on stages 1–3, within the limits above; which rows and

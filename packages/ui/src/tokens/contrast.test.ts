@@ -9,6 +9,8 @@ import {
   THEMES,
 } from "./color.ts";
 import { contrastRatio, relativeLuminance } from "./contrast.ts";
+import { designTokens } from "./design.ts";
+import { DARK_TONE_SHARE, deriveDark, tone } from "./derive.ts";
 
 describe("lighter greys that a control border must not take (DS-14)", () => {
   it("DS-14@poc FR 2: the lighter greys #C9CDD3 and #9AA3AF have 1.60 and 2.55 : 1 on surface-200, below 3 : 1", () => {
@@ -100,5 +102,53 @@ describe("contrast maths", () => {
     expect(contrastRatio("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
     expect(relativeLuminance("#FFFFFF")).toBeCloseTo(1, 5);
     expect(() => relativeLuminance("red")).toThrow();
+  });
+});
+
+describe("design v2 contrast (release ds, row C1 part 1)", () => {
+  const v2 = designTokens("v2");
+  const asset = (name: string) => v2.addedColors[name]!;
+  const assets = Object.keys(v2.addedColors).filter((n) => !n.endsWith("-tint"));
+
+  it("DS-06@ds AC13: disabled-ink on disabled-bg is at least 4.5 : 1 in both themes — 5.44 and 4.86 : 1", () => {
+    const r = (t: "light" | "dark") =>
+      contrastRatio(v2.colors["disabled-ink"][t], v2.colors["disabled-bg"][t]);
+    expect(r("light")).toBeCloseTo(5.44, 2);
+    expect(r("dark")).toBeCloseTo(4.86, 2);
+    for (const t of THEMES) expect(r(t)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
+  });
+
+  it("DS-06@ds AC13: every contrast pair of the table holds in v2 in both themes", () => {
+    for (const theme of THEMES)
+      for (const p of CONTRAST_PAIRS)
+        expect(
+          contrastRatio(v2.colors[p.fg][theme], v2.colors[p.bg][theme]),
+          `${theme}: ${p.fg} on ${p.bg}`,
+        ).toBeGreaterThanOrEqual(CONTRAST_MINIMUM[p.kind]);
+  });
+
+  it("DS-07@ds FR 16: every asset colour has at least 3 : 1 with surface-200 of the same theme, and in the dark theme with its own tone", () => {
+    expect(assets).toHaveLength(6);
+    for (const name of assets) {
+      for (const theme of THEMES)
+        expect(
+          contrastRatio(asset(name)[theme], v2.colors["surface-200"][theme]),
+          `${theme}: ${name}`,
+        ).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
+      expect(contrastRatio(asset(name).dark, asset(`${name}-tint`).dark), name).toBeGreaterThanOrEqual(
+        CONTRAST_MINIMUM.ui,
+      );
+    }
+  });
+
+  it("DS-07@ds FR 16 (Q-099): a dark asset colour is the first lightness step that holds 3 : 1; its tone is 16 % of it over the dark surface-200", () => {
+    const surface = v2.colors["surface-200"].dark;
+    for (const name of assets) {
+      const derived = deriveDark(asset(name).light, surface, CONTRAST_MINIMUM.ui);
+      expect(derived).toEqual({ colour: asset(name).dark, tone: asset(`${name}-tint`).dark });
+      expect(tone(derived.colour, surface, DARK_TONE_SHARE)).toBe(derived.tone);
+    }
+    // A colour that already holds the contrast keeps its value.
+    expect(deriveDark(colors.brand.dark, surface, 1).colour).toBe(colors.brand.dark);
   });
 });

@@ -91,6 +91,42 @@ test('design versions: when the default is v2, v1 lists what it changes against 
   assert.deepEqual(v.v1.color, [{ name: 'brand', value: { light: real.colors.brand.light.toLowerCase(), dark: real.colors.brand.dark.toLowerCase() } }]);
 });
 
+test('design v2 (C1): the disabled field, asset category colours, radii, Onest and type changes are in its overrides', () => {
+  const json = buildTokensJson(real, notes);
+  const v2 = json.designs.versions.find((v) => v.id === 'v2').overrides;
+  const src = real.designOverrides.v2;
+  const hex = (c) => ({ light: c.light.toLowerCase(), dark: c.dark.toLowerCase() });
+  for (const name of ['disabled-bg', 'disabled-ink']) assert.deepEqual(byName(v2.color, name).value, hex(src.colors[name]), name);
+  for (const [name, c] of Object.entries(real.assetColors)) assert.deepEqual(byName(v2.color, name)?.value, hex(c), name);
+  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length);
+  assert.deepEqual(v2.radius, Object.entries(src.addedRadii).map(([name, x]) => ({ name, value: `${x}px` })));
+  assert.deepEqual(v2.families, { display: real.ONEST_STACK, sans: real.ONEST_STACK });
+  assert.deepEqual(v2.type, [
+    { name: 'label', fontSize: real.rem(src.typeStyles.label.size) },
+    { name: 'amount-s', fontWeight: src.typeStyles['amount-s'].weight },
+  ]);
+  assert.equal(v2.absent, undefined);
+  // The wordmark keeps Inter Tight in every version (DS-08@ds item 1): a family of its own, not overridden by v2.
+  assert.equal(json.type.families.wordmark, real.fontFamilies.wordmark);
+  assert.equal(v2.families.wordmark, undefined);
+  // v2-only tokens are not at the top while v1 is the default.
+  assert.equal(byName(json.color.tokens, 'asset-cash'), undefined);
+  assert.equal(byName(json.radius.tokens, 'radius-card'), undefined);
+});
+
+test('design versions: with v2 as the default its own tokens and type metrics are at the top and v1 names them absent', () => {
+  const fake = { ...real, DEFAULT_DESIGN: 'v2' };
+  const json = buildTokensJson(fake, notes);
+  const v = Object.fromEntries(json.designs.versions.map((x) => [x.id, x.overrides]));
+  assert.deepEqual(v.v2, {});
+  assert.deepEqual(byName(json.color.tokens, 'asset-cash').value.light, real.assetColors['asset-cash'].light.toLowerCase());
+  assert.equal(byName(json.radius.tokens, 'radius-card').value, '20px');
+  const styles = json.type.groups.flatMap((g) => g.styles);
+  assert.equal(byName(styles, 'amount-s').fontWeight, 400);
+  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'radius-control', 'radius-card', 'radius-banner']);
+  assert.deepEqual(byName(v.v1.type, 'amount-s'), { name: 'amount-s', fontWeight: real.typeScale['amount-s'].weight });
+});
+
 test('notes: no description says a token is still missing or only proposed', () => {
   const stale = Object.entries(notes.tokens ?? {}).filter(([, text]) => /ще немає|пропозиці/i.test(text));
   assert.deepEqual(stale.map(([name]) => name), []);
