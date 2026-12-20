@@ -4,6 +4,10 @@ export interface PageTab {
   id: string;
   label: string;
   href: string;
+  /** CMP-11@ds FR 6: the tab does nothing: no address, `aria-disabled`, skipped by the arrows. */
+  disabled?: boolean | undefined;
+  /** Why the tab is disabled: its tooltip (colour is not the only sign). */
+  disabledReason?: string | undefined;
 }
 
 /**
@@ -31,22 +35,19 @@ export function PageTabs({
   const tabId = (id: string) => `${panelId}-tab-${id}`;
 
   const onKeyDown = (e: KeyboardEvent<HTMLAnchorElement>, index: number) => {
-    const last = tabs.length - 1;
+    const enabled = tabs.map((tab, i) => (tab.disabled ? -1 : i)).filter((i) => i >= 0);
+    const at = enabled.indexOf(index);
     const next =
       e.key === "ArrowRight"
-        ? index === last
-          ? 0
-          : index + 1
+        ? enabled[(at + 1) % enabled.length]
         : e.key === "ArrowLeft"
-          ? index === 0
-            ? last
-            : index - 1
+          ? enabled[(at - 1 + enabled.length) % enabled.length]
           : e.key === "Home"
-            ? 0
+            ? enabled[0]
             : e.key === "End"
-              ? last
-              : null;
-    if (next === null) return;
+              ? enabled[enabled.length - 1]
+              : undefined;
+    if (next === undefined) return;
     e.preventDefault();
     const target = list.current?.querySelectorAll<HTMLAnchorElement>('[role="tab"]')[next];
     target?.focus();
@@ -67,7 +68,9 @@ export function PageTabs({
               id={tabId(tab.id)}
               role="tab"
               className="ws-page-tab"
-              href={tab.href}
+              href={tab.disabled ? undefined : tab.href}
+              aria-disabled={tab.disabled || undefined}
+              title={tab.disabled ? tab.disabledReason : undefined}
               aria-selected={isSelected}
               aria-controls={isSelected ? panelId : undefined}
               tabIndex={isSelected ? 0 : -1}

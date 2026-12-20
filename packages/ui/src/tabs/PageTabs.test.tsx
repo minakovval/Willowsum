@@ -171,3 +171,40 @@ describe("PageTabs: the «Вкладки сторінки» variant (CMP-11@poc)
     expect(rule(css, ".ws-page-tabs")).not.toMatch(/border|box-shadow|background/);
   });
 });
+
+describe("PageTabs disabled tab (CMP-11@ds FR 6, AC 8)", () => {
+  const WITH_DISABLED = [TABS[0]!, { ...TABS[1]!, disabled: true, disabledReason: "Немає пар" }, TABS[2]!];
+
+  beforeEach(() => {
+    window.location.hash = "#/x/a";
+  });
+
+  it("CMP-11@ds AC8: a disabled tab has aria-disabled, no address and the reason as its tooltip, and a click does not move to it", () => {
+    render(
+      <PageTabs label="Розділи" tabs={WITH_DISABLED} selected="a" panelId="p">
+        <p>Вміст</p>
+      </PageTabs>,
+    );
+    const tab = screen.getByRole("tab", { name: "Друга" });
+    expect(tab.getAttribute("aria-disabled")).toBe("true");
+    expect(tab.hasAttribute("href")).toBe(false);
+    expect(tab.getAttribute("title")).toBe("Немає пар");
+    fireEvent.click(tab);
+    expect(window.location.hash).toBe("#/x/a");
+    expect(screen.getByRole("tab", { name: "Перша" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("CMP-11@ds FR 6, FR 9: the arrows skip a disabled tab; Home and End stay on the enabled ones", () => {
+    render(
+      <PageTabs label="Розділи" tabs={WITH_DISABLED} selected="a" panelId="p">
+        <p>Вміст</p>
+      </PageTabs>,
+    );
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Перша" }), { key: "ArrowRight" });
+    expect(window.location.hash).toBe("#/x/c");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Третя" }), { key: "ArrowLeft" });
+    expect(window.location.hash).toBe("#/x/a");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Перша" }), { key: "End" });
+    expect(window.location.hash).toBe("#/x/c");
+  });
+});
