@@ -34,48 +34,48 @@ export const cssVar = (name: string): string => `var(${CSS_PREFIX}${name})`;
 
 const decl = (name: string, value: string | number): string => `  ${CSS_PREFIX}${name}: ${value};`;
 
+/**
+ * Colour values derived from other tokens (DS-02, DS-07, DS-13), the same in both themes: each one is written in every
+ * theme block, so it resolves to that block's colours. Exported for `tools/tokens-json` (release ds, row B3).
+ */
+export const DERIVED_COLOR_TOKENS: readonly (readonly [string, string])[] = [
+  // DS-07 item 4: chart fills 1–4; step 5 is a hatch of ink-muted and surface-200.
+  ...CHART_FILL_STEPS.map((token, i) => [`chart-${i + 1}`, cssVar(token)] as const),
+  [
+    "chart-other-hatch",
+    `repeating-linear-gradient(45deg, ${cssVar("ink-muted")} 0 3px, ${cssVar("surface-200")} 3px 6px)`,
+  ],
+  // DS-07 item 5: fifth stacked-area layer = 45 % ink-muted + 55 % surface-200.
+  ["chart-area-5", `color-mix(in srgb, ${cssVar("ink-muted")} 45%, ${cssVar("surface-200")})`],
+  // DS-13 item 3: the lighter band that passes over a skeleton (a mix of skeleton and surface-200).
+  ["skeleton-shine", `color-mix(in srgb, ${cssVar("skeleton")} 40%, ${cssVar("surface-200")})`],
+  // DS-07 item 9: heat map levels.
+  ["heat-0", cssVar("surface-300")],
+  ...[25, 50, 75].map(
+    (p, i) =>
+      [`heat-${i + 1}`, `color-mix(in srgb, ${cssVar("brand")} ${p}%, ${cssVar("surface-200")})`] as const,
+  ),
+  ["heat-4", cssVar("brand")],
+  // DS-07 item 10: waterfall decrease hatch.
+  [
+    "chart-loss-hatch",
+    `repeating-linear-gradient(45deg, ${cssVar("loss")} 0 3px, ${cssVar("surface-200")} 3px 6px)`,
+  ],
+  // DS-02 item 5: the mark follows the theme (light: navy/blue/amber, dark: sand/steel/amber).
+  ["mark-large", cssVar("brand")],
+  ["mark-middle", cssVar("brand-2")],
+  ["mark-small", cssVar("accent")],
+];
+
+/** DS-07: opacity of the area under the first series of a line chart (`brand-2`). */
+export const CHART_AREA_OPACITY = 0.14;
+
 /** Colour-dependent properties for one theme, including values derived from tokens (DS-07). */
 function themeDeclarations(theme: ThemeName, tokens: DesignTokens): string[] {
   const lines = [`  color-scheme: ${theme};`];
   for (const name of COLOR_TOKEN_NAMES) lines.push(decl(name, tokens.colors[name][theme]));
   for (const [name, value] of Object.entries(tokens.shadows)) lines.push(decl(name, value[theme]));
-  // DS-07 item 4: chart fills 1–4; step 5 is a hatch of ink-muted and surface-200.
-  CHART_FILL_STEPS.forEach((token, i) => lines.push(decl(`chart-${i + 1}`, cssVar(token))));
-  lines.push(
-    decl(
-      "chart-other-hatch",
-      `repeating-linear-gradient(45deg, ${cssVar("ink-muted")} 0 3px, ${cssVar("surface-200")} 3px 6px)`,
-    ),
-  );
-  // DS-07 item 5: fifth stacked-area layer = 45 % ink-muted + 55 % surface-200.
-  lines.push(
-    decl("chart-area-5", `color-mix(in srgb, ${cssVar("ink-muted")} 45%, ${cssVar("surface-200")})`),
-  );
-  // DS-13 item 3: the lighter band that passes over a skeleton (a mix of skeleton and surface-200).
-  lines.push(
-    decl("skeleton-shine", `color-mix(in srgb, ${cssVar("skeleton")} 40%, ${cssVar("surface-200")})`),
-  );
-  // DS-07 item 9: heat map levels.
-  lines.push(decl("heat-0", cssVar("surface-300")));
-  [25, 50, 75].forEach((p, i) =>
-    lines.push(
-      decl(`heat-${i + 1}`, `color-mix(in srgb, ${cssVar("brand")} ${p}%, ${cssVar("surface-200")})`),
-    ),
-  );
-  lines.push(decl("heat-4", cssVar("brand")));
-  // DS-07 item 10: waterfall decrease hatch.
-  lines.push(
-    decl(
-      "chart-loss-hatch",
-      `repeating-linear-gradient(45deg, ${cssVar("loss")} 0 3px, ${cssVar("surface-200")} 3px 6px)`,
-    ),
-  );
-  // DS-02 item 5: the mark follows the theme (light: navy/blue/amber, dark: sand/steel/amber).
-  lines.push(
-    decl("mark-large", cssVar("brand")),
-    decl("mark-middle", cssVar("brand-2")),
-    decl("mark-small", cssVar("accent")),
-  );
+  for (const [name, value] of DERIVED_COLOR_TOKENS) lines.push(decl(name, value));
   return lines;
 }
 
@@ -206,7 +206,7 @@ export function buildTokensCss(source: DesignSource = designOverrides): string {
     ...Object.entries(motion).map(([n, v]) => decl(n, `${v}ms`)),
     ...Object.entries(easings).map(([n, v]) => decl(n, v)),
     ...Object.entries(layout).map(([n, v]) => decl(n, `${v}px`)),
-    decl("chart-area-opacity", 0.14),
+    decl("chart-area-opacity", CHART_AREA_OPACITY),
     decl("scrim-blur", `${SCRIM_BLUR}px`),
     ...widthDeclarations("narrow"),
   ];
