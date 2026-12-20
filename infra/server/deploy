@@ -221,7 +221,7 @@ save_env
 
 # 1. Restore point, 2. migrations: the previous release keeps serving through both (its code works with the new schema,
 #    ARC-03 FR 4), and a failure here changes no code (CICD-05 FR 5: no schema rollback).
-restore_point || die "no restore point (WAL archive off or failing, or the database refused); nothing changed"
+restore_point || die "no restore point (WAL archive off, never archived a segment or failing, or the database refused); nothing changed"
 say "restore point $restore"
 if ! migrate_schema; then
   record "failed: migrations; $live still serves"

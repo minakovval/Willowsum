@@ -34,6 +34,12 @@ x-app: &app
 x-api: &api
   <<: *app
   command: ["--role", "api"]
+  # The proxy (Caddy, one hop) is the only way in: the slots publish no port and Caddy drops the X-Forwarded-For of
+  # untrusted peers, so the API takes the client's address from Caddy's header (ADR-0007, NFR-14 FR 8); with 0 every
+  # request would carry Caddy's address and share one rate-limit bucket. Set here, it wins over api.env. Cloudflare
+  # in front (C9a) makes it 2, with Caddy's `trusted_proxies`.
+  environment:
+    WS_TRUSTED_PROXY_HOPS: "1"
   # A stopped slot finishes the requests it has (the API closes keep-alive connections on SIGTERM) before it exits.
   stop_grace_period: 30s
   healthcheck:

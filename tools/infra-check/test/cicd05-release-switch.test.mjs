@@ -186,3 +186,12 @@ test('CICD-05@cloud FR 2: the image carries the release steps, and the delivery 
     assert.ok(deployCode.indexOf(check) > open, `${check} after the journal opens`);
   assert.match(deployCode, /printf '%s tag=%s digest=%s result=%s previous=%s restore=%s\\n'/);
 });
+
+test('CICD-05@cloud FR 3: behind the proxy the API slots trust exactly one forwarding hop (Caddy), so the per-address limits see the client and not the proxy', () => {
+  const services = appCompose.slice(appCompose.indexOf('\nservices:'));
+  const api = appCompose.slice(appCompose.indexOf('\nx-api: &api'), appCompose.indexOf('\nservices:'));
+  assert.match(api, /^ {2}environment:\n {4}WS_TRUSTED_PROXY_HOPS: "1"$/m, 'the API slots set one trusted hop over api.env');
+  assert.equal([...appCompose.matchAll(/WS_TRUSTED_PROXY_HOPS/g)].length, 1, 'set once, for the API slots only');
+  assert.doesNotMatch(services, /^\s+ports:/m, 'the slots publish no port, so only the proxy reaches them');
+  assert.match(read('infra/server/Caddyfile'), /import \/etc\/caddy\/upstream\/active\.caddy/);
+});

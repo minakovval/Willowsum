@@ -73,7 +73,7 @@ describe("CICD-05@cloud FR2: a restore point before the migrations of a release"
     await expect(assertWalArchiving(owner)).rejects.toThrow(/WAL archiving is off/);
   });
 
-  it("CICD-05@cloud FR 2: a failing archive refuses too; an archive that works (or has not run yet) is accepted", async () => {
+  it("CICD-05@cloud FR 2: a failing archive refuses too; an archive that has never archived a segment refuses; one that works is accepted", async () => {
     const at = (archived: string | null, failed: string | null, mode = "on") => {
       const row = { mode, archived: archived && new Date(archived), failed: failed && new Date(failed) };
       return { query: async () => ({ rows: [row] }) } as unknown as pg.ClientBase;
@@ -85,7 +85,9 @@ describe("CICD-05@cloud FR2: a restore point before the migrations of a release"
     await expect(
       assertWalArchiving(at("2026-12-20T10:06:00Z", "2026-12-20T10:05:00Z")),
     ).resolves.toBeUndefined();
-    await expect(assertWalArchiving(at(null, null))).resolves.toBeUndefined();
-    await expect(assertWalArchiving(at(null, null, "always"))).resolves.toBeUndefined();
+    await expect(assertWalArchiving(at(null, null))).rejects.toThrow(/no WAL segment has been archived/);
+    await expect(assertWalArchiving(at(null, null, "always"))).rejects.toThrow(
+      /no WAL segment has been archived/,
+    );
   });
 });
