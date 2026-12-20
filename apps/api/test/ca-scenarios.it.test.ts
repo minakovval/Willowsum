@@ -43,6 +43,8 @@ async function boot(): Promise<Target> {
     },
   });
   const server = buildServer({
+    // As main.ts starts a deployed process: HSTS on every answer of the API too (NFR-01, NFR-14).
+    hsts: true,
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
@@ -110,6 +112,10 @@ async function signedIn(
   expect(res.statusCode).toBe(200);
   const cookie = setCookies(res).find((c) => c.startsWith("__Secure-session="));
   expect(cookie, "over HTTPS the session cookie is __Secure-session").toBeDefined();
+  // Scenario 1 on HTTPS: the name, an opaque value and every attribute (NFR-15 FR 5).
+  expect(cookie).toMatch(
+    /^__Secure-session=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=\d+; HttpOnly; Secure; SameSite=Lax$/,
+  );
   return { email, cookie: cookie!.split(";")[0]! };
 }
 
@@ -133,6 +139,8 @@ describe("CA scenario 1: the app opened over HTTPS — sign-in and sign-out work
     expect(setCookies(out)).toEqual(["__Secure-session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"]);
     const after = await send(server, "GET", "/v1/session", { cookie });
     expect(after.statusCode).toBe(401);
+    for (const answer of [out, after])
+      expect(answer.headers["strict-transport-security"]).toBe("max-age=31536000; includeSubDomains");
     expect(setCookies(after).some((c) => c.includes(cookie.split("=")[1]!))).toBe(false);
   });
 

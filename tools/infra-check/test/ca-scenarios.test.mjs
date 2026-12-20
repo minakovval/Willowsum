@@ -6,7 +6,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { REPO_ROOT, START_DIR, allBlocks, code, tfFiles } from '../lib/hcl.mjs';
+import { OWNER_DIR, REPO_ROOT, START_DIR, allBlocks, code, tfFiles } from '../lib/hcl.mjs';
+
+/** Every OpenTofu root of the repository: start (CI), start-owner (owner) and edge (Cloudflare). */
+const ROOTS = [START_DIR, OWNER_DIR, path.join(REPO_ROOT, 'infra/edge')];
 
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 const caddy = code(read('infra/server/Caddyfile'));
@@ -35,19 +38,35 @@ test('CA scenario 1 (NFR-01@cloud FR 1): every answer of the site carries HSTS, 
   const handles = [...site.matchAll(/^\s*handle[^\n]*\{/gm)].length;
   assert.ok(handles >= 3, 'the site has several routes');
   assert.equal([...site.matchAll(/Strict-Transport-Security/g)].length, 1, 'one header block for all of them');
+  const hsts = /Strict-Transport-Security\s+"max-age=(\d+); includeSubDomains"/.exec(site);
+  assert.ok(hsts && Number(hsts[1]) >= 31536000, 'HSTS for at least one year, subdomains included');
+  assert.match(site, /^\theader \{[^}]*Strict-Transport-Security/m, 'that block is at site level, not inside one route');
   assert.doesNotMatch(site, /header\s*\{[^}]*defer/, 'no route-level override');
   assert.doesNotMatch(site, /header_down[^\n]*Strict-Transport-Security|-Strict-Transport-Security/, 'the upstream cannot strip or replace it');
 });
 
 test('CA scenario 2: no container holds data — the database is on the host, the app is read-only, and a restart loses nothing', () => {
-  assert.doesNotMatch(appCompose + proxyCompose, /image:\s*(postgres|timescale|mariadb|mysql|redis)/i, 'no database in a container');
+  // Every image of the app project is the released API image by digest, the proxy's is Caddy: no database, cache or
+  // other store can come in under any registry prefix (docker.io/library/postgres, ghcr.io/…/redis).
+  const images = (text) => [...text.matchAll(/^\s*image:\s*(\S+)/gm)].map((m) => m[1]);
+  for (const image of images(appCompose)) assert.match(image, /^\$\{WS_[A-Z_]+:\?/, `${image}: only the released API image`);
+  assert.deepEqual(images(proxyCompose).map((i) => i.split(':')[0]), ['caddy'], 'the proxy project runs Caddy only');
   const app = services(appCompose);
   assert.ok(app.length >= 5, 'api slots, worker, scheduler and the one-off steps are read');
-  for (const [name, body] of app) assert.doesNotMatch(body, /^\s*volumes:/m, `${name}: no volume, nothing to lose or to mix up`);
-  assert.match(appCompose, /read_only:\s*true/, 'the root file system of the app containers is read-only');
-  assert.match(appCompose, /tmpfs:\s*\n\s*- \/tmp/, 'the only writable place is /tmp, gone with the container');
-  // The proxy keeps only its certificates in named volumes (a lost one means a new certificate, not lost data).
-  assert.deepEqual([...proxyCompose.matchAll(/^\s{2}(caddy_[a-z]+):\s*$/gm)].map((m) => m[1]), ['caddy_data', 'caddy_config']);
+  // No volume anywhere in the app project: neither in a service nor in the shared settings x-app / x-api it merges.
+  assert.doesNotMatch(appCompose, /^\s*volumes:/m, 'the app project mounts nothing, nothing to lose or to mix up');
+  // read_only: true once, in x-app, which every service merges; no service turns it off.
+  assert.match(/^x-app: &app\n([^]*?)(?=^\S)/m.exec(appCompose)?.[1] ?? '', /^\s*read_only:\s*true\s*$/m, 'the shared app settings are read-only');
+  assert.equal([...appCompose.matchAll(/read_only:/g)].length, 1, 'no service overrides read_only');
+  for (const [name, body] of app) assert.match(body, /<<: \*(app|api)\b/, `${name} merges the read-only shared settings`);
+  assert.deepEqual([...appCompose.matchAll(/^\s*tmpfs:\s*\n((?:\s*- .*\n)+)/gm)].map((m) => m[1].trim()), ['- /tmp'], 'the only writable place is /tmp, gone with the container');
+  // The proxy keeps only its certificates in named volumes (a lost one means a new certificate, not lost data); its
+  // other mounts are read-only files of the setup.
+  const topVolumes = /^volumes:\n((?: {2}.*\n)*)/m.exec(`${proxyCompose}\n`)?.[1] ?? '';
+  assert.deepEqual([...topVolumes.matchAll(/^ {2}([A-Za-z0-9_.-]+):/gm)].map((m) => m[1]), ['caddy_data', 'caddy_config'], 'the proxy names only the certificate volumes');
+  const mounts = [...proxyCompose.matchAll(/^\s+- ([^\s"]*:\/[^\s"]*)\s*$/gm)].map((m) => m[1]).filter((m) => !/^\d+:\d+$/.test(m));
+  assert.ok(mounts.length >= 5, 'the proxy mounts are read');
+  for (const m of mounts) assert.match(m, /^\.\/[^:]+:\/[^:]+:ro$|^caddy_(data|config):\/(data|config)$/, `${m}: a read-only setup file or a certificate volume`);
 });
 
 test('CA scenario 2: the long-running containers and Docker itself come back after a restart of the server', () => {
@@ -91,17 +110,26 @@ test('CA scenario 5 (CICD-07@cloud FR 3): the drill restores into a throwaway co
 });
 
 test('CA scenario 3 (CICD-07@cloud FR 4): one deployed environment, production — no staging root, values, workflow environment or server', () => {
-  const names = tfFiles(START_DIR).map((f) => f.name);
-  assert.ok(!names.some((n) => /staging/i.test(n)), 'no staging file in infra/start');
-  assert.ok(!fs.readdirSync(path.join(START_DIR, 'env')).some((n) => /staging/i.test(n)), 'no staging values');
-  for (const b of allBlocks(START_DIR).filter((x) => x.kind !== 'variable')) assert.doesNotMatch(`${b.labels.join(' ')} ${b.body}`, /\bstaging\b/i, `${b.kind} ${b.labels.join('.')}: no staging`);
+  for (const root of ROOTS) {
+    const rel = path.relative(REPO_ROOT, root);
+    assert.ok(!tfFiles(root).some((f) => /staging/i.test(f.name)), `no staging file in ${rel}`);
+    const env = path.join(root, 'env');
+    if (fs.existsSync(env)) assert.ok(!fs.readdirSync(env).some((n) => /staging/i.test(n)), `no staging values in ${rel}/env`);
+    for (const b of allBlocks(root).filter((x) => x.kind !== 'variable')) assert.doesNotMatch(`${b.labels.join(' ')} ${b.body}`, /\bstaging\b/i, `${rel}: ${b.kind} ${b.labels.join('.')}: no staging`);
+  }
   for (const f of fs.readdirSync(path.join(REPO_ROOT, '.github/workflows'))) {
     assert.doesNotMatch(read(`.github/workflows/${f}`), /^\s*environment:\s*['"]?staging/m, `${f}: no staging environment`);
   }
 });
 
-test('CA scenario 6 (CICD-07@cloud FR 5): no external «живий» check in the infrastructure code — the owner learns of a failure from the letters of the app and the server', () => {
-  const all = allBlocks(START_DIR).map((b) => `${b.kind} ${b.labels.join(' ')}`).join('\n');
-  assert.doesNotMatch(all, /oci_(healthchecks|apm_synthetics)|uptimerobot|statuscake|pingdom|betteruptime|cloudflare_(healthcheck|load_balancer_monitor)/i);
+test('CA scenario 6 (CICD-07@cloud FR 5): no external «живий» check — no monitor in any OpenTofu root, no scheduled workflow polling the public address', () => {
+  const monitor = /oci_health_?checks?_|oci_apm_synthetics|uptimerobot|statuscake|pingdom|betteruptime|cloudflare_(healthcheck|load_balancer_monitor)/i;
+  for (const root of ROOTS) {
+    for (const b of allBlocks(root)) assert.doesNotMatch(`${b.kind} ${b.labels.join(' ')}`, monitor, `${path.relative(REPO_ROOT, root)}: ${b.kind} ${b.labels.join('.')}`);
+  }
   assert.doesNotMatch(read('infra/server/Caddyfile') + appCompose, /uptimerobot|statuscake|pingdom|betteruptime/i);
+  // Q-046 «а»: the dropped variant was a scheduled GitHub Actions job requesting the site; no workflow names the public host.
+  for (const f of fs.readdirSync(path.join(REPO_ROOT, '.github/workflows'))) {
+    assert.doesNotMatch(read(`.github/workflows/${f}`), /willowsum\.mina\.yachts/, `${f}: no request to the public address`);
+  }
 });
