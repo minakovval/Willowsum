@@ -22,7 +22,7 @@ test('CICD-05@cloud FR 2, FR 3: restore point, then migrations, then the new slo
   const r = release();
   assert.equal(r.status, 0, r.stderr + r.log);
   const steps = [/run --rm --no-deps -T release scripts\/restore-point\.ts willowsum-abcdef0-\d{8}T\d{6}Z$/, /run --rm --no-deps -T release scripts\/migrate\.ts$/, /up -d --no-deps api-b$/,
-    /Health\.Status\}\} cid-api-b$/, /^route: api-b$/, /up -d --no-deps worker scheduler$/, /run --rm --no-deps -T smoke scripts\/smoke\.ts http:\/\/api-b:8080$/, /stop api-a$/, /^RECORD ok restore=willowsum-abcdef0-/];
+    /Health\.Status\}\} cid-api-b$/, /^route: api-b$/, /up -d --no-deps worker scheduler$/, /run --rm --no-deps -T smoke scripts\/smoke\.ts http:\/\/api-b:8080 abcdef0$/, /stop api-a$/, /^RECORD ok restore=willowsum-abcdef0-/];
   const order = steps.map((re) => at(r.lines, re));
   assert.ok(order.every((i) => i >= 0), `every step ran: ${JSON.stringify(order)}\n${r.log}`);
   assert.deepEqual([...order].sort((a, b) => a - b), order, `in this order:\n${r.log}`);

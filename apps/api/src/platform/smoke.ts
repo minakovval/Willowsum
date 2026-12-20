@@ -9,6 +9,8 @@ export interface SmokeOptions {
   readonly baseUrl: string;
   readonly email: string;
   readonly password: string;
+  /** The release's commit (7 or more lower-case hex characters): `/health/live` must name a commit that starts with it. */
+  readonly expectCommit?: string;
   readonly fetch?: typeof fetch;
   readonly now?: () => Date;
   readonly sleep?: (ms: number) => Promise<void>;
@@ -64,6 +66,16 @@ export async function runSmoke(options: SmokeOptions): Promise<void> {
     }
     if (res.status !== expected) throw new SmokeFailure(`${step}: HTTP ${res.status}, expected ${expected}`);
     return object(await res.json().catch(() => ({})));
+  }
+
+  // 0. The version (CICD-05 FR4: the slot runs the release being released): `/health/live` names the build's commit.
+  if (options.expectCommit !== undefined) {
+    const live = await call("version", "GET", "/health/live", 200);
+    const commit = live["commit"];
+    if (typeof commit !== "string" || !commit.startsWith(options.expectCommit)) {
+      throw new SmokeFailure("version: the slot runs another commit than the release");
+    }
+    log("smoke: version ok");
   }
 
   // 1. Sign-in: the session cookie is set.
