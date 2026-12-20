@@ -37,7 +37,8 @@ describe("after-compact hook", () => {
     assert.ok(at.every((i) => i >= 0), String(at));
     assert.ok(at[0] < at[1]);
     for (const gone of ["set_session_title", "N+1", "re-invoke", "(3)"]) assert.ok(!AFTER_COMPACT.includes(gone), gone);
-    assert.ok(AFTER_COMPACT.includes("Run the daily accounting (`token-report batch` and `wakes`) if today's has not run yet"));
+    assert.ok(AFTER_COMPACT.includes("Daily accounting is the daily scheduled task's (token-accounting.md)"));
+    assert.ok(AFTER_COMPACT.includes("runs `tools/lead/pr-tokens.sh N`"));
     assert.ok(!AFTER_COMPACT.includes("do not run `token-report batch`"));
     assert.ok(AFTER_COMPACT.includes("record it in «Lead state»"));
     assert.ok(AFTER_COMPACT.includes("before any other tool call or message"));
