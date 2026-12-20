@@ -26,7 +26,7 @@
 - [лише poc] Розширює: —
 - [лише poc] Залежить від: CMP-22@poc, CMP-25@poc
 - [лише ds] Розширює: CMP-09@poc
-- [лише ds] Залежить від: CMP-22@poc, CMP-25@poc
+- [лише ds] Залежить від: CMP-22@ds, CMP-25@ds
 - [web-mobile] Розширює: CMP-09@ds
 - [web-mobile] Залежить від: CMP-22@web-mobile, CMP-25@web-mobile
 - [лише poc] Дизайн: —
