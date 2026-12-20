@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
 import { REPO_ROOT } from '../lib/hcl.mjs';
 
 const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
@@ -13,13 +15,14 @@ const stripHash = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n'
 const WF_DIR = path.join(REPO_ROOT, '.github/workflows');
 const workflows = fs.readdirSync(WF_DIR).filter((n) => n.endsWith('.yml')).sort().map((name) => ({ name, text: fs.readFileSync(path.join(WF_DIR, name), 'utf8') }));
 
-/** Lines of every `run:` block (and single-line `run:`) of a workflow that hold a `${{ … }}` expression. */
+/** Lines of every `run:` or `script:` block (and single-line form) of a workflow that hold a `${{ … }}` expression
+ * (`script:` is the code of actions/github-script, the same injection path as a shell script). */
 export function expressionsInRun(text) {
   const out = [];
   let inRun = false;
   let indent = 0;
   text.split('\n').forEach((line, i) => {
-    const m = /^(\s*)(- )?run:\s*(.*)$/.exec(line);
+    const m = /^(\s*)(- )?(?:run|script):\s*(.*)$/.exec(line);
     if (m) {
       indent = m[1].length + (m[2] ? 2 : 0);
       inRun = /^[|>][-+]?$|^$/.test(m[3]);
@@ -48,6 +51,14 @@ test('NFR-18 checklist, pipeline: no workflow puts an expression inside a run: s
   assert.deepEqual(expressionsInRun('    steps:\n      - run: echo ${{ inputs.x }}\n'), [2]);
   assert.deepEqual(expressionsInRun('      - name: a\n        run: |\n          echo "${{ github.event.pull_request.title }}"\n          # ${{ x }}\n        env:\n          A: ${{ y }}\n'), [3]);
   assert.deepEqual(expressionsInRun('        run: |\n          echo ok\n        env:\n          A: ${{ y }}\n'), []);
+  assert.deepEqual(expressionsInRun('        with:\n          script: |\n            core.info("${{ github.event.pull_request.title }}")\n'), [3]);
+});
+
+test('NFR-18 checklist, pipeline: no workflow is triggered by pull_request_target (a PR head with the base repository token and secrets)', () => {
+  for (const { name, text } of workflows) {
+    const on = stripHash(text);
+    assert.doesNotMatch(on, /^\s*pull_request_target\s*:|^on:.*\bpull_request_target\b|^\s*-\s*pull_request_target\s*$/m, `${name}: pull_request_target`);
+  }
 });
 
 test('NFR-18 checklist, pipeline: the default token of no workflow writes, and every job has a time limit', () => {
@@ -109,8 +120,25 @@ test('NFR-18 checklist, server: every container of both projects drops all capab
 
 test('NFR-18 checklist, server: setup.sh warns when SSH allows keyboard-interactive login or a root login with a password (port 22 is open to the internet)', () => {
   const setup = stripHash(read('infra/server/setup.sh'));
-  assert.match(setup, /awk '\$1=="passwordauthentication"/);
-  assert.match(setup, /awk '\$1=="kbdinteractiveauthentication"[^']*'\)" != no \]/);
-  assert.match(setup, /awk '\$1=="permitrootlogin"[^]*?no \| prohibit-password \| without-password\) ;;[^]*?WARNING/);
+  // Run the script's own SSH checks against a stub `sshd -T` and count the warnings for each setting.
+  const raw = read('infra/server/setup.sh');
+  const start = raw.indexOf('if [ "$(sshd -T');
+  const end = raw.indexOf('esac', raw.indexOf('permitrootlogin')) + 'esac'.length;
+  assert.ok(start > 0 && end > start, 'the SSH checks are found in setup.sh');
+  const snippet = raw.slice(start, end);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'c14b-sshd-'));
+  const warnings = (pw, kbd, root) => {
+    fs.writeFileSync(path.join(dir, 'sshd'), `#!/bin/sh\nprintf 'port 22\\npasswordauthentication ${pw}\\nkbdinteractiveauthentication ${kbd}\\npermitrootlogin ${root}\\n'\n`, { mode: 0o755 });
+    const r = execFileSync('bash', ['-c', `{\n${snippet}\n} 2>&1`], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' });
+    return r.split('\n').filter((l) => l.startsWith('WARNING: SSH')).map((l) => l.replace(/^WARNING: SSH (\S+).*/, '$1'));
+  };
+  try {
+    for (const root of ['no', 'prohibit-password', 'without-password']) assert.deepEqual(warnings('no', 'no', root), [], `permitrootlogin ${root}: no warning`);
+    assert.deepEqual(warnings('yes', 'no', 'no'), ['password']);
+    assert.deepEqual(warnings('no', 'yes', 'no'), ['keyboard-interactive']);
+    for (const root of ['yes', 'forced-commands-only', '']) assert.deepEqual(warnings('no', 'no', root), ['root'], `permitrootlogin «${root}» warns`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
   assert.doesNotMatch(setup, /sshd_config|systemctl (re)?(start|reload|restart) ssh/, 'the script only reads the SSH settings, it never changes them');
 });

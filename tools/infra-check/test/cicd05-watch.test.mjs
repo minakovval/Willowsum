@@ -157,7 +157,7 @@ test('CICD-05@cloud FR 4: the watch takes one argument, a 7-character tag, and i
 });
 
 test('CICD-05@cloud FR 4: the proxy counts answers per status code without a log, the watch is installed by setup.sh and started as its own unit by a release that passed its smoke test', () => {
-  assert.match(code(read('infra/server/Caddyfile')), /^\{\n\tmetrics\n\tservers \{\n\t\tprotocols h1 h2\n(?:\t\t[^\n]*\n)*\t\}/);
+  assert.match(code(read('infra/server/Caddyfile')), /^\{\n\tmetrics\n\tservers \{\n\t\tprotocols h1 h2\n(?:\t\ttimeouts \{\n(?:\t\t\t[^\n]*\n)+\t\t\}\n)?\t\}/);
   assert.doesNotMatch(code(read('infra/server/Caddyfile')), /^\s*log\b/m, 'no access log of the proxy (no address of a person)');
   const setup = read('infra/server/setup.sh');
   assert.match(setup, /compose\.app\.yaml deploy watch imds-guard; do/);
