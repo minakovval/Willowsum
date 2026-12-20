@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { LEAD_BRANCH, LEAD_BRANCHES, isLeadBranch, main as automerge, gitIn, leadLine, leadOpenPrs, parseArgs } from '../lib/automerge.mjs';
+import { LEAD_BRANCH, LEAD_BRANCHES, MAX_BRANCHES, MAX_PER_RELEASE, isLeadBranch, main as automerge, gitIn, leadLine, leadOpenPrs, leadOpenPrsByRelease, parseArgs, releaseLine } from '../lib/automerge.mjs';
 import { SENSITIVE_SYNC_BODY_LINE, SIZE_LIMIT, ciVerdict, evaluate, main as mergeReady, roundsLine, sizeLine, syncConfirm } from '../lib/merge-ready.mjs';
 import { mainMergesOnly, sensitiveSync } from '../lib/sync-confirm.mjs';
 
@@ -422,43 +422,99 @@ test('CI: a cancelled run counts only with a newer successful twin from the same
 
 // ---- the lead's open PR count after a merge (owner, 2026-12-03, PR Б, proposal c)
 
-const openPr = (number, ref) => ({ number, head: { ref } });
+const openPr = (number, ref, body = '') => ({ number, head: { ref }, body });
 
 test('automerge: after a merge prints the lead\'s open PR count; other branches and the merged PR are not counted', async () => {
-  const open = [openPr(12, `${LEAD_BRANCH}-ui`), openPr(7, `${LEAD_BRANCH}-x`), openPr(9, LEAD_BRANCH), openPr(11, 'dependabot/npm'), openPr(13, `${LEAD_BRANCH}x-other`)];
+  const open = [openPr(12, `${LEAD_BRANCH}-ui`), openPr(7, `${LEAD_BRANCH}-x`), openPr(9, LEAD_BRANCH), openPr(11, 'dependabot/npm'), openPr(13, `x-${LEAD_BRANCH}`)];
   const f = fakeGh({ open });
   const out = [];
   assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
   const line = out.find((l) => l.startsWith('LEAD open PRs'));
-  assert.equal(line, 'LEAD open PRs: 2 of 7 (#9, #12); below 7: start up to 5 author(s) now, minus authors still without a PR');
+  assert.equal(line, 'LEAD open PRs: 2 of 15 (#9, #12); below 15: start up to 13 author(s) now, minus authors still without a PR');
   assert.ok(out.indexOf(line) > out.findIndex((l) => l.startsWith('MERGED #7')));
 });
 
-test('leadOpenPrs: project thread branches are counted with the lead\'s; look-alikes and other claude/* are not', async () => {
-  assert.deepEqual(LEAD_BRANCHES, [LEAD_BRANCH, 'claude/project-thread-']);
+test('leadOpenPrs: every claude/* branch is counted (lead, project threads, a thread\'s extra branches); look-alikes are not', async () => {
+  assert.deepEqual(LEAD_BRANCHES, ['claude/']);
+  assert.equal(MAX_BRANCHES, 15);
+  assert.equal(MAX_PER_RELEASE, 5);
   const open = [
     openPr(1, 'claude/project-thread-move'), openPr(2, `${LEAD_BRANCH}-ui`), openPr(3, LEAD_BRANCH),
-    openPr(4, 'claude/project-threadX'), openPr(5, 'claude/project-thread-'), openPr(6, 'claude/project-thread'),
-    openPr(7, 'claude/other-task'), openPr(8, `x/${LEAD_BRANCH}`), openPr(9, 'claude/project-thread-a/b'),
+    openPr(4, 'claude-x/task'), openPr(5, 'claude/'), openPr(6, 'claude'),
+    openPr(7, 'claude/ds-a2-v2-requirements'), openPr(8, `x/${LEAD_BRANCH}`), openPr(9, 'claude/project-thread-a/b'),
+    openPr(10, 'bot/plan-status'), openPr(11, 'dependabot/npm'),
   ];
   const gh = async () => JSON.stringify([open]);
-  assert.deepEqual(await leadOpenPrs(gh, 99), [1, 2, 3, 9]);
-  assert.deepEqual(await leadOpenPrs(gh, 1), [2, 3, 9]);
+  assert.deepEqual(await leadOpenPrs(gh, 99), [1, 2, 3, 7, 9]);
+  assert.deepEqual(await leadOpenPrs(gh, 1), [2, 3, 7, 9]);
   assert.deepEqual(await leadOpenPrs(gh, 99, { branches: ['claude/project-thread-'] }), [1, 9]);
   assert.deepEqual(await leadOpenPrs(gh, 99, { branch: LEAD_BRANCH }), [2, 3]);
   assert.equal(isLeadBranch(undefined), false);
 });
 
-test('automerge: the open PR count includes project thread branches', async () => {
-  const f = fakeGh({ open: [openPr(21, 'claude/project-thread-a'), openPr(9, LEAD_BRANCH), openPr(22, 'claude/project-threadb')] });
+const WAVES = {
+  'docs/plans/wave-9.md': '# Хвиля 9: план PR (реліз cloud «Хмара», частина 1 з 3)\n',
+  'docs/plans/wave-10.md': '# Хвиля 10: план PR (реліз cloud «Хмара», частина 2 з 3)\n',
+  'docs/plans/wave-15.md': '# Хвиля 15: план PR (реліз ds «Дизайн-система ч. 2»)\n',
+  'docs/plans/wave-16.md': '# Хвиля 16: план PR (процесний мікрореліз, позначка dev-rules)\n',
+  'docs/plans/wave-5.md': '# Хвиля 5: план PR\n',
+};
+const readWave = async (p) => WAVES[p] ?? null;
+
+test('leadOpenPrsByRelease: groups by the release of the wave in «Рядок плану»; no wave, a wave of no release or a missing plan → no release', async () => {
+  const open = [
+    openPr(30, 'claude/project-thread-c', 'Рядок плану: wave-15.md №4'),
+    openPr(31, 'claude/ds-b3', '- **Рядок плану:** docs/plans/wave-15.md №6'),
+    openPr(32, 'claude/project-thread-u', 'Рядок плану: wave-9.md №3'),
+    openPr(33, 'claude/cloud-x', 'Рядок плану: wave-10.md №1'),
+    openPr(34, 'claude/project-thread-x', 'Рядок плану: поза планом'),
+    openPr(35, 'claude/old', 'Рядок плану: wave-5.md №2'),
+    openPr(36, 'claude/ghost', 'Рядок плану: wave-99.md №1'),
+    openPr(37, 'claude/both', 'Рядок плану: wave-9.md №1\nРядок плану: wave-15.md №2'),
+    openPr(38, 'bot/plan-status', 'Рядок плану: wave-15.md №1'),
+    openPr(39, 'claude/nobody'),
+  ];
+  const gh = async () => JSON.stringify([open]);
+  assert.deepEqual(await leadOpenPrsByRelease(gh, 99, { readFile: readWave }), [
+    { release: 'cloud', numbers: [32, 33, 37] },
+    { release: 'ds', numbers: [30, 31, 37] },
+    { release: null, numbers: [34, 35, 36, 39] },
+  ]);
+  assert.deepEqual(await leadOpenPrsByRelease(gh, 30, { readFile: readWave }).then((g) => g[1]), { release: 'ds', numbers: [31, 37] });
+});
+
+test('releaseLine: count of 5 per release, «full» at the limit, PRs without a release apart', () => {
+  assert.equal(releaseLine([]), 'LEAD open PRs by release: none');
+  assert.equal(releaseLine([
+    { release: 'cloud', numbers: [1, 2] },
+    { release: 'ds', numbers: [3, 4, 5, 6, 7] },
+    { release: null, numbers: [8] },
+  ]), 'LEAD open PRs by release: cloud 2 of 5 (#1, #2), ds 5 of 5 (#3, #4, #5, #6, #7) full; no release 1 (#8)');
+  assert.equal(releaseLine([{ release: null, numbers: [8, 9] }]), 'LEAD open PRs by release: no release 2 (#8, #9)');
+});
+
+test('automerge: after a merge prints the count per release under the repository count', async () => {
+  const f = fakeGh({ open: [
+    openPr(21, 'claude/project-thread-a', 'Рядок плану: wave-15.md №4'), openPr(22, 'claude/ds-b', 'Рядок плану: wave-15.md №5'),
+    openPr(23, 'claude/project-thread-c', 'Рядок плану: wave-9.md №2'), openPr(24, 'claude/x'),
+  ] });
   const out = [];
-  assert.equal(await automerge(['7'], amOpts(f, fakeGit(), out)), 0);
-  assert.ok(out.includes('LEAD open PRs: 2 of 7 (#9, #21); below 7: start up to 5 author(s) now, minus authors still without a PR'));
+  assert.equal(await automerge(['7'], { ...amOpts(f, fakeGit(), out), readFile: readWave }), 0);
+  const i = out.findIndex((l) => l.startsWith('LEAD open PRs: '));
+  assert.equal(out[i], 'LEAD open PRs: 4 of 15 (#21, #22, #23, #24); below 15: start up to 11 author(s) now, minus authors still without a PR');
+  assert.equal(out[i + 1], 'LEAD open PRs by release: cloud 1 of 5 (#23), ds 2 of 5 (#21, #22); no release 1 (#24)');
+});
+
+test('automerge: the open PR count includes project thread branches', async () => {
+  const f = fakeGh({ open: [openPr(21, 'claude/project-thread-a'), openPr(9, LEAD_BRANCH), openPr(22, 'claude-project-threadb')] });
+  const out = [];
+  assert.equal(await automerge(['7'], { ...amOpts(f, fakeGit(), out), readFile: readWave }), 0);
+  assert.ok(out.includes('LEAD open PRs: 2 of 15 (#9, #21); below 15: start up to 13 author(s) now, minus authors still without a PR'));
 });
 
 test('leadLine: at or over the limit no start hint; leadOpenPrs reads every page', async () => {
-  assert.equal(leadLine([1, 2, 3, 4, 5, 6, 8]), 'LEAD open PRs: 7 of 7 (#1, #2, #3, #4, #5, #6, #8)');
-  assert.equal(leadLine([]), 'LEAD open PRs: 0 of 7; below 7: start up to 7 author(s) now, minus authors still without a PR');
+  assert.equal(leadLine([1, 2, 3, 4, 5, 6, 8], 7), 'LEAD open PRs: 7 of 7 (#1, #2, #3, #4, #5, #6, #8)');
+  assert.equal(leadLine([]), 'LEAD open PRs: 0 of 15; below 15: start up to 15 author(s) now, minus authors still without a PR');
   const gh = async (args) => {
     assert.deepEqual(args.slice(1), ['--paginate', '--slurp']);
     return JSON.stringify([[openPr(3, `${LEAD_BRANCH}-a`)], [openPr(2, `${LEAD_BRANCH}-b`)]]);
