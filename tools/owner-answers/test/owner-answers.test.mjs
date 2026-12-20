@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, chatMark, applyEdits, prBody, MARKER } from '../lib.mjs';
 import { spawnSync } from 'node:child_process';
+import { readDirection, planProblems, directionProblems } from '../../pr-rules/lib/direction-line.mjs';
 import { fileURLToPath } from 'node:url';
 
 const MARK = fileURLToPath(new URL('../mark.mjs', import.meta.url));
@@ -183,6 +184,17 @@ test('prBody: question ids and issue links only, no issue text', () => {
   assert.doesNotMatch(body, /СЕКРЕТНИЙ/u);
   assert.match(body, /^Вид роботи: накладні$/mu);
   assert.match(body, /^SP: 1 \(P10 1 · P50 4 · P90 12 рядків\)$/mu);
+});
+
+test('prBody: passes the description check lines «Напрям» and «Рядок плану» (АН-2, АН-3)', () => {
+  const body = prBody([], 'o/r', '2026-12-20');
+  assert.equal(readDirection(body).value, 'Планування');
+  assert.deepEqual(planProblems(body), []);
+});
+
+test('prBody: «Напрям: Планування» matches the files the bot PR changes (АН-2 against files; review #2091)', () => {
+  const body = prBody([], 'o/r', '2026-12-20');
+  assert.deepEqual(directionProblems(body, [{ filename: 'docs/plans/owner-questions-later.md', additions: 3, deletions: 1 }]), []);
 });
 
 test('apply (security review #1676): only an issue the owner opened himself is written — not another login, not via a GitHub App', () => {

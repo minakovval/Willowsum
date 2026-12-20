@@ -104,6 +104,8 @@ export function prBody(applied, repo, day) {
   return [
     '## Requirement', '',
     `Автоматичний перенос простих відповідей власника в реєстр [owner-questions-later.md](docs/plans/owner-questions-later.md) (${day}); PRC-02. Генерується \`tools/owner-answers/index.mjs --apply\`, текст питань і відповідей з issues тут не копіюється: лише посилання.`, '',
+    // АН-2, АН-3 (tools/pr-rules/lib/direction-line.mjs): the description check needs both lines on every PR since 2026-12-19
+    'Напрям: Планування', 'Рядок плану: поза планом', '',
     '## Owner decision', '',
     'Рішення власника (2026-12-12): схвалено — «роби всі автоматизації».', '',
     'Відповіді (issues закриває ведучий після злиття; PR їх не закриває):', '',
