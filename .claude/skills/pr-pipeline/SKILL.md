@@ -138,9 +138,9 @@ write a brief).
 - An owner decision is recorded in the PR that implements it: its own new file
   `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` and the body line `Рішення власника (YYYY-MM-DD): схвалено …`. When
   the owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. The line
-  «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions. The lead's small decisions
-  of one day go into one file `YYYY-MM-DD-lead-<slug>.md`; a detail you decide (AGENTS.md «Ambiguity») goes into it,
-  the PR body and the document it shapes as
+  «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions. The lead's own decisions
+  get no file (owner, 2026-12-20): a detail you decide (AGENTS.md «Ambiguity») goes into the PR body and the
+  document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
   (вага — що поставлено на кін); it becomes an owner line only when the owner answers. Decisions of weight `гроші` or
   `дані` are all listed in the next message to the owner.
