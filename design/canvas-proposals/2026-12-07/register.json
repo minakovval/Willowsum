@@ -44,6 +44,10 @@
     "RuleNav.dc.html": {
       "status": "злито",
       "link": "#1473, #1541 злито"
+    },
+    "ScreenTxDetail.dc.html": {
+      "status": "злито",
+      "link": "#1542, #1588"
     }
   },
   "rules": {},

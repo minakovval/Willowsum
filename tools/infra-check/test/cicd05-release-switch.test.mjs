@@ -126,7 +126,7 @@ test('CICD-07@cloud FR 9: a release adds no readiness load on the database — t
 
 test('CICD-05@cloud FR 2: the image carries the release steps, and the delivery refuses to start without the migration role\'s connection or the proxy route', () => {
   const dockerfile = read('apps/api/Dockerfile');
-  assert.match(dockerfile, /^COPY apps\/api\/scripts\/restore-point\.ts apps\/api\/scripts\/migrate\.ts apps\/api\/scripts\/$/m);
+  assert.match(dockerfile, /^COPY apps\/api\/scripts\/restore-point\.ts apps\/api\/scripts\/migrate\.ts apps\/api\/scripts\/smoke\.ts apps\/api\/scripts\/$/m);
   assert.match(dockerfile, /^COPY apps\/api\/schema-exemptions\.json apps\/api\/$/m);
   const open = deployCode.indexOf('journal_open=1');
   for (const check of ['[ -f "$app/migrate.env" ] || die', '[ -f "$proxy/upstream/active.caddy" ] || die'])

@@ -237,8 +237,23 @@ test("B1 status: the committed register.json of 2026-12-07 marks merged boards �
   assert.ok(item("ScreenReview.dc.html").link.startsWith("#1494, #1508, #1503, #1515"));
   assert.equal(item("RuleNav.dc.html").status, "злито", "part 1 (#1473) and part 2 (#1541) merged");
   assert.equal(item("ScreenGoals.dc.html").status, "злито", "rule 2 merged in #2015, #1488 closed");
-  assert.equal(item("ScreenTxDetail.dc.html").status, "не почато");
+  assert.equal(item("ScreenTxDetail.dc.html").status, "злито", "Е-4 built in #1542, e2e fixed in #1588");
   assert.equal(reg.items.length, 12);
-  assert.equal(reg.counts.openItems, 1);
+  assert.equal(reg.counts.openItems, 0);
+  assert.equal(reg.counts.rulesNotUpdated, 0);
+});
+
+test("B1 status: the committed register.json of 2026-12-11 marks every main-flows board «злито» with its plan row", () => {
+  const root = path.resolve(here, "../../..");
+  const reg = loadRegister({ root, batch: "2026-12-11" });
+  const item = (f) => reg.items.find((x) => x.board.endsWith(f));
+  assert.equal(reg.items.length, 20);
+  assert.equal(reg.counts.openItems, 0);
+  assert.ok(item("Files.dc.html").link.startsWith("G13: #1613"));
+  assert.ok(item("RulesStep1.dc.html").link.startsWith("G18: #1768"));
+  assert.ok(
+    item("RuleGaps.dc.html").link.startsWith("G0а: #1558; G11: #1592"),
+    "CMP/SCR rule gaps: G0а requirements, G11/G12/G15 builds",
+  );
   assert.equal(reg.counts.rulesNotUpdated, 0);
 });
