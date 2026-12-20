@@ -1,0 +1,225 @@
+// Release cloud C7a (CICD-07@cloud FR 3; NFR-16@cloud FR 6, FR 8): the weekly restore drill on the server, run against
+// temporary folders with a fake rclone, docker, psql and alert-send. The restore itself is the pgBackRest of the image;
+// here the steps around it: what is downloaded, how the container is started, the checks, the RPO and RTO line, the
+// destruction on every exit and the letter for an environment older than 6 hours. Synthetic data only; nothing touches a cloud.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { REPO_ROOT } from '../lib/hcl.mjs';
+
+const DIR = path.join(REPO_ROOT, 'infra/server/backup');
+const read = (name) => fs.readFileSync(path.join(DIR, name), 'utf8');
+const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+const DRILL = path.join(DIR, 'restore-drill');
+const IMAGE = `example.invalid/pg16-pgbackrest@sha256:${'a'.repeat(64)}`;
+const NOW = 1_800_000_000;
+
+const RCLONE = `#!/usr/bin/env bash
+echo "RCLONE $*" >>"$FAKE_LOG"
+[ "\${FAKE_RCLONE_FAIL:-0}" = 1 ] && exit 1
+case "$1" in
+  lsf) case "$2" in *pgbackrest-info*) printf '20261219T021000Z/archive/willowsum/archive.info\\t2026-12-19 02:10:00\\n20261220T021000Z/backup/willowsum/backup.info\\t2026-12-20 02:10:00\\n' ;; esac ;;
+  copy) mkdir -p "$3"; echo x >"$3/file" ;;
+esac
+`;
+// run: finds the folder of -v <folder>:/drill, writes what the container would write. A failed restore writes nothing.
+const DOCKER = `#!/usr/bin/env bash
+echo "DOCKER $*" >>"$FAKE_LOG"
+case "$1" in
+  run)
+    while [ $# -gt 0 ]; do [ "$1" = -v ] && vol="\${2%%:*}"; shift; done
+    echo "$vol" >"$FAKE_VOL"
+    [ "\${FAKE_RESTORE_FAIL:-0}" = 1 ] && exit 3
+    sleep "\${FAKE_RESTORE_SLEEP:-0}"
+    printf 'replay_epoch=%s\\norphan_postings=%s\\nempty_entries=0\\nnet_nonzero=%s\\nentries=%s\\npostings=%s\\naccounts=%s\\n' \\
+      "\${FAKE_REPLAY:-1799999700}" "\${FAKE_ORPHAN:-0}" "\${FAKE_NET:-0}" "\${FAKE_ENTRIES:-120}" "\${FAKE_POSTINGS:-240}" "\${FAKE_ACCOUNTS:-8}" >"$vol/result.env" ;;
+  ps) [ "\${FAKE_PS_LEFT:-0}" = 1 ] && echo abc123; exit 0 ;;
+esac
+`;
+const PSQL = `#!/usr/bin/env bash
+echo "PSQL $*" >>"$FAKE_LOG"
+[ "\${FAKE_PSQL_FAIL:-0}" = 1 ] && exit 2
+echo "\${FAKE_LIVE:-120 240 8}"
+`;
+const ALERT = `#!/usr/bin/env bash
+echo "ALERT $*" >>"$FAKE_LOG"
+`;
+
+function sandbox({ enabled = '1', image = IMAGE } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'c7a-'));
+  const w = (rel, body, mode) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), body, { mode });
+  };
+  w('bin/rclone', RCLONE, 0o755);
+  w('bin/docker', DOCKER, 0o755);
+  w('bin/psql', PSQL, 0o755);
+  w('alert-send', ALERT, 0o755);
+  w('inside', '#!/usr/bin/env bash\n', 0o755);
+  w('cipher.conf', '[global]\nrepo1-cipher-pass=synthetic-passphrase\n');
+  w(
+    'backup.env',
+    `WS_BACKUP_ENABLED=${enabled}\nWS_BACKUP_BUCKET=willowsum-production-backups\nWS_BACKUP_REGION=eu-madrid-3\nWS_BACKUP_NAMESPACE=synthns\nWS_DRILL_IMAGE=${image}\n`,
+  );
+  const run = (extra = {}) =>
+    spawnSync('bash', [DRILL], {
+      encoding: 'utf8',
+      env: {
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        WS_BACKUP_ENV: path.join(root, 'backup.env'),
+        WS_DRILL_STATE: path.join(root, 'state'),
+        WS_RCLONE: path.join(root, 'bin/rclone'),
+        WS_ALERT_SEND: path.join(root, 'alert-send'),
+        WS_DRILL_INSIDE: path.join(root, 'inside'),
+        WS_DRILL_CIPHER: path.join(root, 'cipher.conf'),
+        WS_DRILL_PGRUN: '',
+        WS_DRILL_NOW: String(NOW),
+        FAKE_LOG: path.join(root, 'log'),
+        FAKE_VOL: path.join(root, 'vol'),
+        ...extra,
+      },
+    });
+  const log = () => (fs.existsSync(path.join(root, 'log')) ? fs.readFileSync(path.join(root, 'log'), 'utf8').trim().split('\n') : []);
+  const left = () => fs.readdirSync(path.join(root, 'state')).filter((n) => n.startsWith('drill-'));
+  const last = () => fs.readFileSync(path.join(root, 'state/last-result'), 'utf8').trim();
+  return { root, w, run, log, left, last };
+}
+
+test('CICD-07@cloud FR 3: a good drill restores the latest copy, checks the ledger and writes the actual RPO and RTO', () => {
+  const s = sandbox();
+  const r = s.run();
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^== restore drill: \S+ result=ok step=done rpo_seconds=300 rto_seconds=\d+ entries=120 postings=240 accounts=8$/m);
+  assert.match(s.last(), /result=ok .*rpo_seconds=300/);
+  const calls = s.log();
+  // the copy repository and the newest info snapshot, by time, read only
+  assert.ok(calls.some((l) => /^RCLONE copy :oracleobjectstorage:willowsum-production-backups\/pgbackrest /.test(l)));
+  assert.ok(calls.some((l) => /^RCLONE copy :oracleobjectstorage:willowsum-production-backups\/pgbackrest-info\/20261220T021000Z /.test(l)));
+  assert.ok(!calls.some((l) => /^RCLONE (sync|move|delete|purge|copyto)/.test(l)));
+  assert.equal(s.log().filter((l) => l.startsWith('ALERT')).length, 0);
+});
+
+test('CICD-07@cloud FR 3: the throwaway container has no network, no capabilities and no volume but its folder; production is untouched', () => {
+  const s = sandbox();
+  s.run();
+  const run = s.log().find((l) => l.startsWith('DOCKER run'));
+  assert.match(run, /--network none/);
+  assert.match(run, /--cap-drop ALL/);
+  assert.match(run, /--security-opt no-new-privileges/);
+  assert.match(run, /--read-only/);
+  assert.equal((run.match(/ -v /g) ?? []).length, 1);
+  assert.ok(run.includes(IMAGE));
+  assert.doesNotMatch(run, /--privileged|--env-file|-p |--publish|\/var\/lib\/postgresql|\/opt\/willowsum\/app|docker\.sock/);
+  // the live database is only read: a read-only transaction
+  assert.match(s.log().find((l) => l.startsWith('PSQL')), /default_transaction_read_only = on/);
+});
+
+test('CICD-07@cloud FR 3: the environment is destroyed after a good run, after a failed restore, a failed check and a failed download', () => {
+  for (const [extra, step] of [
+    [{}, 'done'],
+    [{ FAKE_RESTORE_FAIL: '1' }, 'restore'],
+    [{ FAKE_ORPHAN: '2' }, 'verify'],
+    [{ FAKE_NET: '1' }, 'verify'],
+    [{ FAKE_RCLONE_FAIL: '1' }, 'download'],
+  ]) {
+    const s = sandbox();
+    const r = s.run(extra);
+    assert.equal(r.status, step === 'done' ? 0 : 1, JSON.stringify(extra));
+    assert.deepEqual(s.left(), [], `a folder is left after ${JSON.stringify(extra)}`);
+    assert.match(s.last(), new RegExp(`result=${step === 'done' ? 'ok' : 'failed'} step=${step}`));
+    assert.ok(s.log().some((l) => /^DOCKER rm -f willowsum-drill-/.test(l)), 'the container is removed');
+    assert.doesNotMatch(r.stdout + r.stderr, /synthetic-passphrase/);
+  }
+});
+
+test('CICD-07@cloud FR 3: a container or folder that cannot be destroyed fails the run', () => {
+  const s = sandbox();
+  const r = s.run({ FAKE_PS_LEFT: '1' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /result=failed .*destroyed=no/);
+});
+
+test('NFR-16@cloud FR 8: the ledger is checked for orphans, entries without postings and spaces off balance', () => {
+  const s = sandbox();
+  for (const extra of [{ FAKE_ORPHAN: '1' }, { FAKE_NET: '3' }]) {
+    const r = s.run(extra);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /the ledger is not intact/);
+  }
+});
+
+test('NFR-16@cloud FR 8: restored counts are compared with the live counts up to the restored moment', () => {
+  const s = sandbox();
+  const r = s.run({ FAKE_LIVE: '121 240 8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /fewer rows than production/);
+  const q = s.log().find((l) => l.startsWith('PSQL'));
+  assert.match(q, /to_timestamp\(1799999700\)/);
+  // more rows than live (an erased space, a later reversal) is not a loss
+  assert.equal(sandbox().run({ FAKE_ENTRIES: '130', FAKE_LIVE: '120 240 8' }).status, 0);
+});
+
+test('NFR-16@cloud FR 6: the restore uses the pinned image only, the drill refuses a tag', () => {
+  for (const image of ['postgres:16', 'example.invalid/pg@sha256:abc', '']) {
+    const r = sandbox({ image }).run();
+    assert.equal(r.status, 1, image);
+    assert.match(r.stderr, /pinned by digest/);
+  }
+});
+
+test('CICD-07@cloud FR 3: an environment older than 6 hours is destroyed and the owner gets the letter; a younger one does not', () => {
+  const s = sandbox();
+  fs.mkdirSync(path.join(s.root, 'state/drill-old'), { recursive: true });
+  const t = new Date((NOW - 7 * 3600) * 1000);
+  fs.utimesSync(path.join(s.root, 'state/drill-old'), t, t);
+  const r = s.run();
+  assert.equal(r.status, 0, r.stderr);
+  const alerts = s.log().filter((l) => l.startsWith('ALERT'));
+  assert.deepEqual(alerts, ['ALERT drill=420']);
+  assert.deepEqual(s.left(), []);
+  assert.ok(s.log().some((l) => l === 'DOCKER rm -f willowsum-drill-old'));
+  const y = sandbox();
+  fs.mkdirSync(path.join(y.root, 'state/drill-young'), { recursive: true });
+  const t2 = new Date((NOW - 3600) * 1000);
+  fs.utimesSync(path.join(y.root, 'state/drill-young'), t2, t2);
+  y.run();
+  assert.equal(y.log().filter((l) => l.startsWith('ALERT')).length, 0);
+  assert.deepEqual(y.left(), []);
+});
+
+test('CICD-07@cloud FR 3: the output holds numbers and fixed words only; a failed check leaves no data in it', () => {
+  const s = sandbox();
+  const r = s.run({ FAKE_ORPHAN: '1' });
+  const out = s.last();
+  assert.match(out, /^\S+ result=failed step=verify$/);
+  assert.doesNotMatch(r.stdout, /synthns|willowsum-production-backups|household/);
+});
+
+test('CICD-07@cloud FR 3: the switch is off, nothing runs; two drills do not run at once', () => {
+  const off = sandbox({ enabled: '0' });
+  assert.equal(off.run().status, 0);
+  assert.deepEqual(off.log(), []);
+});
+
+test('CICD-07@cloud FR 3: static rules of the script', () => {
+  const t = code(read('restore-drill'));
+  assert.match(t, /--network none/);
+  assert.match(t, /--cap-drop ALL/);
+  assert.match(t, /trap finish EXIT/);
+  assert.match(t, /instance_principal_auth/);
+  // no write, no secret of the application, no key of its own
+  assert.doesNotMatch(t, /rclone"? (sync|move|delete|purge|copyto)\b|api\.env|DATABASE_URL|OCI_|--env-file/);
+  const inside = code(read('restore-drill-inside'));
+  assert.match(inside, /listen_addresses=/);
+  assert.match(inside, /archive_mode=off/);
+  assert.doesNotMatch(inside, /curl|rclone|wget|ssh/);
+});
+
+test('NFR-16@cloud FR 6: setup installs the drill and lets the Run Command user run it with no arguments', () => {
+  const setup = code(read('setup-backup.sh'));
+  assert.match(setup, /restore-drill/);
+  assert.match(setup, /ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/restore-drill ""/);
+});

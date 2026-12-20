@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Runs INSIDE the throwaway container of restore-drill (release cloud C7a; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8).
+# The container has no network at all: the repository was downloaded before it started, and the folder /drill is the
+# only thing it sees. It restores the latest state with pgBackRest (the same PostgreSQL major version as production),
+# starts the database on a socket only, checks the ledger and writes /drill/result.env: numbers only, no names, no
+# amounts per account. Never talks to the production database.
+set -euo pipefail
+umask 077
+db="${WS_DRILL_DB:-willowsum}"
+conf=/drill/conf/pgbackrest.conf
+sock=/drill/sock
+
+pgbackrest --config="$conf" --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off \
+  --target-action=promote restore
+pg_ctl -D /drill/pgdata -w -t 3000 -l /drill/postgres.log \
+  -o "-c listen_addresses= -c unix_socket_directories=$sock -c archive_mode=off -c archive_command=/bin/true -c fsync=off" start
+q() { psql -h "$sock" -U postgres -d "$db" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
+
+# Recovery ended: the commit time of the last replayed change is the restored point in time (RPO is measured from it).
+replay="$(q "select coalesce(extract(epoch from pg_last_xact_replay_timestamp())::bigint, extract(epoch from (select max(recorded_at) from ledger.entries))::bigint, 0)")"
+# Integrity of the journal (FIN-04, ARC-11): nothing without its parent, an entry has postings, one net zero per currency.
+orphan="$(q "select count(*) from ledger.postings p where not exists (select 1 from ledger.entries e where e.household_id = p.household_id and e.id = p.entry_id)")"
+empty="$(q "select count(*) from ledger.entries e where not exists (select 1 from ledger.postings p where p.household_id = e.household_id and p.entry_id = e.id)")"
+# Debits minus credits over all accounts, per space and currency, add up to zero.
+net="$(q "with a as (select household_id, currency, debit_account_id acc, amount d from ledger.postings union all select household_id, currency, credit_account_id, -amount from ledger.postings) select count(*) from (select household_id, currency from a group by 1, 2 having sum(d) <> 0) x")"
+{
+  printf 'replay_epoch=%s\n' "$replay"
+  printf 'orphan_postings=%s\nempty_entries=%s\nnet_nonzero=%s\n' "$orphan" "$empty" "$net"
+  printf 'entries=%s\n' "$(q "select count(*) from ledger.entries")"
+  printf 'postings=%s\n' "$(q "select count(*) from ledger.postings")"
+  printf 'accounts=%s\n' "$(q "select count(*) from ledger.accounts")"
+} >/drill/result.env.tmp
+mv /drill/result.env.tmp /drill/result.env
+pg_ctl -D /drill/pgdata -m immediate stop >/dev/null 2>&1 || true

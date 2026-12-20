@@ -81,3 +81,29 @@ The private key is never on the server: the script refuses a recipient file that
 own computer and keeps it in the password manager and on sealed paper (OW7); the template of the recovery kit is
 [docs/ops/recovery-kit.md](../../../docs/ops/recovery-kit.md). Without `secrets-recipient.pub` only the secrets timers wait
 (setup says so); the rest runs. Restore of files: for each path take the newest `files/` object by `timeCreated`. The newest object also brings back a file that was deleted later (no tombstones: the copy never learns of deletions); objects of erased spaces stay unreadable because their keys are destroyed. The C7 drill must account for it.
+
+## Weekly restore drill (C7a, part 1; CICD-07@cloud FR 3, NFR-16@cloud FR 6, FR 8)
+
+`/opt/willowsum/restore-drill` (installed by `setup-backup.sh`, which also lets the Run Command user run it with no
+arguments) restores the latest copy into a throwaway environment **on this same server**: there is no staging (Q-068 «а»),
+the environment counts as production (same cloud, region, encrypted disks, no access for a person or an outside system).
+
+1. A folder `drill-*` left by an earlier run is destroyed; if it was older than 6 hours the owner gets the letter through
+   `alert-send` with the kind `drill=<minutes>`.
+2. `pgbackrest/` and the newest `pgbackrest-info/` snapshot (by the time the bucket set) are downloaded with the server's
+   instance principal (read only; the script has no write call), the copy passphrase is copied into the throwaway folder.
+3. One container of the image `WS_DRILL_IMAGE` (pinned by digest: PostgreSQL 16 and pgBackRest) runs with `--network none`,
+   no capabilities, a read-only root and the folder as its only volume: so «outbound network only to the copy bucket and KMS»
+   holds because the container has none and the download is done by the host. It restores the latest state, starts
+   PostgreSQL on a socket and checks `ledger`: no posting without its entry, no entry without postings, debits minus credits
+   of the accounts add up to zero per space and currency.
+4. The restored `entries`, `postings` and `accounts` counts must not be below the live counts up to the restored moment
+   (the journal is append-only; read-only query on the live database).
+5. **RPO** = drill start minus the restored moment; **RTO** = drill start to the end of the checks. The last line
+   (`== restore drill: <UTC time> result=ok|failed step=… rpo_seconds=… rto_seconds=… entries=… postings=… accounts=…`) is in the
+   Run Command output and in `/var/lib/willowsum-restore-drill/last-result`. Numbers only, no names or amounts.
+6. The container and the folder are destroyed on every exit, a failure included; one that cannot be destroyed fails the run.
+
+The drill reads no application secret and never writes to the live database or the buckets. **Not done yet (part 2 of C7a):** the
+weekly workflow with the short-lived read-only OIDC session, the policy of that session, the kind `drill` in the letter
+of C6c (`backup-alert`), and the first run (the owner pins the image and sets `WS_DRILL_IMAGE`).
