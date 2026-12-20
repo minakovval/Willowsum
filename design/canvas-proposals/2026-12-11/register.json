@@ -1,0 +1,87 @@
+{
+  "batch": "2026-12-11",
+  "items": {
+    "Accounts.dc.html": {
+      "status": "злито",
+      "link": "G14: #1652, #1688, #1770, #1781"
+    },
+    "BankMergeDupes.dc.html": {
+      "status": "злито",
+      "link": "G5: #1681, #1700, #1704; G19: #1734, #1756"
+    },
+    "Categories.dc.html": {
+      "status": "злито",
+      "link": "архів, замінено на CategoriesScaleZh; G15: #1732, #1758"
+    },
+    "CategoriesPicker.dc.html": {
+      "status": "злито",
+      "link": "G15: #1732, #1758"
+    },
+    "CategoriesScaleZh.dc.html": {
+      "status": "злито",
+      "link": "G15: #1732, #1758"
+    },
+    "ContextualTable2.dc.html": {
+      "status": "злито",
+      "link": "G18: #1768, #1788"
+    },
+    "Entry.dc.html": {
+      "status": "злито",
+      "link": "G13: #1613"
+    },
+    "Files.dc.html": {
+      "status": "злито",
+      "link": "G13: #1613"
+    },
+    "ReImport.dc.html": {
+      "status": "злито",
+      "link": "G19: #1734, #1756"
+    },
+    "Result.dc.html": {
+      "status": "злито",
+      "link": "G17: #1714"
+    },
+    "ResultA.dc.html": {
+      "status": "злито",
+      "link": "G17: #1714"
+    },
+    "ResultC2.dc.html": {
+      "status": "злито",
+      "link": "G17: #1714"
+    },
+    "Review.dc.html": {
+      "status": "злито",
+      "link": "G16: #1715"
+    },
+    "ReviewDupes5.dc.html": {
+      "status": "злито",
+      "link": "G16: #1715"
+    },
+    "RuleGaps.dc.html": {
+      "status": "злито",
+      "link": "G0а: #1558; G11: #1592; G12а: #1595; G12б: #1597; G15: #1732, #1758"
+    },
+    "RulesEdit.dc.html": {
+      "status": "злито",
+      "link": "G8: #1609, #1621, #1848; G18: #1768, #1788"
+    },
+    "RulesStep1.dc.html": {
+      "status": "злито",
+      "link": "G18: #1768, #1788"
+    },
+    "RulesStep2.dc.html": {
+      "status": "злито",
+      "link": "G18: #1768, #1788"
+    },
+    "Unfinished.dc.html": {
+      "status": "злито",
+      "link": "G13: #1613"
+    },
+    "UnfinishedUndo.dc.html": {
+      "status": "злито",
+      "link": "G17: #1714"
+    }
+  },
+  "rules": {},
+  "extra": []
+}
