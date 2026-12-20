@@ -1822,6 +1822,8 @@ export const uk = {
   "profile.email.note": "Адреса для входу; змінити її не можна",
   "profile.save": "Зберегти",
   "profile.saved": "Профіль збережено",
+  "profile.appearance.title": "Вигляд",
+  "profile.appearance.hint": "Тема змінюється одразу і зберігається на цьому пристрої.",
   "profile.error.save": "Не вдалося зберегти. Спробуйте ще раз",
   "profile.password.change": "Змінити пароль",
   "profile.password.intro":

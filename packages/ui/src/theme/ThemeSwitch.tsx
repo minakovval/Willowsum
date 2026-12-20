@@ -8,13 +8,16 @@ const LABELS: Record<ThemePreference, MessageKey> = {
   system: "theme.system",
 };
 
-/** DS-11 item 3: a three-way switch; the choice applies at once, without reloading. */
+/**
+ * DS-11 item 3: a three-way switch; the choice applies at once, without reloading (item 11). A radio group named
+ * «Тема» (board DSP01: role radiogroup, ← → move between the options — the browser's native radio behaviour).
+ */
 export function ThemeSwitch() {
   const t = useT();
   const { preference, setPreference } = useTheme();
   const name = useId();
   return (
-    <fieldset className="ws-segmented">
+    <fieldset className="ws-segmented" role="radiogroup">
       <legend className="ws-segmented-legend">{t("theme.label")}</legend>
       <div className="ws-segmented-options">
         {THEME_PREFERENCES.map((p) => (
