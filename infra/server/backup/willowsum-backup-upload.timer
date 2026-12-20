@@ -1,0 +1,11 @@
+# Release cloud C6a: every 5 minutes (NFR-16 «Що і як копіюється»: a copy from the server every 5 minutes). With the
+# 5-minute segment of archive_timeout the newest WAL reaches the bucket within about 10 minutes.
+[Unit]
+Description=Willowsum: send new copies to the copy bucket every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+
+[Install]
+WantedBy=timers.target
