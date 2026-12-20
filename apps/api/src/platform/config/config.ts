@@ -74,6 +74,11 @@ export interface Config {
     readonly rateLimits: (typeof RATE_LIMIT_MODES)[number];
     /** Origins whose pages may send write requests (`WS_ALLOWED_ORIGINS`; default below in loadConfig). */
     readonly allowedOrigins: ReadonlySet<string>;
+    /**
+     * The Cloudflare Access check (C9b; `WS_ACCESS_CHECK=on`): requests need a valid `Cf-Access-Jwt-Assertion`.
+     * Undefined (the default): off, as long as Access is not in front of the app.
+     */
+    readonly access?: { readonly teamDomain: string; readonly audience: string };
   };
   /**
    * Sign-up and sign-in (ACC-01, ADR-0009). In staging and production the api role starts only with the live
@@ -271,10 +276,12 @@ export function modulePasswordVariable(module: string): string {
   return `WS_DB_PASSWORD_${schemaName(module).toUpperCase()}`;
 }
 
-/**
- * Reads the configuration of one process. `modules` are the declared modules (module-rules.json): each
- * needs the password of its database role.
- */
+/** A Cloudflare Access team host (`<team>.cloudflareaccess.com` or a custom one): a lowercase DNS name, no scheme or path. */
+const ACCESS_TEAM_DOMAIN_RE =
+  /^(?=.{4,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+/** The application's Audience (AUD) tag: a long hexadecimal string. */
+const ACCESS_AUD_RE = /^[0-9a-f]{32,128}$/;
+
 /**
  * The vault's settings of a deployed process in `live` mode (ARC-06 FR 1; CICD-12 FR 3): without them the process
  * does not start, and the error names the variables, never a value.
@@ -285,6 +292,10 @@ export function requireVault(config: Pick<Config, "kms">): NonNullable<Config["k
   return config.kms.vault;
 }
 
+/**
+ * Reads the configuration of one process. `modules` are the declared modules (module-rules.json): each
+ * needs the password of its database role.
+ */
 export function loadConfig(
   env: Readonly<Record<string, string | undefined>>,
   role: string,
@@ -325,6 +336,10 @@ export function loadConfig(
     // the value plus one must fit the process's connection budget (checked below). Unset: 4 (the queue's default).
     WS_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(WORKER_CONCURRENCY_MAX).optional(),
     WS_UPLOAD_MEMORY_MIB: z.coerce.number().int().min(100).max(8192).optional(),
+    // C9b: off until the owner turns Cloudflare Access on (OW9, NFR-17, DNS); then the next two are required.
+    WS_ACCESS_CHECK: z.enum(["off", "on"]).default("off"),
+    WS_ACCESS_TEAM_DOMAIN: z.string().regex(ACCESS_TEAM_DOMAIN_RE).optional(),
+    WS_ACCESS_AUD: z.string().regex(ACCESS_AUD_RE).optional(),
     WS_ALLOWED_ORIGINS: z
       .string()
       .refine((v) => parseAllowedOrigins(v) !== undefined)
@@ -467,6 +482,11 @@ export function loadConfig(
     if (deployed && d.WS_PROVIDER_MODE !== "live") problems.push("WS_PROVIDER_MODE");
     if (deployed && (d.WS_WEB_ORIGIN === undefined || !d.WS_WEB_ORIGIN.startsWith("https://")))
       problems.push("WS_WEB_ORIGIN");
+    // C9b: the check needs the team and the application's tag; without either it would trust nothing or everything.
+    if (d.WS_ACCESS_CHECK === "on") {
+      if (d.WS_ACCESS_TEAM_DOMAIN === undefined) problems.push("WS_ACCESS_TEAM_DOMAIN");
+      if (d.WS_ACCESS_AUD === undefined) problems.push("WS_ACCESS_AUD");
+    }
     // ACC-01 FR 16: a public API never runs with sign-up open to every address.
     if (deployed && d.WS_SIGNUP_ALLOWLIST === undefined) problems.push("WS_SIGNUP_ALLOWLIST");
     if (d.WS_PROVIDER_MODE === "live") {
@@ -584,6 +604,14 @@ export function loadConfig(
           : DEPLOYED_ENVIRONMENTS.has(v["WS_TELEMETRY_ENVIRONMENT"] as string)
             ? new Set<string>()
             : LOCAL_ALLOWED_ORIGINS,
+      ...(v["WS_ACCESS_CHECK"] === "on" && role === "api"
+        ? {
+            access: {
+              teamDomain: v["WS_ACCESS_TEAM_DOMAIN"] as string,
+              audience: v["WS_ACCESS_AUD"] as string,
+            },
+          }
+        : {}),
     },
     identity: {
       webOrigin: (v["WS_WEB_ORIGIN"] as string | undefined) ?? LOCAL_WEB_ORIGIN,

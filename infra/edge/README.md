@@ -46,12 +46,14 @@ application off in the console.
   to bring it behind Cloudflare is the owner's question in browser task 15 (OW9); no DNS record or zone setting is in
   this code.
 - A request straight to the server's address bypasses Cloudflare. The app checking the Access token and refusing a
-  request without it is C9b; closing the server's ports to everyone but Cloudflare is not planned yet.
+  request without it is C9b (done in code, off until the owner turns it on); closing the server's ports to everyone but Cloudflare is not planned yet.
 - With the Cloudflare proxy in front, the reverse proxy's own certificate (Let's Encrypt, HTTP-01) and the SSL mode
   «Full (strict)» are to verify when the switch is turned on.
 - The Cloudflare account is shared with other projects, and the application sets no `allowed_idps`: an identity
   provider added to that account later would also be offered here (the address list still applies). When the switch
   is turned on, consider pinning `allowed_idps` to the One-time PIN provider, its ID kept in the git-ignored secrets
   file (security review of #2067, non-blocking 2).
-- When C9b adds the app's token check, its one exception must also be the exact path `/healthz`, which the reverse
-  proxy answers itself (security review of #2067, non-blocking 3).
+- C9b (the app's token check, `WS_ACCESS_CHECK=on` with `WS_ACCESS_TEAM_DOMAIN` and `WS_ACCESS_AUD` = this root's
+  `app_aud`) is in `apps/api/src/platform/http/access-guard.ts`: its one path exception is the exact `/healthz`, as here
+  (a test keeps the two equal), plus Docker's own `/health/ready` from the loopback socket. It is off until the owner
+  sets the three variables in the server's `api.env`, after Access is on.
