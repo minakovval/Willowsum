@@ -7,15 +7,21 @@
 #
 # Steps: check both arguments again; log in to the registry with the server's own instance principal (no stored
 # credential, no GitHub token on the server); check that the tag in the registry points at this very digest; pull by
-# digest; write WS_API_IMAGE=<repository>@<digest> into the app project; start it; wait for «готовий»; on failure go
-# back to the previous image. Every run appends one line to the release journal (time, tag, digest, result, previous).
-# The new version replaces the old one in place; side by side with a switch is C5d (CICD-05 FR3).
+# digest; then the release itself (C5d; CICD-05 FR2, FR3, FR5): a named restore point in the WAL (refused unless the
+# WAL archive is on and working), the migrations as a step of their own, the new image in the free API slot next to
+# the live one, the proxy switched to it once Docker's probe says «готовий», the worker and the scheduler replaced, the
+# old slot stopped after its last requests. Until the switch the previous release serves; a failure after it goes back
+# to the previous image without touching the schema. Every run appends one line to the release journal (time, tag,
+# digest, result, previous, restore point).
 # Files: /opt/willowsum/app/release.conf (one line WS_API_REPOSITORY=<region key>.ocir.io/<path>/api, written by the
-# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/current, /opt/willowsum/app/releases.log.
+# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/migrate.env (the migration role's
+# connection), /opt/willowsum/app/current, /opt/willowsum/app/slot (a or b), /opt/willowsum/app/releases.log and the
+# proxy route /opt/willowsum/proxy/upstream/active.caddy.
 set -euo pipefail
 umask 077
 
 app=/opt/willowsum/app
+proxy=/opt/willowsum/proxy
 journal="$app/releases.log"
 TAG_RE='^[0-9a-f]{7}$'
 DIGEST_RE='^sha256:[0-9a-f]{64}$'
@@ -25,6 +31,7 @@ say() { printf '== %s\n' "$*"; }
 journal_open=""
 recorded=""
 host="" # read by cleanup under set -u, set once release.conf is checked
+restore="" # the restore point of this release, once made
 die() { # after the lock, a refusal is a line of the release journal too (CICD-08 FR4: the result of every action)
   [ -z "$journal_open" ] || record "refused: $*"
   printf 'ERROR: %s\n' "$*" >&2
@@ -55,7 +62,7 @@ trap cleanup EXIT
 
 previous="$(cat "$app/current" 2>/dev/null || true)" # "<tag> <digest>" of the running release, empty on the first one
 record() { # record <result>
-  printf '%s tag=%s digest=%s result=%s previous=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tag" "$digest" "$1" "${previous%% *}" >>"$journal"
+  printf '%s tag=%s digest=%s result=%s previous=%s restore=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tag" "$digest" "$1" "${previous%% *}" "${restore:--}" >>"$journal"
   recorded=1
   say "release journal: $1"
 }
@@ -67,6 +74,8 @@ journal_open=1
 repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
 [[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
 [ -f "$app/api.env" ] || die "missing $app/api.env (configuration of the application)"
+[ -f "$app/migrate.env" ] || die "missing $app/migrate.env (the migration role's connection, docs/ops/server-base.md)"
+[ -f "$proxy/upstream/active.caddy" ] || die "missing the proxy route: run infra/server/setup.sh again (C5d)"
 host="${repo%%/*}"
 path="${repo#*/}"
 # The metadata guard for the Run Command user again (idempotent): a firewall reload since boot drops it.
@@ -128,37 +137,123 @@ check_tag() {
 
 compose() { docker compose --project-name willowsum-app --project-directory "$app" -f "$app/compose.yaml" "$@"; }
 
-# Point the app at an image and start it; 0 when the API is «готовий» and the background roles run.
-start() { # start <digest>
-  printf 'WS_API_IMAGE=%s@%s\n' "$repo" "$1" >"$app/.env.new"
+# The images of the two API slots, of the worker and scheduler, and of the release steps, by digest (compose.app.yaml).
+save_env() {
+  printf 'WS_API_IMAGE_A=%s\nWS_API_IMAGE_B=%s\nWS_API_IMAGE=%s\nWS_RELEASE_IMAGE=%s\n' "$img_a" "$img_b" "$img_roles" "$new_img" >"$app/.env.new"
   mv "$app/.env.new" "$app/.env"
-  compose up -d --remove-orphans api worker scheduler >/dev/null || return 1
-  local api i
-  api="$(compose ps -q api)"
+}
+
+# CICD-05@cloud FR 2: a named restore point in the WAL, refused unless the WAL archive could restore it.
+restore_point() {
+  local name
+  name="willowsum-$tag-$(date -u +%Y%m%dT%H%M%SZ)"
+  compose run --rm --no-deps -T release scripts/restore-point.ts "$name" || return 1
+  restore="$name"
+}
+
+# CICD-05@cloud FR 2: the migrations of the new image, a step of their own before any code is switched.
+migrate_schema() { compose run --rm --no-deps -T release scripts/migrate.ts; }
+
+# CICD-05@cloud FR 3: the new image in its own slot next to the live one; 0 once Docker's probe calls it «готовий».
+# The delivery reads the probe's result and sends no request of its own (CICD-07 FR9: no extra load on the database).
+start_slot() { # start_slot <a|b>
+  local c i
+  compose up -d --no-deps --remove-orphans "api-$1" >/dev/null || return 1
+  c="$(compose ps -q "api-$1")"
   for i in $(seq 1 36); do
-    if [ "$(docker inspect -f '{{.State.Health.Status}}' "$api" 2>/dev/null)" = healthy ]; then
-      for role in worker scheduler; do
-        [ "$(docker inspect -f '{{.State.Running}}' "$(compose ps -q "$role")" 2>/dev/null)" = true ] || return 1
-      done
-      return 0
-    fi
+    case "$(docker inspect -f '{{.State.Health.Status}}' "$c" 2>/dev/null)" in
+      healthy) return 0 ;;
+      unhealthy) return 1 ;;
+    esac
     sleep 5
   done
   return 1
 }
 
+# CICD-05@cloud FR 3: the proxy sends the API paths to the slot; a graceful reload, so open requests finish on the old
+# route and none is dropped. A reload that fails leaves the proxy as it was, and the route file goes back too.
+route() { # route <a|b>
+  local up="$proxy/upstream/active.caddy"
+  cp -p "$up" "$up.prev"
+  printf '# Written by /opt/willowsum/deploy (C5d): the live API slot.\nreverse_proxy api-%s:8080 {\n\tlb_try_duration 10s\n}\n' "$1" >"$up.new"
+  chmod 0644 "$up.new"
+  mv -f "$up.new" "$up"
+  if docker exec willowsum-caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null; then return 0; fi
+  mv -f "$up.prev" "$up"
+  return 1
+}
+
+# The worker and the scheduler on $img_roles (they serve no requests: replaced in place); 0 when both still run.
+roles() {
+  save_env
+  compose up -d --no-deps worker scheduler >/dev/null || return 1
+  sleep 10
+  for role in worker scheduler; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$(compose ps -q "$role")" 2>/dev/null)" = true ] || return 1
+  done
+}
+
+stop_slot() { compose stop "api-$1" >/dev/null 2>&1 || true; }
+
 say "release $tag ($digest)"
 registry_login
 check_tag
 docker pull -q "$repo@$digest" >/dev/null || die "the pull of $tag failed"
-if start "$digest"; then
-  printf '%s %s\n' "$tag" "$digest" >"$app/current"
-  record ok
-  exit 0
+
+new_img="$repo@$digest"
+live="${previous%% *}"
+[ -n "$live" ] || live="no release"
+old_slot="" # the live slot of the previous release; empty on the first release (or after the in-place layout of C5c)
+old_img="$new_img"
+if [[ "$previous" =~ ^[0-9a-f]{7}\ sha256:[0-9a-f]{64}$ ]]; then
+  old_img="$repo@${previous#* }"
+  old_slot="$(cat "$app/slot" 2>/dev/null || true)"
+  [[ "$old_slot" =~ ^[ab]$ ]] || old_slot=""
 fi
-if [[ "$previous" =~ ^[0-9a-f]{7}\ sha256:[0-9a-f]{64}$ ]] && start "${previous#* }"; then
-  record "failed, back to ${previous%% *}"
-else
-  record "failed, no working previous release"
+new_slot=a
+[ "$old_slot" = a ] && new_slot=b
+img_a="$new_img"
+img_b="$new_img"
+[ "$old_slot" = a ] && img_a="$old_img"
+[ "$old_slot" = b ] && img_b="$old_img"
+img_roles="$old_img"
+save_env
+
+# 1. Restore point, 2. migrations: the previous release keeps serving through both (its code works with the new schema,
+#    ARC-03 FR 4), and a failure here changes no code (CICD-05 FR 5: no schema rollback).
+restore_point || die "no restore point (WAL archive off or failing, or the database refused); nothing changed"
+say "restore point $restore"
+if ! migrate_schema; then
+  record "failed: migrations; $live still serves"
+  exit 1
 fi
-exit 1
+# 3. The new version next to the old one; the proxy is switched only when it is «готовий».
+if ! start_slot "$new_slot"; then
+  stop_slot "$new_slot"
+  record "failed: not ready; $live still serves"
+  exit 1
+fi
+if ! route "$new_slot"; then
+  stop_slot "$new_slot"
+  record "failed: proxy switch; $live still serves"
+  exit 1
+fi
+img_roles="$new_img"
+if ! roles; then
+  # Back to the previous release without touching the schema: route, worker and scheduler, then the new slot stops.
+  img_roles="$old_img"
+  if [ -n "$old_slot" ] && route "$old_slot" && roles; then
+    stop_slot "$new_slot"
+    record "failed, back to ${previous%% *}"
+  else
+    record "failed, no working previous release"
+  fi
+  exit 1
+fi
+# 4. The old slot stops after the requests it still has are answered (stop_grace_period of compose.app.yaml).
+sleep 10
+[ -z "$old_slot" ] || stop_slot "$old_slot"
+printf '%s %s\n' "$tag" "$digest" >"$app/current"
+printf '%s\n' "$new_slot" >"$app/slot"
+record ok
+exit 0

@@ -1,7 +1,9 @@
 # Reverse proxy of the «Старт» server (release cloud C3; NFR-01 FR1, FR20; CICD-07 FR1).
 # Caddy gets and renews its certificates itself (Let's Encrypt, HTTP-01 on port 80), redirects HTTP to HTTPS,
 # speaks TLS 1.2 and 1.3 only and, since 2.10 (Go 1.24), offers the hybrid X25519MLKEM768 key exchange by default
-# next to the classic one. The app is not deployed yet (C5): this site serves a placeholder page and /healthz.
+# next to the classic one. This site serves a placeholder page and /healthz; the API paths go to the live slot of the
+# application (release cloud C5d, CICD-05 FR3), named in upstream/active.caddy, which only /opt/willowsum/deploy writes
+# before it reloads the proxy (a graceful reload: open connections finish on the old route).
 {
 	# HTTP/1.1 and HTTP/2 only: the cloud security list opens TCP 80 and 443, not UDP 443.
 	servers {
@@ -27,6 +29,11 @@ willowsum.mina.yachts {
 
 	handle /healthz {
 		respond "ok" 200
+	}
+
+	@app path /v1/* /health/*
+	handle @app {
+		import /etc/caddy/upstream/active.caddy
 	}
 
 	handle {
