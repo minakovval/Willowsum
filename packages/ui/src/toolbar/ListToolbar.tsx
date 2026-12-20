@@ -8,7 +8,12 @@ const POPUP = '[role="menu"], [role="dialog"]';
 
 /** The controls of the toolbar, in order: those inside an open menu or panel are not the toolbar's. */
 function itemsOf(root: HTMLElement): HTMLElement[] {
-  return Array.from(root.querySelectorAll<HTMLElement>(ITEMS)).filter((el) => !el.closest(POPUP));
+  return (
+    Array.from(root.querySelectorAll<HTMLElement>(ITEMS))
+      .filter((el) => !el.closest(POPUP))
+      // v1 hides the table view's «Сортувати» with `hidden` (design v2 shows it): a button that is not drawn is no stop.
+      .filter((el) => el.getClientRects().length > 0 || !el.closest("[hidden]"))
+  );
 }
 
 /** In a text field ← and → move the caret; they leave the field only from its start or its end. */

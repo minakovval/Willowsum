@@ -242,6 +242,19 @@
   background: var(--ws-surface-inset);
 }
 
+/* E2 finding, issue #2115 (design v2): the fill of an editable cell was 1.05 : 1 to the row; its edge is the control border (3 : 1). */
+[data-design="v2"] .plan-cell:not([readonly]) {
+  border-color: var(--ws-border-control);
+}
+
+[data-design="v2"] .plan-cell[data-abbreviated]:not([readonly]) {
+  border-block-end-color: currentColor;
+}
+
+[data-design="v2"] .plan-cell:not([readonly]):focus-visible {
+  border-color: var(--ws-brand);
+}
+
 /* GRID-00@PoC FR 19: an abbreviated amount has a dotted underline (inputs draw no text-decoration). */
 .plan-cell[data-abbreviated] {
   border-block-end: 1px dotted currentColor;
