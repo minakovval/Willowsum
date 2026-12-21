@@ -497,6 +497,13 @@ function tx(q: ModuleQueryRunner): IdentityTx {
       );
       return rows.map(ended);
     },
+    async endAllSessions(now, reason) {
+      const { rows } = await q.query<EndedRow>(
+        `UPDATE sessions SET ended_at = $1, end_reason = $2 WHERE ended_at IS NULL RETURNING ${ENDED}`,
+        [at(now), reason],
+      );
+      return rows.map(ended);
+    },
     async endLapsedSessions(now) {
       // The same rule as sessionLapse: 12 h since sign-in → expired, else 15 min since the last user action → idle.
       const { rows } = await q.query<EndedRow>(

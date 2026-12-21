@@ -1,6 +1,6 @@
 # Модуль household
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-21
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -56,7 +56,7 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   - `membershipOf(accountId)` → `{ householdId, role }` або null — простір і роль акаунта (у PoC — його один простір).
   - `spaceIds()` → ідентифікатори всіх просторів з учасником — для щоденних задач планувальника (FIN-04 п. 9, прибирання
     черги за строком) і проходів воркера (ARC-04).
-- `createSpaceDirectory(db)` → `{ spaceIds }` — лише перелік просторів, без решти `HouseholdSpaces`; `db` — будь-що з
+- `createSpaceDirectory(db)` → `{ spaceIds, membershipOf }` — лише перелік просторів і простір акаунта, без KMS і решти `HouseholdSpaces`; `db` — будь-що з
   `inHousehold` і `transaction` (перевірка цілісності на вимогу `pnpm local:integrity` передає виконавця лише для
   читання, FIN-04).
 - `createSpaceKeys(db, audit, kms)` → `SpaceKeys` (ARC-06@poc):
