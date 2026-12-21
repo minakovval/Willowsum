@@ -285,6 +285,7 @@ export function buildTokensCss(source: DesignSource = designOverrides): string {
       block(":root", [
         decl("duration-interaction", `${motion["duration-reduced"]}ms`),
         decl("duration-spinner", `${motion["duration-spinner-reduced"]}ms`),
+        decl("duration-tab-slide", `${motion["duration-reduced"]}ms`),
       ]),
     )}\n}`,
     "",
