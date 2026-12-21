@@ -146,6 +146,7 @@ function designBaseDeclarations(tokens: DesignTokens, diff: DesignDifferences): 
         decl(`text-${n}-tracking`, `${s.tracking}em`),
       ];
     }),
+    ...diff.motion.map((m) => decl(m, `${tokens.motion[m]}ms`)),
     ...diff.radii.map((r) => decl(r, `${tokens.radii[r]}px`)),
     ...diff.addedRadii.map((r) => {
       const v = tokens.addedRadii[r];
@@ -171,6 +172,7 @@ function designThemeDeclarations(
   return [
     ...inTheme([...diff.colors, ...diff.addedColors], value),
     ...inTheme(diff.shadows, (t, n) => t.shadows[n as keyof DesignTokens["shadows"]][theme]),
+    ...inTheme(diff.addedShadows, (t, n) => t.addedShadows[n]?.[theme] ?? "initial"),
   ];
 }
 
@@ -185,7 +187,8 @@ function designBlocks(source: DesignSource): { base: string[]; themes: string[];
       print: [],
     };
   const sets = DESIGNS.map((d) => ({ d, a: designAttr(d), t: designTokens(d, source) }));
-  const themed = diff.colors.length + diff.addedColors.length + diff.shadows.length > 0;
+  const themed =
+    diff.colors.length + diff.addedColors.length + diff.shadows.length + diff.addedShadows.length > 0;
   const base = sets
     .map(({ a, t }) => ({ a, lines: designBaseDeclarations(t, diff) }))
     .filter(({ lines }) => lines.length > 0)

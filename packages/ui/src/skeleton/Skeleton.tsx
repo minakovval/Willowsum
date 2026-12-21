@@ -1,6 +1,8 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useT } from "@willowsum/i18n";
+import { designTokens } from "../tokens/design.ts";
 import { motion } from "../tokens/motion.ts";
+import { designNear } from "../theme/useDesign.ts";
 
 export type SkeletonVariant = "text" | "row" | "block";
 
@@ -92,8 +94,14 @@ export function SkeletonShapes({
   field = false,
 }: SkeletonShapesProps) {
   const keys = Array.from({ length: count }, (_, i) => i);
+  const { ref, pending } = useDelayed();
   return (
-    <div className={`ws-skeleton-shapes ws-skeleton-shapes--${variant}`} aria-hidden="true">
+    <div
+      ref={ref}
+      className={`ws-skeleton-shapes ws-skeleton-shapes--${variant}`}
+      data-pending={pending || undefined}
+      aria-hidden="true"
+    >
       {variant === "text" &&
         keys.map((i) => <span key={i} className="ws-skeleton" data-width={TEXT_WIDTHS[i % 3]} />)}
       {variant === "row" &&
@@ -119,6 +127,23 @@ export function SkeletonShapes({
         ))}
     </div>
   );
+}
+
+/**
+ * CMP-22@ds FR 2: in design v2 the shapes hold their place unseen for `duration-skeleton-delay` (300 ms), so a fast
+ * answer does not flash them; design v1 has no delay.
+ */
+function useDelayed() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pending, setPending] = useState(false);
+  useLayoutEffect(() => {
+    const ms = designTokens(designNear(ref.current!)).motion["duration-skeleton-delay"];
+    if (ms === 0) return;
+    setPending(true);
+    const id = setTimeout(() => setPending(false), ms);
+    return () => clearTimeout(id);
+  }, []);
+  return { ref, pending };
 }
 
 /** True once `ms` have passed since the component mounted. */

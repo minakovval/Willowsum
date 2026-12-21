@@ -1422,6 +1422,42 @@
   inset-block-end: 100%;
 }
 
+/*
+ * CMP-25@ds (design v2, board DS14) FR 2: a dark `ink` panel without a frame or a shadow, 8 / 10 px, 13 px at 1.4,
+ * with a 10 px arrow of the same colour whose centre lies on the panel's edge, 24 px from the left (the script moves
+ * it when the window edge moves the panel). The chart tooltip (`.ws-chart-tip`) stays the white panel.
+ */
+[data-design="v2"] .ws-tooltip {
+  padding: var(--ws-space-2) calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  border: 0;
+  background: var(--ws-ink);
+  box-shadow: none;
+  color: var(--ws-surface-200);
+  line-height: 1.4;
+}
+
+[data-design="v2"] .ws-tooltip::before {
+  block-size: var(--ws-space-2);
+}
+
+[data-design="v2"] .ws-tooltip::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--ws-tooltip-arrow, var(--ws-space-5));
+  inline-size: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  background: var(--ws-ink);
+  transform: rotate(45deg);
+}
+
+[data-design="v2"] .ws-tooltip[data-placement="top"]::after {
+  inset-block-end: calc((var(--ws-space-2) + var(--ws-space-1) / 2) / -2);
+}
+
+[data-design="v2"] .ws-tooltip[data-placement="bottom"]::after {
+  inset-block-start: calc((var(--ws-space-2) + var(--ws-space-1) / 2) / -2);
+}
+
 /* CMP-25@PoC: one line cut off with an ellipsis; focusable (with the DS-14 ring) only while cut off. */
 .ws-truncate {
   display: block;
@@ -1540,6 +1576,51 @@
   inset-block-start: 100%;
   inset-inline-start: 0;
   margin: var(--ws-space-1) 0 0;
+}
+
+/*
+ * CMP-22@ds (design v2, board DS14) FR 1–2: the fill is a gradient from `surface-300` at the edges to
+ * `skeleton-highlight` in the middle; bars 6 px, the 40 px sum block 10 px, the 44 px row tile `radius-lg`; rows
+ * have 14 / 20 px and a `line` between them. The shapes stay unseen for the first 300 ms (the script).
+ */
+.ws-skeleton-shapes[data-pending] {
+  visibility: hidden;
+}
+
+/* Reduced motion keeps the static `skeleton` colour of base.css. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-design="v2"] .ws-skeleton {
+    background-color: var(--ws-surface-300);
+    background-image: linear-gradient(
+      90deg,
+      var(--ws-surface-300) 0%,
+      var(--ws-skeleton-highlight) 50%,
+      var(--ws-surface-300) 100%
+    );
+  }
+}
+
+[data-design="v2"] .ws-skeleton-shapes--row .ws-skeleton-row {
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-5) - var(--ws-space-1));
+}
+
+[data-design="v2"] .ws-skeleton-row + .ws-skeleton-row {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+/* A loading list row is padded by the row itself. */
+[data-design="v2"] :is(.ws-list-row-loading, .ws-tx-row-loading) .ws-skeleton-row {
+  padding: 0;
+}
+
+[data-design="v2"] .ws-skeleton--tile {
+  inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  border-radius: var(--ws-radius-lg);
+}
+
+[data-design="v2"] .ws-skeleton--field {
+  border-radius: calc(var(--ws-radius-md) + var(--ws-space-1) / 2);
 }
 
 /*
@@ -4878,6 +4959,64 @@ button.ws-calendar-title:focus-visible,
   outline-offset: var(--ws-focus-ring-offset);
 }
 
+/*
+ * CMP-20@ds (design v2, board DS14) FR 2–4: 25 × space-4 wide, 12 / 14 / 12 / 16 px, `radius-lg`, `surface-200`
+ * body-sm on `ink`, `shadow-toast`, bottom centre of the window; an 18 px state symbol without a circle and the
+ * action in the dark-panel roles, weight 500, no underline. A success or info message stands above an open error
+ * (the stack's order).
+ */
+[data-design="v2"] .ws-toast {
+  inset-inline: var(--ws-space-4);
+  margin-inline: auto;
+  inline-size: calc(var(--ws-space-4) * 25);
+  max-inline-size: calc(100vw - 2 * var(--ws-space-4));
+  padding: var(--ws-space-3) calc(var(--ws-space-3) + var(--ws-space-1) / 2) var(--ws-space-3)
+    var(--ws-space-4);
+  border-radius: var(--ws-radius-lg);
+  color: var(--ws-surface-200);
+  box-shadow: var(--ws-shadow-toast);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] .ws-toast-stack {
+  inset-inline: var(--ws-space-4);
+  align-items: center;
+  pointer-events: none;
+}
+
+[data-design="v2"] .ws-toast-stack > .ws-toast {
+  pointer-events: auto;
+}
+
+[data-design="v2"] .ws-toast-marker {
+  inline-size: auto;
+  block-size: auto;
+  background: transparent;
+  color: var(--ws-surface-200);
+}
+
+[data-design="v2"] .ws-toast[data-tone="success"] .ws-toast-marker {
+  color: var(--ws-inverse-gain);
+}
+
+[data-design="v2"] .ws-toast[data-tone="error"] .ws-toast-marker {
+  color: var(--ws-inverse-loss);
+}
+
+[data-design="v2"] .ws-toast-marker svg {
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-toast-action {
+  color: var(--ws-inverse-link);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  text-decoration: none;
+}
+
 /* The 12 px symbol of the marker (the icon set draws from 16 px). */
 .ws-toast-marker svg {
   inline-size: var(--ws-space-3);
@@ -5866,8 +6005,7 @@ button.ws-calendar-title:focus-visible,
   box-sizing: border-box;
   padding: var(--ws-space-4);
   border: 1px solid var(--ws-line);
-  /* DS-09@ds FR 3, 4, AC 1 (design v2, release ds row C5a): a banner is `radius-banner` (24 px); design v1 keeps `radius-md`. */
-  border-radius: var(--ws-radius-banner, var(--ws-radius-md));
+  border-radius: var(--ws-radius-md);
   background-color: var(--ws-surface-inset);
   color: var(--ws-ink);
 }
@@ -5981,6 +6119,77 @@ button.ws-calendar-title:focus-visible,
 .ws-banner-close:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/*
+ * CMP-19@ds (design v2, board DS14) FR 1–3: a page banner is tinted by its tone, no frame, `radius-lg`,
+ * 14 / 12 / 14 / 16 px; the icon (18 px in a 20 px cell) and the action stand at the middle of the body; «×» is
+ * 32 × 32 px, `radius-md`; an error keeps the place of «×» empty. The inline variant stays as CMP-19@poc.
+ */
+[data-design="v2"] .ws-banner[data-variant="page"] {
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) var(--ws-space-3)
+    calc(var(--ws-space-3) + var(--ws-space-1) / 2) var(--ws-space-4);
+  border: 0;
+  border-radius: var(--ws-radius-lg);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="info"] {
+  background-color: var(--ws-tint-info);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="success"] {
+  background-color: var(--ws-tint-positive);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="warning"] {
+  background-color: var(--ws-tint-warning);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="error"] {
+  background-color: var(--ws-tint-negative);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-marker {
+  align-self: center;
+  justify-content: center;
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  align-items: center;
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-text {
+  margin-block-start: calc(var(--ws-space-1) / 2);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  color: var(--ws-ink);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-action {
+  align-self: center;
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-close {
+  align-self: center;
+  inline-size: var(--ws-space-6);
+  block-size: var(--ws-space-6);
+  border-radius: var(--ws-radius-md);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-close::after {
+  inset: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="error"] .ws-banner-close {
+  visibility: hidden;
+}
+
+[data-design="v2"]
+  .ws-banner[data-variant="page"][data-tone="error"]:has(.ws-banner-action):not(
+    :has(.ws-banner-close)
+  )::after {
+  content: "";
+  flex: none;
+  inline-size: var(--ws-space-6);
 }
 
 .ws-checkbox-hint {
