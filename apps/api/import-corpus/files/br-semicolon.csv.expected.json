@@ -1,0 +1,90 @@
+{
+  "file": "br-semicolon.csv",
+  "key": "br-semicolon",
+  "country": "BR",
+  "region": "americas",
+  "locale": "pt-BR",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "BRL",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«R$ 1.234,56»", "мінус перед «R$»"],
+  "source": "типовий для бразильських банків",
+  "opening": "17354.29",
+  "closing": "23971.39",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "14082.45",
+      "currency": "BRL",
+      "description": "SALÁRIO EMPRESA FICTÍCIA LTDA"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-213.00",
+      "currency": "BRL",
+      "description": "PIX ENVIADO JOÃO TESTE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-193.03",
+      "currency": "BRL",
+      "description": "COMPRA CARTÃO PADARIA EXEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-282.36",
+      "currency": "BRL",
+      "description": "CONTA DE LUZ FICTÍCIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-5190.94",
+      "currency": "BRL",
+      "description": "TED ENVIADA MARIA AMOSTRA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-59.91",
+      "currency": "BRL",
+      "description": "PIX ENVIADO JOÃO TESTE"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-505.07",
+      "currency": "BRL",
+      "description": "SAQUE CAIXA 24H"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "191.52",
+      "currency": "BRL",
+      "description": "PIX RECEBIDO ANA EXEMPLO"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-1000.25",
+      "currency": "BRL",
+      "description": "COMPRA CARTÃO PADARIA EXEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "39.18",
+      "currency": "BRL",
+      "description": "ESTORNO PADARIA EXEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-21.04",
+      "currency": "BRL",
+      "description": "TARIFA PACOTE SERVIÇOS"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-230.45",
+      "currency": "BRL",
+      "description": "PIX ENVIADO JOÃO TESTE"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "my-ringgit.csv",
+  "key": "my-ringgit",
+  "country": "MY",
+  "region": "asia",
+  "locale": "en-MY",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "MYR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«RM» у клітинці"],
+  "source": "типовий",
+  "opening": "12647.09",
+  "closing": "21208.06",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "15313.38",
+      "currency": "MYR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-22.09",
+      "currency": "MYR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-352.26",
+      "currency": "MYR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-276.85",
+      "currency": "MYR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-5805.07",
+      "currency": "MYR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-104.95",
+      "currency": "MYR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-830.79",
+      "currency": "MYR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "904.19",
+      "currency": "MYR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-118.97",
+      "currency": "MYR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "25.03",
+      "currency": "MYR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-11.80",
+      "currency": "MYR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-158.85",
+      "currency": "MYR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

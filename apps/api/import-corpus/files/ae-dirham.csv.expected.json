@@ -1,0 +1,90 @@
+{
+  "file": "ae-dirham.csv",
+  "key": "ae-dirham",
+  "country": "AE",
+  "region": "middle-east",
+  "locale": "en-AE",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "AED",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["англійські заголовки, арабські описи"],
+  "source": "типовий",
+  "opening": "4976.70",
+  "closing": "8479.01",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "9701.24",
+      "currency": "AED",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-94.37",
+      "currency": "AED",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-64.26",
+      "currency": "AED",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-158.80",
+      "currency": "AED",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-6209.57",
+      "currency": "AED",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-36.83",
+      "currency": "AED",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-164.85",
+      "currency": "AED",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1545.76",
+      "currency": "AED",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-889.47",
+      "currency": "AED",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "25.87",
+      "currency": "AED",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-14.53",
+      "currency": "AED",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-137.88",
+      "currency": "AED",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

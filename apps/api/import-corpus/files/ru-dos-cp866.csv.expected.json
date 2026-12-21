@@ -1,0 +1,90 @@
+{
+  "file": "ru-dos-cp866.csv",
+  "key": "ru-dos-cp866",
+  "country": "RU",
+  "region": "europe",
+  "locale": "ru-RU",
+  "format": "csv",
+  "encoding": "ibm866",
+  "accountCurrency": "RUB",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["DOS-кодування CP866", "вертикальна риска як роздільник", "рік двома цифрами"],
+  "source": "типовий для старих облікових систем",
+  "opening": "352732.15",
+  "closing": "518111.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "270665.45",
+      "currency": "RUB",
+      "description": "Зарплата ООО «Пример»"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-397.10",
+      "currency": "RUB",
+      "description": "Кафе «Образец»"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-7645.60",
+      "currency": "RUB",
+      "description": "Покупка Магазин «Вымысел»"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-7841.30",
+      "currency": "RUB",
+      "description": "Оплата ЖКУ Пример-Вода"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-86851.85",
+      "currency": "RUB",
+      "description": "Перевод Иван П."
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-2491.85",
+      "currency": "RUB",
+      "description": "Кафе «Образец»"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-11271.75",
+      "currency": "RUB",
+      "description": "Снятие наличных АТМ 17"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "29515.55",
+      "currency": "RUB",
+      "description": "Перевод от Анна К."
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-16892.90",
+      "currency": "RUB",
+      "description": "Покупка Магазин «Вымысел»"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "3242.35",
+      "currency": "RUB",
+      "description": "Возврат Магазин «Вымысел»"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-419.90",
+      "currency": "RUB",
+      "description": "Комиссия за обслуживание"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-4232.25",
+      "currency": "RUB",
+      "description": "Кафе «Образец»"
+    }
+  ]
+}

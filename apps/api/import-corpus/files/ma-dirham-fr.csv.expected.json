@@ -1,0 +1,90 @@
+{
+  "file": "ma-dirham-fr.csv",
+  "key": "ma-dirham-fr",
+  "country": "MA",
+  "region": "africa",
+  "locale": "fr-MA",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "MAD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«DH» у клітинці", "французька мова"],
+  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "21515.56",
+  "closing": "33041.73",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "28615.43",
+      "currency": "MAD",
+      "description": "VIR SALAIRE SOCIÉTÉ FICTIVE"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-445.22",
+      "currency": "MAD",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-399.32",
+      "currency": "MAD",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-598.77",
+      "currency": "MAD",
+      "description": "PRLV EAU DE LA VILLE FICTIVE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-14008.65",
+      "currency": "MAD",
+      "description": "VIR À M. DUPONT EXEMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-481.39",
+      "currency": "MAD",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1813.97",
+      "currency": "MAD",
+      "description": "RETRAIT DAB ÉTOILE"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1251.68",
+      "currency": "MAD",
+      "description": "VIR REÇU DE MME MARTIN TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-360.26",
+      "currency": "MAD",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "241.28",
+      "currency": "MAD",
+      "description": "REMBOURSEMENT BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-11.87",
+      "currency": "MAD",
+      "description": "FRAIS DE TENUE DE COMPTE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-462.77",
+      "currency": "MAD",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "kz-tenge.csv",
+  "key": "kz-tenge",
+  "country": "KZ",
+  "region": "europe",
+  "locale": "kk-KZ",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "KZT",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["казахська мова", "«₸» після числа", "знак «+» відсутній, витрати з мінусом"],
+  "source": "типовий для казахстанських мобільних банків",
+  "opening": "1339992.00",
+  "closing": "1988034.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "1588260.00",
+      "currency": "KZT",
+      "description": "Жалақы «Мысал» ЖШС"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-17430.00",
+      "currency": "KZT",
+      "description": "Сатып алу «Үлгі» дүкені"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-63006.00",
+      "currency": "KZT",
+      "description": "Сатып алу «Үлгі» дүкені"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-34440.00",
+      "currency": "KZT",
+      "description": "Коммуналдық төлем"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-768294.00",
+      "currency": "KZT",
+      "description": "Аударым Асқар Т."
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-19740.00",
+      "currency": "KZT",
+      "description": "Сатып алу «Үлгі» дүкені"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-61524.00",
+      "currency": "KZT",
+      "description": "Қолма-қол ақша алу"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "167034.00",
+      "currency": "KZT",
+      "description": "Аударым Әйгерім Н."
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-145662.00",
+      "currency": "KZT",
+      "description": "Сатып алу «Үлгі» дүкені"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "12156.00",
+      "currency": "KZT",
+      "description": "Қайтару «Үлгі» дүкені"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-4428.00",
+      "currency": "KZT",
+      "description": "Қызмет көрсету комиссиясы"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-4884.00",
+      "currency": "KZT",
+      "description": "Сатып алу «Үлгі» дүкені"
+    }
+  ]
+}

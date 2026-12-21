@@ -1,0 +1,90 @@
+{
+  "file": "cl-no-decimals.csv",
+  "key": "cl-no-decimals",
+  "country": "CL",
+  "region": "americas",
+  "locale": "es-CL",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "CLP",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["песо без дробів: «$12.500» — дванадцять тисяч п'ятсот", "«$» — песо"],
+  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "opening": "3755300",
+  "closing": "5119800",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2712400",
+      "currency": "CLP",
+      "description": "NÓMINA EMPRESA FICTICIA S.L."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-37400",
+      "currency": "CLP",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-84800",
+      "currency": "CLP",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-41900",
+      "currency": "CLP",
+      "description": "RECIBO AGUA MUNICIPAL FICTICIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1159200",
+      "currency": "CLP",
+      "description": "TRANSFERENCIA A JOSÉ PRUEBA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-39200",
+      "currency": "CLP",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-115700",
+      "currency": "CLP",
+      "description": "RETIRADA CAJERO 0193"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "247800",
+      "currency": "CLP",
+      "description": "TRANSFERENCIA DE MARÍA MUESTRA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-136800",
+      "currency": "CLP",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "40200",
+      "currency": "CLP",
+      "description": "DEVOLUCIÓN PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-8400",
+      "currency": "CLP",
+      "description": "COMISIÓN MANTENIMIENTO"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-12500",
+      "currency": "CLP",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    }
+  ]
+}

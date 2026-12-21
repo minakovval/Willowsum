@@ -1,0 +1,90 @@
+{
+  "file": "sa-gregorian.csv",
+  "key": "sa-gregorian",
+  "country": "SA",
+  "region": "middle-east",
+  "locale": "ar-SA",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "SAR",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["арабські заголовки, латинські цифри, григоріанські дати"],
+  "source": "типовий",
+  "opening": "9924.52",
+  "closing": "16300.33",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "12878.75",
+      "currency": "SAR",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-153.89",
+      "currency": "SAR",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-318.54",
+      "currency": "SAR",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-137.64",
+      "currency": "SAR",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-6320.26",
+      "currency": "SAR",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-132.39",
+      "currency": "SAR",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-370.27",
+      "currency": "SAR",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1063.08",
+      "currency": "SAR",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-206.78",
+      "currency": "SAR",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "166.02",
+      "currency": "SAR",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-18.96",
+      "currency": "SAR",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-73.31",
+      "currency": "SAR",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

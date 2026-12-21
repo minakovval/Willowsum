@@ -1,0 +1,90 @@
+{
+  "file": "hk-en.csv",
+  "key": "hk-en",
+  "country": "HK",
+  "region": "asia",
+  "locale": "en-HK",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "HKD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["англійські заголовки, традиційні ієрогліфи в описах"],
+  "source": "типовий",
+  "opening": "9373.77",
+  "closing": "25745.58",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "16513.02",
+      "currency": "HKD",
+      "description": "薪資 範例科技股份有限公司"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-282.51",
+      "currency": "HKD",
+      "description": "刷卡 虛構咖啡館"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-143.46",
+      "currency": "HKD",
+      "description": "消費 樣品超市"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-651.96",
+      "currency": "HKD",
+      "description": "代繳 虛構自來水"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1042.11",
+      "currency": "HKD",
+      "description": "轉帳 王小明（虛構）"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-250.02",
+      "currency": "HKD",
+      "description": "刷卡 虛構咖啡館"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1666.80",
+      "currency": "HKD",
+      "description": "ATM提款"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "4668.30",
+      "currency": "HKD",
+      "description": "轉入 陳美玲（虛構）"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-551.97",
+      "currency": "HKD",
+      "description": "消費 樣品超市"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "131.76",
+      "currency": "HKD",
+      "description": "退款 樣品超市"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-64.80",
+      "currency": "HKD",
+      "description": "跨行手續費"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-287.64",
+      "currency": "HKD",
+      "description": "刷卡 虛構咖啡館"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "pk-mmm.csv",
+  "key": "pk-mmm",
+  "country": "PK",
+  "region": "asia",
+  "locale": "en-PK",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "PKR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«03-Nov-2025»"],
+  "source": "типовий",
+  "opening": "231379.20",
+  "closing": "797104.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "802512.00",
+      "currency": "PKR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-7699.20",
+      "currency": "PKR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-8320.00",
+      "currency": "PKR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-14220.80",
+      "currency": "PKR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-256172.80",
+      "currency": "PKR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-3104.00",
+      "currency": "PKR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-63808.00",
+      "currency": "PKR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "142387.20",
+      "currency": "PKR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-26460.80",
+      "currency": "PKR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "6899.20",
+      "currency": "PKR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-1721.60",
+      "currency": "PKR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-4566.40",
+      "currency": "PKR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

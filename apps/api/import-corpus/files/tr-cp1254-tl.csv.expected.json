@@ -1,0 +1,90 @@
+{
+  "file": "tr-cp1254-tl.csv",
+  "key": "tr-cp1254-tl",
+  "country": "TR",
+  "region": "europe",
+  "locale": "tr-TR",
+  "format": "csv",
+  "encoding": "windows-1254",
+  "accountCurrency": "TRY",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Windows-1254", "«TL» замість коду TRY"],
+  "source": "типовий для турецьких банків",
+  "opening": "72002.88",
+  "closing": "135996.96",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "99532.32",
+      "currency": "TRY",
+      "description": "MAAŞ ÖDEMESİ ÖRNEK A.Ş."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-877.92",
+      "currency": "TRY",
+      "description": "POS ÇAY OCAĞI ÖRNEK"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3742.56",
+      "currency": "TRY",
+      "description": "KARTLI ALIŞVERİŞ FIRIN DENEME"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2827.68",
+      "currency": "TRY",
+      "description": "OTOMATİK ÖDEME SU İDARESİ KURGU"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-21401.28",
+      "currency": "TRY",
+      "description": "EFT GİDEN AYŞE ÖRNEK"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-1039.20",
+      "currency": "TRY",
+      "description": "POS ÇAY OCAĞI ÖRNEK"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-7224.48",
+      "currency": "TRY",
+      "description": "ATM PARA ÇEKME"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "6986.40",
+      "currency": "TRY",
+      "description": "HAVALE GELEN İSMAİL TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-6124.32",
+      "currency": "TRY",
+      "description": "KARTLI ALIŞVERİŞ FIRIN DENEME"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1786.08",
+      "currency": "TRY",
+      "description": "İADE FIRIN DENEME"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-280.80",
+      "currency": "TRY",
+      "description": "HESAP İŞLETİM ÜCRETİ"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-792.48",
+      "currency": "TRY",
+      "description": "POS ÇAY OCAĞI ÖRNEK"
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "file": "ua-1c-koi8u.csv",
+  "key": "ua-1c-koi8u",
+  "country": "UA",
+  "region": "europe",
+  "locale": "uk-UA",
+  "format": "csv",
+  "encoding": "koi8-u",
+  "accountCurrency": "UAH",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "KOI8-U (старі бухгалтерські вивантаження)",
+    "табуляція",
+    "Дебет/Кредит окремими колонками",
+    "залишки й обороти над і під таблицею"
+  ],
+  "source": "типовий для вивантажень банк-клієнта в облікові програми",
+  "opening": "155626.08",
+  "closing": "245878.56",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "132190.08",
+      "currency": "UAH",
+      "description": "Зарплата ТОВ «Вигадана Зірка»"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1297.44",
+      "currency": "UAH",
+      "description": "Кав'ярня «Синтетика»"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1477.44",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-4164.00",
+      "currency": "UAH",
+      "description": "Комунальні послуги Вигаданий водоканал"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-31274.40",
+      "currency": "UAH",
+      "description": "Переказ на картку Іван П."
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-642.24",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-8843.04",
+      "currency": "UAH",
+      "description": "Зняття готівки Банкомат 0042"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "6741.60",
+      "currency": "UAH",
+      "description": "Переказ від Олени К."
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-994.56",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1415.52",
+      "currency": "UAH",
+      "description": "Повернення коштів Вигаданий маркет"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-59.04",
+      "currency": "UAH",
+      "description": "Комісія за обслуговування"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1342.56",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    }
+  ]
+}

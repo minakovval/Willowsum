@@ -1,0 +1,95 @@
+{
+  "file": "ir-solar-utf16.csv",
+  "key": "ir-solar-utf16",
+  "country": "IR",
+  "region": "middle-east",
+  "locale": "fa-IR",
+  "format": "csv",
+  "encoding": "utf-16le",
+  "accountCurrency": "IRR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "сонячна хіджра «۱۴۰۴/۰۸/۱۲»",
+    "перські цифри",
+    "ріали без дробів, дуже великі суми",
+    "UTF-16 з табуляцією (текст з Excel)"
+  ],
+  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "2901582000",
+  "closing": "3962079000",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "1875186000",
+      "currency": "IRR",
+      "description": "حقوق شرکت نمونه خیالی"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-31221000",
+      "currency": "IRR",
+      "description": "خرید کارتی نانوایی آزمایشی"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-49464000",
+      "currency": "IRR",
+      "description": "خرید کارتی نانوایی آزمایشی"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-44145000",
+      "currency": "IRR",
+      "description": "قبض آب خیالی"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-385704000",
+      "currency": "IRR",
+      "description": "انتقال به علی آزمون"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-30744000",
+      "currency": "IRR",
+      "description": "خرید کارتی نانوایی آزمایشی"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-71937000",
+      "currency": "IRR",
+      "description": "برداشت خودپرداز"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "35973000",
+      "currency": "IRR",
+      "description": "واریز از مریم نمونه"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-222759000",
+      "currency": "IRR",
+      "description": "خرید کارتی نانوایی آزمایشی"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "12816000",
+      "currency": "IRR",
+      "description": "برگشت وجه نانوایی آزمایشی"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-4059000",
+      "currency": "IRR",
+      "description": "کارمزد خدمات"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-23445000",
+      "currency": "IRR",
+      "description": "خرید کارتی نانوایی آزمایشی"
+    }
+  ]
+}

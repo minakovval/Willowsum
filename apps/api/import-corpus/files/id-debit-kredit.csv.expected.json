@@ -1,0 +1,90 @@
+{
+  "file": "id-debit-kredit.csv",
+  "key": "id-debit-kredit",
+  "country": "ID",
+  "region": "asia",
+  "locale": "id-ID",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "IDR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«1.234.567,00» — крапки між тисячами, кома в дробах"],
+  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "13186760.00",
+  "closing": "33561600.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "46207810.00",
+      "currency": "IDR",
+      "description": "GAJI PT CONTOH FIKTIF"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-771970.00",
+      "currency": "IDR",
+      "description": "QRIS WARUNG KOPI CONTOH"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1196620.00",
+      "currency": "IDR",
+      "description": "DEBIT TOKO ROTI UJI"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1679410.00",
+      "currency": "IDR",
+      "description": "PEMBAYARAN PDAM FIKTIF"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-21009440.00",
+      "currency": "IDR",
+      "description": "TRSF E-BANKING DB BUDI UJI"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-851960.00",
+      "currency": "IDR",
+      "description": "QRIS WARUNG KOPI CONTOH"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2024070.00",
+      "currency": "IDR",
+      "description": "TARIKAN ATM"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "7007390.00",
+      "currency": "IDR",
+      "description": "TRSF E-BANKING CR SITI CONTOH"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-4485140.00",
+      "currency": "IDR",
+      "description": "DEBIT TOKO ROTI UJI"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "100320.00",
+      "currency": "IDR",
+      "description": "PENGEMBALIAN TOKO ROTI UJI"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-148200.00",
+      "currency": "IDR",
+      "description": "BIAYA ADM"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-773870.00",
+      "currency": "IDR",
+      "description": "QRIS WARUNG KOPI CONTOH"
+    }
+  ]
+}

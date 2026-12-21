@@ -1,0 +1,94 @@
+{
+  "file": "de-soll-haben.csv",
+  "key": "de-soll-haben",
+  "country": "DE",
+  "region": "europe",
+  "locale": "de-DE",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": [
+    "сума без знака, напрям — окрема колонка S (Soll) / H (Haben)",
+    "колонка без назви",
+    "крапка між тисячами"
+  ],
+  "source": "типовий для німецьких кооперативних банків (Soll/Haben)",
+  "opening": "687.70",
+  "closing": "3120.96",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "3004.20",
+      "currency": "EUR",
+      "description": "LOHN/GEHALT Beispiel GmbH"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-22.85",
+      "currency": "EUR",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-50.27",
+      "currency": "EUR",
+      "description": "Kartenzahlung Bäckerei Muster"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-57.57",
+      "currency": "EUR",
+      "description": "Stadtwerke Musterstadt Abschlag"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-649.12",
+      "currency": "EUR",
+      "description": "Überweisung an Jürgen Beispiel"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-15.52",
+      "currency": "EUR",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-90.09",
+      "currency": "EUR",
+      "description": "Bargeldauszahlung GA 4711"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "502.53",
+      "currency": "EUR",
+      "description": "Gutschrift von Grete Muster"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-201.80",
+      "currency": "EUR",
+      "description": "Kartenzahlung Bäckerei Muster"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "23.96",
+      "currency": "EUR",
+      "description": "Rückerstattung Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-3.39",
+      "currency": "EUR",
+      "description": "Kontoführungsentgelt"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-6.82",
+      "currency": "EUR",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "ro-debit-credit.csv",
+  "key": "ro-debit-credit",
+  "country": "RO",
+  "region": "europe",
+  "locale": "ro-RO",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "RON",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["кома-роздільник і кома в дробах (у лапках)"],
+  "source": "типовий для румунських банків",
+  "opening": "7140.60",
+  "closing": "14353.90",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "9916.70",
+      "currency": "RON",
+      "description": "SALARIU FICTIV SRL"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-134.20",
+      "currency": "RON",
+      "description": "PLATĂ CARD BRUTĂRIA EXEMPLU"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-584.05",
+      "currency": "RON",
+      "description": "PLATĂ CARD BRUTĂRIA EXEMPLU"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-293.40",
+      "currency": "RON",
+      "description": "DEBIT DIRECT APĂ FICTIVĂ"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-3272.55",
+      "currency": "RON",
+      "description": "TRANSFER CĂTRE ȘTEFAN TEST"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-95.25",
+      "currency": "RON",
+      "description": "PLATĂ CARD BRUTĂRIA EXEMPLU"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-517.15",
+      "currency": "RON",
+      "description": "RETRAGERE NUMERAR ATM"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "2467.50",
+      "currency": "RON",
+      "description": "ÎNCASARE DE LA IOANA MOSTRĂ"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-178.60",
+      "currency": "RON",
+      "description": "PLATĂ CARD BRUTĂRIA EXEMPLU"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "133.05",
+      "currency": "RON",
+      "description": "RAMBURSARE BRUTĂRIA EXEMPLU"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-5.90",
+      "currency": "RON",
+      "description": "COMISION ADMINISTRARE CONT"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-222.85",
+      "currency": "RON",
+      "description": "PLATĂ CARD BRUTĂRIA EXEMPLU"
+    }
+  ]
+}

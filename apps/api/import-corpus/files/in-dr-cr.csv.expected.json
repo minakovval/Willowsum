@@ -1,0 +1,90 @@
+{
+  "file": "in-dr-cr.csv",
+  "key": "in-dr-cr",
+  "country": "IN",
+  "region": "asia",
+  "locale": "en-IN",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "INR",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["сума без знака, напрям — колонка «Cr/Dr»"],
+  "source": "типовий для індійських банків",
+  "opening": "118798.00",
+  "closing": "339947.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "253781.00",
+      "currency": "INR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-3816.00",
+      "currency": "INR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-8913.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-4419.00",
+      "currency": "INR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-27676.00",
+      "currency": "INR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-3817.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-12065.00",
+      "currency": "INR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "35776.00",
+      "currency": "INR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-6182.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "2275.00",
+      "currency": "INR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-883.00",
+      "currency": "INR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-2912.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "se-unicode-minus.csv",
+  "key": "se-unicode-minus",
+  "country": "SE",
+  "region": "europe",
+  "locale": "sv-SE",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "SEK",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["знак мінус U+2212 замість дефіса (CLDR sv)", "нерозривний пробіл між тисячами"],
+  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "39069.03",
+  "closing": "56716.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "22960.96",
+      "currency": "SEK",
+      "description": "LÖN EXEMPEL AB"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-378.62",
+      "currency": "SEK",
+      "description": "SWISH TILL ÅSA TEST"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-790.35",
+      "currency": "SEK",
+      "description": "KORTKÖP BAGERI PROV"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-634.15",
+      "currency": "SEK",
+      "description": "AUTOGIRO VATTEN FIKTIV"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-6486.48",
+      "currency": "SEK",
+      "description": "ÖVERFÖRING TILL ÖRJAN EXEMPEL"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-306.24",
+      "currency": "SEK",
+      "description": "SWISH TILL ÅSA TEST"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1198.89",
+      "currency": "SEK",
+      "description": "UTTAG BANKOMAT"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "6253.72",
+      "currency": "SEK",
+      "description": "SWISH FRÅN BJÖRN PROV"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-1520.42",
+      "currency": "SEK",
+      "description": "KORTKÖP BAGERI PROV"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "81.18",
+      "currency": "SEK",
+      "description": "ÅTERBETALNING BAGERI PROV"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-35.20",
+      "currency": "SEK",
+      "description": "ÅRSAVGIFT KORT"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-298.54",
+      "currency": "SEK",
+      "description": "SWISH TILL ÅSA TEST"
+    }
+  ]
+}

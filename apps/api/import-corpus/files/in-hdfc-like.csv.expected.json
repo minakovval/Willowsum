@@ -1,0 +1,90 @@
+{
+  "file": "in-hdfc-like.csv",
+  "key": "in-hdfc-like",
+  "country": "IN",
+  "region": "asia",
+  "locale": "en-IN",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "INR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["рік двома цифрами, день першим", "порожня сторона — «0.00»"],
+  "source": "https://www.scribd.com/document/850490159/hdfc-statement (колонки)",
+  "opening": "133884.00",
+  "closing": "310812.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "286490.00",
+      "currency": "INR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-3374.00",
+      "currency": "INR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-5733.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-5832.00",
+      "currency": "INR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-140233.00",
+      "currency": "INR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-1381.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-4139.00",
+      "currency": "INR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "57151.00",
+      "currency": "INR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-2910.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1553.00",
+      "currency": "INR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-838.00",
+      "currency": "INR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-3826.00",
+      "currency": "INR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

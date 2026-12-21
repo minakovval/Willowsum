@@ -1,0 +1,90 @@
+{
+  "file": "cn-gbk-alipay.csv",
+  "key": "cn-gbk-alipay",
+  "country": "CN",
+  "region": "asia",
+  "locale": "zh-CN",
+  "format": "csv",
+  "encoding": "gbk",
+  "accountCurrency": "CNY",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["GBK", "сума без знака, напрям «收入/支出»", "рядки-лінії до і після таблиці", "дата з часом"],
+  "source": "типовий для китайських платіжних застосунків",
+  "opening": "9738.89",
+  "closing": "18169.58",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "15967.86",
+      "currency": "CNY",
+      "description": "工资 示例科技有限公司"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-171.38",
+      "currency": "CNY",
+      "description": "快捷支付 虚构咖啡馆"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-538.16",
+      "currency": "CNY",
+      "description": "消费 样例超市"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-727.75",
+      "currency": "CNY",
+      "description": "代扣 虚构自来水公司"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-8073.88",
+      "currency": "CNY",
+      "description": "转账 张三（虚构）"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-46.49",
+      "currency": "CNY",
+      "description": "快捷支付 虚构咖啡馆"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1172.19",
+      "currency": "CNY",
+      "description": "ATM取款"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "4120.00",
+      "currency": "CNY",
+      "description": "转入 李四（虚构）"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-952.26",
+      "currency": "CNY",
+      "description": "消费 样例超市"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "279.21",
+      "currency": "CNY",
+      "description": "退款 样例超市"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-15.90",
+      "currency": "CNY",
+      "description": "账户管理费"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-238.37",
+      "currency": "CNY",
+      "description": "快捷支付 虚构咖啡馆"
+    }
+  ]
+}

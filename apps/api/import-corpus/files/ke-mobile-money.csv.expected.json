@@ -1,0 +1,90 @@
+{
+  "file": "ke-mobile-money.csv",
+  "key": "ke-mobile-money",
+  "country": "KE",
+  "region": "africa",
+  "locale": "en-KE",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "KES",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["мобільні гроші: «Paid In» / «Withdrawn»", "суахілі в описах", "дата з часом"],
+  "source": "типовий для виписок мобільних гаманців",
+  "opening": "506480.80",
+  "closing": "774677.40",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "428797.60",
+      "currency": "KES",
+      "description": "MSHAHARA KAMPUNI YA MFANO"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-2021.60",
+      "currency": "KES",
+      "description": "Merchant Payment to DUKA LA MFANO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-8813.00",
+      "currency": "KES",
+      "description": "Merchant Payment to DUKA LA MFANO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-12416.60",
+      "currency": "KES",
+      "description": "Pay Bill to KPLC FICTIVE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-131973.80",
+      "currency": "KES",
+      "description": "Customer Transfer to JUMA TEST 0712xxx001"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-3196.20",
+      "currency": "KES",
+      "description": "Merchant Payment to DUKA LA MFANO"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-25487.00",
+      "currency": "KES",
+      "description": "Customer Withdrawal At Agent Till 000111"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "55753.60",
+      "currency": "KES",
+      "description": "Funds received from AMINA SAMPLE 0722xxx002"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-29729.00",
+      "currency": "KES",
+      "description": "Merchant Payment to DUKA LA MFANO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1709.40",
+      "currency": "KES",
+      "description": "Reversal DUKA LA MFANO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-530.60",
+      "currency": "KES",
+      "description": "Customer Transfer Fee"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-3896.20",
+      "currency": "KES",
+      "description": "Merchant Payment to DUKA LA MFANO"
+    }
+  ]
+}

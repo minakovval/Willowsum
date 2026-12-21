@@ -1,0 +1,94 @@
+{
+  "file": "in-lakh-tsv.csv",
+  "key": "in-lakh-tsv",
+  "country": "IN",
+  "region": "asia",
+  "locale": "en-IN",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "INR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "індійські групи «1,23,456.78» (лакхи)",
+    "табуляція, файл з розширенням .xls буває текстом",
+    "опис мовою гінді"
+  ],
+  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "355275.00",
+  "closing": "455067.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "212547.00",
+      "currency": "INR",
+      "description": "NEFT CR-SALARY EXAMPLE PVT LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1294.00",
+      "currency": "INR",
+      "description": "UPI-CHAI POINT TEST-123@okbank"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3027.00",
+      "currency": "INR",
+      "description": "POS SAMPLE KIRANA STORE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-6460.00",
+      "currency": "INR",
+      "description": "BILLPAY-ELECTRICITY FICTIVE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-88207.00",
+      "currency": "INR",
+      "description": "UPI-RAVI KUMAR TEST-ravi@upi"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-3630.00",
+      "currency": "INR",
+      "description": "UPI-CHAI POINT TEST-123@okbank"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-4590.00",
+      "currency": "INR",
+      "description": "ATW-CASH WDL ATM 0917"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "7506.00",
+      "currency": "INR",
+      "description": "NEFT CR-ANITA DEMO"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-11846.00",
+      "currency": "INR",
+      "description": "POS SAMPLE KIRANA STORE"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "843.00",
+      "currency": "INR",
+      "description": "REV-POS SAMPLE KIRANA STORE"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-520.00",
+      "currency": "INR",
+      "description": "SMS CHARGES QTR"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1530.00",
+      "currency": "INR",
+      "description": "UPI-CHAI POINT TEST-123@okbank"
+    }
+  ]
+}

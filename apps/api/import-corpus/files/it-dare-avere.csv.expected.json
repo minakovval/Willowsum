@@ -1,0 +1,90 @@
+{
+  "file": "it-dare-avere.csv",
+  "key": "it-dare-avere",
+  "country": "IT",
+  "region": "europe",
+  "locale": "it-IT",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["Dare (витрата) / Avere (надходження)"],
+  "source": "типовий для італійських банків",
+  "opening": "2182.82",
+  "closing": "3455.76",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2500.87",
+      "currency": "EUR",
+      "description": "ACCREDITO STIPENDIO DITTA FITTIZIA"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-20.35",
+      "currency": "EUR",
+      "description": "PAGAMENTO POS BAR ESEMPIO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-12.43",
+      "currency": "EUR",
+      "description": "PAGAMENTO POS BAR ESEMPIO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-31.59",
+      "currency": "EUR",
+      "description": "ADDEBITO SDD ACQUA FITTIZIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1147.76",
+      "currency": "EUR",
+      "description": "BONIFICO A ROSSI PROVA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-11.56",
+      "currency": "EUR",
+      "description": "PAGAMENTO POS BAR ESEMPIO"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-72.30",
+      "currency": "EUR",
+      "description": "PRELIEVO BANCOMAT"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "315.17",
+      "currency": "EUR",
+      "description": "BONIFICO DA BIANCHI ESEMPIO"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-249.29",
+      "currency": "EUR",
+      "description": "PAGAMENTO POS BAR ESEMPIO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "28.05",
+      "currency": "EUR",
+      "description": "STORNO BAR ESEMPIO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-7.86",
+      "currency": "EUR",
+      "description": "CANONE MENSILE CONTO"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-18.01",
+      "currency": "EUR",
+      "description": "PAGAMENTO POS BAR ESEMPIO"
+    }
+  ]
+}

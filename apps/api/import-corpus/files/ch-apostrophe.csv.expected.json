@@ -1,0 +1,90 @@
+{
+  "file": "ch-apostrophe.csv",
+  "key": "ch-apostrophe",
+  "country": "CH",
+  "region": "europe",
+  "locale": "de-CH",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "CHF",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["апостроф між тисячами 1'234.56", "крапка в дробах при німецькій мові"],
+  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "3745.11",
+  "closing": "5358.37",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2867.43",
+      "currency": "CHF",
+      "description": "LOHN/GEHALT Beispiel GmbH"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-36.94",
+      "currency": "CHF",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-45.77",
+      "currency": "CHF",
+      "description": "Kartenzahlung Bäckerei Muster"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-48.26",
+      "currency": "CHF",
+      "description": "Stadtwerke Musterstadt Abschlag"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1134.15",
+      "currency": "CHF",
+      "description": "Überweisung an Jürgen Beispiel"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-12.40",
+      "currency": "CHF",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-131.06",
+      "currency": "CHF",
+      "description": "Bargeldauszahlung GA 4711"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "271.74",
+      "currency": "CHF",
+      "description": "Gutschrift von Grete Muster"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-135.90",
+      "currency": "CHF",
+      "description": "Kartenzahlung Bäckerei Muster"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "35.02",
+      "currency": "CHF",
+      "description": "Rückerstattung Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-4.39",
+      "currency": "CHF",
+      "description": "Kontoführungsentgelt"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-12.06",
+      "currency": "CHF",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "gb-nationwide-pound.csv",
+  "key": "gb-nationwide-pound",
+  "country": "GB",
+  "region": "europe",
+  "locale": "en-GB",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "GBP",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«£» у клітинці", "місяць словом «03 Nov 2025»", "Paid out / Paid in", "шапка з трьох рядків"],
+  "source": "типовий для британських будівельних товариств",
+  "opening": "3317.02",
+  "closing": "4796.57",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2021.91",
+      "currency": "GBP",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-35.92",
+      "currency": "GBP",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-9.31",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-53.99",
+      "currency": "GBP",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-441.24",
+      "currency": "GBP",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-29.99",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-145.52",
+      "currency": "GBP",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "233.26",
+      "currency": "GBP",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-47.85",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "6.36",
+      "currency": "GBP",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-5.76",
+      "currency": "GBP",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-12.40",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

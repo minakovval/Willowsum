@@ -1,0 +1,90 @@
+{
+  "file": "ca-en.csv",
+  "key": "ca-en",
+  "country": "CA",
+  "region": "americas",
+  "locale": "en-CA",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "CAD",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["місяць/день без нулів", "сума в колонці з назвою валюти «CAD$»"],
+  "source": "типовий для канадських банків",
+  "opening": "2106.16",
+  "closing": "4251.37",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "4965.76",
+      "currency": "CAD",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-52.75",
+      "currency": "CAD",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-164.40",
+      "currency": "CAD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-84.91",
+      "currency": "CAD",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-2302.44",
+      "currency": "CAD",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-57.04",
+      "currency": "CAD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-162.46",
+      "currency": "CAD",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "222.52",
+      "currency": "CAD",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-249.92",
+      "currency": "CAD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "54.20",
+      "currency": "CAD",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-11.40",
+      "currency": "CAD",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-11.95",
+      "currency": "CAD",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

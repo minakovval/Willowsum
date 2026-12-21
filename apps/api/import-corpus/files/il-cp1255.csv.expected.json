@@ -1,0 +1,90 @@
+{
+  "file": "il-cp1255.csv",
+  "key": "il-cp1255",
+  "country": "IL",
+  "region": "middle-east",
+  "locale": "he-IL",
+  "format": "csv",
+  "encoding": "windows-1255",
+  "accountCurrency": "ILS",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Windows-1255 (іврит)", "текст справа наліво", "«₪» у клітинці"],
+  "source": "типовий для ізраїльських банків",
+  "opening": "12139.76",
+  "closing": "19284.36",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "9401.88",
+      "currency": "ILS",
+      "description": "משכורת חברה לדוגמה בע\"מ"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-14.88",
+      "currency": "ILS",
+      "description": "כרטיס אשראי מאפיית ניסיון"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-383.28",
+      "currency": "ILS",
+      "description": "כרטיס אשראי מאפיית ניסיון"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-256.20",
+      "currency": "ILS",
+      "description": "הוראת קבע מים בדיונית"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1697.60",
+      "currency": "ILS",
+      "description": "העברה לדני בדיקה"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-167.48",
+      "currency": "ILS",
+      "description": "כרטיס אשראי מאפיית ניסיון"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-575.68",
+      "currency": "ILS",
+      "description": "משיכת מזומן כספומט"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1415.64",
+      "currency": "ILS",
+      "description": "העברה מרותי דוגמה"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-515.68",
+      "currency": "ILS",
+      "description": "כרטיס אשראי מאפיית ניסיון"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "33.40",
+      "currency": "ILS",
+      "description": "זיכוי מאפיית ניסיון"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-16.28",
+      "currency": "ILS",
+      "description": "עמלת ניהול חשבון"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-79.24",
+      "currency": "ILS",
+      "description": "כרטיס אשראי מאפיית ניסיון"
+    }
+  ]
+}

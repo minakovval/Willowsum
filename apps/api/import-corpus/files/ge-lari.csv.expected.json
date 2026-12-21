@@ -1,0 +1,90 @@
+{
+  "file": "ge-lari.csv",
+  "key": "ge-lari",
+  "country": "GE",
+  "region": "europe",
+  "locale": "ka-GE",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "GEL",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["грузинське письмо в заголовках"],
+  "source": "типовий",
+  "opening": "2450.67",
+  "closing": "5323.17",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "7513.34",
+      "currency": "GEL",
+      "description": "ხელფასი შპს მაგალითი"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-122.26",
+      "currency": "GEL",
+      "description": "ბარათით გადახდა საცხობი ტესტი"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-180.57",
+      "currency": "GEL",
+      "description": "ბარათით გადახდა საცხობი ტესტი"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-184.60",
+      "currency": "GEL",
+      "description": "კომუნალური წყალი ფიქტიური"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-4075.22",
+      "currency": "GEL",
+      "description": "გადარიცხვა გიორგი ტ."
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-66.30",
+      "currency": "GEL",
+      "description": "ბარათით გადახდა საცხობი ტესტი"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-228.09",
+      "currency": "GEL",
+      "description": "ნაღდის გატანა ბანკომატი"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1008.27",
+      "currency": "GEL",
+      "description": "ჩარიცხვა ნინო მ."
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-738.04",
+      "currency": "GEL",
+      "description": "ბარათით გადახდა საცხობი ტესტი"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "86.98",
+      "currency": "GEL",
+      "description": "თანხის დაბრუნება საცხობი ტესტი"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-16.70",
+      "currency": "GEL",
+      "description": "მომსახურების საკომისიო"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-124.31",
+      "currency": "GEL",
+      "description": "ბარათით გადახდა საცხობი ტესტი"
+    }
+  ]
+}

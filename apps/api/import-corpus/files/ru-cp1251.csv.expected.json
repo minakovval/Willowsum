@@ -1,0 +1,90 @@
+{
+  "file": "ru-cp1251.csv",
+  "key": "ru-cp1251",
+  "country": "RU",
+  "region": "europe",
+  "locale": "ru-RU",
+  "format": "csv",
+  "encoding": "windows-1251",
+  "accountCurrency": "RUB",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Windows-1251, російська мова"],
+  "source": "типовий",
+  "opening": "307883.60",
+  "closing": "551296.40",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "276202.05",
+      "currency": "RUB",
+      "description": "Зарплата ООО «Пример»"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-755.25",
+      "currency": "RUB",
+      "description": "Кафе «Образец»"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3573.90",
+      "currency": "RUB",
+      "description": "Покупка Магазин «Вымысел»"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3622.35",
+      "currency": "RUB",
+      "description": "Оплата ЖКУ Пример-Вода"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-56220.05",
+      "currency": "RUB",
+      "description": "Перевод Иван П."
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-3746.80",
+      "currency": "RUB",
+      "description": "Кафе «Образец»"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-12505.80",
+      "currency": "RUB",
+      "description": "Снятие наличных АТМ 17"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "54014.15",
+      "currency": "RUB",
+      "description": "Перевод от Анна К."
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-6116.10",
+      "currency": "RUB",
+      "description": "Покупка Магазин «Вымысел»"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1733.75",
+      "currency": "RUB",
+      "description": "Возврат Магазин «Вымысел»"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-106.40",
+      "currency": "RUB",
+      "description": "Комиссия за обслуживание"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1890.50",
+      "currency": "RUB",
+      "description": "Кафе «Образец»"
+    }
+  ]
+}

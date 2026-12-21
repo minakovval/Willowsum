@@ -1,0 +1,90 @@
+{
+  "file": "dk-dash-date.csv",
+  "key": "dk-dash-date",
+  "country": "DK",
+  "region": "europe",
+  "locale": "da-DK",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "DKK",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["дата через дефіс день-місяць-рік"],
+  "source": "типовий для данських банків",
+  "opening": "9644.81",
+  "closing": "16022.09",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "15532.09",
+      "currency": "DKK",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-129.35",
+      "currency": "DKK",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-218.13",
+      "currency": "DKK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-482.73",
+      "currency": "DKK",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-8436.66",
+      "currency": "DKK",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-110.48",
+      "currency": "DKK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1063.12",
+      "currency": "DKK",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1490.13",
+      "currency": "DKK",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-177.69",
+      "currency": "DKK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "116.74",
+      "currency": "DKK",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-18.72",
+      "currency": "DKK",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-124.80",
+      "currency": "DKK",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

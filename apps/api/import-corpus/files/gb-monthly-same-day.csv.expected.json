@@ -1,0 +1,93 @@
+{
+  "file": "gb-monthly-same-day.csv",
+  "key": "gb-monthly-same-day",
+  "country": "GB",
+  "region": "europe",
+  "locale": "en-GB",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "GBP",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": [
+    "один рядок на місяць того самого дня: 05/01 … 05/12",
+    "день і місяць не розрізнити, обидва порядки зростають"
+  ],
+  "source": "типовий",
+  "opening": "2483.60",
+  "closing": "2992.17",
+  "rows": [
+    {
+      "date": "2025-01-05",
+      "amount": "1603.35",
+      "currency": "GBP",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-02-05",
+      "amount": "-29.67",
+      "currency": "GBP",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-03-05",
+      "amount": "-84.94",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-04-05",
+      "amount": "-72.09",
+      "currency": "GBP",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-05-05",
+      "amount": "-825.46",
+      "currency": "GBP",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-06-05",
+      "amount": "-27.40",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-07-05",
+      "amount": "-113.41",
+      "currency": "GBP",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-08-05",
+      "amount": "228.66",
+      "currency": "GBP",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-09-05",
+      "amount": "-164.60",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-10-05",
+      "amount": "27.01",
+      "currency": "GBP",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-05",
+      "amount": "-2.20",
+      "currency": "GBP",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-05",
+      "amount": "-30.68",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

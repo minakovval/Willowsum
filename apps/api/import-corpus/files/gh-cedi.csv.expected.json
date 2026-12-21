@@ -1,0 +1,90 @@
+{
+  "file": "gh-cedi.csv",
+  "key": "gh-cedi",
+  "country": "GH",
+  "region": "africa",
+  "locale": "en-GH",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "GHS",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["седі"],
+  "source": "типовий",
+  "opening": "29066.70",
+  "closing": "55726.06",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "39303.55",
+      "currency": "GHS",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-342.68",
+      "currency": "GHS",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1137.24",
+      "currency": "GHS",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-918.32",
+      "currency": "GHS",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-12571.00",
+      "currency": "GHS",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-438.10",
+      "currency": "GHS",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2465.45",
+      "currency": "GHS",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "7049.38",
+      "currency": "GHS",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-1618.50",
+      "currency": "GHS",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "333.97",
+      "currency": "GHS",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-85.02",
+      "currency": "GHS",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-451.23",
+      "currency": "GHS",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "file": "lk-rupee.csv",
+  "key": "lk-rupee",
+  "country": "LK",
+  "region": "asia",
+  "locale": "en-LK",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "LKR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["рупії (LKR), не індійські"],
+  "source": "типовий",
+  "opening": "1476868.20",
+  "closing": "2302398.40",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "931215.80",
+      "currency": "LKR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-12923.40",
+      "currency": "LKR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-5219.00",
+      "currency": "LKR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-28852.40",
+      "currency": "LKR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-59207.60",
+      "currency": "LKR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-5939.80",
+      "currency": "LKR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-45947.60",
+      "currency": "LKR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "76398.00",
+      "currency": "LKR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-26101.80",
+      "currency": "LKR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "10961.60",
+      "currency": "LKR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-656.20",
+      "currency": "LKR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-8197.40",
+      "currency": "LKR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

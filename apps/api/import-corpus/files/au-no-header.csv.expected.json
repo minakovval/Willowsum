@@ -1,0 +1,90 @@
+{
+  "file": "au-no-header.csv",
+  "key": "au-no-header",
+  "country": "AU",
+  "region": "oceania",
+  "locale": "en-AU",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "AUD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["без рядка заголовків", "знак «+» у надходжень"],
+  "source": "типовий для австралійських банків",
+  "opening": "5571.34",
+  "closing": "7818.26",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "4047.05",
+      "currency": "AUD",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-14.05",
+      "currency": "AUD",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-70.99",
+      "currency": "AUD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-94.24",
+      "currency": "AUD",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1411.74",
+      "currency": "AUD",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-36.95",
+      "currency": "AUD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-128.02",
+      "currency": "AUD",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "326.24",
+      "currency": "AUD",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-334.83",
+      "currency": "AUD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "42.87",
+      "currency": "AUD",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-7.93",
+      "currency": "AUD",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-70.49",
+      "currency": "AUD",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

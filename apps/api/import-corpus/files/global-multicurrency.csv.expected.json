@@ -1,0 +1,90 @@
+{
+  "file": "global-multicurrency.csv",
+  "key": "global-multicurrency",
+  "country": "GB",
+  "region": "global",
+  "locale": "en-GB",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "EUR",
+  "multiCurrency": true,
+  "heldOut": false,
+  "nuances": ["кілька валют в одному файлі (кожна зі своїм залишком)"],
+  "source": "типовий для мультивалютних гаманців",
+  "opening": "1208.61",
+  "closing": "3345.80",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "3195.61",
+      "currency": "EUR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-36.86",
+      "currency": "EUR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-72.95",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-38.74",
+      "currency": "USD",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-544.78",
+      "currency": "EUR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-34.27",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-151.14",
+      "currency": "EUR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "454.38",
+      "currency": "USD",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-230.71",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "17.77",
+      "currency": "EUR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-5.48",
+      "currency": "EUR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-41.73",
+      "currency": "USD",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

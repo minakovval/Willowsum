@@ -1,0 +1,90 @@
+{
+  "file": "es-importe-saldo.csv",
+  "key": "es-importe-saldo",
+  "country": "ES",
+  "region": "europe",
+  "locale": "es-ES",
+  "format": "csv",
+  "encoding": "utf-8-bom",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["BOM на початку", "дата операції й дата валютування", "1.234,56", "новіші зверху"],
+  "source": "типовий для іспанських банків",
+  "opening": "3069.23",
+  "closing": "4302.57",
+  "rows": [
+    {
+      "date": "2025-12-04",
+      "amount": "-5.49",
+      "currency": "EUR",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-7.10",
+      "currency": "EUR",
+      "description": "COMISIÓN MANTENIMIENTO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "30.28",
+      "currency": "EUR",
+      "description": "DEVOLUCIÓN PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-226.96",
+      "currency": "EUR",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "420.74",
+      "currency": "EUR",
+      "description": "TRANSFERENCIA DE MARÍA MUESTRA"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-92.35",
+      "currency": "EUR",
+      "description": "RETIRADA CAJERO 0193"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-8.22",
+      "currency": "EUR",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-688.02",
+      "currency": "EUR",
+      "description": "TRANSFERENCIA A JOSÉ PRUEBA"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-70.27",
+      "currency": "EUR",
+      "description": "RECIBO AGUA MUNICIPAL FICTICIA"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-46.05",
+      "currency": "EUR",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-9.31",
+      "currency": "EUR",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "1936.09",
+      "currency": "EUR",
+      "description": "NÓMINA EMPRESA FICTICIA S.L."
+    }
+  ]
+}
