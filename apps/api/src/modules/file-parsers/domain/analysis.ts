@@ -1,6 +1,7 @@
 import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell } from "./format.ts";
+import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
   dateCell,
@@ -8,6 +9,7 @@ import {
   isAmbiguousInteger,
   numberCell,
   numberFormatLabel,
+  isCompactDateColumn,
   readDate,
   readNumber,
   type DateCell,
@@ -209,13 +211,18 @@ interface DateSample {
   readonly cell: DateCell;
 }
 
-function decideDates(samples: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
-  if (samples.length === 0) return null;
+function decideDates(all: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
+  if (all.length === 0) return null;
+  // «20260301» is year-first by its form: beside another date column it is no evidence of that column's order (FR 12).
+  const printed = all.filter((s) => !s.cell.compact);
+  const samples = printed.length > 0 ? printed : all;
   const cells = samples.map((s) => s.cell);
   const valid = (order: DateOrder) => samples.filter((s) => readDate(s.cell, order, locale) !== null);
   const share = (order: DateOrder) => valid(order).length / samples.length;
-  const firstOver12 = samples.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[0]) > 12);
-  const secondOver12 = samples.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[1]) > 12);
+  // A month printed by name reads the same under every order: it is no evidence of one.
+  const numeric = samples.filter((s) => !s.cell.named);
+  const firstOver12 = numeric.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[0]) > 12);
+  const secondOver12 = numeric.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[1]) > 12);
   const evidence: Evidence[] = [];
   const flags: DecisionFlag[] = [];
   const score: Record<DateOrder, number> = { dmy: share("dmy"), mdy: share("mdy"), ymd: share("ymd") };
@@ -248,7 +255,7 @@ function decideDates(samples: readonly DateSample[], locale?: string): Decision<
       of: samples.length,
       example: firstOver12[0]!.text,
     });
-  else if (score.dmy === score.mdy && score.dmy > 0) {
+  else if (numeric.length > 0 && score.dmy === score.mdy && score.dmy > 0) {
     // FR 12: no day over 12 and no other evidence — day-month with 0.55 and the flag «порядок дати припущено»,
     // also when some cells (a «00.00.0000» placeholder) read under neither order.
     evidence.push({ code: "no-day-over-12", count: samples.length });
@@ -265,7 +272,10 @@ function decideDates(samples: readonly DateSample[], locale?: string): Decision<
       value: { order, format: dateFormatLabel(cells, order) },
       label: dateFormatLabel(cells, order),
       score: round2(score[order]),
-      examples: shown.map((text) => ({ cell: clip(text), reads: readDate(dateCell(text)!, order, locale) })),
+      examples: shown.map((text) => ({
+        cell: clip(text),
+        reads: readDate(samples.find((s) => s.text === text)!.cell, order, locale),
+      })),
     }));
   return decide(hypotheses, evidence, flags);
 }
@@ -407,8 +417,8 @@ const HEADER_WORDS: Readonly<Record<Exclude<Role, "ignore">, readonly string[]>>
     "fecha valor",
   ],
   amount: ["сума", "сума операції", "amount", "transaction amount", "сумма", "importe"],
-  debit: ["дебет", "списання", "витрата", "debit", "withdrawal", "money out"],
-  credit: ["кредит", "зарахування", "надходження", "credit", "deposit", "money in"],
+  debit: ["дебет", "списання", "витрата", "debit", "withdrawal", "money out", "paid out"],
+  credit: ["кредит", "зарахування", "надходження", "credit", "deposit", "money in", "paid in"],
   balance: [
     "залишок",
     "баланс",
@@ -476,6 +486,15 @@ const MORE_HEADER_WORDS: Readonly<Partial<Record<Exclude<Role, "ignore">, readon
   fee: ["сума комісій", "комісій"],
   // IMP-02 FR 4 (S-047, #696): a Spanish export's reference («Referencia»), never a figure.
   reference: ["referencia"],
+};
+
+/**
+ * IMP-06@main-flows FR 1: words that name a side only as a pair — a lone «Витрати» is a person's own column of amounts,
+ * so these count when the table has a column of each side.
+ */
+const PAIR_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
+  debit: ["withdrawals", "debits", "витрати", "видатки", "soll", "wypłaty", "obciążenia", "cargo"],
+  credit: ["deposits", "credits", "доходи", "надходження", "haben", "wpłaty", "uznania", "abono"],
 };
 
 /**
@@ -576,6 +595,10 @@ export function notAmountHeader(header: string): boolean {
   return headerMatch(header, IGNORE_WORDS) !== null || CODE_WORDS.some((w) => words.includes(w));
 }
 
+/** IMP-06@main-flows FR 1: whether a header names a side of a debit and credit pair, by any word of either list. */
+export const namesSide = (header: string, role: "debit" | "credit"): boolean =>
+  roleHeaderWord(header, role) !== null || headerMatch(header, PAIR_WORDS[role]) !== null;
+
 /** The code a currency cell reads as (ISO, numeric or an unambiguous symbol), or null. */
 const currencyOf = (cell: string): string | null => {
   const r = recognizeCurrency(cell);
@@ -583,17 +606,20 @@ const currencyOf = (cell: string): string | null => {
 };
 
 const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+/** A short cell without a digit: «pending», «в обробці», «N/A». */
+const WORDS_ONLY = /^\P{Nd}{1,40}$/u;
 
 function kindOf(cells: readonly string[]): { kind: Kind; count: number; of: number } {
   const values = cells.map((c) => c.trim()).filter((c) => c !== "");
   if (values.length === 0) return { kind: "empty", count: 0, of: 0 };
   const share = (test: (c: string) => boolean, of: readonly string[] = values) => of.filter(test).length;
   // IMP-06@main-flows FR 1: a column of dates where some rows print only a time («14:05:00») is a date column: the
-  // times are no evidence against it, when at least half of its cells are dates.
-  const withoutTimes = values.filter((c) => !TIME_ONLY.test(c));
-  if (withoutTimes.length > 0 && withoutTimes.length < values.length) {
-    const n = share((c) => dateCell(c) !== null, withoutTimes);
-    if (n * 5 >= withoutTimes.length * 4 && n * 2 >= values.length)
+  // times are no evidence against it, when at least half of its cells are dates. The same for words («pending»): their
+  // rows have no date.
+  const dated = values.filter((c) => !TIME_ONLY.test(c) && !WORDS_ONLY.test(c));
+  if (dated.length > 0 && dated.length < values.length) {
+    const n = share((c) => dateCell(c) !== null, dated);
+    if (n * 5 >= dated.length * 4 && n * 2 >= values.length)
       return { kind: "date", count: n, of: values.length };
   }
   for (const [kind, test] of [
@@ -616,6 +642,8 @@ interface ColumnFacts {
   readonly codeLike: boolean;
   /** IMP-06@main-flows FR 1: the column is the day, the month or the year of a date printed in three columns. */
   readonly part?: "day" | "month" | "year";
+  /** The column is dates printed as «20260301». */
+  readonly compact?: true;
 }
 
 /**
@@ -791,11 +819,102 @@ function currencyOfRows(
   taken.set("currency", best);
 }
 
+/** The words of a pair score the columns of their side, when the table has both sides. */
+function pairWords(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+): void {
+  const sides = (["debit", "credit"] as const).map((role) =>
+    facts.map((f) => (f.header && f.kind.kind === "number" ? headerMatch(f.header, PAIR_WORDS[role]) : null)),
+  );
+  const present = (side: 0 | 1) =>
+    sides[side]!.some((m) => m !== null) ||
+    scored.some((s) => s.get(side === 0 ? "debit" : "credit")?.word !== undefined);
+  if (!present(0) || !present(1)) return;
+  (["debit", "credit"] as const).forEach((role, side) =>
+    sides[side]!.forEach((m, i) => {
+      if (m && m.score + 0.3 > (scored[i]!.get(role)?.score ?? 0))
+        scored[i]!.set(role, { score: m.score + 0.3, word: m.word });
+    }),
+  );
+}
+
+/** The roles whose header words name the amounts of a table: with one of them no pair is guessed from the cells. */
+const NAMED_AMOUNT: readonly Role[] = ["amount", "debit", "credit", "original-amount"];
+
+/**
+ * IMP-06@main-flows FR 1: no header word names an amount, and exactly one pair of number columns is filled by turns —
+ * they are the debit and the credit (see `pairs.ts`) when the balance chain says which is which; it takes its column as
+ * the balance. Without a chain no pair is guessed.
+ */
+function contentPair(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+  readCell: (role: Role, cell: string) => string | null,
+): ReadonlySet<number> {
+  const none: ReadonlySet<number> = new Set();
+  if (scored.some((s) => NAMED_AMOUNT.some((r) => s.get(r)?.word !== undefined))) return none;
+  const free = facts.flatMap((f, i) =>
+    f.kind.kind === "number" &&
+    !f.part &&
+    codeColumn(f) === null &&
+    ![...scored[i]!].some(([role, s]) => role !== "ignore" && s.word !== undefined)
+      ? [i]
+      : [],
+  );
+  const pairs = free.flatMap((i, n) =>
+    free.slice(n + 1).flatMap((j) => (exclusivePair(facts[i]!, facts[j]!) ? [[i, j] as const] : [])),
+  );
+  if (pairs.length !== 1) return none;
+  const [i, j] = pairs[0]!;
+  const values = (k: number) => facts[k]!.cells.map((c) => readCell("amount", c));
+  let chain: { share: number; out: number; in: number; held: number } | null = null;
+  for (const [k, f] of facts.entries()) {
+    if (k === i || k === j || f.part || f.kind.kind !== "number" || fillOf(f) < 1 - PAIR_LIMITS.maxNone)
+      continue;
+    const balance = values(k);
+    for (const [out, into] of [
+      [i, j],
+      [j, i],
+    ] as const) {
+      const share = chainShare(balance, values(out), values(into));
+      if (share >= PAIR_LIMITS.minLinkShare && share > (chain?.share ?? 0))
+        chain = { share, out, in: into, held: k };
+    }
+  }
+  // Without a balance chain neither the side nor «a pair, not two accounts» (IMP-15@main-flows FR 6) is known: the
+  // engine keeps its reading until the owner decides (PR #2183, questions 1 and 2).
+  if (!chain) return none;
+  const [out, into] = [chain.out, chain.in];
+  const give = (column: number, role: Role): void => {
+    const before = assigned.get(column);
+    if (before && taken.get(before) === column) taken.delete(before);
+    const holder = taken.get(role);
+    if (holder !== undefined) assigned.set(holder, "ignore");
+    scored[column]!.set(role, { score: 0.9 });
+    assigned.set(column, role);
+    taken.set(role, column);
+  };
+  // A number column taken for the amount by its cells alone is no amount beside the pair.
+  const amount = taken.get("amount");
+  if (amount !== undefined) {
+    assigned.set(amount, "ignore");
+    taken.delete("amount");
+  }
+  give(out, "debit");
+  give(into, "credit");
+  if (chain) give(chain.held, "balance");
+  return new Set([out, into]);
+}
+
 function decideColumns(
   facts: readonly ColumnFacts[],
-  readCell: (role: Role, cell: string) => string | null,
+  readCell: (role: Role, cell: string, compact?: boolean) => string | null,
 ): ColumnAnalysis[] {
   const scored = facts.map((f) => roleScores(f));
+  pairWords(facts, scored);
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));
   pairs.sort((a, b) => b.score - a.score || a.i - b.i || ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
@@ -813,6 +932,7 @@ function decideColumns(
     assigned.set(i, role);
     if (SINGLE.has(role)) taken.set(role, i);
   }
+  const paired = contentPair(facts, scored, assigned, taken, readCell);
   fullerAmount(facts, scored, assigned, taken);
   currencyOfRows(facts, scored, assigned, taken);
   const posted = postedCurrency(facts, assigned, taken);
@@ -832,7 +952,7 @@ function decideColumns(
       value: role,
       label: role,
       score: round2(scores.get(role)?.score ?? 0),
-      examples: examples.map((c) => ({ cell: clip(c), reads: readCell(role, c) })),
+      examples: examples.map((c) => ({ cell: clip(c), reads: readCell(role, c, f.compact) })),
     });
     const evidence: Evidence[] = [];
     const word = scores.get(chosenRole)?.word;
@@ -845,6 +965,7 @@ function decideColumns(
       count: f.kind.count,
       of: f.kind.of,
     });
+    if (paired.has(i)) evidence.push({ code: "debit-credit-columns", column: f.column });
     if (posted?.column === i)
       evidence.push({ code: "currency-in-header", column: facts[posted.from]!.column, word: posted.code });
     const ranked = [...scores].sort((a, b) => b[1].score - a[1].score);
@@ -1036,24 +1157,43 @@ export function analyzeTable(
   );
   const partOf = (column: number): ColumnFacts["part"] =>
     dateParts === null ? undefined : (["day", "month", "year"] as const)[dateParts.columns.indexOf(column)];
-  const facts: ColumnFacts[] = Array.from({ length: width }, (_, i) => {
+  const printedColumns = Array.from({ length: width }, (_, i) => {
     const cells = sample.map((r) => blankPlaceholder(r[i] ?? ""));
     const h = header?.[i]?.trim();
     const part = partOf(i + 1);
     // Header words are matched on the first characters only: a longer header is not a bank's column name.
+    const name = h ? h.slice(0, ANALYSIS_LIMITS.headerChars) : null;
+    // «20260301» is also a number: a date only without a header or under a date's header, never under an id's.
+    const compact =
+      isCompactDateColumn(cells) &&
+      (name === null || headerMatch(name, [...HEADER_WORDS.date, ...HEADER_WORDS["value-date"]]) !== null);
+    return { cells, name, compact, printed: kindOf(cells), part };
+  });
+  // A column without a header is weaker evidence: its 8 digits are dates only where nothing else dates the rows.
+  const dated =
+    dateParts !== null ||
+    printedColumns.some((c) => c.printed.kind === "date" || (c.compact && c.name !== null));
+  const facts: ColumnFacts[] = printedColumns.map((c, i) => {
+    const { cells, name, part, printed } = c;
+    const compact = c.compact && (name !== null || !dated);
+    const filledCells = cells.filter((x) => x.trim() !== "").length;
     return {
       column: i + 1,
-      header: h ? h.slice(0, ANALYSIS_LIMITS.headerChars) : null,
+      header: name,
       cells,
-      kind: kindOf(cells),
-      codeLike: cells.some((c) => c.trim() !== "") && cells.every((c) => c.trim() === "" || isCodeLike(c)),
+      kind: compact ? { kind: "date", count: filledCells, of: filledCells } : printed,
+      ...(compact ? { compact } : {}),
+      codeLike: cells.some((x) => x.trim() !== "") && cells.every((x) => x.trim() === "" || isCodeLike(x)),
       ...(part ? { part } : {}),
     };
   });
   const dateSamples = facts
     .filter((f) => f.kind.kind === "date")
     .flatMap((f) =>
-      f.cells.flatMap((text) => (dateCell(text) ? [{ text: text.trim(), cell: dateCell(text)! }] : [])),
+      f.cells.flatMap((text) => {
+        const cell = dateCell(text, f);
+        return cell ? [{ text: text.trim(), cell }] : [];
+      }),
     );
   const dates = decideDates(dateSamples, context.locale);
   const numberSamples = facts
@@ -1070,10 +1210,10 @@ export function analyzeTable(
   });
   const numbers = decideNumbers(numberSamples, zeroDecimal);
   const decimal = numbers?.chosen.value.decimalSeparator ?? ",";
-  const readCell = (role: Role, cell: string): string | null => {
+  const readCell = (role: Role, cell: string, compact = false): string | null => {
     const kinds = EXPECTS[role];
     if (role !== "ignore" && kinds.includes("date") && dates) {
-      const d = dateCell(cell);
+      const d = dateCell(cell, { compact });
       return d ? readDate(d, dates.chosen.value.order, context.locale) : null;
     }
     if (role !== "ignore" && kinds[0] === "number") {
