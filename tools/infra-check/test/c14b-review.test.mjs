@@ -203,3 +203,36 @@ test('NFR-18 checklist, server (F5): every base image of the server and of the A
   assert.deepEqual(unpinnedImages(`    image: caddy:2.10.2\nFROM node:22-alpine AS deps\nFROM node@sha256:${d}\n`), ['caddy:2.10.2', 'node:22-alpine', `node@sha256:${d}`]);
   assert.deepEqual(unpinnedImages(`FROM node:22-alpine@sha256:${d} AS deps\nFROM deps\n    image: \${WS_API_IMAGE:?x}\n`), []);
 });
+
+test('NFR-18 checklist, server (F6): the guard works before Docker made its chain, does not repeat its rule and reports a failure', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'c14-iptables-'));
+  // A stand-in for iptables: DOCKER-USER exists only after -N, a rule can be added only to an existing chain.
+  fs.writeFileSync(path.join(dir, 'iptables'), `#!/bin/sh
+cd '${dir}'
+[ ! -f broken ] || exit 4
+op=$1; shift
+case "$op" in
+  -N) [ ! -f chain ] && : >chain ;;
+  -C) grep -qxF -- "$*" rules 2>/dev/null ;;
+  -I) [ "$1" != DOCKER-USER ] || [ -f chain ] || exit 1; echo "$*" >>rules ;;
+esac
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'id'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const run = () => execFileSync('sh', ['infra/server/imds-guard'], { cwd: new URL('../../../', import.meta.url), env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, stdio: 'pipe' });
+  try {
+    run();
+    run();
+    assert.equal(fs.readFileSync(path.join(dir, 'rules'), 'utf8'), 'DOCKER-USER -i ws-proxy -d 169.254.169.254/32 -p tcp --dport 80 -j REJECT\n');
+    fs.writeFileSync(path.join(dir, 'broken'), '');
+    assert.throws(run, 'a rule that cannot be applied is an error, not a silent success');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('NFR-18 checklist, server (F6): the guard is applied before the proxy starts, and Docker does not start without it', () => {
+  const setup = stripHash(read('infra/server/setup.sh'));
+  const applied = setup.indexOf('systemctl restart willowsum-imds-guard.service');
+  assert.ok(applied > 0 && applied < setup.indexOf('docker compose up -d'));
+  assert.match(setup, /docker\.service\.d\/willowsum-imds-guard\.conf <<'CONF'\n\[Service\]\nExecStartPre=\/opt\/willowsum\/imds-guard\nCONF$/m);
+});

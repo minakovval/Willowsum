@@ -66,12 +66,12 @@ test('Q-067 / owner decision «в»: only TCP 80 and 443 are published, no HTTP/
       assert.doesNotMatch(code(f.text), /\b22\b.*(ingress|source)|ssh_authorized_keys/i, `${f.name}: no SSH rule or key in code`);
     }
   }
-  // The only firewall code is infra/server/imds-guard (one outbound rule for the Run Command user, ADR-0016 point 4,
-  // tested in server-delivery.test.mjs); setup.sh names the image's rule loader only to order that unit after it and to
-  // re-apply it when the loader restarts.
+  // The only firewall code is in two files of their own: infra/server/imds-guard (the instance metadata, ADR-0016 point 4;
+  // server-delivery.test.mjs, c14b-review.test.mjs) and infra/server/db-guard (TCP 5432, #2177; server-db-path.test.mjs).
+  // setup.sh names the image's rule loader only to order their units after it and to re-apply them when it restarts.
   const setupNoOrdering = stripShell(setup)
-    .replace(/^After=netfilter-persistent\.service network-pre\.target$/m, '')
-    .replace(/^PartOf=netfilter-persistent\.service$/m, '');
+    .replace(/^After=netfilter-persistent\.service network-pre\.target$/gm, '')
+    .replace(/^PartOf=netfilter-persistent\.service$/gm, '');
   assert.doesNotMatch(setupNoOrdering, /\b(iptables|ip6tables|nft|ufw|firewall-cmd|netfilter-persistent)\b/, 'the script does not touch the firewall');
   assert.doesNotMatch(stripShell(setup), /sshd_config|systemctl (restart|reload) (ssh|sshd)|ssh-keygen|authorized_keys|PermitRootLogin/, 'the script does not change SSH');
   assert.match(setup, /passwordauthentication/, 'it only checks that password login is off');
