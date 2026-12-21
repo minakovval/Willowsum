@@ -34,7 +34,7 @@
 - [poc…import] Сценарії: UC-IMP-27, UC-IMP-43, UC-IMP-44
 - [poc…import] Модуль: import-recipes
 - [beta] Розширює: IMP-10@import
-- [beta] Залежить від: ADM-05@admin, IMP-06@family, IMP-07@import, IMP-11@import
+- [beta] Залежить від: ADM-05@admin, IMP-06@family, IMP-07@import, IMP-11@beta
 - [beta] Дизайн: S-268, S-269, S-270
 - [beta] Спільні правила: П-10
 - [beta] Сценарії: UC-IMP-27, UC-IMP-39, UC-IMP-40, UC-IMP-41, UC-IMP-42, UC-IMP-43, UC-IMP-44
