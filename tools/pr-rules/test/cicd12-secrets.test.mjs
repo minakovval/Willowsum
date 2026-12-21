@@ -395,9 +395,20 @@ test('CICD-12@cloud FR 11: the drill image goes to the one API repository under 
   const check = (image) => spawnSync('bash', ['-ec', scriptOf(text, DRILL_PUSH_JOB, 'Check the tarball')], { env: { ...base, PATH: `${dir}:${base.PATH}`, IMAGE: image, DIGEST: out.digest, TARBALL_SHA256: out.tarball } }).status;
   assert.equal(check(out.ref), 0);
   for (const bad of [out.ref.replace(/drill-.*/, 'abcdef1'), out.ref.replace('/api:', '/drill:'), out.ref.replace('mad.ocir.io', 'example.com')]) assert.notEqual(check(bad), 0, bad);
+  // the hand-over: another image digest or another tarball hash than the build job reported stops the job before the login
+  const handOver = (DIGEST, TARBALL_SHA256) => spawnSync('bash', ['-ec', scriptOf(text, DRILL_PUSH_JOB, 'Check the tarball')], { env: { ...base, PATH: `${dir}:${base.PATH}`, IMAGE: out.ref, DIGEST, TARBALL_SHA256 } }).status;
+  assert.notEqual(handOver(`sha256:${'c'.repeat(64)}`, out.tarball), 0, 'another image digest');
+  assert.notEqual(handOver(out.digest, 'c'.repeat(64)), 0, 'another tarball');
   const push = scriptOf(text, DRILL_PUSH_JOB, 'Push by digest');
   const pushed = spawnSync('bash', ['-ec', push], { env: { ...base, PATH: `${dir}:${base.PATH}`, IMAGE: out.ref, DIGEST: digest, DOCKER_CONFIG: dir }, encoding: 'utf8' });
   assert.equal(pushed.status, 0, pushed.stderr);
+  // the registry answers with another digest: the step fails and gives no reference for the server
+  const other = path.join(dir, 'other');
+  fs.mkdirSync(other);
+  fs.writeFileSync(path.join(other, 'skopeo'), `#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = --digestfile ] && printf %s 'sha256:${'c'.repeat(64)}' >"$2"; shift; done\n`, { mode: 0o755 });
+  const mismatch = spawnSync('bash', ['-ec', push], { env: { ...base, PATH: `${other}:${base.PATH}`, GITHUB_STEP_SUMMARY: path.join(other, 'sum'), IMAGE: out.ref, DIGEST: digest, DOCKER_CONFIG: dir } });
+  assert.notEqual(mismatch.status, 0, 'the registry holds another digest');
+  assert.equal(fs.existsSync(path.join(other, 'sum')), false);
   const server = /WS_DRILL_IMAGE=([^`\s]+)/.exec(fs.readFileSync(base.GITHUB_STEP_SUMMARY, 'utf8'))?.[1];
   assert.equal(server, `mad.ocir.io/ns/willowsum-production/api@${digest}`);
   // the check of restore-drill, as written there

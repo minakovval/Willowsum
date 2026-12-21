@@ -57,7 +57,7 @@ test('NFR-11@beta FR 1: two environments, dev and production, each described by 
 // image push) and `production-deploy` (the delivery). No staging, no other environment.
 const CLOUD_ENVS = ['production', 'registry', 'production-deploy', 'restore-drill'];
 
-test('NFR-11@poc FR 1: the workflows target only the environments production, registry and production-deploy, each from one workflow', () => {
+test('NFR-11@poc FR 1: the workflows target only the cloud environments of CICD-12, registry from two workflows and each other one from one', () => {
   const where = {};
   for (const w of WORKFLOWS)
     for (const m of noComments(read(w)).matchAll(/^\s+environment:\s*['"]?([A-Za-z0-9_-]+)/gm)) {
