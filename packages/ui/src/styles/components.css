@@ -3770,6 +3770,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 [data-design="v2"] li + li > .ws-list-row-template > .ws-list-row,
 [data-design="v2"] .ws-list-row-template + .ws-list-row-template > .ws-list-row {
   border-block-start: 1px solid var(--ws-line);
+  /* The line is part of the 72 px: it comes out of the padding above. */
+  padding-block-start: calc(var(--ws-space-3) + var(--ws-space-1) / 2 - 1px);
 }
 
 [data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-title,
