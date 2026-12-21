@@ -1,6 +1,6 @@
 # Brief tail
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-21
 
 Read when you write a brief. Every brief to an author, fix agent, reviewer or confirmer ends with this text, with the
 placeholders filled in. It is a copy to paste, not a link for the agent to follow.
@@ -10,7 +10,7 @@ Read only the files and sections this brief and your skill name; the brief's own
 Commits end EXACTLY with two trailer lines, no e-mail, no version digits (merge commits too):
 Co-Authored-By: Claude <model family>
 Claude-Session: <session URL of the coordinating session>
-Run `node tools/pr-rules/commit-trailers.mjs origin/main HEAD` and `node tools/pr-rules/index.mjs local --title … --body-file …` BEFORE each push. Push without force, open a draft PR, then remove the worktree with `git worktree remove` WITHOUT --force (delete node_modules first). No git stash, no pkill/killall, never work in the main checkout. Do not subscribe to the PR. WIP commit after each step (rate limits). Before opening the PR, check your diff against the findings list below and fix what applies, so one review round is enough. Report in the skill's fixed form (≤5 lines).
+Run `node tools/pr-rules/commit-trailers.mjs origin/main HEAD` and `node tools/pr-rules/index.mjs local --title … --body-file …` BEFORE each push. Push without force, open a draft PR and leave it a draft (integration tests and e2e run on CI only once it is marked ready, before the merge: run the ones of your change locally), then remove the worktree with `git worktree remove` WITHOUT --force (delete node_modules first). No git stash, no pkill/killall, never work in the main checkout. Do not subscribe to the PR. WIP commit after each step (rate limits). Before opening the PR, check your diff against the findings list below and fix what applies, so one review round is enough. Report in the skill's fixed form (≤5 lines).
 Frequent reviewer findings: a test named by each criterion it closes; a permission/space check on every new read and write; no `.catch` without a test; integration tests against PostgreSQL (`pnpm db:test run -- pnpm test:integration`); «old code + new schema» compatibility of each migration; i18n strings in uk and en.
 ```
 
