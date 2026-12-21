@@ -36,6 +36,10 @@ function memoryStore(): SnapshotStore & { rows: Map<string, SnapshotState> } {
       if (same) rows.set(keyOf(s.key), s);
       return same;
     },
+    value: async (k) => {
+      const state = rows.get(keyOf(k));
+      return state === undefined ? undefined : { state, value: null };
+    },
     stale: async (householdId) =>
       [...rows.values()].filter((s) => s.staleSince !== null && s.key.householdId === householdId),
   };

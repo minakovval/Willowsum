@@ -23,6 +23,7 @@ import { createAuditErasure, createAuditLog } from "../audit/index.ts";
 import { createSpaceErasure, type HouseholdSpaces } from "../household/index.ts";
 import { createIdentityErasure } from "../identity/index.ts";
 import { createLedgerErasure } from "../ledger/index.ts";
+import { createReportsErasure } from "../reports/index.ts";
 import { createLiabilitiesErasure } from "../liabilities/index.ts";
 import {
   erasureStatus,
@@ -131,6 +132,7 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
     categories: createCategoriesErasure(options.databases.for("categories")),
     categorization: createCategorizationErasure(options.databases.for("categorization")),
     goals: createGoalsErasure(options.databases.for("goals")),
+    reports: createReportsErasure(options.databases.for("reports")),
     budget: createBudgetErasure(options.databases.for("budget")),
     debtPayoff: createDebtPayoffErasure(options.databases.for("debt-payoff")),
     savedViews: createSavedViewsErasure(options.databases.for("saved-views")),

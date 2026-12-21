@@ -391,6 +391,12 @@ export function shownColumns(
   return columns.map((c) => {
     const part = source && source.columns.length === 3 ? source.columns.indexOf(c.column) : -1;
     let out = c;
+    // The engine's own find of the day, month and year columns shows only where the chosen source is that find.
+    if (part < 0 && c.role.evidence.some((e) => e.code === "date-part"))
+      out = {
+        ...c,
+        role: { ...c.role, evidence: c.role.evidence.filter((e) => e.code !== "date-part") },
+      };
     if (part >= 0) {
       const date = choose(c, "date");
       out = {

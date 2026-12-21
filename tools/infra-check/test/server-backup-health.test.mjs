@@ -308,3 +308,50 @@ test('CICD-07@cloud FR 3: a drill environment older than 6 hours gives the lette
   off.run();
   assert.deepEqual(leftover(off), []);
 });
+
+test('CICD-07@cloud FR 3: a sweep letter that is not sent fails the unit and is tried again; a removed environment clears the mark', () => {
+  const s = drillSandbox({ success: 3600 });
+  s.w('drill/drill-20261220T000000Z-1/x', 'synthetic');
+  const t = NOW - 7 * 3600;
+  fs.utimesSync(path.join(s.root, 'drill/drill-20261220T000000Z-1'), t, t);
+  const leftover = () => s.alerts().filter((l) => /ALERT drill=/.test(l));
+  assert.equal(s.run({ FAKE_ALERT_FAIL: '1' }).status, 1);
+  assert.equal(s.run().status, 0);
+  assert.deepEqual(leftover(), ['ALERT drill=420', 'ALERT drill=420']);
+  fs.rmSync(path.join(s.root, 'drill/drill-20261220T000000Z-1'), { recursive: true });
+  s.run();
+  assert.equal(fs.existsSync(path.join(s.root, 'health/drill.leftover-alerted')), false);
+  // a new leftover within 24 hours of the last letter is a new letter
+  s.w('drill/drill-20261220T060000Z-2/x', 'synthetic');
+  fs.utimesSync(path.join(s.root, 'drill/drill-20261220T060000Z-2'), t, t);
+  s.run();
+  assert.equal(leftover().length, 3);
+});
+
+test('CICD-07@cloud FR 3: a symlink named drill-* is not an environment', () => {
+  const s = drillSandbox({ success: 3600 });
+  s.w('old/x', 'synthetic');
+  const t = NOW - 9 * 3600;
+  fs.utimesSync(path.join(s.root, 'old'), t, t);
+  fs.symlinkSync(path.join(s.root, 'old'), path.join(s.root, 'drill/drill-20261220T000000Z-1'));
+  assert.equal(s.run().status, 0);
+  assert.deepEqual(s.alerts().filter((l) => /ALERT drill=/.test(l)), []);
+});
+
+test('CICD-07@cloud FR 3 (sec #2149): turning the drill off clears the leftover mark, so turning it on again with an old environment is a new letter', () => {
+  const s = drillSandbox({ success: 3600 });
+  s.w('drill/drill-20261220T000000Z-1/x', 'synthetic');
+  const t = NOW - 7 * 3600;
+  fs.utimesSync(path.join(s.root, 'drill/drill-20261220T000000Z-1'), t, t);
+  const leftover = () => s.alerts().filter((l) => /ALERT drill=/.test(l));
+  const mark = path.join(s.root, 'health/drill.leftover-alerted');
+  assert.equal(s.run().status, 0);
+  assert.equal(leftover().length, 1);
+  assert.equal(fs.existsSync(mark), true);
+  s.w('backup.env', 'WS_BACKUP_ENABLED=1\nWS_BACKUP_NAMESPACE=synthns\n');
+  assert.equal(s.run().status, 0);
+  assert.equal(fs.existsSync(mark), false, 'no WS_DRILL_IMAGE: the mark is cleared');
+  s.w('backup.env', `WS_BACKUP_ENABLED=1\nWS_BACKUP_NAMESPACE=synthns\n${DRILL_IMAGE_LINE}`);
+  assert.equal(s.run().status, 0);
+  assert.equal(leftover().length, 2, 'on again within 24 hours: the leftover is a new letter');
+});

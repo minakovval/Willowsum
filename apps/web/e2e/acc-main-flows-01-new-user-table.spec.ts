@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures.ts";
-import { World } from "./world.ts";
+import { eur, World } from "./world.ts";
 import { answerQuestions, questionsLoaded } from "./acc-poc-support.ts";
 import { mainFlowsFiles, type MainFlowsFiles } from "./main-flows-files.ts";
 import { addFiles, createAccounts, toAccountsStep } from "./main-flows-support.ts";
@@ -117,4 +117,68 @@ test.describe.serial("scenario 1: a new person, a table with the account column"
       await own.close();
     }
   });
+});
+
+/**
+ * The owner's defect of scenario 1 (IMP-08@main-flows FR 3, FR 8, AC29, AC30): a table with categories and no account
+ * column, in a space that already has an account. «Файли» asks no account — the file is «Готовий» and «Далі: рахунки»
+ * is open; «Рахунки» has the file's one row with «Створити рахунок» (no account fits it); «Застосувати» writes it.
+ */
+test("IMP-08@main-flows FR 3, AC30: a table without an account column is ready on «Файли» in a space with an account, and «Рахунки» creates its account", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const data = mainFlowsFiles();
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    await world.account({
+      kind: "current",
+      name: "Синтетичний наявний",
+      balance: eur("0.00"),
+      balanceDate: "2024-01-01",
+    });
+    const truth = data.entry(CATEGORY_FILE);
+    await addFiles(page, data, [CATEGORY_FILE]);
+    await expect(page.getByText("Готовий", { exact: true })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByText(/Готових: 1 · потребує відповіді: 0 · розбирається: 0/)).toBeVisible();
+    await expect(page.getByText("Потрібна відповідь")).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: /Рахунок для файлу/ })).toHaveCount(0);
+    await expect(page.getByText(/Оберіть рахунок/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Далі: рахунки/ })).toBeEnabled();
+    await page.screenshot({
+      path: process.env["WS_SHOT"] ?? "test-results/acc-main-flows-01-files-1280.png",
+    });
+
+    await toAccountsStep(page);
+    const decisions = page.getByRole("combobox", { name: /Що зробити з рахунком/ });
+    await expect(decisions).toHaveCount(1);
+    await expect(decisions).toHaveValue("create");
+    await expect(page.getByText("Буде створено рахунків: 1")).toBeVisible({ timeout: 25_000 });
+    const before = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
+    await page.getByRole("button", { name: /^Далі: (категорії|перевірка)/ }).click();
+    // FLW-10@main-flows FR 3: a table with categories passes «Категорії»; with no question left its button is «Застосувати».
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/categories$/, { timeout: 25_000 });
+    const onward = page.getByRole("button", { name: /^(Далі: перевірка|Застосувати)$/ });
+    await expect(onward).toBeEnabled({ timeout: 25_000 });
+    await onward.click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/(review|result)$/, { timeout: 25_000 });
+    if (page.url().endsWith("/review")) {
+      await answerQuestions(page);
+      const apply = page.getByRole("button", { name: "Застосувати", exact: true });
+      await expect(apply).toBeEnabled({ timeout: 25_000 });
+      await apply.click();
+    }
+    await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({
+      timeout: 40_000,
+    });
+    expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(
+      before + truth.rowCount,
+    );
+    const items = (await world.api<{ items: { name: string }[] }>("GET", "/v1/accounts")).items;
+    expect(items).toHaveLength(2);
+  } finally {
+    await world.close();
+    data.remove();
+  }
 });

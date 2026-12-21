@@ -41,7 +41,8 @@ import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
-import type { FileReview } from "./review.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
+import type { DecisionInput, FileReview } from "./review.ts";
 
 /**
  * The parse step of a batch (IMP-01@PoC FR 5, FR 6, FR 9, FR 10, FR 13, FR 15, FR 19, FR 21; IMP-19@PoC FR 3–5;
@@ -256,6 +257,89 @@ export async function requestParse(
     ],
   });
   return { result: processing, handOffs: [h] };
+}
+
+/** The kinds of account whose balances a statement is read against (a card's and a loan's debt is printed positive). */
+export const READ_BY_KIND: ReadonlySet<string> = new Set(["credit-card", "loan"]);
+
+/**
+ * IMP-08@main-flows FR 3, FR 7 (defect of the acceptance run): «Файли» asks no account, so a file that names none is
+ * parsed with none, and a card's or a loan's debt printed positive is not read as a debt. When «Рахунки» binds such a
+ * file to an existing account of that kind (`own` decision), the file is parsed again for the account — as the choice
+ * on «Файли» did before — and the decision stays (`recordChecks` keeps it). IMP-05 FR 10: the decision is replaceable,
+ * so a file whose account came from its own decision (`ownBound`) is read again when the new choice differs from the
+ * account it was read for — for the new account when that is a card or a loan, else for none. Any other file is never
+ * unbound. `kinds`: the chosen accounts' kinds, by lower-case id. Returns the hand-offs; none when no file needs it.
+ */
+export async function rereadForKind(
+  deps: BatchesDeps & { readonly engineVersion: string },
+  tx: ParseBatchesTx,
+  actorId: string,
+  batchId: string,
+  inputs: readonly DecisionInput[],
+  kinds: ReadonlyMap<string, string>,
+  ownBound: ReadonlySet<string> = new Set(),
+): Promise<BatchHandOff[]> {
+  // The last own decision of each file, by the account it is to be read for (null — none).
+  const wanted = new Map<string, string | null>();
+  for (const d of inputs) {
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    const accountId = d.action === "existing" ? d.accountId : undefined;
+    wanted.set(
+      d.fileId,
+      accountId !== undefined && READ_BY_KIND.has(kinds.get(accountId.toLowerCase()) ?? "")
+        ? accountId.toLowerCase()
+        : null,
+    );
+  }
+  if (wanted.size === 0) return [];
+  const batch = await tx.lockBatch(batchId);
+  if (!batch) throw new BatchNotFoundError();
+  const reviews = new Map((await tx.reviews(batchId)).map((r) => [r.batchFileId, r]));
+  const todo = [...wanted].filter(([fileId, accountId]) => {
+    const read = reviews.get(fileId);
+    if (read === undefined) return false;
+    if (read.accountId === null) return accountId !== null;
+    return ownBound.has(fileId) && accountId?.toLowerCase() !== read.accountId.toLowerCase();
+  });
+  if (todo.length === 0) return [];
+  if (!takesParse(batch.state)) throw new BatchStateErrorFor(batch.state);
+  const at = deps.now();
+  let queued = 0;
+  for (const [fileId, accountId] of todo) {
+    const parse = await tx.lockParse(fileId);
+    if (parse?.state !== "parsed") continue;
+    if ((await tx.parsesInLastHour()) + 1 > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+    const next: FileParse = {
+      ...parse,
+      parseId: deps.newId(),
+      accountId,
+      state: "pending",
+      refusalCode: null,
+      engineVersion: deps.engineVersion,
+      rowsSealed: null,
+      rowCount: null,
+      requestedBy: actorId,
+      requestedAt: at,
+      parsedAt: null,
+    };
+    await tx.upsertParse(next);
+    await tx.enqueueParse({ batchId, batchFileId: fileId, parseId: next.parseId });
+    queued += 1;
+  }
+  if (queued === 0) return [];
+  const processing = await tx.updateBatch(batchId, move(batch.state, "processing"), at);
+  return [
+    await handOff(tx, deps, {
+      entityId: batchId,
+      actorAccountId: actorId,
+      action: "update",
+      changes: [
+        { field: "state", before: batch.state, after: processing.state },
+        { field: "files.parse", before: null, after: String(queued) },
+      ],
+    }),
+  ];
 }
 
 /** A recipe as the parse step uses it (import-recipes' `RecipeForParse`, read through the adapter). */

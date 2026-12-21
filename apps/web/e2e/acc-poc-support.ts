@@ -59,6 +59,14 @@ export async function passAccounts(page: Page): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
+/** IMP-08@main-flows FR 7: on «Рахунки» the file's own row is bound to the named open account. */
+export async function chooseExisting(page: Page, account: string): Promise<void> {
+  await page
+    .getByRole("combobox", { name: /Що зробити з рахунком/ })
+    .selectOption({ label: "Це мій наявний" });
+  await page.getByRole("combobox", { name: /Наявний рахунок для/ }).selectOption({ label: account });
+}
+
 const next = (page: Page) =>
   page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
 
@@ -71,10 +79,11 @@ export async function upload(page: Page, name: string, file: Buffer, account?: s
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer: file });
   if (account === undefined)
     await expect(page.getByText("визначено автоматично")).toBeVisible({ timeout: 25_000 });
-  else await page.getByLabel(`Рахунок для файлу ${name}`).selectOption({ label: account });
   await expect(next(page).first()).toBeEnabled({ timeout: 25_000 });
   await next(page).first().click();
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+  // IMP-08@main-flows FR 3, FR 7: «Файли» asks no account; a file that names none is bound on «Рахунки».
+  if (account !== undefined) await chooseExisting(page, account);
   await passAccounts(page);
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
   await questionsLoaded(page);

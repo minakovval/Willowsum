@@ -1,10 +1,19 @@
 #!/bin/sh
 # ADR-0016 point 4 (release cloud C5c part 2): the user that OCI Run Command runs commands as (`ocarun`) must not
 # reach the instance metadata over HTTP, or it would get the server's instance principal (the master key, the file
-# bucket). One outbound rule for that one user; nothing inbound, no other user, no flush. Installed by setup.sh as
-# /opt/willowsum/imds-guard and run at boot by willowsum-imds-guard.service, after the image's own rules are loaded.
-# Idempotent: -C checks first. Without the user (the Run Command plugin is off) there is nothing to guard.
+# bucket). Two rules, one for that user and one for the proxy container (F6, below); nothing inbound, no other
+# user, no flush. Installed by setup.sh as /opt/willowsum/imds-guard and run at boot by willowsum-imds-guard.service,
+# after the image's own rules are loaded and before Docker starts. Idempotent: -C checks first.
 set -eu
+# F6 (C14): the proxy container (bridge ws-proxy, compose.yaml) must not reach the metadata HTTP port either: a taken-over
+# proxy would get the same instance principal. Only TCP 80, so the VCN resolver on 169.254.169.254:53 keeps working for
+# Docker's DNS (ACME). Docker keeps the rules of DOCKER-USER and only adds its jump to it; made here if Docker is not up yet.
+iptables -N DOCKER-USER 2>/dev/null || true
+proxy_rule="DOCKER-USER -i ws-proxy -d 169.254.169.254/32 -p tcp --dport 80 -j REJECT"
+# shellcheck disable=SC2086 # the rule is split into words on purpose
+iptables -C $proxy_rule 2>/dev/null || iptables -I $proxy_rule
+echo "imds-guard: the proxy cannot reach the instance metadata"
+# The Run Command user; without it (the plugin is off) there is nothing more to guard.
 user=ocarun
 id -u "$user" >/dev/null 2>&1 || { echo "imds-guard: no user $user, nothing to do"; exit 0; }
 rule="OUTPUT -d 169.254.169.254/32 -p tcp --dport 80 -m owner --uid-owner $user -j REJECT"

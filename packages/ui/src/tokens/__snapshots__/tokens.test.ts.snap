@@ -179,6 +179,11 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-dialog-width-split: 640px;
   --ws-dialog-width-wide: 900px;
   --ws-chart-area-opacity: 0.14;
+  --ws-chart-line: 2.5px;
+  --ws-chart-area-top: 0.18;
+  --ws-chart-area-bottom: 0.02;
+  --ws-chart-point: 5px;
+  --ws-chart-marker-last: 5.5px;
   --ws-scrim-blur: 2px;
   --ws-columns: 4;
   --ws-page-margin: 16px;
@@ -556,6 +561,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 :root[data-design="v1"][data-theme="dark"],
 :root[data-design="v1"] [data-theme="dark"] {
   --ws-disabled-ink: #6F86A6;
+  --ws-chart-cat-1: #5872D2;
 }
 
 :root[data-design="v2"]:not([data-theme="dark"]),
@@ -586,6 +592,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 :root[data-design="v2"][data-theme="dark"],
 :root[data-design="v2"] [data-theme="dark"] {
   --ws-disabled-ink: #9DB2C8;
+  --ws-chart-cat-1: #5973D2;
   --ws-asset-property: #5385F0;
   --ws-asset-property-tint: #1C3E72;
   --ws-asset-investments: #13A37F;
@@ -612,9 +619,11 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 @media (prefers-color-scheme: dark) {
   :root[data-design="v1"]:not([data-theme="light"]) {
     --ws-disabled-ink: #6F86A6;
+    --ws-chart-cat-1: #5872D2;
   }
   :root[data-design="v2"]:not([data-theme="light"]) {
     --ws-disabled-ink: #9DB2C8;
+    --ws-chart-cat-1: #5973D2;
     --ws-asset-property: #5385F0;
     --ws-asset-property-tint: #1C3E72;
     --ws-asset-investments: #13A37F;
@@ -665,6 +674,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 
 [data-design="v1"][data-theme="dark"]:not(:root) {
   --ws-disabled-ink: #6F86A6;
+  --ws-chart-cat-1: #5872D2;
   --ws-asset-property: initial;
   --ws-asset-property-tint: initial;
   --ws-asset-investments: initial;
@@ -712,6 +722,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 
 [data-design="v2"][data-theme="dark"]:not(:root) {
   --ws-disabled-ink: #9DB2C8;
+  --ws-chart-cat-1: #5973D2;
   --ws-asset-property: #5385F0;
   --ws-asset-property-tint: #1C3E72;
   --ws-asset-investments: #13A37F;

@@ -394,7 +394,7 @@ const DS06_DS_TABLE: readonly (readonly [string, string, string])[] = [
   ["over-6", "#B5180C", "#B5180C"],
   ["over-7", "#94130A", "#94130A"],
   ["over-8", "#7A0F08", "#7A0F08"],
-  ["chart-cat-1", "#5872D2", "#5872D2"],
+  ["chart-cat-1", "#5872D2", "#5973D2"],
   ["chart-cat-2", "#0E9161", "#0E9161"],
   ["chart-cat-3", "#9C7305", "#9C7305"],
   ["chart-cat-4", "#097FCD", "#097FCD"],

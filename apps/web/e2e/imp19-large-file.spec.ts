@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
 import { largeStatementCsv } from "../../../tools/synthetic/src/large-statement.ts";
-import { passAccounts, questionsLoaded } from "./acc-poc-support.ts";
+import { chooseExisting, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
 
 /**
  * IMP-19@main-flows AC1 in a real browser: a table of more than 20 000 rows is read in the background, the step
@@ -33,10 +33,10 @@ test("IMP-19@main-flows AC1: a large file is read in the background and «Пер
       buffer: largeStatementCsv({ rows: 25_000, seed: "imp19-e2e" }),
     });
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
-    await page.getByLabel(`Рахунок для файлу ${FILE_NAME}`).selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 120_000 });
     await next.first().click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await chooseExisting(page, "Синтетичний поточний");
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     // G16: the step shows the questions only, however many rows the file has; the list has loaded when the heading shows.

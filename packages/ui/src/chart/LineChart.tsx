@@ -122,6 +122,8 @@ interface Style {
   marker: MarkerShape;
 }
 
+/** The line width of design v1; design v2 draws a line of this width at `chart-line`. */
+const LINE_WIDTH = 2.4;
 /** CMP-42: three styles for 1–3 series — solid with a circle, dashed 7 / 5 with a square, dotted 1 / 5 with a diamond. */
 const STYLES: readonly Style[] = [
   { tone: "brand-2", width: 2.4, marker: "circle" },
@@ -247,6 +249,7 @@ function LineChartView({
 }: LineChartProps) {
   const { t, locale } = useI18n();
   const tipId = useId();
+  const areaId = `ws-chart-area-${useId().replace(/:/g, "")}`;
   const forecastId = useId();
   const box = useRef<HTMLDivElement>(null);
   const measured = useChartWidth(box, fallbackWidth ?? 640);
@@ -611,19 +614,43 @@ function LineChartView({
                 ) : null,
               )}
               {area && series[0] && values[0] ? (
-                <path
-                  d={`${pathOf(series[0], values[0])}V${bottom}H${
-                    buckets[
-                      Math.max(
-                        0,
-                        (values[0] ?? []).findIndex((v) => v !== null),
-                      )
-                    ]?.x ?? 0
-                  }Z`}
-                  fill={toneVar("brand-2")}
-                  fillOpacity="var(--ws-chart-area-opacity)"
-                  stroke="none"
-                />
+                <>
+                  {/* DS-16@ds FR 11: in design v2 the fill is `chart-area` (a gradient 18 % → 2 %), drawn through the
+                      custom property `--ws-chart-area-fill`; design v1 keeps the flat fill. */}
+                  <defs>
+                    <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="0"
+                        style={{
+                          stopColor: "var(--ws-chart-cat-1)",
+                          stopOpacity: "var(--ws-chart-area-top)",
+                        }}
+                      />
+                      <stop
+                        offset="1"
+                        style={{
+                          stopColor: "var(--ws-chart-cat-1)",
+                          stopOpacity: "var(--ws-chart-area-bottom)",
+                        }}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    className="ws-chart-area"
+                    style={{ ["--ws-chart-area-fill" as string]: `url(#${areaId})` }}
+                    d={`${pathOf(series[0], values[0])}V${bottom}H${
+                      buckets[
+                        Math.max(
+                          0,
+                          (values[0] ?? []).findIndex((v) => v !== null),
+                        )
+                      ]?.x ?? 0
+                    }Z`}
+                    fill={toneVar("brand-2")}
+                    fillOpacity="var(--ws-chart-area-opacity)"
+                    stroke="none"
+                  />
+                </>
               ) : null}
               {target ? (
                 <g>
@@ -678,6 +705,9 @@ function LineChartView({
                   const draw = (d: string, ls: Style, kind?: "actual" | "forecast") => (
                     <path
                       key={kind ?? "line"}
+                      className="ws-chart-line"
+                      data-tone={ls.tone}
+                      data-weight={ls.width === LINE_WIDTH ? "line" : undefined}
                       data-part={kind}
                       d={d}
                       fill="none"
@@ -713,6 +743,8 @@ function LineChartView({
                             v !== null && k !== lastK ? (
                               <circle
                                 key={k}
+                                className="ws-chart-step-dot"
+                                data-tone={styleAt(k).tone}
                                 cx={buckets[k]?.x}
                                 cy={y(toNumber(v))}
                                 r={2.5}
@@ -730,9 +762,12 @@ function LineChartView({
                           color={toneVar(lastStyle.tone)}
                           outline="var(--ws-surface-200)"
                           outlineWidth={2}
+                          tone={lastStyle.tone}
+                          className="ws-chart-marker-last"
                         />
                       ) : lastK >= 0 ? (
                         <circle
+                          className="ws-chart-marker-minor"
                           cx={buckets[lastK]?.x}
                           cy={y(toNumber(vals[lastK] ?? "0"))}
                           r={2.5}
@@ -763,15 +798,27 @@ function LineChartView({
                   {legendItems.map(({ s, st, i }) => {
                     const v = values[i]?.[active ?? 0];
                     return v != null ? (
-                      <MarkerShapeSvg
-                        key={s.id}
-                        shape={st.marker}
-                        x={activeBucket.x}
-                        y={y(toNumber(v))}
-                        size={8}
-                        color={toneVar(st.tone)}
-                        outline="var(--ws-surface-200)"
-                      />
+                      <g key={s.id}>
+                        <MarkerShapeSvg
+                          shape={st.marker}
+                          x={activeBucket.x}
+                          y={y(toNumber(v))}
+                          size={8}
+                          color={toneVar(st.tone)}
+                          outline="var(--ws-surface-200)"
+                          tone={st.tone}
+                          className="ws-chart-marker-point ws-chart-marker-v1"
+                        />
+                        {/* DS-16@ds item 11, Q-108: design v2 shows the step point as a circle of `chart-point` on every series. */}
+                        <circle
+                          className="ws-chart-marker-point ws-chart-marker-v2"
+                          data-tone={st.tone}
+                          cx={activeBucket.x}
+                          cy={y(toNumber(v))}
+                          r={5}
+                          fill={toneVar(st.tone)}
+                        />
+                      </g>
                     ) : null;
                   })}
                 </g>

@@ -21,10 +21,6 @@ export type Rejection = Refused["rejection"];
 export type ParseView = Json<operations["getImportBatchParse"]>;
 export type FileParse = ParseView["files"][number];
 export type Readiness = Json<operations["getImportBatchReadiness"]>;
-export type AccountRefusal = Extract<
-  Readiness["refusals"][number],
-  { code: "confirm-account" }
->["files"][number];
 export type AccountItem = Json<operations["listAccounts"]>["items"][number];
 export type HistoryMove = Json<operations["moveToHistoryFile"]>;
 export type BatchDetail = Json<operations["getImportBatch"]>;
@@ -108,15 +104,6 @@ export function problemRejection(o: Failed): { code: string } | null {
   const r = (o.problem as unknown as { rejection?: { code?: string } }).rejection;
   return r?.code ? { code: r.code } : null;
 }
-
-/** «Підтвердіть рахунок» (IMP-05 FR 4): the user confirms the account the file was parsed for. */
-export const confirmAccount = (api: ApiClient, batchId: string, fileId: string): Promise<Outcome<unknown>> =>
-  outcome(
-    api.POST("/v1/import/batches/{batchId}/decisions", {
-      params: { path: { batchId } },
-      body: { decisions: [{ kind: "account", fileId }] },
-    }),
-  );
 
 /** «Скасувати» (IMP-01 FR 12): the open batch closes, nothing is written. */
 export const cancelBatch = (api: ApiClient, batchId: string): Promise<Outcome<Batch>> =>

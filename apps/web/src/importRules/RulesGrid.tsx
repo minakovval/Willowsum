@@ -26,6 +26,8 @@ export function RulesGrid(props: {
   selected: number | null;
   /** The columns whose rule the server refused, for the field highlight (FR 10). */
   invalid: ReadonlySet<number>;
+  /** IMP-06@main-flows FR 1: the role the reading gives each column (1-based); shown where the person chose none. */
+  detected: ReadonlyMap<number, { role: string; part: "day" | "month" | "year" | null }>;
   onSelect: (row: number | null) => void;
   onRole: (column: number, role: string) => void;
   onSheet: (sheet: string) => void;
@@ -92,6 +94,13 @@ export function RulesGrid(props: {
   const total = g.totalRows ?? last;
   const cols = Array.from({ length: g.columns }, (_, c) => c + 1);
   const sheetOptions = g.sheets.map((s) => ({ value: s, label: s }));
+  // IMP-06@main-flows FR 1, IMP-09@main-flows FR 2: a column the system reads as a part of a date shows that, as a
+  // read-only current value (a recipe stores no date part); any role the person picks replaces it.
+  const partOf = (c: number) => (roleOf(recipe, c) === "" ? (props.detected.get(c)?.part ?? null) : null);
+  const roleAt = (c: number) => {
+    const part = partOf(c);
+    return part !== null ? `part-${part}` : roleOf(recipe, c) || (props.detected.get(c)?.role ?? "");
+  };
   const roleOptions = COLUMN_ROLES.map((r) => (
     <option key={r} value={r}>
       {t(roleKey(r))}
@@ -145,7 +154,7 @@ export function RulesGrid(props: {
                   <span className="ws-visually-hidden">{t("importRules.grid.role")}</span>
                 </th>
                 {cols.map((c) => {
-                  const role = roleOf(recipe, c);
+                  const role = roleAt(c);
                   return (
                     <th key={c} scope="col" data-ignored={role === "ignore" || undefined}>
                       <select
@@ -156,6 +165,13 @@ export function RulesGrid(props: {
                         onChange={(e) => props.onRole(c, e.target.value)}
                       >
                         <option value="">{t("importRules.role.none")}</option>
+                        {partOf(c) !== null ? (
+                          <option value={`part-${partOf(c)}`}>
+                            {t("importRules.role.partBySystem", {
+                              part: t(`importRules.reading.part.${partOf(c)}` as MessageKey),
+                            })}
+                          </option>
+                        ) : null}
                         {roleOptions}
                       </select>
                     </th>
@@ -165,7 +181,7 @@ export function RulesGrid(props: {
               <tr>
                 <th scope="col" className="imp-orig-corner" />
                 {cols.map((c) => (
-                  <th key={c} scope="col" data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
+                  <th key={c} scope="col" data-ignored={roleAt(c) === "ignore" || undefined}>
                     {columnName(c - 1)}
                   </th>
                 ))}
@@ -188,7 +204,7 @@ export function RulesGrid(props: {
                     </ChoiceCard>
                   </th>
                   {cols.map((c) => (
-                    <td key={c} data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
+                    <td key={c} data-ignored={roleAt(c) === "ignore" || undefined}>
                       {r.cells[c - 1] ?? ""}
                     </td>
                   ))}
