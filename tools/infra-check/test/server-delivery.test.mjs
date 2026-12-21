@@ -139,6 +139,10 @@ test('ADR-0016 point 4: the metadata guard is one outbound rule for the Run Comm
   assert.deepEqual(rules, ['OUTPUT -d 169.254.169.254/32 -p tcp --dport 80 -m owner --uid-owner $user -j REJECT']);
   assert.match(guard, /^user=ocarun$/m);
   assert.match(guard, /iptables -C \$rule 2>\/dev\/null \|\| iptables -I \$rule/);
+  // F6 (C14): the one forwarded rule, for the proxy bridge only, the metadata HTTP port only (DNS on :53 stays).
+  assert.deepEqual([...guard.matchAll(/^proxy_rule="([^"]+)"$/gm)].map((m) => m[1]), ['DOCKER-USER -i ws-proxy -d 169.254.169.254/32 -p tcp --dport 80 -j REJECT']);
+  const applyProxy = guard.indexOf('iptables -C $proxy_rule 2>/dev/null || iptables -I $proxy_rule');
+  assert.ok(applyProxy > 0 && applyProxy < guard.indexOf('id -u "$user"'), 'the proxy rule is applied, before and apart from the Run Command user');
   assert.doesNotMatch(guard, /INPUT|FORWARD|-F\b|-X\b|--flush|-P\s|ip6tables|nft|ufw|netfilter-persistent save/);
 });
 
