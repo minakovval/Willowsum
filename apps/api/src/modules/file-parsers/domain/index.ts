@@ -15,6 +15,7 @@ export {
   signatureText,
 } from "./format.ts";
 export type { FormatMatch, FormatSignature } from "./format.ts";
+export { withLabelColumns } from "./column-labels.ts";
 export { analyzeTable, ANALYSIS_LIMITS, ROLES } from "./analysis.ts";
 export type {
   ColumnAnalysis,

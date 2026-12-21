@@ -2,6 +2,7 @@ import type { Institution } from "./detect.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
 import { IN_VALUES, OUT_VALUES, type Role, type StatementAnalysis } from "./analysis.ts";
+import { partsDate } from "./date-parts.ts";
 import {
   amountMark,
   headerUnknownCurrency,
@@ -388,6 +389,7 @@ export function readEvents(
     };
   };
   const dateOf = (cell: string): string | null => dateRead(cell).iso;
+  const parts = analysis.dateParts?.columns ?? null;
   // EC3: a currency column with one currency fills its empty cells with it, the confidence unchanged.
   const currencyColumn = column("currency");
   // Only a column that holds nothing else: beside an unknown or ambiguous mark, or a second code, an empty cell is
@@ -586,7 +588,14 @@ export function readEvents(
         );
     }
 
-    const dateInfo = dateRead(at(r, "date"));
+    // IMP-06@main-flows FR 1: a row whose own date cell is empty, a time only or «N/A» takes the date its day, month and
+    // year columns print.
+    const own = dateRead(at(r, "date"));
+    const printed =
+      own.iso === null && parts
+        ? partsDate(r[parts[0] - 1] ?? "", r[parts[1] - 1] ?? "", r[parts[2] - 1] ?? "")
+        : null;
+    const dateInfo = printed !== null ? { iso: printed, calendar: null, ambiguous: false } : own;
     const date = dateInfo.iso;
     if (date === null) flags.add("date-unreadable");
     if (dateInfo.ambiguous) flags.add("calendar-ambiguous");

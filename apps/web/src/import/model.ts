@@ -7,7 +7,7 @@ import type { AccountItem, BatchDetail, FileParse } from "./api.ts";
  * the file's only one too — are decided on «Рахунки» (FR 6–8), so «Файли» asks for no account. Pure: no request here,
  * no money (a file is a name, a size, a row count and the account it was found for).
  */
-export type Phase = "uploading" | "parsing" | "ready" | "rejected" | "failed" | "network";
+export type Phase = "uploading" | "parsing" | "ready" | "needs-rules" | "rejected" | "failed" | "network";
 
 export interface FileRow {
   /** The batch file's id, or a local key while the file has none. */
@@ -122,10 +122,25 @@ export function rowsOf(s: Snapshot): FileRow[] {
       // IMP-08@main-flows FR 3, FR 8, AC29, AC30: no account is asked here — a file with none found yet (its only
       // account, key «own», or a list of them) goes to «Рахунки», which matches or creates it; a found account that
       // does not fit is the «Перевірка» question (FR 12).
-      phase: "ready" as const,
+      phase: readTooLittle(p.card) ? ("needs-rules" as const) : ("ready" as const),
     };
   });
   return [...server, ...local];
+}
+
+/**
+ * IMP-08@main-flows FR 3 (the card shows the share of the rows read), IMP-09@main-flows FR 1: a file of which fewer than
+ * nine rows in ten are read with a date and an amount is not «готовий»; it waits for an answer in «Правила розбору».
+ */
+export const MIN_READ_SHARE = 0.9;
+/**
+ * FLW-10@poc AC2: a short file whose few rows with errors are questions of «Перевірка» is no wrong reading of its
+ * columns; the share holds «Далі» only from this many rows of the table.
+ */
+export const MIN_SHARE_ROWS = 20;
+export function readTooLittle(card: FileParse["card"] | null | undefined): boolean {
+  const rows = card?.rows;
+  return !!rows && rows.inTable >= MIN_SHARE_ROWS && rows.parsed < rows.inTable * MIN_READ_SHARE;
 }
 
 export interface Counts {
@@ -140,18 +155,20 @@ export function countsOf(rows: readonly FileRow[]): Counts {
   return {
     ready: n("ready"),
     parsing: n("uploading", "parsing"),
-    // FR 5: «потребує відповіді» — no file waits for an answer on «Файли» (the category question has its default).
-    action: 0,
+    // FR 5: «потребує відповіді» — the only file that waits for an answer on «Файли» is one read too little (the
+    // category question has its default).
+    action: n("needs-rules"),
     failed: n("rejected", "failed", "network"),
   };
 }
 
 /** Why «Далі» is not available yet, or `null` when it is (IMP-01 FR 6: a refused file does not stop the others). */
-export function nextBlock(all: readonly FileRow[]): "none" | "busy" | "failed" | null {
+export function nextBlock(all: readonly FileRow[]): "none" | "busy" | "rules" | "failed" | null {
   const rows = all;
   const c = countsOf(rows);
   if (rows.length === 0) return "none";
   if (c.parsing > 0) return "busy";
+  if (c.action > 0) return "rules";
   if (c.ready === 0) return "failed";
   return null;
 }

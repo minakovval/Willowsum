@@ -1,4 +1,5 @@
 import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
+import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell } from "./format.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
@@ -172,6 +173,11 @@ export interface StatementAnalysis {
   readonly numbers: Decision<NumberFormat> | null;
   readonly sign: Decision<SignMode> | null;
   readonly currency: CurrencyAnalysis;
+  /**
+   * IMP-06@main-flows FR 1: the date printed in three columns (day, month, year) — read for the rows whose own date column
+   * is empty, a time only or «N/A». Absent — the table has no such columns.
+   */
+  readonly dateParts?: DateParts;
 }
 
 const round2 = (x: number): number => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
@@ -576,10 +582,20 @@ const currencyOf = (cell: string): string | null => {
   return r?.status === "code" ? r.code : null;
 };
 
+const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+
 function kindOf(cells: readonly string[]): { kind: Kind; count: number; of: number } {
   const values = cells.map((c) => c.trim()).filter((c) => c !== "");
   if (values.length === 0) return { kind: "empty", count: 0, of: 0 };
-  const share = (test: (c: string) => boolean) => values.filter(test).length;
+  const share = (test: (c: string) => boolean, of: readonly string[] = values) => of.filter(test).length;
+  // IMP-06@main-flows FR 1: a column of dates where some rows print only a time («14:05:00») is a date column: the
+  // times are no evidence against it, when at least half of its cells are dates.
+  const withoutTimes = values.filter((c) => !TIME_ONLY.test(c));
+  if (withoutTimes.length > 0 && withoutTimes.length < values.length) {
+    const n = share((c) => dateCell(c) !== null, withoutTimes);
+    if (n * 5 >= withoutTimes.length * 4 && n * 2 >= values.length)
+      return { kind: "date", count: n, of: values.length };
+  }
   for (const [kind, test] of [
     ["date", (c: string) => dateCell(c) !== null],
     ["currency", isCurrencyCell],
@@ -598,6 +614,8 @@ interface ColumnFacts {
   readonly kind: { kind: Kind; count: number; of: number };
   /** Every filled cell is a three-letter upper-case code, known or not (RUR): a currency column with its header. */
   readonly codeLike: boolean;
+  /** IMP-06@main-flows FR 1: the column is the day, the month or the year of a date printed in three columns. */
+  readonly part?: "day" | "month" | "year";
 }
 
 /**
@@ -617,6 +635,11 @@ function codeColumn(facts: ColumnFacts): string | null {
 
 function roleScores(facts: ColumnFacts): Map<Role, { score: number; word?: string }> {
   const scores = new Map<Role, { score: number; word?: string }>();
+  // The day, the month and the year are never an amount, a fee or a text of the row: the date reads from them.
+  if (facts.part) {
+    scores.set("ignore", { score: 0.97, word: facts.part });
+    return scores;
+  }
   const code = codeColumn(facts);
   for (const role of ROLES) {
     const fits =
@@ -667,6 +690,107 @@ function postedCurrency(
   return null;
 }
 
+/** The share of the sampled rows the column has a value in. */
+const fillOf = (f: ColumnFacts): number =>
+  f.cells.length === 0 ? 0 : f.cells.filter((c) => c.trim() !== "").length / f.cells.length;
+
+/** The roles whose header words, when stronger than an amount's, say the column is not the amount. */
+const NOT_AMOUNT_ROLES = [
+  "balance",
+  "fee",
+  "exchange-rate",
+  "mcc",
+  "reference",
+  "debit",
+  "credit",
+  "date",
+  "value-date",
+] as const;
+
+/** The score a free role scores for a column (set when the role is new to it). */
+function setScore(scores: Map<Role, { score: number; word?: string }>, role: Role, like: Role): void {
+  const from = scores.get(like);
+  const own = scores.get(role);
+  // The header word that named the column stays its evidence: without it a table with no other worded amount column is
+  // taken for the wide format (IMP-15 FR 6) and every number column becomes rows.
+  const word = own?.word ?? from?.word;
+  scores.set(role, { score: Math.max(own?.score ?? 0, from?.score ?? 0.5), ...(word ? { word } : {}) });
+}
+
+/**
+ * IMP-06@main-flows FR 1: two columns named like an amount — one is filled in far more rows than the engine's choice (a
+ * bank's «Сума в валюті картки» that is empty for the operations that did not touch the card, beside «Operation amount»
+ * of every row): the fuller column is the amount, because a row must not lose its amount to the header's score alone.
+ * The columns' headers decide only what they are, never which of two is the amount when one is mostly empty.
+ */
+function fullerAmount(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+): void {
+  const a = taken.get("amount");
+  if (a === undefined) return;
+  const named = [
+    ...HEADER_WORDS.amount,
+    ...(MORE_HEADER_WORDS.amount ?? []),
+    ...HEADER_WORDS["original-amount"],
+  ];
+  let best: number | null = null;
+  for (const [j, f] of facts.entries()) {
+    if (j === a || f.part || f.kind.kind !== "number" || !f.header || notAmountHeader(f.header)) continue;
+    const own = headerMatch(f.header, named)?.score ?? 0;
+    const other = Math.max(0, ...NOT_AMOUNT_ROLES.map((r) => roleHeaderWord(f.header!, r)?.score ?? 0));
+    if (own === 0 || other >= own || fillOf(f) < fillOf(facts[a]!) + 0.2) continue;
+    if (best === null || fillOf(f) > fillOf(facts[best]!)) best = j;
+  }
+  if (best === null) return;
+  const before = assigned.get(best);
+  if (before && SINGLE.has(before) && taken.get(before) === best) taken.delete(before);
+  setScore(scored[best]!, "amount", "original-amount");
+  assigned.set(a, "ignore");
+  assigned.set(best, "amount");
+  taken.set("amount", best);
+}
+
+/**
+ * IMP-06@main-flows FR 1: the currency of the rows is the currency column filled where the amount is. A column of the
+ * card's currency printed for some rows beside the operation's currency printed for all of them: the second is the
+ * rows' currency, whatever the order of their headers' words. Not for a file with a separate original amount (FR 3 of
+ * IMP-02: there the bare currency column is the posted one).
+ */
+function currencyOfRows(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+): void {
+  const amount = taken.get("amount");
+  if (amount === undefined || taken.has("original-amount")) return;
+  const rows = facts[amount]!.cells.map((c) => c.trim() !== "");
+  const cover = (j: number): number => {
+    const total = rows.filter(Boolean).length;
+    if (total === 0) return 0;
+    return facts[j]!.cells.filter((c, r) => rows[r] && c.trim() !== "").length / total;
+  };
+  const holder = taken.get("currency");
+  let best: number | null = null;
+  for (const [j, f] of facts.entries()) {
+    if (f.part || !(f.kind.kind === "currency" || f.codeLike)) continue;
+    const role = assigned.get(j);
+    if (role !== "currency" && role !== "original-currency" && role !== "ignore") continue;
+    if (best === null || cover(j) > cover(best)) best = j;
+  }
+  if (best === null || best === holder) return;
+  if (holder !== undefined ? cover(best) < cover(holder) + 0.2 : cover(best) < 0.8) return;
+  const before = assigned.get(best);
+  if (before && SINGLE.has(before) && taken.get(before) === best) taken.delete(before);
+  if (holder !== undefined) assigned.set(holder, "ignore");
+  setScore(scored[best]!, "currency", "original-currency");
+  assigned.set(best, "currency");
+  taken.set("currency", best);
+}
+
 function decideColumns(
   facts: readonly ColumnFacts[],
   readCell: (role: Role, cell: string) => string | null,
@@ -684,9 +808,13 @@ function decideColumns(
     // commission and cashback) would switch the sign to «debit-credit» and import the amounts from them.
     if ((role === "debit" || role === "credit") && taken.has("amount") && !scored[i]!.get(role)?.word)
       continue;
+    // A number column is no fee by its content alone once the amount is taken (a converted sum, a balance in another currency).
+    if (role === "fee" && taken.has("amount") && !scored[i]!.get(role)?.word) continue;
     assigned.set(i, role);
     if (SINGLE.has(role)) taken.set(role, i);
   }
+  fullerAmount(facts, scored, assigned, taken);
+  currencyOfRows(facts, scored, assigned, taken);
   const posted = postedCurrency(facts, assigned, taken);
   if (posted) {
     // The bare currency column is the original operation's: its score is the one it had as the row's currency.
@@ -708,7 +836,8 @@ function decideColumns(
     });
     const evidence: Evidence[] = [];
     const word = scores.get(chosenRole)?.word;
-    if (word) evidence.push({ code: "header-word", column: f.column, word });
+    if (f.part) evidence.push({ code: "date-part", column: f.column, word: f.part });
+    else if (word) evidence.push({ code: "header-word", column: f.column, word });
     evidence.push({
       code: "content",
       column: f.column,
@@ -899,9 +1028,18 @@ export function analyzeTable(
   if (headerRow !== null && headerRow > firstRow)
     tableEvidence.push({ code: "rows-before-header", count: headerRow - firstRow });
   tableEvidence.push({ code: "data-rows", count: data.length });
+  // IMP-06@main-flows FR 1: the date in three columns, by the headers' words or by the cells (a mixed-language table).
+  const dateParts = detectDateParts(
+    data,
+    data.map((_, i) => i),
+    Array.from({ length: width }, (_, i) => header?.[i]?.trim() || null),
+  );
+  const partOf = (column: number): ColumnFacts["part"] =>
+    dateParts === null ? undefined : (["day", "month", "year"] as const)[dateParts.columns.indexOf(column)];
   const facts: ColumnFacts[] = Array.from({ length: width }, (_, i) => {
     const cells = sample.map((r) => blankPlaceholder(r[i] ?? ""));
     const h = header?.[i]?.trim();
+    const part = partOf(i + 1);
     // Header words are matched on the first characters only: a longer header is not a bank's column name.
     return {
       column: i + 1,
@@ -909,6 +1047,7 @@ export function analyzeTable(
       cells,
       kind: kindOf(cells),
       codeLike: cells.some((c) => c.trim() !== "") && cells.every((c) => c.trim() === "" || isCodeLike(c)),
+      ...(part ? { part } : {}),
     };
   });
   const dateSamples = facts
@@ -963,5 +1102,6 @@ export function analyzeTable(
     numbers,
     sign,
     currency: decideCurrency(columns, facts),
+    ...(dateParts ? { dateParts } : {}),
   };
 }

@@ -4415,6 +4415,11 @@ export const en: Messages = {
   "import.footer.next": "Next",
   "import.next.none": "Upload at least one file.",
   "import.next.busy": "Wait until the files are uploaded and parsed.",
+  "import.next.rules":
+    'Check how a file is read where too few rows were parsed: "Change how the file is read".',
+  "import.card.readTooLittle":
+    "Too few rows were parsed (fewer than nine in ten): check how the file is read in the parsing rules.",
+  "import.state.action": "Needs an answer",
   "import.next.failed": "Every file has an error — upload another file.",
   "importOriginal.title": "Original",
   "importOriginal.pages.label": "Pages of the original",

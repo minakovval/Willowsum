@@ -29,6 +29,7 @@ const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",
+  rules: "import.next.rules",
   failed: "import.next.failed",
 } as const satisfies Record<string, MessageKey>;
 
@@ -82,7 +83,9 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   // CMP-14@main-flows «Крок, якого може не бути»: the row is built from the steps that exist. «Категорії» (IMP-08@main-flows
   // FR 5) is in it when one of the parsed files has the user's category column; it is asked once every file is parsed.
   const parsed = rows.every((r) => r.phase !== "uploading" && r.phase !== "parsing")
-    ? rows.filter((r) => r.fileId !== null && r.phase === "ready").map((r) => r.fileId!)
+    ? rows
+        .filter((r) => r.fileId !== null && ["ready", "needs-rules"].includes(r.phase))
+        .map((r) => r.fileId!)
     : [];
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
   // IMP-08@main-flows AC 29: one account that is already in the space — «Рахунки» is passed and «Далі» goes past it.
@@ -437,8 +440,14 @@ function FileLine(p: LineProps) {
             </span>
           ) : (
             <Badge
-              tone={refused ? "negative" : "info"}
-              label={t(refused ? "import.state.error" : "import.state.ready")}
+              tone={refused ? "negative" : row.phase === "needs-rules" ? "attention" : "info"}
+              label={t(
+                refused
+                  ? "import.state.error"
+                  : row.phase === "needs-rules"
+                    ? "import.state.action"
+                    : "import.state.ready",
+              )}
             />
           )}
         </span>
@@ -448,6 +457,11 @@ function FileLine(p: LineProps) {
             {line}
           </span>
         ))}
+        {row.phase === "needs-rules" ? (
+          <span className="imp-meta imp-note imp-note-warn" role="status">
+            {t("import.card.readTooLittle")}
+          </span>
+        ) : null}
         {p.facts.map((fact) => (
           <span key={fact} className="imp-meta ws-muted">
             {fact}
