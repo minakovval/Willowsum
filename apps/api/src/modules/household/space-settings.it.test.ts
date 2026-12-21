@@ -114,6 +114,7 @@ describe("ACC-08@poc FR 5: the Owner renames the space in «Налаштуван
       dataRegion: "eu",
       reportingCurrency: "EUR",
       timeZone: "UTC",
+      idleTimeoutMinutes: 15,
     });
     expect(await nameOf(space.householdId)).toBe("Коваль і батьки");
 
@@ -225,6 +226,7 @@ describe("ACC-08@poc FR 2: the space's name for the profile, and only the sessio
       dataRegion: "eu",
       reportingCurrency: "EUR",
       timeZone: "UTC",
+      idleTimeoutMinutes: 15,
     });
   });
 
@@ -239,6 +241,7 @@ describe("ACC-08@poc FR 2: the space's name for the profile, and only the sessio
         dataRegion: "eu",
         reportingCurrency: "EUR",
         timeZone: "UTC",
+        idleTimeoutMinutes: 15,
       });
     },
   );
@@ -291,6 +294,7 @@ describe("ACC-08@poc FR 2: the space's name for the profile, and only the sessio
       dataRegion: "eu",
       reportingCurrency: "EUR",
       timeZone: "UTC",
+      idleTimeoutMinutes: 15,
     });
   });
 });
@@ -349,5 +353,40 @@ describe("ACC-08@poc FR 4: a space always has exactly one Owner; no transfer of 
       expect(["household.data.read", "household.data.write"]).toContain(
         !isPublic(r.access) && "permission" in r.access ? r.access.permission : null,
       );
+  });
+});
+
+describe("ACC-04@accounts FR 7: only the Owner changes the space's idle timeout", () => {
+  const minutesOf = async (householdId: string) => {
+    const { rows } = await db.owner.query(
+      `SELECT session_idle_minutes FROM household.households WHERE household_id = $1`,
+      [householdId],
+    );
+    return (rows[0] as { session_idle_minutes: number }).session_idle_minutes;
+  };
+
+  it("ACC-04@accounts FR 7: every other role and a scoped member get 403; another space keeps its own", async () => {
+    const space = await newSpace("Роман Тайм-аутний");
+    const neighbour = await newSpace("Олег Сусідній");
+    for (const principal of [
+      ...["admin", "editor", "viewer", "advisor"].map((role) => ({ role })),
+      { role: "viewer", scoped: true },
+    ]) {
+      const res = await call(space, "PATCH", { idleTimeoutMinutes: 45 }, principal);
+      expect(res.statusCode, principal.role).toBe(403);
+    }
+    expect(await minutesOf(space.householdId)).toBe(15);
+    expect((await call(space, "PATCH", { idleTimeoutMinutes: 45 })).statusCode).toBe(200);
+    expect(await minutesOf(space.householdId)).toBe(45);
+    expect(await minutesOf(neighbour.householdId)).toBe(15);
+    expect(await spaces.idleTimeoutMinutes(space.accountId)).toBe(45);
+    expect(await spaces.idleTimeoutMinutes(randomUUID())).toBeNull();
+  });
+
+  it("ACC-04@accounts FR 7: a failed audit write leaves the old timeout (П-10)", async () => {
+    const space = await newSpace("Ганна Тайм-аутна");
+    auditDown = true;
+    expect((await call(space, "PATCH", { idleTimeoutMinutes: 45 })).statusCode).toBe(500);
+    expect(await minutesOf(space.householdId)).toBe(15);
   });
 });

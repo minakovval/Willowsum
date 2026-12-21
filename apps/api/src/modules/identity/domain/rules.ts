@@ -103,8 +103,9 @@ export function resetLinkUsable(
 export function sessionAlive(
   session: { readonly expiresAt: number; readonly lastSeenAt: number; readonly endedAt: number | null },
   now: number,
+  idleMs: number = SESSION_IDLE_MS,
 ): boolean {
-  return session.endedAt === null && sessionLapse(session, now) === null;
+  return session.endedAt === null && sessionLapse(session, now, idleMs) === null;
 }
 
 /**

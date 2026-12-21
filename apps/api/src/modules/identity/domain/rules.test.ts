@@ -18,6 +18,7 @@ import {
   ROTATION_GRACE_MS,
   sessionAlive,
   SESSION_IDLE_MS,
+  sessionIdleMs,
   sessionLapse,
   shownEndReason,
   tokenStanding,
@@ -191,5 +192,19 @@ describe("ACC-01 FR 10, AC16, AC17: the reset letters", () => {
     expect(confirmationLetter("Olena", confirmationLink(origin, token), "en").text).toContain(
       "If you did not sign up, do nothing",
     );
+  });
+});
+
+describe("ACC-04@accounts: the idle limit of a session", () => {
+  it("NFR-01@accounts FR 9: no space gives 15 min; the space's minutes are kept within 5–60", () => {
+    expect(sessionIdleMs(null)).toBe(15 * MIN);
+    expect([4, 5, 30, 60, 61].map((m) => sessionIdleMs(m) / MIN)).toEqual([5, 5, 30, 60, 60]);
+  });
+
+  it("NFR-01@accounts FR 10: a session lapses at the given limit, not before", () => {
+    const session = { lastSeenAt: T, expiresAt: T + 12 * 60 * MIN };
+    expect(sessionLapse(session, T + 30 * MIN - 1, sessionIdleMs(30))).toBeNull();
+    expect(sessionLapse(session, T + 30 * MIN, sessionIdleMs(30))).toBe("idle");
+    expect(shownEndReason("signed-out-elsewhere")).toBe("ended-elsewhere");
   });
 });

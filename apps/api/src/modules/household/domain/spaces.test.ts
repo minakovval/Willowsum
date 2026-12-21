@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstSpaceName, SPACE_NAME_MAX, spaceName, spaceToday } from "./index.ts";
+import { firstSpaceName, SPACE_NAME_MAX, spaceIdleMinutes, spaceName, spaceToday } from "./index.ts";
 
 describe("ACC-01 FR 7 / ACC-08 FR 1: the first space is «Родина <Прізвище>»", () => {
   it("the surname is the last word of the name", () => {
@@ -104,5 +104,12 @@ describe("ARC-03@poc FR 7: «сьогодні» of a space in Pacific/Auckland a
     // The next midnight is on NZST (UTC+12): 2027-04-04 12:00 UTC, 25 hours later.
     expect(at("2027-04-04T11:59:59Z")).toBe("2027-04-04");
     expect(at("2027-04-04T12:00:00Z")).toBe("2027-04-05");
+  });
+});
+
+describe("ACC-04@accounts FR 7: the space's idle timeout is 5 to 60 whole minutes", () => {
+  it("ACC-04@accounts AC8: takes 5, 15 and 60; refuses 4, 61 and a fraction", () => {
+    expect([5, 15, 60].map(spaceIdleMinutes)).toEqual([5, 15, 60]);
+    expect([4, 61, 30.5, Number.NaN].map(spaceIdleMinutes)).toEqual([null, null, null, null]);
   });
 });
