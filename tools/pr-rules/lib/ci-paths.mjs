@@ -138,6 +138,17 @@ export function latestDeferredMarker(runs) {
   return runs.filter((r) => r.name === HEAVY_DEFERRED_JOB).sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
 }
 
+const HEAVY_RUN = /^(e2e|api integration \d+\/\d+)$/;
+
+/**
+ * Whether heavy tests were put off on this head and none has started since. A skipped marker alone proves nothing: check
+ * runs belong to the commit, so a second PR on the same commit with a docs-only diff skips the marker and every heavy job.
+ */
+export function heavyStillDeferred(runs) {
+  const put = runs.filter((r) => r.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped').sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
+  return !!put && !runs.some((r) => HEAVY_RUN.test(r.name ?? '') && r.conclusion !== 'skipped' && (r.id ?? 0) > (put.id ?? 0));
+}
+
 /** The `$GITHUB_OUTPUT` lines of the `changes` job. */
 export function outputLines(run) {
   return PATH_FILTERED_JOBS.map((j) => `${j}=${run[j] ? 'true' : 'false'}`).join('\n');

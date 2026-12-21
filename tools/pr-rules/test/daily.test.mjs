@@ -439,8 +439,11 @@ test('heavy tests once: a merge while the full run of e2e was still going is a v
   const r = (name, conclusion, id, started, completed) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, started_at: `2026-11-12T${started}:00Z`, completed_at: `2026-11-12T${completed}:00Z` });
   const draft = [r('heavy-tests-deferred', 'success', 200, '09:40', '09:41'), r('e2e', 'skipped', 201, '09:40', '09:40')];
   const marker = r('heavy-tests-deferred', 'skipped', 300, '09:52', '09:52');
-  const ci = (e2e) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, marker, e2e] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  const ci = (...runs) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, marker, ...runs] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
   assert.match(ci(r('e2e', 'failure', 301, '09:53', '10:10'))[0] ?? '', /e2e: завершилась після злиття/);
   assert.deepEqual(ci(r('e2e', 'success', 301, '09:53', '09:59')), []);
-  assert.deepEqual(ci(r('e2e', 'success', 301, '10:05', '10:20')), []); // a re-run after the merge is ignored
+  // a re-run after the merge is ignored: the heavy run before the merge is enough, and without one it is no proof
+  const rerun = r('e2e', 'success', 302, '10:05', '10:20');
+  assert.deepEqual(ci(r('api integration 1/3', 'success', 301, '09:53', '09:59'), rerun), []);
+  assert.match(ci(rerun)[0] ?? '', /heavy-tests-deferred/);
 });

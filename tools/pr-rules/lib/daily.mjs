@@ -3,7 +3,7 @@
 // returns findings; `render` turns them into the alert issue. No network, no clock (the input carries `now`).
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
-import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, jobsToRun, latestDeferredMarker } from './ci-paths.mjs';
+import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyStillDeferred, jobsToRun, latestDeferredMarker } from './ci-paths.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
 export const SEVERITY = {
@@ -232,8 +232,9 @@ function checkCi(pr, findings) {
     for (const [name, r] of latest) if (r.conclusion === 'skipped' && !replaced(name, r)) bad.push(`${name}: skipped`);
   }
   // Heavy tests once per PR (owner 2026-12-21): merged while the last run before the merge had put them off.
-  const marker = latestDeferredMarker(runs.filter((r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at)));
-  if (marker && marker.conclusion !== 'skipped') bad.push(`${HEAVY_DEFERRED_JOB}: важкі тести відкладено і не запущено до злиття`);
+  const before = runs.filter((r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at));
+  const marker = latestDeferredMarker(before);
+  if ((marker && marker.conclusion !== 'skipped') || heavyStillDeferred(before)) bad.push(`${HEAVY_DEFERRED_JOB}: важкі тести відкладено і не запущено до злиття`);
   if (bad.length) {
     findings.push({
       severity: 'violation',

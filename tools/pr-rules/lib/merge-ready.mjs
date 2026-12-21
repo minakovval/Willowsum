@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
-import { HEAVY_DEFERRED_JOB, latestDeferredMarker } from './ci-paths.mjs';
+import { HEAVY_DEFERRED_JOB, heavyStillDeferred, latestDeferredMarker } from './ci-paths.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
@@ -166,10 +166,10 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
     && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && (laterEvent(o, r) || gateReplaces(o, r)));
   const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.name !== HEAVY_DEFERRED_JOB && r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
-  if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
+  if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}${heavyStillDeferred(runs) ? '; heavy tests deferred' : ''}` };
   const marker = latestDeferredMarker(runs);
   if (marker && marker.conclusion !== 'skipped') return { done: false, ok: false, deferred: true, text: `CI: heavy tests deferred on ${short(sha)} (draft PR: api integration and e2e have not run; mark the PR ready for review)` };
-  if (marker && runs.some((r) => r.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped') && !runs.some((r) => r.name === 'api' && r.id > marker.id)) {
+  if (heavyStillDeferred(runs) || (marker && runs.some((r) => r.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped') && !runs.some((r) => r.name === 'api' && r.id > marker.id))) {
     return { done: false, ok: false, text: `CI: the full run after the draft has not finished on ${short(sha)}` };
   }
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
