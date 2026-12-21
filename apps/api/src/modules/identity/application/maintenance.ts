@@ -1,5 +1,5 @@
 import { UNCONFIRMED_ACCOUNT_TTL_MS } from "../domain/index.ts";
-import type { IdentityStore, IdentityTx, MaintenanceDeps, SweepCounts } from "./ports.ts";
+import type { IdentityStore, IdentityTx, MaintenanceDeps, SignInJournal, SweepCounts } from "./ports.ts";
 
 /** Accounts deleted per transaction: a long backlog never holds one long transaction. */
 export const DELETE_BATCH = 200;
@@ -56,4 +56,30 @@ export async function dailyCleanup(deps: MaintenanceDeps): Promise<DailyCleanupR
   const lapsed = await withDeadlockRetry(deps.store, (tx) => tx.endLapsedSessions(now));
   const swept = await withDeadlockRetry(deps.store, (tx) => tx.sweep(now));
   return { unconfirmedAccounts, lapsedSessions: lapsed.length, ...swept };
+}
+
+/**
+ * Ends every open session of every account: after a restore of the database from a copy, which brings back sessions
+ * ended after the moment restored to (NFR-16@cloud FR 10). A lapsed one ends with its own reason, as the daily task
+ * would end it; a live one with `restore`. The journal entries are written inside the transaction that ends the
+ * sessions, so a failed entry leaves every session open for a repeat: no session is ended without its entry. The
+ * journal appends the end of a session once (its key), so the repeat adds no second one. Returns the number ended.
+ */
+export function endAllSessions(deps: {
+  readonly store: IdentityStore;
+  readonly journal: SignInJournal;
+  readonly now: () => number;
+}): Promise<number> {
+  return deps.store.transaction(async (tx) => {
+    const now = deps.now();
+    const ended = [...(await tx.endLapsedSessions(now)), ...(await tx.endAllSessions(now, "restore"))];
+    for (const session of ended)
+      await deps.journal.record({
+        kind: "session-ended",
+        accountId: session.accountId,
+        sessionId: session.id,
+        reason: session.reason,
+      });
+    return ended.length;
+  });
 }

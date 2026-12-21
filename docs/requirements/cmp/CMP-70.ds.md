@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: CMP-70@main-flows
-- Залежить від: CMP-07@ds, CMP-08@ds, CMP-22@poc, CMP-24@accounts
+- Залежить від: CMP-07@ds, CMP-08@ds, CMP-22@ds, CMP-24@accounts
 - Дизайн: DSP02
 - Спільні правила: П-13, П-16, DS-06, DS-08, DS-09, DS-10, DS-14
 - Сценарії: —
