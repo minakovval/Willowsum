@@ -369,7 +369,9 @@ export function workerHouseholds(
 export function schedulerDailyTasks(deps: {
   readonly databases: Pick<ModuleDatabases, "for">;
   readonly audit: Pick<AuditLog, "recordPlatform" | "record">;
-  readonly spaces: Pick<HouseholdSpaces, "spaceIds" | "membershipOf">;
+  readonly spaces: Pick<HouseholdSpaces, "spaceIds" | "membershipOf"> &
+    /** Without it (tests of other modules) every account has the default idle timeout. */
+    Partial<Pick<HouseholdSpaces, "idleTimeoutMinutes">>;
   readonly now?: () => number;
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
@@ -384,7 +386,10 @@ export function schedulerDailyTasks(deps: {
     db: deps.databases.for("identity"),
     audit: deps.audit,
     // ACC-04: a lapsed session the task ends is written to its space's sign-in journal.
-    spaces: deps.spaces,
+    spaces: {
+      membershipOf: (accountId) => deps.spaces.membershipOf(accountId),
+      idleTimeoutMinutes: async (accountId) => (await deps.spaces.idleTimeoutMinutes?.(accountId)) ?? null,
+    },
     ...(deps.now ? { now: deps.now } : {}),
   });
   // FIN-04 FR 9, FR 10: the ledger's daily integrity check over every space (a failure is an «error» log event) and

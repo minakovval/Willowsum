@@ -157,6 +157,8 @@ export interface HouseholdSpaces {
   membershipOf(accountId: string): Promise<SpaceMembership | null>;
   /** The ids of every space with a member, for the scheduler's daily checks over all spaces (FIN-04 FR 9). */
   spaceIds(): Promise<string[]>;
+  /** The shortest session idle timeout (minutes) of the account's spaces (ACC-04@accounts FR 7), or null. */
+  idleTimeoutMinutes(accountId: string): Promise<number | null>;
 }
 
 /**
@@ -220,6 +222,7 @@ export function createHouseholdSpaces(
     ensureFirstSpace: (owner) => ensureFirstSpace(deps, owner),
     membershipOf: (accountId) => store.membershipOf(accountId),
     spaceIds: () => store.spaceIds(),
+    idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
   };
 }
 
@@ -230,9 +233,13 @@ export function createHouseholdSpaces(
  */
 export function createSpaceDirectory(
   db: Pick<ModuleDatabase, "inHousehold" | "transaction">,
-): Pick<HouseholdSpaces, "spaceIds" | "membershipOf"> {
+): Pick<HouseholdSpaces, "spaceIds" | "membershipOf" | "idleTimeoutMinutes"> {
   const store = databaseSpacesStore(db);
-  return { spaceIds: () => store.spaceIds(), membershipOf: (accountId) => store.membershipOf(accountId) };
+  return {
+    spaceIds: () => store.spaceIds(),
+    membershipOf: (accountId) => store.membershipOf(accountId),
+    idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
+  };
 }
 
 function spaceKeyDeps(

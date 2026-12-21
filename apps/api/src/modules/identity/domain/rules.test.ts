@@ -91,12 +91,14 @@ describe("NFR-01 FR 9: a session ends after 15 min idle or 12 h in all", () => {
 describe("ACC-04@poc FR 1: fixed 15 min idle timeout and 12 h absolute end, the reason told to the browser", () => {
   it("lapse: none within both bounds; idle at exactly 15 min; expired at 12 h (it wins over idle)", () => {
     const s = { expiresAt: T + 12 * 60 * MIN, lastSeenAt: T };
-    expect(sessionLapse(s, T + SESSION_IDLE_MS - 1)).toBeNull();
-    expect(sessionLapse(s, T + SESSION_IDLE_MS)).toBe("idle");
-    expect(sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - 20 * MIN }, T + 12 * 60 * MIN)).toBe(
-      "expired",
-    );
-    expect(sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - MIN }, T + 12 * 60 * MIN - 1)).toBeNull();
+    expect(sessionLapse(s, T + SESSION_IDLE_MS - 1, SESSION_IDLE_MS)).toBeNull();
+    expect(sessionLapse(s, T + SESSION_IDLE_MS, SESSION_IDLE_MS)).toBe("idle");
+    expect(
+      sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - 20 * MIN }, T + 12 * 60 * MIN, SESSION_IDLE_MS),
+    ).toBe("expired");
+    expect(
+      sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - MIN }, T + 12 * 60 * MIN - 1, SESSION_IDLE_MS),
+    ).toBeNull();
   });
 
   it("idle → «через бездіяльність»; a reset or a reused token → «з іншого пристрою»; the rest → plain sign-in", () => {

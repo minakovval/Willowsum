@@ -15,7 +15,7 @@ import {
   type StepUpAction,
 } from "../domain/index.ts";
 import type { MailMessage } from "../../../platform/adapters/mail/index.ts";
-import { checkSession } from "./accounts.ts";
+import { checkSession, idleLimitOf } from "./accounts.ts";
 import type { AccountRow, IdentityDeps, IdentityTx } from "./ports.ts";
 
 /**
@@ -47,8 +47,9 @@ export async function profileOf(
   token: string,
 ): Promise<{ readonly kind: "profile"; readonly profile: Profile } | NoSession> {
   const now = deps.now();
+  const idleMs = await idleLimitOf(deps, token, now);
   return deps.store.transaction(async (tx) => {
-    const check = await checkSession(deps, tx, token, now);
+    const check = await checkSession(deps, tx, token, now, idleMs);
     if (check.kind !== "alive") return check;
     const account = await tx.findAccount(check.account.accountId);
     if (!account) return { kind: "none" } as const;
@@ -74,8 +75,9 @@ export async function updateProfile(
   change: { readonly name: string },
 ): Promise<{ readonly kind: "profile"; readonly profile: Profile } | NoSession> {
   const now = deps.now();
+  const idleMs = await idleLimitOf(deps, token, now);
   const result = await deps.store.transaction(async (tx) => {
-    const check = await checkSession(deps, tx, token, now);
+    const check = await checkSession(deps, tx, token, now, idleMs);
     if (check.kind !== "alive") return check;
     const account = await tx.findAccount(check.account.accountId, "update");
     if (!account) return { kind: "none" } as const;
@@ -167,7 +169,8 @@ export async function confirmStepUp(
   input: { readonly action: StepUpAction; readonly password: string },
 ): Promise<StepUpResult> {
   // The guard and the account are locked before the session, as a reset and «Це був не я» lock them: first find them.
-  const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now()));
+  const idleMs = await idleLimitOf(deps, token, deps.now());
+  const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
   const key = deps.secrets.digest(normalizeEmail(first.account.email));
   type Outcome = StepUpResult | { kind: "locked-now"; retryAfterS: number; letter: MailMessage };
@@ -175,7 +178,7 @@ export async function confirmStepUp(
     const guard = await tx.lockGuard(key);
     const account = await tx.findAccount(first.account.accountId, "share");
     const now = deps.now();
-    const check = await checkSession(deps, tx, token, now, true);
+    const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     if (!account || check.account.accountId !== account.id) return { kind: "none" };
     const verdict = await verifyCurrentPassword(deps, tx, {
@@ -230,7 +233,8 @@ export async function changePassword(
   token: string,
   input: { readonly currentPassword: string; readonly password: string },
 ): Promise<ChangePasswordResult> {
-  const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now()));
+  const idleMs = await idleLimitOf(deps, token, deps.now());
+  const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
   const key = deps.secrets.digest(normalizeEmail(first.account.email));
   const passwordHash = await deps.hasher.hash(normalizePassword(input.password));
@@ -243,7 +247,7 @@ export async function changePassword(
     const guard = await tx.lockGuard(key);
     const account = await tx.findAccount(first.account.accountId, "update");
     const now = deps.now();
-    const check = await checkSession(deps, tx, token, now, true);
+    const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     if (!account || check.account.accountId !== account.id) return { kind: "none" };
     const verdict = await verifyCurrentPassword(deps, tx, {
@@ -296,9 +300,10 @@ export async function spendStepUpToken(
   input: { readonly action: StepUpAction; readonly stepUpToken: string },
 ): Promise<SpendStepUpResult> {
   const digest = deps.secrets.digest(input.stepUpToken);
+  const idleMs = await idleLimitOf(deps, token, deps.now());
   return deps.store.transaction(async (tx): Promise<SpendStepUpResult> => {
     const now = deps.now();
-    const check = await checkSession(deps, tx, token, now, true);
+    const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     const confirmation = await tx.findStepUp(digest, true);
     if (
