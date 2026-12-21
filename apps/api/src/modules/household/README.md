@@ -26,14 +26,17 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
 
 - `householdModule` — опис модуля з маршрутами налаштувань простору (ACC-08@poc п. 2, 5; прапорець
   `household.space-settings`, ключ функції `household.core`; простір — лише сесії, ідентифікатора простору в запиті немає):
-  - `GET /v1/space` (`getSpace`, дозвіл `household.data.read`) → `{ name, dataRegion, reportingCurrency, timeZone }` — назва для
-    профілю; `reportingCurrency` — валюта звітності простору (ACC-06@poc: завжди `EUR`, перелік розширюваний);
+  - `GET /v1/space` (`getSpace`, дозвіл `household.data.read`) → `{ name, dataRegion, reportingCurrency, timeZone,
+    idleTimeoutMinutes }` — назва для профілю; `reportingCurrency` — валюта звітності простору (ACC-06@poc: завжди `EUR`, перелік розширюваний);
   - `PATCH /v1/space` (`renameSpace`, дозвіл `household.rename` — Owner) `{ name }` → `{ name, dataRegion, reportingCurrency }`
     (маршруту зміни валюти звітності в PoC немає; `reportingCurrency` у тілі ігнорується): назва
     1–60 символів (кодові точки, NFC, без пробілів по краях, один рядок без U+2028/2029 і bidi-керувань, не лише з невидимих символів), унікальність не потрібна; інакше 400
     `VALIDATION_FAILED`. Запис `household.space`/`update` (`name`: стара → нова) пишеться в журнал простору
     окремою транзакцією модуля `audit` до коміту перейменування (під замком запису простору): невдалий запис аудиту
     відкочує перейменування, але атомарності в одній транзакції немає (вона прийде з подіями, ARC-04). Та сама назва — без змін і без запису.
+  - `PATCH /v1/space` приймає й `{ idleTimeoutMinutes }` (ACC-04@accounts п. 7, AC8; Owner, дозвіл `household.rename`):
+    ціле 5–60 хв (типово 15), інакше 400 `VALIDATION_FAILED` і нічого не змінено; запис `household.space`/`update`
+    (`idleTimeoutMinutes`: старе → нове) пишеться до коміту; те саме значення — без запису.
   - `PATCH /v1/space` приймає й `{ timeZone }` (ACC-08@poc AC8, AC9; Owner, той самий дозвіл `household.rename`): назва IANA
     (`Europe/Madrid`, `UTC`; не зміщення, не порожній рядок) — інакше 400 `VALIDATION_FAILED`, пояс і журнал без змін; тіло без
     `name` і `timeZone` — 400. Зміна діє лише наперед: дати без часу, залишки й минулі періоди не чіпаються; запис
@@ -54,9 +57,11 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
     простір не створюється. Часовий пояс нового простору — з браузера (`timeZone` акаунта, збережений під час реєстрації, ACC-05 п. 3), без коректної назви IANA — `UTC` (AC6, AC7). Валюта звітності нового простору — `EUR` для будь-якої локалі (ACC-06@poc п. 2, AC1); запис
     аудиту `household.space` має і `reportingCurrency`.
   - `membershipOf(accountId)` → `{ householdId, role }` або null — простір і роль акаунта (у PoC — його один простір).
+  - `idleTimeoutMinutes(accountId)` → найменший тайм-аут бездіяльності сесії (хв) просторів акаунта або null
+    (ACC-04@accounts п. 7; identity бере його через порт `FirstSpace`).
   - `spaceIds()` → ідентифікатори всіх просторів з учасником — для щоденних задач планувальника (FIN-04 п. 9, прибирання
     черги за строком) і проходів воркера (ARC-04).
-- `createSpaceDirectory(db)` → `{ spaceIds, membershipOf }` — лише перелік просторів і простір акаунта, без KMS і решти `HouseholdSpaces`; `db` — будь-що з
+- `createSpaceDirectory(db)` → `{ spaceIds, membershipOf, idleTimeoutMinutes }` — лише перелік просторів і простір акаунта, без KMS і решти `HouseholdSpaces`; `db` — будь-що з
   `inHousehold` і `transaction` (перевірка цілісності на вимогу `pnpm local:integrity` передає виконавця лише для
   читання, FIN-04).
 - `createSpaceKeys(db, audit, kms)` → `SpaceKeys` (ARC-06@poc):
@@ -147,7 +152,7 @@ CI; екземпляр із реальними даними з ним не ст�
 
 | Таблиця          | Що                                                                                                                                                                                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `households`     | Простір: `household_id` (ключ), назва (1–60), `data_region`, `reporting_currency` (ISO 4217; у PoC перевірка бази — лише `EUR`, міграція 0004), `encryption_key_ref` (`dek:<key_id>`; `destroyed:<key_id>` після знищення; `pending:<id>` у просторів, створених до ARC-06, доки задача не дасть ключ). Під політикою простору |
+| `households`     | Простір: `household_id` (ключ), назва (1–60), `data_region`, `reporting_currency` (ISO 4217; у PoC перевірка бази — лише `EUR`, міграція 0004), `encryption_key_ref` (`dek:<key_id>`; `destroyed:<key_id>` після знищення; `pending:<id>` у просторів, створених до ARC-06, доки задача не дасть ключ), `session_idle_minutes` (5–60, типово 15; міграція 0007). Під політикою простору |
 | `space_keys`     | Обгорнутий ключ даних простору: `key_id`, `master_key_version`, `wrapped_key` (base64url), час створення і переобгортання. Відкритого ключа немає. Під політикою простору                                                                                                                                                      |
 | `account_spaces` | Довідник «логін → простори»: `account_id`, `space_id`, роль; унікальний індекс `account_spaces_one_owner` — не більше одного Owner на простір (ACC-08 п. 4). Без політики простору (його читають до прив'язки простору); лише ідентифікатори й роль; виняток із причиною в `schema-exemptions.json`                            |
 

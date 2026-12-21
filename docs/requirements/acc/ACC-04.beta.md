@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, NFR-01
 - Сценарії: UC-ACC-06, UC-ACC-22, UC-ACC-23, UC-ACC-24, UC-ACC-25, UC-ACC-66
 - Модуль: identity
-- Перевіряється: —
+- Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/src/modules/household/space-settings.it.test.ts, apps/api/src/modules/household/domain/spaces.test.ts, apps/api/src/modules/identity/domain/rules.test.ts
 
 **Мета.** Як користувач, я хочу бачити, де відкритий мій акаунт, і закривати чужі чи забуті сесії, а також не втрачати незбережені зміни через тайм-аут, щоб доступ до моїх даних був під контролем.
 
