@@ -14,11 +14,39 @@ sock=/drill/sock
 postgres --version | grep -q ' 16\.' || { echo "the image is not PostgreSQL 16" >&2; exit 1; }
 pgbackrest version | grep -q '^pgBackRest [0-9]' || { echo "the image has no working pgBackRest" >&2; exit 1; }
 
-pgbackrest --config="$conf" --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off \
-  --target-action=promote restore
+# No target: the restore replays the whole archive and PostgreSQL then promotes by itself (--target-action is refused
+# by pgBackRest without a target type).
+pgbackrest --config="$conf" --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off restore
+
+# The copy is the data folder only: on Ubuntu postgresql.conf, pg_hba.conf and pg_ident.conf live in
+# /etc/postgresql/16/main, which pgBackRest does not copy, so they are written here: a socket only, the local user
+# postgres only. The recovery settings pgBackRest wrote (postgresql.auto.conf, recovery.signal) stay as they are.
+# Recovery refuses to run with fewer of these five than the primary had: taken from the copy's own control file.
+control="$(LC_ALL=C pg_controldata -D /drill/pgdata)"
+{
+  for p in max_connections:max_connections max_worker_processes:max_worker_processes max_wal_senders:max_wal_senders \
+    max_prepared_transactions:max_prepared_xacts max_locks_per_transaction:max_locks_per_xact; do
+    v="$(sed -n "s/^${p#*:} setting: *\([0-9]\{1,9\}\)\$/\1/p" <<<"$control")"
+    [ -n "$v" ] || { echo "the copy's control file has no ${p#*:}" >&2; exit 1; }
+    printf '%s = %s\n' "${p%:*}" "$v"
+  done
+} >/drill/pgdata/postgresql.conf
+printf 'local all postgres peer\n' >/drill/pgdata/pg_hba.conf
+: >/drill/pgdata/pg_ident.conf
 pg_ctl -D /drill/pgdata -w -t 3000 -l /drill/postgres.log \
   -o "-c listen_addresses= -c unix_socket_directories=$sock -c archive_mode=off -c archive_command=/bin/true -c fsync=off" start
 q() { psql -h "$sock" -U postgres -d "$db" -XAtq -v ON_ERROR_STOP=1 -c "$1"; }
+
+# pg_ctl returns as soon as the server answers reads, which can be in the middle of the replay: wait for its end, so
+# the checks see the latest state. A paused replay never ends by itself. restore-drill limits the whole run.
+while :; do
+  recovery="$(q "select case when pg_is_in_recovery() then pg_get_wal_replay_pause_state() else 'done' end")"
+  case "$recovery" in
+    done) break ;;
+    'not paused') sleep 2 ;;
+    *) echo "the replay is paused" >&2; exit 1 ;;
+  esac
+done
 
 # Recovery ended: the commit time of the last replayed change is the restored point in time (RPO is measured from it).
 replay="$(q "select coalesce(extract(epoch from pg_last_xact_replay_timestamp())::bigint, extract(epoch from (select max(recorded_at) from ledger.entries))::bigint, 0)")"
