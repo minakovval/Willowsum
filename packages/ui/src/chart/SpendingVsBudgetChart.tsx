@@ -163,6 +163,7 @@ function SpendingVsBudgetView({
   const { t, locale } = useI18n();
   const tipId = useId();
   const altId = useId();
+  const areaId = `ws-chart-area-${useId().replace(/:/g, "")}`;
   const plotBox = useRef<HTMLDivElement>(null);
   const fallback = useMemo(
     () => ({ width: fallbackWidth, height: fallbackHeight }),
@@ -244,6 +245,10 @@ function SpendingVsBudgetView({
   const draw = (st: Style, d: string) => (
     <path
       data-line=""
+      // DS-16@ds FR 11: design v2 draws the solid series at `chart-line`; dashes and dots keep their width.
+      className="ws-chart-line"
+      data-tone={st.tone}
+      data-weight={st.dash ? undefined : "line"}
       d={d}
       fill="none"
       stroke={toneVar(st.tone)}
@@ -253,8 +258,10 @@ function SpendingVsBudgetView({
       strokeDasharray={st.dash ? st.dash.join(" ") : undefined}
     />
   );
-  const marker = (st: Style, k: number, value: string) => (
+  const marker = (st: Style, k: number, value: string, className?: string) => (
     <MarkerShapeSvg
+      tone={st.tone}
+      {...(className ? { className } : {})}
       shape={st.marker}
       x={xOf(k)}
       y={y(value)}
@@ -416,8 +423,26 @@ function SpendingVsBudgetView({
             {showSpent ? (
               <g data-series="spent">
                 {spentIdx.length > 1 ? (
+                  // CHT-02@ds FR 2: design v2 fills with `chart-area` (18 % → 2 %); design v1 keeps the flat fill.
+                  <linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
+                    <stop
+                      offset="0"
+                      style={{ stopColor: "var(--ws-chart-cat-1)", stopOpacity: "var(--ws-chart-area-top)" }}
+                    />
+                    <stop
+                      offset="1"
+                      style={{
+                        stopColor: "var(--ws-chart-cat-1)",
+                        stopOpacity: "var(--ws-chart-area-bottom)",
+                      }}
+                    />
+                  </linearGradient>
+                ) : null}
+                {spentIdx.length > 1 ? (
                   <path
                     data-area=""
+                    className="ws-chart-area"
+                    style={{ ["--ws-chart-area-fill" as string]: `url(#${areaId})` }}
                     d={`${stepPath(spentIdx, (d) => d.spent)}V${y(0)}Z`}
                     fill={toneVar("brand-2")}
                     fillOpacity="var(--ws-chart-area-opacity)"
@@ -434,6 +459,7 @@ function SpendingVsBudgetView({
                   SPENT,
                   spentIdx[spentIdx.length - 1]!,
                   days[spentIdx[spentIdx.length - 1]!]?.spent ?? "0",
+                  "ws-chart-marker-last",
                 )}
               </g>
             ) : null}
@@ -559,6 +585,30 @@ function SpendingVsBudgetView({
                 className="ws-chart-cursor"
               />
             ) : null}
+            {/* DS-16@ds FR 11, Q-108: design v2 shows the point of the day under the pointer or the focus. */}
+            {open && active !== null && activeDay
+              ? (
+                  [
+                    [SPENT, showSpent && active <= todayIdx ? activeDay.spent : null],
+                    [PLAN, activeDay.plan],
+                    [FORECAST, showForecast && forecastIdx.includes(active) ? activeDay.forecast : null],
+                  ] as const
+                ).map(([st, v]) =>
+                  isSet(v) ? (
+                    <circle
+                      key={st.tone}
+                      aria-hidden="true"
+                      className="ws-chart-marker-point ws-chart-marker-v2"
+                      data-tone={st.tone}
+                      cx={xOf(active)}
+                      cy={y(v)}
+                      r={5}
+                      fill={toneVar(st.tone)}
+                      pointerEvents="none"
+                    />
+                  ) : null,
+                )
+              : null}
           </svg>
           {open && activeDay && active !== null
             ? (() => {

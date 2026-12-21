@@ -82,6 +82,9 @@ export const designOverrides: DesignSource = {
     colors: {
       /** NFR-08@ds FR3 (lead decision, v2-decisions row 13): the dark value is 3.01 : 1 on the dark card; light is as in v1. */
       "chart-cat-1": { light: "#5872D2", dark: "#5973D2" },
+      /** NFR-08@ds FR3 (#2165): the same for tones 5 and 6 (3.00 and 3.02 : 1); hue kept, light as in v1. */
+      "chart-cat-5": { light: "#C35047", dark: "#C7544A" },
+      "chart-cat-6": { light: "#9B5BB6", dark: "#9F5FBA" },
       "disabled-bg": { light: "#EEEFF2", dark: "#1B3F6E" },
       "disabled-ink": { light: "#566174", dark: "#9DB2C8" },
     },
