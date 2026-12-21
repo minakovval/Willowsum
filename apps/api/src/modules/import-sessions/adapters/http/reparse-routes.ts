@@ -240,6 +240,26 @@ const rowsSchema = z.object({
     }),
   ),
   more: z.boolean(),
+  /** IMP-06@main-flows FR 1: the role of each column as the reading gives it (the recipe's choice, else the engine's). */
+  columns: z.array(
+    z.object({
+      column: z.number().int(),
+      header: z.string().nullable(),
+      role: z.string(),
+      /** The day, the month or the year of a date printed in three columns; null — not a part of a date. */
+      part: z.enum(["day", "month", "year"]).nullable(),
+    }),
+  ),
+  /** IMP-08@main-flows FR 3: the rows of the table that are not read (no date or no amount), a few with the reason. */
+  unread: z.object({
+    count: z.number().int(),
+    examples: z.array(
+      z.object({
+        row: z.number().int(),
+        reason: z.enum(["no-date", "no-amount", "date-unrecognised"]),
+      }),
+    ),
+  }),
 });
 
 export const previewImportReparseRowsRoute = defineRoute({
@@ -277,7 +297,12 @@ export const previewImportReparseRowsRoute = defineRoute({
         rows: body.rows,
       }),
     );
-    return { ...rows, rows: rows.rows.map((r) => ({ ...r })) };
+    return {
+      ...rows,
+      rows: rows.rows.map((r) => ({ ...r })),
+      columns: rows.columns.map((c) => ({ ...c })),
+      unread: { ...rows.unread, examples: rows.unread.examples.map((e) => ({ ...e })) },
+    };
   },
 });
 

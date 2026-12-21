@@ -126,6 +126,8 @@ export type {
   StatementChecks,
   FileCard,
 } from "./domain/index.ts";
+export { readingColumns, unreadRows } from "./domain/index.ts";
+export type { ReadingColumn, UnreadRows } from "./domain/index.ts";
 export type {
   AccountBindingKind,
   AccountMatch,

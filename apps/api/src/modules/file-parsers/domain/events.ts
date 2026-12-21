@@ -77,6 +77,8 @@ export type EventFlag =
   /** FR 5 (#703): the balances break and their unbroken links do not tell whether the amounts include the fees. */
   | "fee-basis-unknown"
   | "date-unreadable"
+  /** IMP-08@main-flows FR 3: with `date-unreadable` — the row has no date at all (the date cell and the day, month and year cells are empty), not a date the engine does not recognise. */
+  | "date-empty"
   /** IMP-06 FR 10, AC10: the year is more than 2 past the current one; the date's confidence is at most 0.5. */
   | "year-implausible"
   /** IMP-06 v2 FR 10: the date was printed in another calendar (Buddhist, Persian, Minguo, a Japanese era, CJK, Korean, Vietnamese words) and is converted. */
@@ -598,6 +600,12 @@ export function readEvents(
     const dateInfo = printed !== null ? { iso: printed, calendar: null, ambiguous: false } : own;
     const date = dateInfo.iso;
     if (date === null) flags.add("date-unreadable");
+    if (
+      date === null &&
+      at(r, "date").trim() === "" &&
+      (parts === null || parts.every((c) => (r[c - 1] ?? "").trim() === ""))
+    )
+      flags.add("date-empty");
     if (dateInfo.ambiguous) flags.add("calendar-ambiguous");
     if (dateInfo.calendar === "hijri") flags.add("calendar-hijri");
     else if (dateInfo.calendar !== null) flags.add("calendar-converted");

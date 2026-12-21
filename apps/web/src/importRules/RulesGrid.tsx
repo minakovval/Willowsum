@@ -26,6 +26,8 @@ export function RulesGrid(props: {
   selected: number | null;
   /** The columns whose rule the server refused, for the field highlight (FR 10). */
   invalid: ReadonlySet<number>;
+  /** IMP-06@main-flows FR 1: the role the reading gives each column (1-based); shown where the person chose none. */
+  detected: ReadonlyMap<number, string>;
   onSelect: (row: number | null) => void;
   onRole: (column: number, role: string) => void;
   onSheet: (sheet: string) => void;
@@ -92,6 +94,7 @@ export function RulesGrid(props: {
   const total = g.totalRows ?? last;
   const cols = Array.from({ length: g.columns }, (_, c) => c + 1);
   const sheetOptions = g.sheets.map((s) => ({ value: s, label: s }));
+  const roleAt = (c: number) => roleOf(recipe, c) || (props.detected.get(c) ?? "");
   const roleOptions = COLUMN_ROLES.map((r) => (
     <option key={r} value={r}>
       {t(roleKey(r))}
@@ -145,7 +148,7 @@ export function RulesGrid(props: {
                   <span className="ws-visually-hidden">{t("importRules.grid.role")}</span>
                 </th>
                 {cols.map((c) => {
-                  const role = roleOf(recipe, c);
+                  const role = roleAt(c);
                   return (
                     <th key={c} scope="col" data-ignored={role === "ignore" || undefined}>
                       <select
@@ -165,7 +168,7 @@ export function RulesGrid(props: {
               <tr>
                 <th scope="col" className="imp-orig-corner" />
                 {cols.map((c) => (
-                  <th key={c} scope="col" data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
+                  <th key={c} scope="col" data-ignored={roleAt(c) === "ignore" || undefined}>
                     {columnName(c - 1)}
                   </th>
                 ))}
@@ -188,7 +191,7 @@ export function RulesGrid(props: {
                     </ChoiceCard>
                   </th>
                   {cols.map((c) => (
-                    <td key={c} data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
+                    <td key={c} data-ignored={roleAt(c) === "ignore" || undefined}>
                       {r.cells[c - 1] ?? ""}
                     </td>
                   ))}

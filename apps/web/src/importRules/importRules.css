@@ -148,3 +148,56 @@
   font-size: var(--ws-text-label-size);
   font-weight: 600;
 }
+
+/* IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: how the columns were read and the rows that were not (1280 px: three columns). */
+.imr-reading {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--ws-space-8) * 7), 1fr));
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.imr-reading-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ws-space-1) var(--ws-space-2);
+  padding: var(--ws-space-2) var(--ws-space-3);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  min-width: 0;
+}
+
+.imr-reading-item[data-ignored] .imr-reading-role {
+  color: var(--ws-ink-muted);
+}
+
+.imr-reading-col {
+  display: flex;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
+.imr-reading-letter {
+  font-weight: 600;
+}
+
+.imr-reading-head {
+  overflow-wrap: anywhere;
+}
+
+.imr-reading-role {
+  font-weight: 600;
+}
+
+.imr-reading-by {
+  text-align: end;
+  font-size: var(--ws-text-label-size);
+}
+
+.imr-unread {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+}

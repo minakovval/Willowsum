@@ -4,6 +4,7 @@ import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
+import { ColumnReading, UnreadBlock } from "./ColumnReading.tsx";
 import { CheckDialog } from "./CheckDialog.tsx";
 import { LivePreview } from "./LivePreview.tsx";
 import { RulesGrid } from "./RulesGrid.tsx";
@@ -140,6 +141,8 @@ function Loaded({
   const [saved, setSaved] = useState<string | null>(null);
   const raw = useRawTable(batchId, fileId, ctx.spreadsheet, recipe);
   const live = useLivePreview(batchId, fileId, recipe);
+  const reading = live.reading;
+  const detected = useMemo(() => new Map((reading?.columns ?? []).map((c) => [c.column, c.role])), [reading]);
   const edit = useCallback((r: Recipe) => {
     setRecipe(r);
     setSaved(null);
@@ -215,6 +218,9 @@ function Loaded({
         </Banner>
       ) : null}
 
+      {reading ? <ColumnReading columns={reading.columns} recipe={recipe} /> : null}
+      {reading ? <UnreadBlock unread={reading.unread} /> : null}
+
       <RulesGrid
         state={raw.grid}
         recipe={recipe}
@@ -222,6 +228,7 @@ function Loaded({
         spreadsheet={ctx.spreadsheet}
         selected={selected}
         invalid={invalid}
+        detected={detected}
         onSelect={setSelected}
         onRole={(c, role) => edit(withRole(recipe, c, role))}
         onSheet={(sheet) => {

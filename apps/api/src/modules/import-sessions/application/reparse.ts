@@ -1,5 +1,9 @@
 import {
   cellText,
+  readingColumns,
+  unreadRows,
+  type ReadingColumn,
+  type UnreadRows,
   PARSE_PROFILE_SET_VERSION,
   type StatementEvent,
   type StatementParse,
@@ -509,6 +513,10 @@ export interface ReparseRows {
   readonly rows: readonly ReparseRowShown[];
   /** More rows follow the window. */
   readonly more: boolean;
+  /** IMP-06@main-flows FR 1: how each column is read — the engine's roles under the recipe's. */
+  readonly columns: readonly ReadingColumn[];
+  /** IMP-08@main-flows FR 3: the rows that are not read, with a few examples and their reasons. */
+  readonly unread: UnreadRows;
 }
 
 /** A text of a row for the screen: blanked controls, the IBAN or card number masked, and only then cut. */
@@ -572,6 +580,8 @@ export async function previewReparseRows(
         state: sides.get(e.row)?.state ?? "ok",
       })),
       more: inWindow.length > window.rows,
+      columns: readingColumns(next.parsed.analysis, (h) => (h === null ? null : shownText(h))),
+      unread: unreadRows(next.parsed.analysis, next.parsed.events.events),
     };
   });
 }

@@ -69,6 +69,8 @@ const liveBody = (over: Record<string, unknown> = {}) => ({
   rowCount: 186,
   rows: [liveRow(2), liveRow(3, { state: "needs-review" })],
   states: { ok: 185, "needs-review": 1, "needs-clarification": 0, error: 0, excluded: 0 },
+  columns: [],
+  unread: { count: 0, examples: [] },
   ...over,
 });
 const side = (row: number) => ({
@@ -1059,5 +1061,96 @@ describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role
         ],
       },
     });
+  });
+});
+
+const col = (column: number, header: string, role: string, part: "day" | "month" | "year" | null = null) => ({
+  column,
+  header,
+  role,
+  part,
+});
+const READ = [
+  col(1, "Дата", "date"),
+  col(2, "Опис", "description"),
+  col(3, "Сума", "amount"),
+  col(4, "Залишок", "ignore", "day"),
+  col(5, "Валюта", "ignore", "month"),
+];
+
+describe("IMP-06@main-flows FR 1 — the roles the engine detected are shown, and changing one reads the file again", () => {
+  it("IMP-06@main-flows FR 1: with no choice of the person every column shows the role the system detected, in plain words, and who chose it", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ }) } });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    await waitFor(() => expect(role("A").value).toBe("date"));
+    expect(role("B").value).toBe("description");
+    expect(role("C").value).toBe("amount");
+    const block = screen.getByRole("region", { name: /Як система прочитала колонки/ });
+    expect(within(block).getAllByText("визначила система")).toHaveLength(5);
+    expect(within(block).getByText("Частина дати: день")).toBeTruthy();
+    expect(within(block).getAllByText("Сума")).toHaveLength(2); // the header and the role
+    expect(within(block).queryByText("amount")).toBeNull();
+    expect(screen.queryByTestId("date-from-parts")).toBeNull(); // no year column: no date from parts
+  });
+
+  it("IMP-06@main-flows FR 1: the date made from the day, the month and the year says so; a change of a role is sent as the person's rule and the file is read again", async () => {
+    const day = [
+      col(1, "Day", "ignore", "day"),
+      col(2, "Month", "ignore", "month"),
+      col(3, "Year", "ignore", "year"),
+    ];
+    const { client, calls } = api({ rows: { status: 200, body: liveBody({ columns: day }) } });
+    await open(client);
+    expect((await screen.findByTestId("date-from-parts")).textContent).toBe(
+      "Дату складено з трьох колонок: Day, Month, Year.",
+    );
+    const before = posts(calls, "reparse/rows").length;
+    pick("A", "date");
+    await waitFor(() => expect(posts(calls, "reparse/rows").length).toBeGreaterThan(before));
+    expect(lastRows(calls).columns).toEqual([{ column: 1, role: "date" }]);
+    expect(role("A").value).toBe("date");
+    expect(screen.getAllByText("ваш вибір")).toHaveLength(1);
+  });
+});
+
+describe("IMP-08@main-flows FR 3 — the rows that were not read", () => {
+  const unread = (count: number) => ({
+    count,
+    examples: [
+      { row: 41, reason: "no-date" },
+      { row: 42, reason: "no-amount" },
+      { row: 43, reason: "date-unrecognised" },
+    ],
+  });
+
+  it("IMP-08@main-flows FR 3: the block says how many rows are not read (the real count), what it means and shows examples with their reasons", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ, unread: unread(30) }) } });
+    await open(client);
+    const block = await screen.findByTestId("unread-rows");
+    expect(
+      within(block).getByText(
+        "Інші 30 рядків не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
+      ),
+    ).toBeTruthy();
+    expect(within(block).getByText("Рядок 41 — немає дати")).toBeTruthy();
+    expect(within(block).getByText("Рядок 42 — немає суми")).toBeTruthy();
+    expect(within(block).getByText("Рядок 43 — дату не розпізнано")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 3: the count agrees with the noun — one row, two rows, a whole table read", async () => {
+    for (const [count, text] of [
+      [1, "Інший 1 рядок не схожий на транзакцію (немає дати або суми), його не буде імпортовано."],
+      [2, "Інші 2 рядки не схожі на транзакції (немає дати або суми), їх не буде імпортовано."],
+      [0, "Усі рядки таблиці розібрано."],
+    ] as const) {
+      const { client } = api({
+        rows: { status: 200, body: liveBody({ columns: READ, unread: unread(count) }) },
+      });
+      await open(client);
+      const block = await screen.findByTestId("unread-rows");
+      expect(within(block).getByText(text)).toBeTruthy();
+      cleanup();
+    }
   });
 });

@@ -5529,6 +5529,31 @@ export const en: Messages = {
   "importRules.sign.out": "“Outgoing” values",
   "importRules.sign.in": "“Incoming” values",
   "importRules.sign.hint": "Separated by commas",
+  "importRules.reading.title": "How the system read the columns",
+  "importRules.reading.lead":
+    "The role the system gave each column. To change it, pick another role above the column in the table below; the file is read again.",
+  "importRules.reading.bySystem": "chosen by the system",
+  "importRules.reading.byYou": "your choice",
+  "importRules.reading.noHeader": "no header",
+  "importRules.reading.dateParts": "The date is made from three columns: {day}, {month}, {year}.",
+  "importRules.reading.part.day": "Part of the date: day",
+  "importRules.reading.part.month": "Part of the date: month",
+  "importRules.reading.part.year": "Part of the date: year",
+  "importRules.unread.title": "Rows that were not read",
+  "importRules.unread.none": "Every row of the table was read.",
+  "importRules.unread.text.one":
+    "The other {count} row does not look like a transaction (no date or amount); it will not be imported.",
+  "importRules.unread.text.few":
+    "The other {count} rows do not look like transactions (no date or amount); they will not be imported.",
+  "importRules.unread.text.many":
+    "The other {count} rows do not look like transactions (no date or amount); they will not be imported.",
+  "importRules.unread.text.other":
+    "The other {count} rows do not look like transactions (no date or amount); they will not be imported.",
+  "importRules.unread.examples": "Examples — if a row should be a transaction, change the rules above:",
+  "importRules.unread.example": "Row {row} — {reason}",
+  "importRules.unread.reason.no-date": "no date",
+  "importRules.unread.reason.no-amount": "no amount",
+  "importRules.unread.reason.date-unrecognised": "date not recognised",
   "importRules.live.title": "Result · preview",
   "importRules.live.empty": "No column roles yet",
   "importRules.live.empty.text":

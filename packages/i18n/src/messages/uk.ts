@@ -5487,6 +5487,31 @@ export const uk = {
   "importRules.sign.out": "Значення «вихід»",
   "importRules.sign.in": "Значення «вхід»",
   "importRules.sign.hint": "Через кому",
+  "importRules.reading.title": "Як система прочитала колонки",
+  "importRules.reading.lead":
+    "Роль кожної колонки, яку визначила система. Щоб змінити, оберіть іншу роль над колонкою в таблиці нижче — файл буде прочитано заново.",
+  "importRules.reading.bySystem": "визначила система",
+  "importRules.reading.byYou": "ваш вибір",
+  "importRules.reading.noHeader": "без заголовка",
+  "importRules.reading.dateParts": "Дату складено з трьох колонок: {day}, {month}, {year}.",
+  "importRules.reading.part.day": "Частина дати: день",
+  "importRules.reading.part.month": "Частина дати: місяць",
+  "importRules.reading.part.year": "Частина дати: рік",
+  "importRules.unread.title": "Рядки, які не розібрано",
+  "importRules.unread.none": "Усі рядки таблиці розібрано.",
+  "importRules.unread.text.one":
+    "Інший {count} рядок не схожий на транзакцію (немає дати або суми), його не буде імпортовано.",
+  "importRules.unread.text.few":
+    "Інші {count} рядки не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
+  "importRules.unread.text.many":
+    "Інші {count} рядків не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
+  "importRules.unread.text.other":
+    "Інші {count} рядка не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
+  "importRules.unread.examples": "Приклади — якщо рядок має бути транзакцією, змініть правила вище:",
+  "importRules.unread.example": "Рядок {row} — {reason}",
+  "importRules.unread.reason.no-date": "немає дати",
+  "importRules.unread.reason.no-amount": "немає суми",
+  "importRules.unread.reason.date-unrecognised": "дату не розпізнано",
   "importRules.live.title": "Результат · попередній перегляд",
   "importRules.live.empty": "Ролей колонок ще немає",
   "importRules.live.empty.text": "Оберіть роль хоча б для колонок дати й суми — тут з’явиться результат.",
