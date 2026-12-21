@@ -236,14 +236,15 @@ export function createHouseholdSpaces(
 }
 
 /**
- * The ids of every space with a member, without the rest of `HouseholdSpaces`: for a run that only reads, such as
- * the owner's on-demand integrity check (`scripts/ledger-integrity.ts`, FIN-04), which passes a read-only runner.
+ * The ids of every space with a member and the space of an account, without the rest of `HouseholdSpaces` (no KMS):
+ * for a run of the owner's, such as the on-demand integrity check (`scripts/ledger-integrity.ts`, FIN-04), which passes
+ * a read-only runner, or `src/end-sessions.ts`.
  */
 export function createSpaceDirectory(
   db: Pick<ModuleDatabase, "inHousehold" | "transaction">,
-): Pick<HouseholdSpaces, "spaceIds"> {
+): Pick<HouseholdSpaces, "spaceIds" | "membershipOf"> {
   const store = databaseSpacesStore(db);
-  return { spaceIds: () => store.spaceIds() };
+  return { spaceIds: () => store.spaceIds(), membershipOf: (accountId) => store.membershipOf(accountId) };
 }
 
 function spaceKeyDeps(

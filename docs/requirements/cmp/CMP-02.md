@@ -40,7 +40,7 @@
 - [лише accounts] Розширює: CMP-02@poc
 - [лише accounts] Залежить від: CMP-25@poc
 - [лише ds] Розширює: CMP-02@accounts
-- [лише ds] Залежить від: CMP-25@poc
+- [лише ds] Залежить від: CMP-25@ds
 - [web-mobile] Розширює: CMP-02@ds
 - [web-mobile] Залежить від: CMP-25@web-mobile
 - [лише poc] Дизайн: —

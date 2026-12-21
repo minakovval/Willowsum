@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише family] Розширює: —
-- [лише family] Залежить від: CMP-22@poc, CMP-23@poc, CMP-24@accounts, CMP-58@accounts, CMP-59@poc
+- [лише family] Залежить від: CMP-22@ds, CMP-23@poc, CMP-24@accounts, CMP-58@accounts, CMP-59@poc
 - [billing] Розширює: CMP-54@family
 - [billing] Залежить від: CMP-22@web-mobile, CMP-23@billing, CMP-24@web-mobile, CMP-58@web-mobile, CMP-59@web-mobile
 - Дизайн: —
