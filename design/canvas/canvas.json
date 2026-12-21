@@ -3564,7 +3564,7 @@
       "y": 101030
     },
     "ProposalCreateHousehold.dc.html": {
-      "h": 3298,
+      "h": 3238,
       "page": "proposals",
       "title": "Затверджено · S-027 Створити простір",
       "w": 1280,
@@ -3588,7 +3588,7 @@
       "y": 3418
     },
     "ProposalHouseholdsTexts.dc.html": {
-      "h": 856,
+      "h": 900,
       "page": "proposals",
       "title": "Затверджено · S-203 Простори · Тексти",
       "w": 1280,
@@ -3604,7 +3604,7 @@
       "y": 6614
     },
     "ProposalHelpTexts.dc.html": {
-      "h": 1325,
+      "h": 1369,
       "page": "proposals",
       "title": "Затверджено · S-180 Довідка · Тексти",
       "w": 1280,
@@ -3628,7 +3628,7 @@
       "y": 10352
     },
     "ProposalEraseData.dc.html": {
-      "h": 3535,
+      "h": 3575,
       "page": "proposals",
       "title": "Затверджено · S-303 Очистити всі дані",
       "w": 1280,
@@ -3644,7 +3644,7 @@
       "y": 13150
     },
     "ProposalEraseConfirm.dc.html": {
-      "h": 3666,
+      "h": 3548,
       "page": "proposals",
       "title": "Затверджено · S-304 Підтвердження очищення",
       "w": 1280,
