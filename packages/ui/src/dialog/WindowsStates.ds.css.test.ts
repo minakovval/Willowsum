@@ -31,6 +31,7 @@ function rule(selector: string): Record<string, string> {
 
 const tone = (name: string, theme: ThemeName) => colorValue(v2, name, theme)!;
 const ratio = (fg: string, bg: string, theme: ThemeName) => contrastRatio(tone(fg, theme), tone(bg, theme));
+const HAIRLINE = `${1}px solid var(--ws-line)`;
 const V2 = '[data-design="v2"]';
 
 describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => {
@@ -105,7 +106,7 @@ describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => 
       "0 var(--ws-space-6)",
     );
     expect(rule(`${V2} .ws-dialog-body[tabindex="0"] + .ws-dialog-foot`)["border-block-start"]).toBe(
-      "1px solid var(--ws-line)",
+      HAIRLINE,
     );
     expect(rule(`${V2} .ws-wizard-bar > .ws-button:active`).background).toBe("var(--ws-line)");
     const selectors = all.map((d) => d.selector);
@@ -113,7 +114,7 @@ describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => 
       selectors.lastIndexOf(`${V2} .ws-wizard-bar > .ws-button:hover`),
     );
     expect(rule(`${V2} .ws-decision-row`)["border-radius"]).toBe("var(--ws-radius-none)");
-    expect(rule(`${V2} .ws-decision-rows`)["border-block-start"]).toBe("1px solid var(--ws-line)");
+    expect(rule(`${V2} .ws-decision-rows`)["border-block-start"]).toBe(HAIRLINE);
   });
 
   it.each(THEMES)("%s: the text and marks of the v2 states keep their contrast", (theme) => {
