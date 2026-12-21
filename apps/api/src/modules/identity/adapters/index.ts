@@ -6,6 +6,7 @@ export {
   authenticateSession,
   createIdentityMaintenance,
   createIdentityServices,
+  createSessionRevocation,
   identityDeps,
   spendSessionStepUp,
 } from "./http/services.ts";

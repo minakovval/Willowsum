@@ -5,7 +5,8 @@ services:
   caddy:
     # A fixed minor version: 2.10 is the first with the hybrid X25519MLKEM768 key exchange on by default (NFR-01 FR20).
     # Bump on purpose, after reading the release notes; Docker itself is not updated by unattended-upgrades.
-    image: caddy:2.10.2
+    # Tag and the multi-arch index digest (arm64 among them), C14 F5; how to change: docs/ops/server-base.md.
+    image: caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
     container_name: willowsum-caddy
     restart: unless-stopped
     ports:
@@ -31,9 +32,12 @@ services:
     # No fork bomb from a compromised proxy process (C14b).
     pids_limit: 512
     # The application network (made by setup.sh): the proxy reaches the API slots by name; nothing is published there.
+    # F6 (C14): the default route of the proxy goes through its own bridge `ws-proxy`, where imds-guard rejects the
+    # instance metadata; the proxy needs no instance principal (Docker Engine 28+, Compose 2.33+ for gw_priority).
     networks:
-      - default
-      - app
+      default:
+        gw_priority: 1
+      app: {}
     # journald, kept 30 days under a size cap by the host (C8a; CICD-07@cloud FR 8; logs/journald-willowsum.conf).
     logging:
       driver: journald
@@ -45,6 +49,9 @@ volumes:
   caddy_config:
 
 networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: ws-proxy
   app:
     name: willowsum-app
     external: true

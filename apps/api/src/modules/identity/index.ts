@@ -15,6 +15,7 @@ export {
   authenticateSession,
   createIdentityMaintenance,
   createIdentityServices,
+  createSessionRevocation,
   SESSION_COOKIE,
   spendSessionStepUp,
 } from "./adapters/index.ts";
