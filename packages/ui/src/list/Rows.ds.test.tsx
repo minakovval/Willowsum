@@ -176,6 +176,22 @@ describe("CMP-27@ds ListRow", () => {
       expect(contrastRatio(colors.brand[theme], colors["brand-tint"][theme])).toBeGreaterThanOrEqual(3);
   });
 
+  it("CMP-27@ds FR 2: the tile with a group tone has that tone behind its main colour", () => {
+    expect(rule(`${V2}.ws-list-row .ws-row-leading[data-tone]`)).toMatch(
+      /background:\s*color-mix\(in srgb, var\(--ws-row-tone\) 10%, var\(--ws-surface-200\)\);\s*color:\s*var\(--ws-row-tone\)/,
+    );
+  });
+
+  it("CMP-27@ds FR 3, CMP-28@ds FR 2: the skeleton of both rows is a 44 px `radius-lg` tile in the 72 px row", () => {
+    const loading = `${V2}:is(.ws-list-row-loading, .ws-tx-row-list.ws-tx-row-loading)`;
+    expect(rule(`${loading} .ws-skeleton-row`)).toMatch(/min-block-size:\s*0/);
+    const tile = rule(
+      '[data-design="v2"]\n  :is(.ws-list-row-loading, .ws-tx-row-list.ws-tx-row-loading)\n  :is(.ws-skeleton--circle, .ws-skeleton--tile)',
+    );
+    expect(tile).toMatch(/inline-size:\s*calc\(var\(--ws-space-7\) - var\(--ws-space-1\)\)/);
+    expect(tile).toMatch(/border-radius:\s*var\(--ws-radius-lg\)/);
+  });
+
   it("CMP-27@ds AC5: a row is at least `space-7` + `space-5` high", () => {
     expect(rule(ROW)).toMatch(/min-block-size:\s*calc\(var\(--ws-space-7\) \+ var\(--ws-space-5\)\)/);
   });

@@ -112,4 +112,15 @@ test.describe("CMP-27@ds, CMP-28@ds: rows of design v2 at 1280 px", () => {
       for (const row of groups[0]!) expect(row.height).toBe(want.row);
     });
   }
+
+  test("CMP-27@ds FR 3, CMP-28@ds FR 2: a loading row is as high as a loaded one", async ({ page }) => {
+    await page.goto("/?design=v2#/gallery/tokens");
+    for (const row of [
+      '[data-case="list-row-loading"] .ws-list-row',
+      '[data-case="tx-loading"] .ws-tx-row',
+    ]) {
+      await expect(page.locator(row)).toHaveCSS("height", "72px");
+      await expect(page.locator(`${row} .ws-skeleton-row > :first-child`)).toHaveCSS("width", "44px");
+    }
+  });
 });

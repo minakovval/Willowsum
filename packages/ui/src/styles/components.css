@@ -3842,12 +3842,14 @@ button.ws-stepper-step[aria-disabled="true"] {
   object-fit: cover;
 }
 
-/* CMP-27@ds FR 3 «Завантаження»: the skeleton is a `radius-lg` tile and two bars in the 72 px row. */
-[data-design="v2"] .ws-list-row-loading .ws-skeleton-row {
+/* CMP-27@ds FR 3 «Завантаження», CMP-28@ds FR 2: the skeleton is a `radius-lg` tile and two bars in the 72 px row. */
+[data-design="v2"] :is(.ws-list-row-loading, .ws-tx-row-list.ws-tx-row-loading) .ws-skeleton-row {
   min-block-size: 0;
 }
 
-[data-design="v2"] .ws-list-row-loading .ws-skeleton--circle {
+[data-design="v2"]
+  :is(.ws-list-row-loading, .ws-tx-row-list.ws-tx-row-loading)
+  :is(.ws-skeleton--circle, .ws-skeleton--tile) {
   inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
   block-size: calc(var(--ws-space-7) - var(--ws-space-1));
   border-radius: var(--ws-radius-lg);
