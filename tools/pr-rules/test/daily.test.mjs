@@ -419,3 +419,31 @@ test('CI minutes 2026-12-17: a skipped api integration shard passes only when th
   const late = { ...shard('api integration 1/5', 'skipped', 400), completed_at: '2026-11-12T10:30:00Z' };
   assert.deepEqual(ci(input({ pulls: [pr({ files: server, checkRuns: [...green(), late] })] })), []);
 });
+
+// Owner 2026-12-21: heavy tests once per PR, before the merge (docs/decisions/log/2026-12-21-owner-heavy-tests-once.md).
+test('heavy tests once: a merge while they are deferred is a violation; the full run after the draft clears it', () => {
+  const r = (name, conclusion, id) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, completed_at: '2026-11-12T09:50:00Z' });
+  const ci = (checkRuns, files) => findings(input({ pulls: [pr({ files, checkRuns: [...green(), ...checkRuns] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  const server = [{ filename: 'apps/api/src/main.ts', status: 'modified' }];
+  const web = [{ filename: 'apps/web/src/App.tsx', status: 'modified' }];
+  const draft = [r('heavy-tests-deferred', 'success', 200), r('api ${{ matrix.part }}', 'skipped', 201)];
+  const full = [r('heavy-tests-deferred', 'skipped', 300), r('api integration 1/5', 'success', 301)];
+  assert.match(ci(draft, server)[0] ?? '', /важкі тести відкладено/);
+  assert.match(ci(draft, web)[0] ?? '', /важкі тести відкладено/); // e2e chosen by the changed screens
+  assert.deepEqual(ci([...draft, ...full], server), []);
+  // the full run skipped the shards as well: the skip of the whole matrix still counts
+  assert.match(ci([...draft, full[0], r('api ${{ matrix.part }}', 'skipped', 302)], server)[0] ?? '', /matrix\.part/);
+});
+
+test('heavy tests once: a merge while the full run of e2e was still going is a violation, the draft skip does not hide it', () => {
+  const r = (name, conclusion, id, started, completed) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, started_at: `2026-11-12T${started}:00Z`, completed_at: `2026-11-12T${completed}:00Z` });
+  const draft = [r('heavy-tests-deferred', 'success', 200, '09:40', '09:41'), r('e2e', 'skipped', 201, '09:40', '09:40')];
+  const marker = r('heavy-tests-deferred', 'skipped', 300, '09:52', '09:52');
+  const ci = (...runs) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, marker, ...runs] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  assert.match(ci(r('e2e', 'failure', 301, '09:53', '10:10'))[0] ?? '', /e2e: завершилась після злиття/);
+  assert.deepEqual(ci(r('e2e', 'success', 301, '09:53', '09:59')), []);
+  // a re-run after the merge is ignored: the heavy run before the merge is enough, and without one it is no proof
+  const rerun = r('e2e', 'success', 302, '10:05', '10:20');
+  assert.deepEqual(ci(r('api integration 1/5', 'success', 301, '09:53', '09:59'), rerun), []);
+  assert.match(ci(rerun)[0] ?? '', /heavy-tests-deferred/);
+});

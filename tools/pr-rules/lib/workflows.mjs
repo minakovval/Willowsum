@@ -1,5 +1,7 @@
 // The CI jobs every PR must pass (CICD-01 FR 3): the jobs of the PR workflows, as their check runs are named.
 
+import { HEAVY_DEFERRED_JOB } from './ci-paths.mjs';
+
 /** Workflows whose jobs are required on every PR. The label workflow is informational and not listed. */
 export const REQUIRED_WORKFLOWS = ['.github/workflows/pr-checks.yml', '.github/workflows/pr-description.yml'];
 
@@ -67,5 +69,6 @@ export function jobNames(yamlText) {
     return [...bound].some((m) => new RegExp(`^\\s*(test|\\[) +"\\$${m[1]}" += +"?success"?( +\\])?\\s*$`, 'm').test(text));
   };
   const covered = (key) => jobs.some((j) => j.needs.includes(key) && comparesToSuccess(j.text, key));
-  return jobs.filter((j) => !(j.matrixName && covered(j.key))).map((j) => j.name ?? j.key);
+  // The marker of deferred heavy tests is no check: it is skipped on every head that may be merged (daily.mjs reads it).
+  return jobs.filter((j) => j.key !== HEAVY_DEFERRED_JOB && !(j.matrixName && covered(j.key))).map((j) => j.name ?? j.key);
 }

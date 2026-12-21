@@ -1,14 +1,15 @@
 # Merge checklist (step 6)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-20
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
 
 Read when you are about to merge. Merge conditions and approvals: AGENTS.md step 7 and
 [merge rules](../../../references/merge-rules.md).
 
 Merge (squash) only when all hold on the **current head SHA**:
 - **CI green**: every check run `success` or `skipped` (a head with no check runs yet is not finished; an older
-  failure replaced by a later green run: [sync confirm](merge-sync-confirm.md)). Wait for several PRs with one
-  background command and read its output when it exits: `node tools/pr-rules/merge-ready.mjs --wait <PR> [<PR>…]`
+  failure replaced by a later green run: [sync confirm](merge-sync-confirm.md)). A draft whose
+  `heavy-tests-deferred` ran is not green yet: its integration tests and `e2e` start when it is marked ready.
+  Wait for several PRs with one background command and read its output when it exits: `node tools/pr-rules/merge-ready.mjs --wait <PR> [<PR>…]`
   (without `--wait` it checks once). It prints one line per condition, `READY` / `NOT READY` per PR, and the
   comments since the last review; `READY` is not the merge: the rules below still apply.
 - the latest `Verdict: Ready` names that exact SHA, for `sensitive` also the latest `Security verdict: Ready`; any
@@ -17,8 +18,8 @@ Merge (squash) only when all hold on the **current head SHA**:
 - no owner «stop» or question on the PR: before every merge read its comments (`READ` lines) and the review bodies.
 
 **The merge itself**: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>] [--sync-confirm]`, as a background
-command; read its `READ` lines before you start it. It marks a draft ready, waits for CI on the head, runs the same
-checks, merges with squash on the exact head and resets the main clone and the worktree to the new `origin/main`;
+command; read its `READ` lines before you start it. It marks a draft ready (this starts the heavy tests), waits for CI on the
+head, runs the same checks, merges with squash on the exact head and resets the main clone and the worktree to the new `origin/main`;
 it prints `MERGED …`, `LEAD open PRs: N of 15` and `LEAD open PRs by release: … M of 5` (SKILL.md §3), or `FAIL` lines and `NOT MERGED`. State of all open
 PRs in one call: `node tools/pipeline-status/index.mjs [<PR> …]`.
 
@@ -37,8 +38,8 @@ the lead updates itself, otherwise an agent; when a fix round is due anyway, the
 the top priority**: stop merging, start `investigate-ci-failure` on `main`, merge again only when `main` is green.
 
 **Batch merge** (owner, 2026-12-17; script 2026-12-20): when 2–5 PRs are Ready except for the sync line, with
-disjoint files, check them together instead of syncing each: `node tools/lead/batch.mjs N N […]` (background; same
-env as `ml.sh`; [tools/lead](../../../../tools/lead/README.md)). It builds one test branch from the current `main` (a
+disjoint files, check them together instead of syncing each: `node tools/lead/batch.mjs N N […]` (background; each PR
+already marked ready, its heavy tests run; same env as `ml.sh`; [tools/lead](../../../../tools/lead/README.md)). It builds one test branch from the current `main` (a
 draft PR, never merged, closed and deleted afterwards). Green, and `main` moved only by the group's own merges → each
 PR is squash-merged on its own head without a sync, as long as `merge-ready` shows no failure other than the sync
 line. Red → the group is split in halves and checked again on the current `main`; the PR red alone (`CULPRIT`), and
