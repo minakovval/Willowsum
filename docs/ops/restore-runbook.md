@@ -1,6 +1,6 @@
 # Ранбук відновлення і квартальна репетиція
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-20 · **Оновлено:** 2026-12-21
 
 Реліз cloud, рядок C7b (NFR-16@cloud FR 7, FR 9–FR 12; CICD-07@cloud FR 3). Виконує **власник**: усі кроки з `sudo` — на
 сервері за SSH-ключем власника, усі кроки з `age` — на комп'ютері власника, де є набір відновлення
@@ -52,8 +52,9 @@
 
 0. **Лише новий сервер** (повна втрата), після [server-base.md](server-base.md), яка PostgreSQL не ставить:
    `apt-get update && apt-get install -y postgresql-16` (Ubuntu 24.04; створює кластер `16/main`, без нього
-   `setup-backup.sh` зупиняється, а групи `postgres` немає). Налаштувань підключення застосунку з `/etc/postgresql/16/main`
-   старого сервера в копії немає: **перевірити на першій репетиції**. Розшифровану теку пакета (підготовка, крок 1) перенести
+   `setup-backup.sh` зупиняється, а групи `postgres` немає). Потім ще раз `setup.sh` ([server-base.md](server-base.md),
+   розділ 5): налаштувань підключення застосунку з `/etc/postgresql/16/main` у копії немає, він ставить їх наново. Ролі,
+   їхні паролі й право входу лежать у базі, тож `db-logins` після відновлення не потрібен. **Перевірити на першій репетиції**. Розшифровану теку пакета (підготовка, крок 1) перенести
    з комп'ютера власника: `tar -C <тека> -cf - . | ssh <сервер> 'sudo install -d -m 0700 /root/restore-pkg && sudo tar -x -C /root/restore-pkg'`
    (далі `<тека>` = `/root/restore-pkg`; знищити `rm -rf /root/restore-pkg` разом із текою на комп'ютері). З неї покласти `install -D -o root -g root -m 0644 <тека>/etc/willowsum/backup.env /etc/willowsum/backup.env`
    і `install -D -o root -g postgres -m 0640 <тека>/etc/pgbackrest/conf.d/willowsum-cipher.conf /etc/pgbackrest/conf.d/willowsum-cipher.conf`,

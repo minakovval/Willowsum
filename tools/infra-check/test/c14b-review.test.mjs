@@ -1,4 +1,4 @@
-// Створено: 2026-12-20 · Оновлено: 2026-12-20
+// Створено: 2026-12-20 · Оновлено: 2026-12-21
 // C14b (release cloud; NFR-18 checklist for the deployed stack, CICD-08, CICD-09): properties the internal security review
 // found missing or unpinned in the server and pipeline code. The review itself is docs/ops/security-review-cloud.md (its
 // test: tools/pr-rules/test/c14b-review-docs.test.mjs, because the infra job reads nothing under docs/, ci-paths.test.mjs).
