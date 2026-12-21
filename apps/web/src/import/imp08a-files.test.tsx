@@ -357,7 +357,7 @@ describe("IMP-08@poc AC1 — uploading and the result of each file", () => {
     expect(disabled(nextButton())).toBe(false);
   });
 
-  it("IMP-08@poc FR 3: each file shows its size and its row count as the API gave them", async () => {
+  it("IMP-08@poc FR 3, IMP-08@main-flows FR 3: each file shows its row count on the card's facts line and its size on the secondary line, as the API gave them", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -375,8 +375,10 @@ describe("IMP-08@poc AC1 — uploading and the result of each file", () => {
       },
     });
     renderAt(`#/import/${BATCH}`, client);
-    expect(await screen.findByText("186 транзакцій · 214 КБ")).toBeTruthy();
-    expect(plain(screen.getByText(/1 транзакція · /).textContent)).toBe("1 транзакція · 1,2 МБ");
+    expect(await screen.findByText("186 транзакцій")).toBeTruthy();
+    expect(stateOf("a.csv").getByText("214 КБ").className).toContain("imp-tech");
+    expect(stateOf("b.xlsx").getByText("1 транзакція")).toBeTruthy();
+    expect(plain(stateOf("b.xlsx").getByText(/МБ$/).textContent)).toBe("1,2 МБ");
   });
 });
 
@@ -478,6 +480,51 @@ describe("main-flows PR 8 — the card of a file says what was found, and asks o
     expect(disabled(nextButton())).toBe(false);
   });
 
+  it("IMP-08@main-flows FR 3, IMP-09@main-flows FR 1: a table of which fewer than nine rows in ten were read is not «Готовий» — it asks for an answer, says so, offers «Змінити, як читати файл» and holds «Далі»", async () => {
+    const { client } = page([
+      {
+        name: "chasova.csv",
+        rowCount: 200,
+        historyFile: { looksLikeHistory: true, columns: [], asStatement: false },
+        card: { ...TABLE_CARD, sheets: [], rows: { parsed: 80, inTable: 200 } },
+      },
+      {
+        name: "tochna.csv",
+        rowCount: 200,
+        historyFile: { looksLikeHistory: true, columns: [], asStatement: false },
+        card: { ...TABLE_CARD, sheets: [], rows: { parsed: 190, inTable: 200 } },
+      },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("chasova.csv");
+    const weak = stateOf("chasova.csv");
+    expect(weak.getByText("Потрібна відповідь")).toBeTruthy();
+    expect(weak.getByText(/Розібрано рядків: 80 з 200/)).toBeTruthy();
+    expect(weak.getByText(/Розібрано замало рядків/)).toBeTruthy();
+    expect(weak.getByRole("link", { name: "Змінити, як читати файл" }).getAttribute("href")).toContain(
+      "/rules",
+    );
+    // Nine rows in ten and over is a file that was read.
+    expect(stateOf("tochna.csv").getByText("Готовий")).toBeTruthy();
+    expect(disabled(nextButton())).toBe(true);
+  });
+
+  it("FLW-10@poc AC2: a short statement with a row of errors is «Готовий» and «Далі» is available — the row is a question of «Перевірка»", async () => {
+    const { client } = page([
+      {
+        name: "vypyska.csv",
+        rowCount: 3,
+        historyFile: { looksLikeHistory: false, columns: [], asStatement: true },
+        card: { ...TABLE_CARD, sheets: [], rows: { parsed: 2, inTable: 3 } },
+      },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    expect(stateOf("vypyska.csv").getByText("Готовий")).toBeTruthy();
+    expect(stateOf("vypyska.csv").queryByText(/Розібрано замало рядків/)).toBeNull();
+    await waitFor(() => expect(disabled(nextButton())).toBe(false));
+  });
+
   it("IMP-01@main-flows AC2: a bank CSV with a column «Категорія» is «Виписка банку» with the one question, and the XLSX of a table next to it is «Ваша таблиця з розбором» with none", async () => {
     const { client } = page([
       {
@@ -557,9 +604,12 @@ describe("main-flows PR 8 — the card of a file says what was found, and asks o
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("vypyska.csv");
     const card = stateOf("vypyska.csv");
-    expect(card.getByText("Кодування: windows-1251, роздільник «;»")).toBeTruthy();
-    expect(plain(card.getByText(/^Період: /).textContent)).toBe("Період: 1 жовт. 2026 р. – 31 жовт. 2026 р.");
-    expect(card.getByText("Розібрано рядків: 62 з 64")).toBeTruthy();
+    // Board «Файли» (flow v2): the period and the share on one line; how the file was read is the secondary line.
+    expect(plain(card.getByText(/^Період: /).textContent)).toBe(
+      "Період: 1 жовт. 2026 р. – 31 жовт. 2026 р. · Розібрано рядків: 62 з 64",
+    );
+    const technical = card.getByText(/^Кодування: windows-1251, роздільник «;»/);
+    expect(technical.className).toContain("imp-tech");
   });
 
   it("FLW-10@main-flows AC1: a file parsed before the card was kept shows no card lines and no invented ones", async () => {
@@ -655,8 +705,8 @@ describe("IMP-01@main-flows FR 9 — one draft per space", () => {
   });
 });
 
-describe("IMP-08@poc FR 2 — the account of each file", () => {
-  it("IMP-08@poc AC13, IMP-08@poc FR 2: two files, a current account and a credit card, each get their account «визначено автоматично»; a file's account is the one the API found; there is no common account choice for the batch (FLW-10@poc FR 1; FLW-17@poc FR 4, AC8)", async () => {
+describe("IMP-08@main-flows FR 3 — no account is asked on «Файли»", () => {
+  it("IMP-08@poc AC13, IMP-08@main-flows FR 3: two files, a current account and a credit card, each card states its account and «визначено автоматично» as a fact; there is no account choice on the step, for the batch or a file (FLW-10@poc FR 1; FLW-17@poc FR 4, AC8)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -672,504 +722,108 @@ describe("IMP-08@poc FR 2 — the account of each file", () => {
     });
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("current.csv");
-    expect(stateOf("current.csv").getByText("Поточний ··4417")).toBeTruthy();
-    expect(stateOf("card.xlsx").getByText(/Кредитна ··9021 · кредитна картка/)).toBeTruthy();
-    expect(stateOf("card.xlsx").getByText("визначено автоматично")).toBeTruthy();
-    expect(stateOf("current.csv").getByText("визначено автоматично")).toBeTruthy();
+    expect(plain(stateOf("current.csv").getByText("Поточний ··4417").parentElement!.textContent)).toBe(
+      "Поточний ··4417 · визначено автоматично",
+    );
+    expect(plain(stateOf("card.xlsx").getByText(/^Кредитна ··9021/).parentElement!.textContent)).toBe(
+      "Кредитна ··9021 · кредитна картка · визначено автоматично",
+    );
     // No basis of the detection is shown (a card mask, an IBAN, a bank name): only the result and its source word.
     for (const name of ["current.csv", "card.xlsx"])
       expect(stateOf(name).queryByText(/підстава|за номером картки|за IBAN/i)).toBeNull();
-    // No account list for the batch: the only choices are the per-file «Змінити рахунок» buttons.
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("listbox")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Змінити рахунок" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Змінити рахунок" })).toBeNull();
   });
 
-  it("IMP-08@poc AC14, IMP-08@poc FR 2: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list (FLW-17@poc FR 4)", async () => {
-    let chosen = false;
-    const { client, of } = api({
+  // The owner's defect in scenario 1 «Новий користувач, таблиця з розбором»: a table with categories and no account
+  // column (its only account, key «own») waited for «Оберіть рахунок» and «Далі: рахунки» stayed closed.
+  const ownTable = (accounts: unknown[]) =>
+    api({
+      "GET /v1/accounts": { status: 200, body: { items: accounts, nextCursor: null } },
       "GET /v1/import/batches/{b}": {
         status: 200,
-        body: { ...batch("parsed", 1), fileList: [file(F1, "export (3).xlsx", { format: "xlsx" })] },
-      },
-      "GET /v1/import/batches/{b}/parse": () => ({
-        status: 200,
-        body: view([parsed(F1, { accountId: chosen ? SAVINGS : null })]),
-      }),
-      "GET /v1/import/batches/{b}/readiness": () => ({
-        status: 200,
-        body: chosen
-          ? ready
-          : {
-              ready: false,
-              codes: ["confirm-account"],
-              files: [],
-              refusals: [
-                {
-                  code: "confirm-account",
-                  message: { uk: "Підтвердіть рахунок", en: "Confirm the account" },
-                  files: [{ fileId: F1, missing: true, reasons: [], suggestedAccountId: SAVINGS }],
-                },
-              ],
-            },
-      }),
-      "POST /v1/import/batches/{b}/parse": () => {
-        chosen = true;
-        return { status: 200, body: batch("processing") };
-      },
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    const select = (await screen.findByRole("combobox", {
-      name: "Рахунок для файлу export (3).xlsx",
-    })) as HTMLSelectElement;
-    expect(within(select).getByRole("option", { name: "Оберіть рахунок" })).toBeTruthy();
-    expect(plain(screen.getByText(/Не впевнені: схоже на/).textContent)).toBe(
-      "Не впевнені: схоже на «Ощадний ··1180»",
-    );
-    // The full list, with the marks of a credit card and a loan (IMP-01 AC13).
-    const labels = within(select)
-      .getAllByRole("option")
-      .map((o) => plain(o.textContent));
-    expect(labels).toEqual([
-      "Оберіть рахунок",
-      "Поточний ··4417",
-      "Ощадний ··1180",
-      "Кредитна ··9021 · кредитна картка",
-      "Автокредит · кредит",
-    ]);
-    expect(
-      within(stateOf("export (3).xlsx").getByText("Потрібна відповідь").closest("li")!).getByText(
-        "Потрібна відповідь",
-      ),
-    ).toBeTruthy();
-    expect(disabled(nextButton())).toBe(true);
-
-    fireEvent.change(select, { target: { value: SAVINGS } });
-    await waitFor(() => expect(stateOf("export (3).xlsx").getByText("Готовий")).toBeTruthy());
-    expect(of("POST", "/v1/import/batches/{b}/parse").at(-1)?.body).toEqual({
-      files: [{ fileId: F1, accountId: SAVINGS }],
-    });
-  });
-
-  it("IMP-05@poc EC3 (screen): the reason «валюта» names the file's and the account's currencies", async () => {
-    const { client } = api({
-      "GET /v1/import/batches/{b}": {
-        status: 200,
-        body: { ...batch("parsed", 1), fileList: [file(F1, "card-usd.csv")] },
-      },
-      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1, { accountId: CURRENT })]) },
-      "GET /v1/import/batches/{b}/readiness": {
-        status: 200,
-        body: {
-          ready: false,
-          codes: ["confirm-account"],
-          files: [],
-          refusals: [
-            {
-              code: "confirm-account",
-              message: { uk: "Підтвердіть рахунок", en: "Confirm the account" },
-              files: [
-                {
-                  fileId: F1,
-                  missing: false,
-                  reasons: [{ kind: "currency", file: "USD", account: "UAH" }],
-                  suggestedAccountId: null,
-                },
-              ],
-            },
-          ],
-        },
-      },
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    expect(
-      await screen.findByText(
-        "У файлі схоже інший рахунок (валюта USD у файлі, UAH у рахунку). Перевірте вибір.",
-      ),
-    ).toBeTruthy();
-  });
-
-  it("IMP-08@poc FR 2: a file that shows another account's IBAN or card gets a warning and the choice (FLW-17@poc FR 4)", async () => {
-    const { client, of } = api({
-      "GET /v1/import/batches/{b}": {
-        status: 200,
-        body: { ...batch("parsed", 1), fileList: [file(F1, "mono.csv")] },
-      },
-      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1, { accountId: CURRENT })]) },
-      "GET /v1/import/batches/{b}/readiness": {
-        status: 200,
-        body: {
-          ready: false,
-          codes: ["confirm-account"],
-          files: [],
-          refusals: [
-            {
-              code: "confirm-account",
-              message: { uk: "Підтвердіть рахунок", en: "Confirm the account" },
-              files: [
-                {
-                  fileId: F1,
-                  missing: false,
-                  reasons: [{ kind: "iban", file: "••4421", account: "••4417" }],
-                  suggestedAccountId: null,
-                },
-              ],
-            },
-          ],
-        },
-      },
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    expect(
-      await screen.findByText(
-        "У файлі схоже інший рахунок (IBAN ••4421 у файлі, ••4417 у рахунку). Перевірте вибір.",
-      ),
-    ).toBeTruthy();
-    const select = screen.getByRole("combobox", { name: "Рахунок для файлу mono.csv" }) as HTMLSelectElement;
-    expect(select.value).toBe(CURRENT);
-    expect(disabled(nextButton())).toBe(true);
-    // The same account again is a confirmation (a decision), not a new parse.
-    fireEvent.change(select, { target: { value: SAVINGS } });
-    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(1));
-    const again = await screen.findByRole("combobox", { name: "Рахунок для файлу mono.csv" });
-    fireEvent.change(again, { target: { value: CURRENT } });
-    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/decisions")).toHaveLength(1));
-    expect(of("POST", "/v1/import/batches/{b}/decisions")[0]?.body).toEqual({
-      decisions: [{ kind: "account", fileId: F1 }],
-    });
-  });
-
-  it("IMP-08@poc FR 2: «Змінити рахунок» on a detected account opens the choice for that file only", async () => {
-    const { client, of } = api({
-      "GET /v1/import/batches/{b}": {
-        status: 200,
-        body: { ...batch("parsed", 2), fileList: [file(F1, "a.csv"), file(F2, "b.csv")] },
+        body: { ...batch("parsed", 1), fileList: [file(F1, "rozbir.csv")] },
       },
       "GET /v1/import/batches/{b}/parse": {
         status: 200,
-        body: view([parsed(F1), parsed(F2, { accountId: SAVINGS })]),
+        body: view([
+          parsed(F1, {
+            accountId: null,
+            rowCount: 3817,
+            historyFile: { looksLikeHistory: true, columns: [], asStatement: false },
+          }),
+        ]),
+      },
+      // What the readiness says of such a file before «Рахунки» decides it: it is not read by «Файли».
+      "GET /v1/import/batches/{b}/readiness": {
+        status: 200,
+        body: {
+          ready: false,
+          codes: ["confirm-account"],
+          files: [],
+          refusals: [
+            {
+              code: "confirm-account",
+              message: { uk: "Підтвердіть рахунок", en: "Confirm the account" },
+              files: [{ fileId: F1, missing: true, reasons: [], suggestedAccountId: null }],
+            },
+          ],
+        },
       },
     });
-    renderAt(`#/import/${BATCH}`, client);
-    await screen.findByText("a.csv");
-    fireEvent.click(
-      within(screen.getByText("a.csv").closest("li")!).getByRole("button", { name: "Змінити рахунок" }),
-    );
-    const select = await screen.findByRole("combobox", { name: "Рахунок для файлу a.csv" });
-    expect(screen.getAllByRole("combobox")).toHaveLength(1);
-    fireEvent.change(select, { target: { value: CARD } });
-    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(1));
-    expect(of("POST", "/v1/import/batches/{b}/parse")[0]?.body).toEqual({
-      files: [{ fileId: F1, accountId: CARD }],
-    });
-  });
 
-  it("IMP-08@poc FR 2: a failed choice says so on the field and keeps the file waiting for an account", async () => {
+  for (const [space, accounts] of [
+    ["an empty space", []],
+    ["a space that already has accounts", ACCOUNTS],
+  ] as const)
+    it(`IMP-08@main-flows FR 3, FR 8, IMP-15@main-flows FR 3, FLW-10@main-flows FR 1: a parsed table with no account column in ${space} is «Готовий» — no «Оберіть рахунок», «Далі: рахунки» open, nothing asked of its account`, async () => {
+      const { client, of } = ownTable([...accounts]);
+      renderAt(`#/import/${BATCH}`, client);
+      await screen.findByText("rozbir.csv");
+      const card = stateOf("rozbir.csv");
+      await waitFor(() => expect(card.getByText("Готовий")).toBeTruthy());
+      expect(card.getByText("Ваша таблиця з розбором · 3817 транзакцій")).toBeTruthy();
+      expect(screen.queryByRole("combobox")).toBeNull();
+      expect(screen.queryByText("Потрібна відповідь")).toBeNull();
+      expect(screen.queryByText("Оберіть рахунок для кожного файлу.")).toBeNull();
+      expect(screen.getByText("Готових: 1 · потребує відповіді: 0 · розбирається: 0")).toBeTruthy();
+      await waitFor(() => expect(disabled(nextButton())).toBe(false));
+      expect(nextButton().textContent).toMatch(/^Далі: рахунки/);
+      // The step sends no account for the file and does not read what the account decision needs.
+      expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
+      expect(of("GET", "/v1/import/batches/{b}/readiness")).toHaveLength(0);
+    });
+
+  it("IMP-08@main-flows AC30, FR 3: the Revolut EUR statement with ••5678 next to only «Monobank Чорна» ••1234 offers no form of a new account on «Файли» — the file is ready and «Рахунки» makes the account", async () => {
     const { client } = api({
-      "GET /v1/import/batches/{b}": {
+      "GET /v1/accounts": {
         status: 200,
-        body: { ...batch("parsed", 1), fileList: [file(F1, "a.csv")] },
-      },
-      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1, { accountId: null })]) },
-      "POST /v1/import/batches/{b}/parse": problem(422, "IMPORT_PARSE_INVALID"),
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    const select = await screen.findByRole("combobox", { name: "Рахунок для файлу a.csv" });
-    fireEvent.change(select, { target: { value: CURRENT } });
-    expect(await screen.findByText(/Не вдалося зберегти вибір рахунку/)).toBeTruthy();
-  });
-});
-
-describe("IMP-08@poc FR 2, AC16 — «Створити рахунок» when the statement's account is not among the accounts", () => {
-  const NEW_ACCOUNT = "00000000-0000-4000-8000-000000000101";
-  // The server detects only banks of the directory (the lead's decision 2026-11-26, row 230): this directory has Revolut,
-  // as AC16 says; the real one (NBU) has not, and then the form opens with the bank empty.
-  const BANKS = [
-    { code: "305299", name: "ПриватБанк", country: "UA" },
-    { code: "399999", name: "Revolut", country: "GB" },
-  ];
-  const banks: Reply = {
-    status: 200,
-    body: {
-      items: BANKS,
-      nextCursor: null,
-      source: {
-        attribution: "Джерело: Національний банк України (bank.gov.ua)",
-        url: "https://bank.gov.ua",
-        asOf: "2026-11-16",
-      },
-    },
-  };
-  const MONO = account("00000000-0000-4000-8000-000000000009", "current", "Monobank Чорна", "1234");
-  const REVOLUT = { ...account(NEW_ACCOUNT, "current", "Revolut", "5678"), institution: "Revolut" };
-
-  /** One file whose statement is Revolut EUR with the card ••5678, when the space has only «Monobank Чорна» ••1234. */
-  function statement(detected: Record<string, unknown>, over: Record<string, Handler> = {}) {
-    let made = false;
-    return api({
-      "GET /v1/accounts": () => ({
-        status: 200,
-        body: { items: made ? [MONO, REVOLUT] : [MONO], nextCursor: null },
-      }),
-      "GET /v1/accounts/banks": banks,
-      "POST /v1/accounts/duplicate-check": { status: 200, body: { duplicate: null } },
-      "POST /v1/accounts": () => {
-        made = true;
-        return { status: 201, body: { id: NEW_ACCOUNT } };
+        body: { items: [account(CURRENT, "current", "Monobank Чорна", "1234")], nextCursor: null },
       },
       "GET /v1/import/batches/{b}": {
         status: 200,
         body: { ...batch("parsed", 1), fileList: [file(F1, "revolut-eur.csv")] },
       },
-      "GET /v1/import/batches/{b}/parse": () => ({
+      "GET /v1/import/batches/{b}/parse": {
         status: 200,
-        body: view([parsed(F1, { accountId: made ? NEW_ACCOUNT : null, detected })]),
-      }),
-      "POST /v1/import/batches/{b}/parse": { status: 200, body: batch("processing") },
-      ...over,
-    });
-  }
-  const dialog = () => screen.getByRole("dialog", { name: "Новий рахунок" });
-  const shown = () => dialog().querySelector<HTMLElement>(".ws-form-step:not([inert])")!;
-  const press = (name: string) => fireEvent.click(within(dialog()).getByRole("button", { name }));
-  const textbox = (name: RegExp) => within(shown()).getByRole("textbox", { name }) as HTMLInputElement;
-
-  it("IMP-08@poc AC16, IMP-08@import AC17, IMP-08@poc FR 2: the Revolut EUR statement with ••5678 next to only «Monobank Чорна» ••1234 offers «Оберіть рахунок» and «Створити рахунок»; the form opens with the bank, the currency and the card tail; after saving the new account is the file's, and «Далі» is open", async () => {
-    const { client, of } = statement({
-      bank: "Revolut",
-      bankInDirectory: true,
-      currency: "EUR",
-      mask: "…5678",
-      accountMatch: "none",
+        body: view([
+          parsed(F1, {
+            accountId: null,
+            detected: { bank: "Revolut", currency: "EUR", mask: "…5678", accountMatch: "none" },
+          }),
+        ]),
+      },
     });
     renderAt(`#/import/${BATCH}`, client);
-    const select = await screen.findByRole("combobox", { name: "Рахунок для файлу revolut-eur.csv" });
-    expect(within(select).getByRole("option", { name: "Оберіть рахунок" })).toBeTruthy();
-    expect(stateOf("revolut-eur.csv").getByText("Такого рахунку ще немає")).toBeTruthy();
-    expect(disabled(nextButton())).toBe(true);
-
-    fireEvent.click(stateOf("revolut-eur.csv").getByRole("button", { name: "Створити рахунок" }));
-    await screen.findByRole("dialog", { name: "Новий рахунок" });
-    // Step 1: the bank's name as the name, the bank chosen once the directory is read.
-    expect(textbox(/^Назва/).value).toBe("Revolut");
-    await waitFor(() =>
-      expect(within(shown()).getByRole("button", { name: /Банк або установа/ }).textContent).toContain(
-        "Revolut",
-      ),
-    );
-    press("Далі");
-    // Step 2: the currency of the statement; the opening balance is the person's.
-    await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
-    expect(within(shown()).getAllByRole("button", { name: /^Валюта/ })[0]!.textContent).toContain("EUR");
-    fireEvent.change(textbox(/^Залишок/), { target: { value: "100" } });
-    press("Далі");
-    // Step 3: only the last four characters of the card.
-    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
-    expect(textbox(/^Номер/).value).toBe("5678");
-    press("Додати рахунок");
-
-    await waitFor(() => expect(of("POST", "/v1/accounts")).toHaveLength(1));
-    const body = of("POST", "/v1/accounts")[0]!.body as Record<string, unknown>;
-    expect(body).toMatchObject({
-      kind: "current",
-      name: "Revolut",
-      institution: { name: "Revolut", country: "GB" },
-      number: "5678",
-      balance: { amount: "100.00", currency: "EUR" },
-    });
-    // The new account is the file's, through the same parse request as any choice.
-    await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(1));
-    expect(of("POST", "/v1/import/batches/{b}/parse")[0]?.body).toEqual({
-      files: [{ fileId: F1, accountId: NEW_ACCOUNT }],
-    });
-    await waitFor(() => expect(stateOf("revolut-eur.csv").getByText("Готовий")).toBeTruthy());
-    expect(plain(stateOf("revolut-eur.csv").getByText(/створено і вибрано для файлу/).textContent)).toBe(
-      "Рахунок «Revolut ··5678» створено і вибрано для файлу",
-    );
+    await screen.findByText("revolut-eur.csv");
+    const card = stateOf("revolut-eur.csv");
+    expect(card.getByText(/^Виписка банку · картка ··5678/)).toBeTruthy();
+    expect(card.getByText("Готовий")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
-    expect(disabled(nextButton())).toBe(false);
-  });
-
-  it("IMP-08@poc FR 2: a bank the directory does not have leaves the bank empty; the form still opens with the currency and the tail", async () => {
-    const { client } = statement(
-      { currency: "EUR", mask: "…5678", accountMatch: "none" },
-      { "GET /v1/accounts/banks": { status: 200, body: { items: [BANKS[0]], nextCursor: null } } },
-    );
-    renderAt(`#/import/${BATCH}`, client);
-    fireEvent.click(await screen.findByRole("button", { name: "Створити рахунок" }));
-    await screen.findByRole("dialog", { name: "Новий рахунок" });
-    expect(textbox(/^Назва/).value).toBe("");
-    expect(within(shown()).getByRole("button", { name: /Банк або установа/ }).textContent).not.toContain(
-      "Revolut",
-    );
-    // The name is required: the next step opens once it is typed.
-    fireEvent.change(textbox(/^Назва/), { target: { value: "Revolut EUR" } });
-    press("Далі");
-    await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
-    expect(within(shown()).getAllByRole("button", { name: /^Валюта/ })[0]!.textContent).toContain("EUR");
-  });
-
-  it("IMP-08@poc FR 2: «Скасувати» in the form creates no account and the file keeps waiting for one", async () => {
-    const { client, of } = statement({
-      bank: "Revolut",
-      bankInDirectory: true,
-      currency: "EUR",
-      mask: "…5678",
-      accountMatch: "none",
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    fireEvent.click(await screen.findByRole("button", { name: "Створити рахунок" }));
-    await screen.findByRole("dialog", { name: "Новий рахунок" });
-    press("Скасувати");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(of("POST", "/v1/accounts")).toHaveLength(0);
-    expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
-    expect(screen.getByRole("combobox", { name: "Рахунок для файлу revolut-eur.csv" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Створити рахунок" })).toBeTruthy();
-  });
-
-  it("IMP-08@poc FR 2: when the account cannot be saved the form stays with its error and the file is not parsed for it", async () => {
-    const { client, of } = statement(
-      { bank: "Revolut", currency: "EUR", mask: "…5678", accountMatch: "none" },
-      { "POST /v1/accounts": problem(422, "VALIDATION_FAILED") },
-    );
-    renderAt(`#/import/${BATCH}`, client);
-    fireEvent.click(await screen.findByRole("button", { name: "Створити рахунок" }));
-    await screen.findByRole("dialog", { name: "Новий рахунок" });
-    press("Далі");
-    await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
-    fireEvent.change(textbox(/^Залишок/), { target: { value: "100" } });
-    press("Додати рахунок");
-    await waitFor(() => expect(of("POST", "/v1/accounts")).toHaveLength(1));
-    expect(await within(dialog()).findByText(/Не вдалося зберегти\. Дані у формі збережено/)).toBeTruthy();
-    expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
-  });
-
-  it("IMP-08@poc FR 2: no offer when the statement's card ends like an account of the space, when it names nothing but a currency, or when the file's account is found", async () => {
-    // The tail of «Monobank Чорна» ••1234: the account exists, the person picks it.
-    const first = renderAt(
-      `#/import/${BATCH}`,
-      statement({ bank: "ПриватБанк", currency: "UAH", mask: "…1234", accountMatch: "several" }).client,
-    );
-    expect(await screen.findByRole("combobox", { name: "Рахунок для файлу revolut-eur.csv" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
-    expect(screen.queryByText("Такого рахунку ще немає")).toBeNull();
-    first.unmount();
-
-    // A currency alone says too little to make an account from.
-    resetAuthState();
-    const second = renderAt(`#/import/${BATCH}`, statement({ currency: "EUR" }).client);
-    expect(await screen.findByRole("combobox", { name: "Рахунок для файлу revolut-eur.csv" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
-    second.unmount();
-
-    // A file parsed for an account of the space is a detected account: no second offer.
-    resetAuthState();
-    const found = api({
-      "GET /v1/accounts": { status: 200, body: { items: [MONO], nextCursor: null } },
-      "GET /v1/import/batches/{b}": {
-        status: 200,
-        body: { ...batch("parsed", 1), fileList: [file(F1, "mono.csv")] },
-      },
-      "GET /v1/import/batches/{b}/parse": {
-        status: 200,
-        body: view([
-          parsed(F1, {
-            accountId: MONO.id,
-            detected: { bank: "ПриватБанк", mask: "…9999", accountMatch: "picked" },
-          }),
-        ]),
-      },
-    });
-    renderAt(`#/import/${BATCH}`, found.client);
-    expect(await screen.findByText("визначено автоматично")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
-  });
-
-  it("IMP-08@poc AC 17: a Revolut-like statement (bank not in the directory) prefills the bank as «Інша установа» with its printed name", async () => {
-    const { client } = statement({
-      bank: "Revolut Bank UAB",
-      bankInDirectory: false,
-      currency: "EUR",
-      mask: "…5678",
-      accountMatch: "none",
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    fireEvent.click(await screen.findByRole("button", { name: "Створити рахунок" }));
-    await screen.findByRole("dialog", { name: "Новий рахунок" });
-    expect(textbox(/^Назва(?! установи)/).value).toBe("Revolut Bank UAB");
-    expect(textbox(/^Назва установи/).value).toBe("Revolut Bank UAB");
-  });
-
-  it("IMP-08@poc AC 17: two accounts in one bank, no mask match — no account picked, «Оберіть рахунок» and «Створити рахунок»", async () => {
-    const black = { ...MONO, institution: { name: "Універсал Банк (monobank)", country: "UA" } };
-    const white = {
-      ...account("00000000-0000-4000-8000-000000000010", "current", "Monobank Біла", "4417"),
-      institution: { name: "Універсал Банк (monobank)", country: "UA" },
-    };
-    const { client } = statement(
-      { bank: "Універсал Банк (monobank)", bankInDirectory: true, mask: "…9021", accountMatch: "none" },
-      { "GET /v1/accounts": { status: 200, body: { items: [black, white], nextCursor: null } } },
-    );
-    renderAt(`#/import/${BATCH}`, client);
-    const select = (await screen.findByRole("combobox", {
-      name: "Рахунок для файлу revolut-eur.csv",
-    })) as HTMLSelectElement;
-    expect(select.value).toBe("");
-    expect(stateOf("revolut-eur.csv").getByRole("button", { name: "Створити рахунок" })).toBeTruthy();
-    expect(disabled(nextButton())).toBe(true);
-  });
-
-  it("IMP-08@poc AC 17: two accounts in one bank, the mask matches the second — the second is the file's, «визначено автоматично»", async () => {
-    const white = account("00000000-0000-4000-8000-000000000010", "current", "Monobank Біла", "4417");
-    const found = api({
-      "GET /v1/accounts": { status: 200, body: { items: [MONO, white], nextCursor: null } },
-      "GET /v1/import/batches/{b}": {
-        status: 200,
-        body: { ...batch("parsed", 1), fileList: [file(F1, "mono.csv")] },
-      },
-      "GET /v1/import/batches/{b}/parse": {
-        status: 200,
-        body: view([
-          parsed(F1, {
-            accountId: white.id,
-            detected: { bank: "Універсал Банк (monobank)", mask: "…4417", accountMatch: "picked" },
-          }),
-        ]),
-      },
-    });
-    renderAt(`#/import/${BATCH}`, found.client);
-    expect(await screen.findByText("визначено автоматично")).toBeTruthy();
-    expect(stateOf("mono.csv").getByText("Monobank Біла ··4417")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
-  });
-
-  it("IMP-08@poc FR 2: a file that names only a bank with several accounts in the space — the person picks, no offer", async () => {
-    const { client } = statement({ bank: "Універсал Банк (monobank)", accountMatch: "several" });
-    renderAt(`#/import/${BATCH}`, client);
-    expect(await screen.findByRole("combobox", { name: "Рахунок для файлу revolut-eur.csv" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
-  });
-
-  it("IMP-08@poc FR 2: only the tail of a card or IBAN reaches the form: a longer text in `mask` is not taken", async () => {
-    const { client } = statement({
-      bank: "Revolut",
-      currency: "EUR",
-      mask: "…4111111111111111",
-      accountMatch: "none",
-    });
-    renderAt(`#/import/${BATCH}`, client);
-    fireEvent.click(await screen.findByRole("button", { name: "Створити рахунок" }));
-    await screen.findByRole("dialog", { name: "Новий рахунок" });
-    press("Далі");
-    await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
-    fireEvent.change(textbox(/^Залишок/), { target: { value: "100" } });
-    press("Далі");
-    await waitFor(() => expect(shown().dataset["step"]).toBe("2"));
-    expect(textbox(/^Номер/).value).toBe("");
-    expect(dialog().textContent).not.toContain("4111");
+    await waitFor(() => expect(disabled(nextButton())).toBe(false));
   });
 });
 
@@ -1664,7 +1318,7 @@ describe("IMP-08@poc FR 16 — refusals and retry per file", () => {
 });
 
 describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", () => {
-  it("IMP-08@poc FR 16: «Далі» is disabled with its reason while no file is there, while files parse, and while an account is missing", async () => {
+  it("IMP-08@poc FR 16: «Далі» is disabled with its reason while no file is there and while files parse", async () => {
     const { client } = api();
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
@@ -1719,7 +1373,7 @@ describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", (
     expect(window.location.hash).toBe(`#/import/${BATCH}`);
   });
 
-  it("IMP-08@poc FR 16: the footer counts the files by state", async () => {
+  it("IMP-08@poc FR 16, IMP-08@main-flows FR 5: the footer counts the files by state; a file with no account found is ready, not waiting for an answer", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1731,8 +1385,8 @@ describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", (
       },
     });
     renderAt(`#/import/${BATCH}`, client);
-    expect(await screen.findByText("Готових: 1 · потребує відповіді: 1 · розбирається: 0")).toBeTruthy();
-    expect(screen.getByText("Оберіть рахунок для кожного файлу.")).toBeTruthy();
+    expect(await screen.findByText("Готових: 2 · потребує відповіді: 0 · розбирається: 0")).toBeTruthy();
+    expect(disabled(nextButton())).toBe(false);
   });
 });
 
@@ -1815,7 +1469,7 @@ describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no accoun
     expect(disabled(nextButton())).toBe(false);
   });
 
-  it("IMP-08@main-flows FR 3: a file whose accounts list is empty gets the usual account choice", async () => {
+  it("IMP-08@main-flows FR 3, FR 8: a file whose accounts list is empty (its only account, key «own») asks nothing either", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1834,8 +1488,8 @@ describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no accoun
     });
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("none.csv");
-    expect(await screen.findByText("Оберіть рахунок для кожного файлу.")).toBeTruthy();
-    expect(disabled(nextButton())).toBe(true);
+    await waitFor(() => expect(disabled(nextButton())).toBe(false));
+    expect(screen.queryByLabelText(/Рахунок для/)).toBeNull();
   });
 });
 
@@ -1849,7 +1503,7 @@ describe("IMP-08@poc FR 14, FR 15 — keyboard, names, no sideways scroll", () =
       "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1, { accountId: null })]) },
     });
     renderAt(`#/import/${BATCH}`, client);
-    await screen.findByRole("combobox", { name: "Рахунок для файлу a.csv" });
+    await screen.findByRole("link", { name: "Змінити, як читати файл" });
     const main = document.querySelector("main")!;
     for (const el of main.querySelectorAll<HTMLElement>("button, a[href], select, input")) {
       if (el.getAttribute("type") === "file") continue;

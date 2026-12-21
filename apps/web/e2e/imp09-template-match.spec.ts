@@ -9,7 +9,6 @@ import { passAccounts } from "./acc-poc-support.ts";
  */
 // Synthetic account numbers built so no real-looking literal sits in the source.
 const IBAN_A = ["UA00", "0000", "0000", "0000", "0000", "0000", "4821"].join(" ");
-const IBAN_B = ["UA00", "0000", "0000", "0000", "0000", "0000", "9999"].join(" ");
 const file = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
 
 /** The second column's header («Рух коштів») names no role the engine knows: the person sets «Сума» in the editor. */
@@ -20,7 +19,7 @@ const MARCH = file([
   "20.10.2026;-60,00;Кав'ярня «Синтетика»",
 ]);
 const APRIL = file([
-  `Рахунок:;${IBAN_B}`,
+  `Рахунок:;${IBAN_A}`,
   "Дата;Рух коштів;Опис",
   "02.11.2026;-12,40;Хліб «Вигаданий»",
   "17.11.2026;500,00;Зарплата ТОВ «Вигадка»",
@@ -38,13 +37,15 @@ test("IMP-09@poc AC5: read wrongly → fixed in the editor → saved as a templa
       name: "Синтетичний поточний",
       balance: eur("100.00"),
       balanceDate: "2026-09-01",
+      // IMP-08@main-flows FR 3: «Файли» asks no account; each file is bound to this one by the number it names.
+      number: "4821",
     });
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
     const upload = async (name: string, buffer: Buffer) => {
       await page.goto("/#/import");
       await page.locator('input[type="file"]').setInputFiles({ name, mimeType: "text/csv", buffer });
       await expect(page.getByText(name).first()).toBeVisible({ timeout: 25_000 });
-      await page.getByLabel(`Рахунок для файлу ${name}`).selectOption(accountId);
+      await expect(page.getByText("визначено автоматично")).toBeVisible({ timeout: 25_000 });
       await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     };
 

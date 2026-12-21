@@ -1,20 +1,6 @@
 import { useId, useRef, useState, type DragEvent } from "react";
 import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorState,
-  Icon,
-  Select,
-  Skeleton,
-  Stepper,
-  WizardBar,
-  type BadgeTone,
-} from "@willowsum/ui";
-import { OriginalPane } from "./OriginalPane.tsx";
-import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
-import { WithSpaceToday } from "../space/today.tsx";
+import { Badge, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper, WizardBar } from "@willowsum/ui";
 import {
   importAccountOf,
   importForAccountPath,
@@ -24,7 +10,6 @@ import {
 } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import {
-  canCreateFor,
   choiceLabel,
   choicesOf,
   countsOf,
@@ -32,7 +17,6 @@ import {
   sizeText,
   transactionsText,
   type Choice,
-  type Detected,
   type FileRow,
 } from "./model.ts";
 import type { FileParse } from "./api.ts";
@@ -45,13 +29,8 @@ const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",
-  account: "import.next.account",
+  rules: "import.next.rules",
   failed: "import.next.failed",
-} as const satisfies Record<string, MessageKey>;
-const REASON_WORD = {
-  iban: "import.account.reason.iban",
-  card: "import.account.reason.card",
-  currency: "import.account.reason.currency",
 } as const satisfies Record<string, MessageKey>;
 
 /** The rejection codes of file-storage and of a batch whose texts the catalogue holds (IMP-01 FR 13–15). */
@@ -98,11 +77,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const { accounts, batch, rows } = step;
   const picker = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
-  const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
-  /** «Створити рахунок» (IMP-08@PoC FR 2, AC 16): the file whose statement the form is open for. */
-  const [creating, setCreating] = useState<{ fileId: string; detected: Detected } | null>(null);
-  /** The account made for a file from the form, to say so under the file once the file is parsed for it. */
-  const [created, setCreated] = useState<ReadonlyMap<string, string>>(new Map());
   const [removeFailed, setRemoveFailed] = useState(false);
   const groupId = useId();
 
@@ -110,7 +84,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   // FR 5) is in it when one of the parsed files has the user's category column; it is asked once every file is parsed.
   const parsed = rows.every((r) => r.phase !== "uploading" && r.phase !== "parsing")
     ? rows
-        .filter((r) => r.fileId !== null && ["ready", "needs-account"].includes(r.phase))
+        .filter((r) => r.fileId !== null && ["ready", "needs-rules"].includes(r.phase))
         .map((r) => r.fileId!)
     : [];
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "files", parsed);
@@ -179,7 +153,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       </div>
     );
   const choices = choicesOf(accounts.accounts);
-  const byId = new Map(choices.map((c) => [c.id, c]));
+  const byId: ReadonlyMap<string, Choice> = new Map(choices.map((c) => [c.id, c]));
   const counts = countsOf(rows);
   const block = nextBlock(rows);
   const changedFiles = rows.filter((r) => r.recipeFormat === "changed" && r.fileId !== null);
@@ -278,37 +252,15 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
 
       {rows.length > 0 ? (
         <section className="imp-list" aria-label={t("import.list.label")}>
-          <div className="imp-head" aria-hidden="true">
-            <span className="imp-c-file">{t("import.col.file")}</span>
-            <span className="imp-c-account">{t("import.col.account")}</span>
-            <span className="imp-c-state">{t("import.col.state")}</span>
-          </div>
           <ul>
             {rows.map((row) => (
               <FileLine
                 key={row.key}
                 row={row}
                 batchId={batchId}
-                choices={choices}
                 byId={byId}
-                editing={editing.has(row.key)}
-                saveFailed={step.saveFailed === row.fileId}
-                canCreate={canCreateFor(row)}
-                createdAccount={row.fileId ? byId.get(created.get(row.fileId) ?? "") : undefined}
                 preset={preset !== null && byId.has(preset) ? preset : null}
                 facts={factsOf(t, row, row.fileId ? step.parse.get(row.fileId) : undefined)}
-                onCreate={() =>
-                  row.fileId && row.detected && setCreating({ fileId: row.fileId, detected: row.detected })
-                }
-                onEdit={() => setEditing((old) => new Set(old).add(row.key))}
-                onChoose={(accountId) => {
-                  setEditing((old) => {
-                    const next = new Set(old);
-                    next.delete(row.key);
-                    return next;
-                  });
-                  if (row.fileId) void step.choose(row.fileId, accountId);
-                }}
                 onCategories={(answer) => row.fileId && void step.answerCategories(row.fileId, answer)}
                 answerFailed={step.answerFailed === row.fileId}
                 groupId={groupId}
@@ -361,28 +313,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
           reason: t(NEXT_REASON[block ?? "busy"]),
         }}
       />
-
-      {creating ? (
-        <WithSpaceToday>
-          {(today) => (
-            <NewAccountDialog
-              open
-              today={today}
-              prefill={creating.detected}
-              onClose={() => setCreating(null)}
-              onCreated={(accountId) => {
-                const { fileId } = creating;
-                setCreating(null);
-                setCreated((old) => new Map(old).set(fileId, accountId));
-                void (async () => {
-                  await step.refreshAccounts();
-                  await step.choose(fileId, accountId);
-                })();
-              }}
-            />
-          )}
-        </WithSpaceToday>
-      ) : null}
     </div>
   );
 }
@@ -390,21 +320,12 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
 interface LineProps {
   row: FileRow;
   batchId: string | null;
-  choices: readonly Choice[];
+  /** The space's active accounts by id: the account a file was found for is named on its card. */
   byId: ReadonlyMap<string, Choice>;
-  editing: boolean;
-  saveFailed: boolean;
-  /** The statement names an account the space does not have: «Створити рахунок» (IMP-08@PoC FR 2, AC 16). */
-  canCreate: boolean;
-  /** The account made for this file from the form, once it is in the list. */
-  createdAccount: Choice | undefined;
   /** The account the account card put in (FLW-17@PoC FR 3): a file of it says «підставлено з картки рахунку». */
   preset: string | null;
   /** IMP-05@main-flows FR 4: the marks of the parse stated as facts on the card. */
   facts: readonly string[];
-  onCreate: () => void;
-  onEdit: () => void;
-  onChoose: (accountId: string) => void;
   /** IMP-08@main-flows FR 4: the answer to the one question of the card. */
   onCategories: (answer: "bank" | "user") => void;
   answerFailed: boolean;
@@ -433,38 +354,50 @@ function factsOf(t: Translate, row: FileRow, parse: FileParse | undefined): stri
 }
 
 /**
- * FLW-10@main-flows AC1, IMP-08@main-flows AC27: the lines of the card the parse states as facts — how the file was
- * read, its period, the share of its rows parsed and what the workbook's sheets were read as.
+ * FLW-10@main-flows AC1, IMP-08@main-flows FR 3, AC27 (board «Файли»): the lines of the card the parse states as facts.
+ * `main` — the period and the share of the rows parsed on one line, then what the workbook's sheets were read as;
+ * `technical` — how the file was read (encoding, delimiter), a secondary line of the card.
  */
-function cardLines(t: Translate, locale: Locale, card: FileRow["card"]): string[] {
-  if (!card) return [];
-  const out: string[] = [];
-  if (card.encoding !== null)
-    out.push(
-      card.delimiter !== null
+function cardLines(
+  t: Translate,
+  locale: Locale,
+  card: FileRow["card"],
+): { main: string[]; technical: string | null } {
+  if (!card) return { main: [], technical: null };
+  const technical =
+    card.encoding === null
+      ? null
+      : card.delimiter !== null
         ? t("import.card.read", { encoding: card.encoding, delimiter: card.delimiter })
-        : t("import.card.encoding", { encoding: card.encoding }),
-    );
-  if (card.period)
-    out.push(
-      t("import.card.period", {
-        from: formatDate(locale, card.period.from),
-        to: formatDate(locale, card.period.to),
-      }),
-    );
-  out.push(t("import.card.share", { parsed: card.rows.parsed, total: card.rows.inTable }));
+        : t("import.card.encoding", { encoding: card.encoding });
+  const first = [
+    card.period
+      ? t("import.card.period", {
+          from: formatDate(locale, card.period.from),
+          to: formatDate(locale, card.period.to),
+        })
+      : null,
+    t("import.card.share", { parsed: card.rows.parsed, total: card.rows.inTable }),
+  ].filter((x): x is string => x !== null);
+  const main = [first.join(" · ")];
   const names = (reason: "continuation" | "no-transactions") =>
     card.sheets
       .filter((x) => x.reason === reason)
       .map((x) => `«${x.sheet}»`)
       .join(", ");
   if (names("continuation") !== "")
-    out.push(t("import.card.sheets.continuation", { sheets: names("continuation") }));
+    main.push(t("import.card.sheets.continuation", { sheets: names("continuation") }));
   if (names("no-transactions") !== "")
-    out.push(t("import.card.sheets.skipped", { sheets: names("no-transactions") }));
-  return out;
+    main.push(t("import.card.sheets.skipped", { sheets: names("no-transactions") }));
+  return { main, technical };
 }
 
+/**
+ * IMP-08@main-flows FR 3 (board «Файли», flow v2): the card «що ми знайшли» of one file — its name with the state on the
+ * first line, then the type of data, the card and the transactions, then the period and the share parsed; how the
+ * file was read and its size are a secondary line. No account is chosen here (FR 3): the account a file was found for
+ * is a fact of the card, and the file's accounts are decided on «Рахунки».
+ */
 function FileLine(p: LineProps) {
   const { t, locale } = useI18n();
   const { row } = p;
@@ -474,37 +407,93 @@ function FileLine(p: LineProps) {
     row.kind ? t(row.kind === "statement" ? "import.card.statement" : "import.card.table") : null,
     row.kind === "statement" && tail ? t("import.card.card", { tail }) : null,
     row.rowCount !== null ? transactionsText(t, locale, row.rowCount) : null,
-    row.sizeBytes !== null ? sizeText(t, locale, row.sizeBytes) : null,
   ].filter((x): x is string => x !== null);
+  const lines = cardLines(t, locale, row.card);
+  const technical = [lines.technical, row.sizeBytes !== null ? sizeText(t, locale, row.sizeBytes) : null]
+    .filter((x): x is string => x !== null)
+    .join(" · ");
   const refused = row.phase === "rejected" || row.phase === "failed" || row.phase === "network";
   const busy = row.phase === "uploading" || row.phase === "parsing";
   const own = row.accountId ? p.byId.get(row.accountId) : undefined;
-  const asking = row.phase === "needs-account" || p.editing;
-  const suggested = row.refusal?.suggestedAccountId ? p.byId.get(row.refusal.suggestedAccountId) : undefined;
-  const tone: BadgeTone = refused ? "negative" : row.phase === "needs-account" ? "attention" : "info";
 
   return (
     <li className="imp-row" data-phase={row.phase}>
       <span className="imp-file-icon" aria-hidden="true">
         <Icon name="documents" size={20} />
       </span>
-      <span className="imp-c-file imp-file">
-        <b className="imp-name">{row.name}</b>
-        {meta.length > 0 ? <span className="imp-meta ws-muted">{meta.join(" · ")}</span> : null}
-        {cardLines(t, locale, row.card).map((line) => (
+      <span className="imp-file">
+        <span className="imp-file-head">
+          <b className="imp-name">{row.name}</b>
+          {busy ? (
+            <span className="imp-busy" role="status">
+              <span className="ws-progress-text">
+                {t(row.phase === "uploading" ? "import.state.uploading" : "import.state.parsing")}
+              </span>
+              <span
+                className="ws-progress-track"
+                role="progressbar"
+                aria-label={t(
+                  row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing",
+                  { name: row.name },
+                )}
+              />
+            </span>
+          ) : (
+            <Badge
+              tone={refused ? "negative" : row.phase === "needs-rules" ? "attention" : "info"}
+              label={t(
+                refused
+                  ? "import.state.error"
+                  : row.phase === "needs-rules"
+                    ? "import.state.action"
+                    : "import.state.ready",
+              )}
+            />
+          )}
+        </span>
+        {meta.length > 0 ? <span className="imp-meta">{meta.join(" · ")}</span> : null}
+        {lines.main.map((line) => (
           <span key={line} className="imp-meta ws-muted">
             {line}
           </span>
         ))}
+        {row.phase === "needs-rules" ? (
+          <span className="imp-meta imp-note imp-note-warn" role="status">
+            {t("import.card.readTooLittle")}
+          </span>
+        ) : null}
         {p.facts.map((fact) => (
           <span key={fact} className="imp-meta ws-muted">
             {fact}
           </span>
         ))}
+        {own ? (
+          // FR 3: the account the file was found for (or put in by the account card) and where it came from — a fact.
+          <span className="imp-meta ws-muted">
+            <span>{choiceLabel(t, own)}</span> ·{" "}
+            <span>{t(own.id === p.preset ? "import.account.preset" : "import.account.detected")}</span>
+          </span>
+        ) : null}
+        {row.recipeFormat === "match" ? (
+          <span className="imp-note ws-muted">{t("import.template.match")}</span>
+        ) : null}
+        {row.recipeFormat === "changed" ? (
+          <span className="imp-note imp-note-warn">{t("import.template.changed")}</span>
+        ) : null}
+        {technical !== "" ? <span className="imp-tech ws-muted">{technical}</span> : null}
+        {refused ? (
+          <span className="imp-reason">
+            <span>{reasonText(t, locale, row)}</span>
+            {row.code ? (
+              <span className="ws-muted">{t("import.refused.code", { code: row.code })}</span>
+            ) : null}
+          </span>
+        ) : null}
         {!refused && !busy && p.batchId && row.fileId ? (
           <Button
             size="sm"
             variant="quiet"
+            className="imp-change"
             label={t("import.card.readAs")}
             href={hrefFor(rulesPath(p.batchId, row.fileId))}
           />
@@ -533,123 +522,21 @@ function FileLine(p: LineProps) {
             ) : null}
           </fieldset>
         ) : null}
-      </span>
-
-      <span className="imp-c-account">
-        {refused ? (
-          <span className="imp-reason">
-            <span>{reasonText(t, locale, row)}</span>
-            {row.code ? (
-              <span className="ws-muted">{t("import.refused.code", { code: row.code })}</span>
-            ) : null}
-          </span>
-        ) : asking ? (
-          <span className="imp-choose">
-            <Select
-              className="imp-account"
-              label={t("import.account.selectLabel", { name: row.name })}
-              placeholder={t("import.account.choose")}
-              value={row.accountId ?? ""}
-              options={p.choices.map((c) => ({ value: c.id, label: choiceLabel(t, c) }))}
-              onChange={(v) => v && p.onChoose(v)}
-              error={p.saveFailed ? t("import.account.saveFailed") : undefined}
-            />
-            {row.refusal && row.refusal.reasons.length > 0 ? (
-              <span className="imp-note imp-note-warn">
-                {t("import.account.other", {
-                  // IMP-05 FR 4: each reason with what the file and the account show (masked by the server).
-                  reasons: row.refusal.reasons
-                    .map((r) =>
-                      t("import.account.reasonDetail", {
-                        reason: t(REASON_WORD[r.kind]),
-                        file: r.file,
-                        account: r.account,
-                      }),
-                    )
-                    .join("; "),
-                })}
-              </span>
-            ) : suggested ? (
-              <span className="imp-note imp-note-warn">
-                {t("import.account.unsure", { account: suggested.label })}
-              </span>
-            ) : null}
-            {p.canCreate ? (
-              <span className="imp-create">
-                <span className="imp-note ws-muted">{t("import.account.missing")}</span>
-                <Button size="sm" label={t("import.account.create")} onClick={p.onCreate} />
-              </span>
-            ) : null}
-          </span>
-        ) : own ? (
-          <span className="imp-account-line">
-            <span className="imp-account-name">{choiceLabel(t, own)}</span>
-            <span className="imp-note ws-muted">
-              {t(own.id === p.preset ? "import.account.preset" : "import.account.detected")}
-            </span>
-            <Button
-              size="sm"
-              variant="quiet"
-              className="imp-change"
-              label={t("import.account.change")}
-              onClick={p.onEdit}
-            />
-            {p.createdAccount && own?.id === p.createdAccount.id ? (
-              <span className="imp-note ws-muted" role="status">
-                {t("import.account.created", { account: p.createdAccount.label })}
-              </span>
-            ) : null}
-          </span>
-        ) : null}
-        {row.recipeFormat === "match" ? (
-          <span className="imp-note ws-muted">{t("import.template.match")}</span>
-        ) : null}
-        {row.recipeFormat === "changed" ? (
-          <span className="imp-note imp-note-warn">{t("import.template.changed")}</span>
-        ) : null}
-      </span>
-
-      <span className="imp-c-state imp-state">
-        {busy ? (
-          <span className="imp-busy" role="status">
-            <span className="ws-progress-text">
-              {t(row.phase === "uploading" ? "import.state.uploading" : "import.state.parsing")}
-            </span>
-            <span
-              className="ws-progress-track"
-              role="progressbar"
-              aria-label={t(
-                row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing",
-                { name: row.name },
-              )}
-            />
-          </span>
-        ) : (
-          <Badge
-            tone={tone}
-            label={t(
-              refused
-                ? "import.state.error"
-                : row.phase === "needs-account"
-                  ? "import.state.action"
-                  : "import.state.ready",
-            )}
-          />
-        )}
         {row.phase === "network" ? (
-          <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
+          <span className="imp-actions">
+            <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
+          </span>
         ) : row.phase === "failed" ? (
           <span className="imp-actions">
             <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryParse} />
             <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
           </span>
         ) : row.phase === "rejected" ? (
-          <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
+          <span className="imp-actions">
+            <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
+          </span>
         ) : null}
       </span>
-      {row.phase === "needs-account" && row.fileId && p.batchId ? (
-        <FileOriginal batchId={p.batchId} fileId={row.fileId} detected={row.detected} />
-      ) : null}
     </li>
   );
 }
@@ -659,23 +546,3 @@ export const maskTail = (mask: string | undefined): string | null => {
   const tail = (mask ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(-4);
   return tail === "" ? null : tail;
 };
-
-/**
- * DS-01@PoC FR 17, AC10: beside the question «Оберіть рахунок» the original of the file as it is, and the row the account
- * was read from marked on both sides: here, in what was recognised, and in the original.
- */
-function FileOriginal(p: { batchId: string; fileId: string; detected: Detected | null }) {
-  const { t } = useI18n();
-  const tail = maskTail(p.detected?.mask);
-  const facts = [p.detected?.bank, p.detected?.currency, tail ? `··${tail}` : null]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <div className="imp-ask">
-      <p className="imp-recognised" data-mark={facts !== "" || undefined}>
-        {facts !== "" ? t("import.account.fileShows", { facts }) : t("import.account.fileShowsNone")}
-      </p>
-      <OriginalPane batchId={p.batchId} fileId={p.fileId} mark={tail} />
-    </div>
-  );
-}

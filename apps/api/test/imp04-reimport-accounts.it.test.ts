@@ -413,12 +413,8 @@ describe("#1761 scenario 5: «Перевірка» of the updated table and its 
     const done = await call(space, "POST", `/v1/import/batches/${later.batchId}/apply`);
     expect(done.statusCode, done.body).toBe(200);
     // «Хліб» is added; the changed «Аптека» keeps its amount until «Взяти» takes the table's; «Ринок» is kept («Лишити»).
-    expect(await booksOf(space)).toEqual([
-      "Моно · Кава -45.00",
-      "Моно · Аптека -80.00",
-      "Моно · Ринок -120.50",
-      "Моно · Хліб -30.00",
-    ]);
+    // IMP-06@main-flows FR 1, IMP-15@main-flows FR 1: «Рахунок» is the account role, so «Моно» is no part of the description.
+    expect(await booksOf(space)).toEqual(["Кава -45.00", "Аптека -80.00", "Ринок -120.50", "Хліб -30.00"]);
     // The same table once more: nothing new, nothing written.
     const again = await decidedTable(space, LATER, "tablytsia-znovu.csv");
     expect((await comparisonOf(space, again)).counts).toMatchObject({ new: 0, changed: 1 });
@@ -444,12 +440,7 @@ describe("#1761 scenario 5: «Перевірка» of the updated table and its 
     });
     expect(taken.statusCode, taken.body).toBe(200);
     expect((await call(space, "POST", `/v1/import/batches/${later.batchId}/apply`)).statusCode).toBe(200);
-    expect(await booksOf(space)).toEqual([
-      "Моно · Кава -45.00",
-      "Моно · Аптека -82.00",
-      "Моно · Ринок -120.50",
-      "Моно · Хліб -30.00",
-    ]);
+    expect(await booksOf(space)).toEqual(["Кава -45.00", "Аптека -82.00", "Ринок -120.50", "Хліб -30.00"]);
     const again = await decidedTable(space, LATER, "tablytsia-znovu.csv");
     expect((await comparisonOf(space, again)).counts).toEqual({
       all: 4,

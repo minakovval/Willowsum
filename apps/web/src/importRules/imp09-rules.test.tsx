@@ -69,6 +69,8 @@ const liveBody = (over: Record<string, unknown> = {}) => ({
   rowCount: 186,
   rows: [liveRow(2), liveRow(3, { state: "needs-review" })],
   states: { ok: 185, "needs-review": 1, "needs-clarification": 0, error: 0, excluded: 0 },
+  columns: [],
+  unread: { count: 0, examples: [] },
   ...over,
 });
 const side = (row: number) => ({
@@ -1060,4 +1062,179 @@ describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role
       },
     });
   });
+});
+
+const col = (column: number, header: string, role: string, part: "day" | "month" | "year" | null = null) => ({
+  column,
+  header,
+  role,
+  part,
+});
+const READ = [
+  col(1, "Дата", "date"),
+  col(2, "Опис", "description"),
+  col(3, "Сума", "amount"),
+  col(4, "Залишок", "ignore", "day"),
+  col(5, "Валюта", "ignore", "month"),
+];
+
+describe("IMP-06@main-flows FR 1 — the roles the engine detected are shown, and changing one reads the file again", () => {
+  it("IMP-06@main-flows FR 1: with no choice of the person every column shows the role the system detected, in plain words, and who chose it", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ }) } });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    await waitFor(() => expect(role("A").value).toBe("date"));
+    expect(role("B").value).toBe("description");
+    expect(role("C").value).toBe("amount");
+    const block = screen.getByRole("region", { name: /Як система прочитала колонки/ });
+    expect(within(block).getAllByText("визначила система")).toHaveLength(5);
+    expect(within(block).getByText("Частина дати: день")).toBeTruthy();
+    expect(within(block).getAllByText("Сума")).toHaveLength(2); // the header and the role
+    expect(within(block).queryByText("amount")).toBeNull();
+    expect(screen.queryByTestId("date-from-parts")).toBeNull(); // no year column: no date from parts
+  });
+
+  it("IMP-06@main-flows FR 1: the date made from the day, the month and the year says so; a change of a role is sent as the person's rule and the file is read again", async () => {
+    const day = [
+      col(1, "Day", "ignore", "day"),
+      col(2, "Month", "ignore", "month"),
+      col(3, "Year", "ignore", "year"),
+    ];
+    const { client, calls } = api({ rows: { status: 200, body: liveBody({ columns: day }) } });
+    await open(client);
+    expect((await screen.findByTestId("date-from-parts")).textContent).toBe(
+      "Дату складено з трьох колонок: Day, Month, Year.",
+    );
+    const before = posts(calls, "reparse/rows").length;
+    pick("A", "date");
+    await waitFor(() => expect(posts(calls, "reparse/rows").length).toBeGreaterThan(before));
+    expect(lastRows(calls).columns).toEqual([{ column: 1, role: "date" }]);
+    expect(role("A").value).toBe("date");
+    expect(screen.getAllByText("ваш вибір")).toHaveLength(1);
+  });
+});
+
+describe("IMP-06@main-flows FR 1, IMP-09@main-flows FR 2 — the select above a column and the reading block agree", () => {
+  // The shape of the synthetic table user-table-dmy.fixture.ts: the id, then Day, Month, Year, then the date-and-time column.
+  const DMY = [
+    col(1, "Transaction ID", "reference"),
+    col(2, "Day", "ignore", "day"),
+    col(3, "Month", "ignore", "month"),
+    col(4, "Year", "ignore", "year"),
+    col(5, "Дата i час операції", "date"),
+  ];
+
+  it("IMP-06@main-flows FR 1: a column read as a part of the date shows that part in the select, as the block does, and any other role replaces it", async () => {
+    const { client, calls } = api({ rows: { status: 200, body: liveBody({ columns: DMY }) } });
+    await open(client);
+    const block = await screen.findByRole("region", { name: /Як система прочитала колонки/ });
+    await within(block).findByText("Частина дати: день");
+    const shown = (letter: string) => {
+      const s = role(letter);
+      return s.options[s.selectedIndex]!.textContent;
+    };
+    expect(shown("B")).toBe("Частина дати: день (визначила система)");
+    expect(shown("C")).toBe("Частина дати: місяць (визначила система)");
+    expect(shown("D")).toBe("Частина дати: рік (визначила система)");
+    expect(within(block).getByText("Частина дати: місяць")).toBeTruthy();
+    expect(within(block).getByText("Частина дати: рік")).toBeTruthy();
+    expect(shown("A")).toBe("Референс");
+    pick("B", "note");
+    await waitFor(() => expect(lastRows(calls).columns).toEqual([{ column: 2, role: "note" }]));
+    expect(shown("B")).toBe("Нотатка");
+    expect(Array.from(role("B").options).some((o) => o.value.startsWith("part-"))).toBe(false);
+  });
+
+  it("IMP-09@main-flows FR 2: the date column is the source and the three parts only a fallback — the select says «Дата» and the note says so", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: DMY }) } });
+    await open(client);
+    expect((await screen.findByTestId("date-from-parts")).textContent).toBe(
+      "Дату беруть з колонки E; де її немає — складають з Day, Month, Year.",
+    );
+    expect(role("E").value).toBe("date");
+    const block = screen.getByRole("region", { name: /Як система прочитала колонки/ });
+    expect(within(block).getByText("Дата")).toBeTruthy();
+  });
+
+  it("IMP-09@main-flows FR 2: with the date column ignored by the person the date is made from the parts alone, and the note says that", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: DMY }) } });
+    await open(client);
+    await screen.findByTestId("date-from-parts");
+    pick("E", "ignore");
+    await waitFor(() =>
+      expect(screen.getByTestId("date-from-parts").textContent).toBe(
+        "Дату складено з трьох колонок: Day, Month, Year.",
+      ),
+    );
+  });
+});
+
+describe("IMP-08@main-flows FR 3 — the rows that were not read", () => {
+  const unread = (count: number) => ({
+    count,
+    examples: [
+      { row: 41, reason: "no-date" },
+      { row: 42, reason: "no-amount" },
+      { row: 43, reason: "date-unrecognised" },
+    ],
+  });
+
+  it("IMP-08@main-flows FR 3: the block says how many rows are not read (the real count), what it means and shows examples with their reasons", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: READ, unread: unread(30) }) } });
+    await open(client);
+    const block = await screen.findByTestId("unread-rows");
+    expect(
+      within(block).getByText(
+        "Інші 30 рядків не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
+      ),
+    ).toBeTruthy();
+    expect(within(block).getByText("Рядок 41 — немає дати")).toBeTruthy();
+    expect(within(block).getByText("Рядок 42 — немає суми")).toBeTruthy();
+    expect(within(block).getByText("Рядок 43 — дату не розпізнано")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 3: the count agrees with the noun — one row, two rows, a whole table read", async () => {
+    for (const [count, text] of [
+      [1, "Інший 1 рядок не схожий на транзакцію (немає дати або суми), його не буде імпортовано."],
+      [2, "Інші 2 рядки не схожі на транзакції (немає дати або суми), їх не буде імпортовано."],
+      [0, "Усі рядки таблиці розібрано."],
+    ] as const) {
+      const { client } = api({
+        rows: { status: 200, body: liveBody({ columns: READ, unread: unread(count) }) },
+      });
+      await open(client);
+      const block = await screen.findByTestId("unread-rows");
+      expect(within(block).getByText(text)).toBeTruthy();
+      cleanup();
+    }
+  });
+});
+
+describe("IMP-09@main-flows FR 2 — the reading block shows the person's own role", () => {
+  it("IMP-09@main-flows FR 2: a role of the person's own table (note) or «ignore» over a date part is shown as chosen, not as the engine reads it", async () => {
+    const cols = [col(1, "Day", "ignore", "day"), col(2, "Деталі", "description"), col(3, "Сума", "amount")];
+    // The server reads a user role as «ignore» (it is no figure of the engine's) and keeps the date part of an ignored day.
+    const after = [col(1, "Day", "ignore", "day"), col(2, "Деталі", "ignore"), col(3, "Сума", "amount")];
+    const { client, calls } = api({
+      rows: (c: Call) => ({
+        status: 200,
+        body: liveBody({
+          columns: ((bodyOf(c).recipe.columns ?? []) as unknown[]).length > 0 ? after : cols,
+        }),
+      }),
+    });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    const block = await screen.findByRole("region", { name: /Як система прочитала колонки/ });
+    await within(block).findByText("Опис");
+    pick("B", "note");
+    pick("A", "ignore");
+    await waitFor(() => expect(lastRows(calls).columns).toHaveLength(2), { timeout: 4000 });
+    await waitFor(() => expect(within(block).getAllByText("ваш вибір")).toHaveLength(2));
+    const item = (letter: string) => within(block).getByText(letter).closest("li")!;
+    await waitFor(() => expect(within(item("B")).getByText("Нотатка")).toBeTruthy());
+    expect(within(item("B")).queryByText("Ігнорувати")).toBeNull();
+    expect(within(item("A")).getByText("Ігнорувати")).toBeTruthy();
+    expect(within(item("A")).queryByText("Частина дати: день")).toBeNull();
+  }, 15_000);
 });

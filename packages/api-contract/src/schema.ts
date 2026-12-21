@@ -24132,6 +24132,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        columns: {
+                            column: number;
+                            header: string | null;
+                            part: ("day" | "month" | "year") | null;
+                            role: string;
+                        }[];
                         from: number;
                         more: boolean;
                         rowCount: number;
@@ -24152,6 +24158,14 @@ export interface operations {
                             "needs-clarification": number;
                             "needs-review": number;
                             ok: number;
+                        };
+                        unread: {
+                            count: number;
+                            examples: {
+                                /** @enum {string} */
+                                reason: "no-date" | "no-amount" | "date-unrecognised";
+                                row: number;
+                            }[];
                         };
                     };
                 };

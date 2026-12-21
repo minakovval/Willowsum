@@ -25,6 +25,8 @@ import {
   EVENT_LIMITS,
   applyExtract,
   alignToTable,
+  withLabelColumns,
+  blankEmptyMarks,
   applyRules,
   RULE_GROUPS,
   ruleRows,
@@ -106,10 +108,12 @@ export function parseStatement(
   const firstRow = options.skipRows ?? 0;
   // IMP-06 FR 5: rows the recipe skips or filters are blanked for every stage and kept as notes.
   const left = ruleRows(fileRows, headerRow, firstRow, rules);
-  const rows =
+  const kept =
     left.excluded.size === 0
       ? fileRows
       : fileRows.map((r, i) => (left.excluded.has(i) && i >= firstRow ? [] : r));
+  // IMP-06@main-flows FR 1 (BUD-21 FR 29): «—», «N/A» and the like print «no value»: an empty cell in every column.
+  const rows = blankEmptyMarks(kept, headerRow === null ? firstRow : headerRow + 1);
   // IMP-05 FR 1: the statement's own figures («Вхідний залишок», «Разом») are found first and left out of the table's
   // analysis and of the events; their values are then read under the table's number format.
   const labelled = readFigures(
@@ -125,13 +129,16 @@ export function parseStatement(
   const userColumns = userAnalysisColumns(table, headerRow, firstRow, engine);
   // BUD-01@main-flows FR 4 (G6 part 2): for a file that is not imported as a statement the cells of the category and the
   // subcategory are read apart (`userCells`, with the transfer mark) and are no part of the description.
-  const own =
+  const named =
     statement.userColumns === "ignore"
       ? ignoringColumns(engine, userColumns)
       : ignoringColumns(
           engine,
           userColumns.filter((c) => c.role === "category" || c.role === "subcategory"),
         );
+  // IMP-06@main-flows FR 1, IMP-15@main-flows FR 1: the column that names the account is the account role; columns of
+  // repeated labels are no part of the description.
+  const own = withLabelColumns(named, table, headerRow);
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
   const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
   const analysis = ruled?.analysis ?? own;

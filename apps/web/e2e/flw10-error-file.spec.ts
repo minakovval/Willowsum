@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
-import { answerQuestions, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
+import { answerQuestions, chooseExisting, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
@@ -41,10 +41,10 @@ test("FLW-10@poc AC2: rows with errors are shown at the review step and the erro
     });
     await expect(page.getByText(FILE).first()).toBeVisible({ timeout: 25_000 });
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
-    await page.getByLabel(`Рахунок для файлу ${FILE}`).selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await chooseExisting(page, "Синтетичний поточний рахунок для перевірки довгих назв у майстрі імпорту");
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     await questionsLoaded(page);

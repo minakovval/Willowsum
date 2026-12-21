@@ -62,7 +62,6 @@ test("IMP-04@main-flows scenario 4: a bank statement after the table merges the 
     const count = async () => (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     const before = await count();
     await uploadBytes(page, "bank-cash.csv", statement(data));
-    await page.getByLabel("Рахунок для файлу bank-cash.csv").selectOption({ label: ACCOUNT });
     await toAccountsStep(page);
     await page
       .getByRole("combobox", { name: /Що зробити з рахунком/ })

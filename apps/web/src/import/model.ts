@@ -1,12 +1,13 @@
 import { formatNumber, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
-import type { AccountItem, AccountRefusal, BatchDetail, FileParse } from "./api.ts";
+import type { AccountItem, BatchDetail, FileParse } from "./api.ts";
 
 /**
- * IMP-08@PoC a) (wave 2, row 136): the rows of the step «Рахунок і файли». A row is a file as the user sees it: still
- * uploading, refused before or after it reached the server (with the API's code), parsing, parsed with its account or
- * waiting for one. Pure: no request here, no money (a file is a name, a size, a row count and an account).
+ * IMP-08@main-flows FR 3: the rows of the step «Файли». A row is a file as the user sees it: still uploading, refused
+ * before or after it reached the server (with the API's code), parsing, or parsed. A parsed file is ready: its accounts —
+ * the file's only one too — are decided on «Рахунки» (FR 6–8), so «Файли» asks for no account. Pure: no request here,
+ * no money (a file is a name, a size, a row count and the account it was found for).
  */
-export type Phase = "uploading" | "parsing" | "ready" | "needs-account" | "rejected" | "failed" | "network";
+export type Phase = "uploading" | "parsing" | "ready" | "needs-rules" | "rejected" | "failed" | "network";
 
 export interface FileRow {
   /** The batch file's id, or a local key while the file has none. */
@@ -22,8 +23,6 @@ export interface FileRow {
   readonly code: string | null;
   /** The API's own text of a refusal, `{uk, en}`, used for a code the catalogue does not know. */
   readonly message: { readonly uk: string; readonly en: string } | null;
-  /** «Підтвердіть рахунок» (readiness): what the file shows against the chosen account and the best guess. */
-  readonly refusal: AccountRefusal | null;
   /** What the statement says about its own account (bank, currency, «…» and 4 characters): `null` before the parse. */
   readonly detected: Detected | null;
   /**
@@ -59,7 +58,6 @@ export interface Local {
 export interface Snapshot {
   readonly files: BatchDetail["fileList"];
   readonly parse: ReadonlyMap<string, FileParse>;
-  readonly refusals: ReadonlyMap<string, AccountRefusal>;
   readonly locals: readonly Local[];
 }
 
@@ -75,7 +73,6 @@ export function rowsOf(s: Snapshot): FileRow[] {
     recipeFormat: null,
     code: l.code,
     message: l.message,
-    refusal: null,
     detected: null,
     kind: null,
     card: null,
@@ -91,7 +88,6 @@ export function rowsOf(s: Snapshot): FileRow[] {
       recipeFormat: null,
       code: null,
       message: null,
-      refusal: null,
       detected: null,
       kind: null,
       card: null,
@@ -106,7 +102,6 @@ export function rowsOf(s: Snapshot): FileRow[] {
         code: p.refusal?.code ?? null,
         message: p.refusal?.message ?? null,
       };
-    const refusal = s.refusals.get(f.id) ?? null;
     // IMP-01@main-flows FR 3, BUD-21@main-flows AC1: the type is a fact of the parse, never a question; a parse kept
     // before the card was has only `historyFile` and `detected` to say it.
     const kind =
@@ -121,26 +116,31 @@ export function rowsOf(s: Snapshot): FileRow[] {
       rowCount: p.rowCount,
       accountId: p.accountId,
       recipeFormat: p.recipe?.format ?? null,
-      refusal,
       detected: p.detected ?? null,
       kind,
       card: p.card ?? null,
-      phase:
-        (p.accountId === null && !accountsFromFile(p)) || refusal !== null
-          ? ("needs-account" as const)
-          : ("ready" as const),
+      // IMP-08@main-flows FR 3, FR 8, AC29, AC30: no account is asked here — a file with none found yet (its only
+      // account, key «own», or a list of them) goes to «Рахунки», which matches or creates it; a found account that
+      // does not fit is the «Перевірка» question (FR 12).
+      phase: readTooLittle(p.card) ? ("needs-rules" as const) : ("ready" as const),
     };
   });
   return [...server, ...local];
 }
 
 /**
- * IMP-08@main-flows FR 3, FR 5, IMP-15 FR 2: the file's accounts come from the file itself (a column, sheets, wide columns —
- * the parse lists one or more), so «Рахунки» decides them and «Файли» does not ask for one account.
+ * IMP-08@main-flows FR 3 (the card shows the share of the rows read), IMP-09@main-flows FR 1: a file of which fewer than
+ * nine rows in ten are read with a date and an amount is not «готовий»; it waits for an answer in «Правила розбору».
  */
-function accountsFromFile(p: FileParse): boolean {
-  const found = (p.checks as { accounts?: { accounts?: unknown } } | null | undefined)?.accounts?.accounts;
-  return Array.isArray(found) && found.length >= 1;
+export const MIN_READ_SHARE = 0.9;
+/**
+ * FLW-10@poc AC2: a short file whose few rows with errors are questions of «Перевірка» is no wrong reading of its
+ * columns; the share holds «Далі» only from this many rows of the table.
+ */
+export const MIN_SHARE_ROWS = 20;
+export function readTooLittle(card: FileParse["card"] | null | undefined): boolean {
+  const rows = card?.rows;
+  return !!rows && rows.inTable >= MIN_SHARE_ROWS && rows.parsed < rows.inTable * MIN_READ_SHARE;
 }
 
 export interface Counts {
@@ -155,23 +155,25 @@ export function countsOf(rows: readonly FileRow[]): Counts {
   return {
     ready: n("ready"),
     parsing: n("uploading", "parsing"),
-    action: n("needs-account"),
+    // FR 5: «потребує відповіді» — the only file that waits for an answer on «Файли» is one read too little (the
+    // category question has its default).
+    action: n("needs-rules"),
     failed: n("rejected", "failed", "network"),
   };
 }
 
 /** Why «Далі» is not available yet, or `null` when it is (IMP-01 FR 6: a refused file does not stop the others). */
-export function nextBlock(all: readonly FileRow[]): "none" | "busy" | "account" | "failed" | null {
+export function nextBlock(all: readonly FileRow[]): "none" | "busy" | "rules" | "failed" | null {
   const rows = all;
   const c = countsOf(rows);
   if (rows.length === 0) return "none";
   if (c.parsing > 0) return "busy";
-  if (c.action > 0) return "account";
+  if (c.action > 0) return "rules";
   if (c.ready === 0) return "failed";
   return null;
 }
 
-/** FR 2: a file's account is chosen among the active accounts; a credit card and a loan carry their mark. */
+/** The account a file was found for (or put in by an account card), named with its marks (FR 3, FLW-17 FR 2). */
 export interface Choice {
   readonly id: string;
   /** «Поточний ··4417» (DS-04 FR 13: the last four characters). */
@@ -211,17 +213,6 @@ export const rowsText = (t: Translate, locale: string, count: number): string =>
   const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
   return t(`import.rows.${form}` as MessageKey, { count });
 };
-
-/**
- * IMP-08@PoC FR 2, AC 16, AC 17: «Створити рахунок» is offered for a file that waits for an account when no account of
- * the space fits what the statement names (`detected.accountMatch` «none»). The rule is the server's one
- * (import-sessions `accountFor`, row 230b): the card or IBAN tail first, the bank only when it has one account; the
- * step does not match accounts itself. A tail one account ends in is that account; several accounts that fit — the
- * person picks among them, no offer.
- */
-export function canCreateFor(row: FileRow): boolean {
-  return row.phase === "needs-account" && row.fileId !== null && row.detected?.accountMatch === "none";
-}
 
 /** «186 транзакцій»: the plural form of the number of transactions a file holds (IMP-08@main-flows FR 3). */
 export const transactionsText = (t: Translate, locale: string, count: number): string => {

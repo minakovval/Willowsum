@@ -79,6 +79,7 @@
         "liabilities",
         "merchants",
         "recurring",
+        "reports",
         "saved-views",
         "transactions",
         "transfer-matching"
@@ -173,7 +174,7 @@
     },
     "reports": {
       "layer": "process",
-      "dependsOn": []
+      "dependsOn": ["ledger"]
     },
     "saved-views": {
       "layer": "platform",

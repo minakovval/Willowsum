@@ -1,5 +1,5 @@
 // Public interface of the accounts module (ARC-01 FR 2). Other modules import only this file.
-import type { AccountKind } from "./domain/index.ts";
+import { groupOf, type AccountGroup, type AccountKind } from "./domain/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { NUMBER_FIELD } from "./application/index.ts";
 import { defineModule } from "../../platform/modules/define.ts";
@@ -534,6 +534,44 @@ export function createAccountList(db: ModuleDatabase): AccountList {
           })
         ).map((a) => ({ accountId: a.id, kind: a.kind, status: a.status })),
       ),
+  };
+}
+
+/**
+ * The ledger accounts that net worth sums (FIN-12@accounts FR 4, FR 10; ARC-10@accounts FR 2, module reports): each
+ * subaccount of every account marked «Враховувати в net worth», hidden or closed ones too (a closed one holds what
+ * is left). Read only; every call is bound to one space.
+ */
+export interface NetWorthAccounts {
+  ledgerAccounts(householdId: string): Promise<
+    readonly {
+      readonly ledgerAccountId: string;
+      readonly currency: string;
+      readonly group: AccountGroup;
+    }[]
+  >;
+}
+
+/** `db` is the accounts module's own database (`ModuleDatabases.for("accounts")`). */
+export function createNetWorthAccounts(db: ModuleDatabase): NetWorthAccounts {
+  return {
+    ledgerAccounts: (householdId) =>
+      db.inHousehold(householdId, async (q) => {
+        const tx = accountsTx(q);
+        const accounts = await accountsListTx(q).listAccounts(householdId, {
+          includeClosed: true,
+          kinds: null,
+          after: null,
+          limit: null,
+        });
+        const out: { ledgerAccountId: string; currency: string; group: AccountGroup }[] = [];
+        for (const a of accounts) {
+          if (!a.inNetWorth) continue;
+          for (const s of await tx.subaccounts(householdId, a.id))
+            out.push({ ledgerAccountId: s.ledgerAccountId, currency: s.currency, group: groupOf(a.kind) });
+        }
+        return out;
+      }),
   };
 }
 

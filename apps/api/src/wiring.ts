@@ -49,6 +49,15 @@ import {
   createLedgerIntegrityCheck,
   type LedgerIntegrityAlerts,
 } from "./modules/ledger/index.ts";
+import {
+  createReportsRecovery,
+  createReportsWorkerQueue,
+  reportsSubscriptions,
+  type SnapshotSources,
+} from "./modules/reports/index.ts";
+import { createNetWorthAccounts } from "./modules/accounts/index.ts";
+import { createFxReporting } from "./modules/fx-rates/index.ts";
+import { Money } from "@willowsum/domain-kernel";
 import { createBudgetHandOffRecovery, createBudgetWorkerQueue } from "./modules/budget/index.ts";
 import {
   createGoalsHandOffRecovery,
@@ -227,6 +236,40 @@ export function bulkActionsServicesFor(
 }
 
 /**
+ * ARC-10@accounts FR 2: what the snapshot calculators of module reports read, each from the module that owns it
+ * through its public interface — the accounts counted in net worth (accounts), their balances (ledger), the conversion
+ * into the reporting currency (fx-rates) and «today» of the space (household). Read only; every call is bound to one space.
+ */
+export function reportsSnapshotSources(
+  databases: Pick<ModuleDatabases, "for">,
+  now: () => number = () => systemClock.now(),
+): SnapshotSources {
+  const accounts = createNetWorthAccounts(databases.for("accounts"));
+  const ledger = createLedger(databases.for("ledger"));
+  const fx = createFxReporting({ db: databases.for("fx-rates"), now });
+  const todays = createSpaceTodays(databases.for("household"), now);
+  return {
+    today: (householdId) => todays.today(householdId),
+    accounts: (householdId) => accounts.ledgerAccounts(householdId),
+    balances: async (householdId, ledgerAccountId, dates) =>
+      (await ledger.balancesAt(householdId, ledgerAccountId, dates)).map((m) => m.toDecimalString()),
+    convert: async (_householdId, amounts, today) => {
+      const total = await fx.total(
+        amounts.map((a) => ({ amount: Money.of(a.amount, a.currency), date: a.date })),
+        undefined,
+        { today },
+      );
+      return {
+        currency: total.currency,
+        total: total.total === null ? null : total.total.toDecimalString(),
+        approximate: total.approximate,
+        unavailableCount: total.unavailableCount,
+      };
+    },
+  };
+}
+
+/**
  * The flag runtime's reload health as log events (ARC-09): `flags.reload_failed` (ERROR, the error class only)
  * when reloads start failing, `flags.reload_recovered` when one succeeds again.
  */
@@ -386,6 +429,7 @@ export function schedulerDailyTasks(deps: {
   const recipesRecovery = createImportRecipesHandOffRecovery(deps.databases.for("import-recipes"), () =>
     deps.spaces.spaceIds(),
   );
+  const reportsRecovery = createReportsRecovery(deps.databases.for("reports"), () => deps.spaces.spaceIds());
   const merchantsRecovery = createMerchantsRecovery(deps.databases.for("merchants"), () =>
     deps.spaces.spaceIds(),
   );
@@ -503,6 +547,15 @@ export function schedulerDailyTasks(deps: {
       run: async () => {
         const requeued = await recurringRecovery.run();
         if (requeued > 0) logEvent("recurring.hand_off_requeued", "warn", { "ws.module": "recurring" });
+      },
+    },
+    // The same for the reports queue (ARC-10 FR 2): a refresh the worker gave up on goes back, so a snapshot never
+    // stays stale without a job; the worker's dead-letter event came first.
+    {
+      name: "reports.refresh-recovery",
+      run: async () => {
+        const requeued = await reportsRecovery.run();
+        if (requeued > 0) logEvent("reports.jobs_requeued", "warn", { "ws.module": "reports" });
       },
     },
     // The same for the import-sessions queue (ARC-04, ADR-0015, #249): the audit entries of import batches (IMP-01 FR 21).
@@ -725,6 +778,8 @@ export function workerQueues(
       createBudgetWorkerQueue(databases.for("budget"), audit),
       // BUD-07 a: the audit entries of regular payments and rejected proposals (ADR-0015), and the category merges.
       createRecurringWorkerQueue(databases.for("recurring"), audit),
+      // ARC-10@accounts FR 2: the snapshots of summaries, marked stale by the ledger's events, recomputed within 5 minutes.
+      createReportsWorkerQueue(databases.for("reports"), reportsSnapshotSources(databases)),
       // IMP-01 b: the audit entries of import batches (ADR-0015); the parse of their files (heavy jobs).
       // BUD-21 a: the read of history files.
       createImportSessionsWorkerQueue(
@@ -794,6 +849,11 @@ export function workerQueues(
       // NFR-12 / ACC-07: «clear all data» of a space, a heavy job; the runner holds the erasure logins for its length.
       dataErasureWorkerQueue(databases.for("data-erasure"), clearData),
     ],
-    subscriptions: [...categorizationSubscriptions, ...goalsSubscriptions, ...recurringSubscriptions],
+    subscriptions: [
+      ...categorizationSubscriptions,
+      ...goalsSubscriptions,
+      ...recurringSubscriptions,
+      ...reportsSubscriptions,
+    ],
   };
 }

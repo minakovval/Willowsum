@@ -238,9 +238,11 @@ export function useLivePreview(batchId: string, fileId: string, recipe: Recipe) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [api, batchId, fileId, key, round],
   );
-  const { value, last } = useRequest(hasColumns ? run : null);
-  const state: Live = !hasColumns
-    ? { kind: "idle" }
-    : (value ?? (last !== null && last.kind === "ready" ? last : { kind: "loading" }));
-  return { state, retry: () => setRound((n) => n + 1) };
+  // IMP-06@main-flows FR 1: the reading is asked also for a recipe without roles — the engine's own roles are what the
+  // person sees and changes; the result table waits for a role of the person's.
+  const { value, last } = useRequest(run);
+  const shown: Live = value ?? (last !== null && last.kind === "ready" ? last : { kind: "loading" });
+  const state: Live = hasColumns ? shown : { kind: "idle" };
+  const ready = value?.kind === "ready" ? value : last?.kind === "ready" ? last : null;
+  return { state, reading: ready === null ? null : ready.data, retry: () => setRound((n) => n + 1) };
 }
