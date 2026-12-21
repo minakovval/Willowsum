@@ -92,6 +92,15 @@ afterAll(async () => {
 describe("CICD-05@cloud FR 4: the smoke account on a new database", () => {
   it("CICD-05@cloud FR 4: after the command and the three flags the smoke test passes", async () => {
     expect(first.code, first.output).toBe(0);
+    // The new account is in the platform log, once, without its address.
+    const entries = await ownerQuery(
+      databaseUrl,
+      `SELECT e.action, e.changes::text AS changes FROM audit.platform_entries e
+         JOIN identity.accounts a ON a.id = e.entity_id
+        WHERE e.entity_type = 'identity.account' AND a.release_check`,
+    );
+    expect(entries.map((e) => e["action"])).toEqual(["create"]);
+    expect(String(entries[0]?.["changes"])).not.toContain("example.invalid");
     const steps: string[] = [];
     await runSmoke({
       baseUrl: api.origin,
