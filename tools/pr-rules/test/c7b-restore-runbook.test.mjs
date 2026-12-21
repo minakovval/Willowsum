@@ -129,6 +129,9 @@ test('NFR-16@cloud FR 10: the runbook ends every session with the app’s comman
   assert.match(read('apps/api/Dockerfile'), /^COPY apps\/api\/src apps\/api\/src$/m);
   assert.match(read('infra/server/compose.app.yaml'), new RegExp(`^  ${m[1]}:\\n    <<: \\*app$`, 'm'));
   assert.ok(a.indexOf('до кроку 6, виконати «Завершити всі сесії»') < a.indexOf('6. Поставити'), 'before the step that starts the application');
+  // a new server: no public address before the command, said in the steps the owner follows in order
+  assert.match(a, /^0\. [^]*?без її кроку 1[^]*?^1\. /m);
+  assert.match(a, /^6\. [^]*?На новому сервері одразу після\s+доставки[^]*?«Завершити всі сесії»[^]*?^7\. /m);
   assert.match(a, /У протокол: час \(UTC\), це число/);
   assert.match(a, /\*\*Запасний шлях\*\*/);
   assert.match(protocol, /\| Завершення всіх сесій: час \(UTC\), надруковане число/);

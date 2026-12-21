@@ -4,7 +4,7 @@
 #   wal     the last WAL segment archived by PostgreSQL (pg_stat_archiver); the check first writes one tiny WAL record, so
 #           that archive_timeout closes a segment even on an idle database and a quiet night is not a false alarm;
 #   upload  the last successful send to the copy bucket (backup-upload, last-success): the newest WAL off the machine;
-#   files   the last successful copy of document and export files (files-sync, files-last-success);
+#   files   the last run of files-sync with every existing file holding a live copy (files-last-success);
 #   base    the last base backup of pgBackRest (daily at 02:15 UTC, so the limit is 26 hours).
 # Past the limit, or when an age cannot be read, the owner gets one letter through the app's mail adapter
 # (/opt/willowsum/alert-send; the text holds only the kinds and minutes). One letter per set of stale kinds, again every
