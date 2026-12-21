@@ -23,7 +23,7 @@ import {
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
-import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createImportCandidates, createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { leakText } from "./leak-text.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
@@ -234,6 +234,7 @@ beforeAll(async () => {
             }),
             accounts: fileAccounts,
           },
+          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -339,5 +340,57 @@ describe("IMP-08@main-flows FR 8 (security): the file currency from the `own` de
     const foreign = await decide(other, b.batchId, [existingOwn(file, ownOfOther)]);
     expect(foreign.statusCode).toBe(404);
     expect(await fileCurrency(file)).toBeNull();
+  });
+});
+
+/**
+ * IMP-08@main-flows FR 7 (defect of the acceptance run, ACC-POC-09): a file that names no account and is bound on
+ * «Рахунки» to a card or a loan is read again for that account (the debt's sign is read from the account's kind), keeps
+ * its decision, and «Перевірка» compares it with that account's transactions.
+ */
+describe("IMP-08@main-flows FR 7: «Це мій наявний» with a card or a loan", () => {
+  it("IMP-08@main-flows FR 7: the file is parsed again for the card, the decision stays, the duplicate preview names the account; a current account does not read again", async () => {
+    const space = await newSpace();
+    const card = await call(space, "POST", "/v1/accounts", {
+      kind: "credit-card",
+      name: "Картка Б",
+      balance: { amount: "0", currency: "EUR" },
+      balanceDate: "2026-03-01",
+    });
+    expect(card.statusCode, card.body).toBe(201);
+    const cardId = card.json().id as string;
+    const b = await parsedBatch(space, [{ name: "bez-valiuty.csv", bytes: NO_CURRENCY }], false);
+    const file = b.fileIds[0]!;
+    const parseOf = async () =>
+      (await call(space, "GET", `/v1/import/batches/${b.batchId}/parse`)).json().files[0] as {
+        accountId: string | null;
+        state: string;
+      };
+    expect((await parseOf()).accountId).toBeNull();
+    const current = await manualAccount(space, "EUR");
+    expect((await decide(space, b.batchId, [existingOwn(file, current)])).statusCode).toBe(200);
+    expect(await parseOf()).toMatchObject({ accountId: null, state: "parsed" });
+    const ok = await decide(space, b.batchId, [existingOwn(file, cardId)]);
+    expect(ok.statusCode, ok.body).toBe(200);
+    await work(space.householdId);
+    expect(await parseOf()).toMatchObject({ accountId: cardId, state: "parsed" });
+    const kept = await call(space, "GET", `/v1/import/batches/${b.batchId}/decisions`);
+    expect(JSON.stringify(kept.json())).toContain(cardId);
+    const dups = await call(space, "GET", `/v1/import/batches/${b.batchId}/files/${file}/duplicates`);
+    expect(dups.statusCode, dups.body).toBe(200);
+    expect(dups.json().accountId).toBe(cardId);
+  });
+
+  it("IMP-08@main-flows FR 7: «Перевірка» compares an unbound file with the account decided on «Рахунки»", async () => {
+    const space = await newSpace();
+    const eur = await manualAccount(space, "EUR");
+    const b = await parsedBatch(space, [{ name: "bez-valiuty.csv", bytes: NO_CURRENCY }], false);
+    const file = b.fileIds[0]!;
+    const before = await call(space, "GET", `/v1/import/batches/${b.batchId}/files/${file}/duplicates`);
+    expect(before.json().accountId).toBeNull();
+    expect((await decide(space, b.batchId, [existingOwn(file, eur)])).statusCode).toBe(200);
+    const after = await call(space, "GET", `/v1/import/batches/${b.batchId}/files/${file}/duplicates`);
+    expect(after.statusCode, after.body).toBe(200);
+    expect(after.json().accountId).toBe(eur);
   });
 });

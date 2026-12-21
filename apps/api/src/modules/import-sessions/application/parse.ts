@@ -41,6 +41,7 @@ import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances, type FileChecks } from "./account-balances.ts";
 import type { PreviousAccount } from "./previous-accounts-of.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileReview } from "./review.ts";
 
 /**
@@ -256,6 +257,75 @@ export async function requestParse(
     ],
   });
   return { result: processing, handOffs: [h] };
+}
+
+/** The kinds of account whose balances a statement is read against (a card's and a loan's debt is printed positive). */
+export const READ_BY_KIND: ReadonlySet<string> = new Set(["credit-card", "loan"]);
+
+/**
+ * IMP-08@main-flows FR 3, FR 7 (defect of the acceptance run): «Файли» asks no account, so a file that names none is
+ * parsed with none, and a card's or a loan's debt printed positive is not read as a debt. When «Рахунки» binds such a
+ * file to an existing account of that kind (`own` decision), the file is parsed again for the account — as the choice
+ * on «Файли» did before — and the decision stays (`recordChecks` keeps it). `kinds`: the chosen accounts' kinds, by
+ * lower-case id. Returns the hand-offs; none when no file needs it.
+ */
+export async function rereadForKind(
+  deps: BatchesDeps & { readonly engineVersion: string },
+  tx: ParseBatchesTx,
+  actorId: string,
+  batchId: string,
+  inputs: readonly { readonly kind: string; readonly [k: string]: unknown }[],
+  kinds: ReadonlyMap<string, string>,
+): Promise<BatchHandOff[]> {
+  const wanted = new Map<string, string>();
+  for (const d of inputs) {
+    if (d["kind"] !== "file-account" || d["account"] !== OWN_ACCOUNT || d["action"] !== "existing") continue;
+    const accountId = d["accountId"];
+    if (typeof accountId !== "string" || typeof d["fileId"] !== "string") continue;
+    if (READ_BY_KIND.has(kinds.get(accountId.toLowerCase()) ?? "")) wanted.set(d["fileId"], accountId);
+  }
+  if (wanted.size === 0) return [];
+  const batch = await tx.lockBatch(batchId);
+  if (!batch) throw new BatchNotFoundError();
+  if (!takesParse(batch.state)) throw new BatchStateErrorFor(batch.state);
+  const reviews = new Map((await tx.reviews(batchId)).map((r) => [r.batchFileId, r]));
+  const at = deps.now();
+  let queued = 0;
+  for (const [fileId, accountId] of wanted) {
+    if (reviews.get(fileId)?.accountId !== null || reviews.get(fileId) === undefined) continue;
+    const parse = await tx.lockParse(fileId);
+    if (parse?.state !== "parsed") continue;
+    if ((await tx.parsesInLastHour()) + 1 > PARSE_FILES_PER_HOUR) throw new ParseRateLimited();
+    const next: FileParse = {
+      ...parse,
+      parseId: deps.newId(),
+      accountId,
+      state: "pending",
+      refusalCode: null,
+      engineVersion: deps.engineVersion,
+      rowsSealed: null,
+      rowCount: null,
+      requestedBy: actorId,
+      requestedAt: at,
+      parsedAt: null,
+    };
+    await tx.upsertParse(next);
+    await tx.enqueueParse({ batchId, batchFileId: fileId, parseId: next.parseId });
+    queued += 1;
+  }
+  if (queued === 0) return [];
+  const processing = await tx.updateBatch(batchId, move(batch.state, "processing"), at);
+  return [
+    await handOff(tx, deps, {
+      entityId: batchId,
+      actorAccountId: actorId,
+      action: "update",
+      changes: [
+        { field: "state", before: batch.state, after: processing.state },
+        { field: "files.parse", before: null, after: String(queued) },
+      ],
+    }),
+  ];
 }
 
 /** A recipe as the parse step uses it (import-recipes' `RecipeForParse`, read through the adapter). */

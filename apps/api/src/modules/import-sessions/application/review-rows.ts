@@ -422,8 +422,11 @@ export async function duplicatePreviewOf(
     const f = await openFile(tx, open, batchId, batchFileId);
     // Only before the apply: an applied batch's rows are in the books (they would match themselves).
     if (f.state !== "parsed" && f.state !== "needs-review") throw new BatchStateErrorFor(f.state);
-    const accountId = f.review.accountId;
+    // IMP-08@main-flows FR 3, FR 8, IMP-04: a file with no account of its own is compared against the account the
+    // person decided for it on «Рахунки» (`own`), as one bound on «Файли» was.
+    const accountId = f.review.accountId ?? f.plan.ownAccountId ?? null;
     if (accountId === null) return null;
+    const review = { ...f.review, accountId };
     const files = await tx.files(batchId);
     const position = files.find((x) => x.id === batchFileId)?.position ?? 0;
     const earlier = new Set(files.filter((x) => x.position < position).map((x) => x.id));
@@ -433,7 +436,7 @@ export async function duplicatePreviewOf(
     return {
       accountId,
       afterEarlierFile,
-      rows: fileRows(f.sealed.events.events, f.plan, f.review).rows,
+      rows: fileRows(f.sealed.events.events, f.plan, review).rows,
       sameFileAppliedIn: await tx.sameFileApplied(batchFileId, accountId),
     };
   });

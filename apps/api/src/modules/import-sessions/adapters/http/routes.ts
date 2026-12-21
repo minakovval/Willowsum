@@ -78,6 +78,7 @@ import {
   parseRefusal,
   parseViewOf,
   requestParse,
+  rereadForKind,
   rowsOf,
   composeFileCategories,
   fileCategoryQuestions,
@@ -752,6 +753,7 @@ export const decideImportBatchRoute = defineRoute({
     // IMP-15 FR 3: every account id that arrives from the client must be an open account of this space (another
     // space's, an unknown and a closed one are one answer) — before anything is stored.
     const currencies = new Map<string, string | null>();
+    const kinds = new Map<string, string>();
     for (const [i, d] of body.decisions.entries()) {
       if (d.kind !== "file-account" || d.action !== "existing" || d.accountId === undefined) continue;
       if (!parse) throw new ApiProblem("INTERNAL");
@@ -760,6 +762,7 @@ export const decideImportBatchRoute = defineRoute({
       // IMP-08@main-flows FR 8: the currency a file without one of its own is read in, when the account has one.
       const held = new Set(account.subaccounts.map((s) => s.currency));
       currencies.set(d.accountId.toLowerCase(), held.size === 1 ? [...held][0]! : null);
+      kinds.set(d.accountId.toLowerCase(), account.kind);
     }
     // IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of the IBAN of each account the
     // person picks, and of the one pinned to its import setting; compared in `checkDecision`, never stored or logged.
@@ -826,7 +829,20 @@ export const decideImportBatchRoute = defineRoute({
           tails,
           currencies,
         );
-        return { ...handed, version: (await tx.findBatch(params.batchId))!.version };
+        // IMP-08@main-flows FR 7: a file bound to a card or a loan here is read again for it (the debt's sign).
+        const again = await rereadForKind(
+          deps,
+          tx,
+          userId,
+          params.batchId,
+          body.decisions as unknown as Parameters<typeof rereadForKind>[4],
+          kinds,
+        );
+        return {
+          ...handed,
+          handOffs: [...handed.handOffs, ...again],
+          version: (await tx.findBatch(params.batchId))!.version,
+        };
       }),
     );
     await handOffNow(audit, householdId, handOffs);

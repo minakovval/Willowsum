@@ -124,7 +124,19 @@ export async function recordChecks(
     recordedAt: deps.now(),
   };
   await tx.upsertReview(review);
+  // IMP-08@main-flows FR 7: the file read again for the account «Рахунки» bound it to keeps that decision.
+  const slot = `file-account:${file.id}:${OWN_ACCOUNT}`;
+  const kept =
+    input.account.id === null
+      ? []
+      : (await tx.decisions(input.batchId, { limit: 1, slots: [slot] })).filter(
+          (d) =>
+            d.decision.kind === "file-account" &&
+            d.decision.action === "existing" &&
+            d.decision.accountId?.toLowerCase() === input.account.id!.toLowerCase(),
+        );
   await tx.dropDecisions(input.batchId, file.id);
+  for (const d of kept) await tx.upsertDecision(input.batchId, d);
   await tx.updateBatch(input.batchId, batch.state, deps.now());
   const h = await enqueue(tx, deps, {
     entityId: input.batchId,
