@@ -3,6 +3,7 @@ import { headerCurrency } from "./currency.ts";
 import { detectDateParts, partsDate } from "./date-parts.ts";
 import {
   dateCell,
+  isCompactDateColumn,
   numberCell,
   readDate,
   readNumber,
@@ -84,7 +85,8 @@ export function sourceDate(
   const cell = (c: number) => row[c - 1] ?? "";
   if (columns.length === 3) return partsDate(cell(columns[0]!), cell(columns[1]!), cell(columns[2]!));
   if (columns.length !== 1 || order === null) return null;
-  const d = dateCell(cell(columns[0]!));
+  // A source is a column of dates, so «20260301» in it is one (`dateSources` offers such a column only as a whole).
+  const d = dateCell(cell(columns[0]!), { compact: true });
   return d ? readDate(d, order) : null;
 }
 
@@ -138,9 +140,10 @@ export function dateSources(
   if (order !== null)
     for (const c of columns) {
       const cells = data.map((i) => rows[i]![c.column - 1] ?? "").filter((x) => x.trim() !== "");
-      const dated = cells.filter((x) => dateCell(x) !== null || TIME.test(x.trim())).length;
-      if (cells.length === 0 || dated * 2 < cells.length || !cells.some((x) => dateCell(x) !== null))
-        continue;
+      const compact = isCompactDateColumn(cells);
+      const isDate = (x: string) => dateCell(x, { compact }) !== null;
+      const dated = cells.filter((x) => isDate(x) || TIME.test(x.trim())).length;
+      if (cells.length === 0 || dated * 2 < cells.length || !cells.some(isDate)) continue;
       const v = variant([c.column]);
       if (v.rows > 0) out.push(v);
     }
@@ -222,8 +225,11 @@ export function amountCandidates(
   decimal: DecimalSeparator,
   dateColumns: ReadonlySet<number>,
 ): AmountVariant[] {
+  // A pair known by its headers or by its cells (`pairs.ts`).
   const named = (c: SourceColumn, role: "debit" | "credit") =>
-    c.role.chosen.value === role && !!c.header && roleHeaderWord(c.header, role) !== null;
+    c.role.chosen.value === role &&
+    (c.role.evidence.some((e) => e.code === "debit-credit-columns") ||
+      (!!c.header && roleHeaderWord(c.header, role) !== null));
   if (columns.some((c) => named(c, "debit")) && columns.some((c) => named(c, "credit"))) return [];
   const out: (AmountVariant & { named: boolean })[] = [];
   for (const c of columns) {

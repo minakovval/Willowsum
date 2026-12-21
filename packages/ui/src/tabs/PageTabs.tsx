@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useTabRow } from "./useTabRow.ts";
 
 export interface PageTab {
   id: string;
@@ -33,6 +34,7 @@ export function PageTabs({
 }) {
   const list = useRef<HTMLDivElement | null>(null);
   const tabId = (id: string) => `${panelId}-tab-${id}`;
+  useTabRow(list, selected, { underline: false, tabs: tabs.map((tab) => tab.id).join() });
 
   const onKeyDown = (e: KeyboardEvent<HTMLAnchorElement>, index: number) => {
     const enabled = tabs.map((tab, i) => (tab.disabled ? -1 : i)).filter((i) => i >= 0);

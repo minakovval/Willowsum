@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, DS-06, DS-10, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/tabs/Tabs.ds.css.test.ts, packages/ui/src/tabs/Tabs.motion.test.tsx, packages/ui/src/tabs/PageTabs.test.tsx, apps/web/e2e/ds13-motion.spec.ts
 
 **Мета.** Як користувач, я хочу перемикатися між видами одного об'єкта (наприклад, вкладками картки активу), щоб бачити різні сторони без переходу на іншу сторінку.
 
