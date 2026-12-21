@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
+import { HEAVY_DEFERRED_JOB, heavyStillDeferred, latestDeferredMarker } from './ci-paths.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
@@ -121,6 +122,11 @@ const MERGE_GATE = { name: 'merge-gate', path: '.github/workflows/merge-gate.yml
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
+ *
+ * Heavy tests once per PR (owner 2026-12-21): while the latest `heavy-tests-deferred` run is not `skipped`, the heavy
+ * tests of this head have not run, so CI is not finished (`deferred: true`), however green the rest is. After «Ready
+ * for review» the new run skips the marker; its own `api` (always later than its marker) must be there too, so the
+ * `api` of the draft's run is never taken for it.
  */
 export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded = false, workflows = new Map() } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
@@ -159,8 +165,13 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
   const supersede = (r) => acceptSuperseded === true && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
     && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && (laterEvent(o, r) || gateReplaces(o, r)));
   const accepted = runs.filter((r) => twin(r) || supersede(r));
-  const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
-  if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
+  const bad = runs.filter((r) => r.name !== HEAVY_DEFERRED_JOB && r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
+  if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}${heavyStillDeferred(runs) ? '; heavy tests deferred' : ''}` };
+  const marker = latestDeferredMarker(runs);
+  if (marker && marker.conclusion !== 'skipped') return { done: false, ok: false, deferred: true, text: `CI: heavy tests deferred on ${short(sha)} (draft PR: api integration and e2e have not run; mark the PR ready for review)` };
+  if (heavyStillDeferred(runs) || (marker && runs.some((r) => r.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped') && !runs.some((r) => r.name === 'api' && r.id > marker.id))) {
+    return { done: false, ok: false, text: `CI: the full run after the draft has not finished on ${short(sha)}` };
+  }
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
   const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `${accepted.map((r) => `${r.conclusion} ${r.name}`).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
   return { done: true, ok: true, text: `CI: ${runs.length} check runs success/skipped on ${short(sha)}${extra ? ` (${extra})` : ''}` };
@@ -522,14 +533,18 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   return { posted: 2, lines: [`sync-confirm: posted «Verdict: Ready» and «Security verdict: Ready» on ${short(head)} (sync of ${short(old)}); body line added`] };
 }
 
-/** `--wait`: poll every 60 s until the CI of every PR has finished (no check runs yet = not finished). */
+/**
+ * `--wait`: poll every 60 s until the CI of every PR has finished (no check runs yet = not finished). A draft whose heavy
+ * tests are deferred has nothing left to run, so it counts as finished (and is NOT READY).
+ */
 export async function waitCi(numbers, { gh, sleep = sleepReal, log = () => {}, intervalMs = 60000 } = {}) {
   for (;;) {
     let left = 0;
     for (const n of numbers) {
       try {
-        const head = (await json(gh, [`repos/{owner}/{repo}/pulls/${n}`])).head.sha;
-        if (!ciVerdict(await checkRuns(gh, head), head).done) left++;
+        const pr = await json(gh, [`repos/{owner}/{repo}/pulls/${n}`]);
+        const ci = ciVerdict(await checkRuns(gh, pr.head.sha), pr.head.sha);
+        if (!ci.done && !(ci.deferred && pr.draft === true)) left++;
       } catch {
         left++;
       }

@@ -55,9 +55,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # 22 = a normal run (8 min measured, run 44471838826 attempt 2, of it 4 min install) + the install step's limit (14 min) with margin.
+    # 30 = a normal run (14–21 min measured 2026-12-21, 487 tests, of it about 4 min install) + margin for a slow runner; 22 cancelled a run without a failed test.
     # A browser cache miss (only after a Playwright version change) adds up to 6 min of browser download; this limit still caps it.
-    timeout-minutes: 22
+    timeout-minutes: 30
     services:
       postgres:
         # Same pinned image as the local environment (infra/local/compose.yaml).

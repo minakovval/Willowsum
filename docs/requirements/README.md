@@ -305,7 +305,7 @@ requirement is kept in the README of that module.
 | AST | [ast/](ast/README.md) | Physical assets, liabilities and collateral, lots, locations, groups, media | 17 | family 2, capital-1 5, capital-2 9, capital-6 1 |
 | VAL | [val/](val/README.md) | Valuation: observations, current-value policy, FX, ownership shares, net worth, map | 11 | poc 2, family 1, capital-1 6, capital-2 2 |
 | FIN | [fin/](fin/README.md) | Accounts, bank aggregation, transactions, journal, recurring payments | 19 | poc 4, accounts 1, family 3, capital-3 3, capital-4 1, capital-5 2, aggregators 1, capital-6 3, planning 1 |
-| INV | [inv/](inv/README.md) | Investment instruments, prices and FX service, cost basis | 3 | accounts 1, capital-3 2 |
+| INV | [inv/](inv/README.md) | Investment instruments, prices and FX service, cost basis | 3 | admin 1, capital-3 2 |
 | CRY | [cry/](cry/README.md) | Crypto exchange journals and wallet/exchange/bank transfer pairing | 2 | capital-5 2 |
 | BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | poc 15, cloud 1, budget 3, family 2 |
 | FCS | [fcs/](fcs/README.md) | Forecasts: period spending forecast, pace check and warnings, pace and forecast chart | 3 | budget 3 |
@@ -313,7 +313,7 @@ requirement is kept in the README of that module.
 | INS | [ins/](ins/README.md) | Insurance policies, coverage analysis and insurance schedule | 2 | capital-4 2 |
 | NOT | [not/](not/README.md) | Reminders, notifications and notification triggers | 2 | family 1, mobile-apps 1 |
 | DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | poc 3, family 2 |
-| SUP | [sup/](sup/README.md) | Support and help centre | 1 | accounts 1 |
+| SUP | [sup/](sup/README.md) | Support and help centre | 1 | admin 1 |
 | RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | capital-1 1, reports-2 1 |
 | IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, main-flows 1, import 3 |
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
@@ -331,7 +331,7 @@ requirement is kept in the README of that module.
 | NFR | [nfr/](nfr/README.md) | Non-functional requirements: security, compliance, availability, performance, DoD | 19 | poc 15, cloud 2, accounts 1, mobile-apps 1 |
 | DS | [ds/](ds/README.md) | Design system foundations: principles, brand, tokens, charts, status dictionary | 24 | poc 16, accounts 1, ui-base 1, ds 1, family 1, web-mobile 1, capital-1 2, beta 1 |
 | CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | poc 40, accounts 4, import 1, ui-base 4, family 4, web-mobile 1, capital-1 17, capital-2 1, capital-3 3, beta 2, billing 1 |
-| FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | poc 11, accounts 1, import 2, budget 2, family 4, capital-1 6, capital-2 2, capital-3 1, capital-4 2, capital-5 1, beta 3, billing 4, vault 8, mobile-apps 1, vault-2 1, ai 1, capital-6 1, advisors 3, planning 2, doc-ai 1, open-api 1 |
+| FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | poc 11, admin 1, import 2, budget 2, family 4, capital-1 6, capital-2 2, capital-3 1, capital-4 2, capital-5 1, beta 3, billing 4, vault 8, mobile-apps 1, vault-2 1, ai 1, capital-6 1, advisors 3, planning 2, doc-ai 1, open-api 1 |
 | JRN | [jrn/](jrn/README.md) | User journeys | 9 | poc 2, capital-4 1, beta 1, vault 1, mobile-apps 1, advisors 1, n/a 2 |
 | SCR | [scr/](scr/README.md) | Screen inventory and screen rules | 2 | n/a 2 |
 | ARC | [arc/](arc/README.md) | Architecture requirements | 11 | poc 9, cloud 1, accounts 1 |
