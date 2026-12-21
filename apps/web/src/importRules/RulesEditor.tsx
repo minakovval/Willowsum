@@ -142,7 +142,10 @@ function Loaded({
   const raw = useRawTable(batchId, fileId, ctx.spreadsheet, recipe);
   const live = useLivePreview(batchId, fileId, recipe);
   const reading = live.reading;
-  const detected = useMemo(() => new Map((reading?.columns ?? []).map((c) => [c.column, c.role])), [reading]);
+  const detected = useMemo(
+    () => new Map((reading?.columns ?? []).map((c) => [c.column, { role: c.role, part: c.part }])),
+    [reading],
+  );
   const edit = useCallback((r: Recipe) => {
     setRecipe(r);
     setSaved(null);

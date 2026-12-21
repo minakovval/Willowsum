@@ -1114,6 +1114,61 @@ describe("IMP-06@main-flows FR 1 — the roles the engine detected are shown, an
   });
 });
 
+describe("IMP-06@main-flows FR 1, IMP-09@main-flows FR 2 — the select above a column and the reading block agree", () => {
+  // The shape of the synthetic table user-table-dmy.fixture.ts: the id, then Day, Month, Year, then the date-and-time column.
+  const DMY = [
+    col(1, "Transaction ID", "reference"),
+    col(2, "Day", "ignore", "day"),
+    col(3, "Month", "ignore", "month"),
+    col(4, "Year", "ignore", "year"),
+    col(5, "Дата i час операції", "date"),
+  ];
+
+  it("IMP-06@main-flows FR 1: a column read as a part of the date shows that part in the select, as the block does, and any other role replaces it", async () => {
+    const { client, calls } = api({ rows: { status: 200, body: liveBody({ columns: DMY }) } });
+    await open(client);
+    const block = await screen.findByRole("region", { name: /Як система прочитала колонки/ });
+    await within(block).findByText("Частина дати: день");
+    const shown = (letter: string) => {
+      const s = role(letter);
+      return s.options[s.selectedIndex]!.textContent;
+    };
+    expect(shown("B")).toBe("Частина дати: день (визначила система)");
+    expect(shown("C")).toBe("Частина дати: місяць (визначила система)");
+    expect(shown("D")).toBe("Частина дати: рік (визначила система)");
+    expect(within(block).getByText("Частина дати: місяць")).toBeTruthy();
+    expect(within(block).getByText("Частина дати: рік")).toBeTruthy();
+    expect(shown("A")).toBe("Референс");
+    pick("B", "note");
+    await waitFor(() => expect(lastRows(calls).columns).toEqual([{ column: 2, role: "note" }]));
+    expect(shown("B")).toBe("Нотатка");
+    expect(Array.from(role("B").options).some((o) => o.value.startsWith("part-"))).toBe(false);
+  });
+
+  it("IMP-09@main-flows FR 2: the date column is the source and the three parts only a fallback — the select says «Дата» and the note says so", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: DMY }) } });
+    await open(client);
+    expect((await screen.findByTestId("date-from-parts")).textContent).toBe(
+      "Дату беруть з колонки E; де її немає — складають з Day, Month, Year.",
+    );
+    expect(role("E").value).toBe("date");
+    const block = screen.getByRole("region", { name: /Як система прочитала колонки/ });
+    expect(within(block).getByText("Дата")).toBeTruthy();
+  });
+
+  it("IMP-09@main-flows FR 2: with the date column ignored by the person the date is made from the parts alone, and the note says that", async () => {
+    const { client } = api({ rows: { status: 200, body: liveBody({ columns: DMY }) } });
+    await open(client);
+    await screen.findByTestId("date-from-parts");
+    pick("E", "ignore");
+    await waitFor(() =>
+      expect(screen.getByTestId("date-from-parts").textContent).toBe(
+        "Дату складено з трьох колонок: Day, Month, Year.",
+      ),
+    );
+  });
+});
+
 describe("IMP-08@main-flows FR 3 — the rows that were not read", () => {
   const unread = (count: number) => ({
     count,

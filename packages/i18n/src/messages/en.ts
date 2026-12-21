@@ -5536,6 +5536,9 @@ export const en: Messages = {
   "importRules.reading.byYou": "your choice",
   "importRules.reading.noHeader": "no header",
   "importRules.reading.dateParts": "The date is made from three columns: {day}, {month}, {year}.",
+  "importRules.role.partBySystem": "{part} (chosen by the system)",
+  "importRules.reading.dateFallback":
+    "The date is taken from column {date}; where it is missing, it is made from {day}, {month}, {year}.",
   "importRules.reading.part.day": "Part of the date: day",
   "importRules.reading.part.month": "Part of the date: month",
   "importRules.reading.part.year": "Part of the date: year",

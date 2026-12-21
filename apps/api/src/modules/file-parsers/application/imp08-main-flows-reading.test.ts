@@ -34,6 +34,21 @@ describe("IMP-06@main-flows FR 1: the roles of the columns as the reading gives 
   });
 });
 
+describe("IMP-09@main-flows FR 2: which column gives the date of a row", () => {
+  const ROW = (ref: string, own: string) =>
+    `${ref},9,3,2026,${own},Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Cash,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH`;
+  it("IMP-09@main-flows FR 2: the date column is read as «date» (no part), and its own date wins over the parts, which only fill the rows where it is empty or «N/A»", () => {
+    const p = parse([ROW("TX-0051", "05.02.2026"), ROW("TX-0052", "N/A")]);
+    const e = p.analysis.columns.find((c) => c.column === 5)!;
+    expect(e.role.chosen.value).toBe("date");
+    const cols = readingColumns(p.analysis, shown);
+    expect(cols.find((c) => c.column === 5)).toMatchObject({ role: "date", part: null });
+    const byRef = (ref: string) => p.events.events.find((x) => x.reference === ref)!;
+    expect(byRef("TX-0051").date).toBe("2026-02-05");
+    expect(byRef("TX-0052").date).toBe("2026-03-09");
+  });
+});
+
 describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
   it("IMP-08@main-flows FR 3: the count is the real number of the table's rows without a date or an amount, with the reason of the first ones", () => {
     const p = parse();

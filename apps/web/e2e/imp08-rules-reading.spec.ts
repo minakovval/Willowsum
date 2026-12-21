@@ -33,8 +33,26 @@ test("IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: the editor shows the detec
     await expect(reading).toBeVisible({ timeout: 25_000 });
     await expect(reading.getByText("Частина дати: день")).toBeVisible();
     await expect(reading.getByTestId("date-from-parts")).toHaveText(
-      "Дату складено з трьох колонок: Day, Month, Year.",
+      "Дату беруть з колонки E; де її немає — складають з Day, Month, Year.",
     );
+    // IMP-06@main-flows FR 1, IMP-09@main-flows FR 2: above every column the select says what the block says.
+    const agree = async () => {
+      const items = reading.locator("li");
+      const count = await items.count();
+      expect(count).toBe(21);
+      for (let i = 0; i < count; i++) {
+        const item = items.nth(i);
+        const letter = (await item.locator(".imr-reading-letter").innerText()).trim();
+        const text = (await item.locator(".imr-reading-role").innerText()).trim();
+        const select = page.getByRole("combobox", { name: `Роль колонки ${letter}` });
+        const label = await select.evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex]!.text);
+        expect(label, `column ${letter}`).toBe(
+          text.startsWith("Частина дати") ? `${text} (визначила система)` : text,
+        );
+      }
+    };
+    await agree();
+    await expect(page.getByRole("combobox", { name: "Роль колонки E" })).toHaveValue("date");
     await expect(reading.getByText("Operation amount")).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Роль колонки P" })).toHaveValue("amount");
     await expect(page.getByRole("combobox", { name: "Роль колонки L" })).toHaveValue("account");
@@ -51,6 +69,7 @@ test("IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: the editor shows the detec
     await expect(itemG.getByText("Нотатка")).toBeVisible({ timeout: 25_000 });
     await expect(itemG.getByText("ваш вибір")).toBeVisible();
     await expect(reading.getByText("ваш вибір")).toHaveCount(1);
+    await agree();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ).toBe(0);

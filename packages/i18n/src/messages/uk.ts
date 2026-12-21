@@ -5494,6 +5494,9 @@ export const uk = {
   "importRules.reading.byYou": "ваш вибір",
   "importRules.reading.noHeader": "без заголовка",
   "importRules.reading.dateParts": "Дату складено з трьох колонок: {day}, {month}, {year}.",
+  "importRules.role.partBySystem": "{part} (визначила система)",
+  "importRules.reading.dateFallback":
+    "Дату беруть з колонки {date}; де її немає — складають з {day}, {month}, {year}.",
   "importRules.reading.part.day": "Частина дати: день",
   "importRules.reading.part.month": "Частина дати: місяць",
   "importRules.reading.part.year": "Частина дати: рік",

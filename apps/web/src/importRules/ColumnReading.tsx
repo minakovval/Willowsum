@@ -24,6 +24,10 @@ export function ColumnReading({ columns, recipe }: { columns: Reading["columns"]
   if (columns.length === 0) return null;
   const parts = ["day", "month", "year"].map((p) => columns.find((c) => c.part === p));
   const made = parts.every((p) => p !== undefined);
+  // The column that gives the date of a row (as shown: the person's role over the system's); the three parts are then
+  // only the fallback for the rows where it is empty, a time or «N/A» (events.ts).
+  const shownRole = (c: Column) => roleOf(recipe, c.column) || (c.part === null ? c.role : "");
+  const dateColumn = columns.find((c) => shownRole(c) === "date");
   const named = (c: Column | undefined) => (c ? (c.header ?? columnName(c.column - 1)) : "");
   return (
     <section className="imr-block" aria-labelledby={titleId}>
@@ -33,7 +37,8 @@ export function ColumnReading({ columns, recipe }: { columns: Reading["columns"]
       <p className="imr-note ws-muted">{t("importRules.reading.lead")}</p>
       {made ? (
         <p className="imr-note" data-testid="date-from-parts">
-          {t("importRules.reading.dateParts", {
+          {t(dateColumn ? "importRules.reading.dateFallback" : "importRules.reading.dateParts", {
+            date: dateColumn ? columnName(dateColumn.column - 1) : "",
             day: named(parts[0]),
             month: named(parts[1]),
             year: named(parts[2]),
