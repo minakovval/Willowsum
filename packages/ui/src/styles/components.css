@@ -2925,7 +2925,7 @@ a.ws-goal-line:focus-visible {
 
 /*
  * Design v2 dialog (release ds, row C5b; board DS14 «Діалог», CMP-21 has no ds slice): one white surface with no
- * separate action bar, 24 px padding, an 18/24 title (the board draws 20; no 20 px type token) and 14 px `ink` text on one left edge, a 32 px «✕», the buttons
+ * separate action bar, 24 px padding, an 18/24 title (the board draws 20; no 20 px type token) and 14 px `ink` text on one left edge, the buttons
  * at the end at their own width. Corners, shadow, scrim and blur stay as DS-09@ds states them (PR body).
  */
 [data-design="v2"] .ws-dialog-body {
@@ -2935,16 +2935,9 @@ a.ws-goal-line:focus-visible {
 [data-design="v2"] .ws-dialog-close.ws-icon-button {
   inset-block-start: calc(var(--ws-space-5) - var(--ws-space-1));
   inset-inline-end: var(--ws-space-4);
-  min-width: var(--ws-space-6);
-  min-height: var(--ws-space-6);
-  border-radius: var(--ws-radius-control);
 }
 
-[data-design="v2"] .ws-dialog-close.ws-icon-button::after {
-  inset: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
-}
-
-[data-design="v2"] .ws-dialog-head {
+[data-design="v2"] .ws-dialog[data-align] .ws-dialog-head {
   align-items: flex-start;
   padding-inline: 0 var(--ws-space-5);
   text-align: start;
@@ -5197,7 +5190,7 @@ button.ws-calendar-title:focus-visible,
   place-items: center;
   inline-size: calc(var(--ws-space-7) + var(--ws-space-1));
   block-size: calc(var(--ws-space-7) + var(--ws-space-1));
-  border-radius: var(--ws-radius-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
 }
 
