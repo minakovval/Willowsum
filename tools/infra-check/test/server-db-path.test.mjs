@@ -68,6 +68,8 @@ function postgresPart(run) {
 case "$q" in
   "show listen_addresses") [ -f listening ] && echo 'localhost,10.213.0.1' || echo localhost ;;
   "select pg_reload_conf()") echo reload >>calls ;;
+  *pg_file_settings*) [ -f foreign ] && echo '*' || echo 'localhost,10.213.0.1' ;;
+  *pg_hba_file_rules*willowsum_hba.conf*) [ -f widerule ] && echo 1 || echo 0 ;;
   *pg_hba_file_rules*) [ -f badrule ] && echo 1 || echo 0 ;;
 esac`,
   };
@@ -107,6 +109,14 @@ test('NFR-18 checklist, server (#2177): setup.sh restarts PostgreSQL only while 
     fs.writeFileSync(path.join(dir, 'badrule'), '');
     assert.match(apply().stderr, /pg_hba\.conf has a line/);
     fs.rmSync(path.join(dir, 'badrule'));
+    fs.writeFileSync(path.join(dir, 'widerule'), '');
+    assert.match(apply().stderr, /lets in more than localhost/);
+    fs.rmSync(path.join(dir, 'widerule'));
+    fs.writeFileSync(path.join(dir, 'foreign'), '');
+    const other = apply();
+    assert.equal(other.status, 1, 'an address set elsewhere is refused before the next restart puts it into effect');
+    assert.match(other.stderr, /another listen_addresses overrides/);
+    fs.rmSync(path.join(dir, 'foreign'));
     fs.rmSync(path.join(dir, 'listening'));
     fs.writeFileSync(path.join(dir, 'deaf'), '');
     const r = apply();
@@ -151,12 +161,12 @@ test('NFR-18 checklist, server (#2177): only the services that connect to the da
   const api = compose.slice(compose.indexOf('x-api: &api'), compose.indexOf('\nservices:'));
   assert.match(api, /^ {4}<<: \*db-env\n {2}networks:\n {4}- app\n {4}- db$/m);
   assert.match(compose, /^x-db-env: &db-env\n {2}WS_DB_HOST: "10\.213\.0\.1"\n {2}WS_DB_SSL: "false"$/m);
-  for (const name of ['worker', 'scheduler', 'alert']) {
+  for (const name of ['worker', 'scheduler']) {
     assert.match(block(`  ${name}`), /^ {4}environment: \*db-env\n {4}networks: \[app, db\]$/m, name);
   }
   assert.match(block('  release'), /^ {4}networks: \[app, db\]$/m);
   for (const name of ['api-a', 'api-b']) assert.match(block(`  ${name}`), /^ {4}<<: \*api\n {4}image: [^\n]+\n$/, `${name} keeps the networks of x-api`);
-  for (const name of ['smoke', 'logscan']) assert.doesNotMatch(block(`  ${name}`), /networks|db/, name);
+  for (const name of ['smoke', 'alert', 'logscan']) assert.doesNotMatch(block(`  ${name}`), /networks|db/, name);
   assert.doesNotMatch(compose.slice(compose.indexOf('x-app: &app'), compose.indexOf('x-api: &api')), /- db\b/, 'not every service by default');
   assert.match(compose, /^ {2}db:\n {4}name: willowsum-db\n {4}external: true$/m);
   assert.doesNotMatch(read('infra/server/compose.yaml'), /willowsum-db|ws-db/);
@@ -177,10 +187,11 @@ test('NFR-18 checklist, server (#2177): db-logins gives the application roles th
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /== 3 database roles can log in/);
     assert.deepEqual(file('stdin').trimEnd().split('\n'), [
-      "SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET password_encryption = 'scram-sha-256';",
+      "BEGIN; SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_min_duration_statement = -1; SET password_encryption = 'scram-sha-256';",
       "ALTER ROLE ws_mod_data_erasure LOGIN PASSWORD 'aaaaaaaaaaaaaaaa1';",
       "ALTER ROLE ws_context LOGIN PASSWORD 'bbbbbbbbbbbbbbbb2';",
       "ALTER ROLE ws_probe LOGIN PASSWORD 'cccccccccccccccc3';",
+      'COMMIT;',
     ]);
     assert.equal(file('argv'), '-u postgres psql -Xq -v ON_ERROR_STOP=1 -d willowsum\n');
     assert.doesNotMatch(r.stdout + r.stderr, /aaaa|bbbb|cccc/);

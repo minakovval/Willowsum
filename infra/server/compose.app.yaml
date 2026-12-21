@@ -116,8 +116,6 @@ services:
     <<: *app
     profiles: ["release"]
     restart: "no"
-    environment: *db-env
-    networks: [app, db]
     entrypoint: ["node"]
   # The weekly scan of the logs for personal data (C8a; CICD-07@cloud FR 7), never started by `up`: /opt/willowsum/log-scan
   # pipes the journal lines of the app into `docker compose run -T logscan scripts/log-scan.ts` in the live image.

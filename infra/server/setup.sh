@@ -229,8 +229,14 @@ CONF
   fi
   ss -ltnH 'sport = :5432' | awk '{print $4}' | grep -qxF 10.213.0.1:5432 \
     || die "PostgreSQL does not listen on 10.213.0.1:5432: journalctl -u postgresql@16-main; sudo -u postgres psql -c 'show listen_addresses'"
+  # A later file or ALTER SYSTEM wins over ours and would open other addresses at the next restart: refuse it now.
+  [ "$(sudo -u postgres psql -XAtc "select setting from pg_file_settings where name = 'listen_addresses' order by seqno desc limit 1" 2>/dev/null || true)" = 'localhost,10.213.0.1' ] \
+    || die "another listen_addresses overrides conf.d/willowsum-app-network.conf: sudo -u postgres psql -c \"select * from pg_file_settings where name = 'listen_addresses'\"; remove it (ALTER SYSTEM RESET listen_addresses), run again"
   [ "$(sudo -u postgres psql -XAtc 'select count(*) from pg_hba_file_rules where error is not null')" = 0 ] \
     || die "pg_hba.conf has a line PostgreSQL cannot read: sudo -u postgres psql -c 'select * from pg_hba_file_rules where error is not null'"
+  # The first matching line of pg_hba.conf wins and ours is included last: a wider line of the machine would undo it.
+  [ "$(sudo -u postgres psql -XAtc "select count(*) from pg_hba_file_rules where type <> 'local' and address not in ('127.0.0.1', '::1') and file_name not like '%/willowsum_hba.conf'")" = 0 ] \
+    || die "pg_hba.conf lets in more than localhost and the application's roles: sudo -u postgres psql -c 'select * from pg_hba_file_rules'"
 else
   log "no PostgreSQL 16 cluster «main» yet: install postgresql-16, then run this script again (docs/ops/server-base.md)"
 fi

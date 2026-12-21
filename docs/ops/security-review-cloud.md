@@ -52,7 +52,7 @@
 
 Виправлено (#2177; порядок і команди — [server-base.md](server-base.md), розділ 5):
 
-- Окрема внутрішня мережа `willowsum-db` (міст `ws-db`, фіксована підмережа); у ній лише API, worker, scheduler, кроки випуску й листи тривог, проксі немає (`infra/server/compose.app.yaml`, `infra/server/setup.sh`).
+- Окрема внутрішня мережа `willowsum-db` (міст `ws-db`, фіксована підмережа); у ній лише API, worker, scheduler і кроки випуску, проксі немає (`infra/server/compose.app.yaml`, `infra/server/setup.sh`).
 - PostgreSQL слухає лише localhost і адресу моста; `pg_hba` пускає з підмережі лише роль міграцій і ролі застосунку в базу `willowsum` з `scram-sha-256`; брандмауер `infra/server/db-guard` відкидає все інше на порт 5432.
 - TLS не ввімкнено свідомо: пакети не залишають сервер. `WS_DB_SSL` стосується лише ролей застосунку: **на роль міграцій він не діє**, її з'єднання задає `DATABASE_URL` (без `sslmode`, тобто теж без TLS).
 - Право входу з паролями з `api.env` ролям дає `infra/server/db-logins` (міграції створюють їх без входу).

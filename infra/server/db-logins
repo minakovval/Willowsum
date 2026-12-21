@@ -12,7 +12,8 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo /opt/willowsum/db-logins"
 [ -r "$env_file" ] || die "missing $env_file"
 
-sql="SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET password_encryption = 'scram-sha-256';"
+# One transaction: a role that cannot be changed leaves every password as it was.
+sql="BEGIN; SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_min_duration_statement = -1; SET password_encryption = 'scram-sha-256';"
 count=0
 while IFS='=' read -r name value || [ -n "$name" ]; do
   case "$name" in
@@ -29,6 +30,6 @@ while IFS='=' read -r name value || [ -n "$name" ]; do
 done <"$env_file"
 [ "$count" -gt 0 ] || die "no WS_DB_*PASSWORD* line in $env_file"
 
-printf '%s\n' "$sql" | sudo -u postgres psql -Xq -v ON_ERROR_STOP=1 -d willowsum >/dev/null \
-  || die "a role could not be changed (before the first release the roles do not exist yet)"
+printf '%s\nCOMMIT;\n' "$sql" | sudo -u postgres psql -Xq -v ON_ERROR_STOP=1 -d willowsum >/dev/null \
+  || die "a role could not be changed, so none was: the line above names it (before the release that creates a role it does not exist yet)"
 printf '== %s database roles can log in\n' "$count"
