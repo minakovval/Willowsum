@@ -34,6 +34,8 @@ export interface DateCell {
    * A month printed by name: `parts` are the day, the month and the year, and the reading is the same under every order.
    */
   readonly named?: true;
+  /** «20260301»: year, month and day by position; it tells nothing of the order of another date column. */
+  readonly compact?: true;
 }
 
 /** The zero digit of each script whose ten digits follow it (IMP-06 FR 11): Arabic-Indic, Persian, N'Ko, Devanagari… */
@@ -149,7 +151,8 @@ export function dateCell(cell: string, options: { readonly compact?: boolean } =
   const m = DATE.exec(text);
   if (m) return { parts: [m[1]!, m[3]!, m[4]!], separator: m[2]!, time: timeOf(m[5], m[7]) };
   const compact = options.compact ? COMPACT.exec(text) : null;
-  if (compact) return { parts: [compact[1]!, compact[2]!, compact[3]!], separator: "", time: null };
+  if (compact)
+    return { parts: [compact[1]!, compact[2]!, compact[3]!], separator: "", time: null, compact: true };
   return namedCell(text) ?? notationCell(text);
 }
 

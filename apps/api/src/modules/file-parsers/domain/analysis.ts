@@ -211,8 +211,11 @@ interface DateSample {
   readonly cell: DateCell;
 }
 
-function decideDates(samples: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
-  if (samples.length === 0) return null;
+function decideDates(all: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
+  if (all.length === 0) return null;
+  // «20260301» is year-first by its form: beside another date column it is no evidence of that column's order (FR 12).
+  const printed = all.filter((s) => !s.cell.compact);
+  const samples = printed.length > 0 ? printed : all;
   const cells = samples.map((s) => s.cell);
   const valid = (order: DateOrder) => samples.filter((s) => readDate(s.cell, order, locale) !== null);
   const share = (order: DateOrder) => valid(order).length / samples.length;
@@ -1154,7 +1157,7 @@ export function analyzeTable(
   );
   const partOf = (column: number): ColumnFacts["part"] =>
     dateParts === null ? undefined : (["day", "month", "year"] as const)[dateParts.columns.indexOf(column)];
-  const facts: ColumnFacts[] = Array.from({ length: width }, (_, i) => {
+  const printedColumns = Array.from({ length: width }, (_, i) => {
     const cells = sample.map((r) => blankPlaceholder(r[i] ?? ""));
     const h = header?.[i]?.trim();
     const part = partOf(i + 1);
@@ -1164,14 +1167,23 @@ export function analyzeTable(
     const compact =
       isCompactDateColumn(cells) &&
       (name === null || headerMatch(name, [...HEADER_WORDS.date, ...HEADER_WORDS["value-date"]]) !== null);
-    const filledCells = cells.filter((c) => c.trim() !== "").length;
+    return { cells, name, compact, printed: kindOf(cells), part };
+  });
+  // A column without a header is weaker evidence: its 8 digits are dates only where nothing else dates the rows.
+  const dated =
+    dateParts !== null ||
+    printedColumns.some((c) => c.printed.kind === "date" || (c.compact && c.name !== null));
+  const facts: ColumnFacts[] = printedColumns.map((c, i) => {
+    const { cells, name, part, printed } = c;
+    const compact = c.compact && (name !== null || !dated);
+    const filledCells = cells.filter((x) => x.trim() !== "").length;
     return {
       column: i + 1,
       header: name,
       cells,
-      kind: compact ? { kind: "date", count: filledCells, of: filledCells } : kindOf(cells),
+      kind: compact ? { kind: "date", count: filledCells, of: filledCells } : printed,
       ...(compact ? { compact } : {}),
-      codeLike: cells.some((c) => c.trim() !== "") && cells.every((c) => c.trim() === "" || isCodeLike(c)),
+      codeLike: cells.some((x) => x.trim() !== "") && cells.every((x) => x.trim() === "" || isCodeLike(x)),
       ...(part ? { part } : {}),
     };
   });

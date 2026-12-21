@@ -107,6 +107,35 @@ describe("IMP-06@main-flows FR 1: compact dates «20260301»", () => {
     expect(dateCell("20260301")).toBeNull();
   });
 
+  it("IMP-06@main-flows FR 1: a compact value date does not hide that the order of the operation date is assumed", () => {
+    const p = parseStatement(
+      csv([
+        ["Дата операції", "Дата валютування", "Сума", "Опис"],
+        ["03.05.2026", "20260305", "-10,50", "Демо кава"],
+        ["04.05.2026", "20260405", "-11,50", "Демо таксі"],
+      ]),
+      {},
+      { rules: {} },
+    );
+    expect(p.analysis.dates!.chosen.value.order).toBe("dmy");
+    expect(p.analysis.dates!.flags).toContain("date-order-assumed");
+  });
+
+  it("IMP-06@main-flows FR 1: 8-digit amounts without a header beside a date column stay the amount", () => {
+    const p = parseStatement(
+      csv([
+        ["Дата", "", "Опис"],
+        ["01.03.2026", "20250101", "Демо кава"],
+        ["02.03.2026", "20250102", "Демо таксі"],
+        ["03.03.2026", "20250103", "Демо крамниця"],
+      ]),
+      {},
+      { rules: {} },
+    );
+    expect(p.analysis.columns.map((c) => c.role.chosen.value)).toEqual(["date", "amount", "description"]);
+    expect(p.events.events.map((e) => e.date)).toEqual(["2026-03-01", "2026-03-02", "2026-03-03"]);
+  });
+
   it("IMP-06@main-flows FR 1: 8-digit amounts and ids are not taken for dates", () => {
     const amounts = parseStatement(
       csv([
