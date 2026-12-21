@@ -11,8 +11,10 @@
  * - the sheet itself: one account per sheet, except sheets of years or months with the same columns (one table) and
  *   sheets without transactions (skipped with a reason, FR 8).
  */
+import { namesSide } from "./analysis.ts";
 import { headerCurrency, isCurrencyCell } from "./currency.ts";
 import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
+import { ACCOUNT_HEADER_WORDS, exclusivePair } from "./pairs.ts";
 import { TABLE_LIMITS } from "./table.ts";
 import {
   dateCell,
@@ -155,33 +157,6 @@ export function dateColumnOf(rows: Rows, headerRow: number | null, hints: ReadHi
 }
 
 // ——— Account column (FR 1) ———
-
-const ACCOUNT_HEADER_WORDS = new Set([
-  "рахунок",
-  "рахунки",
-  "рахунку",
-  "рахунків",
-  "рах",
-  "картка",
-  "картки",
-  "картку",
-  "карта",
-  "карти",
-  "гаманець",
-  "account",
-  "accounts",
-  "acct",
-  "card",
-  "wallet",
-  // IMP-06@main-flows FR 1: a table's «Source» («Джерело») names the account the row belongs to.
-  "source",
-  "джерело",
-  "iban",
-  "cuenta",
-  "konto",
-  "compte",
-  "conto",
-]);
 
 export interface AccountColumn {
   readonly column: number;
@@ -418,6 +393,14 @@ export function detectWide(rows: Rows, headerRow: number | null, hints: ReadHint
     "expense",
   ]);
   if (slices.every((s) => DIRECTION.has(normalizeHeaderCell(s.name).split(" ")[0] ?? ""))) return null;
+  // IMP-06@main-flows FR 1: nor are a pair of outflows and inflows — named so («Paid out», «Paid in»), or filled by
+  // turns with amounts without a sign under headers that are no account's names.
+  const directed = (role: "debit" | "credit") => slices.some((s) => namesSide(s.name, role));
+  if (slices.length === 2) {
+    if (directed("debit") && directed("credit")) return null;
+    const [a, b] = slices.map((s) => ({ header: s.name, cells: data.map((r) => cellAt(r, s.column!)) }));
+    if (exclusivePair(a!, b!)) return null;
+  }
   return slices;
 }
 
