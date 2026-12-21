@@ -193,6 +193,14 @@ describe("CMP-20@ds Toast", () => {
       expect(ratio("focus", "surface-200", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
   });
 
+  it("DS-06@ds forced colours: no author-coloured band under the system-coloured focus ring of the toast", () => {
+    const forced = all
+      .filter((d) => d.atRules.includes("@media (forced-colors: active)"))
+      .map((d) => ({ ...d, atRules: [] }));
+    for (const part of [".ws-toast-action", ".ws-toast-close"])
+      expect(rule(`[data-design="v2"] ${part}:focus-visible`, forced)["border-image-source"]).toBe("none");
+  });
+
   it("CMP-20@ds FR3, AC12: text, state symbol and action are at least 4.5 : 1 on `ink` in both themes", () => {
     for (const theme of THEMES)
       for (const fg of ["surface-200", "inverse-gain", "inverse-loss", "inverse-link"])

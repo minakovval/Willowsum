@@ -5053,6 +5053,14 @@ button.ws-calendar-title:focus-visible,
   border-image-outset: calc(var(--ws-focus-ring-offset) + var(--ws-focus-ring-width) + var(--ws-space-1) / 2);
 }
 
+/* DS-06 edge case «forced colours»: the ring takes a system colour there; an author-coloured band would sit under it. */
+@media (forced-colors: active) {
+  [data-design="v2"] .ws-toast-action:focus-visible,
+  [data-design="v2"] .ws-toast-close:focus-visible {
+    border-image-source: none;
+  }
+}
+
 [data-design="v2"] .ws-toast-action {
   color: var(--ws-inverse-link);
   font-size: var(--ws-text-body-sm-size);
