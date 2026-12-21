@@ -2,7 +2,8 @@
 #   docker run <image> --role api|worker|scheduler
 # Build from the repository root: docker build -f apps/api/Dockerfile .
 # Node 22 runs the TypeScript sources directly (type stripping); there is no build step.
-FROM node:22-alpine AS deps
+# The base is pinned by tag and multi-arch index digest, the same in both stages; how to change: docs/ops/server-base.md.
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS deps
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -14,7 +15,7 @@ COPY tools/synthetic/package.json tools/synthetic/
 COPY packages/api-contract/package.json packages/api-contract/
 RUN pnpm install --frozen-lockfile --prod --filter "@willowsum/api..."
 
-FROM node:22-alpine
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
