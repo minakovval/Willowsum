@@ -3752,6 +3752,100 @@ button.ws-stepper-step[aria-disabled="true"] {
   box-shadow: inset calc(var(--ws-space-1) * 1.5) 0 0 var(--ws-ink);
 }
 
+/*
+ * CMP-27@ds FR 2, CMP-28@ds FR 2 (design v2, board DS13 «Рядки»): a row is 72 px, 14 × 20 px inside, a 1 px `line` between
+ * rows only (none under the last), a 44 px `radius-lg` tile at the start, name, detail and second line in `body-sm`, the
+ * amount weight 500. The table form of CMP-28 and the header keep their own metrics (CMP-26@ds: 48 px rows).
+ */
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) {
+  gap: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+  min-block-size: calc(var(--ws-space-7) + var(--ws-space-5));
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-4) + var(--ws-space-1));
+  border-block-end: 0;
+}
+
+/* «Between rows only»: the line is the top one of a row that follows a row, whether rows are siblings or in list items. */
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) + :is(.ws-list-row, .ws-tx-row-list),
+[data-design="v2"] li + li > :is(.ws-list-row, .ws-tx-row-list),
+[data-design="v2"] li + li > .ws-list-row-template > .ws-list-row,
+[data-design="v2"] .ws-list-row-template + .ws-list-row-template > .ws-list-row {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-title,
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-meta,
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) :is(.ws-row-money-sub, .ws-row-delta) {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-money-main,
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-money-main .ws-text-amount-s {
+  font-weight: 500;
+}
+
+/* The leading tile: the group's tone behind its main colour; `brand-tint` and `brand` when the row names no group. */
+[data-design="v2"] .ws-list-row .ws-row-leading,
+[data-design="v2"] .ws-tx-row-list .ws-tx-logo {
+  inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  border-radius: var(--ws-radius-lg);
+}
+
+[data-design="v2"] .ws-list-row .ws-row-leading {
+  overflow: hidden;
+  background: var(--ws-brand-tint);
+  color: var(--ws-brand);
+}
+
+[data-design="v2"] .ws-list-row .ws-row-leading[data-tone] {
+  background: color-mix(in srgb, var(--ws-row-tone) 10%, var(--ws-surface-200));
+  color: var(--ws-row-tone);
+}
+
+[data-design="v2"] .ws-row-leading[data-tone="1"] {
+  --ws-row-tone: var(--ws-chart-cat-1);
+}
+[data-design="v2"] .ws-row-leading[data-tone="2"] {
+  --ws-row-tone: var(--ws-chart-cat-2);
+}
+[data-design="v2"] .ws-row-leading[data-tone="3"] {
+  --ws-row-tone: var(--ws-chart-cat-3);
+}
+[data-design="v2"] .ws-row-leading[data-tone="4"] {
+  --ws-row-tone: var(--ws-chart-cat-4);
+}
+[data-design="v2"] .ws-row-leading[data-tone="5"] {
+  --ws-row-tone: var(--ws-chart-cat-5);
+}
+[data-design="v2"] .ws-row-leading[data-tone="6"] {
+  --ws-row-tone: var(--ws-chart-cat-6);
+}
+[data-design="v2"] .ws-row-leading[data-tone="7"] {
+  --ws-row-tone: var(--ws-chart-cat-7);
+}
+[data-design="v2"] .ws-row-leading[data-tone="8"] {
+  --ws-row-tone: var(--ws-chart-cat-8);
+}
+
+/* A thumbnail fills the tile. */
+[data-design="v2"] .ws-list-row .ws-row-leading > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* CMP-27@ds FR 3 «Завантаження»: the skeleton is a `radius-lg` tile and two bars in the 72 px row. */
+[data-design="v2"] .ws-list-row-loading .ws-skeleton-row {
+  min-block-size: 0;
+}
+
+[data-design="v2"] .ws-list-row-loading .ws-skeleton--circle {
+  inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  border-radius: var(--ws-radius-lg);
+}
+
 /* The table form: [select] · Отримувач / платник · Категорія · Актив · Рахунок · Дата і час · Тип · Сума; the date is never first. */
 .ws-tx-row-table {
   display: grid;
@@ -4288,6 +4382,15 @@ button.ws-calendar-title:focus-visible,
   margin-inline-start: auto;
 }
 
+/* Board DS13 «Таблиця» (design v2): 10 px between the search and the filters, 4 px between the icon buttons at the end. */
+[data-design="v2"] .ws-toolbar:not(.ws-selection-bar) .ws-toolbar-start {
+  gap: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-toolbar:not(.ws-selection-bar) .ws-toolbar-end {
+  gap: var(--ws-space-1);
+}
+
 /*
  * CMP-73@PoC SelectionBar: 52 px, 0 8 0 16 px, radius 10, `brand` with `on-brand` Inter 14/20 and tabular figures;
  * «Дії з вибраними ˅» 36 px (44 px hit area), 0 × 12 px, radius 6, `surface-200`, `brand` 13/18 600; «×» 36 × 36
@@ -4397,6 +4500,37 @@ button.ws-calendar-title:focus-visible,
 
 .ws-selection-bar .ws-selection-clear:hover {
   background: var(--ws-brand-hover);
+}
+
+/*
+ * Board DS13 «Таблиця» (design v2): 14 px inside and between, the sum at 80 % of `on-brand`, and the action a 32 px
+ * see-through button (14 % `on-brand`, radius 12, 13 px 500) on the bar instead of the white one. The 44 px hit area stays.
+ */
+[data-design="v2"] .ws-toolbar.ws-selection-bar {
+  padding-inline: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-selection-bar .ws-toolbar-start {
+  gap: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-selection-sum {
+  color: color-mix(in srgb, var(--ws-on-brand) 80%, var(--ws-brand));
+}
+
+[data-design="v2"] .ws-selection-actions:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ws-on-brand) 14%, var(--ws-brand));
+  color: var(--ws-on-brand);
+}
+
+[data-design="v2"] .ws-selection-actions {
+  block-size: var(--ws-space-6);
+  border-radius: var(--ws-radius-control);
+  font-weight: 500;
+}
+
+[data-design="v2"] .ws-selection-actions::after {
+  inset-block: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
 }
 
 /*
