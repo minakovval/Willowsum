@@ -6,7 +6,7 @@ import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
-import { keyRef, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
+import { keyRef, nextDayStart, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
   destroySpaceKey,
   ensureFirstSpace,
@@ -57,6 +57,18 @@ export function createSpaceTodays(db: ModuleDatabase, now: () => number): SpaceT
       if (settings === null) throw new Error("today(space): no such space");
       return spaceToday(settings.timeZone, new Date(now()));
     },
+  };
+}
+
+/**
+ * When `today(space)` passes `date` in the space's time zone (module reports recomputes its summaries then,
+ * ARC-10@accounts FR 2). `db` is the household module's own database.
+ */
+export function createSpaceDayEnds(db: ModuleDatabase): (householdId: string, date: string) => Promise<Date> {
+  return async (householdId, date) => {
+    const settings = await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId));
+    if (settings === null) throw new Error("day end of a space: no such space");
+    return nextDayStart(settings.timeZone, date);
   };
 }
 

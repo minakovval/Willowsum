@@ -10,8 +10,15 @@ import {
   type WorkerQueue,
 } from "../../../../platform/queue/index.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
+import { netWorthAccountsChanged } from "../../../accounts/index.ts";
 import { entryRecorded } from "../../../ledger/index.ts";
-import { onDataChanged, runPass, type Recompute } from "../../application/index.ts";
+import {
+  onDataChanged,
+  runPass,
+  valueDate,
+  type Recompute,
+  type SnapshotSources,
+} from "../../application/index.ts";
 import {
   SNAPSHOT_PASS_MS,
   SNAPSHOT_RECOMPUTE_BUDGET_MS,
@@ -19,7 +26,7 @@ import {
   type SnapshotKey,
   type SnapshotKind,
 } from "../../domain/index.ts";
-import { databaseSnapshotStore } from "../db/snapshot-store.ts";
+import { databaseSnapshotStore, ratedKinds } from "../db/snapshot-store.ts";
 
 /**
  * ARC-10@accounts FR 2: the pass over one space's stale snapshots, in the reports queue (migrations/0002_queue.sql).
@@ -37,9 +44,22 @@ export const ALL_KINDS: readonly SnapshotKind[] = ["net-worth", "history"];
  */
 export const ENTRY_RECORDED_JOB = defineJob({ name: "reports.entry-recorded", schema: entryRecorded.schema });
 
-/** The worker routes the ledger's event into the reports queue (src/wiring.ts). */
+/** «Рахунки net worth змінились» of module accounts (`accounts.net-worth-changed` v1): the same mark. */
+export const ACCOUNTS_CHANGED_JOB = defineJob({
+  name: "reports.accounts-changed",
+  schema: netWorthAccountsChanged.schema,
+});
+
+/**
+ * The space's day ended: the values computed for it are yesterday's (ARC-03 FR 7). Queued by the pass for the moment
+ * «today» of the space passes the date it computed; one per date.
+ */
+export const DAY_TURN_JOB = defineJob({ name: "reports.day-turn", schema: z.strictObject({}) });
+
+/** The worker routes the ledger's and accounts' events into the reports queue (src/wiring.ts). */
 export const reportsSubscriptions: readonly EventSubscription[] = [
   { event: entryRecorded, consumer: "reports", job: ENTRY_RECORDED_JOB },
+  { event: netWorthAccountsChanged, consumer: "reports", job: ACCOUNTS_CHANGED_JOB },
 ];
 
 /**
@@ -67,6 +87,7 @@ export function reportsWorkerQueue(
   recompute: Recompute,
   now: () => Date = () => new Date(),
   budgetMs: number = SNAPSHOT_RECOMPUTE_BUDGET_MS,
+  dayEnd?: SnapshotSources["dayEnd"],
 ): WorkerQueue {
   return {
     store: postgresJobStore(db),
@@ -75,7 +96,24 @@ export function reportsWorkerQueue(
         job: REFRESH_JOB,
         run: async (job, q) => {
           const store = databaseSnapshotStore(q);
-          const failed = await runPass(store, job.householdId, recompute, now, budgetMs);
+          const dates: string[] = [];
+          const dated: Recompute = async (key, signal) => {
+            const value = await recompute(key, signal);
+            const date = valueDate(value);
+            if (date !== undefined) dates.push(date);
+            return value;
+          };
+          const failed = await runPass(store, job.householdId, dated, now, budgetMs);
+          // The earliest date computed: past its end at once (midnight passed during the pass) or when it ends.
+          const [date] = dates.sort();
+          if (date !== undefined && dayEnd !== undefined)
+            await enqueueJob(
+              q,
+              DAY_TURN_JOB,
+              `day:${date}`,
+              {},
+              { runAfter: await dayEnd(job.householdId, date) },
+            );
           // Counts only: no space id, no kind of data.
           if (failed.length > 0)
             logEvent("reports.snapshot_recompute_failed", "warn", {
@@ -102,6 +140,14 @@ export function reportsWorkerQueue(
         job: ENTRY_RECORDED_JOB,
         run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
       }),
+      defineJobHandler({
+        job: ACCOUNTS_CHANGED_JOB,
+        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
+      }),
+      defineJobHandler({
+        job: DAY_TURN_JOB,
+        run: (_job, q) => markSnapshotsStale(q, ALL_KINDS, now),
+      }),
     ],
   };
 }
@@ -119,9 +165,34 @@ export function createReportsRecovery(
     async run() {
       let requeued = 0;
       for (const householdId of await households())
-        for (const job of [REFRESH_JOB, ENTRY_RECORDED_JOB])
+        for (const job of [REFRESH_JOB, ENTRY_RECORDED_JOB, ACCOUNTS_CHANGED_JOB, DAY_TURN_JOB])
           requeued += await requeueDeadJobs(db, householdId, job.name);
       return requeued;
+    },
+  };
+}
+
+/**
+ * New exchange rates (fx-rates, VAL-05): the snapshots whose values use a rate become stale, space by space, each in
+ * its own household transaction. `computedBefore` null — the update has just been stored; a moment — the daily catch-up
+ * of an update whose mark was lost. Returns how many spaces were marked.
+ */
+export function createReportsRatesRefresh(
+  db: ModuleDatabase,
+  households: () => Promise<readonly string[]>,
+  now: () => Date = () => new Date(),
+): { run(computedBefore: Date | null): Promise<number> } {
+  return {
+    async run(computedBefore) {
+      let marked = 0;
+      for (const householdId of await households())
+        await db.inHousehold(householdId, async (q) => {
+          const kinds = await ratedKinds(q, computedBefore);
+          if (kinds.length === 0) return;
+          await markSnapshotsStale(q, kinds, now);
+          marked += 1;
+        });
+      return marked;
     },
   };
 }

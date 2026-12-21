@@ -9,6 +9,8 @@ import {
   type StoredOwner,
   type StoredSubaccount,
 } from "../../application/index.ts";
+import { publishEvent } from "../../../../platform/queue/index.ts";
+import { netWorthAccountsChanged } from "../../events.ts";
 import { enqueueHandOff, HAND_OFF_JOB, handOffOf } from "../queue/job.ts";
 import { lockAccounts } from "./account-lock.ts";
 
@@ -112,6 +114,9 @@ const LIST_KEY = (alias: string) => {
 const LIST_ORDER = "sort_position IS NULL, sort_position, created_at, id";
 
 export function accountsTx(q: ModuleQueryRunner): AccountsTx {
+  /** ARC-10@accounts FR 2: the change and its event commit or roll back together. */
+  const netWorthChanged = (householdId: string, accountId: string) =>
+    publishEvent({ ...q, householdId }, netWorthAccountsChanged, { accountId });
   return {
     async lockCreations(householdId) {
       await q.query(`SELECT pg_advisory_xact_lock(hashtext('accounts:create'), hashtext($1))`, [householdId]);
@@ -176,12 +181,14 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [householdId, s.id, s.accountId, s.currency, s.position, s.ledgerAccountId, s.balanceDate],
       );
+      await netWorthChanged(householdId, s.accountId);
     },
     async deleteSubaccount(householdId, subaccountId) {
-      await q.query(`DELETE FROM subaccounts WHERE household_id = $1 AND id = $2`, [
-        householdId,
-        subaccountId,
-      ]);
+      const { rows } = await q.query<{ account_id: string }>(
+        `DELETE FROM subaccounts WHERE household_id = $1 AND id = $2 RETURNING account_id`,
+        [householdId, subaccountId],
+      );
+      if (rows[0]) await netWorthChanged(householdId, rows[0].account_id);
     },
     async insertOwner(householdId, accountId, o) {
       await q.query(
@@ -195,6 +202,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         `UPDATE subaccounts SET account_id = $3, position = $4 WHERE household_id = $1 AND id = $2`,
         [householdId, subaccountId, accountId, position],
       );
+      await netWorthChanged(householdId, accountId);
     },
     async insertWalletMove(householdId, m) {
       await q.query(
@@ -350,6 +358,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
           a.cardExpiry,
         ],
       );
+      await netWorthChanged(householdId, a.id);
     },
     async updateDetails(householdId, a) {
       await q.query(
@@ -369,13 +378,21 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
           a.annualRate,
         ],
       );
+      // The annual rate moves a loan's calculated interest, which net worth carries (FIN-01 FR 26).
+      await netWorthChanged(householdId, a.id);
     },
     async setDisplay(householdId, accountId, flags) {
+      // Read before the write: only «Враховувати в net worth» moves net worth («Обране», «Приховати» do not).
+      const { rows } = await q.query<{ in_net_worth: boolean }>(
+        `SELECT in_net_worth FROM accounts WHERE household_id = $1 AND id = $2 FOR UPDATE`,
+        [householdId, accountId],
+      );
       await q.query(
         `UPDATE accounts SET favourite = $3, hidden = $4, in_net_worth = $5, updated_at = now()
          WHERE household_id = $1 AND id = $2`,
         [householdId, accountId, flags.favourite, flags.hidden, flags.inNetWorth],
       );
+      if (rows[0] && rows[0].in_net_worth !== flags.inNetWorth) await netWorthChanged(householdId, accountId);
     },
     async lockOrder(householdId) {
       await q.query(`SELECT pg_advisory_xact_lock(hashtext('accounts:order'), hashtext($1))`, [householdId]);
@@ -403,6 +420,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
          WHERE household_id = $1 AND id = $2`,
         [householdId, accountId, keptId, closedOn],
       );
+      await netWorthChanged(householdId, accountId);
     },
     async importRemoved(householdId, accountId) {
       const { rows } = await q.query<{ import_removed_at: Date | null }>(
@@ -417,6 +435,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
           WHERE household_id = $1 AND id = $2 AND import_removed_at IS NULL`,
         [householdId, accountId],
       );
+      await netWorthChanged(householdId, accountId);
     },
     async setStatus(householdId, accountId, status, closedOn) {
       await q.query(`UPDATE accounts SET status = $3, closed_on = $4 WHERE household_id = $1 AND id = $2`, [
@@ -425,6 +444,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         status,
         closedOn,
       ]);
+      await netWorthChanged(householdId, accountId);
     },
     async owners(householdId, accountId) {
       const { rows } = await q.query<{

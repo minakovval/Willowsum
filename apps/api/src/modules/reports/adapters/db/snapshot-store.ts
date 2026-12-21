@@ -98,3 +98,21 @@ export function databaseSnapshotStore(q: HouseholdQueryRunner): SnapshotStore {
     },
   };
 }
+
+/**
+ * The space's snapshot kinds that new exchange rates move: those whose value uses a rate, and those not computed yet.
+ * With `computedBefore`, only the ones computed before that moment (the daily catch-up of a missed update).
+ */
+export async function ratedKinds(
+  q: HouseholdQueryRunner,
+  computedBefore: Date | null,
+): Promise<SnapshotKind[]> {
+  const { rows } = await q.query<{ kind: SnapshotKind }>(
+    `SELECT kind FROM snapshot_states
+      WHERE household_id = $1 AND (value IS NULL OR (value->>'usesRates')::boolean)
+        AND ($2::timestamptz IS NULL OR computed_at IS NULL OR computed_at < $2::timestamptz)
+      ORDER BY kind`,
+    [q.householdId, computedBefore],
+  );
+  return rows.map((r) => r.kind);
+}
