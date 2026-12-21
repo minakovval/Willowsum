@@ -125,6 +125,31 @@
     "balance": "verified"
   },
   {
+    "file": "bo-comma-in-quotes.csv",
+    "region": "americas",
+    "country": "BO",
+    "format": "csv",
+    "encoding": "utf-8",
+    "nuances": ["кома й роздільник полів, і знак дробу — усе в лапках", "колонки Cargo/Abono"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "clean",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": [],
+    "balance": "verified"
+  },
+  {
     "file": "br-ofx.ofx",
     "region": "americas",
     "country": "BR",
@@ -335,6 +360,31 @@
     "balance": "not-checked"
   },
   {
+    "file": "cr-colones.csv",
+    "region": "americas",
+    "country": "CR",
+    "format": "csv",
+    "encoding": "utf-8",
+    "nuances": ["нерозривний пробіл між тисячами «₡1 234,56»", "символ колона ₡"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "silent-text",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 12,
+      "sign": 0,
+      "currency": 0,
+      "text": 10,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 10,
+    "questions": ["рядок:amount-unreadable"],
+    "balance": "not-checked"
+  },
+  {
     "file": "cz-kc-cp1250.csv",
     "region": "europe",
     "country": "CZ",
@@ -421,6 +471,84 @@
     "format": "csv",
     "encoding": "windows-1252",
     "nuances": ["дата через дефіс день-місяць-рік"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "clean",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": [],
+    "balance": "verified"
+  },
+  {
+    "file": "do-pesos.csv",
+    "region": "americas",
+    "country": "DO",
+    "format": "csv",
+    "encoding": "utf-8",
+    "nuances": [
+      "англійська пунктуація «RD$1,234.56» попри іспанську мову",
+      "у сусідніх країнах навпаки «1.234,56»"
+    ],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "flagged-wrong",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 12,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": ["рядок:amount-unreadable"],
+    "balance": "not-checked"
+  },
+  {
+    "file": "dz-french-arabic.csv",
+    "region": "africa",
+    "country": "DZ",
+    "format": "csv",
+    "encoding": "utf-8-bom",
+    "nuances": ["французько-арабські заголовки", "«1 234,56»"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "clean",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": [],
+    "balance": "not-checked"
+  },
+  {
+    "file": "ec-dollars-dc.csv",
+    "region": "americas",
+    "country": "EC",
+    "format": "csv",
+    "encoding": "windows-1252",
+    "nuances": ["долари США з іспанською пунктуацією «1.234,56»", "знак окремою колонкою D/C після суми"],
     "heldOut": false,
     "expectedRows": 12,
     "outcome": "clean",
@@ -802,6 +930,31 @@
     "balance": "verified"
   },
   {
+    "file": "gt-quetzales.csv",
+    "region": "americas",
+    "country": "GT",
+    "format": "csv",
+    "encoding": "windows-1252",
+    "nuances": ["«1,234.56»", "мінус дужками «(45.00)»", "Windows-1252"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "clean",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": [],
+    "balance": "verified"
+  },
+  {
     "file": "hk-en.csv",
     "region": "asia",
     "country": "HK",
@@ -1009,6 +1162,31 @@
     "silentRows": 0,
     "questions": ["рядок:amount-unreadable"],
     "balance": "not-checked"
+  },
+  {
+    "file": "iq-1256.csv",
+    "region": "middle-east",
+    "country": "IQ",
+    "format": "csv",
+    "encoding": "windows-1256",
+    "nuances": ["Windows-1256", "динар має три знаки за ISO 4217 при сумах у тисячі динарів"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "silent-text",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 12,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 12,
+    "questions": [],
+    "balance": "verified"
   },
   {
     "file": "ir-solar-utf16.csv",
@@ -1244,6 +1422,31 @@
     "balance": "verified"
   },
   {
+    "file": "lb-iso-8859-6.csv",
+    "region": "middle-east",
+    "country": "LB",
+    "format": "csv",
+    "encoding": "iso-8859-6",
+    "nuances": ["ISO-8859-6 (старе арабське кодування)", "дуже великі суми лір після девальвації"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "silent-text",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 12,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 12,
+    "questions": [],
+    "balance": "verified"
+  },
+  {
     "file": "lk-rupee.csv",
     "region": "asia",
     "country": "LK",
@@ -1267,6 +1470,34 @@
     "silentRows": 0,
     "questions": [],
     "balance": "verified"
+  },
+  {
+    "file": "ly-three-decimals-comma.csv",
+    "region": "africa",
+    "country": "LY",
+    "format": "csv",
+    "encoding": "utf-8",
+    "nuances": [
+      "три знаки після коми й крапка між тисячами: «1.234,500»",
+      "«12.500» тут — дванадцять тисяч п'ятсот"
+    ],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "silent-money",
+    "readRows": 24,
+    "wrong": {
+      "date": 11,
+      "amount": 11,
+      "sign": 0,
+      "currency": 12,
+      "text": 12,
+      "account": 12,
+      "missing": 0,
+      "extra": 12
+    },
+    "silentRows": 12,
+    "questions": ["рядок:currency-missing"],
+    "balance": "not-checked"
   },
   {
     "file": "ma-dirham-fr.csv",
@@ -1557,6 +1788,56 @@
     },
     "silentRows": 10,
     "questions": ["рядок:amount-unreadable", "рядок:date-unreadable"],
+    "balance": "verified"
+  },
+  {
+    "file": "py-guaranies.csv",
+    "region": "americas",
+    "country": "PY",
+    "format": "csv",
+    "encoding": "windows-1252",
+    "nuances": ["гуарані без дробів: «Gs. 125.000» — сто двадцять п'ять тисяч", "крапка між тисячами"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "flagged-wrong",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 12,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": ["рядок:amount-unreadable"],
+    "balance": "not-checked"
+  },
+  {
+    "file": "qa-bilingual.csv",
+    "region": "middle-east",
+    "country": "QA",
+    "format": "csv",
+    "encoding": "utf-8-bom",
+    "nuances": ["двомовні заголовки: англійською й арабською в одній клітинці", "арабські описи"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "clean",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": [],
     "balance": "verified"
   },
   {
@@ -1935,6 +2216,31 @@
     "silentRows": 0,
     "questions": ["рядок:precision-exceeds-currency", "файл:checksum-mismatch"],
     "balance": "mismatch"
+  },
+  {
+    "file": "uy-pesos.csv",
+    "region": "americas",
+    "country": "UY",
+    "format": "csv",
+    "encoding": "utf-8",
+    "nuances": ["«1.234,56»", "колонки Débito/Crédito"],
+    "heldOut": false,
+    "expectedRows": 12,
+    "outcome": "clean",
+    "readRows": 12,
+    "wrong": {
+      "date": 0,
+      "amount": 0,
+      "sign": 0,
+      "currency": 0,
+      "text": 0,
+      "account": 0,
+      "missing": 0,
+      "extra": 0
+    },
+    "silentRows": 0,
+    "questions": [],
+    "balance": "verified"
   },
   {
     "file": "vn-dong.csv",

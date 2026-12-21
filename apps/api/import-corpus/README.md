@@ -164,11 +164,12 @@ node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files 
 | Європа без Британії | 31 | 24 | немає AT, SK, HR, SI, BG, RS, EE, LV, LU, CY, MT |
 | Британія | 5 | 1 | — |
 | США | 4 | 1 | — |
-| Латинська Америка | 7 | 6 | мало: немає UY, EC, BO, PY, VE, DO, Центральної Америки |
-| Арабський світ | 9 | 8 | немає QA, OM, IQ, LB, DZ, LY, SD |
+| Латинська Америка | 15 | 14 | немає Центральної Америки, крім CR і GT |
+| Арабський світ | 16 | 15 | майже всі форми без зразка банку (див. нижче) |
 | Азія | 23 | 15 | немає Центральної Азії (крім KZ), NP, KH, MM, MN |
 
-Найтонші — Латинська Америка й арабський світ. Наступне поповнення набору — спершу ці два ринки, потім прогалини Азії
+Поповнення 22.12.2026 додало 15 файлів Латинської Америки й арабського світу (UY, EC, BO, PY, VE, DO, CR, GT, QA, OM,
+IQ, LB, DZ, LY, SD). Їхні форми складено за CLDR, ISO 4217 чи типовими рисами, без зразка банку. Далі прогалини Азії
 й Європи. Три українські файли лишаються як звичайні приклади, вагою їх не збільшуємо.
 
 ## Каталог
@@ -242,6 +243,14 @@ node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files 
 | co-pesos | CO | csv, utf-8 | великі суми з двома знаками; англійська пунктуація чисел попри іспанську мову | типовий для колумбійських банків | типовий |
 | pe-soles | PE | csv, utf-8 | символ «S/» з косою рискою | CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
 | us-whole-units | US | csv, utf-8 | цілі долари з комою між тисячами: «1,234» — це 1234, а не 1.234 | типовий для таблиць бюджету | стрес |
+| bo-comma-in-quotes | BO | csv, utf-8 | кома й роздільник полів, і знак дробу — усе в лапках; колонки Cargo/Abono | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| cr-colones | CR | csv, utf-8 | нерозривний пробіл між тисячами «₡1 234,56»; символ колона ₡ | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| do-pesos | DO | csv, utf-8 | англійська пунктуація «RD$1,234.56» попри іспанську мову; у сусідніх країнах навпаки «1.234,56» | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| ec-dollars-dc | EC | csv, windows-1252 | долари США з іспанською пунктуацією «1.234,56»; знак окремою колонкою D/C після суми | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| gt-quetzales | GT | csv, windows-1252 | «1,234.56»; мінус дужками «(45.00)»; Windows-1252 | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| py-guaranies | PY | csv, windows-1252 | гуарані без дробів: «Gs. 125.000» — сто двадцять п'ять тисяч; крапка між тисячами | ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html | лише стандарт чисел і валют |
+| uy-pesos | UY | csv, utf-8 | «1.234,56»; колонки Débito/Crédito | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| ve-bolivares (відкладений) | VE | csv, utf-8 | великі суми через інфляцію; «Bs. 1.234,56» з символом у клітинці | типовий для венесуельських банків | типовий |
 
 ### asia
 
@@ -284,6 +293,10 @@ node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files 
 | bh-three-decimals | BH | csv, utf-8 | три знаки після крапки без груп тисяч | ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html | лише стандарт чисел і валют |
 | jo-three-decimals | JO | csv, utf-8 | три знаки після крапки; арабські заголовки | ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html | лише стандарт чисел і валют |
 | eg-cp1256 (відкладений) | EG | csv, windows-1256 | Windows-1256 (арабська) | типовий | типовий |
+| iq-1256 | IQ | csv, windows-1256 | Windows-1256; динар має три знаки за ISO 4217 при сумах у тисячі динарів | ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html | лише стандарт чисел і валют |
+| lb-iso-8859-6 | LB | csv, iso-8859-6 | ISO-8859-6 (старе арабське кодування); дуже великі суми лір після девальвації | типовий | типовий |
+| om-arabic-digits (відкладений) | OM | csv, utf-8 | три знаки після «٫»: «١٢٫٥٠٠» — дванадцять з половиною ріалів; арабсько-індійські цифри й у датах | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| qa-bilingual | QA | csv, utf-8-bom | двомовні заголовки: англійською й арабською в одній клітинці; арабські описи | типовий для банків Перської затоки | типовий |
 
 ### africa
 
@@ -297,6 +310,9 @@ node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files 
 | gh-cedi | GH | csv, utf-8 | седі | типовий | типовий |
 | et-birr | ET | csv, utf-8 | бир; ефіопський календар у виписках не використано (банки друкують григоріанський) | типовий | типовий |
 | et-ethiopic | ET | csv, utf-8 | ефіопський календар: 13 місяців, рік на 7–8 років менший за григоріанський (18/02/2018) | [посилання](https://en.wikipedia.org/wiki/Ethiopian_calendar) | стрес |
+| dz-french-arabic | DZ | csv, utf-8-bom | французько-арабські заголовки; «1 234,56» | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| ly-three-decimals-comma | LY | csv, utf-8 | три знаки після коми й крапка між тисячами: «1.234,500»; «12.500» тут — дванадцять тисяч п'ятсот | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
+| sd-pounds (відкладений) | SD | csv, utf-8 | арабсько-індійські цифри; табуляція між полями | CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns | лише стандарт чисел і валют |
 
 ### oceania
 
