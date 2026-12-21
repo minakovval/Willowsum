@@ -1,6 +1,7 @@
 import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell } from "./format.ts";
+import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
   dateCell,
@@ -413,8 +414,8 @@ const HEADER_WORDS: Readonly<Record<Exclude<Role, "ignore">, readonly string[]>>
     "fecha valor",
   ],
   amount: ["сума", "сума операції", "amount", "transaction amount", "сумма", "importe"],
-  debit: ["дебет", "списання", "витрата", "debit", "withdrawal", "money out"],
-  credit: ["кредит", "зарахування", "надходження", "credit", "deposit", "money in"],
+  debit: ["дебет", "списання", "витрата", "debit", "withdrawal", "money out", "paid out"],
+  credit: ["кредит", "зарахування", "надходження", "credit", "deposit", "money in", "paid in"],
   balance: [
     "залишок",
     "баланс",
@@ -482,6 +483,15 @@ const MORE_HEADER_WORDS: Readonly<Partial<Record<Exclude<Role, "ignore">, readon
   fee: ["сума комісій", "комісій"],
   // IMP-02 FR 4 (S-047, #696): a Spanish export's reference («Referencia»), never a figure.
   reference: ["referencia"],
+};
+
+/**
+ * IMP-06@main-flows FR 1: words that name a side only as a pair — a lone «Витрати» is a person's own column of amounts,
+ * so these count when the table has a column of each side.
+ */
+const PAIR_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
+  debit: ["withdrawals", "debits", "витрати", "видатки", "soll", "wypłaty", "obciążenia", "cargo"],
+  credit: ["deposits", "credits", "доходи", "надходження", "haben", "wpłaty", "uznania", "abono"],
 };
 
 /**
@@ -581,6 +591,10 @@ export function notAmountHeader(header: string): boolean {
   const words = normalizeHeaderCell(header).split(" ");
   return headerMatch(header, IGNORE_WORDS) !== null || CODE_WORDS.some((w) => words.includes(w));
 }
+
+/** IMP-06@main-flows FR 1: whether a header names a side of a debit and credit pair, by any word of either list. */
+export const namesSide = (header: string, role: "debit" | "credit"): boolean =>
+  roleHeaderWord(header, role) !== null || headerMatch(header, PAIR_WORDS[role]) !== null;
 
 /** The code a currency cell reads as (ISO, numeric or an unambiguous symbol), or null. */
 const currencyOf = (cell: string): string | null => {
@@ -802,11 +816,102 @@ function currencyOfRows(
   taken.set("currency", best);
 }
 
+/** The words of a pair score the columns of their side, when the table has both sides. */
+function pairWords(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+): void {
+  const sides = (["debit", "credit"] as const).map((role) =>
+    facts.map((f) => (f.header && f.kind.kind === "number" ? headerMatch(f.header, PAIR_WORDS[role]) : null)),
+  );
+  const present = (side: 0 | 1) =>
+    sides[side]!.some((m) => m !== null) ||
+    scored.some((s) => s.get(side === 0 ? "debit" : "credit")?.word !== undefined);
+  if (!present(0) || !present(1)) return;
+  (["debit", "credit"] as const).forEach((role, side) =>
+    sides[side]!.forEach((m, i) => {
+      if (m && m.score + 0.3 > (scored[i]!.get(role)?.score ?? 0))
+        scored[i]!.set(role, { score: m.score + 0.3, word: m.word });
+    }),
+  );
+}
+
+/** The roles whose header words name the amounts of a table: with one of them no pair is guessed from the cells. */
+const NAMED_AMOUNT: readonly Role[] = ["amount", "debit", "credit", "original-amount"];
+
+/**
+ * IMP-06@main-flows FR 1: no header word names an amount, and exactly one pair of number columns is filled by turns —
+ * they are the debit and the credit (see `pairs.ts`) when the balance chain says which is which; it takes its column as
+ * the balance. Without a chain no pair is guessed.
+ */
+function contentPair(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+  readCell: (role: Role, cell: string) => string | null,
+): ReadonlySet<number> {
+  const none: ReadonlySet<number> = new Set();
+  if (scored.some((s) => NAMED_AMOUNT.some((r) => s.get(r)?.word !== undefined))) return none;
+  const free = facts.flatMap((f, i) =>
+    f.kind.kind === "number" &&
+    !f.part &&
+    codeColumn(f) === null &&
+    ![...scored[i]!].some(([role, s]) => role !== "ignore" && s.word !== undefined)
+      ? [i]
+      : [],
+  );
+  const pairs = free.flatMap((i, n) =>
+    free.slice(n + 1).flatMap((j) => (exclusivePair(facts[i]!, facts[j]!) ? [[i, j] as const] : [])),
+  );
+  if (pairs.length !== 1) return none;
+  const [i, j] = pairs[0]!;
+  const values = (k: number) => facts[k]!.cells.map((c) => readCell("amount", c));
+  let chain: { share: number; out: number; in: number; held: number } | null = null;
+  for (const [k, f] of facts.entries()) {
+    if (k === i || k === j || f.part || f.kind.kind !== "number" || fillOf(f) < 1 - PAIR_LIMITS.maxNone)
+      continue;
+    const balance = values(k);
+    for (const [out, into] of [
+      [i, j],
+      [j, i],
+    ] as const) {
+      const share = chainShare(balance, values(out), values(into));
+      if (share >= PAIR_LIMITS.minLinkShare && share > (chain?.share ?? 0))
+        chain = { share, out, in: into, held: k };
+    }
+  }
+  // Without a balance chain neither the side nor «a pair, not two accounts» (IMP-15@main-flows FR 6) is known: the
+  // engine keeps its reading until the owner decides (PR #2183, questions 1 and 2).
+  if (!chain) return none;
+  const [out, into] = [chain.out, chain.in];
+  const give = (column: number, role: Role): void => {
+    const before = assigned.get(column);
+    if (before && taken.get(before) === column) taken.delete(before);
+    const holder = taken.get(role);
+    if (holder !== undefined) assigned.set(holder, "ignore");
+    scored[column]!.set(role, { score: 0.9 });
+    assigned.set(column, role);
+    taken.set(role, column);
+  };
+  // A number column taken for the amount by its cells alone is no amount beside the pair.
+  const amount = taken.get("amount");
+  if (amount !== undefined) {
+    assigned.set(amount, "ignore");
+    taken.delete("amount");
+  }
+  give(out, "debit");
+  give(into, "credit");
+  if (chain) give(chain.held, "balance");
+  return new Set([out, into]);
+}
+
 function decideColumns(
   facts: readonly ColumnFacts[],
   readCell: (role: Role, cell: string, compact?: boolean) => string | null,
 ): ColumnAnalysis[] {
   const scored = facts.map((f) => roleScores(f));
+  pairWords(facts, scored);
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));
   pairs.sort((a, b) => b.score - a.score || a.i - b.i || ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
@@ -824,6 +929,7 @@ function decideColumns(
     assigned.set(i, role);
     if (SINGLE.has(role)) taken.set(role, i);
   }
+  const paired = contentPair(facts, scored, assigned, taken, readCell);
   fullerAmount(facts, scored, assigned, taken);
   currencyOfRows(facts, scored, assigned, taken);
   const posted = postedCurrency(facts, assigned, taken);
@@ -856,6 +962,7 @@ function decideColumns(
       count: f.kind.count,
       of: f.kind.of,
     });
+    if (paired.has(i)) evidence.push({ code: "debit-credit-columns", column: f.column });
     if (posted?.column === i)
       evidence.push({ code: "currency-in-header", column: facts[posted.from]!.column, word: posted.code });
     const ranked = [...scores].sort((a, b) => b[1].score - a[1].score);

@@ -225,8 +225,11 @@ export function amountCandidates(
   decimal: DecimalSeparator,
   dateColumns: ReadonlySet<number>,
 ): AmountVariant[] {
+  // A pair known by its headers or by its cells (`pairs.ts`).
   const named = (c: SourceColumn, role: "debit" | "credit") =>
-    c.role.chosen.value === role && !!c.header && roleHeaderWord(c.header, role) !== null;
+    c.role.chosen.value === role &&
+    (c.role.evidence.some((e) => e.code === "debit-credit-columns") ||
+      (!!c.header && roleHeaderWord(c.header, role) !== null));
   if (columns.some((c) => named(c, "debit")) && columns.some((c) => named(c, "credit"))) return [];
   const out: (AmountVariant & { named: boolean })[] = [];
   for (const c of columns) {

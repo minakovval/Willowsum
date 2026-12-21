@@ -13,6 +13,7 @@ import {
   yearCalendar,
   type CalendarName,
 } from "./calendars.ts";
+import { isCurrencyCode } from "@willowsum/domain-kernel";
 import { monthNumber } from "./month-names.ts";
 
 export const DATE_ORDERS = ["dmy", "mdy", "ymd"] as const;
@@ -261,13 +262,32 @@ export interface NumberCell {
 }
 
 const CURRENCY_MARK =
-  /^(?:[A-Z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*|\s*(?:[A-Z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/giu;
+  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*|\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/giu;
+
+/** Codes read in any case: no one of them is a word. Any other code is a mark only as printed, in capitals. */
+const ANY_CASE_CODES: ReadonlySet<string> = new Set(["UAH", "USD", "EUR", "GBP", "PLN", "CHF"]);
+/** Codes no longer current that statements still print (IMP-02 FR 10). */
+const OLD_CODES: ReadonlySet<string> = new Set(["RUR", "HRK", "BGN", "ANG"]);
+
+/**
+ * Whether a mark beside digits is a currency's: a symbol or a code the engine knows. «Visa 4321», «ATM 1234» and
+ * «Acc 3» are text, never the numbers 4321, 1234 and 3.
+ */
+function isMark(mark: string): boolean {
+  if (!/^[A-Za-z]{3,4}$/.test(mark)) return true;
+  const code = mark.toUpperCase();
+  return ANY_CASE_CODES.has(code) || (mark === code && (isCurrencyCode(code) || OLD_CODES.has(code)));
+}
+const unmarked = (text: string): string =>
+  text.replace(CURRENCY_MARK, (whole, lead: string | undefined, tail: string | undefined) =>
+    isMark((lead ?? tail)!) ? "" : whole,
+  );
 const NUMBER = /^([-+−–]?)\s*(\(?)\s*(\d[\d\s\u00a0\u202f.,'’]*\d|\d)\s*(\)?)\s*(-?)$/u;
 
 export function numberCell(cell: string): NumberCell | null {
   const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
-  const m = NUMBER.exec(text.replace(CURRENCY_MARK, ""));
+  const m = NUMBER.exec(unmarked(text));
   if (!m) return null;
   if ((m[2] === "(") !== (m[4] === ")")) return null;
   return {
