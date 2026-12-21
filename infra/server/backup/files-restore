@@ -69,6 +69,12 @@ while IFS= read -r folder; do
   count=$((count + $(wc -l <"$work/list")))
 done < <(cut -f1 "$work/plan" | sed '/^$/d' | LC_ALL=C uniq)
 
+# rclone skips a listed key that is gone from the source (a copy that expired meanwhile) and still exits 0: look again.
+"$rclone" lsf "$(remote "$files_bucket")" -R --files-only --include '/spaces/**' "${oos[@]}" --log-level ERROR >"$work/after" \
+  || die "listing the files bucket after the copy failed; run it again"
+lost="$(awk -F'\t' 'FILENAME == ARGV[1] { here[$0] = 1; next } $1 != "" && !($2 in here) { n++ } END { print n + 0 }' "$work/after" "$work/plan")"
+[ "$lost" = 0 ] || die "$lost file(s) did not arrive in the files bucket; run it again"
+
 log "restored $count file(s), $later of them from a copy sent after --before"
 [ -s "$work/missing" ] || exit 0
 sed 's/^/files-restore: no copy: /' "$work/missing"

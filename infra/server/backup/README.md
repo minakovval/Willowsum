@@ -74,7 +74,7 @@ outside the family (CICD-07 FR 2, Q-065 «а»).
 
 | What | How | Where |
 | --- | --- | --- |
-| Document and export files | `willowsum-backup-files.timer`, every 5 min: `files-sync` copies bucket to bucket, from `spaces/` of the files bucket `WS_FILES_BUCKET` to `files/<UTC time>-<pid>/spaces/<path>` of the copy bucket: new or changed objects (`rclone lsf --format pst`) and, again, those whose last copy is 20–24 days old («Copies of files stay alive», below); never overwrites or deletes | copy bucket |
+| Document and export files | `willowsum-backup-files.timer`, every 5 min: `files-sync` copies bucket to bucket, from `spaces/` of the files bucket `WS_FILES_BUCKET` to `files/<UTC time>-<pid>/spaces/<path>` of the copy bucket: new or changed objects (`rclone lsf --format pst`) and, again, those whose last copy is 20–24 days old; a deleted file gets one last copy inside the copy bucket («Copies of files stay alive», below); never overwrites or deletes | copy bucket |
 | Secrets package | `willowsum-secrets-package.timer` daily 02:45 UTC and the `.path` unit after a change of `backup.env` or the copy passphrase: `/etc/willowsum` and `/etc/pgbackrest/conf.d` as a tar, encrypted by `age` with the owner's public key in `/etc/willowsum/secrets-recipient.pub`, sent as `secrets-package/<UTC time>-<pid>.tar.age`; only when the content or the day changed | secrets bucket `WS_SECRETS_BUCKET` |
 
 The private key is never on the server: the script refuses a recipient file that holds one. The owner makes the key on their
@@ -86,16 +86,25 @@ own computer and keeps it in the password manager and on sealed paper (OW7); the
 
 The copy bucket removes a copy 34 days after it was sent, so `files-sync` sends an unchanged file again while it exists:
 when its last copy is 20 to 24 days old (the day by a hash of the path, so that not everything goes on one day). Failed
-sends for up to 10 days leave every file with a copy. A deleted file is not listed, so it is never sent again and its last
-copy is gone within 34 days (ARC-06 FR 5: ≤ 35). A run sends every new or changed file and at most 500 resends, or a 96th
+sends for up to 10 days leave every file with a copy. A run sends every new or changed file and at most 500 resends, or a 96th
 of all files if more (oldest first), so the queue of resends cannot fall behind. The time of a send is written to
 `upload/files-sent.list` only after it succeeded; a line without it (the older format) counts as no copy.
 `files-last-success` is written only when every existing file has a copy younger than 27 days, so the `files` letter also
 means «a file may soon be left without a copy» (a week ahead).
 
-**Space (Always Free).** Each file has 1.4–1.7 copies in the bucket on average and 2 at most (the older one lives on for
-10–14 days after the resend): with the original, about 2.6 GB of Object Storage per GB of documents, plus the files
-bucket's old versions and the database copies. Check the free Object Storage limit and the usage in the console; the
+**Deleted files.** A deleted file is not listed, so it is never sent again from the files bucket. The run that first misses
+it makes one last copy, inside the copy bucket from its newest copy there (queued in `upload/files-gone.list`), so the
+document stays restorable for about 34 days after the deletion and is gone within 35 (ARC-06 FR 5). The last copy is made
+only while the last listing that held the file (`upload/files-last-listing`) is at most an hour old. Without it the file
+keeps only the copies it already had, 10 to 34 days: after a stop of the runs or a lost state; when the files bucket lists
+empty (never read as «everything was deleted», so the last file of the bucket gets none unless another appears within the
+hour); when the copying fails for an hour (the run fails, no success stamp) or more files were deleted than the cap lets
+through in an hour. Last copies come after the sends and have the same cap per run.
+
+**Space (Always Free).** Each existing file has 1.4–1.7 copies in the bucket on average and 2 at most (the older one lives
+on for 10–14 days after the resend): with the original, about 2.6 GB of Object Storage per GB of documents, plus the files
+bucket's old versions, the database copies and the last copies of deleted files (34 days; if 5 % of the documents are
+deleted in a month, about 0.05 GB more per GB). Check the free Object Storage limit and the usage in the console; the
 budget alarm (1 EUR) is the backstop.
 
 **Перевірити на першому запуску:** that a bucket-to-bucket copy gives the new object its own creation time, so the

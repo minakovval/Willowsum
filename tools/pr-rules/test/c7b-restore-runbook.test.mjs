@@ -142,6 +142,9 @@ test('NFR-16@cloud FR 7 (files, #2179): the runbook puts back only the files the
   assert.ok(a.indexOf('### Повернути файли') > a.indexOf('7. **Повторне застосування видалень'));
   assert.match(a, /select object_key from file_storage\.files' > \/root\/restore-keys/);
   assert.match(a, /\/opt\/willowsum\/files-restore \/root\/restore-keys --before "\$\(date -u -d "\$T" \+%Y%m%dT%H%M%SZ\)"/);
-  assert.match(a, /\*\*Стоп-умова для моменту `T`:\*\*/);
+  // the stop condition comes before the command it stops: with an intact bucket the missing keys are the erased ones
+  const stop = a.indexOf('**Стоп-умова для моменту `T`');
+  assert.ok(stop > 0 && stop < a.indexOf('/opt/willowsum/files-restore'), 'the stop condition before the first files-restore command');
+  assert.doesNotMatch(a, /безпечно завжди/);
   assert.match(read('apps/api/src/modules/file-storage/adapters/db/migrations/0001_files.sql'), /CREATE TABLE files \([^]*object_key text/);
 });

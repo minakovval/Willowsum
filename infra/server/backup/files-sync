@@ -9,8 +9,11 @@
 # The copy bucket removes every copy 34 days after it was sent (infra/start/storage.tf), so a file that never changes must
 # be sent again while it exists: a run sends new or changed objects (path, size, time from rclone lsf --format pst) and
 # those whose last copy is 20 to 24 days old (the day depends on a hash of the path, so the load is spread). A deleted file
-# is not listed any more, so it is never sent again and its last copy is gone within 34 days. The state (files-sent.list:
-# path, size, time, time of the last successful send) is written only after a send succeeded. files-last-success is written
+# is not listed any more, so it is never sent again from the files bucket. It gets one last copy, made inside the copy bucket
+# from its newest copy there, so that it stays restorable for about 34 days after the deletion (NFR-03 FR 5). Only while the
+# last listing that held it is at most an hour old: a later copy could outlive the 35 days a deleted file may stay in copies.
+# The state (files-sent.list: path, size, time, time and folder of the last successful send; files-gone.list: deleted files
+# still waiting for the last copy) is written only after a send succeeded. files-last-success is written
 # only when every existing file has a copy younger than 27 days, so backup-health raises the alarm a week before a file
 # could be left without a copy. Each run copies to its own prefix files/<UTC time>-<pid>/ (the copy bucket has a retention
 # rule and the server may not overwrite) and never deletes: restore with files-restore (README.md).
@@ -26,9 +29,11 @@ resend_min="${WS_FILES_RESEND_MIN:-500}" # unchanged files sent again per run: a
 resend_from=$((20 * 86400))             # age of the last copy when it is sent again, plus up to 4 days by path
 resend_spread=$((4 * 86400))
 alarm_age=$((27 * 86400))               # no success stamp while an existing file's copy is this old (it expires at 34 days)
+last_copy_max=3600                      # a last copy only this soon after the file was last listed
 
 log() { printf 'files-sync: %s\n' "$*"; }
 die() { printf 'files-sync: ERROR: %s\n' "$*" >&2; exit 1; }
+clock() { printf '%s' "${WS_FILES_NOW:-$(date +%s)}"; }
 value() { sed -n "s/^$1=\\(.*\\)\$/\\1/p" "$env_file" | tail -n1; }
 
 [ -r "$env_file" ] || { log "no $env_file: copies are off"; exit 0; }
@@ -46,7 +51,13 @@ mkdir -p "$state"
 exec 9>"$state/files.lock"
 flock -n 9 || { log "another run is going"; exit 0; }
 sent="$state/files-sent.list"
-touch "$sent"
+gone="$state/files-gone.list"    # «time last listed<TAB>folder<TAB>path» of deleted files without their last copy yet
+listed_at="$state/files-last-listing"
+# The send times are about one copy bucket: after a switch to another one (README.md) every file is sent there anew.
+target="$region/$namespace/$bucket"
+if [ -e "$state/files-target" ] && [ "$(cat "$state/files-target")" != "$target" ]; then rm -f "$sent" "$gone" "$listed_at"; fi
+printf '%s\n' "$target" >"$state/files-target"
+touch "$sent" "$gone"
 work="$(mktemp -d "$state/files-run.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
@@ -59,10 +70,26 @@ remote() { printf ':oracleobjectstorage:%s' "$1"; }
 "$rclone" lsf "$(remote "$source_bucket")" -R --files-only --include '/spaces/**' --format pst --separator $'\t' "${oos[@]}" \
   --log-level ERROR | LC_ALL=C sort >"$work/all" || die "listing the files bucket failed; the next run tries again"
 
-# Forget files that are gone or changed. A line without a send time (the older format) is kept but counts as no copy.
-awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { here[$1 FS $2 FS $3] = 1; next } ($1 FS $2 FS $3) in here' \
-  "$work/all" "$sent" >"$work/state"
-mv "$work/state" "$sent"
+# Deleted since the last listing: queued for the last copy, before the lines below forget them. An empty listing is never
+# read as «everything was deleted»: nothing is queued or forgotten and the time of the last listing stays. Without that
+# time (lost state) the age of a deletion is unknown, so nothing is queued either.
+if [ -s "$work/all" ]; then
+  listed="$(cat "$listed_at" 2>/dev/null || true)"
+  : >"$work/newgone"
+  if [[ "$listed" =~ ^[0-9]+$ ]]; then
+    awk -F'\t' -v OFS='\t' -v listed="$listed" 'FILENAME == ARGV[1] { here[$1] = 1; next } $5 != "" && !($1 in here) { print listed, $5, $1 }' \
+      "$work/all" "$sent" >"$work/newgone"
+  fi
+  # One entry per path; a file that is back under its key exists again and is sent like any new one.
+  awk -F'\t' 'FILENAME == ARGV[1] { here[$1] = 1; next } !($3 in here) && !queued[$3]++' \
+    "$work/all" "$gone" "$work/newgone" >"$work/state"
+  mv "$work/state" "$gone"
+  # Forget files that are gone or changed. A line without a send time (the older format) is kept but counts as no copy.
+  awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { here[$1 FS $2 FS $3] = 1; next } ($1 FS $2 FS $3) in here' \
+    "$work/all" "$sent" >"$work/state"
+  mv "$work/state" "$sent"
+  printf '%s\n' "$now" >"$listed_at"
+fi
 
 # What to send: first every file without a known copy, then the oldest of those due again.
 : >"$work/new"; : >"$work/due"
@@ -89,19 +116,48 @@ count=0
 for batch in "$work"/batch-*; do
   [ -f "$batch" ] || continue
   cut -f1 "$batch" >"$work/list"
-  # A failed batch does not stop the others: one bad object must not leave the rest without a copy.
-  if ! "$rclone" copy "$(remote "$source_bucket")" "$(remote "$bucket/$prefix")" \
+  # Record what the copy bucket really holds after the call, whatever its exit code: rclone goes on past an object it
+  # cannot send and says nothing about a listed path it does not find. So one bad object neither keeps the others at the
+  # head of the queue nor sends them again (undeletable for 34 days) on every run.
+  "$rclone" copy "$(remote "$source_bucket")" "$(remote "$bucket/$prefix")" \
     --files-from-raw "$work/list" --no-traverse --immutable --oos-no-check-bucket "${oos[@]}" \
-    --retries 3 --low-level-retries 5 --log-level ERROR; then
-    failed=1
-    continue
-  fi
-  awk -F'\t' -v OFS='\t' -v now="$now" 'FILENAME == ARGV[1] { done_[$0] = 1; print $1, $2, $3, now; next }
-    !(($1 FS $2 FS $3) in done_)' "$batch" "$sent" >"$work/state"
+    --retries 3 --low-level-retries 5 --log-level ERROR || failed=1
+  "$rclone" lsf "$(remote "$bucket/$prefix")" -R --files-only "${oos[@]}" --log-level ERROR >"$work/arrived" || failed=1
+  awk -F'\t' 'FILENAME == ARGV[1] { here[$0] = 1; next } $1 in here' "$work/arrived" "$batch" >"$work/done"
+  awk -F'\t' -v OFS='\t' -v now="$now" -v folder="${prefix#files/}" 'FILENAME == ARGV[1] { done_[$0] = 1; print $1, $2, $3, now, folder; next }
+    !(($1 FS $2 FS $3) in done_)' "$work/done" "$sent" >"$work/state"
   mv "$work/state" "$sent"
-  count=$((count + $(wc -l <"$batch")))
+  count=$((count + $(wc -l <"$work/done")))
 done
+
+# The last copies come after the sends, so existing files go first; at most the same cap per run, the oldest deletion first.
+# A failed one stays queued for the next run until it is too old, and this run gets no success stamp.
+young() { awk -F'\t' -v at="$(clock)" -v max="$last_copy_max" '$1 ~ /^[0-9]+$/ && $1 + 0 <= at + 0 && at - $1 <= max' "$@"; }
+queued="$(wc -l <"$gone")"
+young "$gone" | LC_ALL=C sort -n >"$work/young"
+late=$((queued - $(wc -l <"$work/young")))
+[ "$late" = 0 ] || log "no last copy for $late deleted file(s): the deletion is not known to be within the last hour"
+cp "$work/young" "$gone"
+awk -v cap="$cap" 'NR <= cap' "$work/young" >"$work/turn"
+gone_failed=0
+last=0
+while IFS= read -r folder; do
+  young "$work/turn" | awk -F'\t' -v f="$folder" '$2 == f { print $3 }' >"$work/list" # the age again, right before the copy
+  [ -s "$work/list" ] || continue
+  "$rclone" copy "$(remote "$bucket/files/$folder")" "$(remote "$bucket/$prefix")" \
+    --files-from-raw "$work/list" --no-traverse --immutable --oos-no-check-bucket "${oos[@]}" \
+    --retries 3 --low-level-retries 5 --log-level ERROR || gone_failed=1
+  # As for the sends: only what arrived counts (rclone says nothing about a source copy that is not there).
+  "$rclone" lsf "$(remote "$bucket/$prefix")" -R --files-only "${oos[@]}" --log-level ERROR >"$work/arrived" || gone_failed=1
+  awk 'FILENAME == ARGV[1] { here[$0] = 1; next } $0 in here' "$work/arrived" "$work/list" >"$work/done"
+  [ "$(wc -l <"$work/done")" = "$(wc -l <"$work/list")" ] || gone_failed=1
+  awk -F'\t' 'FILENAME == ARGV[1] { done_[$0] = 1; next } !($3 in done_)' "$work/done" "$gone" >"$work/state"
+  mv "$work/state" "$gone"
+  last=$((last + $(wc -l <"$work/done")))
+done < <(cut -f2 "$work/turn" | LC_ALL=C sort -u)
+[ "$last" = 0 ] || log "last copy of $last deleted file(s) in $prefix"
 [ "$failed" = 0 ] || die "sending failed; the next run tries again"
+[ "$gone_failed" = 0 ] || die "the last copy of a deleted file failed; the next run tries again"
 
 # Green only when every existing file has a live copy with room to spare.
 old="$(awk -F'\t' -v now="$now" -v max="$alarm_age" '
