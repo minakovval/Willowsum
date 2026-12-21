@@ -80,6 +80,10 @@ arguments go at the end, e.g. `--project=chromium`). Integration runs share the 
 wrap it: `pnpm db:test run -- pnpm test:e2e`. `WS_E2E_CHROMIUM_PATH` uses an already installed Chromium. CI job `e2e`
 installs and caches only Chromium.
 
+`e2e/run.mjs` starts Playwright. With `WS_E2E_SECOND_DATABASE_URL` (a second PostgreSQL server, as in CI) it runs two
+lanes at the same time, each with its own stack: `main` (project `chromium`) and `walkthroughs` (`chromium-acceptance`,
+then `chromium-load`). It refuses to start unless the lanes together hold every test exactly once.
+
 ## Scripts
 
 `pnpm dev` (from the repo root) · `pnpm --filter @willowsum/web build` → `apps/web/dist/` (mode `ci`, synthetic CAPTCHA without a key) · `build:production` (the deploy build; needs `VITE_CAPTCHA_SITE_KEY`) ·

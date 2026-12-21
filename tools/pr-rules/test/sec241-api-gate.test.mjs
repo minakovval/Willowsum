@@ -77,8 +77,9 @@ test('sec241: neither the matrix jobs `api-parts` and `api-integration` nor any 
     assert.match(b, /^ {6}fail-fast: false/m);
   }
   // Every shard runs the integration tests, unconditionally and not behind `||`.
-  assert.match(shards, /run: pnpm --filter @willowsum\/api test:integration --shard="\$WS_SHARD"/);
-  assert.doesNotMatch(shards, /test:integration[^\n]*\|\||^ {8}if:/m);
+  // The script fails when any shard fails (ci-parallel.test.mjs).
+  assert.match(shards, /^ {8}run: node tools\/ci-gates\/integration-shards\.mjs$/m);
+  assert.doesNotMatch(shards, /integration-shards[^\n]*\|\||^ {8}if:/m);
   // The shards are skipped only by the filter: `api` needed and `api_integration` not exactly `false`, unless cancelled.
   assert.match(shards, /^ {4}needs: changes$/m);
   assert.match(

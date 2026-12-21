@@ -1,6 +1,6 @@
 # CI minutes and path filters
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
 
 Read when you add or change a workflow, or a job was skipped by its path filter.
 
@@ -24,11 +24,17 @@ labelled `main-check`, naming the range tested (last green SHA..tested SHA). The
 turns the run red) and on a PR that changes `docs/requirements/**` (informational, `continue-on-error`). Who reacts to
 a red run: [evaluator nightly](evaluator-nightly.md).
 
-**The job `api` in parts**: the matrix job `api-parts` runs six parallel parts, each with its own PostgreSQL 17
-service — `api checks` (module boundaries, contract, flags, schema, migrations, old code + new schema, the image) and
-`api integration 1/5` … `5/5` (`vitest --shard=i/5`). The required check stays `api`: a small job that fails unless all
-six passed; it and the parts are skipped together. The parts are not required by name (`tools/pr-rules/lib/workflows.mjs`
-leaves out a matrix job another job needs). Reproduce one shard locally:
-`pnpm db:test run -- pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts --shard=1/5`
+**The limit that bites is jobs, not minutes**: the repository is public, so minutes are free, but GitHub runs at most 20
+jobs of the account at once; the rest wait (2026-12-19..21: never more than 20 at a time, in a busy hour a job waited
+110 s at the median and 379 s at p90; a full PR started 12–14 jobs). Before you add a job, see whether an existing one has a free core: three
+integration shards share a runner, and so do the two lanes of `e2e` (`apps/web/e2e/run.mjs`), each run with a PostgreSQL
+server of its own (`tools/ci-gates/parallel.mjs`).
+
+**The job `api` in parts**: `api checks` (module boundaries, contract, flags, schema, migrations, old code + new schema,
+the image) and `api integration 1/2`, `2/2`: 6 shards (`vitest --shard=i/6`), three at a time on each runner. The
+required check stays `api`: a small job that fails unless all parts passed. The parts are not required by name
+(`tools/pr-rules/lib/workflows.mjs` leaves out a matrix job another job needs). In the log each line starts with its
+shard, `[2/6]`. Reproduce one shard locally:
+`pnpm db:test run -- pnpm --filter @willowsum/api exec vitest run --config vitest.integration.config.ts --shard=1/6`
 (a test that passes alone but fails in its shard depends on another file: fix the dependency,
 [flaky tests](flaky-tests.md)).

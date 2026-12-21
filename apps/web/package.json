@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json",
     "test": "vitest run",
-    "e2e": "vite build --mode ci && playwright test --config e2e/playwright.config.ts"
+    "e2e": "vite build --mode ci && node e2e/run.mjs"
   },
   "dependencies": {
     "@willowsum/api-contract": "workspace:*",

@@ -73,7 +73,7 @@ test('CICD-02@poc FR 4: module boundaries and forbidden imports are checked by a
 test('CICD-02@poc FR 7: integration tests run on a real PostgreSQL 17, in shards, and the gate waits for all of them', () => {
   const shards = job('api-integration');
   assert.match(shards, /image: postgres:17\.\d+/);
-  assert.match(shards, /test:integration --shard="\$WS_SHARD"/);
+  assert.match(shards, /^ {8}run: node tools\/ci-gates\/integration-shards\.mjs$/m); // its tasks: ci-parallel.test.mjs
   assert.match(job('api'), /^ {10}INTEGRATION: \$\{\{ needs\.api-integration\.result \}\}$/m);
 });
 

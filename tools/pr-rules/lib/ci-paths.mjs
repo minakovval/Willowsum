@@ -41,8 +41,10 @@ const NARROW = {
  * daily check of main uses for «skipped is acceptable».
  */
 // specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
-// web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
-export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
+// web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327); the script that runs the
+// two e2e lanes (apps/web/e2e/run.mjs imports it).
+export const E2E_HARNESS =
+  /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$|tools\/ci-gates\/parallel\.mjs$)/;
 
 /**
  * «e2e on main» (owner 2026-12-10, option «г»; .github/workflows/e2e-main.yml) runs hourly, and only when app code
@@ -51,7 +53,7 @@ export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$
  * (tools/pr-rules is in EVERYTHING and still runs it) and the root lint, format and ignore files. Anything else
  * (apps/, packages/, manifests, the lockfile, build config, the specs and their harness, an unknown path) runs it.
  */
-const E2E_NOT_READ = /^(infra\/|tools\/(?!synthetic\/|test-guards\/)|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
+const E2E_NOT_READ = /^(infra\/|tools\/(?!synthetic\/|test-guards\/|ci-gates\/parallel\.mjs$)|eslint\.config\.js$|\.prettierrc\.json$|\.prettierignore$|\.gitleaksignore$|\.gitignore$|\.dockerignore$)/;
 
 /** @param {string[]} names paths changed since the last green run (renames: both names) */
 export function e2eMainNeeded(names) {
@@ -81,7 +83,7 @@ export function jobsToRun(files, { truncated = false } = {}) {
 }
 
 /**
- * The five integration shards of `api` (job `api-integration` of pr-checks.yml). Owner decision 2026-12-17 (option 2:
+ * The integration shards of `api` (job `api-integration` of pr-checks.yml). Owner decision 2026-12-17 (option 2:
  * PRs without server changes skip the server tests) as the lead narrowed it the same day: only the shards are skipped;
  * the part `api checks` keeps the rule of `api` above, because its tests scan web, tools and infra files (NFR-15, DAT-05,
  * ARC-07). A shard is skipped only when every changed code path is one the shards provably do not read:
