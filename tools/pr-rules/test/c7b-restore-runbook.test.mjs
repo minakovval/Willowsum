@@ -119,3 +119,17 @@ test('NFR-16@cloud FR 11 (sec #2149): the partial restore never runs the server�
   assert.match(b, /pg1-path=\/drill\/pgdata/);
   assert.match(b, /docker rm -f willowsum-partial; rm -rf "\$W"/);
 });
+
+test('NFR-16@cloud FR 10: the runbook ends every session with the app’s command, before traffic, and keeps the SQL only as the fallback', () => {
+  const a = section('A. Відновлення на момент у UTC або останній стан');
+  const m = a.match(/`sudo docker compose [^`]*--entrypoint node (\S+) (src\/\S+\.ts)`/);
+  assert.ok(m, 'the exact command is in the runbook');
+  // the script is in the source folder the image copies whole, and the service runs the live image with api.env
+  assert.ok(fs.existsSync(new URL(`../../../apps/api/${m[2]}`, import.meta.url)), m[2]);
+  assert.match(read('apps/api/Dockerfile'), /^COPY apps\/api\/src apps\/api\/src$/m);
+  assert.match(read('infra/server/compose.app.yaml'), new RegExp(`^  ${m[1]}:\\n    <<: \\*app$`, 'm'));
+  assert.ok(a.indexOf('до кроку 6, виконати «Завершити всі сесії»') < a.indexOf('6. Поставити'), 'before the step that starts the application');
+  assert.match(a, /У протокол: час \(UTC\), це число/);
+  assert.match(a, /\*\*Запасний шлях\*\*/);
+  assert.match(protocol, /\| Завершення всіх сесій: час \(UTC\), надруковане число/);
+});
