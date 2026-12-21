@@ -1,7 +1,7 @@
 /**
  * IMP-06@main-flows FR 1: a debit and a credit column known by what they hold, when no header word names them — two
- * columns of amounts without a sign, filled by turns. Which of them is the outflow is told by the balance chain, and
- * without one the column filled more often is taken (the person can swap the two in the parsing rules). Pure; money is
+ * columns of amounts without a sign, filled by turns. Which of them is the outflow is told by the balance chain; without
+ * one no pair is guessed. Pure; money is
  * `Decimal`, no cell is kept.
  */
 import { Decimal } from "@willowsum/domain-kernel";
@@ -96,9 +96,6 @@ export function exclusivePair(a: PairColumn, b: PairColumn): boolean {
     none <= rows * PAIR_LIMITS.maxNone
   );
 }
-
-/** How many rows of a column hold an amount. */
-export const amountsIn = (cells: readonly string[]): number => cells.filter((c) => !blank(c)).length;
 
 /**
  * The share of the rows whose balance is the balance beside them plus the inflow less the outflow, read in the rows'

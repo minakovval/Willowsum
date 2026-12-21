@@ -88,10 +88,9 @@ describe("IMP-06@main-flows FR 1: a debit and a credit column known by their cel
     expect(roles(p)).toEqual(["date", "description", "credit", "debit", "balance"]);
   });
 
-  it("IMP-09@main-flows FR 2: without a balance the column filled more often is the outflow, a role the rules editor shows and the person can swap", () => {
-    const bytes = debitCreditBytes(unknown({}));
+  it("IMP-09@main-flows FR 2: a pair the chain proves is a role the rules editor shows and the person can swap", () => {
+    const bytes = debitCreditBytes(unknown({}, "Stand"));
     const p = read(bytes);
-    expectPair(p);
     expect(p.analysis.columns[2]!.role.evidence.map((e) => e.code)).toContain("debit-credit-columns");
     const swapped = parseStatement(
       bytes,
@@ -106,6 +105,22 @@ describe("IMP-06@main-flows FR 1: a debit and a credit column known by their cel
       },
     );
     expect(swapped.events.events[0]!.legs[0]!.amount).toBe("10.00");
+  });
+
+  it("IMP-15@main-flows FR 6: without a balance chain, unsigned columns filled by turns are not guessed to be a pair", () => {
+    const p = read(debitCreditBytes(unknown({})));
+    expect(roles(p)).not.toContain("debit");
+    expect(roles(p)).not.toContain("credit");
+  });
+
+  it("IMP-15@main-flows FR 6: two accounts' columns with unsigned amounts filled by turns stay the wide format", () => {
+    const lines = Array.from(
+      { length: 20 },
+      (_, i) => `${String(i + 1).padStart(2, "0")}.03.2026;${i % 2 ? "" : "10,00"};${i % 2 ? "5,00" : ""}`,
+    );
+    const p = csv(["Дата;Моно чорна;Приват", ...lines]);
+    expect(p.checks.accounts?.source).toBe("wide");
+    expect(p.checks.accounts!.accounts.map((a) => a.name)).toEqual(["Моно чорна", "Приват"]);
   });
 
   it("IMP-15@main-flows FR 6: two accounts' columns with signed amounts stay the wide format", () => {

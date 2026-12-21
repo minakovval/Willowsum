@@ -14,7 +14,7 @@
 import { namesSide } from "./analysis.ts";
 import { headerCurrency, isCurrencyCell } from "./currency.ts";
 import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
-import { ACCOUNT_HEADER_WORDS, exclusivePair } from "./pairs.ts";
+import { ACCOUNT_HEADER_WORDS } from "./pairs.ts";
 import { TABLE_LIMITS } from "./table.ts";
 import {
   dateCell,
@@ -393,14 +393,10 @@ export function detectWide(rows: Rows, headerRow: number | null, hints: ReadHint
     "expense",
   ]);
   if (slices.every((s) => DIRECTION.has(normalizeHeaderCell(s.name).split(" ")[0] ?? ""))) return null;
-  // IMP-06@main-flows FR 1: nor are a pair of outflows and inflows — named so («Paid out», «Paid in»), or filled by
-  // turns with amounts without a sign under headers that are no account's names.
+  // IMP-06@main-flows FR 1: nor are a pair of outflows and inflows named so («Paid out», «Paid in»). A pair known only
+  // by its cells is the engine's when a balance chain proves it (`parse-statement.ts`); else the columns stay accounts.
   const directed = (role: "debit" | "credit") => slices.some((s) => namesSide(s.name, role));
-  if (slices.length === 2) {
-    if (directed("debit") && directed("credit")) return null;
-    const [a, b] = slices.map((s) => ({ header: s.name, cells: data.map((r) => cellAt(r, s.column!)) }));
-    if (exclusivePair(a!, b!)) return null;
-  }
+  if (slices.length === 2 && directed("debit") && directed("credit")) return null;
   return slices;
 }
 

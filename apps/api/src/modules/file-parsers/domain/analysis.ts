@@ -1,7 +1,7 @@
 import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell } from "./format.ts";
-import { amountsIn, chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
+import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
   dateCell,
@@ -830,8 +830,8 @@ const NAMED_AMOUNT: readonly Role[] = ["amount", "debit", "credit", "original-am
 
 /**
  * IMP-06@main-flows FR 1: no header word names an amount, and exactly one pair of number columns is filled by turns —
- * they are the debit and the credit (see `pairs.ts`). The balance chain says which is which and takes its column as the
- * balance; without it the column filled more often is the outflow.
+ * they are the debit and the credit (see `pairs.ts`) when the balance chain says which is which; it takes its column as
+ * the balance. Without a chain no pair is guessed.
  */
 function contentPair(
   facts: readonly ColumnFacts[],
@@ -870,17 +870,16 @@ function contentPair(
         chain = { share, out, in: into, held: k };
     }
   }
-  const [out, into] = chain
-    ? [chain.out, chain.in]
-    : amountsIn(facts[j]!.cells) > amountsIn(facts[i]!.cells)
-      ? [j, i]
-      : [i, j];
+  // Without a balance chain neither the side nor «a pair, not two accounts» (IMP-15@main-flows FR 6) is known: the
+  // engine keeps its reading until the owner decides (PR #2183, questions 1 and 2).
+  if (!chain) return none;
+  const [out, into] = [chain.out, chain.in];
   const give = (column: number, role: Role): void => {
     const before = assigned.get(column);
     if (before && taken.get(before) === column) taken.delete(before);
     const holder = taken.get(role);
     if (holder !== undefined) assigned.set(holder, "ignore");
-    scored[column]!.set(role, { score: chain ? 0.9 : 0.6 });
+    scored[column]!.set(role, { score: 0.9 });
     assigned.set(column, role);
     taken.set(role, column);
   };
