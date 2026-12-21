@@ -15,6 +15,8 @@ export {
 } from "./accounts.ts";
 export { dailyCleanup, endAllSessions, DEADLOCK_RETRIES, DELETE_BATCH } from "./maintenance.ts";
 export { journaledStore } from "./journal.ts";
+export { ensureSmokeAccount } from "./smoke-account.ts";
+export type { SmokeAccountDeps, SmokeAccountResult, SmokeAccountTx } from "./smoke-account.ts";
 export type { DailyCleanupReport } from "./maintenance.ts";
 export { confirmNotMe, notMeLinkState } from "./not-me.ts";
 export type { ConfirmNotMeResult, NotMeLinkState } from "./not-me.ts";

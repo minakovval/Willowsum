@@ -13,3 +13,4 @@ export {
 export type { IdentityServices, IdentityServicesOptions } from "./http/services.ts";
 export { createIdentityErasure } from "./db/erasure.ts";
 export type { IdentityErasure } from "./db/erasure.ts";
+export { createSmokeAccounts } from "./smoke-account.ts";
