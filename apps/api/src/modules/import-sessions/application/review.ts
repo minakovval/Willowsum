@@ -312,6 +312,7 @@ export function checkDecision(
   files: ReadonlyMap<string, FileReview>,
   index: number,
   tails?: ReadonlyMap<string, AccountIbanTails>,
+  ownBound: ReadonlySet<string> = new Set(),
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -361,7 +362,10 @@ export function checkDecision(
       const own =
         d.account === OWN_ACCOUNT &&
         !found &&
-        (file!.accountId === null || file!.checks.account.status === "mismatch");
+        (file!.accountId === null ||
+          file!.checks.account.status === "mismatch" ||
+          // IMP-05 FR 10: the account came from the file's own decision — that decision is replaced like any.
+          ownBound.has(d.fileId));
       if (!listed && !own) return refuse();
       // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
       const name =
@@ -394,7 +398,12 @@ export function checkDecision(
       if (d.action === "existing") {
         if (!d.accountId) return refuse();
         // A file already bound to an account keeps it: only «+ додати ще валюту» is decided on it.
-        if (!found && file!.accountId !== null && d.accountId.toLowerCase() !== file!.accountId.toLowerCase())
+        if (
+          !found &&
+          file!.accountId !== null &&
+          !ownBound.has(d.fileId) &&
+          d.accountId.toLowerCase() !== file!.accountId.toLowerCase()
+        )
           return refuse("UNKNOWN_ACCOUNT");
         // IMP-15@main-flows FR 4: the IBAN of the file's account against the chosen account's own, else its setting's.
         if (listed && found && ibanVerdict(listed.name, tails?.get(d.accountId.toLowerCase())) === "mismatch")

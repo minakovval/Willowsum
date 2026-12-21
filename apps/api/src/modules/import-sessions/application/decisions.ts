@@ -112,11 +112,41 @@ export async function recordChecks(
   const checks = maskedChecks(input.checks);
   const previous =
     input.account.id === null ? null : await tx.previousStatement(input.account.id, input.batchId);
+  // IMP-08@main-flows FR 7: the file read again for the account «Рахунки» bound it to keeps that decision; read again
+  // for none (the choice is a current account, «Створити рахунок» or «Пропустити» after a card or a loan) it keeps the
+  // decision the same way, with the currency of that choice (FR 8): «Створити рахунок» — its own, «Це мій наявний» —
+  // the one `decide` gave the record before.
+  const slot = `file-account:${file.id}:${OWN_ACCOUNT}`;
+  const unbound = input.account.id === null;
+  const stored =
+    unbound && (checks as FileChecks).accounts !== undefined
+      ? []
+      : await tx.decisions(input.batchId, { limit: 1, slots: [slot] });
+  const kept = stored.filter(
+    (d) =>
+      d.decision.kind === "file-account" &&
+      (unbound ||
+        (d.decision.action === "existing" &&
+          d.decision.accountId?.toLowerCase() === input.account.id!.toLowerCase())),
+  );
+  const own = kept[0]?.decision;
+  const prior =
+    unbound && own?.kind === "file-account"
+      ? (await tx.reviews(input.batchId)).find((r) => r.batchFileId === file.id)
+      : undefined;
+  const currency =
+    !unbound || own?.kind !== "file-account"
+      ? input.account.currency
+      : own.action === "create"
+        ? (own.currency ?? null)
+        : own.action === "existing"
+          ? (prior?.accountCurrency ?? null)
+          : null;
   const review: FileReview = {
     batchFileId: file.id,
     batchId: input.batchId,
     accountId: input.account.id,
-    accountCurrency: input.account.currency,
+    accountCurrency: currency,
     suggestedAccountId: input.suggestedAccountId ?? null,
     checks,
     history: historyOf(previous?.bounds ?? null, checks),
@@ -124,17 +154,6 @@ export async function recordChecks(
     recordedAt: deps.now(),
   };
   await tx.upsertReview(review);
-  // IMP-08@main-flows FR 7: the file read again for the account «Рахунки» bound it to keeps that decision.
-  const slot = `file-account:${file.id}:${OWN_ACCOUNT}`;
-  const kept =
-    input.account.id === null
-      ? []
-      : (await tx.decisions(input.batchId, { limit: 1, slots: [slot] })).filter(
-          (d) =>
-            d.decision.kind === "file-account" &&
-            d.decision.action === "existing" &&
-            d.decision.accountId?.toLowerCase() === input.account.id!.toLowerCase(),
-        );
   await tx.dropDecisions(input.batchId, file.id);
   for (const d of kept) await tx.upsertDecision(input.batchId, d);
   await tx.updateBatch(input.batchId, batch.state, deps.now());
@@ -388,17 +407,19 @@ export async function decide(
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (!DECIDING.has(batch.state)) throw new BatchStateErrorFor(batch.state);
-  const files = new Map((await checkedFiles(tx, batchId)).map((r) => [r.batchFileId, r]));
+  const reviews = await checkedFiles(tx, batchId);
+  const files = new Map(reviews.map((r) => [r.batchFileId, r]));
+  const bound = await ownBoundFiles(tx, batchId, reviews);
   const at = deps.now();
   const decided = inputs.map((d, i): Decided => ({
     slot: slotOf(d),
     fileId: d.fileId,
-    decision: checkDecision(d, files, i, tails),
+    decision: checkDecision(d, files, i, tails, bound),
     decidedBy: actorId,
     decidedAt: at,
   }));
   for (const d of decided) await tx.upsertDecision(batchId, d);
-  for (const review of ownCurrencies(files, decided, currencies)) await tx.upsertReview(review);
+  for (const review of ownCurrencies(files, decided, currencies, bound)) await tx.upsertReview(review);
   await tx.updateBatch(batchId, batch.state, at);
   const kinds = [...new Set(inputs.map((d) => d.kind))].sort().join(",");
   const h = await enqueue(tx, deps, {
@@ -426,12 +447,13 @@ export function ownCurrencies(
   files: ReadonlyMap<string, FileReview>,
   decided: readonly Decided[],
   currencies: ReadonlyMap<string, string | null> | undefined,
+  ownBound: ReadonlySet<string> = new Set(),
 ): FileReview[] {
   const out: FileReview[] = [];
   for (const { decision: d } of decided) {
     if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
     const review = files.get(d.fileId);
-    if (!review || review.accountId !== null) continue;
+    if (!review || (review.accountId !== null && !ownBound.has(review.batchFileId))) continue;
     const currency =
       d.action === "existing" && d.accountId !== undefined
         ? (currencies?.get(d.accountId.toLowerCase()) ?? null)
@@ -439,6 +461,28 @@ export function ownCurrencies(
           ? (d.currency ?? null)
           : null;
     if (currency !== review.accountCurrency) out.push({ ...review, accountCurrency: currency });
+  }
+  return out;
+}
+
+/**
+ * IMP-05 FR 10, IMP-08@main-flows FR 7: the files whose account came from their own `own` decision («Це мій наявний»
+ * with the account the file was read for — a card or a loan read again for it). Their `own` decision stays replaceable.
+ */
+export async function ownBoundFiles(
+  tx: Pick<ReviewBatchesTx, "decisions">,
+  batchId: string,
+  reviews: readonly FileReview[],
+): Promise<ReadonlySet<string>> {
+  const bound = reviews.filter((r) => r.accountId !== null);
+  if (bound.length === 0) return new Set();
+  const slots = bound.map((r) => `file-account:${r.batchFileId}:${OWN_ACCOUNT}`);
+  const stored = await tx.decisions(batchId, { limit: slots.length, slots });
+  const out = new Set<string>();
+  for (const { decision: d } of stored) {
+    if (d.kind !== "file-account" || d.action !== "existing") continue;
+    const review = bound.find((r) => r.batchFileId === d.fileId);
+    if (review && d.accountId?.toLowerCase() === review.accountId!.toLowerCase()) out.add(d.fileId);
   }
   return out;
 }

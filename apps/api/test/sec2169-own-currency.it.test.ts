@@ -394,3 +394,44 @@ describe("IMP-08@main-flows FR 7: «Це мій наявний» with a card or 
     expect(after.json().accountId).toBe(eur);
   });
 });
+
+/**
+ * IMP-05 FR 10, IMP-08@main-flows FR 7, FR 8: a decision on «Рахунки» replaces the one before until the batch is applied —
+ * also after the file was read again for the card or the loan it was bound to: another account, «Створити рахунок» and
+ * «Пропустити» are taken, the file is read again for the new choice, and the apply never writes to the first one.
+ */
+describe("IMP-08@main-flows FR 7: the card / loan choice stays replaceable after the re-read", () => {
+  it("IMP-08@main-flows FR 7: after the re-read for a card, «Це мій наявний» with another account, «Створити рахунок» and «Пропустити» are accepted", async () => {
+    const space = await newSpace();
+    const c = await call(space, "POST", "/v1/accounts", {
+      kind: "credit-card",
+      name: "Картка В",
+      balance: { amount: "0", currency: "EUR" },
+      balanceDate: "2026-03-01",
+    });
+    expect(c.statusCode, c.body).toBe(201);
+    const card = c.json().id as string;
+    const current = await manualAccount(space, "EUR");
+    const b = await parsedBatch(space, [{ name: "bez-valiuty.csv", bytes: NO_CURRENCY }], false);
+    const file = b.fileIds[0]!;
+    expect((await decide(space, b.batchId, [existingOwn(file, card)])).statusCode).toBe(200);
+    await work(space.householdId);
+    const again = await decide(space, b.batchId, [existingOwn(file, current)]);
+    expect(again.statusCode, again.body).toBe(200);
+    await work(space.householdId);
+    const parse = (await call(space, "GET", `/v1/import/batches/${b.batchId}/parse`)).json().files[0] as {
+      accountId: string | null;
+    };
+    expect(parse.accountId).not.toBe(card);
+    expect(
+      (
+        await decide(space, b.batchId, [
+          { kind: "file-account", fileId: file, account: "own", action: "skip" },
+        ])
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (await decide(space, b.batchId, [create(file, "own", { name: "Новий", currency: "UAH" })])).statusCode,
+    ).toBe(200);
+  });
+});

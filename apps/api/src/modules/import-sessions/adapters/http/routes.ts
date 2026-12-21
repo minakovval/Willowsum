@@ -79,6 +79,7 @@ import {
   parseViewOf,
   requestParse,
   rereadForKind,
+  ownBoundFiles,
   rowsOf,
   composeFileCategories,
   fileCategoryQuestions,
@@ -820,6 +821,8 @@ export const decideImportBatchRoute = defineRoute({
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
+        // IMP-05 FR 10: the files whose account came from their own decision, before this request replaces it.
+        const bound = await ownBoundFiles(tx, params.batchId, await tx.reviews(params.batchId));
         const handed = await decide(
           deps,
           tx,
@@ -835,8 +838,9 @@ export const decideImportBatchRoute = defineRoute({
           tx,
           userId,
           params.batchId,
-          body.decisions as unknown as Parameters<typeof rereadForKind>[4],
+          body.decisions as DecisionInput[],
           kinds,
+          bound,
         );
         return {
           ...handed,

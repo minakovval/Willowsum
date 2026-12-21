@@ -50,6 +50,15 @@ describe("IMP-08@main-flows FR 8: the currency of a file's own account decided o
     const onBound = decided({ fileId: BOUND, action: "existing", accountId: MINE });
     expect(ownCurrencies(files(review(BOUND, MINE, "UAH")), [onBound], several)).toEqual([]);
     expect(ownCurrencies(files(review(FILE, null, null)), [skip], undefined)).toEqual([]);
+    // IMP-05 FR 10: a file bound by its own decision takes the currency of the new choice
+    expect(
+      ownCurrencies(
+        files(review(BOUND, MINE, "UAH")),
+        [onBound],
+        new Map([[MINE.toLowerCase(), "EUR"]]),
+        new Set([BOUND]),
+      ),
+    ).toEqual([review(BOUND, MINE, "EUR")]);
     const ofList = decided({ fileId: FILE, account: "a1", action: "existing", accountId: MINE });
     expect(
       ownCurrencies(files(review(FILE, null, null)), [ofList], new Map([[MINE.toLowerCase(), "EUR"]])),
