@@ -116,6 +116,21 @@ export function untestableOf(lines) {
 const FR_LINK_RE = /\(\s*FR\s?(\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?(?:\s*,\s*(?:FR\s?)?\d+(?:\s*[–-]\s*(?:FR\s?)?\d+)?)*)\s*\)(?:\s*\.)?\s*$/u;
 
 /**
+ * The item's lines without the trailing «(FR n, …)»: the link names a number of its view, it is not part of what the
+ * criterion asks for. A «не тестується» note and its text stay.
+ * @param {string[]} lines
+ * @returns {string[]}
+ */
+export function withoutFrLink(lines) {
+  const end = lines.reduce((last, l, i) => (l.trim() === '' ? last : i + 1), 0);
+  if (!end) return lines;
+  const last = lines[end - 1].trimEnd();
+  // «Текст. (FR 1)» and «Текст (FR 1).» both read «Текст.».
+  const cut = last.replace(FR_LINK_RE, (m) => (/\.\s*$/u.test(m) ? '.' : '')).trimEnd().replace(/\s+\.$/u, '.');
+  return cut === last ? lines : [...lines.slice(0, end - 1), cut];
+}
+
+/**
  * The FR numbers an AC or EC names in its trailing «(FR n, …)» (the format of TEMPLATE.md: every AC and EC ends with it).
  * A link elsewhere in the text is not read. Ranges are expanded (at most 50 numbers).
  * @param {string[]} lines  the item's lines (first line and continuation lines)
