@@ -32,6 +32,13 @@ integration shards share a runner, each with a PostgreSQL server of its own (`to
 (2026-12-21, #2175). Three integration shards on a runner slowed each test 1.6–1.8 times, and one ran over its
 limit of 30 s.
 
+**Heavy tests once** (owner, 2026-12-21): the integration shards and `e2e` run once per PR, before the merge. On a draft
+PR they are put off and the job `heavy-tests-deferred` runs instead: its success means «the heavy tests of this head have
+not run», not a pass. The gate `api` is then green without them. «Ready for review» starts a full run; every later push
+to a PR that is not a draft runs everything again. So keep the PR a draft until its reviews are Ready; mark it ready
+earlier only when the change itself needs a heavy test on CI. `merge-ready.mjs`, `automerge.mjs`, `tools/lead` and the
+daily check never count a deferred head as green. The test PR of `batch.mjs` is a draft that runs them.
+
 **The job `api` in parts**: `api checks` (module boundaries, contract, flags, schema, migrations, old code + new schema,
 the image) and `api integration 1/3` … `3/3`: 6 shards (`vitest --shard=i/6`), two at a time on each runner. The
 required check stays `api`: a small job that fails unless all parts passed. The parts are not required by name

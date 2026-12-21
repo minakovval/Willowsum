@@ -15,8 +15,9 @@ timeout 240 git -C "$LEAD_WT" fetch -q origin main && git -C "$LEAD_WT" checkout
 H=$(gh api "repos/$GH_REPO/pulls/$N" --jq .head.sha)
 gh api -X POST "repos/$GH_REPO/pulls/$N/ccr/ready_for_review" >/dev/null 2>&1
 o=""
+# heavy-tests-deferred green = the heavy tests of this head have not run (owner 2026-12-21): wait for the full run
 for i in $(seq 1 80); do
-  o=$(gh api "repos/$GH_REPO/commits/$H/check-runs?per_page=100" --jq '[.check_runs[]|{n:.name,s:.status,c:.conclusion,t:.started_at}]|group_by(.n)|map(max_by(.t))|.[]|select(.c!="success" and .c!="skipped")|select(env.SC==null or env.SC=="" or .n!="merge-gate")|"\(.n) \(.s) \(.c)"')
+  o=$(gh api "repos/$GH_REPO/commits/$H/check-runs?per_page=100" --jq '[.check_runs[]|{n:.name,s:.status,c:.conclusion,t:.started_at}]|group_by(.n)|map(max_by(.t))|.[]|select((.c!="success" and .c!="skipped") or (.n=="heavy-tests-deferred" and .c!="skipped"))|select(env.SC==null or env.SC=="" or .n!="merge-gate")|"\(.n) \(.s) \(.c)"')
   n=$(gh api "repos/$GH_REPO/commits/$H/check-runs?per_page=100" --jq '[.check_runs[]|select(.name=="requirements" or .name=="web")]|length')
   [ -z "$o" ] && [ "${n:-0}" -ge 2 ] && break
   echo "$o" | grep -q -e failure -e timed_out && { echo "RED $H: $o"; exit 1; }

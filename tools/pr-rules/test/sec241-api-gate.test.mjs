@@ -30,14 +30,15 @@ test('sec241: the gate `api` needs the parts and runs unless cancelled, so a fai
 test('sec241: the gate compares the result of the parts with `success` and nothing else decides', () => {
   assert.match(
     gate,
-    /^ {8}env:\n {10}PARTS: \$\{\{ needs\.api-parts\.result \}\}\n {10}INTEGRATION: \$\{\{ needs\.api-integration\.result \}\}\n {10}INTEGRATION_NEEDED: \$\{\{ needs\.changes\.outputs\.api_integration \}\}$/m,
+    /^ {8}env:\n {10}PARTS: \$\{\{ needs\.api-parts\.result \}\}\n {10}INTEGRATION: \$\{\{ needs\.api-integration\.result \}\}\n {10}INTEGRATION_NEEDED: \$\{\{ needs\.changes\.outputs\.api_integration \}\}\n {10}DEFERRED: \$\{\{ needs\.changes\.outputs\.deferred \}\}$/m,
   );
   const lines = runLines();
-  // The echo, the test of `checks`, the one filtered skip (owner and lead, 2026-12-17), and the test of the shards last.
+  // The echo, the test of `checks`, the filtered skip (owner and lead, 2026-12-17), the draft's skip (owner, 2026-12-21), and the test of the shards last.
   assert.deepEqual(lines, [
-    'echo "api-parts: $PARTS; api-integration: $INTEGRATION (needed: $INTEGRATION_NEEDED)"',
+    'echo "api-parts: $PARTS; api-integration: $INTEGRATION (needed: $INTEGRATION_NEEDED, deferred: $DEFERRED)"',
     'test "$PARTS" = "success"',
     'if [ "$INTEGRATION" = "skipped" ] && [ "$INTEGRATION_NEEDED" = "false" ]; then exit 0; fi',
+    'if [ "$INTEGRATION" = "skipped" ] && [ "$DEFERRED" = "true" ]; then exit 0; fi',
     'test "$INTEGRATION" = "success"',
   ]);
 });
@@ -45,23 +46,26 @@ test('sec241: the gate compares the result of the parts with `success` and nothi
 // The gate's script run as GitHub runs it (bash -eo pipefail): it passes only when `checks` passed and the shards
 // passed, or were skipped while `changes` said exactly `false` for them. Kills: the filtered skip no longer accepted, a
 // skip accepted while needed or without an answer (`changes` failed: empty output), a cancelled or failed shard accepted.
-test('sec241 (2026-12-17): the gate accepts a skipped shard job only when the path filter said it was not needed', () => {
+// Owner, 2026-12-21: also skipped while `changes` said exactly `true` for `deferred` (a draft PR; ciVerdict then blocks the merge).
+test('sec241 (2026-12-17, 2026-12-21): the gate accepts a skipped shard job only when it was not needed or was deferred', () => {
   const script = runLines().join('\n');
-  const gateExit = (PARTS, INTEGRATION, INTEGRATION_NEEDED) =>
+  const gateExit = (PARTS, INTEGRATION, INTEGRATION_NEEDED, DEFERRED) =>
     spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', '-c', script], {
-      env: { PATH: process.env.PATH, PARTS, INTEGRATION, INTEGRATION_NEEDED },
+      env: { PATH: process.env.PATH, PARTS, INTEGRATION, INTEGRATION_NEEDED, DEFERRED },
     }).status;
   const results = ['success', 'failure', 'cancelled', 'skipped', ''];
   for (const parts of results)
     for (const integ of results)
-      for (const needed of ['true', 'false', '', 'False', 'false ']) {
-        const pass = parts === 'success' && (integ === 'success' || (integ === 'skipped' && needed === 'false'));
-        assert.equal(gateExit(parts, integ, needed) === 0, pass, `checks=${parts} integration=${integ} needed=«${needed}»`);
-      }
+      for (const needed of ['true', 'false', '', 'False', 'false '])
+        for (const deferred of ['false', 'true', '', 'True', 'true ']) {
+          const pass = parts === 'success' && (integ === 'success' || (integ === 'skipped' && (needed === 'false' || deferred === 'true')));
+          assert.equal(gateExit(parts, integ, needed, deferred) === 0, pass, `checks=${parts} integration=${integ} needed=«${needed}» deferred=«${deferred}»`);
+        }
 });
 
-test('sec241: no `|| true`, `continue-on-error` or `always()` loosens the gate; `skipped` appears only in the filtered skip', () => {
-  const rest = gate.replace('if [ "$INTEGRATION" = "skipped" ] && [ "$INTEGRATION_NEEDED" = "false" ]; then exit 0; fi', '');
+test('sec241: no `|| true`, `continue-on-error` or `always()` loosens the gate; `skipped` appears only in the two named skips', () => {
+  const rest = gate.replace('if [ "$INTEGRATION" = "skipped" ] && [ "$INTEGRATION_NEEDED" = "false" ]; then exit 0; fi', '')
+    .replace('if [ "$INTEGRATION" = "skipped" ] && [ "$DEFERRED" = "true" ]; then exit 0; fi', '');
   assert.doesNotMatch(rest, /\bskipped\b.*=|=.*\bskipped\b/);
   assert.doesNotMatch(gate, /\|\|\s*true|;\s*true\b|continue-on-error|always\(\)|set \+e/);
   assert.doesNotMatch(gate, /^ {4}continue-on-error:/m);
@@ -80,11 +84,12 @@ test('sec241: neither the matrix jobs `api-parts` and `api-integration` nor any 
   // The script fails when any shard fails (ci-parallel.test.mjs).
   assert.match(shards, /^ {8}run: node tools\/ci-gates\/integration-shards\.mjs$/m);
   assert.doesNotMatch(shards, /integration-shards[^\n]*\|\||^ {8}if:/m);
-  // The shards are skipped only by the filter: `api` needed and `api_integration` not exactly `false`, unless cancelled.
+  // The shards are skipped only by the filter (`api` needed and `api_integration` not exactly `false`) or on a draft
+  // (`deferred` exactly `true`), unless cancelled.
   assert.match(shards, /^ {4}needs: changes$/m);
   assert.match(
     shards,
-    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.api != 'false' && needs\.changes\.outputs\.api_integration != 'false' \}\}$/m,
+    /^ {4}if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.api != 'false' && needs\.changes\.outputs\.api_integration != 'false' && needs\.changes\.outputs\.deferred != 'true' \}\}$/m,
   );
 });
 

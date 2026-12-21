@@ -111,6 +111,33 @@ export function apiIntegrationNeeded(files, { truncated = false } = {}) {
   return code.some((n) => !API_INTEGRATION_NOT_READ.test(n));
 }
 
+/**
+ * Heavy tests once per PR, before the merge (owner 2026-12-21, docs/decisions/log/2026-12-21-owner-heavy-tests-once.md):
+ * on a draft PR the integration shards of `api` and `e2e` are put off until the PR is marked ready for review. The job
+ * with this name in pr-checks.yml runs only then, so its check run says «the heavy tests of this head have not run».
+ * Every tool that decides on a merge reads it: merge-ready.mjs `ciVerdict`, tools/lead/ml.sh, daily.mjs `checkCi`.
+ */
+export const HEAVY_DEFERRED_JOB = 'heavy-tests-deferred';
+
+/**
+ * Whether the head's heavy tests are put off: the event and the PR as it is now are both a draft (a re-run of a draft's
+ * run after the PR became ready runs everything), the PR needs heavy tests, and it is not a group test PR of
+ * tools/lead/batch.mjs (a draft that is never marked ready and exists to run them). Anything unknown: not put off.
+ * @param {{ event: any, live: any, needed: boolean }} o `event`, `live`: the pull request of the event and of the API
+ */
+export function heavyDeferred({ event, live, needed }) {
+  if (needed !== true || event?.draft !== true || live?.draft !== true) return false;
+  const head = live.head;
+  const sameRepo = head?.repo?.id != null && head.repo.id === live.base?.repo?.id;
+  if (typeof head?.ref !== 'string' || (sameRepo && head.ref.startsWith('mq/batch-'))) return false;
+  return true;
+}
+
+/** The latest check run of `HEAVY_DEFERRED_JOB` (by id) among `runs`, or undefined. */
+export function latestDeferredMarker(runs) {
+  return runs.filter((r) => r.name === HEAVY_DEFERRED_JOB).sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
+}
+
 /** The `$GITHUB_OUTPUT` lines of the `changes` job. */
 export function outputLines(run) {
   return PATH_FILTERED_JOBS.map((j) => `${j}=${run[j] ? 'true' : 'false'}`).join('\n');
