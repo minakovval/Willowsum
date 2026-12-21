@@ -610,10 +610,10 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "flagged-wrong",
+    "outcome": "clean",
     "readRows": 12,
     "wrong": {
-      "date": 12,
+      "date": 0,
       "amount": 0,
       "sign": 0,
       "currency": 0,
@@ -623,7 +623,7 @@
       "extra": 0
     },
     "silentRows": 0,
-    "questions": ["рядок:date-empty", "рядок:date-unreadable"],
+    "questions": [],
     "balance": "verified"
   },
   {
@@ -997,7 +997,7 @@
     "outcome": "flagged-wrong",
     "readRows": 12,
     "wrong": {
-      "date": 12,
+      "date": 0,
       "amount": 1,
       "sign": 0,
       "currency": 0,
@@ -1007,7 +1007,7 @@
       "extra": 0
     },
     "silentRows": 0,
-    "questions": ["рядок:amount-unreadable", "рядок:date-empty", "рядок:date-unreadable"],
+    "questions": ["рядок:amount-unreadable"],
     "balance": "not-checked"
   },
   {
@@ -1355,7 +1355,7 @@
     "outcome": "flagged-wrong",
     "readRows": 12,
     "wrong": {
-      "date": 12,
+      "date": 0,
       "amount": 12,
       "sign": 0,
       "currency": 0,
@@ -1365,7 +1365,7 @@
       "extra": 0
     },
     "silentRows": 0,
-    "questions": ["рядок:amount-unreadable", "рядок:date-empty", "рядок:date-unreadable"],
+    "questions": ["рядок:amount-unreadable"],
     "balance": "not-checked"
   },
   {
@@ -1486,10 +1486,10 @@
     "nuances": ["«03-Nov-2025»"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "flagged-wrong",
+    "outcome": "clean",
     "readRows": 12,
     "wrong": {
-      "date": 12,
+      "date": 0,
       "amount": 0,
       "sign": 0,
       "currency": 0,
@@ -1499,7 +1499,7 @@
       "extra": 0
     },
     "silentRows": 0,
-    "questions": ["рядок:date-empty", "рядок:date-unreadable"],
+    "questions": [],
     "balance": "verified"
   },
   {
