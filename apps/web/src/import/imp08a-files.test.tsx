@@ -705,7 +705,7 @@ describe("IMP-08@main-flows FR 3 — no account is asked on «Файли»", () 
         body: view([
           parsed(F1, {
             accountId: null,
-            rowCount: 3829,
+            rowCount: 3817,
             historyFile: { looksLikeHistory: true, columns: [], asStatement: false },
           }),
         ]),
@@ -738,7 +738,7 @@ describe("IMP-08@main-flows FR 3 — no account is asked on «Файли»", () 
       await screen.findByText("rozbir.csv");
       const card = stateOf("rozbir.csv");
       await waitFor(() => expect(card.getByText("Готовий")).toBeTruthy());
-      expect(card.getByText("Ваша таблиця з розбором · 3829 транзакцій")).toBeTruthy();
+      expect(card.getByText("Ваша таблиця з розбором · 3817 транзакцій")).toBeTruthy();
       expect(screen.queryByRole("combobox")).toBeNull();
       expect(screen.queryByText("Потрібна відповідь")).toBeNull();
       expect(screen.queryByText("Оберіть рахунок для кожного файлу.")).toBeNull();

@@ -162,7 +162,7 @@ describe("IMP-08@main-flows FR 8 — a file's only account on «Рахунки»
       ],
     } as unknown as BatchDetail;
     const parse = (accountId: string | null) =>
-      new Map([[F1, { state: "parsed", accountId, rowCount: 3829, checks: null } as unknown as FileParse]]);
+      new Map([[F1, { state: "parsed", accountId, rowCount: 3817, checks: null } as unknown as FileParse]]);
     const decided = (action: "existing" | "create" | "skip", account = "own") =>
       ownDecided([{ kind: "file-account", fileId: F1, account, action } as DecisionInput]);
     expect(reviewFiles(list, parse(null), decided("create")).map((f) => f.name)).toEqual(["rozbir-2024.csv"]);
