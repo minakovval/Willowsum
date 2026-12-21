@@ -24,6 +24,15 @@
   "ds/FR 7": "eaa9c1d5b4ec1417",
   "ds/FR 8": "b3aa8bdb196d6329",
   "ds/FR 9": "02e133e2bfe29b3a",
+  "ds/FR 10": "075ff5df74e87c2e",
+  "ds/AC 1": "c9642f8b78381f1c",
+  "ds/AC 2": "7aeaef9a0281d7cf",
+  "ds/AC 3": "340e815c4939d758",
+  "ds/AC 4": "3ba8cfb49ffde129",
+  "ds/AC 5": "dc0e5260dea4d632",
+  "ds/AC 6": "ea9a818681c224ed",
+  "ds/AC 7": "3e07600157368f88",
+  "ds/EC 1": "afba1fe188acc3ae",
   "family/FR 1": "c62d4d0722e55023",
   "family/FR 2": "4ab2a11ea8b7b548",
   "family/FR 3": "c6aac335c98d8b35",
@@ -39,5 +48,6 @@
   "family/AC 4": "3ba8cfb49ffde129",
   "family/AC 5": "dc0e5260dea4d632",
   "family/AC 6": "ea9a818681c224ed",
+  "family/AC 7": "3e07600157368f88",
   "family/EC 1": "afba1fe188acc3ae"
 }
