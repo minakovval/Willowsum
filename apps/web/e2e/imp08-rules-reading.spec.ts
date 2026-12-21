@@ -47,7 +47,10 @@ test("IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: the editor shows the detec
 
     // A change of a role is the person's choice and reads the file again.
     await page.getByRole("combobox", { name: "Роль колонки G" }).selectOption("note");
-    await expect(reading.getByText("ваш вибір")).toHaveCount(1, { timeout: 25_000 });
+    const itemG = reading.locator("li", { has: page.getByText("G", { exact: true }) });
+    await expect(itemG.getByText("Нотатка")).toBeVisible({ timeout: 25_000 });
+    await expect(itemG.getByText("ваш вибір")).toBeVisible();
+    await expect(reading.getByText("ваш вибір")).toHaveCount(1);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ).toBe(0);

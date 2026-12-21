@@ -581,9 +581,16 @@ export async function previewReparseRows(
       })),
       more: inWindow.length > window.rows,
       columns: readingColumns(next.parsed.analysis, (h) => (h === null ? null : shownText(h))),
-      unread: unreadRows(next.parsed.analysis, next.parsed.events.events),
+      unread: unreadOf(next.parsed),
     };
   });
+}
+
+/** IMP-08@main-flows FR 3: the unread rows' count is the card's `inTable` less `parsed`, never derived a second time. */
+function unreadOf(parsed: StatementParse): ReturnType<typeof unreadRows> {
+  const out = unreadRows(parsed.analysis, parsed.events.events);
+  const rows = parsed.checks.card?.rows;
+  return rows === undefined ? out : { ...out, count: rows.inTable - rows.parsed };
 }
 
 export interface ReparseConfirmation {

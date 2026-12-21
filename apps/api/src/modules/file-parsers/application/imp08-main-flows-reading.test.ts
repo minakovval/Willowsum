@@ -39,6 +39,8 @@ describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
     const p = parse();
     const out = unreadRows(p.analysis, p.events.events);
     expect(out.count).toBe(USER_TABLE_DMY_ROWS - USER_TABLE_DMY_VALID);
+    const { rows } = p.checks.card!;
+    expect(out.count).toBe(rows.inTable - rows.parsed);
     expect(out.examples).toHaveLength(out.count);
     expect(out.examples.every((e) => e.reason === "no-amount")).toBe(true);
     expect(out.examples.map((e) => e.row)).toEqual([...out.examples.map((e) => e.row)].sort((a, b) => a - b));
@@ -48,6 +50,7 @@ describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
     const p = parse([NO_DATE, BAD_DATE]);
     const out = unreadRows(p.analysis, p.events.events);
     expect(out.count).toBe(USER_TABLE_DMY_ROWS - USER_TABLE_DMY_VALID + 2);
+    expect(out.count).toBe(p.checks.card!.rows.inTable - p.checks.card!.rows.parsed);
     const reasons = out.examples.map((e) => e.reason);
     expect(reasons).toContain("no-amount");
     const byRef = (ref: string) => p.events.events.find((e) => e.reference === ref)!;

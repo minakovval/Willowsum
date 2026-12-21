@@ -5507,7 +5507,7 @@ export const uk = {
     "Інші {count} рядків не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
   "importRules.unread.text.other":
     "Інші {count} рядка не схожі на транзакції (немає дати або суми), їх не буде імпортовано.",
-  "importRules.unread.examples": "Приклади — якщо рядок має бути транзакцією, змініть правила вище:",
+  "importRules.unread.examples": "Приклади — якщо рядок має бути транзакцією, змініть правила нижче:",
   "importRules.unread.example": "Рядок {row} — {reason}",
   "importRules.unread.reason.no-date": "немає дати",
   "importRules.unread.reason.no-amount": "немає суми",

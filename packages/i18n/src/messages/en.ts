@@ -5549,7 +5549,7 @@ export const en: Messages = {
     "The other {count} rows do not look like transactions (no date or amount); they will not be imported.",
   "importRules.unread.text.other":
     "The other {count} rows do not look like transactions (no date or amount); they will not be imported.",
-  "importRules.unread.examples": "Examples — if a row should be a transaction, change the rules above:",
+  "importRules.unread.examples": "Examples — if a row should be a transaction, change the rules below:",
   "importRules.unread.example": "Row {row} — {reason}",
   "importRules.unread.reason.no-date": "no date",
   "importRules.unread.reason.no-amount": "no amount",

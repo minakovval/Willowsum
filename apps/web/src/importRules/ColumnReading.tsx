@@ -42,18 +42,22 @@ export function ColumnReading({ columns, recipe }: { columns: Reading["columns"]
       ) : null}
       <ul className="imr-reading">
         {columns.map((c) => {
-          const own = roleOf(recipe, c.column) !== "";
+          // IMP-09@main-flows FR 2: the person's own role is shown as chosen — a role of the person's table (note,
+          // category …) is «ignore» for the engine, and an ignored day keeps its date part in the engine's reading.
+          const mine = roleOf(recipe, c.column);
+          const own = mine !== "";
+          const shown = own ? { role: mine, part: null } : c;
           return (
             <li
               key={c.column}
               className="ws-card imr-reading-item"
-              data-ignored={c.role === "ignore" || undefined}
+              data-ignored={shown.role === "ignore" || undefined}
             >
               <span className="imr-reading-col">
                 <span className="imr-reading-letter">{columnName(c.column - 1)}</span>
                 <span className="imr-reading-head">{c.header ?? t("importRules.reading.noHeader")}</span>
               </span>
-              <span className="imr-reading-role">{roleText(t, c)}</span>
+              <span className="imr-reading-role">{roleText(t, shown)}</span>
               <span className="imr-reading-by ws-muted">
                 {t(own ? "importRules.reading.byYou" : "importRules.reading.bySystem")}
               </span>

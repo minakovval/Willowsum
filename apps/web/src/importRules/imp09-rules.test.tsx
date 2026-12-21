@@ -1154,3 +1154,32 @@ describe("IMP-08@main-flows FR 3 — the rows that were not read", () => {
     }
   });
 });
+
+describe("IMP-09@main-flows FR 2 — the reading block shows the person's own role", () => {
+  it("IMP-09@main-flows FR 2: a role of the person's own table (note) or «ignore» over a date part is shown as chosen, not as the engine reads it", async () => {
+    const cols = [col(1, "Day", "ignore", "day"), col(2, "Деталі", "description"), col(3, "Сума", "amount")];
+    // The server reads a user role as «ignore» (it is no figure of the engine's) and keeps the date part of an ignored day.
+    const after = [col(1, "Day", "ignore", "day"), col(2, "Деталі", "ignore"), col(3, "Сума", "amount")];
+    const { client, calls } = api({
+      rows: (c: Call) => ({
+        status: 200,
+        body: liveBody({
+          columns: ((bodyOf(c).recipe.columns ?? []) as unknown[]).length > 0 ? after : cols,
+        }),
+      }),
+    });
+    await open(client);
+    await screen.findByText("Показано 50 з 312 рядків");
+    const block = await screen.findByRole("region", { name: /Як система прочитала колонки/ });
+    await within(block).findByText("Опис");
+    pick("B", "note");
+    pick("A", "ignore");
+    await waitFor(() => expect(lastRows(calls).columns).toHaveLength(2), { timeout: 4000 });
+    await waitFor(() => expect(within(block).getAllByText("ваш вибір")).toHaveLength(2));
+    const item = (letter: string) => within(block).getByText(letter).closest("li")!;
+    await waitFor(() => expect(within(item("B")).getByText("Нотатка")).toBeTruthy());
+    expect(within(item("B")).queryByText("Ігнорувати")).toBeNull();
+    expect(within(item("A")).getByText("Ігнорувати")).toBeTruthy();
+    expect(within(item("A")).queryByText("Частина дати: день")).toBeNull();
+  }, 15_000);
+});
