@@ -25,6 +25,7 @@ import {
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
+import { leakText } from "./leak-text.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -332,7 +333,7 @@ describe("IMP-08@main-flows FR 8 (security): the file currency from the `own` de
     const file = b.fileIds[0]!;
     const refused = await decide(mine, b.batchId, [existingOwn(file, theirs)]);
     expect(refused.statusCode).toBeGreaterThanOrEqual(400);
-    expect(refused.body).not.toContain("GBP");
+    expect(leakText(refused.body)).not.toContain("GBP");
     expect(await fileCurrency(file)).toBeNull();
     const ownOfOther = await manualAccount(other, "CHF");
     const foreign = await decide(other, b.batchId, [existingOwn(file, ownOfOther)]);
