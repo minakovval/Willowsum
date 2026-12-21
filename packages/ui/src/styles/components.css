@@ -3774,6 +3774,11 @@ button.ws-stepper-step[aria-disabled="true"] {
   padding-block-start: calc(var(--ws-space-3) + var(--ws-space-1) / 2 - 1px);
 }
 
+/* A list of rows (DataList «cards») has no gap in v2: the line between two rows is the only separator. */
+[data-design="v2"] .ws-datalist__cards:has(> li > .ws-list-row-template) {
+  gap: 0;
+}
+
 [data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-title,
 [data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-meta,
 [data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) :is(.ws-row-money-sub, .ws-row-delta) {

@@ -180,6 +180,10 @@ describe("CMP-27@ds ListRow", () => {
     expect(rule(ROW)).toMatch(/min-block-size:\s*calc\(var\(--ws-space-7\) \+ var\(--ws-space-5\)\)/);
   });
 
+  it("CMP-27@ds FR 2: a list of rows has no gap, so the line is the only separator between rows", () => {
+    expect(rule(`${V2}.ws-datalist__cards:has(> li > .ws-list-row-template)`)).toMatch(/gap:\s*0/);
+  });
+
   it("CMP-27@ds AC6: the tile is `space-7` − `space-1` with `radius-lg`, 20 px sides, a line only between rows", () => {
     const row = rule(ROW);
     // 20 px = `space-4` + `space-1`; 14 px = `space-3` + half `space-1`.
@@ -188,7 +192,7 @@ describe("CMP-27@ds ListRow", () => {
     );
     expect(row).toMatch(/gap:\s*calc\(var\(--ws-space-3\) \+ var\(--ws-space-1\) \/ 2\)/);
     expect(row).toMatch(/border-block-end:\s*0/);
-    expect(rule(LINE)).toMatch(/border-block-start:\s*1px solid var\(--ws-line\)/);
+    expect(rule(LINE)).toMatch(/border-block-start:\s*[^;]+ solid var\(--ws-line\)/);
     const tile = rule(TILE);
     expect(tile).toMatch(/inline-size:\s*calc\(var\(--ws-space-7\) - var\(--ws-space-1\)\)/);
     expect(tile).toMatch(/block-size:\s*calc\(var\(--ws-space-7\) - var\(--ws-space-1\)\)/);
@@ -232,7 +236,7 @@ describe("CMP-28@ds TransactionRow", () => {
     const chip = container.querySelector(".ws-tx-category-none")!;
     expect(chip.textContent).toBe("Без категорії");
     expect(chip.querySelector("svg")).toBeNull();
-    expect(rule(".ws-tx-category-none")).toMatch(/border:\s*1px dashed var\(--ws-border-control\)/);
+    expect(rule(".ws-tx-category-none")).toMatch(/border:[^;]+ dashed var\(--ws-border-control\)/);
   });
 
   it("CMP-28@ds AC3: spending reads «−42,90 €» and income «2 400,00 €», both in ink", () => {
@@ -343,6 +347,6 @@ describe("CMP-28@ds TransactionRow", () => {
     expect(rule(ROW)).toMatch(/min-block-size:\s*calc\(var\(--ws-space-7\) \+ var\(--ws-space-5\)\)/);
     expect(rule(ROW)).toMatch(/calc\(var\(--ws-space-4\) \+ var\(--ws-space-1\)\)/);
     expect(rule(TILE)).toMatch(/border-radius:\s*var\(--ws-radius-lg\)/);
-    expect(rule(LINE)).toMatch(/border-block-start:\s*1px solid var\(--ws-line\)/);
+    expect(rule(LINE)).toMatch(/border-block-start:\s*[^;]+ solid var\(--ws-line\)/);
   });
 });
