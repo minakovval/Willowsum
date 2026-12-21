@@ -77,14 +77,17 @@ describe("CMP-11@ds card tabs (design v2)", () => {
 
   it("CMP-11@ds AC2, FR 4: the selected tab's underline is ink, the tab-indicator token (twice the divider) thick, round-ended and exactly the tab's width", () => {
     expect(layout["tab-indicator"]).toBe(2 * divider());
-    const bar = rule(`${V2} .ws-tab[aria-selected="true"]::after`);
+    const bar = rule(`${V2} .ws-tabs::after`);
     expect(px(bar["block-size"]!)).toBe(layout["tab-indicator"]);
     expect(bar["background"]).toBe("var(--ws-ink)");
     expect(bar["border-radius"]).toBe("var(--ws-radius-pill)");
-    expect(bar["inset-inline"]).toBe("0");
+    // Exactly the selected tab's width and position (Tabs.motion.test.tsx writes them).
+    expect(bar["inline-size"]).toBe("var(--ws-tab-w, 0)");
+    expect(bar["transform"]).toBe("translateX(var(--ws-tab-x, 0))");
     expect(bar["position"]).toBe("absolute");
     // On the divider: the underline's bottom edge is the row's inner bottom edge, right above the line.
-    expect(px(bar["inset-block-end"]!)).toBe(-px(rule(`${V2} .ws-tabs`)["padding"]!));
+    expect(bar["inset-block-end"]).toBe("0");
+    expect(rule(`${V2} .ws-tabs`)["position"]).toBe("relative");
     expect(rule(".ws-tab")["color"]).toBe("var(--ws-ink-muted)");
     expect(rule('.ws-tab[aria-selected="true"]')["color"]).toBe("var(--ws-ink)");
     expect(rule(".ws-tab:hover")["color"]).toBe("var(--ws-ink)");
@@ -205,7 +208,7 @@ describe("CMP-11@ds page tabs and the other tab-like controls (design v2)", () =
       "font-weight": "600",
     });
     const pseudo = [
-      ...new Set(all.filter((d) => /\.ws-tab(\[[^\]]*\])?::/.test(d.selector)).map((d) => d.selector)),
+      ...new Set(all.filter((d) => /\.ws-tabs?(\[[^\]]*\])?::/.test(d.selector)).map((d) => d.selector)),
     ];
     expect(pseudo.length).toBeGreaterThan(0);
     for (const selector of pseudo) expect(selector.startsWith(V2), selector).toBe(true);

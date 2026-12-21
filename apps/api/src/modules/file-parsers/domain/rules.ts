@@ -373,7 +373,9 @@ export function applyRules(
   const order = rules.dates?.order ?? (rules.dates?.format ? orderOfFormat(rules.dates.format) : null);
   if (order && dates) {
     if (dates.chosen.value.order !== order) {
-      const cells = sample(roleColumn("date")).flatMap((c) => dateCell(c) ?? []) as DateCell[];
+      const cells = sample(roleColumn("date")).flatMap(
+        (c) => dateCell(c, { compact: true }) ?? [],
+      ) as DateCell[];
       const label = cells.length > 0 ? dateFormatLabel(cells, order) : dates.chosen.value.format;
       dates = ruled({ order, format: label }, label);
       changed.add("dates");
