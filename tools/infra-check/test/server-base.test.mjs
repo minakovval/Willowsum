@@ -118,8 +118,9 @@ test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the server fi
   ];
   assert.ok(files.length >= 7);
   for (const f of files) {
-    // The link-local metadata address and loopback are fixed, well-known addresses, not identifiers.
-    const t = read(f).replaceAll('169.254.169.254', '').replaceAll('127.0.0.1', '');
+    // The link-local metadata address, loopback and the private database bridge of the server (#2177) are fixed, well-known
+    // addresses, not identifiers.
+    const t = read(f).replaceAll('169.254.169.254', '').replaceAll('127.0.0.1', '').replace(/\b10\.213\.0\.[01]\b/g, '');
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc1\.[.a-z0-9]{6,}/, `${f}: OCID`);
     assert.doesNotMatch(t, /\b(?:\d{1,3}\.){3}\d{1,3}\b/, `${f}: IPv4 address`);
     assert.doesNotMatch(t, /[\w.+-]+@[\w-]+\.[\w.-]+/, `${f}: e-mail`);

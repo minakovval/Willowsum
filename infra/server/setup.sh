@@ -20,7 +20,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
-for f in compose.yaml Caddyfile placeholder/index.html compose.app.yaml deploy watch imds-guard db-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
 for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
 done
@@ -176,7 +176,9 @@ elif [ "$db_net" != "true 10.213.0.0/24 10.213.0.1 ws-db" ]; then
 fi
 
 # The host firewall: TCP 5432 only from that bridge (and the server itself). Applied now and again at every boot.
-cmp -s "$here/db-guard" /opt/willowsum/db-guard 2>/dev/null || install -o root -g root -m 0755 "$here/db-guard" /opt/willowsum/db-guard
+for f in db-guard db-logins; do
+  cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
+done
 write_if_changed /etc/systemd/system/willowsum-db-guard.service <<'CONF'
 [Unit]
 Description=Willowsum: PostgreSQL is reachable only from the server itself and the application's database network
