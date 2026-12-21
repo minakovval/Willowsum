@@ -52,7 +52,7 @@ export const ACCOUNTS_CHANGED_JOB = defineJob({
 
 /**
  * The space's day ended: the values computed for it are yesterday's (ARC-03 FR 7). Queued by the pass for the moment
- * «today» of the space passes the date it computed; one per date.
+ * «today» of the space passes the date it computed; one per date and moment.
  */
 export const DAY_TURN_JOB = defineJob({ name: "reports.day-turn", schema: z.strictObject({}) });
 
@@ -106,14 +106,11 @@ export function reportsWorkerQueue(
           const failed = await runPass(store, job.householdId, dated, now, budgetMs);
           // The earliest date computed: past its end at once (midnight passed during the pass) or when it ends.
           const [date] = dates.sort();
-          if (date !== undefined && dayEnd !== undefined)
-            await enqueueJob(
-              q,
-              DAY_TURN_JOB,
-              `day:${date}`,
-              {},
-              { runAfter: await dayEnd(job.householdId, date) },
-            );
+          if (date !== undefined && dayEnd !== undefined) {
+            // The moment is in the key: the same date ends at another one after the space's time zone changed.
+            const runAfter = await dayEnd(job.householdId, date);
+            await enqueueJob(q, DAY_TURN_JOB, `day:${date}:${runAfter.getTime()}`, {}, { runAfter });
+          }
           // Counts only: no space id, no kind of data.
           if (failed.length > 0)
             logEvent("reports.snapshot_recompute_failed", "warn", {

@@ -114,9 +114,22 @@ const LIST_KEY = (alias: string) => {
 const LIST_ORDER = "sort_position IS NULL, sort_position, created_at, id";
 
 export function accountsTx(q: ModuleQueryRunner): AccountsTx {
-  /** ARC-10@accounts FR 2: the change and its event commit or roll back together. */
-  const netWorthChanged = (householdId: string, accountId: string) =>
-    publishEvent({ ...q, householdId }, netWorthAccountsChanged, { accountId });
+  /**
+   * ARC-10@accounts FR 2: the change and its event commit or roll back together. A write that matched no row of the
+   * space changed nothing and publishes nothing.
+   */
+  const netWorthChanged = async (
+    written: { readonly rowCount: number | null },
+    householdId: string,
+    accountId: string,
+  ): Promise<void> => {
+    if (!written.rowCount) return;
+    await publishEvent(
+      { query: (text, values) => q.query(text, values), householdId },
+      netWorthAccountsChanged,
+      { accountId },
+    );
+  };
   return {
     async lockCreations(householdId) {
       await q.query(`SELECT pg_advisory_xact_lock(hashtext('accounts:create'), hashtext($1))`, [householdId]);
@@ -176,19 +189,19 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
       );
     },
     async insertSubaccount(householdId, s) {
-      await q.query(
+      const written = await q.query(
         `INSERT INTO subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [householdId, s.id, s.accountId, s.currency, s.position, s.ledgerAccountId, s.balanceDate],
       );
-      await netWorthChanged(householdId, s.accountId);
+      await netWorthChanged(written, householdId, s.accountId);
     },
     async deleteSubaccount(householdId, subaccountId) {
-      const { rows } = await q.query<{ account_id: string }>(
+      const written = await q.query<{ account_id: string }>(
         `DELETE FROM subaccounts WHERE household_id = $1 AND id = $2 RETURNING account_id`,
         [householdId, subaccountId],
       );
-      if (rows[0]) await netWorthChanged(householdId, rows[0].account_id);
+      if (written.rows[0]) await netWorthChanged(written, householdId, written.rows[0].account_id);
     },
     async insertOwner(householdId, accountId, o) {
       await q.query(
@@ -198,11 +211,11 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
       );
     },
     async moveSubaccount(householdId, subaccountId, accountId, position) {
-      await q.query(
+      const written = await q.query(
         `UPDATE subaccounts SET account_id = $3, position = $4 WHERE household_id = $1 AND id = $2`,
         [householdId, subaccountId, accountId, position],
       );
-      await netWorthChanged(householdId, accountId);
+      await netWorthChanged(written, householdId, accountId);
     },
     async insertWalletMove(householdId, m) {
       await q.query(
@@ -343,7 +356,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
       return rows[0] ? account(rows[0]) : null;
     },
     async updateSettings(householdId, a) {
-      await q.query(
+      const written = await q.query(
         `UPDATE accounts SET name = $3, kind = $4, annual_rate = $5, deposit_opened_on = $6, deposit_matures_on = $7,
            card_expires = $8, updated_at = now()
          WHERE household_id = $1 AND id = $2`,
@@ -358,10 +371,10 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
           a.cardExpiry,
         ],
       );
-      await netWorthChanged(householdId, a.id);
+      await netWorthChanged(written, householdId, a.id);
     },
     async updateDetails(householdId, a) {
-      await q.query(
+      const written = await q.query(
         `UPDATE accounts SET institution_name = $3, institution_country = $4, institution_key = $5, number_last4 = $6,
            number_sealed = $7, note = $8, card_expires = $9, annual_rate = $10, updated_at = now()
          WHERE household_id = $1 AND id = $2`,
@@ -379,7 +392,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         ],
       );
       // The annual rate moves a loan's calculated interest, which net worth carries (FIN-01 FR 26).
-      await netWorthChanged(householdId, a.id);
+      await netWorthChanged(written, householdId, a.id);
     },
     async setDisplay(householdId, accountId, flags) {
       // Read before the write: only «Враховувати в net worth» moves net worth («Обране», «Приховати» do not).
@@ -387,12 +400,13 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         `SELECT in_net_worth FROM accounts WHERE household_id = $1 AND id = $2 FOR UPDATE`,
         [householdId, accountId],
       );
-      await q.query(
+      const written = await q.query(
         `UPDATE accounts SET favourite = $3, hidden = $4, in_net_worth = $5, updated_at = now()
          WHERE household_id = $1 AND id = $2`,
         [householdId, accountId, flags.favourite, flags.hidden, flags.inNetWorth],
       );
-      if (rows[0] && rows[0].in_net_worth !== flags.inNetWorth) await netWorthChanged(householdId, accountId);
+      if (rows[0] && rows[0].in_net_worth !== flags.inNetWorth)
+        await netWorthChanged(written, householdId, accountId);
     },
     async lockOrder(householdId) {
       await q.query(`SELECT pg_advisory_xact_lock(hashtext('accounts:order'), hashtext($1))`, [householdId]);
@@ -415,12 +429,12 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
       );
     },
     async markMerged(householdId, accountId, keptId, closedOn) {
-      await q.query(
+      const written = await q.query(
         `UPDATE accounts SET status = 'closed', closed_on = $4, merged_into = $3, updated_at = now()
          WHERE household_id = $1 AND id = $2`,
         [householdId, accountId, keptId, closedOn],
       );
-      await netWorthChanged(householdId, accountId);
+      await netWorthChanged(written, householdId, accountId);
     },
     async importRemoved(householdId, accountId) {
       const { rows } = await q.query<{ import_removed_at: Date | null }>(
@@ -430,21 +444,19 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
       return rows[0]?.import_removed_at != null;
     },
     async markImportRemoved(householdId, accountId) {
-      await q.query(
+      const written = await q.query(
         `UPDATE accounts SET import_removed_at = now(), updated_at = now()
           WHERE household_id = $1 AND id = $2 AND import_removed_at IS NULL`,
         [householdId, accountId],
       );
-      await netWorthChanged(householdId, accountId);
+      await netWorthChanged(written, householdId, accountId);
     },
     async setStatus(householdId, accountId, status, closedOn) {
-      await q.query(`UPDATE accounts SET status = $3, closed_on = $4 WHERE household_id = $1 AND id = $2`, [
-        householdId,
-        accountId,
-        status,
-        closedOn,
-      ]);
-      await netWorthChanged(householdId, accountId);
+      const written = await q.query(
+        `UPDATE accounts SET status = $3, closed_on = $4 WHERE household_id = $1 AND id = $2`,
+        [householdId, accountId, status, closedOn],
+      );
+      await netWorthChanged(written, householdId, accountId);
     },
     async owners(householdId, accountId) {
       const { rows } = await q.query<{

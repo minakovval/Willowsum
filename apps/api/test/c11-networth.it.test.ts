@@ -345,6 +345,45 @@ describe("C11 part 2c: what makes a snapshot stale", () => {
     expect(await stale(unlisted)).toEqual([false, false]);
   });
 
+  it("C11 part 2c: a value stored before this part (no usesRates) is marked by the next rates update", async () => {
+    const space = await newSpace();
+    await account(space, "current", "8.00");
+    const h = space.householdId;
+    await fresh(h);
+    // The shapes part 2b wrote: no assets, liabilities or usesRates.
+    await db.owner.query(
+      `UPDATE reports.snapshot_states SET value = value - 'usesRates' - 'assets' - 'liabilities'
+        WHERE household_id = $1`,
+      [h],
+    );
+    const refresh = createReportsRatesRefresh(
+      reports(),
+      async () => [h],
+      () => new Date(NOW + 60_000),
+    );
+    expect(await refresh.run(new Date(NOW + 1))).toBe(1);
+    for (const s of await states(h)) expect(s.stale_since).not.toBeNull();
+  });
+
+  it("C11 part 2c: rates that arrive while a value is stale change its mark, so a pass computing it at the old rate does not clear it", async () => {
+    const space = await newSpace();
+    await account(space, "current", "8.00");
+    const h = space.householdId;
+    await fresh(h);
+    await reports().inHousehold(h, (q) => markSnapshotsStale(q, ALL_KINDS, () => T0));
+    const refresh = createReportsRatesRefresh(
+      reports(),
+      async () => [h],
+      () => new Date(NOW + 60_000),
+    );
+    expect(await refresh.run(null)).toBe(1);
+    const { rows } = await db.owner.query(
+      "SELECT changed_at FROM reports.snapshot_states WHERE household_id = $1",
+      [h],
+    );
+    expect(rows.map((r) => r.changed_at)).toEqual([new Date(NOW + 60_000), new Date(NOW + 60_000)]);
+  });
+
   it("C11 part 2c: the daily task catches up a rates update whose mark was lost", async () => {
     const space = await newSpace();
     await account(space, "current", "8.00", "USD");
@@ -399,7 +438,7 @@ describe("C11 part 2c: what makes a snapshot stale", () => {
     await run(REFRESH_JOB.name);
     const jobs = await db.owner.query(
       "SELECT run_after FROM reports.jobs WHERE household_id = $1 AND name = $2 AND dedupe_key = $3",
-      [h, DAY_TURN_JOB.name, `day:${TODAY}`],
+      [h, DAY_TURN_JOB.name, `day:${TODAY}:${Date.parse("2026-11-17T00:00:00Z")}`],
     );
     // The space keeps the default time zone, UTC.
     expect(jobs.rows.map((r) => r.run_after)).toEqual([new Date("2026-11-17T00:00:00Z")]);
@@ -412,6 +451,42 @@ describe("C11 part 2c: what makes a snapshot stale", () => {
     }
     await run(DAY_TURN_JOB.name);
     for (const s of await states(h)) expect(s.stale_since).toEqual(T0);
+  });
+
+  it("C11 part 2c: a date that ends again after the space's time zone moved west gets its own turn of the day", async () => {
+    const space = await newSpace();
+    const h = space.householdId;
+    const inZone = (zone: string) =>
+      db.owner.query("UPDATE household.households SET time_zone = $2 WHERE household_id = $1", [h, zone]);
+    const pass = async (at: Date) => {
+      const source = reportsSnapshotSources(db.databases, () => at.getTime());
+      const queue = reportsWorkerQueue(
+        reports(),
+        snapshotCalculators(source),
+        () => at,
+        undefined,
+        source.dayEnd,
+      );
+      await reports().inHousehold(h, async (q) => {
+        await markSnapshotsStale(q, ALL_KINDS, () => at);
+        await queue.handlers
+          .find((x) => x.job.name === REFRESH_JOB.name)!
+          .run({ householdId: h } as never, q);
+      });
+    };
+    await inZone("Pacific/Kiritimati");
+    await pass(T0);
+    await inZone("UTC");
+    await pass(new Date("2026-11-17T12:00:00Z"));
+    const { rows } = await db.owner.query(
+      "SELECT run_after FROM reports.jobs WHERE household_id = $1 AND name = $2 ORDER BY run_after",
+      [h, DAY_TURN_JOB.name],
+    );
+    // 17 November ends at 10:00Z in Kiritimati (UTC+14) and at midnight in UTC.
+    expect(rows.map((r) => r.run_after)).toEqual([
+      new Date("2026-11-17T10:00:00Z"),
+      new Date("2026-11-18T00:00:00Z"),
+    ]);
   });
 
   it("C11 part 2c: a change marked while the pass computes leaves the snapshot stale", async () => {

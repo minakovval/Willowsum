@@ -100,7 +100,8 @@ export function databaseSnapshotStore(q: HouseholdQueryRunner): SnapshotStore {
 }
 
 /**
- * The space's snapshot kinds that new exchange rates move: those whose value uses a rate, and those not computed yet.
+ * The space's snapshot kinds that new exchange rates move: those whose value uses a rate, those not computed yet, those
+ * stale (a pass may be computing a new amount at the old rate now) and those stored before `usesRates` was written.
  * With `computedBefore`, only the ones computed before that moment (the daily catch-up of a missed update).
  */
 export async function ratedKinds(
@@ -109,7 +110,8 @@ export async function ratedKinds(
 ): Promise<SnapshotKind[]> {
   const { rows } = await q.query<{ kind: SnapshotKind }>(
     `SELECT kind FROM snapshot_states
-      WHERE household_id = $1 AND (value IS NULL OR (value->>'usesRates')::boolean)
+      WHERE household_id = $1 AND (value IS NULL OR stale_since IS NOT NULL
+             OR coalesce((value->>'usesRates')::boolean, true))
         AND ($2::timestamptz IS NULL OR computed_at IS NULL OR computed_at < $2::timestamptz)
       ORDER BY kind`,
     [q.householdId, computedBefore],
