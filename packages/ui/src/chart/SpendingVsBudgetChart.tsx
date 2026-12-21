@@ -591,7 +591,13 @@ function SpendingVsBudgetView({
                   [
                     [SPENT, showSpent && active <= todayIdx ? activeDay.spent : null],
                     [PLAN, activeDay.plan],
-                    [FORECAST, showForecast && forecastIdx.includes(active) ? activeDay.forecast : null],
+                    // The forecast starts at the point of today: the marker of today is already there.
+                    [
+                      FORECAST,
+                      showForecast && active > todayIdx && forecastIdx.includes(active)
+                        ? activeDay.forecast
+                        : null,
+                    ],
                   ] as const
                 ).map(([st, v]) =>
                   isSet(v) ? (

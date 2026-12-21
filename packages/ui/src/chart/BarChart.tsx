@@ -462,6 +462,7 @@ function BarChartView({
             {lines.map((l) => (
               <LegendItem
                 key={l.id}
+                capped={capped(l)}
                 swatch={<Swatch kind="line" tone={lineTone(l)} dash={l.dash} marker={l.marker ?? "circle"} />}
                 name={l.name}
                 category={
@@ -709,7 +710,9 @@ function LegendItem({
   category,
   value,
   currency,
+  capped: isCapped = false,
 }: {
+  capped?: boolean;
   swatch: React.ReactNode;
   name: string;
   category: string | undefined;
@@ -719,7 +722,7 @@ function LegendItem({
   const { locale } = useI18n();
   const text = category ? `${name} · ${category}` : name;
   return (
-    <li className="ws-chart-legend-item">
+    <li className="ws-chart-legend-item" data-capped={isCapped ? "" : undefined}>
       {swatch}
       <TruncatedText text={text} className="ws-muted" />
       {value !== null ? <b className="ws-tabular">{money(locale, value, currency)}</b> : null}
@@ -811,7 +814,16 @@ function LineOverlay({
             size={7}
             color={tone}
             outline="var(--ws-surface-200)"
-            className={!caps && p.i === last ? "ws-chart-marker-last" : "ws-chart-marker-minor"}
+            className={
+              caps
+                ? "ws-chart-marker-minor"
+                : p.i === last
+                  ? "ws-chart-marker-last"
+                  : // A value between two gaps has no segment: its marker is all that draws it.
+                    !points[p.i - 1] && !points[p.i + 1]
+                    ? "ws-chart-marker-alone"
+                    : "ws-chart-marker-minor"
+            }
           />
         ) : null,
       )}

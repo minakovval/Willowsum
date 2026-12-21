@@ -140,6 +140,24 @@ describe("DS-16@ds FR11: the bar chart with a limit (board DS15)", () => {
     fireEvent.focus(container.querySelector(".ws-chart-bar")!);
     expect(container.querySelectorAll("circle.ws-chart-marker-point.ws-chart-marker-v2")).toHaveLength(1);
   });
+
+  it("DS-16@ds FR11: a value of a solid line with no neighbour keeps its marker, or it would not be seen at all", () => {
+    const { container } = bars({
+      categories: ["a", "b", "c", "d", "e"].map((id) => ({ id, label: id })),
+      series: [],
+      lines: [{ id: "rate", name: "Норма", values: ["50", null, "47", "48", "55"], tone: "brand-2" }],
+    });
+    // The first value stands alone; the 3rd and 4th are on a segment; the last is the last marker.
+    expect(container.querySelectorAll(".ws-chart-marker-alone")).toHaveLength(1);
+    expect(container.querySelectorAll(".ws-chart-marker-minor")).toHaveLength(2);
+    expect(container.querySelectorAll(".ws-chart-marker-last")).toHaveLength(1);
+  });
+
+  it("DS-16@ds FR11: the legend item of a capped line is marked, so that v2 draws its swatch without a marker", () => {
+    const { container } = bars();
+    expect(container.querySelectorAll(".ws-chart-legend-item[data-capped]")).toHaveLength(1);
+    expect(container.querySelector("[data-capped]")!.textContent).toContain("Ліміт");
+  });
 });
 
 const days: SpendingDay[] = Array.from({ length: 30 }, (_, i) => ({
@@ -176,6 +194,14 @@ describe("CHT-02@ds FR2, AC8: «Витрачено» in design v2", () => {
     expect(marks).toHaveLength(1);
     expect(marks[0]!.getAttribute("data-marker")).toBe("circle");
     expect(container.querySelector(".ws-chart-marker-point")).toBeNull();
+  });
+
+  it("CHT-02@ds FR7: on today the forecast draws no point of its own over the marker of today", () => {
+    const { container } = budgetChart();
+    fireEvent.focus(screen.getByRole("group", { name: "Витрати проти бюджету" }));
+    expect(screen.getByRole("tooltip").textContent).toContain("3 листопада");
+    expect(container.querySelectorAll('circle.ws-chart-marker-v2[data-tone="brand"]')).toHaveLength(0);
+    expect(container.querySelectorAll('circle.ws-chart-marker-v2[data-tone="brand-2"]')).toHaveLength(1);
   });
 
   it("CHT-02@ds AC8, FR7, FR8: the keyboard on the 2nd draws the point of the 2nd and its tooltip", () => {

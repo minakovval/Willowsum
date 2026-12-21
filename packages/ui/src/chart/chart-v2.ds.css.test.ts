@@ -64,6 +64,14 @@ describe("DS-16@ds FR11, FR18: the chart tokens and the components that name the
   });
 });
 
+describe("DS-16@ds FR11: the legend of a capped line (board DS15)", () => {
+  it("DS-16@ds FR11: in v2 the swatch of a capped line has no marker, as the caps have none", () => {
+    const selector = `${V2} .ws-chart-legend-item[data-capped] .ws-chart-swatch-marker`;
+    expect(rule(selector).display).toBe("none");
+    expect(rule(`${V2} .ws-chart-marker-alone`).display).toBeUndefined();
+  });
+});
+
 describe("NFR-08@ds FR3: the dark category colours on a card (#2165)", () => {
   const v1 = designTokens("v1");
   const v2 = designTokens("v2");

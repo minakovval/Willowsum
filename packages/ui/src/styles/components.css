@@ -5431,6 +5431,10 @@ button.ws-calendar-title:focus-visible,
   display: inline;
 }
 
+[data-design="v2"] .ws-chart-legend-item[data-capped] .ws-chart-swatch-marker {
+  display: none;
+}
+
 [data-design="v2"] .ws-chart-step-path {
   display: none;
 }
