@@ -1467,7 +1467,7 @@ export const PROFILES: readonly Profile[] = [
       { emptySide: "zero" },
     ),
     nuances: ["рік двома цифрами, день першим", "порожня сторона — «0.00»"],
-    source: "https://www.scribd.com/document/850490159/hdfc-statement (колонки)",
+    source: "типовий для індійських банків (колонки)",
   },
   {
     key: "in-lakh-tsv",

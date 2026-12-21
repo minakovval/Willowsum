@@ -330,26 +330,27 @@ lines.push(
 );
 const groups = (by: (r: Result) => string, title: string): void => {
   lines.push(
-    `## ${title}`,
+    `## ${title} (робоча група)`,
     "",
     `| ${title} | Файлів | ${outcomes.map((o) => OUTCOME_TEXT[o]).join(" | ")} |`,
     `|---|---:|${outcomes.map(() => "---:").join("|")}|`,
   );
-  const keys = [...new Set(results.map(by))].sort();
+  // Working group only: a region or encoding with one held-out file would show that file's result.
+  const keys = [...new Set(working.map(by))].sort();
   for (const k of keys) {
-    const list = results.filter((r) => by(r) === k);
+    const list = working.filter((r) => by(r) === k);
     lines.push(`| ${k} | ${list.length} | ${outcomes.map((o) => count(list, o) || "").join(" | ")} |`);
   }
   lines.push("");
 };
 lines.push(
-  "## Два числа за регіонами",
+  "## Два числа за регіонами (робоча група)",
   "",
   "| Регіон | Файлів | Правильно без питань | Тиха помилка (мета 0) | з неї в грошах чи фактах | Хибних рядків без позначки |",
   "|---|---:|---:|---:|---:|---:|",
 );
-for (const k of [...new Set(results.map((r) => r.region))].sort()) {
-  const list = results.filter((r) => r.region === k);
+for (const k of [...new Set(working.map((r) => r.region))].sort()) {
+  const list = working.filter((r) => r.region === k);
   lines.push(
     `| ${k} | ${list.length} | ${count(list, "clean")} | ${silentCount(list)} | ${count(list, "silent-money")} | ${list.reduce((a, r) => a + r.silentRows, 0)} |`,
   );
@@ -358,22 +359,24 @@ lines.push("");
 groups((r) => r.region, "Регіон");
 groups((r) => r.format, "Формат");
 groups((r) => r.encoding, "Кодування");
+// The held-out group shows only its sums above: a per-file line would tell the engine's authors what to fix there.
+lines.push("## Файли", "");
+if (heldOut.length > 0)
+  lines.push(`Відкладені файли (${heldOut.length}) тут не показано, лише їхні суми вище.`, "");
 lines.push(
-  "## Файли",
-  "",
   "| Файл | Країна | Результат | Рядки (прочитано/є) | Помилки | Хибних рядків без позначки | Питання | Залишки | Особливості |",
   "|---|---|---|---|---|---:|---|---|---|",
 );
-for (const r of results) {
+for (const r of working) {
   const w = Object.entries(r.wrong)
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${k} ${n}`)
     .join(", ");
   lines.push(
-    `| ${r.file}${r.heldOut ? " (відкладений)" : ""} | ${r.country} | ${OUTCOME_TEXT[r.outcome]} | ${r.readRows}/${r.expectedRows} | ${w || r.error || ""} | ${r.silentRows || ""} | ${r.questions.join(", ")} | ${r.balance} | ${r.nuances.join("; ")} |`,
+    `| ${r.file} | ${r.country} | ${OUTCOME_TEXT[r.outcome]} | ${r.readRows}/${r.expectedRows} | ${w || r.error || ""} | ${r.silentRows || ""} | ${r.questions.join(", ")} | ${r.balance} | ${r.nuances.join("; ")} |`,
   );
 }
 writeFileSync(join(outDir, "REPORT.md"), `${lines.join("\n")}\n`);
-writeFileSync(join(outDir, "results.json"), prettyJson(results));
+writeFileSync(join(outDir, "results.json"), prettyJson(working));
 console.log(lines.slice(0, 14).join("\n"));
 process.exit(0);

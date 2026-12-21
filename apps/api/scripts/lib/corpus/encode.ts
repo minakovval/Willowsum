@@ -46,6 +46,13 @@ const FALLBACK: Record<string, string> = {
   "\u00A0": " ",
 };
 
+/** The text as the encoding will hold it: characters it lacks become their fallback, so the answer matches the bytes. */
+export function representable(text: string, encoding: string): string {
+  if (UTF.has(encoding)) return text;
+  const table = tableOf(encoding);
+  return [...text].map((ch) => (table.has(ch) ? ch : (FALLBACK[ch] ?? ch))).join("");
+}
+
 export function encodeText(text: string, encoding: string): Uint8Array {
   if (UTF.has(encoding)) {
     if (encoding === "utf-8") return new TextEncoder().encode(text);

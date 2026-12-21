@@ -10,7 +10,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["рік двома цифрами, день першим", "порожня сторона — «0.00»"],
-  "source": "https://www.scribd.com/document/850490159/hdfc-statement (колонки)",
+  "source": "типовий для індійських банків (колонки)",
   "opening": "133884.00",
   "closing": "310812.00",
   "rows": [

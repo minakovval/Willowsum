@@ -25,31 +25,6 @@
     "balance": "verified"
   },
   {
-    "file": "ar-pesos.csv",
-    "region": "americas",
-    "country": "AR",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["великі суми через інфляцію (мільйони)", "1.234.567,89"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
-    "balance": "verified"
-  },
-  {
     "file": "au-no-header.csv",
     "region": "oceania",
     "country": "AU",
@@ -197,31 +172,6 @@
     },
     "silentRows": 0,
     "questions": ["рядок:amount-unreadable"],
-    "balance": "not-checked"
-  },
-  {
-    "file": "ca-en.csv",
-    "region": "americas",
-    "country": "CA",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["місяць/день без нулів", "сума в колонці з назвою валюти «CAD$»"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
     "balance": "not-checked"
   },
   {
@@ -410,35 +360,6 @@
     "balance": "not-checked"
   },
   {
-    "file": "de-soll-haben.csv",
-    "region": "europe",
-    "country": "DE",
-    "format": "csv",
-    "encoding": "windows-1252",
-    "nuances": [
-      "сума без знака, напрям — окрема колонка S (Soll) / H (Haben)",
-      "колонка без назви",
-      "крапка між тисячами"
-    ],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-text",
-    "readRows": 14,
-    "wrong": {
-      "date": 12,
-      "amount": 12,
-      "sign": 0,
-      "currency": 0,
-      "text": 9,
-      "account": 0,
-      "missing": 0,
-      "extra": 2
-    },
-    "silentRows": 9,
-    "questions": ["рядок:amount-unreadable", "рядок:date-empty", "рядок:date-unreadable"],
-    "balance": "not-checked"
-  },
-  {
     "file": "de-sparkasse-camtcsv.csv",
     "region": "europe",
     "country": "DE",
@@ -519,31 +440,6 @@
     "balance": "verified"
   },
   {
-    "file": "eg-cp1256.csv",
-    "region": "middle-east",
-    "country": "EG",
-    "format": "csv",
-    "encoding": "windows-1256",
-    "nuances": ["Windows-1256 (арабська)"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-text",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 12,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 12,
-    "questions": [],
-    "balance": "verified"
-  },
-  {
     "file": "es-importe-saldo.csv",
     "region": "europe",
     "country": "ES",
@@ -617,31 +513,6 @@
     "silentRows": 12,
     "questions": [],
     "balance": "verified"
-  },
-  {
-    "file": "fi-short-date.csv",
-    "region": "europe",
-    "country": "FI",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["дата без нулів 3.11.2025", "мінус U+2212"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
-    "balance": "not-checked"
   },
   {
     "file": "fr-debit-credit-1252.csv",
@@ -726,34 +597,6 @@
     "balance": "verified"
   },
   {
-    "file": "gb-monthly-same-day.csv",
-    "region": "europe",
-    "country": "GB",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": [
-      "один рядок на місяць того самого дня: 05/01 … 05/12",
-      "день і місяць не розрізнити, обидва порядки зростають"
-    ],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "asked-right",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": ["уточнення:date-order"],
-    "balance": "verified"
-  },
-  {
     "file": "gb-nationwide-pound.csv",
     "region": "europe",
     "country": "GB",
@@ -782,31 +625,6 @@
     "silentRows": 0,
     "questions": ["рядок:date-empty", "рядок:date-unreadable"],
     "balance": "verified"
-  },
-  {
-    "file": "gb-signed-plain.csv",
-    "region": "europe",
-    "country": "GB",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["день перед місяцем (03/11 — 3 листопада)", "порядковий номер першою колонкою"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
-    "balance": "not-checked"
   },
   {
     "file": "ge-lari.csv",
@@ -1139,31 +957,6 @@
     "balance": "not-checked"
   },
   {
-    "file": "in-dr-cr.csv",
-    "region": "asia",
-    "country": "IN",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["сума без знака, напрям — колонка «Cr/Dr»"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "flagged-wrong",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 1,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": ["рядок:amount-unreadable"],
-    "balance": "not-checked"
-  },
-  {
     "file": "in-hdfc-like.csv",
     "region": "asia",
     "country": "IN",
@@ -1273,31 +1066,6 @@
     "balance": "not-checked"
   },
   {
-    "file": "it-dare-avere.csv",
-    "region": "europe",
-    "country": "IT",
-    "format": "csv",
-    "encoding": "windows-1252",
-    "nuances": ["Dare (витрата) / Avere (надходження)"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-money",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 9,
-      "currency": 12,
-      "text": 12,
-      "account": 12,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 12,
-    "questions": ["знак не підтверджено", "рядок:currency-missing"],
-    "balance": "not-checked"
-  },
-  {
     "file": "jo-three-decimals.csv",
     "region": "middle-east",
     "country": "JO",
@@ -1349,31 +1117,6 @@
     "silentRows": 12,
     "questions": ["рядок:amount-unreadable", "рядок:date-empty", "рядок:date-unreadable"],
     "balance": "not-checked"
-  },
-  {
-    "file": "jp-no-year.csv",
-    "region": "asia",
-    "country": "JP",
-    "format": "csv",
-    "encoding": "shift_jis",
-    "nuances": ["дата без року «11月03日»", "рік треба вивести з періоду"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-text",
-    "readRows": 12,
-    "wrong": {
-      "date": 12,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 12,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 12,
-    "questions": ["рядок:date-empty", "рядок:date-unreadable"],
-    "balance": "verified"
   },
   {
     "file": "jp-sjis-yen.csv",
@@ -1499,31 +1242,6 @@
     "silentRows": 0,
     "questions": [],
     "balance": "verified"
-  },
-  {
-    "file": "kz-tenge.csv",
-    "region": "europe",
-    "country": "KZ",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["казахська мова", "«₸» після числа", "знак «+» відсутній, витрати з мінусом"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "flagged-wrong",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 12,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": ["рядок:amount-unreadable"],
-    "balance": "not-checked"
   },
   {
     "file": "lk-rupee.csv",
@@ -1710,31 +1428,6 @@
     "balance": "not-checked"
   },
   {
-    "file": "nz-preamble.csv",
-    "region": "oceania",
-    "country": "NZ",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["сім рядків шапки", "рік першим через косу риску"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
-    "balance": "not-checked"
-  },
-  {
     "file": "pe-soles.csv",
     "region": "americas",
     "country": "PE",
@@ -1867,31 +1560,6 @@
     "balance": "verified"
   },
   {
-    "file": "pt-space-group.csv",
-    "region": "europe",
-    "country": "PT",
-    "format": "csv",
-    "encoding": "windows-1252",
-    "nuances": ["дата через дефіс", "пробіл між тисячами"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
-    "balance": "verified"
-  },
-  {
     "file": "ro-debit-credit.csv",
     "region": "europe",
     "country": "RO",
@@ -1967,31 +1635,6 @@
     "balance": "not-checked"
   },
   {
-    "file": "sa-gregorian.csv",
-    "region": "middle-east",
-    "country": "SA",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["арабські заголовки, латинські цифри, григоріанські дати"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-money",
-    "readRows": 24,
-    "wrong": {
-      "date": 11,
-      "amount": 11,
-      "sign": 0,
-      "currency": 12,
-      "text": 12,
-      "account": 12,
-      "missing": 0,
-      "extra": 12
-    },
-    "silentRows": 12,
-    "questions": ["рядок:currency-missing"],
-    "balance": "not-checked"
-  },
-  {
     "file": "sa-hijri-arabic-digits.csv",
     "region": "middle-east",
     "country": "SA",
@@ -2046,36 +1689,6 @@
     "balance": "not-checked"
   },
   {
-    "file": "sg-preamble.csv",
-    "region": "asia",
-    "country": "SG",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["шість рядків шапки перед таблицею", "без залишку в рядках"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "flagged-wrong",
-    "readRows": 12,
-    "wrong": {
-      "date": 12,
-      "amount": 3,
-      "sign": 9,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [
-      "знак не підтверджено",
-      "рядок:amount-unreadable",
-      "рядок:date-empty",
-      "рядок:date-unreadable"
-    ],
-    "balance": "not-checked"
-  },
-  {
     "file": "th-buddhist-874.csv",
     "region": "asia",
     "country": "TH",
@@ -2101,56 +1714,6 @@
     "balance": "verified"
   },
   {
-    "file": "th-thai-digits.csv",
-    "region": "asia",
-    "country": "TH",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["тайські цифри «๓/๑๑/๒๕๖๘»", "буддійський рік"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-text",
-    "readRows": 12,
-    "wrong": {
-      "date": 12,
-      "amount": 12,
-      "sign": 0,
-      "currency": 0,
-      "text": 12,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 12,
-    "questions": ["рядок:amount-unreadable", "рядок:date-empty", "рядок:date-unreadable"],
-    "balance": "not-checked"
-  },
-  {
-    "file": "tn-three-decimals.csv",
-    "region": "africa",
-    "country": "TN",
-    "format": "csv",
-    "encoding": "utf-8",
-    "nuances": ["три знаки після коми «12,500»"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "clean",
-    "readRows": 12,
-    "wrong": {
-      "date": 0,
-      "amount": 0,
-      "sign": 0,
-      "currency": 0,
-      "text": 0,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 0,
-    "questions": [],
-    "balance": "not-checked"
-  },
-  {
     "file": "tr-cp1254-tl.csv",
     "region": "europe",
     "country": "TR",
@@ -2173,36 +1736,6 @@
     },
     "silentRows": 11,
     "questions": ["рядок:amount-unreadable"],
-    "balance": "not-checked"
-  },
-  {
-    "file": "tw-big5-roc.csv",
-    "region": "asia",
-    "country": "TW",
-    "format": "csv",
-    "encoding": "big5",
-    "nuances": ["Big5", "рік Республіки Китай «114/11/03» (= 2025)", "без дробів"],
-    "heldOut": true,
-    "expectedRows": 12,
-    "outcome": "silent-text",
-    "readRows": 12,
-    "wrong": {
-      "date": 12,
-      "amount": 10,
-      "sign": 2,
-      "currency": 0,
-      "text": 12,
-      "account": 0,
-      "missing": 0,
-      "extra": 0
-    },
-    "silentRows": 12,
-    "questions": [
-      "знак не підтверджено",
-      "рядок:amount-unreadable",
-      "рядок:date-unreadable",
-      "рядок:precision-exceeds-currency"
-    ],
     "balance": "not-checked"
   },
   {

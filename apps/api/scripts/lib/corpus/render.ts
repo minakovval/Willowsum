@@ -8,6 +8,7 @@ import type {
   Profile,
   Statement,
 } from "./model.ts";
+import { representable } from "./encode.ts";
 import { HELD_OUT } from "./profiles.ts";
 import { describe } from "./texts.ts";
 
@@ -77,7 +78,14 @@ export function statementOf(profile: Profile): Statement {
     const hour = 8 + Math.floor(random() * 13);
     const minute = Math.floor(random() * 60);
     const second = Math.floor(random() * 60);
-    const description = describe(profile.texts, k.kind, i);
+    // An own expense list holds only spends; a card's statement has no salary, only payments to the card.
+    const kind: Operation["kind"] =
+      profile.trap === "running-total" && k.sign > 0n
+        ? "card"
+        : profile.trap === "card-debt" && k.kind === "salary"
+          ? "transfer-in"
+          : k.kind;
+    const description = describe(profile.texts, kind, i);
     return {
       date: profile.trap === "monthly-same-day" ? `2025-${String(i + 1).padStart(2, "0")}-05` : DAYS[i]!,
       time: [hour, minute, second].map((n) => String(n).padStart(2, "0")).join(":"),
@@ -85,7 +93,7 @@ export function statementOf(profile: Profile): Statement {
       currency,
       description,
       counterparty: description.split(/\s+/).slice(-2).join(" "),
-      kind: k.kind,
+      kind,
     };
   });
   const sign = profile.trap === "card-debt" ? -1n : 1n;
@@ -275,6 +283,9 @@ function csv(s: Statement): string {
   const cell = (v: string): string => (v.includes(layout.delimiter) ? `"${v}"` : v);
   const fill = (line: string): string =>
     line
+      // A placeholder the template already quotes ("{closing}") is filled bare, or the quotes would double.
+      .replace('"{opening}"', `"${formatAmount(s.opening, p)}"`)
+      .replace('"{closing}"', `"${formatAmount(closing, p)}"`)
       .replace("{opening}", cell(formatAmount(s.opening, p)))
       .replace("{closing}", cell(formatAmount(closing, p)))
       .replace("{debits}", cell(formatAmount(debits, p, { unsigned: true })))
@@ -512,7 +523,8 @@ export function expectedOf(s: Statement): Expected {
       date: r.op.date,
       amount: decimalOf(r.op.minor, p.minor),
       currency: r.op.currency,
-      description: r.op.description,
+      // As the bytes hold it: «» in a code page without them is printed as plain quotes.
+      description: representable(r.op.description, p.encoding),
     })),
   };
 }
