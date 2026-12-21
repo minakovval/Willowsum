@@ -71,22 +71,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # The lane of the acceptance walkthroughs has a stack of its own (apps/web/e2e/run.mjs).
-      postgres-2:
-        image: postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       # Throw-away CI database; not a secret.
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-      WS_E2E_SECOND_DATABASE_URL: postgres://postgres:postgres@localhost:5433/postgres
       # Owner decision 2026-12-12 (docs/decisions/log/2026-12-12-e2e-in-ui-prs.md): a PR runs only the specs its changed interface files affect
       # (`changes` output `e2e_specs`, tools/pr-rules/lib/e2e-select.mjs); empty = every spec, as always on main. Passed through the
       # environment and never inlined into the script (security-review): the value is file names from the PR, validated as plain

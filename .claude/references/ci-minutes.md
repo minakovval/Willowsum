@@ -26,12 +26,14 @@ a red run: [evaluator nightly](evaluator-nightly.md).
 
 **The limit that bites is jobs, not minutes**: the repository is public, so minutes are free, but GitHub runs at most 20
 jobs of the account at once; the rest wait (2026-12-19..21: never more than 20 at a time, in a busy hour a job waited
-110 s at the median and 379 s at p90; a full PR started 12–14 jobs). Before you add a job, see whether an existing one has a free core: three
-integration shards share a runner, and so do the two lanes of `e2e` (`apps/web/e2e/run.mjs`), each run with a PostgreSQL
-server of its own (`tools/ci-gates/parallel.mjs`).
+110 s at the median and 379 s at p90; a full PR started 12–14 jobs). Before you add a job, see whether an existing one has a free core. Two
+integration shards share a runner, each with a PostgreSQL server of its own (`tools/ci-gates/integration-shards.mjs`).
+`e2e` has none to share: its specs in two parallel lanes took as long as in one, and the load spec ran out of time
+(2026-12-21, #2175). Three integration shards on a runner slowed each test 1.6–1.8 times, and one ran over its
+limit of 30 s.
 
 **The job `api` in parts**: `api checks` (module boundaries, contract, flags, schema, migrations, old code + new schema,
-the image) and `api integration 1/2`, `2/2`: 6 shards (`vitest --shard=i/6`), three at a time on each runner. The
+the image) and `api integration 1/3` … `3/3`: 6 shards (`vitest --shard=i/6`), two at a time on each runner. The
 required check stays `api`: a small job that fails unless all parts passed. The parts are not required by name
 (`tools/pr-rules/lib/workflows.mjs` leaves out a matrix job another job needs). In the log each line starts with its
 shard, `[2/6]`. Reproduce one shard locally:

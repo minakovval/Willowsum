@@ -1,5 +1,5 @@
-// Runs several commands at the same time on one CI runner (CICD-02): the integration shards (integration-shards.mjs)
-// and the two e2e lanes (apps/web/e2e/run.mjs). GitHub runs at most 20 jobs of the account at once, so a runner whose
+// Runs several commands at the same time on one CI runner (CICD-02): the integration shards
+// (integration-shards.mjs). GitHub runs at most 20 jobs of the account at once, so a runner whose
 // one process waits on one core is wasted. Fail closed: every task runs to its end (a failure in one still reports
 // the others), and the result is a success only when every task exited with 0.
 import { spawn } from 'node:child_process';

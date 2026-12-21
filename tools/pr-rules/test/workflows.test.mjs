@@ -76,11 +76,11 @@ test('jobNames: a matrix job is covered only by an aggregate job that compares n
 });
 
 // Owner, 2026-11-14 (#178 comment 6883729022 item 2): integration tests in shards; 5 shards since the owner's
-// decision of 2026-11-27 (3 on 2026-11-21); 6 shards on 2 runners since 2026-12-21 (the account's limit of 20 jobs,
+// decision of 2026-11-27 (3 on 2026-11-21); 6 shards on 3 runners since 2026-12-21 (the account's limit of 20 jobs,
 // .claude/references/ci-minutes.md). `api` stays the one required check and fails unless the part
-// `checks` and the jobs of the shards (integration 1/2, 2/2) passed; since 2026-12-17 (owner, option 2, narrowed by the lead) the shards are a
+// `checks` and the jobs of the shards (integration 1/3 … 3/3) passed; since 2026-12-17 (owner, option 2, narrowed by the lead) the shards are a
 // job of their own, `api-integration`, that the path filter may skip.
-test('CICD-02: the api integration tests run in 6 vitest shards on 2 runners behind the aggregate check `api`', () => {
+test('CICD-02: the api integration tests run in 6 vitest shards on 3 runners behind the aggregate check `api`', () => {
   const wf = read('.github/workflows/pr-checks.yml');
   const block = (job) => new RegExp(`^ {2}${job}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)?.[1] ?? '';
   const parts = block('api-parts');
@@ -94,7 +94,7 @@ test('CICD-02: the api integration tests run in 6 vitest shards on 2 runners beh
   assert.deepEqual([...parts.matchAll(/^ {10}- part: (.+)$/gm)].map((m) => m[1]), ['checks']);
   assert.doesNotMatch(parts, /test:integration/);
   const jobs = [...integ.matchAll(/^ {12}shards: (.+)$/gm)].map((m) => m[1].split(' '));
-  assert.equal(jobs.length, 2);
+  assert.equal(jobs.length, 3);
   // Together the jobs run the whole suite: every shard of one total, each once.
   assert.deepEqual(jobs.flat(), ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']);
   // Every shard of a job has a PostgreSQL service of its own (cluster-wide roles), and the URLs name those services.

@@ -1,12 +1,9 @@
 // CICD-02 (2026-12-21, .claude/references/ci-minutes.md): several test runs share one CI runner. These
-// tests fail if a failed, killed or lost run could pass: tools/ci-gates/parallel.mjs, integration-shards.mjs and the
-// e2e lanes of apps/web/e2e/run.mjs.
+// tests fail if a failed, killed or lost run could pass: tools/ci-gates/parallel.mjs and integration-shards.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { plan, testIds } from '../../../apps/web/e2e/run.mjs';
 import { shardTasks } from '../../ci-gates/integration-shards.mjs';
 import { runParallel } from '../../ci-gates/parallel.mjs';
-import { E2E_HARNESS, e2eMainNeeded } from '../lib/ci-paths.mjs';
 
 const node = (name, code, env) => ({ name, command: process.execPath, args: ['-e', code], env });
 async function run(tasks) {
@@ -66,30 +63,4 @@ test('integration shards: a missing, malformed or repeated shard and a missing o
   refused('1/6 2/6', url(1), /need 2 database URLs, got 1/);
   // Two databases of one server are one cluster: the second shard would wait for the first one's lock.
   refused('1/6 2/6', `${url(5432)} postgres://u:p@localhost/other`, /share a PostgreSQL server/);
-});
-
-test('e2e lanes: together they hold every test of the whole run once; a lost, doubled or empty set is refused', () => {
-  const lanes = (...ids) => ids.map((l, i) => ({ name: `l${i}`, ids: l }));
-  assert.deepEqual(plan(['a', 'b', 'c'], lanes(['c', 'a'], ['b'])).map((l) => l.name), ['l0', 'l1']);
-  // A lane without tests (a PR that runs selected specs) is left out.
-  assert.deepEqual(plan(['a'], lanes(['a'], [])).map((l) => l.name), ['l0']);
-  assert.throws(() => plan(['a', 'b', 'c'], lanes(['a'], ['b'])), /hold 2 tests, the whole run 3/);
-  assert.throws(() => plan(['a', 'b'], lanes(['a', 'b'], ['b'])), /every project needs one lane/);
-  assert.throws(() => plan([], lanes([], [])), /no tests found/);
-});
-
-test('e2e lanes: the ids come from nested suites and name the project', () => {
-  const spec = (id, projectName) => ({ id, tests: [{ projectName }] });
-  assert.deepEqual(testIds({ suites: [{ specs: [spec('2', 'chromium')], suites: [{ specs: [spec('1', 'chromium-load')] }] }] }), [
-    'chromium 2',
-    'chromium-load 1',
-  ]);
-});
-
-test('e2e lanes: a change of the script that runs them runs the e2e, in the PR and on main', () => {
-  for (const f of ['tools/ci-gates/parallel.mjs', 'apps/web/e2e/run.mjs']) {
-    assert.match(f, E2E_HARNESS);
-    assert.equal(e2eMainNeeded([f]), true, f);
-  }
-  assert.equal(e2eMainNeeded(['tools/ci-gates/coverage.mjs']), false);
 });
