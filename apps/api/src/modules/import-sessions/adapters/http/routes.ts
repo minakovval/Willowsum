@@ -751,11 +751,15 @@ export const decideImportBatchRoute = defineRoute({
     const { householdId, userId } = ctx.principal;
     // IMP-15 FR 3: every account id that arrives from the client must be an open account of this space (another
     // space's, an unknown and a closed one are one answer) — before anything is stored.
+    const currencies = new Map<string, string | null>();
     for (const [i, d] of body.decisions.entries()) {
       if (d.kind !== "file-account" || d.action !== "existing" || d.accountId === undefined) continue;
       if (!parse) throw new ApiProblem("INTERNAL");
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
+      // IMP-08@main-flows FR 8: the currency a file without one of its own is read in, when the account has one.
+      const held = new Set(account.subaccounts.map((s) => s.currency));
+      currencies.set(d.accountId.toLowerCase(), held.size === 1 ? [...held][0]! : null);
     }
     // IMP-15@main-flows FR 4 (owner decision 2026-12-18, «5. в»): the last 4 characters of the IBAN of each account the
     // person picks, and of the one pinned to its import setting; compared in `checkDecision`, never stored or logged.
@@ -820,6 +824,7 @@ export const decideImportBatchRoute = defineRoute({
           params.batchId,
           body.decisions as DecisionInput[],
           tails,
+          currencies,
         );
         return { ...handed, version: (await tx.findBatch(params.batchId))!.version };
       }),

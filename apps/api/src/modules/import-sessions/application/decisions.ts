@@ -371,6 +371,7 @@ export async function decide(
   batchId: string,
   inputs: readonly DecisionInput[],
   tails?: ReadonlyMap<string, AccountIbanTails>,
+  currencies?: ReadonlyMap<string, string | null>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -385,6 +386,7 @@ export async function decide(
     decidedAt: at,
   }));
   for (const d of decided) await tx.upsertDecision(batchId, d);
+  for (const review of ownCurrencies(files, decided, currencies)) await tx.upsertReview(review);
   await tx.updateBatch(batchId, batch.state, at);
   const kinds = [...new Set(inputs.map((d) => d.kind))].sort().join(",");
   const h = await enqueue(tx, deps, {
@@ -399,6 +401,34 @@ export async function decide(
   // The answer is this request's decisions as stored (≤ DECISIONS_PER_REQUEST), never the whole batch's.
   const slots = [...new Set(decided.map((d) => d.slot))];
   return { result: await tx.decisions(batchId, { limit: slots.length, slots }), handOffs: [h] };
+}
+
+/**
+ * IMP-08@main-flows FR 3, FR 8: «Файли» asks no account, so a file without an account of its own is read with none and
+ * no account currency. Its decision on «Рахунки» gives it one: «Це мій наявний» — the chosen account's, when that
+ * account has one currency (`currencies`, by lower-case id); «Створити рахунок» — the currency it is made in. Any other
+ * decision takes it back. The rows without a currency of their own are then read in it on «Перевірка» and at the apply,
+ * as a file bound to the account is. Returns the reviews to store again; pure.
+ */
+export function ownCurrencies(
+  files: ReadonlyMap<string, FileReview>,
+  decided: readonly Decided[],
+  currencies: ReadonlyMap<string, string | null> | undefined,
+): FileReview[] {
+  const out: FileReview[] = [];
+  for (const { decision: d } of decided) {
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    const review = files.get(d.fileId);
+    if (!review || review.accountId !== null) continue;
+    const currency =
+      d.action === "existing" && d.accountId !== undefined
+        ? (currencies?.get(d.accountId.toLowerCase()) ?? null)
+        : d.action === "create"
+          ? (d.currency ?? null)
+          : null;
+    if (currency !== review.accountCurrency) out.push({ ...review, accountCurrency: currency });
+  }
+  return out;
 }
 
 /** A page of the batch's decisions by slot: at most `limit`, after the slot `after`. */

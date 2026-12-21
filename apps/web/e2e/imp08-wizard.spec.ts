@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
-import { answerQuestions, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
+import { answerQuestions, chooseExisting, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
@@ -28,12 +28,12 @@ test("IMP-08@poc AC11: a file is uploaded, its recognition reviewed and applied 
       buffer: csv(),
     });
     await expect(page.getByText("vypyska.csv").first()).toBeVisible({ timeout: 25_000 });
-    // A single account of the space is the file's account when the file names none.
+    // IMP-08@main-flows FR 3, FR 7: «Файли» asks no account; the file that names none is bound on «Рахунки».
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
-    await page.getByLabel("Рахунок для файлу vypyska.csv").selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await chooseExisting(page, "Синтетичний поточний");
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     // The file has no totals to check the rows against: the person confirms that mark before applying.
@@ -89,10 +89,10 @@ test("IMP-08@poc AC10: a row the bank marked «Невдала» creates no trans
     });
     await expect(page.getByText("vypyska-status.csv").first()).toBeVisible({ timeout: 25_000 });
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
-    await page.getByLabel("Рахунок для файлу vypyska-status.csv").selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await chooseExisting(page, "Синтетичний поточний");
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     // The file has no totals to check the rows against: the person confirms that mark before applying.
@@ -159,15 +159,22 @@ test("IMP-08@poc AC9: upload, review and apply are done with the keyboard alone,
         ["2026-13-45", "-45.00", "Рядок з помилкою дати"],
       ]),
     });
-    const select = page.getByLabel("Рахунок для файлу vypyska.csv");
-    await expect(select).toBeVisible({ timeout: 25_000 });
-    await tabTo(page, select);
-    await page.keyboard.press("ArrowDown");
+    await expect(page.getByText("vypyska.csv").first()).toBeVisible({ timeout: 25_000 });
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
     await expect(next).not.toHaveAttribute("aria-disabled", "true", { timeout: 25_000 });
     await tabTo(page, next);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    // IMP-08@main-flows FR 7: the file names no account; «Це мій наявний» and the account, each by keyboard.
+    const decision = page.getByRole("combobox", { name: /Що зробити з рахунком/ });
+    await expect(decision).toHaveValue("create", { timeout: 25_000 });
+    await tabTo(page, decision);
+    await page.keyboard.press("ArrowDown");
+    await expect(decision).toHaveValue("existing", { timeout: 25_000 });
+    const existing = page.getByRole("combobox", { name: /Наявний рахунок для/ });
+    await tabTo(page, existing);
+    await page.keyboard.press("ArrowDown");
+    await expect(existing).not.toHaveValue("", { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     // The row with the wrong date: «Пропустити ці рядки» (a radio, chosen with Space), then «Застосувати», each reached by Tab.
@@ -214,11 +221,11 @@ test("IMP-08@poc FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the or
       mimeType: "text/csv",
       buffer: csv(rows),
     });
-    await page.getByLabel(/Рахунок для файлу/).selectOption({ index: 1 });
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await chooseExisting(page, "Синтетичний поточний з довгою назвою для перевірки переносу тексту");
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     // G16: the original opens from a question, in the place beside the questions.

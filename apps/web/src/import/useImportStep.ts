@@ -3,18 +3,15 @@ import { useAuthApi, type Outcome } from "../auth/api.ts";
 import {
   cancelBatch,
   deleteBatch,
-  confirmAccount,
   createBatch,
   loadActiveAccounts,
   loadBatch,
   loadParse,
-  loadReadiness,
   MAX_FILE_BYTES,
   problemRejection,
   startParse,
   uploadFiles,
   type AccountItem,
-  type AccountRefusal,
   type BatchDetail,
   type FileParse,
 } from "./api.ts";
@@ -60,10 +57,8 @@ export function useImportStep(
   const [batch, setBatch] = useState<BatchState>(batchIdProp ? { kind: "loading" } : { kind: "none" });
   const [files, setFiles] = useState<BatchDetail["fileList"]>([]);
   const [parse, setParse] = useState<ReadonlyMap<string, FileParse>>(new Map());
-  const [refusals, setRefusals] = useState<ReadonlyMap<string, AccountRefusal>>(new Map());
   const [locals, setLocals] = useState<readonly Local[]>([]);
   const [refreshFailed, setRefreshFailed] = useState(false);
-  const [saveFailed, setSaveFailed] = useState<string | null>(null);
   /** IMP-08@main-flows FR 4: the file whose answer about the categories could not be saved. */
   const [answerFailed, setAnswerFailed] = useState<string | null>(null);
 
@@ -73,7 +68,7 @@ export function useImportStep(
   const keys = useRef(0);
   /**
    * FLW-17@PoC FR 3, FR 4: the account an account card put in — only one of the space's active accounts. Every file of
-   * the step is parsed for it; a file that shows another account gets the warning and the choice (IMP-05 FR 4).
+   * the step is parsed for it; a file that shows another account is the «Перевірка» question (IMP-08@main-flows FR 12).
    */
   const preset = useRef<string | null>(null);
   preset.current =
@@ -107,18 +102,7 @@ export function useImportStep(
     setAccountsRound((n) => n + 1);
   }, []);
 
-  /**
-   * Reads the accounts again without the skeleton (a new account made from the step, IMP-08@PoC AC 16): the step
-   * and the form over it stay where they are. `false` when the list could not be read.
-   */
-  const refreshAccounts = useCallback(async (): Promise<boolean> => {
-    const o = await loadActiveAccounts(api);
-    if (!alive.current) return false;
-    if (o.ok) setAccounts({ kind: "ready", accounts: o.data });
-    return o.ok;
-  }, [api]);
-
-  /** Reads the parse until no file is pending, then the readiness (the files that still need an account). */
+  /** Reads the parse until no file is pending. */
   const poll = useCallback(
     async (id: string) => {
       const mine = ++polling.current;
@@ -136,10 +120,6 @@ export function useImportStep(
         await sleep(POLLING.ms);
         if (!current()) return;
       }
-      const r = await loadReadiness(api, id);
-      if (!current()) return;
-      const left = r.ok ? r.data.refusals.flatMap((x) => (x.code === "confirm-account" ? x.files : [])) : [];
-      setRefusals(new Map(left.map((f) => [f.fileId, f])));
     },
     [api],
   );
@@ -316,36 +296,6 @@ export function useImportStep(
     [api, poll],
   );
 
-  /** FR 2: the file's account. The same account the file shows evidence against is confirmed; another is parsed for. */
-  const choose = useCallback(
-    async (fileId: string, accountId: string) => {
-      const id = batchId.current;
-      if (!id) return;
-      setSaveFailed(null);
-      const own = parse.get(fileId);
-      if (own?.accountId === accountId && refusals.has(fileId)) {
-        const o = await confirmAccount(api, id, fileId);
-        if (!alive.current) return;
-        if (!o.ok) {
-          setSaveFailed(fileId);
-          return;
-        }
-        await poll(id);
-        return;
-      }
-      setParse((old) => new Map([...old, [fileId, pendingOf(fileId)]]));
-      const s = await startParse(api, id, [{ fileId, accountId }]);
-      if (!alive.current || batchId.current !== id) return;
-      if (!s.ok) {
-        setSaveFailed(fileId);
-        await poll(id);
-        return;
-      }
-      await poll(id);
-    },
-    [api, parse, poll, refusals],
-  );
-
   /**
    * IMP-08@main-flows FR 4: the one question of a card — a bank statement with a column of categories: «категорії банку»
    * (`asStatement`, the columns of the person's own analysis are not read) or «ваш розбір» (they are). The file is
@@ -386,26 +336,20 @@ export function useImportStep(
     return o.ok;
   }, [api]);
 
-  const rows: FileRow[] = useMemo(
-    () => rowsOf({ files, parse, refusals, locals }),
-    [files, parse, refusals, locals],
-  );
+  const rows: FileRow[] = useMemo(() => rowsOf({ files, parse, locals }), [files, parse, locals]);
 
   return {
     accounts,
     reloadAccounts,
-    refreshAccounts,
     batch,
     rows,
     parse,
     refreshFailed,
     retryResume,
-    saveFailed,
     addFiles,
     retryUpload,
     dismiss,
     retryParse,
-    choose,
     answerCategories,
     answerFailed,
     cancel,

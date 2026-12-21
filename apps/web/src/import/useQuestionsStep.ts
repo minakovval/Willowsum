@@ -20,7 +20,7 @@ import {
   type DecisionInput,
   type FileRow,
 } from "./reviewApi.ts";
-import { reviewFiles, type ReviewFile } from "./reviewModel.ts";
+import { ownDecided, reviewFiles, type ReviewFile } from "./reviewModel.ts";
 import { POLLING } from "./useImportStep.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 
@@ -129,7 +129,6 @@ export function useQuestionsStep(batchId: string) {
           if (!live) return;
           continue;
         }
-        const files = reviewFiles(b.data, new Map(p.data.files.map((f) => [f.fileId, f as FileParse])));
         const read = new Set(p.data.files.filter((f) => f.state === "parsed").map((f) => f.fileId));
         const compared = b.data.fileList
           .filter((f) => f.status === "accepted" && read.has(f.id))
@@ -143,6 +142,11 @@ export function useQuestionsStep(batchId: string) {
           setView({ kind: "error", failure: failureOf((!r.ok ? r : d) as Failed) });
           return;
         }
+        const files = reviewFiles(
+          b.data,
+          new Map(p.data.files.map((f) => [f.fileId, f as FileParse])),
+          ownDecided(d.data),
+        );
         const entries = await Promise.all(
           files.map(async (f): Promise<readonly [string, FileData] | Failed> => {
             const [review, dups, clarifying, errors, signs] = await Promise.all([
