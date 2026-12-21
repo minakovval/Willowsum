@@ -178,12 +178,16 @@ describe("CMP-20@ds Toast", () => {
       // The ring itself keeps `focus`, 3 px.
       const ring = rule(`${part}:focus-visible`);
       expect(ring.outline).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
-      const band = of2(`${part}:focus-visible`)["box-shadow"] ?? "";
-      const m = /^0 0 0 (calc\(.+\)) var\(--ws-surface-200\)$/.exec(band);
-      expect(m, band).not.toBeNull();
-      // The band reaches past the ring, so both of its edges border `surface-200`, not the `ink` panel.
-      expect(px(m![1]!)).toBeGreaterThan(offset + width);
-      expect(rule(`${part}:focus-visible`, v1)["box-shadow"]).toBeUndefined();
+      // A band painted with the border, under the outline, so the ring does not lie on the `ink` panel.
+      const band = of2(`${part}:focus-visible`);
+      expect(band["border-image-source"]).toBe(
+        "linear-gradient(var(--ws-surface-200), var(--ws-surface-200))",
+      );
+      expect(band["border-image-slice"]).toBe("1");
+      // It starts at the button's edge and reaches past the ring, so both edges of the ring border `surface-200`.
+      expect(band["border-image-width"]).toBe(band["border-image-outset"]);
+      expect(px(band["border-image-outset"]!)).toBeGreaterThan(offset + width);
+      expect(rule(`${part}:focus-visible`, v1)["border-image-source"]).toBeUndefined();
     }
     for (const theme of THEMES)
       expect(ratio("focus", "surface-200", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);

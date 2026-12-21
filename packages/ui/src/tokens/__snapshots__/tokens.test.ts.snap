@@ -620,10 +620,12 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 
 @media (prefers-color-scheme: dark) {
   :root[data-design="v1"]:not([data-theme="light"]) {
+    --ws-disabled-bg: #1B3F6E;
     --ws-disabled-ink: #6F86A6;
     --ws-chart-cat-1: #5872D2;
   }
   :root[data-design="v2"]:not([data-theme="light"]) {
+    --ws-disabled-bg: #1B3F6E;
     --ws-disabled-ink: #9DB2C8;
     --ws-chart-cat-1: #5973D2;
     --ws-asset-property: #5385F0;
