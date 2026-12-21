@@ -3562,6 +3562,102 @@
       "w": 1280,
       "x": 2720,
       "y": 101030
+    },
+    "ProposalCreateHousehold.dc.html": {
+      "h": 3298,
+      "page": "proposals",
+      "title": "Затверджено · S-027 Створити простір",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "ProposalCreateHouseholdTexts.dc.html": {
+      "h": 906,
+      "page": "proposals",
+      "title": "Затверджено · S-027 Створити простір · Тексти",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "ProposalHouseholds.dc.html": {
+      "h": 3076,
+      "page": "proposals",
+      "title": "Затверджено · S-203 Простори",
+      "w": 1280,
+      "x": 0,
+      "y": 3418
+    },
+    "ProposalHouseholdsTexts.dc.html": {
+      "h": 856,
+      "page": "proposals",
+      "title": "Затверджено · S-203 Простори · Тексти",
+      "w": 1280,
+      "x": 1360,
+      "y": 3418
+    },
+    "ProposalHelp.dc.html": {
+      "h": 3618,
+      "page": "proposals",
+      "title": "Затверджено · S-180 Довідка",
+      "w": 1280,
+      "x": 0,
+      "y": 6614
+    },
+    "ProposalHelpTexts.dc.html": {
+      "h": 1325,
+      "page": "proposals",
+      "title": "Затверджено · S-180 Довідка · Тексти",
+      "w": 1280,
+      "x": 1360,
+      "y": 6614
+    },
+    "ProposalHelpArticle.dc.html": {
+      "h": 2678,
+      "page": "proposals",
+      "title": "Затверджено · S-181 Стаття довідки",
+      "w": 1280,
+      "x": 0,
+      "y": 10352
+    },
+    "ProposalHelpArticleTexts.dc.html": {
+      "h": 803,
+      "page": "proposals",
+      "title": "Затверджено · S-181 Стаття довідки · Тексти",
+      "w": 1280,
+      "x": 1360,
+      "y": 10352
+    },
+    "ProposalEraseData.dc.html": {
+      "h": 3535,
+      "page": "proposals",
+      "title": "Затверджено · S-303 Очистити всі дані",
+      "w": 1280,
+      "x": 0,
+      "y": 13150
+    },
+    "ProposalEraseDataTexts.dc.html": {
+      "h": 1305,
+      "page": "proposals",
+      "title": "Затверджено · S-303 Очистити всі дані · Тексти",
+      "w": 1280,
+      "x": 1360,
+      "y": 13150
+    },
+    "ProposalEraseConfirm.dc.html": {
+      "h": 3666,
+      "page": "proposals",
+      "title": "Затверджено · S-304 Підтвердження очищення",
+      "w": 1280,
+      "x": 0,
+      "y": 16805
+    },
+    "ProposalEraseConfirmTexts.dc.html": {
+      "h": 1328,
+      "page": "proposals",
+      "title": "Затверджено · S-304 Підтвердження очищення · Тексти",
+      "w": 1280,
+      "x": 1360,
+      "y": 16805
     }
   },
   "createdOnFiles": {
@@ -5052,7 +5148,19 @@
     "MainFlowsRulesStep1.dc.html",
     "MainFlowsRulesStep2.dc.html",
     "MainFlowsRulesEdit.dc.html",
-    "MainFlowsContextualTable2.dc.html"
+    "MainFlowsContextualTable2.dc.html",
+    "ProposalCreateHousehold.dc.html",
+    "ProposalCreateHouseholdTexts.dc.html",
+    "ProposalHouseholds.dc.html",
+    "ProposalHouseholdsTexts.dc.html",
+    "ProposalHelp.dc.html",
+    "ProposalHelpTexts.dc.html",
+    "ProposalHelpArticle.dc.html",
+    "ProposalHelpArticleTexts.dc.html",
+    "ProposalEraseData.dc.html",
+    "ProposalEraseDataTexts.dc.html",
+    "ProposalEraseConfirm.dc.html",
+    "ProposalEraseConfirmTexts.dc.html"
   ],
   "pages": [
     {
@@ -5082,6 +5190,10 @@
     {
       "id": "main-flows",
       "name": "Головні флоу"
+    },
+    {
+      "id": "proposals",
+      "name": "Пропозиції"
     }
   ],
   "title": "Willowsum · P0 оболонка і системні екрани"
