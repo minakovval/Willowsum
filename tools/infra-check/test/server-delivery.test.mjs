@@ -46,7 +46,7 @@ test('CICD-05@cloud FR1 / ADR-0016: the delivery script takes exactly a 7-charac
   assert.match(notRoot.stderr, /run as root/);
 });
 
-test('CICD-05@cloud FR1: a `drill-…` tag (the restore drill image in the same repository) is never a release — the script, its sudoers rules and the delivery workflow refuse it', () => {
+test('CICD-12@cloud FR 11, CICD-05@cloud FR1: a `drill-…` tag (the restore drill image in the same repository) is never a release — the script, its sudoers rules and the delivery workflow refuse it', () => {
   const drill = 'drill-1234567-1';
   for (const args of [[drill, DIGEST], ['rollback', drill]]) {
     const r = runDeploy(args);
