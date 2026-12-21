@@ -142,3 +142,64 @@ test('NFR-18 checklist, server: setup.sh warns when SSH allows keyboard-interact
   }
   assert.doesNotMatch(setup, /sshd_config|systemctl (re)?(start|reload|restart) ssh/, 'the script only reads the SSH settings, it never changes them');
 });
+
+test('NFR-18 checklist, server (F6): the proxy reaches the internet through its own bridge, which the metadata guard closes to the instance metadata', () => {
+  const proxy = stripHash(read('infra/server/compose.yaml'));
+  assert.match(proxy, /^networks:\n {2}default:\n {4}driver_opts:\n {6}com\.docker\.network\.bridge\.name: ws-proxy$/m);
+  assert.match(proxy, /^ {4}networks:\n {6}default:\n {8}gw_priority: 1\n {6}app: \{\}$/m, 'the default route of the proxy is its own bridge');
+  assert.match(stripHash(read('infra/server/imds-guard')), /^proxy_rule="DOCKER-USER -i ws-proxy -d 169\.254\.169\.254\/32 -p tcp --dport 80 -j REJECT"$/m);
+});
+
+test('NFR-18 checklist, server (F6): setup.sh applies the metadata guard on every run, before Docker starts at boot', () => {
+  const setup = stripHash(read('infra/server/setup.sh'));
+  assert.match(setup, /^systemctl restart willowsum-imds-guard\.service$/m, 'at top level: the proxy rule does not wait for the Run Command user');
+  assert.match(setup, /willowsum-imds-guard\.service <<'CONF'\n[^]*?^Before=docker\.service$[^]*?^CONF$/m);
+});
+
+test('NFR-18 checklist, server (F6): setup.sh stops with a clear error on a Docker Engine below 28 or a Compose below 2.33.1', () => {
+  const raw = read('infra/server/setup.sh');
+  const start = raw.indexOf('at_least() {');
+  const last = raw.indexOf('at_least "$compose"');
+  const end = raw.indexOf('\n', last);
+  assert.ok(start > 0 && last > start, 'the version checks are found in setup.sh');
+  assert.ok(end < raw.indexOf('docker compose up -d'), 'checked before the proxy is started');
+  const snippet = raw.slice(start, end);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'c14-docker-'));
+  const run = (engine, compose) => {
+    fs.writeFileSync(path.join(dir, 'docker'), `#!/bin/sh\ncase "$1" in\n  version) printf '%s\\n' '${engine}' ;;\n  compose) printf '%s\\n' '${compose}' ;;\nesac\n`, { mode: 0o755 });
+    const script = `set -euo pipefail\ndie() { printf 'ERROR: %s\\n' "$*"; exit 1; }\n${snippet}\necho ok\n`;
+    try {
+      return execFileSync('bash', ['-c', script], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' }).trim();
+    } catch (e) {
+      return e.stdout.trim();
+    }
+  };
+  try {
+    for (const [e, c] of [['28.0.0', '2.33.1'], ['29.9.3', 'v5.7.1'], ['28.5.2', '2.100.0']]) assert.equal(run(e, c), 'ok', `${e} ${c}`);
+    for (const e of ['27.5.1', '9.0.0', '']) assert.match(run(e, '2.33.1'), /^ERROR: Docker Engine 28\.0 or newer is needed/, `engine «${e}»`);
+    for (const c of ['2.33.0', '2.9.0', 'v1.29.2', '']) assert.match(run('28.0.0', c), /^ERROR: Docker Compose 2\.33\.1 or newer is needed/, `compose «${c}»`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** Image references of compose `image:` lines and Dockerfile `FROM` lines that are not `name:tag@sha256:<digest>`.
+ * A `${…}` reference is set by the delivery script, which takes a digest only; a `FROM <stage>` names an earlier stage. */
+export function unpinnedImages(text) {
+  const stages = [...text.matchAll(/^FROM\s+\S+\s+AS\s+(\S+)/gim)].map((m) => m[1]);
+  return [...text.matchAll(/^(?:\s*image:|FROM(?:\s+--platform=\S+)?)\s+(\S+)/gim)]
+    .map((m) => m[1])
+    .filter((ref) => !ref.startsWith('${') && !stages.includes(ref) && !/^[^\s@]+:[\w][\w.-]*@sha256:[0-9a-f]{64}$/.test(ref));
+}
+
+test('NFR-18 checklist, server (F5): every base image of the server and of the API image is pinned by tag and digest', () => {
+  const files = ['infra/server/compose.yaml', 'infra/server/compose.app.yaml', 'apps/api/Dockerfile'];
+  for (const f of files) assert.deepEqual(unpinnedImages(read(f)), [], f);
+  const froms = [...read('apps/api/Dockerfile').matchAll(/^FROM\s+(\S+)/gm)].map((m) => m[1]);
+  assert.equal(froms.length, 2);
+  assert.equal(froms[0], froms[1], 'the build and the runtime stage take the same base');
+  // The check rejects what it must.
+  const d = 'a'.repeat(64);
+  assert.deepEqual(unpinnedImages(`    image: caddy:2.10.2\nFROM node:22-alpine AS deps\nFROM node@sha256:${d}\n`), ['caddy:2.10.2', 'node:22-alpine', `node@sha256:${d}`]);
+  assert.deepEqual(unpinnedImages(`FROM node:22-alpine@sha256:${d} AS deps\nFROM deps\n    image: \${WS_API_IMAGE:?x}\n`), []);
+});

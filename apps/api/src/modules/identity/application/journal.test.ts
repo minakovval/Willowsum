@@ -54,3 +54,16 @@ describe("journaledStore: the entries of the sessions a transaction ended", () =
     expect(log).toEqual(["commit", "try:1", "try:2", "try:3"]);
   });
 });
+
+describe("journaledStore: sessions ended for every account at once", () => {
+  it("writes an entry for each of them, as for any other end", async () => {
+    const recorded: SignInEvent[] = [];
+    const tx = { endAllSessions: async () => [ended(1), ended(2)] } as unknown as IdentityTx;
+    const store = journaledStore(
+      { transaction: (work) => work(tx) },
+      { record: async (event) => void recorded.push(event) },
+    );
+    await store.transaction((t) => t.endAllSessions(0, "restore"));
+    expect(recorded.map((e) => e.kind)).toEqual(["session-ended", "session-ended"]);
+  });
+});

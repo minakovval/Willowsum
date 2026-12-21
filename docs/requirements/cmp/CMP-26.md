@@ -39,7 +39,7 @@
 - [web-mobile] Розширює: CMP-26@ds
 - [лише main-flows] Розширює: CMP-26@poc
 - [web-mobile] Залежить від: CMP-04@web-mobile, CMP-13@web-mobile, CMP-22@web-mobile, CMP-23@web-mobile, CMP-24@web-mobile, CMP-25@web-mobile
-- [лише ds] Залежить від: CMP-04@poc, CMP-13@poc, CMP-22@poc, CMP-23@poc, CMP-24@accounts, CMP-25@poc, CMP-58@accounts
+- [лише ds] Залежить від: CMP-04@poc, CMP-13@poc, CMP-22@ds, CMP-23@poc, CMP-24@accounts, CMP-25@ds, CMP-58@accounts
 - [лише main-flows] Залежить від: CMP-02@poc, CMP-03@poc, CMP-04@poc, CMP-13@poc, CMP-22@poc, CMP-23@poc, CMP-24@poc, CMP-25@poc, CMP-73@poc, DS-12@poc
 - [poc…accounts] Дизайн: —
 - [ds] Дизайн: DS13

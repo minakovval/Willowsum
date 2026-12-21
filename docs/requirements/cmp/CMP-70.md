@@ -30,7 +30,7 @@
 - [лише capital-1] Розширює: CMP-70@ds
 - [billing] Розширює: CMP-70@capital-1
 - [лише main-flows] Залежить від: CMP-07@poc, CMP-08@poc, CMP-22@poc, CMP-24@poc
-- [лише ds] Залежить від: CMP-07@ds, CMP-08@ds, CMP-22@poc, CMP-24@accounts
+- [лише ds] Залежить від: CMP-07@ds, CMP-08@ds, CMP-22@ds, CMP-24@accounts
 - [лише capital-1] Залежить від: CMP-07@web-mobile, CMP-08@family, CMP-54@family
 - [billing] Залежить від: CMP-07@web-mobile, CMP-08@family, CMP-54@billing
 - [лише main-flows] Дизайн: —

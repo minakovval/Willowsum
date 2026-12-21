@@ -99,7 +99,9 @@ export function sessionAlive(
  * session of the account), `token-reuse` (a token replaced more than the grace period ago came back: it was copied,
  * so the whole session ends), `not-me` («Це був не я» ended every session of the account; ACC-04 FR 5),
  * `password-change` (a password change in the profile ended every other session; ACC-04 FR 6, ACC-05 FR 5),
- * `step-up-locked` (wrong step-up passwords reached the sign-in limit and ended this session; NFR-01 FR 13).
+ * `step-up-locked` (wrong step-up passwords reached the sign-in limit and ended this session; NFR-01 FR 13),
+ * `restore` (the database was restored from a copy, which may bring ended sessions back: the operator's command on the
+ * server ended every open one; NFR-16@cloud FR 10).
  */
 export type SessionEndReason =
   | "signed-out"
@@ -109,7 +111,8 @@ export type SessionEndReason =
   | "token-reuse"
   | "not-me"
   | "password-change"
-  | "step-up-locked";
+  | "step-up-locked"
+  | "restore";
 
 /**
  * What the client is told (ACC-04 «Стани інтерфейсу»): `idle` → «Сесію завершено через бездіяльність»;
@@ -130,7 +133,9 @@ export function shownEndReason(reason: SessionEndReason | null): SessionEndShown
       return "ended-elsewhere";
     // A session ended before reasons were stored was ended by sign-out or by the failed first space. A session the
     // step-up lock ended was told so in the answer that ended it (429 SIGN_IN_LOCKED); its other tabs see the sign-in.
+    // After a restore of the database the sign-in screen too: no message of the closed list would be true.
     case "step-up-locked":
+    case "restore":
     case "signed-out":
     case null:
       return "signed-out";

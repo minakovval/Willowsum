@@ -107,7 +107,7 @@ test('CICD-05@cloud FR 3: two API slots on the application network, the proxy on
   assert.match(appCompose, /^ {2}release:\n[^]*profiles: \["release"\][^]*path: \.\/migrate\.env\n\s+required: true[^]*entrypoint: \["node"\]/m);
   assert.match(appCompose, /name: willowsum-app\n\s+external: true/);
   assert.match(proxyCompose, /- \.\/upstream:\/etc\/caddy\/upstream:ro/);
-  assert.match(proxyCompose, /networks:\n\s+- default\n\s+- app\n/);
+  assert.match(proxyCompose, /networks:\n(?:\s+#[^\n]*\n)*\s+default:\n\s+gw_priority: 1\n\s+app: \{\}\n/);
   assert.match(proxyCompose, /name: willowsum-app\n\s+external: true/);
   assert.match(caddyfile, /@app path \/v1\/\* \/health\/live\n\s*handle @app \{\n\s*import \/etc\/caddy\/upstream\/active\.caddy\n\s*\}/);
   assert.match(deployCode, /docker exec willowsum-caddy caddy reload --config \/etc\/caddy\/Caddyfile/);
