@@ -13,6 +13,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
+import { accountsTx } from "../src/modules/accounts/adapters/db/store.ts";
 import {
   ACCOUNTS_CHANGED_JOB,
   ALL_KINDS,
@@ -134,8 +135,10 @@ const states = async (h: string) =>
   ).rows as { kind: string; stale_since: Date | null; value: unknown }[];
 
 /** The worker marks at the real time: a test that runs on its own clock starts from no state. */
-const forget = (h: string) =>
-  db.owner.query("DELETE FROM reports.snapshot_states WHERE household_id = $1", [h]);
+const forget = async (h: string) => {
+  await db.owner.query("DELETE FROM reports.snapshot_states WHERE household_id = $1", [h]);
+  await db.owner.query("DELETE FROM reports.jobs WHERE household_id = $1", [h]);
+};
 
 /** Computes and stores every snapshot of the space, so that a later mark is visible as a new `stale_since`. */
 async function fresh(h: string, at: Date = T0): Promise<void> {
@@ -145,6 +148,8 @@ async function fresh(h: string, at: Date = T0): Promise<void> {
     await runPass(databaseSnapshotStore(q), h, snapshotCalculators(sources()), () => at);
   });
   expect((await states(h)).map((s) => s.stale_since)).toEqual([null, null]);
+  // The refresh queued at the test's own time would be due at once on the worker's real clock.
+  await db.owner.query("DELETE FROM reports.jobs WHERE household_id = $1", [h]);
 }
 
 const equalMoney = (actual: string | null, expected: { amount: string; currency: string } | null) => {
@@ -224,6 +229,24 @@ describe("C11 part 2c: net worth of a snapshot and of the live summary", () => {
     carriedFor.clear();
   });
 
+  it("C11 part 2c: the worker's pass stores the value with the loan's carried interest", async () => {
+    const space = await newSpace();
+    const loan = await account(space, "loan", "500.00");
+    const { rows } = await db.owner.query(
+      "SELECT ledger_account_id FROM accounts.subaccounts WHERE household_id = $1 AND account_id = $2",
+      [space.householdId, loan],
+    );
+    carriedFor.add(rows[0].ledger_account_id as string);
+    await forget(space.householdId);
+    // Marked two minutes ago by the real clock, the worker's: its refresh is due.
+    await reports().inHousehold(space.householdId, (q) =>
+      markSnapshotsStale(q, ["net-worth"], () => new Date(Date.now() - 120_000)),
+    );
+    await work(space);
+    expect((await states(space.householdId))[0]!.value).toMatchObject({ total: "-512.5" });
+    carriedFor.clear();
+  });
+
   it("C11 part 2c: a closed account is in the month-ends before its closing date and out from then on", async () => {
     const space = await newSpace();
     await account(space, "current", "10.00");
@@ -260,6 +283,47 @@ describe("C11 part 2c: what makes a snapshot stale", () => {
     expect(await published()).toBe(before + 1);
     await work(space);
     for (const s of await states(space.householdId)) expect(s.stale_since).not.toBeNull();
+  });
+
+  it("C11 part 2c: every change of what counts in net worth publishes the accounts event, in its transaction", async () => {
+    const space = await newSpace();
+    const id = await account(space, "current", "20.00");
+    const kept = await account(space, "current", "1.00", "USD");
+    const h = space.householdId;
+    const published = async () =>
+      (
+        await db.owner.query(
+          "SELECT count(*)::int AS n FROM accounts.outbox_events WHERE household_id = $1 AND event_name = 'accounts.net-worth-changed'",
+          [h],
+        )
+      ).rows[0].n as number;
+    const inTx = <T>(work: (tx: ReturnType<typeof accountsTx>) => Promise<T>) =>
+      db.databases.for("accounts").inHousehold(h, (q) => work(accountsTx(q)));
+    const stored = (await inTx((tx) => tx.lockAccount(h, id)))!;
+    const [sub] = await inTx((tx) => tx.subaccounts(h, id));
+    const changes: [string, (tx: ReturnType<typeof accountsTx>) => Promise<unknown>][] = [
+      ["settings", (tx) => tx.updateSettings(h, stored)],
+      ["details", (tx) => tx.updateDetails(h, stored)],
+      ["status", (tx) => tx.setStatus(h, id, "active", null)],
+      ["move", (tx) => tx.moveSubaccount(h, sub!.id, kept, 5)],
+      ["merge", (tx) => tx.markMerged(h, id, kept, TODAY)],
+      ["import removal", (tx) => tx.markImportRemoved(h, id)],
+      ["wallet removal", (tx) => tx.deleteSubaccount(h, sub!.id)],
+    ];
+    for (const [what, change] of changes) {
+      const before = await published();
+      await inTx(change);
+      expect(await published(), what).toBe(before + 1);
+    }
+    // A change rolled back leaves no event behind.
+    const before = await published();
+    await expect(
+      inTx(async (tx) => {
+        await tx.setStatus(h, kept, "active", null);
+        throw new Error("synthetic");
+      }),
+    ).rejects.toThrow("synthetic");
+    expect(await published()).toBe(before);
   });
 
   it("C11 part 2c: new rates mark only the values that use a rate, and only in the spaces given", async () => {
