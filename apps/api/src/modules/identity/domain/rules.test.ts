@@ -106,6 +106,8 @@ describe("ACC-04@poc FR 1: fixed 15 min idle timeout and 12 h absolute end, the 
     expect(shownEndReason("token-reuse")).toBe("ended-elsewhere");
     expect(shownEndReason("signed-out")).toBe("signed-out");
     expect(shownEndReason(null)).toBe("signed-out");
+    // NFR-16@cloud FR 10: a restore of the database shows the sign-in screen, never «from another device».
+    expect(shownEndReason("restore")).toBe("signed-out");
   });
 });
 

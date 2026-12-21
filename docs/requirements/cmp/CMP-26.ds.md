@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: CMP-26@accounts
-- Залежить від: CMP-04@poc, CMP-13@poc, CMP-22@poc, CMP-23@poc, CMP-24@accounts, CMP-25@poc, CMP-58@accounts
+- Залежить від: CMP-04@poc, CMP-13@poc, CMP-22@ds, CMP-23@poc, CMP-24@accounts, CMP-25@ds, CMP-58@accounts
 - Дизайн: DS13
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-08, DS-14
 - Сценарії: —
