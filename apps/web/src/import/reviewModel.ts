@@ -1,6 +1,6 @@
 import { formatDate, formatMoney, formatNumber, type Locale } from "@willowsum/i18n";
 import type { BatchDetail, FileParse, Readiness } from "./api.ts";
-import type { Duplicate, FileRow, FileReview, ReviewFilter, ReviewRow } from "./reviewApi.ts";
+import type { DecisionInput, Duplicate, FileRow, FileReview, ReviewFilter, ReviewRow } from "./reviewApi.ts";
 
 /**
  * IMP-08@PoC b) (wave 2, row 137): the pure part of the step «Перевірка розпізнавання». Which files are reviewed, the
@@ -21,11 +21,21 @@ export interface ReviewFile {
   readonly flags: NonNullable<NonNullable<FileParse["checks"]>["flags"]>;
 }
 
-/** The files a user reviews: accepted, parsed and with an account (the step before confirmed it). */
-export function reviewFiles(batch: BatchDetail, parse: ReadonlyMap<string, FileParse>): ReviewFile[] {
+/**
+ * The files a user reviews: accepted, parsed and with an account. IMP-08@main-flows FR 3, FR 8: «Файли» binds no account —
+ * a table without an account column goes to the account «Рахунки» decided for its one row («Це мій наявний» or «Створити
+ * рахунок», saved at once as the `file-account` decision of the key `own`); such a file is reviewed too (`own`: the ids
+ * of the files with that decision).
+ */
+export function reviewFiles(
+  batch: BatchDetail,
+  parse: ReadonlyMap<string, FileParse>,
+  own: ReadonlySet<string> = new Set(),
+): ReviewFile[] {
   return batch.fileList.flatMap((f) => {
     const p = parse.get(f.id);
-    if (f.status !== "accepted" || !p || p.state !== "parsed" || p.accountId === null) return [];
+    if (f.status !== "accepted" || !p || p.state !== "parsed") return [];
+    if (p.accountId === null && !own.has(f.id)) return [];
     return [
       {
         fileId: f.id,
@@ -38,6 +48,17 @@ export function reviewFiles(batch: BatchDetail, parse: ReadonlyMap<string, FileP
       },
     ];
   });
+}
+
+/** The files whose `own` account «Рахунки» decided: an existing account or a new one (IMP-08@main-flows FR 7, FR 8). */
+export function ownDecided(decisions: readonly DecisionInput[]): ReadonlySet<string> {
+  return new Set(
+    decisions.flatMap((d) =>
+      d.kind === "file-account" && d.account === "own" && (d.action === "existing" || d.action === "create")
+        ? [d.fileId]
+        : [],
+    ),
+  );
 }
 
 export type FlagCode = ReviewFile["flags"][number]["code"];

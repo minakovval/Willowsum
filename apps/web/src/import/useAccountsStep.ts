@@ -12,6 +12,7 @@ import {
   complete,
   decisionsOf,
   defaultChoice,
+  namedFromFile,
   maskTail,
   offeredBalance,
   rowId,
@@ -188,7 +189,12 @@ export function useAccountsStep(batchId: string) {
       setFallback(currency);
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
       if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
-      const sorted = sortRows(r.data.accounts);
+      // FR 7, FR 8: the file's one account that the file does not name is named from the file (its bank or its name).
+      const banks = new Map<string, string>();
+      if (p.ok) for (const f of p.data.files) if (f.detected?.bank) banks.set(f.fileId, f.detected.bank);
+      const sorted = sortRows(
+        namedFromFile(r.data.accounts, new Map(b.data.fileList.map((f) => [f.id, f.fileName])), banks),
+      );
       const ids = new Map<string, string>();
       for (const row of sorted)
         for (const p of row.parts) ids.set(`${p.fileId}|${p.key ?? "own"}`, rowId(row));

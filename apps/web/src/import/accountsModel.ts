@@ -104,6 +104,25 @@ export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): 
   return { action: "create", ...(balances ? { balances } : {}) };
 }
 
+/**
+ * IMP-08@main-flows FR 7, FR 8, AC30 (scenario 1 «Новий користувач, таблиця з розбором»): the file's only account
+ * (key «own») of a file that names no card or IBAN still gets a name from the file — the bank the file names, else the
+ * file's name without its extension — so its default is «Створити рахунок», never a question. A row with a name keeps it.
+ */
+export function namedFromFile(
+  rows: readonly AccountRow[],
+  fileNames: ReadonlyMap<string, string>,
+  banks: ReadonlyMap<string, string>,
+): readonly AccountRow[] {
+  return rows.map((r) => {
+    const part = r.parts[0]!;
+    if (r.name || part.key !== null) return r;
+    const stem = (fileNames.get(part.fileId) ?? "").replace(/\.[^.]+$/, "").trim();
+    const name = banks.get(part.fileId) ?? (stem === "" ? null : stem);
+    return name === null ? r : { ...r, name };
+  });
+}
+
 /** A choice is complete when «Це мій наявний» has its account and «Додати до іншого…» its row. */
 export const complete = (c: Choice | undefined): boolean =>
   c !== undefined &&
