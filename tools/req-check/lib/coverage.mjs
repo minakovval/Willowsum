@@ -74,6 +74,9 @@ export function sliceItemsOf(s) {
  */
 export const textKey = (s, it) => `${s.id}:${it.kind}:${hashItem(withoutFrLink(s.doc.lines.slice(it.index, it.end)))}`;
 
+/** «Шкала стилів:» with a table or list below: that content is outside the item's lines, so equal headers prove nothing. */
+const isHeader = (s, it) => /:\s*$/u.test(withoutFrLink(s.doc.lines.slice(it.index, it.end)).join('\n'));
+
 /** A well-formed «не тестується» marker: the item is out of the coverage count. */
 export const isUntestable = (it) => Boolean(it.untestable?.type);
 
@@ -207,7 +210,7 @@ export function computeCoverage(model, mentions) {
   // NOT put in `covered`, like the derived FR below: the fingerprint of the item the test names guards the text, and
   // a reworded twin has another text key, so it stops being covered.
   const coveredTexts = new Set();
-  for (const [sid, items] of sliceItems) for (const it of items) if (covered.has(it.key)) coveredTexts.add(textKey(model.slices.get(sid), it));
+  for (const [sid, items] of sliceItems) for (const it of items) if (covered.has(it.key) && !isHeader(model.slices.get(sid), it)) coveredTexts.add(textKey(model.slices.get(sid), it));
   const rows = [];
   const ambiguous = ambiguousFrLinks(model);
   for (const [sid, items] of sliceItems) {
