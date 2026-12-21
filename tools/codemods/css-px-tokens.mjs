@@ -39,7 +39,7 @@ export async function loadTokens(root = ROOT) {
     space: byValue(Object.entries(m.space)),
     radius: byValue(Object.entries(m.radii)),
     minSize: pick(["touch-target"]),
-    maxInline: pick(["content-max", "dialog-width", "dialog-width-split", "dialog-width-wide"]),
+    maxInline: pick(["content-max", "dialog-width", "dialog-width-confirm", "dialog-width-split", "dialog-width-wide"]),
   };
 }
 

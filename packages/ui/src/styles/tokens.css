@@ -172,6 +172,7 @@
   --ws-focus-ring-offset: 2px;
   --ws-table-stack-below: 520px;
   --ws-dialog-width: 560px;
+  --ws-dialog-width-confirm: 440px;
   --ws-dialog-width-split: 640px;
   --ws-dialog-width-wide: 900px;
   --ws-chart-area-opacity: 0.14;

@@ -2939,8 +2939,26 @@ a.ws-goal-line:focus-visible {
 
 [data-design="v2"] .ws-dialog[data-align] .ws-dialog-head {
   align-items: flex-start;
-  padding-inline: 0 var(--ws-space-5);
+  padding-inline: 0 var(--ws-space-6);
   text-align: start;
+}
+
+/*
+ * A short confirmation (a title, one or two sentences, one or two buttons) is 440 px wide. A dialog with fields keeps
+ * 560, and so does a question with three buttons: CMP-21 wants «Зберегти зміни?» in one row.
+ */
+[data-design="v2"]
+  .ws-dialog[data-align="center"]:not(
+    [data-size="split"],
+    [data-size="wide"],
+    :has(.ws-dialog-action:nth-child(3))
+  ) {
+  width: min(var(--ws-dialog-width-confirm), calc(100% - 2 * var(--ws-space-4)));
+}
+
+/* DS14 draws no icon tile in a dialog: the title and the colour of the main action carry the meaning. */
+[data-design="v2"] .ws-dialog-icon {
+  display: none;
 }
 
 [data-design="v2"] .ws-dialog-title {
@@ -2959,6 +2977,11 @@ a.ws-goal-line:focus-visible {
   padding: var(--ws-space-3) var(--ws-space-5) var(--ws-space-5);
   border-block-start: 0;
   background: var(--ws-surface-200);
+}
+
+/* A body that scrolls (Dialog gives it a tab stop) shows where it ends above the buttons, also at 200 % zoom. */
+[data-design="v2"] .ws-dialog-body[tabindex="0"] + .ws-dialog-foot {
+  border-block-start: 1px solid var(--ws-line);
 }
 
 [data-design="v2"] .ws-dialog-actions:not([data-layout="column"], [data-bar="form"]) {
@@ -3256,7 +3279,8 @@ button.ws-stepper-step[aria-disabled="true"] {
  * `ink-muted`, the current one stands on `surface-300` in 600, the page dashes are 1.5 px `line`; the marker number is
  * 600. A passed step that opens again keeps `ink` and underlines on hover.
  */
-[data-design="v2"] .ws-stepper-step:not([data-state="current"], [data-state="error"]) {
+[data-design="v2"]
+  .ws-stepper-step:not([data-state="current"], [data-state="error"], [data-state="available"]) {
   color: var(--ws-ink-muted);
 }
 
@@ -3346,6 +3370,10 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 [data-design="v2"] .ws-wizard-bar > .ws-button:hover {
   background: var(--ws-surface-300);
+}
+
+[data-design="v2"] .ws-wizard-bar > .ws-button:active {
+  background: var(--ws-line);
 }
 
 [data-design="v2"] .ws-wizard-bar-reason {

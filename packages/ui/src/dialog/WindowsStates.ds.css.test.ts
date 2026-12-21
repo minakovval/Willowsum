@@ -7,6 +7,7 @@ import {
   contrastRatio,
   cssDeclarations,
   designTokens,
+  layout,
   THEMES,
   type ThemeName,
 } from "../tokens/index.ts";
@@ -65,6 +66,19 @@ describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => 
     expect(rule('.ws-dialog[data-align="center"] .ws-dialog-head')["text-align"]).toBe("center");
   });
 
+  it("dialog v2 (board DS14): a confirmation with one or two buttons is 440 px wide, one with three buttons or fields 560 px, and no icon tile; v1 keeps 560 px and the tile", () => {
+    const narrow = all.filter((d) => d.property === "width" && d.value.includes("--ws-dialog-width-confirm"));
+    expect(narrow).toHaveLength(1);
+    expect(narrow[0]!.selector.startsWith(V2)).toBe(true);
+    expect(narrow[0]!.selector).toContain('[data-align="center"]');
+    expect(narrow[0]!.selector).toContain(":has(.ws-dialog-action:nth-child(3))");
+    expect(narrow[0]!.value).toBe("min(var(--ws-dialog-width-confirm), calc(100% - 2 * var(--ws-space-4)))");
+    expect([layout["dialog-width-confirm"], layout["dialog-width"]]).toEqual([440, 560]);
+    expect(rule(".ws-dialog").width).toContain("var(--ws-dialog-width),");
+    expect(rule(`${V2} .ws-dialog-icon`).display).toBe("none");
+    expect(rule(".ws-dialog-icon").display).toBe("grid");
+  });
+
   it("states, steps, wizard bar and decision list take the board's look in v2 only", () => {
     expect(rule(`${V2} .ws-state-tile`).background).toBe("var(--ws-brand-tint)");
     expect(rule(`${V2} .ws-state[data-state="error"] .ws-state-title`).color).toBe("var(--ws-ink)");
@@ -72,6 +86,34 @@ describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => 
     expect(rule(`${V2} .ws-wizard-bar > .ws-button`).background).toBe("transparent");
     expect(rule('.ws-state[data-state="error"] .ws-state-title').color).toBe("var(--ws-loss)");
     expect(rule('.ws-stepper-step[data-state="current"]').background).not.toBe("var(--ws-surface-300)");
+  });
+
+  it("CMP-14 «Доступний»: the name of an available step stays ink in v2, only unavailable and locked steps are muted", () => {
+    const muted = all.filter(
+      (d) =>
+        d.selector.startsWith(V2) &&
+        d.selector.includes(".ws-stepper-step") &&
+        d.property === "color" &&
+        d.value === "var(--ws-ink-muted)",
+    );
+    expect(muted.length).toBeGreaterThan(0);
+    for (const d of muted) expect(d.selector).toContain('[data-state="available"]');
+  });
+
+  it("v2: the title clears the close button, a scrolling body has a line above the buttons, «Назад» keeps its pressed state, decision rows are square", () => {
+    expect(rule(`${V2} .ws-dialog[data-align] .ws-dialog-head`)["padding-inline"]).toBe(
+      "0 var(--ws-space-6)",
+    );
+    expect(rule(`${V2} .ws-dialog-body[tabindex="0"] + .ws-dialog-foot`)["border-block-start"]).toBe(
+      "1px solid var(--ws-line)",
+    );
+    expect(rule(`${V2} .ws-wizard-bar > .ws-button:active`).background).toBe("var(--ws-line)");
+    const selectors = all.map((d) => d.selector);
+    expect(selectors.lastIndexOf(`${V2} .ws-wizard-bar > .ws-button:active`)).toBeGreaterThan(
+      selectors.lastIndexOf(`${V2} .ws-wizard-bar > .ws-button:hover`),
+    );
+    expect(rule(`${V2} .ws-decision-row`)["border-radius"]).toBe("var(--ws-radius-none)");
+    expect(rule(`${V2} .ws-decision-rows`)["border-block-start"]).toBe("1px solid var(--ws-line)");
   });
 
   it.each(THEMES)("%s: the text and marks of the v2 states keep their contrast", (theme) => {
