@@ -434,3 +434,13 @@ test('heavy tests once: a merge while they are deferred is a violation; the full
   // the full run skipped the shards as well: the skip of the whole matrix still counts
   assert.match(ci([...draft, full[0], r('api ${{ matrix.part }}', 'skipped', 302)], server)[0] ?? '', /matrix\.part/);
 });
+
+test('heavy tests once: a merge while the full run of e2e was still going is a violation, the draft skip does not hide it', () => {
+  const r = (name, conclusion, id, started, completed) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, started_at: `2026-11-12T${started}:00Z`, completed_at: `2026-11-12T${completed}:00Z` });
+  const draft = [r('heavy-tests-deferred', 'success', 200, '09:40', '09:41'), r('e2e', 'skipped', 201, '09:40', '09:40')];
+  const marker = r('heavy-tests-deferred', 'skipped', 300, '09:52', '09:52');
+  const ci = (e2e) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, marker, e2e] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  assert.match(ci(r('e2e', 'failure', 301, '09:53', '10:10'))[0] ?? '', /e2e: завершилась після злиття/);
+  assert.deepEqual(ci(r('e2e', 'success', 301, '09:53', '09:59')), []);
+  assert.deepEqual(ci(r('e2e', 'success', 301, '10:05', '10:20')), []); // a re-run after the merge is ignored
+});

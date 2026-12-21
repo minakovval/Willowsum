@@ -212,6 +212,8 @@ function checkCi(pr, findings) {
       .filter((r) => finished(r) && r.completed_at && at(r.completed_at) <= at(pr.merged_at))
       .sort((a, b) => b.id - a.id)[0];
     if (!run) bad.push(`${job}: ${all.length ? 'завершилась після злиття' : 'не запускалась'}`);
+    // A draft's skip (owner 2026-12-21) does not answer for a later run of the job that was still going at the merge.
+    else if (run.conclusion === 'skipped' && all.some((r) => r.id > run.id && r.started_at && at(r.started_at) <= at(pr.merged_at))) bad.push(`${job}: завершилась після злиття`);
     else if (run.conclusion === 'skipped' && needed[job] === false) continue;
     else if (run.conclusion === 'cancelled' && supersededBy(run, all, pr.merged_at)) continue;
     else if (run.conclusion !== 'success') bad.push(`${job}: ${run.conclusion}`);

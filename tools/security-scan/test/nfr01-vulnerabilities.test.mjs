@@ -48,8 +48,9 @@ test('NFR-01@poc FR 15, NFR-01@poc AC1: the committed allowlist is well formed �
 
 test('NFR-01@poc FR 15, NFR-01@poc AC1: the job `security` runs on every pull request, scans code and dependencies, and cannot be skipped by a condition or ignored', () => {
   const trigger = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'));
-  assert.match(trigger, /pull_request:\s*$/);
-  assert.doesNotMatch(trigger, /paths|branches|types/);
+  // Exactly GitHub's default types plus «Ready for review» (owner 2026-12-21, heavy tests once): no push is left out, no filter.
+  assert.match(trigger, /^\non:\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\](?: #.*)?\s*$/);
+  assert.doesNotMatch(trigger, /paths|branches/);
   const job = workflow.slice(workflow.indexOf('\n  security:'), workflow.indexOf('\n  local-env:'));
   assert.match(job, /node tools\/security-scan\/index\.mjs sast/);
   assert.match(job, /node tools\/security-scan\/index\.mjs sca/);
