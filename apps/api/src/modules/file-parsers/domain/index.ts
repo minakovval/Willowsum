@@ -16,6 +16,8 @@ export {
 } from "./format.ts";
 export type { FormatMatch, FormatSignature } from "./format.ts";
 export { withLabelColumns } from "./column-labels.ts";
+export { readingColumns, unreadRows, UNREAD_EXAMPLES } from "./reading-report.ts";
+export type { ReadingColumn, UnreadReason, UnreadRows } from "./reading-report.ts";
 export { analyzeTable, ANALYSIS_LIMITS, ROLES } from "./analysis.ts";
 export type {
   ColumnAnalysis,
