@@ -57,6 +57,9 @@ function Card({ initial = "overview" }: { initial?: string }) {
   );
 }
 
+/** A measured length as the component writes it. */
+const px = (n: number) => `${n}px`;
+
 const bar = () => {
   const row = screen.getByRole("tablist");
   return {
@@ -70,9 +73,9 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
   it("CMP-11@ds AC5, FR 5, DS-13@ds AC7, FR 10: the underline takes the chosen tab's exact position and width, slides there only after a change of tab, in 200 ms", () => {
     render(<Card />);
     // First placement: no transition, so nothing slides in from the edge.
-    expect(bar()).toEqual({ x: "4px", w: "52.5px", moves: false });
+    expect(bar()).toEqual({ x: px(4), w: px(52.5), moves: false });
     fireEvent.click(screen.getByRole("tab", { name: "Документи, 4" }));
-    expect(bar()).toEqual({ x: "36px", w: "98.25px", moves: true });
+    expect(bar()).toEqual({ x: px(36), w: px(98.25), moves: true });
     const transition = value(`${V2} .ws-tabs[data-tab-moves]::after`, "transition")!.replace(/\s+/g, " ");
     expect(transition).toBe(
       "transform var(--ws-duration-tab-slide) var(--ws-easing-standard), inline-size var(--ws-duration-tab-slide) var(--ws-easing-standard)",
@@ -101,7 +104,7 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
     render(<Card />);
     BOXES["Огляд"] = [104, 70];
     callbacks.forEach((run) => run());
-    expect(bar().w).toBe("70px");
+    expect(bar().w).toBe(px(70));
     BOXES["Огляд"] = [104, 52.5];
     vi.unstubAllGlobals();
   });
@@ -112,7 +115,7 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
     const next = screen.getByRole("tab", { name: "Документи, 4" });
     expect(document.activeElement).toBe(next);
     expect(screen.getByRole("tab", { selected: true })).toBe(next);
-    expect(bar().w).toBe("98.25px");
+    expect(bar().w).toBe(px(98.25));
   });
 
   it("CMP-11@ds FR 10: a selected tab outside the row is scrolled into view, sideways in the row only", () => {
@@ -123,7 +126,7 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
     // Right edge 950 in a row that ends at 700.
     expect(row.scrollLeft).toBe(250);
     // The underline is placed in the row's content, so scrolling does not move it off the tab.
-    expect(bar().x).toBe("660px");
+    expect(bar().x).toBe(px(660));
     fireEvent.click(screen.getByRole("tab", { name: "Огляд" }));
     expect(row.scrollLeft).toBe(4);
     expect(value(".ws-tabs", "overflow-x")).toBe("auto");
