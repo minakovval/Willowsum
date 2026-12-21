@@ -57,7 +57,10 @@ describe("IMP-06@main-flows FR 1: a debit and a credit column named by the bank"
 
 describe("IMP-06@main-flows FR 1: a debit and a credit column known by their cells", () => {
   const unknown = (extra: Partial<PairTable>, balance?: string): PairTable => ({
-    headers: ["Date", "Description", "Aus", "Ein", balance],
+    headers:
+      balance === undefined
+        ? ["Date", "Description", "Aus", "Ein"]
+        : ["Date", "Description", "Aus", "Ein", balance],
     ...extra,
   });
 
