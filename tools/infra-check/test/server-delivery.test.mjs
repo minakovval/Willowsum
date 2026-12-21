@@ -46,6 +46,23 @@ test('CICD-05@cloud FR1 / ADR-0016: the delivery script takes exactly a 7-charac
   assert.match(notRoot.stderr, /run as root/);
 });
 
+test('CICD-05@cloud FR1: a `drill-…` tag (the restore drill image in the same repository) is never a release — the script, its sudoers rules and the delivery workflow refuse it', () => {
+  const drill = 'drill-1234567-1';
+  for (const args of [[drill, DIGEST], ['rollback', drill]]) {
+    const r = runDeploy(args);
+    assert.equal(r.status, 1, JSON.stringify(args));
+    assert.match(r.stderr, /^ERROR: the tag/, JSON.stringify(args));
+    assert.doesNotMatch(r.stderr, /UNEXPECTED/);
+  }
+  const rules = [...setup.matchAll(/^ocarun ALL=\(root\) NOPASSWD: \/opt\/willowsum\/deploy \^(.+)\$$/gm)].map((m) => new RegExp(`^${m[1]}$`));
+  assert.equal(rules.length, 2);
+  for (const rule of rules) for (const args of [`${drill} ${DIGEST}`, `rollback ${drill}`]) assert.doesNotMatch(args, rule);
+  // every tag check of the delivery workflow is the 7-character one
+  const checks = [...read('.github/workflows/delivery.yml').matchAll(/"\$TAG" =~ (\S+)/g)].map((m) => m[1]);
+  assert.ok(checks.length >= 4);
+  assert.deepEqual([...new Set(checks)], ['^[0-9a-f]{7}$']);
+});
+
 test('CICD-05@cloud FR1 / ADR-0016: the image runs by digest, the registry tag must point at that digest, and the repository comes from the server\'s own file, never sourced', () => {
   assert.match(deployCode, /check_tag\(\)[^]*docker-content-digest[^]*\[ "\$found" = "\$digest" \]/);
   assert.match(deployCode, /docker pull -q "\$repo@\$digest"/);

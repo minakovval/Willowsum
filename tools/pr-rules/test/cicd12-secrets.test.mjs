@@ -73,6 +73,13 @@ const INFRA_SECRETS = ['OCI_EXCHANGE_CLIENT_SECRET', 'OCI_STATE_SECRET_KEY'];
 // The release build (CICD-05 FR1, release cloud C5b/C5c). Its push job is the only reader of the registry login secret.
 const IMAGE_BUILD = 'image-build.yml';
 const PUSH_JOB = 'api-push';
+// The second push job of FR 11 (owner decision 2026-12-21 «Конвеєр, за вашою кнопкою»): the image of the restore drill.
+const DRILL_IMAGE = 'drill-image.yml';
+const DRILL_PUSH_JOB = 'drill-push';
+const PUSHERS = {
+  [IMAGE_BUILD]: { job: PUSH_JOB, needs: '[verify, api-image]' },
+  [DRILL_IMAGE]: { job: DRILL_PUSH_JOB, needs: '[build]', extraIf: "vars.DRILL_IMAGE_BUILD_ENABLED == 'true'" },
+};
 // The delivery (CICD-12@cloud FR 12, release cloud C5c part 3). Its deploy job is the only reader of the delivery secret.
 const DELIVERY = 'delivery.yml';
 const DEPLOY_JOB = 'deploy';
@@ -97,7 +104,7 @@ test('CICD-12@poc FR 6: no workflow reads a secret other than the run token, so 
       assert.deepEqual([...new Set(used)], ['OWNER_ANSWERS_PR_TOKEN'], `${name}: only the one narrow PR token`);
       continue;
     }
-    if (name === IMAGE_BUILD) {
+    if (name in PUSHERS) {
       // CICD-12@cloud FR 11: the registry login, primary variant (the copy of the exchange client secret).
       assert.deepEqual(used, ['OCI_EXCHANGE_CLIENT_SECRET'], `${name}: only the registry login secret, once`);
       continue;
@@ -123,14 +130,15 @@ test('CICD-12@poc FR 6: PoC has no production deploy in the pipeline — no envi
       assert.ok(envs.length > 0 && envs.every((e) => e === 'production'), `${name}: every environment is production`);
       continue;
     }
-    if (name === IMAGE_BUILD) {
+    if (name in PUSHERS) {
+      const { job } = PUSHERS[name];
       // CICD-12@cloud FR 11: only the push job has an environment (registry) and an OIDC token; checked in full below.
       const jobs = jobsOf(text);
       for (const [key, block] of Object.entries(jobs)) {
-        if (key === PUSH_JOB) continue;
+        if (key === job) continue;
         assert.doesNotMatch(block, /^\s+environment:|id-token/m, `${name}: ${key}`);
       }
-      assert.match(jobs[PUSH_JOB] ?? '', /^ {4}environment: registry$/m);
+      assert.match(jobs[job] ?? '', /^ {4}environment: registry$/m);
       // Review #2046 N2: the build jobs and the push job still act on no cloud other than the registry push.
       assert.doesNotMatch(c, /\b(tofu|terraform) apply\b|oci-cli|aws-actions|google-github-actions\/auth/, `${name} acts on a cloud`);
       continue;
@@ -224,19 +232,21 @@ const PUSH_HEAD_KEYS = ['needs', 'if', 'runs-on', 'timeout-minutes', 'environmen
 // tampered build output cannot send the session token to another host.
 const OCIR_HOST = '[a-z0-9-]+\\.ocir\\.io';
 
-/** Every rule of FR 11 on the text of image-build.yml; [] when it holds. */
-function pushRuleProblems(text) {
+/** Every rule of FR 11 on the text of a workflow with a push job; [] when it holds. */
+function pushRuleProblems(text, spec = PUSHERS[IMAGE_BUILD]) {
   const p = [];
   const jobs = jobsOf(text);
-  const push = jobs[PUSH_JOB];
+  const push = jobs[spec.job];
   if (!push) return ['no push job'];
   for (const [key, block] of Object.entries(jobs)) {
-    if (key === PUSH_JOB) continue;
+    if (key === spec.job) continue;
     if (/^\s+environment:/m.test(block)) p.push(`${key}: an environment`);
     if (/id-token/.test(block)) p.push(`${key}: an OIDC token`);
     if (secretsIn(block).length || /\bsecrets\./.test(block)) p.push(`${key}: a secret`);
     if (/docker (login|push)|skopeo|--push\b|type=registry|push=true/.test(block)) p.push(`${key}: a registry login or push`);
   }
+  const on = /^on:\n((?: {2}.*\n)*)/m.exec(code(text))?.[1] ?? '';
+  if (on.trim() !== 'workflow_dispatch:') p.push('workflow: not started by hand only');
   const [head] = push.split(/^ {4}steps:\n/m);
   // Review #2046 N2: only these job keys; a `container:` or `services:` (a third-party image next to the secret) or
   // `defaults:` (a shell or working directory for every step) is refused.
@@ -246,7 +256,8 @@ function pushRuleProblems(text) {
   const cond = /^ {4}if: (.*)$/m.exec(head)?.[1] ?? '';
   if (!cond.startsWith("${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && ") || /\|\||always\(\)|!(?!=)/.test(cond))
     p.push('push: not limited to main');
-  if (!/^ {4}needs: \[verify, api-image\]$/m.test(head)) p.push('push: does not wait for the build');
+  if (spec.extraIf && !cond.includes(`&& ${spec.extraIf} &&`)) p.push(`push: not limited by ${spec.extraIf}`);
+  if (!head.split('\n').includes(`    needs: ${spec.needs}`)) p.push('push: does not wait for the build');
   const perms = (/^ {4}permissions:\n((?: {6}.*\n)*)/m.exec(head)?.[1] ?? '').replace(/\s*#.*$/gm, '').trim();
   if (perms !== 'id-token: write') p.push(`push: permissions are «${perms}», not only id-token: write`);
   if (/secrets\./.test(head)) p.push('push: a secret outside a step');
@@ -322,6 +333,77 @@ test('CICD-12@cloud FR 11: the rule check is not hollow — each broken rule is 
     assert.notEqual(bad, text, what);
     assert.ok(pushRuleProblems(bad).length > 0, `not caught: ${what}`);
   }
+});
+
+const drillImage = () => workflows.find((w) => w.name === DRILL_IMAGE).text;
+/** The `run` script of a named step of the job. */
+const scriptOf = (text, job, name) => runOf(stepsOf(jobsOf(text)[job]).find((s) => nameOf(s).startsWith(name)) ?? '').replace(/^ {10}/gm, '');
+
+test('CICD-12@cloud FR 11: the drill image push job follows the same rules — by hand, from main, behind DRILL_IMAGE_BUILD_ENABLED, in `registry`; the build job has no id-token and no environment', () => {
+  assert.deepEqual(pushRuleProblems(drillImage(), PUSHERS[DRILL_IMAGE]), []);
+});
+
+test('CICD-12@cloud FR 11: the drill image rule check is not hollow — each broken rule is caught', () => {
+  const text = drillImage();
+  const swap = (from, to) => {
+    assert.ok(text.includes(from), `fixture anchor missing: ${from.slice(0, 60)}`);
+    return text.replace(from, to);
+  };
+  const mutants = {
+    'a pull request trigger': swap('  workflow_dispatch:\n', '  workflow_dispatch:\n  pull_request:\n'),
+    'build job with an environment': swap('  build:\n', '  build:\n    environment: registry\n'),
+    'build job with an OIDC token': swap('      contents: read\n', '      contents: read\n      id-token: write\n'),
+    'push without the switch': swap(" && vars.DRILL_IMAGE_BUILD_ENABLED == 'true' && vars.OCI", ' && vars.OCI'),
+    'push from any branch': swap("    needs: [build]\n    if: ${{ github.repository == 'minakovval/Willowsum' && github.ref == 'refs/heads/main' && ", '    needs: [build]\n    if: ${{ '),
+    'push job in production': swap('    environment: registry\n', '    environment: production\n'),
+    'checkout in the push job': swap('      - uses: actions/download-artifact@', '      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262\n      - uses: actions/download-artifact@'),
+    'no digest check': text.replace(/sha256sum -c/g, 'true'),
+    'no logout': text.replace(/ {8}if: always\(\)\n/, ''),
+  };
+  for (const [what, bad] of Object.entries(mutants)) {
+    assert.notEqual(bad, text, what);
+    assert.ok(pushRuleProblems(bad, PUSHERS[DRILL_IMAGE]).length > 0, `not caught: ${what}`);
+  }
+});
+
+test('CICD-12@cloud FR 11: the drill image logs in exactly as the API image does — the same login and logout steps, the same secret and variables', () => {
+  const step = (name, job, prefix) => stepsOf(jobsOf(workflows.find((w) => w.name === name).text)[job]).find((s) => nameOf(s).startsWith(prefix))?.replace(/\n(\s*#.*)?(?=\n|$)/g, '').trim();
+  for (const prefix of ['Log in to the registry', 'Log out']) {
+    assert.ok(step(DRILL_IMAGE, DRILL_PUSH_JOB, prefix));
+    assert.equal(step(DRILL_IMAGE, DRILL_PUSH_JOB, prefix), step(IMAGE_BUILD, PUSH_JOB, prefix), prefix);
+  }
+});
+
+test('CICD-12@cloud FR 11: the drill image goes to the one API repository under a tag that is never a release tag, and the summary reference is what WS_DRILL_IMAGE takes', () => {
+  const text = drillImage();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drill-image-'));
+  fs.mkdirSync(path.join(dir, 'image'));
+  const digest = `sha256:${'b'.repeat(64)}`;
+  fs.writeFileSync(path.join(dir, 'index.json'), JSON.stringify({ manifests: [{ digest }] }));
+  assert.equal(spawnSync('tar', ['-cf', path.join(dir, 'drill-image.tar'), '-C', dir, 'index.json']).status, 0);
+  const base = { PATH: process.env.PATH, RUNNER_TEMP: dir, GITHUB_OUTPUT: path.join(dir, 'out'), GITHUB_STEP_SUMMARY: path.join(dir, 'sum'), GITHUB_ENV: path.join(dir, 'env') };
+  const ref = spawnSync('bash', ['-ec', scriptOf(text, 'build', 'Digest, tarball hash')], {
+    env: { ...base, REGISTRY_HOST: 'mad.ocir.io', REGISTRY_PATH: 'ns/willowsum-production', GITHUB_RUN_ID: '1234567', GITHUB_RUN_ATTEMPT: '2', PG_IMAGE: 'x' },
+    encoding: 'utf8',
+  });
+  assert.equal(ref.status, 0, ref.stdout + ref.stderr);
+  const out = Object.fromEntries(fs.readFileSync(base.GITHUB_OUTPUT, 'utf8').trim().split('\n').map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  assert.equal(out.ref, 'mad.ocir.io/ns/willowsum-production/api:drill-1234567-2');
+  assert.doesNotMatch(out.ref.split(':')[1], /^[0-9a-f]{7}$/);
+  fs.renameSync(path.join(dir, 'drill-image.tar'), path.join(dir, 'image/drill-image.tar'));
+  fs.writeFileSync(path.join(dir, 'skopeo'), '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = --digestfile ] && printf %s "$DIGEST" >"$2"; shift; done\n', { mode: 0o755 });
+  const check = (image) => spawnSync('bash', ['-ec', scriptOf(text, DRILL_PUSH_JOB, 'Check the tarball')], { env: { ...base, PATH: `${dir}:${base.PATH}`, IMAGE: image, DIGEST: out.digest, TARBALL_SHA256: out.tarball } }).status;
+  assert.equal(check(out.ref), 0);
+  for (const bad of [out.ref.replace(/drill-.*/, 'abcdef1'), out.ref.replace('/api:', '/drill:'), out.ref.replace('mad.ocir.io', 'example.com')]) assert.notEqual(check(bad), 0, bad);
+  const push = scriptOf(text, DRILL_PUSH_JOB, 'Push by digest');
+  const pushed = spawnSync('bash', ['-ec', push], { env: { ...base, PATH: `${dir}:${base.PATH}`, IMAGE: out.ref, DIGEST: digest, DOCKER_CONFIG: dir }, encoding: 'utf8' });
+  assert.equal(pushed.status, 0, pushed.stderr);
+  const server = /WS_DRILL_IMAGE=([^`\s]+)/.exec(fs.readFileSync(base.GITHUB_STEP_SUMMARY, 'utf8'))?.[1];
+  assert.equal(server, `mad.ocir.io/ns/willowsum-production/api@${digest}`);
+  // the check of restore-drill, as written there
+  const pinned = /\[\[ "\$image" =~ (\S+) \]\]/.exec(read('infra/server/backup/restore-drill'))?.[1];
+  assert.ok(new RegExp(pinned).test(server), 'restore-drill accepts the reference');
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('CICD-12@cloud FR 11, FR 12, criterion «Секрети хмари в GitHub»: at most five stored cloud secret values, only in production, registry, production-deploy and restore-drill, one in each of the last three', () => {

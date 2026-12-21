@@ -66,7 +66,7 @@ test('NFR-11@poc FR 1: the workflows target only the environments production, re
     }
   assert.deepEqual(Object.fromEntries(Object.entries(where).map(([e, ws]) => [e, [...ws]])), {
     production: ['infra.yml'],
-    registry: ['image-build.yml'],
+    registry: ['drill-image.yml', 'image-build.yml'],
     'production-deploy': ['delivery.yml'],
     'restore-drill': ['restore-drill.yml'],
   });
@@ -167,7 +167,9 @@ test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; 
     // 2026-12-19), so a PR that changes it needs none. With any automatic trigger it would need it for these reasons.
     // delivery.yml (release cloud C5c part 3, CICD-12@cloud FR 12) creates the Run Command of the delivery from its deploy
     // job in `production-deploy`, by hand only (owner decision 2026-12-19 «Лише при запуску»): the same rule as image-build.
-    if (['image-build.yml', 'delivery.yml'].includes(path.basename(w))) {
+    // drill-image.yml (CICD-12@cloud FR 11, owner decision 2026-12-21 «Конвеєр, за вашою кнопкою»): its push job, the
+    // same login, by hand only.
+    if (['image-build.yml', 'drill-image.yml', 'delivery.yml'].includes(path.basename(w))) {
       assert.deepEqual(found, { required: false, reasons: [] }, w);
       const auto = ownerApprovalNeeded([{ filename: w, content: read(w).replace(/^on:\n {2}workflow_dispatch:\n/m, 'on:\n  push:\n  workflow_dispatch:\n') }]);
       // production-deploy also reads as a production environment: one more reason for delivery.yml.
