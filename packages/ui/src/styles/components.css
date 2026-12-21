@@ -3991,6 +3991,28 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-on-brand);
 }
 
+/* Release ds, row D1 (design v2): the circle keeps its size, a long name ends with an ellipsis. A cut chip is above
+the row's link, so that its title is reachable. */
+[data-design="v2"] .ws-tx-category {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+[data-design="v2"] .ws-tx-category[title] {
+  position: relative;
+  z-index: var(--ws-layer-local-1);
+}
+
+[data-design="v2"] .ws-tx-category-dot {
+  flex: none;
+}
+
+[data-design="v2"] .ws-tx-category-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* «Без категорії»: a dashed chip without an icon. */
 .ws-tx-category-none {
   padding: 0 var(--ws-space-2);

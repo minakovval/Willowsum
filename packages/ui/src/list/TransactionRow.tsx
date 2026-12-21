@@ -2,6 +2,7 @@ import { formatDate, useI18n, type Locale, type MessageKey, type Translate } fro
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { Badge, type BadgeTone } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
+import { CategoryGlyph } from "../icons/CategoryIcon.tsx";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { useHideAmounts } from "../privacy/HideAmounts.tsx";
@@ -22,6 +23,8 @@ import {
 export interface TransactionCategory {
   name: string;
   icon?: IconName | undefined;
+  /** The category's icon name as the data has it (BUD-01@PoC FR 10); design v2 draws it. */
+  categoryIcon?: string | undefined;
   tone?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | "transfer" | undefined;
 }
 
@@ -104,14 +107,23 @@ export function merchantInitials(name: string): string {
 /** The category chip of a transaction (CMP-28): its icon on the coloured circle and the name; `null` — the dashed «Без категорії». */
 export function CategoryChip({ category }: { category: TransactionCategory | null | undefined }) {
   const { t } = useI18n();
+  const nameRef = useRef<HTMLSpanElement>(null);
+  const cut = useIsCut([nameRef], category?.name ?? "");
   if (!category)
     return <span className="ws-tx-category ws-tx-category-none">{t("transactionRow.uncategorized")}</span>;
+  const fallback = category.icon ?? "other";
   return (
-    <span className="ws-tx-category">
+    <span className="ws-tx-category" title={cut ? category.name : undefined}>
       <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
-        <Icon name={category.icon ?? "other"} size={16} />
+        {category.categoryIcon === undefined ? (
+          <Icon name={fallback} size={16} />
+        ) : (
+          <CategoryGlyph category={category.categoryIcon} fallback={fallback} />
+        )}
       </span>
-      <span className="ws-tx-category-name">{category.name}</span>
+      <span ref={nameRef} className="ws-tx-category-name">
+        {category.name}
+      </span>
     </span>
   );
 }
