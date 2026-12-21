@@ -48,6 +48,16 @@ while :; do
   esac
 done
 
+# PostgreSQL takes any failure of archive-get (a missing or damaged segment) for the end of the archive and promotes
+# there without an error. So the last replayed segment must be the newest one of the copy (compared without the
+# timeline: the promotion starts a new one); else a part of the changes is lost and the drill fails.
+archive="$(find /drill/repo/archive/willowsum -mindepth 1 -maxdepth 1 -type d -name '16-*' | sort -V | tail -n1)"
+[ -n "$archive" ] || { echo "the copy has no WAL archive" >&2; exit 1; }
+newest="$(find "$archive" -type f | sed -n 's#.*/\([0-9A-F]\{24\}\)-[0-9a-f]\{40\}[^/]*$#\1#p' | LC_ALL=C sort | tail -n1)"
+[ -n "$newest" ] || { echo "the copy has no WAL segment" >&2; exit 1; }
+replayed="$(q "select substr(pg_walfile_name(pg_last_wal_replay_lsn()), 9)")"
+[ "$replayed" = "${newest:8}" ] || { echo "the replay stopped at ${replayed:-nothing}, the newest segment of the copy is ${newest:8}" >&2; exit 1; }
+
 # Recovery ended: the commit time of the last replayed change is the restored point in time (RPO is measured from it).
 replay="$(q "select coalesce(extract(epoch from pg_last_xact_replay_timestamp())::bigint, extract(epoch from (select max(recorded_at) from ledger.entries))::bigint, 0)")"
 # Integrity of the journal (FIN-04, ARC-11): nothing without its parent, an entry has postings, the balance cache equals the postings.

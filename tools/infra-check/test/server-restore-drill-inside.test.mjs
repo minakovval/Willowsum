@@ -29,6 +29,7 @@ esac`,
   psql: `case "$*" in
   *pg_is_in_recovery*) n=$(cat "$DRILL/polls" 2>/dev/null || echo 0); echo $((n + 1)) >"$DRILL/polls"
     if [ "$n" -lt 2 ]; then echo "\${FAKE_REPLAY_STATE:-not paused}"; else echo done; fi ;;
+  *pg_last_wal_replay_lsn*) echo "\${FAKE_REPLAYED:-0000000000000006}" ;;
   *) [ "$(cat "$DRILL/polls" 2>/dev/null || echo 0)" -ge 3 ] || echo "$*" >>"$DRILL/early"; echo 7 ;;
 esac`,
   sleep: ':',
@@ -40,6 +41,9 @@ function drill(env = {}) {
   for (const d of ['bin', 'drill/pgdata', 'drill/sock', 'drill/conf']) fs.mkdirSync(path.join(root, d), { recursive: true });
   for (const [name, body] of Object.entries(FAKES)) fs.writeFileSync(path.join(root, 'bin', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
   fs.writeFileSync(path.join(root, 'inside.sh'), SCRIPT.replaceAll('/drill', dir));
+  const wal = path.join(dir, 'repo/archive/willowsum/16-1/0000000100000000');
+  fs.mkdirSync(wal, { recursive: true });
+  for (const n of [3, 4, 6]) fs.writeFileSync(path.join(wal, `00000001000000000000000${n}-${'a'.repeat(40)}.zst`), '');
   const r = spawnSync('bash', [path.join(root, 'inside.sh')], {
     encoding: 'utf8',
     timeout: 30_000,
@@ -91,4 +95,11 @@ test('NFR-16@cloud FR 8: the ledger is checked only after the replay has ended; 
   assert.equal(paused.r.status, 1);
   assert.match(paused.r.stderr, /the replay is paused/);
   assert.equal(paused.read('result.env'), null);
+});
+
+test('CICD-07@cloud FR 3: a replay that stopped before the newest segment of the copy (a missing or damaged one) fails the drill', () => {
+  const { r, read } = drill({ FAKE_REPLAYED: '0000000000000004' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /the replay stopped at 0000000000000004, the newest segment of the copy is 0000000000000006/);
+  assert.equal(read('result.env'), null);
 });

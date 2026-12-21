@@ -136,7 +136,7 @@ the environment counts as production (same cloud, region, encrypted disks, no ac
    holds because the container has none and the download is done by the host. It restores the latest state, writes the
    three configuration files the copy does not hold (on Ubuntu they are in `/etc/postgresql`; socket only, local `postgres`
    only, the recovery parameters of the primary from the copy's control file), starts
-   PostgreSQL on a socket, waits for the end of the replay and checks `ledger`: no posting without its entry, no entry without postings, and the balance cache of
+   PostgreSQL on a socket, waits for the end of the replay, fails if it stopped before the newest WAL segment of the copy (one is missing or damaged), and checks `ledger`: no posting without its entry, no entry without postings, and the balance cache of
    every cached account equals the sums of its postings (a per-currency sum of the journal is zero by construction).
 4. The restored `entries`, `postings` and `accounts` counts must not be below the live counts up to the restored moment
    (the journal is append-only; the live query is `start transaction read only; select …; commit`, so a write is refused by the server).
