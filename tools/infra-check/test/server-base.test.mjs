@@ -41,8 +41,8 @@ test('NFR-01@cloud FR 1: TLS 1.2 and 1.3 only, certificates automatic and from t
 });
 
 test('NFR-01@family FR 19, criterion «Гібридний обмін ключами в TLS»: the proxy image is pinned to a version whose TLS offers the hybrid X25519MLKEM768, and no key-exchange list is forced', () => {
-  const m = /^\s*image:\s*caddy:(\d+)\.(\d+)\.(\d+)\s*$/m.exec(compose);
-  assert.ok(m, 'caddy:<major>.<minor>.<patch>, never latest or a floating tag');
+  const m = /^\s*image:\s*caddy:(\d+)\.(\d+)\.(\d+)@sha256:[0-9a-f]{64}\s*$/m.exec(compose);
+  assert.ok(m, 'caddy:<major>.<minor>.<patch>@sha256:<digest>, never latest or a floating tag');
   assert.ok(Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) >= 10), 'Caddy 2.10+ (Go 1.24): X25519MLKEM768 on by default');
   assert.doesNotMatch(caddyCode, /\bcurves\b/, 'no `curves` list: the default keeps the hybrid and the classic exchange, a forced list could drop one');
   assert.doesNotMatch(caddyCode, /mlkem768\s*$|only/i);

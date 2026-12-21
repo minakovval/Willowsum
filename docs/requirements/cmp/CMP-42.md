@@ -31,7 +31,7 @@
 - [лише accounts] Розширює: CMP-42@poc
 - [poc…accounts] Залежить від: CMP-12@poc, CMP-25@poc
 - [лише ds] Розширює: CMP-42@accounts
-- [лише ds] Залежить від: CMP-12@poc, CMP-25@poc, DS-16@ds
+- [лише ds] Залежить від: CMP-12@poc, CMP-25@ds, DS-16@ds
 - [web-mobile] Розширює: CMP-42@ds
 - [web-mobile] Залежить від: CMP-12@web-mobile, CMP-25@web-mobile
 - [poc…accounts] Дизайн: —

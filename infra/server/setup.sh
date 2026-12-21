@@ -4,7 +4,8 @@
 # the Run Command user (step 4); since C5d the application network and the proxy route to the live API slot. Run by the owner in their own SSH session, as root:  sudo bash setup.sh
 # Idempotent: every step checks first and changes only what differs; running it twice changes nothing the second time.
 # Needs no secret and no token; it reads nothing from the cloud and does not touch the firewall, the SSH settings or the
-# cloud network (step 4 adds one outbound rule for the Run Command user only, in its own file). Steps and rollback:
+# cloud network (step 4 adds two rules that close the instance metadata to the Run Command user and to the proxy, in
+# their own file). Steps and rollback:
 # docs/ops/server-base.md.
 set -euo pipefail
 
@@ -53,6 +54,14 @@ else
   log "Docker already installed"
 fi
 systemctl enable --now docker >/dev/null
+# The proxy's default route needs `gw_priority` (compose.yaml; imds-guard closes the metadata on that bridge, F6). An
+# older Docker found on the server is not upgraded here: stop with the reason.
+at_least() { [ -n "$1" ] && [ "$(printf '%s\n%s\n' "$2" "${1#v}" | sort -V | head -n1)" = "$2" ]; }
+upgrade="upgrade from Docker's apt repository (apt-get update && apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin), then run setup.sh again"
+engine="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+at_least "$engine" 28.0.0 || die "Docker Engine 28.0 or newer is needed (found: ${engine:-none}): $upgrade"
+compose="$(docker compose version --short 2>/dev/null || true)"
+at_least "$compose" 2.33.1 || die "Docker Compose 2.33.1 or newer is needed (found: ${compose:-none}): $upgrade"
 
 # 2. Automatic security updates: Ubuntu security pocket only (the packages of Docker's repository are not touched, so
 #    Docker and the proxy image change only when the owner decides). A reboot, when a kernel needs one, at 03:30.
@@ -152,8 +161,9 @@ visudo -cqf "$sudoers" || { rm -f "$sudoers"; die "the sudoers rule does not par
 if cmp -s "$sudoers" /etc/sudoers.d/willowsum-deploy 2>/dev/null; then rm -f "$sudoers"; else install -m 0440 "$sudoers" /etc/sudoers.d/willowsum-deploy; rm -f "$sudoers"; fi
 write_if_changed /etc/systemd/system/willowsum-imds-guard.service <<'CONF'
 [Unit]
-Description=Willowsum: the Run Command user cannot reach the instance metadata (ADR-0016)
+Description=Willowsum: the Run Command user and the proxy cannot reach the instance metadata (ADR-0016)
 After=netfilter-persistent.service network-pre.target
+Before=docker.service
 PartOf=netfilter-persistent.service
 Wants=network-pre.target
 
@@ -167,9 +177,10 @@ WantedBy=multi-user.target
 CONF
 systemctl daemon-reload
 systemctl enable willowsum-imds-guard.service >/dev/null 2>&1
+# Applied on every run, with or without the Run Command user: the proxy's rule does not depend on it.
+systemctl restart willowsum-imds-guard.service
 if id -u ocarun >/dev/null 2>&1; then
   if id -nG ocarun | tr ' ' '\n' | grep -qx docker; then log "removing ocarun from the docker group"; gpasswd -d ocarun docker >/dev/null; fi
-  systemctl restart willowsum-imds-guard.service
   if sudo -l -U ocarun 2>/dev/null | grep -v '/opt/willowsum/deploy' | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then
     printf 'WARNING: another sudoers rule gives ocarun more than the delivery script. Not changed here: remove it by hand.\n' >&2
   fi
