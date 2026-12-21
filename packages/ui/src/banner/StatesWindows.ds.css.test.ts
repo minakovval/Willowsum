@@ -171,6 +171,24 @@ describe("CMP-20@ds Toast", () => {
     expect(of2(".ws-toast-action").color).toBe("var(--ws-inverse-link)");
   });
 
+  it("CMP-20@ds FR5, DS-06@ds FR 7: the `focus` ring of the action and «×» lies on a `surface-200` band, at least 3 : 1 in both themes", () => {
+    const width = px("var(--ws-focus-ring-width)");
+    const offset = px("var(--ws-focus-ring-offset)");
+    for (const part of [".ws-toast-action", ".ws-toast-close"]) {
+      // The ring itself keeps `focus`, 3 px.
+      const ring = rule(`${part}:focus-visible`);
+      expect(ring.outline).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
+      const band = of2(`${part}:focus-visible`)["box-shadow"] ?? "";
+      const m = /^0 0 0 (calc\(.+\)) var\(--ws-surface-200\)$/.exec(band);
+      expect(m, band).not.toBeNull();
+      // The band reaches past the ring, so both of its edges border `surface-200`, not the `ink` panel.
+      expect(px(m![1]!)).toBeGreaterThan(offset + width);
+      expect(rule(`${part}:focus-visible`, v1)["box-shadow"]).toBeUndefined();
+    }
+    for (const theme of THEMES)
+      expect(ratio("focus", "surface-200", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
+  });
+
   it("CMP-20@ds FR3, AC12: text, state symbol and action are at least 4.5 : 1 on `ink` in both themes", () => {
     for (const theme of THEMES)
       for (const fg of ["surface-200", "inverse-gain", "inverse-loss", "inverse-link"])

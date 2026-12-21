@@ -5040,6 +5040,16 @@ button.ws-calendar-title:focus-visible,
   block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
 }
 
+/*
+ * DS-06@ds FR 7: the `focus` ring (CMP-20@ds FR 5) is below 3 : 1 on the `ink` panel, so it lies on a `surface-200`
+ * band that covers its offset and width and reaches one hairline past it.
+ */
+[data-design="v2"] .ws-toast-action:focus-visible,
+[data-design="v2"] .ws-toast-close:focus-visible {
+  box-shadow: 0 0 0 calc(var(--ws-focus-ring-offset) + var(--ws-focus-ring-width) + var(--ws-space-1) / 2)
+    var(--ws-surface-200);
+}
+
 [data-design="v2"] .ws-toast-action {
   color: var(--ws-inverse-link);
   font-size: var(--ws-text-body-sm-size);
