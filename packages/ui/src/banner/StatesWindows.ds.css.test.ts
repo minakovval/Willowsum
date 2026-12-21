@@ -64,6 +64,9 @@ function px(value: string): number {
 const tone = (name: string, theme: ThemeName) => colorValue(v2, name, theme)!;
 const ratio = (fg: string, bg: string, theme: ThemeName) => contrastRatio(tone(fg, theme), tone(bg, theme));
 
+/** A spacing token as `inV2` prints it. */
+const s = (name: keyof typeof space) => `${space[name]}px`;
+
 /** A rule of design v2 alone. */
 const V2 = '[data-design="v2"]';
 const of2 = (selector: string) => rule(`${V2} ${selector}`);
@@ -75,7 +78,7 @@ describe("CMP-19@ds Banner", () => {
     expect(px(box["border-radius"]!)).toBe(v2.radii["radius-lg"]);
     expect(box.border).toBe("0");
     expect(inV2(box.padding!).replace(/\s+/g, " ")).toBe(
-      "calc(12px + 4px / 2) 12px calc(12px + 4px / 2) 16px",
+      `calc(${s("space-3")} + ${s("space-1")} / 2) ${s("space-3")} calc(${s("space-3")} + ${s("space-1")} / 2) ${s("space-4")}`,
     );
     expect(px(rule(".ws-banner").gap!)).toBe(12);
     const cell = of2(`${PAGE} .ws-banner-marker`);
@@ -142,7 +145,9 @@ describe("CMP-20@ds Toast", () => {
     const box = of2(".ws-toast");
     expect(px(box["inline-size"]!)).toBe(25 * space["space-4"]);
     expect(box["max-inline-size"]).toBe("calc(100vw - 2 * var(--ws-space-4))");
-    expect(inV2(box.padding!).replace(/\s+/g, " ")).toBe("12px calc(12px + 4px / 2) 12px 16px");
+    expect(inV2(box.padding!).replace(/\s+/g, " ")).toBe(
+      `${s("space-3")} calc(${s("space-3")} + ${s("space-1")} / 2) ${s("space-3")} ${s("space-4")}`,
+    );
     expect(px(box["border-radius"]!)).toBe(v2.radii["radius-lg"]);
     expect(box.color).toBe("var(--ws-surface-200)");
     expect(rule(".ws-toast")["background-color"]).toBe("var(--ws-ink)");
@@ -180,7 +185,7 @@ describe("CMP-25@ds Tooltip", () => {
     expect(box.color).toBe("var(--ws-surface-200)");
     expect(box.border).toBe("0");
     expect(box["box-shadow"]).toBe("none");
-    expect(inV2(box.padding!)).toBe("8px calc(8px + 4px / 2)");
+    expect(inV2(box.padding!)).toBe(`${s("space-2")} calc(${s("space-2")} + ${s("space-1")} / 2)`);
     expect(box["line-height"]).toBe("1.4");
     expect(px(rule(".ws-tooltip")["border-radius"]!)).toBe(8);
     expect(rule(".ws-tooltip")["font-size"]).toBe("var(--ws-text-tooltip-size)");
@@ -213,7 +218,7 @@ describe("CMP-22@ds Skeleton", () => {
     expect(px(tile["border-radius"]!)).toBe(v2.radii["radius-lg"]);
     expect(px(of2(".ws-skeleton--field")["border-radius"]!)).toBe(10);
     expect(inV2(of2(".ws-skeleton-shapes--row .ws-skeleton-row").padding!)).toBe(
-      "calc(12px + 4px / 2) calc(24px - 4px)",
+      `calc(${s("space-3")} + ${s("space-1")} / 2) calc(${s("space-5")} - ${s("space-1")})`,
     );
     expect(of2(".ws-skeleton-row + .ws-skeleton-row")["border-block-start"]).toBe(
       `${1}px solid var(--ws-line)`,
@@ -221,7 +226,9 @@ describe("CMP-22@ds Skeleton", () => {
     expect(gradient.value.replace(/\s+/g, " ")).toBe(
       "linear-gradient( 90deg, var(--ws-surface-300) 0%, var(--ws-skeleton-highlight) 50%, var(--ws-surface-300) 100% )",
     );
-    expect(tone("skeleton-highlight", "light")).toBe("#F6F7F9");
+    // The hex values are in the token snapshot (tokens.test.ts).
+    for (const theme of THEMES)
+      expect(tone("skeleton-highlight", theme)).not.toBe(tone("surface-300", theme));
   });
 
   it("CMP-22@ds FR2, AC7: pending shapes are not seen (they keep their place)", () => {
