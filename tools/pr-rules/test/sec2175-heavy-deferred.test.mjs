@@ -11,7 +11,7 @@ const run = (id, name, conclusion = 'success') => ({ id, name, status: 'complete
 const MATRIX = 'api ${{ matrix.part }}';
 const draft = [run(1, 'changes'), run(2, HEAVY_DEFERRED_JOB), run(3, MATRIX, 'skipped'), run(4, 'e2e', 'skipped'), run(5, 'web'), run(6, 'api')];
 const light = [run(11, 'changes'), run(12, HEAVY_DEFERRED_JOB, 'skipped'), run(13, MATRIX, 'skipped'), run(14, 'e2e', 'skipped'), run(15, 'web', 'skipped'), run(16, 'api', 'skipped')];
-const full = [run(21, 'changes'), run(22, HEAVY_DEFERRED_JOB, 'skipped'), run(23, 'api integration 1/3'), run(24, 'e2e'), run(25, 'web'), run(26, 'api')];
+const full = [run(21, 'changes'), run(22, HEAVY_DEFERRED_JOB, 'skipped'), run(23, 'api integration 1/5'), run(24, 'e2e'), run(25, 'web'), run(26, 'api')];
 
 test('sec2175: a docs-only run of another PR on the same commit does not stand in for the heavy tests', () => {
   for (const o of [{}, { acceptCancelled: true, acceptSuperseded: true }]) {

@@ -54,7 +54,7 @@ const jobBlock = (text, job) => new RegExp(`^ {2}${job}:\\n((?: {4,}.*\\n|\\s*\\
 
 test('pr-checks.yml: heavy jobs depend on `changes` and run unless it says false; the others always run', () => {
   const wf = read('.github/workflows/pr-checks.yml');
-  assert.match(wf, /^concurrency:\n {2}group: pr-checks-\$\{\{ github\.event\.pull_request\.number \}\}\n {2}cancel-in-progress: true$/m);
+  assert.match(wf, /^concurrency:\n {2}group: pr-checks-\$\{\{ github\.event\.pull_request\.number \}\}\n(?: {2}#.*\n)* {2}cancel-in-progress: \$\{\{ github\.event\.action != 'ready_for_review' \}\}$/m);
   for (const job of PATH_FILTERED_JOBS) {
     const block = jobBlock(wf, job);
     assert.match(block, /^ {4}needs: (changes|\[changes(, [\w-]+)+\])$/m, job);

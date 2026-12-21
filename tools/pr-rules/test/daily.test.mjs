@@ -427,7 +427,7 @@ test('heavy tests once: a merge while they are deferred is a violation; the full
   const server = [{ filename: 'apps/api/src/main.ts', status: 'modified' }];
   const web = [{ filename: 'apps/web/src/App.tsx', status: 'modified' }];
   const draft = [r('heavy-tests-deferred', 'success', 200), r('api ${{ matrix.part }}', 'skipped', 201)];
-  const full = [r('heavy-tests-deferred', 'skipped', 300), r('api integration 1/3', 'success', 301)];
+  const full = [r('heavy-tests-deferred', 'skipped', 300), r('api integration 1/5', 'success', 301)];
   assert.match(ci(draft, server)[0] ?? '', /важкі тести відкладено/);
   assert.match(ci(draft, web)[0] ?? '', /важкі тести відкладено/); // e2e chosen by the changed screens
   assert.deepEqual(ci([...draft, ...full], server), []);
@@ -444,6 +444,6 @@ test('heavy tests once: a merge while the full run of e2e was still going is a v
   assert.deepEqual(ci(r('e2e', 'success', 301, '09:53', '09:59')), []);
   // a re-run after the merge is ignored: the heavy run before the merge is enough, and without one it is no proof
   const rerun = r('e2e', 'success', 302, '10:05', '10:20');
-  assert.deepEqual(ci(r('api integration 1/3', 'success', 301, '09:53', '09:59'), rerun), []);
+  assert.deepEqual(ci(r('api integration 1/5', 'success', 301, '09:53', '09:59'), rerun), []);
   assert.match(ci(rerun)[0] ?? '', /heavy-tests-deferred/);
 });

@@ -1,6 +1,6 @@
 # CI gates: unit-test coverage and property tests
 
-**Створено:** 2026-12-03 · **Оновлено:** 2026-12-21
+**Створено:** 2026-12-03 · **Оновлено:** 2026-12-03
 
 Two gates of CICD-02@PoC that the PR pipeline did not enforce before (NFR-11@PoC FR 3 too). No new CI step: both run
 inside jobs that already exist.
@@ -34,14 +34,3 @@ inside jobs that already exist.
 (`apps/api/src/modules/ledger`) and the owners' shares (`apps/api/src/modules/accounts`, or a file of `apps/api/test`
 named `*owner-shares*`: that test needs several modules) each need a test file that a suite runs (`*.test.ts` or `*.it.test.ts`) with a `describe`/`it` title saying «property tests» and nothing skipped.
 The suites keep them green. Test: `tools/pr-rules/test/cicd02-gates.test.mjs` (job `traceability`).
-
-## Several test runs on one runner
-
-GitHub runs at most 20 jobs of the account at once, so test runs that leave cores idle share a runner
-(`.claude/references/ci-minutes.md`).
-
-- [`parallel.mjs`](parallel.mjs) runs commands at the same time, marks each output line with its task, and succeeds only
-  when every one of them exited with 0.
-- [`integration-shards.mjs`](integration-shards.mjs) runs the API integration shards of one job (`WS_SHARDS`), each on a
-  PostgreSQL server of its own (`WS_SHARD_DATABASE_URLS`). It refuses a repeated shard or a shared server.
-- Test: `tools/pr-rules/test/ci-parallel.test.mjs`; that the jobs hold all shards: `workflows.test.mjs` there.

@@ -1,5 +1,5 @@
 // Owner decision 2026-12-17 (option 2: PRs without server changes skip the server tests), narrowed by the lead the same
-// day: only the integration shards of `api` are skipped; `api checks` keeps the rule of `api` (its tests scan web,
+// day: only the five integration shards of `api` are skipped; `api checks` keeps the rule of `api` (its tests scan web,
 // tools and infra files). ci-paths.mjs `apiIntegrationNeeded` decides; these tests fail if the narrowing is removed
 // (a web or tools PR runs the shards again) or overdone (a path the shards read skips them).
 import assert from 'node:assert/strict';
@@ -37,8 +37,6 @@ test('every path the shards read runs them: apps/api, its workspace dependencies
     'tools/synthetic/src/persona.ts',
     'tools/test-guards/no-network.mjs',
     'tools/test-guards/cluster-lock.mjs',
-    'tools/ci-gates/integration-shards.mjs',
-    'tools/ci-gates/parallel.mjs',
     'tools/local-env/lib/kms-key.mjs',
     'tsconfig.base.json',
     'eslint.config.js',

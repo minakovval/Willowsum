@@ -4,7 +4,7 @@ name: PR checks
 # description, CICD-01 FR 2) is in pr-description.yml: it also runs when the description is edited.
 #
 # CI time (lead decision 2026-11-12). The repository is public, so minutes are free; the limit that bites is 20 jobs
-# running at once for the whole account (2026-12-21), so a PR starts few jobs and each uses its whole runner:
+# running at once for the whole account (2026-12-21), so the heavy tests run once per PR (below):
 # - a new push cancels the PR's run still in progress (concurrency, keyed by the PR);
 # - the pnpm store is cached, keyed by the lockfile;
 # - the `changes` job decides from the PR's changed paths (tools/pr-rules/lib/ci-paths.mjs) which heavy jobs
@@ -13,7 +13,6 @@ name: PR checks
 #   the api integration shards are (owner and lead 2026-12-17, `api_integration`); a job that is not needed is skipped by its `if` and its check
 #   concludes `skipped`. The daily check of main accepts a skipped job only when the same function says the
 #   merged PR did not need it. `requirements`, `secrets`, `security` and `changes` (and `traceability`) always run.
-
 #
 # Heavy tests once per PR, before the merge (owner 2026-12-21, docs/decisions/log/2026-12-21-owner-heavy-tests-once.md):
 # on a draft PR `changes` says `deferred=true`, and `api-integration` and `e2e` are skipped; the job
@@ -29,7 +28,9 @@ permissions:
 
 concurrency:
   group: pr-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # «Ready for review» waits for the draft's run instead of cancelling it: both are of one commit, and a cancelled job
+  # without a later success of the same name (the matrix `api-parts` before it expands) would block the merge tools.
+  cancel-in-progress: ${{ github.event.action != 'ready_for_review' }}
 
 jobs:
   changes:
@@ -402,8 +403,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     # Backend (ARC-01): module boundaries, the API contract (ARC-07) and the unit tests, in the part `checks`; the
-    # integration tests on a real PostgreSQL 17 (ARC-03) are the job `api-integration` below, in 6 shards on 3
-    # runners (2026-12-21; 5 runners on 2026-11-27, 3 on 2026-11-21, 2 on 2026-11-14). Both run on a PostgreSQL service of their own, so the cluster-wide
+    # integration tests on a real PostgreSQL 17 (ARC-03) are the job `api-integration` below, in 5 shards (owner,
+    # 2026-11-27; 3 on 2026-11-21, 2 on 2026-11-14). Both run on a PostgreSQL service of their own, so the cluster-wide
     # roles of the integration tests never meet another part's. The required check is the job `api` below; the parts
     # are not required checks by name (tools/pr-rules/lib/workflows.mjs).
     name: api ${{ matrix.part }}
@@ -558,10 +559,7 @@ jobs:
   api-integration:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' && needs.changes.outputs.api_integration != 'false' && needs.changes.outputs.deferred != 'true' }}
-    # The integration tests of the API on a real PostgreSQL 17 (ARC-03) in 6 shards (vitest --shard), two at a
-    # time on each of 3 runners: GitHub runs at most 20 jobs of the account at once, and 5 runners per PR made the jobs of
-    # parallel PRs wait for each other. Three at a time slowed the tests 1.6-1.8 times, and BUD-14 AC5 (20 s alone) ran
-    # out of its 30 s (2026-12-21, .claude/references/ci-minutes.md). Owner
+    # The integration tests of the API on a real PostgreSQL 17 (ARC-03) in 5 parallel shards (vitest --shard). Owner
     # decision 2026-12-17 (option 2), narrowed by the lead the same day: a PR whose changed paths the shards provably do
     # not read (web sources, the UI and translation packages, most repository tools; tools/pr-rules/lib/ci-paths.mjs
     # `apiIntegrationNeeded`) skips them; `api checks` still runs. When `changes` fails, its outputs are empty and the
@@ -571,18 +569,21 @@ jobs:
       fail-fast: false # a failure in one shard still reports every failing test of the others
       matrix:
         include:
-          - part: integration 1/3
-            shards: 1/6 2/6
-          - part: integration 2/3
-            shards: 3/6 4/6
-          - part: integration 3/3
-            shards: 5/6 6/6
+          - part: integration 1/5
+            shard: 1/5
+          - part: integration 2/5
+            shard: 2/5
+          - part: integration 3/5
+            shard: 3/5
+          - part: integration 4/5
+            shard: 4/5
+          - part: integration 5/5
+            shard: 5/5
     runs-on: ubuntu-latest
-    # 45: see `api-parts` (single shards took 23-39 min under load, docs/decisions/log/2026-11-27-ci-five-shards.md).
+    # 45: see `api-parts` (shards took 23-39 min under load, docs/decisions/log/2026-11-27-ci-five-shards.md).
     timeout-minutes: 45
     services:
       postgres:
-        # One server per shard: the module roles belong to the whole cluster, so two shards never share one.
         # Same pinned image as the local environment (infra/local/compose.yaml).
         image: postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
         env:
@@ -594,17 +595,9 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      postgres-2:
-        image: postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5433:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    env:
+      # Throw-away CI database; not a secret.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -624,20 +617,16 @@ jobs:
           key: pnpm-store-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-node22-
       - run: pnpm install --frozen-lockfile
-      - name: Integration tests on PostgreSQL 17 (shards ${{ matrix.shards }})
+      - name: Integration tests on PostgreSQL 17 (shard ${{ matrix.shard }})
         env:
-          WS_SHARDS: ${{ matrix.shards }}
-          # Throw-away CI databases, one server per shard; not a secret.
-          WS_SHARD_DATABASE_URLS: >-
-            postgres://postgres:postgres@localhost:5432/postgres
-            postgres://postgres:postgres@localhost:5433/postgres
-        run: node tools/ci-gates/integration-shards.mjs
+          WS_SHARD: ${{ matrix.shard }}
+        run: pnpm --filter @willowsum/api test:integration --shard="$WS_SHARD"
 
   api:
     needs: [changes, api-parts, api-integration]
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     # The required check `api` (AGENTS.md, branch rules, the daily check of main): passes only when `api-parts`
-    # (checks) passed and the integration shards passed, or were skipped because `changes` said exactly `false`
+    # (checks) passed and the five integration shards passed, or were skipped because `changes` said exactly `false`
     # for them (owner and lead, 2026-12-17) or put them off on a draft PR (owner, 2026-12-21; the job
     # `heavy-tests-deferred` then keeps the head from being merged). Any other result of the shards (failure, cancelled, skipped while needed
     # or while `changes` gave no answer) fails it. It is skipped, and counts as passed, only when the path filter says
@@ -646,7 +635,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed — checks, and integration 1/3 … 3/3 unless `changes` skipped or deferred them
+      - name: Every part passed — checks, and integration 1/5 … 5/5 unless `changes` skipped or deferred them
         env:
           PARTS: ${{ needs.api-parts.result }}
           INTEGRATION: ${{ needs.api-integration.result }}

@@ -78,7 +78,7 @@ test('NFR-11@poc FR 2: a pull request runs unit, integration and end-to-end test
     'pnpm typecheck',
     'pnpm lint',
     'pnpm test',
-    'node tools/ci-gates/integration-shards.mjs', // `test:integration` of the API, shard by shard (ci-parallel.test.mjs)
+    'pnpm --filter @willowsum/api test:integration',
     'pnpm test:e2e',
     'node tools/security-scan/index.mjs sast',
     'node tools/security-scan/index.mjs sca',

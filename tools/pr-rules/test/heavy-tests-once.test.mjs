@@ -15,7 +15,7 @@ const job = (name) => new RegExp(`^ {2}${name}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm
 const SHA = 'a'.repeat(40);
 const run = (id, name, conclusion = 'success', status = 'completed') => ({ id, name, status, conclusion, app: { id: 15368 }, started_at: new Date(Date.UTC(2026, 11, 21, 10, 0, id)).toISOString() });
 const draftRun = [run(1, 'changes'), run(2, HEAVY_DEFERRED_JOB), run(3, 'api ${{ matrix.part }}', 'skipped'), run(4, 'e2e', 'skipped'), run(5, 'web'), run(6, 'api')];
-const fullRun = [run(11, 'changes'), run(12, HEAVY_DEFERRED_JOB, 'skipped'), run(13, 'api integration 1/3'), run(14, 'e2e'), run(15, 'web'), run(16, 'api')];
+const fullRun = [run(11, 'changes'), run(12, HEAVY_DEFERRED_JOB, 'skipped'), run(13, 'api integration 1/5'), run(14, 'e2e'), run(15, 'web'), run(16, 'api')];
 
 test('pr-checks.yml: «ready for review» starts a run, and only the heavy jobs, the gate and the marker read `deferred`', () => {
   assert.match(wf, /^on:\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]/m);
@@ -51,7 +51,7 @@ test('ciVerdict: the full run after «ready» decides; until its own `api` is th
   assert.equal(ciVerdict([...draftRun, ...fullRun], SHA).ok, true);
   const early = ciVerdict([...draftRun, ...fullRun.slice(0, 2)], SHA);
   assert.deepEqual([early.done, early.ok], [false, false]);
-  const failed = [...draftRun, ...fullRun.slice(0, 2), run(13, 'api integration 1/3', 'failure'), run(14, 'e2e'), run(15, 'web'), run(16, 'api', 'failure')];
+  const failed = [...draftRun, ...fullRun.slice(0, 2), run(13, 'api integration 1/5', 'failure'), run(14, 'e2e'), run(15, 'web'), run(16, 'api', 'failure')];
   assert.deepEqual([ciVerdict(failed, SHA).done, ciVerdict(failed, SHA).ok], [true, false]);
   // the draft's marker was cancelled by the full run: no lasting red
   const cancelled = [run(1, 'changes'), run(2, HEAVY_DEFERRED_JOB, 'cancelled'), ...fullRun];
