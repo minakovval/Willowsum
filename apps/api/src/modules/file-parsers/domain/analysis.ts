@@ -710,7 +710,11 @@ const NOT_AMOUNT_ROLES = [
 /** The score a free role scores for a column (set when the role is new to it). */
 function setScore(scores: Map<Role, { score: number; word?: string }>, role: Role, like: Role): void {
   const from = scores.get(like);
-  scores.set(role, { score: Math.max(scores.get(role)?.score ?? 0, from?.score ?? 0.5) });
+  const own = scores.get(role);
+  // The header word that named the column stays its evidence: without it a table with no other worded amount column is
+  // taken for the wide format (IMP-15 FR 6) and every number column becomes rows.
+  const word = own?.word ?? from?.word;
+  scores.set(role, { score: Math.max(own?.score ?? 0, from?.score ?? 0.5), ...(word ? { word } : {}) });
 }
 
 /**

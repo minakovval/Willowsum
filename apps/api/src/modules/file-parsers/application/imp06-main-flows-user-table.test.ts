@@ -119,4 +119,11 @@ describe("BUD-21@PoC FR 27: the same table in the history review", () => {
     const h = parseHistory(userTableDmyBytes(), {}, {});
     expect(h.dateSource!.chosen).toEqual([2, 3, 4]);
   });
+
+  it("IMP-06@main-flows FR 1 (owner decision 2026-12-21): the history review reads the operation's own amount — «SUM in EUR» is no amount, no variant and no currency of the file", () => {
+    const h = parseHistory(userTableDmyBytes(), {}, {});
+    expect(h.amountColumn!.chosen).toBe(16);
+    expect(h.amountColumn!.variants.map((v) => v.header)).not.toContain("SUM in EUR");
+    expect(h.columns.find((c) => c.header === "SUM in EUR")!.role.chosen.value).not.toBe("amount");
+  });
 });

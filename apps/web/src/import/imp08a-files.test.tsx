@@ -509,6 +509,22 @@ describe("main-flows PR 8 — the card of a file says what was found, and asks o
     expect(disabled(nextButton())).toBe(true);
   });
 
+  it("FLW-10@poc AC2: a short statement with a row of errors is «Готовий» and «Далі» is available — the row is a question of «Перевірка»", async () => {
+    const { client } = page([
+      {
+        name: "vypyska.csv",
+        rowCount: 3,
+        historyFile: { looksLikeHistory: false, columns: [], asStatement: true },
+        card: { ...TABLE_CARD, sheets: [], rows: { parsed: 2, inTable: 3 } },
+      },
+    ]);
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("vypyska.csv");
+    expect(stateOf("vypyska.csv").getByText("Готовий")).toBeTruthy();
+    expect(stateOf("vypyska.csv").queryByText(/Розібрано замало рядків/)).toBeNull();
+    await waitFor(() => expect(disabled(nextButton())).toBe(false));
+  });
+
   it("IMP-01@main-flows AC2: a bank CSV with a column «Категорія» is «Виписка банку» with the one question, and the XLSX of a table next to it is «Ваша таблиця з розбором» with none", async () => {
     const { client } = page([
       {

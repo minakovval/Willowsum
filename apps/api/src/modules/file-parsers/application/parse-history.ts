@@ -139,8 +139,21 @@ export function parseHistory(
 
   // FR 28: every column that can be the amount; the user's, else the engine's.
   const decimal = corrections.decimalSeparator ?? analysis.numbers?.chosen.value.decimalSeparator ?? ",";
-  const amounts = amountCandidates(rows, data, given, decimal, new Set(dates.flatMap((v) => v.columns)));
   const userAmount = corrections.amountColumn ?? userRole(given, "amount");
+  // IMP-06@main-flows FR 1 (owner decision 2026-12-21): a sum converted to one currency («SUM in EUR») is never the
+  // amount — the statement reading gives it no role while it reads the operation's own amount; the history does the
+  // same for a column whose header names a currency and that the reading leaves out.
+  const engineAmount = analysis.columns.some((c) => c.role.chosen.value === "amount");
+  const notAmount = new Set(
+    engineAmount ? analysis.columns.filter((c) => c.role.chosen.value === "ignore").map((c) => c.column) : [],
+  );
+  const amounts = amountCandidates(
+    rows,
+    data,
+    given,
+    decimal,
+    new Set(dates.flatMap((v) => v.columns)),
+  ).filter((v) => v.column === userAmount || v.currency === null || !notAmount.has(v.column));
   const amount = amounts.find((v) => v.column === userAmount) ?? amounts[0] ?? null;
   const amountChoice =
     amount === null

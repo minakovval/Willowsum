@@ -133,9 +133,14 @@ export function rowsOf(s: Snapshot): FileRow[] {
  * nine rows in ten are read with a date and an amount is not «готовий»; it waits for an answer in «Правила розбору».
  */
 export const MIN_READ_SHARE = 0.9;
+/**
+ * FLW-10@poc AC2: a short file whose few rows with errors are questions of «Перевірка» is no wrong reading of its
+ * columns; the share holds «Далі» only from this many rows of the table.
+ */
+export const MIN_SHARE_ROWS = 20;
 export function readTooLittle(card: FileParse["card"] | null | undefined): boolean {
   const rows = card?.rows;
-  return !!rows && rows.inTable > 0 && rows.parsed < rows.inTable * MIN_READ_SHARE;
+  return !!rows && rows.inTable >= MIN_SHARE_ROWS && rows.parsed < rows.inTable * MIN_READ_SHARE;
 }
 
 export interface Counts {
