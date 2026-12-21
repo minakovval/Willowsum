@@ -94,7 +94,8 @@ means «a file may soon be left without a copy» (a week ahead).
 
 **Deleted files.** A deleted file is not listed, so it is never sent again from the files bucket. The run that first misses
 it makes one last copy, inside the copy bucket from its newest copy there (queued in `upload/files-gone.list`), so the
-document stays restorable for about 34 days after the deletion and is gone within 35 (ARC-06 FR 5). The last copy is made
+document stays restorable for about 34 days after the deletion and is then gone (ARC-06 FR 5: 35 days). The worst case is 35
+days and up to an hour: up to an hour before the last copy, 34 days, up to a day for the lifecycle. The last copy is made
 only while the last listing that held the file (`upload/files-last-listing`) is at most an hour old. Without it the file
 keeps only the copies it already had, 10 to 34 days: after a stop of the runs or a lost state; when the files bucket lists
 empty (never read as «everything was deleted», so the last file of the bucket gets none unless another appears within the
