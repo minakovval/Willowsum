@@ -59,7 +59,7 @@ describe("CMP-73 SelectionBar and CMP-60 ListToolbar, design v2", () => {
 
   it("CMP-73 board DS13: the action is 32 px with the 44 px hit area, radius `radius-control`, weight 500", () => {
     expect(css).toMatch(
-      /\[data-design="v2"\] \.ws-selection-actions \{\s*block-size: var\(--ws-space-6\);\s*border-radius: var\(--ws-radius-control\);\s*font-weight: 500;\s*\}/,
+      /\[data-design="v2"\] \.ws-selection-actions \{\s*block-size: var\(--ws-space-6\);\s*border-radius: var\(--ws-radius-control, var\(--ws-radius-md\)\);\s*font-weight: 500;\s*\}/,
     );
     expect(css).toMatch(
       /\[data-design="v2"\] \.ws-selection-actions::after \{\s*inset-block: calc\(\(var\(--ws-space-6\) - var\(--ws-touch-target\)\) \/ 2\);/,
