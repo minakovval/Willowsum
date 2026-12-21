@@ -115,12 +115,29 @@ test.describe("CMP-27@ds, CMP-28@ds: rows of design v2 at 1280 px", () => {
 
   test("CMP-27@ds FR 3, CMP-28@ds FR 2: a loading row is as high as a loaded one", async ({ page }) => {
     await page.goto("/?design=v2#/gallery/tokens");
-    for (const row of [
-      '[data-case="list-row-loading"] .ws-list-row',
-      '[data-case="tx-loading"] .ws-tx-row',
-    ]) {
-      await expect(page.locator(row)).toHaveCSS("height", "72px");
-      await expect(page.locator(`${row} .ws-skeleton-row > :first-child`)).toHaveCSS("width", "44px");
-    }
+    await expect(page.locator('[data-case="tx-loading"] .ws-tx-row')).toBeVisible();
+    const { want, rows } = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("div"));
+      const px = (value: string) => {
+        probe.style.width = value;
+        return probe.getBoundingClientRect().width;
+      };
+      const want = {
+        height: px("calc(var(--ws-space-7) + var(--ws-space-5))"),
+        tile: px("calc(var(--ws-space-7) - var(--ws-space-1))"),
+      };
+      probe.remove();
+      const rows = ['[data-case="list-row-loading"] .ws-list-row', '[data-case="tx-loading"] .ws-tx-row'].map(
+        (selector) => {
+          const row = document.querySelector(selector)!;
+          return {
+            height: row.getBoundingClientRect().height,
+            tile: row.querySelector(".ws-skeleton-row > :first-child")!.getBoundingClientRect().width,
+          };
+        },
+      );
+      return { want, rows };
+    });
+    for (const row of rows) expect(row).toEqual(want);
   });
 });
