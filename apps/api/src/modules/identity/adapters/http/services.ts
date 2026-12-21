@@ -6,6 +6,7 @@ import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import {
   dailyCleanup,
+  endAllSessions,
   journaledStore,
   sessionAccount,
   spendStepUpToken,
@@ -132,12 +133,16 @@ function signInJournal(
   audit: Pick<AuditLog, "record">,
   spaces: Pick<FirstSpace, "membershipOf">,
   client: JournalClient | null,
+  /** Appends the end of a session once, whatever repeats it (ARC-04 FR 3). */
+  oncePerSession = false,
 ): SignInJournal {
   return {
     async record(event) {
       const space = await spaces.membershipOf(event.accountId);
       if (!space) return;
-      await audit.record(space.householdId, journalEntry(event, client));
+      const key =
+        oncePerSession && event.kind === "session-ended" ? `identity.session-ended:${event.sessionId}` : null;
+      await audit.record(space.householdId, { ...journalEntry(event, client), ...(key ? { key } : {}) });
     },
   };
 }
@@ -201,6 +206,24 @@ export function createIdentityMaintenance(options: {
     },
   };
   return { dailyCleanup: () => dailyCleanup(deps) };
+}
+
+/**
+ * The operator's command after a restore of the database (`src/end-sessions.ts`): ends every open session of every
+ * account and writes each end to the sign-in journal (no address or device: no request brought it).
+ */
+export function createSessionRevocation(options: {
+  readonly db: HouseholdFreeDatabase;
+  readonly audit: Pick<AuditLog, "record">;
+  readonly spaces: Pick<FirstSpace, "membershipOf">;
+  readonly now?: () => number;
+}): { endAll(): Promise<number> } {
+  const deps = {
+    store: databaseIdentityStore(options.db),
+    journal: signInJournal(options.audit, options.spaces, null, true),
+    now: options.now ?? Date.now,
+  };
+  return { endAll: () => endAllSessions(deps) };
 }
 
 function depsFor(

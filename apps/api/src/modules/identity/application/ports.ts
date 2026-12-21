@@ -233,6 +233,8 @@ export interface IdentityTx {
     now: number,
     reason: SessionEndReason,
   ): Promise<EndedSession[]>;
+  /** Ends every open session of every account (after a restore of the database); returns them. */
+  endAllSessions(now: number, reason: SessionEndReason): Promise<EndedSession[]>;
   /**
    * The daily task: ends every open session that has lapsed at `now` (12 h since sign-in → `expired`, else 15 min
    * without a user action → `idle`), as a request would have; returns them.
