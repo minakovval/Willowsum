@@ -11,7 +11,7 @@ apps/web/src/accounts/fin12d-close-balance.test.tsx|2
 apps/web/src/accounts/imp17-statement-card.test.tsx|1
 apps/web/src/gallery.test.tsx|3
 apps/web/src/grid00-page-templates.test.ts|1
-apps/web/src/import/ds01g-original.test.tsx|3
+apps/web/src/import/ds01g-original.test.tsx|1
 apps/web/src/import/imp08d-original.test.tsx|3
 apps/web/src/planning/bud05-goal-board.test.tsx|1
 apps/web/src/transactions/bud13b-split.test.tsx|1
