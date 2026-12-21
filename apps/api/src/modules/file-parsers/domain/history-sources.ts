@@ -1,5 +1,6 @@
-import { ANALYSIS_LIMITS, headerMatch, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
+import { ANALYSIS_LIMITS, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
 import { headerCurrency } from "./currency.ts";
+import { detectDateParts, partsDate } from "./date-parts.ts";
 import {
   dateCell,
   numberCell,
@@ -19,19 +20,22 @@ import {
 /** Whole-cell spellings of «no value» (compared in lower case, trimmed): FR 29 and the owner's answer on «TBD». */
 const EMPTY_WORDS: ReadonlySet<string> = new Set(["n/a", "na", "н/д", "null", "none", "tbd"]);
 
+const MARK_CHARS = 8;
+
 /** FR 29: a cell with no letter and no digit («—», «-», «...»), or one whose whole content is a «no value» word. */
 export function isEmptyMark(cell: string): boolean {
   const t = cell.trim();
   if (t === "") return false;
-  if (!/[\p{L}\p{N}]/u.test(t)) return true;
+  // A currency sign («€», «₴») is a value (IMP-02 FR 9), not a mark.
+  // A long run of signs is a text (a line of backslashes), not a mark.
+  if (!/[\p{L}\p{N}\p{Sc}]/u.test(t)) return t.length <= MARK_CHARS;
   return EMPTY_WORDS.has(t.toLocaleLowerCase("uk"));
 }
 
 /** FR 29: the data rows (from the 0-based row `from`) with every empty marker read as an empty cell. */
-export function blankEmptyMarks(rows: readonly (readonly string[])[], from: number): string[][] {
-  return rows.map((r, i) =>
-    i < from || !r.some(isEmptyMark) ? [...r] : r.map((c) => (isEmptyMark(c) ? "" : c)),
-  );
+export function blankEmptyMarks(rows: readonly (readonly string[])[], from: number): (readonly string[])[] {
+  // A row without a mark is the same row (a table of millions of cells is not copied).
+  return rows.map((r, i) => (i < from || !r.some(isEmptyMark) ? r : r.map((c) => (isEmptyMark(c) ? "" : c))));
 }
 
 const filled = (row: readonly string[]): number => row.filter((c) => c.trim() !== "").length;
@@ -66,31 +70,10 @@ export interface DateSourceVariant {
 }
 
 const TIME = /^\d{1,2}:\d{2}(?::\d{2})?$/;
-const DAY_WORDS: readonly string[] = ["день", "day", "число"];
-const MONTH_WORDS: readonly string[] = ["місяць", "месяц", "month"];
-const YEAR_WORDS: readonly string[] = ["рік", "год", "year"];
 
-/** An integer cell of at most `digits` digits (a trailing «,0» or «.0» of a book's number allowed). */
-const integerOf = (cell: string, min: number, max: number, digits: RegExp): number | null => {
-  const t = cell.trim();
-  if (!digits.test(t)) return null;
-  const n = Number(t.replace(/[.,]0+$/, ""));
-  return n >= min && n <= max ? n : null;
-};
-const DAY = (c: string) => integerOf(c, 1, 31, /^\d{1,2}(?:[.,]0+)?$/);
-const MONTH = (c: string) => integerOf(c, 1, 12, /^\d{1,2}(?:[.,]0+)?$/);
-const YEAR = (c: string) => integerOf(c, 1000, 9999, /^\d{4}(?:[.,]0+)?$/);
+export { partsDate };
 
 const clip = (cell: string): string => cell.trim().slice(0, ANALYSIS_LIMITS.exampleChars);
-
-/** The ISO date of a day, a month and a four-digit year, or null when they make no calendar date. */
-export function partsDate(day: string, month: string, year: string): string | null {
-  const d = DAY(day);
-  const m = MONTH(month);
-  const y = YEAR(year);
-  if (d === null || m === null || y === null) return null;
-  return readDate({ parts: [String(d), String(m), String(y)], separator: ".", time: null }, "dmy");
-}
 
 /** The date one source gives a row (0-based row of `rows`), or null when it gives none. */
 export function sourceDate(
@@ -121,24 +104,6 @@ export function inferDateOrder(
   }));
   const top = orders.reduce((a, b) => (b.n > a.n ? b : a));
   return top.n > 0 ? top.o : null;
-}
-
-/** The column whose header names a part of the date and at least half of whose filled cells read as that part. */
-function partColumn(
-  rows: readonly (readonly string[])[],
-  data: readonly number[],
-  columns: readonly SourceColumn[],
-  words: readonly string[],
-  read: (cell: string) => number | null,
-  taken: ReadonlySet<number>,
-): number | null {
-  for (const c of columns) {
-    if (taken.has(c.column) || !c.header || !headerMatch(c.header, words)) continue;
-    const cells = data.map((i) => rows[i]![c.column - 1] ?? "").filter((x) => x.trim() !== "");
-    if (cells.length === 0) continue;
-    if (cells.filter((x) => read(x) !== null).length * 2 >= cells.length) return c.column;
-  }
-  return null;
 }
 
 /**
@@ -179,12 +144,15 @@ export function dateSources(
       const v = variant([c.column]);
       if (v.rows > 0) out.push(v);
     }
-  const taken = new Set(out.map((v) => v.columns[0]!));
-  const day = partColumn(rows, data, columns, DAY_WORDS, DAY, taken);
-  const month = partColumn(rows, data, columns, MONTH_WORDS, MONTH, taken);
-  const year = partColumn(rows, data, columns, YEAR_WORDS, YEAR, taken);
-  if (day !== null && month !== null && year !== null && new Set([day, month, year]).size === 3) {
-    const v = variant([day, month, year]);
+  // The day, month and year in columns of their own: by the words of the headers, or by what the cells hold.
+  const headers: (string | null)[] = [];
+  for (const c of columns) headers[c.column - 1] = c.header;
+  const parts = detectDateParts(rows, data, headers, new Set(columns.map((c) => c.column)));
+  if (
+    parts !== null &&
+    new Set([...parts.columns, ...out.map((v) => v.columns[0]!)]).size === 3 + out.length
+  ) {
+    const v = variant(parts.columns);
     if (v.rows > 0) out.push(v);
   }
   return out.sort(

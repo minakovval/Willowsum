@@ -11,7 +11,7 @@
  * - the sheet itself: one account per sheet, except sheets of years or months with the same columns (one table) and
  *   sheets without transactions (skipped with a reason, FR 8).
  */
-import { headerCurrency } from "./currency.ts";
+import { headerCurrency, isCurrencyCell } from "./currency.ts";
 import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
 import { TABLE_LIMITS } from "./table.ts";
 import {
@@ -173,6 +173,9 @@ const ACCOUNT_HEADER_WORDS = new Set([
   "acct",
   "card",
   "wallet",
+  // IMP-06@main-flows FR 1: a table's «Source» («Джерело») names the account the row belongs to.
+  "source",
+  "джерело",
   "iban",
   "cuenta",
   "konto",
@@ -215,6 +218,8 @@ export function findAccountColumn(
       keys.set(accountKey(t), (keys.get(accountKey(t)) ?? 0) + 1);
     }
     if (filled < 2 || textual * 10 < filled * 9) continue;
+    // A column of currency codes («Валюта картки») is a currency, never an account, whatever its header says.
+    if (data.every((r) => cellAt(r, c) === "" || isCurrencyCell(cellAt(r, c)))) continue;
     if (keys.size > MULTI_ACCOUNT_LIMITS.maxColumnAccounts || keys.size * 2 > filled) continue;
     const score = Math.round((0.6 + 0.4 * (1 - keys.size / filled)) * 100) / 100;
     if (best === null || score > best.score) best = { column: c, header: h, score };
