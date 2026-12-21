@@ -52,6 +52,15 @@ describe("DS-13@ds motion and reduced motion (stylesheets)", () => {
     expect(
       transitionDurationViolations(".ws-button { transition: color var(--ws-duration-tab-slide); }"),
     ).toHaveLength(1);
+    for (const selector of [
+      ".ws-tabs-panel::after",
+      ".ws-button, .ws-tabs::after",
+      ".ws-tabs .ws-tab::after",
+    ])
+      expect(
+        transitionDurationViolations(`${selector} { transition: color var(--ws-duration-tab-slide); }`),
+        selector,
+      ).toHaveLength(1);
   });
 
   it("DS-13@ds AC4: a chart shows new data with no appearance animation, in design v2 too", () => {

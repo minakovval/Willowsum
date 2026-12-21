@@ -182,7 +182,10 @@ export function transitionDurationViolations(css: string): string[] {
           (x) =>
             x !== "duration-interaction" &&
             x !== "duration-reduced" &&
-            !(x === "duration-tab-slide" && /\.ws-tabs\b[^,]*::after$/.test(d.selector)),
+            !(
+              x === "duration-tab-slide" &&
+              /^\[data-design="v2"\] \.ws-tabs\[data-tab-moves\]::after$/.test(d.selector)
+            ),
         )
       );
     })

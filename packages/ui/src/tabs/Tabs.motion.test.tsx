@@ -149,6 +149,68 @@ describe("CMP-11@ds card tabs: the underline and the row", () => {
     expect(screen.getByRole("tablist").scrollLeft).toBe(250);
   });
 
+  it("CMP-11@ds FR 5: in a scrolled row the underline stays on the selected tab", () => {
+    render(<Card />);
+    fireEvent.click(screen.getByRole("tab", { name: "Дуже довга назва вкладки" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Огляд" }));
+    // Measured while the row was scrolled by 250: the position is in the row's content, not on the screen.
+    expect(bar().x).toBe(px(4));
+  });
+
+  it("CMP-11@ds FR 10: a render with the same selection leaves the user's own scrolling alone", () => {
+    const view = render(<Card />);
+    const row = screen.getByRole("tablist");
+    row.scrollLeft = 120;
+    view.rerender(<Card />);
+    expect(row.scrollLeft).toBe(120);
+  });
+
+  it("CMP-11@ds FR 10: a resize watches the row and every tab, also a new one, brings the selected tab back into view and stops watching on unmount", () => {
+    const observers: { run: () => void; seen: Element[]; off: boolean }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        own: (typeof observers)[number];
+        constructor(run: () => void) {
+          this.own = { run, seen: [], off: false };
+          observers.push(this.own);
+        }
+        observe(el: Element) {
+          this.own.seen.push(el);
+        }
+        disconnect() {
+          this.own.off = true;
+        }
+      },
+    );
+    const card = (tabs: TabItem[]) => (
+      <Tabs label="Актив" tabs={tabs} selected="long" onSelect={() => {}} panelId="p">
+        <p>Вміст</p>
+      </Tabs>
+    );
+    const view = render(card(TABS));
+    const watched = () => [screen.getByRole("tablist"), ...screen.getAllByRole("tab")];
+    expect(observers.at(-1)!.seen).toEqual(watched());
+    const row = screen.getByRole("tablist");
+    row.scrollLeft = 0;
+    observers.at(-1)!.run();
+    expect(row.scrollLeft).toBe(250);
+    view.rerender(card([...TABS, { id: "new", label: "Пари" }]));
+    expect(observers.at(-1)!.seen).toEqual(watched());
+    view.unmount();
+    expect(observers.every((o) => o.off)).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it("CMP-11@ds FR 10: only the row scrolls, never the page (no scrollIntoView)", () => {
+    const intoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: intoView });
+    render(<Card />);
+    fireEvent.click(screen.getByRole("tab", { name: "Дуже довга назва вкладки" }));
+    expect(intoView).not.toHaveBeenCalled();
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  });
+
   it("CMP-11@ds FR 1: two variants, their colours only from token roles, digits of one width", () => {
     const { container } = render(<Card />);
     expect(container.querySelector(".ws-tabs")).not.toBeNull();

@@ -37,7 +37,10 @@ describe("DS-13@poc motion items (stylesheets)", () => {
     // Every transition in the product uses these two tokens only: no literal time, no other curve.
     // DS-13@ds FR 10 adds one other time, on the card tabs' underline only (Tabs.motion.test.tsx).
     const transitions = all.filter(
-      (d) => d.property === "transition" && d.value !== "none" && !d.selector.includes(".ws-tabs["),
+      (d) =>
+        d.property === "transition" &&
+        d.value !== "none" &&
+        d.selector !== '[data-design="v2"] .ws-tabs[data-tab-moves]::after',
     );
     expect(transitions.length).toBeGreaterThan(8);
     for (const d of transitions)
