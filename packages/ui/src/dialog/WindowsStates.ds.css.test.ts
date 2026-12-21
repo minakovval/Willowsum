@@ -46,7 +46,8 @@ describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => 
       all.filter((d) => d.selector.startsWith(V2) && /\.ws-dialog(::backdrop)?$/.test(d.selector)),
     ).toEqual([]);
     expect(v2.radii["radius-xl"]).toBe(16);
-    expect(tone("scrim", "light")).toBe("rgba(11, 37, 69, 0.36)");
+    // The value of the scrim is pinned in tokens/tokens.test.ts; v2 does not change it.
+    expect(tone("scrim", "light")).toBe(colorValue(designTokens("v1"), "scrim", "light"));
   });
 
   it("dialog: one surface without an action bar line, title 18/24 and ink text on one left edge, buttons at the end at their own width; v1 keeps its bar and centred confirmation", () => {
