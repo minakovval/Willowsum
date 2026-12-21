@@ -2190,6 +2190,18 @@ code {
   min-block-size: calc(var(--ws-space-8) * 9);
 }
 
+/* Release ds, row D1 (design v2): «Сторінку не знайдено» keeps the gap of the page state «Немає доступу». */
+[data-design="v2"] .not-found-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+[data-design="v2"] .not-found-page > :is(h1, p) {
+  margin-block: 0;
+}
+
 /* DS-23@PoC gallery: the status dictionary by family, the usage scale, deviations and form steps. */
 .gallery-status {
   display: grid;

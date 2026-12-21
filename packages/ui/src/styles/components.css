@@ -1256,6 +1256,11 @@
   margin: 0;
 }
 
+/* Release ds, row D1 (design v2): an empty or error state inside the table's frame has the frame's padding. */
+[data-design="v2"] .ws-dtable-frame > .ws-state[data-placement="block"] {
+  padding: var(--ws-space-4);
+}
+
 .ws-dtable-footer {
   padding: var(--ws-space-3) var(--ws-space-4);
   border-block-start: 1px solid var(--ws-line);
@@ -2439,6 +2444,17 @@ a.ws-goal-line:focus-visible {
   margin-inline-start: var(--ws-space-1);
   color: var(--ws-ink-muted);
   font-weight: 400;
+}
+
+/* Release ds, row D1 (design v2): one mark for every required field — «*», as on the text field (CMP-02@ds); the word
+stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must not grow. */
+[data-design="v2"] .ws-select-required {
+  position: absolute;
+  inline-size: var(--ws-space-1);
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ws-select-box {

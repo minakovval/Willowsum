@@ -353,3 +353,8 @@
 .rules-merge-affects {
   margin: 0;
 }
+
+/* Release ds, row D1 (design v2): the header, the toolbar and the notices do not touch what follows them. */
+[data-design="v2"] :is(.rules-head, .rules-toolbar, .rules-notices:not(:empty)) {
+  margin-block-end: var(--ws-space-3);
+}
