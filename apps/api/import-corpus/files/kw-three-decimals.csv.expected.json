@@ -1,6 +1,5 @@
 {
   "file": "kw-three-decimals.csv",
-  "key": "kw-three-decimals",
   "country": "KW",
   "region": "middle-east",
   "locale": "en-KW",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["три знаки після крапки «12.500» = дванадцять з половиною динара"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "591.429",
   "closing": "1036.307",
   "rows": [

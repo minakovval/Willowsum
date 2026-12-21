@@ -1,6 +1,5 @@
 {
   "file": "ph-us-dates.csv",
-  "key": "ph-us-dates",
   "country": "PH",
   "region": "asia",
   "locale": "en-PH",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["американський порядок дати в Азії", "«₱» у клітинці"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "118589.46",
   "closing": "295428.54",
   "rows": [

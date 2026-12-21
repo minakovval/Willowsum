@@ -1,6 +1,5 @@
 {
   "file": "jp-wareki.csv",
-  "key": "jp-wareki",
   "country": "JP",
   "region": "asia",
   "locale": "ja-JP",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["японська ера «令和7年11月3日» (2025 рік)", "出金/入金"],
-  "source": "https://sbishinseibank.co.jp/institutional/products/pdf/scn_usermanual_appx.account_details_Inquiry.pdf (колонки)",
+  "source": "sbishinseibank.co.jp/institutional/products/pdf/scn_usermanual_appx.account_details_Inquiry.pdf (колонки)",
   "opening": "614276",
   "closing": "1019811",
   "rows": [

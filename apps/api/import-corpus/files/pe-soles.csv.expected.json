@@ -1,6 +1,5 @@
 {
   "file": "pe-soles.csv",
-  "key": "pe-soles",
   "country": "PE",
   "region": "americas",
   "locale": "es-PE",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["символ «S/» з косою рискою"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "13242.12",
   "closing": "19799.16",
   "rows": [

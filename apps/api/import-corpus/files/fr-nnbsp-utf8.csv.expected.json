@@ -1,6 +1,5 @@
 {
   "file": "fr-nnbsp-utf8.csv",
-  "key": "fr-nnbsp-utf8",
   "country": "FR",
   "region": "europe",
   "locale": "fr-FR",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["вузький нерозривний пробіл U+202F між тисячами (CLDR fr)", "«€» після числа"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "2209.07",
   "closing": "2843.42",
   "rows": [

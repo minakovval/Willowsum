@@ -1,6 +1,5 @@
 {
   "file": "th-thai-digits.csv",
-  "key": "th-thai-digits",
   "country": "TH",
   "region": "asia",
   "locale": "th-TH",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": true,
   "nuances": ["тайські цифри «๓/๑๑/๒๕๖๘»", "буддійський рік"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "22850.09",
   "closing": "93967.05",
   "rows": [

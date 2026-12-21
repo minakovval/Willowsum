@@ -1,6 +1,5 @@
 {
   "file": "et-ethiopic.csv",
-  "key": "et-ethiopic",
   "country": "ET",
   "region": "africa",
   "locale": "am-ET",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["ефіопський календар: 13 місяців, рік на 7–8 років менший за григоріанський (18/02/2018)"],
-  "source": "https://en.wikipedia.org/wiki/Ethiopian_calendar",
+  "source": "en.wikipedia.org/wiki/Ethiopian_calendar",
   "opening": "576975.00",
   "closing": "947266.50",
   "rows": [

@@ -1,6 +1,5 @@
 {
   "file": "hu-huf-integer.csv",
-  "key": "hu-huf-integer",
   "country": "HU",
   "region": "europe",
   "locale": "hu-HU",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["дата «2025.11.03.» з крапкою в кінці", "форинти без дробів, хоча ISO 4217 дає 2 знаки"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "1565951",
   "closing": "2008127",
   "rows": [

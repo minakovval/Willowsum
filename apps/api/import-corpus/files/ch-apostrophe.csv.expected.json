@@ -1,6 +1,5 @@
 {
   "file": "ch-apostrophe.csv",
-  "key": "ch-apostrophe",
   "country": "CH",
   "region": "europe",
   "locale": "de-CH",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["апостроф між тисячами 1'234.56", "крапка в дробах при німецькій мові"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "3745.11",
   "closing": "5358.37",
   "rows": [

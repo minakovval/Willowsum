@@ -1,6 +1,5 @@
 {
   "file": "fr-debit-credit-1252.csv",
-  "key": "fr-debit-credit-1252",
   "country": "FR",
   "region": "europe",
   "locale": "fr-FR",
@@ -14,7 +13,7 @@
     "Débit/Crédit окремими колонками",
     "сальдо в шапці й під таблицею"
   ],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "3441.36",
   "closing": "4790.23",
   "rows": [

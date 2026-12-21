@@ -1,6 +1,5 @@
 {
   "file": "ca-fr.csv",
-  "key": "ca-fr",
   "country": "CA",
   "region": "americas",
   "locale": "fr-CA",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["французька мова в Канаді", "рік першим через косу риску"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "5851.95",
   "closing": "8144.72",
   "rows": [

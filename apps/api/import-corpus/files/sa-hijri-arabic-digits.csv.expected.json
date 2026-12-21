@@ -1,6 +1,5 @@
 {
   "file": "sa-hijri-arabic-digits.csv",
-  "key": "sa-hijri-arabic-digits",
   "country": "SA",
   "region": "middle-east",
   "locale": "ar-SA",
@@ -14,7 +13,7 @@
     "арабсько-індійські цифри",
     "арабські знаки дробу ٫ і груп ٬"
   ],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "2235.95",
   "closing": "7651.69",
   "rows": [

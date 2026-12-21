@@ -32,10 +32,10 @@ function put(name: string, bytes: Uint8Array): void {
 
 if (!check) mkdirSync(root, { recursive: true });
 for (const profile of PROFILES) {
-  if (keys.has(profile.key)) throw new Error(`duplicate key ${profile.key}`);
-  keys.add(profile.key);
+  if (keys.has(profile.id)) throw new Error(`duplicate key ${profile.id}`);
+  keys.add(profile.id);
   const statement = statementOf(profile);
-  const name = `${profile.key}.${EXTENSION[profile.layout.kind]}`;
+  const name = `${profile.id}.${EXTENSION[profile.layout.kind]}`;
   put(name, encodeText(render(statement), profile.encoding));
   put(
     `${name}.expected.json`,

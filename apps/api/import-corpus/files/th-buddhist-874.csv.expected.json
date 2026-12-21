@@ -1,6 +1,5 @@
 {
   "file": "th-buddhist-874.csv",
-  "key": "th-buddhist-874",
   "country": "TH",
   "region": "asia",
   "locale": "th-TH",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["буддійський рік 2568 (= 2025)", "Windows-874 (тайська)"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "103712.11",
   "closing": "122963.58",
   "rows": [

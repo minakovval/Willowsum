@@ -12,7 +12,7 @@
  * today's date. No locale, country or template is given, so the engine's own recognition is what is measured.
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Decimal } from "@willowsum/domain-kernel";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
@@ -77,7 +77,10 @@ interface Result {
 const args = process.argv.slice(2);
 const option = (name: string): string | undefined => {
   const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
+  if (i < 0) return undefined;
+  const value = args[i + 1];
+  if (value === undefined || value.startsWith("--")) throw new Error(`${name} needs a value`);
+  return value;
 };
 const here = dirname(fileURLToPath(import.meta.url));
 const corpus = join(here, "..", "import-corpus");
@@ -100,6 +103,10 @@ function truths(): Truth[] {
   return Object.entries(raw)
     .filter(([, t]) => Array.isArray(t.rows))
     .map(([file, t]) => {
+      // The other set's keys are file names: none may lead outside --files.
+      const inside = relative(filesDir, resolve(filesDir, file));
+      if (isAbsolute(file) || inside === ".." || inside.startsWith(`..${sep}`))
+        throw new Error(`truth.json names a file outside --files: ${file}`);
       const rows = t.rows!.map(([date, amount, currency]) => ({
         date: date!,
         amount: amount!,

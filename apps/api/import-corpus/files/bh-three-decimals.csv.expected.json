@@ -1,6 +1,5 @@
 {
   "file": "bh-three-decimals.csv",
-  "key": "bh-three-decimals",
   "country": "BH",
   "region": "middle-east",
   "locale": "en-BH",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["три знаки після крапки без груп тисяч"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "1775.910",
   "closing": "2470.628",
   "rows": [

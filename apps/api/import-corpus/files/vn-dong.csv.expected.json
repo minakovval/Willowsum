@@ -1,6 +1,5 @@
 {
   "file": "vn-dong.csv",
-  "key": "vn-dong",
   "country": "VN",
   "region": "asia",
   "locale": "vi-VN",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["донги без дробів «1.234.500» — крапки лише між тисячами", "дуже великі суми"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "133178400",
   "closing": "180188100",
   "rows": [

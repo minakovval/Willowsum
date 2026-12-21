@@ -1,6 +1,5 @@
 {
   "file": "fi-short-date.csv",
-  "key": "fi-short-date",
   "country": "FI",
   "region": "europe",
   "locale": "fi-FI",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": true,
   "nuances": ["дата без нулів 3.11.2025", "мінус U+2212"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "3427.03",
   "closing": "5772.08",
   "rows": [

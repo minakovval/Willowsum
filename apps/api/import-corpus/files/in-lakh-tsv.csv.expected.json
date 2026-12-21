@@ -1,6 +1,5 @@
 {
   "file": "in-lakh-tsv.csv",
-  "key": "in-lakh-tsv",
   "country": "IN",
   "region": "asia",
   "locale": "en-IN",
@@ -14,7 +13,7 @@
     "табуляція, файл з розширенням .xls буває текстом",
     "опис мовою гінді"
   ],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "355275.00",
   "closing": "455067.00",
   "rows": [

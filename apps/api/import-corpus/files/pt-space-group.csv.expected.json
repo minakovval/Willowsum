@@ -1,6 +1,5 @@
 {
   "file": "pt-space-group.csv",
-  "key": "pt-space-group",
   "country": "PT",
   "region": "europe",
   "locale": "pt-PT",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": true,
   "nuances": ["дата через дефіс", "пробіл між тисячами"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "2388.28",
   "closing": "3789.79",
   "rows": [

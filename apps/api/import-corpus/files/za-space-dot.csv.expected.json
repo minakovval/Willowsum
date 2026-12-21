@@ -1,6 +1,5 @@
 {
   "file": "za-space-dot.csv",
-  "key": "za-space-dot",
   "country": "ZA",
   "region": "africa",
   "locale": "en-ZA",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["пробіл між тисячами, крапка в дробах", "сальдо до і після таблиці з кодами рядків"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "64833.80",
   "closing": "103260.60",
   "rows": [

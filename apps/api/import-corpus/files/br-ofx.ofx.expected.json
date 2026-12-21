@@ -1,6 +1,5 @@
 {
   "file": "br-ofx.ofx",
-  "key": "br-ofx",
   "country": "BR",
   "region": "americas",
   "locale": "pt-BR",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["OFX 1.02 (SGML без закриваючих тегів)", "часовий пояс у даті «[-3:BRT]»"],
-  "source": "OFX експорт бразильських банків, https://www.meucontadoronline.com.br/blog/como-exportar-o-extrato-do-itau-em-arquivo-ofx/",
+  "source": "OFX експорт бразильських банків, www.meucontadoronline.com.br/blog/como-exportar-o-extrato-do-itau-em-arquivo-ofx/",
   "opening": "4332.25",
   "closing": "10172.83",
   "rows": [

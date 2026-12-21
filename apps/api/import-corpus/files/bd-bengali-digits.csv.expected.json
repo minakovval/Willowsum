@@ -1,6 +1,5 @@
 {
   "file": "bd-bengali-digits.csv",
-  "key": "bd-bengali-digits",
   "country": "BD",
   "region": "asia",
   "locale": "bn-BD",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["бенгальські цифри «০৩/১১/২০২৫»", "індійські групи", "«৳» у клітинці"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "403411.40",
   "closing": "587420.40",
   "rows": [

@@ -1,6 +1,5 @@
 {
   "file": "se-unicode-minus.csv",
-  "key": "se-unicode-minus",
   "country": "SE",
   "region": "europe",
   "locale": "sv-SE",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["знак мінус U+2212 замість дефіса (CLDR sv)", "нерозривний пробіл між тисячами"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "39069.03",
   "closing": "56716.00",
   "rows": [

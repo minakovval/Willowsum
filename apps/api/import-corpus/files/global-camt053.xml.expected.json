@@ -1,6 +1,5 @@
 {
   "file": "global-camt053.xml",
-  "key": "global-camt053",
   "country": "CH",
   "region": "global",
   "locale": "en",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["ISO 20022 camt.053", "сума без знака + CdtDbtInd", "сальдо OPBD / CLBD"],
-  "source": "ISO 20022 camt.053.001.08, https://www.itau.com.br/media/dam/m/f93a4a663581443/original/itau-empresas-manual-camt-053.pdf",
+  "source": "ISO 20022 camt.053.001.08, www.itau.com.br/media/dam/m/f93a4a663581443/original/itau-empresas-manual-camt-053.pdf",
   "opening": "3442.51",
   "closing": "5233.77",
   "rows": [

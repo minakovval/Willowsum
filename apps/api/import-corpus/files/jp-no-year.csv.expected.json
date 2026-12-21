@@ -1,6 +1,5 @@
 {
   "file": "jp-no-year.csv",
-  "key": "jp-no-year",
   "country": "JP",
   "region": "asia",
   "locale": "ja-JP",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": true,
   "nuances": ["дата без року «11月03日»", "рік треба вивести з періоду"],
-  "source": "https://rlan.github.io/beancount-multitool/institutions/ja_bank.html",
+  "source": "rlan.github.io/beancount-multitool/institutions/ja_bank.html",
   "opening": "488019",
   "closing": "691627",
   "rows": [

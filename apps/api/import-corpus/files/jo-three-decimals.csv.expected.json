@@ -1,6 +1,5 @@
 {
   "file": "jo-three-decimals.csv",
-  "key": "jo-three-decimals",
   "country": "JO",
   "region": "middle-east",
   "locale": "ar-JO",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["три знаки після крапки", "арабські заголовки"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "582.254",
   "closing": "1571.554",
   "rows": [

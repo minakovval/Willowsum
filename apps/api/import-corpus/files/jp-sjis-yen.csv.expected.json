@@ -1,6 +1,5 @@
 {
   "file": "jp-sjis-yen.csv",
-  "key": "jp-sjis-yen",
   "country": "JP",
   "region": "asia",
   "locale": "ja-JP",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["Shift_JIS", "єни без дробів", "支払い (витрата) / 預かり (надходження)"],
-  "source": "https://web.bizstn.bk.mufg.jp/biz/help/pdf/nyuushukkin_csv.pdf (Shift_JIS, колонки)",
+  "source": "web.bizstn.bk.mufg.jp/biz/help/pdf/nyuushukkin_csv.pdf (Shift_JIS, колонки)",
   "opening": "437433",
   "closing": "698186",
   "rows": [

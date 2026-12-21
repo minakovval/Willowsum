@@ -64,8 +64,8 @@ export interface OtherLayout {
 }
 
 export interface Profile {
-  /** The file's key: `<cc>-<variant>`. */
-  readonly key: string;
+  /** The profile and file name: `<cc>-<variant>`. */
+  readonly id: string;
   readonly country: string;
   readonly region: "europe" | "americas" | "asia" | "middle-east" | "africa" | "oceania" | "global";
   /** The locale texts and dates are printed in (BCP 47). */
@@ -124,7 +124,6 @@ export interface Statement {
 }
 
 export interface Expected {
-  readonly key: string;
   readonly country: string;
   readonly region: Profile["region"];
   readonly locale: string;

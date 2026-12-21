@@ -1,6 +1,5 @@
 {
   "file": "is-zero-decimals.csv",
-  "key": "is-zero-decimals",
   "country": "IS",
   "region": "europe",
   "locale": "is-IS",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["валюта без дробової частини (ISK)", "1.234 — це тисяча двісті тридцять чотири, а не дріб"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "327801",
   "closing": "539092",
   "rows": [

@@ -1,6 +1,5 @@
 {
   "file": "tn-three-decimals.csv",
-  "key": "tn-three-decimals",
   "country": "TN",
   "region": "africa",
   "locale": "fr-TN",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": true,
   "nuances": ["три знаки після коми «12,500»"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "14833.758",
   "closing": "20020.798",
   "rows": [

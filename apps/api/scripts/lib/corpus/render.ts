@@ -63,7 +63,7 @@ function rational(text: string): [bigint, bigint] {
 }
 
 export function statementOf(profile: Profile): Statement {
-  const random = seeded(profile.key);
+  const random = seeded(profile.id);
   const [num, den] = rational(String(profile.magnitude));
   const scale = 10n ** BigInt(profile.minor);
   const round =
@@ -506,7 +506,6 @@ export function expectedOf(s: Statement): Expected {
   const { rows, closing } = rowsOf(s);
   const ordered = p.newestFirst ? [...rows].reverse() : rows;
   return {
-    key: p.key,
     country: p.country,
     region: p.region,
     locale: p.locale,
@@ -514,7 +513,7 @@ export function expectedOf(s: Statement): Expected {
     encoding: p.encoding,
     accountCurrency: p.currency,
     multiCurrency: (p.currencies?.length ?? 1) > 1,
-    heldOut: HELD_OUT.has(p.key),
+    heldOut: HELD_OUT.has(p.id),
     nuances: p.nuances,
     source: p.source,
     opening: decimalOf(s.opening, p.minor),

@@ -1,6 +1,5 @@
 {
   "file": "cl-no-decimals.csv",
-  "key": "cl-no-decimals",
   "country": "CL",
   "region": "americas",
   "locale": "es-CL",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["песо без дробів: «$12.500» — дванадцять тисяч п'ятсот", "«$» — песо"],
-  "source": "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html",
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
   "opening": "3755300",
   "closing": "5119800",
   "rows": [

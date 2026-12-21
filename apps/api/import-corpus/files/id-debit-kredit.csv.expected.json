@@ -1,6 +1,5 @@
 {
   "file": "id-debit-kredit.csv",
-  "key": "id-debit-kredit",
   "country": "ID",
   "region": "asia",
   "locale": "id-ID",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["«1.234.567,00» — крапки між тисячами, кома в дробах"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "13186760.00",
   "closing": "33561600.00",
   "rows": [

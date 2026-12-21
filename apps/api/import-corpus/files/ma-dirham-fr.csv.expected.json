@@ -1,6 +1,5 @@
 {
   "file": "ma-dirham-fr.csv",
-  "key": "ma-dirham-fr",
   "country": "MA",
   "region": "africa",
   "locale": "fr-MA",
@@ -10,7 +9,7 @@
   "multiCurrency": false,
   "heldOut": false,
   "nuances": ["«DH» у клітинці", "французька мова"],
-  "source": "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
   "opening": "21515.56",
   "closing": "33041.73",
   "rows": [

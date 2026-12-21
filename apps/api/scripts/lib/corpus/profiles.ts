@@ -25,8 +25,8 @@ const PLAIN_DOT: NumberStyle = { decimal: ".", group: "", grouping: "none" };
 const PLAIN_COMMA: NumberStyle = { decimal: ",", group: "", grouping: "none" };
 
 const CLDR =
-  "CLDR (числа й дати локалі), https://cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns";
-const ISO4217 = "ISO 4217 (знаки після коми), https://www.iso.org/iso-4217-currency-codes.html";
+  "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns";
+const ISO4217 = "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html";
 
 /**
  * The held-out group: files nobody looks at while changing the import engine, so a gain on the working files can be
@@ -57,7 +57,7 @@ export const HELD_OUT: ReadonlySet<string> = new Set([
 export const PROFILES: readonly Profile[] = [
   // ── Europe ────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "ua-card-cp1251",
+    id: "ua-card-cp1251",
     country: "UA",
     region: "europe",
     locale: "uk-UA",
@@ -92,7 +92,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для українських карткових виписок",
   },
   {
-    key: "ua-1c-koi8u",
+    id: "ua-1c-koi8u",
     country: "UA",
     region: "europe",
     locale: "uk-UA",
@@ -128,7 +128,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для вивантажень банк-клієнта в облікові програми",
   },
   {
-    key: "pl-mbank-cp1250",
+    id: "pl-mbank-cp1250",
     country: "PL",
     region: "europe",
     locale: "pl-PL",
@@ -164,7 +164,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для польських інтернет-банків",
   },
   {
-    key: "de-sparkasse-camtcsv",
+    id: "de-sparkasse-camtcsv",
     country: "DE",
     region: "europe",
     locale: "de-DE",
@@ -202,7 +202,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий формат CSV-CAMT німецьких ощадних кас",
   },
   {
-    key: "de-soll-haben",
+    id: "de-soll-haben",
     country: "DE",
     region: "europe",
     locale: "de-DE",
@@ -245,7 +245,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для німецьких кооперативних банків (Soll/Haben)",
   },
   {
-    key: "de-trailing-minus",
+    id: "de-trailing-minus",
     country: "DE",
     region: "europe",
     locale: "de-DE",
@@ -266,7 +266,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для німецьких облікових вивантажень (DATEV-подібні)",
   },
   {
-    key: "fr-debit-credit-1252",
+    id: "fr-debit-credit-1252",
     country: "FR",
     region: "europe",
     locale: "fr-FR",
@@ -304,7 +304,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "fr-nnbsp-utf8",
+    id: "fr-nnbsp-utf8",
     country: "FR",
     region: "europe",
     locale: "fr-FR",
@@ -325,7 +325,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "es-importe-saldo",
+    id: "es-importe-saldo",
     country: "ES",
     region: "europe",
     locale: "es-ES",
@@ -348,7 +348,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для іспанських банків",
   },
   {
-    key: "it-dare-avere",
+    id: "it-dare-avere",
     country: "IT",
     region: "europe",
     locale: "it-IT",
@@ -371,7 +371,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для італійських банків",
   },
   {
-    key: "nl-af-bij",
+    id: "nl-af-bij",
     country: "NL",
     region: "europe",
     locale: "nl-NL",
@@ -407,7 +407,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для нідерландських банків",
   },
   {
-    key: "be-nl-semicolon",
+    id: "be-nl-semicolon",
     country: "BE",
     region: "europe",
     locale: "nl-BE",
@@ -431,7 +431,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для бельгійських банків",
   },
   {
-    key: "ch-apostrophe",
+    id: "ch-apostrophe",
     country: "CH",
     region: "europe",
     locale: "de-CH",
@@ -454,7 +454,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "gb-nationwide-pound",
+    id: "gb-nationwide-pound",
     country: "GB",
     region: "europe",
     locale: "en-GB",
@@ -491,7 +491,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для британських будівельних товариств",
   },
   {
-    key: "gb-signed-plain",
+    id: "gb-signed-plain",
     country: "GB",
     region: "europe",
     locale: "en-GB",
@@ -514,7 +514,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для британських банків",
   },
   {
-    key: "ie-debit-credit",
+    id: "ie-debit-credit",
     country: "IE",
     region: "europe",
     locale: "en-IE",
@@ -537,7 +537,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для ірландських банків",
   },
   {
-    key: "se-unicode-minus",
+    id: "se-unicode-minus",
     country: "SE",
     region: "europe",
     locale: "sv-SE",
@@ -559,7 +559,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "no-ut-inn",
+    id: "no-ut-inn",
     country: "NO",
     region: "europe",
     locale: "nb-NO",
@@ -580,7 +580,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для норвезьких банків",
   },
   {
-    key: "dk-dash-date",
+    id: "dk-dash-date",
     country: "DK",
     region: "europe",
     locale: "da-DK",
@@ -606,7 +606,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для данських банків",
   },
   {
-    key: "fi-short-date",
+    id: "fi-short-date",
     country: "FI",
     region: "europe",
     locale: "fi-FI",
@@ -628,7 +628,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "is-zero-decimals",
+    id: "is-zero-decimals",
     country: "IS",
     region: "europe",
     locale: "is-IS",
@@ -649,7 +649,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "cz-kc-cp1250",
+    id: "cz-kc-cp1250",
     country: "CZ",
     region: "europe",
     locale: "cs-CZ",
@@ -672,7 +672,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "hu-huf-integer",
+    id: "hu-huf-integer",
     country: "HU",
     region: "europe",
     locale: "hu-HU",
@@ -695,7 +695,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "ro-debit-credit",
+    id: "ro-debit-credit",
     country: "RO",
     region: "europe",
     locale: "ro-RO",
@@ -720,7 +720,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для румунських банків",
   },
   {
-    key: "pt-space-group",
+    id: "pt-space-group",
     country: "PT",
     region: "europe",
     locale: "pt-PT",
@@ -743,7 +743,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "gr-cp1253",
+    id: "gr-cp1253",
     country: "GR",
     region: "europe",
     locale: "el-GR",
@@ -766,7 +766,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для грецьких банків",
   },
   {
-    key: "tr-cp1254-tl",
+    id: "tr-cp1254-tl",
     country: "TR",
     region: "europe",
     locale: "tr-TR",
@@ -788,7 +788,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для турецьких банків",
   },
   {
-    key: "ru-cp1251",
+    id: "ru-cp1251",
     country: "RU",
     region: "europe",
     locale: "ru-RU",
@@ -811,7 +811,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "ru-dos-cp866",
+    id: "ru-dos-cp866",
     country: "RU",
     region: "europe",
     locale: "ru-RU",
@@ -833,7 +833,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для старих облікових систем",
   },
   {
-    key: "kz-tenge",
+    id: "kz-tenge",
     country: "KZ",
     region: "europe",
     locale: "kk-KZ",
@@ -858,7 +858,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для казахстанських мобільних банків",
   },
   {
-    key: "ge-lari",
+    id: "ge-lari",
     country: "GE",
     region: "europe",
     locale: "ka-GE",
@@ -882,7 +882,7 @@ export const PROFILES: readonly Profile[] = [
 
   // ── Americas ──────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "us-chase-like",
+    id: "us-chase-like",
     country: "US",
     region: "americas",
     locale: "en-US",
@@ -910,7 +910,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для банків США",
   },
   {
-    key: "us-paren-summary",
+    id: "us-paren-summary",
     country: "US",
     region: "americas",
     locale: "en-US",
@@ -949,7 +949,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для банків США",
   },
   {
-    key: "us-qif",
+    id: "us-qif",
     country: "US",
     region: "americas",
     locale: "en-US",
@@ -966,7 +966,7 @@ export const PROFILES: readonly Profile[] = [
     source: "QIF (Quicken Interchange Format), типовий експорт",
   },
   {
-    key: "ca-en",
+    id: "ca-en",
     country: "CA",
     region: "americas",
     locale: "en-CA",
@@ -989,7 +989,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для канадських банків",
   },
   {
-    key: "ca-fr",
+    id: "ca-fr",
     country: "CA",
     region: "americas",
     locale: "fr-CA",
@@ -1012,7 +1012,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "mx-cargo-abono",
+    id: "mx-cargo-abono",
     country: "MX",
     region: "americas",
     locale: "es-MX",
@@ -1038,7 +1038,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для мексиканських банків",
   },
   {
-    key: "br-semicolon",
+    id: "br-semicolon",
     country: "BR",
     region: "americas",
     locale: "pt-BR",
@@ -1061,7 +1061,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для бразильських банків",
   },
   {
-    key: "br-ofx",
+    id: "br-ofx",
     country: "BR",
     region: "americas",
     locale: "pt-BR",
@@ -1075,10 +1075,10 @@ export const PROFILES: readonly Profile[] = [
     layout: { kind: "ofx" },
     nuances: ["OFX 1.02 (SGML без закриваючих тегів)", "часовий пояс у даті «[-3:BRT]»"],
     source:
-      "OFX експорт бразильських банків, https://www.meucontadoronline.com.br/blog/como-exportar-o-extrato-do-itau-em-arquivo-ofx/",
+      "OFX експорт бразильських банків, www.meucontadoronline.com.br/blog/como-exportar-o-extrato-do-itau-em-arquivo-ofx/",
   },
   {
-    key: "ar-pesos",
+    id: "ar-pesos",
     country: "AR",
     region: "americas",
     locale: "es-AR",
@@ -1100,7 +1100,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для аргентинських банків",
   },
   {
-    key: "cl-no-decimals",
+    id: "cl-no-decimals",
     country: "CL",
     region: "americas",
     locale: "es-CL",
@@ -1122,7 +1122,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "co-pesos",
+    id: "co-pesos",
     country: "CO",
     region: "americas",
     locale: "es-CO",
@@ -1147,7 +1147,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для колумбійських банків",
   },
   {
-    key: "pe-soles",
+    id: "pe-soles",
     country: "PE",
     region: "americas",
     locale: "es-PE",
@@ -1174,7 +1174,7 @@ export const PROFILES: readonly Profile[] = [
 
   // ── Asia ──────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "jp-sjis-yen",
+    id: "jp-sjis-yen",
     country: "JP",
     region: "asia",
     locale: "ja-JP",
@@ -1202,10 +1202,10 @@ export const PROFILES: readonly Profile[] = [
       },
     ),
     nuances: ["Shift_JIS", "єни без дробів", "支払い (витрата) / 預かり (надходження)"],
-    source: "https://web.bizstn.bk.mufg.jp/biz/help/pdf/nyuushukkin_csv.pdf (Shift_JIS, колонки)",
+    source: "web.bizstn.bk.mufg.jp/biz/help/pdf/nyuushukkin_csv.pdf (Shift_JIS, колонки)",
   },
   {
-    key: "jp-no-year",
+    id: "jp-no-year",
     country: "JP",
     region: "asia",
     locale: "ja-JP",
@@ -1225,10 +1225,10 @@ export const PROFILES: readonly Profile[] = [
       ["balance", "残高"],
     ]),
     nuances: ["дата без року «11月03日»", "рік треба вивести з періоду"],
-    source: "https://rlan.github.io/beancount-multitool/institutions/ja_bank.html",
+    source: "rlan.github.io/beancount-multitool/institutions/ja_bank.html",
   },
   {
-    key: "jp-wareki",
+    id: "jp-wareki",
     country: "JP",
     region: "asia",
     locale: "ja-JP",
@@ -1254,10 +1254,10 @@ export const PROFILES: readonly Profile[] = [
     ),
     nuances: ["японська ера «令和7年11月3日» (2025 рік)", "出金/入金"],
     source:
-      "https://sbishinseibank.co.jp/institutional/products/pdf/scn_usermanual_appx.account_details_Inquiry.pdf (колонки)",
+      "sbishinseibank.co.jp/institutional/products/pdf/scn_usermanual_appx.account_details_Inquiry.pdf (колонки)",
   },
   {
-    key: "jp-fullwidth",
+    id: "jp-fullwidth",
     country: "JP",
     region: "asia",
     locale: "ja-JP",
@@ -1286,7 +1286,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий (повноширинні цифри Unicode)",
   },
   {
-    key: "cn-gbk-alipay",
+    id: "cn-gbk-alipay",
     country: "CN",
     region: "asia",
     locale: "zh-CN",
@@ -1324,7 +1324,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для китайських платіжних застосунків",
   },
   {
-    key: "cn-wechat-yuan",
+    id: "cn-wechat-yuan",
     country: "CN",
     region: "asia",
     locale: "zh-CN",
@@ -1360,7 +1360,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для китайських платіжних застосунків",
   },
   {
-    key: "tw-big5-roc",
+    id: "tw-big5-roc",
     country: "TW",
     region: "asia",
     locale: "zh-TW",
@@ -1388,7 +1388,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для тайванських банків",
   },
   {
-    key: "hk-en",
+    id: "hk-en",
     country: "HK",
     region: "asia",
     locale: "en-HK",
@@ -1414,7 +1414,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "kr-euckr-won",
+    id: "kr-euckr-won",
     country: "KR",
     region: "asia",
     locale: "ko-KR",
@@ -1442,7 +1442,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для корейських банків",
   },
   {
-    key: "in-hdfc-like",
+    id: "in-hdfc-like",
     country: "IN",
     region: "asia",
     locale: "en-IN",
@@ -1470,7 +1470,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для індійських банків (колонки)",
   },
   {
-    key: "in-lakh-tsv",
+    id: "in-lakh-tsv",
     country: "IN",
     region: "asia",
     locale: "en-IN",
@@ -1511,7 +1511,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "in-dr-cr",
+    id: "in-dr-cr",
     country: "IN",
     region: "asia",
     locale: "en-IN",
@@ -1540,7 +1540,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для індійських банків",
   },
   {
-    key: "pk-mmm",
+    id: "pk-mmm",
     country: "PK",
     region: "asia",
     locale: "en-PK",
@@ -1566,7 +1566,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "bd-bengali-digits",
+    id: "bd-bengali-digits",
     country: "BD",
     region: "asia",
     locale: "bn-BD",
@@ -1598,7 +1598,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "lk-rupee",
+    id: "lk-rupee",
     country: "LK",
     region: "asia",
     locale: "en-LK",
@@ -1624,7 +1624,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "th-buddhist-874",
+    id: "th-buddhist-874",
     country: "TH",
     region: "asia",
     locale: "th-TH",
@@ -1652,7 +1652,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "th-thai-digits",
+    id: "th-thai-digits",
     country: "TH",
     region: "asia",
     locale: "th-TH",
@@ -1678,7 +1678,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "vn-dong",
+    id: "vn-dong",
     country: "VN",
     region: "asia",
     locale: "vi-VN",
@@ -1704,7 +1704,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "id-db-cr-no-year",
+    id: "id-db-cr-no-year",
     country: "ID",
     region: "asia",
     locale: "id-ID",
@@ -1745,7 +1745,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для індонезійських банків",
   },
   {
-    key: "id-debit-kredit",
+    id: "id-debit-kredit",
     country: "ID",
     region: "asia",
     locale: "id-ID",
@@ -1767,7 +1767,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "my-ringgit",
+    id: "my-ringgit",
     country: "MY",
     region: "asia",
     locale: "en-MY",
@@ -1792,7 +1792,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "sg-preamble",
+    id: "sg-preamble",
     country: "SG",
     region: "asia",
     locale: "en-SG",
@@ -1828,7 +1828,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для сінгапурських банків",
   },
   {
-    key: "ph-us-dates",
+    id: "ph-us-dates",
     country: "PH",
     region: "asia",
     locale: "en-PH",
@@ -1856,7 +1856,7 @@ export const PROFILES: readonly Profile[] = [
 
   // ── Middle East ───────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "il-cp1255",
+    id: "il-cp1255",
     country: "IL",
     region: "middle-east",
     locale: "he-IL",
@@ -1883,7 +1883,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для ізраїльських банків",
   },
   {
-    key: "ae-dirham",
+    id: "ae-dirham",
     country: "AE",
     region: "middle-east",
     locale: "en-AE",
@@ -1909,7 +1909,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "sa-hijri-arabic-digits",
+    id: "sa-hijri-arabic-digits",
     country: "SA",
     region: "middle-east",
     locale: "ar-SA",
@@ -1941,7 +1941,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "sa-gregorian",
+    id: "sa-gregorian",
     country: "SA",
     region: "middle-east",
     locale: "ar-SA",
@@ -1966,7 +1966,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "ir-solar-utf16",
+    id: "ir-solar-utf16",
     country: "IR",
     region: "middle-east",
     locale: "fa-IR",
@@ -1996,7 +1996,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "kw-three-decimals",
+    id: "kw-three-decimals",
     country: "KW",
     region: "middle-east",
     locale: "en-KW",
@@ -2022,7 +2022,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "bh-three-decimals",
+    id: "bh-three-decimals",
     country: "BH",
     region: "middle-east",
     locale: "en-BH",
@@ -2043,7 +2043,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "jo-three-decimals",
+    id: "jo-three-decimals",
     country: "JO",
     region: "middle-east",
     locale: "ar-JO",
@@ -2069,7 +2069,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "eg-cp1256",
+    id: "eg-cp1256",
     country: "EG",
     region: "middle-east",
     locale: "ar-EG",
@@ -2098,7 +2098,7 @@ export const PROFILES: readonly Profile[] = [
 
   // ── Africa ────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "za-space-dot",
+    id: "za-space-dot",
     country: "ZA",
     region: "africa",
     locale: "en-ZA",
@@ -2126,7 +2126,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "ng-naira",
+    id: "ng-naira",
     country: "NG",
     region: "africa",
     locale: "en-NG",
@@ -2153,7 +2153,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "ke-mobile-money",
+    id: "ke-mobile-money",
     country: "KE",
     region: "africa",
     locale: "en-KE",
@@ -2184,7 +2184,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для виписок мобільних гаманців",
   },
   {
-    key: "ma-dirham-fr",
+    id: "ma-dirham-fr",
     country: "MA",
     region: "africa",
     locale: "fr-MA",
@@ -2205,7 +2205,7 @@ export const PROFILES: readonly Profile[] = [
     source: CLDR,
   },
   {
-    key: "tn-three-decimals",
+    id: "tn-three-decimals",
     country: "TN",
     region: "africa",
     locale: "fr-TN",
@@ -2227,7 +2227,7 @@ export const PROFILES: readonly Profile[] = [
     source: ISO4217,
   },
   {
-    key: "gh-cedi",
+    id: "gh-cedi",
     country: "GH",
     region: "africa",
     locale: "en-GH",
@@ -2253,7 +2253,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "et-birr",
+    id: "et-birr",
     country: "ET",
     region: "africa",
     locale: "en-ET",
@@ -2282,7 +2282,7 @@ export const PROFILES: readonly Profile[] = [
 
   // ── Traps: balances or totals add up, yet a careless reading is wrong (research section C) ──────────────────────
   {
-    key: "gb-card-debt",
+    id: "gb-card-debt",
     country: "GB",
     region: "europe",
     locale: "en-GB",
@@ -2311,7 +2311,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для виписок кредитних карток",
   },
   {
-    key: "ua-own-running-total",
+    id: "ua-own-running-total",
     country: "UA",
     region: "europe",
     locale: "uk-UA",
@@ -2336,7 +2336,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для власних таблиць",
   },
   {
-    key: "gb-monthly-same-day",
+    id: "gb-monthly-same-day",
     country: "GB",
     region: "europe",
     locale: "en-GB",
@@ -2365,7 +2365,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий",
   },
   {
-    key: "us-whole-units",
+    id: "us-whole-units",
     country: "US",
     region: "americas",
     locale: "en-US",
@@ -2391,7 +2391,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для таблиць бюджету",
   },
   {
-    key: "pl-cp1250-english",
+    id: "pl-cp1250-english",
     country: "PL",
     region: "europe",
     locale: "pl-PL",
@@ -2414,7 +2414,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для англомовних версій польських банків",
   },
   {
-    key: "et-ethiopic",
+    id: "et-ethiopic",
     country: "ET",
     region: "africa",
     locale: "am-ET",
@@ -2437,12 +2437,12 @@ export const PROFILES: readonly Profile[] = [
       { quote: "needed" },
     ),
     nuances: ["ефіопський календар: 13 місяців, рік на 7–8 років менший за григоріанський (18/02/2018)"],
-    source: "https://en.wikipedia.org/wiki/Ethiopian_calendar",
+    source: "en.wikipedia.org/wiki/Ethiopian_calendar",
   },
 
   // ── Oceania ───────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "au-no-header",
+    id: "au-no-header",
     country: "AU",
     region: "oceania",
     locale: "en-AU",
@@ -2467,7 +2467,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для австралійських банків",
   },
   {
-    key: "nz-preamble",
+    id: "nz-preamble",
     country: "NZ",
     region: "oceania",
     locale: "en-NZ",
@@ -2507,7 +2507,7 @@ export const PROFILES: readonly Profile[] = [
 
   // ── Standards and global apps ─────────────────────────────────────────────────────────────────────────────────────
   {
-    key: "global-mt940",
+    id: "global-mt940",
     country: "DE",
     region: "global",
     locale: "de-DE",
@@ -2523,7 +2523,7 @@ export const PROFILES: readonly Profile[] = [
     source: "SWIFT MT940 (Customer Statement Message)",
   },
   {
-    key: "global-camt053",
+    id: "global-camt053",
     country: "CH",
     region: "global",
     locale: "en",
@@ -2537,10 +2537,10 @@ export const PROFILES: readonly Profile[] = [
     layout: { kind: "camt053" },
     nuances: ["ISO 20022 camt.053", "сума без знака + CdtDbtInd", "сальдо OPBD / CLBD"],
     source:
-      "ISO 20022 camt.053.001.08, https://www.itau.com.br/media/dam/m/f93a4a663581443/original/itau-empresas-manual-camt-053.pdf",
+      "ISO 20022 camt.053.001.08, www.itau.com.br/media/dam/m/f93a4a663581443/original/itau-empresas-manual-camt-053.pdf",
   },
   {
-    key: "global-multicurrency",
+    id: "global-multicurrency",
     country: "GB",
     region: "global",
     locale: "en-GB",
@@ -2564,7 +2564,7 @@ export const PROFILES: readonly Profile[] = [
     source: "типовий для мультивалютних гаманців",
   },
   {
-    key: "global-app-datetime",
+    id: "global-app-datetime",
     country: "LT",
     region: "global",
     locale: "en",
