@@ -44,7 +44,11 @@ export function ColumnReading({ columns, recipe }: { columns: Reading["columns"]
         {columns.map((c) => {
           const own = roleOf(recipe, c.column) !== "";
           return (
-            <li key={c.column} className="imr-reading-item" data-ignored={c.role === "ignore" || undefined}>
+            <li
+              key={c.column}
+              className="ws-card imr-reading-item"
+              data-ignored={c.role === "ignore" || undefined}
+            >
               <span className="imr-reading-col">
                 <span className="imr-reading-letter">{columnName(c.column - 1)}</span>
                 <span className="imr-reading-head">{c.header ?? t("importRules.reading.noHeader")}</span>

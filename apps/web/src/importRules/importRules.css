@@ -164,9 +164,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--ws-space-1) var(--ws-space-2);
   padding: var(--ws-space-2) var(--ws-space-3);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
-  min-width: 0;
 }
 
 .imr-reading-item[data-ignored] .imr-reading-role {
