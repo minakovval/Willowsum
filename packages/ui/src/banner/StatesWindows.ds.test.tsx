@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { I18nProvider } from "@willowsum/i18n";
 import type { ReactNode } from "react";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
+import { PageLayoutSkeleton } from "../templates/PageLayout.tsx";
 import { Toast } from "../toast/Toast.tsx";
 import { ToastStack, type ToastEntry } from "../toast/ToastStack.tsx";
 import { designTokens, motion } from "../tokens/index.ts";
@@ -214,6 +215,32 @@ describe("CMP-22@ds Skeleton", () => {
     expect(shapes(container).dataset["pending"]).toBeUndefined();
     unmount();
     expect(shapes(render(ui(<Skeleton variant="row" />)).container).dataset["pending"]).toBeUndefined();
+  });
+
+  it("CMP-22@ds FR2, AC7: the table and calendar areas of a page skeleton wait the 300 ms too; in v1 they do not", () => {
+    vi.useFakeTimers();
+    const page = ui(
+      <PageLayoutSkeleton
+        layout={{
+          columns: 12,
+          areas: [
+            { id: "month", column: "1 / span 4", shape: { kind: "calendar", weeks: 5 } },
+            { id: "rows", column: "5 / span 8", shape: { kind: "table", rows: 3, columns: 4 } },
+          ],
+        }}
+      />,
+    );
+    const pending = (root: Element) =>
+      [".ws-skeleton-table", ".ws-skeleton-calendar"].map(
+        (c) => root.querySelector<HTMLElement>(c)!.dataset["pending"],
+      );
+    const { container, unmount } = v2(page);
+    later(299);
+    expect(pending(container)).toEqual(["true", "true"]);
+    later(1);
+    expect(pending(container)).toEqual([undefined, undefined]);
+    unmount();
+    expect(pending(render(page).container)).toEqual([undefined, undefined]);
   });
 
   it("CMP-22@ds FR2, AC2: after 3 s «Ще завантажується…» appears", () => {

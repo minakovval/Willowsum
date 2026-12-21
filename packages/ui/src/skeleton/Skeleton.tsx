@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { designTokens } from "../tokens/design.ts";
 import { motion } from "../tokens/motion.ts";
@@ -94,14 +94,8 @@ export function SkeletonShapes({
   field = false,
 }: SkeletonShapesProps) {
   const keys = Array.from({ length: count }, (_, i) => i);
-  const { ref, pending } = useDelayed();
   return (
-    <div
-      ref={ref}
-      className={`ws-skeleton-shapes ws-skeleton-shapes--${variant}`}
-      data-pending={pending || undefined}
-      aria-hidden="true"
-    >
+    <DelayedShapes className={`ws-skeleton-shapes ws-skeleton-shapes--${variant}`}>
       {variant === "text" &&
         keys.map((i) => <span key={i} className="ws-skeleton" data-width={TEXT_WIDTHS[i % 3]} />)}
       {variant === "row" &&
@@ -125,15 +119,15 @@ export function SkeletonShapes({
             }
           />
         ))}
-    </div>
+    </DelayedShapes>
   );
 }
 
 /**
- * CMP-22@ds FR 2: in design v2 the shapes hold their place unseen for `duration-skeleton-delay` (300 ms), so a fast
- * answer does not flash them; design v1 has no delay.
+ * CMP-22@ds FR 2: the box of the shapes, hidden from screen readers. In design v2 it holds its place unseen for
+ * `duration-skeleton-delay` (300 ms), so a fast answer does not flash them; design v1 has no delay.
  */
-function useDelayed() {
+export function DelayedShapes({ className, children }: { className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   useLayoutEffect(() => {
@@ -143,7 +137,11 @@ function useDelayed() {
     const id = setTimeout(() => setPending(false), ms);
     return () => clearTimeout(id);
   }, []);
-  return { ref, pending };
+  return (
+    <div ref={ref} className={className} data-pending={pending || undefined} aria-hidden="true">
+      {children}
+    </div>
+  );
 }
 
 /** True once `ms` have passed since the component mounted. */

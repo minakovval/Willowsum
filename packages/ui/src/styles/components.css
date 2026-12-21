@@ -1583,7 +1583,9 @@
  * `skeleton-highlight` in the middle; bars 6 px, the 40 px sum block 10 px, the 44 px row tile `radius-lg`; rows
  * have 14 / 20 px and a `line` between them. The shapes stay unseen for the first 300 ms (the script).
  */
-.ws-skeleton-shapes[data-pending] {
+.ws-skeleton-shapes[data-pending],
+.ws-skeleton-table[data-pending],
+.ws-skeleton-calendar[data-pending] {
   visibility: hidden;
 }
 

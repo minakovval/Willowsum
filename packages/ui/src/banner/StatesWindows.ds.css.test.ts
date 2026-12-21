@@ -224,6 +224,11 @@ describe("CMP-22@ds Skeleton", () => {
     expect(tone("skeleton-highlight", "light")).toBe("#F6F7F9");
   });
 
+  it("CMP-22@ds FR2, AC7: pending shapes are not seen (they keep their place)", () => {
+    for (const shapes of ["shapes", "table", "calendar"])
+      expect(rule(`.ws-skeleton-${shapes}[data-pending]`).visibility).toBe("hidden");
+  });
+
   it("CMP-22@ds FR3, AC3: with reduced motion the gradient does not apply (the static `skeleton` colour of base.css)", () => {
     expect(gradient.atRules.join(" ")).toContain("prefers-reduced-motion: no-preference");
   });
