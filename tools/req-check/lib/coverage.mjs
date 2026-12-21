@@ -1,9 +1,9 @@
 // --coverage: tests named by item («ACC-01 FR 12», «UX-09@PoC AC7», «BUD-16 EC2») mapped to the items of
 // the release views, and coverage per release. An item of a source is one source line, so a test written
 // against FR 3 of the PoC view also covers that item in every later view that keeps the line, whatever its
-// number there.
+// number there. A line written twice only because its «(FR n)» differs between the releases is one item too (textKey).
 import { MODEL_RELEASES, PLAN_KEYS_ALT, releaseIndex, canonicalRelease } from './config.mjs';
-import { itemsOfSlice, untestableOf, frLinksOf, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
+import { itemsOfSlice, untestableOf, frLinksOf, withoutFrLink, UNTESTABLE_TYPES, ITEMS_NONE_MARKER } from './items.mjs';
 import { hashItem } from './fingerprints.mjs';
 
 export { ITEMS_NONE_MARKER };
@@ -66,6 +66,13 @@ export function itemCoverageKey(s, it) {
 export function sliceItemsOf(s) {
   return itemsOfSlice(s).map((it) => ({ ...it, key: itemCoverageKey(s, it), untestable: untestableOf(s.doc.lines.slice(it.index, it.end)), frLinks: it.kind === 'FR' ? [] : frLinksOf(s.doc.lines.slice(it.index, it.end)) }));
 }
+
+/**
+ * The same item of one requirement in another release view: requirement, kind and the text without its number and
+ * without the trailing «(FR n)». A source that keeps «[лише poc] … » next to «[лише accounts] … (FR 8)» holds one
+ * criterion on two lines, and the test of the first checks the second.
+ */
+export const textKey = (s, it) => `${s.id}:${it.kind}:${hashItem(withoutFrLink(s.doc.lines.slice(it.index, it.end)))}`;
 
 /** A well-formed «не тестується» marker: the item is out of the coverage count. */
 export const isUntestable = (it) => Boolean(it.untestable?.type);
@@ -196,6 +203,11 @@ export function computeCoverage(model, mentions) {
     covered.get(it.key).push(`${m.file}:${m.line}`);
     itemKeys.add(`${s.id}:${hashItem(s.doc.lines.slice(it.index, it.end))}`);
   }
+  // An item whose text (without «(FR n)») a covered item of the same requirement has is covered too. Such items are
+  // NOT put in `covered`, like the derived FR below: the fingerprint of the item the test names guards the text, and
+  // a reworded twin has another text key, so it stops being covered.
+  const coveredTexts = new Set();
+  for (const [sid, items] of sliceItems) for (const it of items) if (covered.has(it.key)) coveredTexts.add(textKey(model.slices.get(sid), it));
   const rows = [];
   const ambiguous = ambiguousFrLinks(model);
   for (const [sid, items] of sliceItems) {
@@ -205,14 +217,16 @@ export function computeCoverage(model, mentions) {
     // covered, and at least one is. Derived items are NOT put in `covered` (the map that fingerprints read): no
     // fingerprint is required for a derived-only FR, since the fingerprints of its AC/EC already guard the text.
     // A link whose FR numbers name different FR in different views (ambiguousFrLinks) derives nothing.
+    const texts = new Map(items.map((x) => [x, textKey(s, x)]));
+    const named = (x) => covered.has(x.key) || coveredTexts.has(texts.get(x));
     const linked = (fr) => items.filter((x) => x.kind !== 'FR' && x.frLinks.includes(fr.n) && !isUntestable(x));
-    const derivedFR = new Set(items.filter((x) => x.kind === 'FR' && !isUntestable(x) && !covered.has(x.key)).filter((fr) => {
+    const derivedFR = new Set(items.filter((x) => x.kind === 'FR' && !isUntestable(x) && !named(x)).filter((fr) => {
       const ls = linked(fr);
-      return ls.length > 0 && ls.every((x) => covered.has(x.key) && !ambiguous.has(x.key));
+      return ls.length > 0 && ls.every((x) => named(x) && !ambiguous.has(x.key));
     }).map((x) => x.key));
     const count = (kind) => {
       const xs = items.filter((x) => x.kind === kind && !isUntestable(x));
-      const isCov = (x) => covered.has(x.key) || derivedFR.has(x.key);
+      const isCov = (x) => named(x) || derivedFR.has(x.key);
       return { total: xs.length, covered: xs.filter(isCov).length, missing: xs.filter((x) => !isCov(x)).map((x) => `${kind}${x.n}`) };
     };
     const untestable = items.filter(isUntestable).map((x) => ({ item: `${x.kind}${x.n}`, ...x.untestable }));
