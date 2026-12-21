@@ -7,6 +7,8 @@ export const motion = {
   "duration-hover-min": 120,
   "duration-hover-max": 200,
   "duration-interaction": 150,
+  /** CMP-11@ds FR 5, DS-13@ds FR 10: the card tabs' underline moves to the chosen tab. */
+  "duration-tab-slide": 200,
   "duration-spinner": 800,
   "duration-spinner-reduced": 2400,
   "duration-skeleton": 1600,
@@ -26,6 +28,8 @@ export const motion = {
 
 export const easings = {
   "easing-out": "ease-out",
+  /** MOT02 «standard» curve (an ease-out): the underline of the card tabs. */
+  "easing-standard": "cubic-bezier(.2,.7,.2,1)",
   "easing-in-out": "ease-in-out",
   "easing-linear": "linear",
 } as const;

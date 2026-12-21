@@ -14,6 +14,7 @@ import {
   type CalendarName,
 } from "./calendars.ts";
 import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { monthNumber } from "./month-names.ts";
 
 export const DATE_ORDERS = ["dmy", "mdy", "ymd"] as const;
 export type DateOrder = (typeof DATE_ORDERS)[number];
@@ -29,6 +30,12 @@ export interface DateCell {
    * `parts` are already the Gregorian year, month and day, in the order year-month-day, and the reading is converted.
    */
   readonly calendar?: CalendarName;
+  /**
+   * A month printed by name: `parts` are the day, the month and the year, and the reading is the same under every order.
+   */
+  readonly named?: true;
+  /** «20260301»: year, month and day by position; it tells nothing of the order of another date column. */
+  readonly compact?: true;
 }
 
 /** The zero digit of each script whose ten digits follow it (IMP-06 FR 11): Arabic-Indic, Persian, N'Ko, Devanagari… */
@@ -55,7 +62,39 @@ export function latinDigits(cell: string): string {
     .replace(/\u066c/g, ",");
 }
 
-const DATE = /^(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})(?:[ T](\d{1,2}):(\d{2})(:\d{2})?)?$/;
+/**
+ * A time after a date (IMP-06@main-flows FR 1): 24 or 12 hours, fractions of a second, «Z» or an offset. Only the date is
+ * read, as it is written: an offset never shifts it to another day.
+ */
+const CLOCK =
+  "(?:(?:,\\s*|\\s+|T)(\\d{1,2}):(\\d{2})(:\\d{2})?(?:[.,]\\d{1,9})?(?:\\s*[ap]\\.?m\\.?)?(?:\\s*(?:Z|[+-]\\d{2}:?\\d{2}))?)?";
+/** «р.», the Ukrainian «year» after a date. */
+const YEAR_MARK = "(?:\\s*р\\.?)?";
+const DATE = new RegExp(`^(\\d{1,4})([./-])(\\d{1,2})\\2(\\d{1,4})${YEAR_MARK}${CLOCK}$`, "iu");
+/** «01 Mar 2026», «1 бер. 2026 р.», «01-Mar-2026». */
+const DAY_MONTH = new RegExp(
+  `^(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(\\p{L}+)\\.?[\\s,-]+(\\d{4})${YEAR_MARK}${CLOCK}$`,
+  "iu",
+);
+/** «Mar 1, 2026». */
+const MONTH_DAY = new RegExp(`^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})${CLOCK}$`, "iu");
+/** «20260301»: a date only where the whole column is one (`isCompactDateColumn`). */
+const COMPACT = /^((?:19[7-9]|20\d)\d)(\d{2})(\d{2})$/;
+
+/** A date with the month by name, or null. */
+function namedCell(text: string): DateCell | null {
+  const dayFirst = DAY_MONTH.exec(text);
+  const m = dayFirst ?? MONTH_DAY.exec(text);
+  if (!m) return null;
+  const month = monthNumber(m[dayFirst ? 2 : 1]!);
+  if (month === null) return null;
+  return {
+    parts: [m[dayFirst ? 1 : 2]!, String(month), m[3]!],
+    separator: " ",
+    time: timeOf(m[4], m[6]),
+    named: true,
+  };
+}
 
 /** Characters of a cell that can be a date or a number: a longer cell is text. It bounds what a reading and an example
  * carry out of the worker, and the work of the patterns below. */
@@ -105,16 +144,31 @@ function notationCell(text: string): DateCell | null {
   return null;
 }
 
-export function dateCell(cell: string): DateCell | null {
+/** `compact` also reads «20260301»: set it only for a column `isCompactDateColumn` accepts. */
+export function dateCell(cell: string, options: { readonly compact?: boolean } = {}): DateCell | null {
   const text = latinDigits(cell.trim());
   if (text.length > VALUE_CELL_CHARS) return null;
   const m = DATE.exec(text);
-  if (!m) return notationCell(text);
-  return {
-    parts: [m[1]!, m[3]!, m[4]!],
-    separator: m[2]!,
-    time: m[5] === undefined ? null : m[7] === undefined ? "HH:mm" : "HH:mm:ss",
-  };
+  if (m) return { parts: [m[1]!, m[3]!, m[4]!], separator: m[2]!, time: timeOf(m[5], m[7]) };
+  const compact = options.compact ? COMPACT.exec(text) : null;
+  if (compact)
+    return { parts: [compact[1]!, compact[2]!, compact[3]!], separator: "", time: null, compact: true };
+  return namedCell(text) ?? notationCell(text);
+}
+
+/**
+ * Every filled cell of the column is an 8-digit calendar date of 1970–2099. One cell that is not leaves the column as
+ * numbers, so amounts and ids of eight digits are not taken for dates.
+ */
+export function isCompactDateColumn(cells: readonly string[]): boolean {
+  const filled = cells.filter((c) => c.trim() !== "");
+  return (
+    filled.length > 0 &&
+    filled.every((c) => {
+      const m = COMPACT.exec(latinDigits(c.trim()));
+      return m !== null && isoDate(m[1]!, m[2]!, m[3]!) !== null;
+    })
+  );
 }
 
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -134,6 +188,7 @@ function isoDate(year: string, month: string, day: string): string | null {
 function partsUnder(cell: DateCell, order: DateOrder): readonly [string, string, string] | null {
   const [a, b, c] = cell.parts;
   if (cell.calendar !== undefined) return [a, b, c];
+  if (cell.named) return [c, b, a];
   if (order === "ymd") return a.length === 4 ? [a, b, c] : null;
   if (a.length > 2 || b.length > 2) return null;
   return order === "dmy" ? [c, b, a] : [c, a, b];
