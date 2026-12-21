@@ -30,6 +30,10 @@ COPY apps/api/src apps/api/src
 # switch (C5e, `docker compose run smoke scripts/smoke.ts`; needs nothing but the Node runtime).
 COPY apps/api/schema-exemptions.json apps/api/
 COPY apps/api/scripts/restore-point.ts apps/api/scripts/migrate.ts apps/api/scripts/smoke.ts apps/api/scripts/
+# The smoke account of the test space (CICD-05@cloud FR 4; `docker compose run smoke-account`), and the flags the operator
+# turns on for it at the first deployment (CICD-06; the same service, docs/ops/server-base.md).
+COPY apps/api/scripts/smoke-account.ts apps/api/scripts/flags.ts apps/api/scripts/
+COPY apps/api/scripts/lib/flags-cli.ts apps/api/scripts/lib/
 # The letter about a stale copy (NFR-16@cloud FR 5): /opt/willowsum/alert-send runs `docker compose run alert` with it.
 COPY apps/api/scripts/backup-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/log-alert.ts apps/api/scripts/lib/log-scan.ts apps/api/scripts/lib/

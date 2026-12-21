@@ -93,6 +93,21 @@ services:
       - path: ./smoke.env
         required: true
     entrypoint: ["node"]
+  # The smoke account of the test space (CICD-05@cloud FR 4), never started by `up`: /opt/willowsum/deploy runs
+  # `docker compose run --rm smoke-account scripts/smoke-account.ts` in the image being released, after the migrations.
+  # It writes through the modules' own roles (api.env) and takes the account's address and password from smoke.env.
+  # The operator also runs `scripts/flags.ts` here (docs/ops/server-base.md).
+  smoke-account:
+    <<: *app
+    image: ${WS_RELEASE_IMAGE:?WS_RELEASE_IMAGE is set by /opt/willowsum/deploy}
+    profiles: ["release"]
+    restart: "no"
+    env_file:
+      - path: ./api.env
+        required: true
+      - path: ./smoke.env
+        required: true
+    entrypoint: ["node"]
   # The letter about a stale copy (C6c; NFR-16@cloud FR 5), never started by `up`: /opt/willowsum/alert-send runs
   # `docker compose run --rm alert scripts/backup-alert.ts wal=22` in the live image with the app configuration
   # (api.env: the mail key and sender, WS_ALERT_EMAIL), so the letter goes through the app's own mail adapter.
