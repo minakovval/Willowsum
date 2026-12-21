@@ -1,6 +1,6 @@
 // The copies of files expire 34 days after they are sent (infra/start/storage.tf), so files-sync sends an unchanged file
 // again while it exists, and files-restore takes one copy per wanted key (issue #2179; NFR-16@cloud FR 1 «Файли документів
-// і експортів», FR 5; NFR-03@cloud FR 5). The scripts run against a fake rclone that keeps the buckets in folders and logs
+// і експортів», FR 5). The scripts run against a fake rclone that keeps the buckets in folders and logs
 // the time of every object it writes; the 34-day expiry is applied by the test. Synthetic data only, nothing touches a cloud.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -74,7 +74,7 @@ function sandbox() {
 const keys = (n) => Array.from({ length: n }, (_, i) => `spaces/s1/files/f${String(i).padStart(3, '0')}`);
 const ok = (r) => assert.equal(r.status, 0, r.stdout + r.stderr);
 
-test('NFR-16@cloud FR 1 (files) / NFR-03@cloud FR 5: an unchanged file always has a live copy, sent again after 20 to 24 days on days spread by path; a deleted file is never sent again and has none 35 days later', () => {
+test('NFR-16@cloud FR 1 (files): an unchanged file always has a live copy, sent again after 20 to 24 days on days spread by path; a deleted file is never sent again and has none 35 days later', () => {
   const s = sandbox();
   const all = keys(20);
   all.forEach((k) => s.add(k));
@@ -126,7 +126,7 @@ test('NFR-16@cloud FR 1 (files): a state line without a send time (the older for
   assert.equal(s.puts().length, 4);
 });
 
-test('NFR-16@cloud FR 5 (files): no success stamp while an existing file has no copy younger than 27 days, even when every send of the run succeeded; the capped resends go oldest first', () => {
+test('NFR-16@cloud FR 1 (files): no success stamp while an existing file has no copy younger than 27 days, even when every send of the run succeeded; the capped resends go oldest first', () => {
   const s = sandbox();
   const [a, b, c] = keys(3);
   const cap = { WS_FILES_RESEND_MIN: '1' };

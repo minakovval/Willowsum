@@ -136,3 +136,12 @@ test('NFR-16@cloud FR 10: the runbook ends every session with the app’s comman
   assert.match(a, /\*\*Запасний шлях\*\*/);
   assert.match(protocol, /\| Завершення всіх сесій: час \(UTC\), надруковане число/);
 });
+
+test('NFR-16@cloud FR 7 (files, #2179): the runbook puts back only the files the restored database names, after the erasures were applied again, with a stop condition for a moment in the past', () => {
+  const a = section('A. Відновлення на момент у UTC або останній стан');
+  assert.ok(a.indexOf('### Повернути файли') > a.indexOf('7. **Повторне застосування видалень'));
+  assert.match(a, /select object_key from file_storage\.files' > \/root\/restore-keys/);
+  assert.match(a, /\/opt\/willowsum\/files-restore \/root\/restore-keys --before "\$\(date -u -d "\$T" \+%Y%m%dT%H%M%SZ\)"/);
+  assert.match(a, /\*\*Стоп-умова для моменту `T`:\*\*/);
+  assert.match(read('apps/api/src/modules/file-storage/adapters/db/migrations/0001_files.sql'), /CREATE TABLE files \([^]*object_key text/);
+});
