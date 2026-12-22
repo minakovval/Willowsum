@@ -74,30 +74,44 @@ const isDated = (cells: readonly string[], needed: number): boolean =>
   cells.some((c) => dateCell(c) !== null) &&
   cells.some((c) => dateCell(c) === null && numberCell(c) !== null);
 
-/** The date is the first thing of the row (after a row number): «Saldo iniziale;01.11.26;1000.00» is no such row. */
-const startsWithDate = (cells: readonly string[]): boolean =>
-  dateCell(cells[/^\d{1,6}$/.test(cells[0]!) ? 1 : 0] ?? "") !== null;
+/** Free text of an operation (a description, a payee): words that are no date, number or currency code. */
+const isText = (cell: string): boolean =>
+  /\p{L}/u.test(cell) &&
+  dateCell(cell) === null &&
+  numberCell(cell) === null &&
+  !isCurrencyCode(cell.toUpperCase());
 
-/** Titles two rows have in common: the tables of one file repeat them, a «key: value» line of a preamble does not. */
-const sharedTitles = (a: readonly string[], b: readonly string[]): number => {
-  const names = new Set(a.map(normalizeHeaderCell).filter((t) => t !== ""));
-  return new Set(b.map(normalizeHeaderCell).filter((t) => names.has(t))).size;
+/** The titles (normalised) of the columns with free text in the dated rows under a header. */
+const textTitles = (header: readonly string[], under: readonly (readonly string[])[]): string[] =>
+  header
+    .map((title, c) => (under.some((row) => isText((row[c] ?? "").trim())) ? normalizeHeaderCell(title) : ""))
+    .filter((title) => title !== "");
+
+/**
+ * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
+ * first table, and no free text column of the second missing from the first. A summary of the preamble («From:;To:;
+ * Currency;Balance»), however many rows of values it has, repeats titles of the table but not its description.
+ */
+const sameKind = (
+  a: readonly string[],
+  underA: readonly (readonly string[])[],
+  b: readonly string[],
+  underB: readonly (readonly string[])[],
+): boolean => {
+  const titles = (row: readonly string[]) => new Set(row.map(normalizeHeaderCell).filter((t) => t !== ""));
+  const [first, second] = [titles(a), titles(b)];
+  return (
+    [...second].filter((t) => first.has(t)).length >= 2 &&
+    textTitles(a, underA).some((t) => second.has(t)) &&
+    textTitles(b, underB).every((t) => first.has(t))
+  );
 };
-
-/** A dated balance of the preamble («01.11.2026;Opening balance;1000.00»), however many there are: no operation. */
-const BALANCE_LINE =
-  /(?<!\p{L})(?:balance|saldo|saldi|solde|kontostand|bakiye|залиш\p{L}*|сальдо|баланс\p{L}*)(?!\p{L})/iu;
-
-/** Rows with no header of their own that make a first table; one or two dated lines are a preamble (balances, a print date). */
-const HEADERLESS_ROWS = 3;
 
 /**
  * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
- * Rows of operations do not stay above it (IMP-01@PoC FR 5, #2293: a second table's header would hide the first table):
- * the header is the first table's when a «:» in a title had ruled that row out, dated rows follow it (two when its first
- * cell is a «key:», as in a summary with one row of values) and it repeats at least two titles of the row found; with no
- * such row and `HEADERLESS_ROWS` rows that start with a date, reach the header's last column and name no balance there is
- * none, and every row is data, read or shown as unread. Any other dated line above the header is the preamble's.
+ * Operations of a first table do not stay above a second table's header (IMP-01@PoC FR 5, #2293): when a «:» in a title
+ * had ruled the first table's header out, dated rows follow it (two when its first cell is a «key:») and both rows head tables of
+ * the same kind (`sameKind`), the header is the first one. Any other dated line above the header is the preamble's.
  */
 export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
   const widths = new Map<number, number>();
@@ -109,28 +123,23 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   let seen = 0;
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
   const needed = Math.max(2, Math.ceil(usual * 0.6));
-  const titled: { readonly at: number; readonly cells: readonly string[] }[] = [];
-  const dated: number[] = [];
-  const dateFirst: number[] = [];
+  const datedRows = (start: number, end: number) =>
+    rows.slice(start, end).filter((row) => isDated(filled(row), needed));
+  const titled: number[] = [];
   for (let i = from; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
-    if (isDated(cells, needed)) {
-      dated.push(i);
-      if (startsWithDate(cells) && !cells.some((c) => BALANCE_LINE.test(c))) dateFirst.push(width(rows[i]!));
-    }
     if (!wordy(cells, needed)) continue;
     if (cells.some((c) => c.endsWith(":"))) {
-      titled.push({ at: i, cells });
+      titled.push(i);
       continue;
     }
-    const first = titled.find(
-      (t) =>
-        dated.filter((d) => d > t.at).length >= (t.cells[0]!.endsWith(":") ? 2 : 1) &&
-        sharedTitles(t.cells, cells) >= 2,
-    );
-    if (first) return first.at;
-    const reach = width(rows[i]!);
-    return dateFirst.filter((w) => w >= reach).length >= HEADERLESS_ROWS ? null : i;
+    const below = titled.length ? datedRows(i + 1, i + 1 + WIDTH_SAMPLE_ROWS) : [];
+    const first = titled.find((t) => {
+      const own = datedRows(t + 1, i);
+      const least = filled(rows[t]!)[0]!.endsWith(":") ? 2 : 1;
+      return own.length >= least && sameKind(rows[t]!, own, rows[i]!, below);
+    });
+    return first ?? i;
   }
   return null;
 }

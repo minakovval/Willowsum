@@ -44,11 +44,6 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(rowsOf(out)).toEqual(expect.arrayContaining([2, 3, 4]));
   });
 
-  it("IMP-01@PoC FR 5: a first table with no header at all — its rows stay when a second table has one", () => {
-    const out = read(...POSTED, ...PENDING);
-    expect(rowsOf(out)).toEqual(expect.arrayContaining([1, 2, 3, 8]));
-  });
-
   it("IMP-01@PoC FR 5: an ordinary preamble (requisites, period, dated balances) does not become rows", () => {
     const out = read(
       "Intestatario:;ESEMPIO;;;",
@@ -94,6 +89,27 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
       ["01.11.2026;Saldo;1000.00;EUR", "01.11.2026;Saldo;200.00;USD", "14.11.2026;Saldo;1084.50;EUR"],
     ],
     [
+      "three dated balances as wide as the table, no balance word",
+      ["01.11.2026;Opening;1000.00;EUR", "01.11.2026;Opening;200.00;USD", "14.11.2026;Closing;1084.50;EUR"],
+    ],
+    [
+      "three exchange rates",
+      ["01.11.2026;EUR;USD;1.0800", "01.11.2026;EUR;UAH;45.10", "01.11.2026;EUR;PLN;4.30"],
+    ],
+    [
+      "a two-row summary that shares titles with the table",
+      [
+        "Date:;Opening:;Amount:;Balance:",
+        "01.11.2026;0.00;1000.00;1000.00",
+        "14.11.2026;1000.00;84.50;1084.50",
+      ],
+    ],
+    ["one balance under «key:» titles", ["Date:;Description:;Amount:", "01.11.2026;Opening balance;1000.00"]],
+    [
+      "a one-row summary whose first title has no «:»",
+      ["Date;Opening:;Amount:;Balance:", "14.11.2026;1000.00;84.50;1084.50"],
+    ],
+    [
       "three dated lines with no balance word",
       ["01.11.2026;SAMPLE A;1000.00", "01.11.2026;SAMPLE B;200.00", "14.11.2026;SAMPLE C;1084.50"],
     ],
@@ -108,6 +124,48 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
   });
 
+  it.each([
+    [
+      "Opening / Closing",
+      ["01.11.2026;Opening;1000.00", "01.11.2026;Opening;200.00", "14.11.2026;Closing;1084.50"],
+    ],
+    [
+      "balances in Russian",
+      ["01.11.2026;Остаток;1000.00", "01.11.2026;Остаток;200.00", "14.11.2026;Остаток;1084.50"],
+    ],
+  ])(
+    "IMP-01@PoC FR 5: three balances above a three-column table do not become operations: %s",
+    (_, preamble) => {
+      const out = read(...preamble, ...TABLE.map((row) => row.split(";").slice(0, 3).join(";")));
+      expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+    },
+  );
+
+  it.each([
+    [
+      "first title with «:»",
+      ["From:;To:;Currency;Balance", "01.11.2026;30.11.2026;EUR;1084.50", "01.11.2026;30.11.2026;USD;200.00"],
+    ],
+    ["first title without «:»", ["Currency;From:;To:;Balance:", "EUR;01.11.2026;30.11.2026;1084.50"]],
+    ["with the account's name", ["Account;Date:;Currency;Balance:", "SAMPLE ACCOUNT;30.11.2026;EUR;1084.50"]],
+  ])("IMP-01@PoC FR 5: a summary by currency stays the preamble: %s", (_, summary) => {
+    const out = read(
+      ...summary,
+      "",
+      "Date;Description;Account;Currency;Amount;Balance",
+      "02.11.2026;SAMPLE SHOP;SAMPLE ACCOUNT;EUR;-10.00;990.00",
+      "13.11.2026;SAMPLE CAFE;SAMPLE ACCOUNT;EUR;-5.50;984.50",
+      "14.11.2026;SAMPLE PAY;SAMPLE ACCOUNT;EUR;100.00;1084.50",
+    );
+    expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+  });
+
+  it("IMP-01@PoC FR 5: a second table with a header and no rows does not hide the first table", () => {
+    const out = read(HEADER, ...POSTED, ...PENDING.slice(0, -1));
+    expect(out.analysis.table.headerRow).toBe(1);
+    expect(rowsOf(out)).toEqual(expect.arrayContaining([2, 3, 4]));
+  });
+
   it("IMP-01@PoC FR 5: three dated balances above a debit and credit table do not become income", () => {
     const out = read(
       "01.11.2026;Opening balance EUR;1000.00",
@@ -119,18 +177,6 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
       "14.11.2026;SAMPLE PAY;;100.00;1084.50",
     );
     expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
-  });
-
-  it("IMP-01@PoC FR 5: a first table with no header, debit and credit columns — its rows stay", () => {
-    const rows = ["02.11.2026;SAMPLE SHOP;10.00;;990.00", "13.11.2026;SAMPLE CAFE;5.50;;984.50"];
-    const out = read(
-      ...rows,
-      "14.11.2026;SAMPLE PAY;;100.00;1084.50",
-      "",
-      "Date;Description;Debit;Credit;Balance",
-      "20.11.2026;PENDING;7.00;;1077.50",
-    );
-    expect(rowsOf(out)).toEqual(expect.arrayContaining([1, 2, 3, 6]));
   });
 
   it("IMP-01@PoC FR 5: every title of the first table ends with «:» — its rows are read too", () => {
