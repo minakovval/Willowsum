@@ -54,7 +54,9 @@ test("IMP-06@main-flows FR 1, IMP-08@main-flows FR 3: the editor shows the detec
     await agree();
     await expect(page.getByRole("combobox", { name: "Роль колонки E" })).toHaveValue("date");
     await expect(reading.getByText("Operation amount")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Роль колонки P" })).toHaveValue("amount");
+    // «Сума в валюті картки» is the amount, «Operation amount» — the amount of the purchase beside it.
+    await expect(page.getByRole("combobox", { name: "Роль колонки N" })).toHaveValue("amount");
+    await expect(page.getByRole("combobox", { name: "Роль колонки P" })).toHaveValue("original-amount");
     await expect(page.getByRole("combobox", { name: "Роль колонки L" })).toHaveValue("account");
 
     const unread = page.getByTestId("unread-rows");
