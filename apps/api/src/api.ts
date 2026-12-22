@@ -29,11 +29,12 @@ import { modules } from "./modules/index.ts";
 import { createEntitlements, FEATURE_KEYS, type EntitlementSource } from "./modules/plan-catalog/index.ts";
 import type { ModuleDatabase } from "./platform/db/module-db.ts";
 import { registerApi, type ApiOptions } from "./platform/http/api.ts";
+import { ApiProblem } from "./platform/http/problem.ts";
 import { clientAddressKey } from "./platform/http/rate-limit.ts";
 import { cookieContext, readSessionCookie } from "./platform/http/cookies.ts";
 import { moduleIdempotencyStore } from "./platform/http/idempotency.ts";
 import { platformRoutes } from "./platform/http/meta.ts";
-import type { ApiRoute, Principal } from "./platform/http/route.ts";
+import { requestedSpace, type ApiRoute, type Principal } from "./platform/http/route.ts";
 import { reportServerErrorToTelemetry } from "./platform/telemetry/errors.ts";
 import { requestTraceId } from "./platform/telemetry/http.ts";
 
@@ -205,7 +206,8 @@ const IDENTITY_FLAG = "identity.sign-in";
 
 /**
  * The caller of a protected route (ACC-01 part c; ADR-0010): the live session of the cookie (identity), then the
- * account's space and role (household). The space comes from the session, never from the request (П-5). While
+ * account's space and role (household). The space is the account's earliest one, or the one the request names in
+ * `Willowsum-Space` after the membership check (ACC-08@accounts); nothing else of the request chooses it (П-5). While
  * identity is switched off (kill switch) or its flag is not on for everyone, no session is served: the switch
  * that hides sign-in also signs everybody out of the API.
  */
@@ -228,8 +230,14 @@ function sessionAuthenticator(wiring: ApiWiring): (request: FastifyRequest) => P
       userAgent: (request.headers["user-agent"] ?? "").slice(0, 512),
     });
     if (!account) return null;
-    const membership = await spaces.membershipOf(account.accountId);
-    if (!membership) return null;
+    // ACC-08@accounts FR 2, FR 7: the space the request names, only if the account belongs to it; a space of others
+    // and a space that does not exist answer the same «not found» (AC4).
+    const named = requestedSpace(request.headers);
+    const membership = await spaces.membershipOf(account.accountId, named);
+    if (!membership) {
+      if (named !== undefined) throw new ApiProblem("NOT_FOUND");
+      return null;
+    }
     return {
       userId: account.accountId,
       householdId: membership.householdId,

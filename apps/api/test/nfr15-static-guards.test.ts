@@ -224,6 +224,8 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
       "schemas.openxmlformats.org",
       // The OCI instance-principal token service, `https://auth.<region>.oraclecloud.com` (the region is read from the instance, C4).
       "auth.",
+      // OCI Object Storage of our own cloud tenancy, `https://objectstorage.<region>.oraclecloud.com` (the erasure log, ADR-0013).
+      "objectstorage.",
     ]);
     expect(
       [...hosts].filter((h) => !allowed.has(h) && !/\.(example|test|invalid)$|^example\./.test(h)),

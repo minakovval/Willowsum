@@ -27,7 +27,7 @@ ARC-07@poc (перевірка прав на кожному маршруті), N
   `editor`, `viewer`, `advisor`), типи `Member`, `Permission`, `Role`.
 
 Кожен маршрут API називає дозвіл із `PERMISSION_KEYS`; API не стартує з невідомим дозволом (ADR-0003). Дозволи поза
-рядками матриці 00-general: `household.rename` — перейменування простору (ACC-08@poc п. 5: Owner; ACC-08@family додасть Admin). `household.clear-data` — очищення всіх даних власного простору (NFR-12 / ACC-07@accounts): лише Owner.
+рядками матриці 00-general: `household.rename` — перейменування простору (ACC-08@poc п. 5: Owner; ACC-08@family додасть Admin). `household.clear-data` — очищення всіх даних власного простору (NFR-12 / ACC-07@accounts): лише Owner. `household.create` — створити власний простір (ACC-08@accounts п. 4): Owner поточного простору.
 
 ## Залежності
 
