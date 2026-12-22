@@ -155,5 +155,5 @@ test('#2190: scenario C keeps the erasure connection in the worker’s own file,
   assert.doesNotMatch(row, /`WS_ERASURE_ADMIN_URL` \(`api\.env`\)/);
   const base = read('docs/ops/server-base.md');
   const five = base.slice(base.indexOf('\n## 5.'), base.indexOf('\n## Що лишається'));
-  assert.match(five, /`worker\.env` \(`0600`, root; читає лише воркер\)[^\n]*WS_ERASURE_ADMIN_URL=postgres:\/\/ws_migrate:<пароль>@10\.213\.0\.1:5432\/willowsum/);
+  assert.match(five, /`worker\.env` \(`0600`, root; читає лише воркер\)[^\n]*WS_ERASURE_ADMIN_URL=postgres:\/\/ws_migrate:<пароль>@<адреса моста>:5432\/willowsum/);
 });
