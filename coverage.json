@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T05:23:48.930Z",
-  "sha": "664c43c4bdf18bd1753dfb0b3e94df76627fdaf2",
+  "generatedAt": "2026-12-22T05:35:04.152Z",
+  "sha": "7d83bb437a3cba243c235288ee54f3131039f01c",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "cloud",
       "slices": 15,
       "FR": {
-        "covered": 70,
+        "covered": 71,
         "total": 101
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 5
       },
       "items": {
-        "covered": 70,
+        "covered": 71,
         "total": 115
       }
     },
@@ -88,19 +88,19 @@
       "release": "accounts",
       "slices": 65,
       "FR": {
-        "covered": 517,
+        "covered": 519,
         "total": 642
       },
       "AC": {
-        "covered": 396,
+        "covered": 399,
         "total": 516
       },
       "EC": {
-        "covered": 62,
+        "covered": 63,
         "total": 79
       },
       "items": {
-        "covered": 975,
+        "covered": 981,
         "total": 1237
       }
     },
@@ -292,7 +292,7 @@
         "total": 88
       },
       "AC": {
-        "covered": 10,
+        "covered": 11,
         "total": 83
       },
       "EC": {
@@ -300,7 +300,7 @@
         "total": 26
       },
       "items": {
-        "covered": 24,
+        "covered": 25,
         "total": 197
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3390,
-    "mentions": 17581
+    "covered": 3397,
+    "mentions": 17650
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3974,12 +3974,18 @@
     "IMP-19:de3231c86fd5b86b",
     "IMP-19:fa81217b7cd1dbb1",
     "IMP-19:fc52acdd20d6bd1e",
+    "INV-02:188a5c862b98a296",
     "INV-02:1b974a1b5b968f4a",
     "INV-02:23c4e66385730645",
+    "INV-02:388ef8b159484f78",
+    "INV-02:53a947b40868626f",
     "INV-02:774932a5c39e9c6a",
+    "INV-02:78a960cf1b25c40d",
     "INV-02:942aa40b21291a1d",
     "INV-02:9b402fc6856fa066",
     "INV-02:a1bda8642e65b366",
+    "INV-02:ab45f637220dacfd",
+    "INV-02:aeaab274343a908f",
     "INV-02:b08dd967e8302e2e",
     "INV-02:b16c1df4a5dfbc2c",
     "INV-02:be2794f29c7822b6",
@@ -4018,6 +4024,7 @@
     "NFR-01:e4a332a05ece0f40",
     "NFR-01:e518c03eb8bf2fcd",
     "NFR-01:ec6dca25708f5ff2",
+    "NFR-03:ffc2fbfd9f4bb605",
     "NFR-05:236049341af2831e",
     "NFR-05:27abbec85a7f2ef6",
     "NFR-05:365135cef1872625",
@@ -8144,19 +8151,19 @@
     "slice": "accounts",
     "slices": 65,
     "FR": {
-      "covered": 517,
+      "covered": 519,
       "total": 642
     },
     "AC": {
-      "covered": 396,
+      "covered": 399,
       "total": 516
     },
     "EC": {
-      "covered": 62,
+      "covered": 63,
       "total": 79
     },
     "items": {
-      "covered": 975,
+      "covered": 981,
       "total": 1237
     },
     "features": [
@@ -9442,23 +9449,23 @@
         "sectionName": "Інвестиції",
         "block": "money",
         "FR": {
-          "covered": 8,
+          "covered": 10,
           "total": 10
         },
         "AC": {
-          "covered": 2,
+          "covered": 5,
           "total": 5
         },
         "EC": {
-          "covered": 1,
+          "covered": 2,
           "total": 2
         },
         "items": {
-          "covered": 11,
+          "covered": 17,
           "total": 17
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "NFR-01",
