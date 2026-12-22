@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectSheetAccounts, hasTransactions, inferHints } from "../domain/multi-account.ts";
+import { detectSheetAccounts, hasTransactions, inferHints, wideEntries } from "../domain/multi-account.ts";
 import { dateCell, readDate } from "../domain/values.ts";
 import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
@@ -99,6 +99,44 @@ describe("IMP-06@PoC FR 10: a month name with a two-digit year", () => {
     expect(datesOf(p)).toEqual([null, null, null, null]);
   });
 
+  const NUMERIC = ["14.10.2026", "15.10.2026", "16.10.2026", "17.10.2026", "18.10.2026"];
+  const NUMERIC_ISO = ["2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18"];
+  const rareNote = (i: number) => (i === 2 ? "5 May 10" : "");
+
+  it("IMP-06@PoC FR 10: one «5 May 10» in a rarely filled note stays in the description", () => {
+    const rows = NUMERIC.map((d, i) => [d, `Synthetic ${i}`, rareNote(i), `-${i + 1}0.50`]);
+    const p = parse([["Date", "Details", "Note", "Amount"], ...rows]);
+    expect(p.analysis.columns[2]!.role.chosen.value).toBe("description");
+    expect(p.events.events.map((e) => e.valueDate)).toEqual([null, null, null, null, null]);
+    expect(datesOf(p)).toEqual(NUMERIC_ISO);
+  });
+
+  it("IMP-06@PoC FR 10: a rarely filled text before the dates takes no date from a file without a header", () => {
+    const p = parse(NUMERIC.map((d, i) => [rareNote(i), d, `-${i + 1}0.50`]));
+    expect(columnDates(p)).toEqual([2]);
+    expect(datesOf(p)).toEqual(NUMERIC_ISO);
+  });
+
+  it("IMP-06@PoC FR 10: under a date's header a footer or status words do not hide the dates", () => {
+    const dates = ["14-Oct-26", "15-Oct-26", "16-Oct-26"];
+    const footer = parse([...table(dates), ["Available balance", "", "", "898.00"]]);
+    expect(datesOf(footer).slice(0, 3)).toEqual(NUMERIC_ISO.slice(0, 3));
+    expect(datesOf(parse(table([...dates, "pending", "pending"]))).slice(0, 3)).toEqual(
+      NUMERIC_ISO.slice(0, 3),
+    );
+  });
+
+  it("IMP-06@PoC FR 10: a sheet with summary rows around such dates holds transactions", () => {
+    const rows = [
+      ["Opening balance", "1000.00"],
+      ["Date", "Amount"],
+      ["14-Oct-26", "-10.50"],
+      ["15-Oct-26", "-11.50"],
+      ["Closing balance", "978.00"],
+    ];
+    expect(hasTransactions(rows, inferHints(rows, 0))).toBe(true);
+  });
+
   it("IMP-06@PoC FR 10: status words beside two-digit dates keep the column a date column at 4/5", () => {
     const p = parse(table(["14-Oct-26", "15-Oct-26", "16-Oct-26", "17-Oct-26", "pending"]));
     expect(columnDates(p)).toEqual([1]);
@@ -154,5 +192,29 @@ describe("IMP-06@PoC FR 10: a month name with a two-digit year", () => {
       ["Synthetic", "15-Oct-26", "-11.50"],
     ]);
     expect(datesOf(p)).toEqual(["2026-10-14", "2026-10-15"]);
+  });
+
+  it("IMP-06@PoC FR 10: a year-first value date does not break the window of «14-Oct-26»", () => {
+    const p = parse([
+      ["Date", "Value date", "Description", "Amount"],
+      ["14-Oct-26", "2026-10-14", "Synthetic a", "-1.50"],
+      ["15-Oct-26", "2026-10-15", "Synthetic b", "-2.50"],
+      ["16-Oct-26", "2026-10-16", "Synthetic c", "-3.50"],
+    ]);
+    expect(p.analysis.dates!.chosen.value.order).toBe("ymd");
+    expect(datesOf(p)).toEqual(["2026-10-14", "2026-10-15", "2026-10-16"]);
+  });
+
+  it("IMP-06@PoC FR 10: the wide format dates its entries", () => {
+    const rows = [
+      ["Date", "Cash UAH", "Card EUR"],
+      ["14-Oct-26", "10.50", "20.50"],
+      ["15-Oct-26", "11.50", "21.50"],
+      ["16-Oct-26", "12.50", "22.50"],
+    ];
+    const found = detectSheetAccounts(rows);
+    expect(found.source).toBe("wide");
+    const entries = wideEntries(rows, found.slices[0]!, 0, inferHints(rows, 1));
+    expect(entries.map((e) => e.date)).toEqual(["2026-10-14", "2026-10-15", "2026-10-16"]);
   });
 });

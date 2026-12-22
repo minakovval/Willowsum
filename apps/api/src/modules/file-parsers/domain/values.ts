@@ -164,14 +164,19 @@ export const isShortNamedDate = (cell: DateCell): boolean =>
   cell.named === true && cell.parts[2].length === 2;
 
 /**
- * The date test for the filled cells of one column: a month name with a two-digit year is a date only where dates are at
- * least 4/5 of them all, so «5 May 10» in descriptions makes no date column (IMP-06@PoC FR 10).
+ * The date test for the cells of one column, the empty ones included: a month name with a two-digit year is a date under
+ * a date's header (`dateHeader`); under any other or none only where at least half of the cells are filled and dates are
+ * at least 4/5 of the filled, so «5 May 10» in descriptions or a rare note makes no date column (IMP-06@PoC FR 10).
  */
 export function columnDateTest(
-  filled: readonly string[],
-  options: { readonly compact?: boolean } = {},
+  cells: readonly string[],
+  options: { readonly compact?: boolean; readonly dateHeader?: boolean } = {},
 ): (cell: string) => boolean {
-  const mostly = filled.filter((c) => dateCell(c, options) !== null).length * 5 >= filled.length * 4;
+  const filled = cells.filter((c) => c.trim() !== "");
+  const mostly =
+    options.dateHeader === true ||
+    (filled.length * 2 >= cells.length &&
+      filled.filter((c) => dateCell(c, options) !== null).length * 5 >= filled.length * 4);
   return (cell) => {
     const d = dateCell(cell, options);
     return d !== null && (mostly || !isShortNamedDate(d));

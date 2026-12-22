@@ -11,7 +11,7 @@
  * - the sheet itself: one account per sheet, except sheets of years or months with the same columns (one table) and
  *   sheets without transactions (skipped with a reason, FR 8).
  */
-import { namesSide } from "./analysis.ts";
+import { isDateHeader, namesSide } from "./analysis.ts";
 import { headerCurrency, isCurrencyCell } from "./currency.ts";
 import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
 import { ACCOUNT_HEADER_WORDS } from "./pairs.ts";
@@ -110,17 +110,17 @@ function isoOf(cell: string, hints: ReadHints, short = false): string | null {
   return d && (short || !isShortNamedDate(d)) ? readDate(d, hints.dateOrder) : null;
 }
 
-/** The columns (from 0) whose cells in the rows that hold a number are mostly dates (`columnDateTest`). */
-function shortDateColumns(rows: Rows): ReadonlySet<number> {
+/** The columns (from 0) that are dates by their header, or by their cells in the rows with a number (`columnDateTest`). */
+function shortDateColumns(rows: Rows, header: readonly string[] = []): ReadonlySet<number> {
   const operations = rows
     .slice(0, MULTI_ACCOUNT_LIMITS.sampleRows)
     .filter((r) => r.some((c) => numberCell(c.trim()) !== null));
   const width = Math.min(TABLE_LIMITS.maxColumns, Math.max(0, ...operations.map((r) => r.length)));
   const out = new Set<number>();
   for (let c = 0; c < width; c++) {
-    const filled = operations.map((r) => cellAt(r, c)).filter((t) => t !== "");
-    const isDate = columnDateTest(filled);
-    if (filled.every((t) => dateCell(t) === null || isDate(t))) out.add(c);
+    const cells = operations.map((r) => cellAt(r, c));
+    const isDate = columnDateTest(cells, { dateHeader: isDateHeader(cellAt(header, c)) });
+    if (cells.every((t) => dateCell(t) === null || isDate(t))) out.add(c);
   }
   return out;
 }
@@ -160,7 +160,7 @@ export function dateColumnOf(rows: Rows, headerRow: number | null, hints: ReadHi
   const width = Math.min(TABLE_LIMITS.maxColumns, Math.max(0, ...data.map((r) => r.length)));
   let best: number | null = null;
   let bestShare = 0;
-  const short = shortDateColumns(data);
+  const short = shortDateColumns(data, headerRow === null ? [] : rows[headerRow]);
   for (let c = 0; c < width; c++) {
     let dates = 0;
     let filled = 0;
@@ -198,7 +198,7 @@ export function findAccountColumn(
   const header = rows[headerRow] ?? [];
   const data = rows.slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows);
   let best: AccountColumn | null = null;
-  const short = shortDateColumns(data);
+  const short = shortDateColumns(data, header);
   for (let c = 0; c < Math.min(header.length, TABLE_LIMITS.maxColumns); c++) {
     const h = cellAt(header, c);
     const words = normalizeHeaderCell(h).split(" ");
@@ -489,7 +489,8 @@ const headerSignature = (rows: Rows): string | null => {
 
 /** Whether the sheet holds at least one transaction: a row with a date and a number (FR 8). */
 export function hasTransactions(rows: Rows, hints: ReadHints): boolean {
-  const short = shortDateColumns(rows);
+  const head = findHeaderRow(rows, 0);
+  const short = shortDateColumns(rows, head === null ? [] : rows[head]);
   for (const row of rows.slice(0, TABLE_LIMITS.maxLines)) {
     let date = false;
     let number = false;

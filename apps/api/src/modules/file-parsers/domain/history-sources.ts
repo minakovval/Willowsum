@@ -1,4 +1,4 @@
-import { ANALYSIS_LIMITS, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
+import { ANALYSIS_LIMITS, isDateHeader, notAmountHeader, roleHeaderWord, type Role } from "./analysis.ts";
 import { headerCurrency } from "./currency.ts";
 import { detectDateParts, partsDate } from "./date-parts.ts";
 import {
@@ -142,7 +142,10 @@ export function dateSources(
     for (const c of columns) {
       const cells = data.map((i) => rows[i]![c.column - 1] ?? "").filter((x) => x.trim() !== "");
       const compact = isCompactDateColumn(cells);
-      const isDate = columnDateTest(cells, { compact });
+      const isDate = columnDateTest(
+        data.map((i) => rows[i]![c.column - 1] ?? ""),
+        { compact, dateHeader: c.header !== null && isDateHeader(c.header) },
+      );
       const dated = cells.filter((x) => isDate(x) || TIME.test(x.trim())).length;
       if (cells.length === 0 || dated * 2 < cells.length || !cells.some(isDate)) continue;
       const v = variant([c.column]);
