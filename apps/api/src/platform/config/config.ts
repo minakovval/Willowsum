@@ -110,6 +110,8 @@ export interface Config {
    * `alerts.recipient_missing` at error level. Personal data: never logged.
    */
   readonly alerts: { readonly email?: string };
+  /** The switch of the market price feed (`WS_MARKET_PRICE_FEED=on`; INV-02@accounts FR 7). */
+  readonly marketPriceFeed: boolean;
   /**
    * Stored files (ARC-06 FR 4, NFR-01 FR 4; IMP-01): the S3-compatible storage (`WS_S3_ENDPOINT`, `WS_S3_REGION`,
    * `WS_S3_BUCKET`, `WS_S3_ACCESS_KEY_ID`, `WS_S3_SECRET_ACCESS_KEY` — all or none) and the key of signed links
@@ -365,6 +367,9 @@ export function loadConfig(
       .string()
       .regex(/^\/[^\0\r\n]{1,4095}$/)
       .optional(),
+    // INV-02@accounts FR 7: the market price feed is off unless switched on; a deployed one also needs a
+    // recorded licence confirmation (module fx-rates), which no setting can replace.
+    WS_MARKET_PRICE_FEED: z.enum(["off", "on"]).default("off"),
     // One plain address (CICD-07 FR 6): the product owner, recipient of the app's alert letters.
     WS_ALERT_EMAIL: z
       .string()
@@ -633,6 +638,7 @@ export function loadConfig(
     ...(v["WS_WORKER_CONCURRENCY"] !== undefined
       ? { workerConcurrency: v["WS_WORKER_CONCURRENCY"] as number }
       : {}),
+    marketPriceFeed: v["WS_MARKET_PRICE_FEED"] === "on",
     alerts: v["WS_ALERT_EMAIL"] !== undefined ? { email: v["WS_ALERT_EMAIL"] as string } : {},
     files: {
       ...(v["WS_S3_ENDPOINT"] !== undefined

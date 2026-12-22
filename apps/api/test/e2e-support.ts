@@ -80,7 +80,7 @@ export interface E2eApi {
  * The module roles belong to the whole cluster and this run sets their passwords, so it holds the cluster lock
  * (one run per cluster, like the integration tests) until `stop()`; under `pnpm db:test run` the lock is already held.
  */
-export async function startE2eApi(webOrigin: string): Promise<E2eApi> {
+export async function startE2eApi(webOrigin: string, options: E2eOptions = {}): Promise<E2eApi> {
   const release = await acquireClusterLock({
     databaseUrl: process.env["DATABASE_URL"],
     holderPid: process.env[HOLDER_PID_ENV],
@@ -92,14 +92,26 @@ export async function startE2eApi(webOrigin: string): Promise<E2eApi> {
     await release();
   };
   try {
-    return await startLocked(webOrigin, releaseLock);
+    return await startLocked(webOrigin, releaseLock, options);
   } catch (error) {
     await releaseLock();
     throw error;
   }
 }
 
-async function startLocked(webOrigin: string, releaseLock: () => Promise<void>): Promise<E2eApi> {
+export interface E2eOptions {
+  /**
+   * In place of «every flag at all»: the flags stay as a new database has them (all off) and this runs with the role
+   * processes' environment before they start (CICD-05@cloud FR 4: the smoke account command and scripts/flags.ts).
+   */
+  readonly prepare?: (env: Record<string, string>) => Promise<void>;
+}
+
+async function startLocked(
+  webOrigin: string,
+  releaseLock: () => Promise<void>,
+  options: E2eOptions,
+): Promise<E2eApi> {
   const db = await createTestDatabase();
   const password = randomBytes(24).toString("hex");
   const owner = new pg.Client({ connectionString: db.url });
@@ -114,7 +126,7 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
     // Every other flag too (stage «all»; a flag without a stored state is off): the browser tests of whole flows (FLW-38,
     // FLW-44) meet the functions as a space does once they are released. The API reads the flags again every 15 s, so
     // they are in the database before it starts.
-    for (const key of Object.keys(FLAGS)) {
+    for (const key of options.prepare ? [] : Object.keys(FLAGS)) {
       await owner.query(
         `INSERT INTO feature_flags.flags (key, stage, percent, fully_enabled_at) VALUES ($1, 'all', 100, now())
          ON CONFLICT (key) DO UPDATE SET stage = 'all', percent = 100, fully_enabled_at = now()`,
@@ -163,6 +175,7 @@ async function startLocked(webOrigin: string, releaseLock: () => Promise<void>):
   // for a deployed app, so it does the same before its processes start (an empty library matches no bank template).
   try {
     await loadImportLibrary(env);
+    await options.prepare?.({ ...env, DATABASE_URL: db.url });
   } catch (error) {
     rmSync(filesDir, { recursive: true, force: true });
     rmSync(erasureDir, { recursive: true, force: true });
