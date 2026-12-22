@@ -1,8 +1,9 @@
-// Створено: 2026-11-28 · Оновлено: 2026-11-28
+// Створено: 2026-11-28 · Оновлено: 2026-12-21
 // One-call state of open PRs for the lead (owner, 2026-11-28, token review, proposal 3): one line per PR instead of
 // several `gh api` calls each. REST only, through `gh api` and the helpers of tools/pr-rules/lib/merge-ready.mjs.
 // `gh` is injected so the tests feed canned answers; nothing here writes to GitHub.
 import { ghApi, latestVerdict, checkRuns } from '../pr-rules/lib/merge-ready.mjs';
+import { latestDeferredMarker } from '../pr-rules/lib/ci-paths.mjs';
 import { parseLedger } from '../token-report/lib.mjs';
 
 const OK = new Set(['success', 'skipped', 'neutral']);
@@ -11,7 +12,8 @@ const stamp = (r) => Date.parse(r.started_at ?? r.completed_at ?? '') || 0;
 /**
  * CI of a head from its check runs, by check name: the latest run of a name decides. A cancelled latest run counts as
  * superseded (not red) when the same name succeeded in another run. Returns { state: 'green'|'running'|'red'|'none',
- * text } where text is «green 12», «green 12 (2 superseded)», «running 3: web, api» or «red: api=failure».
+ * text } where text is «green 12», «green 12 (2 superseded)», «running 3: web, api» or «red: api=failure». A draft whose
+ * heavy tests are put off says so: «green 9, heavy tests deferred».
  */
 export function ciSummary(runs) {
   if (runs.length === 0) return { state: 'none', text: 'none yet' };
@@ -34,10 +36,12 @@ export function ciSummary(runs) {
       superseded += sorted.length - live.length;
     } else red.push(`${name}=${last.conclusion}`);
   }
+  const deferred = latestDeferredMarker(runs)?.conclusion === 'success' ? ', heavy tests deferred' : '';
+  if (deferred) green--;
   const tail = superseded ? ` (${superseded} superseded)` : '';
   if (red.length) return { state: 'red', text: `red: ${red.join(', ')}` };
   if (running.length) return { state: 'running', text: `running ${running.length} of ${byName.size}: ${running.join(', ')}` };
-  return { state: 'green', text: `green ${green}${tail}` };
+  return { state: 'green', text: `green ${green}${tail}${deferred}` };
 }
 
 /** «Ready» / «Changes requested» of the latest review of `kind` that names exactly `head`, or «none». Reviews of other accounts are no verdicts (as merge-ready). */
