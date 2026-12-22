@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-21T23:53:48.459Z",
-  "sha": "f5252aa67da05f1ea7a48abfb9ed7588882b1234",
+  "generatedAt": "2026-12-22T00:54:21.791Z",
+  "sha": "6a36efd6d17a711a16f6b8c85639ea17c12b2175",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1154,
+        "covered": 1156,
         "total": 1177
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2526,
+        "covered": 2528,
         "total": 2555
       }
     },
@@ -88,19 +88,19 @@
       "release": "accounts",
       "slices": 65,
       "FR": {
-        "covered": 499,
+        "covered": 509,
         "total": 642
       },
       "AC": {
-        "covered": 388,
+        "covered": 391,
         "total": 516
       },
       "EC": {
-        "covered": 59,
+        "covered": 61,
         "total": 79
       },
       "items": {
-        "covered": 946,
+        "covered": 961,
         "total": 1237
       }
     },
@@ -288,11 +288,11 @@
       "release": "capital-3",
       "slices": 12,
       "FR": {
-        "covered": 8,
+        "covered": 11,
         "total": 88
       },
       "AC": {
-        "covered": 9,
+        "covered": 10,
         "total": 83
       },
       "EC": {
@@ -300,7 +300,7 @@
         "total": 26
       },
       "items": {
-        "covered": 20,
+        "covered": 24,
         "total": 197
       }
     },
@@ -368,7 +368,7 @@
       "release": "beta",
       "slices": 44,
       "FR": {
-        "covered": 149,
+        "covered": 151,
         "total": 438
       },
       "AC": {
@@ -380,7 +380,7 @@
         "total": 88
       },
       "items": {
-        "covered": 272,
+        "covered": 274,
         "total": 854
       }
     },
@@ -468,7 +468,7 @@
       "release": "mobile-apps",
       "slices": 88,
       "FR": {
-        "covered": 93,
+        "covered": 95,
         "total": 987
       },
       "AC": {
@@ -480,7 +480,7 @@
         "total": 289
       },
       "items": {
-        "covered": 215,
+        "covered": 217,
         "total": 2188
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3312,
-    "mentions": 17402
+    "covered": 3327,
+    "mentions": 17427
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -969,12 +969,16 @@
     "ACC-05:fd51fdbeb3422791",
     "ACC-06:1fa907dbdc064390",
     "ACC-06:3120d9a70640aebe",
+    "ACC-06:38d920e2eaf22749",
     "ACC-06:3c79870818a07867",
     "ACC-06:466ac7ae03ee91bb",
     "ACC-06:584476129411a690",
     "ACC-06:6cba6092fe1ea09a",
     "ACC-06:877f8ef7da52e03c",
+    "ACC-06:988c639fe6d65230",
+    "ACC-06:9a2ca1b29b2e020b",
     "ACC-06:a0ee6b3c8a845cc3",
+    "ACC-06:aa51010531216dbf",
     "ACC-06:b579e65566923d4b",
     "ACC-06:be62b8680fcf2a5f",
     "ACC-06:dc39dc0df0f72cd7",
@@ -3912,6 +3916,17 @@
     "IMP-19:de3231c86fd5b86b",
     "IMP-19:fa81217b7cd1dbb1",
     "IMP-19:fc52acdd20d6bd1e",
+    "INV-02:1b974a1b5b968f4a",
+    "INV-02:23c4e66385730645",
+    "INV-02:774932a5c39e9c6a",
+    "INV-02:942aa40b21291a1d",
+    "INV-02:9b402fc6856fa066",
+    "INV-02:a1bda8642e65b366",
+    "INV-02:b08dd967e8302e2e",
+    "INV-02:b16c1df4a5dfbc2c",
+    "INV-02:be2794f29c7822b6",
+    "INV-02:d46e72825ee913f4",
+    "INV-02:f9cc262426d5bf96",
     "JRN-05:6273341a084b9527",
     "JRN-05:76bc61e03ce5b624",
     "JRN-06:75ad8df853bdafd6",
@@ -4318,7 +4333,7 @@
       "sectionName": "Рахунки",
       "block": "platform",
       "FR": {
-        "covered": 3,
+        "covered": 5,
         "total": 5
       },
       "AC": {
@@ -4330,11 +4345,11 @@
         "total": 2
       },
       "items": {
-        "covered": 10,
+        "covered": 12,
         "total": 12
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ACC-08",
@@ -8068,19 +8083,19 @@
     "slice": "accounts",
     "slices": 65,
     "FR": {
-      "covered": 499,
+      "covered": 509,
       "total": 642
     },
     "AC": {
-      "covered": 388,
+      "covered": 391,
       "total": 516
     },
     "EC": {
-      "covered": 59,
+      "covered": 61,
       "total": 79
     },
     "items": {
-      "covered": 946,
+      "covered": 961,
       "total": 1237
     },
     "features": [
@@ -8166,19 +8181,19 @@
         "sectionName": "Рахунки",
         "block": "platform",
         "FR": {
-          "covered": 3,
+          "covered": 5,
           "total": 6
         },
         "AC": {
-          "covered": 5,
+          "covered": 6,
           "total": 7
         },
         "EC": {
-          "covered": 1,
+          "covered": 2,
           "total": 2
         },
         "items": {
-          "covered": 9,
+          "covered": 13,
           "total": 15
         },
         "fingerprintErrors": 0,
@@ -9366,23 +9381,23 @@
         "sectionName": "Інвестиції",
         "block": "money",
         "FR": {
-          "covered": 0,
+          "covered": 8,
           "total": 10
         },
         "AC": {
-          "covered": 0,
+          "covered": 2,
           "total": 5
         },
         "EC": {
-          "covered": 0,
+          "covered": 1,
           "total": 2
         },
         "items": {
-          "covered": 0,
+          "covered": 11,
           "total": 17
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "NFR-01",
