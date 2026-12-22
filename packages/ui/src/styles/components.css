@@ -1047,6 +1047,52 @@
 }
 
 /*
+ * Release ds, row D1 (design v2): the page size list draws the v2 Select's chevron at its inset; the control stays
+ * native, and in forced colours the browser's own arrow stays.
+ */
+@media (forced-colors: none) {
+  [data-design="v2"] .ws-pagination__size {
+    position: relative;
+  }
+
+  [data-design="v2"] .ws-pagination__size > .ws-pagination__select {
+    appearance: none;
+    padding-inline-end: calc(var(--ws-space-6) + var(--ws-space-2));
+  }
+
+  [data-design="v2"] .ws-pagination__size::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--ws-space-3);
+    inline-size: var(--ws-space-4);
+    block-size: var(--ws-space-4);
+    margin-block: auto;
+    background: var(--ws-ink-muted);
+    clip-path: polygon(22% 40.5%, 28% 34.5%, 50% 56.5%, 72% 34.5%, 78% 40.5%, 50% 68.5%);
+    pointer-events: none;
+  }
+}
+
+/* The note of a form dialog starts beside its icon: a wrapped line does not end up at the far side. */
+[data-design="v2"] .ws-dialog-foot:has(> .ws-dialog-actions[data-bar="form"]) > .ws-dialog-note {
+  justify-content: flex-start;
+  text-align: start;
+  text-wrap: balance;
+}
+
+/* Release ds, row D1: a sortable heading that wraps stands as its column does, not in the middle (a button's default). */
+[data-design="v2"] .ws-dtable th > button {
+  text-align: inherit;
+}
+
+/* Release ds, row D1 (design v2): the wizard's bar is a card of the page, not a square strip on it (board DSP02). */
+[data-design="v2"] .imp .ws-wizard-bar {
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-card, var(--ws-radius-lg));
+}
+
+/*
  * E2 finding (DS-06@ds AC2, CMP-03@ds AC 13 for the same native control): the browser draws a disabled page-size list at
  * 0.7 opacity, which turns `disabled-ink` into 2.96 : 1 on `disabled-bg`; the value is read, so it keeps the full colour.
  * The list is 36 px with `radius-control`, as the list of CMP-03 and the controls over the table.
@@ -1254,6 +1300,11 @@
 
 .ws-dtable-state p {
   margin: 0;
+}
+
+/* Release ds, row D1 (design v2): an empty or error state inside the table's frame has the frame's padding. */
+[data-design="v2"] .ws-dtable-frame > .ws-state[data-placement="block"] {
+  padding: var(--ws-space-4);
 }
 
 .ws-dtable-footer {
@@ -2439,6 +2490,17 @@ a.ws-goal-line:focus-visible {
   margin-inline-start: var(--ws-space-1);
   color: var(--ws-ink-muted);
   font-weight: 400;
+}
+
+/* Release ds, row D1 (design v2): one mark for every required field — «*», as on the text field (CMP-02@ds); the word
+stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must not grow. */
+[data-design="v2"] .ws-select-required {
+  position: absolute;
+  inline-size: var(--ws-space-1);
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ws-select-box {
@@ -3991,6 +4053,28 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-on-brand);
 }
 
+/* Release ds, row D1 (design v2): the circle keeps its size, a long name ends with an ellipsis. A cut chip is above
+the row's link, so that its title is reachable. */
+[data-design="v2"] .ws-tx-category {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+[data-design="v2"] .ws-tx-category[title] {
+  position: relative;
+  z-index: var(--ws-layer-local-1);
+}
+
+[data-design="v2"] .ws-tx-category-dot {
+  flex: none;
+}
+
+[data-design="v2"] .ws-tx-category-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* «Без категорії»: a dashed chip without an icon. */
 .ws-tx-category-none {
   padding: 0 var(--ws-space-2);
@@ -4028,6 +4112,109 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-tx-row-review {
   box-shadow: inset calc(var(--ws-space-1) * 1.5) 0 0 var(--ws-ink);
+}
+
+/*
+ * CMP-27@ds FR 2, CMP-28@ds FR 2 (design v2, board DS13 «Рядки»): a row is 72 px, 14 × 20 px inside, a 1 px `line` between
+ * rows only (none under the last), a 44 px `radius-lg` tile at the start, name, detail and second line in `body-sm`, the
+ * amount weight 500. The table form of CMP-28 and the header keep their own metrics (CMP-26@ds: 48 px rows).
+ */
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) {
+  gap: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+  min-block-size: calc(var(--ws-space-7) + var(--ws-space-5));
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-4) + var(--ws-space-1));
+  border-block-end: 0;
+}
+
+/* «Between rows only»: the line is the top one of a row that follows a row, whether rows are siblings or in list items. */
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) + :is(.ws-list-row, .ws-tx-row-list),
+[data-design="v2"] li + li > :is(.ws-list-row, .ws-tx-row-list),
+[data-design="v2"] li + li > .ws-list-row-template > .ws-list-row,
+[data-design="v2"] .ws-list-row-template + .ws-list-row-template > .ws-list-row {
+  border-block-start: 1px solid var(--ws-line);
+  /* The line is part of the 72 px: it comes out of the padding above (13 px = `space-3` + `space-1` / 4). */
+  padding-block-start: calc(var(--ws-space-3) + var(--ws-space-1) / 4);
+}
+
+/* A list of rows (DataList «cards») has no gap in v2: the line between two rows is the only separator. */
+[data-design="v2"] .ws-datalist__cards:has(> li > .ws-list-row-template) {
+  gap: 0;
+}
+
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-title,
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-meta,
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) :is(.ws-row-money-sub, .ws-row-delta) {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-money-main,
+[data-design="v2"] :is(.ws-list-row, .ws-tx-row-list) .ws-row-money-main .ws-text-amount-s {
+  font-weight: 500;
+}
+
+/* The leading tile: the group's tone behind its main colour; `brand-tint` and `brand` when the row names no group. */
+[data-design="v2"] .ws-list-row .ws-row-leading,
+[data-design="v2"] .ws-tx-row-list .ws-tx-logo {
+  inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  border-radius: var(--ws-radius-lg);
+}
+
+[data-design="v2"] .ws-list-row .ws-row-leading {
+  overflow: hidden;
+  background: var(--ws-brand-tint);
+  color: var(--ws-brand);
+}
+
+[data-design="v2"] .ws-list-row .ws-row-leading[data-tone] {
+  background: color-mix(in srgb, var(--ws-row-tone) 10%, var(--ws-surface-200));
+  color: var(--ws-row-tone);
+}
+
+[data-design="v2"] .ws-row-leading[data-tone="1"] {
+  --ws-row-tone: var(--ws-chart-cat-1);
+}
+[data-design="v2"] .ws-row-leading[data-tone="2"] {
+  --ws-row-tone: var(--ws-chart-cat-2);
+}
+[data-design="v2"] .ws-row-leading[data-tone="3"] {
+  --ws-row-tone: var(--ws-chart-cat-3);
+}
+[data-design="v2"] .ws-row-leading[data-tone="4"] {
+  --ws-row-tone: var(--ws-chart-cat-4);
+}
+[data-design="v2"] .ws-row-leading[data-tone="5"] {
+  --ws-row-tone: var(--ws-chart-cat-5);
+}
+[data-design="v2"] .ws-row-leading[data-tone="6"] {
+  --ws-row-tone: var(--ws-chart-cat-6);
+}
+[data-design="v2"] .ws-row-leading[data-tone="7"] {
+  --ws-row-tone: var(--ws-chart-cat-7);
+}
+[data-design="v2"] .ws-row-leading[data-tone="8"] {
+  --ws-row-tone: var(--ws-chart-cat-8);
+}
+
+/* A thumbnail fills the tile. */
+[data-design="v2"] .ws-list-row .ws-row-leading > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/* CMP-27@ds FR 3 «Завантаження», CMP-28@ds FR 2: the skeleton is a `radius-lg` tile and two bars in the 72 px row. */
+[data-design="v2"] :is(.ws-list-row-loading, .ws-tx-row-list.ws-tx-row-loading) .ws-skeleton-row {
+  min-block-size: 0;
+}
+
+[data-design="v2"]
+  :is(.ws-list-row-loading, .ws-tx-row-list.ws-tx-row-loading)
+  :is(.ws-skeleton--circle, .ws-skeleton--tile) {
+  inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  border-radius: var(--ws-radius-lg);
 }
 
 /* The table form: [select] · Отримувач / платник · Категорія · Актив · Рахунок · Дата і час · Тип · Сума; the date is never first. */
@@ -4566,6 +4753,15 @@ button.ws-calendar-title:focus-visible,
   margin-inline-start: auto;
 }
 
+/* Board DS13 «Таблиця» (design v2): 10 px between the search and the filters, 4 px between the icon buttons at the end. */
+[data-design="v2"] .ws-toolbar:not(.ws-selection-bar) .ws-toolbar-start {
+  gap: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-toolbar:not(.ws-selection-bar) .ws-toolbar-end {
+  gap: var(--ws-space-1);
+}
+
 /*
  * CMP-73@PoC SelectionBar: 52 px, 0 8 0 16 px, radius 10, `brand` with `on-brand` Inter 14/20 and tabular figures;
  * «Дії з вибраними ˅» 36 px (44 px hit area), 0 × 12 px, radius 6, `surface-200`, `brand` 13/18 600; «×» 36 × 36
@@ -4675,6 +4871,37 @@ button.ws-calendar-title:focus-visible,
 
 .ws-selection-bar .ws-selection-clear:hover {
   background: var(--ws-brand-hover);
+}
+
+/*
+ * Board DS13 «Таблиця» (design v2): 14 px inside and between, the sum at 80 % of `on-brand`, and the action a 32 px
+ * see-through button (14 % `on-brand`, radius 12, 13 px 500) on the bar instead of the white one. The 44 px hit area stays.
+ */
+[data-design="v2"] .ws-toolbar.ws-selection-bar {
+  padding-inline: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-selection-bar .ws-toolbar-start {
+  gap: calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-selection-sum {
+  color: color-mix(in srgb, var(--ws-on-brand) 80%, var(--ws-brand));
+}
+
+[data-design="v2"] .ws-selection-actions:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--ws-on-brand) 14%, var(--ws-brand));
+  color: var(--ws-on-brand);
+}
+
+[data-design="v2"] .ws-selection-actions {
+  block-size: var(--ws-space-6);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  font-weight: 500;
+}
+
+[data-design="v2"] .ws-selection-actions::after {
+  inset-block: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
 }
 
 /*
@@ -5216,6 +5443,27 @@ button.ws-calendar-title:focus-visible,
 [data-design="v2"] .ws-toast-marker svg {
   inline-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
   block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+}
+
+/*
+ * DS-06@ds FR 7: the `focus` ring (CMP-20@ds FR 5) is below 3 : 1 on the `ink` panel, so it lies on a `surface-200`
+ * band that covers its offset and width and reaches one hairline past it. The band is a border image set outside the
+ * box: no layout change, no shadow (DS-09 FR 6), and it is painted with the border, under the outline.
+ */
+[data-design="v2"] .ws-toast-action:focus-visible,
+[data-design="v2"] .ws-toast-close:focus-visible {
+  border-image-source: linear-gradient(var(--ws-surface-200), var(--ws-surface-200));
+  border-image-slice: 1;
+  border-image-width: calc(var(--ws-focus-ring-offset) + var(--ws-focus-ring-width) + var(--ws-space-1) / 2);
+  border-image-outset: calc(var(--ws-focus-ring-offset) + var(--ws-focus-ring-width) + var(--ws-space-1) / 2);
+}
+
+/* DS-06 edge case «forced colours»: the ring takes a system colour there; an author-coloured band would sit under it. */
+@media (forced-colors: active) {
+  [data-design="v2"] .ws-toast-action:focus-visible,
+  [data-design="v2"] .ws-toast-close:focus-visible {
+    border-image-source: none;
+  }
 }
 
 [data-design="v2"] .ws-toast-action {
@@ -6786,6 +7034,11 @@ button.ws-calendar-title:focus-visible,
   column-gap: var(--ws-space-5);
 }
 
+/* Release ds, row D1 (design v2): a subtitle does not touch the pill tabs under the header. */
+[data-design="v2"] .ws-page-header:has(.ws-page-header__subtitle):has(+ .ws-page-tabs) {
+  margin-block-end: var(--ws-space-2);
+}
+
 /* «назва — значення»: one label column and one value line for every row of the list. */
 .ws-label-value {
   display: grid;
@@ -7429,4 +7682,40 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 
 .ws-disclosure-toggle[data-state="hover"] {
   background: var(--ws-surface-300);
+}
+
+/* Release ds, row D1 (design v2 only): `ws-list-card` around a DataList: its rows stand in one card («Борги»). */
+[data-design="v2"] .ws-list-card .ws-datalist__cards {
+  grid-template-columns: minmax(0, 1fr); /* a long row stays inside the card: its second line is cut */
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-card, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+}
+
+/* The rows follow the card's corners (no `overflow: hidden`: it would clip the focus ring). */
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:first-child .ws-list-row,
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:first-child .ws-row-open::after {
+  border-start-start-radius: var(--ws-radius-card, var(--ws-radius-md));
+}
+
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:last-child .ws-list-row,
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:last-child .ws-row-open::after {
+  border-end-start-radius: var(--ws-radius-card, var(--ws-radius-md));
+}
+
+[data-design="v2"] .ws-list-card .ws-list-row-template__actions {
+  padding-inline-end: var(--ws-space-3);
+}
+
+/* The line between two rows runs across the whole card, the «›» slot too; the pager stands off the card. */
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li + li {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li + li .ws-list-row {
+  border-block-start: 0;
+}
+
+[data-design="v2"] .ws-list-card .ws-pagination {
+  margin-block-start: var(--ws-space-3);
 }

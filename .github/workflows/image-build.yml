@@ -3,8 +3,9 @@
 # the private registry repository (infra/start/registry.tf).
 #
 # Registry login (CICD-12@cloud FR 11, owner decision 2026-12-19 «Без ключа, запасний — секрет»,
-# docs/decisions/log/2026-12-19-c5c-registry-login.md): only the job `api-push` logs in, in the GitHub environment
-# `registry` (deployment branches: main only). The build jobs have no environment, no OIDC token and no secret. The
+# docs/decisions/log/2026-12-19-c5c-registry-login.md): in this file only the job `api-push` logs in, in the GitHub
+# environment `registry` (deployment branches: main only; the second job that logs in is `drill-push` of
+# drill-image.yml). The build jobs have no environment, no OIDC token and no secret. The
 # push job checks out nothing and runs no repository code: it downloads the image, checks its hash and digest,
 # exchanges its GitHub OIDC token for a short-lived cloud session at the identity domain (the exchange application of
 # infra.yml, a separate trust rule for `registry` mapped to a push-only service user), logs in, pushes by digest and
@@ -148,7 +149,8 @@ jobs:
           if-no-files-found: error
 
   api-push:
-    # CICD-12@cloud FR 11: the only job that logs in to the registry. Environment `registry` (deployment branches: main
+    # CICD-12@cloud FR 11: the only job of this file that logs in to the registry (the other one: `drill-push` of
+    # drill-image.yml). Environment `registry` (deployment branches: main
     # only; it holds the one registry secret). No checkout, no install, no build, no repository code: a step here only
     # uses the preinstalled curl, openssl, jq, docker and skopeo of the runner image (verify skopeo on the first run).
     needs: [verify, api-image]

@@ -82,6 +82,18 @@ function pick(ecb: RatesOfDate | null, nbu: RatesOfDate | null): { day: RatesOfD
   return nbu ? { day: nbu, pivot: PIVOT_CURRENCY } : null;
 }
 
+/** The amount at a quoted rate, with its marks for display. */
+export function conversionOf(amount: Money, quoted: QuotedRate, date: string): FxConversion {
+  const { rate, ...fresh } = quoted;
+  const conversion = convert(amount, rate, date);
+  // A weekend takes the previous working day's rate: that is the rate of the date (VAL-04@PoC AC4).
+  return {
+    conversion: { ...conversion, approximate: !rateCoversDate(rate.date, date) },
+    rateStale: rateIsStale(rate.date, date),
+    ...fresh,
+  };
+}
+
 export function createFxRateReader(deps: { store: FxRateStore; now: () => number }): FxRates {
   const freshness = async (): Promise<FxFreshness> => {
     const last = await deps.store.lastSuccessAt();
@@ -157,14 +169,7 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       });
     },
     async convert(amount, to, date) {
-      const { rate: r, ...fresh } = await rate(amount.currency, to, date);
-      const conversion = convert(amount, r, date);
-      // A weekend takes the previous working day's rate: that is the rate of the date (VAL-04@PoC AC4).
-      return {
-        conversion: { ...conversion, approximate: !rateCoversDate(r.date, date) },
-        rateStale: rateIsStale(r.date, date),
-        ...fresh,
-      };
+      return conversionOf(amount, await rate(amount.currency, to, date), date);
     },
     freshness,
   };

@@ -17,6 +17,7 @@ import {
 import {
   alertIntegrityFindings,
   balanceAt,
+  debitedBetween,
   balancesAt,
   correct,
   dailyIntegrityCheck,
@@ -36,6 +37,7 @@ import {
   type IntegrityFindings,
   type LedgerAccount,
   type PostInput,
+  type SourceEvents,
 } from "./application/index.ts";
 import type { AccountType, LedgerEventType } from "./domain/index.ts";
 import { entryRecorded } from "./events.ts";
@@ -64,7 +66,7 @@ export type {
   LedgerEventType,
   ServiceAccount,
 } from "./domain/index.ts";
-export { INTEGRITY_CHECKS } from "./application/index.ts";
+export { HAND_OFF_GRACE_MS, INTEGRITY_CHECKS, SOURCE_CHECKS } from "./application/index.ts";
 export { entryRecorded, type EntryRecorded } from "./events.ts";
 export type {
   Entry,
@@ -75,6 +77,8 @@ export type {
   IntegrityFindings,
   LedgerAccount,
   PostInput,
+  SourceCheck,
+  SourceEvents,
   StoredPosting,
 } from "./application/index.ts";
 
@@ -136,6 +140,16 @@ export interface Ledger {
     eventTypes: readonly LedgerEventType[],
   ): Promise<Entry[]>;
   /**
+   * FIN-14@accounts FR 3: what was debited to the account (for a card, the money put on it) by entries in effect dated
+   * after `period.after` and up to `period.through`, of any event type but those given.
+   */
+  debitedBetween(
+    householdId: string,
+    accountId: string,
+    period: { readonly after: string; readonly through: string },
+    exceptEventTypes: readonly LedgerEventType[],
+  ): Promise<Money>;
+  /**
    * The balance of an account on a date (inclusive); `asKnownAt` limits it to entries recorded by then. Served from
    * the daily balance cache when it can answer, else from the postings: the same numbers either way.
    */
@@ -174,6 +188,8 @@ export function createLedger(db: ModuleDatabase): Ledger {
     liveEntries: (householdId, source, eventType) => liveEntries(deps, householdId, source, eventType),
     hasLiveEntries: (householdId, accountId, except) => hasLiveEntries(deps, householdId, accountId, except),
     liveEntriesOn: (householdId, accountId, types) => liveEntriesOn(deps, householdId, accountId, types),
+    debitedBetween: (householdId, accountId, period, except) =>
+      debitedBetween(deps, householdId, accountId, period, except),
     balanceAt: (householdId, accountId, date, options) =>
       balanceAt(deps, householdId, accountId, date, options),
     balancesAt: (householdId, accountId, dates) => balancesAt(deps, householdId, accountId, dates),
@@ -194,8 +210,8 @@ export interface LedgerIntegrityAlerts {
 }
 
 /**
- * The scheduler's daily integrity check (FIN-04 FR 9, FR 10, AC6). `spaces` lists every space (the household
- * module); a failed check goes to the server log as an «error» event without amounts or account names. With
+ * The scheduler's daily integrity check (FIN-04 FR 9, FR 10, AC6; ARC-11@accounts FR 23). `spaces` lists every space
+ * (the household module), `sources` the modules whose events become entries; a failed check goes to the server log as an «error» event without amounts or account names. With
  * `alerts`, a discrepancy also sends the one letter of its period to the product owner (kinds and counts only).
  * Without `alerts` the check only reads: the owner's on-demand run (`pnpm local:integrity`,
  * `scripts/ledger-integrity.ts`) passes a read-only transaction runner instead of the module's pool.
@@ -206,6 +222,7 @@ export function createLedgerIntegrityCheck(
   report: (check: IntegrityCheck, entries: number) => void = logIntegrityViolation,
   failed: (spaces: number) => void = logIntegrityCheckFailed,
   alerts?: LedgerIntegrityAlerts,
+  sources?: readonly SourceEvents[],
 ): { run(): Promise<IntegrityFindings> } {
   const store = databaseLedgerStore(db);
   const alertDeps = alerts && {
@@ -221,6 +238,8 @@ export function createLedgerIntegrityCheck(
         store,
         spaces,
         report,
+        ...(sources ? { sources } : {}),
+        ...(alerts?.clock ? { clock: alerts.clock } : {}),
         failed: (n) => {
           failedSpaces = n;
           failed(n);

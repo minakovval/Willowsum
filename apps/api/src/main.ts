@@ -91,6 +91,7 @@ import {
   createFxReporting,
   officialDatedRates,
   startFxRatesRefresh,
+  startMarketPriceRefresh,
 } from "./modules/fx-rates/index.ts";
 import { createReportsRatesRefresh } from "./modules/reports/index.ts";
 import {
@@ -1220,6 +1221,25 @@ if (config.role === "scheduler") {
     },
   });
   lifecycle.onStop(() => fx.stop());
+  // Closing prices (INV-02@accounts): off unless switched on; a blocked switch is loud, the source is never asked.
+  const prices = startMarketPriceRefresh({
+    db: databases.for("fx-rates"),
+    mode: config.providerMode,
+    enabled: config.marketPriceFeed,
+    deployed: config.deployed,
+    report: (event) => {
+      const attributes = { "ws.module": "fx-rates", "ws.job.name": "market-prices.refresh" };
+      if (event.kind === "updated") {
+        logEvent("market_prices.updated", "info", { ...attributes, "ws.outcome": "success" });
+        void markReportsRatesChanged(reportsRates);
+      } else if (event.kind === "failed")
+        logEvent("market_prices.attempt_failed", "warn", { ...attributes, "error.type": event.errorClass });
+      else if (event.kind === "stale") logEvent("market_prices.stale", "error", attributes);
+    },
+  });
+  if (prices.blocked === null) lifecycle.onStop(() => prices.stop());
+  else if (prices.blocked !== "off")
+    logEvent("market_prices.blocked", "error", { "ws.module": "fx-rates", "error.type": prices.blocked });
 }
 
 await server.listen({ host: config.host, port: config.port });

@@ -114,3 +114,11 @@ export {
   type WalletMoveRefusal,
 } from "./wallet-moves.ts";
 export { balanceHistory, type BalanceHistory } from "./history.ts";
+export {
+  creditCards,
+  saveCardStatement,
+  type CardStatementView,
+  type CreditCardsView,
+  type CreditCardView,
+  type SaveStatementResult,
+} from "./credit-cards.ts";

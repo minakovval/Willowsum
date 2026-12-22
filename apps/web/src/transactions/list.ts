@@ -151,7 +151,12 @@ export function categoryIndex(groups: CategoryGroups): Map<string, TransactionCa
   groups.forEach((g, i) => {
     const tone = g.kind === "service" ? "transfer" : (((i % 8) + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8);
     for (const c of g.categories)
-      out.set(c.id, { name: c.name, icon: isIconName(c.icon) ? c.icon : undefined, tone });
+      out.set(c.id, {
+        name: c.name,
+        icon: isIconName(c.icon) ? c.icon : undefined,
+        categoryIcon: c.icon,
+        tone,
+      });
   });
   return out;
 }

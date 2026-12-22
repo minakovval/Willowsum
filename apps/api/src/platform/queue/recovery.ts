@@ -20,3 +20,23 @@ export async function requeueDeadJobs(
     return requeued.rowCount ?? 0;
   });
 }
+
+/**
+ * A space's jobs of one name made before `before` and still not done (queued, running or dead): a hand-off that has
+ * not reached the journal (ARC-11@accounts FR 23). Reads only; a count, never a payload.
+ */
+export async function countUnfinishedJobs(
+  db: ModuleDatabase,
+  householdId: string,
+  name: string,
+  before: Date,
+): Promise<number> {
+  return db.inHousehold(householdId, async (q) => {
+    const { rows } = await q.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM jobs
+        WHERE household_id = $1 AND name = $2 AND state <> 'done' AND created_at < $3`,
+      [q.householdId, name, before],
+    );
+    return rows[0]!.n;
+  });
+}

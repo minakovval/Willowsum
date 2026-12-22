@@ -17,6 +17,7 @@ import {
   changeLiabilityKind,
   changeLiabilityTerms,
   liabilityTermsHistory,
+  recordCardStatement,
   registerLiability,
   type ChangeKindResult,
   type ChangeTermsResult,
@@ -25,10 +26,12 @@ import {
   type Liability,
   type LiabilityAudit,
   type LiabilityHandOff,
+  type RecordStatementResult,
   type RegisterResult,
 } from "./application/index.ts";
 import {
   termsOn,
+  type CardStatement,
   type LiabilityKind,
   type LiabilityTermsInput,
   type TermsChangeInput,
@@ -44,15 +47,23 @@ export const liabilitiesModule = defineModule({
 export {
   availableCredit,
   CHANGEABLE_TERMS,
+  checkStatement,
   checkTerms,
   checkTermsChange,
   GRACE_PERIOD_MAX_DAYS,
   LIABILITY_KINDS,
   parseAnnualRate,
   parseTypedAmount,
+  STATEMENT_STATES,
+  statementStatus,
   termsMissing,
+  utilisationPercent,
 } from "./domain/index.ts";
 export type {
+  CardStatement,
+  CardStatementInput,
+  StatementIssue,
+  StatementState,
   LiabilityKind,
   LiabilityTerms,
   LiabilityTermsInput,
@@ -60,7 +71,13 @@ export type {
   TermsIssue,
   TermsPeriod,
 } from "./domain/index.ts";
-export type { ChangeKindResult, ChangeTermsResult, Liability, RegisterResult } from "./application/index.ts";
+export type {
+  ChangeKindResult,
+  ChangeTermsResult,
+  Liability,
+  RecordStatementResult,
+  RegisterResult,
+} from "./application/index.ts";
 
 /** Liabilities of a space (FIN-01@PoC FR 2, FR 16): every call is bound to one space. */
 export interface Liabilities {
@@ -109,6 +126,19 @@ export interface Liabilities {
       readonly validFrom: string;
     },
   ): Promise<ChangeTermsResult>;
+  /**
+   * The statement of the account's credit card (FIN-14@accounts FR 3), checked with `checkStatement`; `not-found`
+   * without a card's liability. Audited by `actorAccountId` after the commit; the same figures again write nothing.
+   */
+  recordStatement(
+    householdId: string,
+    input: { readonly actorAccountId: string; readonly accountId: string; readonly statement: CardStatement },
+  ): Promise<RecordStatementResult>;
+  /** The latest statement of each of these cards that has one, by account id. */
+  latestStatements(
+    householdId: string,
+    accountIds: readonly string[],
+  ): Promise<ReadonlyMap<string, CardStatement>>;
   /**
    * The dated history of the account's liability terms (FIN-12@PoC AC10): periods by date (`validFrom` null — since the
    * registration), the last one in effect now; null without a liability.
@@ -178,6 +208,10 @@ export function createLiabilities(db: ModuleDatabase, audit: Pick<AuditLog, "rec
       handed(householdId, (tx) => changeLiabilityKind(deps, tx, householdId, input)),
     changeTerms: (householdId, input) =>
       handed(householdId, (tx) => changeLiabilityTerms(deps, tx, householdId, input)),
+    recordStatement: (householdId, input) =>
+      handed(householdId, (tx) => recordCardStatement(deps, tx, householdId, input)),
+    latestStatements: (householdId, accountIds) =>
+      db.inHousehold(householdId, (q) => liabilitiesTx(q).latestStatements(householdId, accountIds)),
     termsHistory: history,
     async termsOn(householdId, accountId, date) {
       const periods = await history(householdId, accountId);
