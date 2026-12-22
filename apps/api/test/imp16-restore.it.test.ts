@@ -155,7 +155,13 @@ function statement(lines: readonly Line[]): Buffer {
   );
 }
 
-async function parsedBatch(space: Space, name: string, bytes: Buffer, bound = true): Promise<string> {
+async function parsedBatch(
+  space: Space,
+  name: string,
+  bytes: Buffer,
+  bound = true,
+  second?: { bytes: Buffer; accountId: string },
+): Promise<string> {
   const created = await createBatchBeside(db.owner, space, () =>
     call(space, "POST", "/v1/import/batches", {}),
   );
@@ -167,6 +173,14 @@ async function parsedBatch(space: Space, name: string, bytes: Buffer, bound = tr
       `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
     ),
     bytes,
+    ...(second
+      ? [
+          Buffer.from(
+            `\r\n--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="second.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+          ),
+          second.bytes,
+        ]
+      : []),
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ]);
   const uploaded = await app.inject({
@@ -182,7 +196,10 @@ async function parsedBatch(space: Space, name: string, bytes: Buffer, bound = tr
   expect(uploaded.statusCode, uploaded.body).toBe(201);
   const fileIds = (uploaded.json().files as { id: string }[]).map((f) => f.id);
   const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
-    files: fileIds.map((fileId) => ({ fileId, ...(bound ? { accountId: space.eur } : {}) })),
+    files: fileIds.map((fileId, i) => ({
+      fileId,
+      ...(bound ? { accountId: i === 1 && second ? second.accountId : space.eur } : {}),
+    })),
   });
   expect(started.statusCode, started.body).toBe(200);
   const worker = createWorker({
@@ -1367,5 +1384,27 @@ describe("BUD-01@main-flows FR 4 (#1724): the category from the file after a rol
     expect(rows.map((r) => new Decimal(r.amount).toFixed(0))).toEqual(["-20", "-10", "-7"]);
     expect(rows.map((r) => r.category_id)).toEqual([made, made, made]);
     expect(new Set(rows.map((r) => r.source))).toEqual(new Set([rows[0]!.source]));
+  });
+});
+
+describe("IMP-16@poc AC3: a closed account of another file of the later batch", () => {
+  it("IMP-16@poc AC3: the later batch's other file is bound to an account closed since — the skipped rows are still written", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const other = await addAccount(space.householdId);
+    const first = await applied(space, "a.csv", lines("-10.00", "-20.00", "-5.00"));
+    const later = await parsedBatch(space, "b.csv", statement(lines("-10.00", "-20.00")), true, {
+      bytes: statement([{ date: "21.04.2026", amount: "-8.00", description: "Інша" }]),
+      accountId: other,
+    });
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    const key = `${space.householdId}/${other}`;
+    accountsOf.set(key, { ...accountsOf.get(key)!, status: "closed" });
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
+    expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
+    expect(await balance(space)).toBe("-30.00");
   });
 });

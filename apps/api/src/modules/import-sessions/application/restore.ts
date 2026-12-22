@@ -154,10 +154,13 @@ export async function restoreSkippedRows(
     // The wallets the rolled-back batch added and that are not there now, for the rows about to be written (#1802).
     const gone = await missingWallets(tx, ports, job.batchId, files);
     if (gone.wallets.length > 0) await tx.recordAddedWallets(batchId, gone.wallets, deps.now());
-    // The files' bound accounts and every account written to.
+    // Every account written to and the bound accounts of those files (the lock a rollback of this batch takes); a closed
+    // account of a file nothing is written from must not refuse these rows.
     const accountIds = [
       ...new Set([
-        ...reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])),
+        ...reviews.flatMap((r) =>
+          r.accountId !== null && files.some((f) => f.fileId === r.batchFileId) ? [r.accountId] : [],
+        ),
         ...files.map((f) => f.accountId),
       ]),
     ];

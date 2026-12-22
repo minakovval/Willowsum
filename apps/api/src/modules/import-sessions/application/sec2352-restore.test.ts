@@ -162,7 +162,7 @@ describe("IMP-16@poc FR 7 (sec2352): the account and the currency of a restored 
     expect(a).not.toBe(b);
   });
 
-  it("IMP-16@poc FR 7: the import lock covers the bound accounts of the batch's other files too (the lock its rollback takes)", async () => {
+  it("IMP-16@poc FR 7: the import lock covers the files written from, not the bound account of a file nothing is written from", async () => {
     const w = restore({
       reviews: [review(), review({ batchFileId: FILE2, accountId: B })],
       decisions: [decided(FILE, "own", { action: "existing", accountId: A })],
@@ -170,7 +170,7 @@ describe("IMP-16@poc FR 7 (sec2352): the account and the currency of a restored 
       skipped: [{ row: 1, accountId: A }],
     });
     await w.run();
-    expect([...w.written[0]!.accountIds].sort()).toEqual([A, B]);
+    expect([...w.written[0]!.accountIds].sort()).toEqual([A]);
   });
 
   it("IMP-16@poc FR 7: a file with no account and no decision — nothing is written or marked, the job is tried again", async () => {
