@@ -570,7 +570,7 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on proposals", () => {
     }
     const scoped = { role: "editor", scoped: true };
     expect((await call(s.space, "POST", "/v1/pair-totals/selection", sum, scoped)).statusCode).toBe(404);
-    expect((await call(s.space, "POST", "/v1/bulk-actions", confirm, scoped)).statusCode).toBe(404);
+    expect((await call(s.space, "POST", "/v1/bulk-actions", confirm, scoped)).statusCode).toBe(403);
     expect(await confirmed(s.space)).toEqual([]);
   });
 
