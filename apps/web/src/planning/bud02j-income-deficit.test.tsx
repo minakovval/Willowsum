@@ -98,6 +98,11 @@ const wizard = (over: { available?: boolean } = {}) => ({
   fromSpending: {
     available: over.available !== false,
     historyMonths: 7,
+    base: { from: "2026-08", to: "2026-10" },
+    outdated: false,
+    dataTo: "2026-10",
+    periods: [{ from: "2026-08", to: "2026-10" }],
+    unavailable: null,
     incomePlan: eur("5600.00"),
     incomeIrregular: false,
     categories: [

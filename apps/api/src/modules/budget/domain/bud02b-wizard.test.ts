@@ -1,6 +1,7 @@
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
+  historyBases,
   historyMonths,
   historyPeriods,
   incomeIrregular,
@@ -292,5 +293,40 @@ describe("BUD-02@poc: «Створити за моїми витратами»", 
     expect(
       monthHistory("2026-10", "EUR", categories, [{ categoryId: null, amount: eur("-15") }]).categorized,
     ).toBe(false);
+  });
+});
+
+describe("BUD-02@poc FR 2: the bases the proposal can be built from", () => {
+  /** Newest first from 2026-10: "c" — categorized, "u" — 2 operations without a category, "." — none. */
+  const activity = (pattern: string) =>
+    historyPeriods("2026-11-18", "2023-01").map((period, i) => ({
+      period,
+      categorized: pattern[i] === "c",
+      operations: pattern[i] === "c" || pattern[i] === "u" ? 2 : 0,
+      uncategorized: pattern[i] === "u" ? 2 : 0,
+    }));
+
+  it("BUD-02@poc AC30: every 3 categorized months in a row, the newest first; a year boundary is no gap", () => {
+    expect(historyBases(activity("cc.......ccccc"), true)).toEqual({
+      periods: [
+        { from: "2025-11", to: "2026-01" },
+        { from: "2025-10", to: "2025-12" },
+        { from: "2025-09", to: "2025-11" },
+      ],
+      dataTo: "2026-10",
+      unavailable: null,
+    });
+  });
+
+  it("BUD-02@poc FR 2: a base ends at most 24 months back from the newest month with operations", () => {
+    const at = (gap: number) => historyBases(activity(`c${".".repeat(gap)}ccc`), true).periods.length;
+    expect([at(22), at(23)]).toEqual([1, 0]);
+  });
+
+  it("BUD-02@poc AC31: why there is none — no operations, no categories, too few months in a row", () => {
+    expect(historyBases(activity(""), false).unavailable).toEqual({ reason: "no-transactions", count: 0 });
+    expect(historyBases(activity(""), true).unavailable).toEqual({ reason: "too-few-months", count: 0 });
+    expect(historyBases(activity("uucu"), true).unavailable).toEqual({ reason: "uncategorized", count: 6 });
+    expect(historyBases(activity("uu.cc"), true).unavailable).toEqual({ reason: "too-few-months", count: 2 });
   });
 });

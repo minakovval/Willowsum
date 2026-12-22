@@ -93,6 +93,8 @@ export function budgetReads(options: {
     window: (householdId, accountIds, from, to, currency) =>
       counted(householdId, accountIds, from, to, currency),
     historyStart: (householdId, accountIds) => options.transactions.firstDate(householdId, accountIds),
+    historyEnd: (householdId, accountIds, until) =>
+      options.transactions.lastDate(householdId, accountIds, until),
   };
 
   /**

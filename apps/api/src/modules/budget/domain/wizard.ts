@@ -138,10 +138,15 @@ export interface MonthHistory {
   readonly spent: ReadonlyMap<string, Money>;
 }
 
-/** The full months the wizard reads, newest first: the 6 before the current one (edge case 1 needs 6). */
+/** The months of one proposal, newest first: 6 ending with the base's last month (edge case 1 needs 6). */
 export const HISTORY_MONTHS = 6;
-export const historyPeriods = (today: string): Period[] =>
-  Array.from({ length: HISTORY_MONTHS }, (_, i) => addMonths(periodOf(today), -1 - i));
+export const historyPeriods = (today: string, first?: Period): Period[] => {
+  const all: Period[] = [];
+  for (let p = addMonths(periodOf(today), -1); ; p = addMonths(p, -1)) {
+    if (first === undefined ? all.length === HISTORY_MONTHS : p < first) return all;
+    all.push(p);
+  }
+};
 
 /**
  * A month's figures over the same rules as a period (FR 12; merged categories in their target, service ones neither
@@ -181,13 +186,77 @@ export function monthHistory(
  * FR 2: how many full months back from the last one have categorized transactions, without a gap (at most 6).
  * «Створити за моїми витратами» needs 3.
  */
-export function historyMonths(months: readonly MonthHistory[]): number {
+export function historyMonths(months: readonly { readonly categorized: boolean }[]): number {
   let n = 0;
   while (n < months.length && months[n]!.categorized) n++;
   return n;
 }
 
 export const MIN_HISTORY_MONTHS = 3;
+
+/** FR 2: how far back from the last operation the wizard looks for 3 full months in a row. */
+export const LOOKBACK_MONTHS = 24;
+
+/** What the choice of the base needs of one full month. */
+export interface MonthActivity {
+  readonly period: Period;
+  /** At least one counted transaction with a category. */
+  readonly categorized: boolean;
+  /** Counted operations, and those of them without a category. */
+  readonly operations: number;
+  readonly uncategorized: number;
+}
+
+export interface BaseRange {
+  readonly from: Period;
+  readonly to: Period;
+}
+
+/**
+ * Why «Створити за моїми витратами» is not available: `count` — the operations without a category (`uncategorized`),
+ * or the longest run of full months with operations (`too-few-months`); 0 without operations.
+ */
+export interface Unavailable {
+  readonly reason: "no-transactions" | "uncategorized" | "too-few-months";
+  readonly count: number;
+}
+
+export interface HistoryBases {
+  /** Every 3 full categorized months in a row within the look-back, the newest (the default) first. */
+  readonly periods: readonly BaseRange[];
+  /** The newest full month with operations; null — none. */
+  readonly dataTo: Period | null;
+  readonly unavailable: Unavailable | null;
+}
+
+/**
+ * FR 2: the bases the proposal can be built from. `months` — the full months before the current one, newest first,
+ * without a gap in the list (it reaches 6 months past the look-back, for edge case 1); `hasTransactions` — the budget
+ * accounts have any operation, the current month's included.
+ */
+export function historyBases(months: readonly MonthActivity[], hasTransactions: boolean): HistoryBases {
+  const dataTo = months.find((m) => m.operations > 0)?.period ?? null;
+  const oldest = dataTo === null ? null : addMonths(dataTo, 1 - LOOKBACK_MONTHS);
+  const within = months.filter((m) => oldest !== null && m.period >= oldest).length;
+  const periods: BaseRange[] = [];
+  let operationsRun = 0;
+  for (let i = 0; i < within; i++) {
+    let run = 0;
+    while (i + run < months.length && months[i + run]!.operations > 0) run++;
+    operationsRun = Math.max(operationsRun, run);
+    if (historyMonths(months.slice(i, i + MIN_HISTORY_MONTHS)) === MIN_HISTORY_MONTHS)
+      periods.push({ from: addMonths(months[i]!.period, 1 - MIN_HISTORY_MONTHS), to: months[i]!.period });
+  }
+  const unavailable: Unavailable | null =
+    periods.length > 0
+      ? null
+      : dataTo === null && !hasTransactions
+        ? { reason: "no-transactions", count: 0 }
+        : operationsRun >= MIN_HISTORY_MONTHS
+          ? { reason: "uncategorized", count: months.reduce((n, m) => n + m.uncategorized, 0) }
+          : { reason: "too-few-months", count: operationsRun };
+  return { periods, dataTo, unavailable };
+}
 
 /** A category's line of the proposal: the 3-month average (the hint of FR 7) and the limit proposed from it. */
 export interface ProposedLimit {
@@ -267,7 +336,7 @@ export function incomeIrregular(months: readonly MonthHistory[], categoryId: str
  * tens (an exact half to even); a plan for each income category with income in those months = its average to tens
  * (over the months of its history, at most 3 — edge case 1, lead decision 2026-11-21), or for an irregular category its
  * lowest month of 6 to tens; the income plan = the sum of the categories' plans. Without
- * the history only «Почати з нуля». `months` — the 6 full months before the current one, newest first.
+ * the history only «Почати з нуля». `months` — the 6 full months ending with the base (`historyBases`), newest first.
  */
 export function proposeFromSpending(currency: string, months: readonly MonthHistory[]): Proposal {
   const history = historyMonths(months);

@@ -1104,19 +1104,31 @@ export const en: Messages = {
   "planning.budget.wizard.method.spending.body":
     "Each category limit is the average spending for {months}, rounded to {unit}. The income plan is the average income for those months: {income}. You can change every amount before saving.",
   "planning.budget.wizard.method.spending.none":
-    "Each category limit is the average spending over the last 3 full months, rounded to {unit}. The income plan is the average income for those months.",
+    "Each category limit is the average spending over the last 3 full months with transactions, rounded to {unit}. The income plan is the average income for those months.",
   "planning.budget.wizard.method.history.one": "{count} full month of categorised transactions.",
   "planning.budget.wizard.method.history.few": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.history.many": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.history.other": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.needHistory.one":
-    "At least 3 months of categorised transactions are needed · now {count} full month",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full month",
   "planning.budget.wizard.method.needHistory.few":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.many":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.other":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
+  "planning.budget.wizard.method.uncategorized":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.noTransactions": "There are no transactions yet.",
+  "planning.budget.wizard.method.needHistory.none":
+    "At least 3 full months in a row are needed — there is no full month with transactions yet.",
+  "planning.budget.wizard.method.categorize": "Assign categories",
+  "planning.budget.wizard.method.import": "Import statements",
+  "planning.budget.wizard.base.label": "Months to calculate from",
+  "planning.budget.wizard.base.dataEnds": "The data ends in {month} {year}",
+  "planning.budget.wizard.base.older": "Not the latest months: {months}",
+  "planning.budget.wizard.base.check": "Check the limits: spending may have changed.",
+  "planning.budget.wizard.base.error": "Could not calculate for this period. Try again.",
   "planning.budget.wizard.method.zero": "Start from scratch",
   "planning.budget.wizard.method.zero.body":
     "Standard category groups without amounts. You set the limits and the income plan yourself.",

@@ -3,6 +3,7 @@ import { formatLocaleOf, formatMoneyWhole, useI18n, type MessageKey, type Transl
 import { Decimal } from "@willowsum/domain-kernel";
 import {
   AmountField,
+  Banner,
   Button,
   FocusShell,
   IconButton,
@@ -15,10 +16,11 @@ import { outcome, useAuthApi } from "../../auth/api.ts";
 import { failureOf } from "../../auth/failure.ts";
 import { Icon, StatusMark } from "@willowsum/ui";
 import { useLoad } from "../../recurring/data.ts";
-import { BUDGET } from "../../routing/routes.ts";
+import { BUDGET, childPath, IMPORT_WIZARD_PATH } from "../../routing/routes.ts";
+import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import "./budget.css";
-import { budgetFailureKey, monthOf, shiftMonth } from "./model.ts";
+import { budgetFailureKey, monthOf } from "./model.ts";
 import {
   DistributionStep,
   LimitsStrip,
@@ -36,6 +38,8 @@ import {
   incomeCategories,
   loadWizard,
   newKey,
+  wizardOver,
+  type Base,
   type IncomeRow,
   type Start,
   type Tree,
@@ -108,7 +112,10 @@ export function BudgetWizardPage() {
 function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
-  const { wizard, currency } = data;
+  const { currency } = data;
+  // BUD-02@PoC FR 2: another base is another answer of the server; the screen computes no month and no average.
+  const [wizard, setWizard] = useState(data.wizard);
+  const [baseState, setBaseState] = useState<"ready" | "loading" | "failed">("ready");
   // The category tree is read again after a rename, a delete, a hide, a merge or a new category (FR 22, FR 23).
   const [tree, setTree] = useState<Tree>(data.tree);
   const groups = groupsOf(tree, wizard);
@@ -165,9 +172,16 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     dropRows(prefix(allocKind));
   }
   const distribution = useDistribution(currency, step === 3);
-  // The months of the history come from the server's «today», not from the device's clock.
   const today = wizard.today;
-  const months = [shiftMonth(monthOf(today), -3), shiftMonth(monthOf(today), -1)] as const;
+  const chooseBase = async (to: string) => {
+    setBaseState("loading");
+    const o = await wizardOver(api, to);
+    if (!o.ok) return setBaseState("failed");
+    setWizard(o.data);
+    // The limits and the income plan of the next step are taken again, from the chosen base.
+    setOpened(null);
+    setBaseState("ready");
+  };
   const setProblem = (field: string, problem: boolean) =>
     setProblems((old) => {
       if (old.has(field) === problem) return old;
@@ -282,7 +296,15 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         }}
       />
       {step === 0 ? (
-        <MethodStep method={method} onChange={setMethod} data={data} months={months} money={money} />
+        <MethodStep
+          method={method}
+          onChange={setMethod}
+          wizard={wizard}
+          currency={currency}
+          baseState={baseState}
+          onBase={(to) => void chooseBase(to)}
+          money={money}
+        />
       ) : step === 1 ? (
         <PeriodStep wizard={wizard} startId={startId} onStart={setStartId} />
       ) : step === 3 ? (
@@ -305,7 +327,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
         />
       ) : (
         <LimitsStep
-          data={data}
+          data={{ ...data, wizard }}
           groups={groups}
           tree={tree}
           refresh={refreshTree}
@@ -330,7 +352,6 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
                 });
             }
           }}
-          months={months}
           money={money}
         />
       )}
@@ -374,7 +395,9 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
               ? { disabled: true as const, disabledReason: t("planning.budget.wizard.period.choose") }
               : step === 2 && problems.size > 0
                 ? { disabled: true as const, disabledReason: fixReason }
-                : {})}
+                : step === 0 && baseState === "loading"
+                  ? { loading: true }
+                  : {})}
             label={t("planning.budget.wizard.next")}
           />
         ) : (
@@ -395,27 +418,62 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
 const genitive = (t: Translate, period: string): string =>
   t(`planning.budget.month.${period.slice(5, 7)}.gen` as MessageKey);
 
+/**
+ * The months of a base as the text names them: «жовтень–грудень», with the year when it is not the current one
+ * («жовтень–грудень 2025»), both years over a year boundary.
+ */
 const rangeOf = (
   t: Translate,
   locale: string,
-  [from, to]: readonly [string, string] | readonly string[],
+  { from, to }: Base,
+  today: string,
   form: "nominative" | "genitive" = "nominative",
-): string =>
-  form === "genitive"
-    ? `${genitive(t, from!)}–${genitive(t, to!)}`
-    : `${monthWord(t, locale, from!)}–${monthWord(t, locale, to!)}`;
+): string => {
+  const name = (period: string) => (form === "genitive" ? genitive(t, period) : monthWord(t, locale, period));
+  const [first, last] = [from.slice(0, 4), to.slice(0, 4)];
+  if (first !== last) return `${name(from)} ${first} – ${name(to)} ${last}`;
+  return `${name(from)}–${name(to)}${last === today.slice(0, 4) ? "" : ` ${last}`}`;
+};
+
+/** BUD-02@PoC FR 2: the warning of a base that does not end with the last month. */
+function OutdatedBase({ wizard }: { wizard: Ready["wizard"] }) {
+  const { t, locale } = useI18n();
+  const { base, outdated, dataTo } = wizard.fromSpending;
+  if (!outdated || base === null) return null;
+  return (
+    <Banner
+      inline
+      tone="warning"
+      title={
+        dataTo === base.to
+          ? t("planning.budget.wizard.base.dataEnds", {
+              month: t(`planning.budget.month.${base.to.slice(5, 7)}.loc` as MessageKey),
+              year: base.to.slice(0, 4),
+            })
+          : t("planning.budget.wizard.base.older", {
+              months: rangeOf(t, locale, base, wizard.today),
+            })
+      }
+      text={t("planning.budget.wizard.base.check")}
+    />
+  );
+}
 
 function MethodStep({
   method,
   onChange,
-  data,
-  months,
+  wizard,
+  currency,
+  baseState,
+  onBase,
   money,
 }: {
   method: Method;
   onChange: (m: Method) => void;
-  data: Ready;
-  months: readonly string[];
+  wizard: Ready["wizard"];
+  currency: string;
+  baseState: "ready" | "loading" | "failed";
+  onBase: (to: string) => void;
   money: (m: { amount: string; currency: string }) => string;
 }) {
   const { t, locale } = useI18n();
@@ -423,14 +481,16 @@ function MethodStep({
     const rule = new Intl.PluralRules(formatLocaleOf(locale)).select(count);
     return t(`${base}.${rule === "zero" || rule === "two" ? "other" : rule}` as MessageKey, { count });
   };
-  const s = data.wizard.fromSpending;
-  const unit = money({ amount: "10", currency: data.currency });
+  const s = wizard.fromSpending;
+  const unit = money({ amount: "10", currency });
+  const reason = s.unavailable;
+  const capital = (text: string) => text.slice(0, 1).toLocaleUpperCase(locale) + text.slice(1);
   return (
     <section aria-labelledby="bud-wiz-h">
       <h2 id="bud-wiz-h" className="ws-text-heading-2">
         {t("planning.budget.wizard.method.title")}
       </h2>
-      <p className="ws-muted">{t("planning.budget.wizard.method.currency", { currency: data.currency })}</p>
+      <p className="ws-muted bud-wiz-currency">{t("planning.budget.wizard.method.currency", { currency })}</p>
       <div role="radiogroup" aria-labelledby="bud-wiz-h" className="bud-wiz-options">
         <label className="bud-wiz-option" data-checked={method === "spending"} data-disabled={!s.available}>
           <input
@@ -443,9 +503,9 @@ function MethodStep({
           <span>
             <strong>{t("planning.budget.wizard.method.spending")}</strong>
             <span className="ws-muted">
-              {s.available
+              {s.base
                 ? t("planning.budget.wizard.method.spending.body", {
-                    months: rangeOf(t, locale, months),
+                    months: rangeOf(t, locale, s.base, wizard.today),
                     unit,
                     income: s.incomePlan ? money(s.incomePlan) : "",
                   })
@@ -454,7 +514,13 @@ function MethodStep({
             <span className="ws-muted">
               {s.available
                 ? plural("planning.budget.wizard.method.history", s.historyMonths)
-                : plural("planning.budget.wizard.method.needHistory", s.historyMonths)}
+                : reason?.reason === "uncategorized"
+                  ? t("planning.budget.wizard.method.uncategorized", { count: reason.count })
+                  : reason?.reason === "no-transactions"
+                    ? t("planning.budget.wizard.method.noTransactions")
+                    : reason?.count
+                      ? plural("planning.budget.wizard.method.needHistory", reason.count)
+                      : t("planning.budget.wizard.method.needHistory.none")}
             </span>
           </span>
         </label>
@@ -471,6 +537,35 @@ function MethodStep({
           </span>
         </label>
       </div>
+      {reason ? (
+        <p className="bud-wiz-fix">
+          {reason.reason === "uncategorized" ? (
+            <a href={hrefFor(childPath("review"))}>{t("planning.budget.wizard.method.categorize")}</a>
+          ) : (
+            <a href={hrefFor(IMPORT_WIZARD_PATH)}>{t("planning.budget.wizard.method.import")}</a>
+          )}
+        </p>
+      ) : null}
+      {s.base && s.periods.length > 1 ? (
+        <div className="bud-wiz-base">
+          <Select
+            label={t("planning.budget.wizard.base.label")}
+            value={s.base.to}
+            onChange={onBase}
+            disabled={baseState === "loading"}
+            options={s.periods.map((p) => ({
+              value: p.to,
+              label: capital(rangeOf(t, locale, p, wizard.today)),
+            }))}
+          />
+        </div>
+      ) : null}
+      {baseState === "failed" ? (
+        <p role="alert" className="bud-wiz-error">
+          {t("planning.budget.wizard.base.error")}
+        </p>
+      ) : null}
+      <OutdatedBase wizard={wizard} />
     </section>
   );
 }
@@ -583,7 +678,6 @@ function LimitsStep({
   onLimit,
   removed,
   onRemoved,
-  months,
   money,
 }: {
   data: Ready;
@@ -598,12 +692,11 @@ function LimitsStep({
   onLimit: (id: string, v: string | null, problem: boolean) => void;
   removed: ReadonlySet<string>;
   onRemoved: (id: string) => void;
-  months: readonly string[];
   money: (m: { amount: string; currency: string }) => string;
 }) {
   const { t, locale } = useI18n();
   const spending = method === "spending";
-  const rangeGen = rangeOf(t, locale, months, "genitive");
+  const { base } = data.wizard.fromSpending;
   // The row being added under the list of income categories: the chosen category and its plan (FR 21).
   const [adding, setAdding] = useState<{ category: string; amount: string | null } | null>(null);
   const [addProblem, setAddProblem] = useState(false);
@@ -639,13 +732,14 @@ function LimitsStep({
         {t("planning.budget.wizard.limits.title")}
       </h2>
       <p className="ws-muted">
-        {spending
+        {spending && base
           ? t("planning.budget.wizard.limits.spending", {
-              months: rangeGen,
+              months: rangeOf(t, locale, base, data.wizard.today, "genitive"),
               unit: money({ amount: "10", currency: data.currency }),
             })
           : t("planning.budget.wizard.limits.zero")}
       </p>
+      {spending ? <OutdatedBase wizard={data.wizard} /> : null}
       <div className="bud-wiz-income">
         <div className="bud-wiz-income-head">
           <h3 className="ws-text-heading-3">{t("planning.budget.wizard.income.title")}</h3>

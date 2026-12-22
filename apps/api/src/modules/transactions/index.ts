@@ -16,6 +16,7 @@ import {
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
+  budgetLastDate,
   budgetRows,
   transfersDatedIn,
   categoriesInParts,
@@ -1101,6 +1102,8 @@ export interface BudgetTransactions {
    * the space's history starts (an average counts whole months after it; «Минулий рік» needs data there); null — none.
    */
   firstDate(householdId: string, accountIds: readonly string[]): Promise<string | null>;
+  /** BUD-02@PoC FR 2: the date of the last such transaction up to `until` (inclusive); null — none. */
+  lastDate(householdId: string, accountIds: readonly string[], until: string): Promise<string | null>;
 }
 
 /**
@@ -1134,6 +1137,8 @@ export function createBudgetTransactions(
     },
     firstDate: (householdId, accountIds) =>
       db.inHousehold(householdId, (q) => budgetFirstDate(q, householdId, accountIds)),
+    lastDate: (householdId, accountIds, until) =>
+      db.inHousehold(householdId, (q) => budgetLastDate(q, householdId, accountIds, until)),
   };
 }
 

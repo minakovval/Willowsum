@@ -711,6 +711,8 @@ const startSchema = z.object({
   daysInPeriod: z.number().int().nullable(),
 });
 
+const baseSchema = z.object({ from: z.string(), to: z.string() });
+
 const wizardSchema = z.object({
   today: z.string(),
   /** FR 14, AC15: show «Ви починаєте посеред періоду»; no choice is preselected. False on the 1st (FR 5). */
@@ -742,6 +744,21 @@ const wizardSchema = z.object({
     categories: z.array(
       z.object({ categoryId: z.uuid(), average: moneySchema, limit: moneySchema.nullable() }),
     ),
+    /** FR 2: the months the proposal is over (`from`–`to`, YYYY-MM); null — not available. */
+    base: baseSchema.nullable(),
+    /** The base does not end with the last full month: show a warning, and no «average of 3 months» hint elsewhere. */
+    outdated: z.boolean(),
+    /** The newest full month with operations; null — none. */
+    dataTo: z.string().nullable(),
+    /** Every base that can be chosen (`to` of the request), the newest first. */
+    periods: z.array(baseSchema),
+    unavailable: z
+      .object({
+        reason: z.enum(["no-transactions", "uncategorized", "too-few-months"]),
+        /** `uncategorized`: operations without a category; `too-few-months`: full months with operations in a row. */
+        count: z.number().int(),
+      })
+      .nullable(),
   }),
 });
 
@@ -753,8 +770,16 @@ export const getWizardRoute = defineRoute({
   summary:
     "The budget wizard: the start choices and the proposal «Створити за моїми витратами» (FR 2, FR 3, FR 14; AC1, AC15)",
   access: { permission: "household.data.read", feature: FEATURE },
+  request: {
+    query: z.object({
+      to: periodText.optional().meta({
+        description:
+          "FR 2: the last month (YYYY-MM) of the chosen base, one of `periods`; else 400 `to: not_available`. Without it — the newest",
+      }),
+    }),
+  },
   response: { status: 200, description: "The wizard's figures; nothing is saved", schema: wizardSchema },
-  handler: async (_input, ctx) => {
+  handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
     const { deps } = await budgetServicesOnce(ctx);
     const householdId = ctx.principal.householdId;
@@ -763,7 +788,11 @@ export const getWizardRoute = defineRoute({
     const accountIds = (await deps.reads.accounts(householdId))
       .filter((a) => isIncluded(a, choices))
       .map((a) => a.accountId);
-    const w = await wizard(deps, householdId, accountIds, categories);
+    const w = await wizard(deps, householdId, accountIds, categories, query.to);
+    if (w === null)
+      throw new ApiProblem("VALIDATION_FAILED", {
+        errors: [{ in: "query" as const, path: "to", issue: "not_available" }],
+      });
     const p = w.fromSpending;
     return {
       today: w.today,
@@ -785,6 +814,11 @@ export const getWizardRoute = defineRoute({
           average: money(l.average),
           limit: orNull(l.limit),
         })),
+        base: p.base && { ...p.base },
+        outdated: p.outdated,
+        dataTo: p.dataTo,
+        periods: p.periods.map((b) => ({ ...b })),
+        unavailable: p.unavailable && { ...p.unavailable },
       },
     };
   },

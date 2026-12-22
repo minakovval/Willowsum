@@ -1,11 +1,20 @@
 import {
+  addMonths,
+  historyBases,
   historyPeriods,
+  HISTORY_MONTHS,
+  LOOKBACK_MONTHS,
   monthHistory,
+  periodDays,
+  periodOf,
   proposeFromSpending,
   startChoices,
+  type BaseRange,
   type BudgetCategory,
+  type Period,
   type Proposal,
   type StartChoice,
+  type Unavailable,
 } from "../domain/index.ts";
 import type { BudgetReads } from "./budget.ts";
 
@@ -16,13 +25,24 @@ export interface Wizard {
   readonly midPeriod: boolean;
   readonly starts: readonly StartChoice[];
   /** FR 2, FR 3, AC1, edge cases 1–2: «Створити за моїми витратами» — available or not, and its proposal. */
-  readonly fromSpending: Proposal;
+  readonly fromSpending: Proposal & {
+    /** FR 2: the 3 months the proposal is over; null — not available. */
+    readonly base: BaseRange | null;
+    /** The base does not end with the last full month. */
+    readonly outdated: boolean;
+    /** The newest full month with operations; null — none. */
+    readonly dataTo: Period | null;
+    readonly periods: readonly BaseRange[];
+    readonly unavailable: Unavailable | null;
+  };
 }
 
 /**
- * The wizard's figures: the start choices for today and the proposal over the 6 full months before the current one,
- * read like a period (FR 12) from `accountIds` — the accounts the budget would take — in the space's reporting currency.
- * Read only: nothing is saved until «Створити бюджет» (POST /v1/budget with the edited limits and income plan).
+ * The wizard's figures: the start choices for today and the proposal, read like a period (FR 12) from `accountIds` —
+ * the accounts the budget would take — in the space's reporting currency. FR 2: the history is one read of the months
+ * up to the last full one, back past the look-back from the last operation. `to` — the chosen base's last month
+ * (without it the newest one); null — no such base. Read only: nothing is saved until «Створити бюджет»
+ * (POST /v1/budget with the edited limits and income plan).
  */
 export async function wizard(
   deps: {
@@ -33,27 +53,65 @@ export async function wizard(
   householdId: string,
   accountIds: readonly string[],
   categories: ReadonlyMap<string, BudgetCategory>,
-): Promise<Wizard> {
+  to?: Period,
+): Promise<Wizard | null> {
   const today = await deps.today(householdId);
   const currency = deps.reportingCurrency;
-  const months = [];
-  for (const period of historyPeriods(today)) {
-    const { amounts } = await deps.reads.amounts(householdId, accountIds, period, currency);
+  const last = addMonths(periodOf(today), -1);
+  const anchored = await deps.reads.historyEnd(householdId, accountIds, periodDays(last).to);
+  const hasTransactions =
+    anchored !== null || (await deps.reads.historyEnd(householdId, accountIds, today)) !== null;
+  const first = addMonths(
+    anchored === null ? last : periodOf(anchored),
+    1 - LOOKBACK_MONTHS - HISTORY_MONTHS,
+  );
+  const { amounts } = await deps.reads.window(
+    householdId,
+    accountIds,
+    periodDays(first).from,
+    periodDays(last).to,
+    currency,
+  );
+  const byMonth = new Map<Period, (typeof amounts)[number][]>();
+  for (const a of amounts) {
+    const month = byMonth.get(a.period);
+    if (month) month.push(a);
+    else byMonth.set(a.period, [a]);
+  }
+  const months = historyPeriods(today, first).map((period) => {
+    const own = byMonth.get(period) ?? [];
     // BUD-06@PoC FR 8: «Одноразова витрата» leaves the template «Створити за моїми витратами» (its averages), but its
     // month still has categorized history (FR 2: 3 months in a row) — #685.
     const history = monthHistory(
       period,
       currency,
       categories,
-      amounts.filter((a) => a.oneOff !== true),
+      own.filter((a) => a.oneOff !== true),
     );
-    months.push({ ...history, categorized: amounts.some((a) => a.categoryId !== null) });
-  }
+    return {
+      ...history,
+      categorized: own.some((a) => a.categoryId !== null),
+      operations: own.length,
+      uncategorized: own.filter((a) => a.categoryId === null).length,
+    };
+  });
+  const bases = historyBases(months, hasTransactions);
+  const base =
+    to === undefined ? (bases.periods[0] ?? null) : (bases.periods.find((p) => p.to === to) ?? null);
+  if (to !== undefined && base === null) return null;
+  const at = base === null ? 0 : months.findIndex((m) => m.period === base.to);
   const { midPeriod, choices } = startChoices(today);
   return {
     today,
     midPeriod,
     starts: choices,
-    fromSpending: proposeFromSpending(currency, months),
+    fromSpending: {
+      ...proposeFromSpending(currency, months.slice(at, at + HISTORY_MONTHS)),
+      base,
+      outdated: base !== null && base.to !== last,
+      dataTo: bases.dataTo,
+      periods: bases.periods,
+      unavailable: bases.unavailable,
+    },
   };
 }

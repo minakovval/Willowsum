@@ -173,6 +173,8 @@ export interface BudgetReads {
   }>;
   /** BUD-06@PoC FR 4, FR 5: the date of the first counted transaction of these accounts; null — none. */
   historyStart(householdId: string, accountIds: readonly string[]): Promise<string | null>;
+  /** BUD-02@PoC FR 2: the date of the last counted transaction of these accounts up to `until`; null — none. */
+  historyEnd(householdId: string, accountIds: readonly string[], until: string): Promise<string | null>;
 }
 
 /**
