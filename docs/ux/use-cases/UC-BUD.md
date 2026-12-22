@@ -2794,7 +2794,7 @@
 | BUD-12 | Розбір транзакцій | 1–16 | UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-68, UC-BUD-69, UC-BUD-80 | — |
 | BUD-13 | Атрибути транзакцій | 1–10 | UC-BUD-03, UC-BUD-70, UC-BUD-71, UC-BUD-72, UC-BUD-73, UC-BUD-74, UC-BUD-79, UC-BUD-80 | — |
 | BUD-14 | Мерчанти і правила | 1–14 | UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-80, UC-BUD-81, UC-BUD-123 | — |
-| BUD-15 | Чеки й замовлення | 1–16 | UC-BUD-82, UC-BUD-83, UC-BUD-84, UC-BUD-85, UC-BUD-86 | — |
+| BUD-15 | Чеки й замовлення | 1–20 | UC-BUD-82, UC-BUD-83, UC-BUD-84, UC-BUD-85, UC-BUD-86 | — |
 | BUD-16 | Методи бюджетування | 1–14 | UC-BUD-87, UC-BUD-88, UC-BUD-89, UC-BUD-90, UC-BUD-91, UC-BUD-112 | — |
 | BUD-17 | Керування планом | 1–15 | UC-BUD-21, UC-BUD-92, UC-BUD-93, UC-BUD-94, UC-BUD-95, UC-BUD-96, UC-BUD-97, UC-BUD-98, UC-BUD-113, UC-BUD-114 | — |
 | BUD-18 | Цільові суми категорій | 1–11 | UC-BUD-15, UC-BUD-99, UC-BUD-100, UC-BUD-101 | — |
