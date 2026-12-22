@@ -189,11 +189,13 @@ describe("NFR-16@cloud FR 9, NFR-03@cloud FR 10: the live erasure log in Object 
   });
 
   it("NFR-16@cloud FR 9: a copy that already holds the same record (a parallel writer completed it) is accepted", async () => {
-    await live().append(record());
-    const body = objects().get(NAME(1))!.body;
-    fake.buckets.set(COPY, new Map([[NAME(1), { body, etag: "same" }]]));
+    // The other writer completes the copy between our listing of it and our create, which then gets a 412.
+    fake.storage.beforePut = (bucket, name) => {
+      if (bucket !== "erasure-copy") return;
+      objects(COPY).set(name, { body: objects().get(name)!.body, etag: "same" });
+    };
     await live(withCopy).append(record());
-    expect(names(COPY)).toEqual([NAME(1), NAME(2)]);
+    expect(names(COPY)).toEqual([NAME(1)]);
     expect(objects(COPY).get(NAME(1))!.etag).toBe("same");
   });
 
