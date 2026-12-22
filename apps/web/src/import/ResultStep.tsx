@@ -671,8 +671,8 @@ function RollbackLine({
   const counts = useRollbackCounts(batch.id);
   const { load } = counts;
   useEffect(() => {
-    if (batch.state === "applied") load();
-  }, [batch.state, load]);
+    if (batch.state === "applied" && batch.cancelAllowed !== false) load();
+  }, [batch.state, batch.cancelAllowed, load]);
   const num = (n: number) => formatNumber(locale, String(n));
   // IMP-08@main-flows FR 14: the line says what disappears — the numbers of «Залишити змінені вручну» on (the default).
   const gone =

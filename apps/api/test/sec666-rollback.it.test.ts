@@ -30,7 +30,7 @@ import { leakText } from "./leak-text.ts";
 
 /**
  * Security review of PR #666 («Відкотити» an applied import batch; IMP-04@poc FR 8, AC8, AC12; IMP-16@poc FR 1, FR 3–5):
- * Owner only, the 7 days to the millisecond, once under concurrent requests of both choices, a rolled-back transaction
+ * who may cancel, the 30 days to the millisecond, once under concurrent requests of both choices, a rolled-back transaction
  * never back in the books, the restore within the batch's accounts and space. Real PostgreSQL, the real API. Synthetic data.
  */
 const WEB = "http://localhost:5173";
@@ -379,8 +379,8 @@ describe("IMP-16@poc FR 1: who rolls a batch back (security review of PR 666)", 
   });
 });
 
-describe("IMP-16@poc FR 1: 7 days to the millisecond (security review of PR 666)", () => {
-  it("IMP-04@poc AC8: one millisecond past 7 days is refused and changes nothing; at exactly 7 days the batch is rolled back", async () => {
+describe("IMP-16@poc FR 1: 30 days to the millisecond (security review of PR 666)", () => {
+  it("IMP-04@poc AC8: one millisecond past 30 days is refused and changes nothing; at exactly 30 days the batch is rolled back", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));

@@ -2152,8 +2152,8 @@ export const rollbackImportBatchRoute = defineRoute({
 /**
  * IMP-16@PoC FR 4, IMP-04@PoC FR 8 (owner, 2026-11-26, decision 13): what the dialog «Відкотити партію? Буде відкочено
  * N транзакцій; змінені вручну транзакції (M) збережуться» says before it is confirmed. Read like «Результат» (any role
- * of the space, a scoped member — 404): only counts of what the reader may see already; the rollback itself stays the
- * Owner's (`POST …/rollback`).
+ * of the space, a scoped member — 404): only counts of what the reader may see already; the rollback itself: the Owner,
+ * an Admin or the Editor who ran the import (IMP-16@import; `POST …/rollback`).
  */
 const stayEntrySchema = z.object({
   id: z.uuid(),

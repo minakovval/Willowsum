@@ -554,7 +554,7 @@ describe("IMP-08@main-flows FR 14, ПВ-25 — the banner on «Транзакц�
     expect(screen.getByRole("button", { name: "Продовжити розбір" })).toBeTruthy();
   });
 
-  it("IMP-08@main-flows FR 14, ПВ-25, FIN-03@main-flows AC 13: no banner once the list is done, for a batch past its 7 days or rolled back", async () => {
+  it("IMP-08@main-flows FR 14, ПВ-25, FIN-03@main-flows AC 13: no banner once the list is done, for a batch past its 30 days or rolled back", async () => {
     const done = api(
       {
         "GET /v1/import/batches": () => listReply(),
