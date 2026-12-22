@@ -176,6 +176,25 @@ export class TemplateNameTakenError extends Error {
   }
 }
 
+/** IMP-07@import FR 2: a template of scope «простір» is the Owner's or an Admin's to save, restore or delete. */
+export class TemplateScopeForbiddenError extends Error {
+  constructor() {
+    super("Template scope forbidden");
+    this.name = "TemplateScopeForbiddenError";
+  }
+}
+
+/** Who changes a template: `spaceTemplates` — may also change templates of scope «простір». */
+export interface TemplateActor {
+  readonly actorId: string;
+  readonly spaceTemplates: boolean;
+}
+
+/** IMP-07@import FR 2: every scope a change touches (the template's and the new one) is within the actor's right. */
+function checkScope(actor: TemplateActor, ...accountIds: (string | null)[]): void {
+  if (!actor.spaceTemplates && accountIds.includes(null)) throw new TemplateScopeForbiddenError();
+}
+
 /** FR 2: the template keeps no such version (older than the last 20, or never saved). */
 export class TemplateVersionNotFoundError extends Error {
   constructor() {
@@ -448,9 +467,10 @@ async function writeVersion(tx: RecipesTx, r: StoredRecipe, savedBy: string, sav
 export async function saveRecipe(
   deps: RecipesDeps,
   run: SpaceTx,
-  actor: { readonly actorId: string; readonly householdId: string },
+  actor: TemplateActor & { readonly householdId: string },
   input: TemplateInput,
 ): Promise<Handed<StoredRecipe>> {
+  checkScope(actor, input.accountId);
   const prepared = await prepare(deps, actor.householdId, input);
   await checkAccount(deps, actor.householdId, input.accountId);
   const sealed = prepared.sealed === "keep" ? null : prepared.sealed;
@@ -499,7 +519,7 @@ export async function saveRecipe(
 export async function updateTemplate(
   deps: RecipesDeps,
   run: SpaceTx,
-  actor: { readonly actorId: string; readonly householdId: string },
+  actor: TemplateActor & { readonly householdId: string },
   id: string,
   input: Omit<TemplateInput, "fingerprint" | "accountId"> & {
     readonly fingerprint?: string | null;
@@ -511,6 +531,7 @@ export async function updateTemplate(
   // The stored template is read first only to keep its sealed value; the version is checked again under the lock.
   const current = await run((tx) => tx.find(id));
   if (!current) throw new RecipeNotFoundError();
+  checkScope(actor, current.accountId, input.accountId === undefined ? current.accountId : input.accountId);
   checkVersion(current, input.expectedVersion);
   const fingerprint = input.fingerprint === undefined ? current.fingerprint : input.fingerprint;
   const accountId = input.accountId === undefined ? current.accountId : input.accountId;
@@ -527,6 +548,8 @@ export async function updateTemplate(
     await tx.lockSpace();
     const before = await tx.find(id);
     if (!before) throw new RecipeNotFoundError();
+    // Again under the lock: another save may have moved the template to the space's scope meanwhile.
+    checkScope(actor, before.accountId, accountId);
     checkVersion(before, input.expectedVersion);
     if (prepared.sealed === "keep" && before.accountValueSealed !== current.accountValueSealed)
       throw new TemplateChangedError(before.version);
@@ -568,7 +591,7 @@ export async function updateTemplate(
 export async function restoreTemplateVersion(
   deps: Pick<RecipesDeps, "newId" | "now">,
   run: SpaceTx,
-  actorId: string,
+  actor: TemplateActor,
   id: string,
   input: { readonly version: number; readonly expectedVersion: number },
 ): Promise<Handed<StoredRecipe>> {
@@ -576,6 +599,7 @@ export async function restoreTemplateVersion(
     await tx.lockSpace();
     const before = await tx.find(id);
     if (!before) throw new RecipeNotFoundError();
+    checkScope(actor, before.accountId);
     checkVersion(before, input.expectedVersion);
     // A version above the current one was never saved (and may not fit the column's integer): not found.
     const old = input.version <= before.version ? await tx.findVersion(id, input.version) : null;
@@ -593,10 +617,10 @@ export async function restoreTemplateVersion(
       updatedAt: now,
     };
     if (!(await tx.update(after, before.version))) throw new TemplateChangedError(before.version);
-    await writeVersion(tx, after, actorId, now);
+    await writeVersion(tx, after, actor.actorId, now);
     const handOff: RecipeHandOff = {
       entityId: after.id,
-      actorAccountId: actorId,
+      actorAccountId: actor.actorId,
       // The audit log knows create, update and delete: a restore is an update naming the restored version.
       action: "update",
       changeId: deps.newId(),
@@ -627,15 +651,20 @@ export async function viewRecipe(tx: RecipesTx, id: string): Promise<StoredRecip
 export async function deleteRecipe(
   deps: Pick<RecipesDeps, "newId">,
   run: SpaceTx,
-  actorId: string,
+  actor: TemplateActor,
   id: string,
 ): Promise<Handed<null>> {
   return run(async (tx) => {
+    // Under the space's lock: the scope checked is the scope deleted.
+    await tx.lockSpace();
+    const stored = await tx.find(id);
+    if (!stored) throw new RecipeNotFoundError();
+    checkScope(actor, stored.accountId);
     const removed = await tx.remove(id);
     if (!removed) throw new RecipeNotFoundError();
     const handOff: RecipeHandOff = {
       entityId: removed.id,
-      actorAccountId: actorId,
+      actorAccountId: actor.actorId,
       action: "delete",
       changeId: deps.newId(),
       changes: [

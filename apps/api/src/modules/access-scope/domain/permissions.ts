@@ -27,6 +27,11 @@ export const PERMISSIONS = {
    * (`household.data.write`) недостатньо — потрібне і це право. Варіант від агента, потребує погодження: Editor його не має.
    */
   "accounts.create": OWNER_ADMIN,
+  /**
+   * Шаблони розбору з областю «простір» (IMP-07@import FR 2): створити, змінити, відновити версію, видалити. Шаблон з
+   * областю «рахунок» — кожен, хто імпортує (`household.data.write`).
+   */
+  "import.templates.space": OWNER_ADMIN,
   /** Вибуття активу. */
   "assets.dispose": OWNER_ADMIN_EDITOR,
   /** Видалення активу в кошик. */

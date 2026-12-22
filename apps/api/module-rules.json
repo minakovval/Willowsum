@@ -132,7 +132,7 @@
     },
     "import-recipes": {
       "layer": "subject",
-      "dependsOn": ["audit", "file-parsers"]
+      "dependsOn": ["access-scope", "audit", "file-parsers"]
     },
     "import-sessions": {
       "layer": "subject",

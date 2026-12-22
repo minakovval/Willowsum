@@ -501,7 +501,19 @@ describe("IMP-07@poc FR 11, FR 12: a recipe from the editor; the template's use 
   });
 });
 
-describe("Security review #803: a re-parse within the space's parse ceiling (#624) and the Owner's recipe (FR 11)", () => {
+describe("Security review #803: a re-parse within the space's parse ceiling (#624) and the editor's recipe", () => {
+  const asRole = (space: Space, role: string, to: string, body: unknown) =>
+    app.inject({
+      method: "POST",
+      url: to,
+      headers: {
+        origin: WEB,
+        ...principalHeader({ userId: space.accountId, householdId: space.householdId, role }),
+        "content-type": "application/json",
+      },
+      payload: JSON.stringify(body),
+    });
+
   /** The space's parses of the hour raised by `n` (done jobs: the test's worker takes none). */
   const parsesOfTheHour = (space: Space, n: number) =>
     db.owner.query(
@@ -538,26 +550,36 @@ describe("Security review #803: a re-parse within the space's parse ceiling (#62
     expect(codes).toEqual([200, 200, 429]);
   });
 
-  it("IMP-07@poc FR 11: a member who is not the Owner cannot apply a recipe from the editor (403), and nothing of the batch changes", async () => {
+  it("IMP-07@import FR 13, AC15: everyone who imports (Admin, Editor) applies a recipe from the editor to the current file without saving a template", async () => {
+    for (const role of ["admin", "editor"]) {
+      const space = await newSpace();
+      const b = await parsed(space);
+      for (const [tail, body] of [
+        ["reparse/preview", { recipe: OTHER_TEMPLATE }],
+        ["reparse/rows", { recipe: OTHER_TEMPLATE }],
+        ["reparse", { recipe: OTHER_TEMPLATE, confirmed: true }],
+      ] as const) {
+        const res = await asRole(space, role, url(b, tail), body);
+        expect(res.statusCode, `${role} ${tail} ${res.body}`).toBe(200);
+      }
+      expect((await call(space, "GET", "/v1/import/recipes")).json().items).toEqual([]);
+    }
+  });
+
+  it("IMP-07@import FR 13: a Viewer and an Advisor cannot apply a recipe from the editor (403), and nothing of the batch changes", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const before = await snapshot(b.batchId);
-    for (const [tail, body] of [
-      ["reparse/preview", { recipe: OTHER_TEMPLATE }],
-      ["reparse", { recipe: OTHER_TEMPLATE, confirmed: true }],
-    ] as const) {
-      const res = await app.inject({
-        method: "POST",
-        url: url(b, tail),
-        headers: {
-          origin: WEB,
-          ...principalHeader({ userId: space.accountId, householdId: space.householdId, role: "admin" }),
-          "content-type": "application/json",
-        },
-        payload: JSON.stringify(body),
-      });
-      expect(res.statusCode, res.body).toBe(403);
-      expect(leakText(res.body)).not.toContain("Покупка");
+    for (const role of ["viewer", "advisor"]) {
+      for (const [tail, body] of [
+        ["reparse/preview", { recipe: OTHER_TEMPLATE }],
+        ["reparse/rows", { recipe: OTHER_TEMPLATE }],
+        ["reparse", { recipe: OTHER_TEMPLATE, confirmed: true }],
+      ] as const) {
+        const res = await asRole(space, role, url(b, tail), body);
+        expect(res.statusCode, res.body).toBe(403);
+        expect(leakText(res.body)).not.toContain("Покупка");
+      }
     }
     expect(await snapshot(b.batchId)).toEqual(before);
   });

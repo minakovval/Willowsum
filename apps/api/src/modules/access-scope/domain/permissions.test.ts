@@ -46,6 +46,14 @@ describe("access-scope: one permission check for every module (00-general §0.3,
     expect(can({ role: "editor", scoped: false }, "household.data.write")).toBe(true);
   });
 
+  it("IMP-07@import FR 2: `import.templates.space` — a template for the whole space is Owner's and Admin's, never an Editor's", () => {
+    for (const role of ["owner", "admin"] as const)
+      expect(can({ role, scoped: false }, "import.templates.space")).toBe(true);
+    for (const role of ["editor", "viewer", "advisor"] as const)
+      expect(can({ role, scoped: false }, "import.templates.space")).toBe(false);
+    expect(can({ role: "editor", scoped: true }, "import.templates.space")).toBe(false);
+  });
+
   it("an unknown role or permission holds nothing", () => {
     expect(can({ role: "root", scoped: false }, "household.data.read")).toBe(false);
     expect(can({ role: "owner", scoped: false }, "anything")).toBe(false);

@@ -52801,7 +52801,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "recipe": {
-                    "description": "FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe"
+                    "description": "IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe"
                   },
                   "confirmed": {
                     "type": "boolean"
@@ -53217,7 +53217,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "recipe": {
-                    "description": "FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe"
+                    "description": "IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe"
                   }
                 },
                 "additionalProperties": false
@@ -53576,7 +53576,7 @@
     "/v1/import/batches/{batchId}/files/{fileId}/reparse/rows": {
       "post": {
         "operationId": "previewImportReparseRows",
-        "summary": "The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written. The Owner's",
+        "summary": "The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written",
         "tags": [
           "import-sessions"
         ],
@@ -53617,7 +53617,7 @@
                 "type": "object",
                 "properties": {
                   "recipe": {
-                    "description": "FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe"
+                    "description": "IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe"
                   },
                   "from": {
                     "default": 1,
@@ -71410,7 +71410,7 @@
       },
       "post": {
         "operationId": "createImportRecipe",
-        "summary": "Saves a parsing recipe as a template (IMP-06 FR 1, FR 14; IMP-07 FR 1, FR 2): checked whole; an invalid one is 422 RECIPE_INVALID with each error's code and path; a name taken in the same scope is 409",
+        "summary": "Saves a parsing recipe as a template (IMP-06 FR 1, FR 14; IMP-07 FR 1, FR 2): checked whole; an invalid one is 422 RECIPE_INVALID with each error's code and path; a name taken in the same scope is 409. A template of scope «простір» is the Owner's or an Admin's (IMP-07@import FR 2, else 403)",
         "tags": [
           "import-recipes"
         ],
@@ -72608,7 +72608,7 @@
     "/v1/import/recipes/{recipeId}": {
       "delete": {
         "operationId": "deleteImportRecipe",
-        "summary": "Deletes a parsing recipe with its sealed account value",
+        "summary": "Deletes a parsing recipe with its sealed account value; a template of scope «простір» — Owner or Admin",
         "tags": [
           "import-recipes"
         ],
@@ -73382,7 +73382,7 @@
       },
       "put": {
         "operationId": "updateImportRecipe",
-        "summary": "Saves an edited template as its next version (IMP-07 FR 2, FR 3): `expectedVersion` must be the current version, else 409 TEMPLATE_CHANGED «Шаблон змінено, оновіть»; a recipe that binds the account the same way without a value keeps the sealed one",
+        "summary": "Saves an edited template as its next version (IMP-07 FR 2, FR 3): `expectedVersion` must be the current version, else 409 TEMPLATE_CHANGED «Шаблон змінено, оновіть»; a recipe that binds the account the same way without a value keeps the sealed one. A template that is or becomes of scope «простір» is the Owner's or an Admin's (else 403)",
         "tags": [
           "import-recipes"
         ],
@@ -74753,7 +74753,7 @@
     "/v1/import/recipes/{recipeId}/versions/{version}/restore": {
       "post": {
         "operationId": "restoreImportRecipeVersion",
-        "summary": "Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3)",
+        "summary": "Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3); a template of scope «простір» — Owner or Admin",
         "tags": [
           "import-recipes"
         ],
@@ -76814,6 +76814,7 @@
                           "household.data.read",
                           "household.data.write",
                           "accounts.create",
+                          "import.templates.space",
                           "assets.dispose",
                           "assets.trash",
                           "assets.groups.manage",

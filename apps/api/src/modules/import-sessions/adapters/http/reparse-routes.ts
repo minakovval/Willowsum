@@ -28,8 +28,8 @@ import { handOffNow, importSessionsServices } from "./services.ts";
  * Re-parse of a parsed file with another template or a recipe from the editor (IMP-07@PoC FR 8–12, AC3–AC6): the
  * preview of what changes (nothing written) and the confirmed re-parse. The stored original is read again in the
  * isolated parse worker — never uploaded again. The space is the session's: a batch or a file of another space is «not
- * found», a scoped member sees no batch; a recipe from the editor is the Owner's (FR 11, «Рецепт для поточного файлу
- * застосовує Owner»). Texts of rows keep an IBAN or a card's last 4 characters; nothing of a row goes to a log, an error
+ * found», a scoped member sees no batch; a recipe from the editor is applied by everyone who imports — Owner, Admin,
+ * Editor, the holders of `household.data.write` (IMP-07@import FR 13). Texts of rows keep an IBAN or a card's last 4 characters; nothing of a row goes to a log, an error
  * or the audit.
  */
 const MODULE = "import-sessions";
@@ -42,10 +42,10 @@ const REPARSE_GATE = createReparseGate();
 const recipeChoice = {
   /** A template of the space (FR 8). */
   recipeId: z.uuid().optional(),
-  /** FR 11: a recipe from the editor, applied to this file only and never saved (the Owner's). */
+  /** IMP-07@import FR 13: a recipe from the editor, applied to this file only and never saved. */
   recipe: z.unknown().optional().meta({
     description:
-      "FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe",
+      "IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe",
   }),
 };
 
@@ -155,8 +155,6 @@ async function reparseOf(
     if (found.stale) throw new ApiProblem("TEMPLATE_STALE", { detail: "recipeId" });
     choice = { kind: "template", recipe };
   } else {
-    // FR 11 and the business rule: the recipe for the current file is the Owner's.
-    if (ctx.principal.role !== "owner") throw new ApiProblem("FORBIDDEN");
     const checked = validateRecipe(body.recipe);
     if (!checked.ok)
       throw new ApiProblem("RECIPE_INVALID", {
@@ -268,7 +266,7 @@ export const previewImportReparseRowsRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/files/{fileId}/reparse/rows",
   operationId: "previewImportReparseRows",
   summary:
-    "The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written. The Owner's",
+    "The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written",
   access: WRITE,
   bodyLimitBytes: 2 * RECIPE_LIMITS.bytes,
   request: {

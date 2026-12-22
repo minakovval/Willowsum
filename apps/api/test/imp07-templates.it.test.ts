@@ -77,13 +77,21 @@ async function newSpace(): Promise<Space> {
   return { accountId, householdId, eur: addAccount(householdId), card: addAccount(householdId) };
 }
 
-function call(space: Space, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) {
+type As = { readonly role?: string; readonly userId?: string };
+
+function call(
+  space: Space,
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  url: string,
+  body?: unknown,
+  as: As = {},
+) {
   return app.inject({
     method,
     url,
     headers: {
       origin: WEB,
-      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...as }),
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
@@ -763,5 +771,93 @@ describe("IMP-07@main-flows FR 1, AC1: a file whose account the space does not h
     expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
     expect(res.statusCode).toBeLessThan(500);
     expect(await parsedRecipe(space, null)).toBeNull();
+  });
+});
+
+describe("IMP-07@import FR 2, FR 4: who saves a template, and only from its current version", () => {
+  const EDITOR = { role: "editor" } as const;
+  const create = (space: Space, accountId: string | null, as: As) =>
+    call(space, "POST", "/v1/import/recipes", { name: "Синтетичний банк", recipe: SIMPLE, accountId }, as);
+  const current = async (space: Space, id: string) =>
+    (await call(space, "GET", `/v1/import/recipes/${id}`)).json() as { version: number; scope: string };
+
+  it("IMP-07@import AC13: a Viewer's attempt to create a template is refused and nothing is stored", async () => {
+    const space = await newSpace();
+    for (const accountId of [null, space.eur]) {
+      const res = await create(space, accountId, { role: "viewer" });
+      expect(res.statusCode, res.body).toBe(403);
+    }
+    expect(await count("import_recipes.recipes WHERE household_id = $1", space.householdId)).toBe(0);
+  });
+
+  it("IMP-07@import AC14: an Editor with the right to import into the account saves a template of scope «рахунок»", async () => {
+    const space = await newSpace();
+    const res = await create(space, space.eur, EDITOR);
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json()).toMatchObject({ scope: "account", accountId: space.eur, version: 1 });
+  });
+
+  it("IMP-07@import AC15: an Editor's template of scope «простір» is refused; an Admin saves it", async () => {
+    const space = await newSpace();
+    const refused = await create(space, null, EDITOR);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json()).toMatchObject({ code: "FORBIDDEN" });
+    expect(await count("import_recipes.recipes WHERE household_id = $1", space.householdId)).toBe(0);
+    expect((await create(space, null, { role: "admin" })).statusCode).toBe(201);
+  });
+
+  it("IMP-07@import FR 2: an Editor changes, restores, moves and deletes account templates only — a «простір» template stays as it was", async () => {
+    const space = await newSpace();
+    const shared = await saveTemplate(space, { name: "Спільний" });
+    const own = await saveTemplate(space, { name: "Рахунковий", accountId: space.eur });
+    const base = { name: "Спільний", recipe: SIMPLE, expectedVersion: 1 };
+    const url = `/v1/import/recipes/${shared.id}`;
+    const ownUrl = `/v1/import/recipes/${own.id}`;
+    for (const res of [
+      await call(space, "PUT", url, base, EDITOR),
+      // Into the Editor's own reach, and out of it: both directions need the right to the space's templates.
+      await call(space, "PUT", url, { ...base, accountId: space.eur }, EDITOR),
+      await call(space, "PUT", ownUrl, { ...base, accountId: null }, EDITOR),
+      await call(space, "POST", `${url}/versions/1/restore`, { expectedVersion: 1 }, EDITOR),
+      await call(space, "DELETE", url, undefined, EDITOR),
+    ]) {
+      expect(res.statusCode, res.body).toBe(403);
+    }
+    expect(await current(space, shared.id)).toMatchObject({ version: 1, scope: "space" });
+    expect(await current(space, own.id)).toMatchObject({ version: 1, scope: "account" });
+
+    const saved = await call(space, "PUT", ownUrl, { ...base, name: "Рахунковий" }, EDITOR);
+    expect(saved.json()).toMatchObject({ version: 2, scope: "account" });
+    const restore = `${ownUrl}/versions/1/restore`;
+    const restored = await call(space, "POST", restore, { expectedVersion: 2 }, EDITOR);
+    expect(restored.json()).toMatchObject({ version: 3 });
+    expect((await call(space, "DELETE", ownUrl, undefined, EDITOR)).statusCode).toBe(200);
+  });
+
+  it("IMP-07@import FR 2: an Editor learns nothing of another space's template — «not found», never «forbidden»", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const { id } = await saveTemplate(space);
+    const url = `/v1/import/recipes/${id}`;
+    const body = { name: "Х", recipe: SIMPLE, expectedVersion: 1 };
+    for (const res of [
+      await call(other, "PUT", url, body, EDITOR),
+      await call(other, "POST", `${url}/versions/1/restore`, { expectedVersion: 1 }, EDITOR),
+      await call(other, "DELETE", url, undefined, EDITOR),
+    ]) {
+      expect(res.statusCode, res.body).toBe(404);
+    }
+  });
+
+  it("IMP-07@import AC11, FR 4: two members edit the same template — the second's save of the old version is refused «Шаблон змінено, оновіть»", async () => {
+    const space = await newSpace();
+    const { id } = await saveTemplate(space);
+    const body = { name: "Синтетичний банк", recipe: SIMPLE, expectedVersion: 1 };
+    const url = `/v1/import/recipes/${id}`;
+    const first = await call(space, "PUT", url, body, { role: "admin", userId: randomUUID() });
+    expect(first.statusCode, first.body).toBe(200);
+    const second = await call(space, "PUT", url, body);
+    expect(second.json()).toMatchObject({ status: 409, code: "TEMPLATE_CHANGED", currentVersion: 2 });
+    expect((await current(space, id)).version).toBe(2);
   });
 });

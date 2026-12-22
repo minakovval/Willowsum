@@ -1864,7 +1864,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written. The Owner's */
+        /** The live preview of a recipe from the editor (IMP-09 FR 6): how a window of the file's rows is read with the unsaved `recipe` — each row's state, date, amount, currency and description (an IBAN or a card number keeps its last 4 characters; a text is cut at 200 characters after the mask) — `rows` from file row `from` (default 200, at most 500), and the counts of the whole file by state. The recipe is checked as for a save (422 RECIPE_INVALID); the stored original is read in the isolated parse worker under the re-parse's limits; nothing is written */
         post: operations["previewImportReparseRows"];
         delete?: never;
         options?: never;
@@ -2242,7 +2242,7 @@ export type paths = {
         /** The space's parsing recipes, newest first, without their rules */
         get: operations["listImportRecipes"];
         put?: never;
-        /** Saves a parsing recipe as a template (IMP-06 FR 1, FR 14; IMP-07 FR 1, FR 2): checked whole; an invalid one is 422 RECIPE_INVALID with each error's code and path; a name taken in the same scope is 409 */
+        /** Saves a parsing recipe as a template (IMP-06 FR 1, FR 14; IMP-07 FR 1, FR 2): checked whole; an invalid one is 422 RECIPE_INVALID with each error's code and path; a name taken in the same scope is 409. A template of scope «простір» is the Owner's or an Admin's (IMP-07@import FR 2, else 403) */
         post: operations["createImportRecipe"];
         delete?: never;
         options?: never;
@@ -2259,10 +2259,10 @@ export type paths = {
         };
         /** A parsing recipe with its rules; the account binding's value only masked */
         get: operations["getImportRecipe"];
-        /** Saves an edited template as its next version (IMP-07 FR 2, FR 3): `expectedVersion` must be the current version, else 409 TEMPLATE_CHANGED «Шаблон змінено, оновіть»; a recipe that binds the account the same way without a value keeps the sealed one */
+        /** Saves an edited template as its next version (IMP-07 FR 2, FR 3): `expectedVersion` must be the current version, else 409 TEMPLATE_CHANGED «Шаблон змінено, оновіть»; a recipe that binds the account the same way without a value keeps the sealed one. A template that is or becomes of scope «простір» is the Owner's or an Admin's (else 403) */
         put: operations["updateImportRecipe"];
         post?: never;
-        /** Deletes a parsing recipe with its sealed account value */
+        /** Deletes a parsing recipe with its sealed account value; a template of scope «простір» — Owner or Admin */
         delete: operations["deleteImportRecipe"];
         options?: never;
         head?: never;
@@ -2295,7 +2295,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3) */
+        /** Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3); a template of scope «простір» — Owner or Admin */
         post: operations["restoreImportRecipeVersion"];
         delete?: never;
         options?: never;
@@ -23811,7 +23811,7 @@ export interface operations {
                 "application/json": {
                     confirmed?: boolean;
                     formatChangeReviewed?: boolean;
-                    /** @description FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
+                    /** @description IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
                     recipe?: unknown;
                     /** Format: uuid */
                     recipeId?: string;
@@ -23972,7 +23972,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
+                    /** @description IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
                     recipe?: unknown;
                     /** Format: uuid */
                     recipeId?: string;
@@ -24134,7 +24134,7 @@ export interface operations {
                 "application/json": {
                     /** @default 1 */
                     from?: number;
-                    /** @description FR 11: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
+                    /** @description IMP-07@import FR 13: a recipe from the editor (the same as a template's `recipe`), applied to this file only and never saved; checked by the module: an invalid one is 422 RECIPE_INVALID. Its account binding is not checked. Exactly one of recipeId and recipe */
                     recipe?: unknown;
                     /** @default 200 */
                     rows?: number;
@@ -31301,7 +31301,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
+                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "import.templates.space" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
                         /** @enum {string} */
                         role: "owner" | "admin" | "editor" | "viewer" | "advisor";
                         scoped: boolean;

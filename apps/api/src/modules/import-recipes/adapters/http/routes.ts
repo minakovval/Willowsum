@@ -2,6 +2,7 @@ import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
+import { can } from "../../../access-scope/index.ts";
 import {
   accountValueLast4,
   deleteRecipe,
@@ -16,12 +17,14 @@ import {
   TemplateAccountNotFoundError,
   TemplateChangedError,
   TemplateNameTakenError,
+  TemplateScopeForbiddenError,
   templateVersions,
   TemplateVersionNotFoundError,
   updateTemplate,
   viewRecipe,
   type SpaceTx,
   type StoredRecipe,
+  type TemplateActor,
   type StoredVersion,
 } from "../../application/index.ts";
 import { isStaleSchema, RECIPE_LIMITS, recipeSchema, unsafeText } from "../../domain/index.ts";
@@ -30,8 +33,9 @@ import { handOffNow, importRecipesServices } from "./services.ts";
 
 /**
  * Parsing recipes of a space (IMP-06@PoC FR 1, FR 2, FR 3, FR 7, FR 14; wave 2 row 40 part 2): save, list, read and
- * delete a recipe. The space is the session's (П-5): another space's recipe is «not found». A scoped member sees no
- * recipe (00-general «Область доступу»: imports are the Owner's; PoC has one user). Behind the release flag
+ * delete a recipe. The space is the session's (П-5): another space's recipe is «not found». Saving, restoring and
+ * deleting a template of scope «простір» is the Owner's or an Admin's (IMP-07@import FR 2, 403 to an Editor). A scoped
+ * member sees no recipe (00-general «Область доступу»: imports are the Owner's; PoC has one user). Behind the release flag
  * `data.import` under the feature key of the same name; no plan limit — only the ceiling of 100 templates a space
  * (IMP-07 FR 2, `RECIPES_PER_SPACE`; 422 LIMIT_REACHED, never 402). A recipe is only checked and stored here; the parse worker applies it.
  */
@@ -165,6 +169,7 @@ function refusal(error: unknown): unknown {
   if (error instanceof TemplateAccountNotFoundError || error instanceof TemplateVersionNotFoundError)
     return new ApiProblem("NOT_FOUND");
   if (error instanceof TemplateAccountClosedError) return new ApiProblem("ACCOUNT_CLOSED");
+  if (error instanceof TemplateScopeForbiddenError) return new ApiProblem("FORBIDDEN");
   return error;
 }
 
@@ -185,6 +190,15 @@ const routeTx =
 function owner(ctx: ProtectedContext): void {
   if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
 }
+
+/**
+ * IMP-07@import FR 2: `household.data.write` lets everyone who imports change account templates; the space's own need
+ * `import.templates.space` as well.
+ */
+const templateActor = (ctx: ProtectedContext): TemplateActor => ({
+  actorId: ctx.principal.userId,
+  spaceTemplates: can(ctx.principal, "import.templates.space"),
+});
 
 /**
  * The recipe as the stored idempotency hash covers it (ARC-06 FR 2): the account binding's value is kept sealed, so the
@@ -256,7 +270,7 @@ export const createImportRecipeRoute = defineRoute({
   path: "/v1/import/recipes",
   operationId: "createImportRecipe",
   summary:
-    "Saves a parsing recipe as a template (IMP-06 FR 1, FR 14; IMP-07 FR 1, FR 2): checked whole; an invalid one is 422 RECIPE_INVALID with each error's code and path; a name taken in the same scope is 409",
+    "Saves a parsing recipe as a template (IMP-06 FR 1, FR 14; IMP-07 FR 1, FR 2): checked whole; an invalid one is 422 RECIPE_INVALID with each error's code and path; a name taken in the same scope is 409. A template of scope «простір» is the Owner's or an Admin's (IMP-07@import FR 2, else 403)",
   access: WRITE,
   create: true,
   idempotencyHashInput: ({ body }) => ({ ...body, recipe: recipeForHash(body.recipe) }),
@@ -270,12 +284,12 @@ export const createImportRecipeRoute = defineRoute({
   handler: async ({ body }, ctx) => {
     owner(ctx);
     const { deps, audit } = importRecipesServices(ctx);
-    const { householdId, userId } = ctx.principal;
+    const { householdId } = ctx.principal;
     const { result, handOffs } = await guarded(() =>
       saveRecipe(
         deps,
         routeTx(ctx),
-        { actorId: userId, householdId },
+        { ...templateActor(ctx), householdId },
         {
           name: body.name,
           recipe: body.recipe,
@@ -342,15 +356,18 @@ export const deleteImportRecipeRoute = defineRoute({
   method: "DELETE",
   path: "/v1/import/recipes/{recipeId}",
   operationId: "deleteImportRecipe",
-  summary: "Deletes a parsing recipe with its sealed account value",
+  summary:
+    "Deletes a parsing recipe with its sealed account value; a template of scope «простір» — Owner or Admin",
   access: WRITE,
   request: { params: recipeParams },
   response: { status: 200, description: "Deleted", schema: z.object({ deleted: z.literal(true) }) },
   handler: async ({ params }, ctx) => {
     owner(ctx);
     const { deps, audit } = importRecipesServices(ctx);
-    const { householdId, userId } = ctx.principal;
-    const { handOffs } = await guarded(() => deleteRecipe(deps, routeTx(ctx), userId, params.recipeId));
+    const { householdId } = ctx.principal;
+    const { handOffs } = await guarded(() =>
+      deleteRecipe(deps, routeTx(ctx), templateActor(ctx), params.recipeId),
+    );
     await handOffNow(audit, householdId, handOffs);
     return { deleted: true as const };
   },
@@ -364,7 +381,7 @@ export const updateImportRecipeRoute = defineRoute({
   path: "/v1/import/recipes/{recipeId}",
   operationId: "updateImportRecipe",
   summary:
-    "Saves an edited template as its next version (IMP-07 FR 2, FR 3): `expectedVersion` must be the current version, else 409 TEMPLATE_CHANGED «Шаблон змінено, оновіть»; a recipe that binds the account the same way without a value keeps the sealed one",
+    "Saves an edited template as its next version (IMP-07 FR 2, FR 3): `expectedVersion` must be the current version, else 409 TEMPLATE_CHANGED «Шаблон змінено, оновіть»; a recipe that binds the account the same way without a value keeps the sealed one. A template that is or becomes of scope «простір» is the Owner's or an Admin's (else 403)",
   access: WRITE,
   request: {
     params: recipeParams,
@@ -383,9 +400,9 @@ export const updateImportRecipeRoute = defineRoute({
   handler: async ({ params, body }, ctx) => {
     owner(ctx);
     const { deps, audit } = importRecipesServices(ctx);
-    const { householdId, userId } = ctx.principal;
+    const { householdId } = ctx.principal;
     const { result, handOffs } = await guarded(() =>
-      updateTemplate(deps, routeTx(ctx), { actorId: userId, householdId }, params.recipeId, {
+      updateTemplate(deps, routeTx(ctx), { ...templateActor(ctx), householdId }, params.recipeId, {
         name: body.name,
         recipe: body.recipe,
         expectedVersion: body.expectedVersion,
@@ -426,7 +443,7 @@ export const restoreImportRecipeVersionRoute = defineRoute({
   path: "/v1/import/recipes/{recipeId}/versions/{version}/restore",
   operationId: "restoreImportRecipeVersion",
   summary:
-    "Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3)",
+    "Restores a kept version (IMP-07 FR 2, AC9): its recipe becomes the template's next version; `expectedVersion` as for a save (FR 3); a template of scope «простір» — Owner or Admin",
   access: WRITE,
   request: {
     params: versionParams,
@@ -437,9 +454,9 @@ export const restoreImportRecipeVersionRoute = defineRoute({
   handler: async ({ params, body }, ctx) => {
     owner(ctx);
     const { deps, audit } = importRecipesServices(ctx);
-    const { householdId, userId } = ctx.principal;
+    const { householdId } = ctx.principal;
     const { result, handOffs } = await guarded(() =>
-      restoreTemplateVersion(deps, routeTx(ctx), userId, params.recipeId, {
+      restoreTemplateVersion(deps, routeTx(ctx), templateActor(ctx), params.recipeId, {
         version: params.version,
         expectedVersion: body.expectedVersion,
       }),

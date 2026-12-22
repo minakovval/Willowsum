@@ -121,6 +121,15 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          // Every account asked about exists and is open: the role test saves a template of scope «рахунок».
+          accounts: {
+            postingAccount: async (_householdId, accountId) => ({
+              accountId,
+              kind: "current",
+              status: "active",
+              subaccounts: [{ subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() }],
+            }),
+          },
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -367,10 +376,15 @@ describe("IMP-06@poc «Права доступу»: the space's boundary and the
     expect(await recipes(space.householdId)).toBe(1);
   });
 
-  it("IMP-06@poc «Права доступу»: Owner, Admin and Editor save and delete; Viewer and Advisor only read", async () => {
+  it("IMP-06@poc «Права доступу», IMP-07@import FR 2: Owner, Admin and Editor save and delete — an Editor only a template of scope «рахунок»; Viewer and Advisor only read", async () => {
     const space = await newSpace();
     for (const role of ["owner", "admin", "editor"]) {
-      const res = await save(space, FULL_RECIPE, `Рецепт ${role}`, { role });
+      const body = {
+        name: `Рецепт ${role}`,
+        recipe: FULL_RECIPE,
+        ...(role === "editor" ? { accountId: randomUUID() } : {}),
+      };
+      const res = await call(space, "POST", "/v1/import/recipes", body, { role });
       expect(res.statusCode, role).toBe(201);
       const id = res.json().id as string;
       expect(
@@ -382,6 +396,7 @@ describe("IMP-06@poc «Права доступу»: the space's boundary and the
         role,
       ).toBe(200);
     }
+    expect((await save(space, FULL_RECIPE, "Простір", { role: "editor" })).statusCode).toBe(403);
     const id = await newRecipe(space);
     for (const role of ["viewer", "advisor"]) {
       expect(
