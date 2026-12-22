@@ -893,6 +893,25 @@
   overflow-wrap: anywhere;
 }
 
+/* A decision column of several controls: a gap the focus ring (2 px at 2 px) does not cross. */
+.imp-acc-decision {
+  gap: var(--ws-space-2);
+}
+
+.imp-accounts .ws-dtable td {
+  padding-block: var(--ws-space-2);
+}
+
+.imp-acc-refused {
+  color: var(--ws-loss);
+}
+
+.imp-acc-refusals {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+  overflow-wrap: anywhere;
+}
+
 /*
  * IMP-08@main-flows FR 12 (G16): the step «Перевірка» — cards of questions. A card is a block of one question: the title,
  * the ground, the variants (CMP-78 cards) and the actions; «Відкрити файл» opens the original in a column beside the cards.
@@ -1170,4 +1189,9 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+/* The draft banner's quiet «Скасувати імпорт»: its words start on the banner text's line, not at the button's padding. */
+.imp-draft-cancel {
+  margin-inline-start: calc(-1 * var(--ws-space-3));
 }
