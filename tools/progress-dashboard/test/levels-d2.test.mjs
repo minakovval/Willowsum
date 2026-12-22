@@ -123,6 +123,13 @@ describe('Д-12: «Чи вистачить ліміту?»', () => {
     const few = by(blocks(withState({ limit: { ...STATE.limit, weekSnapshots: 2 } })), 'd12-limit');
     assert.equal(few.state, 'знімків менше, ніж днів');
   });
+  it('PRC-02 (owner, 2026-12-22): a running promotion adds its row with real and to-the-limit dollars, an ended one does not', () => {
+    const promo = { active: true, name: 'Акція', from: '2026-12-10T00:00:00Z', to: '2027-01-04T00:00:00Z', factor: 0.5, source: 's', usdReal: 40, usdLimit: 20 };
+    const on = by(blocks(withState({ limit: { ...STATE.limit, promo, recordedUntil: '2026-12-22T04:24:00Z' } })), 'd12-limit');
+    assert.ok(on.parts.includes('акція до 4 січня 01:00 (Мадрид): витрачено $40, у ліміт $20 — за записаними сесіями (до 22 грудня 05:24)'), on.parts.join(' | '));
+    assert.ok(L.promoPart({ ...promo, usdReal: 99999, usdLimit: 99999 }, '2026-12-22T04:24:00Z').length <= 120, 'the public files refuse longer texts');
+    for (const p of [null, { ...promo, active: false }]) assert.doesNotMatch(by(blocks(withState({ limit: { ...STATE.limit, promo: p } })), 'd12-limit').parts.join(), /акція/u);
+  });
   it('Д-12: no capacity or no snapshot count is «немає даних»', () => {
     assert.equal(by(blocks(withState({ limit: {} })), 'd12-limit').value, null);
     assert.match(by(blocks(withState({ limit: { ...STATE.limit, weekSnapshots: undefined } })), 'd12-limit').parts[1], /немає даних/u);
