@@ -448,6 +448,12 @@ actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «По
   грошей рахунків, подія переказу в журналі, аудит кожної сторони від імені `actorAccountId`), передачі одразу; `true` —
   позначено, `false` — відмова (сторона змінилась, уже в переказі, інший простір, закритий рахунок, немає курсу), нічого
   не змінено.
+- IMP-03@poc п. 26–29 «Очевидна пара» (для transfer-matching; міграція `0031_obvious_pairs.sql`: `transfers.joined_by_system`,
+  `joined_batch_id`, таблиця `transfer_unpairs`): `TransferMarking.join(householdId, outflowId, inflowId, { batchId, allows })`
+  — та сама дія, що `markTransfer`, від імені системи, з `allows` під блокуванням рядків; `false` — нічого не змінено.
+  `TransferMarking.holding(householdId, ids, work)` тримає два рядки, поки `work` пише пару повернення. «Роз'єднати»
+  запам'ятовує пару. `TransferCandidates.obviousFacts`, `joinedCount`; `candidatePairs({ includeRefused })` віддає і відхилені
+  («Не пара», роз'єднані) з `refused: true`.
 - `createTransactionMergeTransactions(db, { accounts, ledger, audit })` → `MergeTransactions` (модуля accounts; FIN-12@poc
   п. 12, AC8, ГВ2): `move` — усі транзакції рахунку, що зливається, на субрахунок тієї самої валюти рахунку, що лишається,
   під замками обох рахунків і рядків; дубль (та сама дата, сума й опис) об'єднується в наявну (`merge`), переказ на

@@ -4419,6 +4419,9 @@ export const en: Messages = {
   "import.template.fixFor": "Fix the rules: {name}",
   "import.template.banner":
     "A template was found but the format has changed. Review the changes in the check step.",
+  "import.file.remove": "Remove file",
+  "import.file.removeFailed": "Could not remove the file. Try again.",
+  "import.file.removed": "File {name} removed",
   "import.action.another": "Upload another file",
   "import.action.retry": "Try again",
   "import.refused.network": "Could not upload the file. Check your connection.",
