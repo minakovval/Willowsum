@@ -1,6 +1,7 @@
 /**
  * Writes the world statement corpus (apps/api/import-corpus): one invented file per profile of how a country's banks
- * print a statement, and `<file>.expected.json` with its true operations. Deterministic: run it again and git shows no
+ * print a statement, a few shape reproductions of real files (lib/corpus/repro.ts), and `<file>.expected.json` with the
+ * true operations of each. Deterministic: run it again and git shows no
  * change. `node apps/api/scripts/generate-import-corpus.ts [--check]` — `--check` fails when a file differs.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -10,6 +11,7 @@ import { encodeText } from "./lib/corpus/encode.ts";
 import { prettyJson } from "./lib/corpus/json.ts";
 import { PROFILES } from "./lib/corpus/profiles.ts";
 import { EXTENSION, expectedOf, render, statementOf } from "./lib/corpus/render.ts";
+import { REPRODUCTIONS } from "./lib/corpus/repro.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "import-corpus", "files");
 const check = process.argv.includes("--check");
@@ -42,12 +44,19 @@ for (const profile of PROFILES) {
     new TextEncoder().encode(prettyJson({ file: name, ...expectedOf(statement) })),
   );
 }
+for (const { id, extension, bytes, expected } of REPRODUCTIONS) {
+  if (keys.has(id)) throw new Error(`duplicate key ${id}`);
+  keys.add(id);
+  const name = `${id}.${extension}`;
+  put(name, bytes);
+  put(`${name}.expected.json`, new TextEncoder().encode(prettyJson({ file: name, ...expected })));
+}
 const stale = existsSync(root) ? readdirSync(root).filter((f) => !written.has(f)) : [];
 if (check) {
   for (const f of stale) console.error(`stale: ${f}`);
   if (differs + stale.length > 0) process.exit(1);
-  console.log(`corpus up to date: ${PROFILES.length} files`);
+  console.log(`corpus up to date: ${keys.size} files`);
 } else {
   for (const f of stale) rmSync(join(root, f));
-  console.log(`wrote ${PROFILES.length} files to ${root}`);
+  console.log(`wrote ${keys.size} files to ${root}`);
 }

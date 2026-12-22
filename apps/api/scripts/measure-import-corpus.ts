@@ -6,7 +6,8 @@
  *   node apps/api/scripts/measure-import-corpus.ts                      → apps/api/import-corpus/REPORT.md + results.json
  *   node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files <dir> --out <dir> [--today YYYY-MM-DD]
  *                                                                       → another set with a truth.json
- *                                                                         ({ "<file>": { rows: [[date, amount, currency]] } })
+ *                                                                         ({ "<file>": { rows: [[date, amount, currency, status?]],
+ *                                                                            accounts?: n } })
  *
  * The app's context is what an import has before any answer: the account's currency (and whether it holds several) and
  * today's date. No locale, country or template is given, so the engine's own recognition is what is measured.
@@ -24,6 +25,8 @@ interface TruthRow {
   readonly currency: string;
   /** The description as written; absent in a truth.json of another set (the text is then not compared). */
   readonly description?: string;
+  /** The bank's state of the row when it is not a done operation: pending («processing») or declined («failed»). */
+  readonly status?: "processing" | "failed";
 }
 
 interface Truth {
@@ -35,6 +38,8 @@ interface Truth {
   readonly accountCurrency: string;
   readonly multiCurrency: boolean;
   readonly heldOut?: boolean;
+  /** Accounts the file really holds (several cards in one export); 1 when absent. */
+  readonly accounts?: number;
   readonly nuances: readonly string[];
   readonly rows: readonly TruthRow[];
 }
@@ -52,7 +57,8 @@ const OUTCOME_TEXT: Record<Outcome, string> = {
 };
 const SILENT: readonly Outcome[] = ["silent-money", "silent-text"];
 
-type WrongKind = "date" | "amount" | "sign" | "currency" | "text" | "account" | "missing" | "extra";
+type WrongKind =
+  "date" | "amount" | "sign" | "currency" | "status" | "text" | "account" | "missing" | "extra";
 
 interface Result {
   readonly file: string;
@@ -89,16 +95,27 @@ const filesDir = option("--files") ?? join(corpus, "files");
 const outDir = option("--out") ?? corpus;
 const today = option("--today") ?? "2025-12-31";
 
+/** The row's state as the truth names it: none for a done operation («» in a truth.json row too), else one of two. */
+function statusOf(value: string | undefined, file: string): Pick<TruthRow, "status"> {
+  if (value === undefined || value === "") return {};
+  if (value === "processing" || value === "failed") return { status: value };
+  throw new Error(`truth: unknown row status «${value}» in ${file}`);
+}
+
 function truths(): Truth[] {
   if (!truthFile) {
     return readdirSync(filesDir)
       .filter((f) => f.endsWith(".expected.json"))
       .sort()
-      .map((f) => JSON.parse(readFileSync(join(filesDir, f), "utf8")) as Truth);
+      .map((f) => {
+        const truth = JSON.parse(readFileSync(join(filesDir, f), "utf8")) as Truth;
+        for (const r of truth.rows) statusOf(r.status, truth.file);
+        return truth;
+      });
   }
   const raw = JSON.parse(readFileSync(truthFile, "utf8")) as Record<
     string,
-    { rows?: readonly (readonly string[])[] }
+    { rows?: readonly (readonly string[])[]; accounts?: number }
   >;
   return Object.entries(raw)
     .filter(([, t]) => Array.isArray(t.rows))
@@ -107,11 +124,9 @@ function truths(): Truth[] {
       const inside = relative(filesDir, resolve(filesDir, file));
       if (isAbsolute(file) || inside === ".." || inside.startsWith(`..${sep}`))
         throw new Error(`truth.json names a file outside --files: ${file}`);
-      const rows = t.rows!.map(([date, amount, currency]) => ({
-        date: date!,
-        amount: amount!,
-        currency: currency!,
-      }));
+      const rows = t.rows!.map(([date, amount, currency, status]) => {
+        return { date: date!, amount: amount!, currency: currency!, ...statusOf(status, file) };
+      });
       const currencies = [...new Set(rows.map((r) => r.currency))];
       const country = /^\d+-([a-z]{2})-/.exec(file)?.[1]?.toUpperCase() ?? "—";
       return {
@@ -122,6 +137,7 @@ function truths(): Truth[] {
         encoding: "—",
         accountCurrency: currencies[0] ?? "EUR",
         multiCurrency: currencies.length > 1,
+        ...(Number.isInteger(t.accounts) && t.accounts! > 1 ? { accounts: t.accounts } : {}),
         nuances: [],
         rows,
       };
@@ -154,7 +170,17 @@ for (const truth of truths()) {
     heldOut: truth.heldOut === true,
     expectedRows: truth.rows.length,
   };
-  const wrong = { date: 0, amount: 0, sign: 0, currency: 0, text: 0, account: 0, missing: 0, extra: 0 };
+  const wrong = {
+    date: 0,
+    amount: 0,
+    sign: 0,
+    currency: 0,
+    status: 0,
+    text: 0,
+    account: 0,
+    missing: 0,
+    extra: 0,
+  };
   try {
     const parsed = await parser.parse(
       bytes,
@@ -200,7 +226,7 @@ for (const truth of truths()) {
           return false;
       }
     };
-    // One account in the truth: rows spread over several accounts of the file are wrong.
+    // Rows spread over more accounts than the file really holds (one, unless the truth says more) are wrong.
     const accounts = new Set(events.map((e) => e.account).filter((a) => a !== undefined));
     // Quotes and dashes a legacy code page lacks are written as their ASCII look-alikes (corpus/encode.ts).
     const squash = (t: string): string =>
@@ -215,7 +241,17 @@ for (const truth of truths()) {
         .toLowerCase();
     // The truth may list rows oldest first while the file is newest first: compare in both orders, keep the closer one.
     const tally = (rows: readonly TruthRow[]) => {
-      const w = { date: 0, amount: 0, sign: 0, currency: 0, text: 0, account: 0, missing: 0, extra: 0 };
+      const w = {
+        date: 0,
+        amount: 0,
+        sign: 0,
+        currency: 0,
+        status: 0,
+        text: 0,
+        account: 0,
+        missing: 0,
+        extra: 0,
+      };
       let silent = 0;
       let silentMoney = 0;
       for (let i = 0; i < Math.max(events.length, rows.length); i++) {
@@ -232,7 +268,9 @@ for (const truth of truths()) {
           if ((e.currency ?? e.legs[0]?.currency) !== t.currency) bad.push("currency");
           if (t.description !== undefined && !squash(e.description ?? "").includes(squash(t.description)))
             bad.push("text");
-          if (accounts.size > 1) bad.push("account");
+          // A pending or declined row is read right only with that state: the engine keeps a declined row out of the sums.
+          if ((e.bankStatus ?? undefined) !== t.status) bad.push("status");
+          if (accounts.size > (truth.accounts ?? 1)) bad.push("account");
         }
         for (const k of bad) w[k]++;
         const open = e ? bad.filter((k) => !covers(e, k)) : bad;
@@ -325,7 +363,7 @@ const rowsAll = results.reduce((a, r) => a + r.expectedRows, 0);
 const sum = (k: keyof Result["wrong"]): number => results.reduce((a, r) => a + r.wrong[k], 0);
 lines.push(
   "",
-  `Рядків: ${rowsAll}. Хибна дата: ${sum("date")}, хибна сума: ${sum("amount")}, хибний знак: ${sum("sign")}, хибна валюта: ${sum("currency")}, пропущено: ${sum("missing")}, зайвих: ${sum("extra")}.`,
+  `Рядків: ${rowsAll}. Хибна дата: ${sum("date")}, хибна сума: ${sum("amount")}, хибний знак: ${sum("sign")}, хибна валюта: ${sum("currency")}, хибний стан: ${sum("status")}, пропущено: ${sum("missing")}, зайвих: ${sum("extra")}.`,
 );
 const silentAll = results.reduce((a, r) => a + r.silentRows, 0);
 lines.push(

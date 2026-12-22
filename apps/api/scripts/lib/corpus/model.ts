@@ -135,13 +135,18 @@ export interface Expected {
   readonly heldOut: boolean;
   readonly nuances: readonly string[];
   readonly source: string;
-  readonly opening: string;
-  readonly closing: string;
+  /** Absent in a shape reproduction: the file's balance lines are not tied to its rows. */
+  readonly opening?: string;
+  readonly closing?: string;
+  /** Accounts the file really holds (several cards in one export); 1 when absent. */
+  readonly accounts?: number;
   /** The operations in file order. */
   readonly rows: readonly {
     readonly date: string;
     readonly amount: string;
     readonly currency: string;
     readonly description: string;
+    /** The bank's state of a row that is not a done operation: pending or declined. */
+    readonly status?: "processing" | "failed";
   }[];
 }
