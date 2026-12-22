@@ -56,7 +56,7 @@ export const clearSpaceDataRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done the account has a fresh empty space (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
+      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done that space is gone and an account with no other space has a fresh empty one (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
     schema: z.object({ state: z.literal("running"), requestId: z.uuid(), requestedAt: z.iso.datetime() }),
   },
   handler: async ({ body }, ctx) => {
