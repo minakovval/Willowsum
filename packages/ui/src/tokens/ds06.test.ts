@@ -36,19 +36,28 @@ function cssFiles(dir: string): string[] {
 }
 const sheets = cssFiles(here("../")).map((f) => [f.slice(here("../").length), readFileSync(f, "utf8")]);
 
-/** The light block of the generated CSS: `:root, [data-theme="light"] { … }`. */
-const lightBlock = (() => {
+/** The block of the generated CSS with this selector, `{ … }` excluded. */
+const blockOf = (selector: string) => {
   const css = buildTokensCss();
-  const start = css.indexOf(':root,\n[data-theme="light"] {');
+  const start = css.indexOf(`${selector} {`);
   return css.slice(start, css.indexOf("}", start));
-})();
+};
+/** The light block: `:root, [data-theme="light"]` holds the default version. */
+const lightBlock = blockOf(':root,\n[data-theme="light"]');
+/** What a design v1 root writes over it in the light theme. */
+const v1LightBlock = blockOf(
+  ':root[data-design="v1"]:not([data-theme="dark"]),\n:root[data-design="v1"] [data-theme="light"]',
+);
 
 const ratio = (fg: ColorTokenName, bg: ColorTokenName) => contrastRatio(colors[fg].light, colors[bg].light);
 
 describe("DS-06@poc colour tokens", () => {
   it("DS-06@poc AC1: every colour token is on the root as `--ws-<name>` with its token value (the table values: tokens.test.ts)", () => {
-    for (const name of COLOR_TOKEN_NAMES)
-      expect(lightBlock, name).toContain(`--ws-${name}: ${colors[name].light};`);
+    // The PoC table is design v1: its value is what a v1 root writes, else the shared light block.
+    for (const name of COLOR_TOKEN_NAMES) {
+      const block = v1LightBlock.includes(`--ws-${name}:`) ? v1LightBlock : lightBlock;
+      expect(block, name).toContain(`--ws-${name}: ${colors[name].light};`);
+    }
   });
 
   it("DS-06@poc AC1 (#51): gain-soft #387F5A, loss-soft #C34A48 and warning-line #A15C07 exist", () => {

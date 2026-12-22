@@ -61,9 +61,13 @@ test.describe("B2 criterion «перемикач data-design»", () => {
     await load(page, buildTokensCss(SAMPLE));
   });
 
-  test("B2: without the attribute the default version v1 applies", async ({ page }) => {
-    expect(await read(page, {}, "html", "brand")).toBe(colors.brand.light);
-    expect(await read(page, {}, "html", "radius-md")).toBe(`${radii["radius-md"]}px`);
+  test("B2: without the attribute the default version v2 applies; v1 is asked for by name", async ({
+    page,
+  }) => {
+    expect(await read(page, {}, "html", "brand")).toBe(colors["brand-2"].light);
+    expect(await read(page, {}, "html", "radius-md")).toBe(`${radii["radius-lg"]}px`);
+    expect(await read(page, { design: "v1" }, "html", "brand")).toBe(colors.brand.light);
+    expect(await read(page, { design: "v1" }, "html", "radius-md")).toBe(`${radii["radius-md"]}px`);
   });
 
   test("B2: data-design on the root element switches the version, in the chosen light and dark theme", async ({
@@ -88,7 +92,8 @@ test.describe("B2 criterion «перемикач data-design»", () => {
     expect(await read(page, { design: "v2" }, "#subtree", "brand")).toBe(colors["brand-2"].dark);
     // DS-07 item 4: chart step 1 is `brand`, computed on the subtree.
     expect(await read(page, { design: "v2" }, "#subtree", "chart-1")).toBe(colors["brand-2"].dark);
-    expect(await read(page, {}, "#subtree", "chart-1")).toBe(colors.brand.dark);
+    expect(await read(page, { design: "v1" }, "#subtree", "chart-1")).toBe(colors.brand.dark);
+    expect(await read(page, {}, "#subtree", "chart-1")).toBe(colors["brand-2"].dark);
   });
 
   test("B2: a gallery frame with its own version and theme shows that version under either root", async ({
@@ -124,8 +129,10 @@ test("B2 criterion «tokens.css для обох» / C1: with the committed token
     for (const design of [null, "v1", "v2"] as const) {
       const tokens = designTokens(design ?? DEFAULT_DESIGN);
       for (const name of [...COLOR_TOKEN_NAMES, ...Object.keys(v2.addedColors)])
+        // The v2-only tokens are in the version's own block: a root without the attribute has none (the app's root
+        // always carries it, index.html).
         expect(await read(page, { design, theme }, "html", name), `${design} ${theme} ${name}`).toBe(
-          colorValue(tokens, name, theme) ?? "",
+          design === null && name in v2.addedColors ? "" : (colorValue(tokens, name, theme) ?? ""),
         );
       for (const [name, px] of Object.entries(v2.addedRadii))
         expect(await read(page, { design, theme }, "html", name)).toBe(design === "v2" ? `${px}px` : "");

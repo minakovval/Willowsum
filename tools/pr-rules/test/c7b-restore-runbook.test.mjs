@@ -153,15 +153,26 @@ test('#2190: scenario C keeps the erasure connection in the worker’s own file,
   const row = section('C. Відновлення після компрометації: заміна ключів').split('\n').find((l) => l.startsWith('| Паролі ролей бази |'));
   assert.match(row, /`WS_ERASURE_ADMIN_URL` \(`worker\.env`\)/);
   assert.doesNotMatch(row, /`WS_ERASURE_ADMIN_URL` \(`api\.env`\)/);
-  assert.match(row, /лише якщо він уже є, в `worker\.env`/, 'the runbook does not ask to create it before #2166');
+  assert.match(row, /лише якщо він уже є, в `worker\.env`/, 'the runbook does not ask to create it');
   const base = read('docs/ops/server-base.md');
   const five = base.slice(base.indexOf('\n## 5.'), base.indexOf('\n## Що лишається'));
   assert.match(five, /`worker\.env` \(`0600`, root; читає лише воркер\)[^\n]*WS_ERASURE_ADMIN_URL=postgres:\/\/ws_migrate:<пароль>@<адреса моста>:5432\/willowsum/);
 });
 
-test('#2190: until the live erasure log exists (#2166) the guide says not to create worker.env', () => {
-  const line = read('docs/ops/server-base.md').split('\n').find((l) => l.startsWith('   - `worker.env`'));
-  assert.match(line, /не створюй, доки не збудовано живий журнал стирань \(#2166\)/);
+test('#2166: worker.env comes only after the live erasure log: the buckets, the owner policy, the api.env lines, a release with the adapter', () => {
+  const base = read('docs/ops/server-base.md');
+  const line = base.split('\n').find((l) => l.startsWith('   - `worker.env`'));
+  assert.match(line, /створюй лише після кроків 1–4 з «Живий журнал стирань»[^]*#2166/);
+  const log = base.split('**Живий журнал стирань (#2166).**')[1].split('Після зміни пароля')[0];
+  const at = ['infra/start`', 'infra/start-owner`', 'WS_ERASURE_LOG_BUCKET=willowsum-production-erasure-log', 'живий адаптер журналу', 'створи `worker.env`'].map((w) => log.indexOf(w));
+  assert.ok(at.every((i, n) => i >= 0 && (n === 0 || i > at[n - 1])), String(at));
+  for (const name of ['NAMESPACE', 'BUCKET', 'REGION', 'COPY_BUCKET', 'COPY_REGION']) assert.ok(log.includes(`WS_ERASURE_LOG_${name}=`), name);
+});
+
+test('NFR-16@cloud FR 9/FR 10 (#2166): the runbook points at the live log and names the sessions case of a moment before household 0007', () => {
+  const a = section('A. Відновлення на момент у UTC або останній стан');
+  assert.match(a, /willowsum-production-erasure-log/);
+  assert.match(a, /0007_session_idle_timeout[^]*sessions not ended: database[^]*run --rm --no-deps -T release scripts\/migrate\.ts/);
 });
 
 test('#2190: server-base section 5 says the variable files have no quotes or spaces in names, else the delivery refuses and names the file and the line', () => {
