@@ -237,10 +237,13 @@ export interface IdentityTx {
   /** Ends every open session of every account (after a restore of the database); returns them. */
   endAllSessions(now: number, reason: SessionEndReason): Promise<EndedSession[]>;
   /**
-   * The daily task: ends every open session that has lapsed at `now` (12 h since sign-in → `expired`, else 15 min
-   * without a user action → `idle`), as a request would have; returns them.
+   * The daily task: ends every open session that has lapsed at `now` (12 h since sign-in → `expired`, else no user
+   * action for its account's limit in `idleMs` → `idle`; an account not in it is not ended as idle), as a request
+   * would have; returns them.
    */
-  endLapsedSessions(now: number): Promise<EndedSession[]>;
+  endLapsedSessions(now: number, idleMs: ReadonlyMap<string, number>): Promise<EndedSession[]>;
+  /** The accounts with an open session whose last user action is at or before `by`. */
+  accountsIdleSince(by: number): Promise<string[]>;
 
   /** A new step-up confirmation; it replaces the session's earlier ones for the same action. */
   insertStepUp(confirmation: {
@@ -287,6 +290,11 @@ export interface FirstSpace {
   }): Promise<{ readonly householdId: string }>;
   /** The space of the account (PoC: its one space), or null: the space whose audit log gets its sign-in journal. */
   membershipOf(accountId: string): Promise<{ readonly householdId: string } | null>;
+  /**
+   * The strictest (shortest) idle timeout, in minutes, of the account's spaces (ACC-04@accounts FR 7; the household
+   * module's setting), or null without a space.
+   */
+  idleTimeoutMinutes(accountId: string): Promise<number | null>;
 }
 
 /**
@@ -371,4 +379,6 @@ export interface MaintenanceDeps {
   readonly store: IdentityStore;
   readonly now: () => number;
   readonly audit: Pick<AccountAudit, "accountDeleted">;
+  /** The idle limits of the accounts whose lapsed sessions the task ends. */
+  readonly spaces: Pick<FirstSpace, "idleTimeoutMinutes">;
 }

@@ -78,6 +78,7 @@ describe("ACC-08@poc FR 2: a scoped member reads the name of its own space", () 
         dataRegion: "eu",
         reportingCurrency: "EUR",
         timeZone: "UTC",
+        idleTimeoutMinutes: 15,
       });
       expect(leakText(res.body)).not.toContain("Сторонній");
       const theirs = await getSpace(other, role);
@@ -86,6 +87,7 @@ describe("ACC-08@poc FR 2: a scoped member reads the name of its own space", () 
         dataRegion: "eu",
         reportingCurrency: "EUR",
         timeZone: "UTC",
+        idleTimeoutMinutes: 15,
       });
     },
   );

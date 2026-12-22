@@ -19,6 +19,7 @@ import {
   sessionStatus,
   signIn,
   signOut,
+  signOutOthers,
   signUp,
   updateProfile,
   type NoSession,
@@ -33,7 +34,6 @@ import {
   localeSchema,
   nameSchema,
   passwordSchema,
-  SESSION_IDLE_MS,
   STEP_UP_ACTIONS,
   timeZoneSchema,
   type SessionEndShown,
@@ -324,10 +324,13 @@ export const refreshSessionRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The client sends it for user actions only (click, input, navigation; ACC-04 business rules), never for background requests. The 15 min idle deadline moves for every tab of the browser and the session cookie gets a new token (NFR-01 FR 12); the 12 h end never moves. A token replaced less than 30 s ago (another tab's request on its way) extends the session without a new token; one replaced earlier ends the session (401 SESSION_ENDED, ended-elsewhere)",
+      "The client sends it for user actions only (click, input, navigation; ACC-04 business rules), never for background requests. The idle deadline moves for every tab of the browser and the session cookie gets a new token (NFR-01 FR 12); the 12 h end never moves. A token replaced less than 30 s ago (another tab's request on its way) extends the session without a new token; one replaced earlier ends the session (401 SESSION_ENDED, ended-elsewhere)",
     schema: z.object({
       status: z.literal("active"),
-      /** Seconds without a user action after which the session ends (15 min, fixed). */
+      /**
+       * Seconds without a user action after which the session ends: 15 min by default, 5–60 min by the space's setting,
+       * the strictest of the user's spaces (ACC-04@accounts FR 7).
+       */
       idleTimeoutS: z.number().int().min(1),
       /** Seconds until the absolute end of the session (12 h after sign-in). */
       expiresInS: z.number().int().min(1),
@@ -349,7 +352,7 @@ export const refreshSessionRoute = defineRoute({
       );
     return {
       status: "active" as const,
-      idleTimeoutS: SESSION_IDLE_MS / 1000,
+      idleTimeoutS: result.idleTimeoutS,
       expiresInS: result.maxAgeS,
     };
   },
@@ -584,6 +587,27 @@ export const updateProfileRoute = defineRoute({
     profileAnswer(ctx, await updateProfile(identityDeps(ctx), sessionToken(ctx), { name: body.name })),
 });
 
+export const signOutOthersRoute = defineRoute({
+  module: MODULE,
+  method: "DELETE",
+  path: "/v1/session/others",
+  operationId: "signOutOtherSessions",
+  summary: "Sign out of every other device («Вийти з усіх інших пристроїв»)",
+  access: { public: PROFILE_PUBLIC, flag: PROFILE_FLAG },
+  problems: [...SESSION_PROBLEMS],
+  response: {
+    status: 200,
+    description:
+      "Every session of the account but this one has ended (ACC-04 FR 1); their next request answers 401 SESSION_ENDED, ended-elsewhere. There is no list of sessions",
+    schema: z.object({ status: z.literal("signed-out-others") }),
+  },
+  handler: async (_input, ctx) => {
+    const result = await signOutOthers(identityDeps(ctx), sessionToken(ctx));
+    if (result.kind !== "done") sessionGone(ctx, result);
+    return { status: "signed-out-others" as const };
+  },
+});
+
 export const stepUpRoute = defineRoute({
   module: MODULE,
   method: "POST",
@@ -702,6 +726,7 @@ export const identityRoutes = [
   currentSessionRoute,
   refreshSessionRoute,
   signOutRoute,
+  signOutOthersRoute,
   requestPasswordResetRoute,
   checkPasswordResetRoute,
   completePasswordResetRoute,

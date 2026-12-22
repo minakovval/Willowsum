@@ -87810,6 +87810,122 @@
         }
       }
     },
+    "/v1/session/others": {
+      "delete": {
+        "operationId": "signOutOtherSessions",
+        "summary": "Sign out of every other device («Вийти з усіх інших пристроїв»)",
+        "tags": [
+          "identity"
+        ],
+        "x-willowsum-access": {
+          "public": "The profile and the password change act on the session cookie's own account, which only identity reads (ACC-05)",
+          "flags": [
+            "identity.profile"
+          ]
+        },
+        "responses": {
+          "200": {
+            "description": "Every session of the account but this one has ended (ACC-04 FR 1); their next request answers 401 SESSION_ENDED, ended-elsewhere. There is no list of sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "signed-out-others"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign-in is required (UNAUTHENTICATED); The session has ended; sign in again (SESSION_ENDED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request comes from a page of another site (ORIGIN_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the function is off",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/session/refresh": {
       "post": {
         "operationId": "refreshSession",
@@ -87825,7 +87941,7 @@
         },
         "responses": {
           "200": {
-            "description": "The client sends it for user actions only (click, input, navigation; ACC-04 business rules), never for background requests. The 15 min idle deadline moves for every tab of the browser and the session cookie gets a new token (NFR-01 FR 12); the 12 h end never moves. A token replaced less than 30 s ago (another tab's request on its way) extends the session without a new token; one replaced earlier ends the session (401 SESSION_ENDED, ended-elsewhere)",
+            "description": "The client sends it for user actions only (click, input, navigation; ACC-04 business rules), never for background requests. The idle deadline moves for every tab of the browser and the session cookie gets a new token (NFR-01 FR 12); the 12 h end never moves. A token replaced less than 30 s ago (another tab's request on its way) extends the session without a new token; one replaced earlier ends the session (401 SESSION_ENDED, ended-elsewhere)",
             "content": {
               "application/json": {
                 "schema": {
@@ -88292,13 +88408,19 @@
                     "timeZone": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "idleTimeoutMinutes": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 60
                     }
                   },
                   "required": [
                     "name",
                     "dataRegion",
                     "reportingCurrency",
-                    "timeZone"
+                    "timeZone",
+                    "idleTimeoutMinutes"
                   ],
                   "additionalProperties": false
                 }
@@ -88398,7 +88520,7 @@
       },
       "patch": {
         "operationId": "renameSpace",
-        "summary": "Rename the current space or change its time zone (Owner)",
+        "summary": "Rename the current space, change its time zone or session idle timeout (Owner)",
         "tags": [
           "household"
         ],
@@ -88424,6 +88546,11 @@
                   "timeZone": {
                     "type": "string",
                     "maxLength": 64
+                  },
+                  "idleTimeoutMinutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 60
                   }
                 }
               }
@@ -88459,13 +88586,19 @@
                     "timeZone": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "idleTimeoutMinutes": {
+                      "type": "integer",
+                      "minimum": 5,
+                      "maximum": 60
                     }
                   },
                   "required": [
                     "name",
                     "dataRegion",
                     "reportingCurrency",
-                    "timeZone"
+                    "timeZone",
+                    "idleTimeoutMinutes"
                   ],
                   "additionalProperties": false
                 }

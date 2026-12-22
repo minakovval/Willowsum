@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-8, П-10, П-24, П-26, ARC-03, ARC-06, ARC-07, CICD-02, CICD-12, NFR-18
 - Сценарії: —
 - Модуль: —
-- Перевіряється: apps/api/src/platform/adapters/password-breach/breach.test.ts, apps/api/src/modules/identity/nfr01-breached-password.it.test.ts
+- Перевіряється: apps/api/src/platform/adapters/password-breach/breach.test.ts, apps/api/src/modules/identity/nfr01-breached-password.it.test.ts, apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/src/modules/identity/domain/rules.test.ts
 
 **Мета.** Як користувач, що зберігає в Willowsum дані про весь капітал родини, я хочу, щоб дані були зашифровані, вхід захищений, а відомі вразливості закриті до релізу, щоб ризик витоку фінансових даних і захоплення акаунта був мінімальним.
 
