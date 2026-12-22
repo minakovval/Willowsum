@@ -670,7 +670,7 @@ describe("IMP-08@import TransactionRow", () => {
       />
     );
     const { container, rerender } = render(wrap(row(true)));
-    expect([...container.querySelectorAll(".ws-badge")].map((b) => b.textContent)).toContain("В обробці");
+    expect([...container.querySelectorAll(".ws-badge")].map((b) => b.textContent)).toContain("iВ обробці");
     rerender(wrap(row(false)));
     expect(container.textContent).not.toContain("В обробці");
   });
