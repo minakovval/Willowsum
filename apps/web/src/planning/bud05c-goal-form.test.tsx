@@ -414,7 +414,10 @@ describe("BUD-05@poc c) S-138 «Нова ціль»: the form dialog", () => {
 });
 
 describe("DS-03@poc в) the toast after saving a goal and the error with no known cause", () => {
+  // The PoC view is design v1 (its toast stays 8 s, v2: 5 s); v2 is the default, so the root asks for v1.
+  beforeEach(() => document.documentElement.setAttribute("data-design", "v1"));
   afterEach(() => {
+    document.documentElement.removeAttribute("data-design");
     vi.useRealTimers();
   });
 
