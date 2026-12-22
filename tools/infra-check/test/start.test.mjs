@@ -133,6 +133,18 @@ test('CICD-07@cloud FR 2 / ARC-06@PoC FR 5: copies are kept 34 days and then exp
   assert.match(files.body, /target\s*=\s*"previous-object-versions"/);
 });
 
+test('ARC-06@PoC FR 5 / CICD-07@cloud FR 2: every lifecycle policy has exactly one rule, it is on and deletes; in the files bucket it never touches current objects', () => {
+  const targets = { files: 'previous-object-versions', backups: 'objects', copies_second_region: 'objects' };
+  for (const p of resources('oci_objectstorage_object_lifecycle_policy')) {
+    const name = p.labels[1];
+    const body = code(p.body);
+    assert.equal(body.match(/^\s*(dynamic\s+"rules"|rules)\s*\{/gm)?.length, 1, `${name}: exactly one rule`);
+    assert.match(body, /^\s*action\s*=\s*"DELETE"$/m, `${name}: action`);
+    assert.match(body, /^\s*is_enabled\s*=\s*true$/m, `${name}: the rule is on`);
+    assert.equal(/^\s*target\s*=\s*"([^"]+)"$/m.exec(body)?.[1], targets[name], `${name}: target`);
+  }
+});
+
 test('ARC-06@PoC FR 5 / CICD-07@cloud FR 2: copy buckets keep no hidden versions, so a copy is gone within 35 days', () => {
   for (const b of resources('oci_objectstorage_bucket').filter((x) => x.labels[1] !== 'files')) {
     assert.match(b.body, /versioning\s*=\s*"Disabled"/, b.labels[1]);

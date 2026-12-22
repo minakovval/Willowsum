@@ -64,7 +64,7 @@ variable "backup_region" {
 }
 
 variable "backup_retention_days" {
-  description = "The retention term of off-site copies (CICD-07 FR2: 35 days). The copy buckets keep and expire objects, and the files bucket expires previous versions, one day earlier (local.copy_keep_days in storage.tf), so deleted data is gone within the term (ARC-06 FR5)."
+  description = "The retention term of off-site copies (CICD-07 FR2: 35 days). The copy buckets keep and expire objects, and the files bucket expires previous versions, one day earlier (local.copy_keep_days in storage.tf), to stay close to the term (ARC-06 FR5); it is not a guarantee, data can stay for about 36 days."
   type        = number
   default     = 35
   validation {
