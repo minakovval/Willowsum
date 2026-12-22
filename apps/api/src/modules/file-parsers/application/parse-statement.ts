@@ -11,6 +11,7 @@ import {
   readFigures,
   reviewStatement,
   settleAmountDecimal,
+  withoutZeroTailFees,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
@@ -201,8 +202,16 @@ export function parseStatement(
   const card = readCardDebt(read, printed, statement.account?.kind);
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
-  const feeReading = readFeeBasis(card.events, figures, analysis);
-  const read2 = withFeeBasis(card.events, feeReading);
+  const printedBasis = readFeeBasis(card.events, figures, analysis);
+  const { chainRows } = checkControls(
+    figures,
+    printedBasis?.basis === "excluded" ? feesTaken(card.events) : card.events,
+  );
+  // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,
+  // counted with the fees, prove the reading.
+  const taken = withoutZeroTailFees(rows, analysis, card.events, chainRows);
+  const feeReading = readFeeBasis(taken, figures, analysis);
+  const read2 = withFeeBasis(taken, feeReading);
   const events =
     multi.wide !== null
       ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
