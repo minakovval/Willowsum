@@ -251,7 +251,7 @@ describe("IMP-01@main-flows FR 10, AC5: «Прибрати файл» on the ste
     const { of } = await openThree({ [del(F2)]: () => new Promise<Reply>((r) => (answer = r)) });
     fireEvent.click(removeButton("b.csv"));
     fireEvent.click(removeButton("b.csv"));
-    await waitFor(() => expect(removeButton("b.csv").getAttribute("aria-busy")).toBe("true"));
+    await waitFor(() => expect(removeButton("b.csv").getAttribute("aria-disabled")).toBe("true"));
     fireEvent.click(removeButton("b.csv"));
     expect(of("DELETE", `/v1/import/batches/{b}/files/${F2}`)).toHaveLength(1);
     answer({ status: 200, body: batch("parsed", 2) });

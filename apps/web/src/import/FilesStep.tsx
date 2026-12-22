@@ -590,7 +590,7 @@ function FileLine(p: LineProps) {
               variant="quiet"
               label={t("import.file.remove")}
               ariaLabel={`${t("import.file.remove")} ${row.name}`}
-              loading={p.removing}
+              disabled={p.removing}
               data-remove-key={row.key}
               onClick={p.onRemove}
             />
