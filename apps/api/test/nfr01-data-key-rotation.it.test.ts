@@ -132,6 +132,36 @@ async function seed(householdId: string, kms: KeyManagement): Promise<void> {
       open: (k, s) => k.open(householdId, ACCOUNT_VALUE_FIELD, s as string),
     },
   );
+  // IMP-01@import FR 24: a counterparty's IBAN and code and the secret of their hashes (the transaction is not seeded).
+  const transactionId = randomUUID();
+  const identifiers = [
+    ["counterparty_identifiers", "iban_sealed", "transactions.counterpartyIban"],
+    ["counterparty_identifiers", "code_sealed", "transactions.counterpartyCode"],
+    ["counterparty_hash_secrets", "secret_sealed", "transactions.counterpartyHashSecret"],
+  ].map(([table, column, field]) => ({ table, column: column!, field: field!, plain: synthetic(column!) }));
+  const [iban, code, secret] = await Promise.all(
+    identifiers.map((v) => keys.seal(householdId, v.field, v.plain)),
+  );
+  await owner.query("BEGIN");
+  await owner.query("SET LOCAL session_replication_role = replica");
+  await owner.query(
+    `INSERT INTO transactions.counterparty_identifiers (household_id, transaction_id, iban_sealed, iban_tail,
+       iban_hash, code_sealed, code_tail, code_hash) VALUES ($1, $2, $3, 'AAAA', $4, $5, 'AAAA', $4)`,
+    [householdId, transactionId, iban, randomBytes(32), code],
+  );
+  await owner.query("COMMIT");
+  await owner.query(
+    `INSERT INTO transactions.counterparty_hash_secrets (household_id, secret_sealed) VALUES ($1, $2)`,
+    [householdId, secret],
+  );
+  for (const v of identifiers)
+    values.push({
+      table: `transactions.${v.table}`,
+      where: `household_id = '${householdId}'`,
+      column: v.column,
+      plain: v.plain,
+      open: (k, s) => k.open(householdId, v.field, s as string),
+    });
   const [batchFileId, parseId] = [randomUUID(), randomUUID()];
   const rows = synthetic("parse");
   const purpose = parsePurpose(batchFileId, parseId);

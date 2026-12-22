@@ -553,3 +553,8 @@ yourChange?, fingerprint, sheet}]` (номер рядка — рядок фай�
 сума, текст, «Категорія › Підкатегорія»), а `importedRowInput` передає його в transactions. Виписка, завантажена пізніше,
 зливається з такими транзакціями. План файлу-таблиці (`planImport`) і далі порівнює за ключем. Рядки виписки відбитка не
 мають. Тести: `application/imp18-table-fingerprints.test.ts`, `test/imp18-table-then-statement.it.test.ts`.
+
+IMP-01@import п. 24, IMP-14@import п. 1: клітинка контрагента, яка вся є IBAN або кодом (`counterparty-cell.ts`), у відповідях,
+прикладах розбору й назві транзакції — лише 4 останні символи («•••», якщо коротша за 8); ЄДРПОУ — повністю, лише коли файл українського
+банку (`checks.detected.bankInDirectory`). Повне значення йде тільки в `ImportedRowInput.identifiers`, де transactions його шифрує.
+У файлі помилок опис, рахунок, категорія й теги — з `maskNumbers`; колонок IBAN чи коду немає.

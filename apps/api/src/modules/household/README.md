@@ -68,6 +68,7 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   читання, FIN-04).
 - `createSpaceKeys(db, audit, kms)` → `SpaceKeys` (ARC-06@poc):
   - `seal(householdId, field, text)` → `ws1.…` — AES-256-GCM ключем простору, прив'язано до простору й поля (до 4096 символів);
+  - `sealAll(householdId, field, texts)` → `seal` для багатьох значень одного поля, у тому ж порядку, з одним читанням ключа;
   - `open(householdId, field, sealed)` → текст; інакше `SpaceKeyError` (`SEALED_VALUE_INVALID`, `SPACE_KEY_MISSING`,
     `SPACE_KEY_DESTROYED`, `SPACE_KEY_ROTATING` — ключ даних простору саме замінюється);
   - `sealBytes(householdId, purpose, bytes)` / `openBytes(householdId, purpose, sealed)` — байти файлу (≤ 256 МіБ) ключем

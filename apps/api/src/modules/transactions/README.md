@@ -462,7 +462,16 @@ actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «По
   злитий ручний дубль (і ручна, злита в банківський рядок) — ні, злита імпортована (замінена очікувана) — так, з `merged`; сума зі знаком, опис, залишок після операції, стан, джерело, партія імпорту, сторона переказу,
   `matched` (у неї вже щось злито); сторінка в порядку (дата, id) після `after` за індексом `transactions_by_account`.
   Лише читання.
-- `createImportedTransactions(db, { accounts, ledger, audit, newId, now, merged? })` → `ImportedTransactions.write(householdId,
+- IBAN і код контрагента (IMP-01@import п. 24–26): рядок імпорту дає `ImportedRowInput.identifiers { iban?, code? { value,
+edrpou } }`, порт `keys` (`SpaceKeys` модуля household) обов'язковий, щойно є хоч один ідентифікатор, інакше запис відхилено.
+  `counterparty_identifiers` (0031): IBAN і код особи — зашифровані ключем простору, 4 останні символи й хеш; ЄДРПОУ (8 цифр з
+  правильною контрольною, `edrpou: true`) — повністю. Хеш — HMAC-SHA256 із випадковим секретом простору
+  (`counterparty_hash_secrets`, секрет зашифровано ключем простору), тож у двох просторах він різний, а заміна ключа даних
+  перешифровує лише секрет (`transactionsResealPart`). Порівняння хешів — `sameIdentifier` (domain). Рядки зникають з
+  транзакцією (зовнішній ключ), під час відкату партії (`markRolledBack`; залишена транзакція їх зберігає) і зі стиранням
+  простору. Новий рядок з відомим кодом (інакше IBAN) бере назву контрагента простору, якщо вона одна. `GET
+/v1/transactions/{id}/provenance` → `counterpartyIban`, `counterpartyCode` — маска, у журналі — «•••».
+- `createImportedTransactions(db, { accounts, keys?, ledger, audit, newId, now, merged? })` → `ImportedTransactions.write(householdId,
 input, plan)` для кроку застосування `import-sessions` (IMP-01@poc п. 11, IMP-04@poc п. 7): в одній транзакції —
   місце очікування простору (до `IMPORT_WAITERS_MAX` = 4 застосувань водночас, інакше `ImportBusy`, #654), блокування
   імпорту рахунків (`transactions.import:<простір>:<рахунок>`, чекає до 60 с), чи партію вже записано

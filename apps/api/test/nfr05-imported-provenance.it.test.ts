@@ -127,10 +127,12 @@ async function imported(
     readonly replaces?: { readonly transactionId: string; readonly amount: Money };
     readonly reference?: string;
     readonly sheetFingerprint?: string;
+    readonly identifiers?: { readonly iban: string };
   } = {},
 ): Promise<string> {
   await createImportedTransactions(db.databases.for("transactions"), {
     accounts: directory,
+    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
     ledger,
     audit,
     newId: randomUUID,
@@ -652,6 +654,8 @@ describe("NFR-05@main-flows FR 1, AC1: the provenance of a record through the AP
       ],
       importedAt: expect.stringMatching(/^2\d{3}-\d\d-\d\dT/),
       manualFields: ["description", "note"],
+      counterpartyIban: null,
+      counterpartyCode: null,
     });
   });
 
@@ -698,6 +702,8 @@ describe("NFR-05@main-flows FR 1, AC1: the provenance of a record through the AP
       sources: [],
       importedAt: null,
       manualFields: [],
+      counterpartyIban: null,
+      counterpartyCode: null,
     });
   });
 
@@ -720,5 +726,23 @@ describe("NFR-05@main-flows FR 1, AC1: the provenance of a record through the AP
         id,
       ]),
     ).rejects.toThrow(/check constraint/);
+  });
+});
+
+describe("IMP-01@import FR 24: the space's log about an imported counterparty's IBAN", () => {
+  it("IMP-01@import AC22: the entry of the new transaction names the field and masks it whole; the log holds neither the IBAN nor its end", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const iban = "GB82WEST12345698765432";
+    const id = await imported(space, a, "-12.50", "2026-10-10", undefined, { identifiers: { iban } });
+    const entries = await audit.entriesFor(space.householdId, { type: "transactions.transaction", id });
+    expect(entries.flatMap((e) => e.changes).filter((c) => c.field === "counterpartyIban")).toMatchObject([
+      { before: null, after: "•••" },
+    ]);
+    const { rows } = await db.owner.query<{ row: string }>(
+      `SELECT row_to_json(e)::text AS row FROM audit.entries e WHERE household_id = $1`,
+      [space.householdId],
+    );
+    for (const { row } of rows) expect(row).not.toMatch(/WEST|…5432/);
   });
 });
