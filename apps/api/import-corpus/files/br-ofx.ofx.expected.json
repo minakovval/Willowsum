@@ -1,0 +1,89 @@
+{
+  "file": "br-ofx.ofx",
+  "country": "BR",
+  "region": "americas",
+  "locale": "pt-BR",
+  "format": "ofx",
+  "encoding": "windows-1252",
+  "accountCurrency": "BRL",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["OFX 1.02 (SGML без закриваючих тегів)", "часовий пояс у даті «[-3:BRT]»"],
+  "source": "OFX експорт бразильських банків, www.meucontadoronline.com.br/blog/como-exportar-o-extrato-do-itau-em-arquivo-ofx/",
+  "opening": "4332.25",
+  "closing": "10172.83",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "12398.27",
+      "currency": "BRL",
+      "description": "SALÁRIO EMPRESA FICTÍCIA LTDA"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-220.24",
+      "currency": "BRL",
+      "description": "PIX ENVIADO JOÃO TESTE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-487.55",
+      "currency": "BRL",
+      "description": "COMPRA CARTÃO PADARIA EXEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-444.52",
+      "currency": "BRL",
+      "description": "CONTA DE LUZ FICTÍCIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-3612.98",
+      "currency": "BRL",
+      "description": "TED ENVIADA MARIA AMOSTRA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-118.12",
+      "currency": "BRL",
+      "description": "PIX ENVIADO JOÃO TESTE"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1249.10",
+      "currency": "BRL",
+      "description": "SAQUE CAIXA 24H"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "312.03",
+      "currency": "BRL",
+      "description": "PIX RECEBIDO ANA EXEMPLO"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-861.39",
+      "currency": "BRL",
+      "description": "COMPRA CARTÃO PADARIA EXEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "202.92",
+      "currency": "BRL",
+      "description": "ESTORNO PADARIA EXEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-28.03",
+      "currency": "BRL",
+      "description": "TARIFA PACOTE SERVIÇOS"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-50.71",
+      "currency": "BRL",
+      "description": "PIX ENVIADO JOÃO TESTE"
+    }
+  ]
+}

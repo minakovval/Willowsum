@@ -11,7 +11,7 @@ export interface ToastStackProps {
 }
 
 /**
- * The placement and the queue rule of CMP-20@PoC: bottom left, at most two messages at once, one error and one
+ * The placement and the queue rule of CMP-20@PoC: bottom left (bottom centre in design v2), at most two messages at once, one error and one
  * success or information. A new success or information message replaces the previous one of its kind (its «Відмінити»
  * goes with it, the action is final) and sits above an unclosed error without pushing it out; a new error replaces the
  * previous error. There is no queue. The consumer drops an entry from `toasts` in its `onDismiss`.

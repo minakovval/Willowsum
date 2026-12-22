@@ -1,0 +1,93 @@
+{
+  "file": "nl-af-bij.csv",
+  "country": "NL",
+  "region": "europe",
+  "locale": "nl-NL",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "дата без розділювачів 20251103",
+    "сума без знака, напрям «Af/Bij»",
+    "кома в дробах при комі-роздільнику (у лапках)"
+  ],
+  "source": "типовий для нідерландських банків",
+  "opening": "4334.60",
+  "closing": "5659.78",
+  "rows": [
+    {
+      "date": "2025-12-04",
+      "amount": "-3.87",
+      "currency": "EUR",
+      "description": "BEA BETAALPAS BAKKERIJ PROEF"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-7.89",
+      "currency": "EUR",
+      "description": "KOSTEN BETAALPAKKET"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "30.70",
+      "currency": "EUR",
+      "description": "TERUGBOEKING BAKKERIJ PROEF"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-222.17",
+      "currency": "EUR",
+      "description": "BEA BETAALPAS BAKKERIJ PROEF"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "166.51",
+      "currency": "EUR",
+      "description": "IDEAL ONTVANGEN P. VOORBEELD"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-70.89",
+      "currency": "EUR",
+      "description": "GELDAUTOMAAT OPNAME"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-31.00",
+      "currency": "EUR",
+      "description": "BEA BETAALPAS BAKKERIJ PROEF"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-795.55",
+      "currency": "EUR",
+      "description": "OVERBOEKING AAN J. JANSEN TEST"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-47.25",
+      "currency": "EUR",
+      "description": "INCASSO WATERBEDRIJF FICTIEF"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-80.72",
+      "currency": "EUR",
+      "description": "BEA BETAALPAS BAKKERIJ PROEF"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-28.58",
+      "currency": "EUR",
+      "description": "BEA BETAALPAS BAKKERIJ PROEF"
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "2415.89",
+      "currency": "EUR",
+      "description": "SALARIS VOORBEELD BV"
+    }
+  ]
+}

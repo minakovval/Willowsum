@@ -10,6 +10,7 @@ import {
   REPORTING_CURRENCY,
   isRestrictedConvertibility,
   rateCoversDate,
+  rateIsStale,
   todayRateIsApproximate,
 } from "../domain/index.ts";
 import type { FxRates } from "./rates.ts";
@@ -45,6 +46,8 @@ export type ReportedAmount =
       readonly value: Money;
       readonly conversion: Conversion;
       readonly restricted: boolean;
+      /** «Застарілий курс від <conversion.rate.date>» (INV-02@accounts FR 5): more than 3 working days old. */
+      readonly rateStale: boolean;
     }
   | { readonly kind: "rate-unavailable"; readonly original: Money };
 
@@ -167,6 +170,7 @@ export function createFxReportingReader(deps: { fx: Pick<FxRates, "rates"> }): F
         value: conversion.to,
         conversion,
         restricted: isRestricted,
+        rateStale: rateIsStale(rate.date, date),
       };
     });
     return {

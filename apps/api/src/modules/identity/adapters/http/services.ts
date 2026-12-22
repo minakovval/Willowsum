@@ -184,10 +184,11 @@ export function createIdentityMaintenance(options: {
   readonly db: HouseholdFreeDatabase;
   readonly audit: Pick<AuditLog, "recordPlatform" | "record">;
   /** The account's space, whose log gets the end of a lapsed session the task ends (ACC-04). */
-  readonly spaces: Pick<FirstSpace, "membershipOf">;
+  readonly spaces: Pick<FirstSpace, "membershipOf" | "idleTimeoutMinutes">;
   readonly now?: () => number;
 }): { dailyCleanup(): Promise<DailyCleanupReport> } {
   const deps = {
+    spaces: options.spaces,
     store: journaledStore(
       databaseIdentityStore(options.db),
       signInJournal(options.audit, options.spaces, null),
@@ -215,10 +216,11 @@ export function createIdentityMaintenance(options: {
 export function createSessionRevocation(options: {
   readonly db: HouseholdFreeDatabase;
   readonly audit: Pick<AuditLog, "record">;
-  readonly spaces: Pick<FirstSpace, "membershipOf">;
+  readonly spaces: Pick<FirstSpace, "membershipOf" | "idleTimeoutMinutes">;
   readonly now?: () => number;
 }): { endAll(): Promise<number> } {
   const deps = {
+    spaces: options.spaces,
     store: databaseIdentityStore(options.db),
     journal: signInJournal(options.audit, options.spaces, null, true),
     now: options.now ?? Date.now,

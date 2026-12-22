@@ -1,0 +1,57 @@
+{
+  "file": "br-card-sign.csv",
+  "country": "BR",
+  "region": "americas",
+  "locale": "pt-BR",
+  "encoding": "utf-8",
+  "accountCurrency": "BRL",
+  "nuances": ["Я-065: виписка картки, покупки додатні, платіж від'ємний"],
+  "source": "відтворення форми реального файлу: Nubank, CSV картки",
+  "rows": [
+    {
+      "date": "2026-11-02",
+      "amount": "-18.70",
+      "currency": "BRL",
+      "description": "Padaria Inventada"
+    },
+    {
+      "date": "2026-11-03",
+      "amount": "-210.45",
+      "currency": "BRL",
+      "description": "Posto Exemplar *Comb"
+    },
+    {
+      "date": "2026-11-04",
+      "amount": "-21.90",
+      "currency": "BRL",
+      "description": "Spotify Br Demo"
+    },
+    {
+      "date": "2026-11-06",
+      "amount": "980.00",
+      "currency": "BRL",
+      "description": "Pagamento recebido"
+    },
+    {
+      "date": "2026-11-07",
+      "amount": "-64.35",
+      "currency": "BRL",
+      "description": "Loja Ficticia - Parcela 2/4"
+    },
+    {
+      "date": "2026-11-09",
+      "amount": "-97.20",
+      "currency": "BRL",
+      "description": "Bar Imaginario"
+    },
+    {
+      "date": "2026-11-11",
+      "amount": "-45.00",
+      "currency": "BRL",
+      "description": "Livraria Modelo"
+    }
+  ],
+  "format": "csv",
+  "heldOut": false,
+  "multiCurrency": false
+}

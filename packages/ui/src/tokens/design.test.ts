@@ -19,6 +19,7 @@ import {
   type DesignSource,
 } from "./design.ts";
 import { shadows } from "./elevation.ts";
+import { motion } from "./motion.ts";
 import { cssDeclarations } from "./roles.ts";
 import { radii } from "./spacing.ts";
 import { componentTypeScale, fontFamilies, typeScale } from "./typography.ts";
@@ -64,6 +65,8 @@ describe("B2 criterion «з одного джерела»", () => {
       colors,
       addedColors: {},
       shadows,
+      addedShadows: {},
+      motion,
       radii,
       addedRadii: {},
       fontFamilies,
@@ -85,6 +88,8 @@ describe("B2 criterion «з одного джерела»", () => {
       colors: ["brand"],
       addedColors: [],
       shadows: ["shadow-raised"],
+      addedShadows: [],
+      motion: [],
       radii: ["radius-md"],
       addedRadii: [],
       fontFamilies: ["sans"],
@@ -92,16 +97,22 @@ describe("B2 criterion «з одного джерела»", () => {
     });
   });
 
-  it("C1, C3a: v2 differs from v1 only in the @ds tokens of rows C1 and C3a — the disabled field, the asset colours, the danger button fills, three new radii, the Onest font and the `label`, `action` and `amount-s` styles; shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts, button/Button.ds.test.ts)", () => {
+  it("C1, C3a, C5a: v2 differs from v1 only in the @ds tokens of rows C1, C3a and C5a (dark-panel roles, the toast shadow, two durations) — the disabled field, the asset colours, the danger button fills, three new radii, the Onest font and the `label`, `action` and `amount-s` styles; the other shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts, button/Button.ds.test.ts)", () => {
     expect(designOverrides.v1).toEqual({});
     expect(designDifferences()).toEqual({
-      colors: ["disabled-bg", "disabled-ink", "chart-cat-1"],
+      colors: ["disabled-bg", "disabled-ink", "chart-cat-1", "chart-cat-5", "chart-cat-6"],
       addedColors: [
         ...ASSET_CATEGORIES.flatMap((c) => [`asset-${c}`, `asset-${c}-tint`]),
         "danger-hover",
         "danger-pressed",
+        "inverse-gain",
+        "inverse-loss",
+        "inverse-link",
+        "skeleton-highlight",
       ],
       shadows: [],
+      addedShadows: ["shadow-toast"],
+      motion: ["duration-skeleton-delay", "duration-toast"],
       radii: [],
       addedRadii: ["radius-control", "radius-card", "radius-banner"],
       fontFamilies: ["display", "sans"],
@@ -150,7 +161,13 @@ describe("B2 criterion «tokens.css для обох»", () => {
     const styles = Object.keys({ ...typeScale, ...componentTypeScale });
     expect([...names].sort()).toEqual(
       [
-        ...[...diff.colors, ...diff.addedColors, ...diff.addedRadii].map((n) => `--ws-${n}`),
+        ...[
+          ...diff.colors,
+          ...diff.addedColors,
+          ...diff.addedRadii,
+          ...diff.addedShadows,
+          ...diff.motion,
+        ].map((n) => `--ws-${n}`),
         ...diff.fontFamilies.map((f) => `--ws-font-${f}`),
         // Both families changed, so every style's family is written again (a var() is computed where it is declared).
         ...styles.map((n) => `--ws-text-${n}-family`),

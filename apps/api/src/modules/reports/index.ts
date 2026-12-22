@@ -2,10 +2,12 @@
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
+import { netWorthAccountsChanged } from "../accounts/index.ts";
 import { entryRecorded } from "../ledger/index.ts";
-import { readSnapshot, snapshotCalculators, type SnapshotSources } from "./application/index.ts";
+import { readSnapshot, snapshotCalculators, valueDate, type SnapshotSources } from "./application/index.ts";
 import type { SnapshotKind } from "./domain/index.ts";
 import {
+  createReportsRatesRefresh,
   createReportsRecovery,
   databaseSnapshotStore,
   eraseHouseholdReports,
@@ -16,21 +18,24 @@ import {
 export const reportsModule = defineModule({
   name: "reports",
   publishes: [],
-  consumes: [entryRecorded],
+  consumes: [entryRecorded, netWorthAccountsChanged],
 });
 
-export { createReportsRecovery, reportsSubscriptions };
+export { createReportsRatesRefresh, createReportsRecovery, reportsSubscriptions };
 export type { SnapshotSources } from "./application/index.ts";
-export type { NetWorthAccount, ReportedSum } from "./application/index.ts";
+export type { DayHoldings, HistoryValue, Holding, NetWorthValue, ReportedSum } from "./application/index.ts";
 export type { SnapshotKind } from "./domain/index.ts";
 
 /**
- * The worker's reports queue (src/wiring.ts): the ledger's events mark the space's snapshots stale, and the refresh job
+ * The worker's reports queue (src/wiring.ts): the events of the ledger and accounts and the end of the space's day mark
+ * its snapshots stale, and the refresh job
  * recomputes them within 5 minutes (ARC-10@accounts FR 2). `sources` is what the calculators read, wired from the
  * public interfaces of accounts, ledger, fx-rates and household.
  */
 export function createReportsWorkerQueue(db: ModuleDatabase, sources: SnapshotSources): WorkerQueue {
-  return reportsWorkerQueue(db, snapshotCalculators(sources));
+  return reportsWorkerQueue(db, snapshotCalculators(sources), undefined, undefined, (householdId, date) =>
+    sources.dayEnd(householdId, date),
+  );
 }
 
 /** A snapshot as a read gets it: `value` is null while none has been computed; `stale` — a change is being applied. */
@@ -46,11 +51,25 @@ export interface SnapshotReader {
   read(householdId: string, kind: SnapshotKind): Promise<SnapshotRead>;
 }
 
-/** `db` is the reports module's own database (`ModuleDatabases.for("reports")`). */
-export function createSnapshotReader(db: ModuleDatabase): SnapshotReader {
+/**
+ * `db` is the reports module's own database (`ModuleDatabases.for("reports")`); `today` — «today» of the space. A value
+ * computed for an earlier day is not served as today's: it reads as not available and stale until recomputed.
+ */
+export function createSnapshotReader(
+  db: ModuleDatabase,
+  today: (householdId: string) => Promise<string>,
+): SnapshotReader {
   return {
-    read: (householdId, kind) =>
-      db.inHousehold(householdId, (q) => readSnapshot(databaseSnapshotStore(q), { householdId, kind })),
+    async read(householdId, kind) {
+      // Read before the transaction: household's database is another module's.
+      const date = await today(householdId);
+      const read = await db.inHousehold(householdId, (q) =>
+        readSnapshot(databaseSnapshotStore(q), { householdId, kind }),
+      );
+      const computedFor = valueDate(read.value);
+      if (computedFor === undefined || computedFor === date) return read;
+      return { ...read, available: false, stale: true, value: null };
+    },
   };
 }
 

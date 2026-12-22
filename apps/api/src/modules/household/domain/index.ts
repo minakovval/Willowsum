@@ -7,9 +7,13 @@ export {
   SPACE_NAME_PREFIX,
   SPACE_REPORTING_CURRENCY,
   SPACE_ROLES,
+  spaceIdleMinutes,
+  SPACE_IDLE_MINUTES_MAX,
+  SPACE_IDLE_MINUTES_MIN,
   spaceName,
   spaceTimeZone,
   spaceToday,
+  nextDayStart,
   type SpaceRole,
 } from "./spaces.ts";
 export {

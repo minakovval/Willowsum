@@ -12,10 +12,15 @@
  * filled `danger` button of a confirmation dialog, CMP-01@ds FR 2, 3) and DS-08@ds `action` weight 500.
  * Tokens v1 has no counterpart for are `added*`: only v2 defines them, so v1 stays as it was (decision log
  * 2026-12-20-ds-c1-tokens).
+ *
+ * Row C5a (the @ds slices of CMP-19, 20, 22, 25 by the board DS14, owner 2026-12-20): the dark-panel roles
+ * `inverse-gain`, `inverse-loss`, `inverse-link` (in the dark theme: the light values of `gain`, `loss`, `link`),
+ * `skeleton-highlight`, `shadow-toast`, and the durations `duration-toast` 5 s and `duration-skeleton-delay`.
  */
 import { assetColors } from "./assets.ts";
 import { colors, COLOR_TOKEN_NAMES, type ColorToken, type ColorTokenName, type ThemeName } from "./color.ts";
 import { shadows, type ShadowToken } from "./elevation.ts";
+import { motion, type MotionToken } from "./motion.ts";
 import { radii, type RadiusToken } from "./spacing.ts";
 import {
   componentTypeScale,
@@ -58,12 +63,15 @@ export type TypeStyleOverride = Partial<Pick<TypeStyle, "size" | "lineHeight" | 
 
 /**
  * What a design version may change. Theme-independent tokens (radii, fonts, type styles) and per-theme ones
- * (colours, shadows). `addedColors` and `addedRadii` are tokens of this version only.
+ * (colours, shadows); durations (`motion`). `addedColors`, `addedShadows` and `addedRadii` are tokens of this
+ * version only.
  */
 export interface DesignOverrides {
   readonly colors?: Partial<Record<ColorTokenName, ThemeValues>>;
   readonly addedColors?: Readonly<Record<string, ThemeValues>>;
   readonly shadows?: Partial<Record<ShadowToken, ThemeValues>>;
+  readonly addedShadows?: Readonly<Record<string, ThemeValues>>;
+  readonly motion?: Partial<Record<MotionToken, number>>;
   readonly radii?: Partial<Record<RadiusToken, number>>;
   readonly addedRadii?: Readonly<Record<string, number>>;
   readonly fontFamilies?: Partial<Record<FontFamilyName, string>>;
@@ -82,6 +90,9 @@ export const designOverrides: DesignSource = {
     colors: {
       /** NFR-08@ds FR3 (lead decision, v2-decisions row 13): the dark value is 3.01 : 1 on the dark card; light is as in v1. */
       "chart-cat-1": { light: "#5872D2", dark: "#5973D2" },
+      /** NFR-08@ds FR3 (#2165): the same for tones 5 and 6 (3.00 and 3.02 : 1); hue kept, light as in v1. */
+      "chart-cat-5": { light: "#C35047", dark: "#C7544A" },
+      "chart-cat-6": { light: "#9B5BB6", dark: "#9F5FBA" },
       "disabled-bg": { light: "#EEEFF2", dark: "#1B3F6E" },
       "disabled-ink": { light: "#566174", dark: "#9DB2C8" },
     },
@@ -89,7 +100,18 @@ export const designOverrides: DesignSource = {
       ...assetColors,
       "danger-hover": { light: "#9A2F2F", dark: "#F1A09E" },
       "danger-pressed": { light: "#7F2626", dark: "#F2ADAA" },
+      "inverse-gain": { light: "#5FD39A", dark: colors.gain.light },
+      "inverse-loss": { light: "#FF8E8E", dark: colors.loss.light },
+      "inverse-link": { light: "#AFC4E8", dark: colors.link.light },
+      "skeleton-highlight": { light: "#F6F7F9", dark: "#24497A" },
     },
+    addedShadows: {
+      "shadow-toast": {
+        light: "0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10)",
+        dark: "0 16px 40px rgba(0, 0, 0, 0.55)",
+      },
+    },
+    motion: { "duration-toast": 5000, "duration-skeleton-delay": 300 },
     addedRadii: { "radius-control": 12, "radius-card": 20, "radius-banner": 24 },
     fontFamilies: { display: ONEST_STACK, sans: ONEST_STACK },
     typeStyles: { label: { size: 12 }, "amount-s": { weight: 400 }, action: { weight: 500 } },
@@ -101,13 +123,15 @@ export interface DesignTokens {
   readonly colors: Readonly<Record<ColorTokenName, ColorToken>>;
   readonly addedColors: Readonly<Record<string, ThemeValues>>;
   readonly shadows: Readonly<Record<ShadowToken, ThemeValues>>;
+  readonly addedShadows: Readonly<Record<string, ThemeValues>>;
+  readonly motion: Readonly<Record<MotionToken, number>>;
   readonly radii: Readonly<Record<RadiusToken, number>>;
   readonly addedRadii: Readonly<Record<string, number>>;
   readonly fontFamilies: Readonly<Record<FontFamilyName, string>>;
   readonly typeStyles: Readonly<Record<string, TypeStyle>>;
 }
 
-const BASE = { colors, shadows, radii, fontFamilies };
+const BASE = { colors, shadows, motion, radii, fontFamilies };
 
 /** The tokens of a design version: the base values with that version's overrides on top. */
 export function designTokens(design: DesignName, source: DesignSource = designOverrides): DesignTokens {
@@ -123,6 +147,8 @@ export function designTokens(design: DesignName, source: DesignSource = designOv
     colors: overridden,
     addedColors: o.addedColors ?? {},
     shadows: { ...BASE.shadows, ...o.shadows },
+    addedShadows: o.addedShadows ?? {},
+    motion: { ...BASE.motion, ...o.motion },
     radii: { ...BASE.radii, ...o.radii },
     addedRadii: o.addedRadii ?? {},
     fontFamilies: { ...BASE.fontFamilies, ...o.fontFamilies },
@@ -137,6 +163,8 @@ export interface DesignDifferences {
   readonly colors: readonly ColorTokenName[];
   readonly addedColors: readonly string[];
   readonly shadows: readonly ShadowToken[];
+  readonly addedShadows: readonly string[];
+  readonly motion: readonly MotionToken[];
   readonly radii: readonly RadiusToken[];
   readonly addedRadii: readonly string[];
   readonly fontFamilies: readonly FontFamilyName[];
@@ -161,6 +189,11 @@ export function designDifferences(source: DesignSource = designOverrides): Desig
       (t, k) => pair(t.addedColors[k]),
     ),
     shadows: differs(Object.keys(shadows) as ShadowToken[], (t, k) => pair(t.shadows[k])),
+    addedShadows: differs(
+      added((t) => t.addedShadows),
+      (t, k) => pair(t.addedShadows[k]),
+    ),
+    motion: differs(Object.keys(motion) as MotionToken[], (t, k) => String(t.motion[k])),
     radii: differs(Object.keys(radii) as RadiusToken[], (t, k) => String(t.radii[k])),
     addedRadii: differs(
       added((t) => t.addedRadii),

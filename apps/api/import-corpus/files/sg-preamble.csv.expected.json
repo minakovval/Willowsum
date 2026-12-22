@@ -1,0 +1,89 @@
+{
+  "file": "sg-preamble.csv",
+  "country": "SG",
+  "region": "asia",
+  "locale": "en-SG",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "SGD",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["шість рядків шапки перед таблицею", "без залишку в рядках"],
+  "source": "типовий для сінгапурських банків",
+  "opening": "2418.24",
+  "closing": "5377.41",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "3132.15",
+      "currency": "SGD",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-38.97",
+      "currency": "SGD",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-37.27",
+      "currency": "SGD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-80.11",
+      "currency": "SGD",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-333.76",
+      "currency": "SGD",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-37.36",
+      "currency": "SGD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-98.70",
+      "currency": "SGD",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "554.91",
+      "currency": "SGD",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-75.54",
+      "currency": "SGD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "15.60",
+      "currency": "SGD",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-10.00",
+      "currency": "SGD",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-31.78",
+      "currency": "SGD",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

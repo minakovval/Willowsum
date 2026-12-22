@@ -1,0 +1,89 @@
+{
+  "file": "jp-sjis-yen.csv",
+  "country": "JP",
+  "region": "asia",
+  "locale": "ja-JP",
+  "format": "csv",
+  "encoding": "shift_jis",
+  "accountCurrency": "JPY",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Shift_JIS", "єни без дробів", "支払い (витрата) / 預かり (надходження)"],
+  "source": "web.bizstn.bk.mufg.jp/biz/help/pdf/nyuushukkin_csv.pdf (Shift_JIS, колонки)",
+  "opening": "437433",
+  "closing": "698186",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "419038",
+      "currency": "JPY",
+      "description": "給与　ミライサンプル（カ"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1803",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-13324",
+      "currency": "JPY",
+      "description": "デビット　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-9581",
+      "currency": "JPY",
+      "description": "口座振替　サンプル電力"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-149729",
+      "currency": "JPY",
+      "description": "振込　タナカ　タロウ"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-7112",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-33887",
+      "currency": "JPY",
+      "description": "ＡＴＭ引出"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "67554",
+      "currency": "JPY",
+      "description": "振込入金　スズキ　ハナコ"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-10638",
+      "currency": "JPY",
+      "description": "デビット　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "4863",
+      "currency": "JPY",
+      "description": "返金　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-375",
+      "currency": "JPY",
+      "description": "振込手数料"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-4253",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    }
+  ]
+}

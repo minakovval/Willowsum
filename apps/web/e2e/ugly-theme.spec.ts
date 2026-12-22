@@ -123,7 +123,12 @@ test("U1: nothing of the app or the design system imports the garish override, s
     for (const name of readdirSync(dir)) {
       const p = join(dir, name);
       if (statSync(p).isDirectory()) walk(p);
-      else if (/\.(tsx?|css|html|mjs)$/.test(name) && readFileSync(p, "utf8").includes("ugly-theme"))
+      // A unit test never reaches a build, and `brand-trial.test.ts` names this spec in its list of allowed files.
+      else if (
+        /\.(tsx?|css|html|mjs)$/.test(name) &&
+        !/\.test\.tsx?$/.test(name) &&
+        readFileSync(p, "utf8").includes("ugly-theme")
+      )
         offenders.push(p);
     }
   };

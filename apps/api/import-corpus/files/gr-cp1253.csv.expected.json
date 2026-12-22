@@ -1,0 +1,89 @@
+{
+  "file": "gr-cp1253.csv",
+  "country": "GR",
+  "region": "europe",
+  "locale": "el-GR",
+  "format": "csv",
+  "encoding": "windows-1253",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Windows-1253 (грецька)", "грецькі заголовки"],
+  "source": "типовий для грецьких банків",
+  "opening": "3645.11",
+  "closing": "5024.93",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "1861.53",
+      "currency": "EUR",
+      "description": "ΜΙΣΘΟΔΟΣΙΑ ΥΠΟΔΕΙΓΜΑ Α.Ε."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-29.09",
+      "currency": "EUR",
+      "description": "ΑΓΟΡΑ ΚΑΡΤΑΣ ΦΟΥΡΝΟΣ ΔΟΚΙΜΗ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-94.10",
+      "currency": "EUR",
+      "description": "ΑΓΟΡΑ ΚΑΡΤΑΣ ΦΟΥΡΝΟΣ ΔΟΚΙΜΗ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-64.57",
+      "currency": "EUR",
+      "description": "ΠΑΓΙΑ ΕΝΤΟΛΗ ΥΔΡΕΥΣΗ"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-415.58",
+      "currency": "EUR",
+      "description": "ΜΕΤΑΦΟΡΑ ΣΕ ΓΙΑΝΝΗ ΤΕΣΤ"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-18.18",
+      "currency": "EUR",
+      "description": "ΑΓΟΡΑ ΚΑΡΤΑΣ ΦΟΥΡΝΟΣ ΔΟΚΙΜΗ"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-109.76",
+      "currency": "EUR",
+      "description": "ΑΝΑΛΗΨΗ ΑΤΜ"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "402.62",
+      "currency": "EUR",
+      "description": "ΕΜΒΑΣΜΑ ΑΠΟ ΜΑΡΙΑ ΔΕΙΓΜΑ"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-144.29",
+      "currency": "EUR",
+      "description": "ΑΓΟΡΑ ΚΑΡΤΑΣ ΦΟΥΡΝΟΣ ΔΟΚΙΜΗ"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "17.51",
+      "currency": "EUR",
+      "description": "ΕΠΙΣΤΡΟΦΗ ΦΟΥΡΝΟΣ ΔΟΚΙΜΗ"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-3.85",
+      "currency": "EUR",
+      "description": "ΕΞΟΔΑ ΤΗΡΗΣΗΣ"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-22.42",
+      "currency": "EUR",
+      "description": "ΑΓΟΡΑ ΚΑΡΤΑΣ ΦΟΥΡΝΟΣ ΔΟΚΙΜΗ"
+    }
+  ]
+}

@@ -27,7 +27,7 @@ async function serve(options: { killed?: string[]; flagOn?: boolean } = {}) {
 const PROFILE_ROUTES = ["getProfile", "updateProfile", "confirmStepUp", "changePassword"];
 
 describe("identity routes are public routes of the module, each behind identity.sign-in or identity.profile", () => {
-  it("all eighteen are public, owned by identity and name the flag", () => {
+  it("all nineteen are public, owned by identity and name the flag", () => {
     expect(routes.map((r) => r.operationId)).toEqual([
       "signUp",
       "resendRegistrationEmail",
@@ -38,6 +38,7 @@ describe("identity routes are public routes of the module, each behind identity.
       "getSession",
       "refreshSession",
       "signOut",
+      "signOutOtherSessions",
       "requestPasswordReset",
       "checkPasswordReset",
       "completePasswordReset",
@@ -48,7 +49,9 @@ describe("identity routes are public routes of the module, each behind identity.
     for (const r of routes) {
       expect(r.module).toBe("identity");
       expect(isPublic(r.access) && r.access.flag).toBe(
-        PROFILE_ROUTES.includes(r.operationId) ? "identity.profile" : "identity.sign-in",
+        [...PROFILE_ROUTES, "signOutOtherSessions"].includes(r.operationId)
+          ? "identity.profile"
+          : "identity.sign-in",
       );
     }
   });

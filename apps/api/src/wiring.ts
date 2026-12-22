@@ -42,7 +42,12 @@ import {
 } from "./modules/categorization/index.ts";
 import { createCategoryDirectory, createFileCategoryCreation } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
-import { createSpaceTodays, type HouseholdSpaces, type SpaceKeys } from "./modules/household/index.ts";
+import {
+  createSpaceDayEnds,
+  createSpaceTodays,
+  type HouseholdSpaces,
+  type SpaceKeys,
+} from "./modules/household/index.ts";
 import { createIdentityMaintenance } from "./modules/identity/index.ts";
 import {
   createLedger,
@@ -50,13 +55,14 @@ import {
   type LedgerIntegrityAlerts,
 } from "./modules/ledger/index.ts";
 import {
+  createReportsRatesRefresh,
   createReportsRecovery,
   createReportsWorkerQueue,
   reportsSubscriptions,
   type SnapshotSources,
 } from "./modules/reports/index.ts";
-import { createNetWorthAccounts } from "./modules/accounts/index.ts";
-import { createFxReporting } from "./modules/fx-rates/index.ts";
+import { createNetWorthHoldings } from "./modules/accounts/index.ts";
+import { createFxRates, createFxReporting } from "./modules/fx-rates/index.ts";
 import { Money } from "@willowsum/domain-kernel";
 import { createBudgetHandOffRecovery, createBudgetWorkerQueue } from "./modules/budget/index.ts";
 import {
@@ -237,22 +243,36 @@ export function bulkActionsServicesFor(
 
 /**
  * ARC-10@accounts FR 2: what the snapshot calculators of module reports read, each from the module that owns it
- * through its public interface — the accounts counted in net worth (accounts), their balances (ledger), the conversion
- * into the reporting currency (fx-rates) and «today» of the space (household). Read only; every call is bound to one space.
+ * through its public interface — the accounts counted in net worth with their balances (accounts, over the ledger;
+ * the same rules as the live summary), the conversion into the reporting currency (fx-rates) and the space's «today»
+ * and day end (household). Read only; every call is bound to one space.
  */
 export function reportsSnapshotSources(
   databases: Pick<ModuleDatabases, "for">,
   now: () => number = () => systemClock.now(),
+  /** FIN-01 FR 26: loans' carried interest, as in the live summary. */
+  loanInterest?: Parameters<typeof createNetWorthHoldings>[0]["loanInterest"],
 ): SnapshotSources {
-  const accounts = createNetWorthAccounts(databases.for("accounts"));
-  const ledger = createLedger(databases.for("ledger"));
+  const netWorth = createNetWorthHoldings({
+    db: databases.for("accounts"),
+    ledger: createLedger(databases.for("ledger")),
+    ...(loanInterest ? { loanInterest } : {}),
+  });
   const fx = createFxReporting({ db: databases.for("fx-rates"), now });
   const todays = createSpaceTodays(databases.for("household"), now);
+  const dayEnds = createSpaceDayEnds(databases.for("household"));
+  const sums = (amounts: readonly Money[]) =>
+    amounts.map((m) => ({ amount: m.toDecimalString(), currency: m.currency }));
   return {
     today: (householdId) => todays.today(householdId),
-    accounts: (householdId) => accounts.ledgerAccounts(householdId),
-    balances: async (householdId, ledgerAccountId, dates) =>
-      (await ledger.balancesAt(householdId, ledgerAccountId, dates)).map((m) => m.toDecimalString()),
+    dayEnd: (householdId, date) => dayEnds(householdId, date),
+    holdings: async (householdId, dates, today) =>
+      (await netWorth.at(householdId, dates, today)).map((h) => ({
+        date: h.date,
+        assets: sums(h.assets),
+        liabilities: sums(h.liabilities),
+        net: sums(h.net),
+      })),
     convert: async (_householdId, amounts, today) => {
       const total = await fx.total(
         amounts.map((a) => ({ amount: Money.of(a.amount, a.currency), date: a.date })),
@@ -267,6 +287,23 @@ export function reportsSnapshotSources(
       };
     },
   };
+}
+
+/**
+ * ARC-10@accounts FR 2: the NBU rates changed, so snapshots that hold a converted amount are stale. A failure never
+ * stops the rates refresh: the daily task «reports.rates-recovery» marks them again.
+ */
+export async function markReportsRatesChanged(refresh: {
+  run(computedBefore: Date | null): Promise<number>;
+}): Promise<void> {
+  try {
+    await refresh.run(null);
+  } catch (error) {
+    logEvent("reports.rates_mark_failed", "warn", {
+      "ws.module": "reports",
+      "error.type": error instanceof Error ? error.name : "unknown",
+    });
+  }
 }
 
 /**
@@ -369,7 +406,9 @@ export function workerHouseholds(
 export function schedulerDailyTasks(deps: {
   readonly databases: Pick<ModuleDatabases, "for">;
   readonly audit: Pick<AuditLog, "recordPlatform" | "record">;
-  readonly spaces: Pick<HouseholdSpaces, "spaceIds" | "membershipOf">;
+  readonly spaces: Pick<HouseholdSpaces, "spaceIds" | "membershipOf"> &
+    /** Without it (tests of other modules) every account has the default idle timeout. */
+    Partial<Pick<HouseholdSpaces, "idleTimeoutMinutes">>;
   readonly now?: () => number;
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
@@ -384,7 +423,10 @@ export function schedulerDailyTasks(deps: {
     db: deps.databases.for("identity"),
     audit: deps.audit,
     // ACC-04: a lapsed session the task ends is written to its space's sign-in journal.
-    spaces: deps.spaces,
+    spaces: {
+      membershipOf: (accountId) => deps.spaces.membershipOf(accountId),
+      idleTimeoutMinutes: async (accountId) => (await deps.spaces.idleTimeoutMinutes?.(accountId)) ?? null,
+    },
     ...(deps.now ? { now: deps.now } : {}),
   });
   // FIN-04 FR 9, FR 10: the ledger's daily integrity check over every space (a failure is an «error» log event) and
@@ -430,6 +472,12 @@ export function schedulerDailyTasks(deps: {
     deps.spaces.spaceIds(),
   );
   const reportsRecovery = createReportsRecovery(deps.databases.for("reports"), () => deps.spaces.spaceIds());
+  const reportsRates = createReportsRatesRefresh(
+    deps.databases.for("reports"),
+    () => deps.spaces.spaceIds(),
+    () => new Date(now()),
+  );
+  const fxRates = createFxRates({ db: deps.databases.for("fx-rates"), now });
   const merchantsRecovery = createMerchantsRecovery(deps.databases.for("merchants"), () =>
     deps.spaces.spaceIds(),
   );
@@ -558,6 +606,15 @@ export function schedulerDailyTasks(deps: {
         if (requeued > 0) logEvent("reports.jobs_requeued", "warn", { "ws.module": "reports" });
       },
     },
+    // The catch-up of the reports' rate mark (ARC-10@accounts FR 2): a snapshot computed before the last successful
+    // rates update is stale.
+    {
+      name: "reports.rates-recovery",
+      run: async () => {
+        const { updatedAt } = await fxRates.freshness();
+        if (updatedAt !== null) await reportsRates.run(new Date(updatedAt));
+      },
+    },
     // The same for the import-sessions queue (ARC-04, ADR-0015, #249): the audit entries of import batches (IMP-01 FR 21).
     {
       name: "import-sessions.hand-off-recovery",
@@ -673,6 +730,8 @@ export function workerQueues(
   clearData?: ClearDataRunner,
   /** #1814: module accounts' `removeImportedWallet`, to take back a wallet the restore of skipped rows made when its write failed. */
   importedAccounts?: Pick<ImportedAccountRollback, "removeImportedWallet">,
+  /** FIN-01 FR 26: loans' carried interest in the reports' net worth snapshots, as in the live summary. */
+  loanInterest?: Parameters<typeof createNetWorthHoldings>[0]["loanInterest"],
 ): {
   readonly queues: readonly WorkerQueue[];
   readonly subscriptions: readonly EventSubscription[];
@@ -779,7 +838,10 @@ export function workerQueues(
       // BUD-07 a: the audit entries of regular payments and rejected proposals (ADR-0015), and the category merges.
       createRecurringWorkerQueue(databases.for("recurring"), audit),
       // ARC-10@accounts FR 2: the snapshots of summaries, marked stale by the ledger's events, recomputed within 5 minutes.
-      createReportsWorkerQueue(databases.for("reports"), reportsSnapshotSources(databases)),
+      createReportsWorkerQueue(
+        databases.for("reports"),
+        reportsSnapshotSources(databases, undefined, loanInterest),
+      ),
       // IMP-01 b: the audit entries of import batches (ADR-0015); the parse of their files (heavy jobs).
       // BUD-21 a: the read of history files.
       createImportSessionsWorkerQueue(
