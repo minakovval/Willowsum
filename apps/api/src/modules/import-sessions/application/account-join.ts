@@ -8,14 +8,16 @@ import type { Decided, FileReview } from "./review.ts";
  * clock, no I/O. «proven» — the balances agree at every border and the files may be one row without asking; «offered» —
  * they look like one account, but the proof is missing or contradicts, so the person is asked.
  */
-export type JoinReason =
-  | "bank-unknown"
-  | "currency-unknown"
-  | "period-unknown"
-  | "overlap"
-  | "balance-unknown"
-  | "balance-mismatch"
-  | "zero-balance";
+export const JOIN_REASONS = [
+  "bank-unknown",
+  "currency-unknown",
+  "period-unknown",
+  "overlap",
+  "balance-unknown",
+  "balance-mismatch",
+  "zero-balance",
+] as const;
+export type JoinReason = (typeof JOIN_REASONS)[number];
 
 export interface JoinGroup {
   /** In the order of their periods. */
@@ -26,16 +28,6 @@ export interface JoinGroup {
   /** The days between two periods which no file of the group covers. */
   readonly gaps: readonly { readonly from: string; readonly to: string }[];
 }
-
-const REASONS: readonly JoinReason[] = [
-  "bank-unknown",
-  "currency-unknown",
-  "period-unknown",
-  "overlap",
-  "balance-unknown",
-  "balance-mismatch",
-  "zero-balance",
-];
 
 /** A control which failed makes the file's balances prove nothing. */
 const BALANCE_CONTROLS: ReadonlySet<string> = new Set([
@@ -136,10 +128,13 @@ function judge(files: Candidate[]): JoinGroup {
   return {
     fileIds: sorted.map((f) => f.fileId),
     status: reasons.size === 0 ? "proven" : "offered",
-    reasons: REASONS.filter((r) => reasons.has(r)),
+    reasons: JOIN_REASONS.filter((r) => reasons.has(r)),
     gaps,
   };
 }
+
+/** One account each of these files, told by their checks alone — what joins a group the person already decided. */
+export const judgeFiles = (files: readonly FileReview[]): JoinGroup => judge(files.map(candidateOf));
 
 /**
  * The groups among the files still undecided: one account each, not bound to a space account, and of the same bank and
@@ -168,4 +163,9 @@ export function joinFiles(
     .flatMap((b) => splitBy(b, (c) => c.mask))
     .filter((b) => b.length > 1)
     .map(judge);
+}
+
+/** The form of a file: what its columns are, as its parse recorded them (the labels of its head may differ). */
+export function formKey(format: { readonly columns: unknown; readonly header: readonly string[] }): string {
+  return JSON.stringify([format.columns, format.header]);
 }
