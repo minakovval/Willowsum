@@ -32,8 +32,12 @@ import {
 
 export type DesignName = "v1" | "v2";
 export const DESIGNS: readonly DesignName[] = ["v1", "v2"];
-/** The version without a `data-design` attribute. v2 becomes the default at the end of the release (row B2). */
-export const DEFAULT_DESIGN: DesignName = "v1";
+/**
+ * The default version (release ds, row B2): the one `:root` of tokens.css holds and an element without `data-design`
+ * draws in. The app's `index.html` carries it on the root element, so the version's component rules apply from the first
+ * paint (tested: ds-design-init.test.ts).
+ */
+export const DEFAULT_DESIGN: DesignName = "v2";
 export const DESIGN_ATTRIBUTE = "data-design";
 /**
  * The URL query parameter that opens the app in a given version, for screenshots and the gallery
