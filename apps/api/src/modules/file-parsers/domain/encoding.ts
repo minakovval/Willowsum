@@ -1,5 +1,6 @@
 /**
- * The file's encoding (IMP-06@PoC FR 1, FR 8, AC12): by its BOM if it has one; otherwise every supported encoding reads
+ * The file's encoding (IMP-06@PoC FR 1, FR 8, AC12): by its BOM if it has one; by a strict UTF-8 check of the whole file
+ * when it has several different characters outside ASCII, whatever the script (Arabic, Chinese, Greek …); otherwise every supported encoding reads
  * a sample and the most plausible reading wins — the share of letters of the expected alphabets, no broken characters
  * (replacement marks, control codes, stray symbols), no case flips or mixed scripts inside a word, and words of the
  * header that a statement uses. Every other reading is an alternative with its score and a live sample. Pure and
@@ -175,6 +176,26 @@ export function encodingSample(bytes: Uint8Array, encoding: Encoding): string {
   return firstLine(decodeText(sampleOf(bytes), encoding));
 }
 
+/** Fewer different characters outside ASCII prove nothing: Windows-1251 «Ні» (CD B3) is valid UTF-8 too. */
+const PROOF_CHARS = 3;
+
+/**
+ * Valid UTF-8 to the last byte with several different characters outside ASCII: text in a legacy encoding practically
+ * never is. A NUL byte leaves the choice to the readings (UTF-16 without a BOM is often valid UTF-8 too).
+ */
+function isStrictUtf8(bytes: Uint8Array): boolean {
+  if (bytes.includes(0)) return false;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return false;
+  }
+  const distinct = new Set<string>();
+  for (const c of text) if (c > "\x7f" && distinct.add(c).size === PROOF_CHARS) return true;
+  return false;
+}
+
 /** The file's encoding with the alternatives (FR 8). */
 export function detectEncoding(bytes: Uint8Array): EncodingResult {
   const bom = bomOf(bytes);
@@ -198,11 +219,14 @@ export function detectEncoding(bytes: Uint8Array): EncodingResult {
     } else text = decodeText(sample, encoding);
     readings.push({ encoding, raw: plausibility(text), sample: firstLine(text) });
   }
+  const strict = isStrictUtf8(bytes);
+  const rank = (r: { encoding: Encoding }): number => (strict && r.encoding === "utf-8" ? 1 : 0);
   // Stable: equal scores keep the order of ENCODINGS.
-  readings.sort((a, b) => round2(b.raw) - round2(a.raw) || b.raw - a.raw);
+  readings.sort((a, b) => rank(b) - rank(a) || round2(b.raw) - round2(a.raw) || b.raw - a.raw);
   const [best, ...rest] = readings.map((r): EncodingGuess => ({
     encoding: r.encoding,
-    score: round2(r.raw),
+    // Proven by its bytes, not by the alphabet of its text: never below an alternative.
+    score: rank(r) ? 1 : round2(r.raw),
     reason: "content",
     sample: r.sample,
   }));
