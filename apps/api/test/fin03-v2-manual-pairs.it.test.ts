@@ -203,7 +203,8 @@ describe("FIN-03@accounts FR 5: after manual entry the system looks for the pair
       inflow: { transactionId: into.id, accountId: b, amount: { amount: "250", currency: "EUR" } },
       date: "2026-11-10",
       kind: "same-currency",
-      fee: { amount: "0", currency: "EUR" },
+      // IMP-03@PoC FR 21: equal amounts are no fee.
+      fee: null,
     });
     // FR 6: the search only proposes — both are still an expense and an income.
     expect([await get(space, out.id), await get(space, into.id)]).toMatchObject([
