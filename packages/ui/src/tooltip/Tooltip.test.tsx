@@ -305,6 +305,10 @@ describe("CMP-25@poc Tooltip", () => {
   });
 
   describe("CMP-25@poc FR «Стани»: placement", () => {
+    // The PoC view is design v1; v2 is the default, so the root asks for v1.
+    beforeEach(() => document.documentElement.setAttribute("data-design", "v1"));
+    afterEach(() => document.documentElement.removeAttribute("data-design"));
+
     beforeEach(() => {
       mockTextBox(120, 360);
       Object.defineProperty(window, "innerWidth", { configurable: true, value: 1280 });
