@@ -31,6 +31,11 @@
   align-items: center;
 }
 
+/* The main area takes focus after navigation; it is no control, so its ring shows only after the skip link. */
+.ws-main:focus:not([data-skip-target]) {
+  outline: none;
+}
+
 /* GRID-00@ds FR 10: the content with its margins is at most `content-max`, centred. */
 .ws-main-inner {
   width: 100%;
@@ -273,9 +278,22 @@
 
 /* L1: the whole header height is the target; the current one has ink, weight 600 and a 2 px line on the bottom border. */
 .ws-nav-top-item {
-  min-width: var(--ws-touch-target);
   justify-content: center;
   font-size: var(--ws-text-action-size);
+}
+
+/* The gaps between the words stay equal (canvas DS16); a short word keeps a 44 px hit area around it. */
+.ws-nav-top-item::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: max(100%, var(--ws-touch-target));
+  transform: translateX(-50%);
+}
+
+[dir="rtl"] .ws-nav-top-item::before {
+  transform: translateX(50%);
 }
 
 .ws-nav-top-item[aria-current="true"] {
@@ -633,11 +651,36 @@ button.ws-menu-item {
   justify-content: center;
   width: var(--ws-space-5);
   height: var(--ws-space-5);
-  border-radius: var(--ws-radius-sm);
-  background: var(--ws-brand);
-  color: var(--ws-on-brand);
+  border-radius: var(--ws-radius-md);
   font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
   font-weight: 600;
+}
+
+/* Canvas DS16: a space wears a light tinted letter, the person a dark round one. */
+.ws-nav-profile > .ws-avatar,
+.ws-menu-avatar {
+  background: var(--ws-brand-tint);
+  color: var(--ws-brand);
+}
+
+.ws-nav-profile > .ws-avatar {
+  width: var(--ws-space-6);
+  height: var(--ws-space-6);
+  border-radius: var(--ws-radius-md);
+}
+
+.ws-menu-header .ws-avatar {
+  border-radius: 50%;
+}
+
+.ws-nav-profile-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--ws-ink-muted);
+}
+
+.ws-menu-profile .ws-menu-item[aria-current="true"] {
+  background: var(--ws-surface-300);
 }
 
 .ws-menu-profile .ws-menu-item .ws-menu-label {

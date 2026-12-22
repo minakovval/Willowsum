@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Icon, type IconName } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { App } from "./App.tsx";
 import { fakeApi, renderAt } from "./auth/testing.tsx";
@@ -276,6 +277,27 @@ describe("UX-09@ds navigation", () => {
     expect(window.location.hash).toBe("#/planning/budget");
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("UX-09@ds FR 13, FR 18; DS-12@ds FR 1: the menu items carry the icons of canvas DS16", () => {
+    const glyph = (name: IconName) => {
+      const { container, unmount } = render(<Icon name={name} size={16} />);
+      const html = container.querySelector("svg")!.innerHTML;
+      unmount();
+      return html;
+    };
+    render(<App />);
+    const check = (menuButton: string | RegExp, expected: Record<string, IconName>) => {
+      act(() => within(header()).getByRole("button", { name: menuButton }).click());
+      const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+      for (const [label, name] of Object.entries(expected)) {
+        const item = items.find((i) => i.querySelector(".ws-menu-label")!.textContent === label)!;
+        expect(item.querySelector("svg")!.innerHTML, label).toBe(glyph(name));
+      }
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    };
+    check("Додати", { Чек: "receipt", Рахунок: "wallet", "Документ у Сейф": "lock" });
+    check(/Меню профілю/, { Профіль: "person", Мова: "globe", Доступ: "key" });
   });
 
   it("UX-09@main-flows FR 3, FLW-19@main-flows FR 2, UX-09@main-flows AC2, UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Додати дані з файлів», which opens the import wizard in focus mode", () => {

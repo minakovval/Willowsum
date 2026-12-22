@@ -173,6 +173,8 @@ describe("AppShell top menu (CMP-69@ds, UX-09@ds)", () => {
     expect(profile.querySelector(".ws-avatar")!.textContent).toBe("М");
     expect(profile.querySelector(".ws-nav-profile-space")!.textContent).toBe("Мій простір");
     expect(profile.querySelector(".ws-nav-profile-name")!.textContent).toBe("Олена Коваль · власник");
+    // Canvas DS16: the button that opens the menu ends with a chevron, hidden from screen readers.
+    expect(profile.lastElementChild!.matches(".ws-nav-profile-chevron[aria-hidden=true]")).toBe(true);
     fireEvent.click(profile);
     expect(document.querySelector(".ws-menu.ws-menu-down")).toBeTruthy();
     const head = document.querySelector(".ws-menu-header")!;
@@ -260,8 +262,14 @@ describe("AppShell top menu (CMP-69@ds, UX-09@ds)", () => {
     expect(container.querySelector(".ws-shell")!.firstElementChild).toBe(skips[0]);
     fireEvent.click(skips[0]!);
     expect(document.activeElement).toBe(screen.getByRole("main"));
+    // Only this way of reaching the main area may draw its ring (DS-14@ds FR 3).
+    const main = screen.getByRole("main");
+    expect(main.hasAttribute("data-skip-target")).toBe(true);
     fireEvent.click(skips[1]!);
     expect(mainNav().contains(document.activeElement)).toBe(true);
+    expect(main.hasAttribute("data-skip-target"), "gone once focus leaves").toBe(false);
+    main.focus();
+    expect(main.hasAttribute("data-skip-target")).toBe(false);
     const items = container.querySelectorAll(".ws-nav-item, .ws-header-tool, .ws-nav-profile, .ws-nav-add");
     expect(items.length).toBe(9);
     for (const item of items) expect(["A", "BUTTON"]).toContain(item.tagName);

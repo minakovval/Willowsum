@@ -100,7 +100,7 @@ export function AppLayout({
       onSelect: () => setAdding(true),
       shortcut: { code: "KeyT", label: "T" },
     },
-    unbuilt("receipt", "camera"),
+    unbuilt("receipt", "receipt"),
     unbuilt("asset", "assets"),
     unbuilt("liability", "debts"),
     {
@@ -108,7 +108,7 @@ export function AppLayout({
       separator: true,
       label: t("shell.add.account"),
       subtitle: t("shell.add.account.subtitle"),
-      icon: "accounts",
+      icon: "wallet",
       href: hrefFor(childPath("newAccount")),
     },
     {
@@ -119,7 +119,7 @@ export function AppLayout({
       href: hrefFor(childPath("newGoal")),
     },
     { ...unbuilt("document", "documents"), separator: true },
-    unbuilt("vaultDocument", "vault"),
+    unbuilt("vaultDocument", "lock"),
   ];
 
   // ACC-08@PoC FR 2: one space per user, and its user is the owner.
@@ -135,14 +135,14 @@ export function AppLayout({
     link(id, t(soonOf(id).title), icon, soonOf(id).path);
   const profileItems: MenuItem[] = [
     {
-      ...link("profile", t("shell.profile.profile"), "edit", PROFILE_PATH),
+      ...link("profile", t("shell.profile.profile"), "person", PROFILE_PATH),
       group: t("shell.profile.personal"),
     },
     link("security", t("shell.profile.security"), "shield", PROFILE_PATH),
-    soonLink("language", "map"),
+    soonLink("language", "globe"),
     { ...soonLink("members", "household"), group: t("shell.profile.spaceGroup", { space }) },
     link("currency", t("shell.profile.currency"), "money", SPACE_SETTINGS_PATH),
-    soonLink("access", "lock"),
+    soonLink("access", "key"),
     {
       ...link("space", space, "home", SPACE_SETTINGS_PATH),
       avatar: space,

@@ -37,6 +37,11 @@ const focusTarget = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
   const el = document.getElementById(id);
   if (!el) return;
   const focusable = id === NAV_ID ? el.querySelector<HTMLElement>("a, button") : el;
+  // The main area draws a focus ring only when a person asked to go there by the skip link (shell.css).
+  if (focusable && id === MAIN_ID) {
+    focusable.dataset.skipTarget = "";
+    focusable.addEventListener("blur", () => delete focusable.dataset.skipTarget, { once: true });
+  }
   focusable?.focus();
 };
 
@@ -164,6 +169,9 @@ export function AppShell({
                 <span className="ws-visually-hidden">, </span>
                 <span className="ws-nav-profile-name">{who}</span>
                 <span className="ws-visually-hidden">, {profile.menuLabel}</span>
+              </span>
+              <span className="ws-nav-profile-chevron" aria-hidden="true">
+                <Icon name="chevron-down" size={16} />
               </span>
             </MenuButton>
           </div>

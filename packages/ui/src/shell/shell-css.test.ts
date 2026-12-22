@@ -67,7 +67,25 @@ describe("shell styles", () => {
       expect(rule(selector), selector).toMatch(/var\(--ws-touch-target\)/);
     for (const selector of [".ws-header-brand", ".ws-nav-profile", ".ws-menu-add .ws-menu-item"])
       expect(rule(selector), selector).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    expect(rule(".ws-nav-top-item")).toMatch(/min-width:\s*var\(--ws-touch-target\)/);
+    // The sections keep equal gaps between their words (canvas DS16): the 44 px are a hit area, not the box.
+    expect(rule(".ws-nav-top-item::before")).toContain("width: max(100%, var(--ws-touch-target))");
+    expect(rule(".ws-nav-top-item")).not.toMatch(/min-width/);
+  });
+
+  it("UX-09@ds FR 17, FR 18: canvas DS16: a space has a light tinted letter, the person a dark round one; the current space row is shaded", () => {
+    expect(rule(".ws-nav-profile > .ws-avatar,\n.ws-menu-avatar")).toContain(
+      "background: var(--ws-brand-tint)",
+    );
+    expect(rule(".ws-nav-profile > .ws-avatar,\n.ws-menu-avatar")).toContain("color: var(--ws-brand)");
+    expect(rule(".ws-menu-header .ws-avatar")).toContain("border-radius: 50%");
+    expect(rule(".ws-avatar")).toContain("background: var(--ws-brand)");
+    expect(rule('.ws-menu-profile .ws-menu-item[aria-current="true"]')).toContain(
+      "background: var(--ws-surface-300)",
+    );
+  });
+
+  it("DS-14@ds FR 3; GRID-00@ds: the main area draws a ring only after the skip link; controls keep theirs", () => {
+    expect(rule(".ws-main:focus:not([data-skip-target])")).toContain("outline: none");
   });
 
   it("UX-09@ds FR 4: no rule is left for a side panel, a rail or a shifted body", () => {
