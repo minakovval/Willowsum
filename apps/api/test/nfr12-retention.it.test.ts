@@ -12,6 +12,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { schedulerDailyTasks } from "../src/wiring.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * NFR-12@poc: retention, on a real PostgreSQL through the real API and the scheduler's own task list
@@ -202,6 +203,7 @@ beforeAll(async () => {
   const services = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit,
     webOrigin: WEB,
     spaces,

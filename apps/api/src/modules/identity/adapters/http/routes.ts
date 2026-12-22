@@ -23,6 +23,7 @@ import {
   updateProfile,
   type NoSession,
   type Profile,
+  type NewPasswordRefusal,
   type ResendResult,
 } from "../../application/index.ts";
 import {
@@ -70,6 +71,16 @@ function resendAnswer(result: ResendResult): z.input<typeof resendResponse> {
   return { status: "sent", resendAfterS: result.resendAfterS };
 }
 
+/** «Try again» after the breached-password base gave no answer: its breaker stays open this long (ARC-05 FR 3). */
+const PASSWORD_CHECK_RETRY_S = 60;
+
+/** The answer to a new password that was not taken (NFR-01 FR 6); the same at sign-up, reset and change. */
+function refusedNewPassword(refusal: NewPasswordRefusal): ApiProblem {
+  return refusal.kind === "password-breached"
+    ? new ApiProblem("PASSWORD_BREACHED")
+    : new ApiProblem("PASSWORD_CHECK_UNAVAILABLE", { retryAfterS: PASSWORD_CHECK_RETRY_S });
+}
+
 export const signUpRoute = defineRoute({
   module: MODULE,
   method: "POST",
@@ -78,7 +89,7 @@ export const signUpRoute = defineRoute({
   summary: "Sign up with name, email and password",
   access: { public: PUBLIC, flag: FLAG },
   bodyLimitBytes: BODY_LIMIT,
-  problems: ["CAPTCHA_REQUIRED"],
+  problems: ["CAPTCHA_REQUIRED", "PASSWORD_BREACHED", "PASSWORD_CHECK_UNAVAILABLE"],
   request: {
     body: z.object({
       name: nameSchema,
@@ -118,6 +129,7 @@ export const signUpRoute = defineRoute({
     });
     if (result.kind === "too-many") throw new ApiProblem("RATE_LIMITED", { retryAfterS: result.retryAfterS });
     if (result.kind === "captcha") throw new ApiProblem("CAPTCHA_REQUIRED");
+    if (result.kind !== "check-email") throw refusedNewPassword(result);
     return {
       status: "check-email" as const,
       registrationToken: result.registrationToken,
@@ -415,7 +427,7 @@ export const completePasswordResetRoute = defineRoute({
   summary: "Set a new password with a password reset link",
   access: { public: PUBLIC, flag: FLAG },
   bodyLimitBytes: BODY_LIMIT,
-  problems: ["RESET_LINK_INVALID"],
+  problems: ["RESET_LINK_INVALID", "PASSWORD_BREACHED", "PASSWORD_CHECK_UNAVAILABLE"],
   request: {
     body: z.object({
       token,
@@ -435,6 +447,7 @@ export const completePasswordResetRoute = defineRoute({
       password: body.password,
     });
     if (result.kind === "invalid") throw new ApiProblem("RESET_LINK_INVALID");
+    if (result.kind !== "changed") throw refusedNewPassword(result);
     ctx.http.setCookie(clearedSessionCookie(SESSION_COOKIE, { https: ctx.http.https }));
     return { status: "password-changed" as const };
   },
@@ -622,7 +635,13 @@ export const changePasswordRoute = defineRoute({
   summary: "Change the password in the profile (with the current password)",
   access: { public: PROFILE_PUBLIC, flag: PROFILE_FLAG },
   bodyLimitBytes: BODY_LIMIT,
-  problems: [...SESSION_PROBLEMS, "STEP_UP_PASSWORD_INVALID", "SIGN_IN_LOCKED"],
+  problems: [
+    ...SESSION_PROBLEMS,
+    "STEP_UP_PASSWORD_INVALID",
+    "SIGN_IN_LOCKED",
+    "PASSWORD_BREACHED",
+    "PASSWORD_CHECK_UNAVAILABLE",
+  ],
   request: {
     body: z.strictObject({
       /** The new password: at least 12 characters, no composition rules (ACC-05 FR 5); 400 too_small otherwise. */
@@ -664,6 +683,9 @@ export const changePasswordRoute = defineRoute({
         if (result.sessionEnded)
           ctx.http.setCookie(clearedSessionCookie(SESSION_COOKIE, { https: ctx.http.https }));
         throw new ApiProblem("SIGN_IN_LOCKED", { retryAfterS: result.retryAfterS });
+      case "password-breached":
+      case "password-check-unavailable":
+        throw refusedNewPassword(result);
       default:
         return sessionGone(ctx, result);
     }

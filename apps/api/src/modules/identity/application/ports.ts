@@ -1,3 +1,4 @@
+import type { BreachedPasswords } from "../../../platform/adapters/password-breach/index.ts";
 import type { CaptchaVerifier } from "../../../platform/adapters/captcha/index.ts";
 import type { MailMessage } from "../../../platform/adapters/mail/index.ts";
 import type { FixedWindowLimiter } from "../../../platform/http/rate-limit.ts";
@@ -335,6 +336,8 @@ export interface IdentityDeps {
   readonly now: () => number;
   readonly hasher: PasswordHasher;
   readonly secrets: Secrets;
+  /** The breached-password base (NFR-01 FR 6). */
+  readonly breaches: BreachedPasswords;
   readonly captcha: CaptchaVerifier;
   /** Sends a letter after the answer (never awaited by a request: same time for every outcome). */
   readonly sendLater: (message: MailMessage) => void;

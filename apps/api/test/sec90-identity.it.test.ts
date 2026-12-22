@@ -9,6 +9,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, realModules, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * Security review of PR #90 (ACC-01@poc part a): enumeration, lockout races, CAPTCHA failing closed, single-use
@@ -112,6 +113,7 @@ function build(deployed: boolean): Target {
   const services = createIdentityServices({
     mail,
     captcha,
+    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(db.databases.for("audit")),
     webOrigin: WEB,
     spaces: householdSpaces(db),

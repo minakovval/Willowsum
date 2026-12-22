@@ -32,3 +32,4 @@ export type {
   SignUpResult,
 } from "./accounts.ts";
 export type * from "./ports.ts";
+export type { NewPasswordRefusal } from "./new-password.ts";
