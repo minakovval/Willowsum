@@ -101,7 +101,11 @@ export function RulesEditor({
           code={state.failed.kind === "problem" ? state.failed.supportId : undefined}
           onRetry={retry}
         />
-        <Button label={t("importRules.back")} variant="secondary" onClick={onBack} />
+        <Button
+          label={t(origin === "review" ? "importRules.back" : "importResult.toFiles")}
+          variant="secondary"
+          onClick={onBack}
+        />
       </div>
     );
   return (
