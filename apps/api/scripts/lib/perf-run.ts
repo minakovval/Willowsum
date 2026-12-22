@@ -143,7 +143,7 @@ async function seed(owner: pg.Client, householdId: string, counts: Options["coun
   const flush = async () => {
     if (rows.length === 0) return;
     const columns = Object.keys(rows[0]!)
-      .map((c) => `"${c}"`)
+      .map((c) => owner.escapeIdentifier(c))
       .join(", ");
     await owner.query(
       `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM json_populate_recordset(null::${table}, $1)`,

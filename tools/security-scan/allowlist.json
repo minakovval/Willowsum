@@ -191,6 +191,17 @@
       "owner": "lead agent",
       "decision": "Рішення ведучого (2026-12-22; власник не схвалював): NFR-01, перевірка паролів на витік",
       "review_by": "2027-06-22"
+    },
+    {
+      "rule": "ws-sql-template-interpolation",
+      "path": "apps/api/scripts/lib/perf-run.ts",
+      "match": "INSERT INTO ${table} (${columns}) SELECT ${columns}",
+      "count": 4,
+      "kind": "false-positive",
+      "reason": "`table` passes the filter by the constant list TABLES of the same file; `columns` are the keys of rows built by the repository's own generators, quoted with escapeIdentifier. A local measurement script on synthetic data, never request input.",
+      "owner": "lead agent",
+      "decision": "Рішення ведучого (2026-12-22; власник не схвалював): NFR-04, вимірювання швидкодії API",
+      "review_by": "2027-06-22"
     }
   ],
   "sca": []
