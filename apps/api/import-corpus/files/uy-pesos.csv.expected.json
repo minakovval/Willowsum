@@ -1,0 +1,89 @@
+{
+  "file": "uy-pesos.csv",
+  "country": "UY",
+  "region": "americas",
+  "locale": "es-UY",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "UYU",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«1.234,56»", "колонки Débito/Crédito"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "117876.60",
+  "closing": "182457.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "86958.00",
+      "currency": "UYU",
+      "description": "NÓMINA EMPRESA FICTICIA S.L."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1633.50",
+      "currency": "UYU",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3065.40",
+      "currency": "UYU",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2572.20",
+      "currency": "UYU",
+      "description": "RECIBO AGUA MUNICIPAL FICTICIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-13476.60",
+      "currency": "UYU",
+      "description": "TRANSFERENCIA A JOSÉ PRUEBA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-566.55",
+      "currency": "UYU",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-4747.95",
+      "currency": "UYU",
+      "description": "RETIRADA CAJERO 0193"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "11875.05",
+      "currency": "UYU",
+      "description": "TRANSFERENCIA DE MARÍA MUESTRA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-8256.60",
+      "currency": "UYU",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1274.85",
+      "currency": "UYU",
+      "description": "DEVOLUCIÓN PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-243.90",
+      "currency": "UYU",
+      "description": "COMISIÓN MANTENIMIENTO"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-964.80",
+      "currency": "UYU",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    }
+  ]
+}

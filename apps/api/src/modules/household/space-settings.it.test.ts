@@ -324,8 +324,8 @@ describe("ACC-08@poc FR 4: a space always has exactly one Owner; no transfer of 
     // Transfers of money between own accounts (FIN-03 FR 7, FR 27; FIN-03 b, row 16b) are no transfer of ownership:
     // exactly these paths are let through, and they need household.data.read / write, never household.transfer.
     // «Переказ між рахунками» in one action (FIN-03 FR 1, FR 28; #437) is one of them, and so is «Не пара» of a
-    // proposed transfer (IMP-03 FR 12, row 48), and the read-only list of candidates of «Позначити як переказ» (IMP-03 FR 24).
-    // IMP-03 d (row 242): «Це переказ» of a one-sided transfer (FR 22), the fee's category of a pair (FR 21), the lists
+    // proposed transfer (IMP-03@poc FR 12, row 48), and the read-only list of candidates of «Позначити як переказ» (IMP-03@poc FR 24).
+    // IMP-03@poc d (row 242): «Це переказ» of a one-sided transfer (FR 22), the fee's category of a pair (FR 21), the lists
     // «Односторонні» and «Підтверджені» (FR 18) and «Шукати пари знову» (FR 23).
     // FIN-03 FR 36: the read-only NBU rate of a date for the transfer form (needs household.data.read).
     // IMP-03@import FR 24 (AC24): the read-only halves list of «Поєднати вручну» (needs household.data.write).
