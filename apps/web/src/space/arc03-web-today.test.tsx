@@ -125,7 +125,7 @@ function api(timeZone: string, over: Parameters<typeof fakeApi>[0] = {}) {
     "GET /v1/accounts": ACCOUNTS,
     "GET /v1/categories": CATEGORIES,
     "GET /v1/recurring/payments": { status: 200, body: { items: [PAYMENT] } },
-    "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false } },
+    "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false, noCounterparty: false } },
     "GET /v1/goals": { status: 200, body: { goals: [GOAL] } },
     ...over,
   });
@@ -230,7 +230,7 @@ describe("ARC-03@poc FR 7: the web's «сьогодні» is the date in the spa
       "GET /v1/accounts": ACCOUNTS,
       "GET /v1/categories": CATEGORIES,
       "GET /v1/recurring/payments": { status: 200, body: { items: [PAYMENT] } },
-      "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false } },
+      "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false, noCounterparty: false } },
     });
     renderAt("#/planning/recurring", fake.client);
     await waitFor(() => expect(document.querySelector(".space-today-loading")).not.toBeNull());
@@ -250,7 +250,7 @@ describe("ARC-03@poc FR 7: the web's «сьогодні» is the date in the spa
       "GET /v1/accounts": ACCOUNTS,
       "GET /v1/categories": CATEGORIES,
       "GET /v1/recurring/payments": { status: 200, body: { items: [PAYMENT] } },
-      "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false } },
+      "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false, noCounterparty: false } },
     });
     renderAt("#/planning/recurring", fake.client);
     const error = await waitFor(() => {

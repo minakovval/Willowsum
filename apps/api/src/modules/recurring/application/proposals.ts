@@ -2,12 +2,17 @@ import { Money } from "@willowsum/domain-kernel";
 import {
   addDays,
   detectSeries,
+  GAP_DAYS,
+  historyWindows,
+  interruption,
   isFresh,
   isRejected,
   nextDate,
   scheduleAnchor,
+  type AccountBreak,
   type Charge,
   type Frequency,
+  type HistoryWindow,
   type RejectedSeries,
 } from "../domain/index.ts";
 
@@ -21,6 +26,8 @@ import {
 export const HISTORY_DAYS = 430;
 /** The most transactions one analysis reads (newest first); `more` tells the window had older ones. */
 export const HISTORY_MAX = 20_000;
+/** The most breaks of the accounts' transactions one analysis reads (latest first). */
+export const BREAKS_MAX = 2_000;
 
 export interface HistoryCharge {
   readonly id: string;
@@ -39,6 +46,21 @@ export interface ProposalDeps {
       householdId: string,
       query: { readonly from: string; readonly to: string; readonly limit: number },
     ): Promise<readonly HistoryCharge[]>;
+    /** The breaks of each account's transactions up to `to`, latest first. */
+    breaks(
+      householdId: string,
+      query: { readonly to: string; readonly gapDays: number; readonly limit: number },
+    ): Promise<readonly AccountBreak[]>;
+    /** As `charges`, each account within its own days; newest first. */
+    chargesInWindows(
+      householdId: string,
+      query: { readonly windows: readonly HistoryWindow[]; readonly limit: number },
+    ): Promise<readonly HistoryCharge[]>;
+    /** Whether there is any transaction `charges` would read if it had a counterparty. */
+    hasTransactions(
+      householdId: string,
+      query: { readonly from: string; readonly to: string },
+    ): Promise<boolean>;
   };
   /** Module merchants' `MerchantDirectory`. */
   readonly merchants: {
@@ -76,6 +98,18 @@ export interface Proposal {
   readonly accountId: string;
   /** The charges of the series, oldest first. */
   readonly transactionIds: readonly string[];
+  /** `history` — EC6: the series is old, but its account's transactions broke off where the next charge was due. */
+  readonly origin: "current" | "history";
+  /** For `history`, the day the account's transactions end; null for `current`. */
+  readonly dataEndsOn: string | null;
+}
+
+export interface Proposals {
+  readonly items: readonly Proposal[];
+  /** A read had more transactions than one analysis takes; the oldest were left out. */
+  readonly more: boolean;
+  /** FR 5: there are transactions but none has a counterparty, so there is nothing to search. */
+  readonly noCounterparty: boolean;
 }
 
 /** FR 4: a loan account («Кредит») — its payments are the account's monthly payment (FR 16), never a proposal. */
@@ -89,30 +123,19 @@ export interface Decisions {
 
 const NONE: Decisions = { merchantIds: new Set(), rejections: [] };
 
-/**
- * FR 1–4: the proposals of the space, by next date, then merchant name, then key. FR 2: a series whose latest charge is
- * older than one interval + 3 days is not proposed; FR 4: none for a merchant that is a regular payment already, and
- * none for a series rejected («Не регулярний»).
- */
-export async function listProposals(
-  deps: ProposalDeps,
-  householdId: string,
-  decided: Decisions = NONE,
-): Promise<{ readonly items: readonly Proposal[]; readonly more: boolean }> {
-  const today = await deps.today(householdId);
-  const found = await deps.history.charges(householdId, {
-    from: addDays(today, -(HISTORY_DAYS - 1)),
-    to: today,
-    limit: HISTORY_MAX + 1,
-  });
-  const more = found.length > HISTORY_MAX;
-  const history = found.slice(0, HISTORY_MAX);
-  const kinds = await deps.accountKinds(householdId, [...new Set(history.map((h) => h.accountId))]);
-  const charges = history.filter((h) => kinds.get(h.accountId) !== LOAN);
-  const merchants = await deps.merchants.shownMerchants(householdId, [
-    ...new Set(charges.map((h) => h.counterparty)),
-  ]);
+/** A series found in one set of the charges, before the choice between current and history. */
+interface Found {
+  readonly proposal: Omit<Proposal, "origin" | "dataEndsOn">;
+  readonly series: RejectedSeries;
+}
 
+/** FR 1–3: the series of the charges, without the merchants that are payments and the rejected series. */
+function seriesOf(
+  charges: readonly HistoryCharge[],
+  merchants: ReadonlyMap<string, { readonly id: string; readonly name: string }>,
+  decided: Decisions,
+  today: string,
+): Found[] {
   // FR 1: by merchant; a series is of one type and one currency.
   const groups = new Map<
     string,
@@ -128,7 +151,7 @@ export async function listProposals(
     groups.set(key, group);
   }
 
-  const items: Proposal[] = [];
+  const out: Found[] = [];
   for (const [groupKey, group] of groups) {
     if (decided.merchantIds.has(group.merchant.id)) continue;
     const byId = new Map(group.charges.map((h) => [h.id, h]));
@@ -140,7 +163,6 @@ export async function listProposals(
     for (const series of detectSeries(input)) {
       const first = series.charges[0]!;
       const last = series.charges.at(-1)!;
-      if (!isFresh(last.date, series.frequency, today)) continue;
       const found = {
         merchantId: group.merchant.id,
         type: group.type,
@@ -154,26 +176,95 @@ export async function listProposals(
         series.charges.map((c) => c.date),
         series.frequency,
       );
-      items.push({
-        key: `${groupKey}:${series.frequency}:${first.id}`,
-        merchant: group.merchant,
-        type: group.type,
-        frequency: series.frequency,
-        variable: series.variable,
-        expectedAmount: series.expected,
-        nextDate: nextDate(anchor, series.frequency, today > last.date ? today : addDays(last.date, 1)),
-        anchorDate: anchor,
-        lastDate: last.date,
-        accountId: byId.get(last.id)!.accountId,
-        transactionIds: found.transactionIds,
+      out.push({
+        series: found,
+        proposal: {
+          key: `${groupKey}:${series.frequency}:${first.id}`,
+          merchant: group.merchant,
+          type: group.type,
+          frequency: series.frequency,
+          variable: series.variable,
+          expectedAmount: series.expected,
+          nextDate: nextDate(anchor, series.frequency, today > last.date ? today : addDays(last.date, 1)),
+          anchorDate: anchor,
+          lastDate: last.date,
+          accountId: byId.get(last.id)!.accountId,
+          transactionIds: found.transactionIds,
+        },
       });
     }
   }
-  items.sort(
-    (a, b) =>
-      a.nextDate.localeCompare(b.nextDate) ||
-      a.merchant.name.localeCompare(b.merchant.name, "uk") ||
-      a.key.localeCompare(b.key),
-  );
-  return { items, more };
+  return out;
+}
+
+const byName = (a: Proposal, b: Proposal) =>
+  a.merchant.name.localeCompare(b.merchant.name, "uk") || a.key.localeCompare(b.key);
+
+/**
+ * FR 1–4: the proposals of the space. First the current ones, by next date, then merchant name, then key: FR 2, a series
+ * whose latest charge is no older than one interval + 3 days. Then those found in history (EC6), the latest charge
+ * first: an older series whose account's transactions broke off where the next charge was due. FR 4: none for a merchant
+ * that is a regular payment already, and none for a series rejected («Не регулярний»).
+ */
+export async function listProposals(
+  deps: ProposalDeps,
+  householdId: string,
+  decided: Decisions = NONE,
+): Promise<Proposals> {
+  const today = await deps.today(householdId);
+  const from = addDays(today, -(HISTORY_DAYS - 1));
+  const [recent, breaks] = await Promise.all([
+    deps.history.charges(householdId, { from, to: today, limit: HISTORY_MAX + 1 }),
+    deps.history.breaks(householdId, { to: today, gapDays: GAP_DAYS, limit: BREAKS_MAX }),
+  ]);
+  const windows = historyWindows(breaks, today, HISTORY_DAYS);
+  const old =
+    windows.length === 0
+      ? []
+      : await deps.history.chargesInWindows(householdId, { windows, limit: HISTORY_MAX + 1 });
+  const more = recent.length > HISTORY_MAX || old.length > HISTORY_MAX;
+  const sets = [old.slice(0, HISTORY_MAX), recent.slice(0, HISTORY_MAX)];
+  const all = sets.flat();
+  const kinds = await deps.accountKinds(householdId, [...new Set(all.map((h) => h.accountId))]);
+  const merchants = await deps.merchants.shownMerchants(householdId, [
+    ...new Set(all.filter((h) => kinds.get(h.accountId) !== LOAN).map((h) => h.counterparty)),
+  ]);
+  const [older, latest] = sets.map((set) =>
+    seriesOf(
+      set.filter((h) => kinds.get(h.accountId) !== LOAN),
+      merchants,
+      decided,
+      today,
+    ),
+  ) as [Found[], Found[]];
+
+  const fresh = (f: Found) => isFresh(f.proposal.lastDate, f.proposal.frequency, today);
+  const current: Found[] = latest.filter(fresh);
+  const kept = [...current];
+  const found: Proposal[] = [];
+  // The days before the break first: they hold a whole series where the days up to today hold only its end.
+  for (const f of [...older, ...latest]) {
+    if (fresh(f) || kept.some((k) => isRejected(f.series, k.series))) continue;
+    const { lastDate, frequency, accountId } = f.proposal;
+    const gap = interruption(lastDate, frequency, accountId, breaks, today);
+    if (!gap) continue;
+    kept.push(f);
+    const end = windows.find((w) => w.accountId === accountId)?.to;
+    found.push({ ...f.proposal, origin: "history", dataEndsOn: end && end > gap.after ? end : gap.after });
+  }
+
+  const items: Proposal[] = [
+    ...current
+      .map((f): Proposal => ({ ...f.proposal, origin: "current", dataEndsOn: null }))
+      .sort((a, b) => a.nextDate.localeCompare(b.nextDate) || byName(a, b)),
+    ...found.sort((a, b) => b.lastDate.localeCompare(a.lastDate) || byName(a, b)),
+  ];
+  const noCounterparty =
+    recent.length === 0 &&
+    old.length === 0 &&
+    (await deps.history.hasTransactions(householdId, {
+      from: [from, ...windows.map((w) => w.from)].sort()[0]!,
+      to: today,
+    }));
+  return { items, more, noCounterparty };
 }

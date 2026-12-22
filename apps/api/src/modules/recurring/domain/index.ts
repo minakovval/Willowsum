@@ -36,6 +36,7 @@ export {
   type PaymentType,
   type RejectedSeries,
 } from "./payments.ts";
+export { GAP_DAYS, historyWindows, interruption, type AccountBreak, type HistoryWindow } from "./history.ts";
 export {
   canSettle,
   canSkip,
