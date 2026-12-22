@@ -38,6 +38,28 @@ describe("row D1: planning screens in design v2", () => {
     expect(rule(budget, `${V2} .bud-table .ws-usage`)).toContain("margin-block-start: var(--ws-space-2)");
   });
 
+  it("the check and the dot of the card «Дохід» take one box, so the two rows line up", () => {
+    const mark = rule(budget, `${V2} .bud-income-list .bud-income-mark`);
+    expect(mark).toContain("inline-size: var(--ws-space-4)");
+    expect(mark).toContain("block-size: calc(var(--ws-space-4) + var(--ws-space-1))");
+  });
+
+  it("the «…» of a group stands on the line of the group's name", () => {
+    expect(rule(budget, `${V2} .bud-group-add .ws-icon-button`)).toContain(
+      "inset-block-start: var(--ws-space-1)",
+    );
+  });
+
+  it("the focus ring of the first and last debt follows the corners of the card", () => {
+    for (const [child, corner] of [
+      ["first", "border-start-start-radius"],
+      ["last", "border-end-start-radius"],
+    ]) {
+      const li = `${V2} .debts-list .ws-datalist__cards > li:${child}-child`;
+      expect(rule(app, `${li} .ws-list-row, ${li} .ws-row-open::after`)).toContain(corner);
+    }
+  });
+
   it("the «…» of a group and of a category are one size, and a category's stands on its first line", () => {
     expect(rule(budget, `${V2} .bud-group-add .ws-icon`)).toContain("inline-size: var(--ws-space-4)");
     expect(rule(budget, `${V2} .bud-menu .ws-icon-button`)).toContain(
@@ -53,6 +75,7 @@ describe("row D1: planning screens in design v2", () => {
 
   it("the cards of «Борги» stand in one card of the page width", () => {
     const list = rule(app, `${V2} .debts-list .ws-datalist__cards`);
+    expect(list).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(list).toContain("solid var(--ws-line)");
     expect(list).toContain("border-radius: var(--ws-radius-card");
     expect(list).toContain("background: var(--ws-surface-200)");

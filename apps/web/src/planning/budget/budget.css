@@ -787,15 +787,17 @@
   padding: 0;
 }
 
-/* The values of «Ліміт» stand left of the slot of ✓ ✕ (FR 7), so the header and the total leave the same room. */
-[data-design="v2"]
-  .bud-table:has(.bud-limit-cell)
-  :is(
-    thead tr:has(> th:nth-child(5)) > th:nth-child(3),
-    thead tr:not(:has(> th:nth-child(4))) > th:nth-child(2),
-    tfoot td[data-col="limit"]
-  ) {
-  padding-inline-end: calc(var(--ws-space-2) + var(--ws-space-6) * 2 + var(--ws-space-1) * 2);
+/* The values of «Ліміт» stand left of the slot of ✓ ✕ (FR 7), so the header and the total leave the same room. Only from the wide width: narrower, the added room made the page scroll sideways. */
+@media (min-width: 1024px) {
+  [data-design="v2"]
+    .bud-table:has(.bud-limit-cell)
+    :is(
+      thead tr:has(> th:nth-child(5)) > th:nth-child(3),
+      thead tr:not(:has(> th:nth-child(4))) > th:nth-child(2),
+      tfoot td[data-col="limit"]
+    ) {
+    padding-inline-end: calc(var(--ws-space-2) + var(--ws-space-6) * 2 + var(--ws-space-1) * 2);
+  }
 }
 
 [data-design="v2"] .bud-table .ws-usage {
@@ -812,7 +814,21 @@
   margin-block-start: calc(var(--ws-space-2) * -1);
 }
 
+/* The name of a group has `space-5` above it, the menu cell `space-3`: the button moves down to the name's line. */
+[data-design="v2"] .bud-group-add .ws-icon-button {
+  position: relative;
+  inset-block-start: var(--ws-space-1);
+}
+
 /* The mark «очікується» was a text «…», which reads as cut-off text: a dot, as in «Регулярні платежі». */
+[data-design="v2"] .bud-income-list .bud-income-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--ws-space-4);
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1));
+}
+
 [data-design="v2"] .bud-income-list [data-state="expected"] .bud-income-mark {
   font-size: 0;
 }
