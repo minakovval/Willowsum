@@ -1000,6 +1000,53 @@ describe("IMP-16@poc AC3: the later file got its account by a decision, not at t
     expect(await balance(space)).toBe("-37.00");
   });
 
+  it("IMP-16@poc FR 7 (sec2352): the job ends after the rows are written and before they are marked — the second run writes nothing twice", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await existingOwn(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    const once = await transactions(space.householdId);
+    await db.owner.query(
+      `UPDATE import_sessions.skipped_rows SET restored_at = NULL WHERE household_id = $1`,
+      [space.householdId],
+    );
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'queued', attempts = 0
+        WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect(await states(space)).toEqual(["done"]);
+    expect(await transactions(space.householdId)).toEqual(once);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-37.00");
+    expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
+  });
+
+  it("IMP-16@poc FR 7, AC5 (sec2352): a decision that names another space's account — nothing is written in either space, the rows stay skipped", async () => {
+    nowMs = start;
+    const [space, other] = [await newSpace(), await newSpace()];
+    const { first, later } = await existingOwn(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    const changed = await db.owner.query(
+      `UPDATE import_sessions.decisions SET decision = jsonb_set(decision, '{accountId}', to_jsonb($3::text))
+        WHERE household_id = $1 AND batch_id = $2 AND decision->>'kind' = 'file-account'`,
+      [space.householdId, later, other.eur],
+    );
+    expect(changed.rowCount).toBe(1);
+    await db.owner.query(`UPDATE import_sessions.skipped_rows SET account_id = $2 WHERE household_id = $1`, [
+      space.householdId,
+      other.eur,
+    ]);
+    await drain(space);
+    expect(await states(space)).not.toEqual(["done"]);
+    expect(await ofBatch(space, later)).toHaveLength(1);
+    expect(await transactions(other.householdId)).toEqual([]);
+    expect(await balance(other)).toBe("0.00");
+    expect((await skippedRows(space.householdId)).some((r) => r.restored)).toBe(false);
+  });
+
   it("IMP-16@poc AC3: a job left dead from before the fix is picked up by the daily recovery and writes the rows", async () => {
     nowMs = start;
     const space = await newSpace();
