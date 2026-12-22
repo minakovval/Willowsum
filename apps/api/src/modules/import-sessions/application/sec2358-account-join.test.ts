@@ -146,6 +146,17 @@ describe("IMP-08@main-flows FR 21: a false proof is never given (security review
     });
   });
 
+  it("IMP-08@main-flows FR 21: a shared border day whose operations are not known proves nothing", () => {
+    const later = { ...feb, start: "2026-01-31" };
+    const unknown = { status: "offered", reasons: ["balance-unknown"] };
+    expect(only([review(1, jan), review(2, { ...later, firstDayAmounts: ["-50.00"] })])).toMatchObject(
+      unknown,
+    );
+    expect(only([review(1, { ...jan, lastDayAmounts: ["-50.00"] }), review(2, later)])).toMatchObject(
+      unknown,
+    );
+  });
+
   it("IMP-08@main-flows FR 21: a file without a number joins neither of two cards", () => {
     const cards = [
       review(1, { ...jan, mask: "…1111" }),
