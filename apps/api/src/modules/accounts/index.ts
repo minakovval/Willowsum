@@ -136,6 +136,7 @@ export type {
   StatementRollbackInput,
   StatementRollbackResult,
   WalletUsage,
+  CardRepayments,
 } from "./application/index.ts";
 export type { Holdings } from "./application/index.ts";
 export { netWorthAccountsChanged } from "./events.ts";

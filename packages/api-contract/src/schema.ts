@@ -5290,6 +5290,10 @@ export interface operations {
                             amount: string;
                             currency: string;
                         };
+                        payments: {
+                            amount: string;
+                            currency: string;
+                        };
                         /** @enum {string} */
                         state: "unpaid" | "partly-paid" | "paid";
                         statementDate: string;
@@ -8068,6 +8072,10 @@ export interface operations {
                                     currency: string;
                                 };
                                 paid: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                payments: {
                                     amount: string;
                                     currency: string;
                                 };

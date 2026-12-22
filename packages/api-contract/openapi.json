@@ -2219,6 +2219,22 @@
                                     ],
                                     "additionalProperties": false
                                   },
+                                  "payments": {
+                                    "type": "object",
+                                    "properties": {
+                                      "amount": {
+                                        "type": "string"
+                                      },
+                                      "currency": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "amount",
+                                      "currency"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -2238,6 +2254,7 @@
                                   "balance",
                                   "minimumPayment",
                                   "paid",
+                                  "payments",
                                   "state",
                                   "minimumCovered"
                                 ],
@@ -6362,6 +6379,22 @@
                       ],
                       "additionalProperties": false
                     },
+                    "payments": {
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "amount",
+                        "currency"
+                      ],
+                      "additionalProperties": false
+                    },
                     "state": {
                       "type": "string",
                       "enum": [
@@ -6381,6 +6414,7 @@
                     "balance",
                     "minimumPayment",
                     "paid",
+                    "payments",
                     "state",
                     "minimumCovered"
                   ],

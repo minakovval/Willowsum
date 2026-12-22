@@ -54,6 +54,7 @@ export {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  oneSidedCardPayments,
   subaccountsInLiveUse,
   walletsInLiveUse,
   transactionsList,

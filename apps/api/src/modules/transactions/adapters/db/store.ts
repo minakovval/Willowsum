@@ -1548,6 +1548,30 @@ export async function subaccountsInUse(
 }
 
 /**
+ * FIN-14@accounts FR 3: the sum of the rows of the subaccount that pay its card one-sidedly — money in, marked «Це
+ * переказ», or flagged with the evidence `card-payment` (the row reads as a repayment, IMP-03 FR 15), never a
+ * dismissed one — dated after `period.after` up to `period.through`, in `currency`. A hidden, merged, pending or rolled
+ * back row does not count, nor one in a transfer pair (the pair's journal event counts it). Read only.
+ */
+export async function oneSidedCardPayments(
+  q: ModuleQueryRunner,
+  householdId: string,
+  subaccountId: string,
+  currency: string,
+  period: { readonly after: string; readonly through: string },
+): Promise<string> {
+  const { rows } = await q.query<{ total: string }>(
+    `SELECT coalesce(sum(amount), 0)::text AS total FROM transactions
+      WHERE household_id = $1 AND subaccount_id = $2 AND currency = $3 AND occurred_on > $4 AND occurred_on <= $5
+        AND amount > 0 AND status = 'posted' AND NOT hidden AND merged_into IS NULL AND transfer_id IS NULL
+        AND rolled_back_at IS NULL
+        AND (one_sided = 'marked' OR (one_sided = 'flagged' AND 'card-payment' = ANY(one_sided_evidence)))`,
+    [householdId, subaccountId, currency, period.after, period.through],
+  );
+  return rows[0]!.total;
+}
+
+/**
  * IMP-16@main-flows FR 3: of the subaccounts `ids`, those with a transaction that is not rolled back (a rolled-back one
  * has its journal entries reversed, so it does not keep a wallet).
  */

@@ -14,6 +14,7 @@ import type {
   MergeTransactions,
   PendingPostings,
   WalletUsage,
+  CardRepayments,
 } from "../../application/index.ts";
 
 const BRAND = Symbol("willowsum-accounts-services");
@@ -43,6 +44,11 @@ export function createAccountsServices(options: {
   readonly newId: () => string;
   /** IMP-02 FR 15: the modules that keep subaccount ids (transactions' `createTransactionWalletUsage`). */
   readonly walletUsage: readonly WalletUsage[];
+  /**
+   * FIN-14 FR 3: transactions' `createTransactionCardRepayments`. Absent — no source: only the journal's transfers are
+   * payments, so a minimum is never shown covered by what nothing vouches for.
+   */
+  readonly cardRepayments?: readonly CardRepayments[];
   /** FIN-01 EC4: the modules whose queued hand-offs may still move an account's money (transactions'). */
   readonly pendingPostings: readonly PendingPostings[];
   /** FIN-12 FR 12: the modules that keep transactions on subaccounts (transactions' `createTransactionMergeTransactions`). */
@@ -71,6 +77,7 @@ export function createAccountsServices(options: {
       now: () => options.clock.now(),
       today: (householdId) => spaceToday.today(householdId),
       walletUsage: options.walletUsage,
+      cardRepayments: options.cardRepayments ?? [],
       pendingPostings: options.pendingPostings,
       ...(options.mergeTransactions ? { mergeTransactions: options.mergeTransactions } : {}),
       ...(options.loanInterest ? { loanInterest: options.loanInterest } : {}),

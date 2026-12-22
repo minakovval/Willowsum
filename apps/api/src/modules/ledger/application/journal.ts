@@ -167,6 +167,7 @@ export interface LedgerTx {
     after: string,
     through: string,
     exceptEventTypes: readonly string[],
+    onlyEventTypes?: readonly string[],
   ): Promise<string>;
   /** False when an entry with this idempotency key already exists (nothing is written then). */
   insertEntry(entry: NewEntry): Promise<boolean>;
@@ -595,7 +596,8 @@ export async function liveEntriesOn(
 
 /**
  * FIN-14@accounts FR 3 (module accounts): what was debited to the account — for a card, the money put on it — after
- * `after` and up to `through` (both YYYY-MM-DD), by the entries in effect of every event type but those given.
+ * `after` and up to `through` (both YYYY-MM-DD), by the entries in effect of every event type but those given; with
+ * `onlyEventTypes`, of those of these types.
  */
 export async function debitedBetween(
   deps: JournalDeps,
@@ -603,6 +605,7 @@ export async function debitedBetween(
   accountId: string,
   period: { readonly after: string; readonly through: string },
   exceptEventTypes: readonly LedgerEventType[],
+  onlyEventTypes?: readonly LedgerEventType[],
 ): Promise<Money> {
   assertId(accountId, "UNKNOWN_ACCOUNT");
   assertDate(period.after);
@@ -611,7 +614,7 @@ export async function debitedBetween(
     const [account] = await tx.accounts([accountId]);
     if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
     return Money.of(
-      await tx.debitedBetween(account.id, period.after, period.through, exceptEventTypes),
+      await tx.debitedBetween(account.id, period.after, period.through, exceptEventTypes, onlyEventTypes),
       account.currency,
     );
   });

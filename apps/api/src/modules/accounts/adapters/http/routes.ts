@@ -749,11 +749,19 @@ const statementSchema = z.object({
   dueDate: z.string(),
   balance: moneySchema,
   minimumPayment: moneySchema,
-  /** What was put on the card after the statement date and up to the due date (and today). */
+  /**
+   * «Сплачено з виписки»: everything put on the card after the statement date and up to the due date (and today),
+   * refunds and cashback too; it lowers what is left of the statement.
+   */
   paid: moneySchema,
+  /**
+   * Of `paid`, the payments: transfers from own accounts and one-sided transfers that pay the card. Only they cover the
+   * minimum payment (FIN-14 FR 3).
+   */
+  payments: moneySchema,
   /** «Не сплачено», «Сплачено частково», «Сплачено» (FIN-14 FR 3). */
   state: z.enum(STATEMENT_STATES).meta({ "x-extensible-enum": true }),
-  /** «Покрито»: what was paid is at least the minimum payment. */
+  /** «Покрито»: `payments` is at least the minimum payment. */
   minimumCovered: z.boolean(),
 });
 
@@ -762,6 +770,7 @@ const presentStatement = (s: CardStatementView): z.input<typeof statementSchema>
   balance: money(s.balance),
   minimumPayment: money(s.minimumPayment),
   paid: money(s.paid),
+  payments: money(s.payments),
 });
 
 const creditCardSchema = z.object({

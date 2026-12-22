@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
@@ -10,9 +11,16 @@ import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities, type Liabilities } from "../src/modules/liabilities/index.ts";
-import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices } from "../src/modules/accounts/index.ts";
-import { Money } from "@willowsum/domain-kernel";
+import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createAccountDirectory, createAccountsServices } from "../src/modules/accounts/index.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import {
+  createTransactionCardRepayments,
+  createTransactionsServices,
+} from "../src/modules/transactions/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { exchangeRate, Money } from "@willowsum/domain-kernel";
 
 /**
  * FIN-14@accounts (server): «Кредитні картки» through the real API on a real PostgreSQL — the manual limit, utilisation
@@ -99,6 +107,7 @@ interface CardRow {
     readonly balance: M;
     readonly minimumPayment: M;
     readonly paid: M;
+    readonly payments: M;
     readonly state: string;
     readonly minimumCovered: boolean;
   };
@@ -177,6 +186,7 @@ beforeAll(async () => {
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
   const services = createAccountsServices({
     walletUsage: [],
+    cardRepayments: [createTransactionCardRepayments(db.databases.for("transactions"))],
     pendingPostings: [],
     ledger,
     liabilities,
@@ -187,6 +197,7 @@ beforeAll(async () => {
     spaceToday: createSpaceTodays(db.databases.for("household"), clock.now),
     newId: randomUUID,
   });
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -196,6 +207,22 @@ beforeAll(async () => {
         flags: fakeFlags(),
         authenticate: testAuthenticate,
         accounts: services,
+        transactions: createTransactionsServices({
+          accounts: createAccountDirectory(db.databases.for("accounts")),
+          ledger,
+          totals: createListTotals({ rates: officialDatedRates(fx), now: clock.now }),
+          audit,
+          clock,
+          newId: randomUUID,
+          categories: createCategoryDirectory({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+          }),
+          flags: fakeFlags(),
+          rates: (requests) => fx.rates(requests),
+          duplicates: createDuplicateCheck(),
+        }),
         allowedOrigins: new Set([WEB]),
       }),
   });
@@ -438,6 +465,7 @@ describe("FIN-14@accounts: the statement", () => {
       balance: eur("1840"),
       minimumPayment: eur("40"),
       paid: eur("500"),
+      payments: eur("500"),
       state: "partly-paid",
       minimumCovered: true,
     });
@@ -688,6 +716,178 @@ describe("SEC #2242: what counts as paid, «today» and «приблизно»",
     expect(res.statusCode, res.body).toBe(200);
     expect((await putStatement(space, id, { ...STATEMENT, statementDate: "2026-09-27" })).statusCode).toBe(
       400,
+    );
+  });
+});
+
+describe("FIN-14@accounts FR 3: only money the user paid covers the minimum", () => {
+  async function statementCard() {
+    const space = await newSpace();
+    const account = await current(space);
+    const id = await card(space, "Картка", "1840.00", "5000.00");
+    expect((await putStatement(space, id)).statusCode).toBe(200);
+    return { space, account, id };
+  }
+  const figures = async (space: Space, id: string) => {
+    const s = (await one(space, id)).statement!;
+    return [s.state, s.paid.amount, s.payments.amount, s.minimumCovered];
+  };
+  /** A transaction typed by hand on an account: plus — money in. */
+  async function add(space: Space, accountId: string, amount: string, date = "2026-09-20") {
+    const res = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: eur(amount),
+      date,
+      counterparty: "Синтетичний рядок",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    return (res.json() as { id: string }).id;
+  }
+  const decide = async (space: Space, id: string, isTransfer: boolean) => {
+    const res = await call(space, "PUT", `/v1/transactions/${id}/one-sided-transfer`, { isTransfer });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  /** What module transfer-matching writes when it flags a row (IMP-03 FR 15), arranged directly. */
+  const flag = (id: string, evidence: string[]) =>
+    db.owner.query(
+      `UPDATE transactions.transactions SET one_sided = 'flagged', one_sided_evidence = $2 WHERE id = $1`,
+      [id, evidence],
+    );
+  const set = (id: string, assignment: string) =>
+    db.owner.query(`UPDATE transactions.transactions SET ${assignment} WHERE id = $1`, [id]);
+
+  it("FIN-14@accounts AC8: a refund and a cashback of the whole balance — «partly paid 1 840 of 1 840», the minimum not covered; 40 € transferred makes it «Сплачено»", async () => {
+    const { space, account, id } = await statementCard();
+    await add(space, id, "1800.00");
+    await add(space, id, "40.00");
+    expect(await figures(space, id)).toEqual(["partly-paid", "1840", "0", false]);
+    const res = await putStatement(space, id);
+    expect(res.json()).toEqual(
+      expect.objectContaining({
+        paid: eur("1840"),
+        payments: eur("0"),
+        state: "partly-paid",
+        minimumCovered: false,
+      }),
+    );
+    await pay(space, account, id, "40.00", "2026-09-21");
+    expect(await figures(space, id)).toEqual(["paid", "1880", "40", true]);
+  });
+
+  it("FIN-14@accounts FR 3: cashback plus a payment below the minimum stays not covered; the payment making it up covers it, and a refund then pays the rest", async () => {
+    const { space, account, id } = await statementCard();
+    await add(space, id, "100.00");
+    await pay(space, account, id, "39.99", "2026-09-20");
+    expect(await figures(space, id)).toEqual(["partly-paid", "139.99", "39.99", false]);
+    await pay(space, account, id, "0.01", "2026-09-21");
+    expect(await figures(space, id)).toEqual(["partly-paid", "140", "40", true]);
+    await add(space, id, "1700.00");
+    expect(await figures(space, id)).toEqual(["paid", "1840", "40", true]);
+  });
+
+  it("FIN-14@accounts FR 3: a one-sided row pays when marked «Це переказ» or flagged as a card payment — not with another evidence, not dismissed, not money out", async () => {
+    const { space, id } = await statementCard();
+    const row = await add(space, id, "50.00");
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "0", false]);
+    await decide(space, row, true);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "50", true]);
+    await decide(space, row, false);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "0", false]);
+
+    await flag(row, ["transfer-words", "own-account-words"]);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "0", false]);
+    await flag(row, ["card-payment", "own-account-number"]);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "50", true]);
+    await set(row, "one_sided = 'dismissed'");
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "0", false]);
+
+    const out = await add(space, id, "-500.00");
+    await decide(space, out, true);
+    expect((await one(space, id)).statement!.payments).toEqual(eur("0"));
+  });
+
+  it("FIN-14@accounts FR 3: a marked row outside the period, hidden, merged, pending or rolled back is no payment", async () => {
+    const { space, id } = await statementCard();
+    const payments = async () => (await one(space, id)).statement!.payments.amount;
+    for (const date of ["2026-09-15", "2026-09-14"])
+      await decide(space, await add(space, id, "7.00", date), true);
+    expect(await payments()).toBe("0");
+    const row = await add(space, id, "50.00", "2026-09-16");
+    await decide(space, row, true);
+    expect(await payments()).toBe("50");
+    for (const [broken, back] of [
+      ["hidden = true", "hidden = false"],
+      [`merged_into = '${randomUUID()}'`, "merged_into = NULL"],
+      ["status = 'pending'", "status = 'posted'"],
+      ["rolled_back_at = now()", "rolled_back_at = NULL"],
+    ]) {
+      await set(row, broken!);
+      expect(await payments(), broken).toBe("0");
+      await set(row, back!);
+      expect(await payments(), back).toBe("50");
+    }
+    // Deleted: the row leaves the table for the «Відмінити» window.
+    expect((await call(space, "DELETE", `/v1/transactions/${row}`)).statusCode).toBeLessThan(300);
+    expect(await payments()).toBe("0");
+  });
+
+  it("FIN-14@accounts FR 3: a flagged card payment later paired into a transfer counts once", async () => {
+    const { space, account, id } = await statementCard();
+    const out = await add(space, account, "-50.00");
+    const into = await add(space, id, "50.00");
+    await flag(into, ["card-payment"]);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "50", true]);
+    const made = await call(space, "POST", `/v1/transactions/${out}/transfer`, { counterpartId: into });
+    expect(made.statusCode, made.body).toBe(200);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "50", true]);
+    // Even a mark left on a paired row would not count it again: the pair's journal event already does.
+    await set(into, "one_sided = 'marked'");
+    expect((await one(space, id)).statement!.payments).toEqual(eur("50"));
+  });
+
+  it("FIN-14@accounts FR 3: a transfer from an account in another currency pays in the card's; a row in another currency is never added", async () => {
+    const { space, id } = await statementCard();
+    const usd = await create(space, {
+      kind: "current",
+      name: "Долари",
+      balance: { amount: "1000.00", currency: "USD" },
+    });
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: randomUUID() },
+      idempotencyKey: randomUUID(),
+      operationDate: "2026-09-20",
+      event: {
+        type: "fx-transfer",
+        from: await ledgerAccountOf(usd),
+        to: await ledgerAccountOf(id),
+        sent: Money.of("50", "USD"),
+        received: Money.of("40", "EUR"),
+        rate: exchangeRate({ base: "EUR", quote: "USD", rate: "1.25", date: "2026-09-20", source: "NBU" }),
+      },
+    });
+    expect(await figures(space, id)).toEqual(["partly-paid", "40", "40", true]);
+    const row = await add(space, id, "10.00");
+    await decide(space, row, true);
+    await set(row, "currency = 'USD'");
+    expect((await one(space, id)).statement!.payments).toEqual(eur("40"));
+  });
+
+  it("FIN-14@accounts FR 3, FIN-14@accounts access: a row of another space is never a payment of this card", async () => {
+    const { space, id } = await statementCard();
+    const row = await add(space, id, "50.00");
+    await decide(space, row, true);
+    const other = await newSpace();
+    await db.owner.query(`UPDATE transactions.transactions SET household_id = $2 WHERE id = $1`, [
+      row,
+      other.householdId,
+    ]);
+    expect((await one(space, id)).statement!.payments).toEqual(eur("0"));
+  });
+
+  it("FIN-14@accounts FR 3: main.ts wires the transactions' one-sided payments into accounts", () => {
+    const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+    expect(main).toMatch(
+      /cardRepayments:\s*\[\s*createTransactionCardRepayments\(databases\.for\("transactions"\)\)\s*\]/,
     );
   });
 });

@@ -1,5 +1,5 @@
 // Public interface of the transactions module (ARC-01 FR 2). Other modules import only this file.
-import type { Money } from "@willowsum/domain-kernel";
+import { Money } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { countUnfinishedJobs, type WorkerQueue } from "../../platform/queue/index.ts";
@@ -9,6 +9,7 @@ import {
   type MergeTransactions,
   type PendingPostings,
   type WalletUsage,
+  type CardRepayments,
 } from "../accounts/index.ts";
 import type { CategoryUsage } from "../categories/index.ts";
 import { ApiProblem } from "../../platform/http/problem.ts";
@@ -26,6 +27,7 @@ import {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  oneSidedCardPayments,
   subaccountsInLiveUse,
   walletsInLiveUse,
   eraseHouseholdTransactions,
@@ -1520,6 +1522,20 @@ export function createTransactionWalletUsage(db: ModuleDatabase): WalletUsage {
     module: "transactions",
     used: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInUse(q, householdId, ids)),
     live: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInLiveUse(q, householdId, ids)),
+  };
+}
+
+/**
+ * FIN-14@accounts FR 3: the one-sided transfers that pay a card, for module accounts' statement. Read only. `db` is the
+ * transactions module's own database (`ModuleDatabases.for("transactions")`).
+ */
+export function createTransactionCardRepayments(db: ModuleDatabase): CardRepayments {
+  return {
+    module: "transactions",
+    oneSided: (householdId, subaccountId, currency, period) =>
+      db.inHousehold(householdId, async (q) =>
+        Money.of(await oneSidedCardPayments(q, householdId, subaccountId, currency, period), currency),
+      ),
   };
 }
 

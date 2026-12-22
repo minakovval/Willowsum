@@ -286,14 +286,22 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
       );
       return rows[0]?.found === true;
     },
-    async debitedBetween(accountId, after, through, exceptEventTypes) {
+    async debitedBetween(accountId, after, through, exceptEventTypes, onlyEventTypes) {
       const { rows } = await q.query<{ total: string }>(
         `SELECT coalesce(sum(p.amount), 0)::text AS total
            FROM postings p JOIN entries e ON e.household_id = p.household_id AND e.id = p.entry_id
           WHERE p.household_id = $1 AND p.debit_account_id = $2 AND e.operation_date > $3 AND e.operation_date <= $4
             AND NOT (e.event_type = ANY($5::text[])) AND e.reverses_entry_id IS NULL
+            AND ($6::text[] IS NULL OR e.event_type = ANY($6::text[]))
             AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.household_id = e.household_id AND r.reverses_entry_id = e.id)`,
-        [q.householdId, accountId, after, through, [...exceptEventTypes]],
+        [
+          q.householdId,
+          accountId,
+          after,
+          through,
+          [...exceptEventTypes],
+          onlyEventTypes ? [...onlyEventTypes] : null,
+        ],
       );
       return rows[0]!.total;
     },

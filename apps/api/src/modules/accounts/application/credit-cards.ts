@@ -20,8 +20,10 @@ import type { AccountsListTx } from "./summary.ts";
  */
 
 export interface CardStatementView extends CardStatement {
-  /** What was put on the card after the statement date and up to the due date (and today). */
+  /** Everything put on the card after the statement date and up to the due date (and today). */
   readonly paid: Money;
+  /** Of it, what the user paid: transfers from own accounts and one-sided payments; refunds and cashback are not. */
+  readonly payments: Money;
   readonly state: StatementState;
   readonly minimumCovered: boolean;
 }
@@ -68,26 +70,44 @@ export interface CreditCardsView {
   readonly cards: readonly CreditCardView[];
 }
 
-type CardsDeps = Pick<AccountsDeps, "ledger" | "liabilities" | "fx" | "today" | "reportingCurrency">;
+type CardsDeps = Pick<
+  AccountsDeps,
+  "ledger" | "liabilities" | "fx" | "today" | "reportingCurrency" | "cardRepayments"
+>;
 
 /** The journal's events that are not money put on a card: the balance given at the start or recounted. */
 const NOT_PAYMENTS = ["opening-balance", "balance-adjustment"] as const;
+/** The journal's transfers between own accounts, in one currency or two: money paid onto a card (FR 3). */
+const TRANSFERS = ["transfer", "fx-transfer"] as const;
 
 async function statementView(
   deps: CardsDeps,
   householdId: string,
-  ledgerAccountId: string,
+  subaccount: { readonly id: string; readonly ledgerAccountId: string },
   statement: CardStatement,
   today: string,
 ): Promise<CardStatementView> {
-  const through = statement.dueDate < today ? statement.dueDate : today;
+  const period = {
+    after: statement.statementDate,
+    through: statement.dueDate < today ? statement.dueDate : today,
+  };
   const paid = await deps.ledger.debitedBetween(
     householdId,
-    ledgerAccountId,
-    { after: statement.statementDate, through },
+    subaccount.ledgerAccountId,
+    period,
     NOT_PAYMENTS,
   );
-  return { ...statement, paid, ...statementStatus(statement, paid) };
+  let payments = await deps.ledger.debitedBetween(
+    householdId,
+    subaccount.ledgerAccountId,
+    period,
+    NOT_PAYMENTS,
+    TRANSFERS,
+  );
+  // A one-sided payment is a plain event of the journal: only the module that holds its mark can tell (FR 3).
+  for (const source of deps.cardRepayments)
+    payments = payments.plus(await source.oneSided(householdId, subaccount.id, paid.currency, period));
+  return { ...statement, paid, payments, ...statementStatus(statement, paid, payments) };
 }
 
 export async function creditCards(
@@ -136,9 +156,7 @@ export async function creditCards(
       limitSource: limit === null ? null : "manual",
       available: limit === null ? null : availableCredit(limit, debt),
       utilisationPercent: utilisationPercent(debt, limit),
-      statement: statement
-        ? await statementView(deps, householdId, sub.ledgerAccountId, statement, today)
-        : null,
+      statement: statement ? await statementView(deps, householdId, sub, statement, today) : null,
     };
     cards.push(card);
     if (countsInGroup(account)) counted.push({ account, card });
@@ -194,7 +212,8 @@ export type SaveStatementResult =
 export async function saveCardStatement(
   deps: CardsDeps,
   account: StoredAccount | null,
-  subaccount: { readonly currency: string; readonly ledgerAccountId: string } | undefined,
+  subaccount:
+    { readonly id: string; readonly currency: string; readonly ledgerAccountId: string } | undefined,
   actor: { readonly householdId: string; readonly accountId: string },
   input: CardStatementInput,
 ): Promise<SaveStatementResult> {
@@ -219,12 +238,6 @@ export async function saveCardStatement(
   if (recorded.kind === "not-found") return { kind: "not-ready" };
   return {
     kind: "saved",
-    statement: await statementView(
-      deps,
-      actor.householdId,
-      subaccount.ledgerAccountId,
-      recorded.statement,
-      today,
-    ),
+    statement: await statementView(deps, actor.householdId, subaccount, recorded.statement, today),
   };
 }

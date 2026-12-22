@@ -72,14 +72,22 @@ export const STATEMENT_STATES = ["unpaid", "partly-paid", "paid"] as const;
 export type StatementState = (typeof STATEMENT_STATES)[number];
 
 /**
- * «Не сплачено», «Сплачено частково», «Сплачено» and «Покрито» of the minimum payment (FR 3) from what was paid on the
- * card between the statement date and the due date. A statement with nothing owed is paid.
+ * «Не сплачено», «Сплачено частково», «Сплачено» and «Покрито» of the minimum payment (FR 3) between the statement date
+ * and the due date. `paid` is everything credited to the card (refunds and cashback too): it lowers what is left of the
+ * statement. `payments` is only the money the user paid: it alone covers the minimum, so the statement is «Сплачено»
+ * only with both. A statement with nothing owed is paid.
  */
 export function statementStatus(
   statement: CardStatement,
   paid: Money,
+  payments: Money,
 ): { readonly state: StatementState; readonly minimumCovered: boolean } {
+  const minimumCovered = payments.compare(statement.minimumPayment) >= 0;
   const state =
-    paid.compare(statement.balance) >= 0 ? "paid" : paid.isZero() ? "unpaid" : ("partly-paid" as const);
-  return { state, minimumCovered: paid.compare(statement.minimumPayment) >= 0 };
+    paid.compare(statement.balance) >= 0 && minimumCovered
+      ? "paid"
+      : paid.isZero()
+        ? "unpaid"
+        : ("partly-paid" as const);
+  return { state, minimumCovered };
 }

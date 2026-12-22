@@ -28,16 +28,50 @@ describe("FIN-14@accounts: the statement's state", () => {
   };
 
   it("FIN-14@accounts FR 3: unpaid, partly paid and paid; the minimum is covered from its exact amount", () => {
-    expect(statementStatus(statement, eur("0"))).toEqual({ state: "unpaid", minimumCovered: false });
-    expect(statementStatus(statement, eur("39.99"))).toEqual({ state: "partly-paid", minimumCovered: false });
-    expect(statementStatus(statement, eur("40"))).toEqual({ state: "partly-paid", minimumCovered: true });
-    expect(statementStatus(statement, eur("1840"))).toEqual({ state: "paid", minimumCovered: true });
-    expect(statementStatus(statement, eur("2000"))).toEqual({ state: "paid", minimumCovered: true });
+    expect(statementStatus(statement, eur("0"), eur("0"))).toEqual({
+      state: "unpaid",
+      minimumCovered: false,
+    });
+    expect(statementStatus(statement, eur("39.99"), eur("39.99"))).toEqual({
+      state: "partly-paid",
+      minimumCovered: false,
+    });
+    expect(statementStatus(statement, eur("40"), eur("40"))).toEqual({
+      state: "partly-paid",
+      minimumCovered: true,
+    });
+    expect(statementStatus(statement, eur("1840"), eur("1840"))).toEqual({
+      state: "paid",
+      minimumCovered: true,
+    });
+    expect(statementStatus(statement, eur("2000"), eur("2000"))).toEqual({
+      state: "paid",
+      minimumCovered: true,
+    });
+  });
+
+  it("FIN-14@accounts AC8, FIN-14@accounts FR 3: refunds and cashback lower the statement but cover no minimum; «Сплачено» needs both", () => {
+    expect(statementStatus(statement, eur("1840"), eur("0"))).toEqual({
+      state: "partly-paid",
+      minimumCovered: false,
+    });
+    expect(statementStatus(statement, eur("2000"), eur("39.99"))).toEqual({
+      state: "partly-paid",
+      minimumCovered: false,
+    });
+    expect(statementStatus(statement, eur("1840"), eur("40"))).toEqual({
+      state: "paid",
+      minimumCovered: true,
+    });
+    expect(statementStatus(statement, eur("100"), eur("40"))).toEqual({
+      state: "partly-paid",
+      minimumCovered: true,
+    });
   });
 
   it("FIN-14@accounts FR 3: a statement of 0 is paid", () => {
     const zero = { ...statement, balance: eur("0"), minimumPayment: eur("0") };
-    expect(statementStatus(zero, eur("0"))).toEqual({ state: "paid", minimumCovered: true });
+    expect(statementStatus(zero, eur("0"), eur("0"))).toEqual({ state: "paid", minimumCovered: true });
   });
 
   it("FIN-14@accounts FR 3: dates and amounts typed by the user are checked", () => {
