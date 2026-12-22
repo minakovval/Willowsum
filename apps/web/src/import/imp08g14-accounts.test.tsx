@@ -528,3 +528,215 @@ describe("IMP-08@main-flows AC 17 — the step «Рахунки» from the keybo
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Далі: перевірка" }));
   });
 });
+
+describe("IMP-08@main-flows G14: an account currency that was not recognised and a refused decision", () => {
+  const several = (key: string | null, name: string, currencies: string[], over = {}) =>
+    row(key, name, null, { source: "statement", currency: null, currencies, ...over });
+  const TWO = [
+    several(null, "Мандрівна", ["EUR", "UAH", "USD"]),
+    { ...several(null, "Запасна", ["EUR", "USD"]), parts: [{ fileId: F2, key: null }] },
+    row("a1", "Готівка", 3),
+  ];
+  const posts = (calls: Call[]) =>
+    calls
+      .filter((c) => c.method === "POST" && c.path.endsWith("/decisions"))
+      .map((c) => (c.body as { decisions: Record<string, unknown>[] }).decisions);
+  const action = (name: string) =>
+    body().getByRole("combobox", { name: new RegExp(`Що зробити з рахунком ${name}`) });
+  const rowOf = (name: string) => within(body().getByText(name).closest("tr")!);
+  const WHY = /Валюту цього рахунку не розпізнано/;
+  /** The server's own refusal of a «create» without a currency (422, all or none). */
+  const refusal = (index: number, issue: string): Reply => ({
+    status: 422,
+    headers: { "content-type": "application/problem+json" },
+    body: {
+      type: "urn:willowsum:problem:import-decision-invalid",
+      title: "Server text",
+      status: 422,
+      code: "IMPORT_DECISION_INVALID",
+      errors: [{ in: "body", path: `decisions[${index}]`, issue }],
+    },
+  });
+  /** The real server refuses a «create» whose currency neither the request nor the file names. */
+  const strict: Handlers = {
+    [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+      const list = (c.body as { decisions: { action: string; currency?: string }[] }).decisions;
+      const i = list.findIndex((d) => d.action === "create" && !d.currency);
+      return i < 0 ? { status: 200, body: { version: 4 } } : refusal(i, "ACCOUNT_CURRENCY_REQUIRED");
+    },
+  };
+
+  it("IMP-08@main-flows FR 7, FR 8: a «Створити» row whose account currency was not recognised says so, is not sent and does not block the others", async () => {
+    const { client, calls } = api(TWO, strict, [account(ACC1, "Основна", "1111")]);
+    renderAt(at, client);
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    expect(posts(calls)[0]!.map((d) => d.account)).toEqual(["a1"]);
+    for (const name of ["Мандрівна", "Запасна"]) {
+      expect(rowOf(name).getByText(WHY).textContent).toBe(
+        "Валюту цього рахунку не розпізнано, тому створити його поки не можна. Виберіть наявний рахунок або пропустіть.",
+      );
+      expect(rowOf(name).queryByRole("textbox")).toBeNull();
+    }
+    expect(body().queryByRole("combobox", { name: /Валюта рахунку/ })).toBeNull();
+    expect(screen.getByText("Буде створено рахунків: 1 · без залишку: 1")).toBeTruthy();
+    expect(nextClosed()).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.change(action("Мандрівна"), { target: { value: "existing" } });
+    fireEvent.change(rowOf("Мандрівна").getAllByRole("combobox")[1]!, { target: { value: ACC1 } });
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual(
+        expect.objectContaining({ account: "own", action: "existing", accountId: ACC1 }),
+      ),
+    );
+    expect(rowOf("Мандрівна").queryByText(WHY)).toBeNull();
+    expect(nextClosed()).toBe(true);
+    fireEvent.change(action("Запасна"), { target: { value: "skip" } });
+    await waitFor(() => expect(nextClosed()).toBe(false));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 7: one listed currency and none named for the account — the same, and such a row is no target of «Додати до іншого…»", async () => {
+    const rows = [several("a0", "Мандрівна", ["EUR"]), row("a1", "Готівка", 3)];
+    const { client, calls } = api(rows, strict);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    expect(rowOf("Мандрівна").getByText(WHY)).toBeTruthy();
+    expect(nextClosed()).toBe(true);
+    await waitFor(() => expect(posts(calls)).toHaveLength(1));
+    expect(posts(calls)[0]!.map((d) => d.account)).toEqual(["a1"]);
+    const merge = within(action("Готівка")).getByRole("option", { name: "Додати до іншого…" });
+    expect((merge as HTMLOptionElement).disabled).toBe(true);
+  });
+
+  const THREE = [row("a0", "Перша", 9), row("a1", "Друга", 8), row("a2", "Третя", 7)];
+  const refuses = (bad: Record<string, string>): Handlers => ({
+    [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+      const list = (c.body as { decisions: { account: string; action: string }[] }).decisions;
+      const i = list.findIndex((d) => d.action === "create" && d.account in bad);
+      return i < 0 ? { status: 200, body: { version: 4 } } : refusal(i, bad[list[i]!.account]!);
+    },
+  });
+
+  it("IMP-08@main-flows FR 8: a refused decision names the account and the reason, the others are saved, and a new choice clears it", async () => {
+    const { client, calls } = api(THREE, refuses({ a1: "ACCOUNT_NAME_REQUIRED" }));
+    renderAt(at, client);
+    const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(posts(calls)).toHaveLength(2));
+    expect(posts(calls)[1]!.map((d) => d.account)).toEqual(["a0", "a2"]);
+    expect(alert.textContent).toContain("Друга: немає назви для нового рахунку");
+    expect(alert.textContent).toContain("Решту рішень збережено");
+    expect(alert.textContent).not.toMatch(/ACCOUNT_|IMPORT_|Server text/);
+    const second = body().getByText("Друга").closest("tr")!;
+    expect(within(second).getByText("Не збережено: немає назви для нового рахунку")).toBeTruthy();
+    // «Далі» resends only the refused one and stays.
+    fireEvent.click(screen.getByRole("button", { name: "Далі: перевірка" }));
+    await waitFor(() => expect(posts(calls)).toHaveLength(3));
+    expect(posts(calls)[2]!.map((d) => d.account)).toEqual(["a1"]);
+    expect(window.location.hash).toBe(at);
+    fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Друга/ }), {
+      target: { value: "skip" },
+    });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
+  });
+
+  it.each([
+    ["ACCOUNT_CURRENCY_REQUIRED", "валюту рахунку не розпізнано — виберіть наявний рахунок або пропустіть"],
+    ["UNKNOWN_ACCOUNT", "вибраного рахунку вже немає серед ваших — виберіть інший"],
+    ["ACCOUNT_IBAN_MISMATCH", "IBAN у файлі інший, ніж у вибраного рахунку"],
+    ["ADD_CURRENCY_INVALID", "вибрану валюту не можна додати до цього рахунку"],
+    ["ACCOUNT_BALANCE_INVALID", "залишок на сьогодні записано неправильно — перевірте суму"],
+    ["NOT_IN_CHECKS", "це рішення не підходить до файлу — виберіть інше"],
+  ])("IMP-08@main-flows FR 8: the refusal %s is said in plain words", async (issue, words) => {
+    const { client } = api(THREE, refuses({ a0: issue }));
+    renderAt(at, client);
+    expect((await screen.findByRole("alert")).textContent).toContain(`Перша: ${words}`);
+  });
+
+  it("IMP-08@main-flows FR 8: at most 20 refused rows are tried one by one, the rest stay unsaved with the general message", async () => {
+    const many = Array.from({ length: 25 }, (_, i) => row(`v${i}`, `Рахунок ${i}`, 100 - i));
+    const bad = Object.fromEntries(many.map((_, i) => [`v${i}`, "ACCOUNT_NAME_REQUIRED"]));
+    const { client, calls } = api(many, refuses(bad));
+    renderAt(at, client);
+    await screen.findByText("Помилка: не вдалося зберегти рішення. Спробуйте ще раз.");
+    expect(posts(calls)).toHaveLength(21);
+  });
+
+  it.each([
+    [() => problem(409, "BATCH_STATE_CONFLICT"), "Файл ще читається. Спробуйте ще раз за мить"],
+    [() => problem(500, "INTERNAL_ERROR"), "не вдалося зберегти рішення"],
+  ])("IMP-08@main-flows FR 8: another failure says what to do, not a code", async (reply, title) => {
+    const { client } = api(THREE, { [`POST /v1/import/batches/${BATCH}/decisions`]: reply });
+    renderAt(at, client);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(title);
+    expect(alert.textContent).not.toMatch(/BATCH_|INTERNAL/);
+  });
+
+  it("IMP-08@main-flows FR 8: a new choice lost to the network is not explained by the old refusal", async () => {
+    let down = false;
+    const h = refuses({ a1: "ACCOUNT_NAME_REQUIRED" });
+    const key = `POST /v1/import/batches/${BATCH}/decisions`;
+    const { client } = api(THREE, { [key]: (c) => (down ? problem(500, "INTERNAL_ERROR") : h[key]!(c)) });
+    renderAt(at, client);
+    await screen.findByText(/Решту рішень збережено/);
+    down = true;
+    fireEvent.change(action("Друга"), { target: { value: "skip" } });
+    await screen.findByText(/не вдалося зберегти рішення/);
+    expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 8: with a row that cannot be created yet, «the other decisions are saved» is not claimed", async () => {
+    const { client } = api([...TWO, row("a2", "Третя", 2)], refuses({ a2: "ACCOUNT_NAME_REQUIRED" }));
+    renderAt(at, client);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Третя");
+    expect(alert.textContent).not.toContain("Решту рішень збережено");
+  });
+
+  it("IMP-08@main-flows FR 8: a refused «Додати до іншого…» is named though its row is folded into the target", async () => {
+    const key = `POST /v1/import/batches/${BATCH}/decisions`;
+    const { client } = api(THREE, {
+      [key]: (c) => {
+        const list = (c.body as { decisions: { action: string }[] }).decisions;
+        const i = list.findIndex((d) => d.action === "merge");
+        return i < 0 ? { status: 200, body: { version: 4 } } : refusal(i, "NOT_IN_CHECKS");
+      },
+    });
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    fireEvent.change(action("Перша"), { target: { value: "merge" } });
+    fireEvent.change(rowOf("Перша").getAllByRole("combobox")[1]!, { target: { value: `${F1}|a1` } });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Перша: це рішення не підходить до файлу",
+    );
+  });
+
+  it("IMP-08@main-flows FR 6: a row of several files is not offered a target that is not in all of them", async () => {
+    const both = {
+      ...row("a0", "Перша", 9, { decision: "existing", accountId: ACC1 }),
+      parts: [
+        { fileId: F1, key: "a0" },
+        { fileId: F2, key: "a0" },
+      ],
+    };
+    const { client } = api([both, row("a1", "Друга", 8)], {}, [account(ACC1, "Основна", "1111")]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const merge = within(action("Перша")).getByRole("option", { name: "Додати до іншого…" });
+    expect((merge as HTMLOptionElement).disabled).toBe(true);
+  });
+
+  it("IMP-08@main-flows FR 8: while another choice is being completed, the old refusal is not its reason", async () => {
+    const { client } = api(THREE, refuses({ a1: "ACCOUNT_NAME_REQUIRED" }), [
+      account(ACC1, "Основна", "1111"),
+    ]);
+    renderAt(at, client);
+    await screen.findByRole("alert");
+    fireEvent.change(action("Друга"), { target: { value: "existing" } });
+    expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(nextClosed()).toBe(true);
+  });
+});
