@@ -54,7 +54,7 @@ type Who = { role?: string; scoped?: boolean };
 
 function call(
   space: Space,
-  method: "GET" | "POST" | "PATCH" | "PUT",
+  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   url: string,
   body?: unknown,
   principal: Who = {},
