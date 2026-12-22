@@ -788,7 +788,7 @@ describe("IMP-01@import FR 1: «обмежена» batches and who creates batch
     const id = await newBatch(space);
     const res = await upload(space, id, [{ name: "privat.csv", bytes: STATEMENT }]);
     expect(res.statusCode, res.body).toBeLessThan(300);
-    expect(res.body).not.toContain("PLAN_LIMIT_REACHED");
+    expect((res.json() as { code?: string }).code).toBeUndefined();
     expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 });

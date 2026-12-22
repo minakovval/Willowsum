@@ -137,6 +137,7 @@
     "import-sessions": {
       "layer": "subject",
       "dependsOn": [
+        "access-scope",
         "accounts",
         "audit",
         "categories",
