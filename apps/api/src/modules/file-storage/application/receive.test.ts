@@ -6,7 +6,7 @@ import { UploadMemoryBusyError } from "./upload-budget.ts";
 /** IMP-01@import FR 16: what `receive` checks around the unpacking; the unpacking itself is `archive.test.ts`. */
 const ZIP_HEAD = Buffer.from("PK synthetic");
 
-function setup(members: { name: string; bytes: Uint8Array }[], usedBytes = 0) {
+function setup(members: { name: string; bytes: Uint8Array }[] | null, usedBytes = 0) {
   let reads = 0;
   const openArchives = { count: 0 };
   const deps = {
@@ -54,6 +54,15 @@ describe("receive (IMP-01@import FR 16)", () => {
     first.done();
     expect(openArchives.count).toBe(OPEN_ARCHIVES_MAX - 1);
     await expect(receiveFiles(deps, request)).resolves.toBeDefined();
+  });
+
+  it("IMP-01@import FR 16: a book is not an archive: it takes no place and is received while two are held", async () => {
+    const { deps, request, openArchives } = setup(null);
+    openArchives.count = OPEN_ARCHIVES_MAX;
+    const received = await receiveFiles(deps, request);
+    expect(received.files).toHaveLength(1);
+    received.done();
+    expect(openArchives.count).toBe(OPEN_ARCHIVES_MAX);
   });
 
   it("IMP-01@import FR 16: a file of an archive over 100 MB is refused on its own", async () => {

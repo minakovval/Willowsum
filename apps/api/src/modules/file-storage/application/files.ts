@@ -104,7 +104,7 @@ export interface StoreRequest {
 }
 
 const FILE_NAME_MAX = 255;
-/** IMP-01@import FR 16: archives one process holds unpacked at once; another one is refused at once (429). */
+/** IMP-01@import FR 16: archives one process holds unpacked at once; a further one is refused (429) once unpacked. */
 export const OPEN_ARCHIVES_MAX = 2;
 
 /** A file name safe to keep: one line, no path, at most 255 characters; «file» when nothing is left. */
@@ -190,12 +190,13 @@ export async function receiveFiles(
     let members: Awaited<ReturnType<FilesDeps["inspector"]["expand"]>> = null;
     // ZIP («PK») or GZ (1f 8b) by its first bytes; the worker tells an archive from a book.
     if ((bytes[0] === 0x50 && bytes[1] === 0x4b) || (bytes[0] === 0x1f && bytes[1] === 0x8b)) {
-      if (deps.openArchives) {
+      members = await deps.inspector.expand(bytes, cleanFileName(request.fileName));
+      // Counted only for an archive: a book is a ZIP too and is never refused here.
+      if (members !== null && deps.openArchives) {
         if (deps.openArchives.count >= OPEN_ARCHIVES_MAX) throw new UploadMemoryBusyError();
         deps.openArchives.count++;
         held = true;
       }
-      members = await deps.inspector.expand(bytes, cleanFileName(request.fileName));
     }
     if (members === null) {
       const whole = () => storeHeld(bytes, request.fileName);
