@@ -41,6 +41,10 @@ const entry = (id: string, text: string, extra: Partial<ToastEntry> = {}): Toast
 });
 
 describe("CMP-20@poc Toast", () => {
+  // The PoC view is design v1; v2 is the default, so the root asks for v1.
+  beforeEach(() => document.documentElement.setAttribute("data-design", "v1"));
+  afterEach(() => document.documentElement.removeAttribute("data-design"));
+
   it("CMP-20@poc AC1: a saved goal shows «Ціль збережено» with the «✓» marker, bottom left, and it goes after 8 s", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();

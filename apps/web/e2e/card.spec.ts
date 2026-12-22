@@ -11,7 +11,8 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test("CMP-53@poc AC2, AC4: the long card title is cut after two lines, the state card has a 12 px radius", async ({
   page,
 }) => {
-  await page.goto("/#/gallery/tokens");
+  // The @poc look: design v1 (in v2 the card radius is `radius-card` and this title fits two lines uncut).
+  await page.goto("/?design=v1#/gallery/tokens");
   const section = page.locator(".gallery-card");
   await section.scrollIntoViewIfNeeded();
   const m = await section.evaluate((root) => {

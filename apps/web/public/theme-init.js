@@ -8,7 +8,7 @@
     // Storage unavailable (private mode, blocked): keep the system theme.
   }
   // Release ds, row B2: `?design=v1` or `?design=v2` opens the app in that design version (screenshots, gallery).
-  // Only a known value is copied onto the root; nothing is stored. Names match DESIGN_QUERY_PARAM / DESIGNS in
+  // Only a known value is copied onto the root (over the default version written in index.html); nothing is stored. Names match DESIGN_QUERY_PARAM / DESIGNS in
   // @willowsum/ui (tested).
   try {
     var d = new URLSearchParams(location.search).get("design");

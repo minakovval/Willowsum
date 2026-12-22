@@ -82,6 +82,9 @@ export function whenText(locale: Locale, instant: string): string {
   }
 }
 
-/** IMP-04 FR 8: the rollback is open until `rollbackUntil` (7 days after the apply); the API gives the moment. */
+/** IMP-04 FR 8: the rollback is open until `rollbackUntil` (30 days after the apply); the API gives the moment and whether this user may cancel. */
 export const canRollback = (batch: BatchResult["batch"], now: number): boolean =>
-  batch.state === "applied" && batch.rollbackUntil !== null && Date.parse(batch.rollbackUntil) > now;
+  batch.state === "applied" &&
+  batch.cancelAllowed !== false &&
+  batch.rollbackUntil !== null &&
+  Date.parse(batch.rollbackUntil) > now;
