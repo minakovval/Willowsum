@@ -81,6 +81,8 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     await first.p.getByRole("button", { name: "Шукати пари знову" }).first().click();
     await expect(first.p.getByText("Пар поєднано системою: 1")).toBeVisible();
     await expect(first.p.getByRole("article")).toHaveCount(1);
+    // FR 34: the joined pair left the total of the proposals; the refund with two purchases counts once.
+    await expect(first.p.locator(".pairs-total")).toHaveText(/Загальна сума80,00.€/);
     await first.p.screenshot({ path: `${shots}/joined-message-desktop.png`, fullPage: true });
     await first.context.close();
 
@@ -102,6 +104,7 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
       await part(p, /^Підтверджені/);
       await expect(p.getByRole("article")).toHaveCount(2);
       await expect(p.getByText("Поєднала система")).toHaveCount(1);
+      await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума700,00.€/);
       expect(await clipped(p)).toBe(0);
       expect(await runAxe(p)).toEqual([]);
       await p.screenshot({ path: `${shots}/screen-mark-${size}.png`, fullPage: true });
@@ -114,7 +117,9 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     await system.getByRole("button", { name: "Роз'єднати" }).click();
     await expect(p.getByText("Поєднала система")).toHaveCount(0);
     await expect(p.getByRole("article")).toHaveCount(1);
+    await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума200,00.€/);
     await part(p, /^Пропозиції/);
+    await expect(p.locator(".pairs-total")).toHaveText(/Загальна сума580,00.€/);
     const refund = p.getByRole("article", { name: /^Повернення/ });
     await refund.getByRole("radio").first().check();
     await expect(refund.getByRole("button", { name: "Підтвердити" })).not.toHaveAttribute(
