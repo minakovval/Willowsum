@@ -14,7 +14,7 @@ const read = (rel) => readFileSync(path.join(root, rel), "utf8");
 
 /** Builds the app (a second or two) and shoots the listed ids into a new folder; the folder is removed by the caller. */
 let built = false;
-function capture(only, design = "v1") {
+function capture(only, design = "v2") {
   if (!built) {
     execFileSync("pnpm", ["--filter", "@willowsum/web", "exec", "vite", "build", "--mode", "ci"], { cwd: root, stdio: "pipe", timeout: 180_000 });
     built = true;
@@ -90,8 +90,8 @@ test("S1 item 3: the same page shot twice gives the same bytes and the same mani
     assert.equal(readFileSync(path.join(a, "manifest.json"), "utf8"), readFileSync(path.join(b, "manifest.json"), "utf8"));
     const manifest = JSON.parse(readFileSync(path.join(a, "manifest.json"), "utf8"));
     assert.ok(manifest.shots.every((s) => s.width <= 1280 && /^[0-9a-f]{64}$/.test(s.sha256)));
-    assert.equal(manifest.shots.find((s) => s.id === "budget").width, 1280);
-    assert.ok(manifest.shots.find((s) => s.id === "gallery"), "the /gallery/ page is shot");
+    assert.equal(manifest.shots.find((s) => s.id === "budget.v2").width, 1280);
+    assert.ok(manifest.shots.find((s) => s.id === "gallery.v2"), "the /gallery/ page is shot");
   } finally {
     rmSync(a, { recursive: true, force: true });
     rmSync(b, { recursive: true, force: true });
@@ -109,8 +109,8 @@ test("S1 `click` step: a target with `click` is shot after the click opens the d
   try {
     const manifest = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8"));
     const sha = (id) => manifest.shots.find((s) => s.id === id)?.sha256;
-    assert.ok(sha("transactions") && sha("transaction-detail-panel"), "both pages are shot");
-    assert.notEqual(sha("transactions"), sha("transaction-detail-panel"), "the click changed the page (the panel is open)");
+    assert.ok(sha("transactions.v2") && sha("transaction-detail-panel.v2"), "both pages are shot");
+    assert.notEqual(sha("transactions.v2"), sha("transaction-detail-panel.v2"), "the click changed the page (the panel is open)");
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -120,7 +120,7 @@ test("S1л: the library sheet of a real run has every gallery entry, labelled, a
   const out = capture("gallery");
   try {
     const files = readdirSync(path.join(out, "components"));
-    assert.ok(files.includes("g-list-row.png") && files.includes("g-button.png"), files.join());
+    assert.ok(files.includes("g-list-row.v2.png") && files.includes("g-button.v2.png"), files.join());
     const manifest = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8"));
     const expected = gallerySections();
     assert.equal(manifest.shots.filter((s) => s.kind === "component").length, files.length);
@@ -134,7 +134,7 @@ test("S1л: the library sheet of a real run has every gallery entry, labelled, a
       assert.ok(files.includes(path.basename(entry.file)), entry.file);
     }
     assert.equal(manifest.library.entries.every((e) => e.width <= 1280), true);
-    assert.match(readFileSync(path.join(out, "sheet.html"), "utf8"), /components\/g-list-row\.png/);
+    assert.match(readFileSync(path.join(out, "sheet.html"), "utf8"), /components\/g-list-row\.v2\.png/);
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -202,7 +202,7 @@ test("S1 CI: the workflow only shows — pull_request, read-only token, continue
   assert.match(read(".gitignore"), /^\/?screenshots-out\/?$/m);
 });
 
-test("ds B2 part 3: --design v1,v2 shoots every target in both versions; v1 keeps its ids and bytes, the library is v1's", async () => {
+test("ds B2 part 3: --design v1,v2 shoots every target in both versions; v1 keeps its ids and bytes, the library is the default version's (v2)", async () => {
   const both = capture("budget,gallery", "v1,v2");
   const v1 = capture("budget,gallery", "v1");
   try {
@@ -216,10 +216,10 @@ test("ds B2 part 3: --design v1,v2 shoots every target in both versions; v1 keep
       assert.match(s.file, /\.v2\.png$/);
       assert.ok(readdirSync(path.join(both, path.dirname(s.file))).includes(path.basename(s.file)), s.file);
     }
-    // The default version is shot as before: same ids, same files, same bytes as a run of v1 alone.
+    // v1 is shot as before: same ids, same files, same bytes as a run of v1 alone.
     const sha = new Map(m.shots.map((s) => [s.id, s.sha256]));
     for (const s of only1.shots) assert.equal(sha.get(s.id), s.sha256, `${s.id} of v1 changed when v2 was shot too`);
-    assert.ok(m.library.entries.length > 0 && m.library.entries.every((e) => !e.id.endsWith(".v2")), "the library sheet is the default version's");
+    assert.ok(m.library.entries.length > 0 && m.library.entries.every((e) => !e.id.endsWith(".v2") && e.file.endsWith(".v2.png")), "the library sheet is the default version's: section ids, v2 pictures");
     const html = readFileSync(path.join(both, "sheet.html"), "utf8");
     assert.match(html, /Сторінки · v2/);
     assert.match(html, /pages\/budget\.v2\.png/);

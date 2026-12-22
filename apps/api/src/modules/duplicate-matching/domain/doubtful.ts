@@ -78,6 +78,7 @@ export function withDoubts(
   }
   return outcomes.map((o) => {
     const links = found.get(o.row);
-    return links && writes(o) ? { ...o, doubtful: links } : o;
+    // IMP-18@import FR 4: the pairs the plan found already (the same identifier, another amount) stay.
+    return links && writes(o) ? { ...o, doubtful: [...(o.doubtful ?? []), ...links] } : o;
   });
 }

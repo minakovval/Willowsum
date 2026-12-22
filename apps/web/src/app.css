@@ -1160,6 +1160,13 @@ code {
   block-size: calc(var(--ws-space-7) + var(--ws-space-1));
 }
 
+/* Design v2 (CMP-22@ds FR 1): a skeleton row is its 44 px tile with its own padding and a line between rows. */
+[data-design="v2"] .gallery-skeleton__row {
+  box-sizing: content-box;
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-5) - var(--ws-space-1));
+}
+
 .gallery-skeleton__logo {
   display: grid;
   flex: none;

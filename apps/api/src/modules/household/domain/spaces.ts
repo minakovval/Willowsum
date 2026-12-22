@@ -9,6 +9,8 @@ export type SpaceRole = (typeof SPACE_ROLES)[number];
 /** A space name is 1–60 characters (ACC-08 FR 5). */
 export const SPACE_NAME_MAX = 60;
 export const SPACE_NAME_PREFIX = "Родина ";
+/** The technical ceiling of spaces one account owns (ACC-08@accounts FR 4); not a plan limit. */
+export const SPACES_OWNED_MAX = 10;
 
 /**
  * The name of a user's first space: «Родина <Прізвище>» (ACC-01 FR 7). The sign-up form has one field «Ім'я»,
@@ -130,6 +132,8 @@ export function spaceDefaultToday(instant: Date = new Date()): string {
 /** The bounds of a space's web session idle timeout, in minutes (ACC-04@accounts FR 7). */
 export const SPACE_IDLE_MINUTES_MIN = 5;
 export const SPACE_IDLE_MINUTES_MAX = 60;
+/** A new space's idle timeout: the column's default (migration 0007; ACC-04@accounts FR 7). */
+export const SPACE_IDLE_MINUTES_DEFAULT = 15;
 
 /** A whole number of minutes within the bounds, else null. */
 export function spaceIdleMinutes(minutes: number): number | null {

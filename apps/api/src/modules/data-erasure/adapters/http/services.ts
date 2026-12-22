@@ -11,7 +11,10 @@ export interface ClearDataService {
    * The caller's session → the account and, while it has one, its space with the role there; null (no such session).
    * Midway through a clearing the account has no space for a moment (`space: null`).
    */
-  caller(sessionToken: string): Promise<{
+  caller(
+    sessionToken: string,
+    requestedSpace?: string,
+  ): Promise<{
     readonly accountId: string;
     readonly space: { readonly householdId: string; readonly role: string } | null;
   } | null>;

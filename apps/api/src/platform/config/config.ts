@@ -11,6 +11,11 @@ import { DEFAULT_CONCURRENCY } from "../queue/worker.ts";
 import { schemaName } from "../modules/rules.ts";
 import { TELEMETRY_MODES, type TelemetryMode } from "../telemetry/modes.ts";
 import { buildInfo, COMMIT_PATTERN, VERSION_PATTERN, type BuildInfo } from "./build-info.ts";
+import {
+  ERASURE_LOG_BUCKET_PATTERN,
+  ERASURE_LOG_NAMESPACE_PATTERN,
+  ERASURE_LOG_REGION_PATTERN,
+} from "../adapters/erasure-log/index.ts";
 
 /**
  * Process configuration (ARC-02 FR 3, CICD-12 FR 3): only environment variables (secrets are injected
@@ -148,7 +153,21 @@ export interface Config {
    * what lets the worker give the erasure roles of audit and ledger their one-time login for the length of a run. Without
    * it the worker takes no «clear all data» job; the request waits in the queue. Never logged.
    */
-  readonly erasure: { readonly logDir?: string; readonly adminUrl?: string };
+  readonly erasure: {
+    readonly logDir?: string;
+    readonly adminUrl?: string;
+    /**
+     * The live erasure log (NFR-16 FR 9): `WS_ERASURE_LOG_NAMESPACE`, `_BUCKET`, `_REGION` and the optional pair
+     * `WS_ERASURE_LOG_COPY_BUCKET`, `_COPY_REGION` (both or neither). None is a secret. Deployed processes in `live`
+     * mode only; with one of the first three missing there is none and the process's log fails closed.
+     */
+    readonly liveLog?: {
+      readonly namespace: string;
+      readonly bucket: string;
+      readonly region: string;
+      readonly copy?: { readonly bucket: string; readonly region: string };
+    };
+  };
   /**
    * The local KMS adapter (NFR-01@PoC FR 3, NFR-15@PoC FR 26; ARC-06 FR 1). `realData` (`WS_REAL_DATA=true`) marks an
    * instance that holds real data — the owner's `pnpm local:dev`: it never runs with the fixed-label test key, so it
@@ -406,6 +425,11 @@ export function loadConfig(
       .string()
       .regex(/^\/[^\0\r\n]{1,500}$/)
       .optional(),
+    WS_ERASURE_LOG_NAMESPACE: z.string().regex(ERASURE_LOG_NAMESPACE_PATTERN).optional(),
+    WS_ERASURE_LOG_BUCKET: z.string().regex(ERASURE_LOG_BUCKET_PATTERN).optional(),
+    WS_ERASURE_LOG_REGION: z.string().regex(ERASURE_LOG_REGION_PATTERN).optional(),
+    WS_ERASURE_LOG_COPY_BUCKET: z.string().regex(ERASURE_LOG_BUCKET_PATTERN).optional(),
+    WS_ERASURE_LOG_COPY_REGION: z.string().regex(ERASURE_LOG_REGION_PATTERN).optional(),
     WS_ERASURE_ADMIN_URL: z
       .string()
       .regex(/^postgres(ql)?:\/\/[^\s\0]{1,500}$/)
@@ -563,6 +587,27 @@ export function loadConfig(
       for (const [name, value] of Object.entries(vault)) if (value === undefined) problems.push(name);
   }
   if (parsed.success) {
+    // NFR-16 FR 9: the live erasure log, like the vault, is only a deployed live process's: a local or CI process can
+    // never be pointed at the cloud by configuration. The copy's two come together and name another place.
+    const d = parsed.data;
+    const live = DEPLOYED_ENVIRONMENTS.has(d.WS_TELEMETRY_ENVIRONMENT) && d.WS_PROVIDER_MODE === "live";
+    const names = [
+      "WS_ERASURE_LOG_NAMESPACE",
+      "WS_ERASURE_LOG_BUCKET",
+      "WS_ERASURE_LOG_REGION",
+      "WS_ERASURE_LOG_COPY_BUCKET",
+      "WS_ERASURE_LOG_COPY_REGION",
+    ] as const;
+    if (!live) problems.push(...names.filter((name) => d[name] !== undefined));
+    else {
+      const { WS_ERASURE_LOG_COPY_BUCKET: bucket, WS_ERASURE_LOG_COPY_REGION: region } = d;
+      if ((bucket === undefined) !== (region === undefined))
+        problems.push(bucket === undefined ? "WS_ERASURE_LOG_COPY_BUCKET" : "WS_ERASURE_LOG_COPY_REGION");
+      if (bucket !== undefined && bucket === d.WS_ERASURE_LOG_BUCKET && region === d.WS_ERASURE_LOG_REGION)
+        problems.push("WS_ERASURE_LOG_COPY_BUCKET", "WS_ERASURE_LOG_COPY_REGION");
+    }
+  }
+  if (parsed.success) {
     // ARC-04 (#1191, #1281): the worker's module pools hold concurrency + 1 connections; the budget must cover what its
     // jobs hold at once (JOB_CONNECTIONS each) and the dispatch connection, or they wait for each other's slots.
     const c = parsed.data.WS_WORKER_CONCURRENCY;
@@ -663,6 +708,25 @@ export function loadConfig(
     erasure: {
       ...(v["WS_ERASURE_LOG_DIR"] !== undefined ? { logDir: v["WS_ERASURE_LOG_DIR"] as string } : {}),
       ...(v["WS_ERASURE_ADMIN_URL"] !== undefined ? { adminUrl: v["WS_ERASURE_ADMIN_URL"] as string } : {}),
+      ...(v["WS_ERASURE_LOG_NAMESPACE"] !== undefined &&
+      v["WS_ERASURE_LOG_BUCKET"] !== undefined &&
+      v["WS_ERASURE_LOG_REGION"] !== undefined
+        ? {
+            liveLog: {
+              namespace: v["WS_ERASURE_LOG_NAMESPACE"] as string,
+              bucket: v["WS_ERASURE_LOG_BUCKET"] as string,
+              region: v["WS_ERASURE_LOG_REGION"] as string,
+              ...(v["WS_ERASURE_LOG_COPY_BUCKET"] !== undefined
+                ? {
+                    copy: {
+                      bucket: v["WS_ERASURE_LOG_COPY_BUCKET"] as string,
+                      region: v["WS_ERASURE_LOG_COPY_REGION"] as string,
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
     },
     kms: {
       realData: v["WS_REAL_DATA"] === "true",

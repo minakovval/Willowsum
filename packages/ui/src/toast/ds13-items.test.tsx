@@ -13,6 +13,10 @@ afterEach(() => {
 });
 
 describe("DS-13@poc motion items (components)", () => {
+  // The PoC view is design v1; v2 is the default, so the root asks for v1.
+  beforeEach(() => document.documentElement.setAttribute("data-design", "v1"));
+  afterEach(() => document.documentElement.removeAttribute("data-design"));
+
   it("DS-13@poc FR 3: a loading list is shown as skeleton shapes, not as a spinner", () => {
     const { container } = render(
       <I18nProvider>

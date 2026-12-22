@@ -178,7 +178,10 @@ export interface ClearDataOptions {
   /** Session → account → space, and the step-up (module identity's services, wired in src/main.ts). */
   readonly session: {
     account(token: string): Promise<{ readonly accountId: string } | null>;
-    membership(accountId: string): Promise<{ readonly householdId: string; readonly role: string } | null>;
+    membership(
+      accountId: string,
+      requested?: string,
+    ): Promise<{ readonly householdId: string; readonly role: string } | null>;
     spendStepUp(token: string, stepUpToken: string): Promise<"used" | "step-up-required" | "none">;
   };
   readonly now?: () => number;
@@ -209,10 +212,13 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
     now: options.now ?? Date.now,
   };
   return {
-    async caller(token) {
+    async caller(token, requested) {
       const account = await options.session.account(token);
       if (!account) return null;
-      return { accountId: account.accountId, space: await options.session.membership(account.accountId) };
+      return {
+        accountId: account.accountId,
+        space: await options.session.membership(account.accountId, requested),
+      };
     },
     async check(caller) {
       const own = (await spaces.spacesOf(caller.accountId)).find((s) => s.householdId === caller.householdId);
