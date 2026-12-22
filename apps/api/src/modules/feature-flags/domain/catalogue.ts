@@ -174,6 +174,13 @@ export const FLAGS = {
     description:
       "Масові дії (DAT-03@PoC a): підсумок, до 500 записів, фонове виконання, «Відмінити» 24 год; маршрути /v1/bulk-actions",
   },
+  "receipts.matching": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-04",
+    description:
+      "Чеки, введені вручну, і їх зіставлення з транзакціями (BUD-15@import FR 3, FR 12; FLW-42@import FR 4): маршрути /v1/receipts",
+  },
   "data.saved_views": {
     kind: "release",
     owner: "product-owner",

@@ -71,6 +71,14 @@ export function receiptsTx(q: HouseholdQueryRunner): ReceiptsTx {
       const [found] = await many(`AND id = $2`, [householdId, id]);
       return found ?? null;
     },
+    page(householdId, { after, limit, unmatchedWith }) {
+      return many(
+        `AND ($2::uuid[] IS NULL OR transaction_id IS NULL OR transaction_id = ANY($2::uuid[]))
+         AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+         ORDER BY created_at DESC, id DESC LIMIT $5`,
+        [householdId, unmatchedWith, after?.at ?? null, after?.id ?? null, limit],
+      );
+    },
     async boundTransactionIds(householdId) {
       const { rows } = await q.query<{ transaction_id: string }>(
         `SELECT transaction_id FROM receipts WHERE household_id = $1 AND transaction_id IS NOT NULL`,
@@ -86,6 +94,14 @@ export function receiptsTx(q: HouseholdQueryRunner): ReceiptsTx {
         `UPDATE receipts SET transaction_id = $3, matched_automatically = $4, updated_at = now()
           WHERE household_id = $1 AND id = $2`,
         [householdId, id, transactionId, automatically],
+      );
+    },
+    async reject(householdId, id, transactionIds) {
+      await q.query(
+        `UPDATE receipts SET rejected_transaction_ids =
+                  ARRAY(SELECT DISTINCT unnest(rejected_transaction_ids || $3::uuid[])), updated_at = now()
+          WHERE household_id = $1 AND id = $2`,
+        [householdId, id, transactionIds],
       );
     },
   };

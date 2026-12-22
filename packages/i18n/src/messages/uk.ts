@@ -4267,6 +4267,8 @@ export const uk = {
   "import.footer.status": "Готових: {ready} · потребує відповіді: {action} · розбирається: {parsing}",
   "import.footer.waits": "«Далі» стане доступним, коли розберемо всі файли",
   "import.footer.nextTo": "Далі: {step}",
+  "receipts.error.alreadyMatched": "Чек уже прив'язано до транзакції.",
+  "receipts.error.transactionTaken": "У цієї транзакції вже є інший чек.",
   "import.draft.title": "Незавершений імпорт · крок «{step}»",
   "import.draft.text": "{files} · збережено {saved}. Нічого ще не записано.",
   "import.draft.files": "Файлів: {count}",

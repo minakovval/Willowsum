@@ -4295,6 +4295,8 @@ export const en: Messages = {
   "import.footer.status": "Ready: {ready} · needs an answer: {action} · parsing: {parsing}",
   "import.footer.waits": "“Next” becomes available when all files are parsed",
   "import.footer.nextTo": "Next: {step}",
+  "receipts.error.alreadyMatched": "The receipt is already linked to a transaction.",
+  "receipts.error.transactionTaken": "This transaction already has another receipt.",
   "import.draft.title": "Unfinished import · step “{step}”",
   "import.draft.text": "{files} · saved {saved}. Nothing has been written yet.",
   "import.draft.files": "Files: {count}",

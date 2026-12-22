@@ -48,6 +48,7 @@ import {
   createSpaceTodays,
   type HouseholdSpaces,
   type SpaceKeys,
+  createSpaceDirectory,
 } from "./modules/household/index.ts";
 import { createIdentityMaintenance } from "./modules/identity/index.ts";
 import {
@@ -62,8 +63,9 @@ import {
   reportsSubscriptions,
   type SnapshotSources,
 } from "./modules/reports/index.ts";
+import { can } from "./modules/access-scope/index.ts";
 import { createNetWorthHoldings } from "./modules/accounts/index.ts";
-import { createFxRates, createFxReporting } from "./modules/fx-rates/index.ts";
+import { createFxRates, createFxReporting, officialDatedRates } from "./modules/fx-rates/index.ts";
 import { Money } from "@willowsum/domain-kernel";
 import { createBudgetHandOffRecovery, createBudgetWorkerQueue } from "./modules/budget/index.ts";
 import {
@@ -78,6 +80,11 @@ import {
 } from "./modules/recurring/index.ts";
 import { createDebtPayoffHandOffRecovery, createDebtPayoffWorkerQueue } from "./modules/debt-payoff/index.ts";
 import type { FileStorage } from "./modules/file-storage/index.ts";
+import {
+  createReceiptsMatchingRetry,
+  createReceiptsWorkerQueue,
+  receiptsSubscriptions,
+} from "./modules/receipts/index.ts";
 import {
   createImportSessionsApplyRecovery,
   createHistoryBatchDirectory,
@@ -117,6 +124,7 @@ import {
   createTransactionsWorkerQueue,
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
+  createReceiptTransactions,
 } from "./modules/transactions/index.ts";
 import type { Role } from "./platform/config/config.ts";
 import type { ModuleDatabases } from "./platform/db/module-db.ts";
@@ -466,6 +474,11 @@ export function schedulerDailyTasks(deps: {
   const budgetRecovery = createBudgetHandOffRecovery(deps.databases.for("budget"), () =>
     deps.spaces.spaceIds(),
   );
+  const receiptsRetry = createReceiptsMatchingRetry(
+    deps.databases.for("receipts"),
+    () => deps.spaces.spaceIds(),
+    now,
+  );
   const recurringRecovery = createRecurringRecovery(deps.databases.for("recurring"), () =>
     deps.spaces.spaceIds(),
   );
@@ -569,6 +582,14 @@ export function schedulerDailyTasks(deps: {
       run: async () => {
         const requeued = await goalsRecovery.run();
         if (requeued > 0) logEvent("goals.hand_off_requeued", "warn", { "ws.module": "goals" });
+      },
+    },
+    // BUD-15@import FR 3: the waiting receipts once a day, and the dead matching jobs go back.
+    {
+      name: "receipts.matching-retry",
+      run: async () => {
+        const requeued = await receiptsRetry.run();
+        if (requeued > 0) logEvent("receipts.matching_requeued", "warn", { "ws.module": "receipts" });
       },
     },
     // The same for the budget queue (ARC-04, ADR-0015, #249): the audit entry of a budget, a limit, a budget account.
@@ -838,6 +859,24 @@ export function workerQueues(
       createGoalsWorkerQueue(databases.for("goals"), audit, ledger),
       // BUD-19 a: the audit entries of saved and deleted debt payoff plans (ADR-0015).
       createDebtPayoffWorkerQueue(databases.for("debt-payoff"), audit),
+      // BUD-15@import FR 3: receipts are matched again after every new or merged transaction, and daily.
+      createReceiptsWorkerQueue(databases.for("receipts"), {
+        audit,
+        transactions: createReceiptTransactions(databases.for("transactions")),
+        rates: officialDatedRates(
+          createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+        ),
+        enabled: async (householdId) => (await flags?.isEnabled(householdId, "receipts.matching")) ?? false,
+        mayWrite: async (householdId, accountId) => {
+          const member = await createSpaceDirectory(databases.for("household")).membershipOf(accountId);
+          return (
+            member?.householdId === householdId &&
+            can({ role: member.role, scoped: false }, "household.data.write")
+          );
+        },
+        now: () => new Date(systemClock.now()),
+        newId: randomUUID,
+      }),
       // BUD-14 a: the audit entries of merchants' renames, merges and «Роз'єднати» (ADR-0015).
       createMerchantsWorkerQueue(databases.for("merchants"), audit),
       // BUD-02 a: the audit entries of the budget, its limits and its accounts (ADR-0015).
@@ -921,6 +960,7 @@ export function workerQueues(
     subscriptions: [
       ...categorizationSubscriptions,
       ...goalsSubscriptions,
+      ...receiptsSubscriptions,
       ...recurringSubscriptions,
       ...reportsSubscriptions,
     ],

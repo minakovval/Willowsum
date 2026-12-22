@@ -6,7 +6,14 @@ import {
   matches,
   type ReceiptInput,
 } from "../domain/index.ts";
-import type { CandidateTransaction, Caller, ReceiptsDeps, ReceiptsTx, StoredReceipt } from "./ports.ts";
+import type {
+  CandidateTransaction,
+  Caller,
+  ReceiptPage,
+  ReceiptsDeps,
+  ReceiptsTx,
+  StoredReceipt,
+} from "./ports.ts";
 
 /** «повторне зіставлення … протягом 14 днів» — counted from the receipt's creation. */
 export const AUTO_MATCH_DAYS = 14;
@@ -22,7 +29,9 @@ export interface ReceiptView {
 export type Result<T> =
   | { readonly kind: "ok"; readonly value: T }
   | { readonly kind: "invalid"; readonly field: string; readonly issue: string }
-  | { readonly kind: "not-found" };
+  | { readonly kind: "not-found" }
+  | { readonly kind: "already-matched" }
+  | { readonly kind: "transaction-taken" };
 
 const ok = <T>(value: T): Result<T> => ({ kind: "ok", value });
 
@@ -212,4 +221,81 @@ export async function readReceipt(
 ): Promise<Result<ReceiptView>> {
   const view = await viewOf(deps, tx, householdId, id);
   return view === null ? { kind: "not-found" } : ok(view);
+}
+
+export async function listReceipts(
+  deps: ReceiptsDeps,
+  tx: ReceiptsTx,
+  householdId: string,
+  page: Pick<ReceiptPage, "after" | "limit"> & { readonly unmatchedOnly: boolean },
+): Promise<ReceiptView[]> {
+  const bindings = await bindingsOf(deps, tx, householdId);
+  const receipts = await tx.page(householdId, {
+    after: page.after,
+    limit: page.limit,
+    unmatchedWith: page.unmatchedOnly ? bindings.gone : null,
+  });
+  return viewsOf(deps, householdId, receipts, bindings);
+}
+
+/** The user binds the receipt to a transaction of their choice (FR 3): a candidate or any other free expense. */
+export async function chooseTransaction(
+  deps: ReceiptsDeps,
+  tx: ReceiptsTx,
+  caller: Caller,
+  id: string,
+  transactionId: string,
+): Promise<Result<ReceiptView>> {
+  await tx.lock(caller.householdId);
+  const receipt = await tx.find(caller.householdId, id);
+  if (receipt === null) return { kind: "not-found" };
+  const chosen = (await deps.transactions.standingFor(caller.householdId, [transactionId])).get(
+    transactionId,
+  );
+  // Another space's, a deleted and a merged-away transaction are all unknown.
+  if (chosen === undefined || chosen.id !== transactionId) return { kind: "not-found" };
+  const bindings = await bindingsOf(deps, tx, caller.householdId);
+  const current = boundTo(receipt, bindings);
+  if (current !== null) {
+    if (current.id !== transactionId) return { kind: "already-matched" };
+  } else {
+    if (!chosen.expense) return { kind: "invalid", field: "transactionId", issue: "not_an_expense" };
+    if (bindings.taken.has(transactionId)) return { kind: "transaction-taken" };
+    await tx.bind(caller.householdId, id, transactionId, false);
+    await deps.audit.changed(
+      caller.householdId,
+      caller.accountId,
+      id,
+      "update",
+      { transactionId: receipt.transactionId, matched: null },
+      { transactionId, matched: "by_user" },
+    );
+  }
+  return ok((await viewOf(deps, tx, caller.householdId, id))!);
+}
+
+/** «Жодна з них»: the candidates shown now are never bound automatically; the receipt stays unmatched. */
+export async function rejectCandidates(
+  deps: ReceiptsDeps,
+  tx: ReceiptsTx,
+  caller: Caller,
+  id: string,
+): Promise<Result<ReceiptView>> {
+  await tx.lock(caller.householdId);
+  const view = await viewOf(deps, tx, caller.householdId, id);
+  if (view === null) return { kind: "not-found" };
+  if (view.status === "matched") return { kind: "already-matched" };
+  if (view.candidates.length > 0) {
+    const refused = view.candidates.map((t) => t.id);
+    await tx.reject(caller.householdId, id, refused);
+    await deps.audit.changed(
+      caller.householdId,
+      caller.accountId,
+      id,
+      "update",
+      { rejected: null },
+      { rejected: refused.join(",") },
+    );
+  }
+  return ok((await viewOf(deps, tx, caller.householdId, id))!);
 }

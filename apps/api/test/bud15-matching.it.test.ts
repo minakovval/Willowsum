@@ -308,7 +308,11 @@ describe("BUD-15@import FR 3: what stays and what is cleared", () => {
     const space = await newSpace();
     const made = await receipt(space, "88.00", "2026-03-10");
     const erasure = createReceiptsErasure(db.databases.for("receipts"));
-    expect(await erasure.eraseHousehold(space.householdId)).toEqual({ receipts: 1 });
+    expect(await erasure.eraseHousehold(space.householdId)).toEqual({
+      receipts: 1,
+      idempotencyKeys: 0,
+      jobs: 0,
+    });
     expect(await read(space, made.id)).toBe("not-found");
   });
 });

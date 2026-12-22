@@ -9,6 +9,7 @@ import pg from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mountApi } from "./api.ts";
 import { createSavedViewsServices } from "./modules/saved-views/index.ts";
+import { createReceiptsServices } from "./modules/receipts/index.ts";
 import {
   createAccountNumbers,
   bankDirectory,
@@ -120,6 +121,7 @@ import {
   createTransactionCategoryUsage,
   createTransactionHistory,
   createGoalTransactions,
+  createReceiptTransactions,
   createTransactionLookup,
   createTransactionRuleInputs,
   createTransactionRuleTags,
@@ -869,6 +871,16 @@ const server = buildServer({
             }),
             // DAT-01@accounts FR 7, FR 9: the user's saved views of the lists and own columns, with their audit entries.
             savedViews: createSavedViewsServices({ audit, newId: randomUUID }),
+            // BUD-15@import FR 3, FR 12: expenses from transactions, official rates of their dates.
+            receipts: createReceiptsServices({
+              audit,
+              transactions: createReceiptTransactions(databases.for("transactions")),
+              rates: officialDatedRates(
+                createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }),
+              ),
+              newId: randomUUID,
+              now: () => new Date(systemClock.now()),
+            }),
             // BUD-01: the category tree of the space; the system tree is written on first use. FR 12: a custom
             // category is deleted only while empty — every module that keeps category ids answers here (today the
             // split parts of transactions, the categorization's and the regular payments'; budget adds its own).

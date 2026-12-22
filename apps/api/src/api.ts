@@ -12,6 +12,7 @@ import type { DebtPayoffServices } from "./modules/debt-payoff/index.ts";
 import type { ImportRecipesServices } from "./modules/import-recipes/index.ts";
 import type { ImportSessionsServices } from "./modules/import-sessions/index.ts";
 import type { GoalsServices } from "./modules/goals/index.ts";
+import type { ReceiptsServices } from "./modules/receipts/index.ts";
 import type { SavedViewsServices } from "./modules/saved-views/index.ts";
 import type { BudgetServices } from "./modules/budget/index.ts";
 import type { CashflowServices } from "./modules/cashflow/index.ts";
@@ -76,6 +77,8 @@ export interface ApiWiring {
   readonly goals?: GoalsServices;
   /** The saved-views module's ports (DAT-01@accounts FR 7, FR 9: the audit log, ids). Omitted: its routes answer 500. */
   readonly savedViews?: SavedViewsServices;
+  /** The receipts module's ports (BUD-15@import: transactions, rates, the audit log). Omitted: its routes answer 500. */
+  readonly receipts?: ReceiptsServices;
   /** The budget module's ports (BUD-02: categories, accounts, transactions, categorization, rates, audit log, clock). */
   readonly budget?: BudgetServices;
   /** The cashflow module's ports (BUD-08: categories, accounts, transactions, categorization, transfer proposals, rates). */
@@ -172,9 +175,11 @@ export function apiOptions(wiring: ApiWiring): ApiOptions {
                                         ? wiring.importSessions
                                         : module === "import-recipes"
                                           ? wiring.importRecipes
-                                          : module === "saved-views"
-                                            ? wiring.savedViews
-                                            : undefined,
+                                          : module === "receipts"
+                                            ? wiring.receipts
+                                            : module === "saved-views"
+                                              ? wiring.savedViews
+                                              : undefined,
     secureCookies: wiring.deployed ?? false,
     checkPermission: (principal, permission) => checkPermission(principal, permission),
     checkFeature: (principal, feature) => entitlements.isEnabled(principal.householdId, feature),
