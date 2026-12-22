@@ -2084,10 +2084,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back) */
+        /** The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 30 days or rolled back) */
         get: operations["getImportBatchRollback"];
         put?: never;
-        /** «Відкотити» (IMP-04 FR 8, IMP-16): within 7 days of the apply, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result */
+        /** «Відкотити» (IMP-04 FR 8, IMP-16): within 30 days of the apply, by the Owner, an Admin or the batch's author, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result */
         post: operations["rollbackImportBatch"];
         delete?: never;
         options?: never;
@@ -21533,6 +21533,7 @@ export interface operations {
                     "application/json": {
                         items: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -21656,6 +21657,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -21776,6 +21778,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         fileList: {
                             createdAt: string;
@@ -22163,6 +22166,7 @@ export interface operations {
                         appliedAt: string;
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -22299,6 +22303,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -23165,6 +23170,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -23353,6 +23359,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -24083,6 +24090,7 @@ export interface operations {
                         parseId: string;
                         statement: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -25772,6 +25780,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26030,6 +26039,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -26409,6 +26419,7 @@ export interface operations {
                         appliedAt: string;
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26555,6 +26566,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26754,6 +26766,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26885,6 +26898,7 @@ export interface operations {
                         draft: {
                             batch: {
                                 applying: boolean;
+                                cancelAllowed?: boolean;
                                 createdAt: string;
                                 files: {
                                     accepted: number;
@@ -27008,6 +27022,7 @@ export interface operations {
                         draft: {
                             batch: {
                                 applying: boolean;
+                                cancelAllowed?: boolean;
                                 createdAt: string;
                                 files: {
                                     accepted: number;
@@ -27357,6 +27372,7 @@ export interface operations {
                             /** @enum {string} */
                             author: "you" | "member";
                             batch: {
+                                cancelAllowed?: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 name: string | null;

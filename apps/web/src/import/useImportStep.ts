@@ -67,6 +67,9 @@ export function useImportStep(
   const alive = useRef(true);
   const polling = useRef(0);
   const keys = useRef(0);
+  /** The ids of the batch's rows the step holds: what an upload added is told from them. */
+  const known = useRef<ReadonlySet<string>>(new Set());
+  known.current = new Set(files.map((f) => f.id));
   /**
    * FLW-17@PoC FR 3, FR 4: the account an account card put in — only one of the space's active accounts. Every file of
    * the step is parsed for it; a file that shows another account is the «Перевірка» question (IMP-08@main-flows FR 12).
@@ -210,10 +213,34 @@ export function useImportStep(
       );
       if (!alive.current || batchId.current !== id) return;
       if (!up.ok) {
-        // Every file was refused: the first reason comes as a problem with the rejection's code (IMP-01 FR 6).
+        // Every file was refused: the server keeps them as refused rows of the batch, so those rows are shown — «Прибрати
+        // файл» then takes each out of the draft too, not from the screen only (IMP-01@main-flows FR 10).
+        // The first reason comes as a problem with the rejection's code (IMP-01 FR 6).
+        const reason = problemRejection(up)?.code;
+        if (reason) {
+          const b = await loadBatch(api, id);
+          if (!alive.current || batchId.current !== id) return;
+          if (b.ok) {
+            // The server makes the rows in the upload's order and none past the batch's 50 files: a file without a
+            // row stays on the screen.
+            const added = b.data.fileList.filter((f) => !known.current.has(f.id)).length;
+            const unkept = new Set(sending.slice(added).map((l) => l.key));
+            const code = added > 0 ? "BATCH_TOO_MANY_FILES" : reason;
+            setFiles(b.data.fileList);
+            setLocals((all) =>
+              all.flatMap((l) => {
+                if (!sent.has(l.key)) return [l];
+                return unkept.has(l.key) ? [{ ...l, phase: "rejected" as const, code, message: null }] : [];
+              }),
+            );
+            return;
+          }
+          // The rows could not be read: «Прибрати файл» reads them first.
+          setLocals((all) => all.map((l) => (sent.has(l.key) ? { ...l, unread: true } : l)));
+        }
         mark(
           up.kind === "network" ? "network" : "rejected",
-          problemRejection(up)?.code ?? (up.kind === "problem" ? (up.problem.code ?? null) : null),
+          reason ?? (up.kind === "problem" ? (up.problem.code ?? null) : null),
         );
         return;
       }
@@ -357,20 +384,41 @@ export function useImportStep(
   const removeRow = useCallback(
     async (row: FileRow): Promise<"removed" | "emptied" | "failed"> => {
       const id = batchId.current;
-      if (row.fileId === null) {
-        dismiss(row.key);
-        // Every file of an upload was refused: the server's batch takes no more files, so it closes with its last row.
-        if (!id || rows.length > 1) return "removed";
+      let fileId = row.fileId;
+      if (id && fileId === null && locals.find((l) => l.key === row.key)?.unread) {
         const b = await loadBatch(api, id);
         if (!alive.current || batchId.current !== id) return "removed";
-        if (!b.ok || b.data.state !== "failed") return "removed";
-        await cancelBatch(api, id);
+        if (!b.ok && !(b.kind === "problem" && b.problem.code === "NOT_FOUND")) return "failed";
+        if (b.ok) {
+          // The server's rows take the place of the unread ones, and this file's row goes there too.
+          setFiles(b.data.fileList);
+          setLocals((all) => all.filter((l) => !l.unread));
+          fileId =
+            b.data.fileList.find((f) => f.status === "rejected" && f.fileName === row.name)?.id ?? null;
+        }
+      }
+      if (fileId === null) {
+        if (!id || rows.length > 1) {
+          dismiss(row.key);
+          return "removed";
+        }
+        // Every file of an upload was refused: the server's batch takes no more files, so it closes with its last row.
+        // The row goes only once that is known to have worked.
+        const b = await loadBatch(api, id);
         if (!alive.current || batchId.current !== id) return "removed";
+        const missing = !b.ok && b.kind === "problem" && b.problem.code === "NOT_FOUND";
+        if (!b.ok && !missing) return "failed";
+        if (b.ok && b.data.state === "failed") {
+          const c = await cancelBatch(api, id);
+          if (!alive.current || batchId.current !== id) return "removed";
+          if (!c.ok) return "failed";
+        }
+        dismiss(row.key);
+        if (b.ok && b.data.state !== "failed" && b.data.state !== "cancelled") return "removed";
         forget();
         return "emptied";
       }
       if (!id) return "failed";
-      const fileId = row.fileId;
       const takeOut = () => {
         setFiles((all) => all.filter((f) => f.id !== fileId));
         setParse((old) => new Map([...old].filter(([key]) => key !== fileId)));
@@ -384,12 +432,9 @@ export function useImportStep(
         // Already gone (another tab): what is left of the batch is read again, or the batch itself is gone.
         const b = await loadBatch(api, id);
         if (!alive.current || batchId.current !== id) return "removed";
+        if (!b.ok && !(b.kind === "problem" && b.problem.code === "NOT_FOUND")) return "failed";
         if (b.ok) setFiles(b.data.fileList);
-        state = b.ok
-          ? b.data.state
-          : b.kind === "problem" && b.problem.code === "NOT_FOUND"
-            ? "cancelled"
-            : "";
+        state = b.ok ? b.data.state : "cancelled";
       }
       if (state === "cancelled") {
         forget();
@@ -398,7 +443,7 @@ export function useImportStep(
       takeOut();
       return "removed";
     },
-    [api, dismiss, forget, rows.length],
+    [api, dismiss, forget, locals, rows.length],
   );
 
   return {
