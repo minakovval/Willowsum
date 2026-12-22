@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Put document and export files back into the files bucket from the copy bucket (NFR-16@cloud FR 1, AC1; restore runbook,
+# scenario A). Run by root on the server: files-restore <keys file> [--before YYYYMMDDTHHMMSSZ].
+# The keys file holds the object keys the restored database references (after the erasures were applied again), one per
+# line. Only those keys are ever copied, never a whole folder of the copy bucket, so a document the database no longer
+# knows (deleted or erased) does not come back. A key that already has an object is left alone. A key has copies in
+# several folders files/<UTC time>-<pid>/ (files-sync sends it again while it exists): the newest one is taken; with
+# --before, the newest one sent up to that time, or else the first one after it (counted in the output).
+set -euo pipefail
+umask 077
+
+env_file="${WS_BACKUP_ENV:-/etc/willowsum/backup.env}"
+rclone="${WS_RCLONE:-/opt/willowsum/bin/rclone}"
+
+log() { printf 'files-restore: %s\n' "$*"; }
+die() { printf 'files-restore: ERROR: %s\n' "$*" >&2; exit 1; }
+value() { sed -n "s/^$1=\\(.*\\)\$/\\1/p" "$env_file" | tail -n1; }
+
+keys="${1:-}"
+before=99999999T999999Z
+if [ $# = 3 ] && [ "$2" = --before ] && [[ "$3" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then before="$3"
+elif [ $# != 1 ]; then die "usage: files-restore <keys file> [--before YYYYMMDDTHHMMSSZ]"; fi
+[ -r "$keys" ] || die "cannot read the keys file"
+[ -r "$env_file" ] || die "no $env_file"
+bucket="$(value WS_BACKUP_BUCKET)"
+region="$(value WS_BACKUP_REGION)"
+namespace="$(value WS_BACKUP_NAMESPACE)"
+files_bucket="$(value WS_FILES_BUCKET)"
+[[ "$bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_BACKUP_BUCKET is not a bucket name"
+[[ "$region" =~ ^eu-[a-z]+-[0-9]+$ ]] || die "WS_BACKUP_REGION must be an EU region (eu-*)"
+[[ "$namespace" =~ ^[a-z0-9]+$ ]] || die "WS_BACKUP_NAMESPACE is not set"
+[[ "$files_bucket" =~ ^[A-Za-z0-9._-]+$ ]] || die "WS_FILES_BUCKET is not a bucket name"
+! grep -qvE '^(spaces(/[a-z0-9-]+)+)?$' "$keys" || die "the keys file holds a line that is not a key under spaces/"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+oos=(--oos-provider instance_principal_auth --oos-namespace "$namespace" --oos-region "$region")
+remote() { printf ':oracleobjectstorage:%s' "$1"; }
+
+"$rclone" lsf "$(remote "$bucket")" -R --files-only --include '/files/**' "${oos[@]}" --log-level ERROR >"$work/copies" \
+  || die "listing the copy bucket failed"
+"$rclone" lsf "$(remote "$files_bucket")" -R --files-only --include '/spaces/**' "${oos[@]}" --log-level ERROR >"$work/present" \
+  || die "listing the files bucket failed"
+
+# Lines «folder<TAB>key» for the keys to copy, «<TAB>key» for those without any copy.
+awk -v before="$before" '
+  FILENAME == ARGV[1] { present[$0] = 1; next }
+  FILENAME == ARGV[2] { if ($0 != "" && !($0 in present)) wanted[$0] = 1; next }
+  {
+    split($0, p, "/")
+    folder = p[2]
+    key = substr($0, length(p[1] "/" folder "/") + 1)
+    if (!(key in wanted)) next
+    stamp = substr(folder, 1, 16)
+    b = best[key]; bs = substr(b, 1, 16)
+    if (b == "" || (stamp <= before ? (bs > before || stamp > bs) : (bs > before && stamp < bs))) best[key] = folder
+  }
+  END { for (key in wanted) printf "%s\t%s\n", best[key], key }' \
+  "$work/present" "$keys" "$work/copies" | LC_ALL=C sort >"$work/plan"
+
+awk -F'\t' '$1 == "" { print $2 }' "$work/plan" >"$work/missing"
+later="$(awk -F'\t' -v before="$before" '$1 != "" && substr($1, 1, 16) > before { n++ } END { print n + 0 }' "$work/plan")"
+count=0
+while IFS= read -r folder; do
+  awk -F'\t' -v f="$folder" '$1 == f { print $2 }' "$work/plan" >"$work/list"
+  "$rclone" copy "$(remote "$bucket/files/$folder")" "$(remote "$files_bucket")" \
+    --files-from-raw "$work/list" --no-traverse --ignore-existing --oos-no-check-bucket "${oos[@]}" \
+    --retries 3 --low-level-retries 5 --log-level ERROR || die "copying back failed; run it again"
+  count=$((count + $(wc -l <"$work/list")))
+done < <(cut -f1 "$work/plan" | sed '/^$/d' | LC_ALL=C uniq)
+
+# rclone skips a listed key that is gone from the source (a copy that expired meanwhile) and still exits 0: look again.
+"$rclone" lsf "$(remote "$files_bucket")" -R --files-only --include '/spaces/**' "${oos[@]}" --log-level ERROR >"$work/after" \
+  || die "listing the files bucket after the copy failed; run it again"
+lost="$(awk -F'\t' 'FILENAME == ARGV[1] { here[$0] = 1; next } $1 != "" && !($2 in here) { n++ } END { print n + 0 }' "$work/after" "$work/plan")"
+[ "$lost" = 0 ] || die "$lost file(s) did not arrive in the files bucket; run it again"
+
+log "restored $count file(s), $later of them from a copy sent after --before"
+[ -s "$work/missing" ] || exit 0
+sed 's/^/files-restore: no copy: /' "$work/missing"
+die "$(wc -l <"$work/missing") key(s) have no copy"

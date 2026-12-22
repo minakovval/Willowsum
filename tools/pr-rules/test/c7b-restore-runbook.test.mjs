@@ -129,7 +129,22 @@ test('NFR-16@cloud FR 10: the runbook ends every session with the app’s comman
   assert.match(read('apps/api/Dockerfile'), /^COPY apps\/api\/src apps\/api\/src$/m);
   assert.match(read('infra/server/compose.app.yaml'), new RegExp(`^  ${m[1]}:\\n    <<: \\*app$`, 'm'));
   assert.ok(a.indexOf('до кроку 6, виконати «Завершити всі сесії»') < a.indexOf('6. Поставити'), 'before the step that starts the application');
+  // a new server: no public address before the command, said in the steps the owner follows in order
+  assert.match(a, /^0\. [^]*?без її кроку 1[^]*?^1\. /m);
+  assert.match(a, /^6\. [^]*?На новому сервері одразу після\s+доставки[^]*?«Завершити всі сесії»[^]*?^7\. /m);
   assert.match(a, /У протокол: час \(UTC\), це число/);
   assert.match(a, /\*\*Запасний шлях\*\*/);
   assert.match(protocol, /\| Завершення всіх сесій: час \(UTC\), надруковане число/);
+});
+
+test('NFR-16@cloud FR 7 (files, #2179): the runbook puts back only the files the restored database names, after the erasures were applied again, with a stop condition for a moment in the past', () => {
+  const a = section('A. Відновлення на момент у UTC або останній стан');
+  assert.ok(a.indexOf('### Повернути файли') > a.indexOf('7. **Повторне застосування видалень'));
+  assert.match(a, /select object_key from file_storage\.files' > \/root\/restore-keys/);
+  assert.match(a, /\/opt\/willowsum\/files-restore \/root\/restore-keys --before "\$\(date -u -d "\$T" \+%Y%m%dT%H%M%SZ\)"/);
+  // the stop condition comes before the command it stops: with an intact bucket the missing keys are the erased ones
+  const stop = a.indexOf('**Стоп-умова для моменту `T`');
+  assert.ok(stop > 0 && stop < a.indexOf('/opt/willowsum/files-restore'), 'the stop condition before the first files-restore command');
+  assert.doesNotMatch(a, /безпечно завжди/);
+  assert.match(read('apps/api/src/modules/file-storage/adapters/db/migrations/0001_files.sql'), /CREATE TABLE files \([^]*object_key text/);
 });
