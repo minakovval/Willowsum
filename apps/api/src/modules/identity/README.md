@@ -1,6 +1,6 @@
 # Модуль identity
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-11-14 (ACC-04 a3)
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-21
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -130,6 +130,11 @@ step-up, #209); кожне завершення сесії з причиною (
 для адреси без акаунта, непідтвердженого акаунта чи акаунта без простору (рішення власника 2026-11-14) і спроби,
 відхилені до перевірки пароля (блокування, CAPTCHA).
 
+- `createSessionRevocation({ db, audit, spaces, now? })` → `{ endAll() }` — дія оператора після відновлення бази з копії
+  (NFR-16@cloud FR 10), без HTTP-маршруту: команда `node src/end-sessions.ts` в образі api. Одна транзакція identity
+  завершує всі відкриті сесії всіх акаунтів (минулі — `idle` / `expired`, решта — `restore`; браузеру кажуть лише
+  увійти) і пише кожну в журнал входів **до коміту**, з ключем аудиту `identity.session-ended:<id>`: збій журналу лишає всі
+  сесії відкритими, повтор не подвоює записів. Повертає число. Акаунт без простору журналу не має.
 - `argon2Hasher(parameters?)`, `ARGON2_PARAMETERS`, `SESSION_COOKIE` і числа правил (`CONFIRMATION_TTL_MS`,
   `PASSWORD_RESET_TTL_MS`,
   `MAIL_COOLDOWN_MS`, `MAIL_PER_HOUR`, `PASSWORD_MIN_LENGTH`, `ROTATION_GRACE_MS`, `SESSION_ABSOLUTE_MS`, `SESSION_IDLE_MS`,
@@ -178,7 +183,7 @@ SHA-256.
 | `email_confirmations`    | Посилання підтвердження: SHA-256 токена, строк (24 год), `used_at`, `revoked_at`                                                                                                                                                                                                                                          |
 | `registrations`          | Токен екрана «Перевірте пошту»: акаунт (немає для `outside`), `kind` (`new` / `existing` / `outside` — адреса поза переліком родини), строк, `closed_at`, `superseded_at` (пізніша реєстрація замінила пароль непідтвердженого акаунта)                                                                                   |
 | `password_resets`        | Посилання скидання пароля: SHA-256 токена, строк (60 хв), `used_at`, `revoked_at`                                                                                                                                                                                                                                         |
-| `sessions`               | SHA-256 поточного токена сесії, `last_seen_at` (остання дія користувача), `expires_at` (12 год), `ended_at`, `end_reason` (`signed-out`, `idle`, `expired`, `password-reset`, `token-reuse`, `not-me`, `password-change`, `step-up-locked`)                                                                               |
+| `sessions`               | SHA-256 поточного токена сесії, `last_seen_at` (остання дія користувача), `expires_at` (12 год), `ended_at`, `end_reason` (`signed-out`, `idle`, `expired`, `password-reset`, `token-reuse`, `not-me`, `password-change`, `step-up-locked`, `restore`)                                                                               |
 | `step_up_confirmations`  | Підтвердження step-up (NFR-01 п. 13): сесія, дія (`clear-data`; `password-change` лишається у схемі, зміну пароля воно не стосується), SHA-256 одноразового токена, строк (5 хв), `used_at`; ідуть разом із сесією                                                                                                                                                                         |
 | `sign_in_devices`        | Історія входів акаунта: SHA-256 ключа кожного пристрою, з якого був успішний вхід (`key_scheme` 2 — `device:<браузер>/<ОС>`; 1 — увесь `User-Agent` з історії до 2026-11-14: вхід з тим самим `User-Agent` розпізнає його і замінює ключем 2, міграція 0007), перший і останній вхід (NFR-15 п. 29); іде разом з акаунтом |
 | `not_me_links`           | Посилання «Це був не я»: SHA-256 токена, пристрій (SHA-256 і браузер та система з фіксованого переліку), час входу, маскована адреса клієнта, строк (7 днів), `used_at`; щоденна задача видаляє використані й прострочені                                                                                                 |

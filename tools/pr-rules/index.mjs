@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readLog } from './lib/process-changes.mjs';
 import { readBrowserTables } from './lib/browser-tables.mjs';
-import { apiIntegrationNeeded, jobsToRun, outputLines } from './lib/ci-paths.mjs';
+import { apiIntegrationNeeded, heavyDeferred, jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { selectE2e } from './lib/e2e-select.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
@@ -182,8 +182,10 @@ async function changes() {
   let run;
   let specs = ''; // the e2e specs to run, as Playwright filters; empty: every spec
   let integration = true; // the integration shards of `api` (owner and lead, 2026-12-17); errors run them
+  let deferred = false; // heavy tests wait until the PR is ready for review (owner 2026-12-21); errors run them now
   try {
-    const files = await changedFiles(client(), pr.number);
+    const gh = client();
+    const files = await changedFiles(gh, pr.number);
     const truncated = files.length < (pr.changed_files ?? 0);
     run = jobsToRun(files, { truncated });
     integration = apiIntegrationNeeded(files, { truncated });
@@ -192,12 +194,20 @@ async function changes() {
     run.e2e = run.e2e || sel.run;
     if (!sel.all) specs = sel.specs.map((s) => `e2e/${s}`).join(' ');
     if (!run.e2e) specs = '';
+    const needed = integration || run.e2e;
+    if (needed && pr.draft === true) {
+      try {
+        deferred = heavyDeferred({ event: pr, live: (await gh.request('GET', `/{repo}/pulls/${pr.number}`)).data, needed });
+      } catch (e) {
+        console.log(`::warning::PR state unavailable (${safeName(errorClass(e))}); the heavy tests run now.`);
+      }
+    }
   } catch (e) {
     console.log(`::warning::Changed files unavailable (${safeName(errorClass(e))}); every job runs.`);
     run = jobsToRun([]);
     integration = true;
   }
-  const lines = `${outputLines(run)}\napi_integration=${integration}\ne2e_specs=${specs}`;
+  const lines = `${outputLines(run)}\napi_integration=${integration}\ne2e_specs=${specs}\ndeferred=${deferred}`;
   console.log(lines);
   summary(`Задачі CI за шляхами файлів: ${lines.replace(/\n/g, ', ')}`);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);

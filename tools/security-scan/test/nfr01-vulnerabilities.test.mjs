@@ -48,8 +48,8 @@ test('NFR-01@poc FR 15, NFR-01@poc AC1: the committed allowlist is well formed â
 
 test('NFR-01@poc FR 15, NFR-01@poc AC1: the job `security` runs on every pull request, scans code and dependencies, and cannot be skipped by a condition or ignored', () => {
   const trigger = workflow.slice(workflow.indexOf('\non:'), workflow.indexOf('\npermissions:'));
-  assert.match(trigger, /pull_request:\s*$/);
-  assert.doesNotMatch(trigger, /paths|branches|types/);
+  // The whole trigger, exactly: every PR event that brings a new head, and the end of the draft; no path or branch filter.
+  assert.equal(trigger.replace(/ +#.*$/gm, '').trim(), 'on:\n  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]');
   const job = workflow.slice(workflow.indexOf('\n  security:'), workflow.indexOf('\n  local-env:'));
   assert.match(job, /node tools\/security-scan\/index\.mjs sast/);
   assert.match(job, /node tools\/security-scan\/index\.mjs sca/);

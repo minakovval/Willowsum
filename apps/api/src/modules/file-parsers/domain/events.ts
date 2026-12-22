@@ -16,6 +16,7 @@ import {
   dateCell,
   isCalendarAmbiguous,
   numberCell,
+  isCompactDateColumn,
   readDateIn,
   readNumber,
   type DecimalSeparator,
@@ -368,14 +369,21 @@ export function readEvents(
     options.today && /^\d{4}-\d{2}-\d{2}$/.test(options.today) ? Number(options.today.slice(0, 4)) : null;
   const baseYear = options.baseYear ?? todayYear;
   const locale = options.locale;
+  // «20260301» is read only in a date column that is printed so as a whole.
+  const compactColumns = new Set(
+    (["date", "value-date"] as const)
+      .map(column)
+      .filter((c) => c > 0 && isCompactDateColumn(data.map(({ r }) => r[c - 1] ?? ""))),
+  );
   const dateRead = (
     cell: string,
+    compact: boolean,
   ): { iso: string | null; calendar: CalendarName | null; ambiguous: boolean } => {
-    let d = cell.trim() === "" || order === null ? null : dateCell(cell);
+    let d = cell.trim() === "" || order === null ? null : dateCell(cell, { compact });
     if (!d || !order) return { iso: null, calendar: null, ambiguous: false };
     // FR 10: a two-digit year is read in a window ending 2 years after the base year.
     const at = order === "ymd" ? 0 : 2;
-    if (baseYear !== null && d.parts[at].length === 2 && d.calendar === undefined) {
+    if (baseYear !== null && d.parts[at].length === 2 && d.calendar === undefined && !d.named) {
       const top = baseYear + 2;
       let year = Math.floor(top / 100) * 100 + Number(d.parts[at]);
       if (year > top) year -= 100;
@@ -390,7 +398,8 @@ export function readEvents(
       ambiguous: read === null && isCalendarAmbiguous(d, locale),
     };
   };
-  const dateOf = (cell: string): string | null => dateRead(cell).iso;
+  const dateIn = (r: readonly string[], role: "date" | "value-date") =>
+    dateRead(at(r, role), compactColumns.has(column(role)));
   const parts = analysis.dateParts?.columns ?? null;
   // EC3: a currency column with one currency fills its empty cells with it, the confidence unchanged.
   const currencyColumn = column("currency");
@@ -478,7 +487,7 @@ export function readEvents(
 
     // The row's currency (FR 9): the column, the amount's own mark, the header, the account.
     const rowHints: CurrencyHints = options.legacyCurrencies
-      ? { ...hints, date: dateOf(at(r, "date")) }
+      ? { ...hints, date: dateIn(r, "date").iso }
       : hints;
     let currency: string | null = null;
     let currencyMark: StatementEvent["currencyMark"] = null;
@@ -592,7 +601,7 @@ export function readEvents(
 
     // IMP-06@main-flows FR 1: a row whose own date cell is empty, a time only or «N/A» takes the date its day, month and
     // year columns print.
-    const own = dateRead(at(r, "date"));
+    const own = dateIn(r, "date");
     const printed =
       own.iso === null && parts
         ? partsDate(r[parts[0] - 1] ?? "", r[parts[1] - 1] ?? "", r[parts[2] - 1] ?? "")
@@ -619,7 +628,7 @@ export function readEvents(
     return {
       row: i + 1,
       date,
-      valueDate: dateOf(at(r, "value-date")),
+      valueDate: dateIn(r, "value-date").iso,
       // FR 10: an implausible year, and a Hijri date (read by a table, not by the bank's own conversion), are half sure.
       ...(implausible || dateInfo.calendar === "hijri" ? { dateConfidence: 0.5 } : {}),
       ...(tradeJournal ? { confidence: 0.45 } : {}),
