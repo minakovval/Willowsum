@@ -257,8 +257,8 @@ export function parseStatement(
     analysis,
     events,
     account,
-    // Per role the first column is the one read.
-    userCells: (withCells.userCells ?? []).filter(
+    // Per role the first column is the one read; a table with one amount column per account reads none of them.
+    userCells: (multi.wide !== null ? [] : (withCells.userCells ?? [])).filter(
       (c, i, all) => all.findIndex((x) => x.role === c.role) === i,
     ),
     checks: {

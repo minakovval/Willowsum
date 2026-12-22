@@ -106,4 +106,20 @@ describe("IMP-09@main-flows FR 2: the role over a column is the one whose cells 
     expect(p.events.events[0]).not.toHaveProperty("category");
     expect([4, 5, 6].map((c) => roleOver(p, c))).toEqual(["ignore", "ignore", "ignore"]);
   });
+
+  it("IMP-09@main-flows FR 2: a table with one amount column per account reads no category, so none is shown", () => {
+    const p = parseStatement(
+      bytes([
+        "Date;Description;Category;Cash;Card UAH",
+        "13.03.2026;Coffee;Food;-120,50;",
+        "14.03.2026;Market;Food;;-500,00",
+        "15.03.2026;Bread;Food;-30,00;",
+      ]),
+      {},
+      { rules: { columns: [] } },
+    );
+    expect(p.events.events).toHaveLength(3);
+    for (const e of p.events.events) expect(e.category ?? null).toBeNull();
+    expect(roleOver(p, 3)).toBe("ignore");
+  });
 });
