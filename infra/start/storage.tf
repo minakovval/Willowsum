@@ -37,14 +37,15 @@ resource "oci_objectstorage_object_lifecycle_policy" "files" {
     action      = "DELETE"
     target      = "previous-object-versions"
     is_enabled  = true
-    time_amount = var.backup_retention_days
+    time_amount = local.copy_keep_days
     time_unit   = "DAYS"
   }
 }
 
 # The copy buckets keep and expire a copy after 34 days, one day before the 35-day term of CICD-07 FR2: the lifecycle
 # runs asynchronously, so expiry at 34 days keeps every copy gone within 35 days (ARC-06 FR5: «≤ 35 днів»; lead's
-# decision «а», PR #2072). The files bucket keeps old versions for the term itself (not a copy).
+# decision «а», PR #2072). The files bucket expires previous versions of files after the same 34 days, for the same
+# reason (owner decision 2026-12-22: «Так, 34 дні»).
 locals {
   copy_keep_days = var.backup_retention_days - 1
 }

@@ -116,15 +116,14 @@ test('Q-064 «в» / owner decision «в» on SSH: IaC adds no SSH rule, no SSH 
   }
 });
 
-test('CICD-07@cloud FR 2 / ARC-06@PoC FR 5: copies are kept 34 days and then expire, so each is gone within the 35-day term; old file versions expire after 35 days', () => {
+test('CICD-07@cloud FR 2 / ARC-06@PoC FR 5: copies are kept 34 days and then expire, so each is gone within the 35-day term; previous file versions expire after 34 days too', () => {
   assert.match(fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8'), /backup_retention_days == 35/);
   assert.match(fs.readFileSync(path.join(START_DIR, 'storage.tf'), 'utf8'), /copy_keep_days\s*=\s*var\.backup_retention_days - 1\n/);
   const policies = resources('oci_objectstorage_object_lifecycle_policy');
   assert.deepEqual(policies.map((p) => p.labels[1]).sort(), ['backups', 'copies_second_region', 'files']);
   for (const p of policies) {
-    const days = p.labels[1] === 'files' ? /time_amount\s*=\s*var\.backup_retention_days\n/ : /time_amount\s*=\s*local\.copy_keep_days\n/;
     for (const rule of p.body.split(/\n\s*rules\s*\{/).slice(1)) {
-      assert.match(rule, days, `${p.labels[1]}: retention`);
+      assert.match(rule, /time_amount\s*=\s*local\.copy_keep_days\n/, `${p.labels[1]}: retention`);
       assert.match(rule, /time_unit\s*=\s*"DAYS"/);
     }
   }
