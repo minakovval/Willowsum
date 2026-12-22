@@ -37,7 +37,7 @@ function columnName(index: number): string {
   return name;
 }
 
-function sheetXml(rows: readonly (readonly XlsxCell[])[]): string {
+function sheetXml(rows: readonly (readonly XlsxCell[])[], merges: readonly string[]): string {
   const body = rows
     .map((cells, r) => {
       const xml = cells
@@ -59,7 +59,11 @@ function sheetXml(rows: readonly (readonly XlsxCell[])[]): string {
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    `<sheetData>${body}</sheetData></worksheet>`
+    `<sheetData>${body}</sheetData>` +
+    (merges.length
+      ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>`
+      : "") +
+    "</worksheet>"
   );
 }
 
@@ -157,8 +161,12 @@ export function storedZip(entries: readonly { readonly name: string; readonly da
   return Buffer.concat([...locals, directory, end]);
 }
 
-/** One workbook with one sheet; `rows[i]` is sheet row i + 1. */
-export function xlsx(sheetName: string, rows: readonly (readonly XlsxCell[])[]): Buffer {
+/** One workbook with one sheet; `rows[i]` is sheet row i + 1; `merges` are merged ranges («A1:J1»). */
+export function xlsx(
+  sheetName: string,
+  rows: readonly (readonly XlsxCell[])[],
+  merges: readonly string[] = [],
+): Buffer {
   const part = (name: string, xml: string) => ({ name, data: Buffer.from(xml, "utf8") });
   return storedZip([
     part("[Content_Types].xml", CONTENT_TYPES),
@@ -166,6 +174,6 @@ export function xlsx(sheetName: string, rows: readonly (readonly XlsxCell[])[]):
     part("xl/workbook.xml", workbookXml(sheetName)),
     part("xl/_rels/workbook.xml.rels", WORKBOOK_RELS),
     part("xl/styles.xml", STYLES),
-    part("xl/worksheets/sheet1.xml", sheetXml(rows)),
+    part("xl/worksheets/sheet1.xml", sheetXml(rows, merges)),
   ]);
 }
