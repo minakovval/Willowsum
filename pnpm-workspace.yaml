@@ -10,3 +10,6 @@ minimumReleaseAge: 10080
 # No dependency needs one today, so the list is empty. A new unapproved build script fails install.
 onlyBuiltDependencies: []
 strictDepBuilds: true
+# pdfjs-dist (IMP-12) reads only the text of a PDF: its optional native canvas (rendering) is not installed.
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"
