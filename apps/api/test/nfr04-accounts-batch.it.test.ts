@@ -194,7 +194,13 @@ async function variedAccounts(space: Space, n: number) {
   await operation(space, adjustedLoan, "300.00", "2026-04-10");
   await ok(space, "POST", `/v1/accounts/${adjustedLoan}/balance`, { balance: money("4500.00") });
   await operation(space, adjustedLoan, "300.00", TODAY);
-  const unpaid = await create(space, { kind: "loan", name: `Без платежів ${n}`, balance: money("900.00") });
+  const unpaid = await create(space, {
+    kind: "loan",
+    name: `Без платежів ${n}`,
+    balance: money("900.00"),
+    monthlyPayment: "100.00",
+    annualRate: "9",
+  });
   await runWorker(space.householdId);
   return { current, uah, hidden, closed, card, loan, adjustedLoan, unpaid };
 }
@@ -230,7 +236,8 @@ async function statements(work: () => Promise<unknown>): Promise<number> {
   const original = prototype.query;
   let count = 0;
   prototype.query = function (this: unknown, ...args: unknown[]) {
-    count++;
+    // The check of a connection the pool has just opened is not a statement of the request.
+    if (!String((args[0] as { text?: string }).text ?? args[0]).startsWith("SELECT session_user")) count++;
     return original.apply(this, args);
   };
   try {
@@ -353,6 +360,7 @@ beforeAll(async () => {
   // A fresh rate, a stale one (VAL-04 «приблизно») and none at all for PLN («Курс недоступний»).
   for (const [date, currency, rate] of [
     [TODAY, "EUR", "43.94491"],
+    ["2026-11-10", "EUR", "43.5"],
     ["2026-11-10", "USD", "38.11"],
   ] as const)
     await db.owner.query(
@@ -415,9 +423,10 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
   it("NFR-04@accounts FR 1: balances without a daily cache are the same as with it", async () => {
     const before = await body(space, "/v1/accounts/summary");
     // Half of the ledger accounts lose their cache: the batch read sums their postings, the others stay cached.
+    const half = "household_id = $1 AND (hashtext(account_id::text) & 1) = 0";
+    await db.owner.query(`DELETE FROM ledger.daily_balances WHERE ${half}`, [space.householdId]);
     const lost = await db.owner.query(
-      `DELETE FROM ledger.balance_versions WHERE household_id = $1 AND (hashtext(account_id::text) & 1) = 0
-       RETURNING account_id`,
+      `DELETE FROM ledger.balance_versions WHERE ${half} RETURNING account_id`,
       [space.householdId],
     );
     const kept = await db.owner.query(
