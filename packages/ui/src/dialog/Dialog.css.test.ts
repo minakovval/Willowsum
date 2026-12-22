@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   asDesignV1,
+  brandColors,
   colors,
   CONTRAST_PAIRS,
   contrastRatio,
@@ -44,8 +45,8 @@ describe("CMP-21@poc Dialog styles", () => {
     const backdrop = rule(".ws-dialog::backdrop");
     expect(backdrop).toContain("background: var(--ws-scrim);");
     expect(backdrop).toContain("backdrop-filter: blur(var(--ws-scrim-blur));");
-    // The scrim is navy (brand) at some opacity; 0.36 is pinned in tokens/tokens.test.ts.
-    const navy = [1, 3, 5].map((i) => parseInt(light("brand").slice(i, i + 2), 16)).join(", ");
+    // The scrim is navy at some opacity; 0.36 is pinned in tokens/tokens.test.ts.
+    const navy = [1, 3, 5].map((i) => parseInt(brandColors.navy.slice(i, i + 2), 16)).join(", ");
     expect(light("scrim")).toMatch(new RegExp(`^rgba\\(${navy}, 0\\.\\d+\\)$`));
     expect(SCRIM_BLUR).toBe(2);
   });

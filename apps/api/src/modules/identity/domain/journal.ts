@@ -50,8 +50,12 @@ export interface JournalEntry {
   }[];
 }
 
-/** Session ends the user did themself: the sign-out and the password change in the profile. */
-const BY_USER: ReadonlySet<SessionEndReason> = new Set(["signed-out", "password-change"]);
+/** Session ends the user did themself: the sign-outs and the password change in the profile. */
+const BY_USER: ReadonlySet<SessionEndReason> = new Set([
+  "signed-out",
+  "signed-out-elsewhere",
+  "password-change",
+]);
 
 export function journalEntry(event: SignInEvent, client: JournalClient | null): JournalEntry {
   const byUser = event.kind === "signed-in" || (event.kind === "session-ended" && BY_USER.has(event.reason));

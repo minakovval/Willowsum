@@ -53,6 +53,6 @@ function recording(tx: IdentityTx, ended: EndedSession[]): IdentityTx {
       ...keep(await tx.endOtherSessions(accountId, kept, now, reason)),
     ],
     endAllSessions: async (now, reason) => [...keep(await tx.endAllSessions(now, reason))],
-    endLapsedSessions: async (now) => [...keep(await tx.endLapsedSessions(now))],
+    endLapsedSessions: async (now, idleMs) => [...keep(await tx.endLapsedSessions(now, idleMs))],
   };
 }

@@ -19,6 +19,9 @@ import {
   REGISTRATION_TTL_MS,
   secondsUntil,
   SESSION_ABSOLUTE_MS,
+  SESSION_IDLE_MIN_MS,
+  SESSION_IDLE_MS,
+  sessionIdleMs,
   sessionLapse,
   shownEndReason,
   SIGN_IN_FAILURE_WINDOW_MS,
@@ -505,18 +508,39 @@ export type SessionCheck =
   | { readonly kind: "ended"; readonly reason: SessionEndShown }
   | { readonly kind: "none" };
 
+/**
+ * The idle limit that applies to the token's session: the strictest of its account's spaces (ACC-04@accounts FR 7,
+ * NFR-01 FR 10), read at each check, so a shorter limit applies at the next one (EC2). Read before the session's
+ * transaction: the setting is another module's, so it is not asked for while identity holds a connection. A session
+ * used less than the shortest limit ago cannot be idle under any setting, so nothing is asked for it unless `exact`.
+ * That holds only at `now`: a caller that checks the session again at a later time asks for the `exact` limit.
+ */
+export async function idleLimitOf(
+  deps: IdentityDeps,
+  token: string,
+  now: number,
+  exact = false,
+): Promise<number> {
+  const session = await deps.store.transaction((tx) => tx.findSession(deps.secrets.digest(token)));
+  if (!session || session.endedAt !== null) return SESSION_IDLE_MS;
+  if (!exact && now - session.lastSeenAt < SESSION_IDLE_MIN_MS) return SESSION_IDLE_MIN_MS;
+  return sessionIdleMs(await deps.spaces.idleTimeoutMinutes(session.accountId));
+}
+
 /** Also used by the profile's routes (profile.ts): every request of a session runs this check first. */
 export async function checkSession(
   deps: IdentityDeps,
   tx: IdentityTx,
   token: string,
   now: number,
+  /** From `idleLimitOf`, read before this transaction. */
+  idleMs: number,
   lock = false,
 ): Promise<SessionCheck> {
   const session = await tx.findSession(deps.secrets.digest(token), lock);
   if (!session) return { kind: "none" };
   if (session.endedAt !== null) return { kind: "ended", reason: shownEndReason(session.endReason) };
-  const lapse = sessionLapse(session, now);
+  const lapse = sessionLapse(session, now, idleMs);
   if (lapse !== null) {
     await tx.endSession(session.id, now, lapse);
     return { kind: "ended", reason: shownEndReason(lapse) };
@@ -535,9 +559,10 @@ export async function checkSession(
 }
 
 /** The state of a session token for `GET /v1/session`: alive, ended with its reason, or unknown. */
-export function sessionStatus(deps: IdentityDeps, token: string): Promise<SessionCheck> {
+export async function sessionStatus(deps: IdentityDeps, token: string): Promise<SessionCheck> {
   const now = deps.now();
-  return deps.store.transaction((tx) => checkSession(deps, tx, token, now));
+  const idleMs = await idleLimitOf(deps, token, now);
+  return deps.store.transaction((tx) => checkSession(deps, tx, token, now, idleMs));
 }
 
 /**
@@ -555,6 +580,8 @@ export type RefreshResult =
       /** The rotated token, or null when the request carried a token replaced within the grace period. */
       readonly sessionToken: string | null;
       readonly maxAgeS: number;
+      /** The idle limit in force for this account (ACC-04@accounts FR 7). */
+      readonly idleTimeoutS: number;
     }
   | { readonly kind: "ended"; readonly reason: SessionEndShown }
   | { readonly kind: "none" };
@@ -567,16 +594,18 @@ export type RefreshResult =
  */
 export async function refreshSession(deps: IdentityDeps, token: string): Promise<RefreshResult> {
   const now = deps.now();
+  const idleMs = await idleLimitOf(deps, token, now, true);
+  const idleTimeoutS = idleMs / 1000;
   return deps.store.transaction(async (tx): Promise<RefreshResult> => {
-    const check = await checkSession(deps, tx, token, now, true);
+    const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     const { session } = check;
     await tx.touchSession(session.id, now);
     const maxAgeS = Math.max(1, Math.floor((session.expiresAt - now) / 1000));
-    if (session.retiredAt !== null) return { kind: "refreshed", sessionToken: null, maxAgeS };
+    if (session.retiredAt !== null) return { kind: "refreshed", sessionToken: null, maxAgeS, idleTimeoutS };
     const sessionToken = deps.secrets.token();
     await tx.rotateSession(session.id, deps.secrets.digest(sessionToken), now);
-    return { kind: "refreshed", sessionToken, maxAgeS };
+    return { kind: "refreshed", sessionToken, maxAgeS, idleTimeoutS };
   });
 }
 
@@ -589,5 +618,28 @@ export async function signOut(deps: IdentityDeps, token: string): Promise<void> 
   await deps.store.transaction(async (tx) => {
     const session = await tx.findSession(deps.secrets.digest(token), true);
     if (session && session.endedAt === null) await tx.endSession(session.id, now, "signed-out");
+  });
+}
+
+/**
+ * «Вийти з усіх інших пристроїв» (ACC-04@accounts FR 1, AC1; NFR-01 FR 11): every session of the account but this one
+ * ends at once — every request checks its session in the database, so none of them can make another one. The account
+ * row is locked before the session, so two browsers asking at once are served one after another: the second finds its
+ * own session ended and ends nothing.
+ */
+export async function signOutOthers(
+  deps: IdentityDeps,
+  token: string,
+): Promise<{ readonly kind: "done" } | Exclude<SessionCheck, { kind: "alive" }>> {
+  const first = await sessionStatus(deps, token);
+  if (first.kind !== "alive") return first;
+  const now = deps.now();
+  const idleMs = await idleLimitOf(deps, token, now);
+  return deps.store.transaction(async (tx) => {
+    await tx.findAccount(first.account.accountId, "update");
+    const check = await checkSession(deps, tx, token, now, idleMs, true);
+    if (check.kind !== "alive") return check;
+    await tx.endOtherSessions(check.account.accountId, check.session.id, now, "signed-out-elsewhere");
+    return { kind: "done" } as const;
   });
 }

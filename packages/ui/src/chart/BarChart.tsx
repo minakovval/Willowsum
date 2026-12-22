@@ -101,6 +101,10 @@ const GAP = 2;
 const RADIUS = 4;
 const MIN_BAR = 2;
 const CHAR_WIDTH = 6.5;
+/** Design v2 (board DS15): the cap of a plan or limit column reaches this far past the bar on each side. */
+const CAP_OVERHANG = 4;
+/** Design v2: the room between a cap and the value label above it. */
+const CAP_LABEL_GAP = 7;
 /** The width the placement assumes for the compact tooltip of a value label (DS-16 FR 7); the tooltip itself takes its content's width. */
 const VALUE_TIP_WIDTH = 180;
 
@@ -121,6 +125,9 @@ function collapse(series: readonly BarSeries[], other: (n: number) => string): B
     { id: "other", name: other(rest.length), values, hatched: true },
   ];
 }
+
+/** Design v2 (board DS15): a dashed stepped line (a plan, a limit) is a separate cap over each column. */
+const capped = (l: ChartLine): boolean => Boolean(l.step && l.dash);
 
 /** DS-01@PoC AC24: a dashed reference line (the plan, the budget) is `chart-reference` unless the caller names a tone. */
 const lineTone = (l: ChartLine): ChartTone => l.tone ?? (l.dash ? "chart-reference" : "ink-muted");
@@ -364,6 +371,16 @@ function BarChartView({
     }
   };
 
+  /** Design v2: the highest cap of a column, so its value label stands above it and the cap never crosses it. */
+  const capY = (c: number): number | null => {
+    const tops = lines
+      .filter(capped)
+      .map((l) => l.values[c])
+      .filter((v): v is string => v != null)
+      .map((v) => y(toNumber(v)));
+    return tops.length ? Math.min(...tops) : null;
+  };
+
   /** The total over a column, as its value label shows it (null when the column has no value). */
   const valueTipSum = (c: number): string | null =>
     (kind === "single" ? series.slice(0, 1) : series).reduce<string | null>(
@@ -445,6 +462,7 @@ function BarChartView({
             {lines.map((l) => (
               <LegendItem
                 key={l.id}
+                capped={capped(l)}
                 swatch={<Swatch kind="line" tone={lineTone(l)} dash={l.dash} marker={l.marker ?? "circle"} />}
                 name={l.name}
                 category={
@@ -607,9 +625,12 @@ function BarChartView({
                         onBlur: () => setValueTip((v) => (v === i ? null : v)),
                       }
                     : {};
+                  const cap = negative ? null : capY(i);
+                  const lift = cap === null ? 0 : Math.min(0, cap - CAP_LABEL_GAP - at);
                   return (
                     <text
                       key={c.id}
+                      style={lift ? { ["--ws-chart-cap-lift" as string]: `${lift}px` } : undefined}
                       x={PAD.left + band * i + band / 2}
                       y={at}
                       textAnchor="middle"
@@ -622,7 +643,15 @@ function BarChartView({
                 })
               : null}
             {lines.map((l) => (
-              <LineOverlay key={l.id} line={l} band={band} left={PAD.left} y={y} />
+              <LineOverlay
+                key={l.id}
+                line={l}
+                band={band}
+                barW={barW}
+                left={PAD.left}
+                y={y}
+                active={open ? active : null}
+              />
             ))}
             {open && active !== null ? (
               <line
@@ -681,7 +710,9 @@ function LegendItem({
   category,
   value,
   currency,
+  capped: isCapped = false,
 }: {
+  capped?: boolean;
   swatch: React.ReactNode;
   name: string;
   category: string | undefined;
@@ -691,7 +722,7 @@ function LegendItem({
   const { locale } = useI18n();
   const text = category ? `${name} · ${category}` : name;
   return (
-    <li className="ws-chart-legend-item">
+    <li className="ws-chart-legend-item" data-capped={isCapped ? "" : undefined}>
       {swatch}
       <TruncatedText text={text} className="ws-muted" />
       {value !== null ? <b className="ws-tabular">{money(locale, value, currency)}</b> : null}
@@ -699,19 +730,30 @@ function LegendItem({
   );
 }
 
-/** A line over the columns: a polyline through the column centres, or a level per column (a step). */
+/**
+ * A line over the columns: a polyline through the column centres, or a level per column (a step). Design v2 (DS-16@ds
+ * FR 11, Q-108): a solid line has the width `chart-line`; the point of a column shows only under the pointer or the
+ * focus, the last point always; a dashed stepped line is a cap over each column instead (board DS15).
+ */
 function LineOverlay({
   line,
   band,
+  barW,
   left,
   y,
+  active,
 }: {
   line: ChartLine;
   band: number;
+  barW: number;
   left: number;
   y: (v: number) => number;
+  /** The column whose tooltip is open. */
+  active: number | null;
 }) {
   const tone = toneVar(lineTone(line));
+  const caps = capped(line);
+  const last = line.values.map((v) => v !== null).lastIndexOf(true);
   const points = line.values.map((v, i) =>
     v === null ? null : { x: left + band * i + band / 2, y: y(toNumber(v)), i },
   );
@@ -738,15 +780,30 @@ function LineOverlay({
       pen = true;
     }
   }
+  const half = barW / 2 + CAP_OVERHANG;
+  const capPath = points.map((p) => (p ? `M${p.x - half} ${p.y}H${p.x + half}` : "")).join("");
+  const hover = !caps && active !== null ? points[active] : null;
   return (
     <g className="ws-chart-line" aria-hidden="true">
       <path
+        className={caps ? "ws-chart-step-path" : "ws-chart-line"}
+        data-weight={line.dash ? undefined : "line"}
         d={d}
         fill="none"
         stroke={tone}
         strokeWidth={2}
         strokeDasharray={line.dash ? line.dash.join(" ") : undefined}
       />
+      {caps ? (
+        <path
+          className="ws-chart-caps"
+          d={capPath}
+          fill="none"
+          stroke={tone}
+          strokeWidth={2}
+          strokeDasharray={line.dash!.join(" ")}
+        />
+      ) : null}
       {points.map((p) =>
         p ? (
           <MarkerShapeSvg
@@ -757,9 +814,28 @@ function LineOverlay({
             size={7}
             color={tone}
             outline="var(--ws-surface-200)"
+            className={
+              caps
+                ? "ws-chart-marker-minor"
+                : p.i === last
+                  ? "ws-chart-marker-last"
+                  : // A value between two gaps has no segment: its marker is all that draws it.
+                    !points[p.i - 1] && !points[p.i + 1]
+                    ? "ws-chart-marker-alone"
+                    : "ws-chart-marker-minor"
+            }
           />
         ) : null,
       )}
+      {hover ? (
+        <circle
+          className="ws-chart-marker-point ws-chart-marker-v2"
+          cx={hover.x}
+          cy={hover.y}
+          r={5}
+          fill={tone}
+        />
+      ) : null}
     </g>
   );
 }

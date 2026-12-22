@@ -307,7 +307,7 @@ requirement is kept in the README of that module.
 | FIN | [fin/](fin/README.md) | Accounts, bank aggregation, transactions, journal, recurring payments | 19 | poc 4, accounts 1, family 3, capital-3 3, capital-4 1, capital-5 2, aggregators 1, capital-6 3, planning 1 |
 | INV | [inv/](inv/README.md) | Investment instruments, prices and FX service, cost basis | 3 | admin 1, capital-3 2 |
 | CRY | [cry/](cry/README.md) | Crypto exchange journals and wallet/exchange/bank transfer pairing | 2 | capital-5 2 |
-| BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | poc 15, cloud 1, budget 3, family 2 |
+| BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | poc 15, budget 3, family 2, import 1 |
 | FCS | [fcs/](fcs/README.md) | Forecasts: period spending forecast, pace check and warnings, pace and forecast chart | 3 | budget 3 |
 | DOC | [doc/](doc/README.md) | Document storage, document types, expiry dates and links, OCR migration | 3 | capital-4 3 |
 | INS | [ins/](ins/README.md) | Insurance policies, coverage analysis and insurance schedule | 2 | capital-4 2 |

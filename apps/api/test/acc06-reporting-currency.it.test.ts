@@ -155,6 +155,7 @@ describe("ACC-06@poc FR 1, FR 2: the reporting currency is an attribute of the s
         dataRegion: "eu",
         reportingCurrency: "EUR",
         timeZone: "UTC",
+        idleTimeoutMinutes: 15,
       });
     }
   });
@@ -168,6 +169,7 @@ describe("ACC-06@poc FR 1, FR 2: the reporting currency is an attribute of the s
       dataRegion: "eu",
       reportingCurrency: "EUR",
       timeZone: "UTC",
+      idleTimeoutMinutes: 15,
     });
     expect(await storedCurrency(space.householdId)).toBe("EUR");
     // The contract has no request body that carries it.

@@ -25,9 +25,23 @@ export const SIGN_UP_WINDOW_MS = HOUR;
 export const SIGN_IN_FAILURES_LIMIT = 5;
 export const SIGN_IN_FAILURE_WINDOW_MS = 15 * MINUTE;
 export const SIGN_IN_LOCK_MS = 15 * MINUTE;
-/** A web session ends after 12 h at most and after 15 min without use (NFR-01 FR 10). */
+/**
+ * A web session ends after 12 h at most and after 15 min without use (NFR-01 FR 9, FR 10). The Owner of a space may set
+ * the idle limit within 5–60 min (ACC-04@accounts FR 7); `SESSION_IDLE_MS` is the default.
+ */
 export const SESSION_ABSOLUTE_MS = 12 * HOUR;
 export const SESSION_IDLE_MS = 15 * MINUTE;
+export const SESSION_IDLE_MIN_MS = 5 * MINUTE;
+export const SESSION_IDLE_MAX_MS = 60 * MINUTE;
+
+/**
+ * The idle limit of an account in ms from the strictest of its spaces' settings (NFR-01 FR 10), in minutes; null (no
+ * space yet) → the default. A value outside 5–60 min never widens or narrows the range.
+ */
+export function sessionIdleMs(minutes: number | null): number {
+  if (minutes === null) return SESSION_IDLE_MS;
+  return Math.min(SESSION_IDLE_MAX_MS, Math.max(SESSION_IDLE_MIN_MS, minutes * MINUTE));
+}
 
 /** Whole seconds until `until` (at least 1): the `Retry-After` of a refusal. */
 export function secondsUntil(until: number, now: number): number {
@@ -89,8 +103,9 @@ export function resetLinkUsable(
 export function sessionAlive(
   session: { readonly expiresAt: number; readonly lastSeenAt: number; readonly endedAt: number | null },
   now: number,
+  idleMs: number = SESSION_IDLE_MS,
 ): boolean {
-  return session.endedAt === null && sessionLapse(session, now) === null;
+  return session.endedAt === null && sessionLapse(session, now, idleMs) === null;
 }
 
 /**
@@ -99,12 +114,14 @@ export function sessionAlive(
  * session of the account), `token-reuse` (a token replaced more than the grace period ago came back: it was copied,
  * so the whole session ends), `not-me` («Це був не я» ended every session of the account; ACC-04 FR 5),
  * `password-change` (a password change in the profile ended every other session; ACC-04 FR 6, ACC-05 FR 5),
+ * `signed-out-elsewhere` («Вийти з усіх інших пристроїв» in another browser; ACC-04@accounts FR 1),
  * `step-up-locked` (wrong step-up passwords reached the sign-in limit and ended this session; NFR-01 FR 13),
  * `restore` (the database was restored from a copy, which may bring ended sessions back: the operator's command on the
  * server ended every open one; NFR-16@cloud FR 10).
  */
 export type SessionEndReason =
   | "signed-out"
+  | "signed-out-elsewhere"
   | "idle"
   | "expired"
   | "password-reset"
@@ -130,6 +147,7 @@ export function shownEndReason(reason: SessionEndReason | null): SessionEndShown
     case "token-reuse":
     case "not-me":
     case "password-change":
+    case "signed-out-elsewhere":
       return "ended-elsewhere";
     // A session ended before reasons were stored was ended by sign-out or by the failed first space. A session the
     // step-up lock ended was told so in the answer that ended it (429 SIGN_IN_LOCKED); its other tabs see the sign-in.
@@ -146,9 +164,10 @@ export function shownEndReason(reason: SessionEndReason | null): SessionEndShown
 export function sessionLapse(
   session: { readonly expiresAt: number; readonly lastSeenAt: number },
   now: number,
+  idleMs: number,
 ): "expired" | "idle" | null {
   if (now >= session.expiresAt) return "expired";
-  if (now - session.lastSeenAt >= SESSION_IDLE_MS) return "idle";
+  if (now - session.lastSeenAt >= idleMs) return "idle";
   return null;
 }
 
