@@ -100,7 +100,6 @@ import {
   tableTransferSides,
   type ConfirmedPair,
   type ManualSidesQuery,
-  type ObviousFacts,
   type OneSidedSide,
   type PairListSide,
   type SingleSide,
@@ -142,6 +141,7 @@ import {
   type RollbackCategory,
   type RollbackPreview,
   type TransferDeps,
+  type ObviousFacts,
 } from "./application/index.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 
@@ -461,9 +461,14 @@ export interface TransferMarking {
   join(householdId: string, outflowId: string, inflowId: string, join: SystemJoin): Promise<boolean>;
   /**
    * `work` while the two transactions' rows are locked: no transfer mark, «Це не переказ», split, hiding or edit of
-   * either commits meanwhile (for a refund pair the system joins, whose tables are other modules').
+   * either commits meanwhile (for a refund pair the system joins, whose tables are other modules'). `facts` — the rows as
+   * read under those locks. `work` runs even when a row is not there: an absent one is absent from `facts`.
    */
-  holding<T>(householdId: string, ids: readonly [string, string], work: () => Promise<T>): Promise<T>;
+  holding<T>(
+    householdId: string,
+    ids: readonly [string, string],
+    work: (facts: readonly ObviousFacts[]) => Promise<T>,
+  ): Promise<T>;
 }
 
 export function createTransferMarking(
@@ -474,6 +479,8 @@ export function createTransferMarking(
     readonly audit: Pick<AuditLog, "record">;
     readonly newId: () => string;
     readonly rates: TransferDeps["rates"];
+    /** IMP-03@PoC FR 12, FR 26: a side of a confirmed refund pair is refused, as by the route. */
+    readonly inRefundPair: NonNullable<TransferDeps["inRefundPair"]>;
   },
 ): TransferMarking {
   const deps: TransferDeps = {
@@ -482,6 +489,7 @@ export function createTransferMarking(
     audit: transactionAudit(ports.audit),
     newId: ports.newId,
     rates: ports.rates,
+    inRefundPair: ports.inRefundPair,
     // Not read by the mark: no date is typed, no status set, nothing hidden.
     today: () => Promise.reject(new Error("the transfer mark reads no date")),
     statesEnabled: () => Promise.resolve(false),
@@ -528,8 +536,9 @@ export function createTransferMarking(
     join: (householdId, outflowId, inflowId, join) => run(householdId, null, outflowId, inflowId, join),
     holding: (householdId, [first, second], work) =>
       db.inHousehold(householdId, async (q) => {
-        await lockBoth(transactionsTx(q), householdId, first, second);
-        return work();
+        const tx = transactionsTx(q);
+        await lockBoth(tx, householdId, first, second);
+        return work(await tx.obviousFacts(householdId, [first, second]));
       }),
   };
 }

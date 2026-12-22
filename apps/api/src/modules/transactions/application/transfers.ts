@@ -16,6 +16,7 @@ import {
   check,
   type Caller,
   type Checked,
+  type ObviousFacts,
   type TransactionsDeps,
   type TransactionsTx,
 } from "./transactions.ts";
@@ -176,8 +177,8 @@ function checkedPair(
 export interface SystemJoin {
   /** The import batch whose search joined the pair; null — «Шукати пари знову». */
   readonly batchId: string | null;
-  /** The rule checked again on the rows as they are, while both are locked. */
-  readonly allows: () => Promise<boolean>;
+  /** The rule checked again on `facts`: the two rows as they are, read while both are locked. */
+  readonly allows: (facts: readonly ObviousFacts[]) => Promise<boolean>;
 }
 
 /**
@@ -242,7 +243,8 @@ export async function markTransfer(
         };
       if (
         system &&
-        ((await tx.isPairRefused(householdId, pair.outflow.id, pair.inflow.id)) || !(await system.allows()))
+        ((await tx.isPairRefused(householdId, pair.outflow.id, pair.inflow.id)) ||
+          !(await system.allows(await tx.obviousFacts(householdId, [id, counterpartId]))))
       )
         return { kind: "conflict" };
       const now = transferRateRequest(pair.outflow, pair.inflow);
@@ -305,6 +307,7 @@ export async function unmarkTransfer(
       return { kind: "conflict" };
     if (await anyClosed(deps, tx, householdId, [current, counterpart])) return { kind: "closed" };
     const [outflow, inflow] = current.id === link.outflowId ? [current, counterpart] : [counterpart, current];
+    // A side that was «flagged» before the pair does not get the flag back (pairedOneSided drops it), by hand or not.
     // The outflow first: the transfer event is reversed before the inflow's own event comes back (hand-off.ts).
     const { rows, handOffs } = await changeBoth(tx, caller, "untransfer", link.id, [
       [outflow, null],

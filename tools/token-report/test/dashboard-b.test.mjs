@@ -355,3 +355,16 @@ describe("PRC-02 (owner, 2026-12-04): block б) on the progress page is Ukrainia
     }
   });
 });
+
+// owner, 2026-12-22 (docs/decisions/log/2026-12-22-owner-holiday-usage.md)
+describe("PRC-02 курс: тиждень з акцією чи позачерговим скиданням не порівнюється", () => {
+  const periods = { promotions: [{ from: Date.parse("2026-12-21T19:00:00Z"), to: Date.parse("2027-01-04T00:00:00Z") }], resets: [{ at: Date.parse("2026-12-12T00:00:00Z") }] };
+  const s = (date, resetAt) => ({ date, at: `${date}T06:30:00Z`, weeklyUsedPct: 30, resetAt, projectTokens: 3000 });
+  it("the week has no rate and says why; other weeks keep theirs", () => {
+    const r = limitRate([s("2026-12-04", "2026-12-10T02:00:00Z"), s("2026-12-11", "2026-12-17T02:00:00Z"), s("2026-12-22", "2026-12-24T02:00:00Z"), s("2027-01-08", "2027-01-14T02:00:00Z")], periods);
+    assert.deepEqual(r.map((x) => [x.perPct, x.skip ?? null]), [[100, null], [null, "позачергове скидання"], [null, "акція"], [100, null]]);
+  });
+  it("without periods every week has a rate", () => {
+    assert.equal(limitRate([s("2026-12-22", "2026-12-24T02:00:00Z")])[0].perPct, 100);
+  });
+});
