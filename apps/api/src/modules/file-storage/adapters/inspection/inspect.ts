@@ -1,5 +1,6 @@
 import { isCfb, readCfb, type Cfb } from "./cfb.ts";
 import { partKey, readContentTypes } from "./content-types.ts";
+import { sheetTargets } from "./sheet-targets.ts";
 import { PARSE_CEILINGS, reject } from "../../domain/index.ts";
 import { isZip, unpackZip } from "./zip.ts";
 
@@ -148,6 +149,8 @@ async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Insp
     xmlText(contentTypes),
     entries.map((e) => e.name),
   );
+  // Whatever the reader can open as a sheet is among the parts counted below.
+  if (sheetTargets(parts).some((name) => !SHEET_RE.test(name))) reject("UNSUPPORTED_FORMAT");
   let rows = 0;
   let cells = 0;
   let sheets = 0;

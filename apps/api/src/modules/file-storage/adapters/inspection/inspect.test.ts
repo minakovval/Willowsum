@@ -406,3 +406,81 @@ describe("content types of the parts present in a book (IMP-01@poc FR 3, FR 14, 
     );
   });
 });
+
+describe("the sheets the reader can take are the sheets that are checked (IMP-01@poc FR 13, FR 14, issue #2300)", () => {
+  const SML = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+  const sheet = `<worksheet><sheetData>${sheetXml(STATEMENT_ROWS)}</sheetData></worksheet>`;
+  const rel = (id: string, target: string) => `<Relationship Id="${id}" Type="x" Target="${target}"/>`;
+  const ref = (id: string) => `<sheet name="${id}" sheetId="1" r:id="${id}"/>`;
+
+  /** A book with these relationships and sheet entries; every extra part is typed as plain XML. */
+  const book = (rels: string | Buffer, extra: readonly string[] = [], sheets = ref("rId1")) =>
+    zip([
+      {
+        name: "[Content_Types].xml",
+        data:
+          `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+          `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+          `<Default Extension="xml" ContentType="application/xml"/>` +
+          `<Override PartName="/xl/workbook.xml" ContentType="${SHEET_MAIN}"/>` +
+          `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${SML}.worksheet+xml"/></Types>`,
+      },
+      { name: "xl/workbook.xml", data: `<workbook xmlns:r="x"><sheets>${sheets}</sheets></workbook>` },
+      {
+        name: "xl/_rels/workbook.xml.rels",
+        data: typeof rels === "string" ? `<Relationships>${rels}</Relationships>` : rels,
+      },
+      { name: "xl/worksheets/sheet1.xml", data: sheet },
+      ...extra.map((name) => ({ name, data: sheet })),
+    ]);
+
+  it.each([
+    ["a relative target", "worksheets/sheet1.xml"],
+    ["an absolute target", "/xl/worksheets/sheet1.xml"],
+    ["an escaped character in the target", "worksheets/a&amp;b.xml"],
+    ["a numeric reference in the target", "worksheets/sheet&#49;.xml"],
+  ])("IMP-01@poc FR 14: a book whose sheet has %s is accepted", async (_, target) => {
+    await expect(inspectFile(book(rel("rId1", target), ["xl/worksheets/a&b.xml"]))).resolves.toMatchObject({
+      format: "xlsx",
+    });
+  });
+
+  it("IMP-01@poc FR 14: relationships that no sheet entry names may lead anywhere", async () => {
+    const rels =
+      rel("rId1", "worksheets/sheet1.xml") + rel("rId2", "styles.xml") + rel("rId3", "theme/theme1.xml");
+    await expect(inspectFile(book(rels))).resolves.toMatchObject({ format: "xlsx" });
+  });
+
+  it.each([
+    ["another folder", "other/s.xml", "xl/other/s.xml"],
+    ["an absolute path elsewhere", "/other/s.xml", "other/s.xml"],
+    ["«..», which the reader does not resolve", "worksheets/../other/s.xml", "xl/worksheets/../other/s.xml"],
+    ["a folder under xl/worksheets/", "worksheets/more/s.xml", "xl/worksheets/more/s.xml"],
+    ["a path written with references", "other&#47;s.xml", "xl/other/s.xml"],
+    ["two leading slashes", "//xl/worksheets/sheet1.xml", "/xl/worksheets/sheet1.xml"],
+    ["a part that is not XML by name", "worksheets/s.dat", "xl/worksheets/s.dat"],
+  ])("IMP-01@poc FR 14: a sheet that leads to %s is refused", async (_, target, part) => {
+    expect(await rejectionOf(book(rel("rId1", target), [part]))).toBe("UNSUPPORTED_FORMAT");
+  });
+
+  it("IMP-01@poc FR 14: every sheet entry counts, also a later one and one in a comment", async () => {
+    const rels = rel("rId1", "worksheets/sheet1.xml") + rel("rId2", "other/s.xml");
+    for (const sheets of [ref("rId1") + ref("rId2"), `<!-- ${ref("rId2")} -->` + ref("rId1")])
+      expect(await rejectionOf(book(rels, ["xl/other/s.xml"], sheets))).toBe("UNSUPPORTED_FORMAT");
+    // The reader takes a relationship written in a comment too.
+    const commented = `<!-- ${rel("rId1", "other/s.xml")} -->`;
+    expect(await rejectionOf(book(commented, ["xl/other/s.xml"]))).toBe("UNSUPPORTED_FORMAT");
+  });
+
+  it("IMP-01@poc FR 14: two relationships of one Id are refused", async () => {
+    const rels = rel("rId1", "worksheets/sheet1.xml") + rel("rId&#49;", "worksheets/sheet1.xml");
+    expect(await rejectionOf(book(rels))).toBe("UNSUPPORTED_FORMAT");
+  });
+
+  it("IMP-01@poc FR 14: the relationships are read as the reader decodes them, whatever their byte order mark", async () => {
+    // UTF-16 by its mark, plain bytes after it: the reader, which reads UTF-8, sees the relationship.
+    const xml = `<Relationships>${rel("rId1", "other/s.xml")}</Relationships> `;
+    const marked = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml.length % 2 ? xml + " " : xml)]);
+    expect(await rejectionOf(book(marked, ["xl/other/s.xml"]))).toBe("UNSUPPORTED_FORMAT");
+  });
+});
