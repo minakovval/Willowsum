@@ -45,6 +45,9 @@ const PUBLIC_ROUTES = [
   "updateProfile",
   "confirmStepUp",
   "changePassword",
+  // ACC-05@accounts: asked with the session cookie; the confirmation link is opened from a mailbox.
+  "requestEmailChange",
+  "confirmEmailChange",
   // NFR-12 / ACC-07: «clear all data» reads the session cookie itself (a step-up belongs to a session) and checks Owner.
   "clearSpaceData",
   "getClearSpaceDataStatus",

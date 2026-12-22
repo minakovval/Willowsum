@@ -163,8 +163,14 @@ describe("NFR-15@poc FR 8 / NFR-01@poc FR 16: what this release does not have ha
     expect(body).toBeDefined();
     expect(body!.safeParse({ email: "new@example.com" }).success).toBe(false);
     const emailPaths = paths.filter((p) => /email/i.test(p));
-    // Only the confirmation of a registration that is not confirmed yet works with an email.
-    expect(emailPaths.sort()).toEqual(
+    // Only the confirmation of a registration that is not confirmed yet works with an email in this release; the
+    // email change of ACC-05@accounts is there behind its own flag, which is off.
+    const later = ["POST /v1/profile/email", "POST /v1/email-changes/confirm"];
+    for (const path of later) {
+      const route = apiRoutes.find((r) => key(r) === path)!;
+      expect("public" in route.access && route.access.flag).toBe("identity.email-change");
+    }
+    expect(emailPaths.filter((p) => !later.includes(p)).sort()).toEqual(
       [
         "POST /v1/email-confirmations",
         "POST /v1/email-confirmations/resend",
@@ -175,7 +181,7 @@ describe("NFR-15@poc FR 8 / NFR-01@poc FR 16: what this release does not have ha
     expect(("public" in change.access ? change.access.public : "").toLowerCase()).toMatch(
       /regist|confirm|sign-up|не підтвер|реєстр/,
     );
-    expect(paths.filter((p) => /(confirm|cancel).*email-change|email-change/i.test(p))).toEqual([]);
+    expect(paths.filter((p) => /email-change/i.test(p) && !later.includes(p))).toEqual([]);
   });
 
   it("NFR-01@poc FR 7: no SMS route — neither a sign-in factor nor a phone confirmation", () => {

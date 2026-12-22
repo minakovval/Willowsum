@@ -1,5 +1,4 @@
 import { createHash, randomBytes } from "node:crypto";
-import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
@@ -137,7 +136,6 @@ const linkToken = (text: string, path: string) =>
   new RegExp(`#/${path}\\?token=([A-Za-z0-9_-]{43})`).exec(text)?.[1];
 const lastToken = (email: string, path: string) => linkToken(lettersTo(email).at(-1)?.text ?? "", path)!;
 const confirm = (token: string) => request("POST", "/v1/email-changes/confirm", { body: { token } });
-const cancel = (token: string) => request("POST", "/v1/email-changes/cancel", { body: { token } });
 
 /** Asks for the change (after the letter limit's minute) and returns the token sent to the new address. */
 async function askFor(browser: Browser, email: string): Promise<string> {
@@ -148,12 +146,11 @@ async function askFor(browser: Browser, email: string): Promise<string> {
   return lastToken(email, "email/confirm");
 }
 
-/** A whole change by the browser's account; returns the cancel token sent to the old address. */
-async function changeTo(browser: Browser, from: string, to: string): Promise<string> {
+/** A whole change by the browser's account. */
+async function changeTo(browser: Browser, to: string): Promise<void> {
   const res = await confirm(await askFor(browser, to));
   expect(res.json()).toEqual({ status: "email-changed" });
   await flush();
-  return lastToken(from, "email/cancel");
 }
 
 const addressOf = async (accountId: string) =>
@@ -211,7 +208,7 @@ afterAll(async () => {
 });
 
 describe("ACC-05@accounts: asking for an email change", () => {
-  it("ACC-05@accounts AC5, AC14: the current password sends the link to the new address; a wrong one sends nothing; the old address signs in until it is opened", async () => {
+  it("ACC-05@accounts AC5, AC14, NFR-01@accounts AC7: the current password sends the link to the new address; a wrong one sends nothing; the old address signs in until it is opened", async () => {
     const { email, browser } = await signedIn();
     const next = nextEmail();
     const from = mail.sent.length;
@@ -329,7 +326,7 @@ describe("ACC-05@accounts: asking for an email change", () => {
 });
 
 describe("ACC-05@accounts: the confirmation link", () => {
-  it("ACC-05@accounts AC7, NFR-01@accounts AC7: it changes the email, audits both values and sends the old address a cancel link", async () => {
+  it("ACC-05@accounts FR 4: it changes the email, audits both values and tells the old address", async () => {
     const { email, browser } = await signedIn();
     const id = (await idOf(email))!;
     const next = nextEmail();
@@ -342,7 +339,7 @@ describe("ACC-05@accounts: the confirmation link", () => {
     expect(mail.sent.slice(from).map((m) => [m.to, m.subject])).toEqual([
       [email, "Вашу адресу email змінено"],
     ]);
-    expect(lastToken(email, "email/cancel")).toBeDefined();
+    expect(mail.sent.at(-1)!.text).not.toContain(next);
     expect((await browser.profile()).json()).toMatchObject({ email: next, pendingEmail: null });
     expect((await new Browser().signIn(next)).json()).toEqual({ status: "signed-in" });
     expect((await new Browser().signIn(email)).statusCode).toBe(401);
@@ -385,7 +382,7 @@ describe("ACC-05@accounts: the confirmation link", () => {
     await flush();
     const notMe = lastToken(email, "not-me");
     expect(notMe).toBeDefined();
-    await changeTo(browser, email, nextEmail());
+    await changeTo(browser, nextEmail());
     expect(
       code(
         await request("POST", "/v1/password-resets/complete", {
@@ -414,11 +411,11 @@ describe("ACC-05@accounts: the confirmation link", () => {
     const { email, browser } = await signedIn();
     const next = nextEmail();
     const token = await askFor(browser, next);
-    const other = new pg.Client({ connectionString: db.url });
-    await other.connect();
+    // The owner's connection is separate from the module's: its open transaction holds the address.
+    await db.owner.query("BEGIN");
+    let open = true;
     try {
-      await other.query("BEGIN");
-      await other.query(
+      await db.owner.query(
         `INSERT INTO identity.accounts (email, email_normalized, display_name, password_hash, created_at, updated_at)
          SELECT $1, $1, 'Інший Синтетичний', password_hash, now(), now() FROM identity.accounts LIMIT 1`,
         [next],
@@ -426,11 +423,12 @@ describe("ACC-05@accounts: the confirmation link", () => {
       const answer = confirm(token);
       // The confirmation waits on the unique index for the other transaction.
       await new Promise((resolve) => setTimeout(resolve, 500));
-      await other.query("COMMIT");
+      await db.owner.query("COMMIT");
+      open = false;
       const res = await answer;
       expect([res.statusCode, code(res)]).toEqual([410, "EMAIL_LINK_INVALID"]);
     } finally {
-      await other.end();
+      if (open) await db.owner.query("ROLLBACK");
     }
     expect((await new Browser().signIn(email)).json()).toEqual({ status: "signed-in" });
   });
@@ -467,106 +465,18 @@ describe("ACC-05@accounts: the confirmation link", () => {
   });
 });
 
-describe("ACC-05@accounts: the cancel link", () => {
-  it("ACC-05@accounts AC8, NFR-01@accounts AC7: within 72 h it restores the old address, ends every session and asks a new password", async () => {
+describe("ACC-05@accounts: the daily task", () => {
+  it("deletes a request once its link stops working, not before", async () => {
     const { email, browser } = await signedIn();
-    const id = (await idOf(email))!;
-    const next = nextEmail();
-    const token = await changeTo(browser, email, next);
-    await request("POST", "/v1/password-resets", { body: { email: next } });
-    await flush();
-    const attackersReset = lastToken(next, "password/reset");
-    const thief = new Browser();
-    await thief.signIn(next);
-    t += 72 * HOUR - 2 * MINUTE;
-    await thief.signIn(next);
-    const from = mail.sent.length;
-    const res = await thief.send("POST", "/v1/email-changes/cancel", { token });
-    expect([res.statusCode, res.json()]).toEqual([200, { status: "email-restored" }]);
-    expect(thief.cookie).toBeUndefined();
-    await flush();
-    expect(await addressOf(id)).toBe(email);
-    expect(await openSessions(id)).toBe(0);
-    expect(mail.sent.slice(from).map((m) => m.to)).toEqual([email]);
-    expect(code(await new Browser().signIn(email))).toBe("PASSWORD_RESET_REQUIRED");
-    const complete = (t_: string) =>
-      request("POST", "/v1/password-resets/complete", { body: { token: t_, password: NEW_PASSWORD } });
-    expect(code(await complete(attackersReset))).toBe("RESET_LINK_INVALID");
-    expect((await complete(lastToken(email, "password/reset"))).statusCode).toBe(200);
-    expect((await new Browser().signIn(email, NEW_PASSWORD)).json()).toEqual({ status: "signed-in" });
-    // AC10: the used link.
-    expect(code(await cancel(token))).toBe("EMAIL_LINK_INVALID");
-  });
-
-  it("ACC-05@accounts AC9: after 72 h the link is «Посилання недійсне» and the change stays", async () => {
-    const { email, browser } = await signedIn();
-    const id = (await idOf(email))!;
-    const next = nextEmail();
-    const token = await changeTo(browser, email, next);
-    t += 72 * HOUR;
-    const res = await cancel(token);
-    expect([res.statusCode, code(res)]).toEqual([410, "EMAIL_LINK_INVALID"]);
-    expect(await addressOf(id)).toBe(next);
-  });
-
-  it("A→B→C: the link sent to A restores A and ends the later links; the link sent to B cannot defeat it", async () => {
-    const { email: a, browser } = await signedIn();
-    const id = (await idOf(a))!;
-    const [b, c, d, e] = [nextEmail(), nextEmail(), nextEmail(), nextEmail()];
-    const fromA = await changeTo(browser, a, b);
-    const fromB = await changeTo(browser, b, c);
-    // The holder of B's mailbox uses their link first: A's still works.
-    expect((await cancel(fromB)).statusCode).toBe(200);
-    expect(await addressOf(id)).toBe(b);
-    expect((await cancel(fromA)).statusCode).toBe(200);
-    expect(await addressOf(id)).toBe(a);
-
-    const second = await signedIn();
-    const secondId = (await idOf(second.email))!;
-    const first = await changeTo(second.browser, second.email, d);
-    const later = await changeTo(second.browser, d, e);
-    expect((await cancel(first)).statusCode).toBe(200);
-    expect(code(await cancel(later))).toBe("EMAIL_LINK_INVALID");
-    expect(await addressOf(secondId)).toBe(second.email);
-  });
-
-  it("the old address stays reserved for its account while the link works", async () => {
-    const { email, browser } = await signedIn();
-    const id = (await idOf(email))!;
-    const token = await changeTo(browser, email, nextEmail());
-
-    const fresh = nextEmail();
-    const from = mail.sent.length;
-    const taken = await signUp(email, NEW_PASSWORD);
-    const free = await signUp(fresh, NEW_PASSWORD);
-    await flush();
-    const shape = (res: Res) => [res.statusCode, Object.keys(res.json() as object)];
-    expect(shape(taken)).toEqual(shape(free));
-    expect(await idOf(email)).toBeUndefined();
-    expect(mail.sent.slice(from).map((m) => m.to)).toEqual([fresh]);
-
-    const other = await signedIn();
-    const sent = mail.sent.length;
-    expect((await other.browser.changeEmail(email)).json()).toEqual({ status: "check-new-mailbox" });
-    await flush();
-    expect(mail.sent.slice(sent)).toEqual([]);
-
-    expect((await cancel(token)).statusCode).toBe(200);
-    expect(await addressOf(id)).toBe(email);
-  });
-
-  it("the daily task deletes a request once its links stop working, not before", async () => {
-    const { email, browser } = await signedIn();
-    const token = await changeTo(browser, email, nextEmail());
+    await askFor(browser, nextEmail());
     const rows = async () =>
       (await db.owner.query(`SELECT 1 FROM identity.email_changes WHERE old_email_normalized = $1`, [email]))
         .rows.length;
-    t += 71 * HOUR;
+    t += 23 * HOUR;
     await maintenance.dailyCleanup();
     expect(await rows()).toBe(1);
     t += 2 * HOUR;
     await maintenance.dailyCleanup();
     expect(await rows()).toBe(0);
-    expect(code(await cancel(token))).toBe("EMAIL_LINK_INVALID");
   });
 });

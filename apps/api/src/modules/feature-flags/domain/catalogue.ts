@@ -102,7 +102,7 @@ export const FLAGS = {
     reviewBy: "2027-02-14",
     requires: "identity.profile",
     description:
-      "Email change in the profile and its confirmation link (ACC-05@accounts); off until the web pages of the letters' links exist",
+      "Email change in the profile and its confirmation link (ACC-05@accounts); off until the 72 h cancellation and the web page of the link exist",
   },
   "transactions.manual": {
     kind: "release",

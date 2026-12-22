@@ -1356,23 +1356,6 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
-    "/v1/email-changes/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Undo an email change with the link sent to the old address */
-        post: operations["cancelEmailChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/email-changes/confirm": {
         parameters: {
             query?: never;
@@ -19164,100 +19147,6 @@ export interface operations {
             };
         };
     };
-    cancelEmailChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    token: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The old email is back, every session of the account has ended (this browser's cookie is removed), the next sign-in needs a new password, and its reset link is on its way to the old address (ACC-05 FR 5). 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, older than 72 h, ended by an earlier cancellation or unknown */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @constant */
-                        status: "email-restored";
-                    };
-                };
-            };
-            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not found (NOT_FOUND): the function is off */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This link is no longer valid (EMAIL_LINK_INVALID) */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route) */
-            429: {
-                headers: {
-                    /** @description Seconds until the current one-minute window ends */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Any other error, as problem details */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     confirmEmailChange: {
         parameters: {
             query?: never;
@@ -19273,7 +19162,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The email is changed and the old address got the cancel link, valid 72 h. POST only: a mail scanner that fetches the link changes nothing. 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, replaced, cancelled, older than 24 h, unknown, or the address is no longer free */
+            /** @description The email is changed and the old address is told. POST only: a mail scanner that fetches the link changes nothing. 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, replaced, cancelled, older than 24 h, unknown, or the address is no longer free */
             200: {
                 headers: {
                     [name: string]: unknown;

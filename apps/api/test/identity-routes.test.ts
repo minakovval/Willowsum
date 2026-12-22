@@ -26,11 +26,11 @@ async function serve(options: { killed?: string[]; flagOn?: boolean } = {}) {
 
 const PROFILE_ROUTES = ["getProfile", "updateProfile", "confirmStepUp", "changePassword"];
 
-/** ACC-05@accounts: asking for and making an email change; the cancel link stays on the sign-in flag. */
+/** ACC-05@accounts: asking for and making an email change. */
 const EMAIL_ROUTES = ["requestEmailChange", "confirmEmailChange"];
 
 describe("identity routes are public routes of the module, each behind its flag", () => {
-  it("all twenty-two are public, owned by identity and name the flag", () => {
+  it("all twenty-one are public, owned by identity and name the flag", () => {
     expect(routes.map((r) => r.operationId)).toEqual([
       "signUp",
       "resendRegistrationEmail",
@@ -49,7 +49,6 @@ describe("identity routes are public routes of the module, each behind its flag"
       "confirmNotMe",
       ...PROFILE_ROUTES,
       ...EMAIL_ROUTES,
-      "cancelEmailChange",
     ]);
     for (const r of routes) {
       expect(r.module).toBe("identity");

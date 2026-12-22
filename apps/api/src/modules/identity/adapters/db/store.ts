@@ -613,14 +613,11 @@ function tx(q: ModuleQueryRunner): IdentityTx {
         notMeLinks: await count(`DELETE FROM not_me_links WHERE used_at IS NOT NULL OR expires_at <= $1`, [
           at(now),
         ]),
-        // A request stays while it counts in the letter limit, while its confirmation link works, and after a
-        // change while the old address's cancel link does; then both addresses go.
+        // A request stays while it counts in the letter limit and while its confirmation link works.
         emailChanges: await count(
           `DELETE FROM email_changes
             WHERE created_at <= $2
-              AND NOT (confirmed_at IS NULL AND revoked_at IS NULL AND confirm_expires_at > $1)
-              AND NOT (confirmed_at IS NOT NULL AND cancelled_at IS NULL AND revoked_at IS NULL
-                       AND cancel_expires_at > $1)`,
+              AND NOT (confirmed_at IS NULL AND revoked_at IS NULL AND confirm_expires_at > $1)`,
           [at(now), at(now - MAIL_WINDOW_MS)],
         ),
       };

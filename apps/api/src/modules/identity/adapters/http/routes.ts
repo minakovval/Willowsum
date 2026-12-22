@@ -4,7 +4,6 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type PublicContext } from "../../../../platform/http/route.ts";
 import {
   changeEmail,
-  cancelEmailChange,
   changePassword,
   confirmEmailChange,
   requestEmailChange,
@@ -723,7 +722,7 @@ export const changePasswordRoute = defineRoute({
 
 const EMAIL_FLAG = "identity.email-change";
 const EMAIL_LINK_PUBLIC =
-  "The links of the email change are opened from a mailbox, on any device, without a session (ACC-05 FR 4, 5)";
+  "The link of the email change is opened from a mailbox, on any device, without a session (ACC-05 FR 4)";
 
 export const requestEmailChangeRoute = defineRoute({
   module: MODULE,
@@ -792,38 +791,13 @@ export const confirmEmailChangeRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The email is changed and the old address got the cancel link, valid 72 h. POST only: a mail scanner that fetches the link changes nothing. 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, replaced, cancelled, older than 24 h, unknown, or the address is no longer free",
+      "The email is changed and the old address is told. POST only: a mail scanner that fetches the link changes nothing. 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, replaced, cancelled, older than 24 h, unknown, or the address is no longer free",
     schema: z.object({ status: z.literal("email-changed") }),
   },
   handler: async ({ body }, ctx) => {
     const result = await confirmEmailChange(identityDeps(ctx), body.token);
     if (result.kind !== "done") throw new ApiProblem("EMAIL_LINK_INVALID");
     return { status: "email-changed" as const };
-  },
-});
-
-export const cancelEmailChangeRoute = defineRoute({
-  module: MODULE,
-  method: "POST",
-  path: "/v1/email-changes/cancel",
-  operationId: "cancelEmailChange",
-  summary: "Undo an email change with the link sent to the old address",
-  // Not behind the email change's own flag: a cancel link already sent must work when the change is switched off.
-  access: { public: EMAIL_LINK_PUBLIC, flag: FLAG },
-  bodyLimitBytes: BODY_LIMIT,
-  problems: ["EMAIL_LINK_INVALID"],
-  request: { body: z.strictObject({ token }) },
-  response: {
-    status: 200,
-    description:
-      "The old email is back, every session of the account has ended (this browser's cookie is removed), the next sign-in needs a new password, and its reset link is on its way to the old address (ACC-05 FR 5). 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, older than 72 h, ended by an earlier cancellation or unknown",
-    schema: z.object({ status: z.literal("email-restored") }),
-  },
-  handler: async ({ body }, ctx) => {
-    const result = await cancelEmailChange(identityDeps(ctx), body.token);
-    if (result.kind !== "done") throw new ApiProblem("EMAIL_LINK_INVALID");
-    ctx.http.setCookie(clearedSessionCookie(SESSION_COOKIE, { https: ctx.http.https }));
-    return { status: "email-restored" as const };
   },
 });
 
@@ -849,5 +823,4 @@ export const identityRoutes = [
   changePasswordRoute,
   requestEmailChangeRoute,
   confirmEmailChangeRoute,
-  cancelEmailChangeRoute,
 ];

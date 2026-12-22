@@ -331,13 +331,9 @@ export function newSignInLetter(
   );
 }
 
-/** The links of the email change (ACC-05 FR 4, 5). The token is in the fragment, as in the other letters. */
+/** The confirmation link of the email change (ACC-05 FR 4). The token is in the fragment, as in the other letters. */
 export function emailConfirmLink(webOrigin: string, token: string): string {
   return `${webOrigin}/#/email/confirm?token=${encodeURIComponent(token)}`;
-}
-
-export function emailCancelLink(webOrigin: string, token: string): string {
-  return `${webOrigin}/#/email/cancel?token=${encodeURIComponent(token)}`;
 }
 
 const EMAIL_CONFIRM: Record<MailLocale, (name: string, link: string) => Letter> = {
@@ -390,29 +386,23 @@ const EMAIL_TAKEN: Record<MailLocale, (name: string, link: string) => Letter> = 
   }),
 };
 
-const EMAIL_CHANGED: Record<MailLocale, (name: string, link: string) => Letter> = {
-  uk: (name, link) => ({
+const EMAIL_CHANGED: Record<MailLocale, (name: string) => Letter> = {
+  uk: (name) => ({
     subject: "Вашу адресу email змінено",
     text: [
       `Вітаємо, ${name}!`,
       "",
       "Адресу email вашого акаунта у Willowsum щойно змінено: ця адреса більше не використовується для входу.",
-      "Якщо це були не ви, скасуйте зміну протягом 72 годин за посиланням:",
-      link,
-      "",
-      "Після скасування всі сесії буде завершено, а перед входом треба буде задати новий пароль.",
+      "Якщо це були не ви, повідомте про це адміністратора Willowsum.",
     ].join("\n"),
   }),
-  en: (name, link) => ({
+  en: (name) => ({
     subject: "Your email address was changed",
     text: [
       `Hello, ${name}!`,
       "",
       "The email of your Willowsum account was just changed: this address is no longer used to sign in.",
-      "If it was not you, cancel the change within 72 hours with this link:",
-      link,
-      "",
-      "After the cancellation every session ends, and a new password must be set before signing in.",
+      "If it was not you, tell your Willowsum administrator.",
     ].join("\n"),
   }),
 };
@@ -435,11 +425,7 @@ export function emailTakenLetter(
   return EMAIL_TAKEN[locale](name, link);
 }
 
-/** To the old address after the change (AC7), with the cancel link. */
-export function emailChangedLetter(
-  name: string,
-  link: string,
-  locale: MailLocale = DEFAULT_MAIL_LOCALE,
-): Letter {
-  return EMAIL_CHANGED[locale](name, link);
+/** To the old address after the change. */
+export function emailChangedLetter(name: string, locale: MailLocale = DEFAULT_MAIL_LOCALE): Letter {
+  return EMAIL_CHANGED[locale](name);
 }
