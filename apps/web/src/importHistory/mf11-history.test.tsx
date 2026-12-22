@@ -4,16 +4,16 @@ import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.t
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * main-flows PR 11: «Історія імпорту» — «Скасувати імпорт», «Імпорт скасовано», the 7-day limit and the count of the
+ * main-flows PR 11: «Історія імпорту» — «Скасувати імпорт», «Імпорт скасовано», the 30-day limit and the count of the
  * import's transactions (IMP-01 FR 5, FLW-10 AC4, AC5, BUD-21 AC2). Synthetic records only.
  */
 const BATCH = "00000000-0000-4000-8000-000000000201";
 const FILE = "00000000-0000-4000-8000-000000000301";
 const AT = "#/money/transactions/import";
-/** The clock is fixed once (BUD-21@main-flows AC2: imported 11 Dec 2026, cancellable until 18 Dec 2026). */
+/** The clock is fixed once (BUD-21@main-flows AC2: imported 11 Dec 2026, cancellable until 10 Jan 2027). */
 const NOW = Date.parse("2026-12-13T12:00:00Z");
 const APPLIED = "2026-12-11T12:00:00Z";
-const UNTIL = "2026-12-18T12:00:00Z";
+const UNTIL = "2027-01-10T12:00:00Z";
 
 const record = (
   id: string,
@@ -115,12 +115,12 @@ describe("main-flows PR 11 — the history of imports", () => {
     expect(within(dialog).getByText("Що лишиться")).toBeTruthy();
   });
 
-  it("FLW-10@main-flows AC5: an import applied 8 days ago has no «Скасувати імпорт» and says «Строк скасування минув.»", async () => {
+  it("FLW-10@main-flows AC5, FLW-10@import AC5: an import applied 31 days ago (the older slice says 8) has no «Скасувати імпорт» and says «Строк скасування минув.»", async () => {
     renderAt(
       AT,
       api([
         record(BATCH, FILE, "old.csv", {
-          appliedAt: "2026-12-05T12:00:00Z",
+          appliedAt: "2026-11-12T12:00:00Z",
           batch: { id: BATCH, name: null, state: "applied", rollbackUntil: "2026-12-12T12:00:00Z" },
         }),
       ]).client,
@@ -136,6 +136,6 @@ describe("main-flows PR 11 — the history of imports", () => {
     const row = within(detail).getByText("Транзакцій в імпорті").closest("div")!;
     expect(within(row).getByText("37")).toBeTruthy();
     expect(within(detail).getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
-    expect(within(detail).getByText(/^Імпорт можна скасувати до 18 груд\. 2026/)).toBeTruthy();
+    expect(within(detail).getByText(/^Імпорт можна скасувати до 10 січ\. 2027/)).toBeTruthy();
   });
 });

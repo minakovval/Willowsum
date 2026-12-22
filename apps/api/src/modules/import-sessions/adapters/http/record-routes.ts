@@ -1,3 +1,4 @@
+import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
@@ -20,7 +21,7 @@ const position = z.object({ a: z.iso.datetime(), i: z.uuid() });
 const extensible = { "x-extensible-enum": true } as const;
 
 const recordSchema = z.object({
-  batch: batchSchema.pick({ id: true, name: true, state: true, rollbackUntil: true }),
+  batch: batchSchema.pick({ id: true, name: true, state: true, rollbackUntil: true, cancelAllowed: true }),
   appliedAt: z.string(),
   /** `you` — the session's user applied it; `member` — another member of the space. */
   author: z.enum(["you", "member"]),
@@ -57,14 +58,18 @@ const recordSchema = z.object({
 
 const present = (
   r: BatchRecord,
-  userId: string,
+  principal: ProtectedContext["principal"],
   errorRows: ReadonlyMap<string, number>,
 ): z.input<typeof recordSchema> => ({
-  batch: (({ id, name, state, rollbackUntil }) => ({ id, name, state, rollbackUntil }))(
-    presentBatch(r.batch, []),
-  ),
+  batch: (({ id, name, state, rollbackUntil, cancelAllowed }) => ({
+    id,
+    name,
+    state,
+    rollbackUntil,
+    cancelAllowed,
+  }))(presentBatch(r.batch, [], principal)),
   appliedAt: r.application.appliedAt.toISOString(),
-  author: r.application.appliedBy === userId ? "you" : "member",
+  author: r.application.appliedBy === principal.userId ? "you" : "member",
   counts: { ...r.application.result.counts },
   transactions: r.transactions,
   createdAccounts: r.createdAccounts.map((a) => ({ ...a })),
@@ -119,7 +124,7 @@ export const listImportHistoryRoute = defineRoute({
             errorRows.set(fileId, n);
       });
     return {
-      items: page.map((r) => present(r, ctx.principal.userId, errorRows)),
+      items: page.map((r) => present(r, ctx.principal, errorRows)),
       nextCursor:
         rows.length > query.limit && last
           ? encodeCursor({ a: last.application.appliedAt.toISOString(), i: last.batch.id })

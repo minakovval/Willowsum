@@ -18,11 +18,11 @@ import { ADDED_WALLETS_MAX, type AddedWalletsTx } from "./added-wallets.ts";
 import { CREATED_CATEGORIES_MAX, type CreatedCategoriesTx } from "./created-categories.ts";
 
 /**
- * «Відкотити» an applied batch (IMP-04@PoC FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@PoC FR 1–5, FR 9, AC1, AC2, AC4, AC5;
+ * «Відкотити» an applied batch (IMP-04@PoC FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@PoC FR 1–5, FR 9, AC1, AC2, AC4, AC5; IMP-16@import FR 1;
  * wave 2 row 44), in three steps like the apply:
  *
  * A. In this module's transaction with the batch locked: rolled back already — its stored result (FR 3: nothing new).
- *    Else the batch must be «застосовано» with its apply finished, and applied at most 7 days ago (FR 1; past that —
+ *    Else the batch must be «застосовано» with its apply finished, and applied at most 30 days ago (FR 1; past that —
  *    `RollbackExpired`, unless module transactions has rolled it back already: a crash between B and C is finished).
  * B. Module transactions rolls the batch's transactions back in one of its transactions under the import and money
  *    locks of the batch's accounts (`ImportedTransactions.rollback`, once per batch by its own record).
@@ -32,13 +32,29 @@ import { CREATED_CATEGORIES_MAX, type CreatedCategoriesTx } from "./created-cate
  * C. The batch «відкочено» with the result in this module's transaction, and the audit entry (FR 9): who (the entry's
  *    actor), when, how many rolled back, kept and restored — and how many accounts and categories went or stayed.
  *
- * A crash after B leaves the batch «застосовано»: the next «Відкотити» (past the 7 days too) or the daily recovery
+ * A crash after B leaves the batch «застосовано»: the next «Відкотити» (past the 30 days too) or the daily recovery
  * (`recoverStuckRollbacks`) finishes it with the mode, actor and time module transactions recorded (B changes nothing
  * twice).
  */
 
-/** FR 1: a batch is rolled back within this many days after it was applied. */
-export const ROLLBACK_DAYS = 7;
+/**
+ * IMP-16@import FR 1: a batch is rolled back within this many days after it was applied. The deadline is computed from the
+ * apply's time, never stored: a batch applied before the period was lengthened gets the same 30 days.
+ */
+export const ROLLBACK_DAYS = 30;
+
+/**
+ * IMP-16@import FR 1: who cancels an import — the Owner or an Admin, or the batch's author while they may still import
+ * (an Editor); never a scoped member.
+ */
+export function mayCancelImport(
+  principal: { readonly userId: string; readonly role: string; readonly scoped: boolean },
+  batch: { readonly createdBy: string },
+): boolean {
+  if (principal.scoped) return false;
+  if (principal.role === "owner" || principal.role === "admin") return true;
+  return principal.role === "editor" && batch.createdBy === principal.userId;
+}
 
 /** FR 1, AC4: the last moment the batch can be rolled back. */
 export function rollbackUntil(appliedAt: Date): Date {
@@ -144,7 +160,7 @@ export async function rollbackBatch(
   // B: module transactions rolls the transactions back (once per batch).
   let result: TransactionsRollback;
   if (checked.expired) {
-    // Past 7 days only a rollback module transactions has done already is finished here (a crash before C).
+    // Past 30 days only a rollback module transactions has done already is finished here (a crash before C).
     const done = await ports.rolledBack(batchId);
     if (!done) throw new RollbackExpired();
     result = done;
@@ -219,7 +235,7 @@ export async function finishRollback(
 
 /** A rollback's request that ended after B this long ago is finished by the daily recovery. */
 export const ROLLBACK_STUCK_AFTER_MS = 15 * 60 * 1000;
-/** The recovery looks at the rollbacks module transactions recorded this far back (twice the 7 days). */
+/** The recovery looks at the rollbacks module transactions recorded this far back (by the time of the rollback, not of the apply). */
 export const ROLLBACK_RECOVERY_DAYS = 14;
 
 /**

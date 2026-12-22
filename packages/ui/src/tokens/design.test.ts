@@ -54,9 +54,9 @@ function valueIn(css: string, selector: string, name: string, atRule?: string): 
 const attr = (d: string) => `[${DESIGN_ATTRIBUTE}="${d}"]`;
 
 describe("B2 criterion «з одного джерела»", () => {
-  it("B2: two versions v1 and v2; the default without the attribute is v1 until the switch at the end of the release", () => {
+  it("B2: two versions v1 and v2; the default is v2 since the switch of row B2 part 4", () => {
     expect(DESIGNS).toEqual(["v1", "v2"]);
-    expect(DEFAULT_DESIGN).toBe("v1");
+    expect(DEFAULT_DESIGN).toBe("v2");
     expect(DESIGN_ATTRIBUTE).toBe("data-design");
   });
 
@@ -180,7 +180,7 @@ describe("B2 criterion «tokens.css для обох»", () => {
 
   it("B2: the default version fills :root; only differing tokens are written again, for every version", () => {
     const css = buildTokensCss(SAMPLE);
-    expect(valueIn(css, ":root", "radius-md")).toBe(`${radii["radius-md"]}px`);
+    expect(valueIn(css, ":root", "radius-md")).toBe(`${radii["radius-lg"]}px`);
     const designed = cssDeclarations(css).filter((d) => d.selector.includes(DESIGN_ATTRIBUTE));
     const names = new Set(designed.map((d) => d.property));
     expect([...names].sort()).toEqual(
@@ -196,6 +196,17 @@ describe("B2 criterion «tokens.css для обох»", () => {
       ].sort(),
     );
     for (const d of DESIGNS) expect(designed.some((x) => x.selector.includes(attr(d)))).toBe(true);
+  });
+
+  it("B2: :root holds the default version's type metrics and durations too", () => {
+    const css = buildTokensCss({
+      v1: {},
+      v2: { typeStyles: { body: { weight: 500 } }, motion: { "duration-toast": 7000 } },
+    });
+    expect(valueIn(css, ":root", "text-body-weight")).toBe("500");
+    expect(valueIn(css, ":root", "duration-toast")).toBe("7000ms");
+    expect(valueIn(css, attr("v1"), "text-body-weight")).toBe("400");
+    expect(valueIn(css, attr("v1"), "duration-toast")).toBe(`${motion["duration-toast"]}ms`);
   });
 
   it("C1: a type style a version changes is written again with all its metrics for every version", () => {

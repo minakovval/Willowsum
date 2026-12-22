@@ -80,6 +80,38 @@ resource "oci_objectstorage_bucket" "backups" {
   }
 }
 
+# The live erasure log (NFR-16@cloud FR 9, NFR-03@cloud FR 10, ADR-0013; #2166): one object per record, outside the
+# database, so a restore from a copy can re-apply the erasures made after it. The API, the worker and the scheduler
+# write it with the server's own identity, which may only add and read (infra/start-owner/access.tf). Encrypted with
+# the storage key, so it waits for the owner root like the files bucket. No lifecycle rule: a record is never
+# expired here. Its copy in the second EU region comes with the copies (copies_second_region below).
+resource "oci_objectstorage_bucket" "erasure_log" {
+  count          = var.owner_iam_applied ? 1 : 0
+  compartment_id = local.compartment_id
+  namespace      = local.namespace
+  name           = "${local.name}-erasure-log"
+  access_type    = "NoPublicAccess"
+  kms_key_id     = oci_kms_key.storage.id
+  versioning     = "Disabled"
+  freeform_tags  = local.tags
+
+  # While this rule is in place nobody can delete or change a record before it is 34 days old. Only someone
+  # who can manage the bucket can remove the rule first; the server cannot. The rule is not locked, so it
+  # can still be adjusted by a reviewed PR (the lock comes after the beta, #2156).
+  retention_rules {
+    display_name = "keep-${local.copy_keep_days}-days"
+    duration {
+      time_amount = local.copy_keep_days
+      time_unit   = "DAYS"
+    }
+  }
+
+  # Destroying this would lose the record of what was erased; removing it takes a deliberate code change first.
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # The secrets package (NFR-16): a separate bucket, encrypted with the owner's public key before upload.
 resource "oci_objectstorage_bucket" "secrets_backup" {
   compartment_id = local.compartment_id
@@ -129,12 +161,13 @@ resource "oci_objectstorage_object_lifecycle_policy" "backups" {
 # The second EU region of the copies (CICD-07 FR2, NFR-16: «інший регіон ЄС», Frankfurt). Off: until users outside
 # the family the copies stay in the Madrid buckets above (owner decision Q-065 «а», 2026-12-10), and nothing here is
 # planned. On (a reviewed PR, after the owner has subscribed the region and applied infra/start-owner with the same
-# switch): the same two buckets in backup_region with the same protection — private, no versions, the 34-day
-# retention rule, prevent_destroy — and the same expiry. Names differ from the Madrid ones by «-second-region»; the
-# owner root grants the server add and read only (infra/start-owner/access.tf). Sending copies there is a later
-# change on the server (infra/server/backup).
+# switch): the two copy buckets and the erasure-log bucket in backup_region with the same protection — private, no
+# versions, the 34-day retention rule, prevent_destroy; the copies also with the same expiry (the erasure log has
+# none, as in Madrid). Names differ from the Madrid ones by «-second-region»; the owner root grants the server add and
+# read only (infra/start-owner/access.tf). Sending copies there is a later change on the server (infra/server/backup);
+# the API writes the log's copy itself (WS_ERASURE_LOG_COPY_BUCKET).
 locals {
-  second_region_copies = var.backup_region_enabled ? toset(["backups", "secrets-backup"]) : toset([])
+  second_region_copies = var.backup_region_enabled ? toset(["backups", "secrets-backup", "erasure-log"]) : toset([])
 }
 
 resource "oci_objectstorage_bucket" "copies_second_region" {
@@ -166,7 +199,7 @@ resource "oci_objectstorage_bucket" "copies_second_region" {
 }
 
 resource "oci_objectstorage_object_lifecycle_policy" "copies_second_region" {
-  for_each  = var.owner_iam_applied ? local.second_region_copies : toset([])
+  for_each  = var.owner_iam_applied ? setsubtract(local.second_region_copies, ["erasure-log"]) : toset([])
   provider  = oci.backup
   namespace = local.namespace
   bucket    = oci_objectstorage_bucket.copies_second_region[each.key].name
