@@ -168,6 +168,7 @@ describe("CMP-03@ds Select, SearchSelect and the list button (design v2)", () =>
     expect(control["background"]).toBe("var(--ws-surface-200)");
     expect(control["color"]).toBe("var(--ws-ink)");
     expect(rule(".ws-select-label")).toMatchObject({
+      "font-size": "var(--ws-text-caption-size)",
       "font-weight": "var(--ws-text-label-weight)",
       "text-transform": "none",
       color: "var(--ws-ink)",

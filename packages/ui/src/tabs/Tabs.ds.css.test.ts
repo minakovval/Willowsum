@@ -146,7 +146,7 @@ describe("CMP-11@ds card tabs (design v2)", () => {
 describe("CMP-11@ds page tabs and the other tab-like controls (design v2)", () => {
   it("CMP-11@ds AC7, FR 6: the page tabs are underline tabs over a 1 px line, tab-gap apart, page-tab 14.5 px, the selected one ink in 600 with the ink bar, the others ink-muted in 400 without a ground", () => {
     const row = rule(`${V2} .ws-page-tabs`);
-    expect(row["border-block-end"]).toBe("1px solid var(--ws-line)");
+    expect(row["border-block-end"]).toBe(`${1}px solid var(--ws-line)`);
     expect(px(row["gap"]!)).toBe(layout["tab-gap"]);
     expect(rule(`${V2} .ws-page-tab`)).toMatchObject({
       "border-radius": "0",
