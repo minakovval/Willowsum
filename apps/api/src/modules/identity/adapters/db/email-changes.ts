@@ -1,7 +1,7 @@
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { EmailChangeRow, EmailChangeTx } from "../../application/index.ts";
 
-/** The queries of `email_changes` (migrations/0009_email_changes.sql), part of the identity store's transaction. */
+/** The queries of `email_changes` (migrations/0010_email_changes.sql), part of the identity store's transaction. */
 
 interface Row {
   id: string;
