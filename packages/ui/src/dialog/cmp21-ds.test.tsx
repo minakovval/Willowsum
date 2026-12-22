@@ -183,3 +183,36 @@ describe("design v1 keeps its own button row (CMP-21@ds changes v2 only)", () =>
     expect(row().getAttribute("data-layout")).toBe("row");
   });
 });
+
+describe("security review #2239: a danger action never becomes the default", () => {
+  it("focus stays on «Скасувати» when the buttons stack after opening and the danger action moves to the top", () => {
+    v2();
+    const observer = fakeResizeObserver();
+    const widths = { Скасувати: 100, Видалити: 100 };
+    sizes(widths, 392, 512);
+    show([action("Скасувати"), action("Видалити", "danger")]);
+    const cancel = screen.getByRole("button", { name: "Скасувати" });
+    expect(document.activeElement).toBe(cancel);
+    widths.Видалити = 600;
+    observer.resize(screen.getByRole("button", { name: "Видалити" }));
+    expect(labels()).toEqual(["Видалити", "Скасувати"]);
+    expect(document.activeElement?.textContent).toBe("Скасувати");
+  });
+
+  it("a confirmation stacked from the start opens with the focus on «Скасувати»", () => {
+    v2();
+    sizes({ Скасувати: 300, Видалити: 300 }, 392, 512);
+    show([action("Скасувати"), action("Видалити", "danger")]);
+    expect(labels()).toEqual(["Видалити", "Скасувати"]);
+    expect(document.activeElement?.textContent).toBe("Скасувати");
+  });
+
+  it("a running danger action is not started a second time", () => {
+    v2();
+    sizes({}, 392, 512);
+    const remove = action("Видалити", "danger");
+    render(<Dialog open busy onClose={vi.fn()} title="Видалити?" actions={[action("Скасувати"), remove]} />);
+    act(() => screen.getByRole("button", { name: "Видалити" }).click());
+    expect(remove.onClick).not.toHaveBeenCalled();
+  });
+});

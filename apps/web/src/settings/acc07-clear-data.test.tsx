@@ -513,3 +513,30 @@ describe("CMP-21@ds AC12, FR 7: a wrong password in step-up", () => {
     expect(within(stepUpDialog()).queryByText(/спроб/i)).toBeNull();
   });
 });
+
+describe("security review #2239: the step-up password after an answer", () => {
+  it.each([
+    ["a wrong password", problem(403, "STEP_UP_PASSWORD_INVALID")],
+    ["a server error", problem(500, "INTERNAL")],
+  ])(
+    "%s: the field is empty and hidden again, and no alert or page text holds the password",
+    async (_n, reply) => {
+      await open({ "POST /v1/session/step-up": () => reply });
+      await openAndType();
+      fireEvent.click(confirmButton());
+      fireEvent.click(within(stepUpDialog()).getByRole("button", { name: "Показати пароль" }));
+      expect(
+        within(stepUpDialog())
+          .getByLabelText(/^Поточний пароль/)
+          .getAttribute("type"),
+      ).toBe("text");
+      enterPassword();
+      await within(stepUpDialog()).findByRole("alert");
+      const field = within(stepUpDialog()).getByLabelText(/^Поточний пароль/);
+      expect(field).toHaveProperty("value", "");
+      expect(field.getAttribute("type")).toBe("password");
+      expect(document.documentElement.outerHTML.includes(PASSWORD)).toBe(false);
+      expect(consoleLines.join("\n").includes(PASSWORD)).toBe(false);
+    },
+  );
+});
