@@ -323,8 +323,15 @@ close() {
 }
 
 # #2190: the worker's own file is optional (compose.app.yaml), so its absence does not stop a delivery, but it is said.
-grep -q '^WS_ERASURE_ADMIN_URL=.' "$app/worker.env" 2>/dev/null \
-  || printf 'WARNING: no WS_ERASURE_ADMIN_URL in %s/worker.env: the worker runs no «clear all data»; expected until the live erasure log is built (#2166), do not add it before (docs/ops/server-base.md, section 5)\n' "$app" >&2
+# What to do next depends on the erasure log in api.env (#2166): the worker's line comes after it, never before.
+if ! grep -q '^WS_ERASURE_ADMIN_URL=.' "$app/worker.env" 2>/dev/null; then
+  if grep -q '^WS_ERASURE_LOG_BUCKET=.' "$app/api.env" 2>/dev/null; then
+    next='the erasure log is set in api.env: create worker.env'
+  else
+    next='set the erasure log in api.env first, do not add worker.env before'
+  fi
+  printf 'WARNING: no WS_ERASURE_ADMIN_URL in %s/worker.env: the worker runs no «clear all data»; %s (docs/ops/server-base.md, section 5)\n' "$app" "$next" >&2
+fi
 
 [ "$action" = release ] || rollback_target
 say "$action $tag ($digest)"

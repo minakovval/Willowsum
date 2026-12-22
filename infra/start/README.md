@@ -1,6 +1,6 @@
 # «Старт» profile: production
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-12-20
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-22
 
 CICD-07@PoC: the cloud infrastructure around the «Старт» server as OpenTofu code, in Oracle Cloud
 Infrastructure. One environment, production (owner decision Q-068 «а», 2026-12-10: no staging stack).
@@ -17,7 +17,8 @@ decision «в» 2026-12-10) and the public address are set by hand or in later r
 | OCI Vault with HSM keys: application master key, storage key | `kms.tf` | ARC-06 FR1, CICD-12 FR4, NFR-16 FR2 |
 | Files bucket (private, KMS-encrypted, versions kept 35 days) | `storage.tf` | ARC-06 FR4 |
 | Copies and the secrets package in **separate Madrid buckets** (private, kept and expired after 34 days so each is gone within the 35-day term, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5; owner decision Q-065 «а» |
-| The same two copy buckets in the **second EU region** (`backup_region`, default Frankfurt; provider alias `oci.backup`) with the same protection, behind `backup_region_enabled`, **off**: nothing is planned until users outside the family | `storage.tf`, `providers.tf` | CICD-07 FR2, NFR-16; owner decision Q-065 «а» |
+| Live erasure log (`…-erasure-log`, private, KMS-encrypted, no versions, 34-day retention rule, not locked, no expiry rule; one object per record; needs `owner_iam_applied`; the server only adds, lists and reads) | `storage.tf` | NFR-16 FR 9, NFR-03 FR 10, ADR-0013, #2166 |
+| The same two copy buckets and the erasure-log copy in the **second EU region** (`backup_region`, default Frankfurt; provider alias `oci.backup`) with the same protection, behind `backup_region_enabled`, **off**: nothing is planned until users outside the family | `storage.tf`, `providers.tf` | CICD-07 FR2, NFR-16; owner decision Q-065 «а» |
 | **Not here (C2b):** server identity (dynamic group), the least-privilege policies, the budget and the quota are in the **owner root** [`../start-owner`](../start-owner/README.md), applied by the owner locally; CI never touches it | `../start-owner` | CICD-12, NFR-16, release cloud C1 |
 | State in Object Storage, encrypted on the client (AES-GCM), enforced | `versions.tf` | CICD-12 |
 | The vault, both keys, all buckets, the compartment, the budget and the quota have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `compartment.tf` (the budget and the quota in the owner root) | ARC-06 FR1, CICD-07 FR2 |
