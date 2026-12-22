@@ -1,5 +1,5 @@
 // The server draft of an unsaved form (ACC-04@accounts FR 3): one per space, account and form key, sealed with the
-// space's key, bound to its author and form, gone 7 days after its last save. No audit entry: it is not a record.
+// space's key, bound to its author and form, gone 7 days after its last save. No audit entry: the owner's exception from П-10.
 import { createHash } from "node:crypto";
 import { DRAFT_TTL_MS } from "../domain/index.ts";
 

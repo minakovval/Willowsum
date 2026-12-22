@@ -158,6 +158,24 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
     expect(log.rows[0]!.n).toBe("0");
   });
 
+  it("ACC-04@accounts FR 3: saving, replacing and deleting a draft write no audit entry (the owner's exception from П-10)", async () => {
+    const who = await newSpace();
+    const entries = async () =>
+      (
+        await db.owner.query<{ n: string }>(
+          `SELECT count(*)::text AS n FROM audit.entries WHERE household_id = $1`,
+          [who.householdId],
+        )
+      ).rows[0]!.n;
+    // The first save creates the space's data key, which is audited on its own.
+    expect((await save(who, "account.new")).statusCode).toBe(200);
+    const before = await entries();
+    expect((await save(who, "transaction.new")).statusCode).toBe(200);
+    expect((await save(who, "transaction.new", { note: SECRET })).statusCode).toBe(200);
+    expect((await call(who, "DELETE", "transaction.new")).statusCode).toBe(200);
+    expect(await entries()).toBe(before);
+  });
+
   it("ACC-04@accounts FR 3: only its author sees it, only in that space: another member, space and account get 404", async () => {
     const author = await newSpace();
     const otherSpaceSamePerson: Who = {

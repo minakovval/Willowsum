@@ -14,7 +14,7 @@ import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ACC-04@accounts FR 3 with ACC-08@accounts FR 2, FR 7: form drafts follow the space each request names in
+ * ACC-04@accounts FR 3 with ACC-08@accounts FR 7: form drafts follow the space each request names in
  * `Willowsum-Space`, checked against the account's membership (security review of PR #2311). Synthetic data only.
  */
 const WEB = "http://localhost:5173";
