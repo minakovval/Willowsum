@@ -1,4 +1,4 @@
-// NFR-16@cloud FR 9, NFR-03@cloud FR 10, ADR-0013 (#2166): the bucket of the live erasure log, the server's right on it
+// NFR-16@cloud FR 9, ADR-0013 (#2166): the bucket of the live erasure log, the server's right on it
 // (add, list, read; nothing else) and the delivery with its settings in api.env. Static rules and the delivery harness;
 // nothing reaches a cloud. Synthetic values only.
 import assert from 'node:assert/strict';
