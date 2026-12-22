@@ -60,6 +60,9 @@ CICD-06@poc (п. 1–3), ARC-01@poc (п. 7: кожна функція має к�
 потребує `household.core` (ACC-08@poc: назва простору і перейменування, `/v1/space`), власник `product-owner`, перегляд до
 2027-02-13; `identity.profile` — `release`, потребує `identity.sign-in` (ACC-05@poc: профіль і зміна пароля зі step-up,
 `/v1/profile`, `/v1/session/step-up`; лише етап «all»), власник `product-owner`, перегляд до 2027-02-14;
+`identity.email-change` — `release`, потребує
+`identity.profile` (ACC-05@accounts: зміна email, `/v1/profile/email`, `/v1/email-changes/confirm`; вимкнений до
+вебсторінок посилань), власник `product-owner`, перегляд до 2027-02-14;
 `accounts.manual` — `release` (FIN-01@poc: ручні рахунки, `/v1/accounts`), власник `product-owner`, перегляд до
 2027-02-14; `transactions.manual` — `release`, потребує `accounts.manual` (FIN-03@poc a: ручні транзакції, `/v1/transactions`),
 власник `product-owner`, перегляд до 2027-02-14; `categories.tree` — `release` (BUD-01@poc a: дерево категорій,
