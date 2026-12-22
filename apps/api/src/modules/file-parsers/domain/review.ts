@@ -160,6 +160,10 @@ export interface ReviewInput {
   readonly userTable?: boolean;
   /** IMP-15 FR 7: the cell of each wide event (`readFileAccounts().wideSources`); absent — an event's number is its file row. */
   readonly sources?: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null;
+  /** A recipe chose the sign (`SignContext.signChosen`). */
+  readonly signChosen?: boolean;
+  /** Rows (from 1) whose direction word says what the printed sign says (`wordSigns`). */
+  readonly wordRows?: ReadonlySet<number>;
 }
 
 /** A cell a spreadsheet would run: «=…», «@…», or a function after a sign («+SUM(», «-cmd|»). Never run here. */
@@ -203,6 +207,8 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     card,
     creditCard: kind === undefined ? card : kind === "credit-card",
     debtUnconfirmed: input.cardDebt?.status === "unconfirmed",
+    signChosen: input.signChosen ?? false,
+    ...(input.wordRows ? { wordRows: input.wordRows } : {}),
   });
   // EC3: the file's currencies are the rows' and the one printed with the statement's own figures — rows without a
   // currency take the account's, so only the figures show that the file is another currency's.

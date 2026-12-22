@@ -1028,6 +1028,14 @@ export const IN_VALUES: ReadonlySet<string> = new Set([
   "in",
 ]);
 
+/** A direction-mark column: exactly two distinct words, one of an outflow and one of an inflow. */
+export function isDirectionColumn(cells: readonly string[]): boolean {
+  const seen = new Set(cells.map((c) => c.trim().toLowerCase()).filter((c) => c !== ""));
+  return (
+    seen.size === 2 && [...seen].some((v) => OUT_VALUES.has(v)) && [...seen].some((v) => IN_VALUES.has(v))
+  );
+}
+
 function decideSign(
   columns: readonly ColumnAnalysis[],
   facts: readonly ColumnFacts[],
@@ -1071,13 +1079,9 @@ function decideSign(
         },
       ],
     );
-  const indicator = facts.find((f, i) => {
-    if (i === amount || f.kind.kind !== "text") return false;
-    const seen = new Set(f.cells.map((c) => c.trim().toLowerCase()).filter((c) => c !== ""));
-    return (
-      seen.size === 2 && [...seen].some((v) => OUT_VALUES.has(v)) && [...seen].some((v) => IN_VALUES.has(v))
-    );
-  });
+  const indicator = facts.find(
+    (f, i) => i !== amount && f.kind.kind === "text" && isDirectionColumn(f.cells),
+  );
   if (indicator) {
     const rowsOf = facts[amount]!.cells;
     const examples = rowsOf

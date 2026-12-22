@@ -1,5 +1,6 @@
 import {
   analyzeTable,
+  checkControls,
   detectAccount,
   feesTaken,
   hasCardMask,
@@ -36,6 +37,7 @@ import {
   type RecipeReport,
   type RuleGroup,
   type RuleWarning,
+  wordSigns,
 } from "../domain/index.ts";
 import { fileCard } from "./file-card.ts";
 import { sheetNotes } from "./sheet-notes.ts";
@@ -216,6 +218,30 @@ export function parseStatement(
               return account === undefined ? e : { ...e, account };
             }),
           };
+  // IMP-05 FR 5: a printed sign its direction word denies is «знак не підтверджено», unless the balance chain proves it.
+  // Amounts stay as printed. Not where a recipe chose the sign, nor where the engine reads it from elsewhere.
+  const signChosen = rules?.sign !== undefined && rules.sign.mode !== "auto";
+  const printedBoth =
+    analysis.sign?.chosen.value === "as-printed" &&
+    analysis.sign.evidence.some((e) => e.code === "negative-amounts");
+  const words = printedBoth && !signChosen && multi.wide === null ? wordSigns(rows, analysis, events) : null;
+  const moved = (e: typeof events) => (feeReading?.basis === "excluded" ? feesTaken(e) : e);
+  // A card's debt the chain does not confirm: that chain proves no sign (FR 6).
+  const proven =
+    words && words.denied.size > 0 && debt?.status !== "unconfirmed"
+      ? checkControls(figures, moved(events)).chainRows
+      : new Set<number>();
+  const marked =
+    words === null || words.denied.size === 0
+      ? events
+      : {
+          ...events,
+          events: events.events.map((e) =>
+            words.denied.has(e.row) && !proven.has(e.row) && !e.flags.includes("sign-unclear")
+              ? { ...e, flags: [...e.flags, "sign-unclear" as const] }
+              : e,
+          ),
+        };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
@@ -223,8 +249,10 @@ export function parseStatement(
     rows,
     firstRow,
     analysis,
-    events: feeReading?.basis === "excluded" ? feesTaken(events) : events,
+    events: moved(marked),
     figures,
+    signChosen,
+    ...(words ? { wordRows: words.agreeing } : {}),
     ...(statement.account ? { account: statement.account } : {}),
     match: account,
     masked: binding ? maskedMismatch(preamble, binding.by, binding.value) : null,
@@ -242,7 +270,7 @@ export function parseStatement(
   return {
     reading,
     analysis,
-    events,
+    events: marked,
     account,
     checks: {
       ...checks,
