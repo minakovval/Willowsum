@@ -2067,10 +2067,10 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 7 days or rolled back) */
+        /** The rollback dialog before it is confirmed (IMP-16 FR 4): how many transactions «Відкотити» takes with «Залишити змінені вручну» on, how many the person changed after the apply (kept with it on, rolled back with it off) and how many are sides of a transfer both of whose sides are in the batch (kept either way; a transfer with a side outside the batch is unlinked and rolled back like any other, IMP-16 FR 6); and how many rows of later batches skipped as duplicates of it will be created in those batches after it (IMP-16 FR 7); null while the batch cannot be rolled back (not applied, still applying, past the 30 days or rolled back) */
         get: operations["getImportBatchRollback"];
         put?: never;
-        /** «Відкотити» (IMP-04 FR 8, IMP-16): within 7 days of the apply, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result */
+        /** «Відкотити» (IMP-04 FR 8, IMP-16): within 30 days of the apply, by the Owner, an Admin or the batch's author, every transaction of the batch is rolled back by a reversal in the journal — never deleted — and what was merged into it comes back; ones the person changed are kept with «Залишити змінені» (the default); rolling back again returns the stored result */
         post: operations["rollbackImportBatch"];
         delete?: never;
         options?: never;
@@ -3172,6 +3172,24 @@ export type paths = {
         put?: never;
         /** Put the dead run of the caller's latest «clear all data» back in the queue (no new step-up) */
         post: operations["retryClearSpaceData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every space of the account, the earliest first (the space switcher) */
+        get: operations["listSpaces"];
+        put?: never;
+        /** Create a new empty space of the account, its Owner (at most 10 owned spaces) */
+        post: operations["createSpace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21498,6 +21516,7 @@ export interface operations {
                     "application/json": {
                         items: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -21621,6 +21640,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -21741,6 +21761,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         fileList: {
                             createdAt: string;
@@ -22128,6 +22149,7 @@ export interface operations {
                         appliedAt: string;
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -22264,6 +22286,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -23130,6 +23153,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -23927,6 +23951,7 @@ export interface operations {
                         parseId: string;
                         statement: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -25616,6 +25641,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -25874,6 +25900,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         applying: boolean;
+                        cancelAllowed?: boolean;
                         createdAt: string;
                         files: {
                             accepted: number;
@@ -26253,6 +26280,7 @@ export interface operations {
                         appliedAt: string;
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26399,6 +26427,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26598,6 +26627,7 @@ export interface operations {
                     "application/json": {
                         batch: {
                             applying: boolean;
+                            cancelAllowed?: boolean;
                             createdAt: string;
                             files: {
                                 accepted: number;
@@ -26729,6 +26759,7 @@ export interface operations {
                         draft: {
                             batch: {
                                 applying: boolean;
+                                cancelAllowed?: boolean;
                                 createdAt: string;
                                 files: {
                                     accepted: number;
@@ -26852,6 +26883,7 @@ export interface operations {
                         draft: {
                             batch: {
                                 applying: boolean;
+                                cancelAllowed?: boolean;
                                 createdAt: string;
                                 files: {
                                     accepted: number;
@@ -27201,6 +27233,7 @@ export interface operations {
                             /** @enum {string} */
                             author: "you" | "member";
                             batch: {
+                                cancelAllowed?: boolean;
                                 /** Format: uuid */
                                 id: string;
                                 name: string | null;
@@ -31556,7 +31589,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
+                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
                     };
                 };
             };
@@ -31652,7 +31685,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
+                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.create" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
                         /** @enum {string} */
                         role: "owner" | "admin" | "editor" | "viewer" | "advisor";
                         scoped: boolean;
@@ -37464,7 +37497,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The request is recorded and the clearing runs in the background: the answer is «running». When it is done the account has a fresh empty space (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request */
+            /** @description The request is recorded and the clearing runs in the background: the answer is «running». When it is done that space is gone and an account with no other space has a fresh empty one (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37623,6 +37656,243 @@ export interface operations {
                 };
             };
             /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listSpaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The account's spaces. To work in one of them send its id as the `Willowsum-Space` header on a request of the API: without the header the account's earliest space is used; an id of a space the account does not belong to, or of none, is 404 NOT_FOUND. A space holds at most its own data: no request returns another space's */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        spaces: {
+                            current: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "admin" | "editor" | "viewer" | "advisor";
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createSpace: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a create with the same key and the same request returns the first response (kept 24 h); the same key with another request is 409. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    timeZone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces */
+            201: {
+                headers: {
+                    /** @description true when this is the stored response of an earlier request with the same key */
+                    "Idempotent-Replayed"?: "true";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        dataRegion: "eu";
+                        /** Format: uuid */
+                        id: string;
+                        idleTimeoutMinutes: number;
+                        name: string;
+                        /** @enum {string} */
+                        reportingCurrency: "EUR";
+                        timeZone: string;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The idempotency key was used for another request, or that request is still running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A limit of the service was reached (LIMIT_REACHED) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
             429: {
                 headers: {
                     /** @description Seconds until the current one-minute window ends */

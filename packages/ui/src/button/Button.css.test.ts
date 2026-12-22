@@ -27,7 +27,7 @@ const read = (name: string) =>
     /\/\*[\s\S]*?\*\//g,
     "",
   );
-/** Design v1 (the default): the `@ds` sizes of design v2 are `Button.ds.css.test.ts`. */
+/** Design v1 (asked for by name; the default is v2): the `@ds` sizes of design v2 are `Button.ds.css.test.ts`. */
 const components = asDesignV1(read("components.css"), read("tokens.css"));
 const base = read("base.css");
 

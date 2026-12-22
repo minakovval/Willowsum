@@ -3,11 +3,21 @@
  * no question, how many are right after questions, and where the engine is wrong without saying so («тиха помилка»).
  * A report, not a gate: it changes nothing in the engine and never fails on a result.
  *
+ * A file the product refuses before reading is 6 (`refusedBefore`): by the upload check, or an accepted format the
+ * statement parse does not read. For the upload check's refusals the reading is still measured, apart (`readingOutcome`).
+ *
  *   node apps/api/scripts/measure-import-corpus.ts                      → apps/api/import-corpus/REPORT.md + results.json
  *   node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files <dir> --out <dir> [--today YYYY-MM-DD]
  *                                                                       → another set with a truth.json
- *                                                                         ({ "<file>": { rows: [[date, amount, currency, status?, booked?]],
- *                                                                            accounts?: n } })
+ *                                                                         ({ "<file>": { rows: [[date, amount, currency, status?, booked?,
+ *                                                                              extra?]], accounts?: n } })
+ *                                                                         date, amount: null where the file has none.
+ *                                                                         extra: { broken?, fee?, feeInAmount? }.
+ *                                                                         broken: «date» / «amount», the field nobody can
+ *                                                                         read; right only when the product shows the row
+ *                                                                         as unread, else 8.
+ *                                                                         fee (decimal string), feeInAmount (true, false,
+ *                                                                         null): only extra lines of the report.
  *                                                                         booked: the booking date where the file has one
  *                                                                         that differs; when given, the date is compared
  *                                                                         with it (stage-0 letter), else with the
@@ -28,13 +38,16 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Decimal } from "@willowsum/domain-kernel";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { isolatedInspector } from "../src/modules/file-storage/adapters/index.ts";
+import { FileRejectedError } from "../src/modules/file-storage/index.ts";
 import { fileRows } from "../src/modules/import-sessions/application/apply.ts";
+import { readsAsStatement } from "../src/modules/import-sessions/application/parse.ts";
 import type { FilePlan } from "../src/modules/import-sessions/application/review.ts";
 import { prettyJson } from "./lib/corpus/json.ts";
 
 interface TruthRow {
-  readonly date: string;
-  readonly amount: string;
+  readonly date: string | null;
+  readonly amount: string | null;
   readonly currency: string;
   /** The description as written; absent in a truth.json of another set (the text is then not compared). */
   readonly description?: string;
@@ -45,7 +58,14 @@ interface TruthRow {
    * requires the booking date; the operation date is extra and its absence counts in completeness, not as a wrong date.
    */
   readonly booked?: string;
+  /** The field the file holds but nobody can read («date», «amount»): the row must be shown as unread. */
+  readonly broken?: "date" | "amount" | null;
+  /** The fee of the operation and whether `amount` already includes it: extra report lines only, never the outcome. */
+  readonly fee?: string | null;
+  readonly feeInAmount?: boolean | null;
 }
+
+type Extra = Pick<TruthRow, "broken" | "fee" | "feeInAmount">;
 
 interface Truth {
   readonly file: string;
@@ -107,9 +127,20 @@ interface Result {
   readonly wrong: Readonly<Record<WrongKind, number>>;
   /** Wrong, missing or extra rows with no flag of their own about the wrong field (missing rows never have one). */
   readonly silentRows: number;
+  /** Pending rows with no date that have no event (completeness only). */
+  readonly pendingSkipped?: number;
+  /** A fee outside the amount (truth), and the product does not show it on every such row. */
+  readonly feeOutside?: boolean;
+  readonly feeHidden?: boolean;
+  /** Rows whose fee the amount includes (truth) that the product would write less the fee (#2270). */
+  readonly feeTwice?: number;
   readonly questions: readonly string[];
   readonly balance: "verified" | "mismatch" | "not-checked";
   readonly error?: string;
+  /** The code of the product's refusal before any reading: the upload check's, or FORMAT_NOT_PARSED. */
+  readonly refusedBefore?: string;
+  /** For a file the upload check refuses: the outcome its reading would get. Only the lines about refusals count it. */
+  readonly readingOutcome?: Outcome;
 }
 
 const args = process.argv.slice(2);
@@ -124,7 +155,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const corpus = join(here, "..", "import-corpus");
 const truthFile = option("--truth");
 const filesDir = option("--files") ?? join(corpus, "files");
-const outDir = option("--out") ?? corpus;
+const out = option("--out");
+// The report names the files: that of another set never goes into this repository's folder by default.
+if (truthFile && out === undefined) throw new Error("--truth needs --out");
+const outDir = out ?? corpus;
 const today = option("--today") ?? "2025-12-31";
 const view = option("--view") ?? "product";
 if (view !== "product" && view !== "answered")
@@ -144,6 +178,37 @@ function statusOf(value: string | undefined, file: string): Pick<TruthRow, "stat
   throw new Error(`truth: unknown row status «${value}» in ${file}`);
 }
 
+/**
+ * The optional fields of a row, checked: a mistyped value must not quietly count as «no fee» or «not broken». Only these
+ * three are returned, so the extra object of a truth.json row cannot replace the row's date, amount or state.
+ */
+function extraOf(value: unknown, file: string): Extra {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== "object" || Array.isArray(value))
+    throw new Error(`truth: the extra fields of a row are an object in ${file}`);
+  const { broken, fee, feeInAmount } = value as Record<string, unknown>;
+  const absent = (v: unknown): v is null | undefined => v === undefined || v === null;
+  if (!absent(broken) && broken !== "date" && broken !== "amount")
+    throw new Error(`truth: broken is «date», «amount» or null in ${file}`);
+  if (!absent(fee) && !(typeof fee === "string" && /^-?\d+(\.\d+)?$/.test(fee)))
+    throw new Error(`truth: fee is a decimal string or null in ${file}`);
+  if (!absent(feeInAmount) && typeof feeInAmount !== "boolean")
+    throw new Error(`truth: feeInAmount is true, false or null in ${file}`);
+  return {
+    ...(broken !== undefined ? { broken } : {}),
+    ...(fee !== undefined ? { fee } : {}),
+    ...(feeInAmount !== undefined ? { feeInAmount } : {}),
+  };
+}
+
+/** The extra object of a truth.json row: a key it does not know is a typing error, not «nothing to say». */
+function extraCell(value: unknown, file: string): Extra {
+  const extra = extraOf(value, file);
+  const unknown = Object.keys(value ?? {}).find((k) => !["broken", "fee", "feeInAmount"].includes(k));
+  if (unknown !== undefined) throw new Error(`truth: unknown extra field «${unknown}» in ${file}`);
+  return extra;
+}
+
 function truths(): Truth[] {
   if (!truthFile) {
     return readdirSync(filesDir)
@@ -151,13 +216,16 @@ function truths(): Truth[] {
       .sort()
       .map((f) => {
         const truth = JSON.parse(readFileSync(join(filesDir, f), "utf8")) as Truth;
-        for (const r of truth.rows) statusOf(r.status, truth.file);
+        for (const r of truth.rows) {
+          statusOf(r.status, truth.file);
+          extraOf(r, truth.file);
+        }
         return truth;
       });
   }
   const raw = JSON.parse(readFileSync(truthFile, "utf8")) as Record<
     string,
-    { rows?: readonly (readonly string[])[]; accounts?: number }
+    { rows?: readonly (readonly unknown[])[]; accounts?: number }
   >;
   return Object.entries(raw)
     .filter(([, t]) => Array.isArray(t.rows))
@@ -166,13 +234,15 @@ function truths(): Truth[] {
       const inside = relative(filesDir, resolve(filesDir, file));
       if (isAbsolute(file) || inside === ".." || inside.startsWith(`..${sep}`))
         throw new Error(`truth.json names a file outside --files: ${file}`);
-      const rows = t.rows!.map(([date, amount, currency, status, booked]) => {
+      const rows = t.rows!.map((cells): TruthRow => {
+        const [date, amount, currency, status, booked] = cells as readonly (string | null | undefined)[];
         return {
-          date: date!,
-          amount: amount!,
+          date: date || null,
+          amount: amount || null,
           currency: currency!,
-          ...statusOf(status, file),
+          ...statusOf(status ?? undefined, file),
           ...(booked ? { booked } : {}),
+          ...extraCell(cells[5], file),
         };
       });
       const currencies = [...new Set(rows.map((r) => r.currency))];
@@ -193,46 +263,57 @@ function truths(): Truth[] {
 }
 
 /** The date the engine must give: the booking date where the file prints it apart from the operation date. */
-const dateOf = (t: TruthRow): string => t.booked ?? t.date;
+const dateOf = (t: TruthRow): string | null => t.booked ?? t.date;
 
-const same = (a: string | null | undefined, b: string): boolean => {
-  if (a === null || a === undefined) return false;
+const same = (a: string | null | undefined, b: string | null): boolean => {
+  if (a === null || a === undefined || b === null) return false;
   try {
     return new Decimal(a).equals(new Decimal(b));
   } catch {
     return false;
   }
 };
-const negated = (a: string | null | undefined, b: string): boolean =>
+const negated = (a: string | null | undefined, b: string | null): boolean =>
   a !== null && a !== undefined && same(a.startsWith("-") ? a.slice(1) : `-${a}`, b) && !same(a, b);
+
+const unsigned = (v: string): string => (v.startsWith("-") ? v.slice(1) : v);
+const nonZero = (v: string | null | undefined): boolean => !!v && !new Decimal(v).isZero();
+/** A fee outside the amount, as the truth says: the rows the product has to show a fee on. */
+const feeOutside = (t: TruthRow): boolean => t.feeInAmount === false && nonZero(t.fee);
+
+/** What a result says of the file before anything is read. */
+const baseOf = (truth: Truth) => ({
+  file: truth.file,
+  region: truth.region,
+  country: truth.country,
+  format: truth.format,
+  encoding: truth.encoding,
+  nuances: truth.nuances,
+  heldOut: truth.heldOut === true,
+  expectedRows: truth.rows.length,
+  ...(truth.rows.some(feeOutside) ? { feeOutside: true, feeHidden: true } : {}),
+});
+const noWrong = (): Record<WrongKind, number> => ({
+  date: 0,
+  amount: 0,
+  sign: 0,
+  currency: 0,
+  status: 0,
+  pending: 0,
+  text: 0,
+  account: 0,
+  missing: 0,
+  extra: 0,
+});
 
 const parser = isolatedStatementParser();
 const results: Result[] = [];
-for (const truth of truths()) {
-  const bytes = new Uint8Array(readFileSync(join(filesDir, truth.file)));
+const allTruths = truths();
+/** The result of reading the file's bytes, whether or not the product would let them get to the reader. */
+async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> {
   const currencies = [...new Set([truth.accountCurrency, ...truth.rows.map((r) => r.currency)])];
-  const base = {
-    file: truth.file,
-    region: truth.region,
-    country: truth.country,
-    format: truth.format,
-    encoding: truth.encoding,
-    nuances: truth.nuances,
-    heldOut: truth.heldOut === true,
-    expectedRows: truth.rows.length,
-  };
-  const wrong = {
-    date: 0,
-    amount: 0,
-    sign: 0,
-    currency: 0,
-    status: 0,
-    pending: 0,
-    text: 0,
-    account: 0,
-    missing: 0,
-    extra: 0,
-  };
+  const base = baseOf(truth);
+  const wrong = noWrong();
   try {
     const parsed = await parser.parse(
       bytes,
@@ -266,12 +347,11 @@ for (const truth of truths()) {
       readings: [],
       dateOrder: null,
     };
-    const unread = new Set(
-      fileRows(events, noAnswers, {
-        accountCurrency: truth.accountCurrency,
-        checks: parsed.checks,
-      }).issues.map((i) => i.row),
-    );
+    const imported = fileRows(events, noAnswers, {
+      accountCurrency: truth.accountCurrency,
+      checks: parsed.checks,
+    });
+    const unread = new Set(imported.issues.map((i) => i.row));
     if (unread.size > 0) questions.add("рядок:не прочитано");
     // IMP-15 FR 3, FR 7: a file with an account list (column, sheet, block or wide) waits for a decision on each account
     // before anything is imported (review.ts readiness, refusal «file-accounts»); a wide one first for «Підтвердити рахунки».
@@ -282,7 +362,6 @@ for (const truth of truths()) {
     const balanceAsked = parsed.checks.flags.some(
       (f) => f.code === "checksum-mismatch" || f.code === "foreign-account",
     );
-    const flagged = questions.size > 0;
     // A field is covered only by a flag about that very field (stage-0: «позначка саме на хибному полі»): «опис порожній»
     // does not cover a wrong amount, a question about the date not a wrong sum. A missing row (no event at all) is never
     // covered; a row the product shows as unread is covered whole (below). An extra row is covered by any flag on it.
@@ -326,12 +405,26 @@ for (const truth of truths()) {
     // only what the question can mend: the other day/month order, the other reading of the number (the sign is the
     // engine's), the other sign, the currency. A date wrong in another way stays wrong, and nothing warns about it.
     // The date order is one answer for the whole file: the other order is taken only when it mends more rows than it
-    // spoils, and then it is taken for every row it reads differently.
+    // spoils, and then it is taken for every row it reads differently. The sign of a card is one answer for the file too
+    // (IMP-05@main-flows FR 6): the flip, taken on the same rule, turns every row.
+    const readingOf = (e: (typeof events)[number], t: TruthRow) =>
+      t.amount === null
+        ? undefined
+        : (readings.get(e.row) ?? []).find((x) => same(unsigned(x.value), unsigned(t.amount!)));
+    /** Whether the engine's sign differs from the truth's; null when no answer gives the sum, so the sign is not judged. */
+    const signDiffers = (e: (typeof events)[number], t: TruthRow): boolean | null => {
+      const read = e.legs[0]?.amount;
+      if (!read || t.amount === null || !nonZero(t.amount)) return null;
+      const sum =
+        same(unsigned(read), unsigned(t.amount)) || (answered && amountAsked.has(e.row) && !!readingOf(e, t));
+      return sum ? read.startsWith("-") !== t.amount.startsWith("-") : null;
+    };
     const answer = (
       e: (typeof events)[number],
       t: TruthRow,
       bad: WrongKind[],
       otherOrder: boolean,
+      flipCard: boolean,
     ): WrongKind[] => {
       const asked = askedOn(e);
       if (asked.size === 0) return bad;
@@ -349,15 +442,16 @@ for (const truth of truths()) {
               : [...out, "date"];
       if (asked.has("amount") && out.includes("amount")) {
         // A reading keeps the cell's printed sign («-1.234»); the debit column prints none: compare magnitudes.
-        const unsigned = (v: string): string => (v.startsWith("-") ? v.slice(1) : v);
-        const r = (readings.get(e.row) ?? []).find((x) => same(unsigned(x.value), unsigned(t.amount)));
-        if (r) {
+        if (readingOf(e, t)) {
           drop("amount");
-          const engineNegative = (e.legs[0]?.amount ?? "").startsWith("-");
-          if (engineNegative !== t.amount.startsWith("-") && !asked.has("sign")) out = [...out, "sign"];
+          if (signDiffers(e, t) === true && !asked.has("sign")) out = [...out, "sign"];
         }
       }
-      if (asked.has("sign")) drop("sign");
+      if (asked.has("sign")) {
+        drop("sign");
+        const differs = cardSign ? signDiffers(e, t) : null;
+        if (differs !== null && differs !== flipCard) out = [...out, "sign"];
+      }
       if (asked.has("currency")) drop("currency");
       return out;
     };
@@ -384,6 +478,18 @@ for (const truth of truths()) {
         .toLowerCase();
     type Event = (typeof events)[number];
     type Pair = readonly [Event | undefined, TruthRow | undefined];
+    // An unread row stands for a broken row of the truth only when the field the truth can read agrees (day/month order,
+    // sign and the other reading of a number apart), or the product read neither field. Else an unread note of the file
+    // («closing balance») would hide a broken operation the product passed over.
+    const anotherRow = (e: Event, t: TruthRow): boolean => {
+      if (!t.broken || !unread.has(e.row)) return false;
+      const date = dateOf(t);
+      const amount = e.legs[0]?.amount;
+      if (t.broken === "amount")
+        return date !== null && (e.date === null ? !!amount : e.date !== date && swapped(e.date) !== date);
+      if (t.amount === null) return false;
+      return amount ? !same(unsigned(amount), unsigned(t.amount)) && !readingOf(e, t) : e.date !== null;
+    };
     const byIndex = (rows: readonly TruthRow[]): Pair[] =>
       Array.from({ length: Math.max(events.length, rows.length) }, (_, i) => [events[i], rows[i]] as const);
     // One extra or missing row near the top shifts every later row when rows are paired by position. So also pair each
@@ -414,9 +520,21 @@ for (const truth of truths()) {
         }
       }
       // Then a row and an event of the same date (the amount is what is wrong there).
-      const rest: TruthRow[] = [];
+      const byDate: TruthRow[] = [];
       for (const t of sameDate) {
-        const j = events.findIndex((e, i) => !used.has(i) && e.date === dateOf(t));
+        const j = events.findIndex((e, i) => !used.has(i) && e.date !== null && e.date === dateOf(t));
+        if (j < 0) byDate.push(t);
+        else {
+          used.add(j);
+          pairs.push([events[j], t]);
+        }
+      }
+      // Then a broken row and an unread event that may be it.
+      const rest: TruthRow[] = [];
+      for (const t of byDate) {
+        const j = t.broken
+          ? events.findIndex((e, i) => !used.has(i) && unread.has(e.row) && !anotherRow(e, t))
+          : -1;
         if (j < 0) rest.push(t);
         else {
           used.add(j);
@@ -442,17 +560,34 @@ for (const truth of truths()) {
         missing: 0,
         extra: 0,
       };
-      const rowsBad: { readonly e: Event | undefined; readonly bad: readonly WrongKind[] }[] = [];
+      const rowsBad: {
+        readonly e: Event | undefined;
+        readonly t: TruthRow | undefined;
+        readonly bad: readonly WrongKind[];
+      }[] = [];
       const raw: {
         readonly e: Event | undefined;
         readonly t: TruthRow | undefined;
         readonly bad: WrongKind[];
       }[] = [];
-      for (const [e, t] of pairs) {
+      const split = pairs.flatMap(([e, t]): Pair[] =>
+        e && t && anotherRow(e, t)
+          ? [
+              [e, undefined],
+              [undefined, t],
+            ]
+          : [[e, t]],
+      );
+      for (const [e, t] of split) {
         const bad: WrongKind[] = [];
-        if (!e) bad.push("missing");
+        // A pending row the bank gave no date yet, left out: completeness, like a lost «pending» state.
+        if (!e)
+          bad.push(t!.status === "processing" && dateOf(t!) === null && !t!.broken ? "pending" : "missing");
         else if (!t) bad.push("extra");
-        else {
+        // A broken row is right only as a row shown unread; written with any value, or passed over, it is wrong.
+        else if (t.broken) {
+          if (!unread.has(e.row)) bad.push(t.broken === "date" ? "date" : "amount");
+        } else {
           if (e.date !== dateOf(t)) bad.push("date");
           const amount = e.legs[0]?.amount;
           if (negated(amount, t.amount)) bad.push("sign");
@@ -477,10 +612,18 @@ for (const truth of truths()) {
           if (other === dateOf(t)) mends++;
           else if (e.date === dateOf(t)) spoils++;
         }
+      let cardMends = 0;
+      let cardSpoils = 0;
+      if (answered && cardSign)
+        for (const { e, t } of raw) {
+          const differs = e && t && !t.broken ? signDiffers(e, t) : null;
+          if (differs === true) cardMends++;
+          else if (differs === false) cardSpoils++;
+        }
       for (const { e, t, bad } of raw) {
-        const kept = e && t ? answer(e, t, bad, mends > spoils) : bad;
+        const kept = e && t && !t.broken ? answer(e, t, bad, mends > spoils, cardMends > cardSpoils) : bad;
         for (const k of kept) w[k]++;
-        rowsBad.push({ e, bad: kept });
+        rowsBad.push({ e, t, bad: kept });
       }
       // Stage-0: when more than a tenth of the fields carry a flag and not every flagged field is really wrong, the flags
       // count for nothing (a file that flags everything warns about nothing). Fields: date, amount, sign, currency of each
@@ -500,16 +643,27 @@ for (const truth of truths()) {
       const flagsCount = !(flaggedFields > fields / 10 && flaggedNeedless > 0);
       let silent = 0;
       let silentMoney = 0;
-      for (const { e, bad } of rowsBad) {
+      for (const { e, t, bad } of rowsBad) {
         const errors = bad.filter((k) => k !== "pending");
+        // No flag covers a broken row the product did not show as unread.
+        if (t?.broken && errors.length > 0) {
+          silent++;
+          silentMoney++;
+          continue;
+        }
         const open = e && (flagsCount || unread.has(e.row)) ? errors.filter((k) => !covers(e, k)) : errors;
         if (open.length > 0) silent++;
         if (open.some((k) => k !== "text")) silentMoney++;
       }
       // A row of the truth the product does not write is lost from the import, however right the engine read it: an error,
       // with the row's own warning (stage 0: «рядок, показаний як непрочитаний, — помилка з попередженням»).
-      const unreadKept = raw.filter(({ e, t }) => e && t && unread.has(e.row)).length;
-      return { w, silent, silentMoney, flagsCount, unreadKept };
+      const unreadKept = raw.filter(({ e, t }) => e && t && !t.broken && unread.has(e.row)).length;
+      // The rows whose warning is the right answer: broken in the truth and shown as unread.
+      const shownBroken = new Set(
+        raw.flatMap(({ e, t }) => (e && t?.broken && unread.has(e.row) ? [e.row] : [])),
+      );
+      const pendingSkipped = raw.filter(({ e, bad }) => !e && bad.includes("pending")).length;
+      return { w, silent, silentMoney, flagsCount, unreadKept, shownBroken, pendingSkipped, pairs: raw };
     };
     const sum = (w: typeof wrong): number => Object.values(w).reduce((a, b) => a + b, 0);
     const best = [
@@ -518,6 +672,21 @@ for (const truth of truths()) {
       tally(byMatch(truth.rows)),
     ].reduce((a, b) => (sum(b.w) < sum(a.w) ? b : a));
     Object.assign(wrong, best.w);
+    // Anything said beyond the warnings a broken row has to carry.
+    const expected = best.shownBroken;
+    const flagged =
+      accountsQuestion ||
+      parsed.checks.flags.some((f) => f.code !== "balance-not-checked") ||
+      parsed.checks.clarifications.some((c) => c.kind !== "amount" || !expected.has(c.row)) ||
+      events.some((e) => e.flags.length > 0 && !expected.has(e.row)) ||
+      [...unconfirmed, ...unread].some((row) => !expected.has(row));
+    // The fee lines of the report: what the parse shows, and what the import would write.
+    const feeHidden = best.pairs.some(({ e, t }) => t && feeOutside(t) && !nonZero(e?.fee?.amount));
+    const feeTwice = best.pairs.filter(({ e, t }) => {
+      if (!e || t?.feeInAmount !== true) return false;
+      const written = imported.rows.find((r) => r.row === e.row);
+      return !!written?.fee && !written.amount.amount.equals(new Decimal(e.legs[0]!.amount));
+    }).length;
     const silentRows = best.silent;
     const silentKind: Outcome = best.silentMoney > 0 ? "silent-money" : "silent-text";
     const controls = parsed.checks.controls;
@@ -545,17 +714,20 @@ for (const truth of truths()) {
             : silentRows === 0
               ? "flagged-wrong"
               : silentKind;
-    results.push({
+    return {
       ...base,
       outcome,
       readRows: events.length,
       wrong,
       silentRows,
+      ...(best.pendingSkipped > 0 ? { pendingSkipped: best.pendingSkipped } : {}),
+      ...(base.feeOutside ? { feeHidden } : {}),
+      ...(feeTwice > 0 ? { feeTwice } : {}),
       questions: [...questions].sort(),
       balance,
-    });
+    };
   } catch (error) {
-    results.push({
+    return {
       ...base,
       outcome: "refused",
       readRows: 0,
@@ -564,8 +736,43 @@ for (const truth of truths()) {
       questions: [],
       balance: "not-checked",
       error: String(error).slice(0, 160),
-    });
+    };
   }
+}
+
+const inspector = isolatedInspector();
+// A broken check worker answers CORRUPTED for every file: a plain CSV it must take stops the script here instead.
+await inspector.inspect(new TextEncoder().encode("a,b\n1,2\n"));
+for (const truth of allTruths) {
+  const bytes = new Uint8Array(readFileSync(join(filesDir, truth.file)));
+  // Only a rejection is the product's refusal; any other error stops the script. A check worker that fails on one file
+  // is a rejection too (CORRUPTED), as in the product; one that does not work at all is caught by the check above.
+  let format: string | null = null;
+  let rejected: string | undefined;
+  try {
+    ({ format } = await inspector.inspect(bytes));
+  } catch (error) {
+    if (!(error instanceof FileRejectedError)) throw error;
+    rejected = error.code;
+  }
+  const refusedBefore = rejected ?? (readsAsStatement(format) ? undefined : "FORMAT_NOT_PARSED");
+  if (refusedBefore === undefined) {
+    results.push(await measureReading(truth, bytes));
+    continue;
+  }
+  // The bytes of an accepted format that is not read would go to the CSV reader and mean nothing: no reading of them.
+  const reading = rejected === undefined ? undefined : await measureReading(truth, bytes);
+  results.push({
+    ...baseOf(truth),
+    outcome: "refused",
+    readRows: 0,
+    wrong: noWrong(),
+    silentRows: 0,
+    questions: [],
+    balance: "not-checked",
+    refusedBefore,
+    ...(reading ? { readingOutcome: reading.outcome } : {}),
+  });
 }
 
 // Per region: right with no question, and wrong without a warning (target 0).
@@ -615,10 +822,45 @@ const silentAll = results.reduce((a, r) => a + r.silentRows, 0);
 lines.push(
   `Хибних, пропущених чи зайвих рядків без позначки на самому рядку: ${silentAll}. Хибний текст: ${sum("text")}, рядки розкидано по кількох рахунках: ${sum("account")}.`,
 );
+// Extra lines, printed only for a truth that has such rows; they change no outcome.
+const truthRows = allTruths.flatMap((t) => t.rows);
+if (truthRows.some((t) => t.status === "processing" && dateOf(t) === null)) {
+  const skipped = results.filter((r) => r.pendingSkipped);
+  lines.push(
+    `Пропущені рядки «в обробці» без дати (лише повнота): файлів ${skipped.length}, операцій ${skipped.reduce((a, r) => a + r.pendingSkipped!, 0)}.`,
+  );
+}
+if (truthRows.some((t) => t.fee !== undefined || t.feeInAmount !== undefined)) {
+  const outside = results.filter((r) => r.feeOutside);
+  lines.push(
+    `Комісія поза сумою (довідково): файлів ${outside.length}, з них продукт її не показує в ${outside.filter((r) => r.feeHidden).length}.`,
+    `Операцій, де комісія вже в сумі (feeInAmount = true), а продукт відняв би її від суми: ${results.reduce((a, r) => a + (r.feeTwice ?? 0), 0)}.`,
+  );
+}
 lines.push(
   `Звірка залишків: зійшлася в ${results.filter((r) => r.balance === "verified").length}, не зійшлася в ${results.filter((r) => r.balance === "mismatch").length}, не перевірялась у ${results.filter((r) => r.balance === "not-checked").length} файлах.`,
   "",
 );
+const refused = results.filter((r) => r.refusedBefore !== undefined);
+if (refused.length > 0) {
+  const byCode = [...new Set(refused.map((r) => r.refusedBefore!))]
+    .sort()
+    .map((code) => `${code}: ${refused.filter((r) => r.refusedBefore === code).length}`);
+  lines.push(
+    `Продукт відмовляє до читання (вище це «6 не прочитано»): файлів ${refused.length} (${byCode.join(", ")}). Їхніх рядків: ${refused.reduce((a, r) => a + r.expectedRows, 0)}, у лічильники помилок вище вони не входять.`,
+  );
+  const readAnyway = refused.filter((r) => r.readingOutcome !== undefined);
+  if (readAnyway.length > 0) {
+    const would = outcomes
+      .map((o) => [o, readAnyway.filter((r) => r.readingOutcome === o).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([o, n]) => `${OUTCOME_TEXT[o]}: ${n}`);
+    lines.push(
+      `Якби продукт прийняв відмовлені під час завантаження (файлів ${readAnyway.length}), читання дало б: ${would.join("; ")}.`,
+    );
+  }
+  lines.push("");
+}
 const groups = (by: (r: Result) => string, title: string): void => {
   lines.push(
     `## ${title} (робоча група)`,
@@ -664,7 +906,7 @@ for (const r of working) {
     .map(([k, n]) => `${k} ${n}`)
     .join(", ");
   lines.push(
-    `| ${r.file} | ${r.country} | ${OUTCOME_TEXT[r.outcome]} | ${r.readRows}/${r.expectedRows} | ${w || r.error || ""} | ${r.silentRows || ""} | ${r.questions.join(", ")} | ${r.balance} | ${r.nuances.join("; ")} |`,
+    `| ${r.file} | ${r.country} | ${OUTCOME_TEXT[r.outcome]} | ${r.readRows}/${r.expectedRows} | ${w || r.refusedBefore || r.error || ""} | ${r.silentRows || ""} | ${r.questions.join(", ")} | ${r.balance} | ${r.nuances.join("; ")} |`,
   );
 }
 writeFileSync(join(outDir, "REPORT.md"), `${lines.join("\n")}\n`);

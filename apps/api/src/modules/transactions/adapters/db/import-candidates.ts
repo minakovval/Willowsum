@@ -38,6 +38,8 @@ export interface ImportCandidate {
   readonly bankStatus?: "processing" | "failed";
   /** IMP-18@main-flows FR 1 (0024): the fingerprint of the table row it came from; null — no table source. */
   readonly sheetFingerprint: string | null;
+  /** IMP-18@import FR 4: the digest of the bank's operation identifier (0030); absent — none. */
+  readonly operationKey?: string;
   /** IMP-04@main-flows FR 6: an imported one with a statement source (a statement row, or a table row merged with one). */
   readonly statementSource: boolean;
   /** Fields changed by hand (`manual_fields`, 0021), as the column names them. */
@@ -74,6 +76,7 @@ interface Row {
   bank_currency: string | null;
   bank_status: "processing" | "failed" | null;
   sheet_fingerprint: string | null;
+  operation_key: string | null;
   statement_source: boolean;
   manual_fields: string[];
   created_at: Date;
@@ -82,7 +85,7 @@ interface Row {
 /** The statement of one page (exported for the test of its plan on the index). */
 export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.bank_amount::text AS bank_amount, t.bank_currency, t.currency, COALESCE(t.bank_date, t.occurred_on)::text AS occurred_on,
           COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
-          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields, t.created_at,
+          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields, t.created_at, t.operation_key,
           (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL
              OR EXISTS (SELECT 1 FROM transactions twin
                          WHERE twin.household_id = t.household_id AND twin.merged_into = t.id
@@ -132,6 +135,7 @@ export async function importCandidates(
     merged: r.merged,
     ...(r.bank_status ? { bankStatus: r.bank_status } : {}),
     sheetFingerprint: r.sheet_fingerprint,
+    ...(r.operation_key ? { operationKey: r.operation_key } : {}),
     statementSource: r.statement_source,
     manualFields: r.manual_fields,
     createdAt: r.created_at.toISOString(),

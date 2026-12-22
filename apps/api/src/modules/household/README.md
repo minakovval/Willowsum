@@ -1,6 +1,6 @@
 # Модуль household
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-21
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -16,7 +16,8 @@
 
 ACC-01@poc п. 7 (AC5 — серверна частина); ACC-08@poc п. 1 (назва, Owner, регіон ЄС; граничний випадок «одне слово»),
 п. 2 (назва для профілю — серверна частина), п. 4 (рівно один Owner: унікальний індекс, передачі немає), п. 5 і AC5
-(перейменування Owner з аудитом); ARC-06@poc п. 1, 2 (механізм), 3 (переобгортання), 5 (знищення ключа); ACC-06@poc п. 1, 2,
+(перейменування Owner з аудитом); ACC-08@accounts п. 4, 6 і AC5–AC7, серверна частина (кілька власних просторів:
+створення, перелік, перемикання, перейменування, стеля 10); ARC-06@poc п. 1, 2 (механізм), 3 (переобгортання), 5 (знищення ключа); ACC-06@poc п. 1, 2,
 AC1, AC2 — серверна частина (валюта звітності — атрибут простору, EUR без вибору).
 ACC-08@poc AC1 (особа-власник Person у `household.persons`; рішення 2026-11-13), AC6–AC9 (часовий пояс простору). Далі: UI «Налаштування → Простір» (поле «Часовий пояс»), назва в профілі й валюта — рядок 111.
 
@@ -25,7 +26,8 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
 `index.ts`:
 
 - `householdModule` — опис модуля з маршрутами налаштувань простору (ACC-08@poc п. 2, 5; прапорець
-  `household.space-settings`, ключ функції `household.core`; простір — лише сесії, ідентифікатора простору в запиті немає):
+  `household.space-settings`, ключ функції `household.core`; простір — той, у якому працює запит, див. «Перемикання
+  просторів»):
   - `GET /v1/space` (`getSpace`, дозвіл `household.data.read`) → `{ name, dataRegion, reportingCurrency, timeZone,
     idleTimeoutMinutes }` — назва для профілю; `reportingCurrency` — валюта звітності простору (ACC-06@poc: завжди `EUR`, перелік розширюваний);
   - `PATCH /v1/space` (`renameSpace`, дозвіл `household.rename` — Owner) `{ name }` → `{ name, dataRegion, reportingCurrency }`
@@ -41,6 +43,15 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
     (`Europe/Madrid`, `UTC`; не зміщення, не порожній рядок) — інакше 400 `VALIDATION_FAILED`, пояс і журнал без змін; тіло без
     `name` і `timeZone` — 400. Зміна діє лише наперед: дати без часу, залишки й минулі періоди не чіпаються; запис
     `household.space`/`update` (`timeZone`: старий → новий) пишеться до коміту; той самий пояс — без змін і без запису.
+  - `GET /v1/spaces` (`listSpaces`, прапорець `household.spaces`, дозвіл `household.data.read`) →
+    `{ spaces: [{ id, name, role, current }] }`, найраніший перший;
+  - `POST /v1/spaces` (`createSpace`, той самий прапорець, дозвіл `household.create` — Owner поточного простору,
+    `Idempotency-Key` на акаунт) `{ name, timeZone? }` → 201 з налаштуваннями нового порожнього простору та `id`;
+    понад 10 власних — 422 `LIMIT_REACHED` (`limit: 10`). Простори, де акаунт не Owner, не рахуються.
+- Перемикання просторів (ACC-08@accounts п. 2, 7): заголовок `Willowsum-Space: <id>` у запиті API обирає простір;
+  членство перевіряється на кожному запиті, без заголовка — найраніший простір акаунта; чужий, неіснуючий чи
+  невалідний id — однаково 404 `NOT_FOUND`. Сервер «поточного простору» не запам'ятовує, тож вкладка зі старим
+  станом не пише в інший простір. Тайм-аут сесії лишається найсуворішим з усіх просторів.
 - `spaceToday(timeZone, instant)` → `YYYY-MM-DD` — «сьогодні» простору в його поясі (AC8); `spaceTimeZone(name)` → назва або null.
 - `createSpaceTodays(db, now)` → `SpaceTodays` — `today(space)` (ARC-03 FR 7, П-27): `today(householdId)` → `YYYY-MM-DD`,
   «сьогодні» простору в його поясі за годинником `now`; виклик прив'язаний до цього простору. Споживачі — transactions
@@ -49,7 +60,7 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   `date` (перерахунок значень «на сьогодні» після зміни доби, reports).
 - `defaultZoneTodays(now)` → `SpaceTodays` для обв'язок без бази household (лише тести модулів): «сьогодні» в поясі
   простору за замовчуванням (`SPACE_DEFAULT_TIME_ZONE`, UTC), щоб жоден модуль не тримав власного поясу.
-- `createHouseholdServices({ audit })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`).
+- `createHouseholdServices({ audit, spaces, displayName })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`); без `spaces` і `displayName` маршрути `/v1/spaces` відповідають 500.
 - `createHouseholdSpaces(db, audit, kms)` → `HouseholdSpaces` (`kms` — порт `key-management`, `platform/adapters/kms`):
   - `ensureFirstSpace({ accountId, displayName, timeZone? })` → `{ householdId, role, created }` — простір «Родина <Прізвище>»
     (останнє слово імені; одне слово → «Родина <Ім'я>»; до 60 символів) у регіоні `eu` з акаунтом як Owner і особою-власником (`persons`, `is_owner`, ім'я Owner; запис `household.person`/`create` з маскованим іменем), лише якщо в
@@ -58,7 +69,12 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
     обгортається через KMS до транзакції і зберігається разом із простором (`encryption_key_ref` = `dek:<key_id>`); без KMS
     простір не створюється. Часовий пояс нового простору — з браузера (`timeZone` акаунта, збережений під час реєстрації, ACC-05 п. 3), без коректної назви IANA — `UTC` (AC6, AC7). Валюта звітності нового простору — `EUR` для будь-якої локалі (ACC-06@poc п. 2, AC1); запис
     аудиту `household.space` має і `reportingCurrency`.
-  - `membershipOf(accountId)` → `{ householdId, role }` або null — простір і роль акаунта (у PoC — його один простір).
+  - `createSpace({ accountId, displayName, name, timeZone? })` → `created` / `limit` / `invalid` — новий власний простір
+    з ключем і особою-власником; підрахунок і створення під замком акаунта, тож два запити одразу не займуть останнє
+    місце двічі.
+  - `membershipOf(accountId, requested?)` → `{ householdId, role }` або null — найраніший простір акаунта або названий,
+    лише якщо акаунт у ньому.
+  - `spacesOf(accountId)` → простори акаунта з назвами й ролями.
   - `idleTimeoutMinutes(accountId)` → найменший тайм-аут бездіяльності сесії (хв) просторів акаунта або null
     (ACC-04@accounts п. 7; identity бере його через порт `FirstSpace`).
   - `spaceIds()` → ідентифікатори всіх просторів з учасником — для щоденних задач планувальника (FIN-04 п. 9, прибирання
@@ -124,7 +140,7 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   кожного простору в PoC; суми у валюті звітності — `createFxReporting` модуля fx-rates із цією валютою), `SPACE_ROLES`, `SPACE_KEY_ERROR_CODES`, `SEAL_MAX_LENGTH`, `SpaceKeyError`, типи
   `SpaceRole`, `SpaceMembership`, `SpaceKeyErrorCode`, `RewrapResult`, `RewrapSource`, `RewrapFromResult`.
 
-Хто викликає: `main.ts` передає `createHouseholdServices({ audit })` у `mountApi`; `ensureFirstSpace` модулю identity (порт `FirstSpace`), `membershipOf` — у `src/api.ts`,
+Хто викликає: `main.ts` передає `createHouseholdServices({ audit, spaces, displayName })` у `mountApi`; `ensureFirstSpace` модулю identity (порт `FirstSpace`), `membershipOf` — у `src/api.ts`,
 який будує того, хто викликає захищені маршрути, а `spaceIds` — щоденній перевірці журналу (ledger), прибиранню черги за строком і воркеру (ARC-04, `main.ts`); `createSpaceKeys` — щоденній задачі ключів (`schedulerDailyTasks`).
 `createSpaceKeys` експортовано, бо `main.ts` (корінь композиції) будує єдиний набір `SpaceKeys` і передає його іншим модулям як порт (file-storage, import-recipes, accounts та ін. отримують `SpaceKeys` від викликача, самі ключів не створюють), а скрипти `scripts/lib/kms-rewrap.ts` і `kms-rotate-data-keys.ts` (NFR-01) викликають його поза застосунком; код інших модулів його не імпортує — це закріплює тест `ARC-01@poc FR 2` у `src/platform/modules/rules.test.ts`.
 
@@ -156,6 +172,7 @@ CI; екземпляр із реальними даними з ним не ст�
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `households`     | Простір: `household_id` (ключ), назва (1–60), `data_region`, `reporting_currency` (ISO 4217; у PoC перевірка бази — лише `EUR`, міграція 0004), `encryption_key_ref` (`dek:<key_id>`; `destroyed:<key_id>` після знищення; `pending:<id>` у просторів, створених до ARC-06, доки задача не дасть ключ), `session_idle_minutes` (5–60, типово 15; міграція 0007). Під політикою простору |
 | `space_keys`     | Обгорнутий ключ даних простору: `key_id`, `master_key_version`, `wrapped_key` (base64url), час створення і переобгортання. Відкритого ключа немає. Під політикою простору                                                                                                                                                      |
+| `idempotency_keys` | Ключі ідемпотентності `POST /v1/spaces` (таблиця платформи, міграція 0008), під політикою простору, видаляються разом із простором |
 | `account_spaces` | Довідник «логін → простори»: `account_id`, `space_id`, роль; унікальний індекс `account_spaces_one_owner` — не більше одного Owner на простір (ACC-08 п. 4). Без політики простору (його читають до прив'язки простору); лише ідентифікатори й роль; виняток із причиною в `schema-exemptions.json`                            |
 
 Синтетичні дані: `synthetic.ts` — один запис простору і один «обгорнутий ключ» (випадкові байти) на синтетичний простір.

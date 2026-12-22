@@ -195,7 +195,7 @@ export function transitionDurationViolations(css: string): string[] {
 const V1 = '[data-design="v1"]';
 
 /**
- * A stylesheet as design v1 (the default) computes it: `var(--ws-x, fallback)` of a property that design v1 sets to
+ * A stylesheet as design v1 computes it: `var(--ws-x, fallback)` of a property that design v1 sets to
  * `initial` (a token or component size only v2 has, release ds rows C1 and C3a) becomes its fallback. The `@poc`
  * checks of a stylesheet read v1 through it; pass the sheets that hold the `[data-design="v1"]` rules (tokens.css).
  */
