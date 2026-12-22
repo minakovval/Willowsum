@@ -88,13 +88,33 @@ async function answer(page: Page) {
           {
             id: F1,
             position: 1,
-            fileName: "vyhadana-tablytsia.csv",
+            fileName: "vyhadana-tablytsia.xlsx",
             status: "accepted",
-            format: "csv",
+            format: "xlsx",
             sizeBytes: 1000,
             rejectionCode: null,
             rejectionDetail: null,
             createdAt: "2026-11-02T10:00:00Z",
+          },
+        ],
+      });
+    if (path === `${BASE}/parse`)
+      return send({
+        batch: { id: BATCH, state: "parsed" },
+        progress: { pending: 0, parsed: 1, failed: 0 },
+        files: [
+          {
+            fileId: F1,
+            position: 1,
+            state: "parsed",
+            refusal: null,
+            recipe: null,
+            accountId: null,
+            engineVersion: "1",
+            rowCount: 119,
+            checks: null,
+            history: null,
+            previousFileId: null,
           },
         ],
       });
@@ -114,7 +134,8 @@ const measure = (page: Page, column: number) =>
     // What is painted at points of the header block: anything but the header there is a see-through strip.
     const through: string[] = [];
     const view = box(scroll);
-    for (let x = view.left + 2; x < view.left + scroll.clientWidth - 2; x += 40)
+    // Inside the box's rounded corners.
+    for (let x = view.left + 12; x < view.left + scroll.clientWidth - 12; x += 40)
       for (let y = view.top + 2; y < head.bottom - 1; y += 3) {
         const hit = document.elementFromPoint(x, y);
         if (!hit?.closest(".imr-grid thead")) through.push(`${Math.round(x)}:${Math.round(y)}`);
@@ -141,6 +162,8 @@ for (const width of [1280, 768]) {
     await page.goto(`/#/import/${BATCH}/rules/${F1}`);
     const region = page.getByRole("region", { name: "Таблиця файлу" });
     await expect(region.getByText("Клітинка 2.2")).toBeVisible();
+    // The names come with the reading, after the rows.
+    await expect(region.getByRole("columnheader", { name: /Опис операції/ })).toBeVisible();
     const scroll = (top: number, left: number) =>
       region.evaluate((e, to) => e.scrollTo(to[0]!, to[1]!), [left, top]);
     for (const [label, top, left, column] of [
@@ -161,6 +184,17 @@ for (const width of [1280, 768]) {
         expect(Math.abs(m.corner.left - m.view.left), "the corner stays at the left").toBeLessThanOrEqual(2);
       await page.screenshot({ path: shot(`${label}-${width}`) });
     }
+
+    // A row's mark focused from below the header is scrolled into the open, not left under it.
+    const mark = region.getByRole("radio", { name: "Позначити рядок 3", exact: true });
+    await scroll(600, 0);
+    await mark.focus();
+    const under = await mark.evaluate(
+      (e) =>
+        document.querySelector(".imr-grid thead")!.getBoundingClientRect().bottom -
+        e.closest("th")!.getBoundingClientRect().top,
+    );
+    expect(under, "the focused row is below the header").toBeLessThanOrEqual(1);
 
     // The next page of rows: the same names, from the reading and not from the rows shown.
     await scroll(0, 0);
