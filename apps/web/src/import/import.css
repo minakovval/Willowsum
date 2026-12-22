@@ -1146,3 +1146,8 @@
   font-size: 1.125rem;
   font-weight: 600;
 }
+
+/* IMP-08@main-flows FR 6 (owner acceptance): the fields of neighbouring rows of «Рахунки» do not touch. */
+.imp-accounts .ws-dtable td {
+  padding-block: var(--ws-space-2);
+}
