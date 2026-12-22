@@ -945,7 +945,7 @@
   flex-direction: column;
   gap: var(--ws-space-2);
   min-width: 0;
-  max-height: 100vh;
+  max-height: calc(100vh - var(--ws-space-4) - var(--ws-action-bar-height));
   overflow: auto;
 }
 .imp-q-compare {
@@ -1164,4 +1164,9 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+/* The draft banner's quiet «Скасувати імпорт»: its words start on the banner text's line, not at the button's padding. */
+.imp-draft-cancel {
+  margin-inline-start: calc(-1 * var(--ws-space-3));
 }

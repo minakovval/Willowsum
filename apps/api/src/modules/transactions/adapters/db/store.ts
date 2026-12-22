@@ -1371,6 +1371,24 @@ export async function budgetFirstDate(
   return rows[0]?.first ?? null;
 }
 
+/** BUD-02@PoC FR 2: the date of the last such transaction up to `until` — where the wizard starts looking back. */
+export async function budgetLastDate(
+  q: ModuleQueryRunner,
+  householdId: string,
+  accountIds: readonly string[],
+  until: string,
+): Promise<string | null> {
+  if (accountIds.length === 0) return null;
+  const { rows } = await q.query<{ last: string | null }>(
+    `SELECT to_char(max(t.occurred_on), 'YYYY-MM-DD') AS last
+       FROM transactions t
+      WHERE t.household_id = $1 AND t.account_id = ANY($2::uuid[]) AND NOT t.hidden AND t.merged_into IS NULL
+        AND t.transfer_id IS NULL AND t.one_sided IS DISTINCT FROM 'marked' AND t.occurred_on <= $3::date`,
+    [householdId, [...accountIds], until],
+  );
+  return rows[0]?.last ?? null;
+}
+
 /**
  * BUD-03@PoC FR 5 «Платіж місяця вважається сплаченим, коли в місяці є перший платіж на цей рахунок»: which of these
  * accounts got money in the dates — a shown transaction with a positive amount, a side of a transfer too (a loan is

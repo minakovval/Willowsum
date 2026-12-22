@@ -710,10 +710,13 @@ export function transactionMerchant(transactionId) {
 
 // ── «Пропозиції» (S-059): one proposed pair, one confirmed pair, no duplicates ────────────────────────────────────────
 const leg = (n, accountId, amount, date) => ({ transactionId: uid("b1", n), accountId, amount: eur(amount), date });
+const pairLeg = (n, accountId, amount, date, counterparty, description = null) =>
+  ({ ...leg(n, accountId, amount, date), counterparty, description, categoryId: null });
 export const TRANSFER_PROPOSALS = {
   items: [
     {
-      outflow: leg(12, ACC.main, "-120.00", "2026-11-05"), inflow: leg(20, ACC.cash, "120.00", "2026-11-05"), date: "2026-11-05",
+      outflow: pairLeg(12, ACC.main, "-120.00", "2026-11-05", "Готівка", "Зняття готівки"),
+      inflow: pairLeg(20, ACC.cash, "120.00", "2026-11-05", null, "Поповнення готівки"), date: "2026-11-05",
       pairKind: "transfer", kind: "same-currency", shortfall: null, fee: null, rate: null, converted: null, difference: null, bankRate: null,
       rateBand: null, score: 90, confidence: "high",
       evidence: [{ code: "exact-amount", points: 60, days: null }, { code: "same-day", points: 30, days: 0 }], ambiguousWith: [],
@@ -722,7 +725,6 @@ export const TRANSFER_PROPOSALS = {
   count: 1,
   more: false,
 };
-const pairLeg = (n, accountId, amount, date, counterparty) => ({ ...leg(n, accountId, amount, date), counterparty, description: null });
 export const TRANSFER_PAIRS = {
   items: [
     {
