@@ -30,7 +30,7 @@ import type {
 } from "../../domain/index.ts";
 import { refundTx } from "../db/refund-store.ts";
 import { holdTx } from "../db/hold-store.ts";
-import { transferMatchingServices } from "./services.ts";
+import { transferMatchingServices, type SideFacts } from "./services.ts";
 
 /**
  * «Пари · N» of the page «Транзакції» (FIN-03@PoC FR 5, FR 6, AC2, AC4; wave 2 row 16b): the proposals of transfers
@@ -50,9 +50,18 @@ const sideSchema = z.object({
   date: z.string(),
 });
 
+const pairSideSchema = sideSchema.extend({
+  /** IMP-03 FR 35: which operation this is — its counterparty (the merchant); null — none. */
+  counterparty: z.string().nullable(),
+  /** Its description as typed or imported, the bank's text of an imported row with it; null — none. */
+  description: z.string().nullable(),
+  /** Its category; null — none. */
+  categoryId: z.uuid().nullable(),
+});
+
 const proposalSchema = z.object({
-  outflow: sideSchema,
-  inflow: sideSchema,
+  outflow: pairSideSchema,
+  inflow: pairSideSchema,
   /** Edge case 1: the earlier side's date. */
   date: z.string(),
   /**
@@ -122,6 +131,35 @@ const proposalSchema = z.object({
   ambiguousWith: z.array(z.object({ transactionId: z.uuid(), score: z.number().int() })),
 });
 
+type Texts = { readonly counterparty: string | null; readonly description: string | null };
+/** What a side of a pair says of its operation (IMP-03 FR 35). */
+type Facts = Texts & { readonly categoryId: string | null };
+
+/**
+ * The facts of the sides `ids`, read in one batch each whatever the number of cards. Without the port, or for a side it
+ * does not know, `own` (the texts the pair list itself read) stands and there is no category.
+ */
+async function sideFacts(
+  facts: SideFacts | null,
+  householdId: string,
+  ids: readonly string[],
+): Promise<(transactionId: string, own?: Texts) => Facts> {
+  const none: Texts = { counterparty: null, description: null };
+  const [texts, categories] =
+    facts && ids.length > 0
+      ? await Promise.all([facts.texts(householdId, ids), facts.categories(householdId, ids)])
+      : [[], new Map<string, string>()];
+  const byId = new Map(texts.map((t) => [t.transactionId, t]));
+  return (transactionId, own = none) => {
+    const found = byId.get(transactionId) ?? own;
+    return {
+      counterparty: found.counterparty,
+      description: found.description,
+      categoryId: categories.get(transactionId) ?? null,
+    };
+  };
+}
+
 const side = (s: TransferSide): z.input<typeof sideSchema> => ({
   transactionId: s.transactionId,
   accountId: s.accountId,
@@ -154,7 +192,12 @@ function isPartial(p: ChosenProposal | RefundProposal | HoldProposal): boolean {
   );
 }
 
-function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typeof proposalSchema> {
+type BareProposal = Omit<z.input<typeof proposalSchema>, "outflow" | "inflow"> & {
+  outflow: z.input<typeof sideSchema>;
+  inflow: z.input<typeof sideSchema>;
+};
+
+function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposal {
   if (p.kind === "hold")
     return {
       outflow: side(p.hold),
@@ -201,7 +244,8 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): z.input<typ
     pairKind: p.pairKind,
     kind: p.kind,
     shortfall: null,
-    fee: p.kind === "same-currency" ? p.fee.toJSON() : null,
+    // IMP-03 FR 21: equal amounts are no fee — null, never "0".
+    fee: p.kind === "same-currency" && !p.fee.isZero() ? p.fee.toJSON() : null,
     rate: cross && { rate: cross.rate.rate.toString(), date: cross.rate.date, source: cross.rate.source },
     converted: cross?.converted.toJSON() ?? null,
     difference: cross?.difference.toJSON() ?? null,
@@ -271,18 +315,28 @@ export const listTransferProposalsRoute = defineRoute({
           ...(heldFound?.candidates ?? []).map((c) => linkOf(c.hold, c.charge, c.score)),
         ]
       : [];
+    const bare = items.map((p) =>
+      capped
+        ? {
+            ...present(p),
+            confidence: shownConfidence(p.confidence, {
+              partial: isPartial(p),
+              ambiguous: isAmbiguousPair(linkOfProposal(p), scored),
+            }),
+          }
+        : present(p),
+    );
+    const facts = await sideFacts(
+      transferMatchingServices(ctx).sideFacts,
+      ctx.principal.householdId,
+      bare.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+    );
     return {
-      items: items.map((p) =>
-        capped
-          ? {
-              ...present(p),
-              confidence: shownConfidence(p.confidence, {
-                partial: isPartial(p),
-                ambiguous: isAmbiguousPair(linkOfProposal(p), scored),
-              }),
-            }
-          : present(p),
-      ),
+      items: bare.map((p) => ({
+        ...p,
+        outflow: { ...p.outflow, ...facts(p.outflow.transactionId) },
+        inflow: { ...p.inflow, ...facts(p.inflow.transactionId) },
+      })),
       count: items.length,
       more: more || (found?.more ?? false) || (heldFound?.more ?? false),
     };
@@ -457,8 +511,8 @@ export const listConfirmedTransfersRoute = defineRoute({
            * and `feeCategoryId` are null for them.
            */
           pairKind: z.enum(["transfer", "exchange", "refund", "hold"]).meta({ "x-extensible-enum": true }),
-          outflow: listedSideSchema,
-          inflow: listedSideSchema,
+          outflow: pairSideSchema,
+          inflow: pairSideSchema,
           /** IMP-03@PoC FR 29: the system joined the pair («Очевидна пара»). */
           joinedBySystem: z.boolean(),
           /** Edge case 1: the earlier side's date. */
@@ -495,14 +549,23 @@ export const listConfirmedTransfersRoute = defineRoute({
         PAIR_LIST_MAX,
       ),
     );
+    const facts = await sideFacts(
+      transferMatchingServices(ctx).sideFacts,
+      householdId,
+      [...items, ...more.items].flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+    );
+    const pairSide = (s: OneSidedSide | ConfirmedPair["outflow"]) => ({
+      ...side(s),
+      ...facts(s.transactionId, s),
+    });
     const transfers = items.map((p) => {
       const cross = p.outflow.amount.currency !== p.inflow.amount.currency;
       return {
         id: p.id,
         pairKind:
           cross && p.outflow.accountId === p.inflow.accountId ? ("exchange" as const) : ("transfer" as const),
-        outflow: listedSide(p.outflow),
-        inflow: listedSide(p.inflow),
+        outflow: pairSide(p.outflow),
+        inflow: pairSide(p.inflow),
         joinedBySystem: p.joinedBySystem,
         date: p.date,
         kind: cross ? ("cross-currency" as const) : ("same-currency" as const),
@@ -515,8 +578,8 @@ export const listConfirmedTransfersRoute = defineRoute({
     const added = more.items.map((p) => ({
       id: p.id,
       pairKind: p.pairKind,
-      outflow: listedSide(p.outflow),
-      inflow: listedSide(p.inflow),
+      outflow: pairSide(p.outflow),
+      inflow: pairSide(p.inflow),
       joinedBySystem: p.joinedBySystem,
       date: p.date,
       kind: p.pairKind,

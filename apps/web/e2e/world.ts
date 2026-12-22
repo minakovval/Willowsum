@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
 import { clearSignUpLimits, confirmationLinkFor, ownerQuery } from "../../api/test/e2e-support.ts";
 import { h1, signIn, signUp } from "./fixtures.ts";
 import { worldToday } from "./today.ts";
@@ -89,7 +89,19 @@ export class World {
     // UX-09@main-flows FR 1: a space with no transaction starts at «Транзакції». The scenarios seed their data after
     // this and open their own pages; leaving the empty list behind keeps a same-address visit from showing it stale.
     await expect(page).toHaveURL(/#\/money\/transactions/);
+    // This change of address is a user action: once the app knows the session is alive it sends
+    // `POST /v1/session/refresh`, and a test that left the page at once would cut it off (#2355). Not always sent (the
+    // session may not be read yet), so only a refresh that did start is awaited. The heading says the app handled it.
+    const refreshes: Promise<unknown>[] = [];
+    const noteRefresh = (request: Request) => {
+      if (request.method() === "POST" && new URL(request.url()).pathname === "/v1/session/refresh")
+        refreshes.push(request.response().then((response) => response?.finished()));
+    };
+    page.on("request", noteRefresh);
     await page.goto("/#/planning/budget");
+    await expect(h1(page)).toHaveText("Бюджет");
+    await Promise.all(refreshes);
+    page.off("request", noteRefresh);
     return new World(context, page, databaseUrl, baseUrl, who.email);
   }
 

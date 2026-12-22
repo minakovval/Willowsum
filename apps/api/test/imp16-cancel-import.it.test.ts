@@ -137,17 +137,35 @@ async function batchWith(space: Space, parts: readonly { name: string; bytes: Bu
 async function work(householdId: string): Promise<void> {
   const worker = createWorker({
     queues: [
-      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
-        modules: {
-          files,
-          keys,
-          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-          accounts,
-          parser: isolatedStatementParser(),
+      createImportSessionsWorkerQueue(
+        db.databases.for("import-sessions"),
+        audit,
+        {
+          modules: {
+            files,
+            keys,
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts,
+            parser: isolatedStatementParser(),
+          },
+          now: clock.now,
+          newId: randomUUID,
         },
-        now: clock.now,
-        newId: randomUUID,
-      }),
+        {
+          keys,
+          transactions: createImportedTransactions(db.databases.for("transactions"), {
+            accounts,
+            ledger: createLedger(db.databases.for("ledger")),
+            audit,
+            newId: randomUUID,
+            now: clock.now,
+            categories: createTransactionCategoryRead(db.databases.for("categorization")),
+          }),
+          accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+          now: clock.now,
+          newId: randomUUID,
+        },
+      ),
     ],
     households: async () => [householdId],
     retryDelayMs: () => 0,
@@ -435,6 +453,90 @@ describe("IMP-16@main-flows FR 3, AC3: the account and the categories the import
       1,
     );
     expect(await categoryRows(space.householdId)).toHaveLength(1);
+  });
+
+  it("IMP-16@poc FR 7, AC3 (sec2352): the account the cancelled import made stays while a later import's skipped rows are to be written into it", async () => {
+    const space = await newSpace();
+    const first = await appliedBatch(space, { categories: false });
+    const made = (await accountRows(space.householdId))[0]!;
+    const later = await appliedBatch(space, { existing: made.id, categories: false });
+    const live = async (batchId: string) =>
+      (
+        await db.owner.query<{ account_id: string }>(
+          `SELECT account_id FROM transactions.transactions
+            WHERE household_id = $1 AND import_batch_id = $2 AND rolled_back_at IS NULL`,
+          [space.householdId, batchId],
+        )
+      ).rows.map((r) => r.account_id);
+    expect(await live(later)).toEqual([]);
+    const plan = (await preview(space, first)).json().rollback.removal.all.accounts;
+    expect(plan).toEqual({ remove: [], keep: [{ id: made.id, reasons: ["elsewhere"] }] });
+    expect((await cancel(space, first, "all")).statusCode).toBe(200);
+    await work(space.householdId);
+    expect((await accountRows(space.householdId)).map((a) => a.status)).toEqual(["active"]);
+    expect(await live(first)).toEqual([]);
+    expect(await live(later)).toEqual([made.id, made.id]);
+  });
+
+  const statuses = async (householdId: string) => (await accountRows(householdId)).map((a) => a.status);
+
+  it("IMP-16@poc AC3 (#2357): the opening balance the cancelled import gave the account it made stays with it — the balance after the rows come back is the one before the cancel", async () => {
+    const space = await newSpace();
+    const first = await appliedBatch(space, { categories: false, balance: "500.00" });
+    const made = (await accountRows(space.householdId))[0]!;
+    await appliedBatch(space, { existing: made.id, categories: false });
+    const before = await balanceOf(space, made.id);
+    expect(before).toEqual({ amount: 500, set: true });
+    const res = await cancel(space, first, "all");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts).toMatchObject({ accountsKept: 1 });
+    await work(space.householdId);
+    expect(await balanceOf(space, made.id)).toEqual(before);
+  });
+
+  it("IMP-16@poc AC3 (#2357): the account made with a second currency stays with both wallets, and both rows come back into them", async () => {
+    const space = await newSpace();
+    const bytes = text(["Дата;Опис;Сума;Валюта", "13.03.2026;Кава;-45.00;EUR", "14.03.2026;Хліб;-30.00;USD"]);
+    const run = async (account: object) => {
+      const batch = await parsedBatch(space, [{ name: `${randomUUID()}.csv`, bytes }], false);
+      const file = batch.fileIds[0]!;
+      const res = await decide(space, batch.batchId, [
+        { kind: "file-account", fileId: file, account: "own", ...account },
+        flag(file),
+      ]);
+      expect(res.statusCode, res.body).toBe(200);
+      const done = await apply(space, batch.batchId);
+      expect(done.statusCode, done.body).toBe(200);
+      return batch.batchId;
+    };
+    const first = await run({ action: "create", name: "Дві валюти", currency: "EUR" });
+    const made = (await accountRows(space.householdId))[0]!;
+    const later = await run({ action: "existing", accountId: made.id });
+    expect((await cancel(space, first, "all")).statusCode).toBe(200);
+    await work(space.householdId);
+    const { rows } = await db.owner.query<{ account_id: string; currency: string }>(
+      `SELECT account_id, currency FROM transactions.transactions
+        WHERE household_id = $1 AND import_batch_id = $2 AND rolled_back_at IS NULL ORDER BY currency`,
+      [space.householdId, later],
+    );
+    expect(rows.map((r) => [r.account_id, r.currency])).toEqual([
+      [made.id, "EUR"],
+      [made.id, "USD"],
+    ]);
+    expect(await statuses(space.householdId)).toEqual(["active"]);
+  });
+
+  it("IMP-16@poc AC3 (#2357): the later import was cancelled first — nothing is to come back, the made account goes as before", async () => {
+    const space = await newSpace();
+    const first = await appliedBatch(space, { categories: false });
+    const made = (await accountRows(space.householdId))[0]!;
+    const later = await appliedBatch(space, { existing: made.id, categories: false });
+    expect((await cancel(space, later, "all")).statusCode).toBe(200);
+    const plan = (await preview(space, first)).json().rollback.removal.all.accounts;
+    expect(plan).toEqual({ remove: [made.id], keep: [] });
+    const res = await cancel(space, first, "all");
+    expect(res.json().rollback.counts).toMatchObject({ accountsRemoved: 1 });
+    expect(await statuses(space.householdId)).not.toContain("active");
   });
 
   it("IMP-16@main-flows FR 3: the cancel is audit-logged (the audit entry of the rollback and of the removed category)", async () => {

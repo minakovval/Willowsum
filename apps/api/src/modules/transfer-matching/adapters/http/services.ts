@@ -12,6 +12,25 @@ import type {
 /** The proposals' ports with FR 24's counterparts of one transaction and the halves of «Поєднати вручну» (PoC v2). */
 type PairingDeps = CounterpartDeps & ManualSideDeps;
 
+/**
+ * IMP-03 FR 35: what says which operation a side of a pair is — its texts (the description with the bank's text of
+ * an imported row) and its category. One batch read each per list; the texts are never logged.
+ */
+export interface SideFacts {
+  texts(
+    householdId: string,
+    transactionIds: readonly string[],
+  ): Promise<
+    readonly {
+      readonly transactionId: string;
+      readonly counterparty: string | null;
+      readonly description: string | null;
+    }[]
+  >;
+  /** Category id by transaction id; a transaction without a category is left out. */
+  categories(householdId: string, transactionIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
+}
+
 const BRAND = Symbol("willowsum-transfer-matching-services");
 
 /**
@@ -39,6 +58,8 @@ export interface TransferMatchingServices {
   readonly holds: HoldDeps | null;
   /** IMP-03@PoC FR 25–30: «Очевидна пара»; null when not wired — nothing is joined, the confidence is as scored. */
   readonly obvious: ObviousPairs | null;
+  /** IMP-03 FR 35: null when not wired — the sides carry only the pair lists' own texts and no category. */
+  readonly sideFacts: SideFacts | null;
 }
 
 /**
@@ -51,9 +72,10 @@ export function createTransferMatchingServices(
     readonly refunds?: RefundDeps;
     readonly holds?: HoldDeps;
     readonly obvious?: ObviousPairs;
+    readonly sideFacts?: SideFacts;
   },
 ): TransferMatchingServices {
-  const { oneSided, refunds, holds, obvious, ...rest } = deps;
+  const { oneSided, refunds, holds, obvious, sideFacts, ...rest } = deps;
   return {
     [BRAND]: true,
     deps: rest,
@@ -61,6 +83,7 @@ export function createTransferMatchingServices(
     refunds: refunds ?? null,
     holds: holds ?? null,
     obvious: obvious ?? null,
+    sideFacts: sideFacts ?? null,
   };
 }
 
