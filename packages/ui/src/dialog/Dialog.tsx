@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { Icon, type IconName } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { useTooltip } from "../tooltip/Tooltip.tsx";
+import { designNear } from "../theme/useDesign.ts";
 import { PortalRootContext } from "./portal.ts";
 
 /** The tone of the icon tile (CMP-21@PoC «Розміри і стиль»): `tint-info`, `tint-warning`, `tint-negative`. */
@@ -122,26 +123,38 @@ const focusables = (root: HTMLElement): HTMLElement[] =>
 /** A computed CSS length in px («12px» → 12; «normal» → 0). Layout sizes, not amounts. */
 const px = (value: string): number => Number(value.replace(/px$/, "")) || 0;
 
-/** Equal-width buttons in one row need the widest label's width times their count (plus the gaps). */
-function needsColumn(row: HTMLElement): boolean {
+/**
+ * Whether the buttons do not fit one row. Design v1 draws equal buttons (the widest label's width times their count);
+ * design v2 gives each its own width (CMP-21@ds FR 4), so their widths add up. Gaps are counted in both.
+ */
+function overflows(row: HTMLElement, equal: boolean): boolean {
   const buttons = [...row.querySelectorAll<HTMLElement>(".ws-dialog-action")];
   if (buttons.length < 2) return false;
   const style = getComputedStyle(row);
   const gap = px(style.columnGap);
-  const widest = Math.max(
-    ...buttons.map((b) => {
-      const s = getComputedStyle(b);
-      const label = b.querySelector<HTMLElement>(".ws-dialog-action-label");
-      return (
-        (label?.getBoundingClientRect().width ?? 0) +
-        px(s.paddingLeft) +
-        px(s.paddingRight) +
-        px(s.borderLeftWidth) +
-        px(s.borderRightWidth)
-      );
-    }),
-  );
-  return widest * buttons.length + gap * (buttons.length - 1) > row.clientWidth + 0.5;
+  const widths = buttons.map((b) => {
+    const s = getComputedStyle(b);
+    const label = b.querySelector<HTMLElement>(".ws-dialog-action-label");
+    return (
+      (label?.getBoundingClientRect().width ?? 0) +
+      px(s.paddingLeft) +
+      px(s.paddingRight) +
+      px(s.borderLeftWidth) +
+      px(s.borderRightWidth)
+    );
+  });
+  const total = equal ? Math.max(...widths) * widths.length : widths.reduce((sum, width) => sum + width, 0);
+  return total + gap * (buttons.length - 1) > row.clientWidth + 0.5;
+}
+
+/**
+ * CMP-21@ds FR 4 (design v2): where a button stands. With three or more the first is the third, quiet action at the
+ * left; with two a quiet «Скасувати» of a form is the bordered pair of the main action. Design v1 reads neither.
+ */
+function placeOf(actions: readonly DialogAction[], action: DialogAction): "aside" | "paired" | undefined {
+  if (action !== actions[0] || action.variant === "primary" || action.variant === "danger") return undefined;
+  if (actions.length > 2) return "aside";
+  return actions.length === 2 && action.variant === "quiet" ? "paired" : undefined;
 }
 
 /** Tag, explicit role and name (aria-label, else the text) of the element that opened a dialog. */
@@ -206,7 +219,9 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement | null>(null);
   const [root, setRoot] = useState<HTMLDialogElement | null>(null);
   const actionsRef = useRef<HTMLDivElement | null>(null);
-  const [column, setColumn] = useState(false);
+  // The column the buttons stack in, if any, and the design that stacked them.
+  const [stack, setStack] = useState<"v1" | "v2" | null>(null);
+  const column = stack !== null;
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [scrolls, setScrolls] = useState(false);
   const pressedOnBackdrop = useRef(false);
@@ -257,11 +272,23 @@ export function Dialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 
-  // Equal-width buttons in one row, or a full-width column (primary on top) when the widest label does not fit.
+  // The buttons in one row, or a full-width column (main action on top) when they do not fit. In design v2 a narrow
+  // confirmation first widens to the full 560 px (CMP-21@ds FR 4), and a form bar stacks by the same rule.
   useLayoutEffect(() => {
     const row = actionsRef.current;
-    if (!shown || !row || bar === "form") return;
-    const measure = () => setColumn(needsColumn(row));
+    const box = ref.current;
+    if (!shown || !row || !box) return;
+    const v2 = designNear(row) === "v2";
+    if (bar === "form" && !v2) return;
+    const measure = () => {
+      box.removeAttribute("data-wide");
+      let over = overflows(row, !v2);
+      if (over && v2) {
+        box.setAttribute("data-wide", "");
+        over = overflows(row, false);
+      }
+      setStack(over ? (v2 ? "v2" : "v1") : null);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
@@ -327,11 +354,11 @@ export function Dialog({
     pressedOnBackdrop.current = false;
   };
 
-  const primaryFirst = column
-    ? [...actions].sort((a, b) => Number(b.variant === "primary") - Number(a.variant === "primary"))
-    : actions;
   // The main action: the primary, or the danger action of a confirmation («Видалити рахунок»).
   const main = actions.find((a) => a.variant === "primary") ?? actions.find((a) => a.variant === "danger");
+  // Stacked, the primary goes on top; in design v2 the main action does, a `danger` one too (CMP-21@ds FR 4).
+  const onTop = (a: DialogAction) => (stack === "v2" ? a === main : a.variant === "primary");
+  const ordered = column ? [...actions].sort((a, b) => Number(onTop(b)) - Number(onTop(a))) : actions;
   const isAlert = alert ?? tone === "danger";
   const alignment = align ?? (children ? "start" : "center");
 
@@ -407,13 +434,14 @@ export function Dialog({
               data-bar={bar}
               data-layout={column ? "column" : "row"}
             >
-              {primaryFirst.map((a) => {
+              {ordered.map((a) => {
                 const loading = busy && a === main;
                 const inactive = !loading && (busy || Boolean(a.disabled));
                 return (
                   <ActionButton
                     key={a.label}
                     action={a}
+                    place={placeOf(actions, a)}
                     loading={loading}
                     inactive={inactive}
                     reason={inactive ? note : undefined}
@@ -437,12 +465,14 @@ export function Dialog({
  */
 function ActionButton({
   action,
+  place,
   loading,
   inactive,
   reason,
   reasonId,
 }: {
   action: DialogAction;
+  place: "aside" | "paired" | undefined;
   loading: boolean;
   inactive: boolean;
   reason: string | undefined;
@@ -457,6 +487,7 @@ function ActionButton({
         type="button"
         className={`ws-button ws-dialog-action${VARIANT_CLASS[variant]}`}
         data-variant={variant}
+        data-place={place}
         aria-disabled={inactive || undefined}
         aria-busy={loading || undefined}
         aria-describedby={reason ? reasonId : undefined}
