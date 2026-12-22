@@ -4789,7 +4789,8 @@ export const uk = {
   "importResult.notParsed.title": "Партію ще не розібрано",
   "importResult.notParsed.text": "Спершу завантажте файли й дочекайтеся розпізнавання.",
   "txDetail.menu.pair": "Позначити як переказ",
-  "pairs.intro": "Перекази між вашими рахунками і обміни валют. Пара не рахується ні витратою, ні доходом.",
+  "pairs.intro":
+    "Перекази, обміни валют, повернення й холди, що належать разом. Переказ і обмін — не витрата й не дохід, повернення — не дохід, а холд після підтвердження приховується.",
   "pairs.parts": "Частини вкладки «Пари»",
   "pairs.part.proposals": "Пропозиції",
   "pairs.part.proposalsCount": "Пропозиції · {count}",
@@ -4827,6 +4828,10 @@ export const uk = {
   "pairs.side.refund": "Повернення",
   "pairs.side.hold": "Холд",
   "pairs.side.charge": "Списання",
+  "pairs.side.debit": "Списання",
+  "pairs.side.credit": "Зарахування",
+  "pairs.side.open": "Відкрити операцію",
+  "pairs.side.openLabel": "Відкрити операцію: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":
     "Повернення не є доходом. Якщо в нього немає категорії або вона дохідна, воно отримає категорію покупки.",
   "pairs.hold.effect": "Після підтвердження холд буде приховано. «Роз'єднати» поверне його.",

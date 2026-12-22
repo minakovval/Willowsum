@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { formatDate, formatMoney, formatNumber, speakMoney, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState, Segmented, Skeleton } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
+import { transactionPath } from "../routing/routes.ts";
+import { hrefFor } from "../routing/useHashPath.ts";
 import {
   confirmPair,
   dismissProposal,
@@ -57,6 +59,16 @@ const SIDES: Readonly<Partial<Record<PairKind, readonly [MessageKey, MessageKey]
   refund: ["pairs.side.purchase", "pairs.side.refund"],
   hold: ["pairs.side.hold", "pairs.side.charge"],
 };
+/** The sides of a transfer and of an exchange have no visible name; their links are told apart by the direction. */
+const DIRECTIONS: readonly [MessageKey, MessageKey] = ["pairs.side.debit", "pairs.side.credit"];
+/**
+ * The part of the tab is kept on the history entry, so that Back from an operation opened by a side returns to it; a fresh
+ * visit of the tab starts at «Пропозиції».
+ */
+function storedPart(): Part {
+  const stored = (window.history.state as { pairsPart?: unknown } | null)?.pairsPart;
+  return stored === "oneWay" || stored === "confirmed" ? stored : "proposals";
+}
 const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
   high: "pairs.confidence.high",
   medium: "pairs.confidence.medium",
@@ -69,7 +81,11 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const { state, reload, reloading } = usePairs();
   const oneSided = useOneSided();
   const confirmed = useConfirmed();
-  const [part, setPart] = useState<Part>("proposals");
+  const [part, setPartState] = useState<Part>(storedPart);
+  const setPart = (next: Part) => {
+    window.history.replaceState({ ...window.history.state, pairsPart: next }, "");
+    setPartState(next);
+  };
   const [searching, setSearching] = useState(false);
   const count = state.kind === "ready" ? state.data.proposals.count : null;
   const oneWayCount = oneSided.state.kind === "ready" ? oneSided.state.data.list.count : null;
@@ -156,7 +172,12 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
         <ul className="pairs-list">
           {state.data.proposals.items.map((p) => (
             <li key={`${p.outflow.transactionId}:${p.inflow.transactionId}`}>
-              <ProposalCard proposal={p} names={state.data.names} onDone={reloadBoth} />
+              <ProposalCard
+                proposal={p}
+                names={state.data.names}
+                categories={state.data.categories}
+                onDone={reloadBoth}
+              />
             </li>
           ))}
         </ul>
@@ -168,10 +189,12 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
 function ProposalCard({
   proposal: p,
   names,
+  categories,
   onDone,
 }: {
   proposal: Proposal;
   names: ReadonlyMap<string, string>;
+  categories: ReadonlyMap<string, string>;
   onDone: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -205,11 +228,21 @@ function ProposalCard({
         ) : null}
       </header>
       <div className="pairs-sides">
-        <Side side={p.outflow} names={names} label={SIDES[p.pairKind]?.[0]} />
+        <Side
+          side={p.outflow}
+          names={names}
+          label={SIDES[p.pairKind]?.[0]}
+          details={{ categories, name: SIDES[p.pairKind]?.[0] ?? DIRECTIONS[0] }}
+        />
         <span className="pairs-arrow" aria-hidden="true">
           →
         </span>
-        <Side side={p.inflow} names={names} label={SIDES[p.pairKind]?.[1]} />
+        <Side
+          side={p.inflow}
+          names={names}
+          label={SIDES[p.pairKind]?.[1]}
+          details={{ categories, name: SIDES[p.pairKind]?.[1] ?? DIRECTIONS[1] }}
+        />
       </div>
       {p.pairKind === "refund" || p.pairKind === "hold" ? (
         <p className="pairs-fee">
@@ -267,32 +300,70 @@ function ProposalCard({
   );
 }
 
+/** The same text but for case and spacing: not worth a second line. */
+const same = (a: string, b: string) =>
+  a.replace(/\s+/g, " ").trim().toLocaleLowerCase() === b.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+
+/**
+ * One operation of a pair. With `details` (the cards of «Пропозиції» and «Підтверджені», IMP-03 FR 25) it says which
+ * operation it is — the counterparty, a description that differs, the category — and links to it; `name` tells the link of
+ * one side from the other's. Without it (one-sided transfers, doubtful pairs) one line of text, as before.
+ */
 export function Side({
   side: s,
   names,
   label,
+  details,
 }: {
   side: { accountId: string; date: string; amount: { amount: string; currency: string } } & {
+    transactionId: string;
     description?: string | null;
     counterparty?: string | null;
+    categoryId?: string | null;
   };
   names: ReadonlyMap<string, string>;
   label?: MessageKey | undefined;
+  details?: { categories: ReadonlyMap<string, string>; name: MessageKey } | undefined;
 }) {
   const { t, locale } = useI18n();
-  const text = s.description ?? s.counterparty ?? null;
+  const account = names.get(s.accountId) ?? "—";
+  const date = formatDate(locale, s.date);
+  const spoken = speakMoney(locale, s.amount.amount, s.amount.currency, { signed: true });
+  const text = details
+    ? s.counterparty || s.description || t("accountCard.tx.noCounterparty")
+    : (s.description ?? s.counterparty ?? null);
+  const description =
+    details && s.counterparty && s.description && !same(s.description, s.counterparty) ? s.description : null;
+  const category = details && s.categoryId ? details.categories.get(s.categoryId) : undefined;
   return (
-    <div className="pairs-side">
+    <div className={details ? "pairs-side pairs-side-detailed" : "pairs-side"}>
       {label ? <p className="pairs-side-label ws-text-caption">{t(label)}</p> : null}
       <p className="pairs-side-where">
-        {names.get(s.accountId) ?? "—"} · {formatDate(locale, s.date)}
+        {account} · {date}
       </p>
-      {text ? <p className="pairs-side-text">{text}</p> : null}
+      {text ? <p className={details ? "pairs-side-name" : "pairs-side-text"}>{text}</p> : null}
       <p className="pairs-side-amount ws-tabular">
-        <span aria-label={speakMoney(locale, s.amount.amount, s.amount.currency, { signed: true })}>
+        <span aria-label={spoken}>
           {formatMoney(locale, s.amount.amount, s.amount.currency, { signed: true })}
         </span>
       </p>
+      {description ? <p className="pairs-side-text pairs-side-description">{description}</p> : null}
+      {category ? (
+        <p className="pairs-side-category">
+          <Badge label={category} tone="neutral" />
+        </p>
+      ) : null}
+      {details ? (
+        <p className="pairs-side-link">
+          <a
+            className="pairs-side-open"
+            href={hrefFor(transactionPath(s.transactionId))}
+            aria-label={t("pairs.side.openLabel", { side: t(details.name), account, date, amount: spoken })}
+          >
+            {t("pairs.side.open")}
+          </a>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -332,7 +403,12 @@ function ConfirmedPart({
     <ul className="pairs-list">
       {state.data.pairs.items.map((p) => (
         <li key={`${p.pairKind}:${p.id}`}>
-          <ConfirmedCard pair={p} names={state.data.names} onDone={onChanged} />
+          <ConfirmedCard
+            pair={p}
+            names={state.data.names}
+            categories={state.data.categories}
+            onDone={onChanged}
+          />
         </li>
       ))}
     </ul>
@@ -342,10 +418,12 @@ function ConfirmedPart({
 function ConfirmedCard({
   pair: p,
   names,
+  categories,
   onDone,
 }: {
   pair: ConfirmedPair;
   names: ReadonlyMap<string, string>;
+  categories: ReadonlyMap<string, string>;
   onDone: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -374,11 +452,21 @@ function ConfirmedCard({
         <h3 className="ws-text-heading-3">{kind}</h3>
       </header>
       <div className="pairs-sides">
-        <Side side={p.outflow} names={names} label={SIDES[p.pairKind]?.[0]} />
+        <Side
+          side={p.outflow}
+          names={names}
+          label={SIDES[p.pairKind]?.[0]}
+          details={{ categories, name: SIDES[p.pairKind]?.[0] ?? DIRECTIONS[0] }}
+        />
         <span className="pairs-arrow" aria-hidden="true">
           →
         </span>
-        <Side side={p.inflow} names={names} label={SIDES[p.pairKind]?.[1]} />
+        <Side
+          side={p.inflow}
+          names={names}
+          label={SIDES[p.pairKind]?.[1]}
+          details={{ categories, name: SIDES[p.pairKind]?.[1] ?? DIRECTIONS[1] }}
+        />
       </div>
       {p.fee ? (
         <p className="pairs-fee">
