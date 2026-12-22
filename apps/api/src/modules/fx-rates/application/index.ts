@@ -12,3 +12,7 @@ export type {
 export { FIRST_ATTEMPT_DELAY_MS, refreshRates, startFxRefresh } from "./refresh.ts";
 export type { FxAttemptOutcome, FxRefreshDeps, FxRefreshLoop } from "./refresh.ts";
 export type { FxClock, FxRateFeed, FxRateStore, FxRefreshEvent, FxStaleAlert, RatesOfDate } from "./ports.ts";
+export { startDailyRefresh } from "./refresh.ts";
+export type { DailyRefreshDeps } from "./refresh.ts";
+export { createMarketPriceReader, refreshMarketPrices, withMarketRates } from "./market.ts";
+export type { MarketPriceFeed, MarketPriceStore, MarketPrices, StoredMarketPrice } from "./market.ts";

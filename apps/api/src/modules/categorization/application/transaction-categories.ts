@@ -264,16 +264,23 @@ export async function carryImportMerged(
     readonly duplicateId: string;
     readonly actorAccountId: string;
     readonly mergeVersion?: number | undefined;
+    readonly supersededId?: string | undefined;
   },
 ): Promise<CategoryHandOff | null> {
   const mergeVersion = merge.mergeVersion ?? 0;
   // The pair's record first, then the bank's row: the same order as the unmerge's, so the two never deadlock. The pair's
   // lock keeps a merge's and an unmerge's job from passing each other, and the bank's row is read only under it (a row
   // the other one inserted is seen once it has committed).
+  // FIN-03@accounts FR 44: the pair moved on to the bank's completed row — what the earlier row has is what goes on.
+  const earlier = merge.supersededId
+    ? await tx.lockCarry(householdId, merge.supersededId, merge.duplicateId)
+    : null;
+  const before = merge.supersededId ? await tx.lock(householdId, merge.supersededId) : null;
   const record = await tx.lockCarry(householdId, merge.transactionId, merge.duplicateId);
   const kept = await tx.lock(householdId, merge.transactionId);
   if (staleMergeEvent(record, mergeVersion)) return null;
-  const from = (await tx.read(householdId, [merge.duplicateId])).get(merge.duplicateId);
+  const from =
+    before ?? (await tx.read(householdId, [merge.duplicateId])).get(merge.duplicateId) ?? undefined;
   const takes = from !== undefined && carryTakes(from, kept, record);
   const outcome = takes
     ? await writeCategory(tx, householdId, merge.transactionId, {
@@ -285,19 +292,46 @@ export async function carryImportMerged(
   // Another writer inserted the bank's row first: the job runs again and then sees it (nothing is remembered yet).
   if (outcome?.kind === "conflict") throw new Error("categorization.import-merged: version conflict");
   const carried = outcome?.kind === "changed";
+  if (merge.supersededId) {
+    // «Роз'єднати» takes off only what the manual one gave the earlier row and nobody changed since.
+    // Of several manual ones moved together the first writes the category, whichever of them gave it: the giver's own
+    // record takes that write over, so its «Роз'єднати» still takes the category off.
+    const written = carried
+      ? outcome.row.version
+      : kept && before && kept.categoryId === before.categoryId && kept.source === before.source
+        ? kept.version
+        : null;
+    const given =
+      written !== null &&
+      earlier?.merged === true &&
+      before !== null &&
+      earlier.carriedVersion === before.version;
+    await tx.saveCarry(householdId, merge.transactionId, merge.duplicateId, {
+      merged: true,
+      mergeVersion,
+      carriedVersion: given ? written : null,
+      before: given ? earlier.before : null,
+      revertedVersion: null,
+    });
+  }
   // A merge whose pair is still merged by an earlier event (the unmerge between them not applied yet: its job runs
   // later and is then stale) carries nothing new, but the earlier carry still stands: it is kept, so the next
   // «Роз'єднати» takes it off (FIN-03 FR 11, AC33).
   const standing = !carried && record?.merged === true ? record : null;
-  await tx.saveCarry(householdId, merge.transactionId, merge.duplicateId, {
-    merged: true,
-    mergeVersion,
-    carriedVersion: carried ? outcome.row.version : (standing?.carriedVersion ?? null),
-    before: carried
-      ? { categoryId: outcome.before.categoryId, source: outcome.before.source, ruleId: kept?.ruleId ?? null }
-      : (standing?.before ?? null),
-    revertedVersion: null,
-  });
+  if (!merge.supersededId)
+    await tx.saveCarry(householdId, merge.transactionId, merge.duplicateId, {
+      merged: true,
+      mergeVersion,
+      carriedVersion: carried ? outcome.row.version : (standing?.carriedVersion ?? null),
+      before: carried
+        ? {
+            categoryId: outcome.before.categoryId,
+            source: outcome.before.source,
+            ruleId: kept?.ruleId ?? null,
+          }
+        : (standing?.before ?? null),
+      revertedVersion: null,
+    });
   if (!carried || from === undefined) return null;
   const handOff: CategoryHandOff = {
     transactionId: merge.transactionId,

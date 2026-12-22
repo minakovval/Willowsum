@@ -129,7 +129,42 @@ test('NFR-16@cloud FR 10: the runbook ends every session with the app’s comman
   assert.match(read('apps/api/Dockerfile'), /^COPY apps\/api\/src apps\/api\/src$/m);
   assert.match(read('infra/server/compose.app.yaml'), new RegExp(`^  ${m[1]}:\\n    <<: \\*app$`, 'm'));
   assert.ok(a.indexOf('до кроку 6, виконати «Завершити всі сесії»') < a.indexOf('6. Поставити'), 'before the step that starts the application');
+  // a new server: no public address before the command, said in the steps the owner follows in order
+  assert.match(a, /^0\. [^]*?без її кроку 1[^]*?^1\. /m);
+  assert.match(a, /^6\. [^]*?На новому сервері одразу після\s+доставки[^]*?«Завершити всі сесії»[^]*?^7\. /m);
   assert.match(a, /У протокол: час \(UTC\), це число/);
   assert.match(a, /\*\*Запасний шлях\*\*/);
   assert.match(protocol, /\| Завершення всіх сесій: час \(UTC\), надруковане число/);
+});
+
+test('NFR-16@cloud FR 7 (files, #2179): the runbook puts back only the files the restored database names, after the erasures were applied again, with a stop condition for a moment in the past', () => {
+  const a = section('A. Відновлення на момент у UTC або останній стан');
+  assert.ok(a.indexOf('### Повернути файли') > a.indexOf('7. **Повторне застосування видалень'));
+  assert.match(a, /select object_key from file_storage\.files' > \/root\/restore-keys/);
+  assert.match(a, /\/opt\/willowsum\/files-restore \/root\/restore-keys --before "\$\(date -u -d "\$T" \+%Y%m%dT%H%M%SZ\)"/);
+  // the stop condition comes before the command it stops: with an intact bucket the missing keys are the erased ones
+  const stop = a.indexOf('**Стоп-умова для моменту `T`');
+  assert.ok(stop > 0 && stop < a.indexOf('/opt/willowsum/files-restore'), 'the stop condition before the first files-restore command');
+  assert.doesNotMatch(a, /безпечно завжди/);
+  assert.match(read('apps/api/src/modules/file-storage/adapters/db/migrations/0001_files.sql'), /CREATE TABLE files \([^]*object_key text/);
+});
+
+test('#2190: scenario C keeps the erasure connection in the worker’s own file, and server-base section 5 says how to make it', () => {
+  const row = section('C. Відновлення після компрометації: заміна ключів').split('\n').find((l) => l.startsWith('| Паролі ролей бази |'));
+  assert.match(row, /`WS_ERASURE_ADMIN_URL` \(`worker\.env`\)/);
+  assert.doesNotMatch(row, /`WS_ERASURE_ADMIN_URL` \(`api\.env`\)/);
+  assert.match(row, /лише якщо він уже є, в `worker\.env`/, 'the runbook does not ask to create it before #2166');
+  const base = read('docs/ops/server-base.md');
+  const five = base.slice(base.indexOf('\n## 5.'), base.indexOf('\n## Що лишається'));
+  assert.match(five, /`worker\.env` \(`0600`, root; читає лише воркер\)[^\n]*WS_ERASURE_ADMIN_URL=postgres:\/\/ws_migrate:<пароль>@<адреса моста>:5432\/willowsum/);
+});
+
+test('#2190: until the live erasure log exists (#2166) the guide says not to create worker.env', () => {
+  const line = read('docs/ops/server-base.md').split('\n').find((l) => l.startsWith('   - `worker.env`'));
+  assert.match(line, /не створюй, доки не збудовано живий журнал стирань \(#2166\)/);
+});
+
+test('#2190: server-base section 5 says the variable files have no quotes or spaces in names, else the delivery refuses and names the file and the line', () => {
+  const step = read('docs/ops/server-base.md').split('\n').find((l) => l.startsWith('6. У `/opt/willowsum/app/`'));
+  assert.match(step, /без лапок[^]*доставка й ручний відкат відмовлять[^]*файл та номер рядка/);
 });

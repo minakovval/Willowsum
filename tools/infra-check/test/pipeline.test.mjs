@@ -112,7 +112,7 @@ test('CICD-12: workflow permissions are least privilege; only the jobs in the en
   }
   assert.doesNotMatch(wfText, /contents: write|packages: write|actions: write|checks: write/);
   // No job outside the environment may read an OIDC token. The one other trust (CICD-12@cloud FR 11, C5c) is the push
-  // job of image-build.yml in the environment `registry`, and (CICD-12@cloud FR 12, C5c part 3) the deploy job of
+  // job of image-build.yml and of drill-image.yml in the environment `registry`, and (CICD-12@cloud FR 12, C5c part 3) the deploy job of
   // delivery.yml in `production-deploy`; their rules: tools/pr-rules/test/cicd12-secrets.test.mjs.
   for (const { name, text } of workflows.filter((w) => w.name !== 'infra.yml')) {
     if (name === 'delivery.yml') {
@@ -124,6 +124,11 @@ test('CICD-12: workflow permissions are least privilege; only the jobs in the en
       // CICD-07@cloud FR 3 (C7a part 2): the drill job, in `restore-drill`, starts one Run Command; nothing else asks for a token.
       assert.equal([...text.matchAll(/id-token:\s*write/g)].length, 1, `${name}: one job asks for an OIDC token`);
       assert.match(text, /^ {2}drill:\n(?: {4}.*\n)*? {4}environment: restore-drill\n {4}permissions:\n {6}id-token: write/m, `${name}: only the drill job, in restore-drill`);
+      continue;
+    }
+    if (name === 'drill-image.yml') {
+      assert.equal([...text.matchAll(/id-token:\s*write/g)].length, 1, `${name}: one job asks for an OIDC token`);
+      assert.match(text, /^ {2}drill-push:\n(?: {4}.*\n)*? {4}environment: registry\n {4}permissions:\n {6}id-token: write/m, `${name}: only the push job, in registry`);
       continue;
     }
     if (name === 'image-build.yml') {

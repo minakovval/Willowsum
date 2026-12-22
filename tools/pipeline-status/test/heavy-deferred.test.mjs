@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ciSummary } from '../lib.mjs';
 
-const run = (name, conclusion, id) => ({ id, name, status: 'completed', conclusion, started_at: `2026-12-21T10:0${id}:00Z` });
+const run = (name, conclusion, id) => ({ id, name, check_suite: { id }, status: 'completed', conclusion, started_at: `2026-12-21T10:0${id}:00Z` });
 
 test('a head whose heavy tests are put off is not a plain green', () => {
   assert.equal(ciSummary([run('api', 'success', 1), run('heavy-tests-deferred', 'success', 2)]).text, 'green 1, heavy tests deferred');

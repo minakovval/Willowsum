@@ -30,6 +30,7 @@ verb="$1"; src="$2"; shift 2
 if [ "$verb" = lsf ]; then
   loc="\${src#:oracleobjectstorage:}"
   printf 'CALL lsf %s %s\\n' "$loc" "$*" >>"$FAKE_LOG"
+  if [ -d "$FAKE_BUCKET/$loc" ]; then (cd "$FAKE_BUCKET/$loc" && find . -type f -printf '%P\\n'); exit 0; fi # the copy bucket, plain lsf
   [ -d "$FAKE_SRC/$loc" ] || exit 3
   (cd "$FAKE_SRC/$loc" && find . -type f -printf '%P\\t%s\\t%T@\\n')
   exit 0
@@ -174,6 +175,7 @@ test('NFR-16@cloud FR 1 (secrets row «налаштування середови
   s.w('fsroot/etc/willowsum/backup.env', 'WS_BACKUP_ENABLED=1\n');
   s.w('fsroot/etc/pgbackrest/conf.d/willowsum-cipher.conf', 'repo1-cipher-pass=synthetic\n');
   s.w('fsroot/opt/willowsum/app/api.env', 'WS_FILE_LINK_KEY=synthetic\n');
+  s.w('fsroot/opt/willowsum/app/worker.env', 'WS_ERASURE_ADMIN_URL=synthetic\n');
   s.w('fsroot/opt/willowsum/app/migrate.env', 'DATABASE_URL=synthetic\n');
   s.w('fsroot/opt/willowsum/app/smoke.env', 'WS_SMOKE=synthetic\n');
   s.w('fsroot/opt/willowsum/app/release.conf', 'RELEASE=synthetic\n');
@@ -182,9 +184,9 @@ test('NFR-16@cloud FR 1 (secrets row «налаштування середови
   const out = path.join(s.root, 'bucket', s.puts()[0]);
   fs.writeFileSync(path.join(s.root, 'id.key'), `${priv}\n`);
   const list = spawnSync('bash', ['-c', `age -d -i "${path.join(s.root, 'id.key')}" "${out}" | tar -t`], { encoding: 'utf8' }).stdout;
-  for (const f of ['etc/willowsum/backup.env', 'etc/pgbackrest/conf.d/willowsum-cipher.conf', 'opt/willowsum/app/api.env', 'opt/willowsum/app/migrate.env', 'opt/willowsum/app/smoke.env', 'opt/willowsum/app/release.conf']) assert.match(list, new RegExp(`^${f.replace(/\./g, '\\.')}$`, 'm'), f);
+  for (const f of ['etc/willowsum/backup.env', 'etc/pgbackrest/conf.d/willowsum-cipher.conf', 'opt/willowsum/app/api.env', 'opt/willowsum/app/worker.env', 'opt/willowsum/app/migrate.env', 'opt/willowsum/app/smoke.env', 'opt/willowsum/app/release.conf']) assert.match(list, new RegExp(`^${f.replace(/\./g, '\\.')}$`, 'm'), f);
   const watch = ini(read('willowsum-secrets-package.path'));
-  for (const f of ['api.env', 'migrate.env', 'smoke.env', 'release.conf']) assert.match(watch, new RegExp(`^PathChanged=/opt/willowsum/app/${f.replace('.', '\\.')}$`, 'm'), f);
+  for (const f of ['api.env', 'worker.env', 'migrate.env', 'smoke.env', 'release.conf']) assert.match(watch, new RegExp(`^PathChanged=/opt/willowsum/app/${f.replace('.', '\\.')}$`, 'm'), f);
 });
 
 test('NFR-16@cloud FR 3: the secrets go to their own bucket, daily and after a change, with the server identity; no private key or passphrase text in the scripts', () => {
@@ -204,7 +206,7 @@ test('NFR-16@cloud FR 3: the secrets go to their own bucket, daily and after a c
 test('NFR-16@cloud FR 3 / FR 4: the setup installs the new units and age behind the same switch, and the recipient file is the owner public key only', () => {
   for (const f of ['willowsum-backup-files.timer', 'willowsum-secrets-package.timer', 'willowsum-secrets-package.path']) assert.ok(setup.includes(f), f);
   assert.match(setup, /apt-get install -y -qq[^\n]* age/);
-  assert.match(setup, /for p in files-sync secrets-package; do[^]*install -o root -g root -m 0755 "\$here\/\$p" "\/opt\/willowsum\/\$p"/);
+  assert.match(setup, /for p in files-sync files-restore secrets-package; do[^]*install -o root -g root -m 0755 "\$here\/\$p" "\/opt\/willowsum\/\$p"/);
   assert.match(setup, /secrets-recipient\.pub/);
   assert.doesNotMatch(setup, /age-keygen/);
 });

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
-import { HEAVY_DEFERRED_JOB, heavyStillDeferred, latestDeferredMarker } from './ci-paths.mjs';
+import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred } from './ci-paths.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
@@ -144,10 +144,10 @@ async function ciBeforeVerdict(gh, sha, ciOptions) {
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
  *
- * Heavy tests once per PR (owner 2026-12-21): while the latest `heavy-tests-deferred` run is not `skipped`, the heavy
- * tests of this head have not run, so CI is not finished (`deferred: true`), however green the rest is. After «Ready
- * for review» the new run skips the marker; its own `api` (always later than its marker) must be there too, so the
- * `api` of the draft's run is never taken for it.
+ * Heavy tests once per PR (owner 2026-12-21): while the newest workflow run with the job `heavy-tests-deferred` did not
+ * skip it, the heavy tests of this head have not run, so CI is not finished (`deferred: true`), however green the rest
+ * is. After «Ready for review» one newer workflow run must have the skipped marker, its own green `api` and green heavy
+ * jobs (`heavyState`), so the `api` of the draft's run is never taken for it; a partial re-run keeps the workflow run.
  */
 export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded = false, workflows = new Map() } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
@@ -188,11 +188,9 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
   const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.name !== HEAVY_DEFERRED_JOB && r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}${heavyStillDeferred(runs) ? '; heavy tests deferred' : ''}` };
-  const marker = latestDeferredMarker(runs);
-  if (marker && marker.conclusion !== 'skipped') return { done: false, ok: false, deferred: true, text: `CI: heavy tests deferred on ${short(sha)} (draft PR: api integration and e2e have not run; mark the PR ready for review)` };
-  if (heavyStillDeferred(runs) || (marker && runs.some((r) => r.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped') && !runs.some((r) => r.name === 'api' && r.id > marker.id))) {
-    return { done: false, ok: false, text: `CI: the full run after the draft has not finished on ${short(sha)}` };
-  }
+  const heavy = heavyState(runs);
+  if (heavy === 'deferred') return { done: false, ok: false, deferred: true, text: `CI: heavy tests deferred on ${short(sha)} (draft PR: api integration and e2e have not run; mark the PR ready for review)` };
+  if (heavy === 'unfinished') return { done: false, ok: false, text: `CI: the full run after the draft has not finished on ${short(sha)}` };
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
   const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `${accepted.map((r) => `${r.conclusion} ${r.name}`).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
   return { done: true, ok: true, text: `CI: ${runs.length} check runs success/skipped on ${short(sha)}${extra ? ` (${extra})` : ''}` };

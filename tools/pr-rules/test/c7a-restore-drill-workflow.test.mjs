@@ -73,13 +73,17 @@ test('CICD-07@cloud FR 3: a run whose Run Command exits 0 without ` result=ok ` 
   assert.match(c, /\[ "\$state" = SUCCEEDED \] && \[ "\$exit_code" = 0 \] && \[\[ "\$line" =~ \\ result=ok\\  \]\]/);
 });
 
-test('CICD-07@cloud FR 3: the drill image build is a manual run on main, off by default, with no cloud trust, no secret and no push', () => {
+/** The build job alone; the push job `drill-push` is checked in cicd12-secrets.test.mjs. */
+const buildJob = (c) => c.slice(c.indexOf('\n  build:\n'), c.indexOf('\n  drill-push:\n'));
+
+test('CICD-07@cloud FR 3: the drill image build is a manual run on main, off by default; the build job has no cloud trust, no secret and no push', () => {
   const c = code(read('.github/workflows/drill-image.yml'));
   assert.match(c, /^on:\n {2}workflow_dispatch:\n\npermissions: \{\}$/m);
-  assert.doesNotMatch(c, /pull_request|push:|schedule|workflow_run|workflow_call/);
+  assert.doesNotMatch(c, /pull_request|(?<![-\w])push:|schedule|workflow_run|workflow_call/);
   assert.match(c, /vars\.DRILL_IMAGE_BUILD_ENABLED == 'true'/);
   assert.match(c, /github\.ref == 'refs\/heads\/main'/);
-  assert.doesNotMatch(c, /\bsecrets\.|environment:|id-token|docker login|skopeo|docker push|--push|type=registry/);
+  assert.ok(buildJob(c).includes('buildx build'), 'the build job is found');
+  assert.doesNotMatch(buildJob(c), /\bsecrets\.|environment:|id-token|docker login|skopeo|docker push|--push|type=registry/);
   assert.match(c, /^ {4}permissions:\n {6}contents: read$/m);
   // the base is pinned by digest, the platform is the server's
   assert.match(c, /@sha256:\[0-9a-f\]\{64\}\$/);
@@ -93,12 +97,13 @@ test('CICD-07@cloud FR 3: the drill image build stops on a base image without a 
   assert.match(c, /\[\[ "\$digest" =~ \^sha256:\[0-9a-f\]\{64\}\$ \]\] \|\| \{ echo "::error::[^"]*"; exit 1; \}/);
 });
 
-test('CICD-07@cloud FR 3: the drill image build runs only in this repository, holds only contents: read, refuses an unpinned base and runs privileged containers by digest', () => {
+test('CICD-07@cloud FR 3: the drill image build runs only in this repository, its build job holds only contents: read, refuses an unpinned base and runs privileged containers by digest', () => {
   const c = code(read('.github/workflows/drill-image.yml'));
   assert.match(c, /if: \$\{\{ github\.repository == 'minakovval\/Willowsum' && /);
   // the job's permissions are exactly contents: read (an added line such as packages: write fails)
   assert.match(c, /^ {4}permissions:\n {6}contents: read\n {4}env:$/m);
-  assert.doesNotMatch(c, /: write\b/);
+  assert.doesNotMatch(buildJob(c), /: write\b/);
+  assert.deepEqual([...c.matchAll(/([a-z-]+): write\b/g)].map((m) => m[1]), ['id-token'], 'one write right in the workflow: the push job token');
   // the base check is run as written: a tag, a missing value or a shell tail fail it; a digest passes
   const step = c.match(/- name: The base image is pinned by digest[^\n]*\n {8}run: \|\n((?: {10}[^\n]*\n)+)/);
   assert.ok(step, 'the base check step exists');

@@ -7,7 +7,14 @@ export const fxRatesModule = defineModule({
   consumes: [],
 });
 
-export { createFxRates, createFxReporting, startFxRatesRefresh } from "./adapters/index.ts";
+export {
+  createFxRates,
+  createFxReporting,
+  createMarketPrices,
+  startFxRatesRefresh,
+  startMarketPriceRefresh,
+} from "./adapters/index.ts";
+export type { MarketRefresh, MarketRefreshOptions } from "./adapters/index.ts";
 export { officialDatedRates } from "./application/index.ts";
 export type {
   DatedAmount,
@@ -20,7 +27,10 @@ export type {
   FxRefreshEvent,
   FxRefreshLoop,
   FxReporting,
+  MarketPriceFeed,
+  MarketPrices,
   QuotedRate,
+  StoredMarketPrice,
   RateRequest,
   ReportedAmount,
   ReportedTotal,
@@ -28,6 +38,7 @@ export type {
 } from "./application/index.ts";
 export {
   FIXED_CONVERSIONS,
+  LICENCE_CONFIRMATIONS,
   FIXED_CONVERSION_SOURCE,
   NBU_SOURCE,
   PIVOT_CURRENCY,
@@ -45,4 +56,12 @@ export {
   retryDelayMs,
   todayRateIsApproximate,
 } from "./domain/index.ts";
-export type { FixedConversion, PivotRate } from "./domain/index.ts";
+export type {
+  FixedConversion,
+  Instrument,
+  InstrumentKind,
+  LicenceConfirmation,
+  MarketFeedBlock,
+  MarketPrice,
+  PivotRate,
+} from "./domain/index.ts";

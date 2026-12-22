@@ -45,11 +45,11 @@ test('CICD-05@cloud FR1: the build needs green CI — every required job has a r
 });
 
 test('CICD-05@cloud FR1: a head whose heavy tests were put off (draft PR) gives no image; the full run after it does', () => {
-  const marker = (id, conclusion) => ({ id, name: 'heavy-tests-deferred', conclusion });
+  const marker = (id, conclusion) => ({ id, name: 'heavy-tests-deferred', conclusion, check_suite: { id } });
   assert.deepEqual(checkGreen([...green, marker(1, 'success')]).problems, ['heavy-tests-deferred: api integration and e2e have not run']);
   // a skipped marker alone may come from another PR on the same commit; a heavy job after the deferral is the proof
   assert.equal(checkGreen([...green, marker(1, 'success'), marker(2, 'skipped')]).ok, false);
-  assert.equal(checkGreen([...green, marker(1, 'success'), marker(2, 'skipped'), { id: 3, name: 'e2e', conclusion: 'success' }]).ok, true);
+  assert.equal(checkGreen([...green, marker(1, 'success'), marker(2, 'skipped'), { id: 3, name: 'e2e', conclusion: 'success', check_suite: { id: 2 } }, { id: 4, name: 'api', conclusion: 'success', check_suite: { id: 2 } }]).ok, true);
 });
 
 test('CICD-05@cloud FR1: the required jobs are the jobs of the PR workflows', () => {

@@ -9,7 +9,8 @@ import { backfillMerchants } from "./merchant.ts";
  *
  * `confirmGroup` locks `review = 'queued'` rows only: a row that another request confirmed meanwhile is no longer
  * queued once the lock is got (READ COMMITTED re-checks the row), so two requests for one group confirm each row once.
- * A merged duplicate is never confirmed (FIN-03 FR 11), a hidden one is not in the queue's set.
+ * A merged duplicate is never confirmed (FIN-03 FR 11), a hidden one is not in the queue's set. A row with a bank conflict
+ * (FIN-03@accounts FR 44) stays queued: the group's button does not show it.
  */
 export interface ConfirmedRow {
   readonly id: string;
@@ -27,7 +28,7 @@ export async function confirmGroup(
   const { rows } = await q.query<{ id: string }>(
     `SELECT id FROM transactions
       WHERE household_id = $1 AND review = 'queued' AND NOT hidden AND merged_into IS NULL
-        AND merchant_key = ANY($2::text[])
+        AND merchant_key = ANY($2::text[]) AND edited_amount IS NULL AND edited_date IS NULL
       ORDER BY id
       FOR UPDATE`,
     [householdId, merchantKeys],

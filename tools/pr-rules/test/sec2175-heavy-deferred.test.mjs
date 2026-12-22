@@ -7,7 +7,7 @@ import { ciVerdict } from '../lib/merge-ready.mjs';
 import { REQUIRED_JOBS, checkGreen } from '../../release-build/lib.mjs';
 
 const SHA = 'a'.repeat(40);
-const run = (id, name, conclusion = 'success') => ({ id, name, status: 'completed', conclusion, app: { id: 15368, slug: 'github-actions' }, started_at: new Date(Date.UTC(2026, 11, 21, 10, 0, id)).toISOString() });
+const run = (id, name, conclusion = 'success') => ({ id, name, status: 'completed', conclusion, check_suite: { id: 1 + Math.floor(id / 10) }, app: { id: 15368, slug: 'github-actions' }, started_at: new Date(Date.UTC(2026, 11, 21, 10, 0, id)).toISOString() });
 const MATRIX = 'api ${{ matrix.part }}';
 const draft = [run(1, 'changes'), run(2, HEAVY_DEFERRED_JOB), run(3, MATRIX, 'skipped'), run(4, 'e2e', 'skipped'), run(5, 'web'), run(6, 'api')];
 const light = [run(11, 'changes'), run(12, HEAVY_DEFERRED_JOB, 'skipped'), run(13, MATRIX, 'skipped'), run(14, 'e2e', 'skipped'), run(15, 'web', 'skipped'), run(16, 'api', 'skipped')];
