@@ -19,7 +19,7 @@ describe("hidden amount touch target", () => {
 describe("button size and hit area", () => {
   const sheet = (name: string) =>
     readFileSync(fileURLToPath(new URL(`../styles/${name}`, import.meta.url)), "utf8");
-  // Design v1 (the default).
+  // Design v1 (asked for by name; the default is v2).
   const css = asDesignV1(sheet("components.css"), sheet("tokens.css"));
   const rule = (selector: string) =>
     css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";

@@ -13,7 +13,10 @@ import { Banner, BannerStack } from "./Banner.tsx";
  * Release ds, row C5a: the behaviour of Banner, Toast, Tooltip and Skeleton in design v2 (the @ds slices of CMP-19,
  * 20, 22, 25), and that design v1 keeps its own. The look: StatesWindows.ds.css.test.ts. Synthetic texts.
  */
+/** Outside the `v2()` wrapper an element is in design v1: the root asks for it (v2 is the default). */
+beforeEach(() => document.documentElement.setAttribute("data-design", "v1"));
 afterEach(() => {
+  document.documentElement.removeAttribute("data-design");
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
