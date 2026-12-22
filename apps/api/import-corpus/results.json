@@ -325,7 +325,7 @@
     "nuances": ["песо без дробів: «$12.500» — дванадцять тисяч п'ятсот", "«$» — песо"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "flagged-wrong",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -361,7 +361,7 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "silent-text",
+    "outcome": "silent-money",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -387,7 +387,7 @@
     "nuances": ["«¥» тут юані, не єни", "без знака, напрям «收入/支出»", "новіші зверху"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "flagged-wrong",
+    "outcome": "silent-money",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -400,7 +400,7 @@
       "missing": 0,
       "extra": 0
     },
-    "silentRows": 0,
+    "silentRows": 12,
     "questions": ["знак не підтверджено", "рядок:currency-ambiguous"],
     "balance": "not-checked"
   },
@@ -1140,7 +1140,7 @@
     "nuances": ["«1.234.567,00» — крапки між тисячами, кома в дробах"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "silent-money",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -1153,7 +1153,7 @@
       "missing": 0,
       "extra": 0
     },
-    "silentRows": 0,
+    "silentRows": 9,
     "questions": ["знак не підтверджено", "рядок:amount-unreadable", "файл:checksum-mismatch"],
     "balance": "mismatch"
   },
@@ -1166,7 +1166,7 @@
     "nuances": ["англійська мова, але євро й день перед місяцем"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "flagged-wrong",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -1331,11 +1331,11 @@
     "nuances": ["валюта без дробової частини (ISK)", "1.234 — це тисяча двісті тридцять чотири, а не дріб"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "undetermined",
     "readRows": 24,
     "wrong": {
-      "date": 11,
-      "amount": 11,
+      "date": 0,
+      "amount": 0,
       "sign": 0,
       "currency": 12,
       "status": 0,
@@ -1344,8 +1344,8 @@
       "missing": 0,
       "extra": 12
     },
-    "silentRows": 12,
-    "questions": ["рядок:currency-missing", "уточнення:amount"],
+    "silentRows": 24,
+    "questions": ["питання:підтвердити рахунки", "рядок:currency-missing", "уточнення:amount"],
     "balance": "not-checked"
   },
   {
@@ -1494,7 +1494,7 @@
     "nuances": ["мобільні гроші: «Paid In» / «Withdrawn»", "суахілі в описах", "дата з часом"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "flagged-wrong",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -1627,11 +1627,11 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "silent-money",
+    "outcome": "undetermined",
     "readRows": 24,
     "wrong": {
-      "date": 11,
-      "amount": 11,
+      "date": 0,
+      "amount": 0,
       "sign": 0,
       "currency": 12,
       "status": 0,
@@ -1641,7 +1641,7 @@
       "extra": 12
     },
     "silentRows": 12,
-    "questions": ["рядок:currency-missing"],
+    "questions": ["питання:підтвердити рахунки", "рядок:currency-missing"],
     "balance": "not-checked"
   },
   {
@@ -1761,7 +1761,7 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "silent-money",
     "readRows": 12,
     "wrong": {
       "date": 12,
@@ -1792,7 +1792,7 @@
     "nuances": ["«Ut fra konto» / «Inn på konto»", "без залишку"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "silent-money",
+    "outcome": "undetermined",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -1806,7 +1806,7 @@
       "extra": 0
     },
     "silentRows": 12,
-    "questions": ["знак не підтверджено", "рядок:currency-missing"],
+    "questions": ["знак не підтверджено", "питання:підтвердити рахунки", "рядок:currency-missing"],
     "balance": "not-checked"
   },
   {
@@ -2115,7 +2115,7 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-right",
+    "outcome": "flagged-right",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -2372,7 +2372,7 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "silent-money",
     "readRows": 12,
     "wrong": {
       "date": 0,
@@ -2424,7 +2424,7 @@
     "nuances": ["цілі долари з комою між тисячами: «1,234» — це 1234, а не 1.234"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "asked-wrong",
+    "outcome": "flagged-wrong",
     "readRows": 12,
     "wrong": {
       "date": 0,
