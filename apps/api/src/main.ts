@@ -1019,6 +1019,7 @@ const server = buildServer({
                       transactions: importedTransactionsFor({
                         databases,
                         audit,
+                        keys: createSpaceKeys(databases.for("household"), audit, kms),
                         now: () => systemClock.now(),
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.

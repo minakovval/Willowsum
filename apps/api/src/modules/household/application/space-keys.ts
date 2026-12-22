@@ -131,6 +131,25 @@ export async function sealField(
   return withDataKey(deps, householdId, (key) => encryptField(key, householdId, field, plaintext));
 }
 
+/**
+ * `sealField` for many values of one field with one unwrap of the key (an import's rows, IMP-01@import FR 24): each value
+ * sealed on its own, in the order given. None — the key is not read.
+ */
+export async function sealFields(
+  deps: SpaceKeysDeps,
+  householdId: string,
+  field: string,
+  plaintexts: readonly string[],
+): Promise<string[]> {
+  checkField(field);
+  if (plaintexts.some((p) => p.length > SEAL_MAX_LENGTH))
+    throw new Error(`A sealed value is at most ${SEAL_MAX_LENGTH} characters`);
+  if (plaintexts.length === 0) return [];
+  return withDataKey(deps, householdId, (key) =>
+    plaintexts.map((p) => encryptField(key, householdId, field, p)),
+  );
+}
+
 /** A value sealed with `key` for the space and field (`ws1.…`); the caller checked the field and the length. */
 export function encryptField(key: Uint8Array, householdId: string, field: string, plaintext: string): string {
   const iv = randomBytes(IV_BYTES);

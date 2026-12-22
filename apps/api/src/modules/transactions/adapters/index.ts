@@ -1,5 +1,6 @@
 // Adapters of transactions: database (ModuleDatabase, schema «transactions»), HTTP, external services.
 export { eraseHouseholdTransactions } from "./db/erasure.ts";
+export { transactionsResealPart } from "./db/counterparty-identifiers.ts";
 export {
   distinctCounterparties,
   idsOfCounterparties,

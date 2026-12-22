@@ -374,9 +374,16 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         sheet_fingerprint: string | null;
         created_at: Date;
         manual_fields: string[];
+        iban_tail: string | null;
+        has_code: boolean;
+        code_public: string | null;
+        code_tail: string | null;
       }>(
-        `SELECT source, bank_reference, external_id, sheet_fingerprint, created_at, manual_fields::text[] AS manual_fields
-           FROM transactions WHERE household_id = $1 AND id = $2 AND ${LIVE}`,
+        `SELECT t.source, t.bank_reference, t.external_id, t.sheet_fingerprint, t.created_at,
+                t.manual_fields::text[] AS manual_fields, i.iban_tail, i.code_hash IS NOT NULL AS has_code,
+                i.code_public, i.code_tail
+           FROM (SELECT * FROM transactions WHERE household_id = $1 AND id = $2 AND ${LIVE}) t
+           LEFT JOIN counterparty_identifiers i ON i.household_id = $1 AND i.transaction_id = t.id`,
         [householdId, id],
       );
       const r = rows[0];
@@ -388,6 +395,8 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         sheetFingerprint: r.sheet_fingerprint,
         createdAt: r.created_at.toISOString(),
         manualFields: manualFieldList(r.manual_fields),
+        ibanTail: r.iban_tail,
+        code: r.has_code ? { public: r.code_public, tail: r.code_tail } : null,
       };
     },
     find: (householdId, id) =>

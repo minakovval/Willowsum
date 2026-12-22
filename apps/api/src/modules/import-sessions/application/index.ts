@@ -27,3 +27,4 @@ export * from "./opening-balances.ts";
 export * from "./created-accounts.ts";
 export * from "./added-wallets.ts";
 export * from "./created-categories.ts";
+export * from "./counterparty-cell.ts";

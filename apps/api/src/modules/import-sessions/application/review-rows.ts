@@ -11,6 +11,7 @@ import type {
   StatementEvent,
 } from "../../file-parsers/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
+import { maskCounterparty } from "./counterparty-cell.ts";
 import {
   fileRows,
   type ApplyPorts,
@@ -180,7 +181,7 @@ export function reviewRows(
             cell: question.cell,
             readings: question.readings.map((r) => ({ ...r })),
             chosen: value,
-            evidence: evidence.map(maskEvidence),
+            evidence: evidence.map((e) => maskEvidence(e)),
           }
         : null,
       issue: issues.get(e.row) ?? null,
@@ -230,44 +231,49 @@ export function summaryOf(
   };
 }
 
-const maskText = (t: string): string => maskNumbers(t) ?? t;
+type Mask = (text: string) => string;
 
-function maskEvidence(e: Evidence): Evidence {
+const maskText: Mask = (t: string): string => maskNumbers(t) ?? t;
+
+function maskEvidence(e: Evidence, mask: Mask = maskText): Evidence {
   return {
     ...e,
-    ...(e.word !== undefined ? { word: maskText(e.word) } : {}),
-    ...(e.example !== undefined ? { example: maskText(e.example) } : {}),
+    ...(e.word !== undefined ? { word: mask(e.word) } : {}),
+    ...(e.example !== undefined ? { example: mask(e.example) } : {}),
   };
 }
 
-const maskHypothesis = <V>(h: Hypothesis<V>): Hypothesis<V> => ({
+/** IMP-01@import FR 24: of the counterparty column a cell that is a code is masked too. */
+const maskCounterpartyText: Mask = (t) => maskCounterparty(t) ?? t;
+
+const maskHypothesis = <V>(h: Hypothesis<V>, mask: Mask): Hypothesis<V> => ({
   ...h,
   examples: h.examples.map((x) => ({
-    cell: maskText(x.cell),
-    reads: x.reads === null ? null : maskText(x.reads),
+    cell: mask(x.cell),
+    reads: x.reads === null ? null : mask(x.reads),
   })),
 });
 
-const maskDecision = <V>(x: Decision<V>): Decision<V> => ({
+const maskDecision = <V>(x: Decision<V>, mask: Mask = maskText): Decision<V> => ({
   ...x,
-  chosen: maskHypothesis(x.chosen),
-  alternatives: x.alternatives.map(maskHypothesis),
-  evidence: x.evidence.map(maskEvidence),
+  chosen: maskHypothesis(x.chosen, mask),
+  alternatives: x.alternatives.map((h) => maskHypothesis(h, mask)),
+  evidence: x.evidence.map((e) => maskEvidence(e, mask)),
 });
 
 /** The analysis with every text of the file masked (an IBAN or a card number keeps its last 4 characters). */
 export function maskedAnalysis(a: StatementAnalysis): StatementAnalysis {
   return {
-    table: { ...a.table, evidence: a.table.evidence.map(maskEvidence) },
+    table: { ...a.table, evidence: a.table.evidence.map((e) => maskEvidence(e)) },
     columns: a.columns.map((c) => ({
       ...c,
       header: c.header === null ? null : maskText(c.header),
-      role: maskDecision(c.role),
+      role: maskDecision(c.role, c.role.chosen.value === "counterparty" ? maskCounterpartyText : maskText),
     })),
     dates: a.dates ? maskDecision(a.dates) : null,
     numbers: a.numbers ? maskDecision(a.numbers) : null,
     sign: a.sign ? maskDecision(a.sign) : null,
-    currency: { ...a.currency, evidence: a.currency.evidence.map(maskEvidence) },
+    currency: { ...a.currency, evidence: a.currency.evidence.map((e) => maskEvidence(e)) },
   };
 }
 

@@ -8,6 +8,7 @@ export * from "./duplicates.ts";
 export * from "./attributes.ts";
 export * from "./review.ts";
 export * from "./imported.ts";
+export * from "./counterparty-identifiers.ts";
 export * from "./rollback.ts";
 export * from "./one-sided.ts";
 export * from "./account-merge.ts";

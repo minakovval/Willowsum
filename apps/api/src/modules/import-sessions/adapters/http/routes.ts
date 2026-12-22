@@ -93,6 +93,7 @@ import {
   type FileParse,
   type FileReview,
   type ParseRequest,
+  maskCounterparty,
 } from "../../application/index.ts";
 import {
   ACCOUNT_MATCHES,
@@ -1621,7 +1622,7 @@ export const listImportFileRowsRoute = defineRoute({
         original: e.original ? { ...e.original } : null,
         rate: e.rate,
         description: maskNumbers(e.description),
-        counterparty: maskNumbers(e.counterparty),
+        counterparty: maskCounterparty(e.counterparty),
         reference: maskNumbers(e.reference),
         currencyMark: e.currencyMark
           ? { text: e.currencyMark.text, candidates: [...e.currencyMark.candidates] }

@@ -40,6 +40,7 @@ import {
   type HistoryView,
   type HistorySpaceTx,
   type MoveSpaceTx,
+  maskCounterparty,
 } from "../../application/index.ts";
 import {
   accountValues,
@@ -494,7 +495,7 @@ function presentRecognition(
       amount: r.amount,
       currency: r.currency,
       description: maskNumbers(r.description),
-      counterparty: maskNumbers(r.counterparty),
+      counterparty: maskCounterparty(r.counterparty),
       category: r.category,
       subcategory: r.subcategory,
       transfer: r.transferMark !== null && transfers.has(r.transferMark),

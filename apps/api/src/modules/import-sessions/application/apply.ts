@@ -27,6 +27,7 @@ import {
   type ImportWriteResult,
 } from "../../transactions/index.ts";
 import { maskNumbers, type BatchState } from "../domain/index.ts";
+import { cellIdentifiers, maskCounterparty, ofUkrainianBank } from "./counterparty-cell.ts";
 import {
   checkedResult,
   type ApplicationResult,
@@ -314,6 +315,8 @@ export interface ApplyPorts {
 /** A row as the apply writes it: the plan's input and the texts the transaction keeps. */
 export interface ApplyRow extends IncomingRow {
   readonly counterparty: string | null;
+  /** IMP-01@import FR 24: the counterparty's IBAN or code in full, for module transactions to seal; never shown or logged. */
+  readonly identifiers?: ImportedRowInput["identifiers"];
   /** IMP-02 FR 4: the original amount and currency, signed as the row's amount; null — none or not a known currency. */
   readonly original: Money | null;
   /** IMP-02 FR 4: the bank's rate (module transactions' `importedRate`); null — none. */
@@ -398,6 +401,7 @@ export function fileRows(
   }[];
 } {
   const raw = new Map<number, string>();
+  const ukrainianBank = ofUkrainianBank(review);
   const excluded = new Set(plan.excluded);
   const flipped = new Set(plan.flipped);
   const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
@@ -508,7 +512,7 @@ export function fileRows(
     // IMP-05 business rule: an IBAN or a card number in the bank's text keeps its last 4 characters, in the books too.
     // #654: the text as the transaction keeps it (clipped to its column), so the plan compares what is stored.
     const description = importedText(maskNumbers(e.description), "description");
-    const counterparty = importedText(maskNumbers(e.counterparty), "counterparty");
+    const counterparty = importedText(maskCounterparty(e.counterparty, ukrainianBank), "counterparty");
     const reference = importedText(maskNumbers(e.reference), "reference");
     // #696 (IMP-04 FR 1): the key of a statement imported before the joined text — masked and clipped the same way; a
     // text the rule refuses is no key (the row is checked by its description).
@@ -518,12 +522,14 @@ export function fileRows(
       continue;
     }
     if (!money.isNegative()) raw.set(e.row, `${e.counterparty ?? ""} ${e.description ?? ""}`);
+    const identifiers = cellIdentifiers(e.counterparty, ukrainianBank);
     rows.push({
       row: e.row,
       date: e.date,
       amount: money,
       description,
       counterparty,
+      ...(identifiers !== null ? { identifiers } : {}),
       balance,
       // IMP-01 FR 16 (owner, 2026-12-05): a row the bank marks «в обробці» changes the balance at once — posted — and
       // keeps that origin, so the completed row of a later statement replaces it and a «Невдала» one reverses it.
@@ -634,6 +640,7 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     date: r.date,
     description: r.description,
     counterparty: r.counterparty,
+    ...(r.identifiers !== undefined ? { identifiers: r.identifiers } : {}),
     balanceAfter: r.balance,
     original: r.original,
     rate: r.rate,

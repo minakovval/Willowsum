@@ -21,6 +21,7 @@ import {
   unopenableSpaceKeys,
   sealBytes,
   sealField,
+  sealFields,
   type DataKeyAbortResult,
   type DataKeyRotationOptions,
   type DataKeyRotationResult,
@@ -116,6 +117,8 @@ export type {
 export interface SpaceKeys {
   /** A sensitive value (IBAN, policy number; ≤ 4096 characters) sealed for this space and field: `ws1.…`. */
   seal(householdId: string, field: string, plaintext: string): Promise<string>;
+  /** `seal` for many values of one field with one read of the space's key, in the order given. */
+  sealAll(householdId: string, field: string, plaintexts: readonly string[]): Promise<string[]>;
   /** The value sealed for this space and field; `SpaceKeyError` for anything else or without a key. */
   open(householdId: string, field: string, sealed: string): Promise<string>;
   /** A file's bytes (≤ 32 MiB) sealed for this space and purpose (`<kind>:<id>`, e.g. `file:<uuid>`; ARC-06 FR 4). */
@@ -336,6 +339,7 @@ export function createSpaceKeys(
   const keyDeps = spaceKeyDeps(db, audit, kms);
   return {
     seal: (householdId, field, plaintext) => sealField(keyDeps, householdId, field, plaintext),
+    sealAll: (householdId, field, plaintexts) => sealFields(keyDeps, householdId, field, plaintexts),
     open: (householdId, field, sealed) => openField(keyDeps, householdId, field, sealed),
     sealBytes: (householdId, purpose, plaintext) => sealBytes(keyDeps, householdId, purpose, plaintext),
     openBytes: (householdId, purpose, sealed) => openBytes(keyDeps, householdId, purpose, sealed),

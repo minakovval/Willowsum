@@ -14,6 +14,7 @@ export {
   unopenableSpaceKeys,
   sealBytes,
   sealField,
+  sealFields,
   SEAL_BYTES_MAX,
   SEAL_MAX_LENGTH,
   wipeFieldOpener,

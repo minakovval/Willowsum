@@ -1,3 +1,4 @@
+import { shownIdentifier } from "../domain/index.ts";
 import type { ManualField } from "./manual-field-names.ts";
 
 /**
@@ -22,6 +23,10 @@ export interface Provenance {
   readonly importedAt: string | null;
   /** The fields a person changed by hand (in the fixed order of the list); empty for a manual record. */
   readonly manualFields: readonly ManualField[];
+  /** IMP-01@import FR 24: the counterparty's IBAN as «…1234»; null — none. */
+  readonly counterpartyIban: string | null;
+  /** The counterparty's code: a ЄДРПОУ in full, a personal one as «…1234» or «•••» (shorter than 8); null — none. */
+  readonly counterpartyCode: string | null;
 }
 
 /** What the store reads of the row for its provenance. */
@@ -33,6 +38,9 @@ export interface ProvenanceRow {
   readonly sheetFingerprint: string | null;
   readonly createdAt: string;
   readonly manualFields: readonly ManualField[];
+  /** IMP-01@import FR 24: what of the counterparty's IBAN and code may be shown; the sealed values are not read. */
+  readonly ibanTail: string | null;
+  readonly code: { readonly public: string | null; readonly tail: string | null } | null;
 }
 
 /**
@@ -48,6 +56,8 @@ export function provenanceOf(row: ProvenanceRow): Provenance {
       sources: [],
       importedAt: null,
       manualFields: [],
+      counterpartyIban: null,
+      counterpartyCode: null,
     };
   const statement =
     row.externalId !== null && (row.bankReference !== null || row.sheetFingerprint === null)
@@ -63,5 +73,7 @@ export function provenanceOf(row: ProvenanceRow): Provenance {
     sources,
     importedAt: row.createdAt,
     manualFields: row.manualFields,
+    counterpartyIban: row.ibanTail === null ? null : shownIdentifier(row.ibanTail),
+    counterpartyCode: row.code === null ? null : (row.code.public ?? shownIdentifier(row.code.tail)),
   };
 }

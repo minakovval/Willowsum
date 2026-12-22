@@ -24,6 +24,9 @@ export async function eraseHouseholdTransactions(
     await q.query(`DELETE FROM import_rollbacks WHERE household_id = $1`, [householdId]);
     // DS-03@PoC AC10: the copies of deleted transactions kept for «Відмінити».
     await q.query(`DELETE FROM deleted_transactions WHERE household_id = $1`, [householdId]);
+    // IMP-01@import FR 25: the counterparties' IBANs and codes, their hashes and the hashes' secret.
+    await q.query(`DELETE FROM counterparty_identifiers WHERE household_id = $1`, [householdId]);
+    await q.query(`DELETE FROM counterparty_hash_secrets WHERE household_id = $1`, [householdId]);
     const transactions = await q.query(`DELETE FROM transactions WHERE household_id = $1`, [householdId]);
     // BUD-13 FR 2: the space's tags (the transactions carried them by id).
     await q.query(`DELETE FROM tags WHERE household_id = $1`, [householdId]);

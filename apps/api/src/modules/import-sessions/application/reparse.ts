@@ -18,6 +18,7 @@ import {
   type BatchState,
   type IdentityRow,
 } from "../domain/index.ts";
+import { maskCounterparty, ofUkrainianBank } from "./counterparty-cell.ts";
 import {
   BatchNotFoundError,
   BatchStateErrorFor,
@@ -275,7 +276,7 @@ function sidesOf(r: Reading): Map<number, ReparseRowSide> {
         amount: e.legs[0]?.amount ?? null,
         currency: e.currency,
         description: masked(e.description),
-        counterparty: masked(e.counterparty),
+        counterparty: maskCounterparty(e.counterparty, ofUkrainianBank(r.review)),
         state: states.get(e.row) ?? "ok",
       },
     ]),
@@ -575,7 +576,7 @@ export async function previewReparseRows(
         amount: e.legs[0]?.amount ?? null,
         currency: e.currency,
         description: shownText(e.description),
-        counterparty: shownText(e.counterparty),
+        counterparty: shownText(maskCounterparty(e.counterparty, ofUkrainianBank(checked))),
         account: e.account === undefined ? null : shownText(names.get(e.account) ?? null),
         state: sides.get(e.row)?.state ?? "ok",
       })),

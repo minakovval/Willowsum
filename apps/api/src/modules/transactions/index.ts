@@ -161,6 +161,16 @@ export {
 } from "./adapters/index.ts";
 export { TRANSACTION_TYPES, typeOf } from "./domain/index.ts";
 
+/** IMP-01@import FR 24: what a counterparty's IBAN or code is and what of it may be shown; its re-seal (NFR-01@PoC FR 3). */
+export {
+  counterpartyCode,
+  identifierCell,
+  identifierTail,
+  shownIdentifier,
+  type CounterpartyIdentifiersInput,
+} from "./domain/index.ts";
+export { transactionsResealPart } from "./adapters/index.ts";
+
 /** The transactions queue's job (ARC-04): the hand-off of a create, an edit or a delete to the journal and audit. */
 export { HAND_OFF_JOB };
 
@@ -812,6 +822,8 @@ export function createImportedTransactions(
     readonly accounts: HandOffDeps["accounts"];
     /** IMP-02 FR 2, AC1: accounts' `WalletProvisioner`, for the wallets an applied batch's rows need. */
     readonly wallets?: ImportWriteDeps["wallets"];
+    /** IMP-01@import FR 24: household's `SpaceKeys`; without it a row with a counterparty's identifier is refused. */
+    readonly keys?: ImportWriteDeps["keys"];
     readonly ledger: HandOffDeps["ledger"];
     readonly audit: Pick<AuditLog, "record">;
     readonly newId: () => string;
@@ -880,6 +892,7 @@ export function createImportedTransactions(
           {
             accounts: ports.accounts,
             ...(ports.wallets ? { wallets: ports.wallets } : {}),
+            ...(ports.keys ? { keys: ports.keys } : {}),
             newId: ports.newId,
             now: () => new Date(ports.now()),
           },
@@ -906,6 +919,7 @@ export function createImportedTransactions(
           {
             accounts: ports.accounts,
             ...(ports.wallets ? { wallets: ports.wallets } : {}),
+            ...(ports.keys ? { keys: ports.keys } : {}),
             newId: ports.newId,
             now: () => new Date(ports.now()),
           },

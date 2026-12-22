@@ -22,6 +22,7 @@ import {
   type ParseState,
   type ResolvedLabelAnswer,
 } from "../domain/index.ts";
+import { maskCounterparty } from "./counterparty-cell.ts";
 import {
   BatchNotFoundError,
   BatchStateErrorFor,
@@ -998,7 +999,7 @@ export async function derivationRows(
       currency,
       counterparty: r.counterparty,
       description: r.description,
-      shown: maskNumbers(r.description ?? r.counterparty),
+      shown: r.description === null ? maskCounterparty(r.counterparty) : maskNumbers(r.description),
       accountId,
       categoryId,
       transfer: r.transfer,

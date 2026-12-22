@@ -144,6 +144,8 @@ export function importedTransactionsFor(deps: {
   readonly now: () => number;
   readonly accounts?: Parameters<typeof createImportedTransactions>[1]["accounts"];
   readonly wallets?: Parameters<typeof createImportedTransactions>[1]["wallets"];
+  /** IMP-01@import FR 24: household's keys, wherever rows are written; the recovery and the rollback write none. */
+  readonly keys?: Parameters<typeof createImportedTransactions>[1]["keys"];
 }) {
   return createImportedTransactions(deps.databases.for("transactions"), {
     accounts: deps.accounts ?? createAccountDirectory(deps.databases.for("accounts")),
@@ -154,6 +156,7 @@ export function importedTransactionsFor(deps: {
         ? undefined
         : createWalletProvisioner(deps.databases.for("accounts"), { newId: randomUUID })),
     ledger: createLedger(deps.databases.for("ledger")),
+    ...(deps.keys ? { keys: deps.keys } : {}),
     audit: deps.audit,
     newId: randomUUID,
     now: deps.now,
@@ -719,7 +722,7 @@ export function workerQueues(
    */
   importParse?: {
     readonly files: Pick<FileStorage, "read">;
-    readonly keys: Pick<SpaceKeys, "fieldOpener" | "sealBytes" | "openBytes">;
+    readonly keys: Pick<SpaceKeys, "fieldOpener" | "sealBytes" | "openBytes" | "seal" | "sealAll" | "open">;
   },
   /**
    * IMP-17 FR 3, FR 4: module accounts' `AccountStatements`, for the balance step of applied import batches and its give-back
@@ -881,6 +884,7 @@ export function workerQueues(
               transactions: importedTransactionsFor({
                 databases,
                 audit,
+                keys: importParse.keys,
                 now: () => systemClock.now(),
               }),
               // #1802: the wallets an account has now, to make again one the cancelled batch added.

@@ -3582,7 +3582,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import and the fields changed by hand (NFR-05) */
+        /** Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import, the fields changed by hand (NFR-05) and the counterparty's IBAN and code, masked (IMP-01) */
         get: operations["getTransactionProvenance"];
         put?: never;
         post?: never;
@@ -42117,6 +42117,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        counterpartyCode: string | null;
+                        counterpartyIban: string | null;
                         externalId: string | null;
                         importedAt: string | null;
                         manualFields: string[];

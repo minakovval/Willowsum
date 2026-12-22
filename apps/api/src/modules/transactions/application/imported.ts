@@ -3,11 +3,24 @@ import {
   counterpartyText,
   descriptionText,
   isCalendarDay,
+  type CounterpartyIdentifiersInput,
   reviewOnCreate,
   subaccountFor,
   type PostingAccount,
 } from "../domain/index.ts";
-import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
+import {
+  identifiersAudit,
+  knownCounterparties,
+  protectIdentifiers,
+  type IdentifierKeys,
+  type IdentifiersTx,
+} from "./counterparty-identifiers.ts";
+import {
+  transactionAuditValues,
+  type HandOffDeps,
+  type TransactionAuditValue,
+  type TransactionHandOff,
+} from "./hand-off.ts";
 import { isTableOnly, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
 import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
@@ -57,6 +70,11 @@ export interface ImportedRowInput {
   /** The bank's description as printed (masked by the caller); kept apart from the user's edits too. */
   readonly description: string | null;
   readonly counterparty: string | null;
+  /**
+   * IMP-01@import FR 24: the counterparty's IBAN and code as the file gives them, in full — stored sealed with the space's
+   * key and never in a text, a log or an error. Absent — none.
+   */
+  readonly identifiers?: CounterpartyIdentifiersInput;
   /** The balance after the operation as printed; null — none. */
   readonly balanceAfter: Money | null;
   /** IMP-02 FR 4: the original amount and currency before the bank's rate (signed as `amount`); null — none. */
@@ -321,7 +339,7 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly mcc: string | null;
 }
 
-export interface ImportWriteTx {
+export interface ImportWriteTx extends IdentifiersTx {
   /** Step 0: a waiter's place of the space until the transaction ends; false — none free. */
   enterImport(householdId: string): Promise<boolean>;
   /** Step 1: the import lock of each account until the transaction ends. */
@@ -409,6 +427,8 @@ export interface ImportWriteDeps {
       added?: readonly string[],
     ): Promise<PostingAccount | null>;
   };
+  /** IMP-01@import FR 24: the space's keys; without them a row with an identifier is refused (`protectIdentifiers`). */
+  readonly keys?: IdentifierKeys;
   readonly newId: () => string;
   readonly now: () => Date;
 }
@@ -538,13 +558,14 @@ export async function writeImport(
     action: "create" | "merge" | "update",
     before: StoredTransaction | null,
     after: StoredTransaction,
+    more: readonly TransactionAuditValue[] = [],
   ) => {
     const h: TransactionHandOff = {
       transactionId: after.id,
       actorAccountId: input.actorId,
       action,
       version: after.version,
-      audit: transactionAuditValues(action, before, after),
+      audit: [...transactionAuditValues(action, before, after), ...more],
     };
     await tx.enqueueHandOff(householdId, h);
     handOffs.push(h);
@@ -558,7 +579,14 @@ export async function writeImport(
         return id === undefined ? [] : [id];
       }),
     );
-    for (const r of rows) {
+    const identifiers = await protectIdentifiers(
+      deps.keys,
+      tx,
+      householdId,
+      rows.map((r) => r.identifiers),
+    );
+    const known = await knownCounterparties(tx, householdId, input.batchId, identifiers);
+    for (const [index, r] of rows.entries()) {
       const at = { accountId: r.accountId, fileId: r.fileId, row: r.row };
       if (!files.has(r.fileId)) throw new ImportWriteRefused("file-not-in-batch", at);
       let account = accounts.get(r.accountId.toLowerCase());
@@ -745,7 +773,8 @@ export async function writeImport(
         subaccountId: subaccount.subaccountId,
         amount: r.amount,
         date: r.date,
-        counterparty: kept("counterparty") ? replaced!.counterparty : counterparty,
+        // IMP-01@import FR 26: the name the space already has for the same code or IBAN, else the file's.
+        counterparty: kept("counterparty") ? replaced!.counterparty : (known[index] ?? counterparty),
         // IMP-01 FR 16: the person's own text of a replaced «в обробці» one (one they changed) stays too.
         description: kept("description")
           ? replaced!.description
@@ -815,6 +844,8 @@ export async function writeImport(
       // Written already by this batch (the unique key): never twice.
       if (!row) continue;
       created += 1;
+      const ids = identifiers[index] ?? null;
+      if (ids !== null) await tx.insertIdentifiers(householdId, row.id, ids);
       // IMP-04@main-flows AC12: the doubtful pairs of the new row, stored for the decision; written in this transaction.
       for (const link of (r.doubtful ?? []).slice(0, DOUBTFUL_PER_ROW)) {
         if (!DOUBT_REASONS.includes(link.reason) || link.with.toLowerCase() === row.id.toLowerCase())
@@ -920,7 +951,7 @@ export async function writeImport(
       }
       // The record of a reversal is never «Нова транзакція» (no category rules on it).
       if (!reversed) await tx.publishCreated(householdId, row.id, r.fileCategoryId);
-      await handOff("create", null, row);
+      await handOff("create", null, row, identifiersAudit(ids));
       if (other && !manual && !posted) {
         // FR 6: «замінено» — the pending one merged into the posted row (hidden, kept for the batch's rollback).
         const after = await tx.update(householdId, {

@@ -660,7 +660,7 @@ export const getTransactionProvenanceRoute = defineRoute({
   path: "/v1/transactions/{transactionId}/provenance",
   operationId: "getTransactionProvenance",
   summary:
-    "Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import and the fields changed by hand (NFR-05)",
+    "Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import, the fields changed by hand (NFR-05) and the counterparty's IBAN and code, masked (IMP-01)",
   access: { permission: "household.data.read", feature: FEATURE },
   request: { params },
   response: {
@@ -678,6 +678,10 @@ export const getTransactionProvenanceRoute = defineRoute({
       ),
       importedAt: z.string().nullable(),
       manualFields: z.array(z.string()),
+      /** IMP-01@import FR 24: «…1234»; null — none. */
+      counterpartyIban: z.string().nullable(),
+      /** A ЄДРПОУ in full; a personal code as «…1234», or «•••» when shorter than 8 characters; null — none. */
+      counterpartyCode: z.string().nullable(),
     }),
   },
   handler: async ({ params }, ctx) => {

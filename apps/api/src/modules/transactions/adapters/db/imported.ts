@@ -10,6 +10,7 @@ import {
   type ImportWriteTx,
   type RollbackRow,
 } from "../../application/index.ts";
+import { eraseIdentifiers, identifiersTx } from "./counterparty-identifiers.ts";
 import { importCandidates } from "./import-candidates.ts";
 import { publishEvent } from "../../../../platform/queue/index.ts";
 import { transactionImportMerged } from "../../events.ts";
@@ -29,6 +30,7 @@ const SLOT_LOCK = `SELECT pg_try_advisory_xact_lock(hashtextextended('transactio
 export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
   const tx = transactionsTx(q);
   return {
+    ...identifiersTx(q),
     async enterImport(householdId) {
       for (let slot = 0; slot < IMPORT_WAITERS_MAX; slot++) {
         const { rows } = await q.query<{ ok: boolean }>(SLOT_LOCK, [householdId, String(slot)]);
@@ -360,6 +362,7 @@ export function importRollbackTx(q: HouseholdQueryRunner): ImportRollbackTx {
         id,
         at,
       ]);
+      await eraseIdentifiers(q, householdId, id);
     },
     async recordRollback(householdId, batchId, result) {
       await q.query(

@@ -1,5 +1,11 @@
 import type { StatementEvent } from "../../file-parsers/index.ts";
-import { errorFileCsv, type ErrorFileLocale, type ErrorReason, type ErrorRow } from "../domain/index.ts";
+import {
+  errorFileCsv,
+  maskNumbers,
+  type ErrorFileLocale,
+  type ErrorReason,
+  type ErrorRow,
+} from "../domain/index.ts";
 import { fileRows, type ApplyBatchesTx } from "./apply.ts";
 import { BatchNotFoundError, BatchStateErrorFor } from "./batches.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
@@ -46,14 +52,15 @@ export function errorRowsOf(
       date: e.date,
       amount: e.legs[0]?.amount ?? null,
       currency: e.legs[0]?.currency ?? e.currency,
-      description: e.description,
+      // IMP-14@import FR 1: of an IBAN or an account number in the free text only the last 4 characters.
+      description: maskNumbers(e.description),
       balance: e.balance,
       // IMP-14@main-flows FR 1: what the row's own columns printed; the file's account by the key the row is tagged with.
-      account: e.account === undefined ? null : (accountNames.get(e.account) ?? null),
-      category: e.category ?? null,
+      account: e.account === undefined ? null : maskNumbers(accountNames.get(e.account) ?? null),
+      category: maskNumbers(e.category ?? null),
       // No parse reads a note column of its own yet (a «Примітка/Коментар/Notes» text joins the description; a «Нотатка» header is read nowhere): the column is there, empty.
       note: null,
-      tags: e.tags ?? null,
+      tags: maskNumbers(e.tags ?? null),
     };
   });
 }
