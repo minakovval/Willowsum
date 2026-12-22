@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-22T17:39:49.876Z",
+  "builtAt": "2026-12-22T18:21:54.773Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -141,10 +141,10 @@
       "question": "Скільки вимог змінилось після базової позначки?",
       "owner": "розробка",
       "href": "#week",
-      "value": 6.4,
+      "value": 6.6,
       "unit": "%",
       "parts": [
-        "25 з 393",
+        "26 з 394",
         "позначка: req-baseline-main-flows"
       ],
       "threshold": 30,
@@ -846,7 +846,7 @@
       "unit": "тижнів до готовності",
       "parts": [
         "SP залишилось: 46",
-        "прогноз: 2026-12-24",
+        "прогноз: 2026-12-31",
         "стан: preparing"
       ],
       "threshold": 12,
@@ -978,19 +978,19 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 17299,
+      "value": 17303,
       "unit": "пунктів вимог",
       "parts": [
-        "PoC: 2515 → 2608",
-        "main-flows: 356 → 393",
+        "PoC: 2515 → 2609",
+        "main-flows: 356 → 394",
         "cloud: 0 → 115",
         "admin: 0 → 254",
         "accounts: 0 → 1258",
-        "import: 0 → 800",
+        "import: 0 → 801",
         "ui-base: 0 → 76",
         "ds: 0 → 709",
         "budget: 0 → 784",
-        "family: 0 → 2845",
+        "family: 0 → 2846",
         "shop-orders: 0 → 16",
         "web-mobile: 0 → 982",
         "capital-1: 0 → 885",
@@ -1038,7 +1038,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 96.3,
+      "value": 100,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-22",
@@ -1046,8 +1046,8 @@
         "акція до 4 січня 01:00 (Мадрид): витрачено $855, у ліміт $428 — за записаними сесіями (до 22 грудня 05:24)"
       ],
       "threshold": 100,
-      "over": false,
-      "state": "у нормі"
+      "over": true,
+      "state": "вище порога"
     },
     {
       "id": "d29-accuracy",
@@ -1072,7 +1072,7 @@
         "capital-1: -7 дн.",
         "capital-2: -14 дн.",
         "capital-3: -14 дн.",
-        "capital-4: -14 дн.",
+        "capital-4: -7 дн.",
         "capital-5: -7 дн.",
         "analytics: -7 дн.",
         "beta: -14 дн.",
@@ -1081,7 +1081,7 @@
         "aggregators: -14 дн.",
         "billing: -14 дн.",
         "vault: -21 дн.",
-        "mobile-apps: -21 дн."
+        "mobile-apps: -14 дн."
       ],
       "threshold": 7,
       "over": true,
@@ -1107,7 +1107,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 8,
+      "value": 2,
       "unit": "хв",
       "threshold": 120,
       "over": false,
@@ -1119,7 +1119,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 338,
+      "value": 380,
       "unit": "хв",
       "threshold": 1560,
       "over": false,
