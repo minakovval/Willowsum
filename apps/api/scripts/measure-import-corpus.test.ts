@@ -285,3 +285,42 @@ describe("measure-import-corpus unread rows and rows paired by amount", () => {
     expect(result("shifted.csv")?.outcome).toBe("silent-money");
   });
 });
+
+describe("measure-import-corpus an unread row when the flags count for nothing", () => {
+  // The corpus file id-debit-kredit.csv: more than a tenth of its fields carry a flag and not every flagged field is wrong,
+  // so the flags count for nothing; the rows the product shows as unread stay covered all the same.
+  const corpus = fileURLToPath(new URL("../import-corpus/files/", import.meta.url));
+  it("keeps an unread row covered whole under the tenth rule (5, not 8)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-unread-tenth-"));
+    try {
+      const file = "id-debit-kredit.csv";
+      writeFileSync(join(dir, file), readFileSync(join(corpus, file)));
+      const expected = JSON.parse(readFileSync(join(corpus, `${file}.expected.json`), "utf8")) as {
+        rows: { date: string; amount: string; currency: string }[];
+      };
+      const rows = expected.rows.map((r) => [r.date, r.amount, r.currency]);
+      writeFileSync(join(dir, "truth.json"), JSON.stringify({ [file]: { rows } }));
+      const result = run(
+        "--truth",
+        join(dir, "truth.json"),
+        "--files",
+        dir,
+        "--out",
+        dir,
+        "--today",
+        "2025-12-31",
+      );
+      expect(result.status).toBe(0);
+      const [r] = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as {
+        outcome: string;
+        silentRows: number;
+        questions: string[];
+      }[];
+      expect(r?.questions).toContain("рядок:не прочитано");
+      expect(r?.silentRows).toBe(0);
+      expect(r?.outcome).toBe("flagged-wrong");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
