@@ -92,6 +92,7 @@ import {
   officialDatedRates,
   startFxRatesRefresh,
 } from "./modules/fx-rates/index.ts";
+import { createReportsRatesRefresh } from "./modules/reports/index.ts";
 import {
   createHouseholdServices,
   createHouseholdSpaces,
@@ -188,6 +189,7 @@ import {
   schedulerDailyTasks,
   importedTransactionsFor,
   workerHouseholds,
+  markReportsRatesChanged,
   workerQueues,
 } from "./wiring.ts";
 
@@ -1130,6 +1132,7 @@ if (config.role === "worker") {
       accountStatements,
       clearData,
       importedAccounts,
+      loanInterest,
     ),
     // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
     households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined),
@@ -1182,6 +1185,7 @@ if (config.role === "scheduler") {
   // Exchange rates once a day with retries (VAL-05): the NBU in deployed environments, synthetic locally and in CI.
   // Not wrapped in runScheduled: it logs every failed run at error level, and VAL-05 FR 4 keeps the error level for
   // 24 h without a successful update; a failed attempt is a warning.
+  const reportsRates = createReportsRatesRefresh(databases.for("reports"), () => spaces.spaceIds());
   const fx = startFxRatesRefresh({
     db: databases.for("fx-rates"),
     mode: config.providerMode,
@@ -1195,9 +1199,10 @@ if (config.role === "scheduler") {
           ...attributes,
           "ws.provider.attempts": Math.min(event.failures, 100),
         });
-      else if (event.kind === "updated")
+      else if (event.kind === "updated") {
         logEvent("fx_rates.updated", "info", { ...attributes, "ws.outcome": "success" });
-      else if (event.kind === "failed")
+        void markReportsRatesChanged(reportsRates);
+      } else if (event.kind === "failed")
         logEvent("fx_rates.attempt_failed", "warn", { ...attributes, "error.type": event.errorClass });
       else if (event.kind === "alert-sent") logEvent("fx_rates.alert_sent", "info", attributes);
       else logEvent("fx_rates.alert_failed", "error", { ...attributes, "error.type": event.errorClass });

@@ -36,10 +36,12 @@ export {
   RESTRICTED_CONVERTIBILITY,
   RateUnavailableError,
   STALE_AFTER_MS,
+  STALE_RATE_WORKING_DAYS,
   TODAY_RATE_MAX_AGE_DAYS,
   fixedConversionRate,
   isRestrictedConvertibility,
   rateCoversDate,
+  rateIsStale,
   retryDelayMs,
   todayRateIsApproximate,
 } from "./domain/index.ts";
