@@ -9,6 +9,7 @@ import {
 } from "../../../../platform/adapters/index.ts";
 import { ECB_BASE, ECB_SOURCE, type PivotRate } from "../../domain/index.ts";
 import type { FxRateFeed } from "../../application/index.ts";
+import { createSourceQueue } from "./queue.ts";
 
 /**
  * The ECB euro foreign exchange reference rates (VAL-05@accounts FR 3, ARC-05). A read: safe to repeat. Nothing is
@@ -74,23 +75,29 @@ export function ecbRateFeed(options: EcbFeedOptions = {}): FxRateFeed {
     ...(options.random ? { random: options.random } : {}),
     ...(options.policy ? { policy: options.policy } : {}),
   });
+  const queue = createSourceQueue({
+    worstCase: client.policy.retry.maxAttempts,
+    ...(options.clock ? { clock: options.clock } : {}),
+  });
   const http = createProviderHttp({
     baseUrl: options.baseUrl ?? ECB_BASE_URL,
     client,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    fetch: queue.counted(options.fetch ?? ((request) => globalThis.fetch(request))),
   });
   const op = ECB_RATES_PORT.operations.dailyRates;
   return {
     name: "ecb",
     async dailyRates(date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A rates date is YYYY-MM-DD");
-      return http.getText(op, {}, (text) => {
-        try {
-          return parseEcbRates(text, date);
-        } catch {
-          throw new ProviderError("invalid-response", client.provider, op.name);
-        }
-      });
+      return queue.run(date, () =>
+        http.getText(op, {}, (text) => {
+          try {
+            return parseEcbRates(text, date);
+          } catch {
+            throw new ProviderError("invalid-response", client.provider, op.name);
+          }
+        }),
+      );
     },
   };
 }
