@@ -120,7 +120,8 @@ export function recipeFromAnalysis(
     ...(analysis.dates && analysis.dates.flags.length === 0
       ? { dates: { order: analysis.dates.chosen.value.order } }
       : {}),
-    ...(analysis.numbers && analysis.numbers.flags.length === 0
+    // #2278: amounts with their own decimal mark have no one number format; a recipe with one would misread them.
+    ...(analysis.numbers && analysis.numbers.flags.length === 0 && analysis.amountDecimal === undefined
       ? {
           numbers: {
             decimalSeparator: analysis.numbers.chosen.value.decimalSeparator,

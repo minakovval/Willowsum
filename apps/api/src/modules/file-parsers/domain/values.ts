@@ -13,7 +13,7 @@ import {
   yearCalendar,
   type CalendarName,
 } from "./calendars.ts";
-import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
 import { monthNumber } from "./month-names.ts";
 
 export const DATE_ORDERS = ["dmy", "mdy", "ymd"] as const;
@@ -336,6 +336,19 @@ export function readNumber(cell: NumberCell, decimal: DecimalSeparator): NumberR
 /** «1,234» — a cell both decimal separators read, as an integer under one and with three decimals under the other. */
 export function isAmbiguousInteger(cell: NumberCell): boolean {
   return /^\d{1,3}[.,]\d{3}$/.test(cell.body);
+}
+
+/** A currency an amount «1,234» can be a fraction in: three decimals or more, or not known. */
+export function takesThreeDecimals(currency: string | null): boolean {
+  if (currency === null || !isCurrencyCode(currency)) return true;
+  const info = currencyInfo(currency);
+  return info.kind === "crypto" || info.minorUnits >= 3;
+}
+
+/** A cell that reads as thousands with one mark and as three decimals with `mark`; «0,000» is zero with either. */
+export function couldBeFraction(cell: string, mark: DecimalSeparator): boolean {
+  const n = numberCell(cell);
+  return n !== null && isAmbiguousInteger(n) && n.body.includes(mark) && /[1-9]/.test(n.body);
 }
 
 /** The recipe-facing label of a number format, e.g. «1 234,56». */
