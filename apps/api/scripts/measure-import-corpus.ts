@@ -53,7 +53,7 @@ interface TruthRow {
    */
   readonly booked?: string;
   /** The field the file holds but nobody can read («date», «amount»): the row must be shown as unread. */
-  readonly broken?: string | null;
+  readonly broken?: "date" | "amount" | null;
   /** The fee of the operation and whether `amount` already includes it: extra report lines only, never the outcome. */
   readonly fee?: string | null;
   readonly feeInAmount?: boolean | null;
@@ -145,7 +145,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const corpus = join(here, "..", "import-corpus");
 const truthFile = option("--truth");
 const filesDir = option("--files") ?? join(corpus, "files");
-const outDir = option("--out") ?? corpus;
+const out = option("--out");
+// The report names the files: that of another set never goes into this repository's folder by default.
+if (truthFile && out === undefined) throw new Error("--truth needs --out");
+const outDir = out ?? corpus;
 const today = option("--today") ?? "2025-12-31";
 const view = option("--view") ?? "product";
 if (view !== "product" && view !== "answered")
@@ -165,16 +168,35 @@ function statusOf(value: string | undefined, file: string): Pick<TruthRow, "stat
   throw new Error(`truth: unknown row status «${value}» in ${file}`);
 }
 
-/** The optional fields of a row, checked: a mistyped value must not quietly count as «no fee» or «not broken». */
+/**
+ * The optional fields of a row, checked: a mistyped value must not quietly count as «no fee» or «not broken». Only these
+ * three are returned, so the extra object of a truth.json row cannot replace the row's date, amount or state.
+ */
 function extraOf(value: unknown, file: string): Extra {
   if (value === undefined || value === null) return {};
+  if (typeof value !== "object" || Array.isArray(value))
+    throw new Error(`truth: the extra fields of a row are an object in ${file}`);
   const { broken, fee, feeInAmount } = value as Record<string, unknown>;
-  const text = (v: unknown): boolean => v === undefined || v === null || typeof v === "string";
-  if (typeof value !== "object" || !text(broken) || !text(fee))
-    throw new Error(`truth: broken and fee are a string or null in ${file}`);
-  if (feeInAmount !== undefined && feeInAmount !== null && typeof feeInAmount !== "boolean")
+  const absent = (v: unknown): v is null | undefined => v === undefined || v === null;
+  if (!absent(broken) && broken !== "date" && broken !== "amount")
+    throw new Error(`truth: broken is «date», «amount» or null in ${file}`);
+  if (!absent(fee) && !(typeof fee === "string" && /^-?\d+(\.\d+)?$/.test(fee)))
+    throw new Error(`truth: fee is a decimal string or null in ${file}`);
+  if (!absent(feeInAmount) && typeof feeInAmount !== "boolean")
     throw new Error(`truth: feeInAmount is true, false or null in ${file}`);
-  return value as Extra;
+  return {
+    ...(broken !== undefined ? { broken } : {}),
+    ...(fee !== undefined ? { fee } : {}),
+    ...(feeInAmount !== undefined ? { feeInAmount } : {}),
+  };
+}
+
+/** The extra object of a truth.json row: a key it does not know is a typing error, not «nothing to say». */
+function extraCell(value: unknown, file: string): Extra {
+  const extra = extraOf(value, file);
+  const unknown = Object.keys(value ?? {}).find((k) => !["broken", "fee", "feeInAmount"].includes(k));
+  if (unknown !== undefined) throw new Error(`truth: unknown extra field «${unknown}» in ${file}`);
+  return extra;
 }
 
 function truths(): Truth[] {
@@ -210,7 +232,7 @@ function truths(): Truth[] {
           currency: currency!,
           ...statusOf(status ?? undefined, file),
           ...(booked ? { booked } : {}),
-          ...extraOf(cells[5], file),
+          ...extraCell(cells[5], file),
         };
       });
       const currencies = [...new Set(rows.map((r) => r.currency))];
@@ -442,6 +464,18 @@ for (const truth of allTruths) {
         .toLowerCase();
     type Event = (typeof events)[number];
     type Pair = readonly [Event | undefined, TruthRow | undefined];
+    // An unread row stands for a broken row of the truth only when the field the truth can read agrees (day/month order,
+    // sign and the other reading of a number apart), or the product read neither field. Else an unread note of the file
+    // («closing balance») would hide a broken operation the product passed over.
+    const anotherRow = (e: Event, t: TruthRow): boolean => {
+      if (!t.broken || !unread.has(e.row)) return false;
+      const date = dateOf(t);
+      const amount = e.legs[0]?.amount;
+      if (t.broken === "amount")
+        return date !== null && (e.date === null ? !!amount : e.date !== date && swapped(e.date) !== date);
+      if (t.amount === null) return false;
+      return amount ? !same(unsigned(amount), unsigned(t.amount)) && !readingOf(e, t) : e.date !== null;
+    };
     const byIndex = (rows: readonly TruthRow[]): Pair[] =>
       Array.from({ length: Math.max(events.length, rows.length) }, (_, i) => [events[i], rows[i]] as const);
     // One extra or missing row near the top shifts every later row when rows are paired by position. So also pair each
@@ -472,9 +506,21 @@ for (const truth of allTruths) {
         }
       }
       // Then a row and an event of the same date (the amount is what is wrong there).
-      const rest: TruthRow[] = [];
+      const byDate: TruthRow[] = [];
       for (const t of sameDate) {
-        const j = events.findIndex((e, i) => !used.has(i) && e.date === dateOf(t));
+        const j = events.findIndex((e, i) => !used.has(i) && e.date !== null && e.date === dateOf(t));
+        if (j < 0) byDate.push(t);
+        else {
+          used.add(j);
+          pairs.push([events[j], t]);
+        }
+      }
+      // Then a broken row and an unread event that may be it.
+      const rest: TruthRow[] = [];
+      for (const t of byDate) {
+        const j = t.broken
+          ? events.findIndex((e, i) => !used.has(i) && unread.has(e.row) && !anotherRow(e, t))
+          : -1;
         if (j < 0) rest.push(t);
         else {
           used.add(j);
@@ -510,7 +556,15 @@ for (const truth of allTruths) {
         readonly t: TruthRow | undefined;
         readonly bad: WrongKind[];
       }[] = [];
-      for (const [e, t] of pairs) {
+      const split = pairs.flatMap(([e, t]): Pair[] =>
+        e && t && anotherRow(e, t)
+          ? [
+              [e, undefined],
+              [undefined, t],
+            ]
+          : [[e, t]],
+      );
+      for (const [e, t] of split) {
         const bad: WrongKind[] = [];
         // A pending row the bank gave no date yet, left out: completeness, like a lost «pending» state.
         if (!e)

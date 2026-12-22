@@ -439,6 +439,29 @@ describe("measure-import-corpus the tenth rule at its edge", () => {
     };
     expect(measure(files, truth).outcomes["edge.csv"]).toBe("flagged-wrong");
   });
+
+  it("lets flags on just over a tenth of the fields count for nothing (8, not 5)", () => {
+    // Nine rows are 36 fields; four dates carry a flag (more than 3.6), three of them needless.
+    const day = (n: number) => `2025-01-0${n}`;
+    const files = {
+      "over.csv":
+        "Date,Description,Amount\n" +
+        [1, 2, 3, 4, 5, 6, 7, 8, 9]
+          .map(
+            (n) =>
+              `${n > 5 ? day(n).replace("2025", "2568") : day(n)},Shop ${n},${n === 2 ? "" : "-"}${n}.50\n`,
+          )
+          .join(""),
+    };
+    const truth = {
+      "over.csv": [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [
+        n === 9 ? "2025-01-10" : day(n),
+        `${n === 2 ? "" : "-"}${n}.50`,
+        "EUR",
+      ]),
+    };
+    expect(measure(files, truth).outcomes["over.csv"]).toBe("silent-money");
+  });
 });
 
 describe("measure-import-corpus second view: the sign of a card is one answer for the file", () => {
@@ -535,6 +558,43 @@ describe("measure-import-corpus an operation the truth calls broken", () => {
   });
 });
 
+describe("measure-import-corpus an unread row that is not the missing operation", () => {
+  const row = ["2025-01-05", "-3.50", "EUR"];
+  const csv = "Date,Description,Amount\n2025-01-05,Coffee,-3.50\nnot a date,Closing note,-55.00\n";
+
+  it("gives 8 to a broken operation passed over beside an unread note", () => {
+    const files = { "broken-date.csv": csv, "broken-amount.csv": `${csv}2025-01-06,Tea,-2.00\n` };
+    const { outcomes } = measure(files, {
+      "broken-date.csv": [row, [null, "-75.00", "EUR", "", "", { broken: "date" }]],
+      "broken-amount.csv": [
+        row,
+        ["2025-01-06", "-2.00", "EUR"],
+        ["2025-01-09", null, "EUR", "", "", { broken: "amount" }],
+      ],
+    });
+    expect(outcomes).toEqual({
+      "broken-date.csv": "silent-money",
+      "broken-amount.csv": "silent-money",
+    });
+  });
+
+  it("finds the broken row among other unread ones, whatever the sign read", () => {
+    const files = {
+      "both.csv": `${csv}2025-01-06,Tea,-2.00\n2025-01-07,Rent,-7.00\nnot a date,Salary,75.00\n`,
+    };
+    const truth = {
+      "both.csv": [
+        row,
+        ["2025-01-06", "-2.00", "EUR"],
+        ["2025-01-07", "-7.00", "EUR"],
+        [null, "-75.00", "EUR", "", "", { broken: "date" }],
+        [null, "-55.00", "EUR", "", "", { broken: "date" }],
+      ],
+    };
+    expect(measure(files, truth).outcomes["both.csv"]).toBe("clean");
+  });
+});
+
 describe("measure-import-corpus the fee lines of the report", () => {
   const op = (date: string, amount: string, fee: string | null, feeInAmount: boolean | null) => [
     date,
@@ -586,5 +646,39 @@ describe("measure-import-corpus the fee lines of the report", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("measure-import-corpus a truth it cannot trust", () => {
+  const refused = (cells: unknown[], ...options: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-extra-"));
+    try {
+      writeFileSync(join(dir, "a.csv"), "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n");
+      writeFileSync(join(dir, "truth.json"), JSON.stringify({ "a.csv": { rows: [cells] } }));
+      const out = options.length > 0 ? options : ["--out", dir];
+      const result = run("--truth", join(dir, "truth.json"), "--files", dir, ...out);
+      return { status: result.status, stderr: result.stderr };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it.each([
+    ["an unknown field name", { brokn: "date" }, "unknown extra field «brokn»"],
+    ["the row's own state", { status: "processing", date: null }, "unknown extra field «status»"],
+    ["an empty broken", { broken: "" }, "broken is «date», «amount» or null"],
+    ["another broken", { broken: "currency" }, "broken is «date», «amount» or null"],
+    ["a list", ["date"], "are an object"],
+    ["a fee that is no number", { fee: "1,50", feeInAmount: true }, "fee is a decimal string"],
+  ])("refuses extra fields with %s", (_, extra, message) => {
+    const { status, stderr } = refused(["2025-01-05", "-3.50", "EUR", "", "", extra]);
+    expect(status).not.toBe(0);
+    expect(stderr).toContain(message);
+  });
+
+  it("asks for --out with --truth, so another set's file names do not land in this repository", () => {
+    const { status, stderr } = refused(["2025-01-05", "-3.50", "EUR"], "--today", "2025-12-31");
+    expect(status).not.toBe(0);
+    expect(stderr).toContain("--truth needs --out");
   });
 });
