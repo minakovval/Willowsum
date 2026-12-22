@@ -414,7 +414,7 @@ export function schedulerDailyTasks(deps: {
   readonly now?: () => number;
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
-  readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
+  readonly files?: Pick<FileStorage, "store" | "receive" | "remove" | "link" | "open">;
   /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
   readonly erasureLog?: ErasureLog;
   /** G4 (IMP-16@main-flows FR 3, issue #1653): module accounts' and categories' steps for the import recovery below. */

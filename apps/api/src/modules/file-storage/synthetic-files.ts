@@ -12,6 +12,8 @@ export interface ZipPart {
   readonly method?: 0 | 8;
   /** Overrides the sizes written in the directory (a lying package). */
   readonly declaredSize?: number;
+  /** Sets the «encrypted» bit of the entry (the data is not really encrypted). */
+  readonly encrypted?: boolean;
 }
 
 // Parts that share one data object (a test packs the same 8 MiB chunk many times) are deflated once: level 9 on 8 MiB
@@ -51,7 +53,7 @@ export function zip(parts: readonly ZipPart[]): Buffer {
     record.writeUInt32LE(0x02014b50, 0);
     record.writeUInt16LE(20, 4);
     record.writeUInt16LE(20, 6);
-    record.writeUInt16LE(0x0800, 8);
+    record.writeUInt16LE(part.encrypted ? 0x0801 : 0x0800, 8);
     record.writeUInt16LE(method, 10);
     record.writeUInt32LE(crc, 16);
     record.writeUInt32LE(body.length, 20);

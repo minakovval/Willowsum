@@ -124,7 +124,7 @@ after agents repeat the same mechanical action three times, the lead proposes a 
 Work that does not fit one session is split by acceptance criteria into PRs, each green on its own; the PR body lists
 the criteria left.
 
-**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану»; at most 3 until 2026-12-24 03:00 Madrid, owner, 2026-12-20, [log](docs/decisions/log/2026-12-20-owner-cost-plan.md)) and up to
+**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану»; the temporary cap of 3 was lifted by the owner on 2026-12-21, [log](docs/decisions/log/2026-12-22-owner-branch-cap-lifted.md)) and up to
 15 in the repository; a working branch is any `claude/<task>` (the lead's, project threads `claude/project-thread-<task>`,
 a thread's extra branches); `automerge.mjs` counts them in total and per release,
 each in its own worktree with its own PR and test database (`pnpm db:test`; integration tests as

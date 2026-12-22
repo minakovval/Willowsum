@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
+import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
 import { localErasureLog } from "../../platform/adapters/erasure-log/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
 import { memoryObjectStorage, type ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
@@ -163,6 +164,7 @@ beforeAll(async () => {
   const identity = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(db.databases.for("audit")),
     webOrigin: WEB,
     spaces,
