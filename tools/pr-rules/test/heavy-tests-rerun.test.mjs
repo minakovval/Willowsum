@@ -61,8 +61,9 @@ test('a full re-run of the draft run once the PR is ready runs the heavy tests i
   const rerun = attempt2.map((r) => ({ ...r, check_suite: { id: DRAFT } }));
   all(rerun, true, true);
   // both attempts listed (filter=all, the daily check): the later one decides, in both directions
-  assert.equal(heavyState([...draft, ...rerun]), 'never-deferred');
+  assert.equal(heavyState([...draft, ...rerun]), 'ran');
   assert.equal(heavyState([...rerun, ...draft.map((r) => ({ ...r, id: r.id + 1e9 }))]), 'deferred');
+  assert.equal(heavyState([...draft, ...without(rerun, 'e2e', ...rerun.map((r) => r.name).filter((n) => /^api integration/.test(n)))]), 'unfinished');
 });
 
 test('a cancelled full run is no proof; a later full one, or a re-run of the cancelled jobs, is', () => {

@@ -461,3 +461,12 @@ test('heavy tests once: a partial re-run of the draft run or of the full run cha
   assert.match(ci(...draft(200), ...full, ...draft(500, 3))[0] ?? '', /важкі тести відкладено/);
   assert.match(ci(...draft(200), r(2, 401, 'e2e', 'skipped'), ...full.slice(1), ...draft(500))[0] ?? '', /e2e: skipped/);
 });
+
+test('heavy tests once: a merge before the e2e of a re-run of the draft run itself has started is a violation', () => {
+  const r = (id, name, conclusion, started, completed) => ({ id, name, app: 'github-actions', check_suite: { id: 1 }, status: 'completed', conclusion, started_at: `2026-11-12T${started}:00Z`, completed_at: `2026-11-12T${completed}:00Z` });
+  const draft = [r(200, 'heavy-tests-deferred', 'success', '09:00', '09:01'), r(201, 'e2e', 'skipped', '09:00', '09:00'), r(202, 'api', 'success', '09:06', '09:07')];
+  const again = [r(300, 'heavy-tests-deferred', 'skipped', '09:41', '09:41'), r(301, 'api', 'success', '09:46', '09:47')];
+  const ci = (e2e) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, ...again, e2e] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  assert.match(ci(r(302, 'e2e', 'failure', '10:03', '10:10'))[0] ?? '', /важкі тести відкладено/);
+  assert.deepEqual(ci(r(302, 'e2e', 'success', '09:42', '09:55')), []);
+});

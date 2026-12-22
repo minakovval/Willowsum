@@ -165,8 +165,9 @@ function ranHeavy(names) {
 /**
  * The heavy tests of a head, from its check runs:
  * - `never-deferred`: no run put them off;
- * - `ran`: a workflow run newer than every run that put them off ran them (`ranHeavy`). A skipped marker alone proves
- *   nothing: check runs belong to the commit, so a second PR on it with a docs-only diff skips the marker and the tests;
+ * - `ran`: a workflow run newer than every run that put them off, or a later attempt of the last one, ran them
+ *   (`ranHeavy`). A skipped marker alone proves nothing: check runs belong to the commit, so a second PR on it with a
+ *   docs-only diff skips the marker and the tests;
  * - `deferred`: the newest run with a marker put them off (a draft);
  * - `unfinished`: the full run after the draft has not (or not successfully) finished.
  * Fail closed: a marker that put them off without a suite id defers the head; other runs without one prove nothing.
@@ -174,11 +175,13 @@ function ranHeavy(names) {
 export function heavyState(runs) {
   if (runs.some((r) => isPut(r) && !Number.isSafeInteger(r.check_suite?.id))) return 'deferred';
   const suites = [...bySuite(runs)].filter(([, names]) => names.has(HEAVY_DEFERRED_JOB));
-  const put = suites.filter(([, names]) => putOff(names)).map(([id]) => id);
+  // any attempt that put them off counts (the daily check lists all attempts), not only the latest marker of its suite
+  const put = runs.filter(isPut).map((r) => r.check_suite.id);
   if (!put.length) return 'never-deferred';
   const last = Math.max(...put);
-  if (suites.some(([id, names]) => id > last && ranHeavy(names))) return 'ran';
-  return suites.some(([id]) => id > last) ? 'unfinished' : 'deferred';
+  const after = suites.filter(([id, names]) => id > last || (id === last && !putOff(names)));
+  if (after.some(([, names]) => ranHeavy(names))) return 'ran';
+  return after.length ? 'unfinished' : 'deferred';
 }
 
 /** Whether heavy tests were put off on this head and no full run after that has run them. */
