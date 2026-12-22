@@ -100,6 +100,25 @@ export function spaceToday(timeZone: string, instant: Date): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The first moment (to the second) at which `today(space)` is later than `date` (YYYY-MM-DD) in this time zone: the
+ * moment a value computed for `date` becomes yesterday's (ARC-03 FR 7). Searched with `spaceToday`, so the clock
+ * changes of the zone are its own.
+ */
+export function nextDayStart(timeZone: string, date: string): Date {
+  // At 00:00Z of `date` every zone's date is `date` or the day before; two days later every zone's is past it.
+  let low = Date.parse(`${date}T00:00:00Z`);
+  let high = low + 2 * DAY_MS;
+  while (high - low > 1000) {
+    const middle = low + Math.floor((high - low) / 2000) * 1000;
+    if (spaceToday(timeZone, new Date(middle)) > date) high = middle;
+    else low = middle;
+  }
+  return new Date(high);
+}
+
 /**
  * «Сьогодні» of a space that kept the default time zone (`SPACE_DEFAULT_TIME_ZONE`, UTC): what the API counts as today
  * for such a space. The end-to-end world takes its dates from here, so a test never disagrees with the API about the day.

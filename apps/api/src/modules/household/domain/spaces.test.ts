@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { firstSpaceName, SPACE_NAME_MAX, spaceIdleMinutes, spaceName, spaceToday } from "./index.ts";
+import {
+  firstSpaceName,
+  nextDayStart,
+  SPACE_NAME_MAX,
+  spaceIdleMinutes,
+  spaceName,
+  spaceToday,
+} from "./index.ts";
 
 describe("ACC-01 FR 7 / ACC-08 FR 1: the first space is «Родина <Прізвище>»", () => {
   it("the surname is the last word of the name", () => {
@@ -111,5 +118,21 @@ describe("ACC-04@accounts FR 7: the space's idle timeout is 5 to 60 whole minute
   it("ACC-04@accounts AC8: takes 5, 15 and 60; refuses 4, 61 and a fraction", () => {
     expect([5, 15, 60].map(spaceIdleMinutes)).toEqual([5, 15, 60]);
     expect([4, 61, 30.5, Number.NaN].map(spaceIdleMinutes)).toEqual([null, null, null, null]);
+  });
+});
+
+describe("C11 part 2c (ARC-03 FR 7): the moment a space's day ends", () => {
+  it.each([
+    ["UTC", "2026-02-10", "2026-02-11T00:00:00.000Z"],
+    ["Pacific/Kiritimati", "2026-02-10", "2026-02-10T10:00:00.000Z"],
+    ["Etc/GMT+12", "2026-02-10", "2026-02-11T12:00:00.000Z"],
+    // Europe/Kyiv moves its clocks on 29 March 2026: that day is 23 hours long.
+    ["Europe/Kyiv", "2026-03-28", "2026-03-28T22:00:00.000Z"],
+    ["Europe/Kyiv", "2026-03-29", "2026-03-29T21:00:00.000Z"],
+  ])("C11 part 2c: in %s the day %s ends at %s", (zone, date, end) => {
+    const at = nextDayStart(zone, date);
+    expect(at.toISOString()).toBe(end);
+    expect(spaceToday(zone, at) > date).toBe(true);
+    expect(spaceToday(zone, new Date(at.getTime() - 1000))).toBe(date);
   });
 });

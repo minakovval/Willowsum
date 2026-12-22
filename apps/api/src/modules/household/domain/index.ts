@@ -13,6 +13,7 @@ export {
   spaceName,
   spaceTimeZone,
   spaceToday,
+  nextDayStart,
   type SpaceRole,
 } from "./spaces.ts";
 export {
