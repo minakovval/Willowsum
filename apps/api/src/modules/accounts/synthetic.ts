@@ -2,7 +2,8 @@
 // Tables load in name order (account_owners, accounts, idempotency_keys, jobs, outbox_events, subaccounts,
 // wallet_moves) in one transaction; the keys to `accounts` are checked at commit. Row n of every table belongs to account n, so each account
 // has one subaccount and one owner with 100 %, and its hand-off job is done (ARC-04). Numbers are only last-4 codes;
-// nothing is sealed. The module publishes no events: outbox_events gets one dispatched row for the isolation check.
+// nothing is sealed. outbox_events gets one dispatched
+// row per household for the isolation check.
 import { createHash } from "node:crypto";
 import { defineSyntheticTable } from "@willowsum/synthetic";
 
