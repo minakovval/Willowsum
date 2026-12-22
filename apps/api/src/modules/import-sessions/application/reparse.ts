@@ -376,7 +376,8 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
 /**
  * The rows as the apply would take them under the reading's decisions, and the account each goes to (null — left out;
  * undefined — not chosen yet): a flipped sign, a chosen reading and a fee not in the amount are in the amount, a row
- * without a currency takes its account's, a row of a skipped account or one the bank marked «Невдала» is left out.
+ * without a currency takes its account's, a row of a skipped account, of no account in a file that lists them, or one
+ * the bank marked «Невдала» is left out.
  */
 function appliedSides(r: Reading) {
   const sides = sidesOf(r);
@@ -387,8 +388,11 @@ function appliedSides(r: Reading) {
   const readings = new Map(plan.readings.map((x) => [x.row, x.value]));
   for (const e of r.events) {
     const side = sides.get(e.row)!;
+    // A row in no account of a file that has a list of them is left out, whatever is decided on the accounts.
     const to = plan.accounts
-      ? plan.accounts.find((a) => a.key === e.account)?.accountId
+      ? e.account === undefined
+        ? null
+        : plan.accounts.find((a) => a.key === e.account)?.accountId
       : (plan.ownAccountId ?? r.review.accountId ?? undefined);
     goesTo.set(e.row, to);
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
@@ -603,6 +607,18 @@ const boundByDecision = (accountId: string | null, fileId: string, decisions: re
   );
 
 /**
+ * The file's own choice of an account still holds in the new reading: by the very rule it is carried with
+ * (`carryDecisions`), so a file is never bound, nor keeps a currency, by a choice the person is told to make again.
+ */
+function keepsOwn(review: FileReview, checks: StatementChecks, decisions: readonly Decided[]): boolean {
+  if (!matchAccounts(review.checks, checks).own) return false;
+  const slot = `file-account:${review.batchFileId}:${OWN_ACCOUNT}`;
+  const own = decisions.filter((d) => d.slot === slot);
+  const after: FileReview = { ...review, checks: maskedChecks(checks) };
+  return carryDecisions(own, review, new Map(), new Map([[review.batchFileId, after]])).lost.length === 0;
+}
+
+/**
  * The new reading with its checks and the account it is for. A file bound by its own decision that the new reading does
  * not keep is read for no account: bound without the decision, its rows would go to the old account unasked, and
  * another could not be chosen.
@@ -617,15 +633,19 @@ async function readFor(
   const { accountId, batchFileId } = cur.parse;
   const next = await readAgain(ctx, cur, choice);
   const checks = await checksOf(ctx, next.parsed);
-  if (!boundByDecision(accountId, batchFileId, decisions) || matchAccounts(review.checks, checks).own)
+  if (!boundByDecision(accountId, batchFileId, decisions) || keepsOwn(review, checks, decisions))
     return { ...next, checks, accountId };
   const free = await readAgain(ctx, { ...cur, parse: { ...cur.parse, accountId: null } }, choice);
   return { ...free, checks: await checksOf(ctx, free.parsed), accountId: null };
 }
 
 /** The account and its currency stay as recorded: a file of no account keeps the currency only of a choice still kept. */
-const keepsCurrency = (review: FileReview, accountId: string | null, checks: StatementChecks): boolean =>
-  accountId === review.accountId && (accountId !== null || matchAccounts(review.checks, checks).own);
+const keepsCurrency = (
+  review: FileReview,
+  accountId: string | null,
+  checks: StatementChecks,
+  decisions: readonly Decided[],
+): boolean => accountId === review.accountId && (accountId !== null || keepsOwn(review, checks, decisions));
 
 const filesWith = (reviews: readonly FileReview[], review: FileReview) =>
   new Map(
@@ -658,7 +678,9 @@ async function previewGated(
   const afterReview: FileReview = {
     ...review,
     accountId: next.accountId,
-    accountCurrency: keepsCurrency(review, next.accountId, next.checks) ? review.accountCurrency : null,
+    accountCurrency: keepsCurrency(review, next.accountId, next.checks, before.decisions)
+      ? review.accountCurrency
+      : null,
     checks: maskedChecks(next.checks),
   };
   const diff = reparseDiff(
@@ -868,7 +890,8 @@ async function applyGated(
     await tx.updateBatch(batchId, move(batch.state, "processing"), at);
     const account = next.account;
     // A choice that is not kept: `recordChecks` must not keep it, nor take the file's currency from it.
-    if (!keepsCurrency(review, next.accountId, checks)) await tx.dropDecisions(batchId, batchFileId);
+    if (!keepsCurrency(review, next.accountId, checks, decisions))
+      await tx.dropDecisions(batchId, batchFileId);
     const recorded = await recordChecks(ctx.deps, tx, {
       actorId,
       batchId,

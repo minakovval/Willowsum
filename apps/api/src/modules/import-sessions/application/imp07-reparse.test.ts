@@ -616,4 +616,27 @@ describe("IMP-07@poc FR 8: whatever the apply would do otherwise is listed", () 
     const diff = diffOf(events, listed, [event(2)], review([2]), [chosen("a0")]);
     expect(sides(diff)).toMatchObject([[{ account: "Моно" }, { account: null }]]);
   });
+
+  it("IMP-07@poc FR 8: a chosen reading of an amount that no longer applies changes the amount and is listed", () => {
+    const two = [
+      { decimal: ".", value: "1.234" },
+      { decimal: ",", value: "1234" },
+    ];
+    const asked = review([2]);
+    const question = { kind: "amount", row: 2, column: 2, text: "-1.234", readings: two };
+    const was = {
+      ...asked,
+      checks: { ...asked.checks, clarifications: [question] } as unknown as StatementChecks,
+    };
+    const read: Decided = {
+      slot: `reading:${FILE}:2`,
+      fileId: FILE,
+      decision: { kind: "reading", fileId: FILE, row: 2, value: "1234", applyToFile: false, decimal: "," },
+      decidedBy: FILE,
+      decidedAt: AT,
+    };
+    const events = [event(2, { legs: [{ amount: "-1.23", currency: "EUR" }] })];
+    const diff = diffOf(events, was, events, review([2]), [read]);
+    expect(sides(diff)).toMatchObject([[{ amount: "-1234" }, { amount: "-1.23" }]]);
+  });
 });

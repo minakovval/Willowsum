@@ -214,6 +214,7 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          accountCreation: { require: async () => undefined },
           parse: {
             recipes: createImportRecipesReader(db.databases.for("import-recipes")),
             accounts,
@@ -582,5 +583,105 @@ describe("IMP-07@poc FR 8, FR 10 (security): where the rows go after a re-readin
     expect(seen).toMatchObject({ decisionsAtRisk: 1, errorsAfter: 2 });
     const rows = await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${file}/review/rows`);
     expect((rows.json().items as { state: string }[]).map((r) => r.state)).toEqual(["error", "error"]);
+  });
+
+  const wallets = (space: Space, id: string, held: readonly string[], kind: "credit-card" | "current") => {
+    const key = `${space.householdId}/${id}`;
+    accountsOf.set(key, {
+      ...accountsOf.get(key)!,
+      kind,
+      subaccounts: held.map((currency) => ({
+        subaccountId: randomUUID(),
+        currency,
+        ledgerAccountId: randomUUID(),
+      })),
+    });
+  };
+
+  it("IMP-07@poc FR 10: a card chosen with a currency to add that the new reading no longer has — the file is unbound, nothing is written until the account is chosen again", async () => {
+    const space = await newSpace();
+    const card = await extraAccount(space);
+    wallets(space, card, ["EUR", "PLN"], "credit-card");
+    const bytes = text([
+      "Дата;Опис;Сума;Валюта;Валюта картки",
+      "13.03.2026;Кава;-45.00;EUR;EUR",
+      "14.03.2026;Хліб;-30.00;USD;PLN",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "dvi-valiuty.csv", bytes }], false);
+    const file = batch.fileIds[0]!;
+    const byCurrency = (used: number, other: number) => ({
+      ...SAME_RULES,
+      columns: [
+        { column: used, role: "currency" },
+        { column: other, role: "ignore" },
+      ],
+    });
+    await readWith(space, batch.batchId, file, byCurrency(4, 5));
+    const own = { ...choose(file, "own", card), addCurrencies: ["USD"] };
+    const res = await decide(space, batch.batchId, [own]);
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    const seen = await readWith(space, batch.batchId, file, byCurrency(5, 4));
+    expect(seen.decisionsLost).toEqual([{ kind: "file-account", count: 1, accounts: [] }]);
+    const refused = await apply(space, batch.batchId);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(await imported(space.householdId)).toEqual([]);
+    const other = await extraAccount(space);
+    wallets(space, other, ["EUR", "PLN"], "current");
+    const again = await decide(space, batch.batchId, [choose(file, "own", other)]);
+    expect(again.statusCode, again.body).toBe(200);
+  });
+
+  it("IMP-07@poc FR 8: a file of one account read into accounts — a row whose account cell is empty is left out, and the preview names it", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Рахунок;Опис;Сума;Валюта",
+      "13.03.2026;Моно;Кава;-45.00;EUR",
+      "14.03.2026;;Ринок;-120.50;EUR",
+      "15.03.2026;Готівка;Хліб;-30.00;EUR",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "porozhnia.csv", bytes }]);
+    const file = batch.fileIds[0]!;
+    const by = (role: string) => ({ ...SAME_RULES, columns: [{ column: 2, role }] });
+    await readWith(space, batch.batchId, file, by("ignore"));
+    const seen = await readWith(space, batch.batchId, file, by("account"));
+    const cash = await extraAccount(space);
+    const d = await decide(space, batch.batchId, [choose(file, "a0", space.eur), choose(file, "a1", cash)]);
+    expect(d.statusCode, d.body).toBe(200);
+    const done = await apply(space, batch.batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await imported(space.householdId)).toHaveLength(2);
+    expect(
+      seen.changes.map((c: { before: { row: number }; after: { state: string } }) => [
+        c.before.row,
+        c.after.state,
+      ]),
+    ).toEqual([[3, "excluded"]]);
+  });
+
+  it("IMP-07@poc FR 10: a current account chosen with a currency to add that is gone — its choice and its currency go with it", async () => {
+    const space = await newSpace();
+    const bytes = text([
+      "Дата;Опис;Сума;Валюта;Інша валюта",
+      "13.03.2026;Кава;-45.00;USD;PLN",
+      "14.03.2026;Хліб;-30.00;GBP;GBP",
+      "15.03.2026;Ринок;-20.00;;",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "bez-valiuty-riadka.csv", bytes }], false);
+    const file = batch.fileIds[0]!;
+    const byCurrency = (used: number, other: number) => ({
+      ...SAME_RULES,
+      columns: [
+        { column: used, role: "currency" },
+        { column: other, role: "ignore" },
+      ],
+    });
+    await readWith(space, batch.batchId, file, byCurrency(4, 5));
+    const own = { ...choose(file, "own", space.eur), addCurrencies: ["GBP", "USD"] };
+    const res = await decide(space, batch.batchId, [own]);
+    expect(res.statusCode, res.body).toBe(200);
+    const seen = await readWith(space, batch.batchId, file, byCurrency(5, 4));
+    expect(seen).toMatchObject({ decisionsAtRisk: 1, errorsAfter: 1 });
+    expect((await apply(space, batch.batchId)).statusCode).toBe(409);
   });
 });
