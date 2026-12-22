@@ -400,7 +400,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           label: t("import.footer.nextTo", {
             step: (row.find((r) => r.id === next)?.label ?? "").toLocaleLowerCase(locale),
           }),
-          onClick: () => window.location.assign(stepHref(batchId, next)),
+          onClick: () => void step.leave(() => window.location.assign(stepHref(batchId, next))),
           disabled: blocked,
           reason,
         }}

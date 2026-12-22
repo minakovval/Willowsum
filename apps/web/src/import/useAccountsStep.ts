@@ -22,7 +22,7 @@ import {
   type Choice,
   type Facts,
 } from "./accountsModel.ts";
-import { failureOf, type Failure } from "./useReviewStep.ts";
+import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 
 const MAX_DECISIONS = 200;
 
@@ -121,7 +121,7 @@ export function useAccountsStep(batchId: string) {
         let refused: Failed | null = null;
         for (let i = 0; i < decisions.length; i += MAX_DECISIONS) {
           const chunk = decisions.slice(i, i + MAX_DECISIONS);
-          const out = await saveAccountDecisions(api, batchId, chunk);
+          const out = await bounded(saveAccountDecisions(api, batchId, chunk));
           if (!alive.current) return false;
           if (!out.ok) {
             const why = blockOf(out);
@@ -153,16 +153,27 @@ export function useAccountsStep(batchId: string) {
     },
     [api, batchId, put],
   );
-  /** The saves still on their way: «Підтвердити рахунки» waits for them, so a column just taken out is out (AC9). */
-  const inflight = useRef<Promise<unknown>>(Promise.resolve());
+  /**
+   * The saves, one after another in the order the choices were made: a later choice is never overwritten by an earlier
+   * request (the default, say), and «Далі» and «Підтвердити рахунки» wait for the end of the queue (AC9).
+   */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const save = useCallback(
     (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
-      const out = saveNow(all, changed);
-      inflight.current = Promise.allSettled([inflight.current, out]);
+      const out = queue.current.then(() => saveNow(all, changed));
+      queue.current = Promise.allSettled([out]);
       return out;
     },
     [saveNow],
   );
+  /** Resolves when no save is left, those queued while waiting included. */
+  const saved = useCallback(async () => {
+    let last: Promise<unknown>;
+    do {
+      last = queue.current;
+      await last;
+    } while (last !== queue.current);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -317,7 +328,7 @@ export function useAccountsStep(batchId: string) {
 
   /** FR 7: «Підтвердити рахунки» of the wide format's columns; then the rows are read again with their defaults. */
   const confirm = useCallback(async () => {
-    await inflight.current;
+    await saved();
     if (!alive.current || unsaved.current.size > 0) return;
     const out = await saveAccountDecisions(
       api,
@@ -327,7 +338,38 @@ export function useAccountsStep(batchId: string) {
     if (!alive.current) return;
     if (out.ok) setRound((n) => n + 1);
     else setSaveFailed(true);
-  }, [api, batchId, waiting]);
+  }, [api, batchId, saved, waiting]);
+
+  /** «Далі» is on its way: a second press does nothing. */
+  const leaving = useRef(false);
+  /**
+   * IMP-08@main-flows FR 8 (#2264): the next step opens only when every decision is saved — a decision can make the
+   * server read the file again, and the next step reads the batch at once. A choice whose save failed is sent again;
+   * while one is not saved, or a row has no choice left (a refused «Створити рахунок»), the step stays.
+   */
+  const leave = useCallback(
+    async (go: () => void) => {
+      if (leaving.current) return;
+      leaving.current = true;
+      if (unsaved.current.size > 0) {
+        const again = [...unsaved.current].flatMap((id): [string, Choice][] => {
+          const c = current.current.get(id);
+          return c && complete(c) ? [[id, c]] : [];
+        });
+        void save(rows, new Map(again));
+      }
+      await saved();
+      leaving.current = false;
+      if (!alive.current || unsaved.current.size > 0) return;
+      if (
+        shownRows(rows, current.current, fallbackRef.current).every((s) =>
+          complete(current.current.get(s.id)),
+        )
+      )
+        go();
+    },
+    [rows, save, saved],
+  );
 
   /**
    * IMP-02@main-flows FR 2: the accounts are read again after a split, a join or an undo. A row that had chosen an account
@@ -365,6 +407,7 @@ export function useAccountsStep(batchId: string) {
     toggleCurrency,
     commitBalance,
     confirm,
+    leave,
     reload: () => {
       setView({ kind: "loading" });
       setRound((n) => n + 1);
