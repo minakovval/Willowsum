@@ -534,6 +534,28 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(counted.count).toBe(2);
   });
 
+  it("IMP-03@poc FR 31: a purchase that two cards offer leaves the other once one is confirmed with it", async () => {
+    const t = await twoPurchases();
+    const third = await add(t.space, t.current, "-80.00", "2026-10-11");
+    const second = await add(t.space, t.current, "80.00", "2026-10-13");
+    const offered = (card: Listed) =>
+      (card.purchases ?? [{ transactionId: card.outflow.transactionId }]).map((p) => p.transactionId);
+    const cards = await listed(t.space);
+    expect(cards).toHaveLength(2);
+    const [one, other] = cards as [Listed, Listed];
+    const shared = offered(one).find((id) => offered(other).includes(id))!;
+    expect([t.early, t.late, third]).toContain(shared);
+    expect([t.refund, second]).toContain(one.inflow.transactionId);
+    const res = await call(t.space, "POST", "/v1/refund-pairs", {
+      purchaseId: shared,
+      refundId: one.inflow.transactionId,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const left = await listed(t.space);
+    expect(left.map((card) => card.inflow.transactionId)).toEqual([other.inflow.transactionId]);
+    expect(offered(left[0]!)).not.toContain(shared);
+  });
+
   it("IMP-03@poc AC35 FR 31: one card with both purchases, by date; the chosen one is paired and the other is not proposed", async () => {
     const t = await twoPurchases();
     expect(await search(t.space)).toMatchObject({ joined: 0 });

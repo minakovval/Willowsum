@@ -180,7 +180,14 @@ export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
       ) : (
         <ul className="pairs-list">
           {state.data.proposals.items.map((p) => (
-            <li key={`${p.outflow.transactionId}:${p.inflow.transactionId}`}>
+            // A refund keeps its card while the purchases offered for it change (FR 31).
+            <li
+              key={
+                p.pairKind === "refund"
+                  ? p.inflow.transactionId
+                  : `${p.outflow.transactionId}:${p.inflow.transactionId}`
+              }
+            >
               <ProposalCard
                 proposal={p}
                 names={state.data.names}
@@ -234,8 +241,9 @@ function ProposalCard({
         ? dismissPurchases(api, p)
         : dismissProposal(api, p));
     setBusy(null);
-    if (o.ok) onDone();
-    else setFailure(pairFailure(o));
+    if (!o.ok) setFailure(pairFailure(o));
+    // A list's «Не пара» may have rejected some of its purchases before failing: the card is read again (FR 31).
+    if (o.ok || (kind === "dismiss" && purchases)) onDone();
   };
   const kind = t(KIND[p.pairKind]);
   const out = p.outflow.amount;
@@ -557,8 +565,9 @@ function ConfirmedCard({
     setFailure(null);
     const o = await unpair(api, p);
     setBusy(false);
-    if (o.ok) onDone();
-    else setFailure(pairFailure(o));
+    if (!o.ok) setFailure(pairFailure(o));
+    // A list's «Не пара» may have rejected some of its purchases before failing: the card is read again (FR 31).
+    if (o.ok || (kind === "dismiss" && purchases)) onDone();
   };
   const kind = t(KIND[p.pairKind]);
   const difference = p.currencyDifference;

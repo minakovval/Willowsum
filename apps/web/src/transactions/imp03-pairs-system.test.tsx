@@ -243,4 +243,29 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
       ]),
     );
   });
+
+  it("IMP-03@poc AC60 FR 31: «Не пара» failing midway shows the error and keeps the purchases not yet rejected", async () => {
+    const THIRD = "0d000000-0000-4000-8000-0000000000f3";
+    const third = option(THIRD, "2026-10-11", ["same-merchant"]);
+    const [early, late] = REFUND_LIST.purchases;
+    const before = { ...REFUND_LIST, purchases: [early, late, third] };
+    // The server no longer offers the one it did reject.
+    const after = {
+      ...REFUND_LIST,
+      outflow: side(EARLY, CARD, "-80.00", "2026-10-03"),
+      purchases: [early, third],
+    };
+    let rejected = 0;
+    const api = page([before], [], {
+      "GET /v1/transfer-proposals": () => ok({ count: 1, items: [rejected ? after : before], more: false }),
+      "POST /v1/refund-pairs/dismiss": () => (++rejected === 1 ? ok({}) : { status: 500, body: {} }),
+    });
+    const c = await refundCard();
+    expect(within(c).getAllByRole("radio")).toHaveLength(3);
+    fireEvent.click(within(c).getByRole("button", { name: "Не пара" }));
+    await waitFor(() => expect(within(c).getAllByRole("radio")).toHaveLength(2));
+    expect(within(c).getByRole("alert").textContent).toBeTruthy();
+    expect(api.calls.filter((r) => r.method === "POST")).toHaveLength(2);
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+  });
 });
