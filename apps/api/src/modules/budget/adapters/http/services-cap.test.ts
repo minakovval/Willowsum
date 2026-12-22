@@ -13,6 +13,7 @@ const same: Fx["total"] = async (xs) => ({
   staleRateCount: 0,
   unavailableCount: 0,
   restricted: false,
+  rateStale: false,
   items: xs.map((x) => ({ kind: "reporting-currency" as const, original: x.amount, value: x.amount })),
 });
 
@@ -57,6 +58,7 @@ describe("#586 (#594): the cap on «Витрачено», survivors of the mutat
         value: eur(i === 0 ? "-" + "9".repeat(16) : "-1.17"),
         conversion: { approximate: true } as never,
         restricted: false,
+        rateStale: false,
       })),
     }));
     expect(r.amounts.map((a) => [a.categoryId, a.amount.toDecimalString()])).toEqual([["cat-t1", "-1.17"]]);

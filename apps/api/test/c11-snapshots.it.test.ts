@@ -29,7 +29,7 @@ const reports = () => db.databases.for("reports");
 describe("C11 part 2b: snapshots on PostgreSQL", () => {
   it("C11 part 2b: the reader returns the value stored by the pass, and a refused save leaves the old value", async () => {
     const h = randomUUID();
-    const reader = createSnapshotReader(reports());
+    const reader = createSnapshotReader(reports(), async () => "2026-01-10");
     expect(await reader.read(h, "net-worth")).toMatchObject({ available: false, value: null });
     await reports().inHousehold(h, (q) => markSnapshotsStale(q, ["net-worth"], () => T0));
     await reports().inHousehold(h, (q) =>
