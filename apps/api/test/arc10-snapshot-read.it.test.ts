@@ -415,6 +415,28 @@ describe("ARC-10@accounts FR 2, #2212: a change of the accrued loan interest wit
     expect(await expectSnapshotEqualsSummary(space)).toBe(before);
   });
 
+  it("ARC-10@accounts FR 2 (#2212): a payment «Очікує» moved from a loan to another account, its status kept — the snapshot equals /v1/accounts/summary", async () => {
+    const space = await newSpace();
+    const current = await account(space, "current", "50000.00");
+    const credit = await account(space, "loan", "12000.00");
+    const pending = await ok(space, "POST", "/v1/transactions", {
+      accountId: credit,
+      amount: { amount: "650.00", currency: "EUR" },
+      date: "2026-11-05",
+      counterparty: "Синтетичний контрагент",
+      status: "pending",
+    });
+    await work(space);
+    await recompute(space);
+    const before = await expectSnapshotEqualsSummary(space);
+
+    await ok(space, "PATCH", `/v1/transactions/${pending.id as string}`, { accountId: current });
+    await work(space);
+    expect(await stale(space)).toEqual([true, true]);
+    await recompute(space);
+    expect(await expectSnapshotEqualsSummary(space)).not.toBe(before);
+  });
+
   it("ARC-10@accounts FR 2 (#2212): many category changes of one transaction leave one event, the next transaction its own", async () => {
     const { householdId } = await newSpace();
     const categories = db.databases.for("categorization");
