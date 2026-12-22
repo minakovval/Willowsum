@@ -24,11 +24,11 @@ NFR-12@poc п. 3 (запит, видалення протягом 30 днів, �
     платформи (`data-erasure.request`, `dueAt`). Простір з іншим учасником — `SPACE_SHARED`, нічого не записано; повторний
     запит для того самого акаунта повертає наявний.
   - `run(requestId)` — простори беруться в момент виконання (записані в запиті плюс поточні простори акаунта); акаунт
-    (identity), далі для кожного простору: масові дії (bulk-actions), транзакції (transactions), дерево категорій (categories), категорії транзакцій (categorization; після categories — споживача її подій), мерчанти (merchants), рахунки (accounts) і зобов'язання (liabilities), збережені вигляди й колонки користувачів (saved-views), журнал проводок (ledger), рецепти розбору (import-recipes), партії імпорту (import-sessions: розбори, пропущені рядки, черга), збережені файли (file-storage: кожен об'єкт під префіксом
+    (identity), далі для кожного простору: масові дії (bulk-actions), транзакції (transactions), дерево категорій (categories), категорії транзакцій (categorization; після categories — споживача її подій), мерчанти (merchants), рахунки (accounts) і зобов'язання (liabilities), збережені вигляди й колонки користувачів (saved-views), чеки (receipts), журнал проводок (ledger), рецепти розбору (import-recipes), партії імпорту (import-sessions: розбори, пропущені рядки, черга), збережені файли (file-storage: кожен об'єкт під префіксом
     `spaces/<простір>/files/` за переліком префікса — і сироти, на які не вказує жоден рядок, — потім рядки `files`; збій сховища
     об'єктів зупиняє виконання до кроку ключа, повторний запуск доробляє), журнал аудиту простору (audit), останнім ключ разом
     із записом простору (household) і ще раз журнал аудиту простору (запис щоденної задачі ключів між кроками). Перед
-    кожним видаленням — запис у журналі платформи (`bulk-actions.records`, `transactions.records`, `categories.records`, `categorization.records`, `merchants.records`, `import-sessions.records`, `file-storage.files`, `accounts.records`, `liabilities.records`, `saved-views.records`, `ledger.journal`, `audit.log`, акаунт, ключ). Завершення з усіма
+    кожним видаленням — запис у журналі платформи (`bulk-actions.records`, `transactions.records`, `categories.records`, `categorization.records`, `merchants.records`, `import-sessions.records`, `file-storage.files`, `accounts.records`, `liabilities.records`, `saved-views.records`, `receipts.records`, `ledger.journal`, `audit.log`, акаунт, ключ). Завершення з усіма
     просторами — у журнал видалень і журнал платформи. Ідемпотентний.
   - `reapply()` — після відновлення повторює кожен завершений запит; повертає кількість.
   - `status()` — кожен запит: стан, строк, днів лишилося, прострочення.
@@ -51,7 +51,7 @@ NFR-12@poc п. 3 (запит, видалення протягом 30 днів, �
 
 ## Залежності
 
-Шар: process. Модулі: accounts, audit, bulk-actions, categories, duplicate-matching, file-storage, household, identity, import-recipes, import-sessions, ledger, liabilities, saved-views, transactions (`apps/api/module-rules.json`) — лише їхні інтерфейси видалення; `duplicate-matching` використовує лише тест AC6 (`planImport`), не робочий код.
+Шар: process. Модулі: accounts, audit, bulk-actions, categories, duplicate-matching, file-storage, household, identity, import-recipes, import-sessions, ledger, liabilities, receipts, saved-views, transactions (`apps/api/module-rules.json`) — лише їхні інтерфейси видалення; `duplicate-matching` використовує лише тест AC6 (`planImport`), не робочий код.
 Зовнішні сервіси: журнал видалень через порт `erasure-log`.
 
 ## Події

@@ -78,6 +78,7 @@
         "ledger",
         "liabilities",
         "merchants",
+        "receipts",
         "recurring",
         "reports",
         "saved-views",
@@ -167,6 +168,10 @@
     "plan-catalog": {
       "layer": "platform",
       "dependsOn": []
+    },
+    "receipts": {
+      "layer": "process",
+      "dependsOn": ["audit"]
     },
     "recurring": {
       "layer": "subject",

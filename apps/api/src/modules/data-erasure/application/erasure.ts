@@ -39,6 +39,7 @@ export interface ErasureDeps {
   readonly recurring: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly debtPayoff: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly savedViews: { eraseHousehold(householdId: string): Promise<unknown> };
+  readonly receipts: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importRecipes: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly importSessions: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly fileStorage: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -65,6 +66,7 @@ export interface ErasureDeps {
         | "budget.records"
         | "debt-payoff.records"
         | "saved-views.records"
+        | "receipts.records"
         | "import-recipes.records"
         | "import-sessions.records"
         | "file-storage.files"
@@ -198,6 +200,8 @@ export async function eraseSpaceData(
   // publishes and consumes no events and has no queue.
   await deps.platformAudit.spaceStep(householdId, "saved-views.records", reason);
   await deps.savedViews.eraseHousehold(householdId);
+  await deps.platformAudit.spaceStep(householdId, "receipts.records", reason);
+  await deps.receipts.eraseHousehold(householdId);
   // Parsing recipes (IMP-06): with their sealed account values, before the key goes; the module publishes and consumes
   // no events, and its worker writes only audit entries (swept with the log below).
   await deps.platformAudit.spaceStep(householdId, "import-recipes.records", reason);

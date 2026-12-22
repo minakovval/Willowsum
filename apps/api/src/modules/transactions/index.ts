@@ -103,6 +103,11 @@ import {
   type SingleSide,
 } from "./adapters/db/pair-reads.ts";
 import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db/refund-reads.ts";
+import {
+  expensesNear,
+  transactionsStandingFor,
+  type ReceiptTransaction,
+} from "./adapters/db/receipt-reads.ts";
 import { holdCandidates, holdSides, type HoldSideRow } from "./adapters/db/hold-reads.ts";
 import { setHoldHidden } from "./application/holds.ts";
 import { transferDifference } from "./domain/index.ts";
@@ -1486,6 +1491,25 @@ export function createTransactionHistory(db: ModuleDatabase): TransactionHistory
       db.inHousehold(householdId, (q) => recurringHistory(q, householdId, query)),
     matching: (householdId, query) =>
       db.inHousehold(householdId, (q) => recurringMatching(q, householdId, query)),
+  };
+}
+
+export type { ReceiptTransaction } from "./adapters/db/receipt-reads.ts";
+
+/** What module receipts reads of the space's transactions (BUD-15@import FR 3). Read only; bound to one space. */
+export interface ReceiptTransactions {
+  /** The expenses dated within `days` of any of `dates`. */
+  expensesNear(householdId: string, dates: readonly string[], days: number): Promise<ReceiptTransaction[]>;
+  /** For each id, the transaction it stands for now (itself or the one it was merged into); gone ones absent. */
+  standingFor(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, ReceiptTransaction>>;
+}
+
+export function createReceiptTransactions(db: ModuleDatabase): ReceiptTransactions {
+  return {
+    expensesNear: (householdId, dates, days) =>
+      db.inHousehold(householdId, (q) => expensesNear(q, householdId, dates, days)),
+    standingFor: (householdId, ids) =>
+      db.inHousehold(householdId, (q) => transactionsStandingFor(q, householdId, ids)),
   };
 }
 
