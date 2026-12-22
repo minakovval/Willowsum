@@ -1171,3 +1171,8 @@
 .imp-accounts .ws-dtable td {
   padding-block: var(--ws-space-2);
 }
+
+/* The draft banner's quiet «Скасувати імпорт»: its words start on the banner text's line, not at the button's padding. */
+.imp-draft-cancel {
+  margin-inline-start: calc(-1 * var(--ws-space-3));
+}
