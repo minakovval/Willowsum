@@ -29,7 +29,7 @@ const draftSchema = z.object({
 
 const present = (v: DraftView, step: DraftStep): z.input<typeof draftSchema> => ({
   step,
-  batch: presentBatch(v.batch, v.files),
+  batch: presentBatch(v.batch, v.files, ctx.principal),
   deleteAt: v.deleteAt.toISOString(),
   warnsOfDeletion: v.warns,
 });

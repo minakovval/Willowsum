@@ -37,7 +37,7 @@ const DEFINITIVE = new Set([
  * IMP-08@PoC c) (wave 2, row 138): S-174 «Результат» — canvas PocMoneyImport3 and its «Тексти» board PocMoneyImport3Texts.
  * Opening `/import/<batch>/result` (where «Застосувати» of the review leads) applies the reviewed batch and shows the outcome:
  * the counts of created, replaced and skipped rows, what is left to do after it — the pairs of transfers («Пари · N»), the
- * transactions without a category («До розбору»), the card payments recorded as transfers — and «Відкотити» for 7 days.
+ * transactions without a category («До розбору»), the card payments recorded as transfers — and «Відкотити» for 30 days.
  * A refused apply (all rows or none) lists the rows with the API's issue codes. Every number is the API's.
  */
 export function ResultStep({ batchId }: { batchId: string }) {
@@ -650,7 +650,7 @@ function RolledBackNote({
   );
 }
 
-/** «Партію можна відкотити протягом 7 днів.» and «Відкотити партію» (IMP-04 FR 8; the dialog asks which changed rows to keep). */
+/** «Партію можна відкотити протягом 30 днів.» and «Відкотити партію» (IMP-04 FR 8; the dialog asks which changed rows to keep). */
 function RollbackLine({
   result,
   rolling,
@@ -684,7 +684,7 @@ function RollbackLine({
           groups: num(counts.view.counts.removal.keepChanged.groups.remove.length),
         }
       : null;
-  if (batch.state !== "applied") return null;
+  if (batch.state !== "applied" || batch.cancelAllowed === false) return null;
   if (!canRollback(batch, now))
     return (
       <p className="imp-result-rollback">
