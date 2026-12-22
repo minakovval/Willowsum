@@ -467,7 +467,9 @@ export function useImportStep(
               return unkept.has(l.key) ? [{ ...l, unread: false }] : [];
             }),
           );
-          const same = b.data.fileList.find((f) => !known.current.has(f.id) && f.fileName === row.name);
+          const same = b.data.fileList.find(
+            (f) => !known.current.has(f.id) && f.fileName.normalize("NFC") === row.name.normalize("NFC"),
+          );
           return { reread: unkept.has(row.key) ? row.key : (same?.id ?? "") };
         }
       }
