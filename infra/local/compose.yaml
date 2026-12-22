@@ -1,5 +1,5 @@
 # Local environment (CICD-04@PoC, row «Локальне»): the backing services the app needs on a
-# developer's or agent's machine — PostgreSQL, mail and S3-compatible file storage.
+# developer's or agent's machine — PostgreSQL, mail, S3-compatible file storage and a virus checker.
 #
 # Start it with one command from the repository root: `pnpm local:up` (tools/local-env).
 # Do not run `docker compose` on this file directly: the tool first generates the local credentials
@@ -8,7 +8,8 @@
 # Rules this file keeps (checked by tools/local-env/test/compose.test.mjs):
 # - only standard, cloud-neutral technology (ARC-08): PostgreSQL 17, SMTP, S3 API;
 # - every image pinned to a version tag and a digest (CICD-03), licences from the allowed list (CICD-02):
-#   PostgreSQL licence, Mailpit MIT, SeaweedFS Apache-2.0;
+#   PostgreSQL licence, Mailpit MIT, SeaweedFS Apache-2.0. ClamAV (GPL-2.0) is the one exception: a separate
+#   daemon reached over TCP, not a library of our code (Q-115);
 # - ports are published on 127.0.0.1 only;
 # - no credentials in this file: they come from the generated env file (CICD-12);
 # - synthetic data only (CICD-04): the volumes hold nothing but what local runs create.
@@ -85,6 +86,30 @@ services:
       retries: 60
     restart: unless-stopped
 
+  clamav:
+    # Virus check of uploaded files (IMP-19@import FR 6), clamd on TCP 3310. The Debian image of the ClamAV project:
+    # `clamav/clamav` is amd64 only, this one also runs on arm64 (Apple silicon). freshclam in it downloads newer
+    # virus databases from database.clamav.net once a day; no file of ours leaves the machine.
+    image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
+    environment:
+      # Over every limit of the app (100 MiB a file); a file clamd could not check whole is reported, not passed.
+      CLAMD_CONF_StreamMaxLength: "128M"
+      CLAMD_CONF_MaxFileSize: "128M"
+      CLAMD_CONF_MaxScanSize: "400M"
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${WS_LOCAL_CLAMD_PORT:-3310}:3310"
+    volumes:
+      - clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 5s
+      timeout: 10s
+      retries: 3
+      start_period: 600s
+    restart: unless-stopped
+
 configs:
   s3-identities:
     content: |
@@ -106,3 +131,4 @@ configs:
 volumes:
   postgres-data:
   s3-data:
+  clamav-db:

@@ -28,6 +28,7 @@ const DEFAULTS = {
   WS_LOCAL_MAIL_UI_USER: 'willowsum',
   WS_LOCAL_MAIL_UI_PORT: '8025',
   WS_LOCAL_S3_PORT: '8333',
+  WS_LOCAL_CLAMD_PORT: '3310',
   WS_LOCAL_S3_REGION: 'eu-local-1',
   WS_LOCAL_S3_BUCKET: 'willowsum-files',
 };
