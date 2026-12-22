@@ -6,7 +6,7 @@ import { asDesignV1 } from "../tokens/index.ts";
 
 const sheet = (name: string) =>
   readFileSync(fileURLToPath(new URL(`../styles/${name}`, import.meta.url)), "utf8");
-/** Design v1 (the default); design v2 sizes: button/Button.ds.css.test.ts. */
+/** Design v1 (asked for by name; the default is v2); design v2 sizes: button/Button.ds.css.test.ts. */
 const css = asDesignV1(sheet("components.css"), sheet("tokens.css"));
 const rule = (selector: string) =>
   css.match(new RegExp(`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
