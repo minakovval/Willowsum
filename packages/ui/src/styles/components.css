@@ -3575,6 +3575,13 @@ html {
   }
 }
 
+/* On paper the bar stands after the content, not over a row of each sheet. */
+@media print {
+  .ws-action-bar {
+    position: static;
+  }
+}
+
 /* The wizard bar draws its own top line (v1) or card (v2). */
 .ws-action-bar:has(> .ws-wizard-bar) {
   border-block-start: 0;

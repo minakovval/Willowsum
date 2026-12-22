@@ -5,7 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
 import { WizardBar } from "../wizard/WizardBar.tsx";
-import { ActionBar } from "./ActionBar.tsx";
+import { ACTION_BAR_MIN_WINDOW, ActionBar } from "./ActionBar.tsx";
 
 const css = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "../styles/components.css"),
@@ -15,6 +15,9 @@ const block = (selector: string) =>
   css.match(
     new RegExp(`(?:^|\\})\\s*${selector.replace(/[.[\]()*+?^$|:>"=-]/g, "\\$&")}\\s*\\{([^{}]*)\\}`),
   )?.[1] ?? "";
+
+/** A length as the stylesheet and the root variables write it. */
+const px = (n: number) => `${n}px`;
 
 const root = () => document.documentElement.style;
 const height = () => root().getPropertyValue("--ws-action-bar-height");
@@ -62,18 +65,25 @@ describe("DS-14@accounts FR 12: the pinned action bar", () => {
     expect(rule).toContain("position: sticky;");
     expect(rule).toContain("inset-block-end: 0;");
     expect(rule).toContain("z-index: var(--ws-layer-sticky);");
-    expect(rule).toContain("border-block-start: 1px solid var(--ws-line);");
+    expect(rule).toContain(`border-block-start: ${px(1)} solid var(--ws-line);`);
     expect(rule).toContain("background: var(--ws-surface-100);");
   });
 
   it("DS-14@accounts FR 12: in a window lower than 320 px the bar is not pinned (WCAG 1.4.10)", () => {
-    expect(css).toMatch(/@media \(max-height: 319\.98px\)\s*\{\s*\.ws-action-bar\s*\{\s*position: static;/);
+    const below = px(ACTION_BAR_MIN_WINDOW - 0.02).replace(".", "\\.");
+    expect(css).toMatch(
+      new RegExp(`@media \\(max-height: ${below}\\)\\s*\\{\\s*\\.ws-action-bar\\s*\\{\\s*position: static;`),
+    );
+  });
+
+  it("DS-14@accounts FR 12: on paper the bar is not pinned, so it covers no row", () => {
+    expect(css).toMatch(/@media print\s*\{\s*\.ws-action-bar\s*\{\s*position: static;/);
   });
 
   it("DS-14@accounts FR 12: the page scrolls with a bottom offset of the bar's height, so a focused element is not under it", () => {
     expect(block("html")).toContain("scroll-padding-block-end: var(--ws-action-bar-height, 0px);");
     render(<ActionBar>a</ActionBar>);
-    expect(height()).toBe("72px");
+    expect(height()).toBe(px(72));
   });
 
   it("SCR-02 «Майстер»: the wizard bar stands in the shared pinned bar", () => {
@@ -83,7 +93,7 @@ describe("DS-14@accounts FR 12: the pinned action bar", () => {
       </I18nProvider>,
     );
     expect(getByRole("group", { name: "Дії майстра" }).parentElement?.className).toBe("ws-action-bar");
-    expect(height()).toBe("72px");
+    expect(height()).toBe(px(72));
   });
 
   it("SCR-02 «Майстер»: in a narrow window the status line is above and «Назад» shares a row with the actions, by CSS order only", () => {
@@ -100,10 +110,10 @@ describe("DS-14@accounts FR 12: the pinned action bar", () => {
       );
     // Pinned, then at its own place a little above the edge (scrolled to the end): the toast clears its top.
     render(<ActionBar>a</ActionBar>);
-    expect(clearance()).toBe("72px");
+    expect(clearance()).toBe(px(72));
     boxes["a"] = { top: 668, bottom: 740 };
     act(() => void window.dispatchEvent(new Event("scroll")));
-    expect(clearance()).toBe("132px");
+    expect(clearance()).toBe(px(132));
     // Under short content, high in the window, or not yet on screen: the toast keeps its own place.
     for (const box of [
       { top: 228, bottom: 300 },
@@ -120,7 +130,7 @@ describe("DS-14@accounts FR 12: the pinned action bar", () => {
     boxes["a"] = { top: 228, bottom: 300 };
     render(<ActionBar>a</ActionBar>);
     expect(height()).toBe("");
-    expect(clearance()).toBe("72px");
+    expect(clearance()).toBe(px(72));
   });
 
   it("DS-14@accounts FR 12: two bars at once give the larger values, and the variables go with the last bar", () => {
@@ -132,13 +142,13 @@ describe("DS-14@accounts FR 12: the pinned action bar", () => {
         <ActionBar>b</ActionBar>
       </>,
     );
-    expect(height()).toBe("100px");
+    expect(height()).toBe(px(100));
     two.rerender(
       <>
         <ActionBar>a</ActionBar>
       </>,
     );
-    expect(height()).toBe("50px");
+    expect(height()).toBe(px(50));
     expect(observers[0]!.disconnected).toBe(false);
     two.unmount();
     expect(height()).toBe("");
@@ -150,16 +160,16 @@ describe("DS-14@accounts FR 12: the pinned action bar", () => {
     render(<ActionBar>a</ActionBar>);
     boxes["a"] = { top: 678, bottom: 800 };
     act(() => observers[0]!.callback());
-    expect(height()).toBe("122px");
+    expect(height()).toBe(px(122));
   });
 
   it("DS-14@accounts FR 12: without ResizeObserver the bar still works and follows the window", () => {
     vi.stubGlobal("ResizeObserver", undefined);
     const bar = render(<ActionBar>a</ActionBar>);
-    expect(height()).toBe("72px");
+    expect(height()).toBe(px(72));
     boxes["a"] = { top: 700, bottom: 800 };
     act(() => void window.dispatchEvent(new Event("resize")));
-    expect(height()).toBe("100px");
+    expect(height()).toBe(px(100));
     bar.unmount();
     expect(height()).toBe("");
   });

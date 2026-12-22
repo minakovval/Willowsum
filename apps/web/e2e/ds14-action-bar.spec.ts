@@ -105,7 +105,7 @@ for (const [width, height] of [
       }
     });
 
-    test(`SCR-02 «Майстер»: at ${width} px a toast stands above the bar, pinned and at the end`, async ({
+    test(`DS-14@accounts AC13: at ${width} px a toast stands above the bar, pinned and at the end`, async ({
       page,
     }) => {
       await open(page);
@@ -149,7 +149,7 @@ test.describe("a narrow window", () => {
 test.describe("a low window", () => {
   test.use({ viewport: { width: 1280, height: 300 } });
 
-  test("DS-14@accounts FR 12: in a window lower than 320 px the bar is not pinned", async ({ page }) => {
+  test("DS-14@accounts AC12: in a window lower than 320 px the bar is not pinned", async ({ page }) => {
     await open(page);
     await expect(bar(page)).toHaveCSS("position", "static");
     await expect(primary(page)).not.toBeInViewport();
