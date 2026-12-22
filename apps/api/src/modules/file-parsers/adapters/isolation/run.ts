@@ -36,7 +36,7 @@ export const PARSE_ENGINE_VERSION = "3";
  * currency, the sign of a card's debt), kept with each parsed file beside the engine's version (IMP-01@PoC FR 9, AC6).
  * A change in what one of these readings gives for a file raises it.
  */
-export const PARSE_PROFILE_SET_VERSION = "1";
+export const PARSE_PROFILE_SET_VERSION = "2";
 
 export type StatementParseRefusal =
   | "FILE_TOO_LARGE"
