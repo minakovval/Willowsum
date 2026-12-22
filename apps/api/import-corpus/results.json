@@ -208,12 +208,14 @@
       "pending": 0,
       "text": 0,
       "account": 0,
-      "missing": 12,
+      "missing": 0,
       "extra": 0
     },
-    "silentRows": 12,
-    "questions": ["файл:no-transactions"],
-    "balance": "not-checked"
+    "silentRows": 0,
+    "questions": [],
+    "balance": "not-checked",
+    "refusedBefore": "UNSUPPORTED_FORMAT",
+    "readingOutcome": "refused"
   },
   {
     "file": "br-semicolon.csv",
@@ -375,23 +377,25 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "silent-money",
-    "readRows": 12,
+    "outcome": "refused",
+    "readRows": 0,
     "wrong": {
       "date": 0,
       "amount": 0,
-      "sign": 9,
+      "sign": 0,
       "currency": 0,
       "status": 0,
       "pending": 0,
-      "text": 12,
+      "text": 0,
       "account": 0,
       "missing": 0,
       "extra": 0
     },
-    "silentRows": 12,
-    "questions": ["знак не підтверджено"],
-    "balance": "not-checked"
+    "silentRows": 0,
+    "questions": [],
+    "balance": "not-checked",
+    "refusedBefore": "UNSUPPORTED_FORMAT",
+    "readingOutcome": "silent-money"
   },
   {
     "file": "cn-wechat-yuan.csv",
@@ -978,12 +982,14 @@
       "pending": 0,
       "text": 0,
       "account": 0,
-      "missing": 12,
+      "missing": 0,
       "extra": 0
     },
-    "silentRows": 12,
-    "questions": ["файл:no-transactions"],
-    "balance": "not-checked"
+    "silentRows": 0,
+    "questions": [],
+    "balance": "not-checked",
+    "refusedBefore": "UNSUPPORTED_FORMAT",
+    "readingOutcome": "refused"
   },
   {
     "file": "global-mt940.sta",
@@ -994,28 +1000,25 @@
     "nuances": ["SWIFT MT940", "дати YYMMDD", "кома в дробах", "сальдо :60F / :62F"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "flagged-wrong",
-    "readRows": 12,
+    "outcome": "refused",
+    "readRows": 0,
     "wrong": {
-      "date": 12,
-      "amount": 12,
+      "date": 0,
+      "amount": 0,
       "sign": 0,
       "currency": 0,
       "status": 0,
       "pending": 0,
-      "text": 12,
+      "text": 0,
       "account": 0,
       "missing": 0,
       "extra": 0
     },
     "silentRows": 0,
-    "questions": [
-      "рядок:amount-unreadable",
-      "рядок:date-empty",
-      "рядок:date-unreadable",
-      "рядок:не прочитано"
-    ],
-    "balance": "not-checked"
+    "questions": [],
+    "balance": "not-checked",
+    "refusedBefore": "UNSUPPORTED_FORMAT",
+    "readingOutcome": "flagged-wrong"
   },
   {
     "file": "global-multicurrency.csv",
@@ -1379,10 +1382,10 @@
     ],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "flagged-wrong",
-    "readRows": 12,
+    "outcome": "refused",
+    "readRows": 0,
     "wrong": {
-      "date": 12,
+      "date": 0,
       "amount": 0,
       "sign": 0,
       "currency": 0,
@@ -1394,8 +1397,10 @@
       "extra": 0
     },
     "silentRows": 0,
-    "questions": ["рядок:calendar-ambiguous", "рядок:date-unreadable", "рядок:не прочитано"],
-    "balance": "verified"
+    "questions": [],
+    "balance": "not-checked",
+    "refusedBefore": "UNSUPPORTED_FORMAT",
+    "readingOutcome": "flagged-wrong"
   },
   {
     "file": "is-zero-decimals.csv",
@@ -2519,23 +2524,25 @@
     "nuances": ["формат QIF", "рік після апострофа «11/3'25»"],
     "heldOut": false,
     "expectedRows": 12,
-    "outcome": "silent-money",
-    "readRows": 1,
+    "outcome": "refused",
+    "readRows": 0,
     "wrong": {
-      "date": 1,
-      "amount": 1,
+      "date": 0,
+      "amount": 0,
       "sign": 0,
       "currency": 0,
       "status": 0,
       "pending": 0,
-      "text": 1,
+      "text": 0,
       "account": 0,
-      "missing": 11,
+      "missing": 0,
       "extra": 0
     },
-    "silentRows": 11,
-    "questions": ["знак не підтверджено", "рядок:date-empty", "рядок:date-unreadable", "рядок:не прочитано"],
-    "balance": "not-checked"
+    "silentRows": 0,
+    "questions": [],
+    "balance": "not-checked",
+    "refusedBefore": "UNSUPPORTED_FORMAT",
+    "readingOutcome": "silent-money"
   },
   {
     "file": "us-whole-units.csv",
