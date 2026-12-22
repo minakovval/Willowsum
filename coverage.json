@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T04:32:27.689Z",
-  "sha": "c5c7ed997f160b194bf013c687c64bbe7f243928",
+  "generatedAt": "2026-12-22T04:42:15.991Z",
+  "sha": "98986f6eafd08fd2abc4b17e1ba179ae2b0ea1ab",
   "releases": [
     {
       "release": "PoC",
@@ -106,22 +106,22 @@
     },
     {
       "release": "import",
-      "slices": 26,
+      "slices": 25,
       "FR": {
-        "covered": 180,
-        "total": 295
+        "covered": 191,
+        "total": 296
       },
       "AC": {
-        "covered": 174,
-        "total": 273
+        "covered": 191,
+        "total": 282
       },
       "EC": {
         "covered": 31,
-        "total": 57
+        "total": 55
       },
       "items": {
-        "covered": 385,
-        "total": 625
+        "covered": 413,
+        "total": 633
       }
     },
     {
@@ -366,22 +366,22 @@
     },
     {
       "release": "beta",
-      "slices": 44,
+      "slices": 45,
       "FR": {
         "covered": 151,
-        "total": 438
+        "total": 449
       },
       "AC": {
         "covered": 95,
-        "total": 328
+        "total": 336
       },
       "EC": {
         "covered": 28,
-        "total": 88
+        "total": 90
       },
       "items": {
         "covered": 274,
-        "total": 854
+        "total": 875
       }
     },
     {
@@ -3833,6 +3833,7 @@
     "IMP-09:7f05cbaad32cf687",
     "IMP-09:98adec65f96db22e",
     "IMP-09:9a6c62f19636f0a8",
+    "IMP-09:9b3105794fedcd97",
     "IMP-09:9b73f4d088107c1b",
     "IMP-09:9c9266daa57ae903",
     "IMP-09:a2a716fd4bd97a10",
@@ -3840,7 +3841,6 @@
     "IMP-09:a8853d08af1cc0ed",
     "IMP-09:a99fb0a4b5525fa1",
     "IMP-09:b283d69e12c35e82",
-    "IMP-09:ce561fadeb977a66",
     "IMP-09:d9d07d67171f6a07",
     "IMP-09:da8643b5627c1ef5",
     "IMP-09:e01f0e585a5646ad",
