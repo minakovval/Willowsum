@@ -789,6 +789,18 @@ export interface CandidateSide {
 }
 
 /**
+ * «Не пара» of the pair (o, i). Every new transaction asks for the candidates, so the plain read keeps a bare NOT EXISTS
+ * (an anti-join) and no `refused` column: under an OR, or selected, it is a subplan costed per pair, and on a young table
+ * the estimate passes jit_above_cost — PostgreSQL then compiles the query on each create (FLW-41's load test: 503).
+ */
+const DISMISSED_PAIR = `EXISTS (SELECT 1 FROM transfer_dismissals d
+                     WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)`;
+/** «Не пара», or a person took the pair apart (IMP-03@PoC FR 26). */
+const REFUSED_PAIR = `(${DISMISSED_PAIR}
+              OR EXISTS (SELECT 1 FROM transfer_unpairs u
+                          WHERE u.household_id = o.household_id AND u.outflow_id = o.id AND u.inflow_id = i.id))`;
+
+/**
  * The candidate pairs of a space for module transfer-matching (FIN-03 FR 5): a debit and a credit on two accounts (or,
  * IMP-03 FR 2, an exchange: on two wallets of one account in two currencies) within
  * `windowDays`, both posted, shown, not split and in no transfer; in one currency the credit at most the debit and at
@@ -822,16 +834,12 @@ export async function transferCandidates(
     i_date: string;
     o_batch: string | null;
     i_batch: string | null;
-    refused: boolean;
+    refused?: boolean;
   }>(
     `SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
             o.occurred_on::text AS o_date, i.id AS i_id, i.account_id AS i_account, i.amount::text AS i_amount,
             i.currency AS i_currency, i.occurred_on::text AS i_date, o.import_batch_id AS o_batch,
-            i.import_batch_id AS i_batch,
-            EXISTS (SELECT 1 FROM transfer_dismissals d
-                     WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)
-              OR EXISTS (SELECT 1 FROM transfer_unpairs u
-                          WHERE u.household_id = o.household_id AND u.outflow_id = o.id AND u.inflow_id = i.id) AS refused
+            i.import_batch_id AS i_batch${query.includeRefused ? `, ${REFUSED_PAIR} AS refused` : ""}
        FROM transactions o
        JOIN transactions i ON i.household_id = o.household_id
       WHERE o.household_id = $1 AND o.amount < 0 AND i.amount > 0
@@ -842,14 +850,13 @@ export async function transferCandidates(
         AND o.one_sided IS DISTINCT FROM 'marked' AND i.one_sided IS DISTINCT FROM 'marked'
         AND i.occurred_on BETWEEN o.occurred_on - $2::int AND o.occurred_on + $2::int
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
-        AND ($5 OR NOT EXISTS (SELECT 1 FROM transfer_dismissals d
-                                WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id))
+        ${query.includeRefused ? "" : `AND NOT ${DISMISSED_PAIR}`}
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id
       LIMIT $4`,
-    [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit, query.includeRefused === true],
+    [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit],
   );
   return rows.map((r) => ({
-    ...(query.includeRefused ? { refused: r.refused } : {}),
+    ...(query.includeRefused ? { refused: r.refused === true } : {}),
     outflow: {
       transactionId: r.o_id,
       accountId: r.o_account,
