@@ -25,6 +25,44 @@
   position: absolute;
 }
 
+/* «Загальна сума» (FR 34): one row of label and number; the two sums of «Односторонні» stand side by side. */
+.pairs-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2) var(--ws-space-5);
+  margin: 0;
+}
+
+.pairs-total > p {
+  margin: 0;
+}
+
+.pairs-total > .ws-skeleton-region {
+  width: 16rem;
+  max-width: 100%;
+}
+
+.pairs-total-sum,
+.pairs-total-sum dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ws-space-1) var(--ws-space-2);
+}
+
+.pairs-total-sum dt {
+  color: var(--ws-ink-muted);
+}
+
+.pairs-total-sum dd {
+  margin: 0;
+}
+
+.pairs-total-amount {
+  font-weight: 600;
+}
+
 .pairs-list {
   display: grid;
   gap: var(--ws-space-4);

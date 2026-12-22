@@ -1,0 +1,70 @@
+import type { Money } from "@willowsum/domain-kernel";
+import type { ChosenProposal, HoldProposal, RefundProposal } from "../domain/index.ts";
+
+/**
+ * IMP-03@PoC FR 34 «Загальна сума» (and the sum of the chosen pairs, by the same rules): what a pair counts and the sum
+ * of the operations taken, in the space's reporting currency. The conversion is fx-rates' (VAL-04), passed in as a port.
+ */
+
+/** The one operation of a pair that a total takes, or a one-sided transfer itself. */
+export interface CountedOperation {
+  readonly transactionId: string;
+  readonly amount: Money;
+  readonly date: string;
+}
+
+/** fx-rates' `FxReporting.total` in the space's reporting currency, by shape. */
+export type ReportingTotals = (
+  amounts: readonly { readonly amount: Money; readonly date: string }[],
+) => Promise<{
+  readonly currency: string;
+  /** Null when there are amounts and none has a rate. */
+  readonly total: Money | null;
+  readonly nearestRateCount: number;
+  readonly unavailableCount: number;
+}>;
+
+export interface PairSum {
+  readonly currency: string;
+  /** Unrounded; null when no operation has a rate. */
+  readonly amount: Money | null;
+  /** «приблизно»: some amount was converted at the rate of another date. */
+  readonly approximate: boolean;
+  /** Operations left out: their currency has no rate. */
+  readonly withoutRateCount: number;
+  /** Operations of the total, the ones left out among them. */
+  readonly count: number;
+}
+
+/** A transfer and an exchange — what was sent; a refund — what came back; a hold — the charge. */
+export function countedOfProposal(p: ChosenProposal | RefundProposal | HoldProposal): CountedOperation {
+  if (p.kind === "hold") return p.charge;
+  return p.kind === "refund" ? p.inflow : p.outflow;
+}
+
+/** The same rule for a confirmed pair: `inflow` is the refund or the hold's charge. */
+export function countedOfConfirmed(p: {
+  readonly pairKind: "transfer" | "refund" | "hold";
+  readonly outflow: CountedOperation;
+  readonly inflow: CountedOperation;
+}): CountedOperation {
+  return p.pairKind === "transfer" ? p.outflow : p.inflow;
+}
+
+/** The sum of the operations without their signs, each counted once however many pairs name it. */
+export async function sumOfOperations(
+  totals: ReportingTotals,
+  operations: readonly CountedOperation[],
+): Promise<PairSum> {
+  const once = [...new Map(operations.map((o) => [o.transactionId, o])).values()];
+  const reported = await totals(
+    once.map((o) => ({ amount: o.amount.isNegative() ? o.amount.negated() : o.amount, date: o.date })),
+  );
+  return {
+    currency: reported.currency,
+    amount: reported.total,
+    approximate: reported.nearestRateCount > 0,
+    withoutRateCount: reported.unavailableCount,
+    count: once.length,
+  };
+}

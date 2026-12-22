@@ -109,6 +109,7 @@ function page(
     }),
     "GET /v1/categories": ok({ groups: [] }),
     "GET /v1/one-sided-transfers": ok({ count: 0, items: [], more: false }),
+    "GET /v1/pair-totals": ok({ currency: "EUR", entries: [] }),
     ...(extra as Record<string, Reply>),
   });
   renderAt("#/money/transactions/pairs", api.client);
