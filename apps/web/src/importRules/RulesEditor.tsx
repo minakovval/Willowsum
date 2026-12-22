@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
 import { stepHref, useWizardRow } from "../import/useStepRow.ts";
+import { type RulesOrigin } from "../routing/routes.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
 import { ColumnReading, UnreadBlock } from "./ColumnReading.tsx";
 import { CheckDialog } from "./CheckDialog.tsx";
@@ -59,6 +60,7 @@ export function RulesEditor({
   batchId,
   fileId,
   templateId,
+  origin = "files",
   onBack,
   onApplied,
   onUnsaved,
@@ -67,6 +69,8 @@ export function RulesEditor({
   batchId: string;
   fileId: string;
   templateId: string | null;
+  /** The step the editor was opened from. */
+  origin?: RulesOrigin | undefined;
   onBack: () => void;
   onApplied: () => void;
   /**
@@ -98,7 +102,11 @@ export function RulesEditor({
           code={state.failed.kind === "problem" ? state.failed.supportId : undefined}
           onRetry={retry}
         />
-        <Button label={t("importRules.back")} variant="secondary" onClick={onBack} />
+        <Button
+          label={t(origin === "review" ? "importRules.back" : "importResult.toFiles")}
+          variant="secondary"
+          onClick={onBack}
+        />
       </div>
     );
   return (

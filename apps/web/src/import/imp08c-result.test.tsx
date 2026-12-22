@@ -592,17 +592,17 @@ describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
     expect(posts(early.calls, "/apply")).toHaveLength(0);
   });
 
-  it("IMP-05@poc FR 11: a batch that is not ready is refused with its code and leads back to the review", async () => {
+  // IMP-08@main-flows FR 13 replaces the one text of IMPORT_NOT_READY with the reason read from the batch's readiness.
+  it("IMP-05@poc FR 11, IMP-08@main-flows FR 13: a batch that is not ready is refused and leads back to the review", async () => {
     const { client } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () => problem(409, "IMPORT_NOT_READY"),
     });
     renderAt(at, client);
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("дайте відповіді на питання на кроці перевірки");
-    expect(alert.textContent).toContain(SUPPORT_ID);
+    expect(await screen.findByText("Імпорт ще не застосовано")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Назад до перевірки" }).getAttribute("href")).toBe(
       `#/import/${BATCH}/review`,
     );
+    expect(screen.queryByText("Імпорт завершено")).toBeNull();
     expect(screen.queryByText(/Повторна спроба безпечна/)).toBeNull();
   });
 

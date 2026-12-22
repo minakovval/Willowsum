@@ -158,7 +158,7 @@ beforeAll(async () => {
           },
           oneSided: {
             confirmed: (householdId, limit) => candidates.confirmed(householdId, limit),
-          } as OneSidedDeps,
+          } as Partial<OneSidedDeps> as OneSidedDeps,
           holds: {
             audit,
             sides: candidates,
