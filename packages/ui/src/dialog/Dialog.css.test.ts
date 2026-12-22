@@ -219,7 +219,7 @@ describe("CMP-21@poc form dialog and step indicator styles", () => {
     expect(step).toContain("min-height: var(--ws-touch-target);");
     expect(step).toContain("border-radius: var(--ws-radius-pill);");
     expect(step).toContain("padding: 0 calc(var(--ws-space-2) + var(--ws-space-1) / 2) 0 var(--ws-space-2);");
-    expect(step).toContain("font-size: var(--ws-text-label-size);");
+    expect(step).toContain("font-size: var(--ws-text-caption-size);");
     expect(step).toContain("line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2);");
     expect(space["space-2"] + space["space-1"] / 2).toBe(10);
     expect(space["space-4"] + space["space-1"] / 2).toBe(18);

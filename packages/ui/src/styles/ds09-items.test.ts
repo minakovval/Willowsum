@@ -50,6 +50,15 @@ const rootVars = (css: string): Map<string, string> => {
   return m;
 };
 const vars = rootVars(tokensCss);
+/** `:root` holds the default design (v2); design v1 writes its own values again under its own selector. */
+const v1Vars = new Map([
+  ...vars,
+  ...cssDeclarations(tokensCss)
+    .filter(
+      (d) => d.selector.includes(':root[data-design="v1"] [data-theme="light"]') && d.atRules.length === 0,
+    )
+    .map((d) => [d.property, d.value] as const),
+]);
 
 /** A radius or length value (`var(--ws-radius-md)`, `calc(… ± …)`) resolved to px. */
 function px(value: string): number {
@@ -155,9 +164,9 @@ describe("DS-09@poc scales (stylesheets)", () => {
       expect(navyAlphas(shadows[level].light).length, level).toBeGreaterThan(0);
       for (const c of navyAlphas(shadows[level].light)) expect(c, level).toBe(navy);
     }
-    expect(vars.get("--ws-shadow-raised")).toBe(shadows["shadow-raised"].light);
-    expect(vars.get("--ws-shadow-popover")).toBe(shadows["shadow-popover"].light);
-    expect(vars.get("--ws-shadow-dialog")).toBe(shadows["shadow-dialog"].light);
+    expect(v1Vars.get("--ws-shadow-raised")).toBe(shadows["shadow-raised"].light);
+    expect(v1Vars.get("--ws-shadow-popover")).toBe(shadows["shadow-popover"].light);
+    expect(v1Vars.get("--ws-shadow-dialog")).toBe(shadows["shadow-dialog"].light);
     expect(vars.get("--ws-scrim")).toBe(colors.scrim.light);
     expect(vars.get("--ws-overlay")).toBe(colors.overlay.light);
     expect(navyAlphas(colors.scrim.light)).toEqual([navy]);
@@ -249,7 +258,10 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     expect(raised).toBe(1);
     // In the stylesheets only the raised card and the chosen segment take the level-1 shadow. The raised card has two
     // selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»: one per screen).
-    const holders = decls.filter((d) => d.property === "box-shadow" && d.value === "var(--ws-shadow-raised)");
+    const holders = decls
+      .filter((d) => d.property === "box-shadow" && d.value === "var(--ws-shadow-raised)")
+      // Design v2 raises every card on the page (DS-09@ds FR 5); this criterion is about v1.
+      .filter((d) => !d.selector.startsWith('[data-design="v2"]'));
     expect(holders.map((d) => d.selector).sort()).toEqual(
       [
         ".tx-segment:has(input:checked)",
@@ -286,7 +298,7 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     expect(radius(".ws-dialog")).toBe(16);
     expect(find(".ws-dialog", "box-shadow")).toBe("var(--ws-shadow-dialog)");
     // The light values (shadow-dialog, scrim 0.36) are pinned in tokens.test.ts.
-    expect(vars.get("--ws-shadow-dialog")).toBe(shadows["shadow-dialog"].light);
+    expect(v1Vars.get("--ws-shadow-dialog")).toBe(shadows["shadow-dialog"].light);
     expect(vars.get("--ws-scrim")).toBe(colors.scrim.light);
     expect(find(".ws-dialog::backdrop", "background")).toBe("var(--ws-scrim)");
     expect(find(".ws-dialog::backdrop", "backdrop-filter")).toBe("blur(var(--ws-scrim-blur))");

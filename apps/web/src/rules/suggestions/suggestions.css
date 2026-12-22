@@ -154,16 +154,16 @@
 }
 
 .sug-counts {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .sug-since {
   color: var(--ws-on-warning);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .sug-hint {
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .sug-notes {
@@ -196,7 +196,7 @@
 
 .sug-rows {
   overflow-wrap: anywhere;
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
 }
 
 .sug-exceptions {

@@ -3,6 +3,7 @@ import { formatLocaleOf, formatPercent, useI18n, useT, type Locale, type Message
 import {
   Badge,
   Button,
+  FitAmount,
   Icon,
   isIconName,
   MenuButton,
@@ -415,7 +416,9 @@ function BalanceCard({
       </header>
       {main ? (
         main.balanceSet ? (
-          <p className="accounts-total">{money(locale, main.balance)}</p>
+          <p className="accounts-total">
+            <FitAmount value={money(locale, main.balance)} compact={null} size="display" />
+          </p>
         ) : (
           <NoBalance currency={main.currency} closed={a.status === "closed"} onSet={onSetBalance} />
         )

@@ -652,7 +652,7 @@ describe("IMP-16@main-flows FR 2, FR 3, issue #1653 item 2: the opening balance 
 });
 
 describe("IMP-16@main-flows FR 1, FR 3: who may cancel, and twice", () => {
-  it("IMP-16@main-flows FR 1: another space's batch is 404 like a random id and nothing changes; a scoped member and a non-owner are refused (403)", async () => {
+  it("IMP-16@main-flows FR 1: another space's batch is 404 like a random id and nothing changes; a scoped member and an Editor who is not the author are refused (403; IMP-16@import AC10)", async () => {
     const space = await newSpace();
     const batchId = await appliedBatch(space);
     const other = await newSpace();
@@ -665,7 +665,7 @@ describe("IMP-16@main-flows FR 1, FR 3: who may cancel, and twice", () => {
       headers: {
         origin: WEB,
         "content-type": "application/json",
-        ...principalHeader({ userId: space.accountId, householdId: space.householdId, role: "admin" }),
+        ...principalHeader({ userId: randomUUID(), householdId: space.householdId, role: "editor" }),
       },
       payload: "{}",
     });

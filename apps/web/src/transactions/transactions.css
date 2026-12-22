@@ -170,7 +170,7 @@
   min-block-size: var(--ws-space-7);
   background: var(--ws-surface-300);
   color: var(--ws-ink);
-  font-size: var(--ws-text-label-size);
+  font-size: var(--ws-text-caption-size);
   font-weight: 600;
 }
 

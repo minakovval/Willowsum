@@ -15,23 +15,23 @@
   --ws-text-display-l-weight: 600;
   --ws-text-display-l-tracking: -0.025em;
   --ws-text-heading-1-family: var(--ws-font-display);
-  --ws-text-heading-1-size: 1.75rem;
-  --ws-text-heading-1-line: 2.125rem;
+  --ws-text-heading-1-size: 1.625rem;
+  --ws-text-heading-1-line: 2rem;
   --ws-text-heading-1-weight: 600;
-  --ws-text-heading-1-tracking: -0.02em;
+  --ws-text-heading-1-tracking: -0.01em;
   --ws-text-heading-2-family: var(--ws-font-display);
-  --ws-text-heading-2-size: 1.375rem;
-  --ws-text-heading-2-line: 1.75rem;
+  --ws-text-heading-2-size: 1.25rem;
+  --ws-text-heading-2-line: 1.625rem;
   --ws-text-heading-2-weight: 600;
-  --ws-text-heading-2-tracking: -0.015em;
+  --ws-text-heading-2-tracking: 0em;
   --ws-text-heading-3-family: var(--ws-font-display);
   --ws-text-heading-3-size: 1.125rem;
   --ws-text-heading-3-line: 1.5rem;
   --ws-text-heading-3-weight: 600;
-  --ws-text-heading-3-tracking: -0.01em;
+  --ws-text-heading-3-tracking: 0em;
   --ws-text-body-family: var(--ws-font-sans);
-  --ws-text-body-size: 1rem;
-  --ws-text-body-line: 1.5rem;
+  --ws-text-body-size: 0.9375rem;
+  --ws-text-body-line: 1.375rem;
   --ws-text-body-weight: 400;
   --ws-text-body-tracking: 0em;
   --ws-text-body-sm-family: var(--ws-font-sans);
@@ -40,43 +40,63 @@
   --ws-text-body-sm-weight: 400;
   --ws-text-body-sm-tracking: 0em;
   --ws-text-label-family: var(--ws-font-sans);
-  --ws-text-label-size: 0.75rem;
-  --ws-text-label-line: 1rem;
+  --ws-text-label-size: 0.6875rem;
+  --ws-text-label-line: 0.875rem;
   --ws-text-label-weight: 500;
-  --ws-text-label-tracking: 0.08em;
+  --ws-text-label-tracking: 0.14em;
   --ws-text-action-family: var(--ws-font-sans);
   --ws-text-action-size: 0.9375rem;
   --ws-text-action-line: 1.25rem;
   --ws-text-action-weight: 500;
   --ws-text-action-tracking: 0em;
   --ws-text-amount-xl-family: var(--ws-font-display);
-  --ws-text-amount-xl-size: 2rem;
-  --ws-text-amount-xl-line: 2.5rem;
-  --ws-text-amount-xl-weight: 600;
+  --ws-text-amount-xl-size: 3.125rem;
+  --ws-text-amount-xl-line: 3.25rem;
+  --ws-text-amount-xl-weight: 300;
   --ws-text-amount-xl-tracking: -0.02em;
   --ws-text-amount-l-family: var(--ws-font-display);
-  --ws-text-amount-l-size: 1.5rem;
-  --ws-text-amount-l-line: 1.875rem;
-  --ws-text-amount-l-weight: 600;
-  --ws-text-amount-l-tracking: -0.01em;
+  --ws-text-amount-l-size: 2rem;
+  --ws-text-amount-l-line: 2.5rem;
+  --ws-text-amount-l-weight: 300;
+  --ws-text-amount-l-tracking: 0em;
   --ws-text-amount-m-family: var(--ws-font-display);
-  --ws-text-amount-m-size: 1.125rem;
-  --ws-text-amount-m-line: 1.5rem;
-  --ws-text-amount-m-weight: 600;
-  --ws-text-amount-m-tracking: -0.01em;
+  --ws-text-amount-m-size: 1.25rem;
+  --ws-text-amount-m-line: 1.625rem;
+  --ws-text-amount-m-weight: 500;
+  --ws-text-amount-m-tracking: 0em;
   --ws-text-amount-s-family: var(--ws-font-sans);
   --ws-text-amount-s-size: 0.875rem;
   --ws-text-amount-s-line: 1.25rem;
   --ws-text-amount-s-weight: 400;
   --ws-text-amount-s-tracking: 0em;
+  --ws-text-caption-family: var(--ws-font-sans);
+  --ws-text-caption-size: 0.8125rem;
+  --ws-text-caption-line: 1.125rem;
+  --ws-text-caption-weight: 400;
+  --ws-text-caption-tracking: 0em;
+  --ws-text-table-head-family: var(--ws-font-sans);
+  --ws-text-table-head-size: 0.8125rem;
+  --ws-text-table-head-line: 1.125rem;
+  --ws-text-table-head-weight: 600;
+  --ws-text-table-head-tracking: 0em;
+  --ws-text-page-tab-family: var(--ws-font-sans);
+  --ws-text-page-tab-size: 0.9063rem;
+  --ws-text-page-tab-line: 1.25rem;
+  --ws-text-page-tab-weight: 400;
+  --ws-text-page-tab-tracking: 0em;
+  --ws-text-kpi-value-family: var(--ws-font-display);
+  --ws-text-kpi-value-size: 1.5rem;
+  --ws-text-kpi-value-line: 1.875rem;
+  --ws-text-kpi-value-weight: 500;
+  --ws-text-kpi-value-tracking: 0em;
   --ws-text-chart-axis-family: var(--ws-font-sans);
   --ws-text-chart-axis-size: 0.75rem;
   --ws-text-chart-axis-line: 1rem;
   --ws-text-chart-axis-weight: 400;
   --ws-text-chart-axis-tracking: 0em;
   --ws-text-subline-family: var(--ws-font-sans);
-  --ws-text-subline-size: 0.75rem;
-  --ws-text-subline-line: 1rem;
+  --ws-text-subline-size: 0.8125rem;
+  --ws-text-subline-line: 1.125rem;
   --ws-text-subline-weight: 400;
   --ws-text-subline-tracking: 0em;
   --ws-text-tooltip-family: var(--ws-font-sans);
@@ -219,6 +239,10 @@
   --ws-text-amount-l-family: var(--ws-font-display);
   --ws-text-amount-m-family: var(--ws-font-display);
   --ws-text-amount-s-family: var(--ws-font-sans);
+  --ws-text-caption-family: var(--ws-font-sans);
+  --ws-text-table-head-family: var(--ws-font-sans);
+  --ws-text-page-tab-family: var(--ws-font-sans);
+  --ws-text-kpi-value-family: var(--ws-font-display);
   --ws-text-chart-axis-family: var(--ws-font-sans);
   --ws-text-subline-family: var(--ws-font-sans);
   --ws-text-tooltip-family: var(--ws-font-sans);
@@ -228,6 +252,22 @@
   --ws-text-nav-rail-family: var(--ws-font-sans);
   --ws-text-nav-sidebar-family: var(--ws-font-sans);
   --ws-text-nav-count-family: var(--ws-font-sans);
+  --ws-text-heading-1-size: 1.75rem;
+  --ws-text-heading-1-line: 2.125rem;
+  --ws-text-heading-1-weight: 600;
+  --ws-text-heading-1-tracking: -0.02em;
+  --ws-text-heading-2-size: 1.375rem;
+  --ws-text-heading-2-line: 1.75rem;
+  --ws-text-heading-2-weight: 600;
+  --ws-text-heading-2-tracking: -0.015em;
+  --ws-text-heading-3-size: 1.125rem;
+  --ws-text-heading-3-line: 1.5rem;
+  --ws-text-heading-3-weight: 600;
+  --ws-text-heading-3-tracking: -0.01em;
+  --ws-text-body-size: 1rem;
+  --ws-text-body-line: 1.5rem;
+  --ws-text-body-weight: 400;
+  --ws-text-body-tracking: 0em;
   --ws-text-label-size: 0.8125rem;
   --ws-text-label-line: 1rem;
   --ws-text-label-weight: 500;
@@ -236,10 +276,42 @@
   --ws-text-action-line: 1.25rem;
   --ws-text-action-weight: 600;
   --ws-text-action-tracking: 0em;
+  --ws-text-amount-xl-size: 2rem;
+  --ws-text-amount-xl-line: 2.5rem;
+  --ws-text-amount-xl-weight: 600;
+  --ws-text-amount-xl-tracking: -0.02em;
+  --ws-text-amount-l-size: 1.5rem;
+  --ws-text-amount-l-line: 1.875rem;
+  --ws-text-amount-l-weight: 600;
+  --ws-text-amount-l-tracking: -0.01em;
+  --ws-text-amount-m-size: 1.125rem;
+  --ws-text-amount-m-line: 1.5rem;
+  --ws-text-amount-m-weight: 600;
+  --ws-text-amount-m-tracking: -0.01em;
   --ws-text-amount-s-size: 0.875rem;
   --ws-text-amount-s-line: 1.25rem;
   --ws-text-amount-s-weight: 600;
   --ws-text-amount-s-tracking: 0em;
+  --ws-text-caption-size: 0.8125rem;
+  --ws-text-caption-line: 1rem;
+  --ws-text-caption-weight: 500;
+  --ws-text-caption-tracking: 0.08em;
+  --ws-text-table-head-size: 0.8125rem;
+  --ws-text-table-head-line: 1rem;
+  --ws-text-table-head-weight: 500;
+  --ws-text-table-head-tracking: 0.08em;
+  --ws-text-page-tab-size: 0.875rem;
+  --ws-text-page-tab-line: 1.25rem;
+  --ws-text-page-tab-weight: 400;
+  --ws-text-page-tab-tracking: 0em;
+  --ws-text-kpi-value-size: 1.5rem;
+  --ws-text-kpi-value-line: 1.875rem;
+  --ws-text-kpi-value-weight: 600;
+  --ws-text-kpi-value-tracking: -0.01em;
+  --ws-text-subline-size: 0.75rem;
+  --ws-text-subline-line: 1rem;
+  --ws-text-subline-weight: 400;
+  --ws-text-subline-tracking: 0em;
   --ws-duration-skeleton-delay: 0ms;
   --ws-duration-toast: 8000ms;
   --ws-radius-control: initial;
@@ -263,6 +335,10 @@
   --ws-text-amount-l-family: var(--ws-font-display);
   --ws-text-amount-m-family: var(--ws-font-display);
   --ws-text-amount-s-family: var(--ws-font-sans);
+  --ws-text-caption-family: var(--ws-font-sans);
+  --ws-text-table-head-family: var(--ws-font-sans);
+  --ws-text-page-tab-family: var(--ws-font-sans);
+  --ws-text-kpi-value-family: var(--ws-font-display);
   --ws-text-chart-axis-family: var(--ws-font-sans);
   --ws-text-subline-family: var(--ws-font-sans);
   --ws-text-tooltip-family: var(--ws-font-sans);
@@ -272,18 +348,66 @@
   --ws-text-nav-rail-family: var(--ws-font-sans);
   --ws-text-nav-sidebar-family: var(--ws-font-sans);
   --ws-text-nav-count-family: var(--ws-font-sans);
-  --ws-text-label-size: 0.75rem;
-  --ws-text-label-line: 1rem;
+  --ws-text-heading-1-size: 1.625rem;
+  --ws-text-heading-1-line: 2rem;
+  --ws-text-heading-1-weight: 600;
+  --ws-text-heading-1-tracking: -0.01em;
+  --ws-text-heading-2-size: 1.25rem;
+  --ws-text-heading-2-line: 1.625rem;
+  --ws-text-heading-2-weight: 600;
+  --ws-text-heading-2-tracking: 0em;
+  --ws-text-heading-3-size: 1.125rem;
+  --ws-text-heading-3-line: 1.5rem;
+  --ws-text-heading-3-weight: 600;
+  --ws-text-heading-3-tracking: 0em;
+  --ws-text-body-size: 0.9375rem;
+  --ws-text-body-line: 1.375rem;
+  --ws-text-body-weight: 400;
+  --ws-text-body-tracking: 0em;
+  --ws-text-label-size: 0.6875rem;
+  --ws-text-label-line: 0.875rem;
   --ws-text-label-weight: 500;
-  --ws-text-label-tracking: 0.08em;
+  --ws-text-label-tracking: 0.14em;
   --ws-text-action-size: 0.9375rem;
   --ws-text-action-line: 1.25rem;
   --ws-text-action-weight: 500;
   --ws-text-action-tracking: 0em;
+  --ws-text-amount-xl-size: 3.125rem;
+  --ws-text-amount-xl-line: 3.25rem;
+  --ws-text-amount-xl-weight: 300;
+  --ws-text-amount-xl-tracking: -0.02em;
+  --ws-text-amount-l-size: 2rem;
+  --ws-text-amount-l-line: 2.5rem;
+  --ws-text-amount-l-weight: 300;
+  --ws-text-amount-l-tracking: 0em;
+  --ws-text-amount-m-size: 1.25rem;
+  --ws-text-amount-m-line: 1.625rem;
+  --ws-text-amount-m-weight: 500;
+  --ws-text-amount-m-tracking: 0em;
   --ws-text-amount-s-size: 0.875rem;
   --ws-text-amount-s-line: 1.25rem;
   --ws-text-amount-s-weight: 400;
   --ws-text-amount-s-tracking: 0em;
+  --ws-text-caption-size: 0.8125rem;
+  --ws-text-caption-line: 1.125rem;
+  --ws-text-caption-weight: 400;
+  --ws-text-caption-tracking: 0em;
+  --ws-text-table-head-size: 0.8125rem;
+  --ws-text-table-head-line: 1.125rem;
+  --ws-text-table-head-weight: 600;
+  --ws-text-table-head-tracking: 0em;
+  --ws-text-page-tab-size: 0.9063rem;
+  --ws-text-page-tab-line: 1.25rem;
+  --ws-text-page-tab-weight: 400;
+  --ws-text-page-tab-tracking: 0em;
+  --ws-text-kpi-value-size: 1.5rem;
+  --ws-text-kpi-value-line: 1.875rem;
+  --ws-text-kpi-value-weight: 500;
+  --ws-text-kpi-value-tracking: 0em;
+  --ws-text-subline-size: 0.8125rem;
+  --ws-text-subline-line: 1.125rem;
+  --ws-text-subline-weight: 400;
+  --ws-text-subline-tracking: 0em;
   --ws-duration-skeleton-delay: 300ms;
   --ws-duration-toast: 5000ms;
   --ws-radius-control: 12px;
@@ -360,8 +484,8 @@
   --ws-goal-100: #2E7D32;
   --ws-goal-paused: #C5CAD1;
   --ws-scrim: rgba(11, 37, 69, 0.36);
-  --ws-shadow-raised: 0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06);
-  --ws-shadow-popover: 0 8px 24px rgba(11, 37, 69, 0.16);
+  --ws-shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05);
+  --ws-shadow-popover: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
   --ws-shadow-dialog: 0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20);
   --ws-chart-1: var(--ws-brand);
   --ws-chart-2: var(--ws-brand-2);
@@ -567,6 +691,8 @@
 :root[data-design="v1"] [data-theme="light"] {
   --ws-disabled-bg: #E7E1D3;
   --ws-disabled-ink: #8A8F99;
+  --ws-shadow-raised: 0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06);
+  --ws-shadow-popover: 0 8px 24px rgba(11, 37, 69, 0.16);
 }
 
 :root[data-design="v1"][data-theme="dark"],
@@ -599,6 +725,10 @@
   --ws-inverse-loss: #FF8E8E;
   --ws-inverse-link: #AFC4E8;
   --ws-skeleton-highlight: #F6F7F9;
+  --ws-table-head-ink: #374151;
+  --ws-table-head-bg: #FBFBFC;
+  --ws-shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05);
+  --ws-shadow-popover: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
   --ws-shadow-toast: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
 }
 
@@ -626,6 +756,8 @@
   --ws-inverse-loss: #B23A3A;
   --ws-inverse-link: #1D4E89;
   --ws-skeleton-highlight: #24497A;
+  --ws-table-head-ink: #9DB2C8;
+  --ws-table-head-bg: #0B2545;
   --ws-shadow-toast: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
@@ -638,6 +770,8 @@
     --ws-chart-cat-1: #5872D2;
     --ws-chart-cat-5: #C35047;
     --ws-chart-cat-6: #9B5BB6;
+    --ws-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.40);
+    --ws-shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
   :root[data-design="v2"]:not([data-theme="light"]) {
     --ws-disabled-bg: #1B3F6E;
@@ -663,6 +797,10 @@
     --ws-inverse-loss: #B23A3A;
     --ws-inverse-link: #1D4E89;
     --ws-skeleton-highlight: #24497A;
+    --ws-table-head-ink: #9DB2C8;
+    --ws-table-head-bg: #0B2545;
+    --ws-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.40);
+    --ws-shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.45);
     --ws-shadow-toast: 0 16px 40px rgba(0, 0, 0, 0.55);
   }
 }
@@ -690,6 +828,10 @@
   --ws-inverse-loss: initial;
   --ws-inverse-link: initial;
   --ws-skeleton-highlight: initial;
+  --ws-table-head-ink: initial;
+  --ws-table-head-bg: initial;
+  --ws-shadow-raised: 0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06);
+  --ws-shadow-popover: 0 8px 24px rgba(11, 37, 69, 0.16);
   --ws-shadow-toast: initial;
 }
 
@@ -716,6 +858,8 @@
   --ws-inverse-loss: initial;
   --ws-inverse-link: initial;
   --ws-skeleton-highlight: initial;
+  --ws-table-head-ink: initial;
+  --ws-table-head-bg: initial;
   --ws-shadow-toast: initial;
 }
 
@@ -740,6 +884,10 @@
   --ws-inverse-loss: #FF8E8E;
   --ws-inverse-link: #AFC4E8;
   --ws-skeleton-highlight: #F6F7F9;
+  --ws-table-head-ink: #374151;
+  --ws-table-head-bg: #FBFBFC;
+  --ws-shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05);
+  --ws-shadow-popover: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
   --ws-shadow-toast: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
 }
 
@@ -766,6 +914,8 @@
   --ws-inverse-loss: #B23A3A;
   --ws-inverse-link: #1D4E89;
   --ws-skeleton-highlight: #24497A;
+  --ws-table-head-ink: #9DB2C8;
+  --ws-table-head-bg: #0B2545;
   --ws-shadow-toast: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
@@ -869,8 +1019,8 @@
     --ws-goal-100: #2E7D32;
     --ws-goal-paused: #C5CAD1;
     --ws-scrim: rgba(11, 37, 69, 0.36);
-    --ws-shadow-raised: 0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06);
-    --ws-shadow-popover: 0 8px 24px rgba(11, 37, 69, 0.16);
+    --ws-shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05);
+    --ws-shadow-popover: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
     --ws-shadow-dialog: 0 2px 4px rgba(11, 37, 69, 0.06), 0 24px 48px rgba(11, 37, 69, 0.20);
     --ws-chart-1: var(--ws-brand);
     --ws-chart-2: var(--ws-brand-2);
@@ -893,6 +1043,8 @@
   :root[data-design="v1"] [data-theme] {
     --ws-disabled-bg: #E7E1D3;
     --ws-disabled-ink: #8A8F99;
+    --ws-shadow-raised: 0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06);
+    --ws-shadow-popover: 0 8px 24px rgba(11, 37, 69, 0.16);
   }
   :root[data-design="v2"]:not([data-theme="light"]),
   :root[data-design="v2"] [data-theme] {
@@ -916,6 +1068,10 @@
     --ws-inverse-loss: #FF8E8E;
     --ws-inverse-link: #AFC4E8;
     --ws-skeleton-highlight: #F6F7F9;
+    --ws-table-head-ink: #374151;
+    --ws-table-head-bg: #FBFBFC;
+    --ws-shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05);
+    --ws-shadow-popover: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
     --ws-shadow-toast: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
   }
   [data-design="v1"][data-theme]:not(:root) {
@@ -939,6 +1095,10 @@
     --ws-inverse-loss: initial;
     --ws-inverse-link: initial;
     --ws-skeleton-highlight: initial;
+    --ws-table-head-ink: initial;
+    --ws-table-head-bg: initial;
+    --ws-shadow-raised: 0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06);
+    --ws-shadow-popover: 0 8px 24px rgba(11, 37, 69, 0.16);
     --ws-shadow-toast: initial;
   }
   [data-design="v2"][data-theme]:not(:root) {
@@ -962,6 +1122,10 @@
     --ws-inverse-loss: #FF8E8E;
     --ws-inverse-link: #AFC4E8;
     --ws-skeleton-highlight: #F6F7F9;
+    --ws-table-head-ink: #374151;
+    --ws-table-head-bg: #FBFBFC;
+    --ws-shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 20px rgba(16, 24, 40, 0.05);
+    --ws-shadow-popover: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
     --ws-shadow-toast: 0 4px 8px rgba(20, 24, 30, 0.06), 0 16px 40px rgba(20, 24, 30, 0.10);
   }
 }
@@ -1061,6 +1225,35 @@
   line-height: var(--ws-text-amount-s-line);
   font-weight: var(--ws-text-amount-s-weight);
   letter-spacing: var(--ws-text-amount-s-tracking);
+  font-variant-numeric: tabular-nums;
+}
+.ws-text-caption {
+  font-family: var(--ws-text-caption-family);
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
+  font-weight: var(--ws-text-caption-weight);
+  letter-spacing: var(--ws-text-caption-tracking);
+}
+.ws-text-table-head {
+  font-family: var(--ws-text-table-head-family);
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+  letter-spacing: var(--ws-text-table-head-tracking);
+}
+.ws-text-page-tab {
+  font-family: var(--ws-text-page-tab-family);
+  font-size: var(--ws-text-page-tab-size);
+  line-height: var(--ws-text-page-tab-line);
+  font-weight: var(--ws-text-page-tab-weight);
+  letter-spacing: var(--ws-text-page-tab-tracking);
+}
+.ws-text-kpi-value {
+  font-family: var(--ws-text-kpi-value-family);
+  font-size: var(--ws-text-kpi-value-size);
+  line-height: var(--ws-text-kpi-value-line);
+  font-weight: var(--ws-text-kpi-value-weight);
+  letter-spacing: var(--ws-text-kpi-value-tracking);
   font-variant-numeric: tabular-nums;
 }
 .ws-text-chart-axis {

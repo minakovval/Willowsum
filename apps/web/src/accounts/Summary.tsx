@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
-import { Banner, Button, Skeleton } from "@willowsum/ui";
+import { Banner, Button, FitAmount, Skeleton } from "@willowsum/ui";
 import type { AccountsSummary, Loaded } from "./api.ts";
 import { counted, money, rateDate } from "./format.ts";
 
@@ -51,7 +51,11 @@ export function MoneyTogether({ state, retry }: { state: Loaded<AccountsSummary>
       </h2>
       <p className="accounts-caption ws-muted">{caption}</p>
       <p className="accounts-total">
-        {m.approximate && m.total ? t("accounts.approx", { amount: total }) : total}
+        <FitAmount
+          value={m.approximate && m.total ? t("accounts.approx", { amount: total }) : total}
+          compact={null}
+          size="display"
+        />
       </p>
       {m.breakdown.length > 0 ? (
         <>

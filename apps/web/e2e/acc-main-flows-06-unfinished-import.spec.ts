@@ -7,7 +7,7 @@ import { mainFlowsFiles, type MainFlowsFiles } from "./main-flows-files.ts";
 /**
  * Acceptance scenario 6 of the release card `main-flows` (G20 part 2): «Незавершений імпорт і «Скасувати імпорт»» —
  * «×» keeps the draft and the banner «Продовжити імпорт» opens it again (IMP-01@main-flows FR 9, IMP-08@main-flows
- * AC22/AC23); «Скасувати імпорт» within 7 days removes the transactions and the accounts the import created and still
+ * AC22/AC23); «Скасувати імпорт» within 30 days removes the transactions and the accounts the import created and still
  * unused, and the dialog says what remains (IMP-16@main-flows FR 6). The invented file `account-column.csv`
  * (`tools/synthetic/main-flows.ts`; its `truth.json` gives the expected numbers). Chromium at 1280 px, real API and worker.
  * «Файли» asks for no account (the file names its own: IMP-08@main-flows FR 3, #1728); the decisions of «Рахунки» create
