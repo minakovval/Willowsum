@@ -10,6 +10,11 @@ import type { BatchHandOff } from "./batches.ts";
  * malformed amount) is recorded on the step and in the batch's audit trail, never dropped. The step is idempotent: a
  * finished step is not run again, and the account's recount is the same figures again (one adjustment).
  *
+ * A statement that is not newer than one already counted for the account (FIN-12 FR 17: an older statement imported
+ * after a newer one, the same statement again, the older of two in one batch) does not overrule it (`counted`): the
+ * newer figures are recounted while the adjustment is still the one they left, so transactions the older file added are
+ * taken into it; otherwise the adjustment stays as it is and the step is refused as «superseded».
+ *
  * A batch's rollback queues the same job the other way round (`direction: "rollback"`): the adjustment is given back as
  * it was before the step — reversed when the batch created it, its previous amount and date when it changed or removed
  * it — unless the person changed it since; the audit trail says which.
@@ -44,6 +49,16 @@ export interface StatementStep extends StatementBalance {
   readonly after: StepAdjustment | null;
 }
 
+/** A statement of the account and currency that already speaks for what a step's statement covers. */
+export interface CountedStatement {
+  readonly end: string;
+  readonly closing: string;
+  readonly choice: "update" | "keep" | null;
+  /** False — its own job is still to run. */
+  readonly done: boolean;
+  readonly after: StepAdjustment | null;
+}
+
 /** The payload of `import-sessions.statement-balance`: ids only, never a value of the file. */
 export interface StatementJob {
   readonly batchId: string;
@@ -59,6 +74,11 @@ export interface StatementStepTx {
   lockStep(batchId: string, batchFileId: string): Promise<StatementStep | null>;
   /** The step's row without a lock. */
   step(batchId: string, batchFileId: string): Promise<StatementStep | null>;
+  /**
+   * The newest pending or done step of the step's account and currency that speaks over it: one that ends later, one of
+   * the same batch and end (the greater file id), or a done one with the same end and closing balance; null — none.
+   */
+  counted(step: StatementStep): Promise<CountedStatement | null>;
   /** Records the adjustment before the step, once (a second call changes nothing). */
   recordBefore(batchId: string, batchFileId: string, before: StepAdjustment | null): Promise<void>;
   /** Ends the step in `state`, with the adjustment it left (a done step). */
@@ -163,6 +183,11 @@ export async function reconcileStatementBalances(
 
 const money = (a: StepAdjustment | null) => a?.amount ?? "none";
 
+const same = (a: StepAdjustment | null, b: StepAdjustment | null, currency: string) =>
+  a === null || b === null
+    ? a === b
+    : a.date === b.date && Money.of(a.amount, currency).equals(Money.of(b.amount, currency));
+
 function audit(
   ports: Pick<StatementPorts, "newId">,
   step: StatementStep,
@@ -212,8 +237,22 @@ export async function runStatementStep(
   } catch {
     return refuse("bad-amount");
   }
+  // FIN-12 FR 17: without the user's answer, a statement not newer than a counted one never overrules it.
+  let figures: StatementBalance = step;
+  const counted = step.choice === null && step.beforeRecorded ? await tx.counted(step) : null;
+  if (counted) {
+    if (!counted.done || counted.choice === "keep" || !same(counted.after, step.before, step.currency))
+      return refuse("superseded");
+    figures = { ...step, end: counted.end, closing: counted.closing };
+  }
   let failure: unknown = null;
-  await reconcileStatementBalances(ports.accounts, householdId, step.actorId, [step], (e) => (failure = e));
+  await reconcileStatementBalances(
+    ports.accounts,
+    householdId,
+    step.actorId,
+    [figures],
+    (e) => (failure = e),
+  );
   if (failure instanceof StatementStepRefused) {
     if (failure.refusal === "postings-pending") throw failure;
     return refuse(failure.refusal);

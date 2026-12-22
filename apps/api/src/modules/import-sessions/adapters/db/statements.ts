@@ -67,6 +67,38 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
   return {
     lockStep: (batchId, batchFileId) => read(batchId, batchFileId, true),
     step: (batchId, batchFileId) => read(batchId, batchFileId, false),
+    async counted(of) {
+      const { rows } = await q.query<{
+        statement_end: string;
+        closing: string;
+        choice: "update" | "keep" | null;
+        done: boolean;
+        after_delta: string | null;
+        after_date: string | null;
+      }>(
+        `SELECT statement_end::text AS statement_end, closing, choice, state = 'done' AS done,
+                after_delta, after_date::text AS after_date
+           FROM statement_steps
+          WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state IN ('pending', 'done')
+            AND (batch_id, batch_file_id) <> ($4::uuid, $5::uuid)
+            AND (statement_end > $6::date
+              OR (statement_end = $6::date AND batch_id = $4 AND batch_file_id > $5)
+              OR (statement_end = $6::date AND state = 'done' AND closing::numeric = $7::numeric))
+          ORDER BY statement_end DESC, state = 'done' DESC, batch_id DESC, batch_file_id DESC
+          LIMIT 1`,
+        [h, of.accountId, of.currency, of.batchId, of.batchFileId, of.end, of.closing],
+      );
+      const r = rows[0];
+      return r
+        ? {
+            end: r.statement_end,
+            closing: r.closing,
+            choice: r.choice,
+            done: r.done,
+            after: adjustment(r.after_delta, r.after_date),
+          }
+        : null;
+    },
     async recordBefore(batchId, batchFileId, before) {
       await q.query(
         `UPDATE statement_steps SET before_recorded = true, before_delta = $4, before_date = $5::date

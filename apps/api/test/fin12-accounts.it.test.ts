@@ -1138,6 +1138,7 @@ function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep;
     trail: [] as unknown[],
     lockStep: async () => tx.row,
     step: async () => tx.row,
+    counted: async () => null,
     recordBefore: async (_b: string, _f: string, before: StatementStep["before"]) => {
       if (!tx.row.beforeRecorded) tx.row = { ...tx.row, beforeRecorded: true, before };
     },
