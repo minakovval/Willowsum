@@ -38,7 +38,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише poc] Перевіряється: packages/ui/src/tooltip/Tooltip.test.tsx, packages/ui/src/tooltip/Tooltip.css.test.ts, apps/web/src/gallery.test.tsx
-- [лише ds] Перевіряється: —
+- [лише ds] Перевіряється: packages/ui/src/banner/StatesWindows.ds.test.tsx, packages/ui/src/banner/StatesWindows.ds.css.test.ts
 - [web-mobile] Перевіряється: —
 
 **Мета.** Як користувач, я хочу бачити повний текст або повну суму, коли вони скорочені чи обрізані, щоб нічого не губилося.

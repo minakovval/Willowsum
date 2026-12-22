@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -241,4 +241,41 @@ test("ds B2 part 3: capture.mjs opens each version with ?design= and refuses a p
   assert.match(src, /the page opened in design/);
   const wf = read(".github/workflows/screenshots.yml");
   assert.match(wf, /capture\.mjs --design v1,v2 /, "CI shoots both versions");
+});
+
+/** Shoots a one-file stand-in of the app: `script` runs on every page after the root gets its design version. */
+function captureStub(script, only) {
+  const dist = mkdtempSync(path.join(tmpdir(), "ws-stub-"));
+  writeFileSync(
+    path.join(dist, "index.html"),
+    `<!doctype html><html><head><link rel="icon" href="data:,"></head><body><p>stub</p><script>document.documentElement.setAttribute("data-design", new URLSearchParams(location.search).get("design"));${script}</script></body></html>`,
+  );
+  const out = path.join(dist, "out");
+  const run = spawnSync("node", [path.join(root, "tools/screenshots/capture.mjs"), "--dist", dist, "--out", out, "--only", only, "--design", "v1"], { encoding: "utf8", timeout: 120_000 });
+  const manifest = existsSync(path.join(out, "manifest.json"));
+  rmSync(dist, { recursive: true, force: true });
+  return { ...run, manifest };
+}
+
+test("S1: a page that throws fails the run, and every such page is named with its error", () => {
+  const run = captureStub(
+    `if (location.hash === "#/planning/budget") throw new TypeError("uncaught-boom");
+     if (location.hash === "#/planning/goals") Promise.reject(new Error("rejected-boom"));
+     if (location.hash === "#/planning/debts") console.error(new TypeError("boundary-boom"));`,
+    "budget,goals,debts,recurring",
+  );
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /budget: uncaught-boom/);
+  assert.match(run.stderr, /goals: rejected-boom/);
+  assert.match(run.stderr, /debts: boundary-boom/, "an Error that a boundary only logs");
+  assert.doesNotMatch(run.stderr, /recurring: /);
+  assert.equal(run.manifest, false, "no sheet of blank pages");
+});
+
+test("S1: a page that does not throw passes; a plain console error and an unmocked read are only listed", () => {
+  const run = captureStub(`console.error("plain complaint"); fetch("/v1/nothing-of-its-own");`, "recurring");
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.manifest, true);
+  assert.match(run.stderr, /plain complaint \(recurring\)/);
+  assert.match(run.stderr, /GET \/v1\/nothing-of-its-own \(recurring\)/);
 });
