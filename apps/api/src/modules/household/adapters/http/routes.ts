@@ -15,6 +15,7 @@ import {
   spaceTimeZone,
 } from "../../domain/index.ts";
 import { spaceSettingsTx } from "../db/store.ts";
+import { formDraftRoutes } from "./form-drafts.ts";
 import { householdServices, renameAudit } from "./services.ts";
 
 /**
@@ -211,4 +212,10 @@ export const createSpaceRoute = defineRoute({
   },
 });
 
-export const householdRoutes = [getSpaceRoute, renameSpaceRoute, listSpacesRoute, createSpaceRoute];
+export const householdRoutes = [
+  getSpaceRoute,
+  renameSpaceRoute,
+  listSpacesRoute,
+  createSpaceRoute,
+  ...formDraftRoutes,
+];

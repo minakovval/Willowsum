@@ -5,7 +5,13 @@ import { DATA_REGIONS } from "../../platform/db/isolation.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
+import {
+  databaseSpacesStore,
+  deleteExpiredDrafts,
+  householdRoutes,
+  spaceSettingsTx,
+  spacesOfAccount,
+} from "./adapters/index.ts";
 import { keyRef, nextDayStart, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
   createSpace,
@@ -83,7 +89,16 @@ export function createSpaceDayEnds(db: ModuleDatabase): (householdId: string, da
 export function defaultZoneTodays(now: () => number): SpaceTodays {
   return { today: () => Promise.resolve(spaceToday(SPACE_DEFAULT_TIME_ZONE, new Date(now()))) };
 }
-export { createHouseholdServices, type HouseholdServices } from "./adapters/index.ts";
+export { createHouseholdServices, householdResealPart, type HouseholdServices } from "./adapters/index.ts";
+
+/**
+ * Removes the expired form drafts of one space (ACC-04@accounts FR 3), for the scheduler's daily task over
+ * `spaceIds()`; `db` is the household module's own database.
+ */
+export function createFormDraftCleanup(db: ModuleDatabase, now: () => number) {
+  return (householdId: string): Promise<number> =>
+    db.inHousehold(householdId, (q) => deleteExpiredDrafts(q, householdId, new Date(now())));
+}
 export {
   firstSpaceName,
   SPACE_KEY_ERROR_CODES,

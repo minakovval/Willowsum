@@ -1,7 +1,7 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import type { AuditLog } from "../../../audit/index.ts";
-import type { CreateSpaceResult, ListedSpace, SpaceRenameAudit } from "../../application/index.ts";
+import type { CreateSpaceResult, DraftSeal, ListedSpace, SpaceRenameAudit } from "../../application/index.ts";
 
 const BRAND = Symbol("willowsum-household-services");
 
@@ -25,14 +25,24 @@ export interface HouseholdServices {
   readonly audit: Pick<AuditLog, "record">;
   readonly spaces?: AccountSpaces;
   readonly displayName?: (accountId: string) => Promise<string | null>;
+  /** The space keys that seal form drafts (ACC-04@accounts FR 3); without them the draft routes answer 500. */
+  readonly keys?: DraftSeal;
+  /** The clock (ms) of a draft's saving and expiry. */
+  readonly now: () => number;
 }
 
 export function createHouseholdServices(options: {
   readonly audit: Pick<AuditLog, "record">;
   readonly spaces?: AccountSpaces;
   readonly displayName?: (accountId: string) => Promise<string | null>;
+  readonly keys?: DraftSeal;
+  readonly now?: () => number;
 }): HouseholdServices {
-  return { [BRAND]: true, ...options };
+  return {
+    [BRAND]: true,
+    ...options,
+    now: options.now ?? Date.now,
+  };
 }
 
 /** The services of a household route; without them (never in the API process) the route answers 500. */

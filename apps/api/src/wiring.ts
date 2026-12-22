@@ -44,6 +44,7 @@ import {
 import { createCategoryDirectory, createFileCategoryCreation } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
 import {
+  createFormDraftCleanup,
   createSpaceDayEnds,
   createSpaceTodays,
   type HouseholdSpaces,
@@ -694,6 +695,14 @@ export function schedulerDailyTasks(deps: {
           logEvent("import_sessions.batches_cleaned", "info", { "ws.module": "import-sessions" });
       },
     });
+  // ACC-04@accounts FR 3: form drafts go 7 days after their last save.
+  const dropDrafts = createFormDraftCleanup(deps.databases.for("household"), now);
+  tasks.push({
+    name: "household.form-drafts",
+    run: async () => {
+      for (const householdId of await deps.spaces.spaceIds()) await dropDrafts(householdId);
+    },
+  });
   const spaceKeys = deps.spaceKeys;
   if (spaceKeys)
     tasks.push({

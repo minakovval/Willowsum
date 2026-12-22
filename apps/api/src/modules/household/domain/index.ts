@@ -19,6 +19,15 @@ export {
   type SpaceRole,
 } from "./spaces.ts";
 export {
+  DRAFT_FORMS,
+  DRAFT_PAYLOAD_MAX_BYTES,
+  DRAFT_PAYLOAD_MAX_DEPTH,
+  DRAFT_TTL_MS,
+  DRAFTS_MAX,
+  draftPayloadJson,
+  isDraftFormKey,
+} from "./form-drafts.ts";
+export {
   keyRef,
   SPACE_KEY_ERROR_CODES,
   SpaceKeyError,

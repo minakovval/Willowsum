@@ -99,4 +99,23 @@ export const synthetic = [
         };
     },
   }),
+  defineSyntheticTable({
+    table: "household.form_drafts",
+    perHousehold: 1,
+    maxPerHousehold: 1,
+    // ACC-04@accounts FR 3. The «sealed payload» is random-looking bytes, not a sealing of any form.
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++) {
+        const h = digest(household.id, "draft-author").toString("hex");
+        yield {
+          household_id: household.id,
+          account_id: `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`,
+          form_key: "transaction.new",
+          sealed_payload: `\\x${digest(household.id, "draft").toString("hex")}`,
+          saved_at: "2026-01-01T00:00:00Z",
+          expires_at: "2026-01-08T00:00:00Z",
+        };
+      }
+    },
+  }),
 ];

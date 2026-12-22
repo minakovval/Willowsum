@@ -73,6 +73,13 @@ export const FLAGS = {
     description:
       "Робота з власним простором через API; вимикає всі маршрути простору з ключем household.core",
   },
+  "household.form-drafts": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-20",
+    requires: "household.core",
+    description: "Серверна чернетка незбереженої форми (ACC-04@accounts FR 3); маршрути /v1/form-drafts",
+  },
   "household.space-settings": {
     kind: "release",
     owner: "product-owner",

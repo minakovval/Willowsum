@@ -43,3 +43,5 @@ export type {
 } from "./data-key-rotation.ts";
 export { changeSpaceIdleTimeout, changeSpaceTimeZone, renameSpace } from "./settings.ts";
 export type { RenameResult, SpaceRenameAudit, SpaceSettings, SpaceSettingsTx } from "./settings.ts";
+export { draftPurpose, openDraft, saveDraft, sealDraft } from "./form-drafts.ts";
+export type { DraftAuthor, DraftSeal, DraftsTx, DraftStamp } from "./form-drafts.ts";

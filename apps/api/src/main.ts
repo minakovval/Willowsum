@@ -725,6 +725,7 @@ const server = buildServer({
               spaces,
               displayName: (accountId) =>
                 createIdentityErasure({ db: databases.for("identity"), audit }).displayNameOf(accountId),
+              keys: createSpaceKeys(databases.for("household"), audit, kms),
             }),
             // NFR-12 / ACC-07: «clear all data» records its request here and queues the run; the worker erases.
             ...(identity && erasureLogPort

@@ -3,6 +3,7 @@ import { createAuditLog } from "../../src/modules/audit/index.ts";
 import { fileStorageResealPart } from "../../src/modules/file-storage/index.ts";
 import {
   createSpaceKeys,
+  householdResealPart,
   type DataKeyAbortResult,
   type DataKeyRotationResult,
 } from "../../src/modules/household/index.ts";
@@ -22,7 +23,7 @@ import { KeyFileMismatchError } from "./kms-rewrap.ts";
  * The one-time replacement of data keys made under the fixed-label test key (NFR-01@PoC FR 3, NFR-15@PoC FR 26; the
  * security review of #726): every space whose data key may have been wrapped by that key gets a new data key wrapped
  * by the installation's key file, and every sealed value of the space (account numbers, the account binding of import
- * templates and their versions, parsed statements, stored files) is sealed again with it, in batches; then the old key
+ * templates and their versions, parsed statements, stored files, form drafts) is sealed again with it, in batches; then the old key
  * is retired. Resumable and idempotent; a dry run only counts. The report holds counts only — never a key, a wrap, a
  * value or a space id. Run with the app stopped (`pnpm local:dev --rotate-data-keys` does: it holds the cluster lock
  * and starts no process).
@@ -75,6 +76,7 @@ export function parseKmsRotateArgs(argv: readonly string[]): KmsRotateCommand {
 /** Every module that keeps sealed values of a space, each through its own database role. */
 export function resealParts(databases: ModuleDatabases, objects: ObjectStorage | undefined): ResealPart[] {
   return [
+    householdResealPart(databases.for("household")),
     accountsResealPart(databases.for("accounts")),
     importRecipesResealPart(databases.for("import-recipes")),
     importSessionsResealPart(databases.for("import-sessions")),
