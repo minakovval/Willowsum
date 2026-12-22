@@ -41,7 +41,7 @@ export const synthetic = [
           institution_name: "Синтетичний банк",
           institution_country: "UA",
           institution_key: "UA|синтетичний банк",
-          number_last4: String(1000 + i),
+          number_last4: String(1000 + (i % 9000)),
           number_sealed: null,
           note: null,
           annual_rate: null,

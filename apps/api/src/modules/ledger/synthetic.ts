@@ -91,7 +91,9 @@ export const synthetic = [
           household_id: household.id,
           id: key(household.id, "entry", i),
           source_module: "transactions",
-          source_id: rng.uuid(),
+          // The event of synthetic transaction n, so the daily check finds no posted row without its entry (the rows
+          // do not point at the synthetic transfer, so each has its own event).
+          source_id: key(household.id, "transaction", i),
           event_type: "transfer",
           operation_date: `2026-${String(rng.int(1, 12)).padStart(2, "0")}-${String(rng.int(1, 28)).padStart(2, "0")}`,
           rules_version: "1",

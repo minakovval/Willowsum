@@ -1,6 +1,6 @@
 # Database copies on the server
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-21
+**Створено:** 2026-12-20 · **Оновлено:** 2026-12-22
 
 Release cloud C6a, part 1 (CICD-07@cloud FR 2, NFR-16@cloud FR 1, FR 2, ARC-06 FR 5). Nothing here runs by itself: the
 owner runs `setup-backup.sh` on the server, and only with the switch on.
@@ -169,7 +169,7 @@ the environment counts as production (same cloud, region, encrypted disks, no ac
    sends the letter first, then fails the run with `step=leftover destroyed=no`; no new drill starts next to it.
 2. `pgbackrest/` and the newest `pgbackrest-info/` snapshot (by the time the bucket set) are downloaded with the server's
    instance principal (read only; the script has no write call), the copy passphrase is copied into the throwaway folder.
-3. One container of the image `WS_DRILL_IMAGE` (pinned by digest: PostgreSQL 16 and pgBackRest) runs with `--network none`,
+3. The image, when the server does not hold it, is pulled by digest («Drill image», below). One container of the image `WS_DRILL_IMAGE` (pinned by digest: PostgreSQL 16 and pgBackRest) runs with `--network none`,
    no capabilities, a read-only root and the folder as its only volume: so «outbound network only to the copy bucket and KMS»
    holds because the container has none and the download is done by the host. It restores the latest state, writes the
    three configuration files the copy does not hold (on Ubuntu they are in `/etc/postgresql`; socket only, local `postgres`
@@ -195,7 +195,7 @@ The drill reads no application secret and never writes to the live database or t
   names the Run Command permissions for the one server and no object, key or secret. Steps for the owner: `docs/ops/browser-tasks/15-oci-restore-drill.md`.
   Limit: a Run Command policy cannot name the command text; what may run is the sudoers rule of `ocarun` (this script, and the delivery script with checked arguments).
 - **Letters** (`alert-send`, kind `drill`, closed vocabulary of `apps/api/scripts/lib/drill-alert.ts`): `drill=<minutes>` an environment older than 6 hours was found;
-  `drillfail=<step>` the run failed (`leftover`, `download`, `restore`, `verify`); `nodrill=<hours|?>` no successful drill for more than 8 days
+  `drillfail=<step>` the run failed (`leftover`, `image`, `download`, `restore`, `verify`); `nodrill=<hours|?>` no successful drill for more than 8 days
   (`backup-health`, every 10 minutes, once `WS_DRILL_IMAGE` is set; the age counts from `/var/lib/willowsum-restore-drill/last-success`, or from the first
   time the check saw the drill switched on; one letter per 24 hours while it lasts). A drill that never starts (workflow off, OIDC failure) is caught by the last one.
 
@@ -204,14 +204,24 @@ The drill reads no application secret and never writes to the live database or t
 `drill-image/Dockerfile` builds PostgreSQL 16 + pgBackRest from a base image pinned by digest (`--build-arg PG_IMAGE=…`; no default); the build fails
 unless the base is PostgreSQL 16 and `pgbackrest version` answers, and the container checks both again before any restore.
 
-**Build by the pipeline (off by default):** `.github/workflows/drill-image.yml`, a manual run on `main`, has no cloud trust, secret, environment or push: it builds the
-arm64 image, keeps it as the artifact `drill-image` (7 days) and prints its digest in the run summary. What the owner does, once, before the first drill:
+**Build and publication by the pipeline (off by default):** `.github/workflows/drill-image.yml`, a manual run on `main` (owner decision 2026-12-21,
+[log](../../../docs/decisions/log/2026-12-21-drill-image-publish.md)). The job `build` has no cloud trust, secret or environment: it builds the arm64 image, keeps it as the
+artifact `drill-image` (7 days) and prints its digest. The job `drill-push` (environment `registry`, the same token exchange as the application image, no new secret) pushes it by
+digest to the API repository `<registry>/<path>/api` under the tag `drill-<run id>-<run attempt>`, which is never a release tag; the run summary shows the line
+`WS_DRILL_IMAGE=…@sha256:…`. What the owner does, once, before the first drill:
 
-1. Repository variables: `WS_DRILL_BASE_IMAGE` = the PostgreSQL 16 image pinned by digest (`postgres:16@sha256:…`, an index digest that has arm64), `DRILL_IMAGE_BUILD_ENABLED` = `true`.
-2. Actions → drill-image → Run workflow (`main`); download the artifact `drill-image` (`drill-image.tar`, an OCI layout) only from a run you started yourself whose page shows the branch `main` and the head of `main` (a run dispatched on another branch uses that branch's copy of the workflow, without its `main` guard).
-3. Publish it to the private registry with the owner's own login: `skopeo copy --preserve-digests oci-archive:drill-image.tar docker://<registry>/<path>/drill:<tag>`; the digest of the registry copy is the one in the run summary.
-4. On the server, in `/etc/willowsum/backup.env`: `WS_DRILL_IMAGE=<registry>/<path>/drill@sha256:<digest>` (the drill refuses a tag); the server must be able to pull it (registry login of the server, as for the application image).
+1. Repository variables: `WS_DRILL_BASE_IMAGE` = the PostgreSQL 16 image pinned by digest (`postgres:16@sha256:…`, an index digest that has arm64), `DRILL_IMAGE_BUILD_ENABLED` = `true`. The push also needs what the application image push uses: the repository variables `OCI_REGISTRY_HOST` and `OCI_REGISTRY_PATH` and the environment `registry`; without `OCI_REGISTRY_HOST` the job is skipped and the image is only built.
+2. Actions → drill-image → Run workflow, branch `main` (a run dispatched on another branch uses that branch's copy of the workflow; the environment `registry` admits `main` only). If only the job `drill-push` failed and a re-run is refused because the tag exists, start a new run.
+3. Copy the line `WS_DRILL_IMAGE=<registry>/<path>/api@sha256:<digest>` from the summary of your run into `/etc/willowsum/backup.env` on the server (the drill refuses a tag).
+4. Nothing to pull by hand: `restore-drill` pulls the image itself when the server does not hold it (next paragraph). `/opt/willowsum/app/release.conf` of the delivery must be there, with the repository of step 3.
 5. Only then the repository variable `OCI_DRILL_ENABLED` = `true`; the first run is by hand (Actions → restore-drill → Run workflow, `main`), the result line is read on the server (`/var/lib/willowsum-restore-drill/last-result`).
 6. Afterwards delete `DRILL_IMAGE_BUILD_ENABLED`, unless the image is to be rebuilt.
+
+**How the server gets the image** (`/opt/willowsum/drill-image-pull`, installed by `setup-backup.sh`, step `image` of the drill). `WS_DRILL_IMAGE` must be
+`<WS_API_REPOSITORY of release.conf>@sha256:…`; any other reference is refused before a login. An image already on the server is used as it is: no login, no pull. Else
+the login of the delivery (`deploy`, the server's instance principal, the policy that reads that one repository; no stored credential), one pull by digest and a logout,
+in a temporary `DOCKER_CONFIG` removed on every exit; `restore-drill` gives the whole step 20 minutes. The token goes by stdin only. A refused reference or a failed login or pull is a failed drill
+(`step=image`, letter `drillfail=image`); the reason is in the Run Command output. The letter `image` needs a live app release that knows the word: an older one refuses
+it, and then only `nodrill` comes after 8 days. After changing this folder, run `setup-backup.sh` again. **Not checked on a real server.**
 
 Until `WS_DRILL_IMAGE` is set the drill does nothing useful and `backup-health` does not ask for it. **Not done (after part 2b):** the first real run on the server (owner).

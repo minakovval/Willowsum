@@ -324,8 +324,12 @@ export interface AccountsDeps {
     | "earliestOperationDate"
     | "hasLiveEntries"
     | "liveEntriesOn"
+    | "debitedBetween"
   >;
-  readonly liabilities: Pick<Liabilities, "register" | "forAccount" | "changeKind" | "changeTerms">;
+  readonly liabilities: Pick<
+    Liabilities,
+    "register" | "forAccount" | "changeKind" | "changeTerms" | "recordStatement" | "latestStatements"
+  >;
   readonly seal: NumberSeal;
   readonly audit: AccountAudit;
   readonly newId: () => string;

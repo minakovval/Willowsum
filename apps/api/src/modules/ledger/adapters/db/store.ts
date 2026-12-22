@@ -4,8 +4,8 @@ import type {
   Entry,
   EntryLeg,
   IntegrityAlertStore,
-  IntegrityFindings,
   LedgerAccount,
+  LedgerFindings,
   LedgerStore,
   LedgerTx,
 } from "../../application/index.ts";
@@ -31,6 +31,17 @@ const ENTRY_COLUMNS = `id, source_module, source_id, event_type, operation_date:
   reverses_entry_id`;
 
 const ACCOUNT_COLUMNS = "id, type, currency";
+
+/** A space's check is bounded: past this it fails and is reported, and the other spaces are still checked. */
+const INTEGRITY_TIMEOUT_MS = 120_000;
+
+/** Of the source ids `$3` of module `$2`, how many have no entry in effect (ARC-11@accounts FR 23). */
+const UNJOURNALED = `
+  SELECT s.id FROM unnest($3::uuid[]) AS s(id)
+   WHERE NOT EXISTS (
+     SELECT 1 FROM entries e
+      WHERE e.household_id = $1 AND e.source_module = $2 AND e.source_id = s.id AND e.reverses_entry_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.household_id = $1 AND r.reverses_entry_id = e.id))`;
 
 /**
  * The daily integrity check (FIN-04 FR 9, AC6) per space. A posting carries one positive amount for both sides (row
@@ -59,7 +70,11 @@ const INTEGRITY = `
     SELECT d.account_id, d.day,
            sum(coalesce(m.debits, 0)) OVER w AS debits, sum(coalesce(m.credits, 0)) OVER w AS credits
       FROM days d LEFT JOIN moves m USING (account_id, day)
-    WINDOW w AS (PARTITION BY d.account_id ORDER BY d.day))
+    WINDOW w AS (PARTITION BY d.account_id ORDER BY d.day)),
+  -- Both sides of the cache check are computed once, not once per cached account: linear in a large space.
+  recorded AS (SELECT account_id, max(recorded) AS recorded FROM moves GROUP BY 1),
+  stale AS (SELECT DISTINCT x.account_id FROM expected x LEFT JOIN cached c USING (account_id, day)
+             WHERE c.day IS NULL OR c.debits <> x.debits OR c.credits <> x.credits)
   SELECT
     (SELECT count(DISTINCT p.entry_id) FROM postings p WHERE p.household_id = $1 AND EXISTS (
         SELECT 1 FROM (VALUES (p.debit_account_id), (p.credit_account_id)) AS side(account_id)
@@ -75,11 +90,10 @@ const INTEGRITY = `
         OR EXISTS (SELECT 1 FROM per_account n WHERE n.entry_id IN (r.id, r.reverses_entry_id)
                     GROUP BY n.account_id HAVING sum(n.net) <> 0)))::int
       AS reversal_mismatch,
-    (SELECT count(*) FROM balance_versions v WHERE v.household_id = $1 AND (
-        v.last_recorded_at IS DISTINCT FROM (SELECT max(m.recorded) FROM moves m WHERE m.account_id = v.account_id)
-        OR EXISTS (SELECT 1 FROM expected x LEFT JOIN cached c USING (account_id, day)
-                    WHERE x.account_id = v.account_id
-                      AND (c.day IS NULL OR c.debits <> x.debits OR c.credits <> x.credits))))::int
+    (SELECT count(*) FROM balance_versions v LEFT JOIN recorded r ON r.account_id = v.account_id
+      WHERE v.household_id = $1
+        AND (v.last_recorded_at IS DISTINCT FROM r.recorded
+             OR v.account_id IN (SELECT account_id FROM stale)))::int
       AS balance_cache`;
 
 /**
@@ -501,7 +515,12 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
       await lockBalanceCreation(q, accountId);
       return rebuildDays(q, accountId);
     },
-    async integrity(): Promise<IntegrityFindings> {
+    async unjournaled(sourceModule, sourceIds) {
+      const { rows } = await q.query<{ id: string }>(UNJOURNALED, [q.householdId, sourceModule, sourceIds]);
+      return rows.map((r) => r.id);
+    },
+    async integrity(): Promise<LedgerFindings> {
+      await q.query(`SET LOCAL statement_timeout = ${INTEGRITY_TIMEOUT_MS}`);
       const { rows } = await q.query<{
         unbalanced_entry: number;
         empty_entry: number;

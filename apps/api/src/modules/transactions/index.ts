@@ -2,7 +2,7 @@
 import type { Money } from "@willowsum/domain-kernel";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
-import type { WorkerQueue } from "../../platform/queue/index.ts";
+import { countUnfinishedJobs, type WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import {
   lockAccounts,
@@ -30,6 +30,7 @@ import {
   walletsInLiveUse,
   eraseHouseholdTransactions,
   HAND_OFF_JOB,
+  journaledRows,
   requeueDeadHandOffs,
   settleAccountHandOffs,
   unsettledAccountHandOffs,
@@ -113,6 +114,7 @@ import {
 } from "./events.ts";
 import {
   applyHandOff,
+  SOURCE_MODULE,
   flagOneSided,
   markTransfer,
   moveAccountTransactions,
@@ -163,6 +165,20 @@ export { TRANSACTION_TYPES, typeOf } from "./domain/index.ts";
 
 /** The transactions queue's job (ARC-04): the hand-off of a create, an edit or a delete to the journal and audit. */
 export { HAND_OFF_JOB };
+
+/**
+ * The transactions module's events of the journal, for the ledger's daily check (ARC-11@accounts FR 23): the rows
+ * that must have an entry in effect, and the hand-offs not done.
+ */
+export function createTransactionsSourceEvents(db: ModuleDatabase) {
+  return {
+    module: SOURCE_MODULE,
+    expected: (householdId: string, before: Date, after: string | null, limit: number) =>
+      db.inHousehold(householdId, (q) => journaledRows(q, before, after, limit)),
+    stuckHandOffs: (householdId: string, before: Date) =>
+      countUnfinishedJobs(db, householdId, HAND_OFF_JOB.name, before),
+  };
+}
 
 /**
  * The worker's transactions queue (ARC-04 FR 2, FR 3; src/wiring.ts): the hand-off jobs in the transactions schema,

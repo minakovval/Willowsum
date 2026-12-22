@@ -1,4 +1,4 @@
-// Release part of infra/server/deploy (from `compose()` on) run against a fake `docker` that logs each call (release
+// Release part of infra/server/deploy (the check of the variable files, then from `compose()` on) run against a fake `docker` that logs each call (release
 // cloud C5d, C5e; tests cicd05-release-switch.test.mjs, cicd05-smoke-rollback.test.mjs). Synthetic values only: nothing
 // reaches a cloud, a registry, Docker or a database.
 import assert from 'node:assert/strict';
@@ -37,20 +37,24 @@ const readIf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '');
  * Runs the release part with the fake docker. `slot` is the live slot of the proxy route ('' = none); `files` are extra
  * files of /opt/willowsum/app (e.g. a stale `slot`, `previous`). Returns the call log, the exit status and the files.
  */
-export function release({ action = 'release', tag = 'abcdef0', digest = NEW, previous = `abc1234 ${OLD}`, slot = 'a', files = {}, env = {} } = {}) {
+export function release({ action = 'release', tag = 'abcdef0', digest = NEW, previous = `abc1234 ${OLD}`, slot = 'a', files = {}, links = {}, env = {} } = {}) {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'c5e-'));
   const bin = path.join(T, 'bin');
   fs.mkdirSync(bin);
   fs.mkdirSync(path.join(T, 'app'));
   fs.mkdirSync(path.join(T, 'proxy/upstream'), { recursive: true });
   fs.writeFileSync(path.join(T, 'proxy/upstream/active.caddy'), routeFile(slot));
-  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(T, 'app', name), text);
+  for (const [name, text] of Object.entries(files)) if (text !== null) fs.writeFileSync(path.join(T, 'app', name), text);
+  for (const [name, target] of Object.entries(links)) fs.symlinkSync(target, path.join(T, 'app', name));
   fs.writeFileSync(path.join(bin, 'docker'), FAKE_DOCKER, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   // C5e part 3: the 5xx watch is started as a unit of its own; the fake only logs the call (FAIL_WATCH makes it fail).
   fs.writeFileSync(path.join(bin, 'systemd-run'), '#!/bin/sh\nprintf "systemd-run %s\\n" "$*" >>"$T/log"\n[ -z "$FAIL_WATCH" ]\n', { mode: 0o755 });
   const part = deploy.slice(deploy.indexOf('\ncompose() {'));
   assert.ok(part.length > 100, 'the release part is in the delivery script');
+  // The check of the variable files stands before the release part, with the other preflight checks.
+  const checks = deploy.slice(deploy.indexOf('\nenv_comment='), deploy.indexOf('\n# end of the variable files check\n'));
+  assert.ok(checks.includes('check_env_file worker.env'), 'the check of the variable files is in the delivery script');
   const script = [
     'set -euo pipefail',
     `app='${T}/app'; proxy='${T}/proxy'; repo='${REPO}'; action='${action}'; tag='${tag}'; digest='${digest}'; previous='${previous}'; restore=''`,
@@ -59,6 +63,7 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
     `record() { printf 'STATE smoke=%s digest=%s\\nRECORD %s restore=%s\\n' "$smoke" "$digest" "$1" "\${restore:--}" >>"$T/log"; }`,
     `die() { record "refused: $*"; exit 1; }`,
     `alert() { printf 'ALERT %s\\n' "$*" >>"$T/log"; printf '%s %s\\n' "\${WS_ALERT_KIND:-}" "\${WS_ALERT_TAG:-}" >>"$T/kinds"; }`,
+    checks,
     part,
   ].join('\n');
   const r = spawnSync('bash', ['-c', script], { env: { PATH: `${bin}:${process.env.PATH}`, T, ...env }, encoding: 'utf8' });
@@ -74,7 +79,7 @@ export function release({ action = 'release', tag = 'abcdef0', digest = NEW, pre
     live: (route.match(/^reverse_proxy api-([ab]):8080 \{$/m) ?? [])[1] ?? '',
   };
   fs.rmSync(T, { recursive: true });
-  return { status: r.status, stderr: r.stderr, log, kinds, lines: log.trim().split('\n'), ...state };
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, log, kinds, lines: log.trim().split('\n'), ...state };
 }
 
 export const at = (lines, re) => lines.findIndex((l) => re.test(l));

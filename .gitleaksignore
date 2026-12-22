@@ -32,3 +32,6 @@ e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:
 5df95c8f3f6489fff8199fb022727517f44cc5db:apps/api/scripts/lib/corpus/profiles.ts:generic-api-key:131
 5df95c8f3f6489fff8199fb022727517f44cc5db:apps/api/scripts/lib/corpus/profiles.ts:generic-api-key:1969
 5df95c8f3f6489fff8199fb022727517f44cc5db:apps/api/scripts/lib/corpus/profiles.ts:generic-api-key:2526
+# PR #2243 (#2190): the env-file test held a synthetic base64 value of WS_FILE_LINK_KEY in the commit below; now built at run
+# time. Squashed on merge, so the commit never reaches main's history.
+1d1072faf32202896b255ef683d3ef57a6bc04f0:tools/infra-check/test/sec2190-env-files.test.mjs:generic-api-key:17

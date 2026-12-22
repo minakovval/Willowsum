@@ -32,14 +32,16 @@ export function ImportPage({ child, tab }: { child: ChildDef; tab: ImportTab }) 
   useDocumentTitle(title);
   return (
     <AppLayout sectionId="money" pageId={child.parent.id}>
-      <ChildHeader child={child} title={title} />
-      <div className="imt-actions">
-        <Button
-          variant="primary"
-          icon="upload"
-          label={t("action.importStatement")}
-          href={hrefFor(IMPORT_WIZARD_PATH)}
-        />
+      <div className="imt-head">
+        <ChildHeader child={child} title={title} />
+        <div className="imt-actions">
+          <Button
+            variant="primary"
+            icon="upload"
+            label={t("action.importStatement")}
+            href={hrefFor(IMPORT_WIZARD_PATH)}
+          />
+        </div>
       </div>
       <PageTabs
         label={t("importTemplates.tabs")}
