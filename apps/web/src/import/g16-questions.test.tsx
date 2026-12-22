@@ -69,6 +69,7 @@ const dateEvidence = (m: Model) =>
 function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {}) {
   const decisions: Record<string, unknown>[] = [...(m.decisions ?? [])];
   const errors = [...(m.errorRows ?? [])];
+  const skipped: number[] = [];
   const states = {
     ok: m.rows,
     "needs-review": 0,
@@ -165,6 +166,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
           const at = errors.indexOf(d["row"] as number);
           if (at >= 0) {
             errors.splice(at, 1);
+            skipped.push(d["row"] as number);
             states.error -= 0;
           }
         }
@@ -297,7 +299,11 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
     }),
     [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
       status: 200,
-      body: { rowCount: m.errorRows?.length ?? 0, files: [], accounts: [] },
+      body: {
+        rowCount: errors.length,
+        files: m.errorRows ? [{ fileId: F1, rows: [...errors], leftOut: [...skipped] }] : [],
+        accounts: [],
+      },
     }),
     ...over,
   };
@@ -518,7 +524,15 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
       screen.getByRole("button", { name: /^Завантажити 3\s+рядки$/ }).getAttribute("aria-disabled"),
     ).toBe("true");
     expect(paragraph(/Наприклад, рядок 10: SILPO 10/)).toBeTruthy();
+    // The choice asks first: cancelled, nothing is written and nothing is chosen.
     fireEvent.click(within(group).getByRole("radio"));
+    const asked = await screen.findByRole("dialog");
+    expect(plain(asked.textContent ?? "")).toContain("Буде пропущено: 3 рядки");
+    fireEvent.click(within(asked).getByRole("button", { name: "Скасувати" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(posted(calls)).toEqual([]);
+    fireEvent.click(within(group).getByRole("radio"));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Пропустити" }));
     await waitFor(() =>
       expect(posted(calls)).toEqual([
         {
@@ -526,22 +540,31 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
         },
       ]),
     );
+    expect(
+      await screen.findByRole("button", { name: /Повернути пропущені рядки \(3\s+рядки\)/ }),
+    ).toBeTruthy();
   });
 
-  it("IMP-01@poc FR 11: «Перевірка» offers to leave all rows with an error out, above the questions", async () => {
+  it("IMP-01@poc FR 11: with one file the question is the only place to skip; nothing claims the apply is ready", async () => {
     const { client, calls } = api({ rows: 100, errorRows: [10, 20, 30], states: {} });
     show(client);
-    expect(
-      await screen.findByRole("button", { name: /Виключити всі рядки з помилкою \(3\s+рядки\)/ }),
-    ).toBeTruthy();
+    const group = await screen.findByRole("radiogroup", { name: /з помилкою/ });
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith("/error-rows"))).toBe(true));
+    expect(screen.queryByRole("button", { name: /Пропустити всі рядки/ })).toBeNull();
+    // IMP-08@main-flows FR 12: an option not applied is not «Вибір системи», and «Застосувати» is held.
+    expect(within(group).queryByText("Вибір системи")).toBeNull();
+    expect(document.body.textContent).not.toContain("можна застосувати й так");
+    expect(screen.getByText(/Є рядки з помилкою: пропустіть їх/)).toBeTruthy();
+    expect(isDisabled(applyButton())).toBe(true);
     expect(posted(calls)).toEqual([]);
   });
 
-  it("IMP-01@poc FR 11: the example of a row with an error says what could not be read in it", async () => {
+  it("IMP-01@poc FR 11: the example of a row with an error says what could not be read in it, with one full stop", async () => {
     const { client } = api({ rows: 100, errorRows: [10], errorDetail: "no-date", states: {} });
     show(client);
     await screen.findByRole("radiogroup", { name: /з помилкою/ });
-    expect(paragraph(/Наприклад, рядок 10: SILPO 10.*Не вдалося прочитати дату\./)).toBeTruthy();
+    const p = paragraph(/Наприклад, рядок 10: SILPO 10.*Не вдалося прочитати дату\./);
+    expect(p.textContent).not.toContain("..");
   });
 
   it("IMP-08@main-flows FR 12, IMP-05@main-flows FR 1, IMP-17@main-flows FR 2: a control-sum mismatch is a blocking question with the two ways to apply", async () => {

@@ -234,17 +234,27 @@ function Refused({
   const total = view.refusedRows;
   const listed = view.rows.length;
   const code = codeOf(view.failure);
+  // Once the rows are skipped, the list and the call to skip them are no longer true.
+  const [skipped, setSkipped] = useState(false);
   return (
     <>
       <h2 className="imp-review-title">{t("importResult.refused.title")}</h2>
-      <p className="imp-banner imp-banner-error" role="alert">
-        <Icon name="warning" size={16} />
-        <span>
-          {t("importResult.refused.text")}
-          {code ? ` ${t("import.refused.code", { code })}` : ""}
-        </span>
-      </p>
-      {total > 0 ? (
+      {skipped ? null : (
+        <p className="imp-banner imp-banner-error" role="alert">
+          <Icon name="warning" size={16} />
+          <span>
+            {t("importResult.refused.text")}
+            {code ? ` ${t("import.refused.code", { code })}` : ""}
+          </span>
+        </p>
+      )}
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={view.names}
+        round={0}
+        onDone={(action) => setSkipped(action === "exclude")}
+      />
+      {total > 0 && !skipped ? (
         <section className="imp-list">
           <h3 className="imp-result-heading">
             {t("importResult.refused.list", { count: formatNumber(locale, String(total)) })}
@@ -271,7 +281,6 @@ function Refused({
           </div>
         </section>
       ) : null}
-      <LeaveOutErrors batchId={batchId} fileNames={view.names} round={0} />
       <footer className="imp-footer">
         <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
         <span className="imp-spacer" />

@@ -181,6 +181,11 @@ test("IMP-08@poc AC9: upload, review and apply are done with the keyboard alone,
     await questionsLoaded(page);
     await tabTo(page, page.getByRole("radio", { name: "Пропустити ці рядки" }));
     await page.keyboard.press("Space");
+    // The confirmation, reached and pressed by keyboard too.
+    const confirm = page.getByRole("dialog").getByRole("button", { name: "Пропустити" });
+    await tabTo(page, confirm);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 25_000 });
     const apply = page.getByRole("button", { name: "Застосувати", exact: true });
     await expect(apply).toBeEnabled({ timeout: 25_000 });
     await tabTo(page, apply);

@@ -1,16 +1,18 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
-import { LeaveOutErrors, PER_REQUEST } from "./leaveOut.tsx";
+import { LeaveOutErrors, PER_REQUEST, type LeaveOutHandle } from "./leaveOut.tsx";
+import { createRef, type ComponentProps } from "react";
 
 /**
  * IMP-01@PoC FR 11: all rows with an error are left out, and brought back, in one confirmed action. Invented rows only.
  */
 const BATCH = "00000000-0000-4000-8000-0000000000b1";
 const F1 = "00000000-0000-4000-8000-0000000000f1";
+const F2 = "00000000-0000-4000-8000-0000000000f2";
 const ACCOUNT = "00000000-0000-4000-8000-000000000001";
 const PATH = `/v1/import/batches/${BATCH}`;
 
@@ -51,13 +53,24 @@ interface Options {
   leftOut?: number;
   fail?: (call: Call) => boolean;
   accounts?: Reply;
+  props?: Partial<ComponentProps<typeof LeaveOutErrors>>;
+  /** Rows with an error in a second file. */
+  second?: number;
 }
 
-function setup({ errors = 23, leftOut = 0, fail, accounts }: Options = {}) {
+function setup({ errors = 23, leftOut = 0, fail, accounts, props, second = 0 }: Options = {}) {
   const state = { errors, leftOut };
   const changed = vi.fn();
   const api = fakeApi({
-    [`GET ${PATH}/error-rows`]: () => ({ status: 200, body: summary(state.errors, state.leftOut) }),
+    [`GET ${PATH}/error-rows`]: () => {
+      const body = summary(state.errors, state.leftOut);
+      if (second > 0) {
+        body.rowCount += second;
+        body.files.push({ fileId: F2, rows: range(900, second), leftOut: [] });
+        body.accounts.push({ ...body.accounts[1]!, fileId: F2, rows: second });
+      }
+      return { status: 200, body };
+    },
     "GET /v1/accounts": () =>
       accounts ?? {
         status: 200,
@@ -77,7 +90,7 @@ function setup({ errors = 23, leftOut = 0, fail, accounts }: Options = {}) {
       return { status: 200, body: { saved: moved } };
     },
   });
-  render(
+  const view = (
     <I18nProvider>
       <AuthApiProvider value={api.client}>
         <LeaveOutErrors
@@ -85,17 +98,19 @@ function setup({ errors = 23, leftOut = 0, fail, accounts }: Options = {}) {
           fileNames={new Map([[F1, "bank.csv"]])}
           round={0}
           onChanged={changed}
+          {...props}
         />
       </AuthApiProvider>
-    </I18nProvider>,
+    </I18nProvider>
   );
+  render(view);
   const posts = () => api.calls.filter((c) => c.method === "POST");
   return { ...api, posts, changed };
 }
 
 const button = (name: RegExp) => screen.findByRole("button", { name });
-const LEAVE = /Виключити всі рядки з помилкою/;
-const UNDO = /Повернути виключені рядки з помилкою/;
+const LEAVE = /Пропустити всі рядки з помилкою/;
+const UNDO = /Повернути пропущені рядки/;
 
 beforeAll(() => installMatchMedia());
 afterEach(() => {
@@ -109,7 +124,7 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     fireEvent.click(await button(LEAVE));
     const dialog = await screen.findByRole("dialog");
     const text = plain(dialog.textContent ?? "");
-    expect(text).toContain("Буде виключено: 23 рядки");
+    expect(text).toContain("Буде пропущено: 23 рядки");
     expect(text).toContain("Картка «Тест»: 22 рядки");
     expect(text).toContain("витрати 120,50 €");
     expect(text).toContain("надходження 30,00 $");
@@ -129,13 +144,13 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     const many = PER_REQUEST + 50;
     const { posts, changed } = setup({ errors: many });
     await user.click(await button(LEAVE));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Виключити" }));
-    expect(await screen.findByText(new RegExp(`Виключено: ${many}\\s+рядків`))).toBeTruthy();
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Пропустити" }));
+    expect(await screen.findByText(new RegExp(`Пропущено: ${many}\\s+рядків`))).toBeTruthy();
     expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
     const sizes = () => posts().map((c) => (c.body as { decisions: unknown[] }).decisions.length);
     expect(sizes()).toEqual([PER_REQUEST, 50]);
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByText(new RegExp(`Виключено: ${many}`))),
+      expect(document.activeElement).toBe(screen.getByText(new RegExp(`Пропущено: ${many}`))),
     );
     expect((posts()[0]!.body as { decisions: unknown[] }).decisions[0]).toEqual({
       kind: "row",
@@ -159,13 +174,13 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     setup({ errors: PER_REQUEST + 50, fail: () => ++n === 2 });
     await user.click(await button(LEAVE));
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Виключити" }));
+    await user.click(within(dialog).getByRole("button", { name: "Пропустити" }));
     await waitFor(() =>
       expect(plain(dialog.textContent ?? "")).toContain("Не вдалося зберегти все: виконано 200 з 250."),
     );
-    await user.click(within(dialog).getByRole("button", { name: "Виключити" }));
+    await user.click(within(dialog).getByRole("button", { name: "Пропустити" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByText(/Виключено: 250\s+рядків/)).toBeTruthy();
+    expect(await screen.findByText(/Пропущено: 250\s+рядків/)).toBeTruthy();
   });
 
   it("IMP-01@poc FR 11: without the accounts the file's name of the account stands", async () => {
@@ -198,5 +213,31 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     const { calls } = setup({ errors: 0 });
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("IMP-01@poc FR 11: on «Перевірка» the button over the questions needs two files with such rows; bringing back stays", async () => {
+    const { calls } = setup({ errors: 2, leftOut: 1, props: { minFiles: 2 } });
+    expect(await button(UNDO)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    cleanup();
+    setup({ errors: 2, second: 4, props: { minFiles: 2 } });
+    expect(await button(/Пропустити всі рядки з помилкою \(6\s+рядків\)/)).toBeTruthy();
+  });
+
+  it("IMP-01@poc FR 11: a request for one file confirms and writes that file's rows only", async () => {
+    const user = userEvent.setup();
+    const ref = createRef<LeaveOutHandle>();
+    const { posts } = setup({ errors: 2, second: 4, props: { minFiles: 2, ref } });
+    await button(/Пропустити всі рядки/);
+    act(() => ref.current!.skip(F2));
+    const dialog = await screen.findByRole("dialog");
+    expect(plain(dialog.textContent ?? "")).toContain("Буде пропущено: 4 рядки");
+    expect(dialog.textContent).not.toContain("Картка «Тест»");
+    expect(posts()).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Пропустити" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const sent = (posts()[0]!.body as { decisions: { fileId: string }[] }).decisions;
+    expect(sent.map((d) => d.fileId)).toEqual([F2, F2, F2, F2]);
   });
 });

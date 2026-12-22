@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { formatMoney, formatNumber, useI18n, type Locale } from "@willowsum/i18n";
 import { Button, Dialog } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
@@ -9,13 +9,17 @@ import { decide } from "./reviewApi.ts";
 import { bounded } from "./useReviewStep.ts";
 
 /**
- * IMP-01@PoC FR 11: «виключити всі рядки з помилкою» in one action, on «Перевірка» and on a refused apply. Never by
+ * IMP-01@PoC FR 11: «пропустити всі рядки з помилкою» in one action, on «Перевірка» and on a refused apply. Never by
  * itself: the confirmation says how many rows are left out, from which accounts, the sums by currency of the amounts that
  * were read, how many are unknown, and that balances may then differ. The same way brings them back. The writing is the
  * existing row decision, sent in parts of at most {@link PER_REQUEST}.
  */
 type Summary = operations["getImportErrorRows"]["responses"][200]["content"]["application/json"];
 type Action = "exclude" | "include";
+export interface LeaveOutHandle {
+  /** Asks to confirm the skip of one file's rows: the choice inside its question. */
+  readonly skip: (fileId: string) => void;
+}
 
 /** The API takes at most this many decisions in one request (`DECISIONS_PER_REQUEST`). */
 export const PER_REQUEST = 200;
@@ -38,12 +42,20 @@ export function LeaveOutErrors({
   fileNames,
   round,
   onChanged,
+  onDone,
+  ref,
+  minFiles = 1,
 }: {
   batchId: string;
   fileNames: ReadonlyMap<string, string>;
   /** A number that grows when a row decision was saved elsewhere on the screen: the rows are counted again. */
   round: number;
   onChanged?: (() => void) | undefined;
+  /** Told what was saved in full. */
+  onDone?: (action: Action) => void;
+  ref?: Ref<LeaveOutHandle>;
+  /** The button for all rows stands only when at least this many files have such rows. */
+  minFiles?: number;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -84,20 +96,33 @@ export function LeaveOutErrors({
     };
   }, [read, round, own]);
 
-  const ask = async (action: Action) => {
-    setOpening(true);
-    setDone(null);
-    setFailed(null);
-    // Read again: the confirmation says what is true now.
-    const [now, accounts] = await Promise.all([read(), bounded(loadActiveAccounts(api))]);
-    if (!alive.current) return;
-    setOpening(false);
-    if (!now) return setSummary("failed");
-    setSummary(now);
-    // Without the accounts the file's own names stand in.
-    const names = new Map(accounts.ok ? accounts.data.map((a) => [a.id, a.name]) : []);
-    setAsked({ action, summary: now, accounts: names });
-  };
+  const ask = useCallback(
+    async (action: Action, fileId?: string) => {
+      setOpening(true);
+      setDone(null);
+      setFailed(null);
+      // Read again: the confirmation says what is true now.
+      const [now, accounts] = await Promise.all([read(), bounded(loadActiveAccounts(api))]);
+      if (!alive.current) return;
+      setOpening(false);
+      if (!now) return setSummary("failed");
+      setSummary(now);
+      // Without the accounts the file's own names stand in.
+      const names = new Map(accounts.ok ? accounts.data.map((a) => [a.id, a.name]) : []);
+      const mine = <T extends { fileId: string }>(list: T[]) =>
+        fileId ? list.filter((x) => x.fileId === fileId) : list;
+      const files = mine(now.files);
+      const rowCount = fileId ? files.reduce((n, f) => n + f.rows.length, 0) : now.rowCount;
+      setAsked({
+        action,
+        summary: { rowCount, files, accounts: mine(now.accounts) },
+        accounts: names,
+      });
+    },
+    [api, read],
+  );
+
+  useImperativeHandle(ref, () => ({ skip: (fileId) => void ask("exclude", fileId) }), [ask]);
 
   const send = async ({ action, summary: s }: Asked) => {
     const decisions = s.files.flatMap((f) =>
@@ -123,6 +148,7 @@ export function LeaveOutErrors({
     else {
       setAsked(null);
       setDone({ action, rows: sent });
+      onDone?.(action);
     }
     setOwn((n) => n + 1);
     if (sent > 0) onChanged?.();
@@ -153,7 +179,7 @@ export function LeaveOutErrors({
           {t(`importReview.leaveOut.done.${done.action}`, { rows: rowsText(t, locale, done.rows) })}
         </p>
       ) : null}
-      {errors > 0 ? (
+      {errors > 0 && summary.files.filter((f) => f.rows.length > 0).length >= minFiles ? (
         <Button
           label={t("importReview.leaveOut.button", { rows: rowsText(t, locale, errors) })}
           loading={opening}

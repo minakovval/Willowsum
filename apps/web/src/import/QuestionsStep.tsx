@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import {
   formatDate,
   formatMoney,
@@ -37,7 +37,7 @@ import {
   type SignAction,
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
-import { LeaveOutErrors } from "./leaveOut.tsx";
+import { LeaveOutErrors, type LeaveOutHandle } from "./leaveOut.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -91,6 +91,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   // IMP-18@main-flows FR 3: the pairs the apply sent back (409 `new-pair`); their file's comparison opens at once.
   const [fresh] = useState(() => peekNewPairs(batchId));
   const [compare, setCompare] = useState<string | null>(() => fresh[0]?.fileId ?? null);
+  const leaveOut = useRef<LeaveOutHandle>(null);
   // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
   const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
   const [opened, setOpened] = useState(0);
@@ -367,8 +368,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 "importQ.errors.example",
                 {
                   row: ex.row,
+                  // The sentence ends itself: «2026 р.» would give two full stops.
                   text:
-                    [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
+                    [ex.text, ex.date ? formatDate(locale, ex.date) : null]
+                      .filter(Boolean)
+                      .join(", ")
+                      .replace(/\.$/, "") || "—",
                 },
                 ["text"],
               )}
@@ -381,8 +386,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           group(
             t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
             q.excluded ? "skip" : null,
-            [{ value: "skip", label: t("importQ.errors.skip"), system: true }],
-            () => void step.skipErrors(q.fileId),
+            [{ value: "skip", label: t("importQ.errors.skip") }],
+            // Nothing is written here: the confirmation of this file's rows opens.
+            () => leaveOut.current?.skip(q.fileId),
           ),
           <Button
             key="dl"
@@ -485,7 +491,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       {noAccounts || (questions.length === 0 && blocked) ? null : (
         <p className="imp-note">
           {questions.length > 0
-            ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
+            ? // «Можна застосувати й так» only when «Застосувати» below really is available.
+              t(reason === null ? "importQ.summary" : "importQ.summary.held", {
+                rows: rowsText(t, locale, step.clear),
+              })
             : // «Можна застосовувати» only when «Застосувати» below really is available.
               t(reason === null ? "importQ.none.text" : "importQ.none.read", {
                 rows: rowsText(t, locale, step.clear),
@@ -576,6 +585,8 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         fileNames={new Map(view.files.map((f) => [f.fileId, f.name]))}
         round={step.round}
         onChanged={step.refresh}
+        ref={leaveOut}
+        minFiles={2}
       />
       <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
         <div className="imp-q-list">

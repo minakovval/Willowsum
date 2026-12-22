@@ -235,28 +235,6 @@ export function useQuestionsStep(batchId: string) {
     [api, batchId],
   );
 
-  /** «Пропустити ці рядки»: one exclusion per row with an error, all pages of the file's error rows. */
-  const skipErrors = useCallback(
-    async (fileId: string) => {
-      const decisions: DecisionInput[] = [];
-      let cursor: string | null = null;
-      for (;;) {
-        const o: Awaited<ReturnType<typeof loadReviewRows>> = await bounded(
-          loadReviewRows(api, batchId, fileId, "error", cursor),
-        );
-        if (!o.ok) {
-          setDecisionFailure(failureOf(o));
-          return false;
-        }
-        for (const r of o.data.items) decisions.push({ kind: "row", fileId, row: r.row, action: "exclude" });
-        cursor = o.data.nextCursor;
-        if (!cursor) break;
-      }
-      return answer(decisions);
-    },
-    [api, batchId, answer],
-  );
-
   const reload = useCallback(() => {
     setView({ kind: "loading" });
     setRound((n) => n + 1);
@@ -265,5 +243,5 @@ export function useQuestionsStep(batchId: string) {
   // Reads the step again in place (no «loading» view): decisions were saved outside `answer`.
   const refresh = useCallback(() => setRound((n) => n + 1), []);
 
-  return { view, questions, clear, round, refresh, answer, skipErrors, deciding, decisionFailure, reload };
+  return { view, questions, clear, round, refresh, answer, deciding, decisionFailure, reload };
 }
