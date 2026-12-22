@@ -1,0 +1,89 @@
+{
+  "file": "us-chase-like.csv",
+  "country": "US",
+  "region": "americas",
+  "locale": "en-US",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "USD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["місяць перед днем (11/03 — 3 листопада)", "новіші зверху"],
+  "source": "типовий для банків США",
+  "opening": "2934.89",
+  "closing": "4694.69",
+  "rows": [
+    {
+      "date": "2025-12-04",
+      "amount": "-15.40",
+      "currency": "USD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-2.15",
+      "currency": "USD",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "17.50",
+      "currency": "USD",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-141.73",
+      "currency": "USD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "317.88",
+      "currency": "USD",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-137.13",
+      "currency": "USD",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-27.95",
+      "currency": "USD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-703.47",
+      "currency": "USD",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-68.29",
+      "currency": "USD",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-15.48",
+      "currency": "USD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-48.41",
+      "currency": "USD",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "2584.43",
+      "currency": "USD",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    }
+  ]
+}
