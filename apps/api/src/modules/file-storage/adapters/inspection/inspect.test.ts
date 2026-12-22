@@ -10,6 +10,7 @@ import {
   html,
   pdf,
   sheetXml,
+  SHEET_MAIN,
   xls,
   XLSM_MAIN,
   xlsx,
@@ -244,4 +245,164 @@ describe("ceilings of a statement file (IMP-01@poc FR 13)", () => {
     },
     UNPACK_TIMEOUT_MS,
   );
+});
+
+describe("content types of the parts present in a book (IMP-01@poc FR 3, FR 14, issue #2300)", () => {
+  const PKG = "http://schemas.openxmlformats.org/package/2006/content-types";
+  const SML = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+  const WORKSHEET = `${SML}.worksheet+xml`;
+  const RELS = `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`;
+  const XML = `<Default Extension="xml" ContentType="application/xml"/>`;
+  const MAIN = `<Override PartName="/xl/workbook.xml" ContentType="${SHEET_MAIN}"/>`;
+  const SHEET = `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="${WORKSHEET}"/>`;
+  const PLAIN = RELS + XML + MAIN + SHEET;
+  const BINARY_MAIN = "application/vnd.ms-excel.sheet.binary.macroEnabled.main";
+  const FORBIDDEN = {
+    vbaProject: "application/vnd.ms-office.vbaProject",
+    oleObject: "application/vnd.openxmlformats-officedocument.oleObject",
+    externalLink: `${SML}.externalLink+xml`,
+    activeX: "application/vnd.ms-office.activeX+xml",
+    macrosheet: "application/vnd.ms-excel.macrosheet+xml",
+  };
+
+  const part = (name: string, data: string | Buffer = "<x/>") => ({ name, data });
+  /** A book whose content types are written by hand: `types` is the inside of `<Types>`. */
+  const book = (types: string, extra: { name: string; data: string | Buffer }[] = []) =>
+    zip([
+      part(
+        "[Content_Types].xml",
+        `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="${PKG}">${types}</Types>`,
+      ),
+      part("_rels/.rels", "<Relationships/>"),
+      part("xl/workbook.xml", "<workbook/>"),
+      part(
+        "xl/worksheets/sheet1.xml",
+        `<worksheet><sheetData>${sheetXml(STATEMENT_ROWS)}</sheetData></worksheet>`,
+      ),
+      ...extra,
+    ]);
+  const accepted = (file: Buffer) =>
+    expect(inspectFile(file)).resolves.toMatchObject({ format: "xlsx", rows: 3, cells: 9, sheets: 1 });
+  const refused = async (file: Buffer) => expect(await rejectionOf(file)).toBe("UNSUPPORTED_FORMAT");
+
+  it("IMP-01@poc FR 3: a declared type that no part has does not refuse the book", async () => {
+    await accepted(book(PLAIN + `<Default Extension="bin" ContentType="${BINARY_MAIN}"/>`));
+  });
+
+  it("IMP-01@poc FR 3: the main part and the sheets may get their type from a Default", async () => {
+    await accepted(book(RELS + `<Default Extension="XML" ContentType="${SHEET_MAIN}"/>` + SHEET));
+    // The sheets from a Default: every other .xml part then has an Override.
+    await accepted(book(RELS + `<Default Extension="xml" ContentType="${WORKSHEET}"/>` + MAIN));
+  });
+
+  it("IMP-01@poc FR 3: PartName and Extension are matched without regard to ASCII case", async () => {
+    await accepted(
+      book(
+        RELS +
+          XML +
+          `<Override PartName="/XL/Workbook.XML" ContentType="${SHEET_MAIN}"/>` +
+          `<Override PartName="/xl/Worksheets/Sheet1.xml" ContentType="${WORKSHEET}"/>`,
+      ),
+    );
+  });
+
+  it("IMP-01@poc FR 14: a binary part under a macro Default is refused", async () => {
+    const types = PLAIN + `<Default Extension="bin" ContentType="${BINARY_MAIN}"/>`;
+    await refused(book(types, [part("xl/code.bin", "synthetic")]));
+    await refused(book(types, [part("xl/code.BIN", "synthetic")]));
+  });
+
+  it("IMP-01@poc FR 14: a macroEnabled main part typed by a Default is refused", async () => {
+    await refused(book(RELS + `<Default Extension="xml" ContentType="${XLSM_MAIN}"/>` + SHEET));
+  });
+
+  it.each(Object.entries(FORBIDDEN))(
+    "IMP-01@poc FR 14: a %s part is refused, typed by a Default or an Override, in any case of the name",
+    async (_, type) => {
+      const payload = [part("xl/Payload.Dat", "synthetic")];
+      await refused(book(PLAIN + `<Default Extension="dAT" ContentType="${type}"/>`, payload));
+      await refused(book(PLAIN + `<Override PartName="/XL/payload.DAT" ContentType="${type}"/>`, payload));
+      // An Override of a forbidden type is refused even when the package has no such part.
+      await refused(book(PLAIN + `<Override PartName="/xl/absent.dat" ContentType="${type}"/>`));
+    },
+  );
+
+  it("IMP-01@poc FR 14: a part without any type is left to its name and content", async () => {
+    await accepted(book(PLAIN, [part("xl/note.dat", "synthetic")]));
+    const compound = Buffer.concat([Buffer.from("d0cf11e0a1b11ae1", "hex"), Buffer.alloc(64)]);
+    await refused(book(PLAIN, [part("xl/code.dat", compound)]));
+    await refused(book(PLAIN, [part("xl/vbaProject.bin", "synthetic")]));
+  });
+
+  it("IMP-01@poc FR 14: exactly one part is the main part", async () => {
+    await refused(book(RELS + `<Default Extension="xml" ContentType="${SHEET_MAIN}"/>`));
+    await refused(
+      book(PLAIN + `<Override PartName="/xl/other.xml" ContentType="${SHEET_MAIN}"/>`, [
+        part("xl/other.xml"),
+      ]),
+    );
+    await refused(book(RELS + XML + SHEET));
+    expect(
+      await rejectionOf(book(PLAIN + `<Override PartName="/xl/absent.xml" ContentType="${SHEET_MAIN}"/>`)),
+    ).toBe("CORRUPTED");
+  });
+
+  it("IMP-01@poc FR 14: a worksheet outside xl/worksheets/ is refused, however it is typed", async () => {
+    const data = [part("xl/data/s2.dat", "<worksheet/>")];
+    await refused(book(PLAIN + `<Default Extension="dat" ContentType="${WORKSHEET}"/>`, data));
+    await refused(book(PLAIN + `<Override PartName="/XL/data/s2.dat" ContentType="${WORKSHEET}"/>`, data));
+    await refused(
+      book(PLAIN + `<Override PartName="/xl/worksheets/absent.xml" ContentType="${WORKSHEET}"/>`),
+    );
+  });
+
+  it.each([
+    ["two Defaults of one extension", PLAIN + `<Default Extension="XML" ContentType="application/xml"/>`],
+    [
+      "two Overrides of one part",
+      PLAIN + `<Override PartName="/XL/WORKBOOK.xml" ContentType="${SHEET_MAIN}"/>`,
+    ],
+    ["an attribute twice", PLAIN + `<Default Extension="dat" ContentType="a/b" ContentType="c/d"/>`],
+    ["percent-encoding in a PartName", PLAIN + `<Override PartName="/xl/a%62.dat" ContentType="a/b"/>`],
+    ["a character reference", PLAIN + `<Default Extension="d&#97;t" ContentType="a/b"/>`],
+    ["an entity", PLAIN + `<Default Extension="dat" ContentType="a/b&amp;c"/>`],
+    ["a PartName without the leading slash", PLAIN + `<Override PartName="xl/a.dat" ContentType="a/b"/>`],
+    ["an unknown element", PLAIN + `<Other/>`],
+    [
+      "an element of another namespace",
+      PLAIN + `<x:Override xmlns:x="urn:x" PartName="/xl/a.dat" ContentType="a/b"/>`,
+    ],
+    [
+      "a namespace of its own on an element",
+      PLAIN + `<Override xmlns="urn:x" PartName="/xl/a.dat" ContentType="a/b"/>`,
+    ],
+    ["a nested element", RELS + XML + MAIN + `<Default Extension="dat" ContentType="a/b">${SHEET}</Default>`],
+    ["a CDATA section", PLAIN + `<![CDATA[x]]>`],
+    ["a «>» that would cut a tag short", PLAIN + `<Default Extension="dat" x=">" ContentType="a/b"/>`],
+    ["text between the elements", PLAIN + "text"],
+    ["a line break inside a value", PLAIN + `<Default Extension="dat" ContentType="a/\nb"/>`],
+    ["a second root", PLAIN + `</Types><Types>`],
+  ])("IMP-01@poc FR 14: a list of types with %s is refused", async (_, types) => {
+    await refused(book(types));
+  });
+
+  it("IMP-01@poc FR 14: a list of types outside the package namespace is refused", async () => {
+    await refused(
+      zip([
+        part("[Content_Types].xml", `<Types>${PLAIN}</Types>`),
+        part("xl/workbook.xml"),
+        part("xl/worksheets/sheet1.xml"),
+      ]),
+    );
+  });
+
+  it("IMP-01@poc FR 14: parts whose names differ only in case are a damaged package", async () => {
+    expect(await rejectionOf(book(PLAIN, [part("xl/Workbook.xml", "<workbook/>")]))).toBe("CORRUPTED");
+  });
+
+  it("IMP-01@poc FR 14: a percent-encoded extension of a part is refused", async () => {
+    await refused(
+      book(PLAIN + `<Default Extension="bin" ContentType="${BINARY_MAIN}"/>`, [part("xl/code.b%69n", "x")]),
+    );
+  });
 });

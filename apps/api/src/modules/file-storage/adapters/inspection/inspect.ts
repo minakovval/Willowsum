@@ -1,4 +1,5 @@
 import { isCfb, readCfb, type Cfb } from "./cfb.ts";
+import { partKey, readContentTypes } from "./content-types.ts";
 import { PARSE_CEILINGS, reject } from "../../domain/index.ts";
 import { isZip, unpackZip } from "./zip.ts";
 
@@ -58,11 +59,7 @@ const XML_PART_RE = /\.(xml|rels|vml)$/i;
 const SHEET_RE = /^xl\/worksheets\/[^/]+\.xml$/i;
 const FORBIDDEN_PART_RE = /(^|\/)vbaproject\.bin$|^xl\/(externallinks|embeddings|activex)\//i;
 const DTD_RE = /<!(DOCTYPE|ENTITY)/i;
-// A part is what its content type says, whatever it is called, and XML allows either quote around a value.
-const CONTENT_TYPE_ATTR_RE = /ContentType\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-const PART_NAME_ATTR_RE = /PartName\s*=\s*(?:"\/?([^"]*)"|'\/?([^']*)')/;
-const OVERRIDE_RE = /<(?:[A-Za-z_][\w.-]*:)?Override\b[^>]*>/g;
-const XML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+// A part is what its content type says, whatever it is called.
 const FORBIDDEN_TYPE_RE = /macroEnabled|vbaProject|macrosheet|externalLink|oleObject|activeX/i;
 const XML_ENCODING_RE = /^\uFEFF?\s*<\?xml[^>]*?encoding\s*=\s*["']([^"']*)["']/i;
 const CFB_MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
@@ -104,6 +101,35 @@ function count(text: string, re: RegExp): number {
   return n;
 }
 
+/**
+ * The types of the parts present in the book, each by its effective type: nothing forbidden, exactly one main part, and
+ * every worksheet where the rows are counted. A declared type that no part has refuses nothing, except in an
+ * `Override`: one that names an absent part with a forbidden, main or worksheet type is still refused.
+ */
+function checkTypes(xml: string, names: readonly string[]): void {
+  const types = readContentTypes(xml);
+  // Names that differ only in case are one part by the package format: which of them is meant is not defined.
+  const present = new Set(names.map(partKey));
+  if (present.size !== names.length) reject("CORRUPTED");
+  for (const [name, type] of types.overrides) {
+    if (FORBIDDEN_TYPE_RE.test(type)) reject("UNSUPPORTED_FORMAT");
+    if (type === MAIN_SHEET && !present.has(name)) reject("CORRUPTED");
+    if (type === WORKSHEET && !present.has(name)) reject("UNSUPPORTED_FORMAT");
+  }
+  let mainParts = 0;
+  for (const name of names) {
+    // The list itself and a directory's entry are not parts.
+    if (name === "[Content_Types].xml" || name.endsWith("/")) continue;
+    const type = types.typeOf(name);
+    if (type === undefined) continue;
+    if (FORBIDDEN_TYPE_RE.test(type)) reject("UNSUPPORTED_FORMAT");
+    if (type === MAIN_SHEET) mainParts++;
+    // Rows, cells and DDE are counted in xl/worksheets/: a worksheet anywhere else would go unread.
+    if (type === WORKSHEET && !SHEET_RE.test(name)) reject("UNSUPPORTED_FORMAT");
+  }
+  if (mainParts !== 1) reject("UNSUPPORTED_FORMAT");
+}
+
 async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Inspection, "contentType">> {
   const { entries, parts, heads } = await unpackZip(bytes, () => true);
   if (entries.some((e) => FORBIDDEN_PART_RE.test(e.name))) reject("UNSUPPORTED_FORMAT");
@@ -118,27 +144,10 @@ async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Insp
       DTD_RE.test(xmlText(part))
     )
       reject("UNSUPPORTED_FORMAT");
-  const types = xmlText(contentTypes).replace(XML_COMMENT_RE, "");
-  // No writer spells a content type with character references; one that does is hiding it.
-  if (types.includes("&#")) reject("UNSUPPORTED_FORMAT");
-  const declared = [...types.matchAll(CONTENT_TYPE_ATTR_RE)].map((m) => m[1] ?? m[2]!);
-  if (declared.some((t) => FORBIDDEN_TYPE_RE.test(t))) reject("UNSUPPORTED_FORMAT");
-  let mainPart: string | undefined;
-  let sheetParts = 0;
-  for (const m of types.matchAll(OVERRIDE_RE)) {
-    CONTENT_TYPE_ATTR_RE.lastIndex = 0;
-    const typed = CONTENT_TYPE_ATTR_RE.exec(m[0]);
-    const type = typed?.[1] ?? typed?.[2];
-    const named = PART_NAME_ATTR_RE.exec(m[0]);
-    const partName = named?.[1] ?? named?.[2];
-    if (type === MAIN_SHEET) mainPart = partName;
-    if (type === WORKSHEET && partName !== undefined && SHEET_RE.test(partName) && parts.has(partName))
-      sheetParts++;
-  }
-  if (mainPart === undefined) reject("UNSUPPORTED_FORMAT");
-  if (!entries.some((e) => e.name === mainPart)) reject("CORRUPTED");
-  // Rows, cells and DDE are counted in xl/worksheets/: a worksheet declared anywhere else would go unread.
-  if (declared.filter((t) => t === WORKSHEET).length !== sheetParts) reject("UNSUPPORTED_FORMAT");
+  checkTypes(
+    xmlText(contentTypes),
+    entries.map((e) => e.name),
+  );
   let rows = 0;
   let cells = 0;
   let sheets = 0;
