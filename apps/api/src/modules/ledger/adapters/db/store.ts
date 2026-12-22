@@ -32,11 +32,6 @@ const ENTRY_COLUMNS = `id, source_module, source_id, event_type, operation_date:
 
 const ACCOUNT_COLUMNS = "id, type, currency";
 
-/**
- * The daily integrity check (FIN-04 FR 9, AC6) per space. A posting carries one positive amount for both sides (row
- * constraints), so an entry is unbalanced in a currency exactly when a posting's account is not in the posting's
- * currency — which the keys forbid, but a restore or a dropped key could let in.
- */
 /** A space's check is bounded: past this it fails and is reported, and the other spaces are still checked. */
 const INTEGRITY_TIMEOUT_MS = 120_000;
 
@@ -48,6 +43,11 @@ const UNJOURNALED = `
       WHERE e.household_id = $1 AND e.source_module = $2 AND e.source_id = s.id AND e.reverses_entry_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.household_id = $1 AND r.reverses_entry_id = e.id))`;
 
+/**
+ * The daily integrity check (FIN-04 FR 9, AC6) per space. A posting carries one positive amount for both sides (row
+ * constraints), so an entry is unbalanced in a currency exactly when a posting's account is not in the posting's
+ * currency — which the keys forbid, but a restore or a dropped key could let in.
+ */
 const INTEGRITY = `
   WITH legs AS (
     SELECT entry_id, debit_account_id AS account_id, amount AS signed FROM postings WHERE household_id = $1
