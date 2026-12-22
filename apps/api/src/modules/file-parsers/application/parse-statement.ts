@@ -1,5 +1,6 @@
 import {
   analyzeTable,
+  preambleFigures,
   detectAccount,
   feesTaken,
   hasCardMask,
@@ -114,14 +115,16 @@ export function parseStatement(
       : fileRows.map((r, i) => (left.excluded.has(i) && i >= firstRow ? [] : r));
   // IMP-06@main-flows FR 1 (BUD-21 FR 29): «—», «N/A» and the like print «no value»: an empty cell in every column.
   const rows = blankEmptyMarks(kept, headerRow === null ? firstRow : headerRow + 1);
+  // The figure lines of a block above a second table's header are no operations, whichever header is chosen.
+  const above = preambleFigures(rows, firstRow, headerRow);
+  const operations = above.size === 0 ? rows : rows.map((r, i) => (above.has(i) ? [] : r));
   // IMP-05 FR 1: the statement's own figures («Вхідний залишок», «Разом») are found first and left out of the table's
   // analysis and of the events; their values are then read under the table's number format.
-  const labelled = readFigures(
-    rows,
-    headerRow,
-    firstRow,
-    analyzeTable(rows, headerRow, firstRow, context),
-  ).exclude;
+  const labelled = new Set([
+    ...above,
+    ...readFigures(rows, headerRow, firstRow, analyzeTable(operations, headerRow, firstRow, context), above)
+      .exclude,
+  ]);
   const table = labelled.size === 0 ? rows : rows.map((r, i) => (labelled.has(i) ? [] : r));
   const engine = analyzeTable(table, headerRow, firstRow, context);
   // BUD-21 FR 2, IMP-08 FR 17 (row 243): the columns of the user's own analysis, recognised as a history file's are;
@@ -151,7 +154,7 @@ export function parseStatement(
           : {}),
       }
     : statement;
-  const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis);
+  const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis, above);
   const zero = rules?.filters?.skipZeroAmounts
     ? zeroAmountRows(
         rows,
@@ -183,7 +186,7 @@ export function parseStatement(
   // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
   // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
   const multi = readFileAccounts(
-    rows,
+    operations,
     headerRow,
     analysis.columns.find((c) => c.role.chosen.value === "account")?.column,
     analysis.columns.some(

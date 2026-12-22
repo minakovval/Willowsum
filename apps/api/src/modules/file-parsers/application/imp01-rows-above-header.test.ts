@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
@@ -266,6 +267,85 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
       ["-5.50", "USD"],
       ["100.00", "USD"],
     ]);
+  });
+
+  it.each([
+    [
+      "one balance, last title with «:»",
+      ["Date;Description;Amount:", "30.11.2026;Closing balance;1084.50"],
+      "Date;Description;Amount",
+    ],
+    [
+      "opening and closing balances, every title with «:»",
+      [
+        "Date:;Description:;Amount:",
+        "01.11.2026;Opening balance;1000.00",
+        "30.11.2026;Closing balance;1084.50",
+      ],
+      "Date;Description;Amount",
+    ],
+    [
+      "balances in Ukrainian",
+      ["Дата:;Опис:;Сума:", "01.11.2026;Вхідний залишок;1000.00", "30.11.2026;Вихідний залишок;1084.50"],
+      "Дата;Опис;Сума",
+    ],
+  ])(
+    "IMP-01@PoC FR 5: balances under the table's own titles do not become income: %s",
+    (_, block, header) => {
+      const out = read(...block, "", header, "14.11.2026;SAMPLE SHOP;-10.00", "15.11.2026;SAMPLE CAFE;-5.50");
+      expect(out.analysis.table.headerRow).toBe(block.length + 2);
+      expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50"]);
+    },
+  );
+
+  it("IMP-01@PoC FR 5: a first table with a balance line keeps its operations", () => {
+    const out = read(
+      "Date;Description;Amount;Made via:",
+      "01.11.2026;Opening balance;1000.00;",
+      "13.11.2026;SAMPLE BAR;-3.00;App",
+      "",
+      "Date;Description;Amount",
+      "14.11.2026;SAMPLE SHOP;-10.00",
+      "15.11.2026;SAMPLE CAFE;-5.50",
+    );
+    expect(out.analysis.table.headerRow).toBe(1);
+    expect(rowsOf(out)).toEqual(expect.arrayContaining([3, 6, 7]));
+  });
+
+  it.each([
+    ["an opening balance, date first", "01.11.2026;Opening balance;1000.00"],
+    ["a closing balance, amount first", "1084.50;Closing balance;30.11.2026"],
+    ["debit turnovers", "30.11.2026;Total debits;15.50"],
+    ["a total", "30.11.2026;Разом:;1084.50"],
+  ])("IMP-01@PoC FR 5: a figure line of a first table is no operation: %s", (_, figure) => {
+    const lines = [
+      "Date:;Description;Amount",
+      figure,
+      "12.11.2026;SAMPLE PUB;-4.00",
+      "13.11.2026;SAMPLE BAR;-3.00",
+      "",
+      "Date;Description;Amount",
+      "14.11.2026;SAMPLE SHOP;-10.00",
+    ];
+    const out = read(...lines);
+    expect(out.analysis.table.headerRow).toBe(1);
+    expect(rowsOf(out)).toEqual(expect.arrayContaining([3, 4, 7]));
+    expect(rowsOf(out)).not.toContain(2);
+    const history = parseHistory(new TextEncoder().encode(lines.join("\n") + "\n"));
+    expect(history.rows.map((r) => r.row)).not.toContain(2);
+  });
+
+  it("IMP-01@PoC FR 5: balances above a second table's header are still the statement's figures", () => {
+    const out = read(
+      "Date:;Description;Amount",
+      "Opening balance;01.11.2026;1000.00",
+      "12.11.2026;SAMPLE PUB;-4.00",
+      "13.11.2026;SAMPLE BAR;-3.00",
+      "Date;Description;Amount",
+      "14.11.2026;SAMPLE SHOP;-10.00",
+    );
+    expect(out.checks.figures.opening).toBe("1000.00");
+    expect(rowsOf(out)).not.toContain(2);
   });
 
   it("IMP-01@PoC FR 5: both tables with a debit or credit mark — an expense stays an expense", () => {

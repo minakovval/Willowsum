@@ -11,6 +11,7 @@ export {
   findHeaderRow,
   formatSignature,
   normalizeHeaderCell,
+  preambleFigures,
   signatureSimilarity,
   signatureText,
 } from "./format.ts";

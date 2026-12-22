@@ -126,11 +126,15 @@ function labelOf(cell: string): { kind: FigureKind; rest: string } | null {
   return null;
 }
 
+/** Whether a row holds a figure's label in any cell: a dated balance line writes its date first. */
+export const holdsFigureLabel = (row: readonly string[]): boolean => row.some((c) => labelOf(c) !== null);
+
 export function readFigures(
   rows: readonly (readonly string[])[],
   headerRow: number | null,
   firstRow: number,
   analysis: StatementAnalysis,
+  preambleLines: ReadonlySet<number> = new Set(),
 ): { readonly figures: DeclaredFigures; readonly exclude: ReadonlySet<number> } {
   const column = (role: Role): number =>
     analysis.columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
@@ -167,7 +171,8 @@ export function readFigures(
     // operation, never a figure (the columns are not known yet: the table is analysed without the figures' rows).
     const at = row.findIndex((cell) => cell.trim() !== "");
     if (at < 0 || labelOf(row[at]!) === null) continue;
-    if (i >= from && row.some((cell) => dateIn(cell.trim()) !== null)) continue;
+    // A figure line of the block above a second table's header (`preambleFigures`) is read as the preamble's.
+    if (i >= from && !preambleLines.has(i) && row.some((cell) => dateIn(cell.trim()) !== null)) continue;
     const { kind, rest } = labelOf(row[at]!)!;
     const after = [rest, ...row.slice(at + 1)].map((c) => c.trim()).filter((c) => c !== "");
     const firstAmount = after.map(amountIn).find((v) => v !== null) ?? null;

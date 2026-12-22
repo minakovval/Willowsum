@@ -1,4 +1,5 @@
 import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { holdsFigureLabel } from "./figures.ts";
 import { dateCell, numberCell } from "./values.ts";
 
 /**
@@ -141,13 +142,8 @@ const sameKind = (
   );
 };
 
-/**
- * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
- * Operations of a first table do not stay above a second table's header (IMP-01@PoC FR 5, #2293): when a «:» in a title
- * had ruled the first table's header out, dated rows follow it (two when its first cell is a «key:») and both rows head tables of
- * the same kind (`sameKind`), the header is the first one. Any other dated line above the header is the preamble's.
- */
-export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
+/** The fewest filled cells of a header or a row of the table: 60 % of the table's usual width. */
+function neededWidth(rows: readonly (readonly string[])[], from: number): number {
   const widths = new Map<number, number>();
   for (const row of rows.slice(from, from + WIDTH_SAMPLE_ROWS)) {
     const w = filled(row).length;
@@ -156,7 +152,38 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   let usual = 2;
   let seen = 0;
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
-  const needed = Math.max(2, Math.ceil(usual * 0.6));
+  return Math.max(2, Math.ceil(usual * 0.6));
+}
+
+/**
+ * The lines with a figure's label (`figures.ts`: balances, totals, turnovers, counts, periods) between a header with «:»
+ * and the header without one below it (0-based). Without the «:» rule of `findHeaderRow` they are preamble, so they stay
+ * no operations when the block above the lower header is read as the table (IMP-01@PoC FR 5). None with no header below.
+ */
+export function preambleFigures(
+  rows: readonly (readonly string[])[],
+  from: number,
+  headerRow: number | null,
+): ReadonlySet<number> {
+  const found = new Set<number>();
+  if (headerRow === null || !filled(rows[headerRow] ?? []).some((c) => c.endsWith(":"))) return found;
+  const needed = neededWidth(rows, from);
+  for (let i = headerRow + 1; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
+    const cells = filled(rows[i]!);
+    if (wordy(cells, needed) && !cells.some((c) => c.endsWith(":"))) return found;
+    if (holdsFigureLabel(rows[i]!)) found.add(i);
+  }
+  return new Set();
+}
+
+/**
+ * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
+ * Operations of a first table do not stay above a second table's header (IMP-01@PoC FR 5, #2293): when a «:» in a title
+ * had ruled the first table's header out, dated rows follow it (two when its first cell is a «key:») and both rows head tables of
+ * the same kind (`sameKind`), the header is the first one. Any other dated line above the header is the preamble's.
+ */
+export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
+  const needed = neededWidth(rows, from);
   const datedRows = (start: number, end: number) =>
     rows.slice(start, end).filter((row) => isDated(filled(row), needed));
   const titled: number[] = [];
@@ -172,7 +199,8 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
     // Dates `isDated` does not know («20261114», «14.11.»): the columns are told from every row as wide as the table.
     const below = dated.length ? dated : rows.slice(i + 1, end).filter((row) => filled(row).length >= needed);
     const first = titled.find((t) => {
-      const own = datedRows(t + 1, i);
+      // A figure line is no operation: a block of nothing else is the preamble's, whatever its titles.
+      const own = datedRows(t + 1, i).filter((row) => !holdsFigureLabel(row));
       const least = filled(rows[t]!)[0]!.endsWith(":") ? 2 : 1;
       return own.length >= least && sameKind(rows[t]!, own, rows[i]!, below);
     });
