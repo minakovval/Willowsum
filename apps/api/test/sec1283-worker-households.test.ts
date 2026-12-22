@@ -37,4 +37,20 @@ describe("sec #1283: the erasure log never stops the worker", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("NFR-16@cloud FR 9: with a refresh time the log is read at most that often; live spaces are served at once", async () => {
+    let reads = 0;
+    let clock = 0;
+    const log = { ...unavailableErasureLog(), records: async () => (++reads, []) };
+    let ids = ["0f5a2c1e-0000-4000-8000-000000000005"];
+    const households = workerHouseholds(async () => ids, log, { refreshMs: 1000, now: () => clock });
+    await households();
+    ids = [...ids, "0f5a2c1e-0000-4000-8000-000000000006"];
+    clock = 999;
+    expect(await households()).toEqual(ids);
+    expect(reads).toBe(1);
+    clock = 1000;
+    await households();
+    expect(reads).toBe(2);
+  });
 });
