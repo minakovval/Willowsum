@@ -77,6 +77,10 @@ const openDialog = (role: "dialog" | "alertdialog", name: string) => {
 };
 const controls = () => within(document.querySelector<HTMLElement>("section.gallery-controls")!);
 
+/** The PoC gallery is design v1; v2 is the default, so a test of it asks for v1 (removed after each test). */
+const askForV1 = () => document.documentElement.setAttribute("data-design", "v1");
+afterEach(() => document.documentElement.removeAttribute("data-design"));
+
 /** One demo alone in the I18n provider; the full-page test checks that the demo sits in its gallery section. */
 const renderSection = (demo: ReactNode) =>
   render(
@@ -187,6 +191,7 @@ describe("/gallery/tokens (DS-22)", () => {
   });
 
   it("is outside the app navigation, has one h1 and is closed to indexing", () => {
+    askForV1();
     // The app itself at `#/gallery/tokens`: only the router shows that the page opens outside the app shell.
     render(<App />);
     // The only `nav` landmarks are the Pagination demos (CMP-13); there is no app navigation.
@@ -349,6 +354,7 @@ describe("/gallery/tokens (DS-22)", () => {
   });
 
   it("shows every colour token in both themes with computed contrast ratios", () => {
+    askForV1();
     const { container } = renderGallery(
       <>
         <ColorsSection />
@@ -370,6 +376,7 @@ describe("/gallery/tokens (DS-22)", () => {
   });
 
   it("switches the page theme and hides amounts while keeping percentages", () => {
+    askForV1();
     const { container } = renderGallery(
       <>
         <GalleryControls />
