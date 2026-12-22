@@ -70,14 +70,15 @@ describe('pnpm evaluator', () => {
     assert.throws(() => webPortFrom({ WS_EVALUATOR_WEB_PORT: '70000' }), /1024–65535/);
   });
 
-  it('starts pnpm local:dev on its own throwaway database, directory, key file and web port', () => {
+  it('starts pnpm local:dev on its own throwaway database, directory, key file and web port; IMP-19@import FR 6: the test virus checker, never the caller\'s clamd', () => {
     const name = evaluatorDatabaseName('0a1b2c3d');
     assert.equal(name, 'ws_t_evaluator_0a1b2c3d');
     assert.ok(isTestDbName(name), 'a pnpm db:test name, so `db:test drop` removes it');
     assert.ok(isTestDbName(evaluatorDatabaseName()));
-    const env = localDevEnv({ PATH: '/bin' }, { database: name, stateDir: '/tmp/run/dev', webPort: 5174 });
+    const env = localDevEnv({ PATH: '/bin', WS_CLAMD_ADDRESS: 'clamav:3310' }, { database: name, stateDir: '/tmp/run/dev', webPort: 5174 });
     assert.deepEqual(env, {
       PATH: '/bin',
+      WS_FILE_SCANNER: 'test',
       WS_LOCAL_DEV_DATABASE: name,
       WS_LOCAL_DEV_STATE_DIR: '/tmp/run/dev',
       WS_LOCAL_DEV_WEB_PORT: '5174',

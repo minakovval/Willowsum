@@ -14,6 +14,7 @@ import {
   ROLES,
   localDevSettings,
   roleMailSink,
+  roleScanner,
   localFiles,
   releaseFlagKeys,
   requiredOperationalFlagKeys,
@@ -237,6 +238,15 @@ describe("#1140: pnpm evaluator's mail sink reaches the api role only", () => {
     for (const r of ROLES)
       expect(roleMailSink(r, { mailSink: SINK })).toEqual(r === "api" ? { mailSink: SINK } : {});
     expect(roleMailSink("api", {})).toEqual({});
+  });
+
+  it("IMP-19@import FR 6: pnpm local:dev names the virus checker to the api role only", () => {
+    const address = "/run/clamav/clamd.ctl";
+    for (const r of ROLES) {
+      expect(roleScanner(r, { clamdAddress: address })).toEqual(r === "api" ? { clamdAddress: address } : {});
+      expect(roleScanner(r, { testScanner: true })).toEqual(r === "api" ? { testScanner: true } : {});
+    }
+    expect(roleScanner("api", {})).toEqual({});
   });
 });
 

@@ -376,6 +376,30 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
       ).toContain("WS_FILES_DIR");
   });
 
+  it("IMP-19@import FR 6: the virus checker is named by WS_CLAMD_ADDRESS; the test one never deployed, never beside clamd", () => {
+    const mods = ["ledger", "bank-monobank"];
+    for (const address of ["/run/clamav/clamd.ctl", "clamav:3310"])
+      expect(loadConfig({ ...base, WS_CLAMD_ADDRESS: address }, "api", mods).files.clamdAddress).toBe(
+        address,
+      );
+    expect(loadConfig(base, "api", mods).files).not.toHaveProperty("testScanner", true);
+    expect(loadConfig({ ...base, WS_FILE_SCANNER: "test" }, "api", mods).files.testScanner).toBe(true);
+    const bad = (env: Record<string, string>) =>
+      errorOf(() => loadConfig({ ...base, ...env }, "api", mods)).variables;
+    expect(bad({ WS_CLAMD_ADDRESS: "clamav" })).toEqual(["WS_CLAMD_ADDRESS"]);
+    expect(bad({ WS_FILE_SCANNER: "off" })).toEqual(["WS_FILE_SCANNER"]);
+    expect(bad({ WS_FILE_SCANNER: "test", WS_CLAMD_ADDRESS: "clamav:3310" })).toEqual(["WS_FILE_SCANNER"]);
+    for (const environment of ["staging", "production"])
+      expect(
+        bad({
+          WS_TELEMETRY: "off",
+          WS_TELEMETRY_ENVIRONMENT: environment,
+          WS_PROVIDER_MODE: "live",
+          WS_FILE_SCANNER: "test",
+        }),
+      ).toContain("WS_FILE_SCANNER");
+  });
+
   it("NFR-12 / ACC-07: the erasure log folder and the erasure login are read; the login belongs to the worker alone", () => {
     const mods = ["ledger", "bank-monobank"];
     const url = "postgres://migrator@127.0.0.1:5432/willowsum";

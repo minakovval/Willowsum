@@ -26,6 +26,7 @@ function deps(
     inspector: {
       inspect: options.inspect ?? (async () => ({ format: "csv", contentType: "text/csv" })),
     },
+    scanner: { scan: async () => "clean" as const },
     audit: { stored: async () => undefined },
     linkKey: Buffer.alloc(32),
     newId: () => "f1",
