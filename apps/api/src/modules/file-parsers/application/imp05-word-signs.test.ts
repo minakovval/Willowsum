@@ -83,6 +83,77 @@ describe("IMP-05@poc FR 5: direction words against the printed signs (#2291), am
     expect(unclear(parse(file(...many, ["Reversal", "2.00"], ["Debit", "3.00"])))).toEqual([1003]);
   });
 
+  it("IMP-05@poc FR 5: a third word or a synonym in the column does not silence the rows the words deny", () => {
+    const fee = parse(file(["Debit", "128.75"], ["Debit", "46.09"], ["Credit", "-300.00"], ["Fee", "2.00"]));
+    expect(amounts(fee)).toEqual(["128.75", "46.09", "-300.00", "2.00"]);
+    expect(unclear(fee)).toEqual([2, 3, 4]);
+    expect(fee.checks.signs.unconfirmed).toEqual([2, 3, 4]);
+    const synonym = parse(file(["Debit", "128.75"], ["DR", "46.09"], ["Credit", "-300.00"]));
+    expect(amounts(synonym)).toEqual(["128.75", "46.09", "-300.00"]);
+    expect(synonym.checks.signs.unconfirmed).toEqual([2, 3, 4]);
+  });
+
+  it("IMP-05@poc FR 5: a column of categories with a few such words is no direction column — no mark", () => {
+    const p = parse(
+      table("Category", [
+        ["Кредит", "-10.00"],
+        ["Їжа", "-20.00"],
+        ["Їжа", "-21.00"],
+        ["Списання", "-5.00"],
+        ["Їжа", "50.00"],
+      ]),
+    );
+    expect(unclear(p)).toEqual([]);
+    expect(p.checks.signs.unconfirmed).toEqual([]);
+  });
+
+  it("IMP-05@poc FR 5: «-» and «+» are direction words, not empty cells", () => {
+    const p = parse(
+      table("Dr/Cr", [
+        ["-", "128.75"],
+        ["-", "46.09"],
+        ["+", "-300.00"],
+      ]),
+    );
+    expect(amounts(p)).toEqual(["128.75", "46.09", "-300.00"]);
+    expect(p.checks.signs.unconfirmed).toEqual([2, 3, 4]);
+  });
+
+  it("IMP-05@poc FR 5: «N/A» is an empty cell, not a third word — the marks stay", () => {
+    const p = parse(
+      file(["Debit", "128.75"], ["Credit", "-300.00"], ["N/A", "1.00"], ["N/A", "2.00"], ["N/A", "3.00"]),
+    );
+    expect(p.checks.signs.unconfirmed).toEqual([2, 3]);
+  });
+
+  it("IMP-05@poc FR 6: a card's debt the chain does not confirm lifts no mark", () => {
+    const p = parse(
+      table("Type", [
+        ["Debit", "-10.00,500.00"],
+        ["Debit", "-20.00,480.00"],
+        ["Debit", "5.00,485.00"],
+        ["Credit", "30.00,700.00"],
+        ["Debit", "-15.00,900.00"],
+      ]).map((l, i) => (i === 0 ? `${l},Balance` : l)),
+      account("credit-card"),
+    );
+    expect(p.checks.cardDebt).toEqual({ status: "unconfirmed" });
+    expect(p.checks.signs.unconfirmed).toEqual([4]);
+  });
+
+  it("IMP-05@poc FR 6: exactly half of the positive rows unconfirmed — no «знак картки»", () => {
+    const p = parse(
+      table("Type", [
+        ["Credit", "10.00"],
+        ["Debit", "20.00"],
+        ["Debit", "-5.00"],
+      ]),
+      account("credit-card"),
+    );
+    expect(p.checks.signs.unconfirmed).toEqual([3]);
+    expect(codes(p)).not.toContain("card-sign");
+  });
+
   for (const header of ["Card type", "Payment method", "Account", "Спосіб оплати"])
     it(`IMP-05@poc FR 5: «${header}» names the instrument, not the direction — no mark`, () => {
       const p = parse(

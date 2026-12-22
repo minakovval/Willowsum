@@ -1029,7 +1029,7 @@ export const IN_VALUES: ReadonlySet<string> = new Set([
 ]);
 
 /** A direction-mark column: exactly two distinct words, one of an outflow and one of an inflow. */
-export function isDirectionColumn(cells: readonly string[]): boolean {
+function isDirectionColumn(cells: readonly string[]): boolean {
   const seen = new Set(cells.map((c) => c.trim().toLowerCase()).filter((c) => c !== ""));
   return (
     seen.size === 2 && [...seen].some((v) => OUT_VALUES.has(v)) && [...seen].some((v) => IN_VALUES.has(v))

@@ -224,7 +224,7 @@ export function parseStatement(
   const printedBoth =
     analysis.sign?.chosen.value === "as-printed" &&
     analysis.sign.evidence.some((e) => e.code === "negative-amounts");
-  const words = printedBoth && !signChosen && multi.wide === null ? wordSigns(rows, analysis, events) : null;
+  const words = printedBoth && !signChosen && multi.wide === null ? wordSigns(kept, analysis, events) : null;
   const moved = (e: typeof events) => (feeReading?.basis === "excluded" ? feesTaken(e) : e);
   // A card's debt the chain does not confirm: that chain proves no sign (FR 6).
   const proven =
