@@ -1,8 +1,6 @@
-import { isAscii, isUtf8 } from "node:buffer";
-
 /**
  * The file's encoding (IMP-06@PoC FR 1, FR 8, AC12): by its BOM if it has one; by a strict UTF-8 check of the whole file
- * when it has bytes outside ASCII, whatever the script (Arabic, Chinese, Greek …); otherwise every supported encoding reads
+ * when it has several different characters outside ASCII, whatever the script (Arabic, Chinese, Greek …); otherwise every supported encoding reads
  * a sample and the most plausible reading wins — the share of letters of the expected alphabets, no broken characters
  * (replacement marks, control codes, stray symbols), no case flips or mixed scripts inside a word, and words of the
  * header that a statement uses. Every other reading is an alternative with its score and a live sample. Pure and
@@ -178,12 +176,24 @@ export function encodingSample(bytes: Uint8Array, encoding: Encoding): string {
   return firstLine(decodeText(sampleOf(bytes), encoding));
 }
 
+/** Fewer different characters outside ASCII prove nothing: Windows-1251 «Ні» (CD B3) is valid UTF-8 too. */
+const PROOF_CHARS = 3;
+
 /**
- * Bytes outside ASCII that are valid UTF-8 to the last byte: text in a legacy encoding practically never is. A NUL byte
- * leaves the choice to the readings (UTF-16 without a BOM is often valid UTF-8 too).
+ * Valid UTF-8 to the last byte with several different characters outside ASCII: text in a legacy encoding practically
+ * never is. A NUL byte leaves the choice to the readings (UTF-16 without a BOM is often valid UTF-8 too).
  */
 function isStrictUtf8(bytes: Uint8Array): boolean {
-  return !isAscii(bytes) && !bytes.includes(0) && isUtf8(bytes);
+  if (bytes.includes(0)) return false;
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return false;
+  }
+  const distinct = new Set<string>();
+  for (const c of text) if (c > "\x7f" && distinct.add(c).size === PROOF_CHARS) return true;
+  return false;
 }
 
 /** The file's encoding with the alternatives (FR 8). */

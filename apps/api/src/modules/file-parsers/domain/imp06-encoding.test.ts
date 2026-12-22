@@ -103,6 +103,21 @@ describe("IMP-06@poc: the file's encoding", () => {
     expect(detectEncoding(broken).chosen.score).toBeLessThan(1);
   });
 
+  it.each([
+    ["windows-1251", "windows-1251", "Ні"],
+    ["cp866", "ibm866", "так"],
+    ["koi8-u", "koi8-u", "ні"],
+  ])(
+    "IMP-06@poc FR 8: a lone %s word that is valid UTF-8 by chance is not read as UTF-8",
+    (encoding, label, word) => {
+      const text = `Date,Description,Amount,Own transfer\n01/03/2026,Coffee,-3.50,${word}\n02/03/2026,Shop,-5.00,${word}\n`;
+      const bytes = encodeSingleByte(text, label);
+      const { chosen } = detectEncoding(bytes);
+      expect(chosen.encoding).toBe(encoding);
+      expect(decodeText(bytes, chosen.encoding)).toBe(text);
+    },
+  );
+
   it("IMP-06@poc FR 8: plain ASCII and UTF-16 without a BOM are not decided by the UTF-8 check", () => {
     const ascii = new TextEncoder().encode("Date,Description,Amount\n01/03/2026,Coffee,-3.50\n");
     expect(detectEncoding(ascii).chosen.encoding).toBe("utf-8");
