@@ -1,4 +1,4 @@
-import { NodeSvg, type IconName } from "./Icon.tsx";
+import { IconSvg, NodeSvg, type IconName } from "./Icon.tsx";
 import { CATEGORY_SVG_V1, type CategorySvgName } from "./registry-category-v1.generated.ts";
 import { CATEGORY_SVG_V2, type CategorySvgV2Name } from "./registry-category.generated.ts";
 import type { GlyphNode } from "./registry.ts";
@@ -91,6 +91,22 @@ export function CategoryDisc({
         nodeV1={CATEGORY_ICONS[name]}
         px={size === 32 ? 20 : 16}
         v1Only={drawing === "v1"}
+      />
+    </span>
+  );
+}
+
+/**
+ * The category's glyph inside a 16 px `Icon` box (CMP-28 «Будова»): design v2 draws the category icon the data names
+ * (an unknown name — `shapes`, BUD-01@PoC FR 10); design v1 keeps the drawing of `fallback`, as before.
+ */
+export function CategoryGlyph({ category, fallback }: { category: string; fallback: IconName }) {
+  return (
+    <span className="ws-icon" data-size={16} aria-hidden>
+      <IconSvg
+        name={fallback}
+        px={16}
+        node={CATEGORY_ICONS_V2[isCategoryIcon(category) ? category : "shapes"]}
       />
     </span>
   );

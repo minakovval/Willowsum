@@ -31,8 +31,14 @@ describe("NFR-15@poc FR 24: no home-made cryptography; only vetted libraries and
       hmac: new Set<string>(),
       digest: new Set<string>(),
     };
+    // The one SHA-1: the lookup key the breached-password base is indexed by (NFR-01@accounts FR 6, k-anonymity).
+    // It protects nothing here (passwords are stored with Argon2id). Only that one call in that one file is set
+    // aside; anything else in the file, and SHA-1 anywhere else, still fails.
+    const rangeLookup = "apps/api/src/platform/adapters/password-breach/http.ts";
+    const rangeHash = 'createHash("sha1")';
+    expect(text(rangeLookup).split(rangeHash)).toHaveLength(2);
     for (const f of withCrypto) {
-      const s = text(f);
+      const s = f === rangeLookup ? text(f).replace(rangeHash, "") : text(f);
       for (const m of s.matchAll(/create(?:Cipheriv|Decipheriv)\(\s*["'`]([^"'`]+)["'`]/g))
         seen.cipher.add(m[1]!);
       for (const m of s.matchAll(/createHash\(\s*["'`]([^"'`]+)["'`]/g)) seen.hash.add(m[1]!);
@@ -200,7 +206,7 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
     expect(offenders).toEqual([]);
   });
 
-  it("NFR-15@poc AC3: the hosts the server calls are the mail, CAPTCHA and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
+  it("NFR-15@poc AC3: the hosts the server calls are the mail, CAPTCHA, breached-password and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
     const hosts = new Set<string>();
     for (const f of apiSources) {
       for (const m of text(f).matchAll(/https:\/\/([A-Za-z0-9.-]+)/g)) hosts.add(m[1]!.toLowerCase());
@@ -208,6 +214,8 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
     const allowed = new Set([
       "api.resend.com",
       "challenges.cloudflare.com",
+      // NFR-01@accounts FR 6: the breached-password range lookup; five hash characters leave.
+      "api.pwnedpasswords.com",
       "bank.gov.ua",
       "www.ecb.europa.eu",
       "bank.example",

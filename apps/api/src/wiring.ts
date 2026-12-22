@@ -17,6 +17,7 @@ import {
   createAccountDirectory,
   createWalletProvisioner,
   createAccountsHandOffRecovery,
+  createAccountsSourceEvents,
   createAccountsWorkerQueue,
   type AccountStatements,
   type ImportedAccountRollback,
@@ -112,6 +113,7 @@ import {
   createTransactionReviewBulkActions,
   createTransactionTagBulkActions,
   createTransactionsHandOffRecovery,
+  createTransactionsSourceEvents,
   createTransactionsWorkerQueue,
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
@@ -412,7 +414,7 @@ export function schedulerDailyTasks(deps: {
   readonly now?: () => number;
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
-  readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
+  readonly files?: Pick<FileStorage, "store" | "receive" | "remove" | "link" | "open">;
   /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
   readonly erasureLog?: ErasureLog;
   /** G4 (IMP-16@main-flows FR 3, issue #1653): module accounts' and categories' steps for the import recovery below. */
@@ -437,6 +439,11 @@ export function schedulerDailyTasks(deps: {
     undefined,
     undefined,
     deps.alertMail ? { alertMail: deps.alertMail } : {},
+    // ARC-11@accounts FR 23: every source record has its entry, no source event is stuck (read only).
+    [
+      createAccountsSourceEvents(deps.databases.for("accounts")),
+      createTransactionsSourceEvents(deps.databases.for("transactions")),
+    ],
   );
   const handOffRecovery = createAccountsHandOffRecovery(deps.databases.for("accounts"), () =>
     deps.spaces.spaceIds(),

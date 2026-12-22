@@ -242,7 +242,8 @@ function inspectXls(bytes: Buffer, ceilings: Ceilings): Omit<Inspection, "conten
 // ---------------------------------------------------------------- CSV and TSV
 
 const DELIMITERS = ["\t", ",", ";", "|"] as const;
-const TEXT_LOOKALIKES_RE = /^(<|%PDF-|\{\\rtf)/i;
+// Markup, PDF, RTF, JSON (and JSON Lines), QIF, MT940/942 and OFX: formats of their own with no reader yet, never a CSV.
+const TEXT_LOOKALIKES_RE = /^(<|%PDF-|\{|\[\s*[[{]|!(Type|Account|Option|Clear):|:20:|OFXHEADER)/i;
 
 function isUtf8(bytes: Buffer): boolean {
   try {

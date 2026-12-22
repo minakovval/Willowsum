@@ -5,7 +5,7 @@ import { netWorthHoldings, NUMBER_FIELD, type Holdings } from "./application/ind
 import type { Ledger } from "../ledger/index.ts";
 import { netWorthAccountsChanged } from "./events.ts";
 import { defineModule } from "../../platform/modules/define.ts";
-import type { WorkerQueue } from "../../platform/queue/index.ts";
+import { countUnfinishedJobs, type WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import { defaultZoneTodays, type SpaceTodays } from "../household/index.ts";
 import { systemClock } from "../../platform/adapters/index.ts";
@@ -65,6 +65,18 @@ export { createAccountsServices, type AccountsServices } from "./adapters/index.
 
 /** The accounts queue's job (ARC-04): the hand-off of a create or a kind change to ledger, liabilities and audit. */
 export { HAND_OFF_JOB };
+
+/**
+ * The accounts module's events of the journal, for the ledger's daily check (ARC-11@accounts FR 23). Its opening
+ * balances and adjustments are recorded only in the hand-off job, so an unfinished one is what shows them missing.
+ */
+export function createAccountsSourceEvents(db: ModuleDatabase) {
+  return {
+    module: "accounts",
+    stuckHandOffs: (householdId: string, before: Date) =>
+      countUnfinishedJobs(db, householdId, HAND_OFF_JOB.name, before),
+  };
+}
 
 /**
  * The worker's accounts queue (ARC-04 FR 2, FR 3; src/wiring.ts): the hand-off jobs in the accounts schema, run with

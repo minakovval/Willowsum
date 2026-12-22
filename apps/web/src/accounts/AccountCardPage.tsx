@@ -549,7 +549,11 @@ function TransactionsCard({ accountId }: { accountId: string }) {
                 date={item.date}
                 category={
                   category
-                    ? { name: category.name, icon: isIconName(category.icon) ? category.icon : undefined }
+                    ? {
+                        name: category.name,
+                        icon: isIconName(category.icon) ? category.icon : undefined,
+                        categoryIcon: category.icon,
+                      }
                     : null
                 }
                 amount={shownAmount(item).amount}

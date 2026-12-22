@@ -641,4 +641,13 @@ describe("CHT-02@accounts states, accessibility and languages", () => {
       [...container.querySelectorAll("[data-chart-table] thead th")].map((th) => th.textContent),
     ).toEqual(["Day", "Spent", "Plan", "Forecast", "Planned payments"]);
   });
+
+  it("a plot narrower than the axes draws no rectangle with a negative size", () => {
+    const { container } = chart({ width: 40 });
+    const rects = [...container.querySelectorAll("rect")];
+    expect(rects.length).toBeGreaterThan(0);
+    for (const rect of rects)
+      for (const size of ["width", "height"])
+        expect(Number(rect.getAttribute(size) ?? 0), size).toBeGreaterThanOrEqual(0);
+  });
 });

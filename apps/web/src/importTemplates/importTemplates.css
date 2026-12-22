@@ -108,3 +108,16 @@
   color: var(--ws-loss);
   font-weight: 500;
 }
+
+/* Release ds, row D1 (design v2): the header action stands on the title row, under the breadcrumbs. */
+[data-design="v2"] .imt-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--ws-space-4);
+  margin-block-end: var(--ws-space-4);
+}
+
+[data-design="v2"] .imt-head > nav {
+  grid-column: 1 / -1;
+}

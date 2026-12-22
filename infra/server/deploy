@@ -23,7 +23,8 @@
 # to the release journal (time, action, tag, digest, previous, restore point, smoke, seconds, result — the result last,
 # it may hold spaces).
 # Files: /opt/willowsum/app/release.conf (one line WS_API_REPOSITORY=<region key>.ocir.io/<path>/api, written by the
-# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/migrate.env (the migration role's
+# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/worker.env (optional, the worker alone:
+# WS_ERASURE_ADMIN_URL), /opt/willowsum/app/migrate.env (the migration role's
 # connection), /opt/willowsum/app/smoke.env (the smoke account of the test space), /opt/willowsum/app/current (the live
 # release), /opt/willowsum/app/previous (the one before it), /opt/willowsum/app/releases.log and the proxy route
 # /opt/willowsum/proxy/upstream/active.caddy, which alone names the live slot (a or b).
@@ -73,9 +74,6 @@ fi
 # One delivery at a time.
 exec 9>/run/willowsum-deploy.lock
 flock -n 9 || die "another delivery is running"
-# The watch of the release before this run ends: it must not read the new release's requests as the old one's.
-[ "$1" = rollback ] || systemctl stop willowsum-watch >/dev/null 2>&1 || true
-
 work="$(mktemp -d)"
 export DOCKER_CONFIG="$work/docker"
 cleanup() {
@@ -111,6 +109,40 @@ repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
 [ -f "$app/migrate.env" ] || die "missing $app/migrate.env (the connection of the migration role, docs/ops/server-base.md)"
 [ -f "$app/smoke.env" ] || die "missing $app/smoke.env (the smoke account of the test space, docs/ops/server-base.md)"
 [ -f "$proxy/upstream/active.caddy" ] || die "missing the proxy route: run infra/server/setup.sh again (C5d)"
+# The variable files compose.app.yaml reads. A line `docker compose` cannot parse is quoted in its error, a password with
+# it, and this output is printed in the public log of the delivery workflow. So their form is checked here, for a release
+# and a rollback, before anything changes and before docker is called. A refusal names the file and the line number,
+# never the line, its variable or its value. Allowed: an empty line, a comment, NAME=value with no quotes, `$`,
+# backticks, backslashes or control characters (CR too) and no space in the name or at either end of the value; spaces
+# inside a value stay (WS_MAIL_FROM is `Name <address>`), Compose reads them as they are.
+env_comment=$'[[:blank:]]*(#[^\r]*)?'
+env_char=$'[^[:cntrl:]"\'$`\\]'
+env_edge=$'[^[:cntrl:][:space:]"\'$`\\]'
+env_line="^($env_comment|[A-Za-z_][A-Za-z0-9_]*=($env_edge($env_char*$env_edge)?)?)\$"
+# The worker's file holds the database owner's connection: that one variable, a postgres URL, nothing else (#2190).
+worker_line="^($env_comment|WS_ERASURE_ADMIN_URL=postgres(ql)?://[A-Za-z0-9._~:@/%-]+)\$"
+check_env_file() { # check_env_file <file name> <ERE of an allowed line>; an absent file passes (existence is checked apart)
+  local f="$app/$1" bad rc=0
+  [ -e "$f" ] || [ -L "$f" ] || return 0
+  [ -f "$f" ] && [ -r "$f" ] || die "$1 cannot be read (docs/ops/server-base.md, section 5)"
+  bad="$(LC_ALL=C grep -a -n -v -m1 -E -e "$2" -- "$f" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    1) ;;
+    0) die "$1 is malformed at line ${bad%%:*} (docs/ops/server-base.md, section 5)" ;;
+    *) die "$1 cannot be read (docs/ops/server-base.md, section 5)" ;;
+  esac
+}
+check_env_file api.env "$env_line"
+check_env_file migrate.env "$env_line"
+check_env_file smoke.env "$env_line"
+check_env_file worker.env "$worker_line"
+if [ -f "$app/migrate.env" ] && { ! grep -q '^DATABASE_URL=.' "$app/migrate.env" || grep -q '^DATABASE_URL=$' "$app/migrate.env"; }; then
+  die "migrate.env has no DATABASE_URL (docs/ops/server-base.md, section 5)"
+fi
+# end of the variable files check
+# The watch of the release before this run ends: it must not read the new release's requests as the old one's. After
+# the check above, so a refused run leaves it watching.
+[ "$1" = rollback ] || systemctl stop willowsum-watch >/dev/null 2>&1 || true
 host="${repo%%/*}"
 path="${repo#*/}"
 # The metadata guard for the Run Command user again (idempotent): a firewall reload since boot drops it.
@@ -289,6 +321,10 @@ close() {
   compose stop worker scheduler >/dev/null 2>&1 || true
   stop_slot "$new_slot"
 }
+
+# #2190: the worker's own file is optional (compose.app.yaml), so its absence does not stop a delivery, but it is said.
+grep -q '^WS_ERASURE_ADMIN_URL=.' "$app/worker.env" 2>/dev/null \
+  || printf 'WARNING: no WS_ERASURE_ADMIN_URL in %s/worker.env: the worker runs no «clear all data»; expected until the live erasure log is built (#2166), do not add it before (docs/ops/server-base.md, section 5)\n' "$app" >&2
 
 [ "$action" = release ] || rollback_target
 say "$action $tag ($digest)"
