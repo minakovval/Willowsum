@@ -106,6 +106,12 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     await part(p, /^Пропозиції/);
     const refund = p.getByRole("article", { name: /^Повернення/ });
     await refund.getByRole("radio").first().check();
+    await expect(refund.getByRole("button", { name: "Підтвердити" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(refund.getByText(/упевненість ·/)).toHaveCount(0);
+    await p.screenshot({ path: `${shots}/refund-choice-chosen-desktop.png`, fullPage: true });
     await refund.getByRole("button", { name: "Підтвердити" }).click();
     await expect(p.getByRole("article", { name: /^Повернення/ })).toHaveCount(0);
     await context.close();
