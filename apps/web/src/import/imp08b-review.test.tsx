@@ -956,10 +956,11 @@ describe("IMP-08@poc FR 16 — states of the step", () => {
     expect(await screen.findByText("Питань немає")).toBeTruthy();
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
     const items = Array.from(steps.querySelectorAll("li"));
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining("Файли"),
       expect.stringContaining("Рахунки"),
+      expect.stringContaining("Категорії"),
       expect.stringContaining("Перевірка"),
       expect.stringContaining("Готово"),
     ]);
@@ -1268,15 +1269,15 @@ describe("IMP-08@poc FR 16 — a request that fails or never answers is an error
     const server = new Server([ambiguous(1), ambiguous(2)]);
     let reads = 0;
     const { client, calls } = api(server, {
-      // The first read opens the step; the one after the answer never answers.
+      // The first two reads open the step (its questions and its row of steps); the one after the answer never answers.
       over: {
-        [`GET /v1/import/batches/${BATCH}/readiness`]: () => (reads++ === 0 ? server.readiness() : never()),
+        [`GET /v1/import/batches/${BATCH}/readiness`]: () => (reads++ < 2 ? server.readiness() : never()),
       },
     });
     renderAt(at(), client);
     fireEvent.click((await screen.findAllByRole("button", { name: (n) => plain(n) === "Це 1 234" }))[0]!);
     await waitFor(() => expect(decisionsOf(calls)).toHaveLength(1));
-    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(reads).toBe(3));
     await waitFor(() => expect(screen.queryAllByText("Зберігаємо відповідь…")).toHaveLength(0));
   });
 

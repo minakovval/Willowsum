@@ -602,13 +602,16 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     expect(window.location.hash).toBe(`#${importPath(BATCH, "accounts")}`);
   });
 
-  it("IMP-08@main-flows: a file that has no category column has no step — the row has no «Категорії» and «Рахунки» goes to «Перевірка»", async () => {
+  it("IMP-08@main-flows: a file that has no category column has nothing to choose — «Категорії» stays in the row as not needed and «Рахунки» goes to «Перевірка»", async () => {
     const { client, calls } = api(server({ applicable: false }), accountsStep);
     renderAt(`#${importPath(BATCH, "accounts")}`, client);
     await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
     await waitFor(() => expect(calls.some((c) => c.path.endsWith(`/files/${F1}/categories`))).toBe(true));
     expect(screen.getByRole("button", { name: "Далі: перевірка" })).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: /Кроки/ })).queryByText("Категорії")).toBeNull();
+    // CMP-14@main-flows «Крок, якого може не бути»: the step stays in the row and says it is not needed.
+    const steps = within(screen.getByRole("list", { name: /Кроки/ }));
+    expect(await steps.findByText(/Категорії — не потрібен/)).toBeTruthy();
+    expect(steps.getAllByRole("listitem")).toHaveLength(5);
   });
 
   it("IMP-08@main-flows AC41: for a file with a category column the row of the steps of «Рахунки» has «Категорії» and «Далі» goes there", async () => {

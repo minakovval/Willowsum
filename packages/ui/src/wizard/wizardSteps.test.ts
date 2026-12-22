@@ -56,9 +56,10 @@ describe("CMP-14@main-flows: a step that may be absent", () => {
     { id: "accounts", exists: true },
   ];
 
-  it("CMP-14@main-flows AC3: a bank statement without a category column has no categories step; review is passed and the finishing action is on accounts", () => {
+  it("CMP-14@main-flows AC3: a bank statement without a category column keeps the categories step in the row as not needed; review is passed and the finishing action is on accounts", () => {
     const row = buildStepRow(steps);
-    expect(row.map((s) => s.id)).toEqual(["files", "review", "accounts"]);
+    expect(row.map((s) => s.id)).toEqual(["files", "categories", "review", "accounts"]);
+    expect(row.map((s) => s.skipped)).toEqual([false, true, false, false]);
     expect(
       finishActionStep([
         { id: "review", skipped: true },

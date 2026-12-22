@@ -94,7 +94,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const steps = rowSteps.map((s, i) =>
     accountsPassed && row[i]?.id === "accounts" ? { ...s, state: "done" as const } : s,
   );
-  const afterFiles = accountsPassed ? row.filter((r) => r.id !== "accounts") : row;
+  const afterFiles = row.filter((r) => !r.skipped && !(accountsPassed && r.id === "accounts"));
   const nextStep = afterFiles[1]?.label ?? "";
   const head = (
     <Stepper
