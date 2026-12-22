@@ -24,13 +24,13 @@ test("ACC-04@poc AC3: «Вийти» from the profile menu ends the session on t
   await other.goto("/#/planning/goals");
   await expect(h1(other)).toHaveText("Цілі");
 
-  // Keyboard only: focus the profile, ArrowDown opens the menu on «Налаштування», ArrowDown reaches «Вийти».
+  // Keyboard only: focus the profile, ArrowDown opens the menu on «Профіль», ArrowUp wraps to «Вийти».
   const profile = header.getByRole("button", { name: /Меню профілю/ });
   await profile.focus();
   await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Меню профілю" });
-  await expect(menu.getByRole("menuitem", { name: "Налаштування" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: "Профіль" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
   const signOut = menu.getByRole("menuitem", { name: "Вийти" });
   await expect(signOut).toBeFocused();
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc04-sign-out-1280.png" });

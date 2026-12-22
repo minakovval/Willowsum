@@ -52,6 +52,7 @@ test("DS-01@poc FR 11: «?» lists every shortcut in a window; Esc closes it (sc
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("row")).toHaveText([
     "?Список скорочень",
+    "/Пошук",
     "NДодати",
     "GTПерейти до «Транзакції»",
     "GBПерейти до «Бюджет»",

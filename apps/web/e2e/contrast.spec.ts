@@ -8,6 +8,7 @@ import {
   PROFILE_PATH,
   SECTIONS,
   SETTINGS_PATH,
+  SOON_PAGES,
   SPACE_SETTINGS_PATH,
 } from "../src/routing/routes.ts";
 import { findContrastProblems, type ContrastProblem } from "./contrast.ts";
@@ -20,18 +21,22 @@ import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
  * unconfirmed account, «Перевірте пошту» of a real sign-up).
  */
 const NOT_FOUND = "/no-such-page";
+// «Ще» links «Імпорт», «Правила» and «Налаштування», which other lists name too: each address is checked once.
 const routes: readonly string[] = [
-  "/",
-  ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
-  ...CHILDREN.map((c) => c.path),
-  SETTINGS_PATH,
-  PROFILE_PATH,
-  SPACE_SETTINGS_PATH,
-  IMPORT_WIZARD_PATH,
-  GALLERY_TOKENS_PATH,
-  // «/signup/check-email» needs a sign-up in progress: checked below after a real one.
-  ...Object.keys(AUTH_PATHS).filter((p) => p !== "/signup/check-email"),
-  NOT_FOUND,
+  ...new Set([
+    "/",
+    ...SOON_PAGES.map((p) => p.path),
+    ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
+    ...CHILDREN.map((c) => c.path),
+    SETTINGS_PATH,
+    PROFILE_PATH,
+    SPACE_SETTINGS_PATH,
+    IMPORT_WIZARD_PATH,
+    GALLERY_TOKENS_PATH,
+    // «/signup/check-email» needs a sign-up in progress: checked below after a real one.
+    ...Object.keys(AUTH_PATHS).filter((p) => p !== "/signup/check-email"),
+    NOT_FOUND,
+  ]),
 ];
 
 async function expectNoContrastProblems(page: Page): Promise<void> {
@@ -67,6 +72,19 @@ async function expectConfirmIdle(dialog: Locator): Promise<void> {
 }
 
 test.describe("DS-06@poc AC2: contrast of every route, light theme, 1280 px", () => {
+  for (const [button, shown] of [
+    ["Пошук", "Загальний пошук ще будується"],
+    ["Приховати суми", "Приховування сум ще будується"],
+    ["Сповіщення", "Сповіщення ще будуються"],
+  ] as const) {
+    test(`DS-06@poc AC2, UX-09@ds FR 23–25: the panel of «${button}»`, async ({ page }) => {
+      await page.goto("/#/planning/budget");
+      await page.getByRole("button", { name: button, exact: true }).click();
+      await expect(page.getByText(shown)).toBeVisible();
+      await expectNoContrastProblems(page);
+    });
+  }
+
   for (const path of routes) {
     test(`DS-06@poc AC2: ${path}`, async ({ page }) => {
       await page.goto(`/#${path}`);

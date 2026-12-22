@@ -92,7 +92,7 @@
   width: var(--ws-control-md);
   height: var(--ws-control-md);
   padding: 0;
-  border: 1px solid var(--ws-line);
+  border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-control, var(--ws-radius-md));
   background: var(--ws-surface-200);
   color: var(--ws-ink);
@@ -352,7 +352,10 @@
   width: auto;
 }
 
-/* «+ Додати»: 40 px to the eye, 44 px to the finger. */
+/*
+ * «+ Додати»: 40 px to the eye, 44 px to the finger. `.ws-button::after` centres its hit area with a shift of half
+ * its own width, so all of that is reset here: otherwise the area covers the bell beside it.
+ */
 .ws-nav-add {
   position: relative;
   min-height: var(--ws-control-md);
@@ -363,6 +366,9 @@
   position: absolute;
   inset-inline: 0;
   inset-block: calc((var(--ws-control-md) - var(--ws-touch-target)) / 2);
+  width: auto;
+  height: auto;
+  transform: none;
 }
 
 .ws-nav-add[aria-expanded="true"] {

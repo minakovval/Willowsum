@@ -83,7 +83,7 @@ export function AppLayout({
     })),
   }));
 
-  // UX-09@ds FR 13, FR 22: the eight items of the canvas; the unbuilt ones say so and open their page.
+  // UX-09@ds FR 13, FR 22: the eight items of the canvas in its three groups; the unbuilt ones say so and open their page.
   const unbuilt = (id: SoonId, icon: MenuItem["icon"]): MenuItem => ({
     id,
     label: t(soonOf(id).title),
@@ -105,6 +105,7 @@ export function AppLayout({
     unbuilt("liability", "debts"),
     {
       id: "account",
+      separator: true,
       label: t("shell.add.account"),
       subtitle: t("shell.add.account.subtitle"),
       icon: "accounts",
@@ -117,7 +118,7 @@ export function AppLayout({
       icon: "goals",
       href: hrefFor(childPath("newGoal")),
     },
-    unbuilt("document", "documents"),
+    { ...unbuilt("document", "documents"), separator: true },
     unbuilt("vaultDocument", "vault"),
   ];
 

@@ -84,7 +84,7 @@ test.describe("DS-01@poc FR 10: text only at 200 %, 1280 px window", () => {
       // The heading and the top navigation are on the screen.
       await expect(h1(page)).toBeInViewport({ ratio: 0.1 });
       const nav = page.getByRole("navigation", { name: "Основна навігація" });
-      for (const label of ["Гроші", "Планування"])
+      for (const label of ["Головна", "Гроші", "Активи", "Планування", "Ще"])
         await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
       // Every link of the header and of the row of the current section is shown, none dropped.
       const items = page.locator(".ws-header, .ws-subnav").getByRole("link");
