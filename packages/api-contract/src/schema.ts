@@ -32613,7 +32613,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         currency: string;
-                        entries: {
+                        directions: {
                             amount: {
                                 amount: string;
                                 currency: string;

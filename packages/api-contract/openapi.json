@@ -79204,7 +79204,7 @@
                     "currency": {
                       "type": "string"
                     },
-                    "entries": {
+                    "directions": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -79267,7 +79267,7 @@
                   },
                   "required": [
                     "currency",
-                    "entries"
+                    "directions"
                   ],
                   "additionalProperties": false
                 }

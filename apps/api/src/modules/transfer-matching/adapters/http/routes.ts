@@ -1056,7 +1056,7 @@ export const getPairSummaryRoute = defineRoute({
       "One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded",
     schema: z.object({
       currency: z.string(),
-      entries: z.array(
+      directions: z.array(
         z.object({
           direction: z.enum(["all", "out", "in"]),
           /** Null — no operation has a rate. */
@@ -1076,15 +1076,15 @@ export const getPairSummaryRoute = defineRoute({
     const { totals } = transferMatchingServices(ctx);
     if (totals === null) throw new ApiProblem("INTERNAL");
     const counted = await countedOf(ctx, query.part);
-    const entries = await Promise.all(
+    const directions = await Promise.all(
       counted.map(async ([direction, operations]) => ({
         direction,
         ...(await sumOfOperations(totals, operations)),
       })),
     );
     return {
-      currency: entries[0]!.currency,
-      entries: entries.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
+      currency: directions[0]!.currency,
+      directions: directions.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
         direction,
         amount: amount?.toJSON() ?? null,
         approximate,

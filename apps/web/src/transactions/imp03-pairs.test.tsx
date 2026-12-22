@@ -110,7 +110,7 @@ function pairsPage(items: Proposal[], extra: Record<string, Reply | ((...a: neve
     "GET /v1/accounts": { status: 200, body: ACCOUNTS },
     "GET /v1/categories": { status: 200, body: { groups: [] } },
     // No elements — no line; the tests of the total (FR 34) answer it themselves.
-    "GET /v1/pair-totals": { status: 200, body: { currency: "EUR", entries: [] } },
+    "GET /v1/pair-totals": { status: 200, body: { currency: "EUR", directions: [] } },
     ...(extra as Record<string, Reply>),
   });
   renderAt("#/money/transactions/pairs", api.client);
@@ -1251,7 +1251,7 @@ describe("IMP-03@poc FR 34: the total of the open part, one line under the switc
     count: 1,
     ...over,
   });
-  const total = (...entries: unknown[]): Reply => ({ status: 200, body: { currency: "EUR", entries } });
+  const total = (...directions: unknown[]): Reply => ({ status: 200, body: { currency: "EUR", directions } });
   /** The server's answer by the part asked for; `value` is read at each call. */
   const totals = (value: (part: string) => Reply) =>
     ((_: unknown, url: URL) => value(url.searchParams.get("part")!)) as never;
