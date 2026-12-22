@@ -22,7 +22,8 @@ A full copy is sent only after its `backup.manifest` exists, and the manifest la
 
 ## Turning it on (owner, once, after PostgreSQL 16 runs on the server)
 
-1. Copy the folder `infra/server/backup` to the server and run `sudo bash setup-backup.sh`. The first run writes
+1. Copy the whole folder `infra/server` to the server and run `sudo bash willowsum-server/backup/setup-backup.sh` (it also installs
+   `../registry-login.sh`). The first run writes
    `/etc/willowsum/backup.env` with the copies off and stops.
 2. In that file set `WS_BACKUP_NAMESPACE` (Object Storage namespace from the console; it stays on the server) and
    `WS_BACKUP_ENABLED=1`; run the script again. It installs pgBackRest and rclone (checked by sha256), the
@@ -219,7 +220,7 @@ digest to the API repository `<registry>/<path>/api` under the tag `drill-<run i
 
 **How the server gets the image** (`/opt/willowsum/drill-image-pull`, installed by `setup-backup.sh`, step `image` of the drill). `WS_DRILL_IMAGE` must be
 `<WS_API_REPOSITORY of release.conf>@sha256:…`; any other reference is refused before a login. An image already on the server is used as it is: no login, no pull. Else
-the login of the delivery (`deploy`, the server's instance principal, the policy that reads that one repository; no stored credential), one pull by digest and a logout,
+the login of the delivery (`/opt/willowsum/registry-login.sh`, shared with `deploy`: the server's instance principal, the policy that reads that one repository; no stored credential), one pull by digest and a logout,
 in a temporary `DOCKER_CONFIG` removed on every exit; `restore-drill` gives the whole step 20 minutes. The token goes by stdin only. A refused reference or a failed login or pull is a failed drill
 (`step=image`, letter `drillfail=image`); the reason is in the Run Command output. The letter `image` needs a live app release that knows the word: an older one refuses
 it, and then only `nodrill` comes after 8 days. After changing this folder, run `setup-backup.sh` again. **Not checked on a real server.**
