@@ -179,7 +179,8 @@ test('CICD-05@cloud FR 4: the smoke step runs in the live image with the smoke a
   assert.match(smoke, /restart: "no"/);
   assert.match(smoke, /env_file:\n\s+- path: \.\/smoke\.env\n\s+required: true\n/);
   assert.doesNotMatch(smoke, /api\.env|migrate\.env/);
-  assert.equal([...appCompose.matchAll(/smoke\.env/g)].length, 1, 'smoke.env is named once, by the smoke service');
+  assert.equal([...appCompose.matchAll(/smoke\.env/g)].length, 2, 'smoke.env is named twice: by the smoke service and by smoke-account, which makes the account');
+  assert.match(service('smoke-account'), /- path: \.\/smoke\.env\n/);
   const open = deployCode.indexOf('journal_open=1');
   assert.ok(deployCode.indexOf('[ -f "$app/smoke.env" ] || die') > open, 'the refusal is a journal line');
   assert.ok(deployCode.indexOf('[ -f "$app/smoke.env" ] || die') < deployCode.indexOf('\nregistry_login\n'));

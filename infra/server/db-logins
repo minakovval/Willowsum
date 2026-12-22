@@ -12,8 +12,8 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo /opt/willowsum/db-logins"
 [ -r "$env_file" ] || die "missing $env_file"
 
-# One transaction: a role that cannot be changed leaves every password as it was.
-sql="BEGIN; SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_min_duration_statement = -1; SET password_encryption = 'scram-sha-256';"
+# One transaction: a role that cannot be changed leaves every password as it was. The logging is off before it begins (sampling is decided there).
+sql="SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_min_duration_statement = -1; SET log_min_duration_sample = -1; SET log_transaction_sample_rate = 0; SET password_encryption = 'scram-sha-256'; BEGIN;"
 count=0
 while IFS='=' read -r name value || [ -n "$name" ]; do
   case "$name" in
