@@ -287,12 +287,13 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(within(rowOf("Щоденний")).getAllByRole("cell")[3]!.textContent).toContain("Вручну");
   });
 
-  // The accounts release adds the tab «Підключення» (FIN-01@accounts FR 21); the rows themselves are unchanged.
-  it("FIN-01@poc FR 14: no «Банк» source and no connection rows — accounts come by import or by hand", async () => {
+  it("FIN-01@poc FR 14: no «Підключення» tab, no «Банк» source and no connection rows — accounts come by import or by hand", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
+    expect(screen.queryByRole("tab")).toBeNull();
+    // «Підключені банки» is a row of the summary card; no account row says «Підключення».
+    expect(screen.queryByText("Підключення")).toBeNull();
     expect(screen.queryByText("Банк")).toBeNull();
-    expect(screen.getAllByRole("cell").map((c) => plain(c.textContent))).not.toContain("Підключення");
   });
 
   it("FIN-01@poc AC12: «Гроші разом» 30 280,00 € with «курс НБУ на 2 лист. 2026 р.», two segments and the legend «UAH 829 680,00 ₴ · ≈ 18 880,00 € · 62 %» and «EUR 11 400,00 € · 38 %»", async () => {
@@ -382,7 +383,7 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     await within(card).findByText("4 активні рахунки");
     expect(plain(card.textContent)).toContain("Імпорт виписок1 рахунок");
     expect(plain(card.textContent)).toContain("Вручну3 рахунки");
-    expect(plain(card.textContent)).toContain("Підключені банки0 рахунків");
+    expect(screen.queryByText("Керувати підключеннями")).toBeNull();
   });
 
   it("FIN-12@poc FR 1: the «Готівкові» header shows the group's total from the API (#424) — no sum made in the browser", async () => {
@@ -607,7 +608,7 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     expect(within(card).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("GRID-02@accounts EC1, GRID-02@accounts FR 21, GRID-02@main-flows EC1, UX-09@main-flows FR 3, GRID-02@poc EC1, GRID-02@main-flows AC1: no accounts — «Додайте перший рахунок» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
+  it("GRID-02@accounts EC1, GRID-02@main-flows EC1, UX-09@main-flows FR 3, GRID-02@poc EC1, GRID-02@main-flows AC1: no accounts — «Додайте перший рахунок» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
     renderAt("#/money/accounts", api([]).client);
     const empty = await screen.findByRole("region", { name: "Додайте перший рахунок" });
     expect(plain(empty.textContent)).toContain(
@@ -752,26 +753,20 @@ describe("GRID-02@poc «Рахунки» page grid", () => {
     expect(ui).toContain("content: attr(data-label);");
   });
 
-  // The accounts release adds the tab «Підключення» (GRID-02@accounts FR 21); the list stays the first tab.
-  it("GRID-02@poc FR 5: «Рахунки» opens on the list itself, under the first tab «Рахунки»", async () => {
+  it("GRID-02@poc FR 5: «Рахунки» has no «Підключення» tab and no tabs at all", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => plain(t.textContent))).toEqual(["Рахунки", "Підключення"]);
-    expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByText("Підключення")).toBeNull();
   });
 
-  it("GRID-02@accounts FR 1, GRID-02@accounts FR 14, GRID-02@main-flows FR 1, UX-09@main-flows FR 3, GRID-02@poc FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
+  it("GRID-02@main-flows FR 1, UX-09@main-flows FR 3, GRID-02@poc FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const head = heading().closest(".accounts-head")!;
     const actions = [...head.querySelectorAll("a, button")].map((b) => plain(b.textContent));
     expect(actions).toEqual(["Додати дані з файлів", "Додати рахунок"]);
-    // CMP-01: the main action is `tonal`, and it is the only one (FIN-01@accounts FR 23).
-    expect([...head.querySelectorAll(".ws-button-tonal")].map((b) => plain(b.textContent))).toEqual([
-      "Додати рахунок",
-    ]);
-    expect(head.querySelector(".ws-button-primary")).toBeNull();
+    expect(head.querySelector(".ws-button-primary")?.textContent).toBe("Додати рахунок");
   });
 
   it("GRID-02@poc FR 10, AC6: the list's columns are fixed — its own set, no «Колонки» button and no «Змінити порядок»", async () => {

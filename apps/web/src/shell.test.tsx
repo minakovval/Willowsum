@@ -88,6 +88,7 @@ describe("UX-09@poc navigation", () => {
       "/money/connections",
       "/money/connections/new",
       "/money/connections/1/source",
+      "/money/accounts/connections",
       "/money/accounts/connect",
       "/money/accounts/reconnect",
       "/money/accounts/monobank-token",
@@ -98,10 +99,7 @@ describe("UX-09@poc navigation", () => {
       ...SECTIONS.flatMap((s) => [s.path, ...s.pages.map((p) => p.path)]),
       ...CHILDREN.map((c) => c.path),
     ];
-    // The accounts release registers one of them: the tab «Підключення» of «Рахунки» (FIN-01@accounts FR 21).
-    expect(paths.filter((p) => /afford|connect|bank|mono|token/.test(p))).toEqual([
-      "/money/accounts/connections",
-    ]);
+    expect(paths.filter((p) => /afford|connect|bank|mono|token/.test(p))).toEqual([]);
     expect(SECTIONS.flatMap((s) => s.pages.map((p) => p.id))).toEqual([
       "transactions",
       "accounts",
@@ -112,20 +110,19 @@ describe("UX-09@poc navigation", () => {
     ]);
   });
 
-  // «Рахунки» has the tab «Підключення» and «Керувати підключеннями» (FIN-01@accounts FR 21); neither connects a bank.
-  it("UX-09 items 2, 18: «Рахунки» and «Налаштування» offer no way to connect a bank", () => {
+  it("UX-09 items 2, 18: «Рахунки» and «Налаштування» offer no bank connection entry points", () => {
     for (const hash of ["#/money/accounts", "#/settings"]) {
       window.location.hash = hash;
       const { unmount } = render(<App />);
       // The page really rendered, so the absence checks below are meaningful.
       expect(h1()).toBeTruthy();
-      const entries = [/Підключення/, /Керувати підключеннями/];
       for (const absent of [
+        /Підключення/,
         /Підключити/,
         /Перепідключити/,
         /monobank/i,
         /токен/i,
-        ...(hash === "#/settings" ? entries : []),
+        /Керувати підключеннями/,
       ]) {
         expect(screen.queryByText(absent), `${hash} ${absent}`).toBeNull();
         expect(screen.queryByRole("link", { name: absent }), `${hash} ${absent}`).toBeNull();

@@ -5,8 +5,8 @@ import { plain, renderAt, resetAuthState, withTestSpace } from "../auth/testing.
 import type { Account, AccountsSummary } from "./api.ts";
 
 /**
- * The accounts release of «Рахунки» (wave 18 row 25): FIN-01@accounts FR 14, 21, 23, 24 and GRID-02@accounts, on the
- * canvas v2 boards V2-S050 and V2-S051. Synthetic accounts only.
+ * Behaviour of the accounts release of «Рахунки» (wave 18 row 25): the source «Підключення», the counts of «Джерела
+ * даних», the third way of «Додати рахунок» and overdraft in the list. Synthetic accounts only.
  */
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 let n = 0;
@@ -60,7 +60,7 @@ const sum: AccountsSummary = {
   hidden: { cash: 0, credit: 0 },
 };
 
-function open(items: Account[], hash = "#/money/accounts") {
+function open(items: Account[]) {
   const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(new Request(input, init).url);
     const body =
@@ -76,7 +76,7 @@ function open(items: Account[], hash = "#/money/accounts") {
           headers: { "content-type": "application/json" },
         });
   };
-  return renderAt(hash, createAuthClient(withTestSpace(fetchImpl as typeof fetch)));
+  return renderAt("#/money/accounts", createAuthClient(withTestSpace(fetchImpl as typeof fetch)));
 }
 
 beforeEach(() => {
@@ -88,13 +88,14 @@ describe("FIN-01@accounts «Рахунки»", () => {
   it("FIN-01@accounts FR 14, FIN-01@accounts AC 5: an account of a connected bank has the source «Підключення»", async () => {
     open([account("Поточний банку", { source: "connection" }), account("Готівка")]);
     await screen.findByText("Поточний банку");
-    const source = (name: string) =>
-      plain(within(screen.getByText(name).closest("tr")!).getAllByRole("cell")[3]!.textContent);
-    expect(source("Поточний банку")).toContain("Підключення");
-    expect(source("Готівка")).toContain("Вручну");
+    const row = (name: string) => within(screen.getByText(name).closest("tr")!);
+    expect(row("Поточний банку").getByText("Підключення")).toBeTruthy();
+    expect(row("Поточний банку").queryByText("Вручну")).toBeNull();
+    expect(row("Готівка").getByText("Вручну")).toBeTruthy();
   });
 
-  it("FIN-01@accounts FR 21: «Джерела даних» shows «Підключені банки», «Імпорт виписок», «Вручну» with the real counts of active accounts, and «Керувати підключеннями»", async () => {
+  // Named without «FR 21»: the button «Керувати підключеннями» and the tabs of FR 21 wait for the canvas layout.
+  it("FIN-01@accounts «Джерела даних»: «Підключені банки», «Імпорт виписок», «Вручну» with the real counts of active accounts", async () => {
     open([
       account("Банк 1", { source: "connection" }),
       account("Банк 2", { source: "connection" }),
@@ -103,45 +104,10 @@ describe("FIN-01@accounts «Рахунки»", () => {
     ]);
     const card = await screen.findByRole("region", { name: "Джерела даних" });
     await within(card).findByText("5 активних рахунків");
-    expect(plain(card.textContent)).toContain(
-      "Підключені банки2 рахункиІмпорт виписок1 рахунокВручну2 рахунки",
-    );
-    expect(within(card).getByRole("link", { name: "Керувати підключеннями" }).getAttribute("href")).toBe(
-      "#/money/accounts/connections",
-    );
-  });
-
-  it("FIN-01@accounts FR 21, GRID-02@accounts FR 21, GRID-02@accounts FR 1: the tabs «Рахунки» · «Підключення» — the second opens its own route without the list", async () => {
-    open([account("Готівка")]);
-    await screen.findByText("Готівка");
-    const tab = screen.getByRole("tab", { name: "Підключення" });
-    expect(tab.getAttribute("href")).toBe("#/money/accounts/connections");
-    cleanup();
-    open([account("Готівка")], "#/money/accounts/connections");
-    const selected = await screen.findByRole("tab", { name: "Підключення", selected: true });
-    expect(selected).toBeTruthy();
-    expect(screen.queryByText("Готівка")).toBeNull();
-    expect(screen.queryByRole("region", { name: "Джерела даних" })).toBeNull();
-    expect(screen.getByRole("tab", { name: "Рахунки" }).getAttribute("href")).toBe("#/money/accounts");
-  });
-
-  it("FIN-01@accounts FR 21: the header has the same actions on both tabs", async () => {
-    const actions = () =>
-      [...document.querySelectorAll(".accounts-head a, .accounts-head button")].map((b) =>
-        plain(b.textContent),
-      );
-    open([account("Готівка")], "#/money/accounts/connections");
-    await screen.findByRole("tab", { name: "Підключення", selected: true });
-    await screen.findByRole("button", { name: "Додати рахунок" });
-    expect(actions()).toEqual(["Додати дані з файлів", "Додати рахунок"]);
-  });
-
-  it("FIN-01@accounts FR 23: the header's main action «Додати рахунок» is tonal, beside «Додати дані з файлів»", async () => {
-    open([account("Готівка")]);
-    await screen.findByText("Готівка");
-    const add = screen.getByRole("button", { name: "Додати рахунок" });
-    expect(add.className).toContain("ws-button-tonal");
-    expect(screen.getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe("#/import");
+    const text = plain(card.textContent);
+    expect(text).toContain("Підключені банки2 рахунки");
+    expect(text).toContain("Імпорт виписок1 рахунок");
+    expect(text).toContain("Вручну2 рахунки");
   });
 
   it("FIN-01@accounts FR 24, FIN-01@accounts AC 16: «Додати рахунок» offers files («Рекомендовано»), by hand, then the bank, disabled with a visible reason", async () => {

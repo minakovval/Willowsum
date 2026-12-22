@@ -33,7 +33,7 @@ const WAYS: readonly Way[] = [
 ];
 
 /**
- * S-051 «Додати рахунок · вибір способу» (FIN-01@accounts FR 24, AC 16; canvas v2 V2-S051): two ways as links —
+ * S-051 «Додати рахунок · вибір способу» (FIN-01@accounts FR 24, AC 16): two ways as links —
  * «Додати дані з файлів» opens the import wizard, «Додати вручну» the form «Новий рахунок» (S-052) — then «Підключити
  * банк», disabled with a visible reason (no handler: a press does nothing), and «Скасувати».
  */
