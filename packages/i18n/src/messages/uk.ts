@@ -2541,7 +2541,20 @@ export const uk = {
   "recurring.count.other": "{count} платежу",
   "recurring.add": "Додати вручну",
   "recurring.empty.title": "Регулярних платежів ще немає",
-  "recurring.empty.body": "Додайте платіж вручну або підтвердьте знайдені в транзакціях.",
+  "recurring.empty.body":
+    "Додайте платіж вручну. Повторювані списання застосунок знайде сам, щойно побачить щонайменше три схожі.",
+  "recurring.empty.body.found": "Додайте платіж вручну або перегляньте знайдені нижче.",
+  "recurring.empty.body.noCounterparty":
+    "Додайте платіж вручну. У ваших операціях не вказано контрагента, тож знайти повторювані списання застосунок не може.",
+  "recurring.history.title": "Знайдено в історії",
+  "recurring.history.hint":
+    "Операції на рахунках цих платежів обриваються {month} {year}. Чи платежі ще діють?",
+  "recurring.history.last": "останній {date}",
+  "recurring.history.keep": "Ще діє",
+  "recurring.history.keep.named": "Ще діє: {name}",
+  "recurring.history.stop": "Вже ні",
+  "recurring.history.stop.named": "Вже ні: {name}",
+  "recurring.history.showAll": "Показати всі",
   "recurring.error.title": "Помилка. Не вдалося завантажити регулярні платежі",
   "recurring.error.retry": "Спробувати ще раз",
   "recurring.error.code": "Код: {code}",
@@ -4838,7 +4851,8 @@ export const uk = {
   "importResult.notParsed.title": "Партію ще не розібрано",
   "importResult.notParsed.text": "Спершу завантажте файли й дочекайтеся розпізнавання.",
   "txDetail.menu.pair": "Позначити як переказ",
-  "pairs.intro": "Перекази між вашими рахунками і обміни валют. Пара не рахується ні витратою, ні доходом.",
+  "pairs.intro":
+    "Перекази, обміни валют, повернення й холди, що належать разом. Переказ і обмін — не витрата й не дохід, повернення — не дохід, а холд після підтвердження приховується.",
   "pairs.parts": "Частини вкладки «Пари»",
   "pairs.part.proposals": "Пропозиції",
   "pairs.part.proposalsCount": "Пропозиції · {count}",
@@ -4876,6 +4890,10 @@ export const uk = {
   "pairs.side.refund": "Повернення",
   "pairs.side.hold": "Холд",
   "pairs.side.charge": "Списання",
+  "pairs.side.out": "Списання",
+  "pairs.side.in": "Зарахування",
+  "pairs.side.open": "Відкрити операцію",
+  "pairs.side.openLabel": "Відкрити операцію: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":
     "Повернення не є доходом. Якщо в нього немає категорії або вона дохідна, воно отримає категорію покупки.",
   "pairs.hold.effect": "Після підтвердження холд буде приховано. «Роз'єднати» поверне його.",
