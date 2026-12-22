@@ -367,10 +367,10 @@ export function loadConfig(
       .string()
       .regex(/^\/[^\0\r\n]{1,4095}$/)
       .optional(),
-    // One plain address (CICD-07 FR 6): the product owner, recipient of the app's alert letters.
     // INV-02@accounts FR 7: the market price feed is off unless switched on; a deployed one also needs a
     // recorded licence confirmation (module fx-rates), which no setting can replace.
     WS_MARKET_PRICE_FEED: z.enum(["off", "on"]).default("off"),
+    // One plain address (CICD-07 FR 6): the product owner, recipient of the app's alert letters.
     WS_ALERT_EMAIL: z
       .string()
       .max(254)

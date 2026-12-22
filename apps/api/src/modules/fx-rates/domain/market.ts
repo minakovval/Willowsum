@@ -79,8 +79,9 @@ export function closingDate(ms: number): string {
 }
 
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.:-]{0,31}$/;
-/** What NUMERIC(38,18) holds. */
-const PRICE_LIMIT = new Decimal("1e20");
+/** The plausible range of a close (as the NBU feed has one): outside it a total could overflow or round to zero. */
+const PRICE_MIN = new Decimal("1e-9");
+const PRICE_MAX = new Decimal("1e9");
 const PRICE_SCALE = 18;
 
 /**
@@ -102,8 +103,8 @@ export function checkMarketPrices(
     seen.add(key(p));
     if (
       !p.price.isFinite() ||
-      !p.price.gt(0) ||
-      !p.price.lt(PRICE_LIMIT) ||
+      p.price.lt(PRICE_MIN) ||
+      p.price.gt(PRICE_MAX) ||
       p.price.decimalPlaces() > PRICE_SCALE
     )
       throw new Error("A price out of range");

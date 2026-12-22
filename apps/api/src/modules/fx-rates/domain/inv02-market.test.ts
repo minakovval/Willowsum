@@ -70,6 +70,8 @@ describe("INV-02@accounts: closing prices", () => {
       { price: new Decimal("0") },
       { price: new Decimal("-1") },
       { price: new Decimal("1e21") },
+      { price: new Decimal("1e18") },
+      { price: new Decimal("1e-18") },
       { price: new Decimal("0.0000000000000000001") },
       { price: new Decimal(Number.NaN) },
       { currency: "BTC" },
@@ -80,8 +82,12 @@ describe("INV-02@accounts: closing prices", () => {
       { symbol: "NOT-ASKED" },
       { kind: "stock" },
     ];
+    // Beside a good price of another instrument, so only the bad one can be the reason of the refusal.
+    const other = { kind: "crypto", symbol: "BTC" } as const;
+    const both = { ...asked, instruments: [...asked.instruments, other] };
+    expect(() => checkMarketPrices([price(other), price()], both)).not.toThrow();
     for (const over of bad)
-      expect(() => checkMarketPrices([price(), price(over)], asked), JSON.stringify(over)).toThrow();
+      expect(() => checkMarketPrices([price(other), price(over)], both), JSON.stringify(over)).toThrow();
     expect(() => checkMarketPrices([price(), price()], asked)).toThrow();
     expect(() => checkMarketPrices([], asked)).toThrow();
   });

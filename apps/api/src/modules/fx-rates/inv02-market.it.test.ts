@@ -192,4 +192,49 @@ describe("INV-02@accounts: the market price feed", () => {
     );
     expect(total.unavailableCount).toBe(1); // no ETH price was asked for
   });
+
+  it("INV-02@accounts FR 1: a metal keeps the official rate until the feed has stored a close, then takes the close", async () => {
+    await seedUsdEur("2026-11-09");
+    await db.owner.query(
+      `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at)
+       VALUES ('2026-11-06', 'XAU', 200000, 'NBU', now()), ('2026-11-06', 'EUR', 50, 'NBU', now()),
+              ('2026-11-09', 'XAU', 250000, 'NBU', now())`,
+    );
+    const gold = (date: string) =>
+      reporting().toReporting({ amount: Money.of("1", "XAU"), date }, "EUR", { today: "2026-11-10" });
+    const xau = { kind: "metal", symbol: "XAU" } as const;
+    expect(await refresh({ enabled: false })).toBe("off");
+    expect(await gold("2026-11-09")).toMatchObject({ conversion: { source: "NBU", rateDate: "2026-11-09" } });
+    await refresh({ instruments: async () => [xau] });
+    const close = (await prices().latest(xau, "2026-11-09"))!;
+    const shown = await gold("2026-11-09");
+    if (shown.kind !== "converted") throw new Error(shown.kind);
+    expect(shown.conversion.source).toBe("synthetic");
+    expect(shown.value.amount.toFixed()).toBe(close.price.times("0.8").toFixed());
+    // A date before the first close: still the official rate, never a later close.
+    const before = await gold("2026-11-06");
+    if (before.kind !== "converted") throw new Error(before.kind);
+    expect(before.conversion.source).toBe("NBU");
+    expect(before.value.amount.toFixed()).toBe("4000");
+  });
+
+  it("INV-02@accounts FR 3: a close too small for a rate leaves its own amount without a rate and does not break the total", async () => {
+    await seedUsdEur("2026-11-09");
+    await db.owner.query(
+      `INSERT INTO fx_rates.market_prices (kind, symbol, price_date, price, currency, source, fetched_at)
+       VALUES ('crypto', 'BTC', '2026-11-09', 0.000000000000000001, 'UAH', 'synthetic', now())`,
+    );
+    const total = await reporting().total(
+      [
+        { amount: Money.of("1", "BTC"), date: "2026-11-09" },
+        { amount: Money.of("10", "USD"), date: "2026-11-09" },
+      ],
+      "EUR",
+    );
+    expect(total.total!.amount.toFixed()).toBe("8");
+    expect(total.unavailableCount).toBe(1);
+    await expect(createFxRates({ db: fx(), now: () => t }).rate("BTC", "EUR", "2026-11-09")).rejects.toThrow(
+      "No rate on or before",
+    );
+  });
 });

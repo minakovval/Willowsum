@@ -93,16 +93,24 @@ export function withMarketRates(
   market: Pick<MarketPriceStore, "closesOnOrBeforeEach" | "lastSuccessAt">,
   now: () => number,
 ): FxRates {
-  const compose = (request: RateRequest, price: StoredMarketPrice, leg: ExchangeRate | null) =>
-    exchangeRate({
+  const compose = (
+    request: RateRequest,
+    price: StoredMarketPrice,
+    leg: ExchangeRate | null,
+  ): ExchangeRate | null => {
+    const rate = price.price
+      .times(leg ? leg.rate : new Decimal("1"))
+      .toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
+    // As `crossRate`: a product too small for a rate is no rate, never a zero one that would fail a whole total.
+    if (rate.isZero()) return null;
+    return exchangeRate({
       base: request.from,
       quote: request.to,
-      rate: price.price
-        .times(leg ? leg.rate : new Decimal("1"))
-        .toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN),
+      rate,
       date: leg && leg.date < price.date ? leg.date : price.date,
       source: price.source,
     });
+  };
 
   /** The close behind each request, or null. */
   const closesFor = async (requests: readonly RateRequest[]) => {
