@@ -93,11 +93,12 @@ describe("DS-12@poc no photos, uploads or illustrations", () => {
     );
     // The statement upload of the import wizard (IMP-01@poc FR 3, IMP-08@poc FR 2) is the one file input and the one
     // FormData of the web app, together with the history-file upload (BUD-21@poc FR 1; HistoryUploadDialog.tsx,
-    // rules/history/api.ts); both accept statement and history formats only.
+    // rules/history/api.ts); both accept statement and history formats only;
+    // from an archive (IMP-01@import) the server takes statement files only.
     const statementUpload =
       /apps\/web\/src\/(import\/(FilesStep\.tsx|api\.ts)|rules\/history\/(HistoryUploadDialog\.tsx|api\.ts))$/;
     expect(readFileSync(join(root, "apps/web/src/import/FilesStep.tsx"), "utf8")).toContain(
-      'const ACCEPT = ".csv,.tsv,.xlsx,.xls";',
+      'const ACCEPT = ".csv,.tsv,.xlsx,.xls,.zip,.gz";',
     );
     expect(readFileSync(join(root, "apps/web/src/rules/history/HistoryUploadDialog.tsx"), "utf8")).toContain(
       'const ACCEPT = ".csv,.tsv,.xlsx,.xls,text/csv,text/tab-separated-values";',
