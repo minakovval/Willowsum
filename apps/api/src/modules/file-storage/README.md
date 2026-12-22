@@ -1,6 +1,6 @@
 # Модуль file-storage
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -9,7 +9,10 @@
 Сховище файлів просторів: перевірка типу за вмістом до збереження, межі ZIP-пакета під час розпакування, розміри на
 потоці запиту, розбір в окремому воркері з межею пам'яті й часу, шифрування ключем простору, S3-сумісне сховище,
 технічна межа 100 ГіБ на простір і віддача лише через підписані посилання ≤ 15 хв як завантаження з `nosniff`.
-Антивірусу в PoC немає (ARC-06@poc п. 4): тому приймаються лише CSV (і TSV), XLSX без макросів і XLS без VBA чи макросів.
+Антивірусу немає (ARC-06@poc п. 4). Приймаються CSV (і TSV), XLSX без макросів і XLS без VBA чи макросів, а також
+архіви ZIP і GZ з цими файлами (IMP-01@import п. 8, 10, 16). Файли історії (`history-file`) лишаються без архівів. Архів перевіряється й розпаковується в окремому
+воркері під стелями `ARCHIVE_LIMITS` (глибина ≤ 3, ≤ 200 файлів, ≤ 200 МіБ після розпакування, стиснення ≤ 200:1, без «..»
+й абсолютних шляхів); сам архів не зберігається, одночасно процес тримає не більше 2 розпакованих архівів (429).
 
 Домен каталогу ARC-01: Документи. Реліз, з якого модуль у каталозі: PoC.
 
@@ -39,6 +42,10 @@ AC6 і рядок «Технічна межа сховища»; IMP-01@poc п. 3
     `space-limits:<простір>`, `SPACE_LIMITS_LOCK`) повторна перевірка 100 ГіБ, рядок, об'єкт `spaces/<простір>/files/<файл>`,
     запис аудиту. Відхилення — `FileRejectedError` (`rejection`: `code`, `status` 413 або 422, `ceiling`, `message.uk|en`), і
     нічого не збережено ні в сховищі, ні в базі;
+  - `receive(request)` (той самий запит, що й `store`) → `Received` `{ files: { fileName, store() }[], done() }`: ZIP чи GZ
+    дає свої файли, кожен перевіряється й зберігається окремо через `store` (відхилений не зупиняє інших), інший файл — сам;
+    відхилення всього архіву — `FileRejectedError` (зокрема `ARCHIVE_TOO_LARGE`), нічого не збережено; `done()` викликати
+    після останнього `store`;
   - `find(householdId, fileId)`, `link(householdId, fileId, ttlMs?)` → `{ token, expiresAt }` (≤ 15 хв),
     `open(householdId, token)` → `Download` `{ status: 200, headers, body }`: `content-type` за вмістом,
     `content-disposition: attachment`, `x-content-type-options: nosniff`, `cache-control: private, no-store`, CSP `sandbox`;
@@ -96,7 +103,7 @@ household (`SpaceKeys.sealBytes` / `openBytes` — шифрування ключ
 
 ## Тести
 
-`adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/isolation/run.test.ts` (воркер, пам'ять,
+`adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/inspection/archive.test.ts` (архіви, формати без читача), `adapters/isolation/run.test.ts` (воркер, пам'ять,
 час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/upload-memory.test.ts`, `application/upload-memory-store.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
 `file-storage.it.test.ts` (PostgreSQL, тестове сховище), `file-storage.s3.test.ts` (локальне S3-сумісне сховище, `pnpm test:s3`,
 CI-частина `checks`). Видалення простору — `test/nfr12-file-erasure.it.test.ts`, `adapters/db/erasure.test.ts` (запобіжники кроку), `test/nfr12-erasure-script-deployed.test.ts` (скрипт без сховища). Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.
