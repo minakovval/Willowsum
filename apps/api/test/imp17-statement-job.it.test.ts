@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Decimal } from "@willowsum/domain-kernel";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -563,6 +563,33 @@ describe("IMP-17@poc FR 3: a batch's rollback gives the adjustment back", () => 
     expect([...adjustments.values()]).toEqual([null]);
     expect(await steps(space.householdId)).toMatchObject([{ state: "reverted" }]);
     expect(await auditOf(space.householdId, "statement.adjustment")).toHaveLength(1);
+  });
+
+  it("IMP-17@poc FR 3 / #1158: «postings-pending» on a rollback defers the job the same way — more than 8 waits burn no attempt and the give-back lands once", async () => {
+    const space = await newSpace();
+    const batchId = await appliedWithUpdate(space);
+    await drain(space);
+    let waits = MAX_ATTEMPTS + 3;
+    const give = accountsPort.rollback.bind(accountsPort);
+    const rollback = vi
+      .spyOn(accountsPort, "rollback")
+      .mockImplementation(async (household, input) =>
+        waits-- > 0 ? { kind: "postings-pending" } : give(household, input),
+      );
+    try {
+      const res = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
+      expect(res.statusCode, res.body).toBe(200);
+      await drain(space);
+      expect(rollback).toHaveBeenCalledTimes(MAX_ATTEMPTS + 4);
+    } finally {
+      rollback.mockRestore();
+    }
+    expect(await jobs(space.householdId)).toMatchObject([
+      { state: "done", attempts: 1 },
+      { state: "done", attempts: 1 },
+    ]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "reverted" }]);
+    expect([...adjustments.values()]).toEqual([null]);
   });
 
   it("IMP-17@poc FR 3: rolled back before the step ran — the step is cancelled and the account is never asked", async () => {

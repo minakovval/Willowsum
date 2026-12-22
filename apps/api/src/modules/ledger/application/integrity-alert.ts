@@ -1,4 +1,4 @@
-import { INTEGRITY_CHECKS, type IntegrityCheck, type IntegrityFindings } from "./journal.ts";
+import { INTEGRITY_CHECKS, SOURCE_CHECKS, type IntegrityCheck, type IntegrityFindings } from "./journal.ts";
 
 /**
  * The letter to the product owner when the daily integrity check finds a discrepancy (FIN-04 FR 10, AC6; ARC-11
@@ -51,7 +51,10 @@ export interface IntegrityAlertDeps {
 
 /** The period of a set of findings: kinds and counts in the fixed order of the checks — no ids, no amounts. */
 export function integrityPeriodKey(findings: IntegrityFindings): string {
-  return INTEGRITY_CHECKS.map((check) => `${check}=${findings[check]}`).join(";");
+  // A source check is in the key only when it found something: a period claimed without it stays the same period.
+  return [...INTEGRITY_CHECKS, ...SOURCE_CHECKS.filter((check) => (findings[check] ?? 0) > 0)]
+    .map((check) => `${check}=${findings[check]}`)
+    .join(";");
 }
 
 const CHECK_TITLES: Record<IntegrityCheck, string> = {
@@ -59,17 +62,21 @@ const CHECK_TITLES: Record<IntegrityCheck, string> = {
   "empty-entry": "Запис без проводок",
   "reversal-mismatch": "Сторно не збігається з початковим записом",
   "balance-cache": "Рахунки, кеш залишків яких не дорівнює сумі проводок",
+  "missing-entry": "Записи-джерела без запису журналу",
+  "stuck-hand-off": "Задачі передачі в журнал, не виконані понад годину",
 };
+
+const ALL_CHECKS = [...INTEGRITY_CHECKS, ...SOURCE_CHECKS] as const;
 
 /** The text of the letter: fixed words and counts only (no amounts, accounts, spaces, entries or persons). */
 export function integrityAlertMessage(summary: IntegrityAlertSummary): { subject: string; text: string } {
-  const lines = INTEGRITY_CHECKS.filter((check) => summary.findings[check] > 0).map(
+  const lines = ALL_CHECKS.filter((check) => (summary.findings[check] ?? 0) > 0).map(
     (check) => `${CHECK_TITLES[check]}: ${summary.findings[check]}.`,
   );
   return {
     subject: "Willowsum: перевірка цілісності журналу знайшла розбіжність",
     text: [
-      "Щоденна перевірка цілісності журналу проводок знайшла порушення (кількість записів, для кешу залишків — рахунків, за видом перевірки):",
+      "Щоденна перевірка цілісності журналу проводок знайшла порушення (кількість записів або подій, для кешу залишків — рахунків, за видом перевірки):",
       ...lines,
       ...(summary.failedSpaces > 0 ? [`Просторів, які не вдалося перевірити: ${summary.failedSpaces}.`] : []),
       "Подробиці — подія ledger.integrity_violation у журналі сервера.",
@@ -81,7 +88,7 @@ export function integrityAlertMessage(summary: IntegrityAlertSummary): { subject
 const classOf = (error: unknown): string =>
   error instanceof Error ? error.constructor.name || error.name : typeof error;
 
-const hasFindings = (findings: IntegrityFindings) => INTEGRITY_CHECKS.some((check) => findings[check] > 0);
+const hasFindings = (findings: IntegrityFindings) => ALL_CHECKS.some((check) => (findings[check] ?? 0) > 0);
 
 /**
  * After a daily run: a discrepancy sends the one letter of its period; a clean run (nothing found and every space

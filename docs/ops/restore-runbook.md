@@ -181,7 +181,8 @@
    `"$W/conf/pgbackrest.conf"` — ті самі рядки, що пише `restore-drill` (`[global]`: `repo1-path=/drill/repo`,
    `repo1-cipher-type=aes-256-cbc`, `lock-path=/drill/lock`, `log-path=/drill/log`, `spool-path=/drill/lock`; `[willowsum]`:
    `pg1-path=/drill/pgdata`); `chown -R 999:999 "$W"`.
-4. Контейнер без мережі, лише з цією текою (образ — `WS_DRILL_IMAGE` з `backup.env`, за дайджестом):
+4. Контейнер без мережі, лише з цією текою (образ — `WS_DRILL_IMAGE` з `backup.env`, за дайджестом; якщо його немає на сервері,
+   спершу `sudo /opt/willowsum/drill-image-pull "$WS_DRILL_IMAGE"`: тимчасовий вхід принципала сервера, потім вихід):
    `docker run -d --name willowsum-partial --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp --user 999:999 -v "$W:/drill" --entrypoint sleep "$WS_DRILL_IMAGE" infinity`;
    у ньому відновити на `T` без архівування і запустити базу лише на сокеті теки:
    `docker exec willowsum-partial pgbackrest --config=/drill/conf/pgbackrest.conf --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off --type=time "--target=$T" --target-action=promote restore`,

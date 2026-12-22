@@ -15,6 +15,7 @@ import {
 } from "../src/modules/identity/index.ts";
 import { databaseIdentityStore } from "../src/modules/identity/adapters/index.ts";
 import { DELETE_BATCH } from "../src/modules/identity/application/index.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * ACC-01@poc part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
@@ -105,6 +106,7 @@ beforeAll(async () => {
   const services = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit,
     webOrigin: WEB,
     spaces: householdSpaces(db),

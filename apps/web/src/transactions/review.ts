@@ -41,6 +41,7 @@ export function categoriesOf(groups: CategoryGroups): Categories {
         id: c.id,
         name: c.name,
         icon: isIconName(c.icon) ? c.icon : undefined,
+        categoryIcon: c.icon,
         tone,
         kind: g.kind,
         groupId: g.id,

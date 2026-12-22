@@ -100,7 +100,12 @@ import {
   createSpaceKeys,
   createSpaceTodays,
 } from "./modules/household/index.ts";
-import { createIdentityServices, authenticateSession, spendSessionStepUp } from "./modules/identity/index.ts";
+import {
+  authenticateSession,
+  createIdentityErasure,
+  createIdentityServices,
+  spendSessionStepUp,
+} from "./modules/identity/index.ts";
 import {
   createClearData,
   createDataErasure,
@@ -149,6 +154,7 @@ import {
 import { createDuplicateCheck, createDuplicateMatchingServices } from "./modules/duplicate-matching/index.ts";
 import { systemClock } from "./platform/adapters/index.ts";
 import { captchaVerifier } from "./platform/adapters/captcha/index.ts";
+import { breachedPasswords } from "./platform/adapters/password-breach/index.ts";
 import {
   keyManagement,
   KmsKeyFileError,
@@ -351,6 +357,7 @@ const identity =
           // #1140: letters to synthetic personas also go to `pnpm evaluator`'s sink file (synthetic adapter only).
           config.identity.mailSink !== undefined ? { sinkFile: config.identity.mailSink } : {},
         ),
+        breaches: breachedPasswords(config.providerMode),
         captcha: captchaVerifier(config.providerMode, () => ({ secret: config.identity.captchaSecret! })),
         audit,
         webOrigin: config.identity.webOrigin,
@@ -361,13 +368,20 @@ const identity =
     : undefined;
 
 // The erasure log (NFR-16 FR 9, ADR-0013): outside the main database. Locally and in CI the folder `WS_ERASURE_LOG_DIR`;
-// a deployed process gets the live log, which fails closed until it is built. Without either «clear all data» is not wired.
+// a deployed process gets the live log in Object Storage (`WS_ERASURE_LOG_*`), which fails closed without its settings.
+// Without a log «clear all data» is not wired.
 const erasureLogPort =
   config.deployed || config.providerMode === "live" || config.erasure.logDir !== undefined
-    ? erasureLog(config.providerMode, { deployed: config.deployed }, () => ({
-        dir: config.erasure.logDir ?? "",
-      }))
+    ? erasureLog(
+        config.providerMode,
+        { deployed: config.deployed },
+        () => ({ dir: config.erasure.logDir ?? "" }),
+        config.erasure.liveLog,
+      )
     : undefined;
+// Said loudly: without the settings no erasure is recorded, so none runs.
+if (config.deployed && config.erasure.liveLog === undefined)
+  logEvent("data_erasure.log_missing", "error", { "ws.module": "data-erasure", "ws.role": config.role });
 
 // The password hashing binding loads now, not at the first sign-up: without it the api role does not start.
 if (identity) {
@@ -705,7 +719,13 @@ const server = buildServer({
             allowedOrigins: config.http.allowedOrigins,
             ...(identity ? { identity, spaces } : {}),
             // ACC-08: the space's settings write the rename into the space's own log.
-            household: createHouseholdServices({ audit }),
+            household: createHouseholdServices({
+              audit,
+              // ACC-08@accounts: the account's spaces and «Створити простір»; the new owner person has its name.
+              spaces,
+              displayName: (accountId) =>
+                createIdentityErasure({ db: databases.for("identity"), audit }).displayNameOf(accountId),
+            }),
             // NFR-12 / ACC-07: «clear all data» records its request here and queues the run; the worker erases.
             ...(identity && erasureLogPort
               ? {
@@ -715,7 +735,7 @@ const server = buildServer({
                       log: erasureLogPort,
                       session: {
                         account: (token) => authenticateSession(identity, databases.for("identity"), token),
-                        membership: (accountId) => spaces.membershipOf(accountId),
+                        membership: (accountId, requested) => spaces.membershipOf(accountId, requested),
                         spendStepUp: async (token, stepUpToken) => {
                           const result = await spendSessionStepUp(
                             identity,
@@ -1137,7 +1157,10 @@ if (config.role === "worker") {
       loanInterest,
     ),
     // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
-    households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined),
+    households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined, {
+      // The live log is a paid request per read and the worker asks on every pass: read it every 5 minutes.
+      refreshMs: config.deployed ? 5 * 60_000 : 0,
+    }),
     moduleAvailable: (module) => flags.isModuleAvailable(module),
   });
   worker.start();

@@ -2,8 +2,9 @@ import { z } from "zod";
 
 /**
  * Sign-up and sign-in input (ACC-01 FR 1–3; NFR-01 FR 7; NIST SP 800-63B): a password of at least 12 characters,
- * counted as Unicode code points after NFKC normalisation, with no composition rules and no check against an
- * external service (the breached-password check is PoC v2). The upper bound keeps hashing cheap to refuse.
+ * counted as Unicode code points after NFKC normalisation, with no composition rules. A new password is also looked
+ * up in the breached-password base (NFR-01@accounts FR 6, `application/new-password.ts`). The upper bound keeps
+ * hashing cheap to refuse.
  */
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 256;

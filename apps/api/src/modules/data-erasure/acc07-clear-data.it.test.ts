@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
+import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
 import { localErasureLog } from "../../platform/adapters/erasure-log/index.ts";
 import { syntheticMailSender } from "../../platform/adapters/mail/index.ts";
 import { memoryObjectStorage, type ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
@@ -56,7 +57,13 @@ const recordsOf = async (accountId: string) =>
   (await log().records()).filter((r) => r.accountId === accountId);
 
 type Res = Awaited<ReturnType<typeof send>>;
-function send(method: "GET" | "POST" | "PATCH", url: string, cookie?: string, body?: unknown) {
+function send(
+  method: "GET" | "POST" | "PATCH",
+  url: string,
+  cookie?: string,
+  body?: unknown,
+  space?: string,
+) {
   return app.inject({
     method,
     url,
@@ -65,6 +72,7 @@ function send(method: "GET" | "POST" | "PATCH", url: string, cookie?: string, bo
       origin: WEB,
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
       ...(cookie ? { cookie } : {}),
+      ...(space !== undefined ? { "willowsum-space": space } : {}),
     },
     ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
   });
@@ -156,6 +164,7 @@ beforeAll(async () => {
   const identity = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(db.databases.for("audit")),
     webOrigin: WEB,
     spaces,
@@ -170,7 +179,7 @@ beforeAll(async () => {
       now: () => t,
       session: {
         account: (token) => authenticateSession(identity, db.databases.for("identity"), token),
-        membership: (accountId) => spaces.membershipOf(accountId),
+        membership: (accountId, requested) => spaces.membershipOf(accountId, requested),
         spendStepUp: async (token, stepUpToken) => {
           const r = await spendSessionStepUp(identity, db.databases.for("identity"), token, {
             action: "clear-data",
@@ -498,6 +507,59 @@ describe("ACC-07@accounts AC11, AC12, FR 3, FR 4, rights: only the Owner of the 
     await runner(requestId, null);
     expect(await rowCount(db, theirs.householdId)).toBe(before);
     expect(await spacesOf(theirs.accountId)).toEqual([theirs.householdId]);
+  });
+});
+
+describe("ACC-08@accounts: with several spaces the clear works on the space the request names", () => {
+  /** A second own space of the account, with its owner person (FR 4). */
+  const secondSpace = async (accountId: string) => {
+    const made = await householdSpaces(db).createSpace({
+      accountId,
+      displayName: "Олена Очищення",
+      name: "Друга синтетична",
+    });
+    expect(made.kind).toBe("created");
+    return (made as { householdId: string }).householdId;
+  };
+  const clearIn = async (cookie: string, stepUpToken: string, space: string) =>
+    send("POST", "/v1/space/clear-data", cookie, { confirmation: CLEAR_DATA_WORD, stepUpToken }, space);
+
+  it("ACC-08@accounts FR 7: another account's space in the header → 404, nothing spent or deleted", async () => {
+    const p = await person("ac08-foreign");
+    const other = await person("ac08-other");
+    const token = await stepUp(p.cookie);
+    const res = await clearIn(p.cookie, token, other.householdId);
+    expect(res.statusCode).toBe(404);
+    // The state is the account's own, whatever space is named (a just cleared one is still in the client's header).
+    expect(
+      (await send("GET", "/v1/space/clear-data", p.cookie, undefined, other.householdId)).json(),
+    ).toMatchObject({ state: "idle" });
+    expect(await recordsOf(p.accountId)).toEqual([]);
+    expect(await rowCount(db, other.householdId)).toBeGreaterThan(0);
+    expect((await clear(p.cookie, { stepUpToken: token })).statusCode).toBe(200);
+  });
+
+  it("ACC-08@accounts FR 3: naming the second space clears that one and leaves the first as it was", async () => {
+    const p = await person("ac08-second");
+    const second = await secondSpace(p.accountId);
+    // A stored answer of POST /v1/spaces: it goes with the space (household 0008, ON DELETE CASCADE).
+    await db.owner.query(
+      `INSERT INTO household.idempotency_keys (household_id, key, request_hash, expires_at)
+       VALUES ($1, 'synthetic-key', repeat('0', 64), now() + interval '1 day')`,
+      [second],
+    );
+    expect((await leftOf(second)).map(([table]) => table)).toContain("household.idempotency_keys");
+    const before = await rowCount(db, p.householdId);
+    const res = await clearIn(p.cookie, await stepUp(p.cookie), second);
+    expect(res.statusCode).toBe(200);
+    expect(
+      ((await send("GET", "/v1/space/clear-data", p.cookie, undefined, second)).json() as { state: string })
+        .state,
+    ).toBe("running");
+    await runJobs(second);
+    expect(await leftOf(second)).toEqual([]);
+    expect(await spacesOf(p.accountId)).toEqual([p.householdId]);
+    expect(await rowCount(db, p.householdId)).toBe(before);
   });
 });
 

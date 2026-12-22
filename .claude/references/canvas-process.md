@@ -1,6 +1,6 @@
 # Process: the canvas is for changes, the code is the truth
 
-**Створено:** 2026-12-07 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-07 · **Оновлено:** 2026-12-22
 
 Read when you change the canvas, build a screen from a board, review a PR that touches pages or boards, or run a batch of
 design changes. Owner decision 2026-12-10, proposals 2в, 4б, 5б, 6б, 7б, 8б
@@ -23,10 +23,25 @@ by hand as the rule says.
    | Owner decisions | `docs/decisions/log/` | requirements and boards link to them |
    | Design principles in words | the «дизайн-система» Claude Docs document | principles and links to `/gallery/` only, no per-component description of looks |
 
-2. The design-system artifact with its 77 cards is frozen and marked «архів» (`docs/design/ARTIFACTS.md`); use `/gallery/`
-   and the screenshot sheets instead.
+2. The old design-system artifact with its 77 cards is frozen and marked «архів» (`docs/design/ARTIFACTS.md`). The live
+   design system «Willowsum — дизайн-система v2» (owner 2026-12-22,
+   [log](../../docs/decisions/log/2026-12-22-owner-live-design-system.md)) is generated from the code by
+   `tools/ds-live/index.mjs` (tokens, one card per `/gallery/` section, v1 as themes until v1 is removed) and republished
+   every day; nobody edits it by hand, and CI (`ds-live`) builds it in every PR that changes what it reads. Design from
+   it, `/gallery/` and the screenshot sheets.
 3. The «Тексти» rule of `docs/design/ARTIFACTS.md` applies to a proposal; once its screen is built, that file's rule 1
    is replaced by this section.
+3а. **What wins when design sources disagree about how a screen looks** (owner 2026-12-22,
+   [log](../../docs/decisions/log/2026-12-22-owner-design-source-order.md)): an owner decision in `docs/decisions/log/`
+   (among owner decisions the newer one wins) → the approved board (until the screen is built; afterwards the code and
+   the approved screenshot take its place) → the requirement in `docs/requirements/` → the code. The first source in this
+   order that speaks to the point wins; the others are defects and are brought in line with it (a requirement through
+   `change-requirement`, a board by rule 12а, code through a PR). One exception: a board is out of date, not the winner,
+   when a requirement change merged after the board was approved (rule 11 or an owner decision) changed that point; the
+   board is then updated by rule 12а. This order covers look and layout only. Behaviour, data, permissions and criteria
+   stay with the requirement (table in item 1, reference (а) of §2), texts stay as in that table, and built code that
+   breaks an AC, a hard rule of `AGENTS.md` or a design-system rule (reference (б)) is a defect of the code, never the
+   new truth. Registers such as `docs/design/v2-decisions.md` only point to sources; they are never a source themselves.
 
 ## 2. The four references of a screen
 
