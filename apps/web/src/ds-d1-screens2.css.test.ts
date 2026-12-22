@@ -74,8 +74,8 @@ describe("design v2 layout, third batch", () => {
   });
 
   it("rounds the import wizard's bar as a card", () => {
-    const css = read("import/import.css");
-    expect(rule(css, `${V2} .imp .ws-wizard-bar`)).toMatch(/border-radius:\s*var\(--ws-radius-card\)/);
+    const css = shared("components.css");
+    expect(rule(css, `${V2} .imp .ws-wizard-bar`)).toMatch(/border-radius:\s*var\(--ws-radius-card/);
   });
 
   it("centres the cells of the import history", () => {
@@ -98,5 +98,9 @@ describe("design v2 layout, third batch", () => {
     expect(
       rule(css, `${V2} .ws-dialog-foot:has(> .ws-dialog-actions[data-bar="form"]) > .ws-dialog-note`),
     ).toMatch(/justify-content:\s*flex-start/);
+  });
+
+  it("sets a wrapped sortable heading as its column", () => {
+    expect(rule(shared("components.css"), `${V2} .ws-dtable th > button`)).toMatch(/text-align:\s*inherit/);
   });
 });

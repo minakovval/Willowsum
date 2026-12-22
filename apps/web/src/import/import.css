@@ -1146,9 +1146,3 @@
   font-size: 1.125rem;
   font-weight: 600;
 }
-
-/* Release ds, row D1 (design v2): the wizard's bar is a card of the page, not a square strip on it (board DSP02). */
-[data-design="v2"] .imp .ws-wizard-bar {
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-card);
-}

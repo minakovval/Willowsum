@@ -2552,7 +2552,7 @@ code {
 
 /* The text fields have the radius of the date fields beside them (DS-09: `radius-control`). */
 [data-design="v2"] .rec-form .auth-input {
-  border-radius: var(--ws-radius-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
 }
 
 @media (forced-colors: none) {
@@ -2585,8 +2585,7 @@ code {
     block-size: var(--ws-space-4);
     margin-inline-end: var(--ws-space-3);
     background: var(--ws-ink-muted);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
-      center / contain no-repeat;
+    clip-path: polygon(22% 40.5%, 28% 34.5%, 50% 56.5%, 72% 34.5%, 78% 40.5%, 50% 68.5%);
     pointer-events: none;
   }
 }
