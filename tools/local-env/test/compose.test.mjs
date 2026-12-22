@@ -17,14 +17,17 @@ const ALLOWED_IMAGES = {
   'axllent/mailpit': 'MIT',
   'chrislusf/seaweedfs': 'Apache-2.0',
 };
+// Not on that list, one named exception (Q-115, its recommendation: ClamAV on the owner's own server): a separate
+// daemon the app talks to over TCP, never a library of our code and never shipped by us.
+const SEPARATE_DAEMONS = { 'clamav/clamav-debian': 'GPL-2.0' };
 
 const images = [...body.matchAll(/^\s+image:\s*(\S+)\s*$/gm)].map((m) => m[1]);
 
 test('CICD-04 FR 1, local: the stack has a database, a mail server and S3-compatible storage', () => {
-  for (const service of ['postgres', 'mail', 's3']) {
+  for (const service of ['postgres', 'mail', 's3', 'clamav']) {
     assert.match(body, new RegExp(`^  ${service}:\\s*$`, 'm'), `service ${service}`);
   }
-  assert.equal(images.length, 3);
+  assert.equal(images.length, 4);
 });
 
 test('ARC-03 FR1: the database is PostgreSQL 17 and runs in UTC', () => {
@@ -38,13 +41,13 @@ test('CICD-03 FR3 / CICD-02: every image is pinned to a version and a digest, li
     const m = /^([a-z0-9./-]+):([A-Za-z0-9._-]+)@sha256:[0-9a-f]{64}$/.exec(image);
     assert.ok(m, `${image} is pinned as name:version@sha256:<digest>`);
     assert.notEqual(m[2], 'latest', `${image} uses a version tag`);
-    assert.ok(ALLOWED_IMAGES[m[1]], `${m[1]} has a licence from the allowed list`);
+    assert.ok(ALLOWED_IMAGES[m[1]] || SEPARATE_DAEMONS[m[1]], `${m[1]} has a licence from the allowed list`);
   }
 });
 
 test('CICD-04 local: services are reachable only from this machine (ports on 127.0.0.1)', () => {
   const ports = [...body.matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1]).filter((p) => /:\d+$/.test(p));
-  assert.ok(ports.length >= 4, 'database, SMTP, mail UI and S3 ports are published');
+  assert.ok(ports.length >= 5, 'database, SMTP, mail UI, S3 and clamd ports are published');
   for (const port of ports) assert.match(port, /^127\.0\.0\.1:/, port);
 });
 
@@ -58,9 +61,18 @@ test('CICD-12 FR1: no credential values in the compose file, only generated vari
 
 test('CICD-04 FR 1, local: every service has a health check, so one command waits until all are ready', () => {
   const services = body.split(/^  (?=[a-z0-9-]+:\s*$)/m).slice(1).filter((s) => !s.startsWith('postgres-data'));
-  const named = services.filter((s) => /^(postgres|mail|s3):/.test(s));
-  assert.equal(named.length, 3);
+  const named = services.filter((s) => /^(postgres|mail|s3|clamav):/.test(s));
+  assert.equal(named.length, 4);
   for (const s of named) assert.match(s, /healthcheck:\n\s+test:/, s.split(':')[0]);
+});
+
+test('IMP-19@import FR 6: clamd checks the whole of every file the app takes and never answers «OK» for a skipped one', () => {
+  for (const key of ['StreamMaxLength', 'MaxFileSize', 'MaxScanSize']) {
+    const m = new RegExp(`^\\s+CLAMD_CONF_${key}: "(\\d+)M"$`, 'm').exec(body);
+    assert.ok(m && Number(m[1]) >= 100, `${key} is at least 100M`);
+  }
+  assert.match(body, /^\s+CLAMD_CONF_AlertExceedsMax: "yes"$/m);
+  assert.match(body, /- clamav-db:\/var\/lib\/clamav$/m);
 });
 
 test('CICD-12 FR1: generated state is git-ignored', () => {

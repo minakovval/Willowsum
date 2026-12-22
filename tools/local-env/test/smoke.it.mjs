@@ -2,6 +2,7 @@
 // `pnpm local:smoke`. CI runs it on every PR (job local-env). Writes only synthetic values.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CLAMD_LOADING, clamdReady, clamdScan } from '../lib/clamd.mjs';
 import { STATE_DIR } from '../lib/docker.mjs';
 import { mailApiUrl, mailCount, pgAuthRequest, psql, s3Request, s3Url, sendMail, token } from '../lib/smoke.mjs';
 import { readState } from '../lib/state.mjs';
@@ -74,4 +75,13 @@ test('ARC-06 FR4: S3 storage refuses unsigned and wrongly signed access', async 
   assert.equal(wrong.status, 403);
   const list = await fetch(s3Url(values, values.WS_LOCAL_S3_BUCKET));
   assert.equal(list.status, 403);
+});
+
+test('IMP-19@import FR 6: the virus checker passes a clean file and finds the EICAR test file', async () => {
+  const port = Number(values.WS_LOCAL_CLAMD_PORT);
+  assert.ok(await clamdReady(port), CLAMD_LOADING);
+  assert.equal(await clamdScan(port, Buffer.from(`synthetic ${token()}`)), 'stream: OK');
+  // Put together here: the string as a whole must not be a file of the repository.
+  const eicar = ['X5O!P%@AP[4\\PZX54(P^)7CC)7}$', 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE', '!$H+H*'].join('');
+  assert.match(await clamdScan(port, Buffer.from(eicar, 'latin1')), /^stream: .+ FOUND$/);
 });

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Local environment (CICD-04@PoC): one command starts PostgreSQL, mail and S3 storage in Docker.
+// Local environment (CICD-04@PoC): one command starts PostgreSQL, mail, S3 storage and the virus checker in Docker.
 //
 //   pnpm local:up      start (first run generates local credentials), wait until healthy, create the bucket
 //   pnpm local:status  services, health and where to connect (secrets are never printed)
-//   pnpm local:smoke   end-to-end check of all three services
+//   pnpm local:smoke   end-to-end check of the services
 //   pnpm local:down    stop; data is kept
 //   pnpm local:reset   stop and delete all local data (volumes), then start empty
 //   pnpm local:dev     the whole app for a person to click through: starts the services above, then the API, worker,
@@ -26,6 +26,7 @@ import path from 'node:path';
 import { REPO_ROOT, STATE_DIR, compose, composeArgs, dockerAvailable, dockerRunning } from './lib/docker.mjs';
 import { ensureBucket, ensureWritable, localDevS3Env, withoutLocalS3 } from './lib/s3.mjs';
 import { connectionInfo } from './lib/info.mjs';
+import { CLAMD_LOADING, clamdReady, localDevScannerEnv, waitForClamd } from './lib/clamd.mjs';
 import { ensureState, readState } from './lib/state.mjs';
 import {
   DEV_DATABASE,
@@ -85,12 +86,28 @@ async function up() {
   requireDocker();
   const { values, envPath, created } = ensureState(STATE_DIR);
   if (created) console.log(`Generated local credentials in ${rel(envPath)}.`);
-  const res = compose(envPath, ['up', '-d', '--wait', '--wait-timeout', '180']);
+  const res = compose(envPath, ['up', '-d', '--wait', '--wait-timeout', '180', 'postgres', 'mail', 's3']);
   if (res.status !== 0) fail('services did not become healthy; see `pnpm local:status` and `docker compose logs`.');
   const bucket = await ensureBucket(values);
   await ensureWritable(values);
   console.log(`Bucket ${values.WS_LOCAL_S3_BUCKET}: ${bucket}, writable.`);
+  await startScanner(envPath, values);
   console.log(`\nLocal environment is up.\n${connectionInfo(values, rel(envPath))}`);
+}
+
+/**
+ * The virus checker starts apart from the other services: loading its databases takes longer, and the app can run
+ * meanwhile. It is never skipped over: until clamd answers, every file upload is refused.
+ */
+async function startScanner(envPath, values) {
+  const res = compose(envPath, ['up', '-d', 'clamav']);
+  if (res.status !== 0) {
+    console.log('ClamAV did not start: every file upload is refused until it runs. See `docker compose logs clamav`, then `pnpm local:up`.');
+    return;
+  }
+  console.log('Waiting for ClamAV to load its virus databases…');
+  if (await waitForClamd(Number(values.WS_LOCAL_CLAMD_PORT), 180_000)) console.log('ClamAV is ready.');
+  else console.log(CLAMD_LOADING);
 }
 
 function down({ volumes = false } = {}) {
@@ -102,11 +119,15 @@ function down({ volumes = false } = {}) {
   console.log(volumes ? 'Stopped; local data deleted.' : 'Stopped; local data kept.');
 }
 
-function status() {
+async function status() {
   requireDocker();
   const state = readState(STATE_DIR);
   if (!state) return console.log('Local environment was never started. Run `pnpm local:up`.');
   compose(state.envPath, ['ps']);
+  // A state file made before the virus checker has no port yet: `local:up` writes it.
+  const port = Number(state.values.WS_LOCAL_CLAMD_PORT);
+  if (!port) return console.log('\nClamAV was never started: run `pnpm local:up`.');
+  console.log(`\n${(await clamdReady(port)) ? 'ClamAV is ready.' : CLAMD_LOADING}`);
   console.log(`\n${connectionInfo(state.values, rel(state.envPath))}`);
 }
 
@@ -238,11 +259,13 @@ async function dev() {
   // The role processes share the S3 storage started here (the API stores an import's original, the worker reads it);
   // without Docker (WS_TEST_PG_ADMIN_URL) the script gives them one directory instead.
   let s3 = {};
+  let scanner = {};
   if (server.kind === 'compose') {
     await up();
     const { values } = readState(STATE_DIR);
     url = adminUrlFromState(values);
     s3 = localDevS3Env(values);
+    scanner = localDevScannerEnv(process.env, values);
   }
   const reminder = weeklyReminder({ dir: weeklyDir(STATE_DIR), now: new Date() });
   if (reminder) console.log(reminder);
@@ -250,7 +273,7 @@ async function dev() {
   const child = spawn(process.execPath, [script, ...process.argv.slice(3)], {
     cwd: path.join(REPO_ROOT, 'apps/api'),
     stdio: 'inherit',
-    env: { ...withoutLocalS3(process.env), ...s3, DATABASE_URL: url },
+    env: { ...withoutLocalS3(process.env), ...s3, ...scanner, DATABASE_URL: url },
   });
   // Ctrl+C reaches both; the child stops the app and exits, this process follows it.
   process.on('SIGINT', () => {});

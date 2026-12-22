@@ -1,6 +1,6 @@
 # Local environment
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-12-04 (щотижнева примітка власника `pnpm local:week`, рядок 195 в) плану хвилі 2, рядок 7 хвилі 4; `pnpm evaluator`, the evaluator's scenarios on the app of `pnpm local:dev`; перевірка цілісності журналу на вимогу, `pnpm local:integrity`, FIN-04@PoC FR 9; 2026-11-27: replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-22 (антивірус ClamAV серед сервісів, IMP-19@import FR 6; 2026-12-04: щотижнева примітка власника `pnpm local:week`, рядок 195 в) плану хвилі 2, рядок 7 хвилі 4; `pnpm evaluator`, the evaluator's scenarios on the app of `pnpm local:dev`; перевірка цілісності журналу на вимогу, `pnpm local:integrity`, FIN-04@PoC FR 9; 2026-11-27: replacing the data keys of spaces made under the fixed-label key, `pnpm local:dev --rotate-data-keys`, NFR-01@PoC FR 3; 2026-11-26: the installation's master key file, NFR-01@PoC FR 3; 2026-11-20: one file storage for every process; 2026-11-18: `pnpm local:backup`, `pnpm local:restore`; 2026-11-16: `pnpm local:dev`; free ports, closing the window, leftovers — #363)
 
 CICD-04, row «Локальне»: the backing services the app needs, started with one command, holding only
 synthetic data.
@@ -10,6 +10,7 @@ synthetic data.
 | Database | PostgreSQL 17 (UTC) | `127.0.0.1:5432` | PostgreSQL |
 | Mail | Mailpit: SMTP catches every message, nothing leaves the machine; SMTP and the web UI need the generated logins | SMTP `127.0.0.1:1025`, web UI `http://127.0.0.1:8025` | MIT |
 | File storage | SeaweedFS S3 gateway, path-style, bucket `willowsum-files` | `http://127.0.0.1:8333` | Apache-2.0 |
+| Virus check | ClamAV (clamd), checks every uploaded file ([below](#virus-check-clamav)) | `127.0.0.1:3310` | GPL-2.0 (a separate daemon, the one exception to the allowed list) |
 
 ## Commands
 
@@ -17,9 +18,9 @@ Requires Docker with the compose plugin and Node 22.18 or newer, 22 or 24 LTS (m
 
 | Command | What it does |
 | --- | --- |
-| `pnpm local:up` | Starts everything, waits until healthy, creates the bucket. The first run generates local credentials. |
+| `pnpm local:up` | Starts everything, waits until healthy, creates the bucket; then waits up to 3 minutes for ClamAV and says so if it is still loading. The first run generates local credentials. |
 | `pnpm local:status` | Services, health and where to connect. Never prints secrets. |
-| `pnpm local:smoke` | End-to-end check: SQL query, mail over SMTP, S3 put/get, and refusal without credentials. |
+| `pnpm local:smoke` | End-to-end check: SQL query, mail over SMTP, S3 put/get, refusal without credentials, and the virus check (a clean file and the EICAR test file). |
 | `pnpm local:down` | Stops; data is kept. |
 | `pnpm local:reset` | Stops, deletes all local data (volumes), starts empty. |
 | `pnpm local:backup [file]` | A copy of the `pnpm local:dev` database in a file (below). |
@@ -28,6 +29,24 @@ Requires Docker with the compose plugin and Node 22.18 or newer, 22 or 24 LTS (m
 | `pnpm local:week [--none \| --text "…"]` | The owner's weekly note «що не спрацювало» in a local file; nothing is sent (below). |
 | `pnpm local:dev` | The whole app to click through: the services above, then the API, worker, scheduler and web app (below). |
 | `pnpm evaluator [playwright options]` | The evaluator's scenarios (`evaluator/**/*.spec.ts`) on the app of `pnpm local:dev`, on a throwaway database (below). |
+
+## Virus check (ClamAV)
+
+The app takes a file (a bank statement, an attachment) only after a virus check (IMP-19@import FR 6, BUD-13@import
+FR 4). `pnpm local:dev` gives the API the address of the `clamav` service by itself; `WS_CLAMD_ADDRESS` or
+`WS_FILE_SCANNER=test` (synthetic files only) in your environment take precedence.
+
+- **While ClamAV does not answer, every upload is refused** («Files cannot be checked right now»). It takes a minute or
+  two to load its virus databases after a start; `pnpm local:status` says whether it is ready.
+- The service needs about 1 GB of memory (measured once, right after the start; more while it reloads newer databases).
+  Give Docker Desktop at least 4 GB.
+- The image holds the databases of the day it was built; freshclam inside it downloads newer ones once a day from
+  `database.clamav.net` into the volume `clamav-db`. No file of yours leaves the machine. `pnpm local:reset` returns to
+  the databases of the image.
+- The image is `clamav/clamav-debian` of the ClamAV project: it runs on amd64 and arm64 (Apple silicon); the image
+  `clamav/clamav` is amd64 only.
+- Without Docker (`WS_TEST_PG_ADMIN_URL`) there is no checker: set `WS_CLAMD_ADDRESS` to your own clamd (the settings
+  it needs: [apps/api/README.md](../../apps/api/README.md)).
 
 ## The whole app (`pnpm local:dev`)
 
