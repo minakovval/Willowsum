@@ -599,6 +599,16 @@
   }
 }
 
+/*
+ * DS-05@poc FR 3: the fit is measured right after a size is set. The reduced-motion rule of base.css gives every element
+ * a transition of 0.01 ms, under which the old size is still the one measured: no transition here at all
+ * (the rule above sets only the duration, so `none` needs no `!important`).
+ */
+.ws-amount-fit,
+.ws-amount-fit * {
+  transition: none;
+}
+
 /* CMP-07, DS-08 item 11: one unbreakable run; after a label it moves to a new line as a whole. */
 .ws-amount-fit {
   position: relative;

@@ -168,3 +168,30 @@ test("DS-05@poc FR 3: an amount measured before its web font arrived is fitted a
   expect(slow.length).toBeGreaterThan(0);
   expect(slow).toEqual(fast);
 });
+
+test("DS-05@poc FR 3: with reduced motion a fitted amount is measured at once and stays as it is", async ({
+  page,
+}) => {
+  const drawn = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      const snap = () =>
+        [...document.querySelectorAll(".gallery-fit__box .ws-amount-fit")].map((fit) => {
+          const shown = fit.querySelector<HTMLElement>(".ws-amount:not(.ws-amount-fit__probe)")!;
+          return `${shown.textContent} @ ${shown.style.fontSize}`;
+        });
+      const seen = new Set<string>();
+      for (let frame = 0; frame < 30; frame++) {
+        await new Promise((done) => requestAnimationFrame(done));
+        seen.add(snap().join(" | "));
+      }
+      return [...seen];
+    });
+  await page.goto("/?design=v2#/gallery/tokens");
+  await expect(page.locator("#g-fit")).toBeAttached();
+  const usual = await drawn();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator("#g-fit")).toBeAttached();
+  expect(await drawn()).toEqual(usual);
+});
