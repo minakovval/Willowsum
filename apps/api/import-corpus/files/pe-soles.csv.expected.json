@@ -1,0 +1,89 @@
+{
+  "file": "pe-soles.csv",
+  "country": "PE",
+  "region": "americas",
+  "locale": "es-PE",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "PEN",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["символ «S/» з косою рискою"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "13242.12",
+  "closing": "19799.16",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "8696.12",
+      "currency": "PEN",
+      "description": "NÓMINA EMPRESA FICTICIA S.L."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-28.08",
+      "currency": "PEN",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-120.32",
+      "currency": "PEN",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-354.64",
+      "currency": "PEN",
+      "description": "RECIBO AGUA MUNICIPAL FICTICIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-2459.28",
+      "currency": "PEN",
+      "description": "TRANSFERENCIA A JOSÉ PRUEBA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-38.40",
+      "currency": "PEN",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-427.20",
+      "currency": "PEN",
+      "description": "RETIRADA CAJERO 0193"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1938.76",
+      "currency": "PEN",
+      "description": "TRANSFERENCIA DE MARÍA MUESTRA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-582.64",
+      "currency": "PEN",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "44.84",
+      "currency": "PEN",
+      "description": "DEVOLUCIÓN PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-16.00",
+      "currency": "PEN",
+      "description": "COMISIÓN MANTENIMIENTO"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-96.12",
+      "currency": "PEN",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    }
+  ]
+}

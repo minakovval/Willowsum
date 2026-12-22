@@ -1,0 +1,89 @@
+{
+  "file": "bd-bengali-digits.csv",
+  "country": "BD",
+  "region": "asia",
+  "locale": "bn-BD",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "BDT",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["бенгальські цифри «০৩/১১/২০২৫»", "індійські групи", "«৳» у клітинці"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "403411.40",
+  "closing": "587420.40",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "252033.60",
+      "currency": "BDT",
+      "description": "বেতন উদাহরণ লিমিটেড"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-3302.60",
+      "currency": "BDT",
+      "description": "কার্ডে কেনাকাটা পরীক্ষা বেকারি"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-14029.40",
+      "currency": "BDT",
+      "description": "কার্ডে কেনাকাটা পরীক্ষা বেকারি"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-9773.40",
+      "currency": "BDT",
+      "description": "বিদ্যুৎ বিল কাল্পনিক"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-58521.40",
+      "currency": "BDT",
+      "description": "বিকাশ পাঠানো রহিম পরীক্ষা"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-4958.80",
+      "currency": "BDT",
+      "description": "কার্ডে কেনাকাটা পরীক্ষা বেকারি"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-6050.80",
+      "currency": "BDT",
+      "description": "এটিএম উত্তোলন"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "51835.00",
+      "currency": "BDT",
+      "description": "জমা করিম নমুনা"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-23146.20",
+      "currency": "BDT",
+      "description": "কার্ডে কেনাকাটা পরীক্ষা বেকারি"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "4405.80",
+      "currency": "BDT",
+      "description": "ফেরত পরীক্ষা বেকারি"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-526.40",
+      "currency": "BDT",
+      "description": "হিসাব রক্ষণাবেক্ষণ ফি"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-3956.40",
+      "currency": "BDT",
+      "description": "কার্ডে কেনাকাটা পরীক্ষা বেকারি"
+    }
+  ]
+}

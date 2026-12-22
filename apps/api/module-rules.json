@@ -174,7 +174,7 @@
     },
     "reports": {
       "layer": "process",
-      "dependsOn": ["ledger"]
+      "dependsOn": ["accounts", "ledger"]
     },
     "saved-views": {
       "layer": "platform",

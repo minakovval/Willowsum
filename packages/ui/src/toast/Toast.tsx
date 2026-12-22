@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { Icon, type IconName } from "../icons/Icon.tsx";
-import { motion } from "../tokens/motion.ts";
+import { designTokens } from "../tokens/design.ts";
+import { designNear, useDesign } from "../theme/useDesign.ts";
 
 /** «✓» success, «✕» error, «i» information (CMP-20 «Будова»). */
 export type ToastTone = "success" | "error" | "info";
@@ -9,7 +10,9 @@ export interface ToastProps {
   /** One short line in the past tense («Категорію підтверджено»). */
   text: string;
   tone?: ToastTone | undefined;
-  /** The one action, «Відмінити» (never «Скасувати»): returns the action just done. */
+  /** Design v2: the symbol of another action (a bin for a deletion) instead of the tone's marker (CMP-20@ds FR 2). */
+  icon?: IconName | undefined;
+  /** The one action, «Відмінити» (never «Скасувати»): returns the action just done; an error's «Повторити». */
   action?: { label: string; onAction: () => void } | undefined;
   /** Lets the consumer move the focus to the action (a shortcut that reaches the toast from anywhere). */
   actionRef?: Ref<HTMLButtonElement> | undefined;
@@ -25,8 +28,8 @@ const MARKER: Readonly<Record<ToastTone, IconName>> = { success: "check", error:
 
 /**
  * The toast of CMP-20 as the review queue needs it (BUD-12@PoC FR 6, wave 2 row 121): the result of the user's own
- * action, bottom left over the content, at most one action «Відмінити» and «×». A success or info message closes
- * itself after `duration-toast` (8 s), with the action after `duration-toast-undo` (10 s); an error stays until
+ * action, bottom left over the content (bottom centre in design v2), at most one action «Відмінити» and «×». A success or info message closes
+ * itself after `duration-toast` (8 s; 5 s in design v2, CMP-20@ds FR 5), with the action after `duration-toast-undo` (10 s); an error stays until
  * closed. The timer stops while the pointer is over the message or the focus is inside it. `role="status"`: read
  * without moving the focus; it never takes the focus. One at a time: the consumer renders a single Toast and gives a
  * new message a new `key`, which replaces the previous one and starts its own timer. No countdown is shown.
@@ -34,6 +37,7 @@ const MARKER: Readonly<Record<ToastTone, IconName>> = { success: "check", error:
 export function Toast({
   text,
   tone = "success",
+  icon,
   action,
   actionRef,
   actionKeys,
@@ -42,7 +46,19 @@ export function Toast({
 }: ToastProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const left = useRef<number>(action ? motion["duration-toast-undo"] : motion["duration-toast"]);
+  const root = useRef<HTMLDivElement>(null);
+  // The time left, read from the version's tokens when the timer first starts.
+  const left = useRef<number | null>(null);
+  const undo = action !== undefined;
+  const hasAction = useRef(undo);
+  const [design, designRef] = useDesign();
+  const setRoot = useCallback(
+    (el: HTMLDivElement | null) => {
+      root.current = el;
+      designRef(el);
+    },
+    [designRef],
+  );
   const dismiss = useRef(onDismiss);
   useEffect(() => {
     dismiss.current = onDismiss;
@@ -51,11 +67,13 @@ export function Toast({
 
   useEffect(() => {
     if (tone === "error" || paused) return;
+    const durations = designTokens(designNear(root.current!)).motion;
+    left.current ??= durations[hasAction.current ? "duration-toast-undo" : "duration-toast"];
     const started = Date.now();
     const timer = window.setTimeout(() => dismiss.current(), left.current);
     return () => {
       window.clearTimeout(timer);
-      left.current = Math.max(0, left.current - (Date.now() - started));
+      left.current = Math.max(0, left.current! - (Date.now() - started));
     };
   }, [tone, paused]);
 
@@ -67,6 +85,7 @@ export function Toast({
 
   return (
     <div
+      ref={setRoot}
       className="ws-toast"
       data-tone={tone}
       role="status"
@@ -79,7 +98,10 @@ export function Toast({
       onKeyDown={onKeyDown}
     >
       <span className="ws-toast-marker" aria-hidden="true">
-        <Icon name={MARKER[tone]} size={16} />
+        <Icon
+          name={design === "v2" ? (icon ?? (tone === "error" ? "warning" : MARKER[tone])) : MARKER[tone]}
+          size={16}
+        />
       </span>
       <span className="ws-toast-text">{text}</span>
       {action ? (
