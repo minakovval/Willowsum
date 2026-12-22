@@ -74,6 +74,11 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
            JOIN batches b ON b.household_id = e.household_id AND b.id = e.batch_id
            JOIN batch_applications a ON a.household_id = b.household_id AND a.batch_id = b.id AND NOT a.in_progress
           WHERE f.household_id = $1 AND f.id = $2 AND b.state = 'applied' AND b.deleting_at IS NULL
+            -- A file the person skipped («Пропустити») was not imported, whatever account it was read for.
+            AND NOT EXISTS (SELECT 1 FROM decisions d
+                             WHERE d.household_id = e.household_id AND d.batch_id = e.batch_id
+                               AND d.slot = 'file-account:' || e.id::text || ':own'
+                               AND d.decision ->> 'action' = 'skip')
           ORDER BY b.last_action_at, b.id
           LIMIT 1`,
         [h, batchFileId, accountId],
