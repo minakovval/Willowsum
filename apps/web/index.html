@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-design="v2">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -10,6 +10,8 @@
       DS-11 item 7: apply a stored manual theme before the first paint (no flash of the light theme).
       A classic blocking script from the app's own origin, not inline: the CSP allows scripts from 'self'
       only (NFR-14 FR 3). The key and values must match THEME_STORAGE_KEY / THEME_ATTRIBUTE in @willowsum/ui (tested).
+      `data-design` on <html> is the default design version (release ds, row B2; DEFAULT_DESIGN, tested); theme-init.js
+      only replaces it for `?design=`.
     -->
     <script src="./theme-init.js"></script>
   </head>

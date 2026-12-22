@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuditErasure } from "../src/modules/audit/index.ts";
 import { createLedgerErasure } from "../src/modules/ledger/index.ts";
@@ -211,6 +212,66 @@ describe("NFR-12@poc FR 3 / ADR-0013: the one-time login (#143 security review)"
       [ERASABLE_MODULES.map(erasureRoleName)],
     );
     expect(after).toEqual(ERASABLE_MODULES.map(() => ({ login: false, until: "-infinity", password: null })));
+  });
+
+  it("NFR-12@poc FR 3, ACC-07@accounts AC7: two runs at once take turns, neither loses its login (#2297)", async () => {
+    const order: string[] = [];
+    const run = async (name: string, during: () => Promise<void> = async () => undefined) => {
+      const admin = new pg.Client({ connectionString: db.url });
+      await admin.connect();
+      try {
+        await withErasureDatabases(
+          {
+            admin,
+            connectionAs: (role, password) => ({ connectionString: urlAs(db.url, role, password) }),
+            context: db.context,
+          },
+          async (era) => {
+            order.push(`${name} starts`);
+            await during();
+            for (const module of ERASABLE_MODULES)
+              await era.for(module).transaction((q) => q.query("SELECT 1"));
+            order.push(`${name} ends`);
+          },
+        );
+      } finally {
+        await admin.end();
+      }
+    };
+    /** The second run has come as far as it can: it waits for its turn, or (without turns) it is inside its own work. */
+    const secondArrived = () =>
+      expect
+        .poll(
+          async () => {
+            const { rowCount: waiting } = await db.owner.query(
+              `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+                  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+            );
+            return waiting === 1 || order.includes("second starts");
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(true);
+    let second: Promise<PromiseSettledResult<void>[]> | undefined;
+    const first = await Promise.allSettled([
+      run("first", async () => {
+        second = Promise.allSettled([run("second")]);
+        await secondArrived();
+      }),
+    ]);
+    expect([...first, ...(await second!)].map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
+    expect(order).toEqual(["first starts", "first ends", "second starts", "second ends"]);
+  });
+
+  it("NFR-12@poc FR 3: a failed run gives the turn back (#2297)", async () => {
+    await expect(
+      withTestErasureDatabases(db, () => Promise.reject(new Error("synthetic failure"))),
+    ).rejects.toThrow("synthetic failure");
+    const { rows } = await db.owner.query(
+      `SELECT 1 FROM pg_locks WHERE locktype = 'advisory'
+          AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+    );
+    expect(rows).toEqual([]);
   });
 
   it("NFR-12@poc FR 3: the SCRAM verifier has PostgreSQL's format and a fresh salt each time", () => {

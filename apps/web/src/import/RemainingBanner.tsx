@@ -12,7 +12,7 @@ import { useDone } from "./useDone.ts";
  * IMP-08@main-flows FR 14, ПВ-25 (G17; canvas «Лишилось вирішити» on «Транзакції», CMP-19 tone `info`): while the list of
  * «Лишилось вирішити» of the latest applied import is not done, «Транзакції» carry this banner with «Продовжити розбір» —
  * the only way back to «Готово». It has no «×» (C.20). The history row does not open «Готово». Variant: the latest applied
- * batch still inside its 7 days; an older import's list is not offered again.
+ * batch still inside its 30 days; an older import's list is not offered again.
  */
 export function RemainingBanner() {
   const api = useAuthApi();
