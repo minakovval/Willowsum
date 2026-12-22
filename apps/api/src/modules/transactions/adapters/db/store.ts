@@ -790,8 +790,9 @@ export interface CandidateSide {
 
 /**
  * «Не пара» of the pair (o, i). Every new transaction asks for the candidates, so the plain read keeps a bare NOT EXISTS
- * (an anti-join) and no `refused` column: under an OR, or selected, it is a subplan costed per pair, and on a young table
- * the estimate passes jit_above_cost — PostgreSQL then compiles the query on each create (FLW-41's load test: 503).
+ * (an anti-join) and no `refused` column: under an OR, or selected, it is a subplan costed per pair. The query is then
+ * slower, and on a young table the estimate can pass jit_above_cost: PostgreSQL compiles the query on some of the
+ * creates, about 0.4 s each, while the others wait for a connection (FLW-41's load test: 503).
  */
 const DISMISSED_PAIR = `EXISTS (SELECT 1 FROM transfer_dismissals d
                      WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)`;
