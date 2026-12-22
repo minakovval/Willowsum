@@ -1,10 +1,13 @@
-import { analyzeTable, findHeaderRow, planFromSummaries, summarizeSheet } from "../domain/index.ts";
+import { findHeaderRow, planFromSummaries, summarizeSheet, type StatementEvent } from "../domain/index.ts";
 import { dateCell } from "../domain/values.ts";
 import { SHEET_NOTES_MAX_SHEETS } from "./sheet-notes.ts";
 import { excelRows, excelSheetNames, rowsAsDelimited } from "./xlsx.ts";
 
 /** The header of the column that carries the sheet's name (an account word of IMP-15 FR 1: the engine finds it by it). */
 export const SHEET_ACCOUNT_HEADER = "Рахунок";
+
+/** The statement's own reading of a sheet given as delimited text: its events (`readStatementFile`). */
+export type SheetEvents = (delimited: Uint8Array) => readonly StatementEvent[];
 
 /** A row with a date and no other digit is a summary's period or a print date; an operation also has an amount. */
 const isPeriodLine = (row: readonly string[]): boolean =>
@@ -13,19 +16,21 @@ const isPeriodLine = (row: readonly string[]): boolean =>
 /**
  * IMP-15@main-flows FR 8 (#2294): the rows of the workbook's only table when it is not on the first sheet (a summary or
  * an empty sheet comes first) — the sheet `sheetNotes` calls skipped is then really the one not read. Null — read the
- * first sheet as before: the table is there, or the engine reads dates on the first sheet, period lines aside, that the
- * sheet plan does not see (compact dates, day, month and year columns, an unreadable amount), so it is no summary.
+ * first sheet as before: the table is there, or the statement's own reading of it (`eventsOf`, with the same file options) finds an
+ * operation: a dated event with an amount, or with an amount it cannot read (not a period line).
  */
 function onlyTableSheet(
   read: readonly { readonly name: string; readonly rows: string[][] }[],
   table: string | undefined,
+  eventsOf: SheetEvents | undefined,
 ): Uint8Array | null {
   const first = read[0]!;
   const sheet = read.find((s) => s.name === table);
-  if (!sheet || sheet === first) return null;
-  const rest = first.rows.filter((r) => !isPeriodLine(r));
-  const own = analyzeTable(rest, findHeaderRow(rest, 0), 0);
-  return !own.dates && !own.dateParts ? rowsAsDelimited(sheet.rows) : null;
+  if (!sheet || sheet === first || !eventsOf) return null;
+  const operation = eventsOf(rowsAsDelimited(first.rows)).some(
+    (e) => e.date !== null && (e.legs[0]?.amount != null || !isPeriodLine(first.rows[e.row - 1] ?? [])),
+  );
+  return operation ? null : rowsAsDelimited(sheet.rows);
 }
 
 /**
@@ -37,7 +42,7 @@ function onlyTableSheet(
  * Null — not this shape (one table on the first sheet, or a blank or repeated header name), the first sheet is read as before. A sheet is read, its rows kept and
  * let go with the table; the bound of the text is the CSV's.
  */
-export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
+export function workbookAsDelimited(bytes: Uint8Array, eventsOf?: SheetEvents): Uint8Array | null {
   const names = excelSheetNames(bytes);
   if (names.length < 2 || names.length > SHEET_NOTES_MAX_SHEETS) return null;
   const read = names.map((name) => {
@@ -49,7 +54,7 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
   // the rows of its sheets one after another, with no account column: it is one account.
   const joined = plan.tables.length === 1 && plan.tables[0]!.sheets.length > 1;
   // IMP-15@main-flows FR 8 (#2294): the only table of the workbook is read from the sheet it is on.
-  if (plan.tables.length < 2 && !joined) return onlyTableSheet(read, plan.tables[0]?.sheets[0]);
+  if (plan.tables.length < 2 && !joined) return onlyTableSheet(read, plan.tables[0]?.sheets[0], eventsOf);
   const byName = new Map(read.map((s) => [s.name, s]));
   const columns: { key: string; label: string }[] = [];
   const out: { cells: Map<string, string>; account: string }[] = [];

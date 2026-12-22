@@ -127,4 +127,58 @@ describe("IMP-15@main-flows FR 8: the only table is read from its sheet (#2294)"
     const bare = { name: "Movimientos", rows: operations.rows.slice(1) };
     expect(amounts(read(summary, bare))).toEqual(three);
   });
+
+  // Shapes the first sheet alone reads right: its figures, totals and empty marks do not make it a summary.
+  const compactRows = [
+    [T("20261001"), T("SAMPLE ONE"), N("-1.00")],
+    [T("20261014"), T("SAMPLE TWO"), N("-2.00")],
+  ];
+  const partRows = [
+    [N("1"), N("10"), N("2026"), T("SAMPLE ONE"), N("-1.00")],
+    [N("14"), N("11"), N("2026"), T("SAMPLE TWO"), N("-2.00")],
+  ];
+  const opening = [T("Opening balance"), N("100")];
+  it.each<[string, XlsxCell[][]]>([
+    [
+      "compact dates between an opening and a closing balance",
+      [opening, header, ...compactRows, [T("Closing balance"), T(""), N("97")]],
+    ],
+    [
+      "compact dates and a row with an empty mark for the date",
+      [header, ...compactRows, [T("-"), T("SAMPLE THREE"), N("-3.00")]],
+    ],
+    [
+      "date parts without a header between two balances",
+      [opening, ...partRows, [T("Closing balance"), N("97")]],
+    ],
+  ])("IMP-15@main-flows FR 8: a first sheet with %s stays the sheet read", (_, rows) => {
+    const out = read({ name: "First", rows }, operations);
+    expect(amounts(out).slice(0, 2)).toEqual([
+      ["2026-10-01", "-1"],
+      [rows.includes(partRows[1]!) ? "2026-11-14" : "2026-10-14", "-2"],
+    ]);
+  });
+
+  it("IMP-15@main-flows FR 8: a recipe's header row still reads the first sheet with compact dates", () => {
+    const rows = [[T("Client"), T("Sample Person"), T("Branch")], header, ...compactRows];
+    const bytes = new Uint8Array(workbook([{ name: "First", rows }, operations]));
+    expect(amounts(parseStatement(bytes, { headerRow: 1 }))).toEqual([
+      ["2026-10-01", "-1"],
+      ["2026-10-14", "-2"],
+    ]);
+  });
+
+  it("IMP-15@main-flows FR 8: a summary with a compact print date is still a summary", () => {
+    const rows = [
+      [T("Fecha"), N("20261031")],
+      [T("Saldo final"), N("974.5")],
+    ];
+    expect(amounts(read({ name: "Resumen", rows }, operations))).toEqual(three);
+  });
+
+  it("IMP-15@main-flows FR 8: the original page shows a first sheet with compact dates, as the reading does", () => {
+    const rows = [[T("Opening balance"), N("100")], header, ...compactRows];
+    const page = originalPage(new Uint8Array(workbook([{ name: "First", rows }, operations])), {}, 1);
+    expect(page.rows[2]!.cells).toContain("SAMPLE ONE");
+  });
 });
