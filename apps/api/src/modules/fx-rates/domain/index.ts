@@ -27,7 +27,9 @@ export {
   TODAY_RATE_MAX_AGE_DAYS,
   isRestrictedConvertibility,
   rateCoversDate,
+  rateIsStale,
   todayRateIsApproximate,
+  STALE_RATE_WORKING_DAYS,
 } from "./currencies.ts";
 export { FIXED_CONVERSIONS, FIXED_CONVERSION_SOURCE, fixedConversionRate } from "./fixed-conversions.ts";
 export type { FixedConversion } from "./fixed-conversions.ts";

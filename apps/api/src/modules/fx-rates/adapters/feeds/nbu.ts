@@ -10,6 +10,7 @@ import {
 } from "../../../../platform/adapters/index.ts";
 import { NBU_SOURCE, PIVOT_CURRENCY, type PivotRate } from "../../domain/index.ts";
 import type { FxRateFeed } from "../../application/index.ts";
+import { createSourceQueue } from "./queue.ts";
 
 /**
  * Official rates to the hryvnia (VAL-05 FR 3, ARC-05). A read: safe to repeat. Sends only the date and the
@@ -90,10 +91,14 @@ export function nbuRateFeed(options: NbuFeedOptions = {}): FxRateFeed {
     ...(options.random ? { random: options.random } : {}),
     ...(options.policy ? { policy: options.policy } : {}),
   });
+  const queue = createSourceQueue({
+    worstCase: client.policy.retry.maxAttempts,
+    ...(options.clock ? { clock: options.clock } : {}),
+  });
   const http = createProviderHttp({
     baseUrl: options.baseUrl ?? NBU_BASE_URL,
     client,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
+    fetch: queue.counted(options.fetch ?? ((request) => globalThis.fetch(request))),
   });
   const op = OFFICIAL_RATES_PORT.operations.dailyRates;
   return {
@@ -101,13 +106,15 @@ export function nbuRateFeed(options: NbuFeedOptions = {}): FxRateFeed {
     async dailyRates(date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("A rates date is YYYY-MM-DD");
       // The answer is checked inside the call, so a broken answer counts towards the breaker.
-      return http.getText(op, { date: date.replaceAll("-", ""), json: "" }, (text) => {
-        try {
-          return parseNbuRates(text, date);
-        } catch {
-          throw new ProviderError("invalid-response", client.provider, op.name);
-        }
-      });
+      return queue.run(date, () =>
+        http.getText(op, { date: date.replaceAll("-", ""), json: "" }, (text) => {
+          try {
+            return parseNbuRates(text, date);
+          } catch {
+            throw new ProviderError("invalid-response", client.provider, op.name);
+          }
+        }),
+      );
     },
   };
 }

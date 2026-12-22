@@ -1,0 +1,89 @@
+{
+  "file": "vn-dong.csv",
+  "country": "VN",
+  "region": "asia",
+  "locale": "vi-VN",
+  "format": "csv",
+  "encoding": "utf-8-bom",
+  "accountCurrency": "VND",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["донги без дробів «1.234.500» — крапки лише між тисячами", "дуже великі суми"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "133178400",
+  "closing": "180188100",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "58359000",
+      "currency": "VND",
+      "description": "LUONG CONG TY GIA DINH TNHH"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1110900",
+      "currency": "VND",
+      "description": "Thanh toán thẻ Tiệm bánh Thử nghiệm"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1018800",
+      "currency": "VND",
+      "description": "Thanh toán thẻ Tiệm bánh Thử nghiệm"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2262000",
+      "currency": "VND",
+      "description": "Tiền nước Công ty Giả định"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-9130800",
+      "currency": "VND",
+      "description": "Chuyển khoản tới Nguyễn Văn Thử"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-457800",
+      "currency": "VND",
+      "description": "Thanh toán thẻ Tiệm bánh Thử nghiệm"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2715000",
+      "currency": "VND",
+      "description": "Rút tiền ATM"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "6886800",
+      "currency": "VND",
+      "description": "Nhận tiền từ Trần Thị Mẫu"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-988800",
+      "currency": "VND",
+      "description": "Thanh toán thẻ Tiệm bánh Thử nghiệm"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "620700",
+      "currency": "VND",
+      "description": "Hoàn tiền Tiệm bánh Thử nghiệm"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-196200",
+      "currency": "VND",
+      "description": "Phí quản lý tài khoản"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-976500",
+      "currency": "VND",
+      "description": "Thanh toán thẻ Tiệm bánh Thử nghiệm"
+    }
+  ]
+}

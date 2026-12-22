@@ -1,0 +1,89 @@
+{
+  "file": "hu-huf-integer.csv",
+  "country": "HU",
+  "region": "europe",
+  "locale": "hu-HU",
+  "format": "csv",
+  "encoding": "windows-1250",
+  "accountCurrency": "HUF",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["дата «2025.11.03.» з крапкою в кінці", "форинти без дробів, хоча ISO 4217 дає 2 знаки"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "1565951",
+  "closing": "2008127",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "889359",
+      "currency": "HUF",
+      "description": "MUNKABÉR PÉLDA KFT."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-11918",
+      "currency": "HUF",
+      "description": "KÁRTYÁS VÁSÁRLÁS PÉKSÉG MINTA"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-25330",
+      "currency": "HUF",
+      "description": "KÁRTYÁS VÁSÁRLÁS PÉKSÉG MINTA"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-22007",
+      "currency": "HUF",
+      "description": "CSOPORTOS BESZEDÉS VÍZMŰ FIKTÍV"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-329304",
+      "currency": "HUF",
+      "description": "ÁTUTALÁS KOVÁCS TESZT"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-13533",
+      "currency": "HUF",
+      "description": "KÁRTYÁS VÁSÁRLÁS PÉKSÉG MINTA"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-62673",
+      "currency": "HUF",
+      "description": "ATM KÉSZPÉNZFELVÉTEL"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "51027",
+      "currency": "HUF",
+      "description": "JÓVÁÍRÁS SZŐKE PRÓBA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-41031",
+      "currency": "HUF",
+      "description": "KÁRTYÁS VÁSÁRLÁS PÉKSÉG MINTA"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "13380",
+      "currency": "HUF",
+      "description": "VISSZATÉRÍTÉS PÉKSÉG MINTA"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-1181",
+      "currency": "HUF",
+      "description": "SZÁMLAVEZETÉSI DÍJ"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-4613",
+      "currency": "HUF",
+      "description": "KÁRTYÁS VÁSÁRLÁS PÉKSÉG MINTA"
+    }
+  ]
+}

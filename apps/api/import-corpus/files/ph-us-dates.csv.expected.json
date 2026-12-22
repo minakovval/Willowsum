@@ -1,0 +1,89 @@
+{
+  "file": "ph-us-dates.csv",
+  "country": "PH",
+  "region": "asia",
+  "locale": "en-PH",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "PHP",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["американський порядок дати в Азії", "«₱» у клітинці"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "118589.46",
+  "closing": "295428.54",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "202321.68",
+      "currency": "PHP",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1422.96",
+      "currency": "PHP",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-7023.06",
+      "currency": "PHP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2959.44",
+      "currency": "PHP",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-14646.72",
+      "currency": "PHP",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-2482.26",
+      "currency": "PHP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-10198.32",
+      "currency": "PHP",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "19364.40",
+      "currency": "PHP",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-4804.80",
+      "currency": "PHP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "906.84",
+      "currency": "PHP",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-502.26",
+      "currency": "PHP",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1714.02",
+      "currency": "PHP",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

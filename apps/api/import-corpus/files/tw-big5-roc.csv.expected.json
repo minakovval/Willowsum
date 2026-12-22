@@ -1,0 +1,89 @@
+{
+  "file": "tw-big5-roc.csv",
+  "country": "TW",
+  "region": "asia",
+  "locale": "zh-TW",
+  "format": "csv",
+  "encoding": "big5",
+  "accountCurrency": "TWD",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["Big5", "рік Республіки Китай «114/11/03» (= 2025)", "без дробів"],
+  "source": "типовий для тайванських банків",
+  "opening": "84908",
+  "closing": "136442",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "87264",
+      "currency": "TWD",
+      "description": "薪資 範例科技股份有限公司"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1421",
+      "currency": "TWD",
+      "description": "刷卡 虛構咖啡館"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1901",
+      "currency": "TWD",
+      "description": "消費 樣品超市"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2017",
+      "currency": "TWD",
+      "description": "代繳 虛構自來水"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-35538",
+      "currency": "TWD",
+      "description": "轉帳 王小明（虛構）"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-1446",
+      "currency": "TWD",
+      "description": "刷卡 虛構咖啡館"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-5262",
+      "currency": "TWD",
+      "description": "ATM提款"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "17995",
+      "currency": "TWD",
+      "description": "轉入 陳美玲（虛構）"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-5732",
+      "currency": "TWD",
+      "description": "消費 樣品超市"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "541",
+      "currency": "TWD",
+      "description": "退款 樣品超市"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-137",
+      "currency": "TWD",
+      "description": "跨行手續費"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-812",
+      "currency": "TWD",
+      "description": "刷卡 虛構咖啡館"
+    }
+  ]
+}
