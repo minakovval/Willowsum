@@ -718,6 +718,18 @@ function postedCurrency(
   return null;
 }
 
+/** The operation's currency column beside a card amount whose header names the card's currency. */
+function headerNamed(
+  facts: readonly ColumnFacts[],
+  taken: ReadonlyMap<Role, number>,
+): { column: number; from: number; code: string } | null {
+  const [column, from] = [taken.get("original-currency"), taken.get("amount")];
+  if (column === undefined || from === undefined || taken.has("currency")) return null;
+  const header = facts[from]!.header;
+  const code = header ? headerCurrency(header) : null;
+  return code ? { column, from, code } : null;
+}
+
 /** The share of the sampled rows the column has a value in. */
 const fillOf = (f: ColumnFacts): number =>
   f.cells.length === 0 ? 0 : f.cells.filter((c) => c.trim() !== "").length / f.cells.length;
@@ -899,6 +911,14 @@ function cardAndOperation(
     assigned.set(column, role);
     taken.set(role, column);
   }
+  // Whole numbers no header calls a rate (a card's last digits) are not checked against the two amounts.
+  const rate = taken.get("exchange-rate");
+  if (rate !== undefined && !scored[rate]!.get("exchange-rate")?.word) {
+    if (facts[rate]!.cells.every((c) => !/[.,]/.test(c))) {
+      assigned.set(rate, "ignore");
+      taken.delete("exchange-rate");
+    }
+  }
   return true;
 }
 
@@ -1055,11 +1075,14 @@ function decideColumns(
     if (SINGLE.has(role)) taken.set(role, i);
   }
   const paired = contentPair(facts, scored, assigned, taken, readCell);
-  if (history || !cardAndOperation(facts, scored, assigned, taken)) {
+  const cardBeside = !history && cardAndOperation(facts, scored, assigned, taken);
+  if (!cardBeside) {
     fullerAmount(facts, scored, assigned, taken);
     currencyOfRows(facts, scored, assigned, taken);
   }
   const posted = postedCurrency(facts, assigned, taken);
+  // The card's amount header names its currency: that is why the other currency column is the operation's.
+  const inHeader = posted ?? (cardBeside ? headerNamed(facts, taken) : null);
   if (posted) {
     // The bare currency column is the original operation's: its score is the one it had as the row's currency.
     const scores = scored[posted.column]!;
@@ -1090,8 +1113,12 @@ function decideColumns(
       of: f.kind.of,
     });
     if (paired.has(i)) evidence.push({ code: "debit-credit-columns", column: f.column });
-    if (posted?.column === i)
-      evidence.push({ code: "currency-in-header", column: facts[posted.from]!.column, word: posted.code });
+    if (inHeader?.column === i)
+      evidence.push({
+        code: "currency-in-header",
+        column: facts[inHeader.from]!.column,
+        word: inHeader.code,
+      });
     const ranked = [...scores].sort((a, b) => b[1].score - a[1].score);
     const better = ranked.find(
       ([role]) => role !== chosenRole && SINGLE.has(role) && taken.has(role) && taken.get(role) !== i,

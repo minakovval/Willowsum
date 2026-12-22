@@ -270,3 +270,20 @@ describe("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: «Billing Amount» bes
     },
   );
 });
+
+describe("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: two amount and currency pairs beside a card's last digits", () => {
+  it("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: the billing pair is the account's, and the digits are no rate", () => {
+    const p = parse([
+      "Transaction Date,Merchant Name,Transaction Amount,Transaction Currency,Billing Amount,Billing Currency,Card Last 4 Digits",
+      "01/10/2026,Grocer,-2500.00,INR,-110.00,AED,0042",
+      "04/10/2026,Electronics,-1400.00,AED,-1400.00,AED,0042",
+      "09/10/2026,Cafe,-35.00,USD,-128.80,AED,0042",
+    ]);
+    expect(view(p)).toEqual([
+      ["-110.00", "AED", "-2500.00", "INR"],
+      ["-1400.00", "AED", "-1400.00", "AED"],
+      ["-128.80", "AED", "-35.00", "USD"],
+    ]);
+    expect(p.events.events.flatMap((e) => e.flags)).toEqual([]);
+  });
+});
