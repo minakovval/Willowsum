@@ -1,15 +1,20 @@
 import { analyzeTable, findHeaderRow, planFromSummaries, summarizeSheet } from "../domain/index.ts";
+import { dateCell } from "../domain/values.ts";
 import { SHEET_NOTES_MAX_SHEETS } from "./sheet-notes.ts";
 import { excelRows, excelSheetNames, rowsAsDelimited } from "./xlsx.ts";
 
 /** The header of the column that carries the sheet's name (an account word of IMP-15 FR 1: the engine finds it by it). */
 export const SHEET_ACCOUNT_HEADER = "Рахунок";
 
+/** A row with a date and no other digit is a summary's period or a print date; an operation also has an amount. */
+const isPeriodLine = (row: readonly string[]): boolean =>
+  row.some((c) => dateCell(c) !== null) && !row.some((c) => dateCell(c) === null && /\p{N}/u.test(c));
+
 /**
  * IMP-15@main-flows FR 8 (#2294): the rows of the workbook's only table when it is not on the first sheet (a summary or
  * an empty sheet comes first) — the sheet `sheetNotes` calls skipped is then really the one not read. Null — read the
- * first sheet as before: the table is there, or has no header, or the engine reads dates on the first sheet that the
- * sheet plan does not see (compact dates, day, month and year columns), so it is no summary.
+ * first sheet as before: the table is there, or the engine reads dates on the first sheet, period lines aside, that the
+ * sheet plan does not see (compact dates, day, month and year columns, an unreadable amount), so it is no summary.
  */
 function onlyTableSheet(
   read: readonly { readonly name: string; readonly rows: string[][] }[],
@@ -17,8 +22,9 @@ function onlyTableSheet(
 ): Uint8Array | null {
   const first = read[0]!;
   const sheet = read.find((s) => s.name === table);
-  if (!sheet || sheet === first || findHeaderRow(sheet.rows, 0) === null) return null;
-  const own = analyzeTable(first.rows, findHeaderRow(first.rows, 0), 0);
+  if (!sheet || sheet === first) return null;
+  const rest = first.rows.filter((r) => !isPeriodLine(r));
+  const own = analyzeTable(rest, findHeaderRow(rest, 0), 0);
   return !own.dates && !own.dateParts ? rowsAsDelimited(sheet.rows) : null;
 }
 

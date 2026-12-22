@@ -62,16 +62,14 @@ const width = (row: readonly string[]): number => {
 
 const filled = (row: readonly string[]): string[] => row.map((c) => c.trim()).filter((c) => c !== "");
 
-const isKey = (cell: string | undefined): boolean => cell !== undefined && cell.endsWith(":");
-
 /** A wide row of words and no values: what a header looks like, whatever its «:». */
 const wordy = (cells: readonly string[], needed: number): boolean =>
   cells.length >= needed &&
   !cells.some((c) => VALUE.test(c)) &&
   cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2;
 
-/** A row of a table, not of a preamble: as wide as the table, with a date and an amount. */
-const isOperation = (cells: readonly string[], needed: number): boolean =>
+/** A row as wide as the table, with a date and an amount: an operation, or a dated figure of the preamble. */
+const isDated = (cells: readonly string[], needed: number): boolean =>
   cells.length >= needed &&
   cells.some((c) => dateCell(c) !== null) &&
   cells.some((c) => dateCell(c) === null && numberCell(c) !== null);
@@ -80,11 +78,21 @@ const isOperation = (cells: readonly string[], needed: number): boolean =>
 const startsWithDate = (cells: readonly string[]): boolean =>
   dateCell(cells[/^\d{1,6}$/.test(cells[0]!) ? 1 : 0] ?? "") !== null;
 
+/** Titles two rows have in common: the tables of one file repeat them, a «key: value» line of a preamble does not. */
+const sharedTitles = (a: readonly string[], b: readonly string[]): number => {
+  const names = new Set(a.map(normalizeHeaderCell).filter((t) => t !== ""));
+  return new Set(b.map(normalizeHeaderCell).filter((t) => names.has(t))).size;
+};
+
+/** Rows with no header of their own that make a first table; one or two dated lines are a preamble (balances, a print date). */
+const HEADERLESS_ROWS = 3;
+
 /**
  * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
- * Rows of operations never stay above it (IMP-01@PoC FR 5, #2293: a second table's header would hide the first table):
- * then the header is the first table's — the nearest row above them that only a «:» in a later column's title had
- * ruled out — or there is none, and every row is data, read or shown as unread.
+ * Rows of operations do not stay above it (IMP-01@PoC FR 5, #2293: a second table's header would hide the first table):
+ * the header is the first table's when a «:» in a title had ruled that row out, dated rows follow it and it repeats at
+ * least two titles of the row found; with no such row and `HEADERLESS_ROWS` rows that start with a date there is none,
+ * and every row is data, read or shown as unread. Any other dated line above the header is the preamble's.
  */
 export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
   const widths = new Map<number, number>();
@@ -96,14 +104,23 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   let seen = 0;
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
   const needed = Math.max(2, Math.ceil(usual * 0.6));
-  let titled: number | null = null;
-  let operations = false;
+  const titled: { readonly at: number; readonly cells: readonly string[] }[] = [];
+  let lastDated = -1;
+  let dateFirst = 0;
   for (let i = from; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
-    if (wordy(cells, needed) && !cells.some(isKey)) return operations ? titled : i;
-    if (operations) continue;
-    if (isOperation(cells, needed) && (titled !== null || startsWithDate(cells))) operations = true;
-    else if (wordy(cells, needed) && !isKey(cells[0])) titled = i;
+    if (isDated(cells, needed)) {
+      lastDated = i;
+      if (startsWithDate(cells)) dateFirst++;
+    }
+    if (!wordy(cells, needed)) continue;
+    if (cells.some((c) => c.endsWith(":"))) {
+      titled.push({ at: i, cells });
+      continue;
+    }
+    const first = titled.find((t) => t.at < lastDated && sharedTitles(t.cells, cells) >= 2);
+    if (first) return first.at;
+    return dateFirst >= HEADERLESS_ROWS ? null : i;
   }
   return null;
 }

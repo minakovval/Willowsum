@@ -77,4 +77,54 @@ describe("IMP-15@main-flows FR 8: the only table is read from its sheet (#2294)"
     const out = read(compact, operations);
     expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-1", "-2"]);
   });
+
+  it("IMP-15@main-flows FR 8: a summary with its period in one row is still a summary", () => {
+    const period = {
+      name: "Resumen",
+      rows: [
+        [T("Periodo"), D("2026-10-01"), D("2026-10-31")],
+        [T("Saldo inicial"), N("1000")],
+        [T("Saldo final"), N("974.5")],
+      ],
+    };
+    expect(amounts(read(period, operations))).toEqual(three);
+  });
+
+  const header = [T("Date"), T("Description"), T("Amount")];
+  // An amount the engine cannot read keeps the sheet out of the plan, so only the sheet choice decides.
+  it("IMP-15@main-flows FR 8: a first sheet with one operation of an unreadable amount stays the sheet read", () => {
+    const one = { name: "One", rows: [header, [D("2026-10-05"), T("SAMPLE SINGLE"), T("42.00 DR*")]] };
+    expect(read(one, operations).events.events.map((e) => e.date)).toEqual(["2026-10-05"]);
+  });
+
+  it("IMP-15@main-flows FR 8: a summary with its period in two rows is still a summary", () => {
+    const period = {
+      name: "Resumen",
+      rows: [
+        [T("Desde"), D("2026-10-01")],
+        [T("Hasta"), D("2026-10-31")],
+        [T("Saldo final"), N("974.5")],
+      ],
+    };
+    expect(amounts(read(period, operations))).toEqual(three);
+  });
+
+  it("IMP-15@main-flows FR 8: a print date above compact dates leaves the first sheet the one read", () => {
+    const compact = {
+      name: "Compact",
+      rows: [
+        [T("Printed"), D("2026-10-31")],
+        [T("Date"), T("Description"), T("Amount")],
+        [T("20261001"), T("SAMPLE ONE"), N("-1.00")],
+        [T("20261014"), T("SAMPLE TWO"), N("-2.00")],
+      ],
+    };
+    const out = read(compact, operations);
+    expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-1", "-2"]);
+  });
+
+  it("IMP-15@main-flows FR 8: the only table has no header — it is read, not the summary", () => {
+    const bare = { name: "Movimientos", rows: operations.rows.slice(1) };
+    expect(amounts(read(summary, bare))).toEqual(three);
+  });
 });

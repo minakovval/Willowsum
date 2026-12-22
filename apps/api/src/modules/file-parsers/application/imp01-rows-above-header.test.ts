@@ -63,4 +63,38 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(out.analysis.table.headerRow).toBe(5);
     expect(rowsOf(out)).toEqual([6, 7, 8]);
   });
+
+  const TABLE = [
+    "Date;Description;Amount;Balance",
+    "02.11.2026;SAMPLE SHOP;-10.00;990.00",
+    "13.11.2026;SAMPLE CAFE;-5.50;984.50",
+    "14.11.2026;SAMPLE PAY;100.00;1084.50",
+  ];
+  it.each([
+    ["a dated opening balance, date first", ["01.11.2026;Opening balance;1000.00"]],
+    [
+      "dated opening and closing balances, date first",
+      ["01.11.2026;Opening balance;1000.00", "14.11.2026;Closing balance;1084.50"],
+    ],
+    ["a print date and a statement number", ["22.12.2026;Statement no;12"]],
+    [
+      "«key: value» pairs and a dated balance",
+      ["Account holder;SAMPLE NAME;Account:;current", "Opening balance;01.11.2026;1000.00"],
+    ],
+    ["a summary with «:» titles", ["From:;To:;Opening:;Closing:", "01.11.2026;14.11.2026;1000.00;1084.50"]],
+  ])("IMP-01@PoC FR 5: %s above the header stays the preamble", (_, preamble) => {
+    const out = read(...preamble, ...TABLE);
+    expect(out.analysis.table.headerRow).toBe(preamble.length + 1);
+    expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+  });
+
+  it("IMP-01@PoC FR 5: every title of the first table ends with «:» — its rows are read too", () => {
+    const out = read(
+      "Date:;Description:;Amount:;Balance:",
+      ...TABLE.slice(1),
+      ...["", TABLE[0]!, "20.11.2026;PENDING;-7.00;"],
+    );
+    expect(out.analysis.table.headerRow).toBe(1);
+    expect(rowsOf(out)).toEqual(expect.arrayContaining([2, 3, 4, 7]));
+  });
 });
