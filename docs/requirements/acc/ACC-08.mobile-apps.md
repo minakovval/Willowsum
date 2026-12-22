@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-10, П-21, NFR-01, NFR-12
 - Сценарії: UC-ACC-02, UC-ACC-17, UC-ACC-37, UC-ACC-38, UC-ACC-40, UC-ACC-41, UC-ACC-42, UC-ACC-43, UC-ACC-44, UC-ACC-45, UC-ACC-46, UC-ACC-47, UC-ACC-48
 - Модуль: household, data-erasure
-- Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts
+- Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/test/acc08-several-spaces.it.test.ts, apps/api/src/modules/data-erasure/acc07-clear-data.it.test.ts
 
 **Мета.** Як голова родини, я хочу тримати дані родини в окремому просторі, бути учасником інших просторів (наприклад, батьків), передавати власність простору іншій людині та видаляти простір, щоб дані різних родин не змішувалися, а керування простором не залежало від однієї людини назавжди.
 

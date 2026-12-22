@@ -131,6 +131,7 @@ const indent = (css: string): string =>
     .map((l) => (l ? `  ${l}` : l))
     .join("\n");
 
+/** Every type style by name, with the v1 metrics. */
 const typeStyles = (): [string, TypeStyle][] => [
   ...Object.entries(typeScale),
   ...Object.entries(componentTypeScale),
@@ -255,11 +256,11 @@ export function buildTokensCss(source: DesignSource = designOverrides): string {
   const designs = designBlocks(source);
   const base: string[] = [
     ...Object.entries(tokens.fontFamilies).map(([n, v]) => decl(`font-${n}`, v)),
-    ...typeStyles().flatMap(([n, s]) => typeDeclarations(n, s)),
+    ...typeStyles().flatMap(([n]) => typeDeclarations(n, tokens.typeStyles[n]!)),
     ...Object.entries(space).map(([n, v]) => decl(n, `${v}px`)),
     ...Object.entries(tokens.radii).map(([n, v]) => decl(n, `${v}px`)),
     ...Object.entries(layers).map(([n, v]) => decl(n, v)),
-    ...Object.entries(motion).map(([n, v]) => decl(n, `${v}ms`)),
+    ...Object.entries(tokens.motion).map(([n, v]) => decl(n, `${v}ms`)),
     ...Object.entries(easings).map(([n, v]) => decl(n, v)),
     ...Object.entries(layout).map(([n, v]) => decl(n, `${v}px`)),
     decl("chart-area-opacity", CHART_AREA_OPACITY),

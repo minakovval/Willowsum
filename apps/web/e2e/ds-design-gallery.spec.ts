@@ -6,7 +6,7 @@ import { expect, test } from "./fixtures.ts";
  * Release ds, row B2, criterion «галерея і знімки для обох», in a real browser at 1280 px: `?design=` opens the app in
  * that design version with the attribute on the root before the first paint (as a screenshot run needs), the gallery
  * frames carry both `data-design` and `data-theme` and draw their own theme, and the version links switch the version.
- * v2 has no values of its own until row A2, so a v2 frame draws the v1 values (no design value is invented).
+ * v2 is the default (row B2 part 4): without `?design=`, or with an unknown value, the app opens in it.
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -47,11 +47,25 @@ test("B2: ?design=v2 puts v2 on the root before the first paint; every gallery f
   expect(new Set(frames.map((f) => f.theme))).toEqual(new Set(["light", "dark"]));
 });
 
+test("B2: without ?design= the app opens in v2 from the first frame; ?design=v1 still opens v1", async ({
+  page,
+}) => {
+  expect(await designAtFirstFrame(page, "/#/gallery/tokens")).toBe("v2");
+  await expect(page.locator(".gallery-theme-panel").first()).toHaveAttribute(DESIGN_ATTRIBUTE, "v2");
+  await page.goto("/?design=v1#/gallery/tokens");
+  await expect(page.locator("html")).toHaveAttribute(DESIGN_ATTRIBUTE, "v1");
+  await expect(page.locator(".gallery-theme-panel").first()).toHaveAttribute(DESIGN_ATTRIBUTE, "v1");
+});
+
 test("B2: an unknown ?design= value leaves the default version; the version links switch the gallery", async ({
   page,
 }) => {
-  expect(await designAtFirstFrame(page, "/?design=v9#/gallery/tokens")).toBeNull();
+  expect(await designAtFirstFrame(page, "/?design=v9#/gallery/tokens")).toBe("v2");
   const group = page.getByRole("group", { name: "Версія дизайну" });
+  await expect(group.getByRole("link", { name: "v2" })).toHaveAttribute("aria-current", "page");
+  await group.getByRole("link", { name: "v1" }).click();
+  await expect(page).toHaveURL(/\?design=v1#\/gallery\/tokens$/);
+  await expect(page.locator("html")).toHaveAttribute(DESIGN_ATTRIBUTE, "v1");
   await expect(group.getByRole("link", { name: "v1" })).toHaveAttribute("aria-current", "page");
   await group.getByRole("link", { name: "v2" }).click();
   await expect(page).toHaveURL(/\?design=v2#\/gallery\/tokens$/);

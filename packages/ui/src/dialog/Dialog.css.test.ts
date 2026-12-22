@@ -23,7 +23,7 @@ const sheet = (name: string) =>
     /\/\*[\s\S]*?\*\//g,
     "",
   );
-/** Design v1 (the default); the danger action of design v2: button/Button.ds.css.test.ts. */
+/** Design v1 (asked for by name; the default is v2); the danger action of design v2: button/Button.ds.css.test.ts. */
 const components = asDesignV1(sheet("components.css"), sheet("tokens.css"));
 
 /** The declarations of the first rule whose selector is exactly `selector`. */

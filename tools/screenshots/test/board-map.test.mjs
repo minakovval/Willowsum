@@ -35,6 +35,13 @@ function repo(canvases, shotIds) {
 const map = (r) => buildBoardMap(loadInputs({ root: r.root, manifestPath: r.manifestPath }));
 const row = (m, s) => m.rows.find((x) => x.screen === s);
 
+test("ds B2 part 4: the snapshot of a screen is the default version's (v2) when the manifest has it, else the plain one", () => {
+  const boards = { "design/canvas": { "A.dc.html": "S-121 Бюджет", "B.dc.html": "S-136 Цілі" } };
+  const m = map(repo(boards, ["budget", "budget.v2", "goals"]));
+  assert.equal(row(m, "S-121").snapshot, "pages/budget.v2.png");
+  assert.equal(row(m, "S-136").snapshot, "pages/goals.png");
+});
+
 test("T1: a title names its screens", () => {
   assert.deepEqual(screensOfTitle("S-121 Бюджет · порожній"), ["S-121"]);
   assert.deepEqual(screensOfTitle("S-046 + S-047 Транзакції · деталь"), ["S-046", "S-047"]);
