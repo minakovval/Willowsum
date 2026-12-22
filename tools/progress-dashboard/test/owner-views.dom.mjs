@@ -18,6 +18,8 @@ const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 // one merged PR just inside and one just outside each window (1, 3, 7 days), and one question per window
 const STATE = structuredClone(BASE);
+// the probe fixture carries a promotion and a reset so the escape probe reaches their rows; the views here start without them
+Object.assign(STATE.limit, { promo: null, lastExtraReset: null });
 STATE.recent = [23 * H, 25 * H, 71 * H, 73 * H, 6.9 * DAY, 7.1 * DAY].map((ago, i) => ({ n: 9001 + i, t: `PR ${i}`, at: iso(NOW - ago), cat: 'dev', sp: 1, row: null, rel: null }));
 STATE.questions = STATE.questions.map((q, i) => ({ ...q, days: [1, 3, 7][i] }));
 STATE.questions.push({ ...STATE.questions[0], id: 'Q-099', days: 8 });
@@ -681,5 +683,79 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     const O = structuredClone(STATE); delete O.spend.coord;
     const old = await open({ state: O }); // built before spend.coord: the block stays hidden
     assert.equal(doc(old).getElementById('coordfold').hidden, true);
+  });
+});
+
+describe('owner.html: the holiday promotion and the manual reset (owner, 2026-12-22)', () => {
+  const withLimit = (extra) => { const S = structuredClone(STATE); Object.assign(S.limit, extra); return S; };
+  const soon = new Date(Date.parse(STATE.limit.nextReset) - 2 * DAY).toISOString();
+  const promo = { active: true, name: 'Святкова акція Claude', from: soon, to: '2027-01-04T00:00:00Z', factor: 0.5, source: 'https://example.test/p', usdReal: 40, usdLimit: 20 };
+  it('PRC-02 (owner, 2026-12-22): the promotion row and the reset line, without advice to reset', async () => {
+    const w = await open({ state: withLimit({ promo, lastExtraReset: soon, lastExtraResetManual: true, lastExtraResetApprox: true }) });
+    assert.match(doc(w).getElementById('limpromo').textContent, /акція до 4 січня 01:00 \(Мадрид\).*наполовину.*витрачено \$40, у ліміт пішло \$20/u);
+    assert.match(doc(w).getElementById('limreset').textContent, /Тижневий ліміт скинуто вручну .*, час приблизний/u);
+    assert.doesNotMatch(doc(w).getElementById('limit').textContent, /можете скинути|скиньте|Reset/iu);
+  });
+  it('PRC-02 (owner, 2026-12-22): after the promotion the row is gone', async () => {
+    const w = await open({ state: withLimit({ promo: { ...promo, active: false }, lastExtraReset: null }) });
+    assert.equal(doc(w).getElementById('limpromo'), null);
+    assert.equal(doc(w).getElementById('limreset'), null);
+  });
+});
+
+describe('owner.html: the texts around the promotion and the reset (review of #2337)', () => {
+  const soon = new Date(Date.parse(STATE.limit.nextReset) - 2 * DAY).toISOString();
+  const promo = { active: true, name: 'Акція', from: soon, to: '2027-01-04T00:00:00Z', factor: 0.5, source: 'https://example.test/p', usdReal: 40, usdLimit: 20 };
+  const state = (limit, weekPromo) => {
+    const S = structuredClone(STATE);
+    Object.assign(S.limit, limit);
+    if (weekPromo) S.limit.weeks.at(-1).promo = true;
+    // a release whose date moved since a point older than the promotion, with nothing else changed
+    const r = S.limit.forecast.find((x) => x.eta), day = (t) => new Date(t).toISOString().slice(0, 10);
+    const sp = Object.fromEntries(S.limit.forecast.map((x) => [x.key, x.sp])), before = Object.fromEntries(S.limit.forecast.map((x) => [x.key, x.cumSp - x.sp]));
+    S.fcHistory = [{ date: day(Date.parse(S.asOf) - 8 * DAY), rel: { [r.key]: day(Date.parse(r.eta.mid) + 7 * DAY) }, why: { sp, before, spw: S.limit.spPerWeek.mid } }];
+    return S;
+  };
+  const text = (w, id) => doc(w).getElementById(id).textContent;
+  it('PRC-02 (owner, 2026-12-22): readings of a reset week are not shown as the capacity’s source', async () => {
+    const w = await open({ state: state({ snapshots: 5, capSnapshots: 3, capSkipped: 2, snapshotInCapacity: false }) });
+    assert.match(text(w, 'limtiles'), /з 3 знімків ліміту; знімки тижня з достроковим скиданням не враховано/u);
+    assert.match(text(w, 'limnote'), /ємність тижня стоїть на 3 знімках; .*у ємність він не входить/u);
+    assert.match(text(w, 'dqbox'), /в ємність тижня не входить/u);
+    assert.doesNotMatch(text(w, 'dqbox'), /На ньому — ємність/u);
+  });
+  it('PRC-02 (owner, 2026-12-22): «чому», the date caption and the chart caption name the promotion and the reset', async () => {
+    const w = await open({ state: state({ promo, lastExtraReset: soon, lastExtraResetManual: true }, true) });
+    const why = text(w, 'fchist');
+    assert.match(why, /Почалася акція.*без неї дата була б пізнішою/u);
+    assert.match(why, /скинуто вручну: без скидання дата була б пізнішою/u);
+    assert.doesNotMatch(why, /наближає/u);
+    assert.doesNotMatch(why, /майже не змінились/u);
+    assert.match(why, /Під час акції тиждень вміщає більше роботи/u);
+    assert.match(text(w, 'scrumbs'), /Стовпці й пунктир — справжні витрати/u);
+  });
+  it('PRC-02 (owner, 2026-12-22): a reset-week reading feeds the estimate and the pace only while the pace is from it', async () => {
+    const limit = { snapshots: 5, capSnapshots: 3, capSkipped: 2, snapshotInCapacity: false };
+    const on = await open({ state: state({ ...limit, pace: { from: 'reading', days: 1, pct: 71 } }) });
+    assert.match(text(on, 'dqbox'), /З нього — оцінка використаного й темп\. Він із тижня з достроковим скиданням/u);
+    const after = await open({ state: state({ ...limit, pace: { from: 'record', days: 1, pct: null } }) });
+    assert.doesNotMatch(text(after, 'dqbox'), /З нього — оцінка/u);
+    assert.match(text(after, 'dqbox'), /Він із тижня з достроковим скиданням, тому в ємність тижня не входить/u);
+  });
+  it('PRC-02 (owner, 2026-12-22): a date moved by the end of the promotion is explained by the end', async () => {
+    const at = (d) => new Date(Date.parse(STATE.asOf) - d * DAY).toISOString();
+    const w = await open({ state: state({ promo: null, lastPromoEnd: { from: at(12), to: at(1) } }) });
+    assert.match(text(w, 'fchist'), /Акція закінчилась.*дата була б ранішою/u);
+    assert.doesNotMatch(text(w, 'fchist'), /майже не змінились/u);
+    const old = await open({ state: state({ promo: null, lastPromoEnd: { from: at(30), to: at(20) } }) });
+    assert.doesNotMatch(text(old, 'fchist'), /Акція закінчилась/u, 'the point was computed after the end');
+  });
+  it('PRC-02 (owner, 2026-12-22): without a promotion and a reset the texts are as before', async () => {
+    const w = await open({ state: state({ promo: null, lastExtraReset: null }) });
+    assert.match(text(w, 'fchist'), /Обсяг і швидкість майже не змінились: дата перейшла через межу тижня\./u);
+    assert.doesNotMatch(text(w, 'fchist'), /акці/u);
+    assert.doesNotMatch(text(w, 'scrumbs'), /справжні витрати/u);
+    assert.match(text(w, 'dqbox'), /На ньому — ємність тижня і весь прогноз\./u);
+    assert.doesNotMatch(text(w, 'limtiles'), /достроковим/u);
   });
 });
