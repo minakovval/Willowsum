@@ -1,0 +1,95 @@
+{
+  "file": "ca-card-pending.csv",
+  "country": "CA",
+  "region": "americas",
+  "locale": "en-CA",
+  "encoding": "utf-8-bom",
+  "accountCurrency": "CAD",
+  "nuances": [
+    "Я-065: кредитна картка, витрати (Debit) додатні",
+    "рядки в очікуванні (pending) серед проведених",
+    "колонка Filter",
+    "UTF-8 з BOM"
+  ],
+  "source": "відтворення форми реального файлу: Scotiabank, CSV кредитної картки",
+  "rows": [
+    {
+      "date": "2026-11-27",
+      "amount": "75.00",
+      "currency": "CAD",
+      "description": "online payment",
+      "status": "processing"
+    },
+    {
+      "date": "2026-11-25",
+      "amount": "-34.12",
+      "currency": "CAD",
+      "description": "fuel stop",
+      "status": "processing"
+    },
+    {
+      "date": "2026-11-24",
+      "amount": "-11.99",
+      "currency": "CAD",
+      "description": "music service",
+      "status": "processing"
+    },
+    {
+      "date": "2026-11-22",
+      "amount": "-8.50",
+      "currency": "CAD",
+      "description": "bakery"
+    },
+    {
+      "date": "2026-11-20",
+      "amount": "300.00",
+      "currency": "CAD",
+      "description": "payment - thank you"
+    },
+    {
+      "date": "2026-11-19",
+      "amount": "-66.04",
+      "currency": "CAD",
+      "description": "garden centre"
+    },
+    {
+      "date": "2026-11-18",
+      "amount": "-98.00",
+      "currency": "CAD",
+      "description": "bus pass"
+    },
+    {
+      "date": "2026-11-15",
+      "amount": "-23.70",
+      "currency": "CAD",
+      "description": "web shop"
+    },
+    {
+      "date": "2026-11-12",
+      "amount": "-141.33",
+      "currency": "CAD",
+      "description": "grocery market"
+    },
+    {
+      "date": "2026-11-09",
+      "amount": "200.00",
+      "currency": "CAD",
+      "description": "payment - thank you"
+    },
+    {
+      "date": "2026-11-06",
+      "amount": "-19.80",
+      "currency": "CAD",
+      "description": "pharmacy"
+    },
+    {
+      "date": "2026-11-03",
+      "amount": "-27.00",
+      "currency": "CAD",
+      "description": "cinema"
+    }
+  ],
+  "format": "csv",
+  "heldOut": false,
+  "multiCurrency": false
+}

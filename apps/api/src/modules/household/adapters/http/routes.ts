@@ -2,8 +2,15 @@ import { z } from "zod";
 import { DATA_REGIONS } from "../../../../platform/db/isolation.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
-import { changeSpaceTimeZone, renameSpace } from "../../application/index.ts";
-import { SPACE_NAME_MAX, SPACE_REPORTING_CURRENCY, spaceName, spaceTimeZone } from "../../domain/index.ts";
+import { changeSpaceIdleTimeout, changeSpaceTimeZone, renameSpace } from "../../application/index.ts";
+import {
+  SPACE_IDLE_MINUTES_MAX,
+  SPACE_IDLE_MINUTES_MIN,
+  SPACE_NAME_MAX,
+  SPACE_REPORTING_CURRENCY,
+  spaceName,
+  spaceTimeZone,
+} from "../../domain/index.ts";
 import { spaceSettingsTx } from "../db/store.ts";
 import { householdServices, renameAudit } from "./services.ts";
 
@@ -28,6 +35,8 @@ const settingsSchema = z.object({
   reportingCurrency: z.enum([SPACE_REPORTING_CURRENCY]).meta({ "x-extensible-enum": true }),
   /** The space's time zone, an IANA name (ACC-08@PoC FR 5); `UTC` when the browser gave none. */
   timeZone: z.string().min(1),
+  /** ACC-04@accounts FR 7: the web session idle timeout of the space's users, minutes (15 by default). */
+  idleTimeoutMinutes: z.number().int().min(SPACE_IDLE_MINUTES_MIN).max(SPACE_IDLE_MINUTES_MAX),
 });
 
 export const getSpaceRoute = defineRoute({
@@ -52,7 +61,7 @@ export const renameSpaceRoute = defineRoute({
   method: "PATCH",
   path: "/v1/space",
   operationId: "renameSpace",
-  summary: "Rename the current space or change its time zone (Owner)",
+  summary: "Rename the current space, change its time zone or session idle timeout (Owner)",
   access: { permission: "household.rename", feature: FEATURE, flag: FLAG },
   bodyLimitBytes: 4 * 1024,
   request: {
@@ -73,8 +82,20 @@ export const renameSpaceRoute = defineRoute({
           .max(64)
           .refine((z) => spaceTimeZone(z) !== null, { error: "invalid_time_zone" })
           .optional(),
+        /**
+         * The web session idle timeout in whole minutes, 5–60 (ACC-04@accounts FR 7, AC8). A user of several spaces
+         * gets the shortest.
+         */
+        idleTimeoutMinutes: z
+          .number()
+          .int()
+          .min(SPACE_IDLE_MINUTES_MIN)
+          .max(SPACE_IDLE_MINUTES_MAX)
+          .optional(),
       })
-      .refine((b) => b.name !== undefined || b.timeZone !== undefined, { error: "nothing_to_change" }),
+      .refine((b) => b.name !== undefined || b.timeZone !== undefined || b.idleTimeoutMinutes !== undefined, {
+        error: "nothing_to_change",
+      }),
   },
   response: { status: 200, description: "The space with its new name", schema: settingsSchema },
   handler: async ({ body }, ctx) => {
@@ -85,6 +106,8 @@ export const renameSpaceRoute = defineRoute({
       let last = body.name !== undefined ? await renameSpace(tx, audit, caller, body.name) : null;
       if (body.timeZone !== undefined && (last === null || last.kind === "renamed"))
         last = await changeSpaceTimeZone(tx, audit, caller, body.timeZone);
+      if (body.idleTimeoutMinutes !== undefined && (last === null || last.kind === "renamed"))
+        last = await changeSpaceIdleTimeout(tx, audit, caller, body.idleTimeoutMinutes);
       return last!;
     });
     if (result.kind === "invalid") throw new ApiProblem("VALIDATION_FAILED");

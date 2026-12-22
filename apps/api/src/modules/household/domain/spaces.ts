@@ -126,3 +126,14 @@ export function nextDayStart(timeZone: string, date: string): Date {
 export function spaceDefaultToday(instant: Date = new Date()): string {
   return spaceToday(SPACE_DEFAULT_TIME_ZONE, instant);
 }
+
+/** The bounds of a space's web session idle timeout, in minutes (ACC-04@accounts FR 7). */
+export const SPACE_IDLE_MINUTES_MIN = 5;
+export const SPACE_IDLE_MINUTES_MAX = 60;
+
+/** A whole number of minutes within the bounds, else null. */
+export function spaceIdleMinutes(minutes: number): number | null {
+  return Number.isInteger(minutes) && minutes >= SPACE_IDLE_MINUTES_MIN && minutes <= SPACE_IDLE_MINUTES_MAX
+    ? minutes
+    : null;
+}

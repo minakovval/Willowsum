@@ -27,6 +27,7 @@ function fakeStore(failures: { delete: unknown[]; sweep: unknown[] }) {
       if (failure) throw failure;
       return ["00000000-0000-4000-8000-000000000001"];
     },
+    accountsIdleSince: async () => [],
     endLapsedSessions: async () => [],
     sweep: async () => {
       calls.sweep++;
@@ -43,6 +44,7 @@ function run(store: IdentityStore, audited: string[] = []) {
   return dailyCleanup({
     store,
     now: () => Date.UTC(2026, 10, 12),
+    spaces: { idleTimeoutMinutes: async () => null },
     audit: { accountDeleted: async (id: string) => void audited.push(id) },
   });
 }
