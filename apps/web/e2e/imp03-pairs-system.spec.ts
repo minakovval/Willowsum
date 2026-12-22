@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { runAxe } from "./a11y-v2.ts";
 import { World, eur, worldToday } from "./world.ts";
 
 /**
@@ -22,13 +23,21 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     const savings = await account("Ощадний");
     const day = (ago: number) =>
       new Date(Date.parse(`${worldToday()}T00:00:00Z`) - ago * 86_400_000).toISOString().slice(0, 10);
-    const add = async (accountId: string, amount: string, ago: number, counterparty: string) =>
+    // The system reads the words of a transfer in the description alone (FR 25), not in the counterparty.
+    const add = async (
+      accountId: string,
+      amount: string,
+      ago: number,
+      counterparty: string,
+      description?: string,
+    ) =>
       (
         await world.api<{ id: string }>("POST", "/v1/transactions", {
           accountId,
           amount: eur(amount),
           date: day(ago),
           counterparty,
+          ...(description ? { description } : {}),
         })
       ).id;
     // Confirmed by a person.
@@ -36,8 +45,8 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
     const into = await add(savings, "200.00", 9, "Олена Синтетична");
     await world.api("POST", `/v1/transactions/${out}/transfer`, { counterpartId: into });
     // Obvious: the search joins it.
-    await add(card, "-500.00", 3, OWN);
-    await add(savings, "500.00", 3, OWN);
+    await add(card, "-500.00", 3, "Олена Синтетична", OWN);
+    await add(savings, "500.00", 3, "Олена Синтетична", OWN);
     // Two purchases fit one refund.
     await add(card, "-80.00", 20, SHOP);
     await add(card, "-80.00", 12, SHOP);
@@ -88,11 +97,13 @@ test("IMP-03@poc FR 29, FR 31: a system pair is marked and unpaired; a refund's 
         "true",
       );
       expect(await clipped(p)).toBe(0);
+      expect(await runAxe(p)).toEqual([]);
       await p.screenshot({ path: `${shots}/refund-choice-${size}.png`, fullPage: true });
       await part(p, /^Підтверджені/);
       await expect(p.getByRole("article")).toHaveCount(2);
       await expect(p.getByText("Поєднала система")).toHaveCount(1);
       expect(await clipped(p)).toBe(0);
+      expect(await runAxe(p)).toEqual([]);
       await p.screenshot({ path: `${shots}/screen-mark-${size}.png`, fullPage: true });
       await context.close();
     }
