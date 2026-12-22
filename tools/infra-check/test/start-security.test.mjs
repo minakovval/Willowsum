@@ -25,7 +25,7 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
       `^Allow ${S} to use keys in ${C} where all \\{target\\.key\\.id = '\\$\\{var\\.master_key_id\\}', any \\{request\\.permission = 'KEY_ENCRYPT', request\\.permission = 'KEY_DECRYPT', request\\.permission = 'KEY_READ'\\}\\}$`,
     ),
     new RegExp(
-      `^Allow ${S} to manage objects in ${C} where all \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_files\\}', any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ', request\\.permission = 'OBJECT_OVERWRITE', request\\.permission = 'OBJECT_DELETE'\\}\\}$`,
+      `^Allow ${S} to manage objects in ${C} where all \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_files\\}', any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,
     ),
     new RegExp(
       `^Allow ${S} to manage objects in ${C} where all \\{any \\{target\\.bucket\\.name = '\\$\\{local\\.bucket_backups\\}', target\\.bucket\\.name = '\\$\\{local\\.bucket_secrets_backup\\}'\\}, any \\{request\\.permission = 'OBJECT_CREATE', request\\.permission = 'OBJECT_INSPECT', request\\.permission = 'OBJECT_READ'\\}\\}$`,

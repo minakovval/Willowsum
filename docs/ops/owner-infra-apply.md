@@ -52,7 +52,7 @@
 
 Наступні зміни цього кореня: PR з кодом, після злиття власник повторює кроки 4, 6 і 7 (`init` один раз на комп'ютер).
 
-**Право сервера на відро файлів (#2257):** застосуй цей корінь сам; `plan` має показати зміну на місці `oci_identity_policy.server`, де в `statements` рядок `manage objects … target.bucket.name = '…-files'` без умови на дозволи замінено на той самий з `any {request.permission = …}` (`OBJECT_CREATE`, `OBJECT_INSPECT`, `OBJECT_READ`, `OBJECT_OVERWRITE`, `OBJECT_DELETE`); `replace` чи `destroy` — стоп. Інші ще не застосовані зміни цього кореня `plan` покаже окремо.
+**Право сервера на відро файлів (#2257):** застосуй цей корінь сам; `plan` має показати зміну на місці `oci_identity_policy.server`, де в `statements` рядок `manage objects … target.bucket.name = '…-files'` без умови на дозволи замінено на той самий з `any {request.permission = …}` (`OBJECT_CREATE`, `OBJECT_INSPECT`, `OBJECT_READ`); `replace` чи `destroy` — стоп. Інші ще не застосовані зміни цього кореня `plan` покаже окремо.
 
 ## Зарезервована адреса сервера (C3)
 
