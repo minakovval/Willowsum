@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseStatement } from "../../file-parsers/application/parse-statement.ts";
-import type { StatementOptions } from "../../file-parsers/index.ts";
-import { fileRows } from "./apply.ts";
+import { parseStatement } from "../src/modules/file-parsers/application/parse-statement.ts";
+import type { StatementOptions } from "../src/modules/file-parsers/index.ts";
+import { fileRows } from "../src/modules/import-sessions/application/apply.ts";
 
 /**
  * Security review of #2344, from the file to the rows the apply writes: a currency the file prints for the card is never
