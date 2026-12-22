@@ -130,8 +130,9 @@ const currenciesMade = (reviews: readonly FileReview[], decisions: readonly Deci
   new Map(accountsToCreate(reviews, decisions).map((c) => [c.accountId, c.currency]));
 
 /**
- * IMP-08@main-flows FR 12: the rows the apply would refuse. A row that goes to a decided account is judged as the apply
- * judges it, with the currency of the account the batch makes (`accountParts`); any other by the file alone.
+ * IMP-08@main-flows FR 12: the rows the apply would refuse, judged as the apply judges them: each part of the file with
+ * the currency of the account it goes to (`accountParts`). The rows of a skipped account go nowhere, so none of them is
+ * refused. A file with no account decided yet is judged alone.
  */
 function refusedRows(
   events: readonly StatementEvent[],
@@ -139,17 +140,9 @@ function refusedRows(
   plan: FilePlan,
   madeIn: ReadonlyMap<string, string>,
 ) {
-  const alone = fileRows(events, plan, review).issues;
-  const parts = review.accountId === null ? (accountParts(review, plan, madeIn) ?? []) : [];
-  if (parts.length === 0) return alone;
-  const going = new Set(parts.flatMap((p) => (p.plan.accounts ?? []).map((a) => a.key)));
-  const judged = new Set(
-    events.flatMap((e) => (!plan.accounts || going.has(e.account ?? "") ? [e.row] : [])),
-  );
-  return [
-    ...alone.filter((i) => !judged.has(i.row)),
-    ...parts.flatMap((p) => fileRows(events, p.plan, p.review).issues),
-  ];
+  const parts = accountParts(review, plan, madeIn);
+  if (parts === null) return fileRows(events, plan, review).issues;
+  return parts.flatMap((p) => fileRows(events, p.plan, p.review).issues);
 }
 
 /** Each row of the file under the batch's decisions. Pure. */

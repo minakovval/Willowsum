@@ -1161,3 +1161,53 @@ describe("IMP-08@main-flows FR 12: «Перевірка» lists the rows without
     expect(await written(space.householdId)).toHaveLength(4 - refused.length);
   });
 });
+
+describe("IMP-08@main-flows FR 12, FR 13: «Перевірка» does not ask about the rows of a skipped account", () => {
+  const HEAD = "Дата;Рахунок;Опис;Сума";
+  it.each([
+    {
+      name: "a row whose amount does not read",
+      lines: [
+        HEAD,
+        "13.03.2026;Моно;Кава;-45.00",
+        "14.03.2026;Готівка;Ринок;-120.50",
+        "16.03.2026;Моно;Аптека;-80.00",
+        "17.03.2026;Готівка;Хліб;сорок",
+        "18.03.2026;Моно;Сир;-10.00",
+      ],
+    },
+    {
+      name: "an empty cell of a column that names two currencies",
+      lines: [
+        `${HEAD};Валюта`,
+        "13.03.2026;Моно;Кава;-45.00;EUR",
+        "14.03.2026;Готівка;Ринок;-120.50;USD",
+        "16.03.2026;Моно;Аптека;-80.00;EUR",
+        "17.03.2026;Готівка;Хліб;-30.00;",
+        "18.03.2026;Моно;Сир;-10.00;EUR",
+      ],
+    },
+  ])("IMP-08@main-flows FR 12, FR 13: $name", async ({ lines }) => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    const file = fileIds[0]!;
+    const errors = async () => {
+      const r = await call(
+        space,
+        "GET",
+        `/v1/import/batches/${batchId}/files/${file}/review/rows?filter=error`,
+      );
+      return (r.json().items as { row: number }[]).map((x) => x.row);
+    };
+    const mono = create(file, "a0", { name: "Моно", currency: "EUR" });
+    const cash = create(file, "a1", { name: "Готівка", currency: "EUR" });
+    expect((await decide(space, batchId, [mono, cash])).statusCode).toBe(200);
+    expect(await errors()).toEqual([5]);
+    const skip = { kind: "file-account", fileId: file, account: "a1", action: "skip" };
+    expect((await decide(space, batchId, [skip])).statusCode).toBe(200);
+    expect(await errors()).toEqual([]);
+    const applied = await apply(space, batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    expect(await written(space.householdId)).toHaveLength(3);
+  });
+});
