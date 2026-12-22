@@ -173,8 +173,9 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
   it.each([
     [5, 2],
     [0, 3],
+    [0, 1],
   ])(
-    "IMP-03@poc FR 17: with %i pairs to confirm the pairs tile also says the system joined %i",
+    "IMP-03@poc FR 17, AC58: with %i pairs to confirm the pairs tile also says the system joined %i",
     async (count, joined) => {
       renderAt(
         at,
