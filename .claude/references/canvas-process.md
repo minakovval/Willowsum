@@ -1,6 +1,6 @@
 # Process: the canvas is for changes, the code is the truth
 
-**Створено:** 2026-12-07 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-07 · **Оновлено:** 2026-12-22
 
 Read when you change the canvas, build a screen from a board, review a PR that touches pages or boards, or run a batch of
 design changes. Owner decision 2026-12-10, proposals 2в, 4б, 5б, 6б, 7б, 8б
@@ -27,6 +27,14 @@ by hand as the rule says.
    and the screenshot sheets instead.
 3. The «Тексти» rule of `docs/design/ARTIFACTS.md` applies to a proposal; once its screen is built, that file's rule 1
    is replaced by this section.
+4. **What wins when sources disagree** (owner 2026-12-22,
+   [log](../../docs/decisions/log/2026-12-22-owner-design-source-order.md)): an owner decision in `docs/decisions/log/` →
+   the approved board (until the screen is built; afterwards the code and the approved screenshot take its place) → the
+   requirement in `docs/requirements/` → the code. The first source in this order that speaks to the point wins; the
+   others are defects and are brought in line with it (a requirement through `change-requirement`, a board by rule 12а,
+   code through a PR). One exception: a board is out of date, not the winner, when a requirement change merged after the
+   board was approved (rule 11 or an owner decision) changed that point; the board is then updated by rule 12а.
+   Registers such as `docs/design/v2-decisions.md` only point to sources; they are never a source themselves.
 
 ## 2. The four references of a screen
 
