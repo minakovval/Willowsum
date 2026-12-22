@@ -5,6 +5,8 @@
 # every image runs by digest (<registry>/<path>/api@sha256:<digest>), never by a tag that could move.
 # Configuration: /opt/willowsum/app/api.env and, for the release steps only, /opt/willowsum/app/migrate.env (both root
 # only, mode 0600; the values come from the vault and the owner, never from the repository). No port is published.
+# The worker alone also reads /opt/willowsum/app/worker.env (same mode): WS_ERASURE_ADMIN_URL (#2190), with which the API
+# and the scheduler refuse to start. Optional: without it everything starts and /opt/willowsum/deploy says so.
 # Release cloud C5d (CICD-05@cloud FR 2, FR 3): the API runs in two slots, `api-a` and `api-b`; a release starts the new
 # image in the free slot next to the old one and the proxy (network `willowsum-app`) is switched to it only once it is
 # «готовий». `release` runs the restore point and the migrations in the new image before that, as the migration role;
@@ -80,6 +82,11 @@ services:
     command: ["--role", "worker"]
     environment: *db-env
     networks: [app, db]
+    env_file:
+      - path: ./api.env
+        required: true
+      - path: ./worker.env
+        required: false
   scheduler:
     <<: *app
     command: ["--role", "scheduler"]
