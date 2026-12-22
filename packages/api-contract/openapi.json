@@ -51757,7 +51757,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; Files cannot be checked right now; try again later (FILE_CHECK_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -98494,7 +98494,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; This function is temporarily unavailable (MODULE_UNAVAILABLE)",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -98675,7 +98675,7 @@
             }
           },
           "409": {
-            "description": "The account is closed (ACCOUNT_CLOSED); The transaction is merged with a duplicate; unmerge it first (TRANSACTION_MERGED); The transaction already has 10 attachments (ATTACHMENTS_LIMIT)",
+            "description": "The account is closed (ACCOUNT_CLOSED); The transaction is merged with a duplicate; unmerge it first (TRANSACTION_MERGED); The transaction already has 10 attachments (ATTACHMENTS_LIMIT); The record was changed by someone else; reload it and try again (VERSION_CONFLICT)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -98724,7 +98724,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; This function is temporarily unavailable (MODULE_UNAVAILABLE)",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; Files cannot be checked right now; try again later (FILE_CHECK_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -98883,7 +98883,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; This function is temporarily unavailable (MODULE_UNAVAILABLE)",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -99034,7 +99034,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; This function is temporarily unavailable (MODULE_UNAVAILABLE)",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -99186,7 +99186,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; This function is temporarily unavailable (MODULE_UNAVAILABLE)",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -114582,6 +114582,7 @@
               "SIGN_IN_LOCKED",
               "INTERNAL",
               "MODULE_UNAVAILABLE",
+              "FILE_CHECK_UNAVAILABLE",
               "SERVICE_UNAVAILABLE"
             ],
             "x-extensible-enum": true,

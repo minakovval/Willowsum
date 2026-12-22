@@ -286,7 +286,7 @@ export function refusal(error: unknown): unknown {
   // #624: the space's parse requests are bounded per hour (a technical ceiling, never 402).
   // IMP-19 follow-up #1627: the shared upload memory of the process is in use — try again in a minute.
   // IMP-19@import FR 6: the virus check could not run — nothing of the file was stored; the upload may be repeated.
-  if (error instanceof FileScanUnavailableError) return new ApiProblem("MODULE_UNAVAILABLE");
+  if (error instanceof FileScanUnavailableError) return new ApiProblem("FILE_CHECK_UNAVAILABLE");
   if (error instanceof UploadMemoryBusyError) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
   if (error instanceof ParseRateLimited) return new ApiProblem("RATE_LIMITED", { retryAfterS: 3600 });
   return error;
@@ -448,6 +448,7 @@ export const uploadImportFilesRoute = defineRoute({
     "BATCH_STATE_CONFLICT",
     "PAYLOAD_TOO_LARGE",
     "REQUEST_TIMEOUT",
+    "FILE_CHECK_UNAVAILABLE",
   ],
   response: {
     status: 201,

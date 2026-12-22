@@ -416,6 +416,7 @@ describe("BUD-13@import FR 4: attachments of a transaction", () => {
     checkerDown = true;
     const down = await upload(space, tx, jpg());
     expect(down.statusCode, down.body).toBe(503);
+    expect(down.json().code).toBe("FILE_CHECK_UNAVAILABLE");
     expect(await storedOf(space)).toBe(0);
     expect(objectsOf(space)).toBe(0);
     expect(await linksOf(space)).toBe(0);
@@ -490,14 +491,13 @@ describe("BUD-13@import FR 4: attachments of a transaction", () => {
       );
       expect(gone.statusCode, gone.body).toBe(200);
     }
-    for (const role of ["owner", "viewer"])
-      for (const request of routes({ ...space, role, scoped: true }, tx)) {
-        const res = await request();
-        expect([403, 404], res.body).toContain(res.statusCode);
-        if (res.statusCode === 403) expect(res.json().code).not.toBe("MODULE_UNAVAILABLE");
-      }
-    for (const request of routes({ ...space, role: "viewer", scoped: true }, tx).slice(0, 3))
-      expect((await request()).statusCode).toBe(404);
+    // A scoped member only reads, and reads nothing here: «not found»; a write is refused by the permission first.
+    for (const role of ["owner", "viewer"]) {
+      const answers = [];
+      for (const request of routes({ ...space, role, scoped: true }, tx))
+        answers.push((await request()).statusCode);
+      expect(answers, role).toEqual([404, 404, 404, 403, 403]);
+    }
     const stranger = await setup();
     for (const request of routes(stranger.space, tx)) {
       const res = await request();

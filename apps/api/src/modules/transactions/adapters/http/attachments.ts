@@ -58,7 +58,7 @@ function services(ctx: ProtectedContext) {
   refuseScoped(ctx);
   const { deps, files } = transactionsServices(ctx);
   // A process without the storage serves no attachment (fail closed).
-  if (!files) throw new ApiProblem("MODULE_UNAVAILABLE");
+  if (!files) throw new ApiProblem("INTERNAL");
   return { deps, files };
 }
 
@@ -84,7 +84,7 @@ function storeProblem(error: unknown): unknown {
     });
   }
   // IMP-19@import FR 6: the check could not run — nothing was stored; the upload may be repeated.
-  if (error instanceof FileScanUnavailableError) return new ApiProblem("MODULE_UNAVAILABLE");
+  if (error instanceof FileScanUnavailableError) return new ApiProblem("FILE_CHECK_UNAVAILABLE");
   if (error instanceof UploadMemoryBusyError) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
   return error;
 }
@@ -150,7 +150,8 @@ export const addAttachmentRoute = defineRoute({
     "FILE_TOO_LARGE",
     "PAYLOAD_TOO_LARGE",
     "REQUEST_TIMEOUT",
-    "MODULE_UNAVAILABLE",
+    "FILE_CHECK_UNAVAILABLE",
+    "VERSION_CONFLICT",
   ],
   request: { params },
   response: {
@@ -182,7 +183,7 @@ export const addAttachmentRoute = defineRoute({
         ),
       );
       // Its only link was removed while this upload stored it: the upload is repeated.
-      if (outcome === "gone") throw new ApiProblem("MODULE_UNAVAILABLE");
+      if (outcome === "gone") throw new ApiProblem("VERSION_CONFLICT");
       if (outcome !== "attached" && outcome !== "already") throw refused(outcome);
       linked = true;
       const links = await ctx.inHousehold((q) => attachmentsTx(q).list(householdId, id));
@@ -231,7 +232,6 @@ export const listAttachmentsRoute = defineRoute({
   operationId: "listTransactionAttachments",
   summary: "The attachments of a transaction, the oldest first (BUD-13 FR 4)",
   access: { permission: "household.data.read", feature: ATTRIBUTES },
-  problems: ["MODULE_UNAVAILABLE"],
   request: { params },
   response: {
     status: 200,
@@ -258,7 +258,6 @@ export const linkAttachmentRoute = defineRoute({
   operationId: "linkTransactionAttachment",
   summary: "A signed link to an attachment, valid for at most 15 minutes, this space only (BUD-13 FR 4)",
   access: { permission: "household.data.read", feature: ATTRIBUTES },
-  problems: ["MODULE_UNAVAILABLE"],
   request: { params: fileParams },
   response: {
     status: 200,
@@ -281,7 +280,6 @@ export const openAttachmentRoute = defineRoute({
   summary: "Opens a signed link: the file's bytes, only as a download with `nosniff` (BUD-13 FR 4)",
   access: { permission: "household.data.read", feature: ATTRIBUTES },
   download: true,
-  problems: ["MODULE_UNAVAILABLE"],
   request: {
     params: fileParams,
     query: z.object({
@@ -308,7 +306,7 @@ export const removeAttachmentRoute = defineRoute({
   summary:
     "Takes a file off the transaction; a file no transaction has is removed from the storage (BUD-13 FR 4)",
   access: { permission: "household.data.write", feature: ATTRIBUTES },
-  problems: ["ACCOUNT_CLOSED", "TRANSACTION_MERGED", "MODULE_UNAVAILABLE"],
+  problems: ["ACCOUNT_CLOSED", "TRANSACTION_MERGED"],
   request: { params: fileParams },
   response: { status: 200, description: "Removed", schema: z.object({ removed: z.literal(true) }) },
   handler: async ({ params }, ctx) => {
