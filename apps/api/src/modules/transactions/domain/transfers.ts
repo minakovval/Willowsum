@@ -108,7 +108,7 @@ export interface LimitedSide {
 }
 
 /**
- * IMP-03@import FR 8, FR 23, FR 24, AC19, AC23, AC24 — what a pair made by hand («Поєднати в пару») may not be, on top of
+ * IMP-03@import FR 2, FR 23, FR 24, AC19, AC23, AC24 — what a pair made by hand («Поєднати в пару») may not be, on top of
  * `orderPair`: a side marked «Це переказ» (a one-sided transfer is no free transaction: FR 24, AC24; a flag of the
  * system is, FR 14, AC11), and two sides more than `PAIR_MAX_DAYS` apart (AC23; 25 days — AC19 — is a pair). The
  * transactions module checks it again under the rows' locks, so a mark or a date changed meanwhile is seen.

@@ -78,6 +78,8 @@ export const layout = {
   "table-stack-below": 520,
   /** CMP-21@PoC «Розміри і стиль»: every dialog is at most 560 px wide (three equal buttons in one row). */
   "dialog-width": 560,
+  /** Design v2, board DS14 «Діалог»: a short confirmation (a title, one or two sentences, the buttons). */
+  "dialog-width-confirm": 440,
   /** CMP-21@PoC: only «Розділити транзакцію» (split rows with amount, category and month). */
   "dialog-width-split": 640,
   /** CMP-21@PoC: only the recognised receipt next to its original. */
