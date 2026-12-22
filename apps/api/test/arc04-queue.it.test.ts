@@ -247,6 +247,7 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
         "merchants",
         "queue_consumer",
         "queue_producer",
+        "receipts",
         "recurring",
         "reports",
         "transactions",
