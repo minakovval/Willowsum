@@ -1117,7 +1117,13 @@ export const en: Messages = {
     "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.other":
     "At least 3 months of categorised transactions in a row are needed · now {count} full months",
-  "planning.budget.wizard.method.uncategorized":
+  "planning.budget.wizard.method.uncategorized.one":
+    "There are transactions, but {count} of them has no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.other":
     "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
   "planning.budget.wizard.method.noTransactions": "There are no transactions yet.",
   "planning.budget.wizard.method.needHistory.none":

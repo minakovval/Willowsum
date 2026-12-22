@@ -1111,7 +1111,13 @@ export const uk = {
     "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повних місяців",
   "planning.budget.wizard.method.needHistory.other":
     "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повного місяця",
-  "planning.budget.wizard.method.uncategorized":
+  "planning.budget.wizard.method.uncategorized.one":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.other":
     "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
   "planning.budget.wizard.method.noTransactions": "Операцій ще немає.",
   "planning.budget.wizard.method.needHistory.none":

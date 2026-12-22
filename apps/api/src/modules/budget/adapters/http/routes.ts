@@ -748,7 +748,7 @@ const wizardSchema = z.object({
     base: baseSchema.nullable(),
     /** The base does not end with the last full month: show a warning, and no «average of 3 months» hint elsewhere. */
     outdated: z.boolean(),
-    /** The newest full month with operations; null — none. */
+    /** The newest month with operations, the current one included; null — none. */
     dataTo: z.string().nullable(),
     /** Every base that can be chosen (`to` of the request), the newest first. */
     periods: z.array(baseSchema),

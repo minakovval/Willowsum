@@ -167,7 +167,15 @@ export interface BudgetReads {
     to: string,
     currency: string,
   ): Promise<{
-    readonly amounts: readonly (CountedAmount & { readonly period: Period; readonly oneOff?: boolean })[];
+    readonly amounts: readonly (CountedAmount & {
+      readonly period: Period;
+      readonly oneOff?: boolean;
+      /**
+       * Counted in the sums, but no operation of its month (FR 2): a share «На кілька місяців» of an operation dated in
+       * another month, a transfer's fee or difference, a loan's calculated interest.
+       */
+      readonly noOperation?: boolean;
+    })[];
     readonly nearestRateCount: number;
     readonly unavailableCount: number;
   }>;

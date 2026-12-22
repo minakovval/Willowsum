@@ -213,8 +213,9 @@ export interface BaseRange {
 }
 
 /**
- * Why «Створити за моїми витратами» is not available: `count` — the operations without a category (`uncategorized`),
- * or the longest run of full months with operations (`too-few-months`); 0 without operations.
+ * Why «Створити за моїми витратами» is not available: `count` — the operations without a category (`uncategorized`:
+ * 3 months in a row have operations, or none of the months with operations is categorized), or the longest run of full
+ * months with categorized operations (`too-few-months`; 0 — no full month with operations).
  */
 export interface Unavailable {
   readonly reason: "no-transactions" | "uncategorized" | "too-few-months";
@@ -240,10 +241,12 @@ export function historyBases(months: readonly MonthActivity[], hasTransactions: 
   const within = months.filter((m) => oldest !== null && m.period >= oldest).length;
   const periods: BaseRange[] = [];
   let operationsRun = 0;
+  let categorizedRun = 0;
   for (let i = 0; i < within; i++) {
     let run = 0;
     while (i + run < months.length && months[i + run]!.operations > 0) run++;
     operationsRun = Math.max(operationsRun, run);
+    categorizedRun = Math.max(categorizedRun, historyMonths(months.slice(i)));
     if (historyMonths(months.slice(i, i + MIN_HISTORY_MONTHS)) === MIN_HISTORY_MONTHS)
       periods.push({ from: addMonths(months[i]!.period, 1 - MIN_HISTORY_MONTHS), to: months[i]!.period });
   }
@@ -252,9 +255,9 @@ export function historyBases(months: readonly MonthActivity[], hasTransactions: 
       ? null
       : dataTo === null && !hasTransactions
         ? { reason: "no-transactions", count: 0 }
-        : operationsRun >= MIN_HISTORY_MONTHS
+        : operationsRun >= MIN_HISTORY_MONTHS || (operationsRun > 0 && categorizedRun === 0)
           ? { reason: "uncategorized", count: months.reduce((n, m) => n + m.uncategorized, 0) }
-          : { reason: "too-few-months", count: operationsRun };
+          : { reason: "too-few-months", count: categorizedRun };
   return { periods, dataTo, unavailable };
 }
 

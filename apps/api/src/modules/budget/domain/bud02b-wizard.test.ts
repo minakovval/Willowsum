@@ -329,4 +329,10 @@ describe("BUD-02@poc FR 2: the bases the proposal can be built from", () => {
     expect(historyBases(activity("uucu"), true).unavailable).toEqual({ reason: "uncategorized", count: 6 });
     expect(historyBases(activity("uu.cc"), true).unavailable).toEqual({ reason: "too-few-months", count: 2 });
   });
+
+  it("BUD-02@poc FR 2: «too few months» counts the months with categorized operations; with none categorized the reason is the operations without a category", () => {
+    expect(historyBases(activity("cu.u"), true).unavailable).toEqual({ reason: "too-few-months", count: 1 });
+    expect(historyBases(activity("uc.cc"), true).unavailable).toEqual({ reason: "too-few-months", count: 2 });
+    expect(historyBases(activity("uu"), true).unavailable).toEqual({ reason: "uncategorized", count: 4 });
+  });
 });

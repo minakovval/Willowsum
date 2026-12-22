@@ -149,7 +149,7 @@ const ALLOCATION = {
   spendable: { period: "2026-11", amount: eur("2902.34"), missing: [] },
 };
 
-function mount(over: Parameters<typeof fakeApi>[0] = {}) {
+function mount(over: Parameters<typeof fakeApi>[0] = {}, locale?: "en") {
   const api = fakeApi({
     "GET /v1/budget": { status: 200, body: { budget: null } },
     "GET /v1/budget/wizard": { status: 200, body: wizard() },
@@ -163,7 +163,7 @@ function mount(over: Parameters<typeof fakeApi>[0] = {}) {
     ...over,
   });
   render(
-    <I18nProvider>
+    <I18nProvider {...(locale ? { initialLocale: locale } : {})}>
       <AuthApiProvider value={api.client}>
         <BudgetWizardPage />
       </AuthApiProvider>
@@ -507,4 +507,48 @@ describe("BUD-02@poc: the base of the wizard is the last months with data", () =
       expect(screen.getByRole("link", { name: link }).getAttribute("href")).toBe(href);
     },
   );
+
+  it("BUD-02@poc AC32: another period keeps the amounts typed under «Почати з нуля»", async () => {
+    mount({
+      "GET /v1/budget/wizard": (_call: unknown, url: URL) =>
+        reply({
+          base: url.searchParams.get("to") === "2025-08" ? EARLIER : OLD,
+          periods: [OLD, EARLIER],
+          dataTo: "2025-12",
+        }),
+    });
+    await screen.findByRole("combobox", { name: "За які місяці рахувати" });
+    fireEvent.click(screen.getByRole("radio", { name: /Почати з нуля/ }));
+    next();
+    fireEvent.click((await screen.findAllByRole("radio"))[0]!);
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    const limit = () => screen.getByRole("textbox", { name: "Ліміт: Продукти" }) as HTMLInputElement;
+    fireEvent.change(limit(), { target: { value: "120" } });
+    fireEvent.blur(limit());
+    fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+    fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "За які місяці рахувати" }), {
+      target: { value: "2025-08" },
+    });
+    await waitFor(() => expect(text()).toContain("червень–серпень 2025"));
+    next();
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    expect(limit().value).toContain("120");
+  });
+
+  it("BUD-02@poc AC31: in English one operation without a category «has» none", async () => {
+    mount(
+      {
+        "GET /v1/budget/wizard": reply({
+          available: false,
+          unavailable: { reason: "uncategorized", count: 1 },
+        }),
+      },
+      "en",
+    );
+    await screen.findByRole("heading", { name: "How do you want to create the budget?" });
+    expect(text()).toContain("1 of them has no category");
+  });
 });

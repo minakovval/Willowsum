@@ -30,7 +30,7 @@ export interface Wizard {
     readonly base: BaseRange | null;
     /** The base does not end with the last full month. */
     readonly outdated: boolean;
-    /** The newest full month with operations; null — none. */
+    /** The newest month with operations, the current one included; null — none. */
     readonly dataTo: Period | null;
     readonly periods: readonly BaseRange[];
     readonly unavailable: Unavailable | null;
@@ -59,19 +59,28 @@ export async function wizard(
   const currency = deps.reportingCurrency;
   const last = addMonths(periodOf(today), -1);
   const anchored = await deps.reads.historyEnd(householdId, accountIds, periodDays(last).to);
-  const hasTransactions =
-    anchored !== null || (await deps.reads.historyEnd(householdId, accountIds, today)) !== null;
-  const first = addMonths(
-    anchored === null ? last : periodOf(anchored),
-    1 - LOOKBACK_MONTHS - HISTORY_MONTHS,
+  const newest = await deps.reads.historyEnd(householdId, accountIds, today);
+  const hasTransactions = newest !== null;
+  const read = async (end: Period) => {
+    const first = addMonths(end, 1 - LOOKBACK_MONTHS - HISTORY_MONTHS);
+    const { amounts } = await deps.reads.window(
+      householdId,
+      accountIds,
+      periodDays(first).from,
+      periodDays(last).to,
+      currency,
+    );
+    return { first, amounts };
+  };
+  const end = anchored === null ? last : periodOf(anchored);
+  let { first, amounts } = await read(end);
+  // The last operation may be in no sum (no rate): look back from the month of the last counted one, so that a base
+  // always has its own 6 months (edge case 1).
+  const counted = amounts.reduce<Period | null>(
+    (m, a) => (a.noOperation !== true && (m === null || a.period > m) ? a.period : m),
+    null,
   );
-  const { amounts } = await deps.reads.window(
-    householdId,
-    accountIds,
-    periodDays(first).from,
-    periodDays(last).to,
-    currency,
-  );
+  if (counted !== null && counted < end) ({ first, amounts } = await read(counted));
   const byMonth = new Map<Period, (typeof amounts)[number][]>();
   for (const a of amounts) {
     const month = byMonth.get(a.period);
@@ -88,11 +97,13 @@ export async function wizard(
       categories,
       own.filter((a) => a.oneOff !== true),
     );
+    // FR 2: a month has operations when one is dated in it (`noOperation`: a share of another month's, a calculated sum).
+    const dated = own.filter((a) => a.noOperation !== true);
     return {
       ...history,
-      categorized: own.some((a) => a.categoryId !== null),
-      operations: own.length,
-      uncategorized: own.filter((a) => a.categoryId === null).length,
+      categorized: dated.some((a) => a.categoryId !== null),
+      operations: dated.length,
+      uncategorized: dated.filter((a) => a.categoryId === null).length,
     };
   });
   const bases = historyBases(months, hasTransactions);
@@ -109,7 +120,7 @@ export async function wizard(
       ...proposeFromSpending(currency, months.slice(at, at + HISTORY_MONTHS)),
       base,
       outdated: base !== null && base.to !== last,
-      dataTo: bases.dataTo,
+      dataTo: newest !== null && periodOf(newest) > last ? periodOf(newest) : bases.dataTo,
       periods: bases.periods,
       unavailable: bases.unavailable,
     },

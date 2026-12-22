@@ -178,8 +178,9 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
     const o = await wizardOver(api, to);
     if (!o.ok) return setBaseState("failed");
     setWizard(o.data);
-    // The limits and the income plan of the next step are taken again, from the chosen base.
-    setOpened(null);
+    // The limits and the income plan of the next step are taken again, from the chosen base; the amounts typed under
+    // «Почати з нуля» do not come from a base and stay.
+    setOpened((old) => (old === "zero" ? old : null));
     setBaseState("ready");
   };
   const setProblem = (field: string, problem: boolean) =>
@@ -515,7 +516,7 @@ function MethodStep({
               {s.available
                 ? plural("planning.budget.wizard.method.history", s.historyMonths)
                 : reason?.reason === "uncategorized"
-                  ? t("planning.budget.wizard.method.uncategorized", { count: reason.count })
+                  ? plural("planning.budget.wizard.method.uncategorized", reason.count)
                   : reason?.reason === "no-transactions"
                     ? t("planning.budget.wizard.method.noTransactions")
                     : reason?.count

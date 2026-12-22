@@ -1095,6 +1095,8 @@ export interface BudgetTransactions {
        * for the space (the mark then acts nowhere); absent — not marked.
        */
       readonly oneOff?: boolean;
+      /** A row calculated from a transfer (its fee or difference), not an operation of its date; absent — one. */
+      readonly derived?: boolean;
     }[]
   >;
   /**
@@ -1177,6 +1179,7 @@ async function transferDifferences(
   // A loss is spending in «Комісії банку»; a gain is income under the same category (FIN-03 AC31).
   return counted.map(({ categoryId, ...d }) => ({
     ...d,
+    derived: true,
     parts: [
       {
         categoryId,
