@@ -565,9 +565,8 @@ function ConfirmedCard({
     setFailure(null);
     const o = await unpair(api, p);
     setBusy(false);
-    if (!o.ok) setFailure(pairFailure(o));
-    // A list's «Не пара» may have rejected some of its purchases before failing: the card is read again (FR 31).
-    if (o.ok || (kind === "dismiss" && purchases)) onDone();
+    if (o.ok) onDone();
+    else setFailure(pairFailure(o));
   };
   const kind = t(KIND[p.pairKind]);
   const difference = p.currencyDifference;

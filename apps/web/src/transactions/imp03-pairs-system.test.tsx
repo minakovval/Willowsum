@@ -15,6 +15,8 @@ const INN = "00000000-0000-4000-8000-0000000000a2";
 const EARLY = "00000000-0000-4000-8000-0000000000b1";
 const LATE = "00000000-0000-4000-8000-0000000000b2";
 const REFUND = "00000000-0000-4000-8000-0000000000b3";
+/** The id of a confirmed transfer is the pair's own, not an operation's. */
+const TRANSFER = "00000000-0000-4000-8000-0000000000c1";
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 
 const account = (id: string, name: string) => ({
@@ -46,7 +48,7 @@ const side = (transactionId: string, accountId: string, amount: string, date: st
 });
 
 const confirmed = (over: Record<string, unknown>) => ({
-  id: OUT,
+  id: TRANSFER,
   pairKind: "transfer",
   kind: "same-currency",
   outflow: side(OUT, CARD, "-500.00", "2026-10-10"),
