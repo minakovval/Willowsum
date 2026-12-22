@@ -1094,3 +1094,70 @@ describe("IMP-02@main-flows FR 1: rows without a card amount on an account of un
     });
   });
 });
+
+describe("IMP-08@main-flows FR 12: «Перевірка» lists the rows without a currency exactly as the apply refuses them", () => {
+  const TWO = "Дата;Рахунок;Опис;Сума";
+  const CARD = `${TWO} в валюті картки;Сума операції;Валюта операції`;
+  it.each([
+    {
+      name: "an empty cell of a column that names two currencies",
+      lines: [
+        `${TWO};Валюта`,
+        "13.03.2026;Моно;Кава;-45.00;EUR",
+        "14.03.2026;Готівка;Ринок;-120.50;USD",
+        "16.03.2026;Моно;Аптека;-80.00;",
+        "17.03.2026;Готівка;Хліб;-30.00;USD",
+      ],
+      refused: [4],
+    },
+    {
+      name: "the file names another currency for the card",
+      lines: [
+        CARD,
+        "13.03.2026;Моно;Кава;-45.00;-45.00;USD",
+        "14.03.2026;Готівка;Ринок;-120.50;-120.50;EUR",
+        "16.03.2026;Моно;Аптека;-80.00;-90.00;PLN",
+        "17.03.2026;Готівка;Хліб;-30.00;-33.00;PLN",
+      ],
+      refused: [2, 4],
+    },
+    {
+      name: "no currency column: the created accounts' currency",
+      lines: [
+        TWO,
+        "13.03.2026;Моно;Кава;-45.00",
+        "14.03.2026;Готівка;Ринок;-120.50",
+        "16.03.2026;Моно;Аптека;-80.00",
+        "17.03.2026;Готівка;Хліб;-30.00",
+      ],
+      refused: [],
+    },
+  ])("IMP-08@main-flows FR 12: $name", async ({ lines, refused }) => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsedBatch(space, [{ name: "a.csv", bytes: text(lines) }], false);
+    const file = fileIds[0]!;
+    const decisions = [
+      create(file, "a0", { name: "Моно", currency: "EUR" }),
+      create(file, "a1", { name: "Готівка", currency: "EUR" }),
+    ];
+    expect((await decide(space, batchId, decisions)).statusCode).toBe(200);
+    const errors = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${batchId}/files/${file}/review/rows?filter=error`,
+    );
+    expect((errors.json().items as { row: number }[]).map((x) => x.row)).toEqual(refused);
+    if (refused.length > 0) {
+      const no = await apply(space, batchId);
+      expect(no.statusCode, no.body).toBe(422);
+      expect((no.json().errors as { path: string }[]).map((x) => x.path).sort()).toEqual(
+        refused.map((row) => `files[${file}].rows[${row}]`),
+      );
+      const skip = refused.map((row) => ({ kind: "row", fileId: file, row, action: "exclude" }));
+      expect((await decide(space, batchId, skip)).statusCode).toBe(200);
+    }
+    const yes = await apply(space, batchId);
+    expect(yes.statusCode, yes.body).toBe(200);
+    expect(await written(space.householdId)).toHaveLength(4 - refused.length);
+  });
+});
