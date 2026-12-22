@@ -4392,6 +4392,7 @@ export const en: Messages = {
   "import.refused.IMAGE_TOO_LARGE": "The image is too large",
   "import.refused.OCR_UNAVAILABLE": "Text recognition is temporarily unavailable",
   "import.refused.LANGUAGE_UNAVAILABLE": "The language is not available",
+  "import.refused.NO_PAGE_PICTURE": "The PDF page could not be read as a scan",
   "import.refused.NO_TRANSACTIONS": "The file has no transactions",
   "import.refused.FILE_TOO_LARGE":
     "The file is larger than 100 MB. Split the file, for example by period, and upload the parts.",

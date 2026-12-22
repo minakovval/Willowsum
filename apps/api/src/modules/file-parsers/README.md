@@ -217,6 +217,12 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 менше оголошених сторінок, ніж є, обрізаний файл, пошкоджений потік і недоступний шрифт — `CORRUPTED`. Результат містить текст
 файлу: не журналювати.
 
+Картинка скан-сторінки (IMP-13@import FR 1): `readPicture(bytes, page)` → сірі пікселі так, як сторінка їх показує
+(`domain/page-image.ts`): найбільше зображення сторінки, якщо воно покриває щонайменше половину; смуги, трафарети,
+векторні обриси й зображення понад `PDF_LIMITS.imagePixels` — `PdfPictureError` `NO_PAGE_PICTURE`. Обірваний потік
+зображення pdf.js доповнює чорним, а не відхиляє. Нічого не рендериться; викликача ще немає. Тест:
+`adapters/imp13-pdf-picture.test.ts`.
+
 ## Тести
 
 `domain/imp12-pdf-text.test.ts`, `adapters/isolation/imp12-pdf-worker.test.ts` (ворожі файли зібрано в коді:

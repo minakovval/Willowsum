@@ -16,6 +16,8 @@ export const PDF_LIMITS = {
   /** Characters of the text layer of the whole document (60 dense pages hold about 0.5 million). */
   characters: 4_000_000,
   words: 500_000,
+  /** Pixels of one picture of a scanned page (IMP-13@import FR 2); a larger one is not unpacked. */
+  imagePixels: 40_000_000,
 } as const;
 
 /** FR 8: a page with more than this share of unreadable characters goes to scan recognition. */

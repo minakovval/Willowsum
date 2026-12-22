@@ -166,7 +166,7 @@ export type {
   TableAnalysis,
   TableCeiling,
 } from "./domain/index.ts";
-export { isolatedPdfReader, PdfReadError } from "./adapters/index.ts";
+export { isolatedPdfReader, PdfPictureError, PdfReadError } from "./adapters/index.ts";
 export type { PdfReader, PdfReaderOptions, PdfRefusal } from "./adapters/index.ts";
 export { PDF_LIMITS } from "./domain/index.ts";
-export type { PdfPage, PdfText, PdfWarning, PdfWord } from "./domain/index.ts";
+export type { PageImage, PdfPage, PdfText, PdfWarning, PdfWord } from "./domain/index.ts";

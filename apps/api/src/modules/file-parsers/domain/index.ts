@@ -193,3 +193,5 @@ export type {
 } from "./multi-account.ts";
 export { pageVerdict, PDF_LIMITS, logicalOrder, pdfPage, pdfWarnings, wordsOf } from "./pdf.ts";
 export type { PdfPage, PdfRun, PdfText, PdfWarning, PdfWord } from "./pdf.ts";
+export { NoPagePictureError, pageImage } from "./page-image.ts";
+export type { PageImage, RawImage } from "./page-image.ts";

@@ -7,15 +7,19 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import {
+  NoPagePictureError,
+  pageImage,
   PDF_LIMITS,
   pdfPage,
   pdfWarnings,
+  type PageImage,
+  type RawImage,
   type PdfPage,
   type PdfRun,
   type PdfText,
 } from "../../domain/index.ts";
 
-export type PdfFault = "ENCRYPTED" | "CORRUPTED" | "TOO_MANY_PAGES" | "TOO_COMPLEX";
+export type PdfFault = "ENCRYPTED" | "CORRUPTED" | "TOO_MANY_PAGES" | "TOO_COMPLEX" | "NO_PAGE_PICTURE";
 
 export class PdfFaultError extends Error {
   readonly code: PdfFault;
@@ -29,6 +33,7 @@ export class PdfFaultError extends Error {
 /** The reader's fault for any error: a password is asked for, never called damage; everything unknown is damage. */
 export function pdfFault(error: unknown): PdfFault {
   if (error instanceof PdfFaultError) return error.code;
+  if (error instanceof NoPagePictureError) return "NO_PAGE_PICTURE";
   return error instanceof Error && error.name === "PasswordException" ? "ENCRYPTED" : "CORRUPTED";
 }
 
@@ -125,15 +130,12 @@ const times = (m: Matrix, n: Matrix): Matrix => [
   m[1] * n[4] + m[3] * n[5] + m[5],
 ];
 
-/** The document's text as pages of words, or a `PdfFaultError`; `bytes` are at most `PDF_LIMITS.fileBytes`. */
-export async function readPdf(bytes: Uint8Array): Promise<PdfText> {
-  const damaged = listenForDamage();
-  if (!endsWhole(bytes)) throw new PdfFaultError("CORRUPTED");
+async function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
   // Both parts of pdf.js run in this thread: without this it would try to start a worker of its own.
   (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker =
     await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
   const { getDocument, VerbosityLevel } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const pdf = await getDocument({
+  return await getDocument({
     // pdf.js takes the buffer over; `bytes` stay for the count of pages.
     data: bytes.slice(),
     verbosity: VerbosityLevel.INFOS,
@@ -148,9 +150,18 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfText> {
     disableAutoFetch: true,
     disableStream: true,
     disableRange: true,
+    // A larger picture is not unpacked (IMP-13@import FR 2).
+    maxImageSize: PDF_LIMITS.imagePixels,
     cMapUrl: "local/",
     BinaryDataFactory: LocalCharacterMaps,
   }).promise;
+}
+
+/** The document's text as pages of words, or a `PdfFaultError`; `bytes` are at most `PDF_LIMITS.fileBytes`. */
+export async function readPdf(bytes: Uint8Array): Promise<PdfText> {
+  const damaged = listenForDamage();
+  if (!endsWhole(bytes)) throw new PdfFaultError("CORRUPTED");
+  const pdf = await openPdf(bytes);
   if (pdf.numPages > PDF_LIMITS.pages) throw new PdfFaultError("TOO_MANY_PAGES");
   if ((await pagesInTree(pdf, bytes)) !== pdf.numPages) throw new PdfFaultError("CORRUPTED");
 
@@ -187,4 +198,44 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfText> {
   }
   if (damaged()) throw new PdfFaultError("CORRUPTED");
   return { pages, warnings: pdfWarnings(pages, active) };
+}
+
+/**
+ * The picture of a scanned page (IMP-13@import FR 1): the largest image the page draws, when it covers at least half of
+ * the page, in grey and standing as the page shows it. A page drawn any other way (strips, stencils, vector outlines)
+ * has no picture to give. Nothing is rendered.
+ */
+export async function readPdfPicture(bytes: Uint8Array, number: number): Promise<PageImage> {
+  const damaged = listenForDamage();
+  if (!endsWhole(bytes)) throw new PdfFaultError("CORRUPTED");
+  const pdf = await openPdf(bytes);
+  if (number < 1 || number > pdf.numPages || pdf.numPages > PDF_LIMITS.pages)
+    throw new PdfFaultError("CORRUPTED");
+  const { OPS } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const page = await pdf.getPage(number);
+  const view = page.getViewport({ scale: 1 });
+  const { fnArray, argsArray } = await page.getOperatorList();
+  let matrix = view.transform as Matrix;
+  const saved: Matrix[] = [];
+  let best: { id: string; matrix: Matrix; area: number } | undefined;
+  for (const [i, fn] of fnArray.entries()) {
+    const args = argsArray[i] as unknown[];
+    if (fn === OPS.save) saved.push(matrix);
+    else if (fn === OPS.restore) matrix = saved.pop() ?? matrix;
+    else if (fn === OPS.transform) matrix = times(matrix, args as Matrix);
+    else if (fn === OPS.paintFormXObjectBegin) {
+      saved.push(matrix);
+      if (args[0]) matrix = times(matrix, args[0] as Matrix);
+    } else if (fn === OPS.paintFormXObjectEnd) matrix = saved.pop() ?? matrix;
+    else if (fn === OPS.paintImageXObject) {
+      const area = Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]);
+      if (!best || area > best.area) best = { id: args[0] as string, matrix, area };
+    }
+  }
+  if (!best || best.area < (view.width * view.height) / 2) throw new PdfFaultError("NO_PAGE_PICTURE");
+  const objects = best.id.startsWith("g_") ? page.commonObjs : page.objs;
+  const id = best.id;
+  const found = await new Promise<unknown>((resolve) => objects.get(id, resolve));
+  if (damaged()) throw new PdfFaultError("CORRUPTED");
+  return pageImage(found as RawImage | null, best.matrix);
 }
