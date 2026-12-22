@@ -43,6 +43,8 @@ export interface FileAccount {
   readonly name: string;
   readonly source: AccountSource;
   readonly currency: string | null;
+  /** The currency is an assumption told by the equal card and operation amounts; absent — it is not. */
+  readonly currencyDerived?: true;
   readonly period: { readonly from: string; readonly to: string } | null;
   /** Rows of the table that belong to the account (for the wide format: rows with a value). */
   readonly rowCount: number;
@@ -95,13 +97,14 @@ const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wi
  */
 export function withRowCurrencies(
   summary: FileAccounts,
-  events: readonly Pick<StatementEvent, "account" | "currency">[],
+  events: readonly Pick<StatementEvent, "account" | "currency" | "currencyOfOperation">[],
+  derived: readonly string[] = [],
 ): FileAccounts {
   const seen = new Map<string, Set<string | null>>();
   for (const e of events)
     if (e.account !== undefined) {
       const set = seen.get(e.account) ?? new Set();
-      set.add(e.currency);
+      set.add(e.currencyOfOperation ? null : e.currency);
       seen.set(e.account, set);
     }
   const one = (key: string): string | null => {
@@ -111,9 +114,15 @@ export function withRowCurrencies(
   };
   return {
     ...summary,
-    accounts: summary.accounts.map((a) =>
-      a.currency !== null || a.source === "wide" ? a : { ...a, currency: one(a.key) },
-    ),
+    accounts: summary.accounts.map((a) => {
+      if (a.currency !== null || a.source === "wide") return a;
+      const currency = one(a.key);
+      return {
+        ...a,
+        currency,
+        ...(currency && derived.includes(a.key) ? { currencyDerived: true as const } : {}),
+      };
+    }),
   };
 }
 

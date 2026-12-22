@@ -1104,19 +1104,37 @@ export const en: Messages = {
   "planning.budget.wizard.method.spending.body":
     "Each category limit is the average spending for {months}, rounded to {unit}. The income plan is the average income for those months: {income}. You can change every amount before saving.",
   "planning.budget.wizard.method.spending.none":
-    "Each category limit is the average spending over the last 3 full months, rounded to {unit}. The income plan is the average income for those months.",
+    "Each category limit is the average spending over the last 3 full months with transactions, rounded to {unit}. The income plan is the average income for those months.",
   "planning.budget.wizard.method.history.one": "{count} full month of categorised transactions.",
   "planning.budget.wizard.method.history.few": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.history.many": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.history.other": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.needHistory.one":
-    "At least 3 months of categorised transactions are needed · now {count} full month",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full month",
   "planning.budget.wizard.method.needHistory.few":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.many":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.other":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
+  "planning.budget.wizard.method.uncategorized.one":
+    "There are transactions, but {count} of them has no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.other":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.noTransactions": "There are no transactions yet.",
+  "planning.budget.wizard.method.needHistory.none":
+    "At least 3 full months in a row are needed — there is no full month with transactions yet.",
+  "planning.budget.wizard.method.categorize": "Assign categories",
+  "planning.budget.wizard.method.import": "Import statements",
+  "planning.budget.wizard.base.label": "Months to calculate from",
+  "planning.budget.wizard.base.dataEnds": "The data ends in {month} {year}",
+  "planning.budget.wizard.base.older": "Not the latest months: {months}",
+  "planning.budget.wizard.base.check": "Check the limits: spending may have changed.",
+  "planning.budget.wizard.base.error": "Could not calculate for this period. Try again.",
   "planning.budget.wizard.method.zero": "Start from scratch",
   "planning.budget.wizard.method.zero.body":
     "Standard category groups without amounts. You set the limits and the income plan yourself.",
@@ -2540,7 +2558,20 @@ export const en: Messages = {
   "recurring.count.other": "{count} payments",
   "recurring.add": "Add manually",
   "recurring.empty.title": "No regular payments yet",
-  "recurring.empty.body": "Add a payment manually or confirm the ones found in your transactions.",
+  "recurring.empty.body":
+    "Add a payment manually. The app finds repeating charges by itself once it sees at least three similar ones.",
+  "recurring.empty.body.found": "Add a payment manually or look through the ones found below.",
+  "recurring.empty.body.noCounterparty":
+    "Add a payment manually. Your transactions name no counterparty, so the app cannot find repeating charges.",
+  "recurring.history.title": "Found in history",
+  "recurring.history.hint":
+    "Transactions on the accounts of these payments stop in {month} {year}. Are the payments still active?",
+  "recurring.history.last": "last {date}",
+  "recurring.history.keep": "Still active",
+  "recurring.history.keep.named": "Still active: {name}",
+  "recurring.history.stop": "Not any more",
+  "recurring.history.stop.named": "Not any more: {name}",
+  "recurring.history.showAll": "Show all",
   "recurring.error.title": "Error. Could not load regular payments",
   "recurring.error.retry": "Try again",
   "recurring.error.code": "Code: {code}",
@@ -4854,7 +4885,7 @@ export const en: Messages = {
   "importResult.notParsed.text": "Upload the files and wait for them to be read first.",
   "txDetail.menu.pair": "Mark as transfer",
   "pairs.intro":
-    "Transfers between your accounts and currency exchanges. A pair counts as neither an expense nor an income.",
+    "Transfers, currency exchanges, refunds and holds that belong together. A transfer or exchange is neither an expense nor an income, a refund is not income, and a confirmed hold is hidden.",
   "pairs.parts": "Parts of the «Pairs» tab",
   "pairs.part.proposals": "Proposals",
   "pairs.part.proposalsCount": "Proposals · {count}",
@@ -4893,6 +4924,10 @@ export const en: Messages = {
   "pairs.side.refund": "Refund",
   "pairs.side.hold": "Hold",
   "pairs.side.charge": "Charge",
+  "pairs.side.out": "Money out",
+  "pairs.side.in": "Money in",
+  "pairs.side.open": "Open transaction",
+  "pairs.side.openLabel": "Open transaction: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":
     "A refund is not income. If it has no category or an income one, it takes the purchase's category.",
   "pairs.hold.effect": "Once confirmed, the hold is hidden. «Unpair» brings it back.",

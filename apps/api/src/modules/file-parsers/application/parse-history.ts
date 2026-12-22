@@ -108,7 +108,7 @@ export function parseHistory(
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
   const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
-  const analysis = analyzeTable(rows, headerRow, firstRow);
+  const analysis = analyzeTable(rows, headerRow, firstRow, { history: true });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,

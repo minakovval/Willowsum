@@ -53,7 +53,7 @@ const account = (last4: string) => ({
 function api(accounts: unknown) {
   return fakeApi({
     "GET /v1/recurring/payments": { status: 200, body: { items: [PAYMENT] } },
-    "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false } },
+    "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false, noCounterparty: false } },
     "GET /v1/accounts": { status: 200, body: accounts },
     "GET /v1/categories": { status: 200, body: { groups: [] } },
   });
@@ -86,7 +86,7 @@ describe("BUD-07@poc non-numeric account number and failed loads", () => {
     let broken = true;
     const { client } = fakeApi({
       "GET /v1/recurring/payments": { status: 200, body: { items: [PAYMENT] } },
-      "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false } },
+      "GET /v1/recurring/proposals": { status: 200, body: { items: [], more: false, noCounterparty: false } },
       "GET /v1/accounts": () =>
         broken
           ? { status: 200, body: { items: null, nextCursor: null } }

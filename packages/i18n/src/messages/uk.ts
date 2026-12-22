@@ -1098,19 +1098,37 @@ export const uk = {
   "planning.budget.wizard.method.spending.body":
     "Ліміт кожної категорії — середні витрати за {months}, округлені до {unit}. План доходу — середній дохід за ці місяці: {income}. До збереження кожну суму можна змінити.",
   "planning.budget.wizard.method.spending.none":
-    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці, округлені до {unit}. План доходу — середній дохід за ці місяці.",
+    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці з операціями, округлені до {unit}. План доходу — середній дохід за ці місяці.",
   "planning.budget.wizard.method.history.one": "Є {count} повний місяць категоризованих транзакцій.",
   "planning.budget.wizard.method.history.few": "Є {count} повні місяці категоризованих транзакцій.",
   "planning.budget.wizard.method.history.many": "Є {count} повних місяців категоризованих транзакцій.",
   "planning.budget.wizard.method.history.other": "Є {count} повного місяця категоризованих транзакцій.",
   "planning.budget.wizard.method.needHistory.one":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повний місяць",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повний місяць",
   "planning.budget.wizard.method.needHistory.few":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повні місяці",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повні місяці",
   "planning.budget.wizard.method.needHistory.many":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повних місяців",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повних місяців",
   "planning.budget.wizard.method.needHistory.other":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повного місяця",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повного місяця",
+  "planning.budget.wizard.method.uncategorized.one":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.other":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.noTransactions": "Операцій ще немає.",
+  "planning.budget.wizard.method.needHistory.none":
+    "Потрібно щонайменше 3 повні місяці поспіль — повних місяців з операціями ще немає.",
+  "planning.budget.wizard.method.categorize": "Призначити категорії",
+  "planning.budget.wizard.method.import": "Імпортувати виписки",
+  "planning.budget.wizard.base.label": "За які місяці рахувати",
+  "planning.budget.wizard.base.dataEnds": "Дані закінчуються {month} {year}",
+  "planning.budget.wizard.base.older": "Це не останні місяці: {months}",
+  "planning.budget.wizard.base.check": "Перевірте ліміти: витрати могли змінитися.",
+  "planning.budget.wizard.base.error": "Не вдалося порахувати за цей період. Спробуйте ще раз.",
   "planning.budget.wizard.method.zero": "Почати з нуля",
   "planning.budget.wizard.method.zero.body":
     "Типові групи категорій без сум. Ліміти й план доходу ви задасте самі.",
@@ -2523,7 +2541,20 @@ export const uk = {
   "recurring.count.other": "{count} платежу",
   "recurring.add": "Додати вручну",
   "recurring.empty.title": "Регулярних платежів ще немає",
-  "recurring.empty.body": "Додайте платіж вручну або підтвердьте знайдені в транзакціях.",
+  "recurring.empty.body":
+    "Додайте платіж вручну. Повторювані списання застосунок знайде сам, щойно побачить щонайменше три схожі.",
+  "recurring.empty.body.found": "Додайте платіж вручну або перегляньте знайдені нижче.",
+  "recurring.empty.body.noCounterparty":
+    "Додайте платіж вручну. У ваших операціях не вказано контрагента, тож знайти повторювані списання застосунок не може.",
+  "recurring.history.title": "Знайдено в історії",
+  "recurring.history.hint":
+    "Операції на рахунках цих платежів обриваються {month} {year}. Чи платежі ще діють?",
+  "recurring.history.last": "останній {date}",
+  "recurring.history.keep": "Ще діє",
+  "recurring.history.keep.named": "Ще діє: {name}",
+  "recurring.history.stop": "Вже ні",
+  "recurring.history.stop.named": "Вже ні: {name}",
+  "recurring.history.showAll": "Показати всі",
   "recurring.error.title": "Помилка. Не вдалося завантажити регулярні платежі",
   "recurring.error.retry": "Спробувати ще раз",
   "recurring.error.code": "Код: {code}",
@@ -4820,7 +4851,8 @@ export const uk = {
   "importResult.notParsed.title": "Партію ще не розібрано",
   "importResult.notParsed.text": "Спершу завантажте файли й дочекайтеся розпізнавання.",
   "txDetail.menu.pair": "Позначити як переказ",
-  "pairs.intro": "Перекази між вашими рахунками і обміни валют. Пара не рахується ні витратою, ні доходом.",
+  "pairs.intro":
+    "Перекази, обміни валют, повернення й холди, що належать разом. Переказ і обмін — не витрата й не дохід, повернення — не дохід, а холд після підтвердження приховується.",
   "pairs.parts": "Частини вкладки «Пари»",
   "pairs.part.proposals": "Пропозиції",
   "pairs.part.proposalsCount": "Пропозиції · {count}",
@@ -4858,6 +4890,10 @@ export const uk = {
   "pairs.side.refund": "Повернення",
   "pairs.side.hold": "Холд",
   "pairs.side.charge": "Списання",
+  "pairs.side.out": "Списання",
+  "pairs.side.in": "Зарахування",
+  "pairs.side.open": "Відкрити операцію",
+  "pairs.side.openLabel": "Відкрити операцію: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":
     "Повернення не є доходом. Якщо в нього немає категорії або вона дохідна, воно отримає категорію покупки.",
   "pairs.hold.effect": "Після підтвердження холд буде приховано. «Роз'єднати» поверне його.",

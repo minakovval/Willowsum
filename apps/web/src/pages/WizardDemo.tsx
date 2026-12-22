@@ -74,31 +74,40 @@ export function WizardDemo() {
 
       <figure data-case="bar" style={{ display: "grid", gap: "var(--ws-space-2)", margin: 0 }}>
         <figcaption className="ws-text-label ws-muted">{t("gallery.wizard.bar")}</figcaption>
-        <WizardBar
-          onBack={noop}
-          status={t("gallery.wizard.status.categories")}
-          quiet={{ label: t("gallery.wizard.quiet"), onClick: noop }}
-          primary={{ label: t("gallery.wizard.next"), onClick: noop }}
-        />
-        <WizardBar
-          onBack={noop}
-          status={t("gallery.wizard.status.accounts")}
-          primary={{ label: t("gallery.wizard.finish"), onClick: noop }}
-        />
-        <WizardBar
-          onBack={noop}
-          status={t("gallery.wizard.status.long")}
-          primary={{
-            label: t("gallery.wizard.finish"),
-            onClick: noop,
-            disabled: true,
-            reason: t("gallery.wizard.reason"),
-          }}
-        />
-        <WizardBar
-          status={t("gallery.wizard.status.accounts")}
-          primary={{ label: t("gallery.wizard.next"), onClick: noop, loading: true }}
-        />
+        {/* Each bar in its own box: a pinned bar stays inside its parent, so the examples do not stack. */}
+        <div>
+          <WizardBar
+            onBack={noop}
+            status={t("gallery.wizard.status.categories")}
+            quiet={{ label: t("gallery.wizard.quiet"), onClick: noop }}
+            primary={{ label: t("gallery.wizard.next"), onClick: noop }}
+          />
+        </div>
+        <div>
+          <WizardBar
+            onBack={noop}
+            status={t("gallery.wizard.status.accounts")}
+            primary={{ label: t("gallery.wizard.finish"), onClick: noop }}
+          />
+        </div>
+        <div>
+          <WizardBar
+            onBack={noop}
+            status={t("gallery.wizard.status.long")}
+            primary={{
+              label: t("gallery.wizard.finish"),
+              onClick: noop,
+              disabled: true,
+              reason: t("gallery.wizard.reason"),
+            }}
+          />
+        </div>
+        <div>
+          <WizardBar
+            status={t("gallery.wizard.status.accounts")}
+            primary={{ label: t("gallery.wizard.next"), onClick: noop, loading: true }}
+          />
+        </div>
       </figure>
 
       <figure data-case="decisions" style={{ display: "grid", gap: "var(--ws-space-5)", margin: 0 }}>

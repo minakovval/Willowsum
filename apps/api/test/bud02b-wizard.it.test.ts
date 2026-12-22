@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Money } from "@willowsum/domain-kernel";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -36,6 +37,9 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 
 /** BUD-01 FR 12: the budget services the category delete removes limits with (created with the server). */
 let budgetServices: BudgetServices;
+/** The calculated loan interest module cashflow would answer (FIN-01 FR 26); a test fills it. */
+let interest: { accountId: string; categoryId: string; amount: Money; date: string; calculated: boolean }[] =
+  [];
 
 /**
  * BUD-02@poc b) (wave 2 row 30), the server part of the budget wizard, through the real API on a real PostgreSQL with the
@@ -240,7 +244,14 @@ beforeAll(async () => {
           planEnabled: async () => true,
           categories: directory,
           accounts: createAccountList(db.databases.for("accounts")),
-          transactions: createBudgetTransactions(db.databases.for("transactions")),
+          transactions: createBudgetTransactions(db.databases.for("transactions"), {
+            feeCategory: async (householdId) =>
+              (await directory.categories(householdId)).find((c) => c.systemKey === "bank-fees")?.id ?? null,
+          }),
+          loanInterest: {
+            spending: async (_householdId, from, to) =>
+              interest.filter((i) => i.date >= from && i.date <= to),
+          },
           categorization: createTransactionCategories(db.databases.for("categorization")),
           fx,
           audit,
@@ -261,6 +272,7 @@ afterAll(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
   now = at(TODAY);
+  interest = [];
 });
 
 async function wizard(space: Space) {
@@ -367,6 +379,11 @@ describe("BUD-02@poc: «Створити за моїми витратами»", 
       incomes: [],
       incomeIrregular: false,
       categories: [],
+      base: null,
+      outdated: false,
+      dataTo: "2026-10",
+      periods: [],
+      unavailable: { reason: "too-few-months", count: 2 },
     });
   });
 
@@ -560,5 +577,262 @@ describe("BUD-02@poc: the wizard and the space's boundary", () => {
     const scoped = await call(owner, "GET", "/v1/budget/wizard", undefined, { role: "viewer", scoped: true });
     expect(scoped.statusCode).toBe(404);
     expect(scoped.body).not.toMatch(/"(4321|4320|9876|9880)"/);
+  });
+});
+
+/** Owner, 2026-12-22: a year of imported history must not read as «no history» — the last months WITH DATA. */
+describe("BUD-02@poc: the base is the last 3 full months with data", () => {
+  const base = (from: string, to: string) => ({ from, to });
+  async function months(space: Space, acc: string, ps: readonly string[], groceries = "300.00") {
+    for (const p of ps) await history(space, acc, p, { groceries, salary: "1000.00" });
+  }
+  async function withTo(space: Space, to: string) {
+    return call(space, "GET", `/v1/budget/wizard?to=${to}`);
+  }
+
+  it("BUD-02@poc AC30: a history that ended 11 months ago proposes from its last 3 months, names them and marks them outdated; the year boundary does not break the run", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-09", "2025-10", "2025-11"], "90.00");
+    await months(space, acc, ["2025-12", "2026-01"]);
+    const w = (await wizard(space)).fromSpending;
+    expect(w).toMatchObject({
+      available: true,
+      historyMonths: 5,
+      base: base("2025-11", "2026-01"),
+      outdated: true,
+      dataTo: "2026-01",
+      unavailable: null,
+      incomePlan: eur("1000"),
+    });
+    // (90 + 300 + 300) / 3 = 230 — the months of the base, November 2025 included.
+    expect(w.categories).toMatchObject([{ average: eur("230"), limit: eur("230") }]);
+    expect(w.periods).toEqual([
+      base("2025-11", "2026-01"),
+      base("2025-10", "2025-12"),
+      base("2025-09", "2025-11"),
+    ]);
+  });
+
+  it("BUD-02@poc AC30: the newest operation, all of whose shares are in other months, still ends the data", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-10", "2025-11", "2025-12"]);
+    const id = await spend(space, acc, "-120.00", "2026-01-28", "Продукти");
+    const split = await call(space, "POST", `/v1/transactions/${id}/split`, {
+      mode: "months",
+      startMonth: "2026-02",
+      months: 12,
+      categoryId: await category(space, "Продукти"),
+    });
+    expect(split.statusCode).toBeLessThan(300);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      base: base("2025-10", "2025-12"),
+      outdated: true,
+      dataTo: "2026-01",
+    });
+  });
+
+  it("BUD-02@poc AC30: a gap inside the history — the last run of 3 months in a row is taken, a newer run of 2 is not", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2026-03", "2026-04", "2026-05"], "120.00");
+    await months(space, acc, ["2026-09", "2026-10"]);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: true,
+      base: base("2026-03", "2026-05"),
+      outdated: true,
+      dataTo: "2026-10",
+      periods: [base("2026-03", "2026-05")],
+      categories: [{ average: eur("120") }],
+    });
+  });
+
+  it("BUD-02@poc FR 2: the look-back is 24 months from the last operation, not from today", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    // Ends 2024-03 (32 months before today): still within reach of its own last operation.
+    await months(space, acc, ["2024-01", "2024-02", "2024-03"]);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: true,
+      base: base("2024-01", "2024-03"),
+    });
+    // A run whose last month is the 24th back from a newer operation counts; the 25th does not.
+    await months(space, acc, ["2026-02"]);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: true,
+      base: base("2024-01", "2024-03"),
+      dataTo: "2026-02",
+    });
+    await months(space, acc, ["2026-03"]);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: false,
+      periods: [],
+      unavailable: { reason: "too-few-months", count: 2 },
+    });
+  });
+
+  it("BUD-02@poc AC32: a chosen period gives its limits and income plan; a wrong or unavailable one is a 400", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2026-05", "2026-06", "2026-07"], "100.00");
+    await months(space, acc, ["2026-08", "2026-09", "2026-10"], "400.00");
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      base: base("2026-08", "2026-10"),
+      outdated: false,
+      categories: [{ average: eur("400") }],
+    });
+    const chosen = await withTo(space, "2026-07");
+    expect(chosen.statusCode, chosen.body).toBe(200);
+    expect(chosen.json().fromSpending).toMatchObject({
+      base: base("2026-05", "2026-07"),
+      outdated: true,
+      dataTo: "2026-10",
+      categories: [{ average: eur("100"), limit: eur("100") }],
+    });
+    for (const to of ["2026-11", "2025-01", "nonsense", "2026-13"]) {
+      const res = await withTo(space, to);
+      expect(res.statusCode, to).toBe(400);
+    }
+  });
+
+  it("BUD-02@poc AC31: operations without a category are named with their number, not «0 months»", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    for (const p of ["2026-08", "2026-09", "2026-10"]) {
+      await spend(space, acc, "-10.00", `${p}-05`, null);
+      await spend(space, acc, "-10.00", `${p}-06`, null);
+    }
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: false,
+      base: null,
+      periods: [],
+      unavailable: { reason: "uncategorized", count: 6 },
+    });
+  });
+
+  it("BUD-02@poc FR 2: no operations on the budget's accounts — «no-transactions», whatever an account outside the budget has", async () => {
+    const space = await newSpace();
+    await account(space);
+    const savings = await account(space, "savings");
+    await months(space, savings, ["2026-08", "2026-09", "2026-10"]);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: false,
+      dataTo: null,
+      unavailable: { reason: "no-transactions", count: 0 },
+    });
+  });
+
+  it("BUD-02@poc FR 2: operations of the current month only — no full month yet", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await spend(space, acc, "-10.00", "2026-11-03", "Продукти");
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: false,
+      unavailable: { reason: "too-few-months", count: 0 },
+    });
+  });
+
+  it("BUD-02@poc FR 2: an operation of the current month does not move the base of an older history", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-01", "2025-02", "2025-03"]);
+    await spend(space, acc, "-10.00", "2026-11-03", "Продукти");
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      available: true,
+      base: base("2025-01", "2025-03"),
+      outdated: true,
+    });
+  });
+
+  it("BUD-02@poc EC1: irregular income is measured over the 6 months ending with the base, not with the last month", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    // Six months ending 2025-12: salary off by more than 30 % twice; nothing newer.
+    const salaries = ["1000.00", "200.00", "1000.00", "1000.00", "1900.00", "1000.00"];
+    for (const [i, salary] of salaries.entries())
+      await history(space, acc, `2025-${String(7 + i).padStart(2, "0")}`, { groceries: "100.00", salary });
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      base: base("2025-10", "2025-12"),
+      incomeIrregular: true,
+      incomePlan: eur("200"),
+    });
+  });
+
+  it("BUD-02@poc FR 2: a share «На кілька місяців» in a later month is no operation of that month — the base stays the last months with operations", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-10", "2025-11", "2025-12"]);
+    const yearly = await spend(space, acc, "-1200.00", "2025-12-10", null);
+    const split = await call(space, "POST", `/v1/transactions/${yearly}/split`, {
+      mode: "months",
+      startMonth: "2025-12",
+      months: 12,
+      categoryId: await category(space, "Одяг"),
+    });
+    expect(split.statusCode, split.body).toBe(200);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      base: base("2025-10", "2025-12"),
+      outdated: true,
+      dataTo: "2025-12",
+      incomePlan: eur("1000"),
+    });
+  });
+
+  it("BUD-02@poc FR 2: with an operation of the current month the data does not end with the base", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-10", "2025-11", "2025-12"]);
+    await spend(space, acc, "-10.00", "2026-11-03", "Продукти");
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      base: base("2025-10", "2025-12"),
+      outdated: true,
+      dataTo: "2026-11",
+    });
+  });
+
+  it("BUD-02@poc FR 2: a transfer's fee is no operation of its month — the base stays the last months with operations", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    const cash = await account(space, "cash");
+    await months(space, acc, ["2025-10", "2025-11", "2025-12"]);
+    for (const date of ["2025-11-07", "2026-08-07", "2026-09-07", "2026-10-07"]) {
+      const out = await spend(space, acc, "-105.00", date, null);
+      const into = await spend(space, cash, "100.00", date, null);
+      const id = randomUUID();
+      await db.owner.query(
+        "INSERT INTO transactions.transfers (household_id, id, outflow_id, inflow_id) VALUES ($1, $2, $3, $4)",
+        [space.householdId, id, out, into],
+      );
+      await db.owner.query(
+        "UPDATE transactions.transactions SET transfer_id = $1 WHERE id = ANY($2::uuid[])",
+        [id, [out, into]],
+      );
+    }
+    const w = (await wizard(space)).fromSpending;
+    expect(w).toMatchObject({ base: base("2025-10", "2025-12"), outdated: true, dataTo: "2025-12" });
+    expect(w.periods).toEqual([base("2025-10", "2025-12")]);
+    // The fee of a month of the base is in its average: (0 + 5 + 0) / 3.
+    expect(w.categories).toContainEqual(
+      expect.objectContaining({ categoryId: await category(space, "Комісії банку"), average: eur("1.67") }),
+    );
+  });
+
+  it("BUD-02@poc FR 2: calculated loan interest is no operation of its month — the base stays the last months with operations", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-10", "2025-11", "2025-12"]);
+    const categoryId = await category(space, "Відсотки за кредитами");
+    interest = ["2025-11-07", "2026-08-07", "2026-09-07", "2026-10-07"].map((date) => ({
+      accountId: acc,
+      categoryId,
+      amount: Money.of("-30.00", "EUR"),
+      date,
+      calculated: true,
+    }));
+    const w = (await wizard(space)).fromSpending;
+    expect(w).toMatchObject({ base: base("2025-10", "2025-12"), outdated: true, dataTo: "2025-12" });
+    expect(w.periods).toEqual([base("2025-10", "2025-12")]);
+    expect(w.categories).toContainEqual(expect.objectContaining({ categoryId, average: eur("10") }));
   });
 });
