@@ -19,6 +19,8 @@ import {
   balanceAt,
   debitedBetween,
   balancesAt,
+  balancesOn,
+  latestLiveDates,
   correct,
   dailyIntegrityCheck,
   hasLiveEntries,
@@ -31,6 +33,7 @@ import {
   rebuildBalances,
   reverse,
   type Entry,
+  type BalanceRequest,
   type EntrySource,
   type IntegrityAlertEvent,
   type IntegrityCheck,
@@ -70,6 +73,7 @@ export { HAND_OFF_GRACE_MS, INTEGRITY_CHECKS, SOURCE_CHECKS } from "./applicatio
 export { entryRecorded, type EntryRecorded } from "./events.ts";
 export type {
   Entry,
+  BalanceRequest,
   EntryLeg,
   EntrySource,
   IntegrityAlertEvent,
@@ -165,6 +169,18 @@ export interface Ledger {
    */
   balancesAt(householdId: string, accountId: string, dates: readonly string[]): Promise<Money[]>;
   /**
+   * `balanceAt` for many accounts, each at its own date, in the order asked, with a number of statements that does not
+   * depend on how many are asked (NFR-04: no N+1); another space's account is `UNKNOWN_ACCOUNT`.
+   */
+  balancesOn(householdId: string, requests: readonly BalanceRequest[]): Promise<Money[]>;
+  /** The operation date of the last of `liveEntries` of each source record of a module that has one, in one read. */
+  latestLiveDates(
+    householdId: string,
+    sourceModule: string,
+    sourceIds: readonly string[],
+    eventType: LedgerEventType,
+  ): Promise<ReadonlyMap<string, string>>;
+  /**
    * The rebuild command of the daily balance cache (ARC-11): every account of the space, or the one given, rebuilt
    * from its postings in one transaction; the numbers of accounts and of cached days.
    */
@@ -193,6 +209,9 @@ export function createLedger(db: ModuleDatabase): Ledger {
     balanceAt: (householdId, accountId, date, options) =>
       balanceAt(deps, householdId, accountId, date, options),
     balancesAt: (householdId, accountId, dates) => balancesAt(deps, householdId, accountId, dates),
+    balancesOn: (householdId, requests) => balancesOn(deps, householdId, requests),
+    latestLiveDates: (householdId, sourceModule, sourceIds, eventType) =>
+      latestLiveDates(deps, householdId, sourceModule, sourceIds, eventType),
     rebuildBalances: (householdId, accountId) => rebuildBalances(deps, householdId, accountId),
   };
 }

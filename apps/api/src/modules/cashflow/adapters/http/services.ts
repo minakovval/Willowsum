@@ -2,7 +2,7 @@ import { AmountOutOfRangeError, type Money } from "@willowsum/domain-kernel";
 import { servicesWithTodayOnce } from "../../../../platform/space-today.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import { liveAdjustment, type CreditAccounts, type LoanInterest } from "../../../accounts/index.ts";
+import { liveAdjustmentDates, type CreditAccounts, type LoanInterest } from "../../../accounts/index.ts";
 import type { BudgetAccounts } from "../../../budget/index.ts";
 import type { TransactionCategories } from "../../../categorization/index.ts";
 import type { CategoryDirectory } from "../../../categories/index.ts";
@@ -47,8 +47,8 @@ export interface CashflowPorts {
   readonly movements: CashflowMovements;
   readonly goals: GoalFlows & GoalSpends;
   readonly credit: Pick<CreditAccounts, "list" | "listWithClosed">;
-  readonly liabilities: Pick<Liabilities, "termsHistory">;
-  readonly ledger: Pick<Ledger, "balancesAt" | "liveEntries">;
+  readonly liabilities: Pick<Liabilities, "termsHistories">;
+  readonly ledger: Pick<Ledger, "balancesAt" | "balancesOn" | "latestLiveDates">;
 }
 
 /**
@@ -100,8 +100,8 @@ export function cashflowReads(ports: CashflowPorts): CashflowReads {
 
 /**
  * FR 5–7, FR 10 over the public interfaces of `transactions` (marked transfers, a loan account's operations), `goals`
- * (own accounts, «Внести» marks, spends), `accounts` (active loans and their wallets), `liabilities` (each loan's dated terms, one
- * read per loan) and `ledger` (what a loan's wallet owes on many dates, one read per loan).
+ * (own accounts, «Внести» marks, spends), `accounts` (active loans and their wallets, their adjustments), `liabilities`
+ * (the loans' dated terms) and `ledger` (what the loans' wallets owe on many dates) — each read once for all the loans.
  *
  * FR 6: FIN-01@PoC FR 2 has no brokerage accounts, so the space has none and investments are zero in this release; the
  * rule is in place for the release that adds them (lead decision 2026-11-20).
@@ -117,30 +117,47 @@ export function cashflowFlowReads(ports: CashflowPorts): CashflowFlowReads {
       return new Map([...spent].map(([id, s]) => [id, s.amount]));
     },
     async loans(householdId, options) {
-      const loans: CashflowLoan[] = [];
-      for (const a of await (options?.closed
+      const credit = await (options?.closed
         ? ports.credit.listWithClosed(householdId)
-        : ports.credit.list(householdId))) {
-        if (a.kind !== "loan") continue;
-        const history = (await ports.liabilities.termsHistory(householdId, a.accountId)) ?? [];
+        : ports.credit.list(householdId));
+      const found = credit.filter((a) => a.kind === "loan");
+      if (found.length === 0) return [];
+      const histories = await ports.liabilities.termsHistories(
+        householdId,
+        found.map((a) => a.accountId),
+      );
+      const withWallet = found.flatMap((a) => {
+        const history = histories.get(a.accountId) ?? [];
         const currency = history.at(-1)?.terms.currency;
         const wallet = a.subaccounts.find((s) => s.currency === currency) ?? a.subaccounts[0];
-        if (wallet)
-          loans.push({
-            accountId: a.accountId,
-            currency: wallet.currency,
-            ledgerAccountId: wallet.ledgerAccountId,
-            openedOn: wallet.balanceDate,
-            adjustedOn: (await liveAdjustment({ ledger: ports.ledger }, householdId, wallet))?.date ?? null,
-            rates: history.map((p) => ({ validFrom: p.validFrom, annualRate: p.terms.annualRate })),
-          });
-      }
-      return loans;
+        return wallet ? [{ account: a, history, wallet }] : [];
+      });
+      const adjusted = await liveAdjustmentDates(
+        { ledger: ports.ledger },
+        householdId,
+        withWallet.map((l) => l.wallet.id),
+      );
+      return withWallet.map(({ account, history, wallet }): CashflowLoan => ({
+        accountId: account.accountId,
+        currency: wallet.currency,
+        ledgerAccountId: wallet.ledgerAccountId,
+        openedOn: wallet.balanceDate,
+        adjustedOn: adjusted.get(wallet.id) ?? null,
+        rates: history.map((p) => ({ validFrom: p.validFrom, annualRate: p.terms.annualRate })),
+      }));
     },
     loanOperations: (householdId, accountIds, from, to) =>
       ports.movements.operations(householdId, accountIds, from, to),
     debtsAt: (householdId, ledgerAccountId, dates) =>
       ports.ledger.balancesAt(householdId, ledgerAccountId, dates),
+    async debtsOfEach(householdId, loans) {
+      const balances = await ports.ledger.balancesOn(
+        householdId,
+        loans.flatMap((l) => l.dates.map((date) => ({ accountId: l.ledgerAccountId, date }))),
+      );
+      let at = 0;
+      return loans.map((l) => balances.slice(at, (at += l.dates.length)));
+    },
   };
 }
 

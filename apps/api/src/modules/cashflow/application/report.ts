@@ -136,6 +136,11 @@ export interface CashflowFlowReads {
   ): Promise<readonly CashflowLoanOperation[]>;
   /** FR 7: what the loan's wallet owes at the end of each date, in one read (ledger). */
   debtsAt(householdId: string, ledgerAccountId: string, dates: readonly string[]): Promise<readonly Money[]>;
+  /** `debtsAt` of many loans in one read, in their order; without it, `debtsAt` loan by loan. */
+  debtsOfEach?(
+    householdId: string,
+    loans: readonly { readonly ledgerAccountId: string; readonly dates: readonly string[] }[],
+  ): Promise<readonly (readonly Money[])[]>;
 }
 
 export interface CashflowDeps {
@@ -190,6 +195,18 @@ interface LoanCalculation {
   readonly interestCategory: CashflowCategory | null;
 }
 
+async function debtsOfLoans(
+  reads: CashflowFlowReads,
+  householdId: string,
+  loans: readonly { readonly ledgerAccountId: string; readonly dates: readonly string[] }[],
+): Promise<readonly (readonly Money[])[]> {
+  if (loans.length === 0) return [];
+  if (reads.debtsOfEach) return reads.debtsOfEach(householdId, loans);
+  const debts: (readonly Money[])[] = [];
+  for (const l of loans) debts.push(await reads.debtsAt(householdId, l.ledgerAccountId, l.dates));
+  return debts;
+}
+
 /**
  * FR 7, AC7, edge case 2 (FIN-01@PoC FR 26): each active loan's payments — inflows on its account in its currency, a
  * confirmed transfer or an operation entered or imported, not a side of a proposed pair still awaiting confirmation —
@@ -197,7 +214,7 @@ interface LoanCalculation {
  * months is in the debt (`loanMonths`). A month with the bank's own interest operation (imported: a debit on the loan's
  * account that is not a transfer's side, #1215, or an operation in «Відсотки за кредитами») is not calculated. Reads:
  * the loans with their rates, one read of the operations from the earliest of `from` and the loans' openings, and one
- * journal read per loan.
+ * journal read for all the loans.
  */
 async function calculateLoans(
   reads: CashflowFlowReads & Pick<CashflowReads, "categoriesOf">,
@@ -232,7 +249,12 @@ async function calculateLoans(
     [...categories.values()].find((c) => c.systemKey === "loan-interest" && c.state !== "retired") ?? null;
   const isInterest = (id: string | undefined) =>
     resolve(categories, id ?? null)?.systemKey === "loan-interest";
-  const result: LoanCalculation[] = [];
+  const found: {
+    loan: CashflowLoan;
+    ops: LoanOperation[];
+    rate: (d: string) => string | null;
+    dates: string[];
+  }[] = [];
   for (const loan of loans) {
     const ops: LoanOperation[] = operations
       .filter((o) => o.accountId === loan.accountId && o.amount.currency === loan.currency && o.date <= to)
@@ -255,17 +277,17 @@ async function calculateLoans(
       });
     if (ops.length === 0) continue;
     const rate = (date: string) => rateOn(loan.rates, date);
-    const dates = loanDebtDates(ops, rate);
-    const debts = await reads.debtsAt(householdId, loan.ledgerAccountId, dates.map(dayBefore));
-    const journal = new Map(dates.map((d, k) => [d, debts[k]!] as const));
-    result.push({
-      loan,
-      months: loanMonths(ops, rate, journal, loan.adjustedOn ?? null),
-      own,
-      interestCategory,
-    });
+    found.push({ loan, ops, rate, dates: [...loanDebtDates(ops, rate)] });
   }
-  return result;
+  const debts = await debtsOfLoans(
+    reads,
+    householdId,
+    found.map((f) => ({ ledgerAccountId: f.loan.ledgerAccountId, dates: f.dates.map(dayBefore) })),
+  );
+  return found.map(({ loan, ops, rate, dates }, n) => {
+    const journal = new Map(dates.map((d, k) => [d, debts[n]![k]!] as const));
+    return { loan, months: loanMonths(ops, rate, journal, loan.adjustedOn ?? null), own, interestCategory };
+  });
 }
 
 /**

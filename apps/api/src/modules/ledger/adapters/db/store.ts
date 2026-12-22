@@ -443,6 +443,50 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
       const row = rows[0];
       return row?.servable ? { debits: row.debits, credits: row.credits } : null;
     },
+    async totalsOfEach(requests) {
+      const found = new Array<{ debits: string; credits: string }>(requests.length);
+      const ids = requests.map((r) => r.accountId);
+      const days = requests.map((r) => r.date);
+      // `cachedTotals` for all of them: an account without a version row has no cache and gives no row.
+      const cached = await q.query<{ n: string; debits: string; credits: string }>(
+        `SELECT r.n, coalesce(d.debits, 0)::text AS debits, coalesce(d.credits, 0)::text AS credits
+           FROM unnest($2::uuid[], $3::date[]) WITH ORDINALITY AS r(account_id, day, n)
+           JOIN balance_versions v ON v.household_id = $1 AND v.account_id = r.account_id
+           LEFT JOIN LATERAL (
+             SELECT debits, credits FROM daily_balances b
+              WHERE b.household_id = v.household_id AND b.account_id = v.account_id AND b.day <= r.day
+              ORDER BY b.day DESC LIMIT 1) d ON true`,
+        [q.householdId, ids, days],
+      );
+      for (const { n, debits, credits } of cached.rows) found[Number(n) - 1] = { debits, credits };
+      const rest = requests.map((_, i) => i).filter((i) => found[i] === undefined);
+      if (rest.length === 0) return found;
+      // `totals` for the others, from the postings.
+      const summed = await q.query<{ n: number; debits: string; credits: string }>(
+        `SELECT r.n, t.debits, t.credits
+           FROM unnest($2::uuid[], $3::date[], $4::int[]) AS r(account_id, day, n)
+           CROSS JOIN LATERAL (
+             SELECT coalesce(sum(p.amount) FILTER (WHERE p.debit_account_id = r.account_id), 0)::text AS debits,
+                    coalesce(sum(p.amount) FILTER (WHERE p.credit_account_id = r.account_id), 0)::text AS credits
+               FROM postings p JOIN entries e ON e.household_id = p.household_id AND e.id = p.entry_id
+              WHERE p.household_id = $1 AND (p.debit_account_id = r.account_id OR p.credit_account_id = r.account_id)
+                AND e.operation_date <= r.day) t`,
+        [q.householdId, rest.map((i) => ids[i]), rest.map((i) => days[i]), rest],
+      );
+      for (const { n, debits, credits } of summed.rows) found[n] = { debits, credits };
+      return found;
+    },
+    async latestLiveDates(sourceModule, sourceIds, eventType) {
+      const { rows } = await q.query<{ source_id: string; day: string }>(
+        `SELECT DISTINCT ON (e.source_id) e.source_id, e.operation_date::text AS day FROM entries e
+          WHERE e.household_id = $1 AND e.source_module = $2 AND e.source_id = ANY($3::uuid[]) AND e.event_type = $4
+            AND e.reverses_entry_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.household_id = e.household_id AND r.reverses_entry_id = e.id)
+          ORDER BY e.source_id, e.recorded_at DESC, e.id DESC`,
+        [q.householdId, sourceModule, [...sourceIds], eventType],
+      );
+      return new Map(rows.map((r) => [r.source_id, r.day]));
+    },
     async balanceVersion(accountId) {
       const { rows } = await q.query<{ version: string }>(
         `SELECT version::text AS version FROM balance_versions WHERE household_id = $1 AND account_id = $2`,

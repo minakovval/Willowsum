@@ -35,6 +35,15 @@ export async function liveAdjustment(
   return entry ? adjustmentOf(entry, subaccount) : null;
 }
 
+/** The date of `liveAdjustment` of each subaccount that has one, by subaccount id, in one read. */
+export function liveAdjustmentDates(
+  deps: { readonly ledger: Pick<Ledger, "latestLiveDates"> },
+  householdId: string,
+  subaccountIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  return deps.ledger.latestLiveDates(householdId, "accounts", subaccountIds, ADJUSTMENT);
+}
+
 /**
  * The adjustment of an entry: one posting of the subaccount against «Коригування». The event's amount moves the shown
  * balance on either ledger type (debiting a liability lowers the debt), so it is the debits minus the credits.

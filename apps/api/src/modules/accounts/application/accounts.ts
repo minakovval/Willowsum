@@ -317,6 +317,7 @@ export interface AccountsDeps {
     | "post"
     | "balanceAt"
     | "balancesAt"
+    | "balancesOn"
     | "correct"
     | "reverse"
     | "liveEntries"
@@ -328,7 +329,13 @@ export interface AccountsDeps {
   >;
   readonly liabilities: Pick<
     Liabilities,
-    "register" | "forAccount" | "changeKind" | "changeTerms" | "recordStatement" | "latestStatements"
+    | "register"
+    | "forAccount"
+    | "forAccounts"
+    | "changeKind"
+    | "changeTerms"
+    | "recordStatement"
+    | "latestStatements"
   >;
   readonly seal: NumberSeal;
   readonly audit: AccountAudit;

@@ -16,6 +16,7 @@ import {
   applyHandOff,
   changeLiabilityKind,
   changeLiabilityTerms,
+  liabilityTermsHistories,
   liabilityTermsHistory,
   recordCardStatement,
   registerLiability,
@@ -97,6 +98,11 @@ export interface Liabilities {
   /** The liability of an account, or null. */
   forAccount(householdId: string, accountId: string): Promise<Liability | null>;
   /**
+   * `forAccount` of many accounts in one read, by account id; an account without a liability has no entry (NFR-04: no
+   * N+1).
+   */
+  forAccounts(householdId: string, accountIds: readonly string[]): Promise<ReadonlyMap<string, Liability>>;
+  /**
    * «Кредит» ↔ «Кредитна картка» (FIN-12@PoC FR 5): the account's liability takes the new kind, keeping the terms that
    * kind may have; audited as changed by `actorAccountId` after the commit (as `register`). The same kind again writes
    * nothing.
@@ -144,6 +150,11 @@ export interface Liabilities {
    * registration), the last one in effect now; null without a liability.
    */
   termsHistory(householdId: string, accountId: string): Promise<readonly TermsPeriod<Liability>[] | null>;
+  /** `termsHistory` of many accounts in one read, by account id; an account without a liability has no entry. */
+  termsHistories(
+    householdId: string,
+    accountIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly TermsPeriod<Liability>[]>>;
   /** The terms in effect on a date (YYYY-MM-DD; FIN-12@PoC AC10), or null without a liability. */
   termsOn(householdId: string, accountId: string, date: string): Promise<Liability | null>;
 }
@@ -204,6 +215,13 @@ export function createLiabilities(db: ModuleDatabase, audit: Pick<AuditLog, "rec
       handed(householdId, (tx) => registerLiability(deps, tx, householdId, input)),
     forAccount: (householdId, accountId) =>
       db.inHousehold(householdId, (q) => liabilitiesTx(q).byAccount(householdId, accountId)),
+    forAccounts: (householdId, accountIds) =>
+      db.inHousehold(householdId, async (q) => {
+        const found = await liabilitiesTx(q).byAccounts(householdId, accountIds);
+        return new Map(found.map((l) => [l.accountId, l]));
+      }),
+    termsHistories: (householdId, accountIds) =>
+      db.inHousehold(householdId, (q) => liabilityTermsHistories(liabilitiesTx(q), householdId, accountIds)),
     changeKind: (householdId, input) =>
       handed(householdId, (tx) => changeLiabilityKind(deps, tx, householdId, input)),
     changeTerms: (householdId, input) =>

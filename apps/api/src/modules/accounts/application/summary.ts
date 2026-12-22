@@ -150,10 +150,10 @@ export interface AccountsListTx {
 
 export type HiddenFilter = "include" | "exclude" | "only";
 
-type SummaryDeps = Pick<
-  AccountsDeps,
-  "ledger" | "liabilities" | "fx" | "today" | "reportingCurrency" | "loanInterest"
->;
+type SummaryDeps = Pick<AccountsDeps, "fx" | "today" | "reportingCurrency" | "loanInterest"> & {
+  readonly ledger: Pick<AccountsDeps["ledger"], "balancesOn">;
+  readonly liabilities: Pick<AccountsDeps["liabilities"], "forAccounts">;
+};
 
 interface Balanced {
   readonly account: StoredAccount;
@@ -162,7 +162,8 @@ interface Balanced {
 
 /**
  * Today's ledger balance of each subaccount, shown from the holder's side (a debt negative); a loan's with the interest
- * calculated on its payments that the journal lacks (FIN-01 FR 26), one read for the page.
+ * calculated on its payments that the journal lacks (FIN-01 FR 26). Every input is read for all the accounts at once —
+ * the statements do not grow with the accounts (NFR-04 business rules: no N+1).
  */
 async function withBalances(
   deps: SummaryDeps,
@@ -184,23 +185,25 @@ async function withBalances(
       : new Map<string, Money>();
   const byAccount = new Map<string, StoredSubaccount[]>();
   for (const s of subs) byAccount.set(s.accountId, [...(byAccount.get(s.accountId) ?? []), s]);
-  const result: Balanced[] = [];
-  for (const account of accounts) {
+  const grouped = accounts.map((account) => {
     const own = byAccount.get(account.id) ?? [];
     // Every account has its main currency (position 0); none would be a broken invariant, not an empty account.
     if (own.length === 0) throw new Error("account without a currency");
-    const subaccounts = [];
-    for (const sub of own) {
-      const journal = await deps.ledger.balanceAt(householdId, sub.ledgerAccountId, today);
+    return { account, own };
+  });
+  const journals = await deps.ledger.balancesOn(
+    householdId,
+    grouped.flatMap(({ own }) => own.map((s) => ({ accountId: s.ledgerAccountId, date: today }))),
+  );
+  let at = 0;
+  return grouped.map(({ account, own }) => ({
+    account,
+    subaccounts: own.map((sub) => {
+      const journal = journals[at++]!;
       const interest = account.kind === "loan" ? carried.get(sub.ledgerAccountId) : undefined;
-      subaccounts.push({
-        sub,
-        balance: shownBalance(account.kind, interest ? journal.plus(interest) : journal),
-      });
-    }
-    result.push({ account, subaccounts });
-  }
-  return result;
+      return { sub, balance: shownBalance(account.kind, interest ? journal.plus(interest) : journal) };
+    }),
+  }));
 }
 
 function converted(item: ReportedAmount): ConvertedAmount {
@@ -365,6 +368,10 @@ export async function accountsPage(
     balanced.flatMap((b) => b.subaccounts.map((s) => s.balance)),
     date,
   );
+  const creditIds = page.filter((a) => groupOf(a.kind) === "credit").map((a) => a.id);
+  const liabilities = creditIds.length
+    ? await deps.liabilities.forAccounts(householdId, creditIds)
+    : new Map<string, never>();
   let at = 0;
   const items: AccountListItem[] = [];
   for (const { account, subaccounts } of balanced) {
@@ -380,8 +387,7 @@ export async function accountsPage(
           );
     const main = subaccounts[0]!.balance;
     const debt = main.negated();
-    const liability =
-      groupOf(account.kind) === "credit" ? await deps.liabilities.forAccount(householdId, account.id) : null;
+    const liability = liabilities.get(account.id) ?? null;
     items.push({
       id: account.id,
       kind: account.kind,

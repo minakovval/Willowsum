@@ -37,6 +37,8 @@ export interface LiabilitiesTx {
   /** Inserts the liability unless the account has one; true when inserted. */
   insert(householdId: string, liability: Liability): Promise<boolean>;
   byAccount(householdId: string, accountId: string): Promise<Liability | null>;
+  /** `byAccount` of many accounts in one statement; an account without a liability is left out. */
+  byAccounts(householdId: string, accountIds: readonly string[]): Promise<readonly Liability[]>;
   /** The account's liability, locked until the transaction ends. */
   lockByAccount(householdId: string, accountId: string): Promise<Liability | null>;
   /** Replaces the kind and terms of the liability with this id. */
@@ -46,6 +48,11 @@ export interface LiabilitiesTx {
    * and then in the order written; empty for a liability whose terms never changed.
    */
   termsHistory(householdId: string, liabilityId: string): Promise<readonly TermsPeriod<Liability>[]>;
+  /** `termsHistory` of many liabilities in one statement, by liability id; one without a history is left out. */
+  termsHistories(
+    householdId: string,
+    liabilityIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly TermsPeriod<Liability>[]>>;
   /**
    * Adds the period of `terms` from `validFrom` (null — since the registration; written once per liability, a second
    * one is ignored).
@@ -214,6 +221,23 @@ export async function liabilityTermsHistory(
   if (!current) return null;
   const history = await tx.termsHistory(householdId, current.id);
   return history.length === 0 ? [{ validFrom: null, terms: current }] : history;
+}
+
+/** `liabilityTermsHistory` of many accounts in two reads; an account without a liability has no entry. */
+export async function liabilityTermsHistories(
+  tx: Pick<LiabilitiesTx, "byAccounts" | "termsHistories">,
+  householdId: string,
+  accountIds: readonly string[],
+): Promise<ReadonlyMap<string, readonly TermsPeriod<Liability>[]>> {
+  const current = await tx.byAccounts(householdId, accountIds);
+  if (current.length === 0) return new Map();
+  const histories = await tx.termsHistories(
+    householdId,
+    current.map((l) => l.id),
+  );
+  return new Map(
+    current.map((l) => [l.accountId, histories.get(l.id) ?? [{ validFrom: null, terms: l }]] as const),
+  );
 }
 
 export type ChangeTermsResult =

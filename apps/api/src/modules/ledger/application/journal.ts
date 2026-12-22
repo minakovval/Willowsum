@@ -194,6 +194,17 @@ export interface LedgerTx {
     date: string,
     asKnownAt: string | null,
   ): Promise<{ debits: string; credits: string } | null>;
+  /**
+   * The totals of many accounts, each up to its own date, in the order asked: what `cachedTotals` and, without a cache,
+   * `totals` give for each of them, in at most two statements. Every account must be one of this space's.
+   */
+  totalsOfEach(requests: readonly BalanceRequest[]): Promise<{ debits: string; credits: string }[]>;
+  /** The operation date of the latest recorded entry in effect of each source record that has one (`liveEntries`). */
+  latestLiveDates(
+    sourceModule: string,
+    sourceIds: readonly string[],
+    eventType: string,
+  ): Promise<ReadonlyMap<string, string>>;
   /** The version of an account's balance cache, or null when the account has no cache yet. */
   balanceVersion(accountId: string): Promise<number | null>;
   /**
@@ -710,6 +721,83 @@ export async function balancesAt(
       );
     }
     return result;
+  });
+}
+
+/** One balance to read: an account and the date it is taken at the end of (inclusive). */
+export interface BalanceRequest {
+  readonly accountId: string;
+  readonly date: string;
+}
+
+/** The most balances or source records one statement reads: a larger list goes in several. */
+export const BATCH_MAX = 10_000;
+
+/**
+ * `balanceAt` for many accounts, each at its own date, in one database transaction and a number of statements that does
+ * not depend on how many are asked (up to `BATCH_MAX` per statement; NFR-04 business rules: no N+1). The balances come
+ * in the order asked; an account the space does not have is `UNKNOWN_ACCOUNT`, as in `balanceAt`.
+ */
+export async function balancesOn(
+  deps: JournalDeps,
+  householdId: string,
+  requests: readonly BalanceRequest[],
+): Promise<Money[]> {
+  for (const r of requests) {
+    assertDate(r.date);
+    assertId(r.accountId, "UNKNOWN_ACCOUNT");
+  }
+  if (requests.length === 0) return [];
+  return deps.store.inHousehold(householdId, async (tx) => {
+    const result: Money[] = [];
+    for (let from = 0; from < requests.length; from += BATCH_MAX) {
+      const batch = requests.slice(from, from + BATCH_MAX);
+      const accounts = new Map(
+        (await tx.accounts([...new Set(batch.map((r) => r.accountId))])).map((a) => [a.id, a]),
+      );
+      if (batch.some((r) => !accounts.has(r.accountId)))
+        throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
+      const totals = await tx.totalsOfEach(batch);
+      batch.forEach((r, i) => {
+        const account = accounts.get(r.accountId)!;
+        result.push(
+          naturalBalance(
+            account.type,
+            Money.of(totals[i]!.debits, account.currency),
+            Money.of(totals[i]!.credits, account.currency),
+          ),
+        );
+      });
+    }
+    return result;
+  });
+}
+
+/**
+ * For each of many source records, the operation date of the latest recorded entry in effect of an event type — the last
+ * of `liveEntries` — in a number of statements that does not depend on how many records are asked. Reads only.
+ */
+export async function latestLiveDates(
+  deps: JournalDeps,
+  householdId: string,
+  sourceModule: string,
+  sourceIds: readonly string[],
+  eventType: string,
+): Promise<ReadonlyMap<string, string>> {
+  for (const id of sourceIds) assertSource({ module: sourceModule, id });
+  if (!(EVENT_TYPES as readonly string[]).includes(eventType))
+    throw new LedgerError("UNKNOWN_EVENT_TYPE", "No posting rule for this event type");
+  if (sourceIds.length === 0) return new Map();
+  return deps.store.inHousehold(householdId, async (tx) => {
+    const dates = new Map<string, string>();
+    for (let from = 0; from < sourceIds.length; from += BATCH_MAX)
+      for (const [id, date] of await tx.latestLiveDates(
+        sourceModule,
+        sourceIds.slice(from, from + BATCH_MAX),
+        eventType,
+      ))
+        dates.set(id, date);
+    return dates;
   });
 }
 

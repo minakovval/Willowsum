@@ -1,7 +1,12 @@
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { LiabilitiesTx, Liability } from "../../application/index.ts";
-import { termsMissing, type CardStatement, type LiabilityKind } from "../../domain/index.ts";
+import {
+  termsMissing,
+  type CardStatement,
+  type LiabilityKind,
+  type TermsPeriod,
+} from "../../domain/index.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 
 /**
@@ -66,6 +71,26 @@ const statement = (r: StatementRow): CardStatement => ({
   minimumPayment: Money.of(r.minimum_payment, r.currency),
 });
 
+const period = (row: Row & { valid_from: string | null }): TermsPeriod<Liability> => ({
+  validFrom: row.valid_from,
+  terms: liability(row),
+});
+
+/** The recorded periods of the liabilities asked, each liability's in the order of its history. */
+async function termsRows(q: ModuleQueryRunner, householdId: string, liabilityIds: readonly string[]) {
+  const { rows } = await q.query<Row & { valid_from: string | null }>(
+    `SELECT t.liability_id AS id, l.account_id, t.kind, t.currency, t.annual_rate::text AS annual_rate,
+       t.monthly_payment::text AS monthly_payment, t.credit_limit::text AS credit_limit, t.grace_period_days, t.rate_variable,
+       to_char(t.valid_from, 'YYYY-MM-DD') AS valid_from
+     FROM liability_terms t
+     JOIN liabilities l ON l.household_id = t.household_id AND l.id = t.liability_id
+     WHERE t.household_id = $1 AND t.liability_id = ANY($2::uuid[])
+     ORDER BY t.liability_id, t.valid_from ASC NULLS FIRST, t.seq ASC`,
+    [householdId, [...liabilityIds]],
+  );
+  return rows;
+}
+
 export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
   return {
     async insert(householdId, l) {
@@ -88,6 +113,13 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
         ],
       );
       return rowCount === 1;
+    },
+    async byAccounts(householdId, accountIds) {
+      const { rows } = await q.query<Row>(
+        `SELECT ${COLUMNS} FROM liabilities WHERE household_id = $1 AND account_id = ANY($2::uuid[])`,
+        [householdId, [...accountIds]],
+      );
+      return rows.map(liability);
     },
     async lockByAccount(householdId, accountId) {
       const { rows } = await q.query<Row>(
@@ -115,17 +147,13 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
       );
     },
     async termsHistory(householdId, liabilityId) {
-      const { rows } = await q.query<Row & { valid_from: string | null }>(
-        `SELECT t.liability_id AS id, l.account_id, t.kind, t.currency, t.annual_rate::text AS annual_rate,
-           t.monthly_payment::text AS monthly_payment, t.credit_limit::text AS credit_limit, t.grace_period_days, t.rate_variable,
-           to_char(t.valid_from, 'YYYY-MM-DD') AS valid_from
-         FROM liability_terms t
-         JOIN liabilities l ON l.household_id = t.household_id AND l.id = t.liability_id
-         WHERE t.household_id = $1 AND t.liability_id = $2
-         ORDER BY t.valid_from ASC NULLS FIRST, t.seq ASC`,
-        [householdId, liabilityId],
-      );
-      return rows.map((row) => ({ validFrom: row.valid_from, terms: liability(row) }));
+      return (await termsRows(q, householdId, [liabilityId])).map(period);
+    },
+    async termsHistories(householdId, liabilityIds) {
+      const histories = new Map<string, TermsPeriod<Liability>[]>();
+      for (const row of await termsRows(q, householdId, liabilityIds))
+        histories.set(row.id, [...(histories.get(row.id) ?? []), period(row)]);
+      return histories;
     },
     // `seq` (migrations/0004_terms_history.sql) is never set by the application: the database numbers the rows, so the
     // order of changes on one day is the order of the inserts (the last one wins); a restore may load copied values.

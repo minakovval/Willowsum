@@ -5,6 +5,7 @@ export {
   changeLiabilityTerms,
   recordCardStatement,
   type RecordStatementResult,
+  liabilityTermsHistories,
   liabilityTermsHistory,
   registerLiability,
   type ChangeKindResult,
