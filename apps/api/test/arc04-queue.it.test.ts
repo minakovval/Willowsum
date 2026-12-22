@@ -225,6 +225,12 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
       "utf8",
     );
     expect(reportsSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
+    // Confirmed and undone pairs of transfer-matching (#2212).
+    const transferMatchingSql = readFileSync(
+      `${apiDir}/src/modules/transfer-matching/adapters/db/migrations/0005_queue.sql`,
+      "utf8",
+    );
+    expect(transferMatchingSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
     const tables = await rows<{ schema: string; table: string; rls: boolean; forced: boolean }>(
       `SELECT n.nspname AS schema, c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -250,6 +256,7 @@ describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
         "recurring",
         "reports",
         "transactions",
+        "transfer_matching",
       ].flatMap((schema) =>
         ["jobs", "outbox_events"].map((table) => ({ schema, table, rls: true, forced: true })),
       ),
