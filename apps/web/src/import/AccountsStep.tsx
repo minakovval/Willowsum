@@ -50,6 +50,7 @@ const REASONS = {
   UNKNOWN_ACCOUNT: "importAccounts.refused.unknownAccount",
   ACCOUNT_IBAN_MISMATCH: "importAccounts.refused.iban",
   ADD_CURRENCY_INVALID: "importAccounts.refused.addCurrency",
+  ACCOUNT_BALANCE_INVALID: "importAccounts.refused.balance",
 } as const satisfies Record<string, MessageKey>;
 const reasonKey = (issue: string): MessageKey =>
   (REASONS as Record<string, MessageKey>)[issue] ?? "importAccounts.refused.other";
@@ -409,7 +410,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           tone="error"
           inline
           title={t("importAccounts.refused.title")}
-          text={t(step.saveFailed ? "importAccounts.refused.fix" : "importAccounts.refused.saved")}
+          text={t(
+            step.saveFailed || step.unresolved > 0
+              ? "importAccounts.refused.fix"
+              : "importAccounts.refused.saved",
+          )}
         >
           <ul className="imp-acc-refusals">
             {refusedRows.map((x) => (

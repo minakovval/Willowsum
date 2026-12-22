@@ -4274,6 +4274,7 @@ export const en: Messages = {
   "importAccounts.refused.unknownAccount": "the chosen account is no longer among yours — choose another one",
   "importAccounts.refused.iban": "the IBAN in the file differs from the IBAN of the chosen account",
   "importAccounts.refused.addCurrency": "the chosen currency cannot be added to this account",
+  "importAccounts.refused.balance": "today's balance is not valid — check the amount",
   "importAccounts.refused.other": "this choice does not fit the file — choose another one",
   "importAccounts.saveBusy": "The file is still being read. Try again in a moment.",
   "importAccounts.saveFailed.text":

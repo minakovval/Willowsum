@@ -227,7 +227,11 @@ export function useAccountsStep(batchId: string) {
           pending.delete(id);
           continue;
         }
-        for (const id of pending.keys()) unsaved.current.add(id);
+        // These choices were not judged this time: an older refusal of the row is not their reason.
+        for (const id of pending.keys()) {
+          unsaved.current.add(id);
+          refusals.current.delete(id);
+        }
         publish(saveFailureOf(failed.out));
         return false;
       }
@@ -339,7 +343,7 @@ export function useAccountsStep(batchId: string) {
     return () => {
       live = false;
     };
-  }, [api, batchId, round, save]);
+  }, [api, batchId, round, save, put]);
 
   const choose = useCallback(
     (id: string, picked: Choice, remember?: Undo) => {
@@ -361,7 +365,7 @@ export function useAccountsStep(batchId: string) {
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
       if (row && complete(choice, row)) void save(rows, new Map([[id, choice]]));
     },
-    [rows, save],
+    [rows, save, put],
   );
 
   /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
