@@ -236,7 +236,7 @@ function world(options: {
     ...(options.cleanup ? { cleanup: () => options.cleanup! } : {}),
   };
   const deps = {
-    now: () => new Date(options.expired ? APPLIED.getTime() + 9 * 86_400_000 : NOW),
+    now: () => new Date(options.expired ? APPLIED.getTime() + 31 * 86_400_000 : NOW),
     newId: () => "c",
   };
   return {
@@ -291,7 +291,7 @@ describe("IMP-16@main-flows FR 2, FR 3: the cancel is transactions, then the acc
     expect(w.rollbackCalls()).toBe(1);
   });
 
-  it("IMP-16@main-flows FR 1, FR 3: past the 7 days a rollback that crashed before its cleanup is finished with it", async () => {
+  it("IMP-16@main-flows FR 1, FR 3: past the 30 days a rollback that crashed before its cleanup is finished with it", async () => {
     const calls = newCalls();
     const w = world({ calls, cleanup: cleanupPorts(calls), expired: true });
     await w.run();

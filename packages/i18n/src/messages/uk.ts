@@ -4711,7 +4711,7 @@ export const uk = {
   "importResult.already": "Партію вже застосовано {date}. Ось її результат.",
   "importResult.again": "Імпортувати ще",
   "importResult.toTransactions": "До транзакцій",
-  "importResult.rollback.note": "Партію можна відкотити протягом 7 днів.",
+  "importResult.rollback.note": "Партію можна відкотити протягом 30 днів.",
   "importResult.rollback.until": "Відкотити можна до {date}.",
   "importResult.rollback.expired": "Строк скасування минув.",
   "importResult.rollback.dialog.title": "Відкотити партію?",
@@ -4729,7 +4729,7 @@ export const uk = {
   "importResult.pairing.error.network": "Помилка. Не вдалося запустити пошук пар. Перевірте з'єднання.",
   "importResult.rollback.error": "Помилка. Не вдалося відкотити партію.",
   "importResult.rollback.error.network": "Помилка. Не вдалося відкотити партію. Перевірте з'єднання.",
-  "importResult.rollback.error.expired": "Помилка. Строк відкату минув.",
+  "importResult.rollback.error.expired": "Помилка. Строк скасування минув.",
   "importResult.rollback.error.conflict": "Помилка. Стан партії змінився: оновіть сторінку.",
   "importResult.rollback.counts.loading": "Рахуємо, скільки транзакцій буде відкочено…",
   "importResult.rollback.counts.keep":
