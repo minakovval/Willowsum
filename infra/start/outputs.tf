@@ -3,7 +3,7 @@ output "object_storage_namespace" {
 }
 
 output "buckets" {
-  description = "Bucket names: files and copies in the primary region (Madrid); the copies in the second region are null while backup_region_enabled is false."
+  description = "Bucket names: files, copies and the erasure log in the primary region (Madrid); those in the second region are null while backup_region_enabled is false."
 
   value = {
     files                        = one(oci_objectstorage_bucket.files[*].name)
@@ -11,6 +11,8 @@ output "buckets" {
     secrets_backup               = oci_objectstorage_bucket.secrets_backup.name
     backups_second_region        = try(oci_objectstorage_bucket.copies_second_region["backups"].name, null)
     secrets_backup_second_region = try(oci_objectstorage_bucket.copies_second_region["secrets-backup"].name, null)
+    erasure_log                  = one(oci_objectstorage_bucket.erasure_log[*].name)
+    erasure_log_second_region    = try(oci_objectstorage_bucket.copies_second_region["erasure-log"].name, null)
   }
 }
 

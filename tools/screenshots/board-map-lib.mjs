@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { DEFAULT_DESIGN, designId } from "./lib.mjs";
 
 /**
  * T1 (docs/plans/release-ui-base.md): the table «screen -> last approved board -> snapshot». Pure functions plus the
@@ -115,7 +116,8 @@ export function buildBoardMap({ boards, screens, manifest, fileExists = () => tr
       const sorted = [...list].sort((a, b) => (newer(a, b) ? -1 : newer(b, a) ? 1 : 0));
       const latest = sorted[0] ?? null;
       const shotId = screens.shots?.[screen] ?? null;
-      const shot = shotId ? shots.get(shotId) : null;
+      // The snapshot shows the default version of the design; an older manifest has only the plain id.
+      const shot = shotId ? (shots.get(designId(shotId, DEFAULT_DESIGN)) ?? shots.get(shotId)) : null;
       const snapshot = shot && fileExists(shot.file) ? shot.file : null;
       return {
         screen,

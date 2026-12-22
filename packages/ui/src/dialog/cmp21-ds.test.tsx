@@ -155,6 +155,9 @@ describe("CMP-21@ds the v2 button row after it was first measured", () => {
 });
 
 describe("design v1 keeps its own button row (CMP-21@ds changes v2 only)", () => {
+  // v2 is the default, so design v1 is asked for by name (the file's afterEach removes the attribute).
+  beforeEach(() => document.documentElement.setAttribute(DESIGN_ATTRIBUTE, "v1"));
+
   it("stacks by the widest label times the count, not by the sum of the labels", () => {
     sizes({ Ні: 40, Зберегти: 80, "Дуже довгий підпис кнопки": 240 }, 512, 512);
     show([action("Ні"), action("Зберегти", "primary"), action("Дуже довгий підпис кнопки")]);

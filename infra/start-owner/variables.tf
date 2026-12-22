@@ -72,7 +72,7 @@ variable "region" {
 }
 
 variable "backup_region_enabled" {
-  description = "Grant access to the copy buckets in the second EU region (backup_region). false until users outside the family (owner decision Q-065 «а», 2026-12-10); set true together with infra/start's switch, after the owner has subscribed the region."
+  description = "Grant access to the copy buckets and the erasure-log copy in the second EU region (backup_region). false until users outside the family (owner decision Q-065 «а», 2026-12-10); set true together with infra/start's switch, after the owner has subscribed the region."
   type        = bool
   default     = false
 }

@@ -34,7 +34,7 @@ const sheetFiles = [
   ...walk(here("../")).filter((f) => f.endsWith(".css") && !f.endsWith("tokens.css")),
   ...walk(here("../../../../apps/web/src/")).filter((f) => f.endsWith(".css")),
 ];
-/** Design v1 (the default): a size only design v2 has takes its v1 fallback. */
+/** Design v1 (asked for by name; the default is v2): a size only design v2 has takes its v1 fallback. */
 const v1 = (file: string) => asDesignV1(read(file), tokensCss);
 const decls = sheetFiles.flatMap((f) => cssDeclarations(v1(f)));
 const uiDecls = ["base.css", "components.css", "shell.css"].flatMap((f) =>
