@@ -444,3 +444,86 @@
 .txd-panel .txd {
   margin-block-start: 0;
 }
+
+/*
+ * Release ds, row D1 (design v2): a label stands on the line of its value. In a row with a pencil the value is padded
+ * to the button's height; the button stays at the top, beside the first line.
+ */
+[data-design="v2"] .txd-facts > div {
+  align-items: baseline;
+}
+
+[data-design="v2"] .txd-facts > div:has(.txd-row-action) > dd:not(.txd-row-action) {
+  padding-block: var(--ws-space-2);
+}
+
+[data-design="v2"] .txd-facts .txd-row-action {
+  align-self: start;
+}
+
+/* The chip's baseline is its name's, not the icon circle's: the label «Категорія» stands level with it. */
+[data-design="v2"] .txd-facts .ws-tx-category::before {
+  content: "\200b";
+  align-self: baseline;
+  line-height: var(--ws-space-5);
+  margin-inline-end: calc(var(--ws-space-1) * -1.5);
+}
+
+/* Release ds, row D1 (design v2): the account column holds a usual account name; the category keeps its width. The
+ * widths are the schema's inline ones, hence !important. In a narrower window the schema's widths stay: a smaller
+ * amount column would shorten the amounts there. */
+@media (min-width: 75rem) {
+  [data-design="v2"] .tx-split:not([data-panel]) .tx-table col:nth-child(2) {
+    inline-size: 25% !important;
+  }
+
+  [data-design="v2"] .tx-split:not([data-panel]) .tx-table col:nth-child(3) {
+    inline-size: 17% !important;
+  }
+
+  [data-design="v2"] .tx-split:not([data-panel]) .tx-table col:nth-child(4) {
+    inline-size: 20% !important;
+  }
+
+  [data-design="v2"] .tx-split:not([data-panel]) .tx-table col:nth-child(5) {
+    inline-size: 14% !important;
+  }
+
+  [data-design="v2"] .tx-split:not([data-panel]) .tx-table col:nth-child(6) {
+    inline-size: 10% !important;
+  }
+
+  [data-design="v2"] .tx-split:not([data-panel]) .tx-table col:nth-child(7) {
+    inline-size: 14% !important;
+  }
+}
+
+/* The v2 header is `.ws-page-header`: it leaves the panel's room, so none of its actions is half covered. */
+[data-design="v2"] .ws-page-template:has(.tx-split[data-panel]) > .ws-page-header {
+  box-sizing: border-box;
+  padding-inline-end: calc(28rem - var(--ws-space-6) + var(--ws-space-4));
+  margin-block-end: var(--ws-space-2);
+}
+
+/* The page's own end padding is part of the panel's room: the list gets it back, and its name column the most. */
+[data-design="v2"] .tx-split[data-panel] {
+  grid-template-columns: minmax(0, 1fr) calc(28rem - var(--ws-space-6));
+}
+
+[data-design="v2"] .tx-split[data-panel] .tx-table col:nth-child(3) {
+  inline-size: 23% !important;
+}
+
+[data-design="v2"] .tx-split[data-panel] .tx-table col:nth-child(4) {
+  inline-size: 13% !important;
+}
+
+[data-design="v2"] .tx-split[data-panel] .tx-table col:nth-child(5) {
+  inline-size: 17% !important;
+}
+
+/* No divider under the last fact: nothing follows it. */
+[data-design="v2"] .txd > .txd-facts:last-child > div:last-child,
+[data-design="v2"] .txd > .txd-statement:last-child > .txd-facts > div:last-child {
+  border-block-end: 0;
+}
