@@ -246,7 +246,8 @@ describe("IMP-09@poc FR 1 — «Виправити правила» on the step 
   it("IMP-09@poc FR 1: the step links to the rule editor of the file it shows", async () => {
     renderAt(at(), api().client);
     const link = await screen.findByRole("link", { name: "Виправити правила" });
-    expect(link.getAttribute("href")).toBe(`#/import/${BATCH}/rules/${F1}`);
+    // IMP-09@poc FR 1: the address keeps the step the editor was opened from, to return there.
+    expect(link.getAttribute("href")).toBe(`#/import/${BATCH}/rules/${F1}?from=review`);
   });
 });
 

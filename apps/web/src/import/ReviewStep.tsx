@@ -261,7 +261,7 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         <Button
           label={t("importRules.open")}
           variant="secondary"
-          href={hrefFor(rulesPath(batchId, file.fileId))}
+          href={hrefFor(rulesPath(batchId, file.fileId, null, "review"))}
         />
       </div>
       {done ? (
