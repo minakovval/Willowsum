@@ -75,7 +75,9 @@ export async function mergeDuplicate(
     // Another space's transaction and an unknown one answer the same (П-5).
     if (!other) return { kind: "invalid", issues: [{ field: "duplicateId", issue: "not_found" }] };
     const { kept, duplicate, swapped, intoBank } = mergeRoles(requested, other);
-    const nested = (await tx.duplicatesOf(householdId, duplicate.id)).length > 0;
+    // FIN-03@accounts FR 44: the bank's earlier version counts too — the rollback of the duplicate's batch would show it
+    // beside the one that stays, and the operation would count twice.
+    const nested = await tx.hasMergedInto(householdId, duplicate.id);
     const waits = waitsForBank(kept, duplicate);
     // FR 38: the pair's own «Очікує» issue is the refusal below; any other issue answers as before.
     // IMP-04@main-flows FR 7, AC12 (#1706): a pair an import stored as doubtful may differ in amount — «Одну» is the
@@ -148,7 +150,8 @@ export async function unmergeDuplicate(
     let kept = locked.get(keptId);
     const duplicates = named
       .map((d) => locked.get(d))
-      .filter((d): d is StoredTransaction => d?.mergedInto === keptId);
+      // FIN-03@accounts FR 44: the bank's earlier version of the one that stays is never given back.
+      .filter((d): d is StoredTransaction => d?.mergedInto === keptId && !d.superseded);
     if (!kept || duplicates.length === 0) {
       const now = locked.get(id) ?? (await tx.find(householdId, id));
       return now ? { kind: "ok", transaction: now, handOffs: [] } : { kind: "not-found" };
