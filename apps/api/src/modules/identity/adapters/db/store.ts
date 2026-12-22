@@ -17,7 +17,6 @@ import type {
 } from "../../application/index.ts";
 import {
   PASSWORD_RESET_RETENTION_MS,
-  SESSION_IDLE_MS,
   THROTTLE_RETENTION_MS,
   type DeviceBrowser,
   type DeviceOs,
@@ -504,15 +503,25 @@ function tx(q: ModuleQueryRunner): IdentityTx {
       );
       return rows.map(ended);
     },
-    async endLapsedSessions(now) {
-      // The same rule as sessionLapse: 12 h since sign-in → expired, else 15 min since the last user action → idle.
+    async accountsIdleSince(by) {
+      const { rows } = await q.query<{ account_id: string }>(
+        `SELECT DISTINCT account_id FROM sessions WHERE ended_at IS NULL AND last_seen_at <= $1`,
+        [at(by)],
+      );
+      return rows.map((r) => r.account_id);
+    },
+    async endLapsedSessions(now, idleMs) {
+      // The same rule as sessionLapse: 12 h since sign-in → expired, else the account's idle limit → idle.
       const { rows } = await q.query<EndedRow>(
         `UPDATE sessions
             SET ended_at = $1,
                 end_reason = CASE WHEN expires_at <= $1 THEN 'expired' ELSE 'idle' END
-          WHERE ended_at IS NULL AND (expires_at <= $1 OR last_seen_at <= $1::timestamptz - make_interval(secs => $2))
+          WHERE ended_at IS NULL AND (expires_at <= $1 OR EXISTS (
+                  SELECT 1 FROM unnest($2::uuid[], $3::float8[]) AS l(account_id, idle_s)
+                   WHERE l.account_id = sessions.account_id
+                     AND sessions.last_seen_at <= $1::timestamptz - make_interval(secs => l.idle_s)))
          RETURNING ${ENDED}`,
-        [at(now), SESSION_IDLE_MS / 1000],
+        [at(now), [...idleMs.keys()], [...idleMs.values()].map((ms) => ms / 1000)],
       );
       return rows.map(ended);
     },

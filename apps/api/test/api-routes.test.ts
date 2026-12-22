@@ -35,6 +35,7 @@ const PUBLIC_ROUTES = [
   "getSession",
   "refreshSession",
   "signOut",
+  "signOutOtherSessions",
   "requestPasswordReset",
   "checkPasswordReset",
   "completePasswordReset",

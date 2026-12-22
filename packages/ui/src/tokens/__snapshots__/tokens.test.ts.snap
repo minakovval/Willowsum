@@ -178,6 +178,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-focus-ring-offset: 2px;
   --ws-table-stack-below: 520px;
   --ws-dialog-width: 560px;
+  --ws-dialog-width-confirm: 440px;
   --ws-dialog-width-split: 640px;
   --ws-dialog-width-wide: 900px;
   --ws-chart-area-opacity: 0.14;
@@ -564,6 +565,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 :root[data-design="v1"] [data-theme="dark"] {
   --ws-disabled-ink: #6F86A6;
   --ws-chart-cat-1: #5872D2;
+  --ws-chart-cat-5: #C35047;
+  --ws-chart-cat-6: #9B5BB6;
 }
 
 :root[data-design="v2"]:not([data-theme="dark"]),
@@ -595,6 +598,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 :root[data-design="v2"] [data-theme="dark"] {
   --ws-disabled-ink: #9DB2C8;
   --ws-chart-cat-1: #5973D2;
+  --ws-chart-cat-5: #C7544A;
+  --ws-chart-cat-6: #9F5FBA;
   --ws-asset-property: #5385F0;
   --ws-asset-property-tint: #1C3E72;
   --ws-asset-investments: #13A37F;
@@ -623,11 +628,15 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-disabled-bg: #1B3F6E;
     --ws-disabled-ink: #6F86A6;
     --ws-chart-cat-1: #5872D2;
+    --ws-chart-cat-5: #C35047;
+    --ws-chart-cat-6: #9B5BB6;
   }
   :root[data-design="v2"]:not([data-theme="light"]) {
     --ws-disabled-bg: #1B3F6E;
     --ws-disabled-ink: #9DB2C8;
     --ws-chart-cat-1: #5973D2;
+    --ws-chart-cat-5: #C7544A;
+    --ws-chart-cat-6: #9F5FBA;
     --ws-asset-property: #5385F0;
     --ws-asset-property-tint: #1C3E72;
     --ws-asset-investments: #13A37F;
@@ -679,6 +688,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 [data-design="v1"][data-theme="dark"]:not(:root) {
   --ws-disabled-ink: #6F86A6;
   --ws-chart-cat-1: #5872D2;
+  --ws-chart-cat-5: #C35047;
+  --ws-chart-cat-6: #9B5BB6;
   --ws-asset-property: initial;
   --ws-asset-property-tint: initial;
   --ws-asset-investments: initial;
@@ -727,6 +738,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 [data-design="v2"][data-theme="dark"]:not(:root) {
   --ws-disabled-ink: #9DB2C8;
   --ws-chart-cat-1: #5973D2;
+  --ws-chart-cat-5: #C7544A;
+  --ws-chart-cat-6: #9F5FBA;
   --ws-asset-property: #5385F0;
   --ws-asset-property-tint: #1C3E72;
   --ws-asset-investments: #13A37F;
@@ -1557,6 +1570,7 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "content-max": 1200,
     "control-md": 40,
     "dialog-width": 560,
+    "dialog-width-confirm": 440,
     "dialog-width-split": 640,
     "dialog-width-wide": 900,
     "focus-ring-offset": 2,

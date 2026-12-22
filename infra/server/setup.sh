@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Server base of the «Старт» server (release cloud C3; NFR-01 FR1, CICD-07 FR1): Docker, automatic security updates,
 # the reverse proxy with TLS and HSTS; since C5c part 2 also the fixed delivery script of ADR-0016 and its limits for
-# the Run Command user (step 4); since C5d the application network and the proxy route to the live API slot. Run by the owner in their own SSH session, as root:  sudo bash setup.sh
+# the Run Command user (step 4); since C5d the application network and the proxy route to the live API slot; since #2177 the
+# path of the application containers to PostgreSQL 16 on this server (step 3b). Run by the owner in their own SSH session, as root:  sudo bash setup.sh
 # Idempotent: every step checks first and changes only what differs; running it twice changes nothing the second time.
-# Needs no secret and no token; it reads nothing from the cloud and does not touch the firewall, the SSH settings or the
-# cloud network (step 4 adds two rules that close the instance metadata to the Run Command user and to the proxy, in
-# their own file). Steps and rollback:
+# Needs no secret and no token; it reads nothing from the cloud and does not touch the SSH settings or the cloud network.
+# Its only firewall rules live in two files of their own: imds-guard (step 2c, the instance metadata closed to the Run
+# Command user and to the proxy) and db-guard (step 3b, TCP 5432 only from the database network). Steps and rollback:
 # docs/ops/server-base.md.
 set -euo pipefail
 
@@ -19,7 +20,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
-for f in compose.yaml Caddyfile placeholder/index.html compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
 for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
 done
@@ -110,6 +111,36 @@ for f in willowsum-log-scan.service willowsum-log-scan.timer; do write_if_change
 systemctl daemon-reload
 systemctl enable --now willowsum-log-scan.timer >/dev/null 2>&1
 
+# 2c. The metadata guard (ADR-0016 point 4, F6), before the proxy is started: no moment and no failed run without it.
+log "instance metadata guard"
+cmp -s "$here/imds-guard" /opt/willowsum/imds-guard 2>/dev/null || install -o root -g root -m 0755 "$here/imds-guard" /opt/willowsum/imds-guard
+write_if_changed /etc/systemd/system/willowsum-imds-guard.service <<'CONF'
+[Unit]
+Description=Willowsum: the Run Command user and the proxy cannot reach the instance metadata (ADR-0016)
+After=netfilter-persistent.service network-pre.target
+Before=docker.service
+PartOf=netfilter-persistent.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/willowsum/imds-guard
+
+[Install]
+WantedBy=multi-user.target
+CONF
+# Docker does not start without the guard: a failed guard must not leave the proxy with the metadata open (fail closed).
+install -d -m 0755 /etc/systemd/system/docker.service.d
+write_if_changed /etc/systemd/system/docker.service.d/willowsum-imds-guard.conf <<'CONF'
+[Service]
+ExecStartPre=/opt/willowsum/imds-guard
+CONF
+systemctl daemon-reload
+systemctl enable willowsum-imds-guard.service >/dev/null 2>&1
+# Applied on every run, with or without the Run Command user: the proxy's rule does not depend on it.
+systemctl restart willowsum-imds-guard.service
+
 # 3. The reverse proxy: files into /opt/willowsum/proxy, check the config, start or update the container.
 log "reverse proxy files"
 install -d -m 0755 /opt/willowsum /opt/willowsum/proxy /opt/willowsum/proxy/placeholder
@@ -133,6 +164,82 @@ docker run --rm -v "$target/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$target/upstr
   caddy validate --config /etc/caddy/Caddyfile >/dev/null
 log "starting the proxy"
 docker compose up -d --remove-orphans
+
+# 3b. The application containers reach PostgreSQL 16 on this server (#2177, F11) over a bridge of their own with a fixed
+#     subnet: internal (no route out; they go out over willowsum-app) and without the proxy, which is not attached to it.
+log "database network"
+db_net="$(docker network inspect -f '{{.Internal}} {{range .IPAM.Config}}{{.Subnet}} {{.Gateway}}{{end}} {{index .Options "com.docker.network.bridge.name"}}' willowsum-db 2>/dev/null || true)"
+if [ -z "$db_net" ]; then
+  docker network create --internal --subnet 10.213.0.0/24 --gateway 10.213.0.1 -o com.docker.network.bridge.name=ws-db willowsum-db >/dev/null
+elif [ "$db_net" != "true 10.213.0.0/24 10.213.0.1 ws-db" ]; then
+  die "the network willowsum-db is not the one this script makes ($db_net): stop the application, docker network rm willowsum-db, run again"
+fi
+
+# The host firewall: TCP 5432 only from that bridge (and the server itself). Applied now and again at every boot.
+for f in db-guard db-logins; do
+  cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
+done
+write_if_changed /etc/systemd/system/willowsum-db-guard.service <<'CONF'
+[Unit]
+Description=Willowsum: PostgreSQL is reachable only from the server itself and the application's database network
+After=netfilter-persistent.service network-pre.target
+PartOf=netfilter-persistent.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/willowsum/db-guard
+
+[Install]
+WantedBy=multi-user.target
+CONF
+systemctl daemon-reload
+systemctl enable willowsum-db-guard.service >/dev/null 2>&1
+systemctl restart willowsum-db-guard.service
+
+pg=/etc/postgresql/16/main
+if [ -f "$pg/pg_hba.conf" ]; then
+  log "PostgreSQL: listen on the database network only, password rules for the application's roles"
+  # PostgreSQL may start at boot before Docker has made the bridge: it must be able to bind the address anyway.
+  write_if_changed /etc/sysctl.d/60-willowsum-db.conf <<'CONF'
+net.ipv4.ip_nonlocal_bind = 1
+CONF
+  sysctl -q -p /etc/sysctl.d/60-willowsum-db.conf
+  write_if_changed "$pg/conf.d/willowsum-app-network.conf" <<'CONF'
+# Willowsum (infra/server/setup.sh, #2177): localhost and the application's database bridge, never a public address.
+listen_addresses = 'localhost,10.213.0.1'
+password_encryption = 'scram-sha-256'
+CONF
+  # Without TLS (hostssl) on purpose: the packets go from a container to this same server over an internal bridge and
+  # never reach a network card (docs/ops/server-base.md). The roles are those of apps/api (module roles, the context
+  # and probe roles, the one-run erasure roles) and the migration role ws_migrate; no superuser, no other database.
+  write_if_changed "$pg/willowsum_hba.conf" <<'CONF'
+# Willowsum (infra/server/setup.sh, #2177).
+host  willowsum  ws_migrate,ws_context,ws_probe,/^ws_mod_,/^ws_era_  10.213.0.0/24  scram-sha-256
+CONF
+  grep -qxF 'include willowsum_hba.conf' "$pg/pg_hba.conf" || printf '\ninclude willowsum_hba.conf\n' >>"$pg/pg_hba.conf"
+  # listen_addresses needs a restart, done only while it is not in effect; the pg_hba rules need only a reload.
+  if [ "$(sudo -u postgres psql -XAtc 'show listen_addresses' 2>/dev/null || true)" = 'localhost,10.213.0.1' ] \
+    && ss -ltnH 'sport = :5432' | awk '{print $4}' | grep -qxF 10.213.0.1:5432; then
+    sudo -u postgres psql -XAtc 'select pg_reload_conf()' >/dev/null
+  else
+    log "restarting PostgreSQL"
+    systemctl restart postgresql@16-main
+  fi
+  ss -ltnH 'sport = :5432' | awk '{print $4}' | grep -qxF 10.213.0.1:5432 \
+    || die "PostgreSQL does not listen on 10.213.0.1:5432: journalctl -u postgresql@16-main; sudo -u postgres psql -c 'show listen_addresses'"
+  # A later file or ALTER SYSTEM wins over ours and would open other addresses at the next restart: refuse it now.
+  [ "$(sudo -u postgres psql -XAtc "select setting from pg_file_settings where name = 'listen_addresses' order by seqno desc limit 1" 2>/dev/null || true)" = 'localhost,10.213.0.1' ] \
+    || die "another listen_addresses overrides conf.d/willowsum-app-network.conf: sudo -u postgres psql -c \"select * from pg_file_settings where name = 'listen_addresses'\"; remove it (ALTER SYSTEM RESET listen_addresses), run again"
+  [ "$(sudo -u postgres psql -XAtc 'select count(*) from pg_hba_file_rules where error is not null')" = 0 ] \
+    || die "pg_hba.conf has a line PostgreSQL cannot read: sudo -u postgres psql -c 'select * from pg_hba_file_rules where error is not null'"
+  # The first matching line of pg_hba.conf wins and ours is included last: a wider line of the machine would undo it.
+  [ "$(sudo -u postgres psql -XAtc "select count(*) from pg_hba_file_rules where type <> 'local' and (address not in ('127.0.0.1', '::1') or netmask !~ '^((255\.){3}255|ffff(:ffff){7})$') and file_name not like '%/willowsum_hba.conf'")" = 0 ] \
+    || die "pg_hba.conf lets in more than localhost and the application's roles: sudo -u postgres psql -c 'select * from pg_hba_file_rules'"
+else
+  log "no PostgreSQL 16 cluster «main» yet: install postgresql-16, then run this script again (docs/ops/server-base.md)"
+fi
 
 # 4. Delivery (ADR-0016): the application project, the one delivery script and what the Run Command user may do.
 #    The script and its folder belong to root; the agent user (ocarun, made by the Oracle Cloud Agent when the owner
@@ -159,26 +266,6 @@ ocarun ALL=(root) NOPASSWD: /opt/willowsum/deploy ^rollback [0-9a-f]{7}$
 CONF
 visudo -cqf "$sudoers" || { rm -f "$sudoers"; die "the sudoers rule does not parse"; }
 if cmp -s "$sudoers" /etc/sudoers.d/willowsum-deploy 2>/dev/null; then rm -f "$sudoers"; else install -m 0440 "$sudoers" /etc/sudoers.d/willowsum-deploy; rm -f "$sudoers"; fi
-write_if_changed /etc/systemd/system/willowsum-imds-guard.service <<'CONF'
-[Unit]
-Description=Willowsum: the Run Command user and the proxy cannot reach the instance metadata (ADR-0016)
-After=netfilter-persistent.service network-pre.target
-Before=docker.service
-PartOf=netfilter-persistent.service
-Wants=network-pre.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/opt/willowsum/imds-guard
-
-[Install]
-WantedBy=multi-user.target
-CONF
-systemctl daemon-reload
-systemctl enable willowsum-imds-guard.service >/dev/null 2>&1
-# Applied on every run, with or without the Run Command user: the proxy's rule does not depend on it.
-systemctl restart willowsum-imds-guard.service
 if id -u ocarun >/dev/null 2>&1; then
   if id -nG ocarun | tr ' ' '\n' | grep -qx docker; then log "removing ocarun from the docker group"; gpasswd -d ocarun docker >/dev/null; fi
   if sudo -l -U ocarun 2>/dev/null | grep -v '/opt/willowsum/deploy' | grep -qE 'NOPASSWD: *ALL|\(ALL( : ALL)?\) *ALL'; then

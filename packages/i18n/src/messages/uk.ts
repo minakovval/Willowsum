@@ -2645,6 +2645,8 @@ export const uk = {
   "gallery.listRow.debt": "Зобов’язання",
   "gallery.listRow.mortgage": "Іпотека",
   "gallery.listRow.mortgageMeta": "ПриватБанк",
+  "gallery.listRow.note": "Другий рядок під сумою",
+  "gallery.listRow.noteToday": "оновлено сьогодні",
   "gallery.listRow.selected": "Вибраний (масові дії)",
   "gallery.listRow.card": "Кредитна ··9021",
   "gallery.listRow.cardMeta": "Кредитна картка · 24,9 % річних",

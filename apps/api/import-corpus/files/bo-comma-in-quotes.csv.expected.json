@@ -1,0 +1,89 @@
+{
+  "file": "bo-comma-in-quotes.csv",
+  "country": "BO",
+  "region": "americas",
+  "locale": "es-BO",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "BOB",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["кома й роздільник полів, і знак дробу — усе в лапках", "колонки Cargo/Abono"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "19515.96",
+  "closing": "38394.01",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "21538.17",
+      "currency": "BOB",
+      "description": "NÓMINA EMPRESA FICTICIA S.L."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-142.95",
+      "currency": "BOB",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-361.07",
+      "currency": "BOB",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-350.05",
+      "currency": "BOB",
+      "description": "RECIBO AGUA MUNICIPAL FICTICIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1961.25",
+      "currency": "BOB",
+      "description": "TRANSFERENCIA A JOSÉ PRUEBA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-292.82",
+      "currency": "BOB",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-894.29",
+      "currency": "BOB",
+      "description": "RETIRADA CAJERO 0193"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1866.18",
+      "currency": "BOB",
+      "description": "TRANSFERENCIA DE MARÍA MUESTRA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-630.57",
+      "currency": "BOB",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "236.43",
+      "currency": "BOB",
+      "description": "DEVOLUCIÓN PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-49.93",
+      "currency": "BOB",
+      "description": "COMISIÓN MANTENIMIENTO"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-79.80",
+      "currency": "BOB",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    }
+  ]
+}

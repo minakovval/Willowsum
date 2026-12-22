@@ -140,6 +140,7 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space of an account", () => {
     const racing: SpacesStore = {
       membershipOf: async () => null,
       spaceIds: () => store.spaceIds(),
+      idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
       inSpace: (householdId, work) =>
         store.inSpace(householdId, (tx) =>
           work({

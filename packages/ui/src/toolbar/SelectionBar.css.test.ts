@@ -31,3 +31,65 @@ describe("CMP-73@poc SelectionBar styles", () => {
       expect(contrastRatio(colors.focus[theme], colors["surface-200"][theme])).toBeGreaterThanOrEqual(3);
   });
 });
+
+/**
+ * Board DS13 «Таблиця» (design v2, decision 38 «the board wins»): CMP-73 and CMP-60 have no ds view, so the board's
+ * values are checked here. The colours are `color-mix(in srgb, on-brand p%, brand)`.
+ */
+describe("CMP-73 SelectionBar and CMP-60 ListToolbar, design v2", () => {
+  const mix = (a: string, b: string, share: number) =>
+    `#${[1, 3, 5]
+      .map((i) =>
+        Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+
+  it("CMP-73 board DS13: the sum and the see-through action keep 4.5 : 1 on the bar in both themes", () => {
+    expect(css).toMatch(/color-mix\(in srgb, var\(--ws-on-brand\) 80%, var\(--ws-brand\)\)/);
+    expect(css).toMatch(/color-mix\(in srgb, var\(--ws-on-brand\) 14%, var\(--ws-brand\)\)/);
+    for (const theme of ["light", "dark"] as const) {
+      const brand = colors.brand[theme];
+      const on = colors["on-brand"][theme];
+      expect(contrastRatio(mix(on, brand, 0.8), brand), `${theme} sum`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(on, mix(on, brand, 0.14)), `${theme} action`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("CMP-73 board DS13: the see-through action writes in `on-brand`", () => {
+    expect(css).toMatch(
+      /\[data-design="v2"\] \.ws-selection-actions:not\(\[aria-disabled="true"\]\) \{\s*background: color-mix\(in srgb, var\(--ws-on-brand\) 14%, var\(--ws-brand\)\);\s*color: var\(--ws-on-brand\);/,
+    );
+  });
+
+  it("CMP-73@poc: design v1 keeps its sum and its action (the board's values are scoped to v2)", () => {
+    const v1 = (selector: string) => css.split(`\n${selector} {`)[1]!.split("}")[0]!;
+    expect(v1(".ws-selection-sum")).not.toMatch(/color/);
+    expect(v1(".ws-selection-actions")).toMatch(/background: var\(--ws-surface-200\)/);
+    // Every use of the two board mixes stands in a v2 rule.
+    for (const share of ["80%", "14%"]) {
+      const mixed = `color-mix(in srgb, var(--ws-on-brand) ${share}, var(--ws-brand))`;
+      for (const part of css.split(mixed).slice(0, -1))
+        expect(part.slice(part.lastIndexOf("}"))).toContain('[data-design="v2"] .ws-selection');
+    }
+  });
+
+  it("CMP-73 board DS13: the action is 32 px with the 44 px hit area, radius `radius-control`, weight 500", () => {
+    expect(css).toMatch(
+      /\[data-design="v2"\] \.ws-selection-actions \{\s*block-size: var\(--ws-space-6\);\s*border-radius: var\(--ws-radius-control, var\(--ws-radius-md\)\);\s*font-weight: 500;\s*\}/,
+    );
+    expect(css).toMatch(
+      /\[data-design="v2"\] \.ws-selection-actions::after \{\s*inset-block: calc\(\(var\(--ws-space-6\) - var\(--ws-touch-target\)\) \/ 2\);/,
+    );
+  });
+
+  it("CMP-60 board DS13: 10 px between the controls at the start, `space-1` between the icon buttons at the end", () => {
+    expect(css).toMatch(
+      /\[data-design="v2"\] \.ws-toolbar:not\(\.ws-selection-bar\) \.ws-toolbar-start \{\s*gap: calc\(var\(--ws-space-2\) \+ var\(--ws-space-1\) \/ 2\);/,
+    );
+    expect(css).toMatch(
+      /\[data-design="v2"\] \.ws-toolbar:not\(\.ws-selection-bar\) \.ws-toolbar-end \{\s*gap: var\(--ws-space-1\);/,
+    );
+  });
+});

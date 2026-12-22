@@ -22,6 +22,7 @@ verb="$1"; src="$2"; shift 2
 if [ "$verb" = lsf ]; then
   loc="\${src#:oracleobjectstorage:}"
   printf 'CALL lsf %s\\n' "$loc" >>"$FAKE_LOG"
+  if [ -d "$FAKE_BUCKET/$loc" ]; then (cd "$FAKE_BUCKET/$loc" && find . -type f -printf '%P\\n'); exit 0; fi # the copy bucket, plain lsf
   [ -d "$FAKE_SRC/$loc" ] && (cd "$FAKE_SRC/$loc" && find . -type f -printf '%P\\t%s\\t%T@\\n')
   exit 0
 fi

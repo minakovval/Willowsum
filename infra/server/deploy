@@ -200,6 +200,10 @@ restore_point() {
 # CICD-05@cloud FR 2: the migrations of the new image, a step of their own before any code is switched.
 migrate_schema() { compose run --rm --no-deps -T release scripts/migrate.ts; }
 
+# CICD-05@cloud FR 4: the smoke account of the test space, made by the new release's image before its smoke test can need
+# it (scripts/smoke-account.ts: api.env's module roles and smoke.env). A repeated run changes nothing.
+smoke_account() { compose run --rm --no-deps -T smoke-account scripts/smoke-account.ts; }
+
 # CICD-05@cloud FR 3: the new image in its own slot next to the live one; 0 once Docker's probe calls it «готовий».
 # The delivery reads the probe's result and sends no request of its own (CICD-07 FR9: no extra load on the database).
 # No --remove-orphans here: the `api` container of the in-place layout of C5c serves until the new slot has taken over.
@@ -318,6 +322,11 @@ if [ "$action" = release ]; then
   if ! migrate_schema; then
     WS_ALERT_KIND=migration-failed WS_ALERT_TAG="$tag" alert "release $tag: the migrations failed; $serving still serves"
     record "failed: migrations; $serving still serves"
+    exit 1
+  fi
+  if ! smoke_account; then
+    WS_ALERT_KIND=deploy-failed WS_ALERT_TAG="$tag" alert "release $tag failed: the smoke account; $serving still serves"
+    record "failed: smoke account; $serving still serves"
     exit 1
   fi
 fi

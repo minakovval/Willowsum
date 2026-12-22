@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-22, П-23, ARC-05, NFR-17
 - Сценарії: UC-INV-06
 - Модуль: fx-rates, market-data, staff-admin
-- Перевіряється: apps/api/src/modules/fx-rates/domain/inv02.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/inv02-queue.test.ts, apps/api/src/modules/fx-rates/inv02.it.test.ts, apps/api/src/modules/plan-catalog/inv02.test.ts
+- Перевіряється: apps/api/src/modules/fx-rates/domain/inv02.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/inv02-queue.test.ts, apps/api/src/modules/fx-rates/inv02.it.test.ts, apps/api/src/modules/plan-catalog/inv02.test.ts, apps/api/src/modules/fx-rates/domain/inv02-market.test.ts, apps/api/src/modules/fx-rates/inv02-market.it.test.ts, apps/api/src/platform/config/config-inv02.test.ts
 
 **Мета.** Як користувач, я хочу, щоб суми в іншій валюті конвертувались за офіційними курсами, а інвестиції оцінювались за щоденними цінами закриття з указаним джерелом і датою, щоб net worth був достовірним без платних даних.
 

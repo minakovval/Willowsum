@@ -1,0 +1,92 @@
+{
+  "file": "ly-three-decimals-comma.csv",
+  "country": "LY",
+  "region": "africa",
+  "locale": "ar-LY",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "LYD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "три знаки після коми й крапка між тисячами: «1.234,500»",
+    "«12.500» тут — дванадцять тисяч п'ятсот"
+  ],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "5065.480",
+  "closing": "22052.240",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "20732.390",
+      "currency": "LYD",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-53.200",
+      "currency": "LYD",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-822.710",
+      "currency": "LYD",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-231.490",
+      "currency": "LYD",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-3434.270",
+      "currency": "LYD",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-264.040",
+      "currency": "LYD",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-337.260",
+      "currency": "LYD",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "2669.590",
+      "currency": "LYD",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-1211.630",
+      "currency": "LYD",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "175.420",
+      "currency": "LYD",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-14.280",
+      "currency": "LYD",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-221.760",
+      "currency": "LYD",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}
