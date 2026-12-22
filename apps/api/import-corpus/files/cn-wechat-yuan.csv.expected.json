@@ -1,0 +1,89 @@
+{
+  "file": "cn-wechat-yuan.csv",
+  "country": "CN",
+  "region": "asia",
+  "locale": "zh-CN",
+  "format": "csv",
+  "encoding": "utf-8-bom",
+  "accountCurrency": "CNY",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«¥» тут юані, не єни", "без знака, напрям «收入/支出»", "новіші зверху"],
+  "source": "типовий для китайських платіжних застосунків",
+  "opening": "8894.70",
+  "closing": "22005.53",
+  "rows": [
+    {
+      "date": "2025-12-04",
+      "amount": "-257.48",
+      "currency": "CNY",
+      "description": "快捷支付 虚构咖啡馆"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-26.40",
+      "currency": "CNY",
+      "description": "账户管理费"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "170.31",
+      "currency": "CNY",
+      "description": "退款 样例超市"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-1547.34",
+      "currency": "CNY",
+      "description": "消费 样例超市"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1414.41",
+      "currency": "CNY",
+      "description": "转入 李四（虚构）"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1067.64",
+      "currency": "CNY",
+      "description": "ATM取款"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-47.31",
+      "currency": "CNY",
+      "description": "快捷支付 虚构咖啡馆"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-3568.47",
+      "currency": "CNY",
+      "description": "转账 张三（虚构）"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-479.53",
+      "currency": "CNY",
+      "description": "代扣 虚构自来水公司"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-250.42",
+      "currency": "CNY",
+      "description": "消费 样例超市"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-121.11",
+      "currency": "CNY",
+      "description": "快捷支付 虚构咖啡馆"
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "18891.81",
+      "currency": "CNY",
+      "description": "工资 示例科技有限公司"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createAccountsServices, createNetWorthAccounts } from "../src/modules/accounts/index.ts";
+import { createAccountsServices, createNetWorthHoldings } from "../src/modules/accounts/index.ts";
 import { accountsTx } from "../src/modules/accounts/adapters/db/store.ts";
 import {
   ENTRY_RECORDED_JOB,
@@ -65,13 +65,6 @@ async function createAccount(space: Space, name: string, amount: string, currenc
   return res.json().id as string;
 }
 
-const ledgerIds = (space: Space, id: string) =>
-  db.databases
-    .for("accounts")
-    .inHousehold(space.householdId, async (q) =>
-      (await accountsTx(q).subaccounts(space.householdId, id)).map((s) => s.ledgerAccountId),
-    );
-
 beforeAll(async () => {
   db = await setupRealModules(6);
   spaces = householdSpaces(db);
@@ -121,7 +114,7 @@ describe("Security review #2148: snapshot isolation and the net-worth sources", 
         () => new Date(NOW + 60_000),
       ),
     );
-    const reader = createSnapshotReader(reports);
+    const reader = createSnapshotReader(reports, async () => "2026-11-16");
     expect(await reader.read(a, "net-worth")).toMatchObject({ available: true, value: { total: "4417.00" } });
     expect(await reader.read(b, "net-worth")).toEqual({
       available: false,
@@ -137,7 +130,7 @@ describe("Security review #2148: snapshot isolation and the net-worth sources", 
   it("C11 part 2b (FIN-12 FR 4, П-5): net worth reads only the space's own accounts marked «Враховувати в net worth»", async () => {
     const space = await newSpace();
     const other = await newSpace();
-    const counted = await createAccount(space, "Щоденний", "1250.00");
+    await createAccount(space, "Щоденний", "1250.00");
     const excluded = await createAccount(space, "Відкладений", "300.00");
     await createAccount(other, "Чужий", "999.00");
     await db.databases.for("accounts").inHousehold(space.householdId, (q) =>
@@ -147,10 +140,11 @@ describe("Security review #2148: snapshot isolation and the net-worth sources", 
         inNetWorth: false,
       }),
     );
-    const listed = await createNetWorthAccounts(db.databases.for("accounts")).ledgerAccounts(
-      space.householdId,
-    );
-    expect(listed.map((a) => a.ledgerAccountId).sort()).toEqual((await ledgerIds(space, counted)).sort());
+    const [day] = await createNetWorthHoldings({
+      db: db.databases.for("accounts"),
+      ledger: createLedger(db.databases.for("ledger")),
+    }).at(space.householdId, ["2026-11-16"], "2026-11-16");
+    expect(day!.net.map((m) => `${m.toDecimalString()} ${m.currency}`)).toEqual(["1250 EUR"]);
     const value = await computeNetWorth(reportsSnapshotSources(db.databases, clock.now), space.householdId);
     expect(value).toMatchObject({ currency: "EUR", total: "1250", unavailableCount: 0 });
   });

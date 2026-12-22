@@ -1,0 +1,89 @@
+{
+  "file": "is-zero-decimals.csv",
+  "country": "IS",
+  "region": "europe",
+  "locale": "is-IS",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "ISK",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["валюта без дробової частини (ISK)", "1.234 — це тисяча двісті тридцять чотири, а не дріб"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "327801",
+  "closing": "539092",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "361451",
+      "currency": "ISK",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-781",
+      "currency": "ISK",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-5862",
+      "currency": "ISK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-8307",
+      "currency": "ISK",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-133178",
+      "currency": "ISK",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-5476",
+      "currency": "ISK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-20223",
+      "currency": "ISK",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "27893",
+      "currency": "ISK",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-1467",
+      "currency": "ISK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "3153",
+      "currency": "ISK",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-826",
+      "currency": "ISK",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-5086",
+      "currency": "ISK",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

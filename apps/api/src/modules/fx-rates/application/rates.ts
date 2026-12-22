@@ -8,6 +8,7 @@ import {
   fixedConversionRate,
   quotedOn,
   rateCoversDate,
+  rateIsStale,
   todayRateIsApproximate,
   STALE_AFTER_MS,
 } from "../domain/index.ts";
@@ -27,6 +28,11 @@ export interface QuotedRate extends FxFreshness {
 
 export interface FxConversion extends FxFreshness {
   readonly conversion: Conversion;
+  /**
+   * The rate is more than 3 working days older than the date asked: «Застарілий курс від <conversion.rate.date>»
+   * (INV-02@accounts FR 5). Unlike `stale`, which is about the last update of any rate.
+   */
+  readonly rateStale: boolean;
 }
 
 /**
@@ -154,7 +160,11 @@ export function createFxRateReader(deps: { store: FxRateStore; now: () => number
       const { rate: r, ...fresh } = await rate(amount.currency, to, date);
       const conversion = convert(amount, r, date);
       // A weekend takes the previous working day's rate: that is the rate of the date (VAL-04@PoC AC4).
-      return { conversion: { ...conversion, approximate: !rateCoversDate(r.date, date) }, ...fresh };
+      return {
+        conversion: { ...conversion, approximate: !rateCoversDate(r.date, date) },
+        rateStale: rateIsStale(r.date, date),
+        ...fresh,
+      };
     },
     freshness,
   };
