@@ -250,3 +250,14 @@
 .pairs-choice {
   min-width: 0;
 }
+
+/* A narrow window: the amount goes under the text, so a date is not broken over three lines. */
+@media (max-width: 40rem) {
+  .pairs-choice .pair-candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pairs-choice .pair-candidate-amount {
+    grid-column: 2;
+  }
+}
