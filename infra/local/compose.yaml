@@ -92,10 +92,18 @@ services:
     # virus databases from database.clamav.net once a day; no file of ours leaves the machine.
     image: clamav/clamav-debian:1.5.5@sha256:cae7b04f62d66416f2355847b4b300df1d6c18244a15cc6ec1733665eafac9a4
     environment:
-      # Over every limit of the app (100 MiB a file); a file clamd could not check whole is reported, not passed.
+      # Over every limit of the app: 100 MiB a file, 512 MiB unpacked. clamd answers «OK» for a part over MaxFileSize
+      # or another per-part limit below (it is skipped), whatever AlertExceedsMax says.
       CLAMD_CONF_StreamMaxLength: "128M"
-      CLAMD_CONF_MaxFileSize: "128M"
-      CLAMD_CONF_MaxScanSize: "400M"
+      CLAMD_CONF_MaxFileSize: "512M"
+      CLAMD_CONF_MaxScanSize: "1024M"
+      CLAMD_CONF_PCREMaxFileSize: "512M"
+      CLAMD_CONF_MaxEmbeddedPE: "512M"
+      CLAMD_CONF_MaxHTMLNormalize: "512M"
+      CLAMD_CONF_MaxHTMLNoTags: "512M"
+      CLAMD_CONF_MaxScriptNormalize: "512M"
+      # Milliseconds, over the API's 180 s: past it clamd answers «FOUND» for a clean file.
+      CLAMD_CONF_MaxScanTime: "300000"
       CLAMD_CONF_AlertExceedsMax: "yes"
       TZ: UTC
     ports:

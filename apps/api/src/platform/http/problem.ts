@@ -450,7 +450,7 @@ export const PROBLEMS = {
   INTERNAL: { status: 500, title: "Something went wrong on our side" },
   /** The route's module is switched off by its kill switch (CICD-06 FR 3); clients show «Тимчасово недоступно». */
   MODULE_UNAVAILABLE: { status: 503, title: "This function is temporarily unavailable" },
-  /** The virus check of uploads cannot run (IMP-19@import FR 6): nothing was stored; the upload may be repeated. */
+  /** The virus check of uploads cannot run (IMP-19@import FR 6): the unchecked file was not stored; the upload may be repeated. */
   FILE_CHECK_UNAVAILABLE: { status: 503, title: "Files cannot be checked right now; try again later" },
   /** The process is stopping (graceful stop, ARC-02 FR 5): the client retries after `Retry-After` on another one. */
   SERVICE_UNAVAILABLE: { status: 503, title: "The service is restarting; try again shortly" },

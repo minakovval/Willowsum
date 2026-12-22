@@ -6,6 +6,8 @@ import { Readable } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   FileScanUnavailableError,
+  reportingScanner,
+  type ScanFailureReason,
   scanFile,
   storeFile,
   type FilesDeps,
@@ -173,5 +175,26 @@ describe("IMP-19@import FR 6: a file that did not pass is not stored at all", ()
     const { error, touched } = await stored(missingVirusScanner());
     expect(error).toBeInstanceOf(FileScanUnavailableError);
     expect(touched).toEqual([]);
+  });
+});
+
+describe("IMP-19@import FR 6: the reason code of a failed check", () => {
+  const reasonOf = async (scanner: VirusScanner) => {
+    const seen: ScanFailureReason[] = [];
+    const reported = reportingScanner(scanner, (reason) => seen.push(reason));
+    await expect(scanFile(reported, Buffer.from("x"))).rejects.toBeInstanceOf(FileScanUnavailableError);
+    return seen;
+  };
+
+  it("IMP-19@import FR 6: tells apart no checker, no connection, a timeout, a closed connection, an odd answer and a file over the limit", async () => {
+    const silent = await fakeClamd(() => undefined);
+    const closed = await fakeClamd((socket) => socket.end());
+    const odd = await fakeClamd((socket) => socket.end("stream: ERROR\0"));
+    expect(await reasonOf(missingVirusScanner())).toEqual(["NoChecker"]);
+    expect(await reasonOf(clamdScanner({ address: "127.0.0.1:1" }))).toEqual(["Connect"]);
+    expect(await reasonOf(clamdScanner({ address: silent, timeoutMs: 200 }))).toEqual(["Timeout"]);
+    expect(await reasonOf(clamdScanner({ address: closed }))).toEqual(["Closed"]);
+    expect(await reasonOf(clamdScanner({ address: odd }))).toEqual(["Answer"]);
+    expect(await reasonOf(clamdScanner({ address: silent, maxBytes: 0 }))).toEqual(["TooLarge"]);
   });
 });

@@ -10,6 +10,38 @@ export interface VirusScanner {
   scan(bytes: Uint8Array): Promise<ScanVerdict>;
 }
 
+/** Why a check failed: a code for the log (`error.type`, a class-like name the redaction keeps), never a file's name, content or address. */
+export type ScanFailureReason =
+  "NoChecker" | "TooLarge" | "Connect" | "Timeout" | "Closed" | "Answer" | "Unknown";
+
+/** A checker's failure with its reason code. */
+export class ScanFailure extends Error {
+  readonly reason: ScanFailureReason;
+
+  constructor(reason: ScanFailureReason, message: string) {
+    super(message);
+    this.reason = reason;
+    this.name = "ScanFailure";
+  }
+}
+
+/** The same checker, telling `report` the reason code of every check that fails. */
+export function reportingScanner(
+  scanner: VirusScanner,
+  report: (reason: ScanFailureReason) => void,
+): VirusScanner {
+  return {
+    async scan(bytes) {
+      try {
+        return await scanner.scan(bytes);
+      } catch (error) {
+        report(error instanceof ScanFailure ? error.reason : "Unknown");
+        throw error;
+      }
+    },
+  };
+}
+
 /** The file could not be checked (IMP-19@import FR 6): nothing of it was stored, the upload may be repeated. */
 export class FileScanUnavailableError extends Error {
   constructor() {
@@ -18,7 +50,7 @@ export class FileScanUnavailableError extends Error {
   }
 }
 
-/** Runs the check; a failed or odd answer is `FileScanUnavailableError`, never «clean». The cause is not kept. */
+/** Runs the check; a failed or odd answer is `FileScanUnavailableError`, never «clean». The cause stays with `reportingScanner`. */
 export async function scanFile(scanner: VirusScanner, bytes: Uint8Array): Promise<ScanVerdict> {
   let verdict: ScanVerdict;
   try {

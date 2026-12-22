@@ -126,8 +126,8 @@ async function status() {
   compose(state.envPath, ['ps']);
   // A state file made before the virus checker has no port yet: `local:up` writes it.
   const port = Number(state.values.WS_LOCAL_CLAMD_PORT);
-  if (!port) return console.log('\nClamAV was never started: run `pnpm local:up`.');
-  console.log(`\n${(await clamdReady(port)) ? 'ClamAV is ready.' : CLAMD_LOADING}`);
+  if (!port) console.log('\nClamAV was never started: run `pnpm local:up`.');
+  else console.log(`\n${(await clamdReady(port)) ? 'ClamAV is ready.' : CLAMD_LOADING}`);
   console.log(`\n${connectionInfo(state.values, rel(state.envPath))}`);
 }
 

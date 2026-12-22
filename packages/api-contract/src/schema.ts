@@ -24045,7 +24045,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; Files cannot be checked right now; try again later (FILE_CHECK_UNAVAILABLE) */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -27470,7 +27470,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; Files cannot be checked right now; try again later (FILE_CHECK_UNAVAILABLE) */
             503: {
                 headers: {
                     [name: string]: unknown;

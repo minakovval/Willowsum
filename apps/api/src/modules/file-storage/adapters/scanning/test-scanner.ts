@@ -1,4 +1,4 @@
-import type { VirusScanner } from "../../application/index.ts";
+import { ScanFailure, type VirusScanner } from "../../application/index.ts";
 
 /**
  * The checkers that run without clamd. `testVirusScanner` is for tests and for a local run with synthetic files that
@@ -19,5 +19,5 @@ export function testVirusScanner(): VirusScanner {
 }
 
 export function missingVirusScanner(): VirusScanner {
-  return { scan: () => Promise.reject(new Error("no virus checker is configured")) };
+  return { scan: () => Promise.reject(new ScanFailure("NoChecker", "no virus checker is configured")) };
 }

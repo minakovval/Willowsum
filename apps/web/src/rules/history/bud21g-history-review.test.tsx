@@ -894,6 +894,19 @@ describe("BUD-21@poc g) S-197 and S-298 «Завантажити файл іст
     await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 
+  it("IMP-19@import FR 6: an infected history file is refused with «Файл не пройшов перевірку безпеки»", async () => {
+    const a = rulesPage({
+      "POST /v1/import/history-files": {
+        status: 422,
+        body: { type: "x", title: "x", status: 422, code: "FILE_REJECTED", rejection: { code: "INFECTED" } },
+        headers: { "content-type": "application/problem+json" },
+      },
+    });
+    await openDialog(a);
+    pick(new File(["x"], "istoriya-2025.xlsx"));
+    expect(await screen.findByText("Файл не пройшов перевірку безпеки")).toBeTruthy();
+  });
+
   it("BUD-21@poc AC5: a book with macros is refused with its text, no batch opens, and «Обрати інший файл» is offered", async () => {
     const a = rulesPage({
       "POST /v1/import/history-files": {

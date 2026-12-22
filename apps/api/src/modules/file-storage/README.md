@@ -19,7 +19,8 @@
 BUD-13@import п. 4, IMP-19@import п. 6, NFR-01 п. 19. Порт `VirusScanner` (`scan(bytes)` → `clean | infected`, інакше
 помилка); `store` перевіряє файл після типу і до збереження. Заражений — `FileRejectedError` `INFECTED`; перевіряльника
 немає, тайм-аут чи незрозуміла відповідь — `FileScanUnavailableError` (API: 503 `FILE_CHECK_UNAVAILABLE`). У обох випадках
-нічого не зберігається. Адаптери: `clamdScanner({ address, timeoutMs?, maxBytes? })` (INSTREAM), `testVirusScanner()`
+нічого не зберігається. Причина збою — лише код (`ScanFailureReason`) у події `files.scan_failed`, без назви,
+вмісту й адреси файлу. Адаптери: `clamdScanner({ address, timeoutMs?, maxBytes? })` (INSTREAM), `testVirusScanner()`
 (лише EICAR, `eicarTestString()`), `missingVirusScanner()`. Вибір — `main.ts` за `WS_CLAMD_ADDRESS` і `WS_FILE_SCANNER`
 (`apps/api/README.md`). Інші модулі (фото активів) зберігають через `store`, тож перевірка одна.
 

@@ -63,6 +63,8 @@ export function useImportStep(
   const [answerFailed, setAnswerFailed] = useState<string | null>(null);
 
   const batchId = useRef<string | null>(null);
+  const filesNow = useRef(files);
+  filesNow.current = files;
   const alive = useRef(true);
   const polling = useRef(0);
   const keys = useRef(0);
@@ -202,6 +204,24 @@ export function useImportStep(
         setBatch({ kind: "ready" });
         openBatch(id);
       }
+      /** Starts the parse of the files the upload stored, then reads it. */
+      const read = async (batch: string, stored: BatchDetail["fileList"]) => {
+        const accepted = stored.filter((f) => f.status === "accepted");
+        if (accepted.length === 0) return;
+        const s = await startParse(
+          api,
+          batch,
+          accepted.map((f) => parseFor(f.id, preset.current)),
+        );
+        if (!alive.current || batchId.current !== batch) return;
+        if (!s.ok) {
+          setRefreshFailed(true);
+          return;
+        }
+        setParse((old) => new Map([...old, ...accepted.map((f) => [f.id, pendingOf(f.id)] as const)]));
+        await poll(batch);
+      };
+      const before = new Set(filesNow.current.map((f) => f.id));
       const up = await uploadFiles(
         api,
         id,
@@ -210,10 +230,29 @@ export function useImportStep(
       if (!alive.current || batchId.current !== id) return;
       if (!up.ok) {
         // Every file was refused: the first reason comes as a problem with the rejection's code (IMP-01 FR 6).
-        mark(
-          up.kind === "network" ? "network" : "rejected",
-          problemRejection(up)?.code ?? (up.kind === "problem" ? (up.problem.code ?? null) : null),
-        );
+        const code = problemRejection(up)?.code ?? (up.kind === "problem" ? (up.problem.code ?? null) : null);
+        // IMP-19@import FR 6: a 5xx or 429 may come in the middle of the request — the files stored before it stay
+        // in the batch, so it is read again and they are not shown as refused.
+        const partly = up.kind === "problem" && (up.problem.status >= 500 || up.problem.status === 429);
+        const b = partly ? await loadBatch(api, id) : null;
+        if (!alive.current || batchId.current !== id) return;
+        if (!b?.ok) {
+          mark(up.kind === "network" ? "network" : "rejected", code);
+          return;
+        }
+        const stored = b.data.fileList.filter((f) => !before.has(f.id));
+        const names = stored.map((f) => f.fileName);
+        const saved = new Set<string>();
+        for (const l of sending) {
+          const at = names.indexOf(l.name);
+          if (at < 0) continue;
+          names.splice(at, 1);
+          saved.add(l.key);
+        }
+        setFiles(b.data.fileList);
+        setLocals((all) => all.filter((l) => !saved.has(l.key)));
+        mark("rejected", code);
+        await read(id, stored);
         return;
       }
       const refused: Local[] = up.data.refused.map((r) => ({
@@ -229,20 +268,7 @@ export function useImportStep(
       const b = await loadBatch(api, id);
       if (!alive.current || batchId.current !== id) return;
       if (b.ok) setFiles(b.data.fileList);
-      const accepted = up.data.files.filter((f) => f.status === "accepted");
-      if (accepted.length === 0) return;
-      const s = await startParse(
-        api,
-        id,
-        accepted.map((f) => parseFor(f.id, preset.current)),
-      );
-      if (!alive.current || batchId.current !== id) return;
-      if (!s.ok) {
-        setRefreshFailed(true);
-        return;
-      }
-      setParse((old) => new Map([...old, ...accepted.map((f) => [f.id, pendingOf(f.id)] as const)]));
-      await poll(id);
+      await read(id, up.data.files);
     },
     [api, openBatch, poll],
   );

@@ -284,9 +284,9 @@ export function refusal(error: unknown): unknown {
       errors: [{ in: "path", path: "batchId", issue: error.reason }],
     });
   // #624: the space's parse requests are bounded per hour (a technical ceiling, never 402).
-  // IMP-19 follow-up #1627: the shared upload memory of the process is in use — try again in a minute.
   // IMP-19@import FR 6: the virus check could not run — nothing of the file was stored; the upload may be repeated.
   if (error instanceof FileScanUnavailableError) return new ApiProblem("FILE_CHECK_UNAVAILABLE");
+  // IMP-19 follow-up #1627: the shared upload memory of the process is in use — try again in a minute.
   if (error instanceof UploadMemoryBusyError) return new ApiProblem("RATE_LIMITED", { retryAfterS: 60 });
   if (error instanceof ParseRateLimited) return new ApiProblem("RATE_LIMITED", { retryAfterS: 3600 });
   return error;

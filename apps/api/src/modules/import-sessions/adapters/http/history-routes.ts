@@ -646,7 +646,13 @@ export const uploadHistoryFileRoute = defineRoute({
   access: WRITE,
   rateLimit: "upload",
   upload: { maxFiles: 1, maxBytes: HISTORY_FILE_BYTES + 1024 * 1024 },
-  problems: ["FILE_REJECTED", "FILE_TOO_LARGE", "PAYLOAD_TOO_LARGE", "REQUEST_TIMEOUT"],
+  problems: [
+    "FILE_REJECTED",
+    "FILE_TOO_LARGE",
+    "PAYLOAD_TOO_LARGE",
+    "REQUEST_TIMEOUT",
+    "FILE_CHECK_UNAVAILABLE",
+  ],
   response: {
     status: 201,
     description: "The history file's batch, its read queued; or the batch of the same file already stored",
@@ -969,7 +975,7 @@ export const moveToHistoryFileRoute = defineRoute({
   access: WRITE,
   rateLimit: "upload",
   request: { params: z.object({ batchId: z.uuid(), fileId: z.uuid() }) },
-  problems: ["BATCH_STATE_CONFLICT", "FILE_REJECTED", "FILE_TOO_LARGE"],
+  problems: ["BATCH_STATE_CONFLICT", "FILE_REJECTED", "FILE_TOO_LARGE", "FILE_CHECK_UNAVAILABLE"],
   response: {
     status: 201,
     description:

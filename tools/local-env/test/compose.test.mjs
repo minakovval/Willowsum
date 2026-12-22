@@ -1,6 +1,7 @@
 // Static rules for infra/local/compose.yaml (no Docker needed).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { COMPOSE_FILE, REPO_ROOT } from '../lib/docker.mjs';
@@ -66,11 +67,27 @@ test('CICD-04 FR 1, local: every service has a health check, so one command wait
   for (const s of named) assert.match(s, /healthcheck:\n\s+test:/, s.split(':')[0]);
 });
 
-test('IMP-19@import FR 6: clamd checks the whole of every file the app takes and never answers «OK» for a skipped one', () => {
-  for (const key of ['StreamMaxLength', 'MaxFileSize', 'MaxScanSize']) {
-    const m = new RegExp(`^\\s+CLAMD_CONF_${key}: "(\\d+)M"$`, 'm').exec(body);
-    assert.ok(m && Number(m[1]) >= 100, `${key} is at least 100M`);
-  }
+test('IMP-19@import FR 6: clamd limits cover the whole of every file the app takes, so no part is skipped with «OK»', () => {
+  // A book is a ZIP: the per-part limits apply to each unpacked part (a bigger one is skipped with «OK», whatever
+  // AlertExceedsMax says) and MaxScanSize to the file plus all its parts.
+  const source = (file) => fs.readFileSync(path.join(REPO_ROOT, 'apps/api/src/modules/file-storage', file), 'utf8');
+  const limits = source('domain/limits.ts');
+  const mib = (key) => Number(new RegExp(`\\b${key}: (\\d+) \\* MiB`).exec(limits)[1]);
+  const value = (key) => Number(new RegExp(`^\\s+CLAMD_CONF_${key}: "(\\d+)M?"$`, 'm').exec(body)?.[1]);
+  const least = {
+    StreamMaxLength: mib('fileBytes'),
+    MaxFileSize: mib('zipUnpackedBytes'),
+    MaxScanSize: mib('fileBytes') + mib('zipUnpackedBytes'),
+    PCREMaxFileSize: mib('zipUnpackedBytes'),
+    MaxEmbeddedPE: mib('zipUnpackedBytes'),
+    MaxHTMLNormalize: mib('zipUnpackedBytes'),
+    MaxHTMLNoTags: mib('zipUnpackedBytes'),
+    MaxScriptNormalize: mib('zipUnpackedBytes'),
+  };
+  for (const [key, min] of Object.entries(least)) assert.ok(value(key) >= min, `${key} is at least ${min}M`);
+  // Past MaxScanTime clamd calls a clean file infected: the API's own timeout has to end the check first.
+  const timeout = /CLAMD_TIMEOUT_MS = ([\d_]+);/.exec(source('adapters/scanning/clamd.ts'));
+  assert.ok(value('MaxScanTime') > Number(timeout[1].replaceAll('_', '')), 'MaxScanTime is over the adapter timeout');
   assert.match(body, /^\s+CLAMD_CONF_AlertExceedsMax: "yes"$/m);
   assert.match(body, /- clamav-db:\/var\/lib\/clamav$/m);
 });

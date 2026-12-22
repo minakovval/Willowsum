@@ -389,6 +389,11 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
     expect(bad({ WS_CLAMD_ADDRESS: "clamav" })).toEqual(["WS_CLAMD_ADDRESS"]);
     expect(bad({ WS_FILE_SCANNER: "off" })).toEqual(["WS_FILE_SCANNER"]);
     expect(bad({ WS_FILE_SCANNER: "test", WS_CLAMD_ADDRESS: "clamav:3310" })).toEqual(["WS_FILE_SCANNER"]);
+    // Also without a deployed environment name: live providers mean real users' files.
+    expect(
+      errorOf(() => loadConfig({ ...base, WS_FILE_SCANNER: "test", WS_PROVIDER_MODE: "live" }, "api", mods))
+        .variables,
+    ).toContain("WS_FILE_SCANNER");
     for (const environment of ["staging", "production"])
       expect(
         bad({

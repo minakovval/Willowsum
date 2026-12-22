@@ -570,10 +570,12 @@ export function loadConfig(
       (DEPLOYED_ENVIRONMENTS.has(d.WS_TELEMETRY_ENVIRONMENT) || d.WS_S3_ENDPOINT !== undefined)
     )
       problems.push("WS_FILES_DIR");
-    // The test checker finds only the EICAR string: never in a deployed process, never beside a real one.
+    // The test checker finds only the EICAR string: never in a deployed or live-provider process, never beside a real one.
     if (
       d.WS_FILE_SCANNER !== undefined &&
-      (DEPLOYED_ENVIRONMENTS.has(d.WS_TELEMETRY_ENVIRONMENT) || d.WS_CLAMD_ADDRESS !== undefined)
+      (DEPLOYED_ENVIRONMENTS.has(d.WS_TELEMETRY_ENVIRONMENT) ||
+        d.WS_PROVIDER_MODE === "live" ||
+        d.WS_CLAMD_ADDRESS !== undefined)
     )
       problems.push("WS_FILE_SCANNER");
   }

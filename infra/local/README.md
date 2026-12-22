@@ -38,7 +38,8 @@ FR 4). `pnpm local:dev` gives the API the address of the `clamav` service by its
 
 - **While ClamAV does not answer, every upload is refused** («Files cannot be checked right now»). It takes a minute or
   two to load its virus databases after a start; `pnpm local:status` says whether it is ready.
-- The service needs about 1 GB of memory (measured once, right after the start; more while it reloads newer databases).
+- The service needs about 1 GB of memory, up to 1.6 GB while it checks two large books at once (measured on the
+  Ubuntu package of the same version; more while it reloads newer databases).
   Give Docker Desktop at least 4 GB.
 - The image holds the databases of the day it was built; freshclam inside it downloads newer ones once a day from
   `database.clamav.net` into the volume `clamav-db`. No file of yours leaves the machine. `pnpm local:reset` returns to

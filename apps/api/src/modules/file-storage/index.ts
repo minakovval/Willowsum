@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { ObjectStorage } from "../../platform/adapters/object-storage/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
+import { logEvent } from "../../platform/telemetry/signals.ts";
 import type { AuditLog } from "../audit/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
 import {
@@ -18,6 +19,7 @@ import {
   verifySubject,
   readFile,
   removeFile,
+  reportingScanner,
   spaceUsage,
   storeFile,
   receiveFiles,
@@ -152,7 +154,10 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
     crypto: deps.keys,
     inspector: isolatedInspector(deps.isolation),
     linkKey: deps.linkKey,
-    scanner: deps.scanner,
+    // The reason code only: no file name, content or address (IMP-19@import FR 6).
+    scanner: reportingScanner(deps.scanner, (reason) =>
+      logEvent("files.scan_failed", "warn", { "ws.module": "file-storage", "error.type": reason }),
+    ),
     openArchives: { count: 0 },
     newId: randomUUID,
     now: deps.now ?? (() => new Date()),

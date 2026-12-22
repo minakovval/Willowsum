@@ -1639,3 +1639,39 @@ describe("IMP-08@main-flows AC29: «Рахунки» is passed when the one acco
     expect(window.location.hash).toBe(`#${importPath(BATCH, "accounts")}`);
   });
 });
+
+describe("IMP-19@import FR 6 — the virus check on the step", () => {
+  const unavailable = () => problem(503, "FILE_CHECK_UNAVAILABLE");
+
+  it("IMP-19@import FR 6: the check fails in the middle of an upload — the file stored before it is in the batch and parsed, only the other one is refused with «Спробуйте пізніше»", async () => {
+    const stored = { ...batch("uploaded", 1), fileList: [file(F1, "first.csv")] };
+    const { client, of } = api({
+      "POST /v1/import/batches/{b}/files": unavailable(),
+      "GET /v1/import/batches/{b}": { status: 200, body: stored },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1)]) },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("first.csv"), csv("second.csv")]);
+    await waitFor(() => expect(stateOf("first.csv").getByText("Готовий")).toBeTruthy());
+    expect(
+      stateOf("second.csv").getByText(/Зараз не вдається перевірити файл\. Спробуйте пізніше\./),
+    ).toBeTruthy();
+    expect(screen.getAllByText("first.csv")).toHaveLength(1);
+    expect(of("POST", "/v1/import/batches/{b}/parse")[0]?.body).toEqual({ files: [{ fileId: F1 }] });
+  });
+
+  it("IMP-19@import FR 6: an infected file is shown with «Файл не пройшов перевірку безпеки»", async () => {
+    const { client } = api({
+      "POST /v1/import/batches/{b}/files": {
+        status: 422,
+        body: { type: "x", title: "x", status: 422, code: "FILE_REJECTED", rejection: { code: "INFECTED" } },
+        headers: { "content-type": "application/problem+json" },
+      },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("bad.csv")]);
+    expect(await screen.findByText(/Файл не пройшов перевірку безпеки/)).toBeTruthy();
+  });
+});

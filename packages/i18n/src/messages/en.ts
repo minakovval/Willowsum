@@ -4408,6 +4408,7 @@ export const en: Messages = {
     "Parsing takes too long (over 60 s). Split the file, for example by period, and upload the parts.",
   "import.refused.PARSE_MEMORY":
     "Parsing the file needs over 512 MB of memory. Split the file, for example by period, and upload the parts.",
+  "import.refused.FILE_CHECK_UNAVAILABLE": "Files cannot be checked right now. Try again later.",
   "import.refused.INFECTED": "The file did not pass the security check",
   "import.refused.SPACE_STORAGE_LIMIT": "The space's storage has reached its technical limit (100 GB)",
   "import.refused.BATCH_TOO_MANY_FILES":

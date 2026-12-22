@@ -7,7 +7,8 @@ import {
   type MemoryObjectStorage,
 } from "../src/platform/adapters/object-storage/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
-import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
+import { exportedText, testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
+import type { AccountDirectory } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import {
   createFileStorage,
@@ -19,7 +20,7 @@ import {
   type FileStorage,
 } from "../src/modules/file-storage/index.ts";
 import { csv, zip } from "../src/modules/file-storage/synthetic-files.ts";
-import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -37,9 +38,10 @@ let spaces: HouseholdSpaces;
 let audit: AuditLog;
 let objects: MemoryObjectStorage;
 let files: FileStorage;
+let keys: SpaceKeys;
 let flags = fakeFlags();
 let app: ReturnType<typeof buildServer>;
-testTelemetryForFile();
+const telemetry = testTelemetryForFile();
 
 interface Space {
   readonly accountId: string;
@@ -125,10 +127,11 @@ beforeAll(async () => {
   spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
   objects = memoryObjectStorage();
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
   files = createFileStorage({
     db: db.databases.for("file-storage"),
     audit,
-    keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+    keys,
     objects,
     linkKey: linkKey(randomBytes(32)),
     scanner: switched,
@@ -146,7 +149,14 @@ beforeAll(async () => {
           isEnabled: (h, f) => flags.isEnabled(h, f),
         },
         authenticate: testAuthenticate,
-        importSessions: createImportSessionsServices({ files, audit, clock, newId: randomUUID }),
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          // The history routes need them; a refused upload never reaches the accounts.
+          history: { keys, accounts: {} as AccountDirectory },
+        }),
         allowedOrigins: new Set([WEB]),
       }),
   });
@@ -192,6 +202,11 @@ describe("IMP-19@import: files refused by the virus check", () => {
       const res = await upload(space, batchId, [{ name: "a.csv", bytes: csv() }]);
       expect(res.statusCode, res.body).toBe(503);
       expect(res.json().code).toBe("FILE_CHECK_UNAVAILABLE");
+      // The log has the reason code, never the file's name.
+      const logged = await exportedText(telemetry);
+      expect(logged).toContain("files.scan_failed");
+      expect(logged).toContain("NoChecker");
+      expect(logged).not.toContain("a.csv");
       expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
       expect(await n("import_sessions.batch_files WHERE household_id = $1", space.householdId)).toBe(0);
       expect(objectsOf(space.householdId)).toEqual([]);
@@ -215,5 +230,32 @@ describe("IMP-19@import: files refused by the virus check", () => {
     expect(res.json().files[0].rejection).toMatchObject({ code: "INFECTED" });
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
     expect(objectsOf(space.householdId)).toHaveLength(1);
+  });
+
+  it("IMP-19@import FR 6 (BUD-21 FR 3): a history file, uploaded or moved from a statements' batch, is not stored while the checker is unavailable", async () => {
+    const space = await newSpace();
+    const batchId = await newBatch(space);
+    const ok = await upload(space, batchId, [{ name: "a.csv", bytes: csv() }]);
+    expect(ok.statusCode, ok.body).toBe(201);
+    const fileId = ok.json().files[0].id as string;
+    checkerDown = true;
+    try {
+      const body = multipart([{ name: "history.csv", bytes: csv() }]);
+      const uploaded = await app.inject({
+        method: "POST",
+        url: "/v1/import/history-files",
+        headers: { origin: WEB, ...who(space), "content-type": body.type },
+        payload: body.payload,
+      });
+      const moved = await call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/history-file`);
+      for (const res of [uploaded, moved]) {
+        expect(res.statusCode, res.body).toBe(503);
+        expect(res.json().code).toBe("FILE_CHECK_UNAVAILABLE");
+      }
+      expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
+      expect(objectsOf(space.householdId)).toHaveLength(1);
+    } finally {
+      checkerDown = false;
+    }
   });
 });
