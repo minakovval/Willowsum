@@ -398,7 +398,7 @@ export const SPENDABLE = {
 };
 
 // ── Space, features, small lists ───────────────────────────────────────────────────────────────────────────────────────
-export const SPACE = { name: "Мій простір", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" };
+export const SPACE = { name: "Мій простір", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv", idleTimeoutMinutes: 15 };
 export const FEATURES = {
   features: [
     "accounts.manual", "identity.sign-in", "identity.profile", "household.core", "transactions.manual", "transactions.states",
