@@ -3,6 +3,8 @@
 export {
   changeLiabilityKind,
   changeLiabilityTerms,
+  recordCardStatement,
+  type RecordStatementResult,
   liabilityTermsHistory,
   registerLiability,
   type ChangeKindResult,

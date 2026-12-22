@@ -1,7 +1,7 @@
 import { Decimal, Money } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { LiabilitiesTx, Liability } from "../../application/index.ts";
-import { termsMissing, type LiabilityKind } from "../../domain/index.ts";
+import { termsMissing, type CardStatement, type LiabilityKind } from "../../domain/index.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 
 /**
@@ -45,6 +45,26 @@ function liability(row: Row): Liability {
     rateVariable: row.rate_variable,
   };
 }
+
+interface StatementRow {
+  account_id: string;
+  statement_date: string;
+  due_date: string;
+  currency: string;
+  balance: string;
+  minimum_payment: string;
+}
+
+const STATEMENT_COLUMNS = `account_id, to_char(statement_date, 'YYYY-MM-DD') AS statement_date,
+  to_char(due_date, 'YYYY-MM-DD') AS due_date, currency, balance::text AS balance,
+  minimum_payment::text AS minimum_payment`;
+
+const statement = (r: StatementRow): CardStatement => ({
+  statementDate: r.statement_date,
+  dueDate: r.due_date,
+  balance: Money.of(r.balance, r.currency),
+  minimumPayment: Money.of(r.minimum_payment, r.currency),
+});
 
 export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
   return {
@@ -130,6 +150,42 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
       );
     },
     enqueueHandOff: (householdId, handOff) => enqueueHandOff({ ...q, householdId }, handOff),
+    async statementOn(householdId, accountId, statementDate) {
+      const { rows } = await q.query<StatementRow>(
+        `SELECT ${STATEMENT_COLUMNS} FROM card_statements
+         WHERE household_id = $1 AND account_id = $2 AND statement_date = $3`,
+        [householdId, accountId, statementDate],
+      );
+      return rows[0] ? statement(rows[0]) : null;
+    },
+    async saveStatement(householdId, accountId, s) {
+      await q.query(
+        `INSERT INTO card_statements (household_id, account_id, statement_date, due_date, currency, balance,
+           minimum_payment)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (household_id, account_id, statement_date) DO UPDATE SET due_date = EXCLUDED.due_date,
+           currency = EXCLUDED.currency, balance = EXCLUDED.balance, minimum_payment = EXCLUDED.minimum_payment,
+           updated_at = now()`,
+        [
+          householdId,
+          accountId,
+          s.statementDate,
+          s.dueDate,
+          s.balance.currency,
+          s.balance.toDecimalString(),
+          s.minimumPayment.toDecimalString(),
+        ],
+      );
+    },
+    async latestStatements(householdId, accountIds) {
+      const { rows } = await q.query<StatementRow>(
+        `SELECT DISTINCT ON (account_id) ${STATEMENT_COLUMNS} FROM card_statements
+         WHERE household_id = $1 AND account_id = ANY($2::uuid[])
+         ORDER BY account_id, statement_date DESC`,
+        [householdId, [...accountIds]],
+      );
+      return new Map(rows.map((r) => [r.account_id, statement(r)]));
+    },
     async byAccount(householdId, accountId) {
       const { rows } = await q.query<Row>(
         `SELECT ${COLUMNS} FROM liabilities WHERE household_id = $1 AND account_id = $2`,

@@ -307,7 +307,7 @@ requirement is kept in the README of that module.
 | FIN | [fin/](fin/README.md) | Accounts, bank aggregation, transactions, journal, recurring payments | 19 | poc 4, accounts 1, family 3, capital-3 3, capital-4 1, capital-5 2, aggregators 1, capital-6 3, planning 1 |
 | INV | [inv/](inv/README.md) | Investment instruments, prices and FX service, cost basis | 3 | admin 1, capital-3 2 |
 | CRY | [cry/](cry/README.md) | Crypto exchange journals and wallet/exchange/bank transfer pairing | 2 | capital-5 2 |
-| BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | poc 15, cloud 1, budget 3, family 2 |
+| BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | poc 15, budget 3, family 2, import 1 |
 | FCS | [fcs/](fcs/README.md) | Forecasts: period spending forecast, pace check and warnings, pace and forecast chart | 3 | budget 3 |
 | DOC | [doc/](doc/README.md) | Document storage, document types, expiry dates and links, OCR migration | 3 | capital-4 3 |
 | INS | [ins/](ins/README.md) | Insurance policies, coverage analysis and insurance schedule | 2 | capital-4 2 |
@@ -315,7 +315,7 @@ requirement is kept in the README of that module.
 | DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | poc 3, family 2 |
 | SUP | [sup/](sup/README.md) | Support and help centre | 1 | admin 1 |
 | RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | capital-1 1, reports-2 1 |
-| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, main-flows 1, import 3 |
+| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, beta 1, import 2, main-flows 1 |
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
 | PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | mobile-apps 2 |
 | GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | poc 5, admin 1, family 1, capital-1 1 |

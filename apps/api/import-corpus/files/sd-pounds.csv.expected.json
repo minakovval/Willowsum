@@ -1,0 +1,89 @@
+{
+  "file": "sd-pounds.csv",
+  "country": "SD",
+  "region": "africa",
+  "locale": "ar-SD",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "SDG",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["арабсько-індійські цифри", "табуляція між полями"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "743054.00",
+  "closing": "1299558.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "1245757.50",
+      "currency": "SDG",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-14885.00",
+      "currency": "SDG",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-77285.00",
+      "currency": "SDG",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-35574.50",
+      "currency": "SDG",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-720297.50",
+      "currency": "SDG",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-24719.50",
+      "currency": "SDG",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-47203.00",
+      "currency": "SDG",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "322946.00",
+      "currency": "SDG",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-77532.00",
+      "currency": "SDG",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "5544.50",
+      "currency": "SDG",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-2665.00",
+      "currency": "SDG",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-17582.50",
+      "currency": "SDG",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

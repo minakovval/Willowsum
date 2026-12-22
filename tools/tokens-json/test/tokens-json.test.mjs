@@ -104,7 +104,14 @@ test('design v2 (C1): the disabled field, asset category colours, radii, Onest a
   for (const name of ['danger-hover', 'danger-pressed']) assert.deepEqual(byName(v2.color, name)?.value, hex(src.addedColors[name]), name);
   // Row C6: the first chart series is lighter in the v2 dark theme (NFR-08@ds FR 3, 3 : 1 on a dark card).
   assert.deepEqual(byName(v2.color, 'chart-cat-1')?.value, hex(src.colors['chart-cat-1']), 'chart-cat-1');
-  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length + 2 + 1);
+  // Issue #2165: tones 5 and 6 too.
+  for (const name of ['chart-cat-5', 'chart-cat-6']) assert.deepEqual(byName(v2.color, name)?.value, hex(src.colors[name]), name);
+  // Row C5a: the toast's inverse colours, the skeleton's band, the toast's shadow and the two durations.
+  const c5a = ['inverse-gain', 'inverse-loss', 'inverse-link', 'skeleton-highlight'];
+  for (const name of c5a) assert.deepEqual(byName(v2.color, name)?.value, hex(src.addedColors[name]), name);
+  assert.equal(v2.color.length, 2 + Object.keys(real.assetColors).length + 2 + 3 + c5a.length);
+  assert.deepEqual(v2.shadow, Object.entries(src.addedShadows).map(([name, value]) => ({ name, value })));
+  assert.deepEqual(v2.duration, Object.keys(real.motion).filter((n) => n in src.motion).map((name) => ({ name, value: `${src.motion[name]}ms` })));
   assert.deepEqual(v2.radius, Object.entries(src.addedRadii).map(([name, x]) => ({ name, value: `${x}px` })));
   assert.deepEqual(v2.families, { display: real.ONEST_STACK, sans: real.ONEST_STACK });
   assert.deepEqual(v2.type, [
@@ -130,7 +137,7 @@ test('design versions: with v2 as the default its own tokens and type metrics ar
   assert.equal(byName(json.radius.tokens, 'radius-card').value, '20px');
   const styles = json.type.groups.flatMap((g) => g.styles);
   assert.equal(byName(styles, 'amount-s').fontWeight, 400);
-  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'danger-hover', 'danger-pressed', 'radius-control', 'radius-card', 'radius-banner']);
+  assert.deepEqual(v.v1.absent, [...Object.keys(real.assetColors), 'danger-hover', 'danger-pressed', 'inverse-gain', 'inverse-loss', 'inverse-link', 'skeleton-highlight', 'radius-control', 'radius-card', 'radius-banner', 'shadow-toast']);
   assert.deepEqual(byName(v.v1.type, 'amount-s'), { name: 'amount-s', fontWeight: real.typeScale['amount-s'].weight });
 });
 

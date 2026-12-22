@@ -1,0 +1,91 @@
+{
+  "file": "pl-cp1250-english.csv",
+  "country": "PL",
+  "region": "europe",
+  "locale": "pl-PL",
+  "format": "csv",
+  "encoding": "windows-1250",
+  "accountCurrency": "PLN",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "Windows-1250 під англійськими заголовками: самі заголовки однакові в 1250 і 1252, польські літери — ні"
+  ],
+  "source": "типовий для англомовних версій польських банків",
+  "opening": "10186.05",
+  "closing": "14995.89",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "11676.47",
+      "currency": "PLN",
+      "description": "WYNAGRODZENIE FIKCYJNA SP. Z O.O."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-183.39",
+      "currency": "PLN",
+      "description": "BLIK SKLEP ŻABKA-TEST"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-206.09",
+      "currency": "PLN",
+      "description": "ZAKUP KARTĄ PIEKARNIA PRZYKŁAD"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-172.30",
+      "currency": "PLN",
+      "description": "RACHUNEK WODOCIĄGI FIKCYJNE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-6078.69",
+      "currency": "PLN",
+      "description": "PRZELEW DO JANA KOWALSKIEGO-TEST"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-47.42",
+      "currency": "PLN",
+      "description": "BLIK SKLEP ŻABKA-TEST"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-819.40",
+      "currency": "PLN",
+      "description": "WYPŁATA Z BANKOMATU"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "826.67",
+      "currency": "PLN",
+      "description": "PRZELEW OD ŁUCJI PRÓBA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-240.45",
+      "currency": "PLN",
+      "description": "ZAKUP KARTĄ PIEKARNIA PRZYKŁAD"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "137.04",
+      "currency": "PLN",
+      "description": "ZWROT PIEKARNIA PRZYKŁAD"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-18.10",
+      "currency": "PLN",
+      "description": "OPŁATA ZA PROWADZENIE RACHUNKU"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-64.50",
+      "currency": "PLN",
+      "description": "BLIK SKLEP ŻABKA-TEST"
+    }
+  ]
+}

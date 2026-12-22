@@ -1,0 +1,92 @@
+{
+  "file": "om-arabic-digits.csv",
+  "country": "OM",
+  "region": "middle-east",
+  "locale": "ar-OM",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "OMR",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": [
+    "три знаки після «٫»: «١٢٫٥٠٠» — дванадцять з половиною ріалів",
+    "арабсько-індійські цифри й у датах"
+  ],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "433.343",
+  "closing": "1198.414",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "1207.214",
+      "currency": "OMR",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-18.694",
+      "currency": "OMR",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-18.324",
+      "currency": "OMR",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-26.623",
+      "currency": "OMR",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-327.772",
+      "currency": "OMR",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-14.515",
+      "currency": "OMR",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-22.759",
+      "currency": "OMR",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "82.530",
+      "currency": "OMR",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-95.176",
+      "currency": "OMR",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "13.637",
+      "currency": "OMR",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-2.994",
+      "currency": "OMR",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-11.453",
+      "currency": "OMR",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

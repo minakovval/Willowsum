@@ -1,0 +1,89 @@
+{
+  "file": "ng-naira.csv",
+  "country": "NG",
+  "region": "africa",
+  "locale": "en-NG",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "NGN",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«₦» у клітинці", "великі суми"],
+  "source": "типовий",
+  "opening": "5819355.00",
+  "closing": "8403236.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "3330351.00",
+      "currency": "NGN",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-35139.00",
+      "currency": "NGN",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-90967.00",
+      "currency": "NGN",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-148223.00",
+      "currency": "NGN",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-606220.00",
+      "currency": "NGN",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-28509.00",
+      "currency": "NGN",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-254507.00",
+      "currency": "NGN",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "766003.00",
+      "currency": "NGN",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-358411.00",
+      "currency": "NGN",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "50592.00",
+      "currency": "NGN",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-15113.00",
+      "currency": "NGN",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-25976.00",
+      "currency": "NGN",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

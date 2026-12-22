@@ -45,5 +45,16 @@ export function renameAudit(services: HouseholdServices): SpaceRenameAudit {
         changes: [{ field: "timeZone", before, after, sensitive: false }],
       });
     },
+    async spaceIdleTimeoutChanged(householdId, accountId, before, after) {
+      await services.audit.record(householdId, {
+        actor: { kind: "user", id: accountId },
+        channel: "web",
+        entity: { type: "household.space", id: householdId },
+        action: "update",
+        changes: [
+          { field: "idleTimeoutMinutes", before: String(before), after: String(after), sensitive: false },
+        ],
+      });
+    },
   };
 }

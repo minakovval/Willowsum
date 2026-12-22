@@ -30,6 +30,7 @@ verb="$1"; src="$2"; shift 2
 if [ "$verb" = lsf ]; then
   loc="\${src#:oracleobjectstorage:}"
   printf 'CALL lsf %s %s\\n' "$loc" "$*" >>"$FAKE_LOG"
+  if [ -d "$FAKE_BUCKET/$loc" ]; then (cd "$FAKE_BUCKET/$loc" && find . -type f -printf '%P\\n'); exit 0; fi # the copy bucket, plain lsf
   [ -d "$FAKE_SRC/$loc" ] || exit 3
   (cd "$FAKE_SRC/$loc" && find . -type f -printf '%P\\t%s\\t%T@\\n')
   exit 0
@@ -204,7 +205,7 @@ test('NFR-16@cloud FR 3: the secrets go to their own bucket, daily and after a c
 test('NFR-16@cloud FR 3 / FR 4: the setup installs the new units and age behind the same switch, and the recipient file is the owner public key only', () => {
   for (const f of ['willowsum-backup-files.timer', 'willowsum-secrets-package.timer', 'willowsum-secrets-package.path']) assert.ok(setup.includes(f), f);
   assert.match(setup, /apt-get install -y -qq[^\n]* age/);
-  assert.match(setup, /for p in files-sync secrets-package; do[^]*install -o root -g root -m 0755 "\$here\/\$p" "\/opt\/willowsum\/\$p"/);
+  assert.match(setup, /for p in files-sync files-restore secrets-package; do[^]*install -o root -g root -m 0755 "\$here\/\$p" "\/opt\/willowsum\/\$p"/);
   assert.match(setup, /secrets-recipient\.pub/);
   assert.doesNotMatch(setup, /age-keygen/);
 });

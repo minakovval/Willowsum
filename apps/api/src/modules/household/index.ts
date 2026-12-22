@@ -6,7 +6,7 @@ import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
 import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
-import { keyRef, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
+import { keyRef, nextDayStart, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
   destroySpaceKey,
   ensureFirstSpace,
@@ -57,6 +57,18 @@ export function createSpaceTodays(db: ModuleDatabase, now: () => number): SpaceT
       if (settings === null) throw new Error("today(space): no such space");
       return spaceToday(settings.timeZone, new Date(now()));
     },
+  };
+}
+
+/**
+ * When `today(space)` passes `date` in the space's time zone (module reports recomputes its summaries then,
+ * ARC-10@accounts FR 2). `db` is the household module's own database.
+ */
+export function createSpaceDayEnds(db: ModuleDatabase): (householdId: string, date: string) => Promise<Date> {
+  return async (householdId, date) => {
+    const settings = await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId));
+    if (settings === null) throw new Error("day end of a space: no such space");
+    return nextDayStart(settings.timeZone, date);
   };
 }
 
@@ -157,6 +169,8 @@ export interface HouseholdSpaces {
   membershipOf(accountId: string): Promise<SpaceMembership | null>;
   /** The ids of every space with a member, for the scheduler's daily checks over all spaces (FIN-04 FR 9). */
   spaceIds(): Promise<string[]>;
+  /** The shortest session idle timeout (minutes) of the account's spaces (ACC-04@accounts FR 7), or null. */
+  idleTimeoutMinutes(accountId: string): Promise<number | null>;
 }
 
 /**
@@ -220,6 +234,7 @@ export function createHouseholdSpaces(
     ensureFirstSpace: (owner) => ensureFirstSpace(deps, owner),
     membershipOf: (accountId) => store.membershipOf(accountId),
     spaceIds: () => store.spaceIds(),
+    idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
   };
 }
 
@@ -230,9 +245,13 @@ export function createHouseholdSpaces(
  */
 export function createSpaceDirectory(
   db: Pick<ModuleDatabase, "inHousehold" | "transaction">,
-): Pick<HouseholdSpaces, "spaceIds" | "membershipOf"> {
+): Pick<HouseholdSpaces, "spaceIds" | "membershipOf" | "idleTimeoutMinutes"> {
   const store = databaseSpacesStore(db);
-  return { spaceIds: () => store.spaceIds(), membershipOf: (accountId) => store.membershipOf(accountId) };
+  return {
+    spaceIds: () => store.spaceIds(),
+    membershipOf: (accountId) => store.membershipOf(accountId),
+    idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
+  };
 }
 
 function spaceKeyDeps(
