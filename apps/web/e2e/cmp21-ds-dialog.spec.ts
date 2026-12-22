@@ -164,3 +164,24 @@ test("CMP-21@ds AC16, AC24, EC1: «Нова ціль» in three steps is at most
     expect(await state()).toEqual(first);
   }
 });
+
+test("CMP-21@ds FR 11: the dialog stands in the middle of the window and, with reduced motion, appears without sliding or scaling", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const dialog = await openCase(page, "delete");
+  const m = await dialog.evaluate((d) => {
+    const r = d.getBoundingClientRect();
+    return {
+      dx: r.left - (innerWidth - r.right),
+      dy: r.top - (innerHeight - r.bottom),
+      moving: d
+        .getAnimations({ subtree: true })
+        .flatMap((a) => (a.effect as KeyframeEffect).getKeyframes())
+        .filter((k) => "transform" in k || "translate" in k || "scale" in k).length,
+    };
+  });
+  same(m.dx, 0);
+  same(m.dy, 0);
+  expect(m.moving).toBe(0);
+});
