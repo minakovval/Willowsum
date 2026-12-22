@@ -4,6 +4,7 @@ import { Button, ConfirmDialog } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { deleteBatch } from "./api.ts";
 import { loadDraft } from "./draft.ts";
+import "./import.css";
 
 /** How the draft left the page: cancelled here, or already applied or deleted elsewhere (nothing was cancelled). */
 export type DraftGone = "cancelled" | "applied" | "missing";
@@ -59,7 +60,9 @@ export function CancelDraft({
   };
   return (
     <>
-      <Button label={t("import.draft.cancel")} variant="quiet" size="sm" onClick={() => setOpen(true)} />
+      <div className="imp-draft-cancel">
+        <Button label={t("import.draft.cancel")} variant="quiet" size="sm" onClick={() => setOpen(true)} />
+      </div>
       <ConfirmDialog
         open={open}
         onClose={close}
