@@ -76,6 +76,11 @@ describe("IMP-08@main-flows FR 21: a false proof is never given (security review
     expect(judgeFiles(files).status).toBe("offered");
   });
 
+  it("IMP-08@main-flows FR 21: files of two different banks are never proven", () => {
+    const files = [review(1, jan), review(2, { ...feb, bank: "Інший Банк" })];
+    expect(judgeFiles(files)).toMatchObject({ status: "offered", reasons: ["bank-mismatch"] });
+  });
+
   it("IMP-08@main-flows FR 21: operations outside the declared period — the period proves nothing", () => {
     expect(only([failed(review(1, jan), "period"), review(2, feb)])).toMatchObject({
       status: "offered",
@@ -128,6 +133,17 @@ describe("IMP-08@main-flows FR 21: a false proof is never given (security review
     expect(only(files).status).toBe("proven");
     files[2] = review(3, feb);
     expect(only(files).reasons).toEqual(["balance-mismatch"]);
+  });
+
+  it("IMP-08@main-flows FR 21: a repeated border day is proven by the balance before it, never by the one after it", () => {
+    const earlier = { ...jan, beforeLastDay: "300.00", lastDayAmounts: ["-50.00"] };
+    const later = { ...feb, start: "2026-01-31", firstDayAmounts: ["-50.00"] };
+    expect(only([review(1, earlier), review(2, { ...later, opening: "300.00" })]).status).toBe("proven");
+    // The same day again, yet opened with the balance that already has it: the day would count twice.
+    expect(only([review(1, earlier), review(2, { ...later, opening: "250.00" })])).toMatchObject({
+      status: "offered",
+      reasons: ["balance-mismatch"],
+    });
   });
 
   it("IMP-08@main-flows FR 21: a file without a number joins neither of two cards", () => {

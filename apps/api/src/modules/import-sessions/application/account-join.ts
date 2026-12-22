@@ -10,6 +10,7 @@ import type { Decided, FileReview } from "./review.ts";
  */
 export const JOIN_REASONS = [
   "bank-unknown",
+  "bank-mismatch",
   "currency-unknown",
   "currency-mismatch",
   "number-mismatch",
@@ -122,11 +123,10 @@ function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
   if (next.start < previous.end) return "overlap";
   // The later file may repeat the earlier one's last day: its opening is then the balance before that day.
   const repeated = next.start === previous.end && repeats(previous, next);
-  const earlier = [previous.closing, ...(repeated ? [previous.beforeLastDay] : [])];
-  const known = earlier.filter((v): v is string => v !== null);
-  if (next.opening === null || known.length === 0) return "balance-unknown";
+  const earlier = repeated ? previous.beforeLastDay : previous.closing;
+  if (next.opening === null || earlier === null) return "balance-unknown";
   const opening = new Decimal(next.opening);
-  if (!known.some((v) => opening.eq(v))) return "balance-mismatch";
+  if (!opening.eq(earlier)) return "balance-mismatch";
   // Two cards both at 0.00 agree by chance: nothing moved between them that could tell them apart.
   return opening.isZero() ? "zero-balance" : null;
 }
@@ -141,6 +141,7 @@ function judge(files: Candidate[]): JoinGroup {
   if (sorted.some((f) => f.bank === null)) reasons.add("bank-unknown");
   if (sorted.some((f) => f.currency === null)) reasons.add("currency-unknown");
   // `joinFiles` never puts these together; the person may (`judgeFiles`).
+  if (differ(sorted, (f) => f.bank)) reasons.add("bank-mismatch");
   if (differ(sorted, (f) => f.currency)) reasons.add("currency-mismatch");
   if (differ(sorted, (f) => f.mask)) reasons.add("number-mismatch");
   if (sorted.some((f) => !f.start || !f.end)) reasons.add("period-unknown");
