@@ -26,8 +26,12 @@ export interface ListRowProps extends RowOpen {
   delta?: DeltaInput | undefined;
   /** The status next to the name; `label` is already translated. */
   badge?: { label: string; tone: BadgeTone } | undefined;
-  /** An optional start element: a 24 px icon, a 48 px thumbnail or an avatar. Decorative. */
+  /** An optional start element: a 24 px icon, a thumbnail or an avatar. Decorative. In design v2 it sits on a tile. */
   leading?: ReactNode;
+  /** CMP-27@ds FR 2 (design v2): the group tone of the leading tile (chart palette 1–8); without it `brand-tint`. */
+  leadingTone?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | undefined;
+  /** CMP-27@ds FR 2: the second line under the amount when there is no change — «оновлено сьогодні», a date. */
+  amountNote?: string | undefined;
   /** The record is archived: the name in `ink-muted` and a «Архів» badge in the `neutral` tone. */
   archived?: boolean | undefined;
   /** Bulk-action mode: with `onSelectedChange` the row starts with a checkbox; `selected` fills it and the row. */
@@ -51,6 +55,8 @@ export function ListRow({
   delta,
   badge,
   leading,
+  leadingTone,
+  amountNote,
   archived = false,
   selected = false,
   onSelectedChange,
@@ -79,6 +85,7 @@ export function ListRow({
     status?.label,
     amount && spokenRowAmount(locale, t, hidden, amount),
     delta && spokenDelta(locale, t, hidden, delta),
+    amount && !delta && amountNote,
   ]
     .filter(Boolean)
     .join(", ");
@@ -101,7 +108,7 @@ export function ListRow({
         />
       )}
       {leading && (
-        <span className="ws-row-leading" aria-hidden="true">
+        <span className="ws-row-leading" data-tone={leadingTone} aria-hidden="true">
           {leading}
         </span>
       )}
@@ -126,7 +133,7 @@ export function ListRow({
         </span>
       </RowOpenArea>
       {amount && (
-        <RowAmount amount={amount}>
+        <RowAmount amount={amount} note={delta ? undefined : amountNote}>
           {delta && (
             <span className="ws-row-delta">
               <Delta {...delta} />
