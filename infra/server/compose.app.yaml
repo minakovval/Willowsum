@@ -11,6 +11,13 @@
 # `smoke` tests the new slot after the switch (C5e).
 # The web app (static files) is a later part of C5c: it needs its own image and registry repository.
 # The worker and the scheduler run the live release (WS_API_IMAGE); the API slots and `release` set their own.
+# The database (#2177, F11): PostgreSQL 16 of this server, reached over the internal bridge `willowsum-db` that setup.sh
+# makes (10.213.0.0/24, the server is 10.213.0.1); only the services that connect to it join it. No TLS on purpose: the
+# packets never leave the server. These two win over api.env; DATABASE_URL (migrate.env) names the address itself.
+x-db-env: &db-env
+  WS_DB_HOST: "10.213.0.1"
+  WS_DB_SSL: "false"
+
 x-app: &app
   image: ${WS_API_IMAGE:?WS_API_IMAGE is set by /opt/willowsum/deploy}
   restart: unless-stopped
@@ -44,6 +51,10 @@ x-api: &api
   # in front (C9a) makes it 2, with Caddy's `trusted_proxies`.
   environment:
     WS_TRUSTED_PROXY_HOPS: "1"
+    <<: *db-env
+  networks:
+    - app
+    - db
   # A stopped slot finishes the requests it has (the API closes keep-alive connections on SIGTERM) before it exits.
   stop_grace_period: 30s
   healthcheck:
@@ -67,9 +78,13 @@ services:
   worker:
     <<: *app
     command: ["--role", "worker"]
+    environment: *db-env
+    networks: [app, db]
   scheduler:
     <<: *app
     command: ["--role", "scheduler"]
+    environment: *db-env
+    networks: [app, db]
   # The release steps (CICD-05@cloud FR 2), never started by `up`: `docker compose run --rm release scripts/<step>.ts`
   # in the image being released, with the migration role's connection (migrate.env) instead of the app configuration.
   release:
@@ -80,6 +95,7 @@ services:
     env_file:
       - path: ./migrate.env
         required: true
+    networks: [app, db]
     entrypoint: ["node"]
   # The smoke test after the switch (C5e; CICD-05@cloud FR 4), never started by `up`: `docker compose run --rm smoke
   # scripts/smoke.ts http://api-<slot>:8080` in the image now live, against its slot on this network. It signs in as the
@@ -113,4 +129,8 @@ networks:
   app:
     # Made by setup.sh, shared with the proxy project, which reaches the slots here by name (api-a:8080, api-b:8080).
     name: willowsum-app
+    external: true
+  db:
+    # Made by setup.sh (internal, fixed subnet); the proxy project does not join it.
+    name: willowsum-db
     external: true

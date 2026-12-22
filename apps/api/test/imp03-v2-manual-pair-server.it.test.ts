@@ -32,7 +32,7 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@import FR 8, FR 23, AC19, AC23, AC24 — the server of «Шукати пари знову» and «Поєднати вручну» (wave 6 row 9),
+ * IMP-03@import FR 2, FR 23, AC19, AC23, AC24 — the server of «Шукати пари знову» and «Поєднати вручну» (wave 6 row 9),
  * through the real API on a real PostgreSQL: the repeated search over every free transaction; the halves of «Поєднати
  * вручну» list only free transactions (no side of a transfer, refund or hold pair, nothing marked «Це переказ»); «Поєднати в
  * пару» (`POST /v1/transactions/{id}/transfer`) makes a pair up to 30 days apart and refuses one farther apart or with a
@@ -295,8 +295,8 @@ afterEach(() => {
   else process.env.TZ = zone;
 });
 
-describe("IMP-03@import FR 8, FR 23: «Шукати пари знову» and the pair made by hand", () => {
-  it("IMP-03@import FR 8: nothing is applied without the user — the search proposes and marks neither side; «Поєднати в пару» makes the pair", async () => {
+describe("IMP-03@import FR 2, FR 23: «Шукати пари знову» and the pair made by hand", () => {
+  it("IMP-03@import FR 2: nothing is applied without the user — the search proposes and marks neither side; «Поєднати в пару» makes the pair", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-300.00", "2026-10-10");
     const into = await add(space, savings, "300.00", "2026-10-10");

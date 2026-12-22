@@ -110,6 +110,27 @@ const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
 export const SECURITY_JOBS = new Set(['secrets', 'security']);
 const MERGE_GATE = { name: 'merge-gate', path: '.github/workflows/merge-gate.yml' };
 
+const NEEDED_BEFORE_VERDICT = ['requirements', 'web'];
+
+/**
+ * CI for `syncConfirm` only: every check on `sha` except `merge-gate` of `merge-gate.yml`. After a sync that check is
+ * red until a verdict names the new head, the very verdict `syncConfirm` posts, so counting it is a deadlock. It is
+ * matched by its workflow file (runs unreadable → nothing left out). The merge still needs it green: `evaluate` counts it.
+ * With the gate left out, `requirements` and `web` must be among the counted checks (as `ml.sh` waits for them): right
+ * after a sync one quick check may be the only finished one, and before this exception the red gate stopped that case.
+ */
+async function ciBeforeVerdict(gh, sha, ciOptions) {
+  const runs = await checkRuns(gh, sha);
+  let workflows = new Map();
+  try { workflows = await workflowRuns(gh, sha); } catch { workflows = new Map(); }
+  const rest = runs.filter((r) => !(r.name === MERGE_GATE.name && workflows.get(r.check_suite?.id)?.path === MERGE_GATE.path));
+  const v = ciVerdict(rest, sha, { ...ciOptions, workflows });
+  if (rest.length === runs.length) return v;
+  const missing = NEEDED_BEFORE_VERDICT.filter((name) => !rest.some((r) => r.name === name));
+  if (v.ok && missing.length) return { done: false, ok: false, text: `CI: no ${missing.join(', ')} check on ${short(sha)} yet (not finished)` };
+  return { ...v, text: `${v.text}; merge-gate not counted (it waits for this verdict)` };
+}
+
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
  * the same name and app on the same head succeeded and started later: a newer replacement. An older
@@ -483,8 +504,8 @@ export const SENSITIVE_SYNC_BODY_LINE = (neu) => `Синхронізацію п�
 /**
  * `--sync-confirm` (process review 56, proposal 7): the lead's confirmation of a sync, in the merge checklist's
  * form («The lead confirms a sync itself»). It posts only when the latest verdicts are Ready on one older head
- * `old`, every commit since `old` is a mechanical merge of `main` (`mainMergesOnly`), CI is green on the head, the
- * PR's diff is `unchanged` and, for a `sensitive` PR, `sensitiveSync` gives `ok`. Otherwise it posts nothing and
+ * `old`, every commit since `old` is a mechanical merge of `main` (`mainMergesOnly`), CI is green on the head
+ * (`merge-gate` aside, `ciBeforeVerdict`), the PR's diff is `unchanged` and, for a `sensitive` PR, `sensitiveSync` gives `ok`. Otherwise it posts nothing and
  * says why (→ a confirmation round by a reviewer agent). Returns `{ posted, lines }`.
  */
 export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/main', fetch = true, foundationMd, ci: ciOptions = {} } = {}) {
@@ -503,7 +524,7 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   }
   const merges = mainMergesOnly(git, old, head, base);
   if (merges.length) return say(`not only mechanical merges of main since ${short(old)}: ${merges.join(' ')}; nothing posted (a reviewer agent confirms)`);
-  const ci = await ciOn(gh, head, ciOptions);
+  const ci = await ciBeforeVerdict(gh, head, ciOptions);
   if (!ci.ok) return say(`${ci.text}; nothing posted`);
   const same = unchanged(git, old, head, base);
   if (same !== 'unchanged') return say(`the PR's diff ${same} by the sync; nothing posted (a reviewer agent confirms)`);
