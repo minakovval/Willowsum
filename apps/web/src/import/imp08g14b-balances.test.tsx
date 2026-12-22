@@ -188,10 +188,10 @@ describe("IMP-08@main-flows G14 part 2: balance for today, multi-currency, bank 
       fireEvent.blur(field);
     };
     type("10");
-    await screen.findByText(/не вдалося зберегти рішення/);
+    await screen.findByText(/Файл ще читається/);
     type("20");
     await waitFor(() => expect(n).toBe(3));
-    expect(screen.getByText(/не вдалося зберегти рішення/)).toBeTruthy();
+    await screen.findByText(/не вдалося зберегти рішення/);
   });
 
   it("IMP-08@main-flows FR 8: a balance saved before is shown again when the step is opened", async () => {
