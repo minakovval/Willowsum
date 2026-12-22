@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T08:51:55.110Z",
-  "sha": "10fd2df49ae7df67b1ebdaf72824c88b84eb75c4",
+  "generatedAt": "2026-12-22T08:53:38.838Z",
+  "sha": "d5d0f739150f42e185e24e1616d3ed9315b9473f",
   "releases": [
     {
       "release": "PoC",
@@ -108,11 +108,11 @@
       "release": "import",
       "slices": 27,
       "FR": {
-        "covered": 209,
+        "covered": 214,
         "total": 328
       },
       "AC": {
-        "covered": 233,
+        "covered": 235,
         "total": 357
       },
       "EC": {
@@ -120,7 +120,7 @@
         "total": 57
       },
       "items": {
-        "covered": 475,
+        "covered": 482,
         "total": 742
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3473,
-    "mentions": 17883
+    "covered": 3480,
+    "mentions": 17933
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3499,6 +3499,7 @@
     "IMP-01:0dfff389c1439193",
     "IMP-01:0ee09ae76748fd84",
     "IMP-01:1058c4c49e38a3e0",
+    "IMP-01:10a8f9430980611e",
     "IMP-01:13d8abf6cc2ed7c1",
     "IMP-01:14e6fceea08a7adc",
     "IMP-01:155a91551880b120",
@@ -3510,23 +3511,28 @@
     "IMP-01:26d7b0cc49b0ca96",
     "IMP-01:2ca35930a8f750fc",
     "IMP-01:2d1c2d3484e9c8b4",
+    "IMP-01:2eff82eaa62cf14c",
     "IMP-01:30d1374af36976c6",
     "IMP-01:3343ad6c7ab20c2b",
     "IMP-01:36beca84fea34702",
     "IMP-01:4114908b52206679",
     "IMP-01:41aef69b02cb2f3b",
     "IMP-01:4f9448e849f464f5",
+    "IMP-01:5650aa016f1f8a07",
     "IMP-01:577f4e9f9f186380",
     "IMP-01:57cb9957f3a8da96",
     "IMP-01:5af9745710152d0e",
+    "IMP-01:6acb26be8078f688",
     "IMP-01:710a0744188666f5",
     "IMP-01:727bdf21430e6513",
     "IMP-01:7519211f934a44c9",
     "IMP-01:75770409ca1ab0cc",
     "IMP-01:77bdd0279cc055b9",
     "IMP-01:85146e324bf6693a",
+    "IMP-01:862bf1a82125c79b",
     "IMP-01:8a93951b318f1188",
     "IMP-01:8ef2bb5ac2898f30",
+    "IMP-01:8fec337ad4acae3f",
     "IMP-01:90d35f28a9e1bc2a",
     "IMP-01:afac0bf711b39802",
     "IMP-01:b592f8cc6195123e",
@@ -3542,6 +3548,7 @@
     "IMP-01:dbd9724d99d80fa8",
     "IMP-01:e1370cb3e4c9943a",
     "IMP-01:e1978f688919ce53",
+    "IMP-01:e540ce3b63a1b772",
     "IMP-01:e863b5fc0aca0dc6",
     "IMP-01:f98796b256ffebf7",
     "IMP-02:013148525243809f",
