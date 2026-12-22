@@ -44,16 +44,17 @@ export function createIdentityErasure(options: {
         async (q) => ((await q.query(`SELECT 1 FROM accounts WHERE id = $1`, [accountId])).rowCount ?? 0) > 0,
       );
       if (!exists) return false;
-      const held = await options.db.transaction(
-        async (q) =>
-          ((
-            await q.query(`SELECT 1 FROM account_holds WHERE account_id = $1 AND lifted_at IS NULL`, [
-              accountId,
-            ])
-          ).rowCount ?? 0) > 0,
-      );
+      const isHeld = () =>
+        options.db.transaction(
+          async (q) =>
+            ((
+              await q.query(`SELECT 1 FROM account_holds WHERE account_id = $1 AND lifted_at IS NULL`, [
+                accountId,
+              ])
+            ).rowCount ?? 0) > 0,
+        );
       // Before the log entry: nothing is deleted, so nothing is recorded as deleted.
-      if (held) throw new Error("Erasure: the account is under legal hold");
+      if (await isHeld()) throw new Error("Erasure: the account is under legal hold");
       // Recorded first: a failed write leaves the account for a repeat (at most a second entry, never none).
       await options.audit.recordPlatform({
         actor: { kind: "system" },
@@ -62,9 +63,13 @@ export function createIdentityErasure(options: {
         action: "delete",
         changes: [{ field: "reason", before: null, after: "erasure-request", sensitive: false }],
       });
-      return options.db.transaction(
+      const deleted = await options.db.transaction(
         async (q) => ((await q.query(`DELETE FROM accounts WHERE id = $1`, [accountId])).rowCount ?? 0) > 0,
       );
+      // The database keeps a held account without an error (migrations/0009_legal_holds.sql): a hold that landed after the
+      // check above must stop the run, never let it be recorded as completed.
+      if (!deleted && (await isHeld())) throw new Error("Erasure: the account is under legal hold");
+      return deleted;
     },
   };
 }

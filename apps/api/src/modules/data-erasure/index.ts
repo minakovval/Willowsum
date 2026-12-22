@@ -134,7 +134,12 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
     platformAudit: {
       requestRecorded: async (requestId, dueAt) => void (await platformEntry(requestId, "dueAt", dueAt)),
       requestCompleted: async (requestId, kind) =>
-        void (await platformEntry(requestId, "state", kind === "run" ? "completed" : "reapplied")),
+        void (await platformEntry(
+          requestId,
+          "state",
+          // `held`: a re-application skipped under a legal hold — nothing was erased, and the log says so.
+          { run: "completed", reapply: "reapplied", held: "held" }[kind],
+        )),
       spaceStep: async (householdId, step, reason = "erasure-request") =>
         void (await audit.recordPlatform({
           actor: { kind: "system" },

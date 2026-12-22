@@ -24,6 +24,7 @@ import { createAuditLog } from "../audit/index.ts";
 import {
   argon2Hasher,
   authenticateSession,
+  createIdentityErasure,
   createIdentityMaintenance,
   createIdentityServices,
   spendSessionStepUp,
@@ -1396,25 +1397,28 @@ describe("NFR-12@accounts FR 4, FR 6: a legal hold stops every final deletion un
     expect(await spacesOf(p.accountId)).toEqual([]);
   });
 
-  it("NFR-12@accounts FR 6: a hold placed while a run is going stops it before the next step, and the key stays", async () => {
-    const p = await person("hold-midway");
-    const requestId = requestIdOf(await clear(p.cookie));
-    const good = objects;
-    const placing: ObjectStorage = {
-      put: (k, b) => good.put(k, b),
-      get: (k) => good.get(k),
-      delete: (k) => good.delete(k),
-      list: async (prefix) => {
-        await hold("space", p.householdId);
-        return good.list(prefix);
-      },
-    };
-    await expect(runWith(requestId, placing)).rejects.toMatchObject({ code: "LEGAL_HOLD" });
-    const { rows } = await db.owner.query(`SELECT 1 FROM household.space_keys WHERE household_id = $1`, [
-      p.householdId,
-    ]);
-    expect(rows).toHaveLength(1);
-  });
+  it.each(["space", "account"] as const)(
+    "NFR-12@accounts FR 6: a hold on the %s placed while a run is going stops it before the next step, and the key stays",
+    async (kind) => {
+      const p = await person("hold-midway");
+      const requestId = requestIdOf(await clear(p.cookie));
+      const good = objects;
+      const placing: ObjectStorage = {
+        put: (k, b) => good.put(k, b),
+        get: (k) => good.get(k),
+        delete: (k) => good.delete(k),
+        list: async (prefix) => {
+          await hold(kind, kind === "space" ? p.householdId : p.accountId);
+          return good.list(prefix);
+        },
+      };
+      await expect(runWith(requestId, placing)).rejects.toMatchObject({ code: "LEGAL_HOLD" });
+      const { rows } = await db.owner.query(`SELECT 1 FROM household.space_keys WHERE household_id = $1`, [
+        p.householdId,
+      ]);
+      expect(rows).toHaveLength(1);
+    },
+  );
 
   it("NFR-12@accounts FR 6: the database itself keeps a held space and account, also from an older release, and the module's role cannot touch a hold", async () => {
     const p = await person("hold-db");
@@ -1459,9 +1463,63 @@ describe("NFR-12@accounts FR 4, FR 6: a legal hold stops every final deletion un
     const reapply = () => erasureScript([q.accountId], (e) => e.reapply());
     expect(await reapply()).toBe(1);
     await hold("account", q.accountId);
+    const states = async () =>
+      (
+        await db.owner.query<{ after: string }>(
+          `SELECT c->>'after' AS after FROM audit.platform_entries, jsonb_array_elements(changes) c
+            WHERE entity_id = $1 AND c->>'field' = 'state' ORDER BY occurred_at`,
+          [cleared],
+        )
+      ).rows.map((r) => r.after);
+    const applied = (await states()).filter((s) => s === "reapplied").length;
     expect(await reapply()).toBe(0);
+    // The log only grows: a skipped request must never read as one applied again.
+    expect((await states()).filter((s) => s === "reapplied")).toHaveLength(applied);
+    expect((await states()).at(-1)).toBe("held");
     await lift(q.accountId);
     expect(await reapply()).toBe(1);
+  });
+
+  it("NFR-12@accounts FR 6: a hold that lands just before the account's row goes stops the run: no completion is recorded and the lifted request finishes", async () => {
+    const p = await person("hold-account-race");
+    await runner(requestIdOf(await clear(p.cookie)));
+    const { requestId } = await erasureScript([p.accountId], (e) => e.request({ accountId: p.accountId }));
+    // An account with no space left: nothing after the account step asks about the hold again.
+    const audit = createAuditLog(db.databases.for("audit"));
+    const erasing = createIdentityErasure({
+      db: db.databases.for("identity"),
+      audit: {
+        recordPlatform: async (entry) => {
+          const done = await audit.recordPlatform(entry);
+          await hold("account", p.accountId);
+          return done;
+        },
+      },
+    });
+    await expect(erasing.eraseAccount(p.accountId)).rejects.toThrow("legal hold");
+    await lift(p.accountId);
+    expect((await erasureScript([p.accountId], (e) => e.run(requestId))).state).toBe("completed");
+    expect(
+      (await db.owner.query(`SELECT 1 FROM identity.accounts WHERE id = $1`, [p.accountId])).rows,
+    ).toEqual([]);
+  });
+
+  it("NFR-12@accounts FR 6: a held account is refused before anything is recorded as deleted", async () => {
+    const p = await person("hold-account-record");
+    await hold("account", p.accountId);
+    let recorded = 0;
+    const audit = createAuditLog(db.databases.for("audit"));
+    const erasing = createIdentityErasure({
+      db: db.databases.for("identity"),
+      audit: {
+        recordPlatform: (entry) => {
+          recorded += 1;
+          return audit.recordPlatform(entry);
+        },
+      },
+    });
+    await expect(erasing.eraseAccount(p.accountId)).rejects.toThrow("legal hold");
+    expect(recorded).toBe(0);
   });
 
   it("NFR-12@accounts AC1: the daily deletion of unconfirmed accounts skips a held one and takes it after the lift", async () => {
@@ -1491,44 +1549,53 @@ describe("NFR-12@accounts FR 4, FR 6: a legal hold stops every final deletion un
     expect((await found()).rows).toEqual([]);
   });
 
-  it("NFR-12@accounts FR 6: the daily deletion of unfinished imports skips a held space", async () => {
-    const p = await person("hold-import");
-    const batch = randomUUID();
-    await db.databases.for("import-sessions").inHousehold(p.householdId, (q) =>
-      q.query(
-        `INSERT INTO batches (household_id, id, state, created_by, version, created_at, last_action_at)
+  it.each(["space", "account"] as const)(
+    "NFR-12@accounts FR 6: the daily deletion of unfinished imports skips a space held through the %s",
+    async (kind) => {
+      const subjectOf = (x: { householdId: string; accountId: string }) =>
+        kind === "space" ? x.householdId : x.accountId;
+      const p = await person("hold-import");
+      const batch = randomUUID();
+      await db.databases.for("import-sessions").inHousehold(p.householdId, (q) =>
+        q.query(
+          `INSERT INTO batches (household_id, id, state, created_by, version, created_at, last_action_at)
          VALUES ($1, $2, 'uploaded', $3, 1, $4, $4)`,
-        [p.householdId, batch, p.accountId, new Date(t).toISOString()],
-      ),
-    );
-    const task = schedulerDailyTasks({
-      databases: db.databases,
-      audit: createAuditLog(db.databases.for("audit")),
-      spaces: createHouseholdSpaces(
-        db.databases.for("household"),
-        createAuditLog(db.databases.for("audit")),
-        unavailableKeyManagement({}),
-      ),
-      files: {
-        store: async () => {
-          throw new Error("unused");
+          [p.householdId, batch, p.accountId, new Date(t).toISOString()],
+        ),
+      );
+      const task = schedulerDailyTasks({
+        databases: db.databases,
+        audit: createAuditLog(db.databases.for("audit")),
+        spaces: createHouseholdSpaces(
+          db.databases.for("household"),
+          createAuditLog(db.databases.for("audit")),
+          unavailableKeyManagement({}),
+        ),
+        files: {
+          store: async () => {
+            throw new Error("unused");
+          },
+          remove: async () => {},
+          link: async () => {
+            throw new Error("unused");
+          },
+          open: async () => {
+            throw new Error("unused");
+          },
         },
-        remove: async () => {},
-        link: async () => null,
-        open: async () => null,
-      },
-      now: () => t + 60 * 24 * 60 * MINUTE,
-    }).find((d) => d.name === "import-sessions.cleanup")!;
-    const batches = () =>
-      db.owner.query(`SELECT 1 FROM import_sessions.batches WHERE household_id = $1 AND id = $2`, [
-        p.householdId,
-        batch,
-      ]);
-    await hold("space", p.householdId);
-    await task.run();
-    expect((await batches()).rows).toHaveLength(1);
-    await lift(p.householdId);
-    await task.run();
-    expect((await batches()).rows).toEqual([]);
-  });
+        now: () => t + 60 * 24 * 60 * MINUTE,
+      }).find((d) => d.name === "import-sessions.cleanup")!;
+      const batches = () =>
+        db.owner.query(`SELECT 1 FROM import_sessions.batches WHERE household_id = $1 AND id = $2`, [
+          p.householdId,
+          batch,
+        ]);
+      await hold(kind, subjectOf(p));
+      await task.run();
+      expect((await batches()).rows).toHaveLength(1);
+      await lift(subjectOf(p));
+      await task.run();
+      expect((await batches()).rows).toEqual([]);
+    },
+  );
 });
