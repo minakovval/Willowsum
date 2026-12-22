@@ -345,7 +345,7 @@ async function decided(space: Space, batchId: string, fileIds: readonly string[]
 /** How many files each «Розібрати» of the batch queued, as its audit entry says; and the entries as text. */
 async function auditOfParses(space: Space, batchId: string) {
   const { rows } = await db.owner.query<{ changes: { field: string; after: string | null }[] }>(
-    `SELECT changes FROM audit.entries WHERE household_id = $1 AND entity_id = $2 ORDER BY created_at`,
+    `SELECT changes FROM audit.entries WHERE household_id = $1 AND entity_id = $2 ORDER BY occurred_at`,
     [space.householdId, batchId],
   );
   return {

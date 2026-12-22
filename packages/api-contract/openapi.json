@@ -58701,7 +58701,7 @@
       },
       "post": {
         "operationId": "parseImportBatch",
-        "summary": "«Розібрати» (FR 5, FR 21): every accepted file is parsed in the background with its chosen or matched recipe and its account; the batch is «в обробці» until the last file is done",
+        "summary": "«Розібрати» (FR 5, FR 21, IMP-01@main-flows FR 11): with files named, only those are read again (also while the batch is «в обробці»; the others keep their parse, checks and decisions); without, every accepted file. Each with its chosen or matched recipe and its account, in the background; the batch is «в обробці» until the last file is done",
         "tags": [
           "import-sessions"
         ],
