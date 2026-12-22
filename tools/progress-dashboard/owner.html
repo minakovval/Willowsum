@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6H+koa1+HhjDITZEEn1vpoMWax7bRfqjHKhEbJxkrZ4='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-7tEHNDC466ZsSCtx6ObTgfZJHRFjA5/mj29FTG4+rCA='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -903,11 +903,20 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
   const money = (v) => "$" + fmt(v, v < 10 ? 2 : 0);
   // README §5.8: this week's pace — from the latest reading, else the ledger since the reset, else the previous week
   const pc = L.pace ?? {}, paceSrc = pc.from === "reading" ? `${Math.round(pc.pct)}% ліміту за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "record" ? `записані сесії за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "prevWeek" ? "минулий тиждень ліміту" : "", paceTxt = `≈${money(L.perDay)} на день${paceSrc ? ` (${paceSrc})` : ""}`;
-  $("limhero").innerHTML = `<div class="hero ${cls}"><b>≈${Math.round(pct * 100)}%</b><p>тижневого ліміту використано (оцінка на зараз; за записаними сесіями — ${Math.round(L.pctRec * 100)}% до ${dt(L.recordedUntil)}). ${L.idleDays > 0 ? `За темпом ${paceTxt} ліміт закінчиться <b style="font-size:inherit">${dt(L.exhaustAt)}</b> — ≈${fmt(L.idleDays, 1)} дн. простою до скидання ${dt(L.nextReset)}.` : `За темпом ${paceTxt} ліміту вистачить до скидання ${dt(L.nextReset)}.`}</p></div>`;
+  // a holiday promotion and an off-schedule reset, in plain words (owner, 2026-12-22); the promotion row goes when it ends
+  const madrid = (s) => new Date(s).toLocaleString("uk-UA", { timeZone: "Europe/Madrid", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).replace(" о ", " ");
+  const promo = L.promo?.active ? L.promo : null, extra = L.lastExtraReset && Date.parse(L.lastExtraReset) > Date.parse(L.nextReset) - 7 * DMS ? L.lastExtraReset : null;
+  const part = promo && promo.factor === 0.5 ? "наполовину" : promo ? `як ${fmt(promo.factor * 100)}%` : "";
+  const promoNote = promo ? `<p class="note" id="limpromo"><b>${esc(promo.name)}</b>: акція до ${esc(madrid(promo.to))} (Мадрид), використане рахується в ліміт ${part}. З початку вікна ліміту за записаними сесіями (до ${dt(L.recordedUntil)}) витрачено ${money(promo.usdReal)}, у ліміт пішло ${money(promo.usdLimit)}.${/^https:\/\//.test(promo.source) ? ` <a href="${esc(promo.source)}" target="_blank" rel="noopener">Умови акції</a>.` : ""}</p>` : "";
+  const resetNote = extra ? `<p class="note" id="limreset">Тижневий ліміт ${L.lastExtraResetManual ? "скинуто вручну" : "оновлено поза графіком"} ${esc(new Date(extra).toLocaleString("uk-UA", { timeZone: "Europe/Madrid", day: "numeric", month: "long" }))}${L.lastExtraResetApprox ? ", час приблизний" : ""}; поточне вікно рахується звідти. Наступне скидання — ${dt(L.nextReset)}.</p>` : "";
+  $("limhero").innerHTML = `<div class="hero ${cls}"><b>≈${Math.round(pct * 100)}%</b><p>тижневого ліміту використано (оцінка на зараз; за записаними сесіями — ${Math.round(L.pctRec * 100)}% до ${dt(L.recordedUntil)}). ${L.idleDays > 0 ? `За темпом ${paceTxt} ліміт закінчиться <b style="font-size:inherit">${dt(L.exhaustAt)}</b> — ≈${fmt(L.idleDays, 1)} дн. простою до скидання ${dt(L.nextReset)}.` : `За темпом ${paceTxt} ліміту вистачить до скидання ${dt(L.nextReset)}.`}</p></div>` + promoNote + resetNote;
+  const leftReal = L.leftReal ?? Math.max(0, L.cap - L.usedEst);
+  // the readings of a week with an off-schedule reset give no capacity: count and name only the ones used
+  const skipped = L.capSkipped > 0, capN = skipped ? L.capSnapshots : L.snapshots, lastOut = L.snapshotInCapacity === false;
   $("limtiles").innerHTML = `
-<div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${L.snapshots} ${plural(L.snapshots, "знімка", "знімків", "знімків")} ліміту</small></div>
-<div class="tile"><span>Лишилось до скидання</span><b>≈${money(Math.max(0, L.cap - L.usedEst))}</b><small>≈${fmt(Math.max(0, L.cap - L.usedEst) / P.mid)} оцінених SP</small></div>
-<div class="tile"><span>Тиждень ліміту дає</span><b>≈${fmt(L.spPerWeek.mid)} SP</b><small>оцінених SP плану; діапазон ${fmt(L.spPerWeek.lo)}–${fmt(L.spPerWeek.hi)}</small></div>
+<div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${capN} ${plural(capN, "знімка", "знімків", "знімків")} ліміту${skipped ? "; знімки тижня з достроковим скиданням не враховано" : ""}</small></div>
+<div class="tile"><span>Лишилось до скидання</span><b>≈${money(leftReal)}</b><small>≈${fmt(leftReal / P.mid)} оцінених SP${promo ? ", з урахуванням акції" : ""}</small></div>
+<div class="tile"><span>Тиждень ліміту дає</span><b>≈${fmt(L.spPerWeek.mid)} SP</b><small>оцінених SP плану; діапазон ${fmt(L.spPerWeek.lo)}–${fmt(L.spPerWeek.hi)}${promo ? "; без акції" : ""}</small></div>
 <div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>${money(RP.factPrice)} за SP за фактом × ${fmt(RP.factVsEst, 2)} (факт більший за оцінку); ${money(P.lo)}–${money(P.hi)}</small></div>`;
   // forecast history: the point closest to a week ago (one point a day, kept by the build)
   { const H7 = D.fcHistory ?? [], wk = Date.parse(D.asOf) - 7 * DMS, today = D.asOf.slice(0, 10);
@@ -916,13 +925,19 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
     // why a release moved: what its date was computed from then (the point's `why`, kept since PRC-02 #1315) and now
     const sw = D.limit.spPerWeek?.mid, ch = (a, b, u) => a == null ? `${fmt(b)} ${u}` : Math.round(a) === Math.round(b) ? `${fmt(b)} ${u}, без змін` : `${fmt(a)} → ${fmt(b)} ${u} (${b > a ? "+" : "−"}${fmt(Math.abs(b - a))})`;
     const why = (r, o) => { const w = o.why, k = r.key, bef = r.cumSp - r.sp, li = [];
+      // the promotion or the off-schedule reset appeared after that point was computed: they move the date too
+      if (promo && o.date <= promo.from.slice(0, 10)) li.push(`<li>Почалася акція: за тиждень ліміту тепер вміщається більше роботи, без неї дата була б пізнішою.</li>`);
+      if (extra && o.date <= extra.slice(0, 10)) li.push(`<li>Тижневий ліміт ${L.lastExtraResetManual ? "скинуто вручну" : "оновлено поза графіком"}: без скидання дата була б пізнішою.</li>`);
+      // a point computed while a promotion that has ended since was running: its end moves the date too
+      const ended = L.lastPromoEnd;
+      if (ended && o.date >= ended.from.slice(0, 10) && Date.parse(o.date) < Date.parse(ended.to)) li.push(`<li>Акція закінчилась: за тиждень ліміту знову вміщається менше роботи, з нею дата була б ранішою.</li>`);
       if (w && k in w.sp) {
         if (Math.round(w.sp[k]) !== Math.round(r.sp)) li.push(`<li>Обсяг самого релізу: ${ch(w.sp[k], r.sp, "SP")} — <a href="#scope">що додалось або пішло</a>.</li>`);
         if (Math.round(w.before[k]) !== Math.round(bef)) li.push(`<li>Релізи перед ним у черзі: ${ch(w.before[k], bef, "SP")}.</li>`);
         if (w.spw != null && sw != null && Math.abs(sw - w.spw) / w.spw > 0.02) li.push(`<li>Швидкість: ${ch(w.spw, sw, "SP за тиждень ліміту")} — <a href="#limnote">як рахується</a>.</li>`);
-        if (!li.length) li.push(`<li>Обсяг і швидкість майже не змінились: дата перейшла через межу тижня.</li>`);
+        if (!li.length) li.push(`<li>Обсяг і швидкість${promo ? " без акції" : ""} майже не змінились: дата перейшла через межу тижня${promo ? " (акцію в даті враховано)" : ""}.</li>`);
       } else li.push(`<li>Розклад прогнозу на ${date(o.date)} не збережено: дашборд записує його ${H7.find((h) => h.why) ? `з ${date(H7.find((h) => h.why).date)}` : "з наступного збирання"}. Зараз: ${fmt(r.sp)} SP у релізі, ${fmt(bef)} SP перед ним у черзі${sw ? `, швидкість ${fmt(sw)} SP за тиждень ліміту` : ""}.</li>`);
-      return `<ul class="whyl">${li.join("")}</ul><small>Дата = SP релізу і релізів перед ним ÷ швидкість, округлено до скидання тижневого ліміту, тому навіть мала зміна зсуває її на цілий тиждень. <a href="#limnote">Як рахується прогноз</a>.</small>`; };
+      return `<ul class="whyl">${li.join("")}</ul><small>Дата = SP релізу і релізів перед ним ÷ швидкість, округлено до скидання тижневого ліміту, тому навіть мала зміна зсуває її на цілий тиждень.${promo ? " Під час акції тиждень вміщає більше роботи, ніж ця швидкість (вона без акції), і дата це враховує." : ""} <a href="#limnote">Як рахується прогноз</a>.</small>`; };
     $("fchist").innerHTML = !old ? `<p class="note">Історія почнеться з наступного збирання: дашборд щодня запам'ятовує прогноз і тут покаже, як він зсунувся за тиждень.</p>`
       : `<table class="fh"><thead><tr><th>Реліз</th><th>${date(old.date)}</th><th>Зараз</th><th>Зсув</th></tr></thead><tbody>${now.map((r) => { const a = old.rel[r.key], b = r.eta.mid.slice(0, 10), d = a ? Math.round((Date.parse(b) - Date.parse(a)) / DMS) : null;
         return `<tr><td>${REL[r.key]?.n ?? ""}. ${esc(r.name)}</td><td>${a ? date(a) : "—"}</td><td>${date(b)}</td><td class="${d > 0 ? "late" : d < 0 ? "early" : ""}">${d == null ? "новий" : d === 0 ? "без змін" : `${d > 0 ? "+" : "−"}${days(Math.abs(d))} <a href="#why-${esc(r.key)}" class="whylink" aria-expanded="false" aria-controls="why-${esc(r.key)}">чому?</a>`}</td></tr>${d ? `<tr class="whyrow" id="why-${esc(r.key)}" hidden><td colspan="4">${why(r, old)}</td></tr>` : ""}`; }).join("")}</tbody></table>
@@ -938,7 +953,7 @@ ${ws.length > 1 ? `<p class="note">По тижнях: ${ws.map((w) => `${date(w.
 ${E.worst.length ? `<p class="note">Найбільші промахи за 2 тижні: ${E.worst.map((c) => `<a href="${GH}/pull/${c.n}" target="_blank" rel="noopener">#${c.n}</a> ${c.est}→${c.fact} SP`).join(" · ")}</p>` : ""}
 <p class="note">Факт — SP за рядками коду PR (без згенерованого); план — SP з рядка хвилі. Перевірка, чи справджуються дати релізів, з'явиться, коли назбирається історія прогнозу.</p>`;
   }
-  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: реліз з рядками хвиль — SP, що лишились у його відкритих рядках, без рядків — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) — див. «Наскільки можна вірити цифрам».`;
+  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: реліз з рядками хвиль — SP, що лишились у його відкритих рядках, без рядків — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${lastOut ? `ємність тижня стоїть на ${L.capSnapshots} ${plural(L.capSnapshots, "знімку", "знімках", "знімках")}; останній показник (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}) — з тижня з достроковим скиданням, у ємність він не входить` : `${L.capSkipped > 0 ? L.capSnapshots : L.snapshots} ${plural(L.capSkipped > 0 ? L.capSnapshots : L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника)`} — див. «Наскільки можна вірити цифрам».` + (promo ? ` <b>Акція:</b> поки вона триває, кожен витрачений долар займає в ліміті лише ${promo.factor === 0.5 ? "половину" : `${fmt(promo.factor * 100)}%`}, тому за тиждень вміщається більше роботи. Відсоток, який показує Claude, це вже враховує. Ємність тижня й ціна SP наведені без акції; «лишилось», час, коли ліміт закінчиться, і дати релізів акцію враховують.` : "") + (extra ? ` <b>Позачергове скидання:</b> у тижні, де ліміт оновили достроково, він був двічі, тому разом за такий тиждень може вийти понад 100%.` : "");
 }
 
 // ---------- questions ----------
@@ -1088,6 +1103,9 @@ ${top.length ? `<p class="note">Найдорожчі в координації P
 
   // stacked chart: limit weeks by default, the days of one week on a click
   const CAP = D.limit.cap;
+  // the share of the limit a week took: with a promotion its hours count less; an early reset lets it pass 100 %
+  const LW = new Map(D.limit.weeks.map((w) => [w.start, w]));
+  const share = (d) => Math.round((LW.get(d.w.start)?.pct ?? d.total / CAP) * 100), twice = (d) => (LW.get(d.w.start)?.extraReset ? "↻" : "");
   const WEEKS = SP.weeks.map((w) => {
     const ds = days.filter((d) => d.day + "T12:00:00Z" >= w.start && d.day + "T12:00:00Z" < w.end);
     const o = { w, ds, total: ds.reduce((a, d) => a + d.total, 0), gap: ds.some((d) => d.gap), mixByCount: ds.some((d) => d.mixByCount), sp: ds.reduce((a, d) => a + d.sp, 0), prs: { dev: 0, req: 0, proc: 0, fix: 0 }, spikes: ds.filter((d) => d.no).map((d) => d.no) };
@@ -1100,7 +1118,7 @@ ${top.length ? `<p class="note">Найдорожчі в координації P
   const crumbs = () => {
     $("gtabs").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.g === gran)));
     $("stitle").textContent = gran === "day" ? "Витрати по днях за видами роботи" : sel == null ? "Витрати по тижнях ліміту за видами роботи" : `Витрати по днях, тиждень з ${date(WEEKS[sel].w.start, { day: "numeric", month: "long" })}`;
-    $("scrumbs").innerHTML = gran === "day" ? `<span class="note">Усі дні від початку; цифри в кружках — перепади, пояснення нижче. Пунктир — скидання тижневого ліміту.</span>` : sel == null ? `<span class="note">Натисніть на тиждень, щоб побачити його дні. Пунктир — ємність тижневого ліміту.</span>` : `<button class="btn ghost" style="margin:0" id="sback" type="button">← Усі тижні</button>`;
+    $("scrumbs").innerHTML = gran === "day" ? `<span class="note">Усі дні від початку; цифри в кружках — перепади, пояснення нижче. Пунктир — скидання тижневого ліміту.</span>` : sel == null ? `<span class="note">Натисніть на тиждень, щоб побачити його дні. Пунктир — ємність тижневого ліміту.${D.limit.weeks.some((w) => w.extraReset) ? " ↻ — ліміт того тижня оновили достроково, тому відсоток може бути понад 100." : ""}${mode === "usd" && D.limit.weeks.some((w) => w.promo) ? " Стовпці й пунктир — справжні витрати: у тиждень акції стовпець може бути вищим за пунктир, а відсоток — меншим за 100." : ""}</span>` : `<button class="btn ghost" style="margin:0" id="sback" type="button">← Усі тижні</button>`;
     if (sel != null) $("sback").onclick = () => { sel = null; draw(); };
   };
   const draw = () => {
@@ -1123,7 +1141,7 @@ ${top.length ? `<p class="note">Найдорожчі в координації P
         const y1 = y(acc + v), y0 = y(acc); acc += v;
         s += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0, y0 - y1 - (j < CAT.length - 1 ? 1 : 0))}" fill="${col(k)}"${cur ? ' opacity=".55"' : ""}/>`;
       });
-      if (wk && mode === "usd" && CAP) s += `<text x="${x + w / 2}" y="${y(d.total) - 6}" text-anchor="middle" style="fill:var(--text);font-weight:600">${Math.round(d.total / CAP * 100)}%${d.gap ? "*" : ""}</text>`;
+      if (wk && mode === "usd" && CAP) s += `<text x="${x + w / 2}" y="${y(d.total) - 6}" text-anchor="middle" style="fill:var(--text);font-weight:600">${share(d)}%${d.gap ? "*" : ""}${twice(d)}</text>`;
       if (!wk && d.no) { const cy = Math.max(10, y(mode === "pct" ? 100 : d.total) - 11); s += `<g class="ann"><circle cx="${x + w / 2}" cy="${cy}" r="8"/><text x="${x + w / 2}" y="${cy + 4}" text-anchor="middle">${d.no}</text></g>`; }
       if (all && D.cost.resets.includes(d.day)) s += `<line x1="${x - gap / 2}" x2="${x - gap / 2}" y1="${T}" y2="${H - B}" stroke="var(--text3)" stroke-dasharray="3 3"/>`;
       if (!all || i % (W < 600 ? 7 : 4) === 0) s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${wk ? date(d.w.start) + (d.w.current ? " ·" : "") : dd(d.day)}</text>`;
@@ -1138,7 +1156,7 @@ ${top.length ? `<p class="note">Найдорожчі в координації P
       const d = rows[i], n = d.prs.dev + (d.prs.req ?? 0) + d.prs.proc + d.prs.fix;
       svg.querySelector("#shl").setAttribute("x", L + i * bw); svg.querySelector("#shl").setAttribute("opacity", ".06");
       const head = wk ? `Тиждень з ${date(d.w.start, { day: "numeric", month: "long" })}${d.w.current ? " · триває" : ""}` : `${dd(d.day, { day: "numeric", month: "long" })}${d.day === today ? " · день триває" : ""}`;
-      tip.innerHTML = `<b>${head}</b> · ${d.gap && !d.total ? "сума не записана" : usd(d.total)}${wk && CAP ? ` · ${Math.round(d.total / CAP * 100)}% ліміту` : ""}<br>` + CAT.map(([k, nm]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(k)}"></i> ${nm}: ${usd(d[k])}${d.total ? ` · ${Math.round(d[k] / d.total * 100)}%` : ""}`).join("<br>") + `<br>злито PR: ${n}${d.sp ? ` · ${d.sp} SP` : ""}${d.no ? `<br>перепад ${d.no} — пояснення нижче` : ""}${wk && d.spikes.length ? `<br>перепади: ${d.spikes.join(", ")}` : ""}${wk && d.gap ? "<br>* є дні без записаної суми" : ""}${d.mixByCount ? "<br><i>розробку, процеси й дефекти поділено за кількістю PR: їхньої вартості в журналі ще немає</i>" : ""}${wk ? "<br><i>натисніть — дні тижня</i>" : ""}`;
+      tip.innerHTML = `<b>${head}</b> · ${d.gap && !d.total ? "сума не записана" : usd(d.total)}${wk && CAP ? ` · ${share(d)}% ліміту` : ""}${wk && twice(d) ? "<br>↻ ліміт того тижня оновили достроково: разом може бути понад 100%" : ""}<br>` + CAT.map(([k, nm]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(k)}"></i> ${nm}: ${usd(d[k])}${d.total ? ` · ${Math.round(d[k] / d.total * 100)}%` : ""}`).join("<br>") + `<br>злито PR: ${n}${d.sp ? ` · ${d.sp} SP` : ""}${d.no ? `<br>перепад ${d.no} — пояснення нижче` : ""}${wk && d.spikes.length ? `<br>перепади: ${d.spikes.join(", ")}` : ""}${wk && d.gap ? "<br>* є дні без записаної суми" : ""}${d.mixByCount ? "<br><i>розробку, процеси й дефекти поділено за кількістю PR: їхньої вартості в журналі ще немає</i>" : ""}${wk ? "<br><i>натисніть — дні тижня</i>" : ""}`;
       tip.style.left = `${Math.min(Math.max((L + (i + .5) * bw) * r.width / W, 95), r.width - 95)}px`; tip.style.top = `${T * r.height / H}px`; tip.style.opacity = 1;
     };
     svg.onmousemove = svg.ontouchmove = move;
@@ -1318,7 +1336,7 @@ $("risksum").textContent = String(D.risks.defects ?? "").split(" — ")[0] + (D.
     row(ageH > 24 ? ["bad", "застаріло"] : ["good", "свіжі"], `Сторінку зібрано ${dt(D.asOf)}`, `збирання в CI після кожного злиття в main`),
     row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за темпом цього тижня (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
     row(q.other7 ? ["good", `${q.other7}`] : ["warn", "0"], `Сесії поза ведучим за 7 днів`, q.other7 ? `≈$${fmt(q.otherUsd7)}: сесії власника й окремі сесії, які створює ведучий (записи <code>owner-session</code>), розкладені за кроками по категоріях витрат` : `записів <code>owner-session</code> немає: витрати сесій власника й окремих сесій ведучого в суми не входять, тож вони занижені (ліміт і прогноз рахуються від ваших знімків і їх уже враховують)`),
-    row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). На ньому — ємність тижня і весь прогноз. Знімок раз на день-два зробить прогноз надійним.`),
+    row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). ${L.snapshotInCapacity === false ? `${L.pace?.from === "reading" ? "З нього — оцінка використаного й темп. " : ""}Він із тижня з достроковим скиданням, тому в ємність тижня не входить.` : "На ньому — ємність тижня і весь прогноз."} Знімок раз на день-два зробить прогноз надійним.`),
     row(RP.weeks < 3 ? ["warn", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`] : ["good", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`], `Ціна оціненого SP`, `ціна SP за фактом усіх злитих PR (медіана повних тижнів ліміту) × у скільки разів факт більший за оцінку; діапазон прогнозу — найдешевший і найдорожчий тиждень`),
     row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `з 7 грудня рядок обов'язковий (перевірка опису PR не пропускає PR без нього), тож частка зростатиме, поки старші PR виходять із 14-денного вікна. PR без рядка віднесено до розробки, процесів чи дефектів за назвою й мітками.`),
   ].join("");
