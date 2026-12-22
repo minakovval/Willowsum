@@ -2529,7 +2529,8 @@ export const uk = {
   "recurring.empty.body.noCounterparty":
     "Додайте платіж вручну. У ваших операціях не вказано контрагента, тож знайти повторювані списання застосунок не може.",
   "recurring.history.title": "Знайдено в історії",
-  "recurring.history.hint": "Ваші операції закінчуються {month} {year}. Чи ці платежі ще діють?",
+  "recurring.history.hint":
+    "Операції на рахунках цих платежів обриваються {month} {year}. Чи платежі ще діють?",
   "recurring.history.last": "останній {date}",
   "recurring.history.keep": "Ще діє",
   "recurring.history.keep.named": "Ще діє: {name}",

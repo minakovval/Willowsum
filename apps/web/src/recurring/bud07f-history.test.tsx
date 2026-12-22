@@ -67,8 +67,8 @@ describe("BUD-07@poc EC6: series found in history are a list of their own", () =
   it("BUD-07@poc EC6, FR 4: says where the data ends and when each was last charged, never a forecast date; «Ще діє», «Вже ні»", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/proposals": proposals([CURRENT, proposal(1)]) }).client);
     const list = await history();
-    expect(plain(screen.getByText(/Ваші операції закінчуються/).textContent)).toBe(
-      "Ваші операції закінчуються в грудні 2025. Чи ці платежі ще діють?",
+    expect(plain(screen.getByText(/Операції на рахунках цих платежів/).textContent)).toBe(
+      "Операції на рахунках цих платежів обриваються в грудні 2025. Чи платежі ще діють?",
     );
     const [row] = within(list).getAllByRole("listitem");
     expect(plain(row!.textContent)).toContain("щомісяця · останній 14 грудня 2025 · 3 списання");

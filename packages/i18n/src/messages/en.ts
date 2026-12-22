@@ -2546,7 +2546,8 @@ export const en: Messages = {
   "recurring.empty.body.noCounterparty":
     "Add a payment manually. Your transactions name no counterparty, so the app cannot find repeating charges.",
   "recurring.history.title": "Found in history",
-  "recurring.history.hint": "Your transactions end in {month} {year}. Are these payments still active?",
+  "recurring.history.hint":
+    "Transactions on the accounts of these payments stop in {month} {year}. Are the payments still active?",
   "recurring.history.last": "last {date}",
   "recurring.history.keep": "Still active",
   "recurring.history.keep.named": "Still active: {name}",
