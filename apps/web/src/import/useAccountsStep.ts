@@ -158,9 +158,15 @@ export function useAccountsStep(batchId: string) {
    * request (the default, say), and «Далі» and «Підтвердити рахунки» wait for the end of the queue (AC9).
    */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const waitingSaves = useRef(0);
   const save = useCallback(
     (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
-      const out = queue.current.then(() => saveNow(all, changed));
+      waitingSaves.current += 1;
+      const out = queue.current
+        .then(() => saveNow(all, changed))
+        .finally(() => {
+          waitingSaves.current -= 1;
+        });
       queue.current = Promise.allSettled([out]);
       return out;
     },
@@ -350,6 +356,8 @@ export function useAccountsStep(batchId: string) {
   const leave = useCallback(
     async (go: () => void) => {
       if (leaving.current) return;
+      // Nothing is on its way and nothing has failed: at once.
+      if (waitingSaves.current === 0 && unsaved.current.size === 0) return go();
       leaving.current = true;
       if (unsaved.current.size > 0) {
         const again = [...unsaved.current].flatMap((id): [string, Choice][] => {
