@@ -239,6 +239,22 @@ describe("FIN-04@poc FR 10: the letter and the period key hold only the kinds an
     expect(letter.text).not.toContain("Просторів, які не вдалося перевірити");
   });
 
+  it("ARC-11@accounts FR 23: source findings are named in the letter and join the period key only when found", () => {
+    const base = {
+      "unbalanced-entry": 0,
+      "empty-entry": 0,
+      "reversal-mismatch": 0,
+      "balance-cache": 0,
+    };
+    const clean = { ...base, "missing-entry": 0, "stuck-hand-off": 0 };
+    expect(integrityPeriodKey(clean)).toBe(integrityPeriodKey(base));
+    const found = { ...base, "missing-entry": 2, "stuck-hand-off": 1 };
+    expect(integrityPeriodKey(found)).toBe(`${integrityPeriodKey(base)};missing-entry=2;stuck-hand-off=1`);
+    const letter = integrityAlertMessage({ findings: found, failedSpaces: 0 });
+    expect(letter.text).toContain("Записи-джерела без запису журналу: 2.");
+    expect(letter.text).toContain("Події джерел, не передані в журнал понад годину: 1.");
+  });
+
   it("the period key is the kinds and counts of the findings, in a fixed order", () => {
     expect(integrityPeriodKey(findings({ "reversal-mismatch": 2, "unbalanced-entry": 1 }))).toBe(
       "unbalanced-entry=1;empty-entry=0;reversal-mismatch=2;balance-cache=0",

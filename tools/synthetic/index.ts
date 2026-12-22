@@ -1,14 +1,15 @@
 /**
  * Synthetic data for tests and staging (ARC-03 FR 6):
  *   node tools/synthetic/index.ts --out <dir> [--seed willowsum] [--households 1] [--format csv|sql]
- *                                 [--count <schema.table>=<rows per household>] …
+ *                                 [--profile full] [--count <schema.table>=<rows per household>] …
+ * `--profile full` — 10 000 assets and 100 000 transactions per space (ARC-03@accounts FR 6); --count overrides it.
  * Writes one CSV per table (or one psql script). Generators come from apps/api/src/modules/<module>/synthetic.ts.
  */
 import { createWriteStream, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { generate, loadModuleGenerators, toCsv, toSql } from "./src/index.ts";
+import { generate, loadModuleGenerators, PROFILES, toCsv, toSql } from "./src/index.ts";
 
 const { values } = parseArgs({
   options: {
@@ -16,16 +17,26 @@ const { values } = parseArgs({
     seed: { type: "string", default: "willowsum" },
     households: { type: "string", default: "1" },
     format: { type: "string", default: "csv" },
+    profile: { type: "string" },
     count: { type: "string", multiple: true, default: [] },
     modules: { type: "string", default: fileURLToPath(new URL("../../apps/api/src/modules", import.meta.url)) },
   },
 });
 const households = Number.parseInt(values.households, 10);
-if (!values.out || !Number.isInteger(households) || households < 1 || !["csv", "sql"].includes(values.format)) {
-  console.error("Usage: index.ts --out <dir> [--seed s] [--households n] [--format csv|sql] [--count schema.table=n]");
+const profile = values.profile === undefined ? {} : PROFILES[values.profile];
+if (
+  !values.out ||
+  !profile ||
+  !Number.isInteger(households) ||
+  households < 1 ||
+  !["csv", "sql"].includes(values.format)
+) {
+  console.error(
+    "Usage: index.ts --out <dir> [--seed s] [--households n] [--format csv|sql] [--profile full] [--count schema.table=n]",
+  );
   process.exit(2);
 }
-const counts: Record<string, number> = {};
+const counts: Record<string, number> = { ...profile };
 for (const pair of values.count) {
   const [table, n] = pair.split("=");
   const rows = Number.parseInt(n ?? "", 10);

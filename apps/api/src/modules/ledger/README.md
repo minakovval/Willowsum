@@ -1,6 +1,6 @@
 # Модуль ledger
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -96,7 +96,7 @@ AC10 — точні суми з 18 знаками (зокрема криптов
   - Кеш оновлюється в транзакції запису (`post`, `reverse`, `correct`): для кожного рахунку запису в порядку
     ідентифікаторів — перевірка версії (`UPDATE … WHERE version = $n`); конфлікт (інший запис змінив рахунок першим)
     повторюється на свіжій версії, до `BALANCE_ATTEMPTS` (5) разів, далі `BALANCE_CONFLICT` і відкат.
-- `createLedgerIntegrityCheck(db, spaces, report?, failed?, alerts?)` → `{ run }` — щоденна перевірка цілісності
+- `createLedgerIntegrityCheck(db, spaces, report?, failed?, alerts?, sources?)` → `{ run }` — щоденна перевірка цілісності
   (планувальник, `main.ts`; на вимогу власника — `pnpm local:integrity`, `scripts/ledger-integrity.ts`, без `alerts`, у
   транзакції лише для читання; перевірки `INTEGRITY_CHECKS`, серед них `balance-cache` — кількість рахунків, кеш залишків
   яких не дорівнює сумі проводок); порушення — подія `ledger.integrity_violation` рівня «помилка» без сум і назв. Простір,
@@ -110,6 +110,12 @@ AC10 — точні суми з 18 знаками (зокрема криптов
   `ledger.integrity_alert_release_failed` («помилка», лише клас помилки; заявку не вдалося повернути, тож до зміни
   знахідок або перевірки без порушень листа не буде),
   `alerts.recipient_missing` («помилка», без адреси листа немає). Збій листа ніколи не зриває перевірку.
+  `sources` (`SourceEvents[]`, ARC-11@accounts FR 23; `src/wiring.ts`: `createAccountsSourceEvents`,
+  `createTransactionsSourceEvents`) додають дві перевірки `SOURCE_CHECKS`, лише лічильники: `missing-entry` — рядки, для
+  яких журнал мав би мати чинний запис (`expected`, сторінками по `SOURCE_PAGE`), але не має; `stuck-hand-off` — задачі
+  передачі в журнал, не виконані довше `HAND_OFF_GRACE_MS` (година). Перевірка нічого не змінює; один запит до журналу
+  обмежений 120 с. На вимогу (`scripts/ledger-integrity.ts`) джерела не передаються. Звірки залишків підключених
+  рахунків із провайдером ще немає: підключених рахунків у цьому релізі немає.
 - `LedgerError` (коди: `UNKNOWN_EVENT_TYPE`, `EMPTY_POSTING_SET`, `INVALID_POSTING`, `INVALID_EVENT`, `UNBALANCED`,
   `UNKNOWN_ACCOUNT`, `ENTRY_NOT_FOUND`, `ALREADY_REVERSED`, `REVERSAL_OF_REVERSAL`, `IDEMPOTENCY_KEY_REUSED`,
   `INVALID_DATE`, `BALANCE_CONFLICT`, `INVALID_RATE`, …),

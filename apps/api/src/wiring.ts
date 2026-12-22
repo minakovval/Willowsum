@@ -17,6 +17,7 @@ import {
   createAccountDirectory,
   createWalletProvisioner,
   createAccountsHandOffRecovery,
+  createAccountsSourceEvents,
   createAccountsWorkerQueue,
   type AccountStatements,
   type ImportedAccountRollback,
@@ -112,6 +113,7 @@ import {
   createTransactionReviewBulkActions,
   createTransactionTagBulkActions,
   createTransactionsHandOffRecovery,
+  createTransactionsSourceEvents,
   createTransactionsWorkerQueue,
   createTransactionMergeTransactions,
   createSheetFingerprintAccounts,
@@ -432,6 +434,11 @@ export function schedulerDailyTasks(deps: {
     undefined,
     undefined,
     deps.alertMail ? { alertMail: deps.alertMail } : {},
+    // ARC-11@accounts FR 23: every source record has its entry, no source event is stuck (read only).
+    [
+      createAccountsSourceEvents(deps.databases.for("accounts")),
+      createTransactionsSourceEvents(deps.databases.for("transactions")),
+    ],
   );
   const handOffRecovery = createAccountsHandOffRecovery(deps.databases.for("accounts"), () =>
     deps.spaces.spaceIds(),
