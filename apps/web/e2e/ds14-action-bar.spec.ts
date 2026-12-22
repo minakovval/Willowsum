@@ -127,6 +127,25 @@ for (const [width, height] of [
   });
 }
 
+test.describe("a narrow window", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("SCR-02 «Майстер»: at 390 px the bar is at most 100 px — the status line, then «Назад» and the next step in one row, read in the same order as before", async ({
+    page,
+  }) => {
+    await open(page);
+    expect((await box(bar(page))).height).toBeLessThanOrEqual(100);
+    const status = await box(page.locator(".ws-wizard-bar-status"));
+    const back = page.getByRole("button", { name: "Назад", exact: true });
+    expect((await box(back)).y).toBeGreaterThanOrEqual(status.y + status.height);
+    expect((await box(back)).y).toBeCloseTo((await box(primary(page))).y, 0);
+    expect((await box(back)).x).toBeLessThan((await box(primary(page))).x);
+    await back.focus();
+    await page.keyboard.press("Tab");
+    await expect(primary(page)).toBeFocused();
+  });
+});
+
 test.describe("a low window", () => {
   test.use({ viewport: { width: 1280, height: 300 } });
 

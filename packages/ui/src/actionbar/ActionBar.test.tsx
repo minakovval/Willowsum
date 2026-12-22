@@ -86,6 +86,13 @@ describe("DS-14@poc FR 4: the pinned action bar", () => {
     expect(height()).toBe("72px");
   });
 
+  it("SCR-02 «Майстер»: in a narrow window the status line is above and «Назад» shares a row with the actions, by CSS order only", () => {
+    const narrow = css.slice(css.indexOf("@media (max-width: 40rem)"));
+    expect(narrow).toMatch(/\.ws-wizard-bar-status\s*\{\s*flex-basis: 100%;\s*order: -1;/);
+    expect(narrow).toMatch(/\.ws-wizard-bar-reason\s*\{\s*flex-basis: 100%;\s*order: 1;/);
+    expect(narrow).toContain("padding-block: var(--ws-space-2);");
+  });
+
   it("SCR-02 «Майстер»: toasts stand above the bar, so they do not cover its buttons", () => {
     for (const toast of [".ws-toast", ".ws-toast-stack"])
       expect(block(toast)).toContain(
