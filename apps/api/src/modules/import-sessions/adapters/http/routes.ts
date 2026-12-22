@@ -101,6 +101,7 @@ import {
   BatchStateError,
   ErrorFileTooLarge,
 } from "../../domain/index.ts";
+import { formKey, JOIN_REASONS } from "../../application/account-join.ts";
 import { applyTx, batchesTx } from "../db/store.ts";
 import { maskNumbers, type AccountIbanTails } from "../../domain/index.ts";
 
@@ -1185,6 +1186,30 @@ export const accountRowSchema = z.object({
    * by the rows' fingerprints); the step's default «Це мій наявний». Null — a new table, or none found.
    */
   previousAccountId: z.uuid().nullable(),
+  /**
+   * IMP-08@main-flows FR 21: set on one row of several files of one account (`parts`): «proven» — the balances agree at
+   * every border; «offered» — the person joined them though something is not proven (`reasons`). `gaps`: days between
+   * the files' periods which none of them covers.
+   */
+  joined: z
+    .object({
+      status: z.enum(["proven", "offered"]),
+      reasons: z.array(z.enum(JOIN_REASONS)).meta({ "x-extensible-enum": true }),
+      gaps: z.array(z.object({ from: z.string(), to: z.string() })),
+    })
+    .nullable(),
+  /**
+   * IMP-08@main-flows FR 21: these files (in the order of their periods) look like one account but are not joined by
+   * themselves, for `reasons`; on every row of them; null — no offer.
+   */
+  offer: z
+    .object({
+      fileIds: z.array(z.uuid()),
+      reasons: z.array(z.enum(JOIN_REASONS)).meta({ "x-extensible-enum": true }),
+    })
+    .nullable(),
+  /** IMP-08@main-flows FR 21: a name for the account to be made, from the file's bank, number and currency; or null. */
+  suggestedName: z.string().nullable(),
 });
 
 const accountCountsSchema = z.object({
@@ -1224,7 +1249,13 @@ export const listImportAccountsRoute = defineRoute({
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
         const { reviews } = await readinessOf(tx, params.batchId);
-        return accountRows(reviews, await tx.decisions(params.batchId));
+        // FR 21: the form of each file, as its parse recorded it (no file's rows are read).
+        const forms = new Map(
+          (await tx.parses(params.batchId)).flatMap((p) =>
+            p.fileFormat ? [[p.batchFileId, formKey(p.fileFormat)] as const] : [],
+          ),
+        );
+        return accountRows(reviews, await tx.decisions(params.batchId), forms);
       }),
     );
     return {
@@ -1236,6 +1267,12 @@ export const listImportAccountsRoute = defineRoute({
         addCurrencies: [...a.addCurrencies],
         mergedFrom: [...a.mergedFrom],
         reissuedOf: [...a.reissuedOf],
+        joined: a.joined && {
+          status: a.joined.status,
+          reasons: [...a.joined.reasons],
+          gaps: a.joined.gaps.map((g) => ({ ...g })),
+        },
+        offer: a.offer && { fileIds: [...a.offer.fileIds], reasons: [...a.offer.reasons] },
       })),
       counts: accountRowCounts(r),
     };

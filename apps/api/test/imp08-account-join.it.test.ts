@@ -308,6 +308,20 @@ const into = (fileId: string, intoFile: string) => own(fileId, { action: "merge"
 const create = (fileId: string, name: string) =>
   own(fileId, { action: "create", name, balances: [{ currency: "EUR", amount: "98.54" }] });
 
+interface Row {
+  parts: { fileId: string }[];
+  decision: string | null;
+  period: { from: string; to: string } | null;
+  suggestedBalance: { amount: string; date: string } | null;
+  suggestedName: string | null;
+  joined: { status: string; reasons: string[] } | null;
+}
+async function rowsOfStep(space: Space, batchId: string): Promise<Row[]> {
+  const res = await call(space, "GET", `/v1/import/batches/${batchId}/accounts`);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json().accounts as Row[];
+}
+
 async function uploaded(space: Space) {
   const batch = await batchWith(space, [MAR, JAN, FEB]);
   const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
@@ -345,9 +359,20 @@ async function written(householdId: string) {
 }
 
 describe("IMP-08@main-flows FR 21: files of one account over different periods", () => {
-  it("IMP-08@main-flows AC51, AC52: three files of one account make one account, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
+  it("IMP-08@main-flows AC51, AC52: three files are one proven row; one account is made, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);
+    const [row, ...rest] = await rowsOfStep(space, batchId);
+    expect(rest).toEqual([]);
+    expect(row!.parts.map((p) => p.fileId)).toEqual([jan, feb, mar]);
+    expect(row).toMatchObject({
+      decision: null,
+      period: { from: "2026-01-10", to: "2026-03-02" },
+      suggestedBalance: { amount: "98.54", date: "2026-03-02" },
+      suggestedName: "Приклад Банк EUR",
+      joined: { status: "proven", reasons: [] },
+    });
+
     const decided = await decide(space, batchId, [
       create(jan, "Приклад EUR"),
       into(feb, jan),
@@ -355,6 +380,10 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     ]);
     expect(decided.statusCode, decided.body).toBe(200);
     expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts.length, r.decision])).toEqual([
+      [3, "create"],
+    ]);
+
     const done = await apply(space, batchId);
     expect(done.statusCode, done.body).toBe(200);
     await work(space.householdId);
@@ -385,6 +414,7 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
       create(mar, "Третій"),
     ]);
     expect(decided.statusCode, decided.body).toBe(200);
+    expect((await rowsOfStep(space, batchId)).map((r) => r.parts.length)).toEqual([1, 1, 1]);
     const done = await apply(space, batchId);
     expect(done.statusCode, done.body).toBe(200);
     expect(await accountsOfSpace(space.householdId)).toHaveLength(3);

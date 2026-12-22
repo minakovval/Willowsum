@@ -528,3 +528,52 @@ describe("IMP-08@main-flows AC 17 — the step «Рахунки» from the keybo
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Далі: перевірка" }));
   });
 });
+
+describe("IMP-08@main-flows FR 21: one row of several files of one account", () => {
+  const joined = (over: Record<string, unknown> = {}) => ({
+    ...row(null, "··4417", 5, { source: "statement", currency: "EUR", ...over }),
+    parts: [
+      { fileId: F1, key: null },
+      { fileId: F2, key: null },
+    ],
+    joined: { status: "proven", reasons: [], gaps: [] },
+  });
+
+  it("IMP-08@main-flows AC51: «Створити рахунок» makes one account — the first file creates it with the balance, the other goes into that file", async () => {
+    const suggestedBalance = { amount: "90.00", currency: "EUR", source: "statement", date: "2026-03-31" };
+    const { client, calls } = api([joined({ suggestedBalance })]);
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual([
+        {
+          kind: "file-account",
+          fileId: F1,
+          account: "own",
+          action: "create",
+          name: "··4417",
+          currency: "EUR",
+          balances: [{ currency: "EUR", amount: "90.00" }],
+        },
+        { kind: "file-account", fileId: F2, account: "own", action: "merge", intoFile: F1 },
+      ]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 21: «Це мій наявний» is said for each file of the row", async () => {
+    const { client, calls } = api([joined()], {}, [account(ACC1, "Моно чорна", "4417")]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual(
+        [F1, F2].map((fileId) => ({
+          kind: "file-account",
+          fileId,
+          account: "own",
+          action: "existing",
+          accountId: ACC1,
+        })),
+      ),
+    );
+  });
+});

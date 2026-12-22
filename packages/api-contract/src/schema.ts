@@ -22002,9 +22002,22 @@ export interface operations {
                             currency: string | null;
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
+                            joined: {
+                                gaps: {
+                                    from: string;
+                                    to: string;
+                                }[];
+                                reasons: ("bank-unknown" | "currency-unknown" | "period-unknown" | "overlap" | "balance-unknown" | "balance-mismatch" | "zero-balance")[];
+                                /** @enum {string} */
+                                status: "proven" | "offered";
+                            } | null;
                             mergedFrom: string[];
                             mergedRows: number;
                             name: string | null;
+                            offer: {
+                                fileIds: string[];
+                                reasons: ("bank-unknown" | "currency-unknown" | "period-unknown" | "overlap" | "balance-unknown" | "balance-mismatch" | "zero-balance")[];
+                            } | null;
                             parts: {
                                 /** Format: uuid */
                                 fileId: string;
@@ -22026,6 +22039,7 @@ export interface operations {
                                 /** @enum {string} */
                                 source: "statement";
                             } | null;
+                            suggestedName: string | null;
                         }[];
                         counts: {
                             accounts: number;
