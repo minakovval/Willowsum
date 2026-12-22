@@ -136,13 +136,6 @@ export function DateField(props: DateFieldProps) {
   }, [close, finishEdit]);
   useOutsidePress(open, root, closeOutside);
 
-  // The focus follows the active day (or month) of the grid after the keyboard or a move; a press leaves it in the field.
-  useEffect(() => {
-    if (!open || !gridFocus) return;
-    const sel = view === "months" ? `[data-month="${month}"]` : `[data-day="${focusDay}"]`;
-    grid.current?.querySelector<HTMLElement>(sel)?.focus();
-  }, [open, gridFocus, view, focusDay, month]);
-
   // The layer is `position: fixed`: it leaves the scroll body of a dialog. Under the field, or above it when there is no
   // room below; the side and the 6-week height are fixed on opening, so the arrows never move.
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
@@ -180,6 +173,15 @@ export function DateField(props: DateFieldProps) {
       window.removeEventListener("scroll", measure, true);
     };
   }, [open, measure]);
+
+  // The focus follows the active day (or month) of the grid after the keyboard or a move; a press leaves it in the field.
+  // Only once the layer is placed: until then it is `visibility: hidden` and a browser refuses the focus (#2322).
+  const placed = place !== null;
+  useEffect(() => {
+    if (!open || !placed || !gridFocus) return;
+    const sel = view === "months" ? `[data-month="${month}"]` : `[data-day="${focusDay}"]`;
+    grid.current?.querySelector<HTMLElement>(sel)?.focus();
+  }, [open, placed, gridFocus, view, focusDay, month]);
 
   const fmt = formatLocaleOf(locale);
   const cap = useCallback((x: string) => x.charAt(0).toLocaleUpperCase(locale) + x.slice(1), [locale]);
@@ -363,7 +365,8 @@ export function DateField(props: DateFieldProps) {
               aria-invalid={invalid || undefined}
               aria-describedby={describedBy}
               disabled={disabled}
-              onClick={() => (open ? close(true) : openCalendar(true))}
+              // Enter and Space give a click with no press count (`detail` 0): only they take the focus into the grid.
+              onClick={(e) => (open ? close(true) : openCalendar(e.detail === 0))}
               onKeyDown={(e) => {
                 if (!open && e.altKey && e.key === "ArrowDown") {
                   e.preventDefault();
@@ -440,8 +443,11 @@ export function DateField(props: DateFieldProps) {
                   }
                   if (e.key === "ArrowDown" && (e.altKey || open)) {
                     e.preventDefault();
-                    if (open) setGridFocus(true);
-                    else openCalendar(true);
+                    if (open) {
+                      setGridFocus(true);
+                      // Also when the focus came back from the grid and `gridFocus` is already set.
+                      grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+                    } else openCalendar(true);
                   }
                 }}
               />
@@ -453,7 +459,7 @@ export function DateField(props: DateFieldProps) {
                 tabIndex={-1}
                 aria-label={t("date.open")}
                 disabled={disabled}
-                onClick={() => (open ? close(true) : openCalendar(true))}
+                onClick={(e) => (open ? close(true) : openCalendar(e.detail === 0))}
               >
                 <Icon name={open ? "chevron-up" : "chevron-down"} size={16} tone="muted" />
               </button>
