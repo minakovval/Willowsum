@@ -275,7 +275,11 @@ const CHECK_MODULE_BODY = `
  * Idempotent; restores the platform's definition if it was changed.
  */
 export async function installGuard(client: pg.ClientBase): Promise<void> {
-  await client.query(`
+  await client.query(installGuardSql());
+}
+
+function installGuardSql(): string {
+  return `
     CREATE SCHEMA IF NOT EXISTS ${GUARD_SCHEMA};
     REVOKE ALL ON SCHEMA ${GUARD_SCHEMA} FROM PUBLIC;
     GRANT USAGE ON SCHEMA ${GUARD_SCHEMA} TO PUBLIC;
@@ -297,7 +301,7 @@ export async function installGuard(client: pg.ClientBase): Promise<void> {
     CREATE EVENT TRIGGER ${GUARD_TRIGGER} ON ddl_command_end EXECUTE FUNCTION ${GUARD_SCHEMA}.guard_ddl();
     DROP EVENT TRIGGER IF EXISTS ${REWRITE_GUARD_TRIGGER};
     CREATE EVENT TRIGGER ${REWRITE_GUARD_TRIGGER} ON table_rewrite EXECUTE FUNCTION ${GUARD_SCHEMA}.guard_rewrite();
-  `);
+  `;
 }
 
 /** Problems with the guard itself: missing, disabled, changed or not owned by a superuser. */
@@ -450,6 +454,20 @@ export async function revokeLargeObjects(client: pg.ClientBase): Promise<void> {
 /** Server-side large-object functions (used by assertIsolatedRoles). */
 export const LARGE_OBJECT_FUNCTIONS_SQL = `SELECT p.oid FROM pg_proc p
   WHERE p.pronamespace = 'pg_catalog'::regnamespace AND p.proname ~ '^(lo_|loread$|lowrite$)'`;
+
+/** The superuser's part of the isolation as SQL alone (db:bootstrap): the large-object revoke and the guard. */
+export function isolationBootstrapSql(): string {
+  return `
+    DO $ws$
+    DECLARE f regprocedure;
+    BEGIN
+      FOR f IN SELECT q.oid::regprocedure FROM (${LARGE_OBJECT_FUNCTIONS_SQL}) q
+                WHERE has_function_privilege('public', q.oid, 'EXECUTE') LOOP
+        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
+      END LOOP;
+    END $ws$;
+    ${installGuardSql()}`;
+}
 
 /**
  * What would let module code escape row policies or reach outside its schema (reviews of PR #75). Checked on

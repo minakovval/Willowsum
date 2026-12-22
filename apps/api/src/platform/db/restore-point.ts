@@ -6,7 +6,7 @@ import type pg from "pg";
  * moment just before that release (point-in-time recovery to a name, from the WAL archive and base copy of CICD-07@cloud
  * FR 2). A name in the log is worth something only while the log is archived, so the point is refused when archiving
  * is off, has never archived a segment or its last attempt failed. Runs as the database owner (the migration role, no
- * superuser): the one-time bootstrap grants it `pg_create_restore_point` and nothing more (`grantRestorePoint`).
+ * superuser): the one-time bootstrap grants it `pg_create_restore_point` and nothing more (`GRANT_RESTORE_POINT_SQL`).
  */
 
 /** `willowsum-<tag>-<UTC time>`, as /opt/willowsum/deploy names it; PostgreSQL keeps at most 63 characters. */
@@ -46,14 +46,14 @@ export async function createRestorePoint(client: pg.ClientBase, name: string): P
   return lsn;
 }
 
-/** Part of the one-time bootstrap (superuser): the database owner may make restore points; idempotent. */
-export async function grantRestorePoint(client: pg.ClientBase): Promise<void> {
-  const { rows } = await client.query<{ owner: string }>(
-    "SELECT pg_get_userbyid(datdba) AS owner FROM pg_database WHERE datname = current_database()",
-  );
-  const owner = rows[0]?.owner;
-  if (owner === undefined) throw new Error("no owner of the current database");
-  await client.query(
-    `GRANT EXECUTE ON FUNCTION pg_catalog.pg_create_restore_point(text) TO ${client.escapeIdentifier(owner)}`,
-  );
-}
+/**
+ * Part of the one-time bootstrap (superuser): the database owner may make restore points; idempotent. SQL alone, so the
+ * server runs the same text with psql (`bootstrapSql`, migrate.ts).
+ */
+export const GRANT_RESTORE_POINT_SQL = `
+  DO $ws$
+  DECLARE owner name;
+  BEGIN
+    SELECT pg_get_userbyid(datdba) INTO STRICT owner FROM pg_database WHERE datname = current_database();
+    EXECUTE format('GRANT EXECUTE ON FUNCTION pg_catalog.pg_create_restore_point(text) TO %I', owner);
+  END $ws$;`;

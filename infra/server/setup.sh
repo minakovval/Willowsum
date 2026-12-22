@@ -20,7 +20,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
-for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy registry-login.sh watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
 for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
 done
@@ -249,6 +249,8 @@ log "delivery script and application project"
 command -v jq >/dev/null 2>&1 || apt-get install -y -qq jq >/dev/null
 install -d -m 0700 /opt/willowsum/app
 cmp -s "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml 2>/dev/null || install -m 0644 "$here/compose.app.yaml" /opt/willowsum/app/compose.yaml
+# The registry login the delivery script sources (#2191), before the script itself.
+cmp -s "$here/registry-login.sh" /opt/willowsum/registry-login.sh 2>/dev/null || install -o root -g root -m 0644 "$here/registry-login.sh" /opt/willowsum/registry-login.sh
 for f in deploy watch imds-guard; do
   cmp -s "$here/$f" "/opt/willowsum/$f" 2>/dev/null || install -o root -g root -m 0755 "$here/$f" "/opt/willowsum/$f"
 done
