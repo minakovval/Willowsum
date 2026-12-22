@@ -68,13 +68,19 @@ const newSpace = async (): Promise<Space> => {
   return { accountId, householdId };
 };
 
-const call = (space: Space, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) =>
+const call = (
+  space: Space,
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  url: string,
+  body?: unknown,
+  principal: { role?: string; scoped?: boolean } = {},
+) =>
   app.inject({
     method,
     url,
     headers: {
       origin: WEB,
-      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...principal }),
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
@@ -551,6 +557,21 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on proposals", () => {
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().directions[0]).toMatchObject({ amount: { amount: "580", currency: "EUR" }, count: 2 });
+  });
+
+  it("IMP-03@PoC FR 33, FR 34: a viewer and an advisor only read the selection's sum; a scoped member gets nothing", async () => {
+    const s = await setup();
+    const [p] = await pairs(s, ["500.00"]);
+    const sum = { part: "proposals", ids: [p!.into] };
+    const confirm = byIds("proposals.confirm", [p!.into]);
+    for (const role of ["viewer", "advisor"]) {
+      expect((await call(s.space, "POST", "/v1/pair-totals/selection", sum, { role })).statusCode).toBe(200);
+      expect((await call(s.space, "POST", "/v1/bulk-actions", confirm, { role })).statusCode).toBe(403);
+    }
+    const scoped = { role: "editor", scoped: true };
+    expect((await call(s.space, "POST", "/v1/pair-totals/selection", sum, scoped)).statusCode).toBe(404);
+    expect((await call(s.space, "POST", "/v1/bulk-actions", confirm, scoped)).statusCode).toBe(404);
+    expect(await confirmed(s.space)).toEqual([]);
   });
 
   it("IMP-03@PoC AC62: another space's proposal is skipped as a nonexistent one", async () => {
