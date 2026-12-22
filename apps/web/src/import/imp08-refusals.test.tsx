@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { problem, renderAt, resetAuthState } from "../auth/testing.tsx";
@@ -211,17 +211,28 @@ describe("IMP-08@main-flows FR 13: «Готово» after a refused apply, and a
 });
 
 describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are not offered to be skipped", () => {
-  const open = (decisions: readonly unknown[]) => {
-    const rowsPage = (_: unknown, u: URL) => ({
-      status: 200,
-      body: {
-        items:
+  const NO_CURRENCY = { row: 2, state: "error", issue: "currency", flags: ["currency-missing"] };
+  const UNREADABLE = { row: 9, state: "error", issue: "unreadable", flags: [] };
+  /** `pages` — the pages of the file's error rows; `dates` — what the parse says about the order of day and month. */
+  const open = (
+    decisions: readonly unknown[],
+    {
+      pages = [[NO_CURRENCY]],
+      dates = null,
+      ...model
+    }: { pages?: readonly (readonly unknown[])[]; dates?: unknown } & Partial<Model> = {},
+  ) => {
+    const sent: unknown[] = [];
+    const rowsPage = (_: unknown, u: URL) => {
+      const page = Number(u.searchParams.get("cursor") ?? 0);
+      return {
+        status: 200,
+        body:
           u.searchParams.get("filter") === "error"
-            ? [{ row: 2, state: "error", issue: "currency", flags: ["currency-missing"] }]
-            : [],
-        nextCursor: null,
-      },
-    });
+            ? { items: pages[page] ?? [], nextCursor: page + 1 < pages.length ? String(page + 1) : null }
+            : { items: [], nextCursor: null },
+      };
+    };
     const review = {
       counts: {
         rows: 7,
@@ -233,7 +244,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
       analysis: {
         table: { headerRow: 1, dataRows: 7, evidence: [] },
         columns: [],
-        dates: null,
+        dates,
         numbers: null,
         sign: null,
         currency: null,
@@ -244,7 +255,12 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
     const base = `/v1/import/batches/${BATCH}/files/${F1}`;
     const api = wizardApi({
       accountId: null,
+      ...model,
       over: {
+        [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+          sent.push(...(c.body as { decisions: unknown[] }).decisions);
+          return { status: 200, body: {} };
+        },
         [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
           status: 200,
           body: {
@@ -257,6 +273,7 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
       },
     });
     renderAt(REVIEW_HREF, api.client);
+    return sent;
   };
 
   it("IMP-08@main-flows FR 12: a file with several accounts and no currency column asks nothing about its rows and can be applied", async () => {
@@ -271,5 +288,46 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
     open([{ kind: "file-account", fileId: F1, account: "own", action: "existing", accountId: ACCOUNT }]);
     expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
     expect(canApply()).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 12: such a file stays on the screen: its rows, its name and the ways to correct its reading", async () => {
+    open([]);
+    await screen.findByText("Питань немає");
+    expect(text()).toContain("vygadanyi.csv");
+    expect(hrefs().some((h) => h?.includes(`/rules/${F1}`))).toBe(true);
+    expect(text()).toMatch(/7\sрядків/);
+  });
+
+  it("IMP-08@main-flows FR 12: such a file still asks about the order of day and month", async () => {
+    const reading = (order: string, reads: string) => ({
+      label: order,
+      score: 0.5,
+      value: { order },
+      examples: [{ cell: "03.04.2024", reads }],
+    });
+    open([], {
+      dates: {
+        chosen: reading("dmy", "2024-04-03"),
+        alternatives: [reading("mdy", "2024-03-04")],
+        evidence: [{ code: "no-day-over-12", count: 7 }],
+        flags: ["date-order-assumed"],
+      },
+    });
+    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(screen.queryByText("Питань немає")).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 12, FR 13: such a file whose totals differ asks about them here, not on «Файли»", async () => {
+    open([], { refusals: [flags], flags: [checksum] });
+    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "До файлів" })).toBeNull();
+    expect(canApply()).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 12: an unreadable row of such a file, also on a later page, is asked about; only it is skipped", async () => {
+    const sent = open([], { pages: [[NO_CURRENCY], [{ ...NO_CURRENCY, row: 3 }, UNREADABLE]] });
+    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+    await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 9, action: "exclude" }]));
   });
 });

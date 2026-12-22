@@ -59,7 +59,8 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const head = (
     <Stepper
       size="page"
-      steps={steps}
+      // CMP-14@main-flows «Поведінка»: after the apply the steps are shown passed and are not pressed.
+      steps={view.kind === "done" ? steps.map((s) => ({ ...s, locked: true })) : steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];

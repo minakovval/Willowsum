@@ -468,8 +468,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
             : t("importQ.none.title")}
         </h2>
       ) : null}
-      {/* Rows of accounts not decided yet are not all checked: no count of rows «without a doubt» then. */}
-      {noAccounts || view.files.length === 0 || (questions.length === 0 && blocked) ? null : (
+      {/* Rows of accounts not decided yet are not all checked, and of a file with no currency column none are: no count
+          of rows «without a doubt» then. */}
+      {noAccounts || step.clear === 0 || (questions.length === 0 && blocked) ? null : (
         <p className="imp-note">
           {questions.length > 0
             ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
