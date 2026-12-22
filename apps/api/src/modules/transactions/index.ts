@@ -79,6 +79,7 @@ import {
 } from "./adapters/index.ts";
 import {
   countedInWindow,
+  countedLastDate,
   spendCandidates,
   type CountedTransaction,
   type SpendCandidate,
@@ -1207,6 +1208,8 @@ export interface GoalTransactions {
    * «Одноразова витрата» (BUD-06@PoC FR 8; false while `transactions.one-off` is off).
    */
   countedInWindow(householdId: string, from: string, to: string): Promise<readonly CountedTransaction[]>;
+  /** FR 10: the date of the last such transaction up to `until` (inclusive), by its own date; null — none. */
+  countedLastDate(householdId: string, until: string): Promise<string | null>;
   /**
    * FR 8 «Витратити» (#559): a page of the outgoing «Проведена» shown transactions in `currency` (no merged duplicate,
    * no side of a transfer) on `accountId` (null — any account of the space), not in `excluded`, matching `search`;
@@ -1236,6 +1239,8 @@ export function createGoalTransactions(db: ModuleDatabase, options: OneOffSwitch
       const oneOffs = await oneOffOn(options, householdId);
       return db.inHousehold(householdId, (q) => countedInWindow(q, householdId, from, to, oneOffs));
     },
+    countedLastDate: (householdId, until) =>
+      db.inHousehold(householdId, (q) => countedLastDate(q, householdId, until)),
     spendCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => spendCandidates(q, householdId, query)),
   };

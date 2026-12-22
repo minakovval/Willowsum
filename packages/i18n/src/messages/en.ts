@@ -1638,6 +1638,10 @@ export const en: Messages = {
     "average expenses — {average} / mo. over {months} mo., without one-off expenses",
   "planning.goals.new.cushion.approx":
     "average expenses — about {average} / mo. over {months} mo., without one-off expenses: some amounts use the nearest rate or have none",
+  "planning.goals.new.cushion.older":
+    "average expenses — {average} / mo. over {months}, without one-off expenses. The data ends in {month} {year}",
+  "planning.goals.new.cushion.older.approx":
+    "average expenses — about {average} / mo. over {months}, without one-off expenses: some amounts use the nearest rate or have none. The data ends in {month} {year}",
   "planning.goals.new.cushion.none": "No expenses for full months yet — enter the target amount",
   "planning.goals.new.date": "Date",
   "planning.goals.new.date.hint": "without a date we show only progress and pace",

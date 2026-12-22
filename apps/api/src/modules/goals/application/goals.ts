@@ -130,6 +130,8 @@ export interface SpendableTransactions {
  * module fx-rates converts), and a page of the transactions a goal may spend.
  */
 export interface GoalReads {
+  /** FR 10: the date of the space's last operation up to `until` (inclusive); null — none. */
+  lastOperationDate(householdId: string, until: string): Promise<string | null>;
   expenses(
     householdId: string,
     window: { readonly from: string; readonly to: string },

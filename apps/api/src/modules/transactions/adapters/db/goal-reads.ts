@@ -17,6 +17,28 @@ export interface CountedTransaction {
   readonly oneOff: boolean;
 }
 
+/** What counts as an operation of the space, as the budget counts it: shown, merged into none, no transfer side. */
+const COUNTED = `NOT t.hidden AND t.merged_into IS NULL AND t.transfer_id IS NULL
+        AND t.one_sided IS DISTINCT FROM 'marked'`;
+
+/**
+ * BUD-05@PoC FR 10 (#2306): the date of the space's last counted operation up to `until` (inclusive), of any account;
+ * null — none. A share «На кілька місяців» does not move it: the transaction's own date does.
+ */
+export async function countedLastDate(
+  q: ModuleQueryRunner,
+  householdId: string,
+  until: string,
+): Promise<string | null> {
+  const { rows } = await q.query<{ last: string | null }>(
+    `SELECT to_char(max(t.occurred_on), 'YYYY-MM-DD') AS last
+       FROM transactions t
+      WHERE t.household_id = $1 AND ${COUNTED} AND t.occurred_on <= $2::date`,
+    [householdId, until],
+  );
+  return rows[0]?.last ?? null;
+}
+
 /**
  * BUD-05@PoC FR 10 (module goals, «Подушка безпеки»): the space's transactions from `from` to `to` (both included) as
  * the budget period counts them (BUD-02@PoC FR 12): shown, «Очікує» too, merged into none, no side of a transfer
@@ -46,8 +68,7 @@ export async function countedInWindow(
                                                'amount', p.amount::text) ORDER BY p.position)
                FROM transaction_parts p WHERE p.household_id = t.household_id AND p.transaction_id = t.id) AS parts
        FROM transactions t
-      WHERE t.household_id = $1 AND NOT t.hidden AND t.merged_into IS NULL AND t.transfer_id IS NULL
-        AND t.one_sided IS DISTINCT FROM 'marked'
+      WHERE t.household_id = $1 AND ${COUNTED}
         AND (t.occurred_on BETWEEN $2::date AND $3::date
              OR (t.split_mode = 'months' AND EXISTS (SELECT 1 FROM transaction_parts p
                    WHERE p.household_id = t.household_id AND p.transaction_id = t.id

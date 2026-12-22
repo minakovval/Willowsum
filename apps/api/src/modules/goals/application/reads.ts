@@ -1,5 +1,5 @@
 import type { Money } from "@willowsum/domain-kernel";
-import { averageMonthlyExpenses, cushionWindow } from "../domain/index.ts";
+import { addDays, averageMonthlyExpenses, cushionWindow } from "../domain/index.ts";
 import type { GoalReads, SpendCandidateRow, SpendCandidatesAfter, StoredGoal } from "./goals.ts";
 
 /** «Подушка безпеки» (FR 10, AC 3): what the form shows under «Скільки місяців витрат». */
@@ -11,6 +11,8 @@ export interface CushionAverage {
   readonly months: number;
   readonly from: string;
   readonly to: string;
+  /** The window does not end with the previous month: the data end with the month of `to` (#2306). */
+  readonly outdated: boolean;
   /** «приблизно»: some day's expenses at the nearest earlier rate, or some left out without a rate. */
   readonly approximate: boolean;
   /** Days' expenses left out for want of a rate. */
@@ -18,9 +20,9 @@ export interface CushionAverage {
 }
 
 /**
- * FR 10, AC 3: the average monthly expenses of the space — the server sum of the last 6 full months' expenses (no
- * transfer between own accounts, no hidden or merged transaction), each day at its rate into `currency`, over the months
- * of history. There is no «Одноразові витрати» mark in this release, so nothing more is left out (lead decision).
+ * FR 10, AC 3: the average monthly expenses of the space — the server sum of the expenses of the latest 6 full months
+ * with data (no transfer between own accounts, no hidden or merged transaction), each day at its rate into `currency`,
+ * over the months of history. There is no «Одноразові витрати» mark in this release, so nothing more is left out (lead decision).
  */
 export async function cushionAverage(
   reads: GoalReads,
@@ -28,15 +30,19 @@ export async function cushionAverage(
   currency: string,
   today: string,
 ): Promise<CushionAverage> {
-  const window = cushionWindow(today);
+  const previous = cushionWindow(today).to;
+  const window = cushionWindow(today, await reads.lastOperationDate(householdId, previous));
   const e = await reads.expenses(householdId, window, currency);
   const { average, months } =
-    e.total === null ? { average: null, months: 0 } : averageMonthlyExpenses(e.total, e.firstDate, today);
+    e.total === null
+      ? { average: null, months: 0 }
+      : averageMonthlyExpenses(e.total, e.firstDate, addDays(window.to, 1));
   return {
     currency,
     average,
     months,
     ...window,
+    outdated: window.to !== previous,
     approximate: e.nearestRateCount > 0 || e.unavailableCount > 0,
     unavailableCount: e.unavailableCount,
   };

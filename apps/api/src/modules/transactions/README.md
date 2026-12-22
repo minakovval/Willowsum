@@ -360,7 +360,9 @@ jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`, `deleted_transa
   `countedInWindow(householdId, from, to)` — транзакції простору, які рахує період бюджету, за вікно дат (як
   `budgetRows`, без фільтра рахунків): показані, «Очікує» теж, без злитих дублів і сторін переказу; сума зі знаком, у
   розділених — частини (категорія, сума, місяць); `oneOff` — «Одноразова витрата» (BUD-06@poc п. 8; false, поки
-  `transactions.one-off` вимкнено, `createGoalTransactions(db, { oneOffEnabled })`); `spendCandidates(householdId,
+  `transactions.one-off` вимкнено, `createGoalTransactions(db, { oneOffEnabled })`);
+  `countedLastDate(householdId, until)` — дата останньої такої транзакції до `until` включно (за власною датою; null —
+  немає); `spendCandidates(householdId,
 { accountId, currency, excluded, search, after, limit })` — вихідні «Проведена» показані транзакції у валюті, не
   сторони переказу й не злиті, на рахунку (null — будь-якому), крім `excluded`, з пошуком (`%`, `_` — буквально);
   найновіші спершу (дата, час запису, id) після `after`, не більше `limit`, і `count` — усього без `after`.
