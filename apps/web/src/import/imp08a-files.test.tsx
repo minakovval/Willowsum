@@ -351,7 +351,8 @@ describe("IMP-08@poc AC1 — uploading and the result of each file", () => {
     await screen.findByText("Обрати файли");
     pick([sized("velyke.csv", 80 * 1024 * 1024)]);
     const card = await waitFor(() => stateOf("velyke.csv").getByText("Розбираємо…").closest("li")!);
-    expect(within(card).getByRole("progressbar")).toBeTruthy();
+    expect(within(card).getByRole("status").textContent).toContain("Розбір файлу velyke.csv");
+    expect(within(card).queryByRole("progressbar")).toBeNull();
     expect(disabled(nextButton())).toBe(true);
     await waitFor(() => expect(stateOf("velyke.csv").getByText("Готовий")).toBeTruthy());
     expect(disabled(nextButton())).toBe(false);
@@ -1342,6 +1343,7 @@ describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", (
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("a.csv");
     fireEvent.click(screen.getByRole("button", { name: "Почати заново" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Почати заново" }));
     await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/cancel")).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/import"));
     expect(of("DELETE", "/v1/import/batches/{b}")).toHaveLength(0);
@@ -1352,6 +1354,9 @@ describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", (
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("a.csv");
     fireEvent.click(screen.getByRole("button", { name: "Видалити чернетку" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити чернетку" }),
+    );
     await waitFor(() => expect(of("DELETE", "/v1/import/batches/{b}")).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
     expect(of("POST", "/v1/import/batches/{b}/cancel")).toHaveLength(0);
@@ -1369,7 +1374,10 @@ describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", (
     renderAt(`#/import/${BATCH}`, client);
     await screen.findByText("a.csv");
     fireEvent.click(screen.getByRole("button", { name: "Видалити чернетку" }));
-    expect(await screen.findByText(/Не вдалося видалити чернетку/)).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Видалити чернетку" }),
+    );
+    expect(await screen.findByText(/не вдалося видалити чернетку/)).toBeTruthy();
     expect(window.location.hash).toBe(`#/import/${BATCH}`);
   });
 

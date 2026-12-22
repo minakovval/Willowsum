@@ -177,28 +177,17 @@
   font-size: var(--ws-text-label-size);
 }
 
-/* A file being uploaded or parsed: the state in words above an empty track (the API reports no progress by rows). */
+/* A file being uploaded or parsed: the button's ring in brand ink beside the state in words (IMP-01@main-flows FR 11). */
 .imp-busy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-1);
-  inline-size: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-2);
   font-size: var(--ws-text-label-size);
 }
 
-/* On the card the state stands beside the name: the track keeps a fixed width there. */
-.imp-file-head .imp-busy {
-  inline-size: calc(var(--ws-space-8) * 4);
-  max-inline-size: 100%;
-}
-
-.imp-busy .ws-progress-track {
+.imp-busy .ws-spinner {
   flex: none;
-  display: block;
-  inline-size: 100%;
-  block-size: var(--ws-space-2);
-  border-radius: var(--ws-radius-pill);
-  background: var(--ws-surface-300);
+  color: var(--ws-brand);
 }
 
 /*
