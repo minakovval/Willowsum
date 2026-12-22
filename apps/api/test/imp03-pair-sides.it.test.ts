@@ -282,17 +282,18 @@ const expected = (s: Awaited<ReturnType<typeof seed>>) => ({
 });
 
 describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () => {
-  it("IMP-03@poc FR 35: every kind of proposal carries counterparty, description and category of both sides; a scoped member gets 403 as before", async () => {
+  it("IMP-03@poc FR 35: every kind of proposal carries counterparty, description and category of both sides; a scoped member reads neither list", async () => {
     const s = await seed();
     const items = await list(s.space, "/v1/transfer-proposals");
     const want = expected(s);
     for (const kind of ["refund", "transfer", "hold"] as const)
       expect(items.find((p) => p.pairKind === kind)).toMatchObject(want[kind]);
-    const scoped = await call(s.space, "GET", "/v1/transfer-proposals", undefined, { scoped: true });
-    expect(scoped.statusCode).toBe(403);
-    expect((await call(s.space, "GET", "/v1/transfer-pairs", undefined, { scoped: true })).statusCode).toBe(
-      403,
-    );
+    for (const role of ["editor", "viewer", "advisor"])
+      for (const url of ["/v1/transfer-proposals", "/v1/transfer-pairs"]) {
+        const res = await call(s.space, "GET", url, undefined, { role, scoped: true });
+        expect(res.statusCode, `${role} ${url}`).toBe(404);
+        expect(res.body).not.toContain("Синтетична");
+      }
   });
 
   it("IMP-03@poc FR 35: «Підтверджені» carries the same for every confirmed kind", async () => {

@@ -108,6 +108,7 @@ function pairsPage(items: Proposal[], extra: Record<string, Reply | ((...a: neve
     "GET /v1/transfer-proposals": proposals(items),
     "GET /v1/transaction-review": { status: 200, body: { count: 0 } },
     "GET /v1/accounts": { status: 200, body: ACCOUNTS },
+    "GET /v1/categories": { status: 200, body: { groups: [] } },
     ...(extra as Record<string, Reply>),
   });
   renderAt("#/money/transactions/pairs", api.client);
@@ -1198,14 +1199,15 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
   });
 
   it("IMP-03@poc FR 35: every side of every kind has a link to its operation, named apart", async () => {
-    const hold = { ...SHOP, pairKind: "hold", kind: "hold" };
+    const hold: Proposal = { ...SHOP, pairKind: "hold", kind: "hold" };
     for (const p of [proposal(), EXCHANGE, SHOP, hold]) {
       pairsPage([p]);
       const c = await screen.findByRole("article");
       const links = open(c);
       expect(links.map((l) => l.getAttribute("href"))).toEqual(
         ["outflow", "inflow"].map(
-          (side) => `#/money/transactions/${(p[side] as { transactionId: string }).transactionId}`,
+          (side) =>
+            `#/money/transactions/${(p[side as "outflow"] as { transactionId: string }).transactionId}`,
         ),
       );
       const names = links.map((l) => plain(l.getAttribute("aria-label")));
@@ -1215,7 +1217,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
   });
 
   it("IMP-03@poc FR 35: «Підтверджені» says the same of its sides, and Back returns to that part", async () => {
-    const pair = confirmed();
+    const pair = confirmed({});
     pairsPage([], {
       "GET /v1/categories": categories,
       "GET /v1/transfer-pairs": pairList([withTexts(pair, texts("Олена Синтетична", null, CATEGORY), {})]),
