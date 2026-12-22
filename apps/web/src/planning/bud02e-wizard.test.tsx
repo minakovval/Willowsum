@@ -88,13 +88,34 @@ const starts = (mid: boolean) =>
           daysInPeriod: null,
         },
       ];
-const wizard = (over: { available?: boolean; months?: number; mid?: boolean } = {}) => ({
+const RECENT = { from: "2026-08", to: "2026-10" };
+type Unavailable = { reason: "no-transactions" | "uncategorized" | "too-few-months"; count: number };
+const wizard = (
+  over: {
+    available?: boolean;
+    months?: number;
+    mid?: boolean;
+    periods?: { from: string; to: string }[];
+    base?: { from: string; to: string };
+    dataTo?: string;
+    unavailable?: Unavailable;
+    limit?: string;
+  } = {},
+) => ({
   today: over.mid === false ? "2026-11-01" : "2026-11-18",
   midPeriod: over.mid !== false,
   starts: starts(over.mid !== false),
   fromSpending: {
     available: over.available !== false,
     historyMonths: over.months ?? 7,
+    base: over.available === false ? null : (over.base ?? RECENT),
+    outdated: over.available !== false && (over.base ?? RECENT).to !== "2026-10",
+    dataTo: over.dataTo ?? "2026-10",
+    periods: over.available === false ? [] : (over.periods ?? [over.base ?? RECENT]),
+    unavailable:
+      over.available === false
+        ? (over.unavailable ?? { reason: "too-few-months" as const, count: over.months ?? 0 })
+        : null,
     incomePlan: over.available === false ? null : eur("5600.00"),
     incomeIrregular: false,
     // FR 21: the income categories with their plan; the plan of the budget is their sum.
@@ -106,7 +127,7 @@ const wizard = (over: { available?: boolean; months?: number; mid?: boolean } = 
       over.available === false
         ? []
         : [
-            { categoryId: id(1), average: eur("405.00"), limit: eur("410.00") },
+            { categoryId: id(1), average: eur("405.00"), limit: eur(over.limit ?? "410.00") },
             { categoryId: id(2), average: eur("158.20"), limit: eur("160.00") },
           ],
   },
@@ -128,7 +149,7 @@ const ALLOCATION = {
   spendable: { period: "2026-11", amount: eur("2902.34"), missing: [] },
 };
 
-function mount(over: Record<string, Reply> = {}) {
+function mount(over: Parameters<typeof fakeApi>[0] = {}, locale?: "en") {
   const api = fakeApi({
     "GET /v1/budget": { status: 200, body: { budget: null } },
     "GET /v1/budget/wizard": { status: 200, body: wizard() },
@@ -142,7 +163,7 @@ function mount(over: Record<string, Reply> = {}) {
     ...over,
   });
   render(
-    <I18nProvider>
+    <I18nProvider {...(locale ? { initialLocale: locale } : {})}>
       <AuthApiProvider value={api.client}>
         <BudgetWizardPage />
       </AuthApiProvider>
@@ -195,7 +216,7 @@ describe("BUD-02@poc e) S-122 «Спосіб»", () => {
     expect(radios[0]!.disabled).toBe(true);
     expect(radios[1]!.checked).toBe(true);
     expect(plain(document.body.textContent)).toContain(
-      "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є 2 повні місяці",
+      "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є 2 повні місяці",
     );
   });
 });
@@ -393,4 +414,141 @@ describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
       expect(screen.queryByText(/Реєстрація і вхід/)).toBeNull();
     },
   );
+});
+
+const OLD = { from: "2025-10", to: "2025-12" };
+const EARLIER = { from: "2025-06", to: "2025-08" };
+const reply = (over: Parameters<typeof wizard>[0]): Reply => ({ status: 200, body: wizard(over) });
+const text = () => plain(document.body.textContent);
+
+describe("BUD-02@poc: the base of the wizard is the last months with data", () => {
+  it("BUD-02@poc AC30: an old base names its months with the year and warns that the data ends there", async () => {
+    mount({ "GET /v1/budget/wizard": reply({ base: OLD, dataTo: "2025-12" }) });
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    expect(text()).toContain("середні витрати за жовтень–грудень 2025, округлені");
+    expect(text()).toContain("Дані закінчуються в грудні 2025");
+    expect(text()).toContain("Перевірте ліміти: витрати могли змінитися.");
+    // One period: nothing to choose.
+    expect(screen.queryByRole("combobox", { name: "За які місяці рахувати" })).toBeNull();
+    next();
+    fireEvent.click((await screen.findAllByRole("radio"))[0]!);
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    expect(text()).toContain("за середніми витратами жовтня–грудня 2025");
+    expect(text()).toContain("Дані закінчуються в грудні 2025");
+  });
+
+  it("BUD-02@poc AC30: a base ending with the last month reads as before, without the year, a warning or a choice", async () => {
+    mount();
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    expect(text()).toContain("середні витрати за серпень–жовтень, округлені");
+    expect(text()).not.toContain("Перевірте ліміти");
+    expect(screen.queryByRole("combobox", { name: "За які місяці рахувати" })).toBeNull();
+  });
+
+  it("BUD-02@poc AC30: newer data after the base is not called the end of the data; a year boundary names both years", async () => {
+    mount({
+      "GET /v1/budget/wizard": reply({ base: { from: "2025-11", to: "2026-01" }, dataTo: "2026-10" }),
+    });
+    await screen.findByRole("heading", { name: "Як створити бюджет?" });
+    expect(text()).toContain("Це не останні місяці: листопад 2025 – січень 2026");
+    expect(text()).not.toContain("Дані закінчуються");
+  });
+
+  it("BUD-02@poc AC32: another period can be chosen; the limits and the income plan come from it", async () => {
+    const api = mount({
+      "GET /v1/budget/wizard": (_call: unknown, url: URL) =>
+        url.searchParams.get("to") === "2025-08"
+          ? reply({ base: EARLIER, periods: [OLD, EARLIER], dataTo: "2025-12", limit: "90.00" })
+          : reply({ base: OLD, periods: [OLD, EARLIER], dataTo: "2025-12" }),
+    });
+    const select = await screen.findByRole("combobox", { name: "За які місяці рахувати" });
+    expect([...select.querySelectorAll("option")].slice(1).map((o) => plain(o.textContent))).toEqual([
+      "Жовтень–грудень 2025",
+      "Червень–серпень 2025",
+    ]);
+    fireEvent.change(select, { target: { value: "2025-08" } });
+    await waitFor(() => expect(text()).toContain("середні витрати за червень–серпень 2025"));
+    expect(text()).toContain("Це не останні місяці: червень–серпень 2025");
+    expect(api.calls.filter((c) => c.path === "/v1/budget/wizard")).toHaveLength(2);
+    next();
+    fireEvent.click((await screen.findAllByRole("radio"))[0]!);
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    expect((screen.getByRole("textbox", { name: "Ліміт: Продукти" }) as HTMLInputElement).value).toBe(
+      "90,00",
+    );
+  });
+
+  it.each([
+    [
+      { reason: "uncategorized", count: 42 },
+      "Операції є, але 42 з них без категорії.",
+      "Призначити категорії",
+      "#/money/transactions/review",
+    ],
+    [{ reason: "no-transactions", count: 0 }, "Операцій ще немає.", "Імпортувати виписки", "#/import"],
+    [
+      { reason: "too-few-months", count: 0 },
+      "повних місяців з операціями ще немає",
+      "Імпортувати виписки",
+      "#/import",
+    ],
+    [{ reason: "too-few-months", count: 1 }, "зараз є 1 повний місяць", "Імпортувати виписки", "#/import"],
+  ] as const)(
+    "BUD-02@poc AC31: the method says why it is not available and where to go (%o)",
+    async (unavailable, message, link, href) => {
+      mount({
+        "GET /v1/budget/wizard": reply({ available: false, months: unavailable.count, unavailable }),
+      });
+      await screen.findByRole("heading", { name: "Як створити бюджет?" });
+      expect((screen.getAllByRole("radio")[0] as HTMLInputElement).disabled).toBe(true);
+      expect(text()).toContain(message);
+      expect(screen.getByRole("link", { name: link }).getAttribute("href")).toBe(href);
+    },
+  );
+
+  it("BUD-02@poc AC32: another period keeps the amounts typed under «Почати з нуля»", async () => {
+    mount({
+      "GET /v1/budget/wizard": (_call: unknown, url: URL) =>
+        reply({
+          base: url.searchParams.get("to") === "2025-08" ? EARLIER : OLD,
+          periods: [OLD, EARLIER],
+          dataTo: "2025-12",
+        }),
+    });
+    await screen.findByRole("combobox", { name: "За які місяці рахувати" });
+    fireEvent.click(screen.getByRole("radio", { name: /Почати з нуля/ }));
+    next();
+    fireEvent.click((await screen.findAllByRole("radio"))[0]!);
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    const limit = () => screen.getByRole("textbox", { name: "Ліміт: Продукти" }) as HTMLInputElement;
+    fireEvent.change(limit(), { target: { value: "120" } });
+    fireEvent.blur(limit());
+    fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+    fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "За які місяці рахувати" }), {
+      target: { value: "2025-08" },
+    });
+    await waitFor(() => expect(text()).toContain("червень–серпень 2025"));
+    next();
+    next();
+    await screen.findByRole("heading", { name: "Ліміти категорій" });
+    expect(limit().value).toContain("120");
+  });
+
+  it("BUD-02@poc AC31: in English one operation without a category «has» none", async () => {
+    mount(
+      {
+        "GET /v1/budget/wizard": reply({
+          available: false,
+          unavailable: { reason: "uncategorized", count: 1 },
+        }),
+      },
+      "en",
+    );
+    await screen.findByRole("heading", { name: "How do you want to create the budget?" });
+    expect(text()).toContain("1 of them has no category");
+  });
 });
