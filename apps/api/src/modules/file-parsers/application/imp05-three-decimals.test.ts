@@ -373,3 +373,24 @@ describe("IMP-05@poc FR 7, IMP-02@import FR 13: three decimals proved by the bal
     expect(amounts(p)).toEqual(["-1.234", "-203.343", "-1.50", "2.500"]);
   });
 });
+
+describe("IMP-02@main-flows FR 1, IMP-05@poc FR 7: a three-decimal card amount beside a card currency column", () => {
+  const cardRows = (currency: string) =>
+    parse(
+      [
+        "Date;Description;Card amount;Card currency;Original amount;Original currency;Balance",
+        ...ROWS.map((r) => {
+          const [date, what, amount, balance] = r.split(";");
+          return `${date};${what};${amount};${currency};-7.00;EUR;${balance}`;
+        }),
+      ],
+      TND,
+    );
+
+  it("IMP-05@poc FR 7: the balances settle the card amounts, and they keep the printed currency", () => {
+    const p = cardRows("TND");
+    expect(amounts(p)).toEqual(READ);
+    expect(p.events.events.map((e) => e.currency)).toEqual(ROWS.map(() => "TND"));
+    expect(questions(p)).toEqual([]);
+  });
+});

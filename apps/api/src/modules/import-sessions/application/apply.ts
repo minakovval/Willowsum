@@ -371,6 +371,18 @@ export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | 
   return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
+/**
+ * The account's currency for a row whose own is not settled (IMP-02@main-flows FR 1); null — it must be asked: the parse
+ * said so, or the one code the file names for the account is another one.
+ */
+function lentCurrency(
+  e: Pick<StatementEvent, "currencyAbsent" | "currencyNamed">,
+  accountCurrency: string | null,
+): string | null {
+  if (e.currencyAbsent) return null;
+  return e.currencyNamed === undefined || e.currencyNamed === accountCurrency ? accountCurrency : null;
+}
+
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
 export function fileRows(
   events: readonly StatementEvent[],
@@ -432,13 +444,25 @@ export function fileRows(
       continue;
     }
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
-    const currency = leg?.currency ?? e.currency ?? review.accountCurrency;
+    // A row whose currency must not be assumed stays without one: the person sees it (`currency`).
+    const currency = leg?.currency ?? e.currency ?? lentCurrency(e, review.accountCurrency);
     if (!leg || e.date === null) {
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
     }
     // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
-    if (currency === null || !isCurrencyCode(currency) || !isCurrencyAcceptedOn(currency, e.date)) {
+    // A row in its operation's currency, the account's not being known, is written only into an account of that
+    // currency: it never makes a wallet of another one.
+    const foreign =
+      e.currencyOfOperation === true &&
+      review.accountCurrency !== null &&
+      currency !== review.accountCurrency;
+    if (
+      foreign ||
+      currency === null ||
+      !isCurrencyCode(currency) ||
+      !isCurrencyAcceptedOn(currency, e.date)
+    ) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }
@@ -604,7 +628,7 @@ function withSheetFingerprints(
  */
 function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
   const leg = e.legs.length === 1 ? e.legs[0]! : null;
-  const currency = leg?.currency ?? e.currency ?? accountCurrency;
+  const currency = leg?.currency ?? e.currency ?? lentCurrency(e, accountCurrency);
   if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
   try {
     let amount = new Decimal(leg.amount);
