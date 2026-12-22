@@ -11,7 +11,7 @@ describe("IMP-12@import: a PDF is not accepted while its table cannot be restore
   it.each([
     ["a healthy PDF", textPdf({ contents: [drawing] })],
     ["a PDF with a password", encryptedPdf(drawing, "synthetic")],
-  ])("IMP-12@import FR 1: %s is «Формат не підтримується» at upload", async (_, bytes) => {
+  ])("IMP-12@import: %s is «Формат не підтримується» at upload", async (_, bytes) => {
     await expect(inspectFile(bytes)).rejects.toMatchObject({ code: "UNSUPPORTED_FORMAT" });
   });
 });

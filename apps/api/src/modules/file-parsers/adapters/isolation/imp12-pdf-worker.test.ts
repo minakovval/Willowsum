@@ -69,6 +69,14 @@ describe("IMP-12@import: the text layer of a PDF, read in the isolated worker", 
     expect(warnings).toEqual(["mixed-pages"]);
   });
 
+  it("IMP-12@import FR 2: a font with a predefined character map is read with the maps of the installed package", async () => {
+    const objects = textPdfObjects({ contents: [draw("付款 100", 50, 700)] });
+    objects[2] = String(objects[2]).replace("/Identity-H", "/UniGB-UCS2-H").replace("/ToUnicode 6 0 R", "");
+    objects[3] = String(objects[3]).replace("(Identity)", "(GB1)");
+    const { pages: read } = await reader.readPdf(pdfFile(objects));
+    expect(read[0]!.words.map(({ text }) => text)).toEqual(["付款", "100"]);
+  });
+
   it("IMP-12@import EC3: an Indic script in the text layer is a warning", async () => {
     const { warnings } = await reader.readPdf(textPdf({ contents: [draw("भुगतान 100,00", 50, 700)] }));
     expect(warnings).toEqual(["visual-order-script"]);
