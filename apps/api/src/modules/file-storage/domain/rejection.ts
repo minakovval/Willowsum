@@ -19,6 +19,7 @@ export const REJECTION_CODES = [
   "PARSE_TIMEOUT",
   "PARSE_MEMORY",
   "SPACE_STORAGE_LIMIT",
+  "INFECTED",
 ] as const;
 export type RejectionCode = (typeof REJECTION_CODES)[number];
 
@@ -106,6 +107,10 @@ const REJECTIONS: { readonly [C in RejectionCode]: Omit<Rejection, "code"> } = {
     "Розбір файлу потребує понад 512 МБ пам'яті.",
     "Parsing the file needs over 512 MB of memory.",
   ),
+  INFECTED: {
+    status: 422,
+    message: { uk: "Файл не пройшов перевірку безпеки", en: "The file did not pass the security check" },
+  },
   SPACE_STORAGE_LIMIT: {
     status: 413,
     ceiling: { name: "spaceBytes", limit: FILE_LIMITS.spaceBytes },

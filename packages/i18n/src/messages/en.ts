@@ -4406,6 +4406,7 @@ export const en: Messages = {
     "Parsing takes too long (over 60 s). Split the file, for example by period, and upload the parts.",
   "import.refused.PARSE_MEMORY":
     "Parsing the file needs over 512 MB of memory. Split the file, for example by period, and upload the parts.",
+  "import.refused.INFECTED": "The file did not pass the security check",
   "import.refused.SPACE_STORAGE_LIMIT": "The space's storage has reached its technical limit (100 GB)",
   "import.refused.BATCH_TOO_MANY_FILES":
     "A batch may have up to 50 files. Split the upload into several batches.",
@@ -4936,6 +4937,7 @@ export const en: Messages = {
     "Could not read the file. Check that it is a CSV, TSV, XLSX or XLS table without a password and try again.",
   "history.upload.error.macros":
     "The file was rejected: workbooks with macros are not accepted. Save the table as XLSX without macros and upload it again.",
+  "history.upload.error.infected": "The file did not pass the security check",
   "history.upload.error.large": "The file is too large: we accept up to 25 MB and up to 20,000 rows.",
   "history.upload.another": "Choose another file",
   "history.upload.chooseLabel": "History file",

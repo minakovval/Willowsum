@@ -16,6 +16,7 @@ import {
 } from "../src/modules/household/index.ts";
 import {
   createFileStorage,
+  testVirusScanner,
   FileNotFoundError,
   linkKey,
   SPACE_LIMITS_LOCK,
@@ -59,6 +60,7 @@ beforeAll(async () => {
     keys: createSpaceKeys(db.databases.for("household"), audit, kms),
     objects,
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
   });
 });
 afterAll(async () => {

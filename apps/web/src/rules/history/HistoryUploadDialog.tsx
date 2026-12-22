@@ -67,9 +67,11 @@ export function HistoryUploadDialog({ onClose }: { onClose: () => void }) {
         text:
           code === "UNSUPPORTED_FORMAT"
             ? "history.upload.error.macros"
-            : code && LARGE.has(code)
-              ? "history.upload.error.large"
-              : "history.upload.error.read",
+            : code === "INFECTED"
+              ? "history.upload.error.infected"
+              : code && LARGE.has(code)
+                ? "history.upload.error.large"
+                : "history.upload.error.read",
       });
       return;
     }

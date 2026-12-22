@@ -11,7 +11,14 @@ import {
 } from "../../platform/adapters/object-storage/index.ts";
 import { createAuditLog } from "../audit/index.ts";
 import { createHouseholdSpaces, createSpaceKeys, type HouseholdSpaces } from "../household/index.ts";
-import { createFileStorage, FileRejectedError, linkKey, uploadBudget, type FileStorage } from "./index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  FileRejectedError,
+  linkKey,
+  uploadBudget,
+  type FileStorage,
+} from "./index.ts";
 import { acceptedFiles, rejectedFiles } from "./synthetic-cases.ts";
 import { csv } from "./synthetic-files.ts";
 
@@ -59,6 +66,7 @@ beforeAll(async () => {
     keys: createSpaceKeys(db.databases.for("household"), audit, kms),
     objects,
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
   });
 });
 

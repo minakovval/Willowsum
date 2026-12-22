@@ -13,7 +13,12 @@ import {
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser, type StatementParser } from "../src/modules/file-parsers/index.ts";
-import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  type FileStorage,
+} from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import {
   createImportRecipesReader,
@@ -211,6 +216,7 @@ beforeAll(async () => {
     keys,
     objects: memoryObjectStorage(),
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   app = buildServer({

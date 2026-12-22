@@ -1,6 +1,6 @@
 # Модуль file-storage
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -9,7 +9,16 @@
 Сховище файлів просторів: перевірка типу за вмістом до збереження, межі ZIP-пакета під час розпакування, розміри на
 потоці запиту, розбір в окремому воркері з межею пам'яті й часу, шифрування ключем простору, S3-сумісне сховище,
 технічна межа 100 ГіБ на простір і віддача лише через підписані посилання ≤ 15 хв як завантаження з `nosniff`.
-Антивірусу в PoC немає (ARC-06@poc п. 4): тому приймаються лише CSV (і TSV), XLSX без макросів і XLS без VBA чи макросів.
+Приймаються лише CSV (і TSV), XLSX без макросів і XLS без VBA чи макросів (ARC-06@poc п. 4).
+
+## Перевірка на віруси
+
+BUD-13@import п. 4, IMP-19@import п. 6, NFR-01 п. 19. Порт `VirusScanner` (`scan(bytes)` → `clean | infected`, інакше
+помилка); `store` перевіряє файл після типу і до збереження. Заражений — `FileRejectedError` `INFECTED`; перевіряльника
+немає, тайм-аут чи незрозуміла відповідь — `FileScanUnavailableError` (API: 503 `MODULE_UNAVAILABLE`). У обох випадках
+нічого не зберігається. Адаптери: `clamdScanner({ address, timeoutMs?, maxBytes? })` (INSTREAM), `testVirusScanner()`
+(лише EICAR, `eicarTestString()`), `missingVirusScanner()`. Вибір — `main.ts` за `WS_CLAMD_ADDRESS` і `WS_FILE_SCANNER`
+(`apps/api/README.md`). Інші модулі (фото активів) зберігають через `store`, тож перевірка одна.
 
 Домен каталогу ARC-01: Документи. Реліз, з якого модуль у каталозі: PoC.
 
@@ -31,7 +40,7 @@ AC6 і рядок «Технічна межа сховища»; IMP-01@poc п. 3
   рядка; перелік повторюється, доки префікс не порожній), потім усі рядки `files` простору. Збій сховища — помилка, рядки
   лишаються, повтор доробляє; ідемпотентно. Повертає лише кількості.
 - `fileStorageModule` — опис модуля (маршрутів і подій ще немає).
-- `createFileStorage({ db, audit, keys, objects, linkKey, now?, isolation?, spaceBytes? })` → `FileStorage`:
+- `createFileStorage({ db, audit, keys, objects, linkKey, scanner, now?, isolation?, spaceBytes? })` → `FileStorage`:
   - `store({ householdId, actorId, kind: "statement" | "history-file", fileName, declaredBytes?, budget, body })` → `StoredFile` — порядок:
     межа простору за заявленою довжиною (без читання потоку) → читання потоку під бюджетом запиту → перевірка типу і стелі в
     окремому воркері (`runIsolated` з `platform/process/isolated.ts`, спільний з file-parsers; одночасно не більше

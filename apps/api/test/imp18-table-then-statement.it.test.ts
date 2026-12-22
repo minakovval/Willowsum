@@ -8,7 +8,12 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
-import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  type FileStorage,
+} from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
@@ -190,6 +195,7 @@ beforeAll(async () => {
     keys,
     objects: memoryObjectStorage(),
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   app = buildServer({

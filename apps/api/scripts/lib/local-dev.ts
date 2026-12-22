@@ -50,6 +50,12 @@ export interface LocalDevSettings {
    * a person's `pnpm local:dev`.
    */
   readonly mailSink?: string;
+  /**
+   * The virus check of uploads (IMP-19@import FR 6), as the person gave it: clamd's address (`WS_CLAMD_ADDRESS`) or,
+   * for synthetic files only, the test checker (`WS_FILE_SCANNER=test`). Neither — every upload is refused.
+   */
+  readonly clamdAddress?: string;
+  readonly testScanner?: boolean;
 }
 
 export function localDevSettings(
@@ -67,10 +73,35 @@ export function localDevSettings(
     throw new Error("WS_LOCAL_DEV_WEB_PORT: a port 1024–65535");
   const kmsKeyFile = env["WS_LOCAL_DEV_KMS_KEY_FILE"] ?? defaultKeyFile;
   if (!kmsKeyFile.startsWith("/")) throw new Error("WS_LOCAL_DEV_KMS_KEY_FILE: an absolute path");
+  const clamdAddress = env["WS_CLAMD_ADDRESS"] || undefined;
+  const scanner = env["WS_FILE_SCANNER"] || undefined;
+  if (scanner !== undefined && scanner !== "test") throw new Error("WS_FILE_SCANNER: only «test»");
+  if (scanner !== undefined && clamdAddress !== undefined)
+    throw new Error("WS_FILE_SCANNER and WS_CLAMD_ADDRESS: one of them");
+  const base = {
+    database,
+    stateDir,
+    webPort,
+    kmsKeyFile,
+    ...(clamdAddress !== undefined ? { clamdAddress } : {}),
+    ...(scanner !== undefined ? { testScanner: true } : {}),
+  };
   const mailSink = env["WS_EVALUATOR_MAIL_SINK"];
-  if (mailSink === undefined || mailSink === "") return { database, stateDir, webPort, kmsKeyFile };
+  if (mailSink === undefined || mailSink === "") return base;
   if (!mailSink.startsWith("/")) throw new Error("WS_EVALUATOR_MAIL_SINK: an absolute path");
-  return { database, stateDir, webPort, kmsKeyFile, mailSink };
+  return { ...base, mailSink };
+}
+
+/** The virus checker a role's environment names: the api role only (the one that stores uploads). */
+export function roleScanner(
+  role: string,
+  settings: Pick<LocalDevSettings, "clamdAddress" | "testScanner">,
+): { clamdAddress?: string; testScanner?: boolean } {
+  if (role !== "api") return {};
+  return {
+    ...(settings.clamdAddress !== undefined ? { clamdAddress: settings.clamdAddress } : {}),
+    ...(settings.testScanner ? { testScanner: true } : {}),
+  };
 }
 
 /** The mail sink a role's environment gets: `pnpm evaluator`'s sink for the api role only (#1140), never another. */
@@ -206,6 +237,9 @@ export function roleEnv(options: {
   readonly kmsKeyFile: string;
   /** LocalDevSettings.mailSink: given for the api role only. */
   readonly mailSink?: string;
+  /** roleScanner: given to the api role only. */
+  readonly clamdAddress?: string;
+  readonly testScanner?: boolean;
   /** roleErasure: the erasure log's folder; given to every role. */
   readonly erasureLogDir?: string;
   /** roleErasure: given to the worker role only. */
@@ -239,6 +273,8 @@ export function roleEnv(options: {
         }
       : { WS_FILES_DIR: options.files.dir }),
     WS_FILE_LINK_KEY: options.fileLinkKey,
+    ...(options.clamdAddress !== undefined ? { WS_CLAMD_ADDRESS: options.clamdAddress } : {}),
+    ...(options.testScanner ? { WS_FILE_SCANNER: "test" } : {}),
     WS_REAL_DATA: "true",
     WS_KMS_KEY_FILE: options.kmsKeyFile,
     ...(options.erasureLogDir !== undefined ? { WS_ERASURE_LOG_DIR: options.erasureLogDir } : {}),

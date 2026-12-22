@@ -16,7 +16,12 @@ import {
 } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
-import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  type FileStorage,
+} from "../src/modules/file-storage/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
@@ -272,6 +277,7 @@ beforeAll(async () => {
     keys,
     objects: memoryObjectStorage(),
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   const directory = createAccountDirectory(db.databases.for("accounts"));

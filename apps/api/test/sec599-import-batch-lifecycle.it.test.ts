@@ -10,7 +10,12 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { schedulerDailyTasks } from "../src/wiring.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  type FileStorage,
+} from "../src/modules/file-storage/index.ts";
 import { csv } from "../src/modules/file-storage/synthetic-files.ts";
 import { STATEMENT_ROWS } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -134,6 +139,7 @@ beforeAll(async () => {
     keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
     objects,
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   app = buildServer({

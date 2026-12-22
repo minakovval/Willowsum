@@ -29,6 +29,7 @@ import {
   type StoredFile,
   type StoreRequest,
   type UploadBudget,
+  type VirusScanner,
 } from "./application/index.ts";
 
 export const fileStorageModule = defineModule({
@@ -53,6 +54,7 @@ export {
   cleanFileName,
   FILE_KINDS,
   FileNotFoundError,
+  FileScanUnavailableError,
   linkKey,
   UploadMemoryBusyError,
   uploadBudget,
@@ -64,8 +66,11 @@ export type {
   LinkKey,
   StoredFile,
   StoreRequest,
+  ScanVerdict,
   UploadBudget,
+  VirusScanner,
 } from "./application/index.ts";
+export { clamdScanner, eicarTestString, missingVirusScanner, testVirusScanner } from "./adapters/index.ts";
 
 /**
  * Stored files of spaces (ARC-06@PoC FR 4, NFR-01@PoC FR 4, NFR-15@PoC FR 18, FR 31): the type by content (CSV, TSV,
@@ -120,6 +125,8 @@ export interface FileStorageDeps {
   readonly objects: ObjectStorage;
   /** The key of signed links (≥ 32 bytes from the deployment's secrets). */
   readonly linkKey: LinkKey;
+  /** The virus checker: `clamdScanner` where clamd runs; without one, `missingVirusScanner` refuses every file. */
+  readonly scanner: VirusScanner;
   readonly now?: () => Date;
   readonly isolation?: IsolationOptions;
   /** Tests only: a smaller space limit. */
@@ -139,6 +146,7 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
     crypto: deps.keys,
     inspector: isolatedInspector(deps.isolation),
     linkKey: deps.linkKey,
+    scanner: deps.scanner,
     newId: randomUUID,
     now: deps.now ?? (() => new Date()),
     ...(deps.spaceBytes === undefined ? {} : { spaceBytes: deps.spaceBytes }),

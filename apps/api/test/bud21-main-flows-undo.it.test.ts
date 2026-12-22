@@ -28,7 +28,12 @@ import { acceptancesTx } from "../src/modules/categorization/adapters/db/accepta
 import { undoAcceptance } from "../src/modules/categorization/application/acceptance-undo.ts";
 import { startRun } from "../src/modules/categorization/application/runs.ts";
 import type { RuleCondition } from "../src/modules/categorization/domain/rule.ts";
-import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  type FileStorage,
+} from "../src/modules/file-storage/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import {
@@ -344,6 +349,7 @@ beforeAll(async () => {
     keys,
     objects: memoryObjectStorage(),
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });

@@ -169,6 +169,8 @@ async function startLocked(
     // The stored originals live in a directory of this run: the worker role reads what the API role stored (the parse
     // of an import file, BUD-21 AC1 e2e).
     WS_FILES_DIR: filesDir,
+    // Synthetic files only: the test virus checker, asked for by name.
+    WS_FILE_SCANNER: "test",
     WS_ERASURE_LOG_DIR: erasureDir,
   };
   // IMP-10@PoC FR 3, AC10 (#1124, #1125): the deploy loads the template library after the migrations; this stack stands

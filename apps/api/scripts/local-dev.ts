@@ -71,6 +71,7 @@ import {
   roleEnv,
   roleErasure,
   roleMailSink,
+  roleScanner,
   webEnv,
   webOrigin,
   type LocalDevOptions,
@@ -505,6 +506,7 @@ try {
       fileLinkKey,
       kmsKeyFile: settings.kmsKeyFile,
       ...roleMailSink(role, settings),
+      ...roleScanner(role, settings),
       ...roleErasure(role, settings, devUrl),
     });
     const entry = start(role, [path.join(apiDir, "src/main.ts"), "--role", role], apiDir, env);
@@ -533,6 +535,10 @@ Logs: ${shown(logDir)}/{api,worker,scheduler,web}.log
 
 Letters are not sent. Type the email you signed up with and press Enter to get its confirmation link.
 Type «limits» to reset the sign-up limits. Ctrl+C stops everything; your data is kept.
+`);
+if (settings.clamdAddress === undefined && !settings.testScanner)
+  console.log(`No virus checker: every file upload is refused. Set WS_CLAMD_ADDRESS (clamd), or
+WS_FILE_SCANNER=test for synthetic files only.
 `);
 
 const rl = createInterface({ input: process.stdin });

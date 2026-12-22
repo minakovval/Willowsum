@@ -56,7 +56,13 @@ import { createEntitlements } from "./modules/plan-catalog/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
 import { isolatedStatementParser } from "./modules/file-parsers/index.ts";
-import { createFileStorage, linkKey } from "./modules/file-storage/index.ts";
+import {
+  clamdScanner,
+  createFileStorage,
+  linkKey,
+  missingVirusScanner,
+  testVirusScanner,
+} from "./modules/file-storage/index.ts";
 import { createImportRecipesReader, createImportRecipesServices } from "./modules/import-recipes/index.ts";
 import {
   createHistoryDerivationRows,
@@ -318,6 +324,15 @@ const filesConfigured = s3 !== undefined && config.files.linkKey !== undefined;
 // A deployed process never keeps a space's files in memory: without the storage it serves none (fail closed).
 if (config.deployed && !filesConfigured && filesRole)
   logEvent("files.storage_missing", "error", { "ws.module": "file-storage", "ws.role": config.role });
+// The virus check of uploads (IMP-19@import FR 6): clamd; the test checker only where the configuration allows it and
+// it was asked for by name; otherwise none, and every upload is refused.
+if (config.role === "api" && !config.files.clamdAddress && !config.files.testScanner)
+  logEvent("files.scanner_missing", "error", { "ws.module": "file-storage", "ws.role": config.role });
+const scanner = config.files.clamdAddress
+  ? clamdScanner({ address: config.files.clamdAddress })
+  : config.files.testScanner && !config.deployed
+    ? testVirusScanner()
+    : missingVirusScanner();
 const files =
   filesRole && (filesConfigured || !config.deployed)
     ? createFileStorage({
@@ -330,6 +345,7 @@ const files =
             ? directoryObjectStorage(config.files.dir)
             : memoryObjectStorage(),
         linkKey: linkKey(config.files.linkKey ?? randomBytes(32)),
+        scanner,
         ...(config.files.uploadMemoryMib !== undefined
           ? { uploadMemoryBytes: config.files.uploadMemoryMib * 1024 * 1024 }
           : {}),

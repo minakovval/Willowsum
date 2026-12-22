@@ -17,7 +17,12 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 import { importedTransactionsFor, rollbackPairRelease, schedulerDailyTasks } from "../src/wiring.ts";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
-import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  type FileStorage,
+} from "../src/modules/file-storage/index.ts";
 import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
@@ -272,6 +277,7 @@ beforeAll(async () => {
     keys,
     objects: memoryObjectStorage(),
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   app = buildServer({

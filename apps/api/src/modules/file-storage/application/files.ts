@@ -2,10 +2,11 @@ import { createHash } from "node:crypto";
 import { FILE_LIMITS, reject } from "../domain/index.ts";
 import { signLink, verifyLink, type LinkKey } from "./signed-link.ts";
 import type { UploadBudget } from "./upload-budget.ts";
+import { scanFile, type VirusScanner } from "./virus-scan.ts";
 
 /**
  * Stored files (ARC-06@PoC FR 4, NFR-01@PoC FR 4, NFR-15@PoC FR 18, FR 31). A file is read under the request's
- * budget, inspected in the parsing worker, sealed with its space's key and only then stored: the object first, its row
+ * budget, inspected in the parsing worker, checked for viruses, sealed with its space's key and only then stored: the object first, its row
  * in the same transaction, under the space's limits lock with the 100 GiB check. A rejected file leaves nothing in the
  * object storage or the database. It is served only through a signed link (≤ 15 minutes) of its own space, only as a
  * download with the type of its content and `nosniff`.
@@ -68,6 +69,7 @@ export interface FilesDeps {
   readonly objects: FileObjects;
   readonly crypto: FileCrypto;
   readonly inspector: { inspect(bytes: Uint8Array): Promise<FileInspection> };
+  readonly scanner: VirusScanner;
   readonly audit: FilesAudit;
   readonly linkKey: LinkKey;
   readonly newId: () => string;
@@ -133,6 +135,8 @@ async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<St
   }
   const bytes = await request.budget.read(request.body);
   const inspection = await deps.inspector.inspect(bytes);
+  // IMP-19@import FR 6: nothing is stored before the check passes.
+  if ((await scanFile(deps.scanner, bytes)) === "infected") reject("INFECTED");
   const id = deps.newId();
   const file: StoredFile = {
     id,

@@ -8,6 +8,7 @@ import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import {
   createFileStorage,
+  testVirusScanner,
   linkKey,
   uploadBudget,
   type FileStorage,
@@ -52,6 +53,7 @@ beforeEach(() => {
     keys: createSpaceKeys(db.databases.for("household"), audit, kms),
     objects,
     linkKey: linkKey(Buffer.alloc(32, 7)),
+    scanner: testVirusScanner(),
   });
   return () => rmSync(dir, { recursive: true, force: true });
 });

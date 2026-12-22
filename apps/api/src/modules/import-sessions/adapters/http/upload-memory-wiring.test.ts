@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { memoryObjectStorage } from "../../../../platform/adapters/object-storage/index.ts";
-import { createFileStorage, linkKey, UploadMemoryBusyError } from "../../../file-storage/index.ts";
+import {
+  createFileStorage,
+  testVirusScanner,
+  linkKey,
+  UploadMemoryBusyError,
+} from "../../../file-storage/index.ts";
 import { fileOriginals } from "./services.ts";
 
 const MiB = 1024 * 1024;
@@ -36,6 +41,7 @@ describe("the import uploads read under the process's shared upload memory (IMP-
       keys: {} as never,
       objects: memoryObjectStorage(),
       linkKey: linkKey(Buffer.alloc(32)),
+      scanner: testVirusScanner(),
       uploadMemoryBytes: 150 * MiB,
     });
     const originals = fileOriginals(files);

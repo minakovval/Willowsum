@@ -8,6 +8,7 @@ import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createDataErasure } from "../src/modules/data-erasure/index.ts";
 import {
   createFileStorage,
+  testVirusScanner,
   FileNotFoundError,
   linkKey,
   SIGNED_LINK_MAX_TTL_MS,
@@ -170,6 +171,7 @@ beforeAll(async () => {
     keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
     objects,
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(t),
   });
   const identity = createIdentityServices({

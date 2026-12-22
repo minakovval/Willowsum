@@ -140,6 +140,13 @@ export interface Config {
      * together with the S3 settings.
      */
     readonly dir?: string;
+    /**
+     * The virus check of uploads (BUD-13@import FR 4, IMP-19@import FR 6): clamd (`WS_CLAMD_ADDRESS`, `host:port` or a
+     * Unix socket path). Locally only, `WS_FILE_SCANNER=test` asks for the test checker (EICAR only; synthetic files).
+     * With neither, every upload is refused: a file that was not checked is never stored.
+     */
+    readonly clamdAddress?: string;
+    readonly testScanner?: boolean;
   };
   /**
    * «Clear all data» and the owner's erasure (NFR-12; ADR-0013). `logDir` (`WS_ERASURE_LOG_DIR`, an absolute path): the
@@ -402,6 +409,11 @@ export function loadConfig(
       .string()
       .regex(/^\/[^\0\r\n]{1,500}$/)
       .optional(),
+    WS_CLAMD_ADDRESS: z
+      .string()
+      .regex(/^(\/[^\0\r\n]{1,100}|[A-Za-z0-9.-]{1,253}:[0-9]{1,5})$/)
+      .optional(),
+    WS_FILE_SCANNER: z.literal("test").optional(),
     WS_ERASURE_LOG_DIR: z
       .string()
       .regex(/^\/[^\0\r\n]{1,500}$/)
@@ -534,6 +546,12 @@ export function loadConfig(
       (DEPLOYED_ENVIRONMENTS.has(d.WS_TELEMETRY_ENVIRONMENT) || d.WS_S3_ENDPOINT !== undefined)
     )
       problems.push("WS_FILES_DIR");
+    // The test checker finds only the EICAR string: never in a deployed process, never beside a real one.
+    if (
+      d.WS_FILE_SCANNER !== undefined &&
+      (DEPLOYED_ENVIRONMENTS.has(d.WS_TELEMETRY_ENVIRONMENT) || d.WS_CLAMD_ADDRESS !== undefined)
+    )
+      problems.push("WS_FILE_SCANNER");
   }
   // The login that lets the erasure roles in belongs to the worker alone: no other process holds it.
   if (parsed.success && role !== "worker" && parsed.data.WS_ERASURE_ADMIN_URL !== undefined)
@@ -656,6 +674,8 @@ export function loadConfig(
         ? { linkKey: Buffer.from(v["WS_FILE_LINK_KEY"] as string, "base64") }
         : {}),
       ...(v["WS_FILES_DIR"] !== undefined ? { dir: v["WS_FILES_DIR"] as string } : {}),
+      ...(v["WS_CLAMD_ADDRESS"] !== undefined ? { clamdAddress: v["WS_CLAMD_ADDRESS"] as string } : {}),
+      ...(v["WS_FILE_SCANNER"] === "test" ? { testScanner: true } : {}),
       ...(v["WS_UPLOAD_MEMORY_MIB"] !== undefined
         ? { uploadMemoryMib: v["WS_UPLOAD_MEMORY_MIB"] as number }
         : {}),

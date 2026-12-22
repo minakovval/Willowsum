@@ -12,7 +12,7 @@ import {
   type IncomingRow,
   type PlanDeps,
 } from "../src/modules/duplicate-matching/index.ts";
-import { createFileStorage, linkKey } from "../src/modules/file-storage/index.ts";
+import { createFileStorage, testVirusScanner, linkKey } from "../src/modules/file-storage/index.ts";
 import { csv } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import {
@@ -155,6 +155,7 @@ beforeAll(async () => {
     keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
     objects: memoryObjectStorage(),
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => new Date(clock.now()),
   });
   candidates = createImportCandidates(db.databases.for("transactions"));

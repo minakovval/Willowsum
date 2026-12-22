@@ -48,6 +48,7 @@ const KNOWN_CODES: ReadonlySet<string> = new Set([
   "PARSE_TIMEOUT",
   "PARSE_MEMORY",
   "SPACE_STORAGE_LIMIT",
+  "INFECTED",
   "BATCH_TOO_MANY_FILES",
   "BATCH_TOO_LARGE",
   // IMP-19 FR 2: the upload body did not arrive in time.

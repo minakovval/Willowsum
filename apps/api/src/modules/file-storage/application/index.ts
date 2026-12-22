@@ -27,5 +27,7 @@ export type {
 } from "./files.ts";
 export { linkKey, signLink, signSubject, verifyLink, verifySubject } from "./signed-link.ts";
 export type { LinkKey } from "./signed-link.ts";
+export { FileScanUnavailableError, scanFile } from "./virus-scan.ts";
+export type { ScanVerdict, VirusScanner } from "./virus-scan.ts";
 export { UploadMemoryBusyError, uploadBudget, uploadMemory } from "./upload-budget.ts";
 export type { UploadBudget, UploadMemory } from "./upload-budget.ts";

@@ -16,6 +16,7 @@ import {
 } from "../household/index.ts";
 import {
   createFileStorage,
+  testVirusScanner,
   FileNotFoundError,
   FileRejectedError,
   linkKey,
@@ -91,6 +92,7 @@ beforeAll(async () => {
     keys,
     objects,
     linkKey: linkKey(randomBytes(32)),
+    scanner: testVirusScanner(),
     now: () => clock,
   });
 });
@@ -235,6 +237,7 @@ describe("downloads only through signed links (ARC-06@poc FR 4, NFR-01@poc FR 3)
       keys,
       objects,
       linkKey: linkKey(randomBytes(32)),
+      scanner: testVirusScanner(),
       now: () => clock,
     });
     const householdId = await newSpace();
@@ -306,6 +309,7 @@ describe("the technical limit of a space's storage (NFR-15@poc FR 31)", () => {
       keys,
       objects,
       linkKey: linkKey(randomBytes(32)),
+      scanner: testVirusScanner(),
       spaceBytes: csv().length + 10,
     });
     const attempt = () =>

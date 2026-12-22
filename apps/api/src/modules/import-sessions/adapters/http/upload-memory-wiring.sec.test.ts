@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createFileStorage,
+  testVirusScanner,
   linkKey,
   UploadMemoryBusyError,
   type UploadBudget,
@@ -24,6 +25,7 @@ function storage() {
     keys: {} as never,
     objects: {} as never,
     linkKey: linkKey(Buffer.alloc(32, 7)),
+    scanner: testVirusScanner(),
     uploadMemoryBytes: 100 * MiB,
   });
 }

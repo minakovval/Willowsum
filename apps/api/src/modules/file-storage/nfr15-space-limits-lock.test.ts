@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { storeFile, type FilesDeps, type FilesTx, type StoredFile } from "./application/files.ts";
 import { linkKey } from "./application/signed-link.ts";
 import { uploadBudget } from "./application/upload-budget.ts";
-import { SPACE_LIMITS_LOCK } from "./adapters/index.ts";
+import { SPACE_LIMITS_LOCK, testVirusScanner } from "./adapters/index.ts";
 
 /**
  * NFR-15@poc FR 14: the check of a limit that applies runs under a lock of the space, so parallel requests cannot
@@ -60,6 +60,7 @@ function fake(spaceBytes: number) {
     inspector: { inspect: async () => ({ format: "csv", contentType: "text/csv" }) },
     audit: { stored: async () => undefined, removed: async () => undefined },
     linkKey: linkKey(Buffer.alloc(32, 7)),
+    scanner: testVirusScanner(),
     newId: (() => {
       let n = 0;
       return () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
