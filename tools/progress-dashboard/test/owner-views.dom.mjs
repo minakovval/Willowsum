@@ -727,11 +727,28 @@ describe('owner.html: the texts around the promotion and the reset (review of #2
   it('PRC-02 (owner, 2026-12-22): «чому», the date caption and the chart caption name the promotion and the reset', async () => {
     const w = await open({ state: state({ promo, lastExtraReset: soon, lastExtraResetManual: true }, true) });
     const why = text(w, 'fchist');
-    assert.match(why, /Почалася акція.*наближає дату/u);
-    assert.match(why, /скинуто вручну: залишок тижня став більшим/u);
+    assert.match(why, /Почалася акція.*без неї дата була б пізнішою/u);
+    assert.match(why, /скинуто вручну: без скидання дата була б пізнішою/u);
+    assert.doesNotMatch(why, /наближає/u);
     assert.doesNotMatch(why, /майже не змінились/u);
     assert.match(why, /Під час акції тиждень вміщає більше роботи/u);
     assert.match(text(w, 'scrumbs'), /Стовпці й пунктир — справжні витрати/u);
+  });
+  it('PRC-02 (owner, 2026-12-22): a reset-week reading feeds the estimate and the pace only while the pace is from it', async () => {
+    const limit = { snapshots: 5, capSnapshots: 3, capSkipped: 2, snapshotInCapacity: false };
+    const on = await open({ state: state({ ...limit, pace: { from: 'reading', days: 1, pct: 71 } }) });
+    assert.match(text(on, 'dqbox'), /З нього — оцінка використаного й темп\. Він із тижня з достроковим скиданням/u);
+    const after = await open({ state: state({ ...limit, pace: { from: 'record', days: 1, pct: null } }) });
+    assert.doesNotMatch(text(after, 'dqbox'), /З нього — оцінка/u);
+    assert.match(text(after, 'dqbox'), /Він із тижня з достроковим скиданням, тому в ємність тижня не входить/u);
+  });
+  it('PRC-02 (owner, 2026-12-22): a date moved by the end of the promotion is explained by the end', async () => {
+    const at = (d) => new Date(Date.parse(STATE.asOf) - d * DAY).toISOString();
+    const w = await open({ state: state({ promo: null, lastPromoEnd: { from: at(12), to: at(1) } }) });
+    assert.match(text(w, 'fchist'), /Акція закінчилась.*дата була б ранішою/u);
+    assert.doesNotMatch(text(w, 'fchist'), /майже не змінились/u);
+    const old = await open({ state: state({ promo: null, lastPromoEnd: { from: at(30), to: at(20) } }) });
+    assert.doesNotMatch(text(old, 'fchist'), /Акція закінчилась/u, 'the point was computed after the end');
   });
   it('PRC-02 (owner, 2026-12-22): without a promotion and a reset the texts are as before', async () => {
     const w = await open({ state: state({ promo: null, lastExtraReset: null }) });

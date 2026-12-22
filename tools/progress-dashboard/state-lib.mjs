@@ -505,6 +505,11 @@ export function limitPeriods(raw) {
   return { promotions, resets };
 }
 export const NO_PERIODS = Object.freeze({ promotions: [], resets: [] });
+// The latest promotion that is over (ISO times), for the page to explain a date its end moved; null when none is.
+export function endedPromo(promos, now) {
+  const p = promos.filter((x) => x.to <= now).at(-1);
+  return p ? { from: new Date(p.from).toISOString(), to: new Date(p.to).toISOString() } : null;
+}
 // The part of the time a…b (ms) that counts toward the limit: its length, each promotion hour × its factor.
 export function limitMs(a, b, promos = []) {
   let ms = b - a;

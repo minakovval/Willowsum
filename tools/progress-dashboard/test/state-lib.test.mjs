@@ -1248,6 +1248,11 @@ describe('PRC-02 (owner, 2026-12-22): holiday promotion and off-schedule reset i
     const r = L.capacityReadings(sessions, [read1('2026-12-21T20:00:00Z', 50), read1('2026-12-22T06:30:00Z', 30), read1('2026-12-22T12:02:00Z', 71), read1('2026-12-19T02:00:00Z', 5)], P);
     assert.deepEqual([r.values.length, r.skipped], [1, 2]);
   });
+  it('the latest ended promotion, for the page’s «чому»', () => {
+    assert.equal(L.endedPromo(promos, t('2027-01-03T23:59:00Z')), null);
+    assert.deepEqual(L.endedPromo(promos, t('2027-01-08T00:00:00Z')), { from: '2026-12-21T19:00:00.000Z', to: '2027-01-04T00:00:00.000Z' });
+    assert.match(read('tools/progress-dashboard/state.mjs'), /lastPromoEnd: L\.endedPromo\(promos, \+now\)/u);
+  });
   it('the window starts at the later of the scheduled and the off-schedule reset', () => {
     const scheduled = t('2026-12-17T02:00:00Z');
     assert.deepEqual(L.windowStart(scheduled, t('2026-12-22T06:30:00Z'), P.resets), { start: t('2026-12-21T20:37:00Z'), extra: t('2026-12-21T20:37:00Z') });

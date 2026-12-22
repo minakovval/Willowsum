@@ -282,7 +282,7 @@ const weeksUse = spend.weeks.map((w) => { const u = split.filter((d) => `${d.day
 const extraReset = periods.resets.filter((r) => r.at <= +now).at(-1) ?? null;
 const limitBox = { cap, pctRec: cap ? usedRec / cap : null, pctEst: cap ? usedEst / cap : null, usedRec, usedEst, recordedUntil: cost.recordedUntil,
   usedRecReal: L.usdBetween(sessions, winStart, recTo), leftReal: cap ? Math.max(0, cap - usedEst) / (L.limitMs(+now, reset, promos) / (reset - +now)) : null,
-  promo: L.promoBox({ sessions, promos, start: winStart, end: reset, now: +now, recTo }), lastExtraReset: extraReset && new Date(extraReset.at).toISOString(),
+  promo: L.promoBox({ sessions, promos, start: winStart, end: reset, now: +now, recTo }), lastPromoEnd: L.endedPromo(promos, +now), lastExtraReset: extraReset && new Date(extraReset.at).toISOString(),
   lastExtraResetManual: extraReset?.manual ?? false, lastExtraResetApprox: extraReset?.approx ?? false,
   snapshot: limit, snapshots: snaps.length, capSnapshots: capRead.values.length, capSkipped, snapshotInCapacity: L.capacityReadings(sessions, [{ ...limit, weeklyUsedPct: 100 }], periods).skipped === 0, weekSnapshots: snaps.filter((x) => Date.parse(x.at ?? `${x.date}T12:00:00Z`) >= winStart).length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
   idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: limPace.perDay, pace: { from: limPace.from, days: limPace.days, pct: limPace.pct ?? null },

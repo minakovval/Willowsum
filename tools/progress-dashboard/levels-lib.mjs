@@ -665,7 +665,8 @@ export function promoPart(promo, recordedUntil) {
   if (to === null) return null;
   const madrid = (t) => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' о ', ' ');
   const rec = ts(recordedUntil);
-  return `акція до ${madrid(to)} (Мадрид): витрачено $${Math.round(promo.usdReal)}, у ліміт $${Math.round(promo.usdLimit)} — за записаними сесіями${rec === null ? '' : ` (до ${madrid(rec)})`}`; // at most 120 characters (assertPublic)
+  // the public files refuse a text longer than MAX_TEXT (assertPublic): keep this row short
+  return `акція до ${madrid(to)} (Мадрид): витрачено $${Math.round(promo.usdReal)}, у ліміт $${Math.round(promo.usdLimit)} — за записаними сесіями${rec === null ? '' : ` (до ${madrid(rec)})`}`;
 }
 
 // Д-12: will the weekly limit last. `weekSnapshots` of the limit box = the readings since the last reset.
