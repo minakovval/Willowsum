@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { RECURRING_PAYMENTS, TRANSACTIONS } from "../fixture-data.mjs";
+import { CATEGORIES, RECURRING_PAYMENTS, TRANSACTIONS } from "../fixture-data.mjs";
 import { ANSWERS, answerFor } from "../fixtures.mjs";
 import { responseSchema, rootOf, validate } from "./json-schema.mjs";
 
@@ -16,7 +16,7 @@ const contract = JSON.parse(readFileSync(path.join(root, "packages/api-contract/
 const R = rootOf(contract);
 
 /** A concrete address for a contract path: `{transactionId}` / `{paymentId}` → one of the fixtures, any other `{x}` → `2026-12`. */
-const concrete = (p) => p.replace("{transactionId}", TRANSACTIONS[0].id).replace("{paymentId}", RECURRING_PAYMENTS.items[0].id).replace(/\{[^}]+\}/g, "2026-12");
+const concrete = (p) => p.replace("{transactionId}", TRANSACTIONS[0].id).replace("{paymentId}", RECURRING_PAYMENTS.items[0].id).replace("{list}", "liabilities").replace(/\{[^}]+\}/g, "2026-12");
 
 test("every answer that names a contract path is valid against that response schema", () => {
   const named = ANSWERS.filter((a) => a.contract !== null);
@@ -68,4 +68,11 @@ test("the data is invented: example.test addresses only, and the fixtures hold n
   for (const f of ["fixtures.mjs", "fixture-data.mjs"]) {
     assert.doesNotMatch(readFileSync(path.join(root, "tools/screenshots", f), "utf8"), /Date\.now|new Date\(|Math\.random|randomUUID/, f);
   }
+});
+
+test("every category icon of the fixtures is a name the app draws (an unknown one would be shot as «shapes»)", () => {
+  const src = readFileSync(path.join(root, "packages/ui/src/icons/CategoryIcon.tsx"), "utf8");
+  const names = [.../CATEGORY_ICON_NAMES = \[([^\]]+)\]/.exec(src)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(names.length >= 50, `${names.length} names`);
+  for (const c of CATEGORIES.groups.flatMap((g) => g.categories)) assert.ok(names.includes(c.icon), `${c.name}: «${c.icon}»`);
 });

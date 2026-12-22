@@ -1,0 +1,89 @@
+{
+  "file": "et-ethiopic.csv",
+  "country": "ET",
+  "region": "africa",
+  "locale": "am-ET",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "ETB",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["ефіопський календар: 13 місяців, рік на 7–8 років менший за григоріанський (18/02/2018)"],
+  "source": "en.wikipedia.org/wiki/Ethiopian_calendar",
+  "opening": "576975.00",
+  "closing": "947266.50",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "414921.00",
+      "currency": "ETB",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-5749.50",
+      "currency": "ETB",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-6142.50",
+      "currency": "ETB",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-12964.50",
+      "currency": "ETB",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-45669.00",
+      "currency": "ETB",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-5451.00",
+      "currency": "ETB",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-12042.00",
+      "currency": "ETB",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "70965.00",
+      "currency": "ETB",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-29595.00",
+      "currency": "ETB",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "4713.00",
+      "currency": "ETB",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-786.00",
+      "currency": "ETB",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1908.00",
+      "currency": "ETB",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}
