@@ -35,6 +35,7 @@ describe("BUD-06@poc (security review of #605): the cap of the window read", () 
       staleRateCount: 0,
       unavailableCount: 0,
       restricted: false,
+      rateStale: false,
       items: xs.map((x, i) => ({
         kind: "converted" as const,
         original: x.amount,
