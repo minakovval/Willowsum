@@ -2,6 +2,7 @@ import type { Role, StatementAnalysis } from "./analysis.ts";
 import { amountMark, recognizeCurrency } from "./currency.ts";
 import {
   dateCell,
+  isShortNamedDate,
   numberCell,
   readDate,
   readNumber,
@@ -154,6 +155,12 @@ export function readFigures(
     if (!d) return null;
     return readDate(d, d.parts[0].length === 4 ? "ymd" : (order ?? "dmy"));
   };
+  // «5 May 10» in a text is no sign of an operation: a two-digit year beside a month name counts in a date column only.
+  const dateColumns = new Set([column("date"), column("value-date")]);
+  const datesRow = (cell: string, i: number): boolean => {
+    const d = dateCell(cell);
+    return dateIn(cell) !== null && d !== null && (!isShortNamedDate(d) || dateColumns.has(i + 1));
+  };
   const found: { -readonly [K in keyof DeclaredFigures]: DeclaredFigures[K] } = {
     opening: null,
     closing: null,
@@ -175,7 +182,7 @@ export function readFigures(
     // operation, never a figure (the columns are not known yet: the table is analysed without the figures' rows).
     const at = row.findIndex((cell) => cell.trim() !== "");
     if (at < 0 || labelOf(row[at]!) === null) continue;
-    if (i >= from && row.some((cell) => dateIn(cell.trim()) !== null)) continue;
+    if (i >= from && row.some((cell, c) => datesRow(cell.trim(), c))) continue;
     const { kind, rest } = labelOf(row[at]!)!;
     const after = [rest, ...row.slice(at + 1)].map((c) => c.trim()).filter((c) => c !== "");
     const amountOf = kind === "debit-total" || kind === "credit-total" ? totalIn : amountIn;

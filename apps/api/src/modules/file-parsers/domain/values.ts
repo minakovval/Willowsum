@@ -71,13 +71,16 @@ const CLOCK =
 /** «р.», the Ukrainian «year» after a date. */
 const YEAR_MARK = "(?:\\s*р\\.?)?";
 const DATE = new RegExp(`^(\\d{1,4})([./-])(\\d{1,2})\\2(\\d{1,4})${YEAR_MARK}${CLOCK}$`, "iu");
-/** «01 Mar 2026», «1 бер. 2026 р.», «01-Mar-2026». */
+/** «01 Mar 2026», «1 бер. 2026 р.», «01-Mar-2026», «14-Oct-26». */
 const DAY_MONTH = new RegExp(
-  `^(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(\\p{L}+)\\.?[\\s,-]+(\\d{4})${YEAR_MARK}${CLOCK}$`,
+  `^(\\d{1,2})(?:st|nd|rd|th)?[\\s-]+(\\p{L}+)\\.?[\\s,-]+(\\d{4}|\\d{2})${YEAR_MARK}${CLOCK}$`,
   "iu",
 );
-/** «Mar 1, 2026». */
-const MONTH_DAY = new RegExp(`^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})${CLOCK}$`, "iu");
+/** «Mar 1, 2026»; a two-digit year only after a comma («Oct 14, 26»: «May 5 10» is text). */
+const MONTH_DAY = new RegExp(
+  `^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(?=\\d{4})|,\\s*(?=\\d{2}(?!\\d)))(\\d{4}|\\d{2})${CLOCK}$`,
+  "iu",
+);
 /** «20260301»: a date only where the whole column is one (`isCompactDateColumn`). */
 const COMPACT = /^((?:19[7-9]|20\d)\d)(\d{2})(\d{2})$/;
 
@@ -154,6 +157,30 @@ export function dateCell(cell: string, options: { readonly compact?: boolean } =
   if (compact)
     return { parts: [compact[1]!, compact[2]!, compact[3]!], separator: "", time: null, compact: true };
   return namedCell(text) ?? notationCell(text);
+}
+
+/** A month by name beside a two-digit year («14-Oct-26»): text such as «5 May 10» reads so too. */
+export const isShortNamedDate = (cell: DateCell): boolean =>
+  cell.named === true && cell.parts[2].length === 2;
+
+/**
+ * The date test for the cells of one column, the empty ones included: a month name with a two-digit year is a date under
+ * a date's header (`dateHeader`); under any other or none only where at least half of the cells are filled and dates are
+ * at least 4/5 of the filled, so «5 May 10» in descriptions or a rare note makes no date column (IMP-06@PoC FR 10).
+ */
+export function columnDateTest(
+  cells: readonly string[],
+  options: { readonly compact?: boolean; readonly dateHeader?: boolean } = {},
+): (cell: string) => boolean {
+  const filled = cells.filter((c) => c.trim() !== "");
+  const mostly =
+    options.dateHeader === true ||
+    (filled.length * 2 >= cells.length &&
+      filled.filter((c) => dateCell(c, options) !== null).length * 5 >= filled.length * 4);
+  return (cell) => {
+    const d = dateCell(cell, options);
+    return d !== null && (mostly || !isShortNamedDate(d));
+  };
 }
 
 /**
