@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:f
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
-import { answerFor } from "./fixtures.mjs";
+import { answerFor, isUnmocked } from "./fixtures.mjs";
 import { CONTEXT, DEFAULT_DESIGN, FIXED_TIME, FREEZE_CSS, LIBRARY_SHEET, designId, designUrl, fileOf, libraryOf, librarySheetHtml, manifestOf, parseDesigns, sha256, sheetHtml, targets } from "./lib.mjs";
 
 /**
@@ -19,6 +19,9 @@ import { CONTEXT, DEFAULT_DESIGN, FIXED_TIME, FREEZE_CSS, LIBRARY_SHEET, designI
  * `WS_E2E_CHROMIUM_PATH` points at an installed Chromium; without it Playwright's own one is used.
  * `--design` (release ds, row B2 part 3): the design versions to shoot, each opened with `?design=<version>`; default all.
  * The library sheet is made of the default version's gallery sections.
+ * A page that throws (an uncaught error or rejection, or an Error that an error boundary logs to the console) fails the
+ * run: every such page is named with its error, and no manifest is written. Other console errors and the reads without
+ * an answer of their own are only listed.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const args = process.argv.slice(2);
@@ -85,6 +88,43 @@ const browser = await chromium.launch({
 });
 const entries = [];
 const galleryIds = [];
+/** «page: what it threw» — any entry fails the run. */
+const failures = new Set();
+/** Listed at the end, never a failure: text → the ids of the pages that had it. */
+const consoleErrors = new Map();
+const unmocked = new Map();
+const note = (map, key, id) => map.set(key, (map.get(key) ?? new Set()).add(id));
+const listed = (title, map) => {
+  if (map.size === 0) return;
+  console.warn(`${title}:`);
+  for (const [key, ids] of map) console.warn(`  ${key} (${[...ids].join(", ")})`);
+};
+
+/** Collects what the page throws. No boundary catches → `pageerror`; a boundary catches → React logs the Error. */
+function watch(page, id) {
+  const thrown = [];
+  const pending = [];
+  page.on("pageerror", (e) => thrown.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    pending.push(
+      Promise.all(m.args().map((a) => a.evaluate((v) => (v instanceof Error ? v.message : null)).catch(() => null))).then((found) => {
+        const message = found.find((x) => x !== null);
+        if (message !== undefined) thrown.push(message);
+        // The numbers differ from line to line of one and the same complaint: one line for all of them.
+        else note(consoleErrors, m.text().split("\n")[0].replace(/-?\d+(\.\d+)?/g, "N").slice(0, 200), id);
+      }),
+    );
+  });
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.origin === origin && url.pathname.startsWith("/v1/") && isUnmocked(r.method(), url.pathname)) note(unmocked, `${r.method()} ${url.pathname}`, id);
+  });
+  return async () => {
+    await Promise.all(pending);
+    return thrown;
+  };
+}
 try {
   const context = await browser.newContext({ ...CONTEXT, baseURL: origin });
   // Tracing stays off (the brief); nothing but the app's own origin and the fixtures is reachable.
@@ -107,45 +147,56 @@ try {
   for (const t of runs) {
     // A page of its own for every shot: no state of the earlier page (storage is per context, cleared below).
     const page = await context.newPage();
-    await page.clock.setFixedTime(new Date(FIXED_TIME));
-    await page.goto(designUrl(t.url, t.design), { waitUntil: "load" });
-    // B2 part 3: the version must be on the root (theme-init.js); otherwise the shot would be of another version.
-    const onRoot = await page.evaluate(() => document.documentElement.getAttribute("data-design"));
-    if (onRoot !== t.design) throw new Error(`${t.id}: the page opened in design «${onRoot}», not «${t.design}»`);
-    await page.addStyleTag({ content: FREEZE_CSS });
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForLoadState("networkidle");
-    if (t.click) {
-      // A state of the page: a click opens it (the detail panel beside the list); no panel → loud failure.
-      await page.locator(t.click).first().click();
-      await page.locator(".tx-split[data-panel]").waitFor();
+    const id = designId(t.id, t.design);
+    const thrown = watch(page, id);
+    try {
+      await page.clock.setFixedTime(new Date(FIXED_TIME));
+      await page.goto(designUrl(t.url, t.design), { waitUntil: "load" });
+      // B2 part 3: the version must be on the root (theme-init.js); otherwise the shot would be of another version.
+      const onRoot = await page.evaluate(() => document.documentElement.getAttribute("data-design"));
+      if (onRoot !== t.design) throw new Error(`${t.id}: the page opened in design «${onRoot}», not «${t.design}»`);
+      await page.addStyleTag({ content: FREEZE_CSS });
+      await page.evaluate(() => document.fonts.ready);
       await page.waitForLoadState("networkidle");
-    }
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const r = await shoot(page, "page", t.id, t.design, { fullPage: t.kind !== "gallery" });
-    entries.push({ kind: t.kind, id: designId(t.id, t.design), path: t.path, design: t.design, file: r.file, width: r.width, height: r.height, sha256: sha256(r.bytes) });
-    if (t.kind === "gallery") {
-      const sections = page.locator("section.gallery-section");
-      const count = await sections.count();
-      if (t.design === DEFAULT_DESIGN) {
-        for (let i = 0; i < count; i++) galleryIds.push((await sections.nth(i).getAttribute("aria-labelledby")) ?? `section-${i}`);
+      if (t.click) {
+        // A state of the page: a click opens it (the detail panel beside the list); no panel → loud failure.
+        await page.locator(t.click).first().click();
+        await page.locator(".tx-split[data-panel]").waitFor();
+        await page.waitForLoadState("networkidle");
       }
-      for (let i = 0; i < count; i++) {
-        const section = sections.nth(i);
-        const id = (await section.getAttribute("aria-labelledby")) ?? `section-${i}`;
-        // S1л: the label of the sheet «бібліотека» is the section's own `data-component`; none → loud failure.
-        const components = ((await section.getAttribute("data-component")) ?? "").split(/\s+/).filter(Boolean);
-        if (components.length === 0) throw new Error(`gallery section «${id}» has no data-component`);
-        // Every gallery entry must be on the sheet: a hidden section is an error, not a skipped image.
-        if (!(await section.isVisible())) throw new Error(`gallery section «${id}» is not visible: it cannot be shot`);
-        const title = (await section.locator("h2").first().innerText()).trim();
-        await section.scrollIntoViewIfNeeded();
-        const c = await shoot(section, "component", id, t.design);
-        entries.push({ kind: "component", id: designId(id, t.design), path: `${t.path}#${id}`, design: t.design, file: c.file, width: c.width, height: c.height, sha256: sha256(c.bytes), components, title });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const r = await shoot(page, "page", t.id, t.design, { fullPage: t.kind !== "gallery" });
+      entries.push({ kind: t.kind, id: designId(t.id, t.design), path: t.path, design: t.design, file: r.file, width: r.width, height: r.height, sha256: sha256(r.bytes) });
+      if (t.kind === "gallery") {
+        const sections = page.locator("section.gallery-section");
+        const count = await sections.count();
+        if (t.design === DEFAULT_DESIGN) {
+          for (let i = 0; i < count; i++) galleryIds.push((await sections.nth(i).getAttribute("aria-labelledby")) ?? `section-${i}`);
+        }
+        for (let i = 0; i < count; i++) {
+          const section = sections.nth(i);
+          const id = (await section.getAttribute("aria-labelledby")) ?? `section-${i}`;
+          // S1л: the label of the sheet «бібліотека» is the section's own `data-component`; none → loud failure.
+          const components = ((await section.getAttribute("data-component")) ?? "").split(/\s+/).filter(Boolean);
+          if (components.length === 0) throw new Error(`gallery section «${id}» has no data-component`);
+          // Every gallery entry must be on the sheet: a hidden section is an error, not a skipped image.
+          if (!(await section.isVisible())) throw new Error(`gallery section «${id}» is not visible: it cannot be shot`);
+          const title = (await section.locator("h2").first().innerText()).trim();
+          await section.scrollIntoViewIfNeeded();
+          const c = await shoot(section, "component", id, t.design);
+          entries.push({ kind: "component", id: designId(id, t.design), path: `${t.path}#${id}`, design: t.design, file: c.file, width: c.width, height: c.height, sha256: sha256(c.bytes), components, title });
+        }
       }
+    } catch (error) {
+      // A page that threw is blank and fails the next step: report what it threw, not the step.
+      if ((await thrown()).length === 0) throw error;
     }
+    for (const message of await thrown()) failures.add(`${id}: ${message}`);
     await page.close();
   }
+  listed("Console errors (not a failure)", consoleErrors);
+  listed("Reads without an answer of their own in fixtures.mjs", unmocked);
+  if (failures.size > 0) throw new Error(`${failures.size} page error(s), no manifest written:\n  ${[...failures].join("\n  ")}`);
   const manifest = manifestOf(entries, { browser: `chromium ${browser.version()}`, designs });
   // S1л: a new top-level key (additive); T1 and B1 read it. Only when the gallery was shot in the default version.
   const library = manifest.shots.filter((e) => e.design === DEFAULT_DESIGN);

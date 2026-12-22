@@ -1,0 +1,20 @@
+Umsatzanzeige
+Konto;DE00 9999 0000 1234 5678
+Zeitraum;27.10.2025 - 05.12.2025
+Anfangssaldo;687,70
+
+Buchungstag;Valuta;Empfänger/Zahlungspflichtiger;Vorgang/Verwendungszweck;Währung;Umsatz; 
+28.10.2025;28.10.2025;Beispiel GmbH;LOHN/GEHALT Beispiel GmbH;EUR;3.004,20;H
+30.10.2025;30.10.2025;Märkte Fiktiv;Lastschrift Müller Märkte Fiktiv;EUR;22,85;S
+03.11.2025;03.11.2025;Bäckerei Muster;Kartenzahlung Bäckerei Muster;EUR;50,27;S
+03.11.2025;03.11.2025;Musterstadt Abschlag;Stadtwerke Musterstadt Abschlag;EUR;57,57;S
+07.11.2025;07.11.2025;Jürgen Beispiel;Überweisung an Jürgen Beispiel;EUR;649,12;S
+12.11.2025;12.11.2025;Märkte Fiktiv;Lastschrift Müller Märkte Fiktiv;EUR;15,52;S
+14.11.2025;14.11.2025;GA 4711;Bargeldauszahlung GA 4711;EUR;90,09;S
+18.11.2025;18.11.2025;Grete Muster;Gutschrift von Grete Muster;EUR;502,53;H
+21.11.2025;21.11.2025;Bäckerei Muster;Kartenzahlung Bäckerei Muster;EUR;201,80;S
+25.11.2025;25.11.2025;Märkte Fiktiv;Rückerstattung Müller Märkte Fiktiv;EUR;23,96;H
+30.11.2025;30.11.2025;Kontoführungsentgelt;Kontoführungsentgelt;EUR;3,39;S
+04.12.2025;04.12.2025;Märkte Fiktiv;Lastschrift Müller Märkte Fiktiv;EUR;6,82;S
+
+Endsaldo;3.120,96

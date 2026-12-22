@@ -1,0 +1,89 @@
+{
+  "file": "no-ut-inn.csv",
+  "country": "NO",
+  "region": "europe",
+  "locale": "nb-NO",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "NOK",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["«Ut fra konto» / «Inn på konto»", "без залишку"],
+  "source": "типовий для норвезьких банків",
+  "opening": "41610.93",
+  "closing": "47480.03",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "26461.18",
+      "currency": "NOK",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-459.10",
+      "currency": "NOK",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-225.57",
+      "currency": "NOK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-372.99",
+      "currency": "NOK",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-16847.88",
+      "currency": "NOK",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-286.88",
+      "currency": "NOK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2315.19",
+      "currency": "NOK",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "632.73",
+      "currency": "NOK",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-579.85",
+      "currency": "NOK",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "342.81",
+      "currency": "NOK",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-34.28",
+      "currency": "NOK",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-445.88",
+      "currency": "NOK",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

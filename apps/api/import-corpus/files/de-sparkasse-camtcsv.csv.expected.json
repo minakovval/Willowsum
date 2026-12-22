@@ -1,0 +1,94 @@
+{
+  "file": "de-sparkasse-camtcsv.csv",
+  "country": "DE",
+  "region": "europe",
+  "locale": "de-DE",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "рік двома цифрами",
+    "дата валютування поруч з датою проведення",
+    "усі клітинки в лапках",
+    "новіші зверху"
+  ],
+  "source": "типовий формат CSV-CAMT німецьких ощадних кас",
+  "opening": "4282.43",
+  "closing": "5471.78",
+  "rows": [
+    {
+      "date": "2025-12-04",
+      "amount": "-10.32",
+      "currency": "EUR",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-5.64",
+      "currency": "EUR",
+      "description": "Kontoführungsentgelt"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "23.83",
+      "currency": "EUR",
+      "description": "Rückerstattung Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-123.39",
+      "currency": "EUR",
+      "description": "Kartenzahlung Bäckerei Muster"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "147.03",
+      "currency": "EUR",
+      "description": "Gutschrift von Grete Muster"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-39.48",
+      "currency": "EUR",
+      "description": "Bargeldauszahlung GA 4711"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-28.02",
+      "currency": "EUR",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-722.73",
+      "currency": "EUR",
+      "description": "Überweisung an Jürgen Beispiel"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-70.37",
+      "currency": "EUR",
+      "description": "Stadtwerke Musterstadt Abschlag"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-76.03",
+      "currency": "EUR",
+      "description": "Kartenzahlung Bäckerei Muster"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-30.88",
+      "currency": "EUR",
+      "description": "Lastschrift Müller Märkte Fiktiv"
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "2125.35",
+      "currency": "EUR",
+      "description": "LOHN/GEHALT Beispiel GmbH"
+    }
+  ]
+}

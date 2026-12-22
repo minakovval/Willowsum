@@ -172,13 +172,16 @@ describe("DS-09@poc scales (stylesheets)", () => {
     expect(find(".ws-dialog", "box-shadow")).toBe("var(--ws-shadow-dialog)");
   });
 
-  it("DS-09@poc FR 6: there are no other shadow levels — every outer shadow is one of the three tokens; the rest are inset markers or a 1 px divider", () => {
+  it("DS-09@poc FR 6: there are no other shadow levels — every outer shadow is one of the three tokens (v2 adds `shadow-toast`, CMP-20@ds FR3); the rest are inset markers, a 1 px divider or no shadow", () => {
     const shadowDecls = decls.filter((d) => d.property === "box-shadow" || d.property === "text-shadow");
     expect(shadowDecls.length).toBeGreaterThan(10);
     for (const d of shadowDecls) {
       expect(d.property).toBe("box-shadow");
       const ok =
         /^var\(--ws-shadow-(raised|popover|dialog)\)$/.test(d.value) ||
+        // Design v2 only: the toast's own shadow, and the tooltip that drops v1's (CMP-20@ds FR3, CMP-25@ds FR2).
+        (d.selector.startsWith('[data-design="v2"] ') &&
+          (d.value === "var(--ws-shadow-toast)" || d.value === "none")) ||
         /^inset /.test(d.value) ||
         d.value === "0 -1px 0 var(--ws-line)";
       expect(ok, `${d.selector}: ${d.value}`).toBe(true);
