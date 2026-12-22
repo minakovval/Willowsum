@@ -890,6 +890,8 @@ const server = buildServer({
             // BUD-02 a: the space's budget over the category tree, the accounts, the period's transactions with their
             // categories, each converted at the NBU rate of its date (fx-rates).
             budget: budgetServices,
+            // ARC-10@accounts FR 2: the reads of the net-worth snapshots.
+            reports: spaceTodays,
             // BUD-08 a: «Грошовий потік» over the category tree, the accounts, the period's transactions with their
             // categories, the proposed transfers (left out) and the NBU rate of each date (fx-rates).
             cashflow: createCashflowServices({

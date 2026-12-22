@@ -7,13 +7,14 @@ import { entryRecorded } from "../ledger/index.ts";
 import { categoriesChanged } from "../categorization/index.ts";
 import { transactionPairingChanged } from "../transactions/index.ts";
 import { pairsChanged } from "../transfer-matching/index.ts";
-import { readSnapshot, snapshotCalculators, valueDate, type SnapshotSources } from "./application/index.ts";
+import { readSnapshotOn, snapshotCalculators, type SnapshotSources } from "./application/index.ts";
 import type { SnapshotKind } from "./domain/index.ts";
 import {
   createReportsRatesRefresh,
   createReportsRecovery,
   databaseSnapshotStore,
   eraseHouseholdReports,
+  reportsRoutes,
   reportsSubscriptions,
   reportsWorkerQueue,
 } from "./adapters/index.ts";
@@ -21,6 +22,7 @@ import {
 export const reportsModule = defineModule({
   name: "reports",
   publishes: [],
+  routes: reportsRoutes,
   consumes: [
     entryRecorded,
     netWorthAccountsChanged,
@@ -31,6 +33,7 @@ export const reportsModule = defineModule({
 });
 
 export { createReportsRatesRefresh, createReportsRecovery, reportsSubscriptions };
+export type { ReportsServices } from "./adapters/index.ts";
 export type { SnapshotSources } from "./application/index.ts";
 export type { DayHoldings, HistoryValue, Holding, NetWorthValue, ReportedSum } from "./application/index.ts";
 export type { SnapshotKind } from "./domain/index.ts";
@@ -72,12 +75,9 @@ export function createSnapshotReader(
     async read(householdId, kind) {
       // Read before the transaction: household's database is another module's.
       const date = await today(householdId);
-      const read = await db.inHousehold(householdId, (q) =>
-        readSnapshot(databaseSnapshotStore(q), { householdId, kind }),
+      return db.inHousehold(householdId, (q) =>
+        readSnapshotOn(databaseSnapshotStore(q), { householdId, kind }, date),
       );
-      const computedFor = valueDate(read.value);
-      if (computedFor === undefined || computedFor === date) return read;
-      return { ...read, available: false, stale: true, value: null };
     },
   };
 }

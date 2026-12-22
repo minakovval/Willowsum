@@ -212,7 +212,7 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
 
 | Публікує | Версія | Коли |
 | -------- | ------ | ---- |
-| —        |        |      |
+| `transfer-matching.pairs-changed` | 1 | у транзакції підтвердження чи роз'єднання пари повернення або холду; без даних, крім простору. Споживач — `reports` (#2212) |
 
 | Споживає | Версія | Навіщо |
 | -------- | ------ | ------ |
@@ -220,7 +220,7 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
 
 ## Власні таблиці
 
-Схема `transfer_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Таблиця `refund_pairs` (0001): підтверджена пара
+Схема `transfer_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. `outbox_events`, `jobs` — черга модуля (ARC-04, 0005). Таблиця `refund_pairs` (0001): підтверджена пара
 повернення (`refund_id`, `purchase_id`; операція — в одній парі щонайбільше) і попередня категорія повернення (`before_*`,
 `carried_version`), щоб «Роз'єднати» її повернув. Лише ідентифікатори, без зовнішніх ключів між схемами.
 Таблиця `pair_dismissals` (0003): «Не пара» для повернення (`kind` `refund`; `first_id` — покупка, `second_id` — повернення) або

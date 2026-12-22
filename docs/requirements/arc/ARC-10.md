@@ -32,7 +32,7 @@
 - [beta] Спільні правила: П-24, NFR-04
 - Сценарії: —
 - Модуль: —
-- [лише accounts] Перевіряється: apps/api/test/c11-snapshots.it.test.ts, apps/api/test/c11-snapshot-cas.it.test.ts, apps/api/test/c11-snapshots-sec.it.test.ts, apps/api/test/c11-snapshot-store.it.test.ts, apps/api/src/modules/reports/application/snapshot-pass.test.ts, apps/api/src/modules/reports/application/calculators.test.ts, apps/api/src/modules/reports/application/calculators-sec.test.ts, apps/api/src/modules/reports/application/summary-snapshots.test.ts, apps/api/src/modules/reports/domain/calculators.test.ts, apps/api/test/c11-networth.it.test.ts, apps/api/test/c11-wiring.test.ts, apps/api/src/modules/household/domain/spaces.test.ts
+- [лише accounts] Перевіряється: apps/api/test/arc10-snapshot-read.it.test.ts, apps/api/test/c11-snapshots.it.test.ts, apps/api/test/c11-snapshot-cas.it.test.ts, apps/api/test/c11-snapshots-sec.it.test.ts, apps/api/test/c11-snapshot-store.it.test.ts, apps/api/src/modules/reports/application/snapshot-pass.test.ts, apps/api/src/modules/reports/application/calculators.test.ts, apps/api/src/modules/reports/application/calculators-sec.test.ts, apps/api/src/modules/reports/application/summary-snapshots.test.ts, apps/api/src/modules/reports/domain/calculators.test.ts, apps/api/test/c11-networth.it.test.ts, apps/api/test/c11-wiring.test.ts, apps/api/src/modules/household/domain/spaces.test.ts
 - [beta] Перевіряється: —
 
 #. [accounts] Архітектура розрахована на 10 000 просторів і ≤ 1 000 одночасних користувачів без змін архітектури; ресурси збільшуються за рахунок додавання екземплярів API і воркерів та потужності БД.
