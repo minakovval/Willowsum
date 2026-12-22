@@ -551,4 +551,73 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     pick("Наявний рахунок для Подорожі", ACC);
     expect(within(rowOf("Подорожі")).getByRole("checkbox", { name: "+ додати ще валюту PLN" })).toBeTruthy();
   });
+
+  const closing = (amount: string, currency: string) => ({
+    suggestedBalance: { amount, currency, source: "statement", date: "2025-11-20" },
+  });
+  it.each([
+    ["another currency", travel(WRONG, closing("10.00", "EUR")), "Змінити"],
+    ["an unknown currency", travel(reading(null, false, "unknown"), { currency: null }), "Вказати"],
+  ])(
+    "IMP-08@main-flows FR 7, FR 8: after %s is replaced, the file's closing balance in the chosen currency is offered and sent",
+    async (_, first, button) => {
+      let applied = false;
+      const { client, calls } = api(
+        () => [applied ? travel(CHOSEN, { currency: "UAH", ...closing("2500.00", "UAH") }) : first],
+        {
+          [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+            const list = (c.body as { decisions: { kind: string }[] }).decisions;
+            if (list.some((d) => d.kind === "account-currency")) applied = true;
+            return { status: 200, body: { version: 4 } };
+          },
+        },
+      );
+      renderAt(at, client);
+      const { dialog } = await openDialog("Подорожі", button);
+      choose(dialog, "UAH");
+      await dialog.findByText("Зміниться транзакцій: 12 з 240");
+      fireEvent.click(dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() =>
+        expect(decisions(calls).at(-1)).toMatchObject({
+          kind: "file-account",
+          action: "create",
+          balances: [{ currency: "UAH", amount: "2500.00" }],
+        }),
+      );
+      expect(rowOf("Подорожі").textContent).toContain("З виписки");
+    },
+  );
+
+  it("IMP-08@main-flows AC46: a late answer about the choice before is not shown for the new one", async () => {
+    const answers: ((r: Reply) => void)[] = [];
+    const { client } = api(() => [travel()], {
+      [`POST /v1/import/batches/${BATCH}/account-currency/preview`]: () =>
+        new Promise<Reply>((r) => answers.push(r)),
+    });
+    renderAt(at, client);
+    const { dialog } = await openDialog("Подорожі");
+    choose(dialog, "UAH");
+    await waitFor(() => expect(answers).toHaveLength(1));
+    fireEvent.click(dialog.getByRole("radio", { name: /У кількох валютах/ }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]!({ status: 200, body: effect({ rowsChanged: 7 }) });
+    await dialog.findByText("Зміниться транзакцій: 7 з 240");
+    answers[0]!({ status: 200, body: effect({ rowsChanged: 12 }) });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(dialog.getByText("Зміниться транзакцій: 7 з 240")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC48: the reason names a row without a name as the row does", async () => {
+    const bare = row("t1", "", {
+      name: null,
+      ...reading(null, false, "unknown"),
+      currencies: ["EUR"],
+      decision: "create",
+    });
+    const { client } = api(() => [bare]);
+    renderAt(at, client);
+    await ready();
+    expect(screen.getByText(/^Вкажіть валюту рахунку \([^)]+\)/)).toBeTruthy();
+  });
 });

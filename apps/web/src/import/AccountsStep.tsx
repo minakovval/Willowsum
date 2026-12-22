@@ -148,7 +148,9 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     step.waiting.length > 0
       ? t("importAccounts.next.confirm")
       : askable
-        ? t("importAccounts.next.currency", { names: step.needCurrency.join(", ") })
+        ? t("importAccounts.next.currency", {
+            names: step.needCurrency.map((n) => n ?? t("importAccounts.unnamed")).join(", "),
+          })
         : t("importAccounts.next.choose");
   // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
   // has not been sent, so an older refusal is not its reason.

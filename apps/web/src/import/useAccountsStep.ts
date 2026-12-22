@@ -23,6 +23,7 @@ import {
   decisionsOf,
   defaultChoice,
   namedFromFile,
+  reoffered,
   maskTail,
   offeredBalance,
   rowId,
@@ -446,11 +447,13 @@ export function useAccountsStep(batchId: string) {
       const next = arranged(read.data.accounts, naming.current);
       setRows(next);
       const again = next.find((x) => rowId(x) === id);
-      const mine = current.current.get(id);
+      const had = current.current.get(id);
+      const mine = again && had ? reoffered(had, row, again) : had;
+      if (mine && mine !== had) put(new Map(current.current).set(id, mine));
       if (again && mine && complete(mine, again)) void save(next, new Map([[id, mine]]));
       return out;
     },
-    [api, batchId, rows, save, saved],
+    [api, batchId, rows, save, saved, put],
   );
 
   const shown = useMemo(() => shownRows(rows, choices, fallback), [rows, choices, fallback]);
@@ -459,7 +462,7 @@ export function useAccountsStep(batchId: string) {
   /** The names of the rows left open only for their account's currency; empty while anything else is open too. */
   const needCurrency =
     open.length > 0 && open.every((s) => choices.get(s.id)?.action === "create" && currencyUnknown(s.row))
-      ? open.map((s) => s.row.name ?? "")
+      ? open.map((s) => s.row.name)
       : [];
   const waiting = useMemo(
     () => [...new Set(rows.filter((r) => r.awaitsConfirmation).flatMap((r) => r.parts.map((p) => p.fileId)))],

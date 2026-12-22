@@ -173,6 +173,7 @@ export function CurrencyDialog({
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const asked = useRef(0);
+  const effectRef = useRef<HTMLDivElement>(null);
 
   const multiCurrency = mode === "several";
   const complete = mode === "several" || (mode === "one" && currency !== "");
@@ -284,7 +285,13 @@ export function CurrencyDialog({
             disabled={applying}
           />
         ) : null}
-        <div className="imp-cur-preview" aria-live="polite" aria-busy={shown.kind === "loading"}>
+        <div
+          ref={effectRef}
+          tabIndex={-1}
+          className="imp-cur-preview"
+          aria-live="polite"
+          aria-busy={shown.kind === "loading"}
+        >
           {shown.kind === "loading" ? (
             <Counting />
           ) : shown.kind === "failed" ? (
@@ -295,7 +302,10 @@ export function CurrencyDialog({
               action={{
                 label: t("importAccounts.cur.retry"),
                 onAction: () => {
-                  if (complete) void load(choice);
+                  if (!complete) return;
+                  // The button goes away with the error: focus stays in the dialog.
+                  effectRef.current?.focus();
+                  void load(choice);
                 },
               }}
             />

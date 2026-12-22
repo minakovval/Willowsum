@@ -481,6 +481,24 @@ test.describe("account currency", () => {
     await page.screenshot({ path: shot("currency-applied"), fullPage: true });
   });
 
+  test("IMP-08@main-flows FR 7: «Спробувати ще раз» by the keyboard keeps focus in the dialog and Esc closes it", async ({
+    page,
+  }) => {
+    await open(page, "matches");
+    let n = 0;
+    await page.route("**/v1/import/batches/*/account-currency/preview", (route) =>
+      n++ === 0 ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: effect("matches") }),
+    );
+    await page.getByRole("button", { name: "Змінити валюту рахунку Картка для подорожей" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /У кількох валютах/ }).click();
+    await dialog.getByRole("button", { name: "Спробувати ще раз" }).press("Enter");
+    await expect(dialog.getByText("Зміниться транзакцій: 12 з 240")).toBeVisible();
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+
   test("IMP-08@main-flows AC46: a balance that does not agree is a warning in the dialog", async ({
     page,
   }) => {
