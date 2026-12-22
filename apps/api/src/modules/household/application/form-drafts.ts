@@ -1,7 +1,7 @@
 // The server draft of an unsaved form (ACC-04@accounts FR 3): one per space, account and form key, sealed with the
 // space's key, bound to its author and form, gone 7 days after its last save. No audit entry: it is not a record.
 import { createHash } from "node:crypto";
-import { DRAFT_TTL_MS, DRAFTS_MAX } from "../domain/index.ts";
+import { DRAFT_TTL_MS } from "../domain/index.ts";
 
 /** Whose draft: the session's space and account, never taken from the request. */
 export interface DraftAuthor {
@@ -20,8 +20,10 @@ export interface DraftsTx {
   /** Serialises the saves of one author, so the limit holds under concurrent saves. */
   lockAuthor(author: DraftAuthor): Promise<void>;
   upsert(author: DraftAuthor, stamp: DraftStamp, sealed: Buffer): Promise<void>;
-  /** Removes the author's expired drafts, then the oldest but `formKey` and the `keep` newest others. */
-  prune(author: DraftAuthor, formKey: string, keep: number, now: Date): Promise<void>;
+  /** Removes the author's expired drafts. */
+  removeExpired(author: DraftAuthor, now: Date): Promise<void>;
+  /** The author's drafts of other forms. */
+  countOthers(author: DraftAuthor, formKey: string): Promise<number>;
   find(author: DraftAuthor, formKey: string, now: Date): Promise<(DraftStamp & { sealed: Buffer }) | null>;
   list(author: DraftAuthor, now: Date): Promise<DraftStamp[]>;
   /** False when the author has no live draft of the form. */
@@ -52,17 +54,20 @@ export function sealDraft(
   );
 }
 
+/** Null when the author already has `max` live drafts of other forms (NFR-15 FR 17): nothing is stored or removed. */
 export async function saveDraft(
   tx: DraftsTx,
   author: DraftAuthor,
   formKey: string,
   sealed: Buffer,
   now: number,
-): Promise<DraftStamp> {
+  max: number,
+): Promise<DraftStamp | null> {
   const stamp = { formKey, savedAt: new Date(now), expiresAt: new Date(now + DRAFT_TTL_MS) };
   await tx.lockAuthor(author);
+  await tx.removeExpired(author, stamp.savedAt);
+  if ((await tx.countOthers(author, formKey)) >= max) return null;
   await tx.upsert(author, stamp, sealed);
-  await tx.prune(author, formKey, DRAFTS_MAX - 1, stamp.savedAt);
   return stamp;
 }
 

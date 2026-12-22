@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRAFT_FORMS, DRAFT_PAYLOAD_MAX_BYTES, draftPayloadJson, isDraftFormKey } from "./form-drafts.ts";
+import { DRAFT_FORMS, draftDepthAllowed, isDraftFormKey } from "./form-drafts.ts";
 
 const ID = "01890a5d-ac96-774b-bcce-b302099a8057";
 
@@ -25,15 +25,10 @@ describe("ACC-04@accounts FR 3: which forms have a server draft", () => {
       expect(form).not.toMatch(/sign|password|email|step-up|clear|not-me|token|code|profile|auth/);
   });
 
-  it("ACC-04@accounts FR 3: a payload is bounded by bytes of its JSON and by depth", () => {
-    const overhead = Buffer.byteLength(JSON.stringify({ a: "" }));
-    const fits = "x".repeat(DRAFT_PAYLOAD_MAX_BYTES - overhead);
-    expect(draftPayloadJson({ a: fits })).not.toBeNull();
-    expect(draftPayloadJson({ a: `${fits}x` })).toBeNull();
-    // Cyrillic is two bytes a letter.
-    expect(draftPayloadJson({ a: "ї".repeat(DRAFT_PAYLOAD_MAX_BYTES / 2) })).toBeNull();
+  it("ACC-04@accounts FR 3: a payload is bounded by depth", () => {
+    expect(draftDepthAllowed({ a: [{ b: "x" }] })).toBe(true);
     let deep: Record<string, unknown> = {};
     for (let i = 0; i < 100_000; i++) deep = { d: deep };
-    expect(draftPayloadJson(deep)).toBeNull();
+    expect(draftDepthAllowed(deep)).toBe(false);
   });
 });

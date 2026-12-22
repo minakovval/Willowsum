@@ -42545,7 +42545,7 @@
       },
       "put": {
         "operationId": "saveFormDraft",
-        "summary": "Keep the draft of an unsaved form; saving again replaces it. Never send passwords, codes or tokens. Over 20 drafts the oldest is replaced",
+        "summary": "Keep the draft of an unsaved form; saving again replaces it. Never send passwords, codes or tokens. Over 100 KiB or 20 drafts: LIMIT_REACHED, nothing is stored or removed",
         "tags": [
           "household"
         ],
@@ -42665,6 +42665,16 @@
           },
           "404": {
             "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A limit of the service was reached (LIMIT_REACHED)",
             "content": {
               "application/problem+json": {
                 "schema": {

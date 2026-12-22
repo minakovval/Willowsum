@@ -197,6 +197,37 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
     ]);
   });
 
+  it("ACC-04@accounts FR 3: a draft moved in the database to another member does not open for them", async () => {
+    const author = await newSpace();
+    const other: Who = { accountId: randomUUID(), householdId: author.householdId };
+    expect((await save(author, "transaction.new")).statusCode).toBe(200);
+    await db.owner.query(`UPDATE household.space_form_drafts SET account_id = $2 WHERE household_id = $1`, [
+      author.householdId,
+      other.accountId,
+    ]);
+    const read = await call(other, "GET", "transaction.new");
+    expect(read.statusCode).toBe(500);
+    expect(leakText(read.body)).not.toContain("4815162342");
+    await db.owner.query(`DELETE FROM household.space_form_drafts WHERE household_id = $1`, [
+      author.householdId,
+    ]);
+  });
+
+  it("ACC-04@accounts FR 3: the limit is each member's own: saving neither counts nor removes another member's drafts", async () => {
+    const full = await newSpace();
+    const other: Who = { accountId: randomUUID(), householdId: full.householdId };
+    for (let i = 0; i < 20; i++)
+      expect(
+        (await save(full, `goal.edit:${RECORD.slice(0, -2)}${String(i).padStart(2, "0")}`)).statusCode,
+      ).toBe(200);
+    expect((await save(other, "transaction.new")).statusCode).toBe(200);
+    expect(await listed(full)).toHaveLength(20);
+    t += 7 * DAY;
+    expect((await save(other, "transaction.new")).statusCode).toBe(200);
+    const kept = (await rows(full.householdId)).filter((r) => r.account_id === full.accountId);
+    expect(kept).toHaveLength(20);
+  });
+
   it.each([
     [{ role: "viewer" }],
     [{ role: "advisor" }],
@@ -221,7 +252,7 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
       expect((await call(who, "PUT", "goal.new", { payload: {} }, { role })).statusCode, role).toBe(200);
   });
 
-  it("ACC-04@accounts FR 3: a form off the list, a payload too large or not an object: 400, nothing kept, no value echoed", async () => {
+  it("ACC-04@accounts FR 3: a form off the list, a payload too deep or not an object: 400, nothing kept, no value echoed", async () => {
     const who = await newSpace();
     const bad: [string, unknown][] = [
       ["password.change", { payload: PAYLOAD }],
@@ -230,7 +261,7 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
       ["account.edit", { payload: PAYLOAD }],
       ["transaction.new", { payload: [SECRET] }],
       ["transaction.new", { payload: SECRET }],
-      ["transaction.new", { payload: { note: SECRET, rest: "x".repeat(33_000) } }],
+      ["transaction.new", { payload: { note: SECRET, deep: JSON.parse("[".repeat(40) + "]".repeat(40)) } }],
       ["transaction.new", { payload: PAYLOAD, extra: SECRET }],
       ["transaction.new", {}],
     ];
@@ -242,31 +273,60 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
     }
     expect((await call(who, "GET", "password.change")).statusCode).toBe(400);
     expect((await call(who, "DELETE", "password.change")).statusCode).toBe(400);
-    expect((await save(who, "transaction.new", { a: "x".repeat(70_000) })).statusCode).toBe(413);
+    expect((await save(who, "transaction.new", { a: "x".repeat(210_000) })).statusCode).toBe(413);
     expect(await rows(who.householdId)).toEqual([]);
   });
 
-  it("ACC-04@accounts FR 3: 20 drafts of one person in a space; the 21st replaces the oldest, also under concurrent saves", async () => {
+  it("ACC-04@accounts FR 3: a draft of 100 KiB is kept, a byte more is 422 LIMIT_REACHED and nothing changes (NFR-15@poc FR 17)", async () => {
+    const who = await newSpace();
+    const fits = "x".repeat(100 * 1024 - JSON.stringify({ a: "" }).length);
+    expect((await save(who, "transaction.new", { a: fits })).statusCode).toBe(200);
+    for (const a of [`${fits}x`, `${fits.slice(1)}ї`]) {
+      const over = await save(who, "transaction.new", { a });
+      expect(over.statusCode).toBe(422);
+      expect(over.json()).toMatchObject({ code: "LIMIT_REACHED", limit: 102_400 });
+    }
+    expect((await call(who, "GET", "transaction.new")).json().payload).toEqual({ a: fits });
+  });
+
+  it("ACC-04@accounts FR 3: 20 drafts of one person in a space; the 21st is 422 LIMIT_REACHED and removes none, also under concurrent saves (NFR-15@poc FR 17)", async () => {
     const who = await newSpace();
     const keyOf = (i: number) => `transaction.edit:${RECORD.slice(0, -2)}${String(i).padStart(2, "0")}`;
-    for (let i = 0; i < 20; i++) {
-      t += 1000;
-      expect((await save(who, keyOf(i))).statusCode).toBe(200);
-    }
-    t += 1000;
-    expect((await save(who, keyOf(20))).statusCode).toBe(200);
-    expect(await listed(who)).toHaveLength(20);
-    expect((await call(who, "GET", keyOf(0))).statusCode).toBe(404);
-    expect((await call(who, "GET", keyOf(20))).statusCode).toBe(200);
-    // Replacing a kept one removes nothing.
-    t += 1000;
-    expect((await save(who, keyOf(1))).statusCode).toBe(200);
-    expect((await call(who, "GET", keyOf(2))).statusCode).toBe(200);
-
-    t += 1000;
-    const results = await Promise.all([21, 22, 23, 24, 25].map((i) => save(who, keyOf(i))));
-    expect(results.map((r) => r.statusCode)).toEqual([200, 200, 200, 200, 200]);
+    for (let i = 0; i < 18; i++) expect((await save(who, keyOf(i))).statusCode).toBe(200);
+    const results = await Promise.all([18, 19, 20, 21, 22].map((i) => save(who, keyOf(i))));
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 200, 422, 422, 422]);
+    expect(results.find((r) => r.statusCode === 422)!.json()).toMatchObject({
+      code: "LIMIT_REACHED",
+      limit: 20,
+    });
     expect(await rows(who.householdId)).toHaveLength(20);
+    expect((await call(who, "GET", keyOf(0))).statusCode).toBe(200);
+    // Replacing a kept one is not a new draft; an expired one does not count.
+    expect((await save(who, keyOf(0))).statusCode).toBe(200);
+    t += 7 * DAY;
+    expect((await save(who, keyOf(30))).statusCode).toBe(200);
+    expect(await rows(who.householdId)).toHaveLength(1);
+  });
+
+  it("ACC-04@accounts FR 3: a full card number in an account form is refused and not stored, as in the form itself (FIN-12@accounts FR 4)", async () => {
+    const who = await newSpace();
+    const edit = `account.edit:${RECORD}`;
+    const card = "4111 1111 1111 1111";
+    for (const [key, payload] of [
+      ["account.new", { number: card }],
+      [edit, { details: [{ number: card.replaceAll(" ", "-") }] }],
+    ] as const) {
+      const res = await save(who, key, payload);
+      expect(res.statusCode, key).toBe(400);
+      expect(res.json()).toMatchObject({
+        errors: [{ in: "body", path: "payload", issue: "card_number_not_allowed" }],
+      });
+      expect(leakText(res.body)).not.toContain("1111");
+    }
+    expect(await rows(who.householdId)).toEqual([]);
+    // The last 4 digits and an account number that is not a card's are what the form takes.
+    for (const number of ["1111", "4111 1111 1111 1112", "UA213223130000026007233566001"])
+      expect((await save(who, edit, { number })).statusCode, number).toBe(200);
   });
 
   it("ACC-04@accounts FR 3: after 7 days a draft is not returned, and the daily task removes it", async () => {

@@ -28,17 +28,18 @@ export function draftsTx(q: ModuleQueryRunner): DraftsTx {
         [...of(author), stamp.formKey, sealed, stamp.savedAt, stamp.expiresAt],
       );
     },
-    async prune(author, formKey, keep, now) {
+    async removeExpired(author, now) {
       await q.query(
         `DELETE FROM space_form_drafts WHERE household_id = $1 AND account_id = $2 AND expires_at <= $3`,
         [...of(author), now],
       );
-      await q.query(
-        `DELETE FROM space_form_drafts WHERE household_id = $1 AND account_id = $2 AND form_key IN (
-           SELECT form_key FROM space_form_drafts WHERE household_id = $1 AND account_id = $2 AND form_key <> $3
-           ORDER BY saved_at DESC, form_key OFFSET $4)`,
-        [...of(author), formKey, keep],
+    },
+    async countOthers(author, formKey) {
+      const { rows } = await q.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM space_form_drafts WHERE household_id = $1 AND account_id = $2 AND form_key <> $3`,
+        [...of(author), formKey],
       );
+      return rows[0]!.n;
     },
     async find(author, formKey, now) {
       const { rows } = await q.query<Row & { sealed_payload: Buffer }>(

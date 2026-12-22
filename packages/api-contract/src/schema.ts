@@ -1416,7 +1416,7 @@ export type paths = {
         };
         /** The caller's draft of one form, to restore it after signing in again */
         get: operations["getFormDraft"];
-        /** Keep the draft of an unsaved form; saving again replaces it. Never send passwords, codes or tokens. Over 20 drafts the oldest is replaced */
+        /** Keep the draft of an unsaved form; saving again replaces it. Never send passwords, codes or tokens. Over 100 KiB or 20 drafts: LIMIT_REACHED, nothing is stored or removed */
         put: operations["saveFormDraft"];
         post?: never;
         /** Delete the caller's draft of a form, after the form was saved or discarded */
@@ -19617,6 +19617,15 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A limit of the service was reached (LIMIT_REACHED) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

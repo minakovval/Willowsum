@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { requireWithinLimit, TECHNICAL_LIMITS } from "../../../../platform/http/limits.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { openDraft, saveDraft, sealDraft, type DraftStamp } from "../../application/index.ts";
-import { DRAFT_PAYLOAD_MAX_BYTES, draftPayloadJson, DRAFTS_MAX, isDraftFormKey } from "../../domain/index.ts";
+import { draftDepthAllowed, draftHasCardNumber, isDraftFormKey } from "../../domain/index.ts";
 import { draftsTx } from "../db/form-drafts.ts";
 import { householdServices } from "./services.ts";
 
@@ -50,25 +51,33 @@ export const saveFormDraftRoute = defineRoute({
   path: "/v1/form-drafts/{formKey}",
   operationId: "saveFormDraft",
   summary:
-    "Keep the draft of an unsaved form; saving again replaces it. Never send passwords, codes or tokens. Over 20 drafts the oldest is replaced",
+    "Keep the draft of an unsaved form; saving again replaces it. Never send passwords, codes or tokens. Over 100 KiB or 20 drafts: LIMIT_REACHED, nothing is stored or removed",
   access,
-  bodyLimitBytes: 2 * DRAFT_PAYLOAD_MAX_BYTES,
+  bodyLimitBytes: 2 * TECHNICAL_LIMITS.draftBytes,
+  problems: ["LIMIT_REACHED"],
   request: {
     params,
     body: z
       .object({
-        /** The form's fields, a JSON object of at most 32 KiB; never a password, a one-time code or a token. */
-        payload: z
-          .record(z.string(), z.unknown())
-          .refine((p) => draftPayloadJson(p) !== null, { error: "payload_too_large" }),
+        /** The form's fields, a JSON object of at most 100 KiB; never a password, a one-time code or a token. */
+        payload: z.record(z.string(), z.unknown()).refine(draftDepthAllowed, { error: "payload_too_deep" }),
       })
       .strict(),
   },
   response: { status: 200, description: "Saved", schema: z.object(stampShape) },
   handler: async ({ params: p, body }, ctx) => {
     const { keys, now, author } = drafts(ctx);
-    const sealed = await sealDraft(keys, author, p.formKey, draftPayloadJson(body.payload)!);
-    return present(await ctx.inHousehold((q) => saveDraft(draftsTx(q), author, p.formKey, sealed, now)));
+    if (draftHasCardNumber(p.formKey, body.payload))
+      throw new ApiProblem("VALIDATION_FAILED", {
+        errors: [{ in: "body", path: "payload", issue: "card_number_not_allowed" }],
+      });
+    const json = JSON.stringify(body.payload);
+    requireWithinLimit(Buffer.byteLength(json, "utf8"), TECHNICAL_LIMITS.draftBytes);
+    const sealed = await sealDraft(keys, author, p.formKey, json);
+    const limit = TECHNICAL_LIMITS.draftsPerUser;
+    const saved = await ctx.inHousehold((q) => saveDraft(draftsTx(q), author, p.formKey, sealed, now, limit));
+    if (!saved) throw new ApiProblem("LIMIT_REACHED", { extensions: { limit } });
+    return present(saved);
   },
 });
 
@@ -82,7 +91,7 @@ export const listFormDraftsRoute = defineRoute({
   response: {
     status: 200,
     description: "At most 20 drafts",
-    schema: z.object({ drafts: z.array(z.object(stampShape)).max(DRAFTS_MAX) }),
+    schema: z.object({ drafts: z.array(z.object(stampShape)).max(TECHNICAL_LIMITS.draftsPerUser) }),
   },
   handler: async (_input, ctx) => {
     const { now, author } = drafts(ctx);

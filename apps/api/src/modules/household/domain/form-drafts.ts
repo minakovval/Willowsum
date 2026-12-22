@@ -24,12 +24,8 @@ export const DRAFT_FORMS: ReadonlyMap<string, boolean> = new Map([
   ["space.settings", false],
 ]);
 
-/** The largest payload, in bytes of its JSON (UTF-8). */
-export const DRAFT_PAYLOAD_MAX_BYTES = 32 * 1024;
 /** The deepest nesting of a payload: a form is flat or nearly so, and serialising a very deep one would overflow. */
 export const DRAFT_PAYLOAD_MAX_DEPTH = 32;
-/** Drafts of one account in one space; the next one replaces the oldest. */
-export const DRAFTS_MAX = 20;
 export const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const RECORD_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -41,14 +37,37 @@ export function isDraftFormKey(key: string): boolean {
   return ofRecord ? id !== undefined && RECORD_ID_RE.test(id) : id === undefined;
 }
 
+/** The forms with an account number field; the accounts module refuses a full card number there (FIN-12). */
+const ACCOUNT_NUMBER_FORMS: ReadonlySet<string> = new Set(["account.new", "account.edit"]);
+
+/** A payment card number as `parseAccountNumber` (accounts) recognises one: 13–19 digits that pass the Luhn check. */
+function isCardNumber(text: string): boolean {
+  const digits = text.replace(/[\s-]/gu, "");
+  if (!/^\d{13,19}$/.test(digits)) return false;
+  const sum = [...digits].reverse().reduce((total, digit, i) => {
+    const n = Number(digit) * (i % 2 === 1 ? 2 : 1);
+    return total + (n > 9 ? n - 9 : n);
+  }, 0);
+  return sum % 10 === 0;
+}
+
+function someText(value: unknown, test: (text: string) => boolean): boolean {
+  if (typeof value === "string") return test(value);
+  if (typeof value !== "object" || value === null) return false;
+  return Object.values(value).some((v) => someText(v, test));
+}
+
+/** A full card number is never stored (FIN-12 FR 4), so an account form's draft may not hold one either. */
+export function draftHasCardNumber(formKey: string, payload: Readonly<Record<string, unknown>>): boolean {
+  return ACCOUNT_NUMBER_FORMS.has(formKey.split(":")[0]!) && someText(payload, isCardNumber);
+}
+
 function depthWithin(value: unknown, left: number): boolean {
   if (typeof value !== "object" || value === null) return true;
   return left > 0 && Object.values(value).every((v) => depthWithin(v, left - 1));
 }
 
-/** The payload's JSON, or null when it is too deep or too large. */
-export function draftPayloadJson(payload: Readonly<Record<string, unknown>>): string | null {
-  if (!depthWithin(payload, DRAFT_PAYLOAD_MAX_DEPTH)) return null;
-  const json = JSON.stringify(payload);
-  return Buffer.byteLength(json, "utf8") <= DRAFT_PAYLOAD_MAX_BYTES ? json : null;
+/** Checked before the payload is serialised. */
+export function draftDepthAllowed(payload: Readonly<Record<string, unknown>>): boolean {
+  return depthWithin(payload, DRAFT_PAYLOAD_MAX_DEPTH);
 }
