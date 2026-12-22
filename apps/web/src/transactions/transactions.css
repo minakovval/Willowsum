@@ -524,8 +524,11 @@
  * Release ds, row D1 (design v2): the headings stand over their values (the last column has one width in the header and
  * in the rows), the header is that of the v2 tables, and a group's count stands under the merchant's name.
  */
-[data-design="v2"] :is(.review-group-columns, .review-group-row) {
-  grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 11rem 10rem 12rem;
+/* Only in a wide container: narrower, the columns and the cards above stay as they are (GRID-02@PoC FR 9). */
+@container (width >= 45rem) {
+  [data-design="v2"] :is(.review-group-columns, .review-group-row) {
+    grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 11rem 10rem 9rem;
+  }
 }
 
 [data-design="v2"] .review-group-columns {
