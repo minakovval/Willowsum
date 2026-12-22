@@ -63,6 +63,25 @@ export function rateCoversDate(rateDate: string, requestedDate: string): boolean
   return true;
 }
 
+/** A rate not updated for more than this many working days is stale (INV-02@accounts FR 5). */
+export const STALE_RATE_WORKING_DAYS = 3;
+
+/**
+ * Whether a rate of `rateDate` is stale on `date` (the report date or «today» of a balance, a transaction's own
+ * date): more than {@link STALE_RATE_WORKING_DAYS} working days lie after the rate's date up to `date`, both
+ * YYYY-MM-DD. Saturdays and Sundays do not count; there is no holiday calendar, so a holiday counts as a working
+ * day (a holiday of up to 3 days still gives no mark). The mark is «Застарілий курс від <rateDate>».
+ */
+export function rateIsStale(rateDate: string, date: string): boolean {
+  const to = dayNumber(date);
+  let working = 0;
+  for (let day = dayNumber(rateDate) + 1; day <= to; day += 1) {
+    if (!isWeekendDay(day)) working += 1;
+    if (working > STALE_RATE_WORKING_DAYS) return true;
+  }
+  return false;
+}
+
 /**
  * «Today» (balances, values and list totals at the rate of the day of display; business rules, AC5, edge case 2):
  * the amount is «приблизно» when the latest available rate of its currency is older than this many calendar days
