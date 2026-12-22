@@ -3,11 +3,13 @@
 export {
   HISTORY_DAYS,
   HISTORY_MAX,
+  BREAKS_MAX,
   listProposals,
   type Decisions,
   type HistoryCharge,
   type Proposal,
   type ProposalDeps,
+  type Proposals,
 } from "./proposals.ts";
 export {
   applyCategoryMerge,
