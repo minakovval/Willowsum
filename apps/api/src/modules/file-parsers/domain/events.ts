@@ -394,8 +394,9 @@ export function readEvents(
     let d = cell.trim() === "" || order === null ? null : dateCell(cell, { compact });
     if (!d || !order) return { iso: null, calendar: null, ambiguous: false };
     // FR 10: a two-digit year is read in a window ending 2 years after the base year.
-    const at = order === "ymd" ? 0 : 2;
-    if (baseYear !== null && d.parts[at].length === 2 && d.calendar === undefined && !d.named) {
+    // A month printed by name has its parts as day, month, year under every order.
+    const at = order === "ymd" && !d.named ? 0 : 2;
+    if (baseYear !== null && d.parts[at].length === 2 && d.calendar === undefined) {
       const top = baseYear + 2;
       let year = Math.floor(top / 100) * 100 + Number(d.parts[at]);
       if (year > top) year -= 100;

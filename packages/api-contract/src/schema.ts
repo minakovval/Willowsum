@@ -11870,7 +11870,10 @@ export interface operations {
     };
     getBudgetWizard: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description FR 2: the last month (YYYY-MM) of the chosen base, one of `periods`; else 400 `to: not_available`. Without it — the newest */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11886,6 +11889,10 @@ export interface operations {
                     "application/json": {
                         fromSpending: {
                             available: boolean;
+                            base: {
+                                from: string;
+                                to: string;
+                            } | null;
                             categories: {
                                 average: {
                                     amount: string;
@@ -11898,6 +11905,7 @@ export interface operations {
                                     currency: string;
                                 } | null;
                             }[];
+                            dataTo: string | null;
                             historyMonths: number;
                             incomeIrregular: boolean;
                             incomePlan: {
@@ -11918,6 +11926,16 @@ export interface operations {
                                     currency: string;
                                 };
                             }[];
+                            outdated: boolean;
+                            periods: {
+                                from: string;
+                                to: string;
+                            }[];
+                            unavailable: {
+                                count: number;
+                                /** @enum {string} */
+                                reason: "no-transactions" | "uncategorized" | "too-few-months";
+                            } | null;
                         };
                         midPeriod: boolean;
                         starts: {

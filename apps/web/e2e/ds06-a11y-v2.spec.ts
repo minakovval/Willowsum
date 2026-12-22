@@ -194,10 +194,22 @@ for (const state of ["порожній", "з даними"] as const) {
   test.describe(`DS-06@ds AC2: every route of a signed-in person, state «${state}»`, () => {
     let world: World;
     const ids = { account: "", transaction: "" };
+    /** 401 answers of `/v1/` since sign-in: a lost session leaves error screens that would pass the check (#2355). */
+    const unauthorized: string[] = [];
+    const sessionKept = () =>
+      expect(
+        unauthorized.splice(0),
+        "The page got 401 from /v1/ after sign-in: the session is lost, so the screen checked is not the real one",
+      ).toEqual([]);
 
     test.beforeAll(async ({ browser }) => {
       test.setTimeout(180_000);
       world = await World.create(browser);
+      world.page.on("response", (r) => {
+        const { pathname } = new URL(r.url());
+        if (r.status() === 401 && pathname.startsWith("/v1/"))
+          unauthorized.push(`${r.request().method()} ${pathname}`);
+      });
       if (state === "порожній") return;
       // A small synthetic household: two accounts, a month of income and spending, a budget, a goal, a regular payment.
       const today = worldToday();
@@ -248,6 +260,7 @@ for (const state of ["порожній", "з даними"] as const) {
       for (const r of routes)
         test(`DS-06@ds AC2, NFR-08@ds FR 3, DS-11@ds FR 10: ${state}, ${theme}, ${r.key}`, async () => {
           await openIn(world.page, r.path, theme);
+          sessionKept();
           await verdict(world.page, pageKey(state, theme, r.key));
         });
       if (state === "з даними")
@@ -255,6 +268,7 @@ for (const state of ["порожній", "з даними"] as const) {
           test(`DS-06@ds AC2, NFR-08@ds FR 3, DS-11@ds FR 10: ${state}, ${theme}, ${key}`, async () => {
             const path = kind === "account" ? accountPath(ids.account) : transactionPath(ids.transaction);
             await openIn(world.page, path, theme);
+            sessionKept();
             await verdict(world.page, pageKey(state, theme, key));
           });
     }
