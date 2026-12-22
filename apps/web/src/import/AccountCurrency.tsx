@@ -39,10 +39,14 @@ export interface CurrencyFact {
   readonly ofAccount: boolean;
 }
 
-/** The fact of «Це мій наявний»: the account's own currencies win over the file's reading. */
-export function accountFact(account: AccountItem): CurrencyFact | null {
-  const codes = account.currencies.map((c) => c.currency);
-  if (codes.length === 0) return null;
+/**
+ * The fact of «Це мій наявний»: the account's own currencies win over the file's reading; with «+ додати ще валюту»
+ * (`added`) the account is read as one in several currencies.
+ */
+export function accountFact(account: AccountItem, added: readonly string[] = []): CurrencyFact | null {
+  const own = account.currencies.map((c) => c.currency);
+  if (own.length === 0) return null;
+  const codes = [...new Set([...own, ...added])];
   return {
     reading: {
       currency: codes.length === 1 ? codes[0]! : null,
@@ -66,7 +70,7 @@ function factText(t: T, reading: CurrencyReading, codes: readonly string[]): str
 }
 
 /** The ground of the reading in one line; an inference is worded as one, never as certain. */
-function groundText(t: T, reading: CurrencyReading): string {
+function groundText(t: T, reading: CurrencyReading, ofAccount = false): string {
   const column = reading.currencyBasisColumn;
   switch (reading.currencyBasis) {
     case "chosen":
@@ -82,7 +86,7 @@ function groundText(t: T, reading: CurrencyReading): string {
     case "equal-amounts":
       return t("importAccounts.cur.basis.equal");
     case "account":
-      return t("importAccounts.cur.basis.account");
+      return t(ofAccount ? "importAccounts.cur.basis.ofAccount" : "importAccounts.cur.basis.account");
     default:
       return t("importAccounts.cur.basis.unknown");
   }
@@ -116,7 +120,7 @@ export function CurrencyLine({
           />
         )}
       </span>
-      <span className="imp-note imp-acc-ground">{groundText(t, fact.reading)}</span>
+      <span className="imp-note imp-acc-ground">{groundText(t, fact.reading, fact.ofAccount)}</span>
     </span>
   );
 }

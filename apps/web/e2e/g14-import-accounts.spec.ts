@@ -460,9 +460,9 @@ test.describe("account currency", () => {
     await dialog.screenshot({ path: shot("currency-preview-crop") });
     // The dialog's body scrolls: the rest of the preview (the reason, the balance, the questions).
     await dialog.getByText("Залишок із файлу сходиться з новим прочитанням.").scrollIntoViewIfNeeded();
-    await dialog.getByRole("button", { name: "Застосувати" }).focus();
+    await dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }).focus();
     await dialog.screenshot({ path: shot("currency-preview-end-crop") });
-    await dialog.getByRole("button", { name: "Застосувати" }).click();
+    await dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Валюта рахунку: UAH, одна валюта")).toBeVisible();
     await expect(page.getByText("Вказали ви")).toBeVisible();

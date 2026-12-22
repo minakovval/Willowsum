@@ -16,7 +16,7 @@ import { useState } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
-import { readingOf } from "./accountCurrencyApi.ts";
+import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
 import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
   createdCount,
@@ -50,6 +50,7 @@ const REASONS = {
   UNKNOWN_ACCOUNT: "importAccounts.refused.unknownAccount",
   ACCOUNT_IBAN_MISMATCH: "importAccounts.refused.iban",
   ADD_CURRENCY_INVALID: "importAccounts.refused.addCurrency",
+  [CURRENCY_OF_ACCOUNT]: "importAccounts.refused.currencyOfAccount",
   ACCOUNT_BALANCE_INVALID: "importAccounts.refused.balance",
 } as const satisfies Record<string, MessageKey>;
 const reasonKey = (issue: string): MessageKey =>
@@ -161,7 +162,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     if (!reading) return null;
     const choice = choices.get(s.id) ?? s.choice;
     const taken = choice.action === "existing" ? existing.find((a) => a.id === choice.accountId) : undefined;
-    const own = taken ? accountFact(taken) : null;
+    const own = taken ? accountFact(taken, choice.addCurrencies) : null;
     return (
       own ?? {
         reading,
