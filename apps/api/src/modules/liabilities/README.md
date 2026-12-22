@@ -1,6 +1,6 @@
 # Модуль liabilities
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -35,6 +35,8 @@ FIN-14@accounts п. 3, 6, 9: виписка кредитної картки, в�
     `{ kind: "invalid", issues }` — одне зобов'язання на рахунок; повтор повертає наявне й нічого не пише. Запис аудиту
     `liabilities.liability`/`create` (ставка, платіж, ліміт, пільговий період) — після коміту (див. «Передача аудиту»).
   - `forAccount(householdId, accountId)` → `Liability` або null (рахунок іншого простору — null).
+  - `forAccounts(householdId, accountIds)` → `Map` за id рахунку: `forAccount` багатьох рахунків одним читанням
+    (рахунку без зобов'язання немає в результаті; до 10 000 id на запит SQL; NFR-04, без N+1).
   - `changeKind(householdId, { actorAccountId, accountId, kind, today })` → `{ kind: "changed" | "unchanged", liability }` або
     `{ kind: "not-found" }` — «Кредит» ↔ «Кредитна картка» (FIN-12@poc п. 5): тип і умови, які новий тип може мати
     (`termsAsKind`: у кредиту немає пільгового періоду, у картки — щомісячного платежу; ставка й ліміт лишаються); той
@@ -52,6 +54,8 @@ validFrom }`, `{ kind: "unchanged", liability }`, `{ kind: "not-found" }` або
   - `termsHistory(householdId, accountId)` → періоди `{ validFrom, terms }` (`validFrom` null — від реєстрації; за
     датою, потім у порядку запису; останній діє зараз) або null; `termsOn(householdId, accountId, date)` → умови,
     що діяли на дату, або null.
+  - `termsHistories(householdId, accountIds)` → `Map` за id рахунку: `termsHistory` багатьох рахунків двома
+    читаннями (без зобов'язання — немає в результаті; до 10 000 id на запит SQL).
   - `recordStatement(householdId, { actorAccountId, accountId, statement })` → `{ kind: "recorded" | "unchanged",
 statement }` або `{ kind: "not-found" }` (не картка) — виписка картки (FIN-14); та сама дата виписки замінює запис;
     запис аудиту `liabilities.liability`/`update` — після коміту.

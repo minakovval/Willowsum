@@ -1,6 +1,6 @@
 # Модуль cashflow
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-05
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -44,9 +44,10 @@ liabilities, ledger, clock, spaceToday? })` →
   `BudgetAccounts` (budget: рахунки бюджету), `BudgetTransactions.inPeriod` (transactions), `TransactionCategories` (categorization),
   `TransferProposalSides` (transfer-matching), `FxReporting.total` (fx-rates); частина b — `CashflowMovements`
   (transactions: перекази, операції рахунку кредиту), `GoalFlows` і `GoalSpends` (goals), `CreditAccounts.list`
-  (accounts: активні кредити; `liveAdjustment` — чинне «Оновити залишок» гаманця), `Liabilities.termsHistory`
-  (liabilities: валюта, ставки за датами), `Ledger.balancesAt` (ledger: борг гаманця) і `Ledger.liveEntries` (ledger:
-  коригування гаманця, для `liveAdjustment`); «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@poc FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household;
+  (accounts: активні кредити; `liveAdjustmentDates` — дати чинних «Оновити залишок» гаманців), `Liabilities.termsHistories`
+  (liabilities: валюта, ставки за датами), `Ledger.balancesOn` (ledger: борг гаманців), `Ledger.balancesAt` і
+  `Ledger.latestLiveDates` — кредити, умови, коригування й залишки читаються пакетом для всіх кредитів (NFR-04);
+  «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@poc FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household;
   валюта — `SPACE_REPORTING_CURRENCY`.
 - `createLoanInterest(ports: CashflowPorts)` → `LoanInterest` модуля accounts (FIN-01@poc п. 26, AC 19–21; `main.ts`
   передає ті самі порти `CashflowPorts`, що й `createCashflowServices`): `carried(householdId, today)` → за рахунком

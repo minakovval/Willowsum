@@ -393,7 +393,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     for (const query of LISTS) expect(await pages(space, query)).toEqual(await pages(space, query, single));
   }
 
-  it("NFR-04@accounts FR 1: summary and list equal those of per-record reads (currencies, cards, loans with interest, hidden, closed, stale and missing rates)", async () => {
+  it("NFR-04@accounts: summary and list equal those of per-record reads (currencies, cards, loans with interest, hidden, closed, stale and missing rates)", async () => {
     const summary = await body(space, "/v1/accounts/summary");
     // The space does hold what the comparison is for.
     expect(summary.moneyTogether.staleRateCount).toBeGreaterThan(0);
@@ -407,7 +407,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     await expectSame();
   });
 
-  it("NFR-04@accounts FR 1: every row of the list equals the account's own page, read one account at a time", async () => {
+  it("NFR-04@accounts: every row of the list equals the account's own page, read one account at a time", async () => {
     for (const row of await pages(space, "&includeClosed=true")) {
       const one = await body(space, `/v1/accounts/${row.id}`);
       expect(row.currencies.map((c: { amount: unknown }) => c.amount)).toEqual(
@@ -420,7 +420,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     }
   });
 
-  it("NFR-04@accounts FR 1: balances without a daily cache are the same as with it", async () => {
+  it("NFR-04@accounts: balances without a daily cache are the same as with it", async () => {
     const before = await body(space, "/v1/accounts/summary");
     // Half of the ledger accounts lose their cache: the batch read sums their postings, the others stay cached.
     const half = "household_id = $1 AND (hashtext(account_id::text) & 1) = 0";
@@ -461,7 +461,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     await expectSame();
   });
 
-  it("NFR-04@accounts FR 1: the dates of the adjustments equal those of the per-wallet read", async () => {
+  it("NFR-04@accounts: the dates of the adjustments equal those of the per-wallet read", async () => {
     const { rows } = await db.owner.query<{ id: string; currency: string; ledger_account_id: string }>(
       "SELECT id, currency, ledger_account_id FROM accounts.subaccounts WHERE household_id = $1",
       [space.householdId],
@@ -483,7 +483,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     }
   });
 
-  it("NFR-04@accounts FR 1: the number of SQL statements does not grow with the accounts", async () => {
+  it("NFR-04@accounts: the number of SQL statements does not grow with the accounts", async () => {
     const counted = async () => ({
       summary: await statements(() => body(space, "/v1/accounts/summary")),
       page: await statements(() => body(space, "/v1/accounts?limit=25&includeClosed=true")),
@@ -496,7 +496,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     await expectSame();
   });
 
-  it("NFR-04@accounts FR 1: batch reads of more ids than one statement takes give the same answers", async () => {
+  it("NFR-04@accounts: batch reads of more ids than one statement takes give the same answers", async () => {
     const { rows } = await db.owner.query<{ id: string }>(
       "SELECT id FROM accounts.subaccounts WHERE household_id = $1",
       [space.householdId],
@@ -529,7 +529,7 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     );
   });
 
-  it("NFR-04@accounts FR 1: the batch reads keep to the caller's space", async () => {
+  it("NFR-04@accounts: the batch reads keep to the caller's space", async () => {
     const other = await newSpace();
     const { rows } = await db.owner.query<{ id: string; ledger_account_id: string }>(
       "SELECT id, ledger_account_id FROM accounts.subaccounts WHERE household_id = $1",

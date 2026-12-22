@@ -92,6 +92,11 @@ AC10 — точні суми з 18 знаками (зокрема криптов
     у кеші); числа ті самі.
   - `balancesAt(householdId, accountId, dates)` → `Money[]` — `balanceAt` на кожну дату (до 1 200) в одній транзакції
     бази, у порядку дат запиту (для `cashflow`: борг кредиту перед першим платежем кожного місяця).
+  - `balancesOn(householdId, requests)` → `Money[]` — `balanceAt` багатьох рахунків, кожного на свою дату, в порядку
+    запиту, однією транзакцією і незалежною від кількості числом запитів SQL (до 10 000 залишків на запит; NFR-04, без
+    N+1); чужий рахунок — `UNKNOWN_ACCOUNT`.
+  - `latestLiveDates(householdId, sourceModule, sourceIds, eventType)` → `Map` за id запису-джерела: дата операції
+    останнього з `liveEntries` кожного, одним читанням (до 10 000 id на запит SQL); лише читання в просторі.
   - `rebuildBalances(householdId, accountId?)` → `{ accounts, days }` — команда перебудови кешу залишків простору чи
     одного рахунку з проводок в одній транзакції, кожен рахунок — під новою версією; інший простір —
     `UNKNOWN_ACCOUNT`. Скрипт: `pnpm --filter @willowsum/api ledger:rebuild-balances <простір> [<рахунок>]`

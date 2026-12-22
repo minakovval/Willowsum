@@ -1,6 +1,6 @@
 # Модуль accounts
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -327,8 +327,13 @@ accountId)` → ідентифікатори завершених передач
   кредити простору в порядку додавання для «Борги» (модуль `debt-payoff`, BUD-19@poc п. 11) і «Грошового потоку»
   (модуль `cashflow`, BUD-08@poc п. 7); лише читання. `listWithClosed` — те саме із закритими (#656: «Грошовий потік» показує минулі платежі закритого кредиту).
 - `liveAdjustment({ ledger }, householdId, subaccount)` → чинне «Оновити залишок» частини рахунку (FIN-12@poc п. 15;
-  дата й сума) або null, з журналу через `Ledger.liveEntries`; лише читання, прив'язане до простору: для поділу платежу
-  по кредиту в «Грошовому потоці» (BUD-08@poc п. 7).
+  дата й сума) або null, з журналу через `Ledger.liveEntries`; лише читання, прив'язане до простору.
+- `liveAdjustmentDates({ ledger }, householdId, subaccountIds)` → дата чинного «Оновити залишок» кожної частини, яка
+  його має, одним читанням (`Ledger.latestLiveDates`): для поділу платежу по кредиту в «Грошовому потоці»
+  (BUD-08@poc п. 7).
+- Список і зведення рахунків (`GET /v1/accounts`, `GET /v1/accounts/summary`) читають залишки (`Ledger.balancesOn`),
+  умови (`Liabilities.forAccounts`) і відсотки кредитів (`LoanInterest`) пакетами: кількість запитів SQL не росте з
+  кількістю рахунків (NFR-04@accounts, бізнес-правило; до 10 000 залишків чи id на запит).
 - `ACCOUNT_KINDS`, `groupOf`, `maskedNumber`, `parseAccountNumber`, `depositAccrual`, типи `AccountKind`, `AccountGroup`,
   `AccountView`, `DepositAccrual`.
 
