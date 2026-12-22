@@ -104,7 +104,7 @@ async function add(space: Space, accountId: string, amount: string, date: string
 async function search(space: Space) {
   const res = await call(space, "POST", "/v1/transfer-proposals/search");
   expect(res.statusCode, res.body).toBe(200);
-  return res.json() as { count: number; joined: number };
+  return res.json() as { count: number; joined?: number };
 }
 
 interface Confirmed {
@@ -351,6 +351,21 @@ describe("IMP-03@poc FR 25, FR 28: the obvious transfer is joined by the system"
     expect(await search(t.space)).toMatchObject({ joined: 0, count: 1 });
   });
 
+  it("IMP-03@poc AC59 FR 28: a split debit, which «Підтвердити» refuses, is not joined", async () => {
+    const t = await ownTransfer(1);
+    const [first, second] = await categories(t.space, "expense");
+    const split = await call(t.space, "POST", `/v1/transactions/${t.out}/split`, {
+      mode: "categories",
+      parts: [
+        { categoryId: first!.id, amount: "-300.00" },
+        { categoryId: second!.id, amount: "-200.00" },
+      ],
+    });
+    expect(split.statusCode, split.body).toBe(200);
+    expect(await search(t.space)).toMatchObject({ joined: 0 });
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
   it("IMP-03@poc AC38 FR 26: a rejected pair is never joined", async () => {
     const t = await ownTransfer(1);
     await call(t.space, "POST", `/v1/transactions/${t.out}/not-transfer`, { counterpartId: t.into });
@@ -361,7 +376,9 @@ describe("IMP-03@poc FR 25, FR 28: the obvious transfer is joined by the system"
   it("IMP-03@poc AC39 FR 28: a proposal opened before is joined by «Шукати пари знову»; with the flag off nothing changes", async () => {
     flagOn = false;
     const t = await ownTransfer(1);
-    expect(await search(t.space)).toMatchObject({ joined: 0, count: 1 });
+    const off = await search(t.space);
+    expect(off.count).toBe(1);
+    expect(off).not.toHaveProperty("joined");
     expect(await confirmed(t.space)).toEqual([]);
     flagOn = true;
     expect(await search(t.space)).toMatchObject({ joined: 1, count: 0 });
@@ -485,7 +502,7 @@ describe("IMP-03@poc FR 28: joining next to other changes", () => {
   it("IMP-03@poc AC23: two searches at once join the pair once, with one audit entry", async () => {
     const t = await ownTransfer(1);
     const [a, b] = await Promise.all([search(t.space), search(t.space)]);
-    expect(a.joined + b.joined).toBe(1);
+    expect(a.joined! + b.joined!).toBe(1);
     expect(await confirmed(t.space)).toHaveLength(1);
     const marks = (await transferAudit(t.space, t.out)).filter((e) =>
       e.changes.some((c) => c.field === "transfer.side"),
@@ -493,7 +510,7 @@ describe("IMP-03@poc FR 28: joining next to other changes", () => {
     expect(marks).toHaveLength(1);
     const r = await refundPair(3);
     const [c, d] = await Promise.all([search(r.space), search(r.space)]);
-    expect(c.joined + d.joined).toBe(1);
+    expect(c.joined! + d.joined!).toBe(1);
     expect(await refundAudit(r.space, r.refund)).toHaveLength(1);
   });
 

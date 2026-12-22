@@ -259,7 +259,8 @@ export async function unpairRefund(
   refundId: string,
   rollback?: { readonly batchId: string; readonly refundRolledBack: boolean },
 ): Promise<UnpairRefundResult> {
-  await tx.lock(caller.householdId);
+  // A rollback holds the pairing lock already (pair-release.ts).
+  if (!rollback) await tx.lock(caller.householdId);
   const taken = await tx.take(caller.householdId, refundId);
   if (!taken) return { kind: "not-found" };
   // FR 26: a pair a person takes apart is never joined again by the rule; a rollback's is not a person's choice.

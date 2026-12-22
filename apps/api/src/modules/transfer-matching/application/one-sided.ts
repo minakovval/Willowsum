@@ -138,11 +138,13 @@ export async function searchPairsAgain(
   readonly count: number;
   readonly more: boolean;
   readonly flagged: number;
-  readonly joined: number;
+  /** Absent without «Очевидна пара» (its flag off): the answer is as it was. */
+  readonly joined?: number;
 }> {
   // FR 28: the obvious pairs first — the proposals counted are the ones left.
-  const joined = obvious ? await obvious.join(householdId, null) : 0;
+  const joined =
+    obvious && (await obvious.enabled(householdId)) ? await obvious.join(householdId, null) : undefined;
   const flagged = await flagOneSidedTransfers(deps, oneSided, householdId, actorAccountId);
   const { proposals, more } = await listProposals(deps, householdId);
-  return { count: proposals.length, more, flagged, joined };
+  return { count: proposals.length, more, flagged, ...(joined === undefined ? {} : { joined }) };
 }

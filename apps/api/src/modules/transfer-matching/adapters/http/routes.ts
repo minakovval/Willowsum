@@ -555,8 +555,8 @@ export const searchTransferPairsRoute = defineRoute({
       more: z.boolean(),
       /** Flagged «односторонній переказ» by this search. */
       flagged: z.number().int(),
-      /** IMP-03@PoC FR 28: the obvious pairs this search confirmed by itself. */
-      joined: z.number().int(),
+      /** IMP-03@PoC FR 28: the obvious pairs this search confirmed by itself; absent with its flag off. */
+      joined: z.number().int().optional(),
     }),
   },
   handler: async (_input, ctx) => {
