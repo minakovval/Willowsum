@@ -54,7 +54,7 @@ test("BUD-07@poc AC8: the dialog «Позначити скасованим» is 
         },
       ],
     },
-    "/v1/recurring/proposals": { items: [], more: false },
+    "/v1/recurring/proposals": { items: [], more: false, noCounterparty: false },
     "/v1/recurring/statuses": {
       items: [
         {

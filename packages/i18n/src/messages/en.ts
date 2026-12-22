@@ -2558,7 +2558,20 @@ export const en: Messages = {
   "recurring.count.other": "{count} payments",
   "recurring.add": "Add manually",
   "recurring.empty.title": "No regular payments yet",
-  "recurring.empty.body": "Add a payment manually or confirm the ones found in your transactions.",
+  "recurring.empty.body":
+    "Add a payment manually. The app finds repeating charges by itself once it sees at least three similar ones.",
+  "recurring.empty.body.found": "Add a payment manually or look through the ones found below.",
+  "recurring.empty.body.noCounterparty":
+    "Add a payment manually. Your transactions name no counterparty, so the app cannot find repeating charges.",
+  "recurring.history.title": "Found in history",
+  "recurring.history.hint":
+    "Transactions on the accounts of these payments stop in {month} {year}. Are the payments still active?",
+  "recurring.history.last": "last {date}",
+  "recurring.history.keep": "Still active",
+  "recurring.history.keep.named": "Still active: {name}",
+  "recurring.history.stop": "Not any more",
+  "recurring.history.stop.named": "Not any more: {name}",
+  "recurring.history.showAll": "Show all",
   "recurring.error.title": "Error. Could not load regular payments",
   "recurring.error.retry": "Try again",
   "recurring.error.code": "Code: {code}",
@@ -4402,6 +4415,9 @@ export const en: Messages = {
   "import.template.fixFor": "Fix the rules: {name}",
   "import.template.banner":
     "A template was found but the format has changed. Review the changes in the check step.",
+  "import.file.remove": "Remove file",
+  "import.file.removeFailed": "Could not remove the file. Try again.",
+  "import.file.removed": "File {name} removed",
   "import.action.another": "Upload another file",
   "import.action.retry": "Try again",
   "import.refused.network": "Could not upload the file. Check your connection.",
