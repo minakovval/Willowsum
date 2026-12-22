@@ -267,7 +267,7 @@ describe("IMP-03@poc FR 3: each proposal has a score 0–100, a confidence and i
     // The exact amount four days apart, with no account identifier for the longer window: 50 — none.
     await add(space, current, "-500.00", "2026-03-02");
     await add(space, savings, "500.00", "2026-03-06");
-    expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(space)).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
   });
 
   it("FIN-03@poc FR 6: the weakest pair the rule of FR 5 admits — a 2 % fee three days apart — is still a proposal (55, low)", async () => {
@@ -333,7 +333,7 @@ describe("IMP-03@poc FR 12: open proposals are one-to-one; FR 7: «неодно�
     expect((await mark(space, out.id, into.id)).statusCode).toBe(200);
     // Another debit that would pair with the confirmed credit just as well.
     await add(space, current, "-500.00", "2026-03-03");
-    expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(space)).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
   });
 });
 
@@ -343,7 +343,7 @@ describe("IMP-03@poc FR 12: «Не пара» — the pair is never proposed aga
     const res = await dismiss(space, out.id, into.id);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toMatchObject({ id: out.id, type: "expense", transfer: null });
-    expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(space)).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
     // Nothing else changed: both are an expense and an income as before.
     expect([await get(space, out.id), await get(space, into.id)]).toMatchObject([
       { type: "expense", transfer: null },
@@ -435,7 +435,7 @@ describe("IMP-03@poc AC13: another space sees and dismisses nothing", () => {
   it("IMP-03@poc AC13: a user of another space gets no proposals, and «Не пара» of the space's pair answers not found without its records or amounts", async () => {
     const { space, out, into } = await ac1();
     const other = await newSpace();
-    expect(await proposals(other)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(other)).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
     const res = await dismiss(other, out.id, into.id);
     expect(res.statusCode).toBe(404);
     expect(leakText(res.body)).not.toContain(into.id);

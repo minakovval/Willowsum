@@ -194,7 +194,7 @@ describe("FIN-03@accounts FR 5: after manual entry the system looks for the pair
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
     const out = await enter(space, a, "-250.00", "2026-11-10");
-    expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(space)).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
     const into = await enter(space, b, "250.00", "2026-11-11");
     const found = await proposals(space);
     expect(found.count).toBe(1);
@@ -425,7 +425,7 @@ describe("FIN-03@accounts FR 5: a transfer EUR → USD entered by hand is checke
 
   it("FIN-03@accounts FR 5: no rate at all — no ECB and no NBU row for the pair — EUR → USD is no pair, and nothing fails", async () => {
     const { found, out, into } = await eurToUsd("108.00", "2026-01-05");
-    expect(found).toEqual({ items: [], count: 0, more: false });
+    expect(found).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
     // The sides stay what they were entered as.
     expect(out.type).toBe("expense");
     expect(into.type).toBe("income");

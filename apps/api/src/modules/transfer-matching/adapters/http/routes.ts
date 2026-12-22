@@ -1170,13 +1170,19 @@ export const sumPairSelectionRoute = defineRoute({
       ids: z.array(z.uuid()).min(1).max(BULK_ITEMS_MAX),
     }),
   },
-  response: { status: 200, description: "As GET /v1/pair-totals", schema: summarySchema },
+  response: {
+    status: 200,
+    description: "The sums, as those of GET /v1/pair-totals",
+    // Not «entries»: the API names no journal entry (FIN-04 FR 8).
+    schema: z.object({ currency: z.string(), results: summarySchema.shape.entries }),
+  },
   handler: async ({ body }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { totals } = transferMatchingServices(ctx);
     if (totals === null) throw new ApiProblem("INTERNAL");
     const only = new Set(body.ids.map((id) => id.toLowerCase()));
-    return summaryOf(totals, await countedOf(ctx, body.part, only));
+    const { currency, entries } = await summaryOf(totals, await countedOf(ctx, body.part, only));
+    return { currency, results: entries };
   },
 });
 

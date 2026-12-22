@@ -79416,7 +79416,7 @@
         },
         "responses": {
           "200": {
-            "description": "As GET /v1/pair-totals",
+            "description": "The sums, as those of GET /v1/pair-totals",
             "content": {
               "application/json": {
                 "schema": {
@@ -79425,7 +79425,7 @@
                     "currency": {
                       "type": "string"
                     },
-                    "entries": {
+                    "results": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -79488,7 +79488,7 @@
                   },
                   "required": [
                     "currency",
-                    "entries"
+                    "results"
                   ],
                   "additionalProperties": false
                 }

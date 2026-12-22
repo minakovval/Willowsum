@@ -312,7 +312,7 @@ describe("FIN-03@poc FR 5, FR 6: «Пари · N» — the system proposes, the 
     });
     expect(pending.statusCode, pending.body).toBe(201);
     await add(space, b, "50.00", "2026-10-14");
-    expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
+    expect(await proposals(space)).toEqual({ items: [], count: 0, unambiguous: 0, more: false });
   });
 
   it("FIN-03@poc AC4: −1 000 EUR and +42 900 UAH a day later at 43,50 UAH per EUR are proposed as a currency transfer (1,38 % ≤ 3 %)", async () => {

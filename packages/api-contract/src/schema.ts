@@ -32737,7 +32737,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description As GET /v1/pair-totals */
+            /** @description The sums, as those of GET /v1/pair-totals */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -32745,7 +32745,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         currency: string;
-                        entries: {
+                        results: {
                             amount: {
                                 amount: string;
                                 currency: string;
