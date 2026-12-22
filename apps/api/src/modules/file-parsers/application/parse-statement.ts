@@ -175,7 +175,7 @@ export function parseStatement(
   let extracted = eventsOf(analysis);
   // IMP-05 FR 5: the balance chain outranks the words. Where the words deny the printed signs, the checks' own chain (it
   // also knows a day printed out of order) decides: verified as printed, the file is read as printed. A credit card's
-  // positive balance is debt (FR 6): its chain as printed does not tell the signs.
+  // positive balance is debt (FR 6): its chain as printed does not tell the signs, its chain in the debt basis does.
   const bySign = analysis.sign;
   const printedSign = bySign?.alternatives.find((h) => h.value === "as-printed");
   const denied =
@@ -192,7 +192,8 @@ export function parseStatement(
     };
     const read = eventsOf(asPrinted);
     const chain = checkControls(printed, read).checks.find((c) => c.kind === "balance-chain");
-    if (chain?.status === "verified" && readCardDebt(read, printed, statement.account?.kind).debt === null) {
+    const owed = readCardDebt(read, printed, statement.account?.kind).debt;
+    if (owed?.status === "inverted" || (owed === null && chain?.status === "verified")) {
       analysis = asPrinted;
       extracted = read;
     }

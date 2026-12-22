@@ -220,3 +220,87 @@ describe("IMP-05@poc FR 5: a «Card type» column beside a balance chain that ho
     expect(p.checks.flags.map((f) => f.code)).not.toContain("checksum-mismatch");
   });
 });
+
+describe("IMP-05@poc FR 5, FR 6: a chain the debt basis verifies outranks the words", () => {
+  // A positive balance is debt: a purchase printed negative raises it, a payment printed positive lowers it.
+  const DEBT = [
+    "Date,Description,Type,Amount,Balance",
+    `${day(0)},SHOP A,Credit,-20.00,520.00`,
+    `${day(1)},SHOP B,Credit,-35.50,555.50`,
+    `${day(2)},SHOP C,Credit,-14.50,570.00`,
+    `${day(3)},PAYMENT,Debit,300.00,270.00`,
+  ];
+  for (const kind of ["credit-card", "loan"])
+    it(`IMP-05@poc FR 5, FR 6: ${kind}: the printed signs stay, the debt is inverted, no flag`, () => {
+      const p = parse(DEBT, kind);
+      expect(amounts(p)).toEqual(["-20.00", "-35.50", "-14.50", "300.00"]);
+      expect(p.events.events.map((e) => e.balance)).toEqual(["-520.00", "-555.50", "-570.00", "-270.00"]);
+      expect(p.checks.cardDebt).toEqual({ status: "inverted" });
+      expect(p.checks.signs.unconfirmed).toEqual([]);
+      expect(p.checks.flags).toEqual([]);
+    });
+
+  it("IMP-05@poc FR 5, FR 6: a card whose debt grows with a positive «Debit» is still read by the words", () => {
+    const p = parse(
+      [
+        "Date,Description,Type,Amount,Balance",
+        `${day(0)},SHOP A,Debit,20.00,520.00`,
+        `${day(1)},SHOP B,Debit,35.50,555.50`,
+        `${day(2)},PAYMENT,Credit,-300.00,255.50`,
+      ],
+      "credit-card",
+    );
+    expect(amounts(p)).toEqual(["-20.00", "-35.50", "300.00"]);
+    expect(p.checks.cardDebt).toEqual({ status: "inverted" });
+    expect(p.checks.signs.unconfirmed).toEqual([]);
+  });
+});
+
+describe("IMP-05@poc FR 5: every condition of the words is needed on its own", () => {
+  it("IMP-05@poc FR 5: «Credit» half with its sign, half against — as printed, though «Debit» is all against", () => {
+    const rows = [
+      ...Array.from({ length: 8 }, () => ["Debit", "10.00"] as const),
+      ["Credit", "-7.00"],
+      ["Credit", "7.00"],
+    ] as const;
+    expect(amounts(parse(table("Type", rows)))).toEqual(rows.map(([, a]) => a));
+  });
+
+  it("IMP-05@poc FR 5: C and D with a row without a mark — still one-letter marks, as printed", () => {
+    const rows = [
+      ...Array.from({ length: 5 }, () => ["D", "10.00"] as const),
+      ["C", "-7.00"],
+      ["", "4.00"],
+    ] as const;
+    expect(amounts(parse(table("Type", rows)))).toEqual(rows.map(([, a]) => a));
+  });
+
+  it("IMP-05@poc FR 5: one letter beside a two-letter word («D» and «CR») gives the signs", () => {
+    const rows = [
+      ["D", "10.00"],
+      ["D", "12.00"],
+      ["CR", "-7.00"],
+    ] as const;
+    expect(amounts(parse(table("Type", rows)))).toEqual(["-10.00", "-12.00", "7.00"]);
+  });
+
+  const UNORDERED = [
+    "Date,Type,Amount,Balance",
+    `${day(0)},Debit,10.00,115.00`,
+    `${day(0)},Debit,5.00,105.00`,
+    `${day(0)},Credit,-3.00,112.00`,
+    `${day(1)},Debit,1.00,113.00`,
+    `${day(2)},Credit,-2.00,111.00`,
+  ];
+  it("IMP-05@poc FR 5: a recipe's sign «auto» leaves the chain first, and the analysis says «as printed»", () => {
+    const p = parse(UNORDERED, "current", { rules: { sign: { mode: "auto" } } });
+    expect(amounts(p)).toEqual(["10.00", "5.00", "-3.00", "1.00", "-2.00"]);
+    expect(p.analysis.sign!.chosen.value).toBe("as-printed");
+    expect(bases(p)).not.toContain("direction-word");
+  });
+
+  it("IMP-05@poc FR 5: a recipe that sets the sign by the words is not overruled by the second reading", () => {
+    const p = parse(UNORDERED, "current", { rules: { sign: { mode: "indicator", column: 2 } } });
+    expect(amounts(p)).toEqual(["-10.00", "-5.00", "3.00", "-1.00", "2.00"]);
+  });
+});
