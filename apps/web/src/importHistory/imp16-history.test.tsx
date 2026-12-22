@@ -123,6 +123,26 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     expect(screen.getAllByText("Імпорт скасовано").length).toBeGreaterThan(0);
   });
 
+  it("IMP-16@import AC9, AC10: a batch past its 30 days has no action; one of another author for an Editor has neither the action nor «Строк скасування минув»", async () => {
+    renderAt(
+      AT,
+      api([
+        record(BATCH, FILE, "old.csv", {
+          appliedAt: new Date(Date.now() - 31 * DAY).toISOString(),
+          batch: { id: BATCH, name: null, state: "applied", rollbackUntil: ahead(-1), cancelAllowed: true },
+        }),
+        record(OLD, OLD_FILE, "their.csv", {
+          batch: { id: OLD, name: null, state: "applied", rollbackUntil: ahead(5), cancelAllowed: false },
+        }),
+      ]).client,
+    );
+    await screen.findByRole("table", { name: "Історія імпорту" });
+    for (const toggle of screen.getAllByRole("button", { name: /^Подробиці партії від / }))
+      fireEvent.click(toggle);
+    expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
+    expect(screen.getAllByText("Строк скасування минув.")).toHaveLength(1);
+  });
+
   it("IMP-16@poc FR 4, AC2: the dialog shows the counts, the box «Залишити змінені вручну» is on, and the confirmation sends keep-changed; the row becomes «Відкочено» without the action", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
       [`POST /v1/import/batches/${BATCH}/rollback`]: {
@@ -236,7 +256,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findAllByText(/78/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
-    expect(await within(dialog).findByText(/Помилка\. Строк відкату минув\./)).toBeTruthy();
+    expect(await within(dialog).findByText(/Помилка\. Строк скасування минув\./)).toBeTruthy();
     expect(posts(calls, "/rollback")).toHaveLength(1);
     expect(screen.queryByText("Імпорт скасовано.")).toBeNull();
     expect(screen.queryByText("Імпорт скасовано")).toBeNull();

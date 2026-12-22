@@ -325,9 +325,9 @@ function as(space: Space, principal: Record<string, unknown>, batchId: string, b
   });
 }
 
-describe("IMP-16@poc FR 1: only the Owner rolls a batch back (security review of PR 666)", () => {
-  it.each(["admin", "editor"] as const)(
-    "IMP-16@poc FR 1: a member of the space with the role %s (not scoped) is refused, and nothing is rolled back",
+describe("IMP-16@poc FR 1: who rolls a batch back (security review of PR 666)", () => {
+  it.each(["editor"] as const)(
+    "IMP-16@poc FR 1: a member of the space with the role %s who is not the author (not scoped; IMP-16@import AC10) is refused, and nothing is rolled back",
     async (role) => {
       nowMs = start;
       const space = await newSpace();

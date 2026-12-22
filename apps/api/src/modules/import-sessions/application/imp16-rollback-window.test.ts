@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ROLLBACK_DAYS,
+  mayCancelImport,
   ROLLBACK_RECOVERY_DAYS,
   ROLLBACK_STUCK_AFTER_MS,
   recoverStuckRollbacks,
@@ -11,7 +12,7 @@ import {
   type TransactionsRollback,
 } from "./rollback.ts";
 
-/** IMP-16@poc FR 1, FR 3, FR 9 (wave 2 row 44): the 7 days, and a rollback finished after a crash. Synthetic data. */
+/** IMP-16@poc FR 1, FR 3, FR 9 (wave 2 row 44): the 30 days (7 before release import), and a rollback finished after a crash. Synthetic data. */
 const FIRST_ACTOR = "00000000-0000-4000-8000-0000000000c1";
 const RETRY_ACTOR = "00000000-0000-4000-8000-0000000000c2";
 const APPLIED = new Date("2026-11-20T10:00:00Z");
@@ -53,10 +54,23 @@ function world(states: Record<string, string>, nowMs: number) {
   return { run, deps, audit, stored, states, current: () => current };
 }
 
-describe("IMP-16@poc FR 1: the rollback's 7 days", () => {
-  it("IMP-16@poc FR 1: until exactly 7 days after the apply finished", () => {
-    expect(ROLLBACK_DAYS).toBe(7);
-    expect(rollbackUntil(new Date("2026-11-20T10:00:00Z")).toISOString()).toBe("2026-11-27T10:00:00.000Z");
+describe("IMP-16@import FR 1: the cancel's 30 days and who may cancel", () => {
+  it("IMP-16@import FR 1, IMP-04@import FR 8 (IMP-16@poc FR 1): until exactly 30 days after the apply finished, computed from it", () => {
+    expect(ROLLBACK_DAYS).toBe(30);
+    expect(rollbackUntil(new Date("2026-11-20T10:00:00Z")).toISOString()).toBe("2026-12-20T10:00:00.000Z");
+  });
+
+  it("IMP-16@import FR 1, AC7, AC10: the Owner, an Admin and the author Editor; never another Editor, a Viewer or a scoped member", () => {
+    const batch = { createdBy: "author" };
+    const may = (userId: string, role: string, scoped = false) =>
+      mayCancelImport({ userId, role, scoped }, batch);
+    expect([may("x", "owner"), may("x", "admin"), may("author", "editor")]).toEqual([true, true, true]);
+    expect([may("x", "editor"), may("author", "viewer"), may("author", "advisor")]).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect([may("x", "owner", true), may("author", "editor", true)]).toEqual([false, false]);
   });
 });
 
