@@ -32,6 +32,7 @@ import {
   type SignInEvent,
 } from "../domain/index.ts";
 import type { MailMessage } from "../../../platform/adapters/mail/index.ts";
+import { newPasswordRefusal, type NewPasswordRefusal } from "./new-password.ts";
 import type { AccountRow, IdentityDeps, IdentityTx, SessionRow, ThrottleScope } from "./ports.ts";
 
 /**
@@ -46,7 +47,8 @@ export const RESEND_AFTER_S = MAIL_COOLDOWN_MS / 1000;
 export type SignUpResult =
   | { readonly kind: "check-email"; readonly registrationToken: string; readonly resendAfterS: number }
   | { readonly kind: "too-many"; readonly retryAfterS: number }
-  | { readonly kind: "captcha" };
+  | { readonly kind: "captcha" }
+  | NewPasswordRefusal;
 
 export type ResendResult =
   | { readonly kind: "sent"; readonly resendAfterS: number }
@@ -143,6 +145,10 @@ export async function signUp(
   if (!limit.allowed) return { kind: "too-many", retryAfterS: limit.retryAfterS };
   if (input.captchaToken === undefined || !(await deps.captcha.verify(input.captchaToken)))
     return { kind: "captcha" };
+  // NFR-01 FR 6: asked for every address, before the family list and the account are looked at, so neither the
+  // refusal nor its time tells anything about the address (ACC-01 FR 16).
+  const refusal = await newPasswordRefusal(deps, input.password);
+  if (refusal) return refusal;
   // Hashed for every sign-up, taken address or not: the work and its time are the same (NFR-15 FR 1).
   const passwordHash = await deps.hasher.hash(normalizePassword(input.password));
   const now = deps.now();
