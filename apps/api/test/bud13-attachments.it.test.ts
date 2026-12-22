@@ -492,7 +492,7 @@ describe("BUD-13@import FR 4: attachments of a transaction", () => {
       expect(gone.statusCode, gone.body).toBe(200);
     }
     // A scoped member only reads, and reads nothing here: «not found»; a write is refused by the permission first.
-    for (const role of ["owner", "viewer"]) {
+    for (const role of ["editor", "viewer"]) {
       const answers = [];
       for (const request of routes({ ...space, role, scoped: true }, tx))
         answers.push((await request()).statusCode);
