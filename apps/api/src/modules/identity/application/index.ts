@@ -34,3 +34,5 @@ export type {
 } from "./accounts.ts";
 export type * from "./ports.ts";
 export type { NewPasswordRefusal } from "./new-password.ts";
+export { cancelEmailChange, confirmEmailChange, requestEmailChange } from "./email-change.ts";
+export type { EmailLinkResult, RequestEmailChangeResult } from "./email-change.ts";

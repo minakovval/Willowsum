@@ -16,6 +16,7 @@ import type {
   ThrottleScope,
 } from "../../application/index.ts";
 import {
+  MAIL_WINDOW_MS,
   PASSWORD_RESET_RETENTION_MS,
   THROTTLE_RETENTION_MS,
   type DeviceBrowser,
@@ -24,6 +25,7 @@ import {
   type SignInGuard,
   type StepUpAction,
 } from "../../domain/index.ts";
+import { emailChangeQueries } from "./email-changes.ts";
 
 /** The identity schema through the module's own role (ARC-01, ARC-03; tables in migrations/0001_accounts.sql). */
 
@@ -75,6 +77,7 @@ const ended = (r: EndedRow): EndedSession => ({ id: r.id, accountId: r.account_i
 
 function tx(q: ModuleQueryRunner): IdentityTx {
   return {
+    ...emailChangeQueries(q),
     async findAccountByEmail(normalizedEmail, lock) {
       const { rows } = await q.query<AccountDb>(
         `SELECT ${ACCOUNT_COLUMNS} FROM accounts WHERE email_normalized = $1${lock ? LOCK_CLAUSE[lock] : ""}`,
@@ -610,6 +613,16 @@ function tx(q: ModuleQueryRunner): IdentityTx {
         notMeLinks: await count(`DELETE FROM not_me_links WHERE used_at IS NOT NULL OR expires_at <= $1`, [
           at(now),
         ]),
+        // A request stays while it counts in the letter limit, while its confirmation link works, and after a
+        // change while the old address's cancel link does; then both addresses go.
+        emailChanges: await count(
+          `DELETE FROM email_changes
+            WHERE created_at <= $2
+              AND NOT (confirmed_at IS NULL AND revoked_at IS NULL AND confirm_expires_at > $1)
+              AND NOT (confirmed_at IS NOT NULL AND cancelled_at IS NULL AND revoked_at IS NULL
+                       AND cancel_expires_at > $1)`,
+          [at(now), at(now - MAIL_WINDOW_MS)],
+        ),
       };
     },
   };

@@ -15,6 +15,7 @@ const SWEPT: SweepCounts = {
   passwordResets: 0,
   sessions: 0,
   notMeLinks: 0,
+  emailChanges: 0,
 };
 const deadlock = () => Object.assign(new Error("deadlock detected"), { code: "40P01" });
 

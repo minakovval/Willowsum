@@ -309,6 +309,17 @@ function depsFor(
           changes: [{ field: "display_name", before: "set", after: "set", sensitive: true }],
         });
       },
+      emailChanged: async (accountId, before, after) => {
+        const space = await services.spaces.membershipOf(accountId);
+        if (!space) return;
+        await services.audit.record(space.householdId, {
+          actor: { kind: "user", id: accountId },
+          channel: "web",
+          entity: { type: "identity.account", id: accountId },
+          action: "update",
+          changes: [{ field: "email", before, after, sensitive: false }],
+        });
+      },
       signInChanged: async (accountId, before, after) => {
         await services.audit.recordPlatform({
           actor: { kind: "system" },

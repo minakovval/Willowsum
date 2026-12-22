@@ -22,7 +22,7 @@ import type { AccountRow, IdentityDeps, IdentityTx } from "./ports.ts";
 /**
  * The profile and the password change of ACC-05@PoC part a (FR 1, 3, 4, 5; NFR-01@PoC FR 12, 13; NFR-15@PoC FR 4).
  * Every use case acts on the account of the session cookie only: no route takes an account id, so another person's
- * profile can be neither read nor changed. There is no email change: no use case writes the address.
+ * profile can be neither read nor changed. The email change is in email-change.ts.
  *
  * Step-up is the current password typed right before the action: a one-time confirmation for the session and the
  * action, valid 5 min (STEP_UP_TTL_MS). A wrong password counts with the failed sign-ins of the account's address
@@ -40,6 +40,8 @@ export interface Profile {
   readonly email: string;
   readonly locale: string | null;
   readonly timeZone: string | null;
+  /** The new address that waits for its confirmation link to be opened (ACC-05 FR 4), or null. */
+  readonly pendingEmail: string | null;
 }
 
 /** «Профіль» (ACC-05 FR 1): name and email (read only), the format and time zone taken at sign-up. */
@@ -61,6 +63,7 @@ export async function profileOf(
         email: account.email,
         locale: account.locale,
         timeZone: account.timeZone,
+        pendingEmail: await tx.pendingEmail(account.id, now),
       },
     } as const;
   });
@@ -93,6 +96,7 @@ export async function updateProfile(
         email: account.email,
         locale: account.locale,
         timeZone: account.timeZone,
+        pendingEmail: await tx.pendingEmail(account.id, now),
       },
     } as const;
   });
@@ -101,7 +105,7 @@ export async function updateProfile(
   return { kind: "profile", profile: result.profile };
 }
 
-type Verdict =
+export type Verdict =
   | { readonly kind: "ok" }
   | { readonly kind: "wrong-password" }
   | { readonly kind: "locked"; readonly retryAfterS: number; readonly sessionEnded: false }
@@ -114,7 +118,7 @@ type Verdict =
  * sign-in, ends the session `sessionId` and prepares the security letter (sent by the caller after the commit). A
  * right one clears the counter and the CAPTCHA mark, as a sign-in with it does.
  */
-async function verifyCurrentPassword(
+export async function verifyCurrentPassword(
   deps: IdentityDeps,
   tx: IdentityTx,
   a: {
@@ -266,6 +270,8 @@ export async function changePassword(
     if (verdict.kind !== "ok") return verdict;
     await tx.setPassword(account.id, passwordHash, now);
     await tx.revokePasswordResets(account.id, now);
+    // A change of address that still waits was asked for under the old password: it goes with it.
+    await tx.revokePendingEmailChanges(account.id, now);
     // ACC-04 FR 6, NFR-01 FR 12: every other session of the account ends now; this one goes on.
     await tx.endOtherSessions(account.id, check.session.id, now, "password-change");
     return { kind: "done", account };
