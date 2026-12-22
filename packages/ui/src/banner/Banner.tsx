@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "../button/Button.tsx";
 import { Icon, type IconName } from "../icons/Icon.tsx";
+import { useDesign } from "../theme/useDesign.ts";
 
 /** «i» information, «✓» success, «!» warning, «✕» error (CMP-19@PoC «Тони»). */
 export type BannerTone = "info" | "success" | "warning" | "error";
@@ -49,7 +50,8 @@ const MARKER: Readonly<Record<BannerTone, IconName>> = {
  * CMP-19@PoC Banner: a message at the top of a page or section that stays until the situation changes. A 1 px `line`
  * frame, radius 8, `surface-inset`; the tone's marker (18 px, 16 px inline) and the words carry the meaning, no
  * coloured edge. An `error` is announced at once (`role="alert"`), the other tones politely (`role="status"`).
- * Text comes from the caller; the package holds no strings.
+ * Text comes from the caller; the package holds no strings. Design v2 (CMP-19@ds) is in components.css: a tone
+ * tint without a frame on a page banner; an error's place of «×» stays empty.
  */
 export function Banner({
   tone,
@@ -64,10 +66,14 @@ export function Banner({
   children,
 }: BannerProps) {
   const [closed, setClosed] = useState(false);
+  const [design, designRef] = useDesign();
+  // CMP-19@ds FR 3: in design v2 an error carries the warning triangle (the board draws one for both).
+  const icon = design === "v2" && tone === "error" ? "warning" : MARKER[tone];
   if (closed) return null;
   const dismissible = !inline && onDismiss !== undefined;
   return (
     <div
+      ref={designRef}
       className="ws-banner"
       data-tone={tone}
       data-variant={inline ? "inline" : "page"}
@@ -77,7 +83,7 @@ export function Banner({
     >
       <span className="ws-banner-marker" aria-hidden="true">
         {/* The icon set has no 18 px size: the page marker draws the 20 px glyph and the styles set it to 18 px. */}
-        <Icon name={MARKER[tone]} size={inline ? 16 : 20} />
+        <Icon name={icon} size={inline ? 16 : 20} />
       </span>
       <div className="ws-banner-body">
         <p className="ws-banner-title">{title}</p>
