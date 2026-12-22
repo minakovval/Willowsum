@@ -336,6 +336,10 @@ jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`, `deleted_transa
   `transactions.hand-off-recovery` (до очищення черги): стирає копії видалених транзакцій, чиє вікно минуло; невдалі
   (`dead`) задачі передачі, аудиту тегів (`transactions.tag-audit`) і стирання копій повертаються в чергу; подія логу
   `transactions.hand_off_requeued` (WARN), якщо хоч одна повернулася.
+- `createTransactionCardRepayments(db)` → `CardRepayments` модуля accounts (FIN-14@accounts FR 3): сума односторонніх
+  платежів на субрахунку картки за період — надходження, позначене «Це переказ» або з прапорцем і ознакою `card-payment`
+  (не відхилене); прихований, об'єднаний, «Очікує», відкочений, видалений рядок і рядок у парі переказу не входять; лише
+  валюта картки. Лише читання, в межах простору.
 - `createTransactionPendingPostings(db, { accounts, ledger, audit })` → `PendingPostings` модуля accounts (FIN-01@poc
   граничний випадок 4): перед закриттям рахунку незавершені (`queued`, `running`, `dead`) задачі `transactions.hand-off`,
   що ще можуть змінити його гроші (транзакція на рахунку зараз; на ньому до зміни — видалення чи переміщення, поле

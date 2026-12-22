@@ -15,7 +15,7 @@
 
 ## Вимоги
 
-FIN-14@accounts (хвиля 18, рядок 11 — серверна частина): п. 4–7, 9–11, AC1–AC5, граничні випадки 1–3 — «Кредитні картки»
+FIN-14@accounts (хвиля 18, рядок 11 — серверна частина): п. 4–7, 9–11, AC1–AC5, AC8, граничні випадки 1–3 — «Кредитні картки»
 (`application/credit-cards.ts`); екран — окремо.
 
 FIN-01@poc п. 20 («Обране»: поле і `PATCH …/display`, рішення власника 2026-11-16, п. 2а). FIN-01@poc (хвиля 2, рядок 11 — серверна частина): п. 1 (типи), 2 (кредит — зобов'язання), 3 і 5 (поля форми і
@@ -122,9 +122,11 @@ GRID-02@poc п. 16 (серверна частина): історія балан�
   - `GET /v1/accounts/credit-cards` (`getCreditCards`, дозвіл `household.data.read`; учасник з областю — 404) — FIN-14:
     `cards` (лише кредитні картки; закриті — з `includeClosed=true`): борг у валюті картки (від’ємний — переплата,
     `overpayment`), ліміт з `limitSource` `manual`, доступно, `utilisationPercent` (null без ліміту чи з лімітом 0, 0 за
-    переплати), остання виписка з `paid`, `state` (`unpaid`, `partly-paid`, `paid`) і `minimumCovered`. Платежі виписки —
+    переплати), остання виписка з `paid`, `payments`, `state` (`unpaid`, `partly-paid`, `paid`) і `minimumCovered`. `paid` —
     усе зараховане на картку після дати виписки по дату платежу (і сьогодні), без «Початкового залишку» й коригувань
-    (ledger `debitedBetween`). `overall` у валюті профілю за курсом сьогодні (fx-rates `total`): борг (переплата однієї
+    (ledger `debitedBetween`); `payments` — з нього лише платежі (FR 3): записи `transfer` і `fx-transfer` журналу плюс
+    односторонні платежі з порту `CardRepayments` (реалізує transactions, `createTransactionCardRepayments`, підключення в
+    `src/main.ts`; без джерела — лише перекази). Мінімум покривають лише `payments`; `paid` — лише з покритим мінімумом. `overall` у валюті профілю за курсом сьогодні (fx-rates `total`): борг (переплата однієї
     картки не зменшує борг іншої), ліміти й борг карток з лімітом, відсоток, `approximate`, `excluded`
     (`withoutLimit`, `unconverted`). Закриті й приховані картки в `overall` не входять.
   - `PUT /v1/accounts/{accountId}/card-statement` (`saveCardStatement`, дозвіл `household.data.write`) — виписка, яку

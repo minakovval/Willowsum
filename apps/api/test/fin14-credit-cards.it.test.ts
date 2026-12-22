@@ -829,6 +829,13 @@ describe("FIN-14@accounts FR 3: only money the user paid covers the minimum", ()
     // Deleted: the row leaves the table for the «Відмінити» window.
     expect((await call(space, "DELETE", `/v1/transactions/${row}`)).statusCode).toBeLessThan(300);
     expect(await payments()).toBe("0");
+    // The period ends today, and after the due date it ends on the due date.
+    await decide(space, await add(space, id, "3.00", "2026-09-26"), true);
+    expect(await payments()).toBe("0");
+    now = Date.parse("2026-10-20T10:00:00Z");
+    await decide(space, await add(space, id, "5.00", "2026-10-11"), true);
+    await decide(space, await add(space, id, "9.00", "2026-10-10"), true);
+    expect(await payments()).toBe("12");
   });
 
   it("FIN-14@accounts FR 3: a flagged card payment later paired into a transfer counts once", async () => {

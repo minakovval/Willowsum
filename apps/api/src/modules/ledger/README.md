@@ -82,9 +82,10 @@ AC10 — точні суми з 18 знаками (зокрема криптов
     «Початковий залишок»). Невідомий тип — `UNKNOWN_EVENT_TYPE`, інший простір — `UNKNOWN_ACCOUNT`. Лише читання.
   - `liveEntriesOn(householdId, accountId, eventTypes)` → `Entry[]` — записи, що діють, заданих типів подій із проводкою
     на рахунку, будь-якого модуля (FIN-12@poc п. 12: перекази закриття на рахунок, що зливається).
-  - `debitedBetween(householdId, accountId, { after, through }, exceptEventTypes)` → `Money` — сума дебетів рахунку
+  - `debitedBetween(householdId, accountId, { after, through }, exceptEventTypes, onlyEventTypes?)` → `Money` — сума дебетів рахунку
     записами, що діють, з датою операції після `after` і по `through` включно, без названих типів подій (FIN-14@accounts
-    FR 3: що надійшло на картку після виписки). Лише читання.
+    FR 3: що надійшло на картку після виписки); з `onlyEventTypes` — лише ці типи (платежі картки: `transfer`,
+    `fx-transfer`). Лише читання.
   - `latestOperationDate(householdId, accountId)` → дата операції найпізнішого запису рахунку (зі сторно) або null
     (FIN-01 граничний випадок 4: дата закриття раніше за останню транзакцію); інший простір — `UNKNOWN_ACCOUNT`.
   - `balanceAt(householdId, accountId, date, { asKnownAt? })` → `Money` зі знаком типу рахунку. З кешу залишків за
