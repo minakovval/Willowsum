@@ -11,7 +11,8 @@ import { decideIncoming, MATCH_WINDOW_DAYS, type ExistingTransaction } from "./m
  * 1a. IMP-18@import FR 4 — the bank's operation identifier, when the format has a stable one (`operationKey`): the pair
  *    «account + identifier». A row whose identifier a transaction of the account holds, with the same amount and
  *    currency, is its duplicate whatever its date or description; with another amount it is written and stored as a
- *    doubtful pair with it (nothing is dropped on the identifier alone). Two sides with different identifiers are two
+ *    doubtful pair with it (nothing is dropped on the identifier alone; a pair of two currencies is named by the plan,
+ *    the store keeps none). Two sides with different identifiers are two
  *    operations: the key of step 2 never pairs them. A side without an identifier is judged by the key.
  * 2. FR 1, FR 4 — the duplicate key: account, primary date, amount, currency, normalized description, and the balance
  *    after the operation when both sides have one — its value first, then (a credit card only) its size: either basis
@@ -337,24 +338,33 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       )
         push(processing, duplicateKey(input.accountId, t), t);
     for (const r of [...input.failed].sort((a, b) => a.row - b.row)) {
-      const match = (processing.get(keyOf(r)) ?? []).find((t) => !used.has(t.transactionId));
+      const match = (processing.get(keyOf(r)) ?? []).find(
+        (t) =>
+          !used.has(t.transactionId) &&
+          // IMP-18@import FR 4: two identifiers are two operations.
+          (!r.operationKey || !t.operationKey || r.operationKey === t.operationKey),
+      );
       if (!match) continue;
       used.add(match.transactionId);
       reverts.push({ row: r.row, occurrence: 1, kind: "revert", reverts: match.transactionId });
     }
   }
-  // FR 1, FR 4: each existing transaction is the duplicate of at most one row.
+  // FR 1, FR 4: by the key, each existing transaction is the duplicate of at most one row.
   const duplicateOf = new Map<number, string>();
   // IMP-18@import FR 4: the identifier first, so the key of another row never takes the transaction it names.
   const byOperation = new Map<string, KnownTransaction[]>();
   for (const t of existing) if (t.operationKey) push(byOperation, t.operationKey, t);
   // The rows whose identifier a transaction holds with another amount: written, the pair kept for a decision.
   const otherAmount = new Map<number, string>();
+  // Reversed by a «Невдала» row above: no longer an operation a row may be the duplicate of.
+  const reversed = new Set(used);
   for (const r of ordered) {
     if (!r.operationKey) continue;
-    const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !used.has(t.transactionId));
-    // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate.
-    const match = held.find((t) => r.amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)));
+    const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !reversed.has(t.transactionId));
+    // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate. The count k of n (FR 2) is the key's
+    // rule: every row of a held identifier is its duplicate, a transaction no other row took first.
+    const same = held.filter((t) => r.amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)));
+    const match = same.find((t) => !used.has(t.transactionId)) ?? same[0];
     if (match) {
       used.add(match.transactionId);
       duplicateOf.set(r.row, match.transactionId);
@@ -390,8 +400,8 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     return list[i];
   };
 
-  // FR 1, FR 4: an exact balance match first. A
-  // pending transaction is a key match only for a pending row (FR 6 otherwise).
+  // FR 1, FR 4: an exact balance match first. A pending transaction is a key match only for a pending row (FR 6
+  // otherwise).
   // #696: then, for the rows still without a match, the same passes with the legacy description's key.
   const legacyKey = (r: IncomingRow) =>
     r.legacyDescription === undefined ||
@@ -521,10 +531,20 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
             a.days - b.days ||
             byDateThenId(a.t, b.t),
         );
-      const best = pending[0];
+      // IMP-18@import FR 4: the same identifier and amount is the same operation, whatever the days between the two.
+      const named = (r.operationKey ? (byOperation.get(r.operationKey) ?? []) : []).find(
+        (t) =>
+          pendingLike(t) &&
+          t.source === "imported" &&
+          !t.merged &&
+          t.importBatchId !== input.batchId &&
+          !used.has(t.transactionId) &&
+          bankAmount(t).equals(r.amount),
+      );
+      const best = named ?? pending[0]?.t;
       if (best) {
-        used.add(best.t.transactionId);
-        outcomes.push({ ...common, kind: "replace", replaces: best.t.transactionId });
+        used.add(best.transactionId);
+        outcomes.push({ ...common, kind: "replace", replaces: best.transactionId });
         continue;
       }
     }

@@ -374,4 +374,22 @@ describe("IMP-18@import FR 4: the operation identifier through the apply and the
     await applied(first, "one.csv", file);
     expect(await applied(second, "one.csv", file)).toMatchObject({ import: 1, duplicate: 0 });
   });
+
+  it("IMP-18@import AC6: two rows of an identifier the account holds, with other texts — both duplicates, nothing written", async () => {
+    const space = await newSpace();
+    await applied(space, "one.csv", csvOf([["12.06.2026", "-3,50", "Coffee", "FITID-1"]], WITH_ID));
+    const counts = await applied(
+      space,
+      "two.csv",
+      csvOf(
+        [
+          ["12.06.2026", "-3,50", "COFFEE POINT", "FITID-1"],
+          ["13.06.2026", "-3,50", "COFFEE POINT 4411", "FITID-1"],
+        ],
+        WITH_ID,
+      ),
+    );
+    expect(await shown(space)).toEqual(["2026-06-12 -3.5 Coffee"]);
+    expect(counts).toMatchObject({ duplicate: 2, import: 0 });
+  });
 });

@@ -49,4 +49,9 @@ describe("IMP-18@import FR 4: the operation identifier of a parsed row", () => {
     expect(out.rows[0]!.operationKey).toBeUndefined();
     expect(importedRowInput("f", "a", out.rows[0]!)).not.toHaveProperty("operationKey");
   });
+
+  it("IMP-18@import FR 4: a «Невдала» row carries its identifier into the plan", () => {
+    const out = fileRows([event(1, { operationId: "FITID-000001", bankStatus: "failed" })], plan, review);
+    expect(out.failedRows.map((r) => r.operationKey)).toEqual([operationKey("FITID-000001")]);
+  });
 });

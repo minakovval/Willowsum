@@ -72,12 +72,32 @@ describe("IMP-18@import FR 4: a duplicate by «account + operation identifier»"
     expect(out.map((o) => o.kind)).toEqual(["import", "duplicate"]);
   });
 
-  it("IMP-18@import FR 4: two rows with one identifier and one transaction — only one is a duplicate", () => {
+  it("IMP-18@import FR 4: every row of an identifier the account holds is its duplicate", () => {
+    for (const second of [
+      {},
+      { description: "Another text", date: "2026-06-14" },
+      { bankStatus: "processing" as const },
+    ]) {
+      const out = plan(
+        [row(1, { operationKey: FITID, ...second }), row(2, { operationKey: FITID })],
+        [known("a", { operationKey: FITID })],
+      );
+      expect(out.map((o) => (o.kind === "duplicate" ? o.of : o.kind))).toEqual(["a", "a"]);
+    }
+  });
+
+  it("IMP-18@import FR 4: two rows of one file with an identifier the account does not hold — both written", () => {
     const out = plan(
-      [row(1, { operationKey: FITID }), row(2, { operationKey: FITID })],
-      [known("a", { operationKey: FITID })],
+      [row(1, { operationKey: FITID }), row(2, { operationKey: FITID, description: "Another text" })],
+      [],
     );
-    expect(out.map((o) => o.kind)).toEqual(["duplicate", "repeat"]);
+    expect(out.map((o) => o.kind)).toEqual(["import", "import"]);
+  });
+
+  it("IMP-18@import FR 4: NONREF and NOTPROVIDED are no identifier, whatever the case and spaces", () => {
+    const none = ["NONREF", " nonref ", "NON REF", "NOTPROVIDED", "NotProvided", "not provided"];
+    expect(none.map((v) => operationKey(v))).toEqual(none.map(() => null));
+    expect(operationKey("NONREF-7")).not.toBeNull();
   });
 
   it("IMP-18@import FR 4: a side without an identifier is judged by the key, in both directions", () => {

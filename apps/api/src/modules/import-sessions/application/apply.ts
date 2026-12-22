@@ -614,8 +614,10 @@ function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | n
     if (amount.isZero()) return null;
     const description = importedText(maskNumbers(e.description), "description");
     if (description === undefined) return null;
+    const operation = operationKey(e.operationId);
     return {
       row: e.row,
+      ...(operation === null ? {} : { operationKey: operation }),
       date: e.date,
       amount: Money.of(amount, currency),
       description,
