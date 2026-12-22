@@ -1136,6 +1136,7 @@ function memoryStep(row: StatementStep): StatementStepTx & { row: StatementStep;
   const tx = {
     row,
     trail: [] as unknown[],
+    lockAccountSteps: async () => true,
     lockStep: async () => tx.row,
     step: async () => tx.row,
     counted: async () => null,

@@ -74,6 +74,13 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
     return rows[0] ? step(rows[0]) : null;
   };
   return {
+    async lockAccountSteps(accountId) {
+      const { rows } = await q.query<{ ok: boolean }>(
+        `SELECT pg_try_advisory_xact_lock(hashtextextended('import-sessions.statement-steps:' || $1 || ':' || $2, 0)) AS ok`,
+        [h, accountId],
+      );
+      return rows[0]?.ok === true;
+    },
     lockStep: (batchId, batchFileId) => read(batchId, batchFileId, true),
     step: (batchId, batchFileId) => read(batchId, batchFileId, false),
     async counted(of) {

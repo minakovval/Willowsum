@@ -75,6 +75,8 @@ export interface StatementJob {
 
 /** The step's rows in this module's transaction (adapters/db/statements.ts). */
 export interface StatementStepTx {
+  /** Takes the account's balance steps for this transaction; false — another step of the account runs now. */
+  lockAccountSteps(accountId: string): Promise<boolean>;
   /** The step's row, locked until the transaction ends; null — none. */
   lockStep(batchId: string, batchFileId: string): Promise<StatementStep | null>;
   /** The step's row without a lock. */
@@ -223,6 +225,16 @@ function audit(
   };
 }
 
+/** Whether the stored closing balance is an amount of the step's currency: only such a one is compared as `numeric`. */
+function isAmount({ closing, currency }: StatementStep): boolean {
+  try {
+    Money.of(closing, currency);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** One run of the job. Throws to be retried (a pending posting, a failure); returns when the step is settled. */
 export async function runStatementStep(
   ports: StatementPorts,
@@ -230,6 +242,9 @@ export async function runStatementStep(
   householdId: string,
   job: StatementJob,
 ): Promise<void> {
+  // One step of an account at a time: what a step reads of the others (the newest, «before») stands until it ends.
+  const of = await tx.step(job.batchId, job.batchFileId);
+  if (of && !(await tx.lockAccountSteps(of.accountId))) throw new StatementStepRefused("postings-pending");
   if (job.direction === "rollback") return runRollback(ports, tx, householdId, job);
   const { batchId, batchFileId } = job;
   // «Before» is read and kept in a transaction of its own, before the account is touched: a retry after the recount
@@ -237,7 +252,13 @@ export async function runStatementStep(
   const seen = await ports.own(async (own) => {
     const found = await own.step(batchId, batchFileId);
     // Before «before» is kept: what the newer statement leaves is what this one starts from.
-    if (found?.state === "pending" && found.choice === null && (await own.counted(found))?.done === false)
+    // A closing balance that is no amount is not compared here; it is refused below.
+    if (
+      found?.state === "pending" &&
+      found.choice === null &&
+      isAmount(found) &&
+      (await own.counted(found))?.done === false
+    )
       throw new StatementStepRefused("postings-pending");
     return found;
   });
@@ -256,11 +277,7 @@ export async function runStatementStep(
     await tx.finishStep(batchId, batchFileId, { state: "refused", refusal });
     await tx.enqueueHandOff(audit(ports, step, step.actorId, "statement.refused", step.choice, refusal));
   };
-  try {
-    Money.of(step.closing, step.currency);
-  } catch {
-    return refuse("bad-amount");
-  }
+  if (!isAmount(step)) return refuse("bad-amount");
   // FIN-12 FR 17: without the user's answer, a statement not newer than a counted one never overrules it.
   let figures: StatementBalance = step;
   const counted = step.choice === null && step.beforeRecorded ? await tx.counted(step) : null;

@@ -248,6 +248,24 @@ async function drain(space: Space, workers = 1): Promise<void> {
   }
 }
 
+/** `work` with a recount that takes longer than PostgreSQL's deadlock check (1 s), as when the account's lock is busy. */
+async function slowly(work: () => Promise<unknown>): Promise<void> {
+  const fast = statements;
+  statements = {
+    ...fast,
+    reconcile: async (householdId, statement) => {
+      const result = await fast.reconcile(householdId, statement);
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      return result;
+    },
+  };
+  try {
+    await work();
+  } finally {
+    statements = fast;
+  }
+}
+
 async function imports(space: Space, account: Account, ...contents: Buffer[]): Promise<string> {
   const batchId = await apply(space, account, ...contents);
   await drain(space);
@@ -654,5 +672,42 @@ describe("FIN-12@accounts FR 17: the next imported statement recounts the tempor
     await drain(space);
     expect(await adjustmentsOf(space, account)).toEqual(kept);
     expect(await shown(space, account)).toBe("5000");
+  });
+
+  it("FIN-12@accounts FR 17: a batch of two statements rolled back under a later import — its two steps, taken at once by one worker, leave the later statement's adjustment, and its rollback the original", async () => {
+    const { space, account } = await withAdjustment();
+    const two = await imports(
+      space,
+      account,
+      statement([marker("31.10.2026")], "5130.00"),
+      statement([marker("30.09.2026")], "5200.01"),
+    );
+    // Its transactions add up to zero: its step leaves the adjustment as the two left it.
+    const back: Line = { date: "19.08.2026", amount: "30.00", description: "Повернення" };
+    const books: Line = { date: "20.08.2026", amount: "-30.00", description: "Книги" };
+    const august = await imports(space, account, statement([back, books], "5175.00"));
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-70.02", date: "2026-10-31" }]);
+    await slowly(() => rollback(space, two));
+    // 5 175,00 at 20.08 − 5 200,00
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-25", date: "2026-08-20" }]);
+    await rollback(space, august);
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-50", date: "2026-11-20" }]);
+    expect(await shown(space, account)).toBe("5150");
+  });
+
+  it("FIN-12@accounts FR 17: a stored closing balance that is no amount ends the step as refused «bad-amount», not a job that keeps failing", async () => {
+    const { space, account } = await withAdjustment();
+    const batchId = await apply(space, account, statement([marker("31.10.2026")], "5130.00"));
+    await db.owner.query(
+      `UPDATE import_sessions.statement_steps SET closing = 'x' WHERE household_id = $1 AND batch_id = $2`,
+      [space.householdId, batchId],
+    );
+    await drain(space);
+    const { rows } = await db.owner.query(
+      `SELECT state, refusal FROM import_sessions.statement_steps WHERE household_id = $1 AND batch_id = $2`,
+      [space.householdId, batchId],
+    );
+    expect(rows).toEqual([{ state: "refused", refusal: "bad-amount" }]);
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-50", date: "2026-11-20" }]);
   });
 });
