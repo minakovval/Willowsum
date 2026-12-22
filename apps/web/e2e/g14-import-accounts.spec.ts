@@ -257,7 +257,7 @@ test("IMP-02@main-flows AC2: «Винести в окремий рахунок»
   await page.screenshot({ path: shot("wallets"), fullPage: true });
 });
 
-test("IMP-08@main-flows FR 7: a row whose account currency was not recognised is not sent; a refusal names the account; the focus ring is not clipped", async ({
+test("IMP-08@main-flows FR 7, AC43: a row whose account currency was not recognised is not sent; a refusal names the account; the focus ring is not clipped", async ({
   page,
 }) => {
   const several = (fileId: string, name: string, currencies: string[]) => ({

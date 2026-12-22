@@ -873,8 +873,15 @@
   gap: var(--ws-space-2);
 }
 
+/* A tall row reads from one line: every cell starts at the top, the text at the height of the choice's own text. */
 .imp-accounts .ws-dtable td {
   padding-block: var(--ws-space-2);
+  vertical-align: top;
+}
+
+.imp-accounts .imp-acc-name,
+.imp-accounts .imp-acc-count {
+  padding-block-start: calc(var(--ws-space-1) + var(--ws-space-1) / 2);
 }
 
 .imp-acc-refused {
@@ -1131,6 +1138,22 @@
   font-size: var(--ws-font-sm, 0.875rem);
 }
 
+.imp-acc-wallets input {
+  accent-color: var(--ws-brand-2);
+}
+
+.imp-acc-wallets input[type="radio"] {
+  flex: none;
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  margin: 0;
+}
+
+.imp-acc-wallets label:has(input:disabled) {
+  color: var(--ws-ink-muted);
+  cursor: default;
+}
+
 /* IMP-02@main-flows FR 2: split, join and undo of a wallet, under the table of the step «Рахунки». */
 .imp-wallets {
   display: flex;
@@ -1164,4 +1187,26 @@
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
+}
+
+/* IMP-08@main-flows FR 7: the currency of an account in its row. */
+.imp-acc-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.imp-acc-currency {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.imp-acc-currency-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--ws-space-2);
+}
+
+.imp-acc-ground {
+  color: var(--ws-ink-muted);
 }
