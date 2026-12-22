@@ -1111,7 +1111,7 @@ if (config.role === "worker") {
   const clearData: ClearDataRunner | undefined =
     adminUrl && erasureLogPort
       ? {
-          async run(requestId, timeZone) {
+          async run(requestId) {
             const admin = new pg.Client({ connectionString: adminUrl });
             await admin.connect();
             try {
@@ -1131,8 +1131,7 @@ if (config.role === "worker") {
                       : config.files.dir && !config.deployed
                         ? directoryObjectStorage(config.files.dir)
                         : memoryObjectStorage(),
-                    spaces,
-                  }).runClearData(requestId, timeZone),
+                  }).runClearData(requestId),
               );
             } finally {
               await admin.end();

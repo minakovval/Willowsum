@@ -170,7 +170,7 @@ export const createSpaceRoute = defineRoute({
   access: { permission: "household.create", feature: FEATURE, flag: SPACES_FLAG },
   create: true,
   idempotencyScope: "account",
-  problems: ["LIMIT_REACHED"],
+  problems: ["LIMIT_REACHED", "SPACE_CLEARING"],
   bodyLimitBytes: 4 * 1024,
   request: {
     body: z.object({
@@ -186,7 +186,7 @@ export const createSpaceRoute = defineRoute({
   response: {
     status: 201,
     description:
-      "The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces",
+      "The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces; 409 SPACE_CLEARING while a «clear all data» of the account is not finished",
     schema: settingsSchema.extend({ id: z.uuid() }),
   },
   handler: async ({ body }, ctx) => {
@@ -201,6 +201,7 @@ export const createSpaceRoute = defineRoute({
       ...(body.timeZone !== undefined ? { timeZone: body.timeZone } : {}),
     });
     if (result.kind === "invalid") throw new ApiProblem("VALIDATION_FAILED");
+    if (result.kind === "clearing") throw new ApiProblem("SPACE_CLEARING");
     if (result.kind === "limit")
       throw new ApiProblem("LIMIT_REACHED", { extensions: { limit: SPACES_OWNED_MAX } });
     return {

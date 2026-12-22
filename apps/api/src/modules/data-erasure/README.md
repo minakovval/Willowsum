@@ -39,15 +39,28 @@ NFR-12@poc п. 3 (запит, видалення протягом 30 днів, �
 (`platform/adapters/erasure-log`; робоча — Object Storage (`WS_ERASURE_LOG_*`), без налаштувань відмовляє закрито), `objects` — сховище об'єктів, яким
 користується процес API (`WS_S3_*`; локально без S3 — `WS_FILES_DIR` або пам'ять; розгорнутий запуск без S3 відмовляє).
 
-## Очищення всіх даних (NFR-12 / ACC-07@accounts)
+## Очищення всіх даних (NFR-12 / ACC-07@accounts, ACC-08@accounts FR 10)
 
-`POST /v1/space/clear-data` (`{ confirmation: "ВИДАЛИТИ", stepUpToken }`, лише Owner, прапор `data-erasure.clear-data`; очищає простір, названий заголовком `Willowsum-Space`, інакше найраніший — ACC-08@accounts) і
-`GET /v1/space/clear-data` (`state`: `idle` / `running` / `completed`; окреме поле `failed: boolean` — `true` + `failedAt`, коли задача мертва і спроби вичерпано (`state` тоді `running`), інакше `false`) і `POST /v1/space/clear-data/retry` (Owner, без нового step-up: повертає в чергу мертву задачу найновішого запиту акаунта і лише її, у просторах самого запиту; запис `retried` у журналі видалень без даних; `409 CLEAR_NOTHING_TO_RETRY`, коли нічого повторювати). API записує запит зі `scope: "space"` у журнал видалень і ставить
-задачу `data-erasure.clear-space` у чергу простору; воркер (`WS_ERASURE_ADMIN_URL`, `WS_ERASURE_LOG_DIR`) стирає простір
-(`eraseSpaceData`, причина аудиту `user-request`), створює новий порожній простір (`ensureFirstSpace`) і дописує «completed».
-Акаунт і сесії не чіпаються; `reapply()` після відновлення з копії поважає `scope`. Таблиці черги — `jobs`, `events` (RLS).
-Без налаштованих сервісів стирання (немає `WS_ERASURE_LOG_DIR`) `GET /v1/space/clear-data` відповідає `500 INTERNAL` — помилка налаштування; `503 MODULE_UNAVAILABLE` лише для функції, вимкненої прапорцем. `pnpm local:dev` задає папку журналу всім ролям, а `WS_ERASURE_ADMIN_URL` — лише воркеру (тести: `scripts/lib/local-dev*.test.ts`).
-Щоденна задача `data-erasure.clear-recovery` повертає мертві задачі в чергу.
+`POST /v1/space/clear-data` (`{ confirmation: "ВИДАЛИТИ", stepUpToken }`, прапор `data-erasure.clear-data`) очищає **всі
+простори, якими акаунт володіє**, з ключами й файлами, хоч би який простір назвав заголовок `Willowsum-Space` (названий
+простір, де акаунт не учасник, — `404`). Дозволено, коли роль у названому просторі дозволяє `household.clear-data` або
+акаунт володіє будь-яким простором. Чужі простори, де акаунт лише учасник, не чіпаються. Перевірка до будь-якого стирання:
+власний простір з іншим учасником — `409 SPACE_SHARED`; не стирається нічого. Перевірка й позначка «простір стирається» (`household.erasing_spaces`) ставляться під замками акаунта і просторів —
+тими самими, що беруть приєднання учасника і створення простору; доки очищення не завершене, нові учасники не приєднуються,
+а `POST /v1/spaces` відповідає `409 SPACE_CLEARING`.
+
+API записує один запит зі `scope: "space"` і всіма просторами у журнал видалень і ставить задачу `data-erasure.clear-space`
+у чергу першого з них; воркер (`WS_ERASURE_ADMIN_URL`, `WS_ERASURE_LOG_DIR`) стирає простори по черзі (`eraseSpaceData`,
+причина аудиту `user-request`) і дописує «completed»: у журналі видалень є кожен стертий простір, без даних. Перерваний запуск
+доробляється, повторний запит повертає наявний. Акаунт і сесії не чіпаються. Нового простору очищення не створює: його
+робить наступний вхід чи перший запит живої сесії за правилом першого входу (`sessionAuthenticator`, `src/api.ts`).
+
+`GET /v1/space/clear-data` (`idle` / `running` / `completed`, `failed`, `failedAt`) показує всі незавершені запуски акаунта:
+мертвий запуск не ховається за новішим. `POST /v1/space/clear-data/retry` (без нового step-up) повертає в чергу мертві задачі
+всіх незавершених запитів; `409 CLEAR_NOTHING_TO_RETRY`, коли повторювати нічого. `reapply()` після відновлення з копії
+поважає `scope`. Щоденна задача `data-erasure.clear-recovery` повертає мертві задачі в чергу. Таблиці черги — `jobs`,
+`events` (RLS). Без налаштованих сервісів стирання `GET` відповідає `500 INTERNAL`; `503 MODULE_UNAVAILABLE` — лише для
+функції, вимкненої прапорцем.
 
 ## Залежності
 

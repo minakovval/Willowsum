@@ -18,16 +18,21 @@ export interface ClearDataService {
     readonly accountId: string;
     readonly space: { readonly householdId: string; readonly role: string } | null;
   } | null>;
-  /** Throws what `start` would refuse (`SPACE_SHARED`, `SPACE_NOT_FOUND`) without recording anything: asked before the step-up is spent. */
-  check(caller: { readonly accountId: string; readonly householdId: string }): Promise<void>;
+  /** Does the account own a space (in any of its spaces, not the named one)? */
+  ownsSpace(accountId: string): Promise<boolean>;
+  /**
+   * Throws what `start` would refuse (`SPACE_SHARED`, `SPACE_NOT_FOUND`) without recording anything:
+   * asked before the step-up is spent.
+   */
+  check(accountId: string): Promise<void>;
   /** Spends the session's step-up confirmation for «clear-data». */
   spendStepUp(sessionToken: string, stepUpToken: string): Promise<"used" | "step-up-required" | "none">;
-  /** Records the request and puts its run in the queue (one request per space at a time). */
-  start(caller: { readonly accountId: string; readonly householdId: string }): Promise<RequestState>;
+  /** Records the request for every own space and puts its run in the queue. */
+  start(accountId: string): Promise<RequestState>;
   status(accountId: string): Promise<ClearDataState>;
   /**
-   * «Повторити»: puts the dead run of the account's latest request back in the queue and records the retry. Throws
-   * `ErasureError` `NOTHING_TO_RETRY` when no run of it is dead. The spaces are the request's own.
+   * «Повторити»: puts the dead runs of the account's pending requests back in the queue and records the retry. Throws
+   * `ErasureError` `NOTHING_TO_RETRY` when none is dead. The spaces are the requests' own.
    */
   retry(accountId: string): Promise<void>;
   /** Is a «clear all data» of the space not finished (queued, running or dead)? The API refuses its writes meanwhile (AC10). */

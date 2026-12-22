@@ -36,6 +36,10 @@ function tx(q: ModuleQueryRunner): SpacesTx {
         accountId,
       ]);
     },
+    async erasingAny(accountId) {
+      const found = await q.query(`SELECT 1 FROM erasing_spaces WHERE account_id = $1 LIMIT 1`, [accountId]);
+      return (found.rowCount ?? 0) > 0;
+    },
     membershipOf: (accountId) => membership(q, accountId),
     async insertSpace(space) {
       await q.query(

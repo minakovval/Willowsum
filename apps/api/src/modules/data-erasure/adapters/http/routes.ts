@@ -8,11 +8,12 @@ import { CLEAR_DATA_WORD } from "../../domain/index.ts";
 import { clearDataService, erasureProblem } from "./services.ts";
 
 /**
- * «Очистити всі дані» (NFR-12 / ACC-07; owner decision 2026-12-05): the caller's own space is erased and a fresh one
- * made, the account stays; no undo. The space is the session's (П-5): of the account's own spaces the start clears the
- * one `Willowsum-Space` names (ACC-08@accounts), membership checked, so another person's space can be neither named nor
- * cleared; the state and the retry are the account's and do not read the header. The routes are public in the sense of identity's profile: they read the
- * session cookie themselves (a step-up belongs to a session), then check the Owner role of the session's space.
+ * «Очистити всі дані» (NFR-12 / ACC-07; owner decision 2026-12-05): every space the account owns is erased, the account
+ * stays; no undo (ACC-08@accounts FR 10). The next sign-in or return makes a new space. A `Willowsum-Space` header only
+ * has to name a space of the account (П-5); it does not narrow what is cleared, and spaces of others are never touched.
+ * The state and the retry are the account's and do not read the header. The routes are public in the sense of
+ * identity's profile: they read the session cookie themselves (a step-up belongs to a session), then check that the
+ * account owns a space.
  */
 const MODULE = "data-erasure";
 const FLAG = "data-erasure.clear-data";
@@ -41,7 +42,7 @@ export const clearSpaceDataRoute = defineRoute({
   method: "POST",
   path: "/v1/space/clear-data",
   operationId: "clearSpaceData",
-  summary: "Clear all data of the current space and keep the account (Owner; step-up; no undo)",
+  summary: "Clear all data of every space the account owns and keep the account (Owner; step-up; no undo)",
   access: { public: PUBLIC, flag: FLAG },
   bodyLimitBytes: 4 * 1024,
   problems: ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "STEP_UP_REQUIRED", "SPACE_SHARED"],
@@ -56,7 +57,7 @@ export const clearSpaceDataRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done that space is gone and an account with no other space has a fresh empty one (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
+      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done every space the account owned is gone with its key and files; the next sign-in or return makes one new empty space. 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the account owns no space; 409 SPACE_SHARED when another member shares one of the own spaces — nothing is erased. A repeat while a request is running returns the same request",
     schema: z.object({ state: z.literal("running"), requestId: z.uuid(), requestedAt: z.iso.datetime() }),
   },
   handler: async ({ body }, ctx) => {
@@ -65,12 +66,17 @@ export const clearSpaceDataRoute = defineRoute({
     const caller = await service.caller(token, ctx.http.requestedSpace);
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     if (!caller.space) throw new ApiProblem("NOT_FOUND");
-    const { householdId, role } = caller.space;
-    // The role before the confirmation is spent: a member who may not clear keeps it.
-    if (!checkPermission({ role, scoped: false }, "household.clear-data")) throw new ApiProblem("FORBIDDEN");
+    const { accountId } = caller;
+    // The role before the confirmation is spent: a member who may not clear keeps it. Owning any space is enough,
+    // whatever space the request names (the own ones are cleared).
+    if (
+      !checkPermission({ role: caller.space.role, scoped: false }, "household.clear-data") &&
+      !(await service.ownsSpace(accountId))
+    )
+      throw new ApiProblem("FORBIDDEN");
     // A refusal that does not depend on the confirmation comes before it is spent: the user keeps it (AC11).
     try {
-      await service.check({ accountId: caller.accountId, householdId });
+      await service.check(accountId);
     } catch (error) {
       return erasureProblem(error);
     }
@@ -78,7 +84,7 @@ export const clearSpaceDataRoute = defineRoute({
     if (spent === "none") throw new ApiProblem("UNAUTHENTICATED");
     if (spent === "step-up-required") throw new ApiProblem("STEP_UP_REQUIRED");
     try {
-      const request = await service.start({ accountId: caller.accountId, householdId });
+      const request = await service.start(accountId);
       return { state: "running" as const, requestId: request.requestId, requestedAt: request.requestedAt };
     } catch (error) {
       return erasureProblem(error);
@@ -97,7 +103,7 @@ export const clearSpaceDataStatusRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "`idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the account has its fresh space. 500 INTERNAL when the process has no erasure services (the erasure log folder, `WS_ERASURE_LOG_DIR`, is not configured; `pnpm local:dev` sets it): a configuration fault, not a switch — 503 MODULE_UNAVAILABLE is only for the function switched off by its flag",
+      "`idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the cleared spaces are gone. 500 INTERNAL when the process has no erasure services (the erasure log folder, `WS_ERASURE_LOG_DIR`, is not configured; `pnpm local:dev` sets it): a configuration fault, not a switch — 503 MODULE_UNAVAILABLE is only for the function switched off by its flag",
     schema: stateSchema,
   },
   handler: async (_input, ctx) => {
@@ -114,13 +120,13 @@ export const retryClearSpaceDataRoute = defineRoute({
   method: "POST",
   path: "/v1/space/clear-data/retry",
   operationId: "retryClearSpaceData",
-  summary: "Put the dead run of the caller's latest «clear all data» back in the queue (no new step-up)",
+  summary: "Put the dead runs of the caller's «clear all data» back in the queue (no new step-up)",
   access: { public: PUBLIC, flag: FLAG },
   problems: ["UNAUTHENTICATED", "FORBIDDEN", "CLEAR_NOTHING_TO_RETRY"],
   response: {
     status: 200,
     description:
-      "The dead run of the caller's latest request is queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the request already holds. 409 CLEAR_NOTHING_TO_RETRY when no run of the latest request is dead; 403 FORBIDDEN when the caller is a member of a space but not its Owner",
+      "The dead runs of the caller's pending requests are queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the requests already hold. 409 CLEAR_NOTHING_TO_RETRY when none is dead; 403 FORBIDDEN when the caller is a member of spaces and owns none",
     schema: z.object({ state: z.literal("running") }),
   },
   handler: async (_input, ctx) => {
@@ -128,8 +134,12 @@ export const retryClearSpaceDataRoute = defineRoute({
     const caller = await service.caller(sessionToken(ctx));
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     // A run that died after its key went leaves the account with no space; the request holds the Owner who confirmed
-    // it, and only that account's own request is read. With a space the Owner role is checked as for the start.
-    if (caller.space && !checkPermission({ role: caller.space.role, scoped: false }, "household.clear-data"))
+    // it, and only that account's own requests are read. With a space the right is checked as for the start.
+    if (
+      caller.space &&
+      !checkPermission({ role: caller.space.role, scoped: false }, "household.clear-data") &&
+      !(await service.ownsSpace(caller.accountId))
+    )
       throw new ApiProblem("FORBIDDEN");
     try {
       await service.retry(caller.accountId);

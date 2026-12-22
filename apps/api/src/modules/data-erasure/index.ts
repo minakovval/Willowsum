@@ -20,7 +20,7 @@ import { createFileStorageErasure } from "../file-storage/index.ts";
 import { createMerchantsErasure } from "../merchants/index.ts";
 import { createRecurringErasure } from "../recurring/index.ts";
 import { createAuditErasure, createAuditLog } from "../audit/index.ts";
-import { createSpaceErasure, type HouseholdSpaces } from "../household/index.ts";
+import { createSpaceErasure } from "../household/index.ts";
 import { createIdentityErasure } from "../identity/index.ts";
 import { createLedgerErasure } from "../ledger/index.ts";
 import { createReportsErasure } from "../reports/index.ts";
@@ -77,10 +77,10 @@ export interface DataErasure {
   /** Every request with its state, deadline and days left. */
   status(): Promise<RequestState[]>;
   /**
-   * Runs a «clear all data» request (scope `space`): erases the space, gives the account a fresh space in `timeZone`
-   * (needs `options.spaces`), records the completion. The account is not touched. Idempotent.
+   * Runs a «clear all data» request (scope `space`): erases its spaces and records the completion. The account is not
+   * touched; its next sign-in or return makes a new space. Idempotent.
    */
-  runClearData(requestId: string, timeZone: string | null): Promise<RequestState>;
+  runClearData(requestId: string): Promise<RequestState>;
   /** The spaces of «clear all data» requests still pending: the worker visits them though their record is going. */
   pendingClearSpaces(): Promise<string[]>;
 }
@@ -94,8 +94,6 @@ export interface DataErasureOptions {
   readonly log: ErasureLog;
   /** The object storage of stored files (`platform/adapters/object-storage`, the one the API process uses). */
   readonly objects: ObjectStorage;
-  /** The household module's spaces: the fresh space after «clear all data». Without it `runClearData` refuses. */
-  readonly spaces?: Pick<HouseholdSpaces, "ensureFirstSpace">;
   readonly now?: () => number;
 }
 
@@ -113,18 +111,6 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
   const deps: ErasureDeps = {
     log: options.log,
     identity,
-    ...(options.spaces
-      ? {
-          freshSpace: {
-            create: async (accountId: string, timeZone: string | null) => {
-              const displayName = await identity.displayNameOf(accountId);
-              // The account is erased meanwhile (the owner's script): nothing to give a space to.
-              if (displayName === null) return;
-              await options.spaces!.ensureFirstSpace({ accountId, displayName, timeZone });
-            },
-          },
-        }
-      : {}),
     spaces: createSpaceErasure(options.databases.for("household"), audit),
     transactions: createTransactionsErasure(options.databases.for("transactions")),
     transferMatching: createTransferMatchingErasure(options.databases.for("transfer-matching")),
@@ -166,7 +152,7 @@ export function createDataErasure(options: DataErasureOptions): DataErasure {
     run: (requestId) => runErasure(deps, requestId),
     reapply: () => reapplyErasures(deps),
     status: () => erasureStatus(deps),
-    runClearData: (requestId, timeZone) => runClearData(deps, requestId, { timeZone }),
+    runClearData: (requestId) => runClearData(deps, requestId),
     pendingClearSpaces: () => pendingClearSpaces(deps),
   };
 }
@@ -220,30 +206,36 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
         space: await options.session.membership(account.accountId, requested),
       };
     },
-    async check(caller) {
-      const own = (await spaces.spacesOf(caller.accountId)).find((s) => s.householdId === caller.householdId);
-      if (!own) throw new ErasureError("SPACE_NOT_FOUND");
-      if (own.members > 1) throw new ErasureError("SPACE_SHARED");
+    async ownsSpace(accountId) {
+      return (await spaces.spacesOf(accountId)).some((s) => s.role === "owner");
+    },
+    async check(accountId) {
+      const gate = await spaces.gate({ accountId, ownedOnly: true, mode: "check" });
+      if (gate.kind === "shared") throw new ErasureError("SPACE_SHARED");
+      if (gate.householdIds.length === 0) throw new ErasureError("SPACE_NOT_FOUND");
     },
     spendStepUp: (token, stepUpToken) => options.session.spendStepUp(token, stepUpToken),
-    async start(caller) {
-      const timeZone = await spaces.timeZoneOf(caller.householdId);
-      const request = await requestClearData(deps, caller);
+    async start(accountId) {
+      const request = await requestClearData(deps, { accountId });
       // Keyed by the request: a repeat while it runs is the same job; a job lost with a crash after the record is
-      // put back by the next press (the pending request is returned and its key enqueued again).
-      await queue.inHousehold(caller.householdId, (q) =>
-        enqueueClearSpace(q, { requestId: request.requestId, timeZone }),
+      // put back by the next press (the pending request is returned and its key enqueued again). The job sits in one of
+      // the request's spaces and erases all of them.
+      const householdId = request.householdIds[0]!;
+      await queue.inHousehold(householdId, (q) =>
+        enqueueClearSpace(q, { requestId: request.requestId, timeZone: null }),
       );
       return request;
     },
-    clearing: (householdId) =>
-      queue.inHousehold(householdId, async (q) => {
+    async clearing(householdId) {
+      if (await spaces.marked(householdId)) return true;
+      return queue.inHousehold(householdId, async (q) => {
         const { rowCount } = await q.query(
           `SELECT 1 FROM jobs WHERE household_id = $1 AND name = $2 AND state <> 'done' LIMIT 1`,
           [householdId, CLEAR_SPACE_JOB.name],
         );
         return (rowCount ?? 0) > 0;
-      }),
+      });
+    },
     status: (accountId) =>
       clearDataStatus({ log: options.log, now: options.now ?? Date.now }, accountId, async (request) => {
         for (const householdId of request.householdIds) {

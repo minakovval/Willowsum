@@ -24,7 +24,12 @@ import type { HouseholdServices, HouseholdSpaces } from "./modules/household/ind
 import type { TransactionsServices } from "./modules/transactions/index.ts";
 import type { TransferMatchingServices } from "./modules/transfer-matching/index.ts";
 import type { DuplicateMatchingServices } from "./modules/duplicate-matching/index.ts";
-import { authenticateSession, SESSION_COOKIE, type IdentityServices } from "./modules/identity/index.ts";
+import {
+  authenticateSession,
+  firstSpaceOwnerOf,
+  SESSION_COOKIE,
+  type IdentityServices,
+} from "./modules/identity/index.ts";
 import { modules } from "./modules/index.ts";
 import { createEntitlements, FEATURE_KEYS, type EntitlementSource } from "./modules/plan-catalog/index.ts";
 import type { ModuleDatabase } from "./platform/db/module-db.ts";
@@ -56,7 +61,7 @@ export interface ApiWiring {
    * The household module's spaces (ACC-01 part c): with `identity`, the caller of a protected route is the account
    * of the session cookie in its space with its role there.
    */
-  readonly spaces?: Pick<HouseholdSpaces, "membershipOf">;
+  readonly spaces?: Pick<HouseholdSpaces, "membershipOf" | "ensureFirstSpace">;
   /** The data-erasure module's ports («clear all data», NFR-12 / ACC-07). Omitted: its routes answer 500. */
   readonly dataErasure?: DataErasureServices;
   /** The household module's ports (ACC-08: the space's audit log for a rename). Omitted: its writes answer 500. */
@@ -233,10 +238,15 @@ function sessionAuthenticator(wiring: ApiWiring): (request: FastifyRequest) => P
     // ACC-08@accounts FR 2, FR 7: the space the request names, only if the account belongs to it; a space of others
     // and a space that does not exist answer the same «not found» (AC4).
     const named = requestedSpace(request.headers);
-    const membership = await spaces.membershipOf(account.accountId, named);
+    let membership = await spaces.membershipOf(account.accountId, named);
     if (!membership) {
       if (named !== undefined) throw new ApiProblem("NOT_FOUND");
-      return null;
+      // A return to a live session with no space, as after «clear all data»: the first-sign-in rule (ACC-07 FR 2,
+      // ACC-08@accounts FR 10) makes one, once.
+      const owner = await firstSpaceOwnerOf(db, account.accountId);
+      if (owner) await spaces.ensureFirstSpace(owner);
+      membership = await spaces.membershipOf(account.accountId);
+      if (!membership) return null;
     }
     return {
       userId: account.accountId,

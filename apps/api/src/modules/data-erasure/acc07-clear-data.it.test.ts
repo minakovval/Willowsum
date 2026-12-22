@@ -127,21 +127,25 @@ async function runJobs(householdId: string): Promise<void> {
     `SELECT payload FROM data_erasure.jobs WHERE household_id = $1 AND name = 'data-erasure.clear-space'`,
     [householdId],
   );
-  for (const { payload } of rows) await runner(payload.requestId, payload.timeZone);
+  for (const { payload } of rows) await runner(payload.requestId);
 }
 /** The object storage of the worker; a test may swap it for a failing one. */
 let objects: ObjectStorage & { objects: ReadonlyMap<string, Buffer> } = memoryObjectStorage();
-const runner = (requestId: string, timeZone: string | null) =>
+const runner = (requestId: string) =>
   withTestErasureDatabases(db, (erasureDatabases) =>
     createDataErasure({
       databases: db.databases,
       erasureDatabases,
       log: log(),
       objects,
-      spaces: householdSpaces(db),
       now: () => t,
-    }).runClearData(requestId, timeZone),
+    }).runClearData(requestId),
   );
+
+/** The person comes back with the live session: with no space left, the first-sign-in rule makes one (FR 2). */
+async function returnTo(cookie: string): Promise<void> {
+  expect((await send("GET", "/v1/space", cookie)).statusCode).toBe(200);
+}
 
 /** Rows of the old space left anywhere but in the job that is running (ids only; the queue purges it once done). */
 const leftOf = async (householdId: string) =>
@@ -292,6 +296,9 @@ describe("ACC-07@accounts AC4, AC5, FR 2, FR 3, FR 7: the run clears the space, 
     expect(await rowCount(db, p.householdId)).toBeGreaterThan(0);
     await runJobs(p.householdId);
     expect(await leftOf(p.householdId)).toEqual([]);
+    expect(await spacesOf(p.accountId)).toEqual([]);
+    await returnTo(p.cookie);
+    await returnTo(p.cookie);
     const [fresh, ...rest] = await spacesOf(p.accountId);
     expect(rest).toEqual([]);
     expect(fresh).not.toBe(p.householdId);
@@ -339,46 +346,50 @@ describe("ACC-07@accounts AC10: while the space is being cleared the server refu
     expect(code(refused)).toBe("SPACE_CLEARING");
     expect((await send("GET", "/v1/space", p.cookie)).statusCode).toBe(200);
     await runJobs(p.householdId);
+    await returnTo(p.cookie);
     expect((await rename()).statusCode).toBe(200);
   });
 });
 
 describe("ACC-07@accounts AC7: a failed run is repeated whole and the space is not left half cleared", () => {
-  it("a run that stops after the erasure and before the fresh space repeats to one fresh space", async () => {
+  it("a run repeated whole leaves no space, and the return makes exactly one", async () => {
     const p = await person("ac7");
     const res = await clear(p.cookie);
     const { requestId } = res.json() as { requestId: string };
-    await runner(requestId, "Europe/Kyiv");
-    await runner(requestId, "Europe/Kyiv");
+    await runner(requestId);
+    await runner(requestId);
+    expect(await spacesOf(p.accountId)).toEqual([]);
+    await returnTo(p.cookie);
     expect(await spacesOf(p.accountId)).toHaveLength(1);
     expect(await leftOf(p.householdId)).toEqual([]);
   });
 
-  it("a run that fails after the erasure and before the fresh space stays «running»; the repeat gives one fresh space and completes", async () => {
+  it("a run that fails after the erasure and before its completion stays «running»; the repeat completes", async () => {
     const p = await person("ac7-fail");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
+    const good = log();
     const failing = withTestErasureDatabases(db, (erasureDatabases) =>
       createDataErasure({
         databases: db.databases,
         erasureDatabases,
-        log: log(),
-        objects: memoryObjectStorage(),
-        spaces: {
-          ensureFirstSpace: async () => {
-            throw new Error("the fresh space could not be made");
+        log: {
+          records: () => good.records(),
+          append: async () => {
+            throw new Error("the completion could not be recorded");
           },
         },
+        objects: memoryObjectStorage(),
         now: () => t,
-      }).runClearData(requestId, null),
+      }).runClearData(requestId),
     );
-    await expect(failing).rejects.toThrow("the fresh space could not be made");
+    await expect(failing).rejects.toThrow("the completion could not be recorded");
     expect(await leftOf(p.householdId)).toEqual([]);
     expect(await spacesOf(p.accountId)).toEqual([]);
     expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
       "running",
     );
-    await runner(requestId, null);
-    expect(await spacesOf(p.accountId)).toHaveLength(1);
+    await runner(requestId);
+    expect(await spacesOf(p.accountId)).toEqual([]);
     expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
       "completed",
     );
@@ -413,7 +424,7 @@ describe("ACC-07@accounts AC8, FR 8: the log records who, when and which space, 
   it("the request and completion records carry scope «space» and no data", async () => {
     const p = await person("ac8");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
-    await runner(requestId, null);
+    await runner(requestId);
     const records = await recordsOf(p.accountId);
     expect(records.map((r) => [r.kind, r.scope])).toEqual([
       ["requested", "space"],
@@ -445,7 +456,8 @@ describe("ACC-07@accounts FR 3, scope: a re-application after a restore never to
   it("reapply of a record of scope «space» leaves the fresh space and the account", async () => {
     const p = await person("reapply");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
-    await runner(requestId, null);
+    await runner(requestId);
+    await returnTo(p.cookie);
     const [fresh] = await spacesOf(p.accountId);
     const before = await rowCount(db, fresh!);
     await withTestErasureDatabases(db, (erasureDatabases) =>
@@ -454,7 +466,6 @@ describe("ACC-07@accounts FR 3, scope: a re-application after a restore never to
         erasureDatabases,
         log: log(),
         objects: memoryObjectStorage(),
-        spaces: householdSpaces(db),
         now: () => t,
       }).reapply(),
     );
@@ -504,13 +515,13 @@ describe("ACC-07@accounts AC11, AC12, FR 3, FR 4, rights: only the Owner of the 
     const theirs = await person("iso-theirs");
     const before = await rowCount(db, theirs.householdId);
     const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
-    await runner(requestId, null);
+    await runner(requestId);
     expect(await rowCount(db, theirs.householdId)).toBe(before);
     expect(await spacesOf(theirs.accountId)).toEqual([theirs.householdId]);
   });
 });
 
-describe("ACC-08@accounts: with several spaces the clear works on the space the request names", () => {
+describe("ACC-08@accounts FR 10: with several spaces the clear takes every own space, whatever the request names", () => {
   /** A second own space of the account, with its owner person (FR 4). */
   const secondSpace = async (accountId: string) => {
     const made = await householdSpaces(db).createSpace({
@@ -539,7 +550,7 @@ describe("ACC-08@accounts: with several spaces the clear works on the space the 
     expect((await clear(p.cookie, { stepUpToken: token })).statusCode).toBe(200);
   });
 
-  it("ACC-08@accounts FR 3: naming the second space clears that one and leaves the first as it was", async () => {
+  it("ACC-08@accounts FR 10: naming the second space clears it and the first one too", async () => {
     const p = await person("ac08-second");
     const second = await secondSpace(p.accountId);
     // A stored answer of POST /v1/spaces: it goes with the space (household 0008, ON DELETE CASCADE).
@@ -549,17 +560,17 @@ describe("ACC-08@accounts: with several spaces the clear works on the space the 
       [second],
     );
     expect((await leftOf(second)).map(([table]) => table)).toContain("household.idempotency_keys");
-    const before = await rowCount(db, p.householdId);
     const res = await clearIn(p.cookie, await stepUp(p.cookie), second);
     expect(res.statusCode).toBe(200);
     expect(
       ((await send("GET", "/v1/space/clear-data", p.cookie, undefined, second)).json() as { state: string })
         .state,
     ).toBe("running");
-    await runJobs(second);
+    const { requestId } = res.json() as { requestId: string };
+    await runner(requestId);
     expect(await leftOf(second)).toEqual([]);
-    expect(await spacesOf(p.accountId)).toEqual([p.householdId]);
-    expect(await rowCount(db, p.householdId)).toBe(before);
+    expect(await leftOf(p.householdId)).toEqual([]);
+    expect(await spacesOf(p.accountId)).toEqual([]);
   });
 });
 
@@ -622,7 +633,7 @@ describe("ACC-07@accounts FR 7, AC7 (UI part): a dead run is «failed» and «П
     expect(records.map((r) => r.kind)).toEqual(["requested", "retried"]);
     expect(records[1]).toMatchObject({ requestId, householdIds: [p.householdId], scope: "space" });
     expect(JSON.stringify(records)).not.toContain("Олена");
-    await runner(requestId, null);
+    await runner(requestId);
     expect(await stateOf(p.cookie)).toMatchObject({ state: "completed", failed: false });
   });
 
@@ -633,7 +644,7 @@ describe("ACC-07@accounts FR 7, AC7 (UI part): a dead run is «failed» and «П
     const running = await retry(p.cookie);
     expect(running.statusCode).toBe(409);
     expect(code(running)).toBe("CLEAR_NOTHING_TO_RETRY");
-    await runner(requestId, null);
+    await runner(requestId);
     expect(code(await retry(p.cookie))).toBe("CLEAR_NOTHING_TO_RETRY");
     expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
   });
@@ -705,7 +716,7 @@ describe("ACC-07@accounts FR 7, AC7, AC11, rights (security review #1311): the r
     await kill(owner.householdId);
     const before = await rowCount(db, owner.householdId);
     expect((await retry(owner.cookie)).statusCode).toBe(200);
-    await expect(runner(requestId, null)).rejects.toMatchObject({ code: "SPACE_SHARED" });
+    await expect(runner(requestId)).rejects.toMatchObject({ code: "SPACE_SHARED" });
     expect(await rowCount(db, owner.householdId)).toBe(before);
     expect((await recordsOf(owner.accountId)).map((r) => r.kind)).toEqual(["requested", "retried"]);
     expect(await spacesOf(other.accountId)).toContain(owner.householdId);
@@ -862,7 +873,7 @@ describe("ACC-07@accounts AC6, FR 6: after the clear the same statement is impor
     expect((await plan(p.householdId, before.candidates)).map((o) => o.kind)).toEqual(["duplicate"]);
 
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
-    await runner(requestId, null);
+    await runner(requestId);
 
     // The old space has not one row left anywhere, and the stored file's object is gone.
     expect(await leftOf(p.householdId)).toEqual([]);
@@ -870,6 +881,7 @@ describe("ACC-07@accounts AC6, FR 6: after the clear the same statement is impor
     expect([...objects.objects.keys()].filter((k) => k.startsWith(`spaces/${p.householdId}/`))).toEqual([]);
     expect(objects.objects.has(seeded.key)).toBe(false);
     // The fresh space has nothing to match against: the same statement is new there, not a duplicate.
+    await returnTo(p.cookie);
     const [fresh] = await spacesOf(p.accountId);
     const after = await lookups(fresh!, seeded.account);
     expect(after).toEqual({ sameFiles: 0, candidates: [] });
@@ -892,7 +904,7 @@ describe("ACC-07@accounts AC6, FR 6: after the clear the same statement is impor
     const theirSeed = await importOnce(theirs);
     const before = await lookups(theirs.householdId, theirSeed.account);
     const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
-    await runner(requestId, null);
+    await runner(requestId);
     expect(await lookups(mine.householdId, mineSeed.account)).toEqual({ sameFiles: 0, candidates: [] });
     expect(await lookups(theirs.householdId, theirSeed.account)).toEqual(before);
     expect(objects.objects.has(theirSeed.key)).toBe(true);
@@ -906,7 +918,7 @@ describe("ACC-07@accounts EC1: there is no recovery period and no way back", () 
     const seeded = await importOnce(p);
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
     const asked = t;
-    await runner(requestId, null);
+    await runner(requestId);
     expect(t).toBe(asked);
     expect(await leftOf(p.householdId)).toEqual([]);
     expect(objects.objects.has(seeded.key)).toBe(false);
@@ -932,7 +944,7 @@ describe("ACC-07@accounts EC2: a run is not complete until every part is erased;
         throw new Error("the storage is unreachable");
       },
     };
-    await expect(runner(requestId, null)).rejects.toThrow("the storage is unreachable");
+    await expect(runner(requestId)).rejects.toThrow("the storage is unreachable");
     expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
       "running",
     );
@@ -944,11 +956,11 @@ describe("ACC-07@accounts EC2: a run is not complete until every part is erased;
     expect(rows).toHaveLength(1);
     expect(good.objects.has(seeded.key)).toBe(true);
     objects = good;
-    await runner(requestId, null);
+    await runner(requestId);
     expect(good.objects.has(seeded.key)).toBe(false);
     expect(await leftOf(p.householdId)).toEqual([]);
     expect((await recordsOf(p.accountId)).map((r) => r.kind)).toEqual(["requested", "completed"]);
-    expect(await spacesOf(p.accountId)).toHaveLength(1);
+    expect(await spacesOf(p.accountId)).toEqual([]);
   });
 });
 
@@ -957,7 +969,7 @@ describe("ACC-07@accounts EC3: closing the tab does not stop the run", () => {
     const p = await person("ec3");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
     // The client is gone: nothing asks again until the worker is done.
-    await runner(requestId, null);
+    await runner(requestId);
     const login = await send("POST", "/v1/sessions", undefined, { email: p.email, password: PASSWORD });
     expect(login.statusCode).toBe(200);
     const cookie = ([login.headers["set-cookie"]].flat() as string[])
@@ -1015,7 +1027,7 @@ describe("ACC-07@accounts AC6, rights (security review #1332): another space's i
     ])
       expect(before[table]).toMatch(/^1:/);
     const { requestId } = (await clear(mine.cookie)).json() as { requestId: string };
-    await runner(requestId, null);
+    await runner(requestId);
     expect(await leftOf(mine.householdId)).toEqual([]);
     expect(await spaceRows(db, theirs.householdId)).toEqual(before);
     expect(objects.objects.get(theirSeed.key)?.toString()).toBe("synthetic statement bytes");
@@ -1062,5 +1074,224 @@ describe("ACC-07@accounts (security review #1332): the 500 of GET /v1/space/clea
     } finally {
       await bare.close();
     }
+  });
+});
+
+/** A second own space of the account, with its owner person (ACC-08@accounts FR 4). */
+async function ownSpace(accountId: string): Promise<string> {
+  const made = await householdSpaces(db).createSpace({
+    accountId,
+    displayName: "Олена Очищення",
+    name: "Ще одна синтетична",
+  });
+  expect(made.kind).toBe("created");
+  return (made as { householdId: string }).householdId;
+}
+const join = (accountId: string, householdId: string) =>
+  db.owner.query(
+    `INSERT INTO household.account_spaces (account_id, space_id, role) VALUES ($1, $2, 'viewer')`,
+    [accountId, householdId],
+  );
+const status = async (cookie: string) =>
+  (await send("GET", "/v1/space/clear-data", cookie)).json() as {
+    state: string;
+    failed: boolean;
+    requestId?: string;
+  };
+/** The worker's side with a storage that fails on the files of one space: the run stops there. */
+function failingAt(householdId: string): ObjectStorage {
+  const good = objects;
+  return {
+    put: (k, b) => good.put(k, b),
+    get: (k) => good.get(k),
+    delete: (k) => good.delete(k),
+    list: async (prefix) => {
+      if (prefix.includes(householdId)) throw new Error("the storage is unreachable");
+      return good.list(prefix);
+    },
+  };
+}
+const runWith = (requestId: string, storage: ObjectStorage) =>
+  withTestErasureDatabases(db, (erasureDatabases) =>
+    createDataErasure({
+      databases: db.databases,
+      erasureDatabases,
+      log: log(),
+      objects: storage,
+      now: () => t,
+    }).runClearData(requestId),
+  );
+const requestIdOf = (r: Res) => (r.json() as { requestId: string }).requestId;
+
+describe("ACC-08@accounts FR 10: «clear all data» over several spaces", () => {
+  it("ACC-08@accounts AC13, NFR-12@accounts AC3: every own space goes with its key and files, a space the account is a member of stays; the return makes one Owner space; the log lists each space without content", async () => {
+    const p = await person("ac13", "Europe/Lisbon");
+    const second = await ownSpace(p.accountId);
+    const theirs = await person("ac13-theirs");
+    await join(p.accountId, theirs.householdId);
+    const untouched = await rowCount(db, theirs.householdId);
+    const fileKey = `spaces/${second}/files/${randomUUID()}`;
+    await objects.put(fileKey, Buffer.from("synthetic"));
+    // Named: the space of the others. The own ones are cleared all the same.
+    const res = await send(
+      "POST",
+      "/v1/space/clear-data",
+      p.cookie,
+      { confirmation: CLEAR_DATA_WORD, stepUpToken: await stepUp(p.cookie) },
+      theirs.householdId,
+    );
+    expect(res.statusCode).toBe(200);
+    await runner(requestIdOf(res));
+    for (const id of [p.householdId, second]) expect(await leftOf(id)).toEqual([]);
+    expect(objects.objects.has(fileKey)).toBe(false);
+    expect(await rowCount(db, theirs.householdId)).toBe(untouched);
+    expect(await spacesOf(p.accountId)).toEqual([theirs.householdId]);
+    const records = await recordsOf(p.accountId);
+    expect(records.map((r) => r.kind)).toEqual(["requested", "completed"]);
+    expect([...records[1]!.householdIds].sort()).toEqual([p.householdId, second].sort());
+    expect(JSON.stringify(records)).not.toContain("синтетична");
+    // Leaving the others' space (no such action yet): with no space at all the return makes exactly one.
+    await db.owner.query(`DELETE FROM household.account_spaces WHERE account_id = $1`, [p.accountId]);
+    await returnTo(p.cookie);
+    const { rows } = await db.owner.query(
+      `SELECT m.role, h.time_zone, h.reporting_currency AS currency FROM household.account_spaces m
+         JOIN household.households h ON h.household_id = m.space_id WHERE m.account_id = $1`,
+      [p.accountId],
+    );
+    expect(rows).toEqual([{ role: "owner", time_zone: "Europe/Lisbon", currency: "EUR" }]);
+  });
+
+  it("ACC-08@accounts AC14: one own space with another member → 409 SPACE_SHARED for all, nothing erased or recorded, the confirmation kept", async () => {
+    const p = await person("ac14");
+    const second = await ownSpace(p.accountId);
+    const other = await person("ac14-other");
+    await join(other.accountId, second);
+    const before = [await rowCount(db, p.householdId), await rowCount(db, second)];
+    const token = await stepUp(p.cookie);
+    const res = await clear(p.cookie, { stepUpToken: token });
+    expect(res.statusCode).toBe(409);
+    expect(code(res)).toBe("SPACE_SHARED");
+    expect([await rowCount(db, p.householdId), await rowCount(db, second)]).toEqual(before);
+    expect(await recordsOf(p.accountId)).toEqual([]);
+    await db.owner.query(`DELETE FROM household.account_spaces WHERE account_id = $1 AND space_id = $2`, [
+      other.accountId,
+      second,
+    ]);
+    expect((await clear(p.cookie, { stepUpToken: token })).statusCode).toBe(200);
+  });
+
+  it("ACC-08@accounts AC14: a member who joins the second space before the run keeps every space; during the run no one joins", async () => {
+    const p = await person("join-race");
+    const second = await ownSpace(p.accountId);
+    const other = await person("join-race-other");
+    const requestId = requestIdOf(await clear(p.cookie));
+    await join(other.accountId, second);
+    const before = await rowCount(db, p.householdId);
+    await expect(runner(requestId)).rejects.toMatchObject({ code: "SPACE_SHARED" });
+    expect(await rowCount(db, p.householdId)).toBe(before);
+    await db.owner.query(`DELETE FROM household.account_spaces WHERE account_id = $1 AND space_id = $2`, [
+      other.accountId,
+      second,
+    ]);
+    await expect(runWith(requestId, failingAt(second))).rejects.toThrow("the storage is unreachable");
+    await expect(join(other.accountId, second)).rejects.toThrow("the space is being erased");
+  });
+
+  it("ACC-08@accounts FR 10: no space is created while the clearing is not finished", async () => {
+    const p = await person("no-create");
+    const requestId = requestIdOf(await clear(p.cookie));
+    const owner = { accountId: p.accountId, displayName: "Олена Очищення", name: "Під час очищення" };
+    expect((await householdSpaces(db).createSpace(owner)).kind).toBe("clearing");
+    await runner(requestId);
+    expect((await householdSpaces(db).createSpace(owner)).kind).toBe("created");
+  });
+
+  it("ACC-08@accounts FR 10: a creation at the same moment as the request is either cleared with the rest or refused", async () => {
+    const p = await person("create-race");
+    const [res, made] = await Promise.all([
+      clear(p.cookie),
+      householdSpaces(db).createSpace({
+        accountId: p.accountId,
+        displayName: "Олена Очищення",
+        name: "Одночасна",
+      }),
+    ]);
+    await runner(requestIdOf(res));
+    expect(["created", "clearing"]).toContain(made.kind);
+    expect(await spacesOf(p.accountId)).toEqual([]);
+  });
+
+  it("ACC-08@accounts FR 10: a run that stops after one space resumes; a repeated request is the same one", async () => {
+    const p = await person("resume");
+    const second = await ownSpace(p.accountId);
+    const requestId = requestIdOf(await clear(p.cookie));
+    const last = [p.householdId, second].sort()[1]!;
+    await expect(runWith(requestId, failingAt(last))).rejects.toThrow("the storage is unreachable");
+    expect(await spacesOf(p.accountId)).toEqual([last]);
+    const repeat = await send(
+      "POST",
+      "/v1/space/clear-data",
+      p.cookie,
+      { confirmation: CLEAR_DATA_WORD, stepUpToken: await stepUp(p.cookie) },
+      last,
+    );
+    expect(requestIdOf(repeat)).toBe(requestId);
+    await runner(requestId);
+    expect(await spacesOf(p.accountId)).toEqual([]);
+    expect((await status(p.cookie)).state).toBe("completed");
+  });
+
+  it("ACC-08@accounts FR 10: the state is the account's whole run — an older dead request is not hidden by a newer done one, and the retry takes it", async () => {
+    const p = await person("whole-run");
+    const second = await ownSpace(p.accountId);
+    // Two requests, one per space, as the release before this one recorded them.
+    const [older, newer] = [randomUUID(), randomUUID()];
+    for (const [requestId, householdId] of [
+      [older, p.householdId],
+      [newer, second],
+    ] as const) {
+      await log().append({
+        kind: "requested",
+        requestId,
+        accountId: p.accountId,
+        householdIds: [householdId],
+        at: new Date(t).toISOString(),
+        dueAt: new Date(t + 30 * 24 * 60 * MINUTE).toISOString(),
+        scope: "space",
+      });
+      await db.owner.query(
+        `INSERT INTO data_erasure.jobs (household_id, name, dedupe_key, payload, state, attempts, finished_at)
+         VALUES ($1, 'data-erasure.clear-space', $2, $3, 'dead', 8, $4)`,
+        [householdId, requestId, { requestId, timeZone: null }, new Date(t).toISOString()],
+      );
+    }
+    await runner(newer);
+    expect(await status(p.cookie)).toMatchObject({ state: "running", failed: true, requestId: older });
+    expect((await send("POST", "/v1/space/clear-data/retry", p.cookie, {})).statusCode).toBe(200);
+    expect((await status(p.cookie)).failed).toBe(false);
+    await runner(older);
+    expect((await status(p.cookie)).state).toBe("completed");
+  });
+
+  it("ACC-08@accounts FR 10: a request the log could not record leaves no space marked", async () => {
+    const p = await person("unrecorded");
+    const good = log();
+    const clearData = createClearData({
+      databases: db.databases,
+      log: {
+        records: () => good.records(),
+        append: async () => {
+          throw new Error("the log is unreachable");
+        },
+      },
+      session: {
+        account: async () => ({ accountId: p.accountId }),
+        membership: async () => null,
+        spendStepUp: async () => "used",
+      },
+    });
+    await expect(clearData.start(p.accountId)).rejects.toThrow("the log is unreachable");
+    expect(await clearData.clearing(p.householdId)).toBe(false);
+    await ownSpace(p.accountId);
   });
 });

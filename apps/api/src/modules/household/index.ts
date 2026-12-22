@@ -5,7 +5,17 @@ import { DATA_REGIONS } from "../../platform/db/isolation.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { unavailableKeyManagement, type KeyManagement } from "../../platform/adapters/kms/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
+import {
+  databaseSpacesStore,
+  erasureGate,
+  householdRoutes,
+  markedForErasure,
+  releaseErasureMarks,
+  spaceSettingsTx,
+  spacesOfAccount,
+  type ErasureGate,
+  type ErasureGateInput,
+} from "./adapters/index.ts";
 import { keyRef, nextDayStart, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
   createSpace,
@@ -372,10 +382,16 @@ export function createSpaceKeys(
 
 /** Erasure of spaces on a person's request (NFR-12@PoC FR 3; ADR-0013): the owner's erasure script only. */
 export interface SpaceErasure {
-  /** The spaces of an account and how many members each has. */
-  spacesOf(accountId: string): Promise<{ readonly householdId: string; readonly members: number }[]>;
-  /** The space's IANA time zone, kept for the fresh space after «clear all data»; null when there is no such space. */
-  timeZoneOf(householdId: string): Promise<string | null>;
+  /** The spaces of an account, the role in each and how many members each has. */
+  spacesOf(
+    accountId: string,
+  ): Promise<{ readonly householdId: string; readonly role: string; readonly members: number }[]>;
+  /** The check before anything of the account's spaces is erased (ACC-08@accounts FR 10). */
+  gate(input: ErasureGateInput): Promise<ErasureGate>;
+  /** Is the space marked by a «clear all data» that is not finished? Its writes are refused (ACC-07 AC10). */
+  marked(householdId: string): Promise<boolean>;
+  /** Takes back the marks of a request that was not recorded. */
+  release(accountId: string): Promise<void>;
   /**
    * The last step of erasing a space: its key is destroyed (platform log first) and, in the same transaction under the
    * lock of the space's record, the record and its login → space rows are deleted. A provisioning or rewrap in between
@@ -393,8 +409,9 @@ export function createSpaceErasure(
   const keys = spaceKeyDeps(db, audit, unavailableKeyManagement({}));
   return {
     spacesOf: (accountId) => spacesOfAccount(db, accountId),
-    timeZoneOf: async (householdId) =>
-      (await db.inHousehold(householdId, (q) => spaceSettingsTx(q).settings(householdId)))?.timeZone ?? null,
+    gate: (input) => erasureGate(db, input),
+    marked: (householdId) => markedForErasure(db, householdId),
+    release: (accountId) => releaseErasureMarks(db, accountId),
     async eraseSpace(householdId) {
       const { destroyed } = await destroySpaceKey(keys, householdId, async (tx) => {
         await tx.deleteSpace(householdId);

@@ -33,6 +33,8 @@ export interface NewSpace {
 export interface SpacesTx {
   /** Serialises this transaction with every other one for the same account until it ends. */
   lockAccount(accountId: string): Promise<void>;
+  /** Is a «clear all data» of the account's spaces requested and not finished (ACC-08@accounts FR 10)? */
+  erasingAny(accountId: string): Promise<boolean>;
   membershipOf(accountId: string): Promise<SpaceMembership | null>;
   insertSpace(space: {
     householdId: string;
@@ -194,6 +196,8 @@ async function auditCreated(deps: SpacesDeps, accountId: string, prepared: Prepa
 export type CreateSpaceResult =
   | { readonly kind: "created"; readonly householdId: string; readonly space: NewSpace }
   | { readonly kind: "limit" }
+  /** A «clear all data» of the account is not finished: a new space would be lost or survive it by surprise. */
+  | { readonly kind: "clearing" }
   | { readonly kind: "invalid" };
 
 /**
@@ -215,13 +219,14 @@ export async function createSpace(
   const prepared = await prepareSpace(deps, owner, name);
   const created = await deps.store.inSpace(prepared.householdId, async (tx) => {
     await tx.lockAccount(owner.accountId);
-    if ((await tx.ownedSpaceCount(owner.accountId)) >= SPACES_OWNED_MAX) return false;
+    if (await tx.erasingAny(owner.accountId)) return "clearing";
+    if ((await tx.ownedSpaceCount(owner.accountId)) >= SPACES_OWNED_MAX) return "limit";
     await insertOwnedSpace(tx, owner.accountId, prepared);
     // Before the change commits, as a rename: a failed audit write leaves no space without its entries, and a retry
     // with the same Idempotency-Key (abandoned on the error) does not make a second one.
     await auditCreated(deps, owner.accountId, prepared);
-    return true;
+    return "created";
   });
-  if (!created) return { kind: "limit" };
+  if (created !== "created") return { kind: created };
   return { kind: "created", householdId: prepared.householdId, space: prepared.space };
 }

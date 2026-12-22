@@ -3153,7 +3153,7 @@ export type paths = {
         /** The state of the caller's latest «clear all data»: none, running (with `failed`) or completed */
         get: operations["getClearSpaceDataStatus"];
         put?: never;
-        /** Clear all data of the current space and keep the account (Owner; step-up; no undo) */
+        /** Clear all data of every space the account owns and keep the account (Owner; step-up; no undo) */
         post: operations["clearSpaceData"];
         delete?: never;
         options?: never;
@@ -3170,7 +3170,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** Put the dead run of the caller's latest «clear all data» back in the queue (no new step-up) */
+        /** Put the dead runs of the caller's «clear all data» back in the queue (no new step-up) */
         post: operations["retryClearSpaceData"];
         delete?: never;
         options?: never;
@@ -37386,7 +37386,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description `idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the account has its fresh space. 500 INTERNAL when the process has no erasure services (the erasure log folder, `WS_ERASURE_LOG_DIR`, is not configured; `pnpm local:dev` sets it): a configuration fault, not a switch — 503 MODULE_UNAVAILABLE is only for the function switched off by its flag */
+            /** @description `idle` — nothing was requested; `running` — the space is being cleared (queued or running; the UI shows «виконується» and asks again); `failed: true` (with `state: running`) — the run is dead, its retries are exhausted (the UI shows the error and «Повторити» → POST /v1/space/clear-data/retry), `false` otherwise; `completed` — done, the cleared spaces are gone. 500 INTERNAL when the process has no erasure services (the erasure log folder, `WS_ERASURE_LOG_DIR`, is not configured; `pnpm local:dev` sets it): a configuration fault, not a switch — 503 MODULE_UNAVAILABLE is only for the function switched off by its flag */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37482,7 +37482,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The request is recorded and the clearing runs in the background: the answer is «running». When it is done that space is gone and an account with no other space has a fresh empty one (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request */
+            /** @description The request is recorded and the clearing runs in the background: the answer is «running». When it is done every space the account owned is gone with its key and files; the next sign-in or return makes one new empty space. 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the account owns no space; 409 SPACE_SHARED when another member shares one of the own spaces — nothing is erased. A repeat while a request is running returns the same request */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37583,7 +37583,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The dead run of the caller's latest request is queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the request already holds. 409 CLEAR_NOTHING_TO_RETRY when no run of the latest request is dead; 403 FORBIDDEN when the caller is a member of a space but not its Owner */
+            /** @description The dead runs of the caller's pending requests are queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the requests already hold. 409 CLEAR_NOTHING_TO_RETRY when none is dead; 403 FORBIDDEN when the caller is a member of spaces and owns none */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -37793,7 +37793,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces */
+            /** @description The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces; 409 SPACE_CLEARING while a «clear all data» of the account is not finished */
             201: {
                 headers: {
                     /** @description true when this is the stored response of an earlier request with the same key */
@@ -37859,7 +37859,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The idempotency key was used for another request, or that request is still running */
+            /** @description The idempotency key was used for another request, or that request is still running; The space is being cleared; its data cannot be changed (SPACE_CLEARING) */
             409: {
                 headers: {
                     [name: string]: unknown;

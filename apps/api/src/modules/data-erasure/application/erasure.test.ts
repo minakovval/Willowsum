@@ -26,6 +26,8 @@ function fakeDeps(calls: string[]): ErasureDeps {
     identity: { accountIdByEmail: async () => null, eraseAccount: async () => true },
     spaces: {
       spacesOf: async () => [{ householdId: HOUSEHOLD, members: 1 }],
+      gate: async () => ({ kind: "ok", householdIds: [HOUSEHOLD] }),
+      release: async () => {},
       eraseSpace: async () => {
         calls.push("space");
         return { keyDestroyed: true };

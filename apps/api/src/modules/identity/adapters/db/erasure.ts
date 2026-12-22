@@ -1,3 +1,4 @@
+import type { ModuleDatabase } from "../../../../platform/db/module-db.ts";
 import type { HouseholdFreeDatabase } from "../../../../platform/http/route.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { normalizeEmail } from "../../domain/index.ts";
@@ -56,4 +57,21 @@ export function createIdentityErasure(options: {
       );
     },
   };
+}
+
+/**
+ * The name and time zone an account's first space is made with, for a return that finds it without one (after «clear all
+ * data», ACC-08@accounts FR 10), or null. `db` is the identity module's own database.
+ */
+export async function firstSpaceOwnerOf(
+  db: ModuleDatabase,
+  accountId: string,
+): Promise<{ accountId: string; displayName: string; timeZone: string | null } | null> {
+  return db.transaction(async (q) => {
+    const { rows } = await q.query<{ display_name: string; time_zone: string | null }>(
+      `SELECT display_name, time_zone FROM accounts WHERE id = $1`,
+      [accountId],
+    );
+    return rows[0] ? { accountId, displayName: rows[0].display_name, timeZone: rows[0].time_zone } : null;
+  });
 }

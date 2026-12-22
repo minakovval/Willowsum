@@ -11,6 +11,6 @@ export {
   spendSessionStepUp,
 } from "./http/services.ts";
 export type { IdentityServices, IdentityServicesOptions } from "./http/services.ts";
-export { createIdentityErasure } from "./db/erasure.ts";
+export { createIdentityErasure, firstSpaceOwnerOf } from "./db/erasure.ts";
 export type { IdentityErasure } from "./db/erasure.ts";
 export { createSmokeAccounts } from "./smoke-account.ts";

@@ -20,11 +20,18 @@ export interface ErasureDeps {
   };
   readonly spaces: {
     spacesOf(accountId: string): Promise<readonly { householdId: string; members: number }[]>;
+    /** The check before anything is erased, under the account's and the spaces' locks (ACC-08@accounts FR 10). */
+    gate(input: {
+      readonly accountId: string;
+      readonly ownedOnly: boolean;
+      readonly only?: readonly string[];
+      readonly mode: "check" | "request" | "run";
+    }): Promise<
+      { readonly kind: "ok"; readonly householdIds: readonly string[] } | { readonly kind: "shared" }
+    >;
+    /** Takes back the marks of a request that was not recorded. */
+    release(accountId: string): Promise<void>;
     eraseSpace(householdId: string): Promise<{ keyDestroyed: boolean }>;
-  };
-  /** After a «clear all data»: the account's new first space (`ensureFirstSpace`; idempotent). Missing: no clear-data run. */
-  readonly freshSpace?: {
-    create(accountId: string, timeZone: string | null): Promise<void>;
   };
   readonly accounts: { eraseHousehold(householdId: string): Promise<unknown> };
   readonly transactions: { eraseHousehold(householdId: string): Promise<unknown> };
@@ -241,6 +248,12 @@ async function eraseTargets(deps: ErasureDeps, request: RequestState): Promise<v
   for (const householdId of request.householdIds) await eraseSpaceData(deps, householdId, reason);
 }
 
+/** Refuses the whole run while another member stands; marks the spaces so that no member joins them. */
+async function passGate(deps: ErasureDeps, accountId: string, only: readonly string[]): Promise<void> {
+  const gate = await deps.spaces.gate({ accountId, ownedOnly: false, only, mode: "run" });
+  if (gate.kind === "shared") throw new ErasureError("SPACE_SHARED");
+}
+
 /** Runs a recorded request; the completion goes to the log only once everything is erased. */
 export async function runErasure(deps: ErasureDeps, requestId: string): Promise<RequestState> {
   const request = requestStates(await deps.log.records(), deps.now()).find((r) => r.requestId === requestId);
@@ -249,8 +262,9 @@ export async function runErasure(deps: ErasureDeps, requestId: string): Promise<
   // that a re-application after a restore erases it as well.
   // A request of scope `space` names its space for good: the fresh space made after it is never part of it.
   const current = request.scope === "space" ? [] : await deps.spaces.spacesOf(request.accountId);
-  if (current.some((s) => s.members > 1)) throw new ErasureError("SPACE_SHARED");
   const householdIds = [...new Set([...request.householdIds, ...current.map((s) => s.householdId)])];
+  // Every space is checked before the account goes: one shared space erases nothing.
+  await passGate(deps, request.accountId, householdIds);
   await eraseTargets(deps, { ...request, householdIds });
   const record: ErasureRecord = {
     kind: "completed",
@@ -286,71 +300,65 @@ export async function erasureStatus(deps: Pick<ErasureDeps, "log" | "now">): Pro
 }
 
 /**
- * «Clear all data, keep the account» (NFR-12 / ACC-07; owner decision 2026-12-05): records a request of scope `space`
- * for the caller's own space, with the 30-day deadline of every request. A space shared with another member is refused
- * (nothing recorded): the others' data is not the caller's to erase. The space must be one of the account's (otherwise
- * `SPACE_NOT_FOUND`: another person's space is never named). A pending request of the same space is returned again.
+ * «Clear all data, keep the account» (NFR-12 / ACC-07; owner decision 2026-12-05; ACC-08@accounts FR 10): records one
+ * request of scope `space` for every space the account owns, with the 30-day deadline of every request. A space the
+ * account is only a member of is never part of it. An own space shared with another member refuses the whole (nothing
+ * recorded). A pending request that covers every own space is returned again. An account that owns no space: `SPACE_NOT_FOUND`.
  */
 export async function requestClearData(
   deps: Pick<ErasureDeps, "log" | "newId" | "now"> & {
-    readonly spaces: Pick<ErasureDeps["spaces"], "spacesOf">;
+    readonly spaces: Pick<ErasureDeps["spaces"], "gate" | "release">;
     readonly platformAudit: Pick<ErasureDeps["platformAudit"], "requestRecorded">;
   },
-  input: { readonly accountId: string; readonly householdId: string },
+  input: { readonly accountId: string },
 ): Promise<RequestState> {
-  const spaces = await deps.spaces.spacesOf(input.accountId);
-  const space = spaces.find((s) => s.householdId === input.householdId);
-  if (!space) throw new ErasureError("SPACE_NOT_FOUND");
-  if (space.members > 1) throw new ErasureError("SPACE_SHARED");
+  const { accountId } = input;
+  const gate = await deps.spaces.gate({ accountId, ownedOnly: true, mode: "request" });
+  if (gate.kind === "shared") throw new ErasureError("SPACE_SHARED");
   const now = deps.now();
-  const open = requestStates(await deps.log.records(), now).find(
-    (r) =>
-      r.scope === "space" &&
-      r.state === "pending" &&
-      r.accountId === input.accountId &&
-      r.householdIds.includes(input.householdId),
+  const pending = (await clearRequests({ log: deps.log, now: () => now }, accountId)).filter(
+    (r) => r.state === "pending",
   );
+  const open = pending.findLast((r) => gate.householdIds.every((id) => r.householdIds.includes(id)));
   if (open) return open;
+  if (gate.householdIds.length === 0) throw new ErasureError("SPACE_NOT_FOUND");
   const record: ErasureRecord = {
     kind: "requested",
     requestId: deps.newId(),
-    accountId: input.accountId,
-    householdIds: [input.householdId],
+    accountId,
+    householdIds: gate.householdIds,
     at: new Date(now).toISOString(),
     dueAt: new Date(erasureDueAt(now)).toISOString(),
     scope: "space",
   };
-  await deps.log.append(record);
+  try {
+    await deps.log.append(record);
+  } catch (error) {
+    // Not recorded, so nothing will run: the spaces must not stay marked (no new space, writes refused).
+    if (pending.length === 0) await deps.spaces.release(accountId);
+    throw error;
+  }
   await deps.platformAudit.requestRecorded(record.requestId, record.dueAt);
   return requestStates([record], now)[0]!;
 }
 
 /**
- * Runs a request of scope `space`: erases its spaces, then gives the account a fresh space (a new key, EUR, the time
- * zone the person had), and only then records the completion — so a run that stopped between the two is repeated
- * whole by the queue's retry (every step is idempotent) and a pending request means «still running». The account and
- * its sessions are not touched.
+ * Runs a request of scope `space`: erases its spaces and only then records the completion — so a run that stopped
+ * between is repeated whole by the queue's retry (every step is idempotent) and a pending request means «still
+ * running». The account and its sessions are not touched and it is given no space here: the next sign-in or return
+ * makes one by the first-sign-in rule (ACC-07 FR 2).
  */
-export async function runClearData(
-  deps: ErasureDeps,
-  requestId: string,
-  options: { readonly timeZone: string | null },
-): Promise<RequestState> {
+export async function runClearData(deps: ErasureDeps, requestId: string): Promise<RequestState> {
   const request = requestStates(await deps.log.records(), deps.now()).find((r) => r.requestId === requestId);
   if (!request) throw new ErasureError("REQUEST_NOT_FOUND");
   if (request.scope !== "space") throw new ErasureError("NOT_CLEAR_DATA");
   if (request.state === "completed") return request;
-  if (!deps.freshSpace) throw new Error("Clear data: no new-space port wired");
-  // FR 4 at run time: a member who joined while the request waited in the queue keeps the space (nothing erased). A
-  // space already erased by an earlier attempt is no longer the account's and is not counted.
-  const current = await deps.spaces.spacesOf(request.accountId);
-  if (current.some((s) => request.householdIds.includes(s.householdId) && s.members > 1))
-    throw new ErasureError("SPACE_SHARED");
+  // At run time: a member who joined while the request waited in the queue keeps every space (nothing erased). A space already erased by an earlier attempt is no longer the account's and is not counted.
+  await passGate(deps, request.accountId, request.householdIds);
   await eraseTargets(deps, request);
   // The session lives on and the membership goes only at the key step, so a write made during the run may land in a
   // module already erased. With the membership gone no new write reaches the space: one more pass erases what did.
   for (const householdId of request.householdIds) await eraseSpaceData(deps, householdId, "erasure-sweep");
-  await deps.freshSpace.create(request.accountId, options.timeZone);
   await deps.log.append({
     kind: "completed",
     requestId,
@@ -362,7 +370,6 @@ export async function runClearData(
   await deps.platformAudit.requestCompleted(requestId, "run");
   return requestStates([...(await deps.log.records())], deps.now()).find((r) => r.requestId === requestId)!;
 }
-
 /** The spaces of requests of scope `space` still pending: the worker visits them though their record is going away. */
 export async function pendingClearSpaces(deps: Pick<ErasureDeps, "log" | "now">): Promise<string[]> {
   return [
@@ -391,67 +398,76 @@ export type ClearDataState =
       readonly completedAt: string;
     };
 
-/** The latest «clear all data» request of the account (log alone), or undefined. */
-export async function latestClearRequest(
+/** The account's «clear all data» requests, oldest first (log alone). */
+export async function clearRequests(
   deps: Pick<ErasureDeps, "log" | "now">,
   accountId: string,
-): Promise<RequestState | undefined> {
-  return requestStates(await deps.log.records(), deps.now())
-    .filter((r) => r.scope === "space" && r.accountId === accountId)
-    .at(-1);
+): Promise<RequestState[]> {
+  return requestStates(await deps.log.records(), deps.now()).filter(
+    (r) => r.scope === "space" && r.accountId === accountId,
+  );
 }
 
 /**
- * The latest «clear all data» of the account: nothing, running (`failed` tells a dead run from a live one) or done. `failedAt` tells from the queue
- * whether the run of a pending request is dead (retries exhausted; ISO time) or still queued or running (null).
+ * The account's whole «clear all data»: nothing, running or done. Every request not finished counts: it is running while
+ * any is pending, and `failed` while any of those is dead — a newer one never hides an older dead one. `failedAt` tells
+ * from the queue whether the run of a pending request is dead (retries exhausted; ISO time) or still queued or running
+ * (null).
  */
 export async function clearDataStatus(
   deps: Pick<ErasureDeps, "log" | "now">,
   accountId: string,
   failedAt: (request: RequestState) => Promise<string | null> = async () => null,
 ): Promise<ClearDataState> {
-  const latest = await latestClearRequest(deps, accountId);
+  const all = await clearRequests(deps, accountId);
+  const latest = all.at(-1);
   if (!latest) return { state: "idle", failed: false };
-  if (latest.state === "completed")
+  const pending = all.filter((r) => r.state === "pending").reverse();
+  if (pending.length === 0)
     return {
       state: "completed",
       failed: false,
       requestId: latest.requestId,
       completedAt: latest.completedAt!,
     };
-  const failed = await failedAt(latest);
-  return failed === null
-    ? { state: "running", failed: false, requestId: latest.requestId, requestedAt: latest.requestedAt }
-    : {
+  for (const request of pending) {
+    const at = await failedAt(request);
+    if (at !== null)
+      return {
         state: "running",
         failed: true,
-        requestId: latest.requestId,
-        requestedAt: latest.requestedAt,
-        failedAt: failed,
+        requestId: request.requestId,
+        requestedAt: request.requestedAt,
+        failedAt: at,
       };
+  }
+  const newest = pending[0]!;
+  return { state: "running", failed: false, requestId: newest.requestId, requestedAt: newest.requestedAt };
 }
 
 /**
- * Puts the account's latest pending «clear all data» run back in the queue after it died (ACC-07 UI). Only that
- * request and only the spaces it already holds; `requeue` returns how many dead runs went back. None → refused
- * (`NOTHING_TO_RETRY`), nothing recorded. The retry is logged (ids and time, no data). It needs no new step-up: it only
- * finishes a deletion that was already confirmed.
+ * Puts the dead runs of the account's pending «clear all data» requests back in the queue (ACC-07 UI). Only the spaces
+ * they already hold; `requeue` returns how many dead runs went back. None → refused (`NOTHING_TO_RETRY`), nothing
+ * recorded. Each retry is logged (ids and time, no data). It needs no new step-up: it only finishes a deletion that was
+ * already confirmed.
  */
 export async function retryClearData(
   deps: Pick<ErasureDeps, "log" | "now">,
   accountId: string,
   requeue: (request: RequestState) => Promise<number>,
-): Promise<RequestState> {
-  const latest = await latestClearRequest(deps, accountId);
-  if (!latest || latest.state !== "pending" || (await requeue(latest)) === 0)
-    throw new ErasureError("NOTHING_TO_RETRY");
-  await deps.log.append({
-    kind: "retried",
-    requestId: latest.requestId,
-    accountId,
-    householdIds: latest.householdIds,
-    at: new Date(deps.now()).toISOString(),
-    scope: "space",
-  });
-  return latest;
+): Promise<void> {
+  let retried = 0;
+  for (const request of await clearRequests(deps, accountId)) {
+    if (request.state !== "pending" || (await requeue(request)) === 0) continue;
+    retried += 1;
+    await deps.log.append({
+      kind: "retried",
+      requestId: request.requestId,
+      accountId,
+      householdIds: request.householdIds,
+      at: new Date(deps.now()).toISOString(),
+      scope: "space",
+    });
+  }
+  if (retried === 0) throw new ErasureError("NOTHING_TO_RETRY");
 }

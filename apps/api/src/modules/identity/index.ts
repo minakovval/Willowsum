@@ -26,7 +26,7 @@ export type {
   SpendStepUpResult,
 } from "./application/index.ts";
 export type { IdentityErasure, IdentityServices, IdentityServicesOptions } from "./adapters/index.ts";
-export { createIdentityErasure, createSmokeAccounts } from "./adapters/index.ts";
+export { createIdentityErasure, createSmokeAccounts, firstSpaceOwnerOf } from "./adapters/index.ts";
 export {
   CONFIRMATION_TTL_MS,
   MAIL_COOLDOWN_MS,

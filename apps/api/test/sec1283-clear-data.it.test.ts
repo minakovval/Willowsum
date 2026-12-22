@@ -39,7 +39,7 @@ function request(accountId: string, householdId: string) {
       membership: async () => ({ householdId, role: "owner" }),
       spendStepUp: async () => "used",
     },
-  }).start({ accountId, householdId });
+  }).start(accountId);
 }
 
 function run(requestId: string, objects: ObjectStorage = memoryObjectStorage()) {
@@ -49,8 +49,7 @@ function run(requestId: string, objects: ObjectStorage = memoryObjectStorage()) 
       erasureDatabases,
       log: log(),
       objects,
-      spaces: householdSpaces(db),
-    }).runClearData(requestId, null),
+    }).runClearData(requestId),
   );
 }
 
@@ -110,6 +109,11 @@ describe("sec #1283: the owner's `run` of a «clear all data» request never rea
     const p = await personWithSpace(db, "sec1283-rerun");
     const { requestId } = await request(p.accountId, p.householdId);
     await run(requestId);
+    await householdSpaces(db).ensureFirstSpace({
+      accountId: p.accountId,
+      displayName: "Синтетична особа",
+      timeZone: null,
+    });
     const { rows } = await db.owner.query<{ space_id: string }>(
       `SELECT space_id FROM household.account_spaces WHERE account_id = $1`,
       [p.accountId],
@@ -122,7 +126,6 @@ describe("sec #1283: the owner's `run` of a «clear all data» request never rea
         erasureDatabases,
         log: log(),
         objects: memoryObjectStorage(),
-        spaces: householdSpaces(db),
       }).run(requestId),
     );
     expect(await spaceRows(db, fresh)).toEqual(before);
