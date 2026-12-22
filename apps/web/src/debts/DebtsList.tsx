@@ -47,16 +47,18 @@ function DebtsTable({ debts }: { debts: readonly Debt[] }) {
     [debts, t, locale],
   );
   return (
-    <DataList
-      label={t(DEBTS.label)}
-      fields={fields}
-      records={records}
-      state={view.state}
-      onState={view.setState}
-      dropped={view.dropped}
-      savedViews={view.savedViews}
-      empty={{ title: t("debts.empty.title"), text: t("debts.empty.body") }}
-    />
+    <div className="debts-list">
+      <DataList
+        label={t(DEBTS.label)}
+        fields={fields}
+        records={records}
+        state={view.state}
+        onState={view.setState}
+        dropped={view.dropped}
+        savedViews={view.savedViews}
+        empty={{ title: t("debts.empty.title"), text: t("debts.empty.body") }}
+      />
+    </div>
   );
 }
 

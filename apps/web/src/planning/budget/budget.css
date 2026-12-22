@@ -780,3 +780,48 @@
   display: flex;
   gap: var(--ws-space-1);
 }
+
+/* Release ds, row D1 (design v2 only): layout of «Бюджет» found on the v2 shots. */
+/* A top card sits in a `ws-card` region, which already has the card padding. */
+[data-design="v2"] .plan-region.ws-card > .bud-card {
+  padding: 0;
+}
+
+/* The values of «Ліміт» stand left of the slot of ✓ ✕ (FR 7), so the header and the total leave the same room. */
+[data-design="v2"]
+  .bud-table:has(.bud-limit-cell)
+  :is(
+    thead tr:has(> th:nth-child(5)) > th:nth-child(3),
+    thead tr:not(:has(> th:nth-child(4))) > th:nth-child(2),
+    tfoot td[data-col="limit"]
+  ) {
+  padding-inline-end: calc(var(--ws-space-2) + var(--ws-space-6) * 2 + var(--ws-space-1) * 2);
+}
+
+[data-design="v2"] .bud-table .ws-usage {
+  margin-block-start: var(--ws-space-2);
+}
+
+/* «…»: one size for a group and a category; a category's 36 px button is centred on the row's first 20 px line. */
+[data-design="v2"] .bud-group-add .ws-icon {
+  inline-size: var(--ws-space-4);
+  block-size: var(--ws-space-4);
+}
+
+[data-design="v2"] .bud-menu .ws-icon-button {
+  margin-block-start: calc(var(--ws-space-2) * -1);
+}
+
+/* The mark «очікується» was a text «…», which reads as cut-off text: a dot, as in «Регулярні платежі». */
+[data-design="v2"] .bud-income-list [data-state="expected"] .bud-income-mark {
+  font-size: 0;
+}
+
+[data-design="v2"] .bud-income-list [data-state="expected"] .bud-income-mark::before {
+  content: "\2022";
+  font-size: var(--ws-text-body-size);
+}
+
+[data-design="v2"] .bud-head:has(.bud-settings-title > span):has(+ .ws-page-tabs) {
+  margin-block-end: var(--ws-space-2);
+}

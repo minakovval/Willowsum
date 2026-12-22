@@ -6967,6 +6967,11 @@ button.ws-calendar-title:focus-visible,
   column-gap: var(--ws-space-5);
 }
 
+/* Release ds, row D1 (design v2): a subtitle does not touch the pill tabs under the header. */
+[data-design="v2"] .ws-page-header:has(.ws-page-header__subtitle):has(+ .ws-page-tabs) {
+  margin-block-end: var(--ws-space-2);
+}
+
 /* «назва — значення»: one label column and one value line for every row of the list. */
 .ws-label-value {
   display: grid;
