@@ -33,6 +33,7 @@ export function transactionTableRow(t: Translate, locale: Locale, row: ListRow, 
       ...(shown.secondary ? { secondaryAmount: shown.secondary } : {}),
       noRate: shown.noRate,
       pending: item.status === "pending",
+      bankProcessing: item.bankStatus === "processing",
       possibleDuplicate: row.possibleDuplicate,
       fromGoal: item.fromGoal,
       // The type column says «переказ»: no mark beside the name (canvas ScreenTransactions, rule 3).

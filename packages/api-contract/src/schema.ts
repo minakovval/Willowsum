@@ -21156,6 +21156,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -21256,6 +21257,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string | null;
+                    restricted?: boolean;
                 };
             };
         };
@@ -21279,6 +21281,7 @@ export interface operations {
                         id: string;
                         lastActionAt: string;
                         name: string | null;
+                        restricted: boolean;
                         rollbackUntil: string | null;
                         /** @enum {string} */
                         state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -21411,6 +21414,7 @@ export interface operations {
                         id: string;
                         lastActionAt: string;
                         name: string | null;
+                        restricted: boolean;
                         rollbackUntil: string | null;
                         /** @enum {string} */
                         state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -21786,6 +21790,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -21922,6 +21927,7 @@ export interface operations {
                         id: string;
                         lastActionAt: string;
                         name: string | null;
+                        restricted: boolean;
                         rollbackUntil: string | null;
                         /** @enum {string} */
                         state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -22788,6 +22794,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -23585,6 +23592,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -25274,6 +25282,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -25532,6 +25541,7 @@ export interface operations {
                         id: string;
                         lastActionAt: string;
                         name: string | null;
+                        restricted: boolean;
                         rollbackUntil: string | null;
                         /** @enum {string} */
                         state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -25911,6 +25921,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -26057,6 +26068,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -26256,6 +26268,7 @@ export interface operations {
                             id: string;
                             lastActionAt: string;
                             name: string | null;
+                            restricted: boolean;
                             rollbackUntil: string | null;
                             /** @enum {string} */
                             state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -26387,6 +26400,7 @@ export interface operations {
                                 id: string;
                                 lastActionAt: string;
                                 name: string | null;
+                                restricted: boolean;
                                 rollbackUntil: string | null;
                                 /** @enum {string} */
                                 state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -26510,6 +26524,7 @@ export interface operations {
                                 id: string;
                                 lastActionAt: string;
                                 name: string | null;
+                                restricted: boolean;
                                 rollbackUntil: string | null;
                                 /** @enum {string} */
                                 state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
@@ -31301,7 +31316,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
+                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "documents.sensitive" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
                         /** @enum {string} */
                         role: "owner" | "admin" | "editor" | "viewer" | "advisor";
                         scoped: boolean;
@@ -38921,6 +38936,7 @@ export interface operations {
                                 currency: string;
                             } | null;
                             bankReference: string | null;
+                            bankStatus: "processing" | null;
                             baseAmount: {
                                 amount: {
                                     amount: string;
@@ -39198,6 +39214,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -39400,6 +39417,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -39721,6 +39739,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -39930,6 +39949,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -40371,6 +40391,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -40811,6 +40832,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -41013,6 +41035,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -41222,6 +41245,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -41431,6 +41455,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -41639,6 +41664,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -41847,6 +41873,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -42161,6 +42188,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -42370,6 +42398,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -42579,6 +42608,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -42781,6 +42811,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -43003,6 +43034,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -43205,6 +43237,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -43416,6 +43449,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -43618,6 +43652,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -43965,6 +44000,7 @@ export interface operations {
                             currency: string;
                         } | null;
                         bankReference: string | null;
+                        bankStatus: "processing" | null;
                         counterparty: string | null;
                         date: string;
                         description: string | null;
@@ -44532,6 +44568,7 @@ export interface operations {
                                 currency: string;
                             } | null;
                             bankReference: string | null;
+                            bankStatus: "processing" | null;
                             counterparty: string | null;
                             date: string;
                             description: string | null;
@@ -44630,6 +44667,7 @@ export interface operations {
                                 currency: string;
                             } | null;
                             bankReference: string | null;
+                            bankStatus: "processing" | null;
                             counterparty: string | null;
                             date: string;
                             description: string | null;

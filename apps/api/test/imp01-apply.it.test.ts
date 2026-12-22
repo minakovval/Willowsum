@@ -777,7 +777,7 @@ const WITH_STATUS = text([
 ]);
 
 describe("IMP-01@poc FR 16: a row the bank marked «Невдала» through the real apply (security review #801)", () => {
-  it("IMP-01@poc FR 16, IMP-08@poc AC10: the failed row writes no transaction, its identical retry is written once as a new row, «в обробці» is written; the counts add up and the audit names them", async () => {
+  it("IMP-01@poc FR 16, IMP-08@poc AC10, IMP-08@import FR 20, FR 21: the failed row writes no transaction, its identical retry is written once as a new row, «в обробці» is written; the counts add up and the audit names them", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
     const res = await apply(space, batch.batchId);
@@ -797,6 +797,14 @@ describe("IMP-01@poc FR 16: a row the bank marked «Невдала» through the
       [3, "500"],
       [5, "-25"],
       [6, "-60"],
+    ]);
+    // IMP-08@import FR 21: the transaction says the bank had it «в обробці»; no other row says so.
+    const listed = await call(space, "GET", "/v1/transactions");
+    const items = listed.json().items as { bankStatus: string | null; importedFrom: { row: number } }[];
+    expect(items.map((t) => [t.importedFrom.row, t.bankStatus]).sort()).toEqual([
+      [3, null],
+      [5, null],
+      [6, "processing"],
     ]);
     // Every data row of the file is in exactly one count.
     const outcomes = Object.entries(counts).filter(([k]) => k !== "files");

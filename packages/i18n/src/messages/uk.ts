@@ -84,6 +84,7 @@ export const uk = {
   "transactionRow.pending": "Очікує",
   "transactionRow.fromGoal": "з цілі",
   "transactionRow.possibleDuplicate": "Можливий дубль",
+  "transactionRow.bankProcessing": "В обробці",
   "transactionRow.split": "розділено",
   "transactionRow.splitMonths": "розділено на {count} міс.",
   "transactionRow.transfer": "переказ",

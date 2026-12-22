@@ -244,6 +244,8 @@ export function Card({
   const isTransfer = tx.transfer !== null || tx.oneSidedTransfer?.state === "marked";
   const marks: { label: string; tone: "info" | "attention" | "neutral" }[] = [];
   if (tx.hidden) marks.push({ label: t("txDetail.hidden"), tone: "neutral" });
+  // IMP-08@import FR 21: imported while the bank had it «в обробці».
+  if (tx.bankStatus === "processing") marks.push({ label: t("transactionRow.bankProcessing"), tone: "info" });
   if (data.possibleDuplicate) marks.push({ label: t("transactionRow.possibleDuplicate"), tone: "attention" });
   if (isTransfer) marks.push({ label: t("transactionRow.transfer"), tone: "neutral" });
   if (merged) marks.push({ label: t("txDetail.merged"), tone: "neutral" });

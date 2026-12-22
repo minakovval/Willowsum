@@ -37,6 +37,7 @@ function tx(n: number, over: Record<string, unknown> = {}) {
     date: "2026-11-20",
     counterparty: null,
     bankDescription: null,
+    bankStatus: null,
     description: null,
     status: "posted",
     source: "imported",

@@ -38,6 +38,7 @@ function tx(over: Record<string, unknown> = {}) {
     version: 1,
     recordedAt: "2026-11-02T09:14:00Z",
     bankDescription: null,
+    bankStatus: null,
     balanceAfter: null,
     importedFrom: null,
     originalAmount: null,

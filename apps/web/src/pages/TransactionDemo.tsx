@@ -39,6 +39,7 @@ const SAMPLE: Transaction = {
   version: 1,
   recordedAt: "2026-11-01T10:00:00Z",
   bankDescription: null,
+  bankStatus: null,
   balanceAfter: null,
   importedFrom: null,
   originalAmount: null,

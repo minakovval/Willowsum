@@ -57,6 +57,7 @@ function tx(over: Partial<Transaction> = {}): Transaction {
     version: 1,
     recordedAt: "2026-03-01T10:00:00Z",
     bankDescription: null,
+    bankStatus: null,
     balanceAfter: null,
     importedFrom: null,
     originalAmount: null,

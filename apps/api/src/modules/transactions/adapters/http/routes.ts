@@ -244,6 +244,8 @@ export const transactionSchema = z.object({
    * it. Null — entered by hand.
    */
   bankDescription: z.string().nullable(),
+  /** IMP-08@import FR 21: the bank had not completed the operation at import («в обробці»); null — no such mark. */
+  bankStatus: z.enum(["processing"]).nullable().meta({ "x-extensible-enum": true }),
   /** IMP-02 FR 4: the balance after the operation as the statement printed it; null — none or entered by hand. */
   balanceAfter: moneySchema.nullable(),
   /** IMP-02 FR 4: the import batch, its file and the row of the file (from 1) it came from; null — entered by hand. */
@@ -304,6 +306,7 @@ type ListExtras = Pick<
 type BankOut = Pick<
   z.input<typeof transactionSchema>,
   | "bankDescription"
+  | "bankStatus"
   | "balanceAfter"
   | "importedFrom"
   | "originalAmount"
@@ -315,6 +318,7 @@ type BankOut = Pick<
 
 const NO_BANK_FIELDS: BankOut = {
   bankDescription: null,
+  bankStatus: null,
   balanceAfter: null,
   importedFrom: null,
   originalAmount: null,
@@ -335,6 +339,8 @@ function bankOut(f: BankFields | undefined): BankOut {
   const fileId = text(f.importFileId);
   return {
     bankDescription: text(f.bankDescription),
+    // «Невдала» is written only as the hidden record of a reversal (IMP-01 FR 16): no badge of its own.
+    bankStatus: f.bankStatus === "processing" ? "processing" : null,
     balanceAfter: balance === null ? null : Money.of(balance, String(f.currency)).toJSON(),
     importedFrom:
       batchId !== null && fileId !== null && f.importRow !== null && f.importRow !== undefined

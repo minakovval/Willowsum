@@ -202,6 +202,18 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     expect(screen.getByText("Нових рахунків не буде")).toBeTruthy();
   });
 
+  it("IMP-01@import AC16: a loan account is chosen as any other and the list marks it «кредит»", async () => {
+    const loan = { ...account(ACC2, "Автокредит", "7788", "loan"), group: "credit" };
+    const rows = [row(null, "··7788", 5, { source: "statement" })];
+    const { client } = api(rows, {}, [account(ACC1, "Моно чорна", "4417"), loan]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const list = body().getByRole("combobox", { name: /Наявний рахунок для ··7788/ }) as HTMLSelectElement;
+    expect(list.value).toBe(ACC2);
+    expect(within(list).getByRole("option", { name: "Автокредит · ··7788 · кредит" })).toBeTruthy();
+    expect(within(list).getByRole("option", { name: "Моно чорна · ··4417" })).toBeTruthy();
+  });
+
   it("IMP-08@main-flows FR 7, IMP-01@main-flows FR 2: the account of the file that matches an open one gets «Це мій наявний», the rest «Створити рахунок»", async () => {
     const rows = [row(null, "··4417", 5, { source: "statement" }), row("a1", "Нова картка", 3)];
     const { client } = api(rows, {}, [account(ACC1, "Моно чорна", "4417")]);

@@ -616,6 +616,8 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
  */
 export const BANK_FIELDS = {
   bankDescription: "bank_description",
+  /** IMP-08@import FR 21: the bank's «в обробці» is shown on the transaction. */
+  bankStatus: "bank_status",
   balanceAfter: "balance_after",
   importBatchId: "import_batch_id",
   importFileId: "import_file_id",

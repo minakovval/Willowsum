@@ -652,6 +652,7 @@ function detailTx(over: Record<string, unknown> = {}) {
     version: 1,
     recordedAt: "2026-10-10T09:14:00Z",
     bankDescription: null,
+    bankStatus: null,
     balanceAfter: null,
     importedFrom: null,
     originalAmount: null,

@@ -46654,6 +46654,9 @@
                               "null"
                             ]
                           },
+                          "restricted": {
+                            "type": "boolean"
+                          },
                           "files": {
                             "type": "object",
                             "properties": {
@@ -46684,6 +46687,7 @@
                           "lastActionAt",
                           "applying",
                           "rollbackUntil",
+                          "restricted",
                           "files"
                         ],
                         "additionalProperties": false
@@ -46842,6 +46846,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "restricted": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -46912,6 +46919,9 @@
                         "null"
                       ]
                     },
+                    "restricted": {
+                      "type": "boolean"
+                    },
                     "files": {
                       "type": "object",
                       "properties": {
@@ -46942,6 +46952,7 @@
                     "lastActionAt",
                     "applying",
                     "rollbackUntil",
+                    "restricted",
                     "files"
                   ],
                   "additionalProperties": false
@@ -47276,6 +47287,9 @@
                         "null"
                       ]
                     },
+                    "restricted": {
+                      "type": "boolean"
+                    },
                     "files": {
                       "type": "object",
                       "properties": {
@@ -47382,6 +47396,7 @@
                     "lastActionAt",
                     "applying",
                     "rollbackUntil",
+                    "restricted",
                     "files",
                     "fileList"
                   ],
@@ -48016,6 +48031,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -48046,6 +48064,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -48278,6 +48297,9 @@
                         "null"
                       ]
                     },
+                    "restricted": {
+                      "type": "boolean"
+                    },
                     "files": {
                       "type": "object",
                       "properties": {
@@ -48308,6 +48330,7 @@
                     "lastActionAt",
                     "applying",
                     "rollbackUntil",
+                    "restricted",
                     "files"
                   ],
                   "additionalProperties": false
@@ -50554,6 +50577,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -50584,6 +50610,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -52432,6 +52459,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -52462,6 +52492,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -56824,6 +56855,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -56854,6 +56888,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -57765,6 +57800,9 @@
                         "null"
                       ]
                     },
+                    "restricted": {
+                      "type": "boolean"
+                    },
                     "files": {
                       "type": "object",
                       "properties": {
@@ -57795,6 +57833,7 @@
                     "lastActionAt",
                     "applying",
                     "rollbackUntil",
+                    "restricted",
                     "files"
                   ],
                   "additionalProperties": false
@@ -58879,6 +58918,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -58909,6 +58951,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -59236,6 +59279,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -59266,6 +59312,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -59949,6 +59996,9 @@
                             "null"
                           ]
                         },
+                        "restricted": {
+                          "type": "boolean"
+                        },
                         "files": {
                           "type": "object",
                           "properties": {
@@ -59979,6 +60029,7 @@
                         "lastActionAt",
                         "applying",
                         "rollbackUntil",
+                        "restricted",
                         "files"
                       ],
                       "additionalProperties": false
@@ -60214,6 +60265,9 @@
                                     "null"
                                   ]
                                 },
+                                "restricted": {
+                                  "type": "boolean"
+                                },
                                 "files": {
                                   "type": "object",
                                   "properties": {
@@ -60244,6 +60298,7 @@
                                 "lastActionAt",
                                 "applying",
                                 "rollbackUntil",
+                                "restricted",
                                 "files"
                               ],
                               "additionalProperties": false
@@ -60472,6 +60527,9 @@
                                 "null"
                               ]
                             },
+                            "restricted": {
+                              "type": "boolean"
+                            },
                             "files": {
                               "type": "object",
                               "properties": {
@@ -60502,6 +60560,7 @@
                             "lastActionAt",
                             "applying",
                             "rollbackUntil",
+                            "restricted",
                             "files"
                           ],
                           "additionalProperties": false
@@ -76814,6 +76873,7 @@
                           "household.data.read",
                           "household.data.write",
                           "accounts.create",
+                          "documents.sensitive",
                           "assets.dispose",
                           "assets.trash",
                           "assets.groups.manage",
@@ -92362,6 +92422,20 @@
                               "null"
                             ]
                           },
+                          "bankStatus": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "processing"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "x-extensible-enum": true
+                          },
                           "balanceAfter": {
                             "anyOf": [
                               {
@@ -92616,6 +92690,7 @@
                           "version",
                           "recordedAt",
                           "bankDescription",
+                          "bankStatus",
                           "balanceAfter",
                           "importedFrom",
                           "originalAmount",
@@ -93464,6 +93539,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -93609,6 +93698,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -94867,6 +94957,20 @@
                             "null"
                           ]
                         },
+                        "bankStatus": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "processing"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-extensible-enum": true
+                        },
                         "balanceAfter": {
                           "anyOf": [
                             {
@@ -95012,6 +95116,7 @@
                         "version",
                         "recordedAt",
                         "bankDescription",
+                        "bankStatus",
                         "balanceAfter",
                         "importedFrom",
                         "originalAmount",
@@ -95401,6 +95506,20 @@
                             "null"
                           ]
                         },
+                        "bankStatus": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "processing"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "x-extensible-enum": true
+                        },
                         "balanceAfter": {
                           "anyOf": [
                             {
@@ -95546,6 +95665,7 @@
                         "version",
                         "recordedAt",
                         "bankDescription",
+                        "bankStatus",
                         "balanceAfter",
                         "importedFrom",
                         "originalAmount",
@@ -96238,6 +96358,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -96383,6 +96517,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -96968,6 +97103,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -97113,6 +97262,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -97670,6 +97820,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -97815,6 +97979,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -98796,6 +98961,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -98941,6 +99120,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -99931,6 +100111,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -100076,6 +100270,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -100620,6 +100815,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -100765,6 +100974,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -101311,6 +101521,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -101456,6 +101680,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -102002,6 +102227,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -102147,6 +102386,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -102691,6 +102931,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -102836,6 +103090,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -103380,6 +103635,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -103525,6 +103794,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -104262,6 +104532,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -104407,6 +104691,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -104965,6 +105250,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -105110,6 +105409,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -105668,6 +105968,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -105813,6 +106127,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -106338,6 +106653,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -106483,6 +106812,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -107008,6 +107338,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -107153,6 +107497,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -107755,6 +108100,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -107900,6 +108259,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -108425,6 +108785,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -108570,6 +108944,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -109119,6 +109494,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -109264,6 +109653,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
@@ -110152,6 +110542,20 @@
                         "null"
                       ]
                     },
+                    "bankStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "processing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "x-extensible-enum": true
+                    },
                     "balanceAfter": {
                       "anyOf": [
                         {
@@ -110297,6 +110701,7 @@
                     "version",
                     "recordedAt",
                     "bankDescription",
+                    "bankStatus",
                     "balanceAfter",
                     "importedFrom",
                     "originalAmount",
