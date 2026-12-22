@@ -61,7 +61,7 @@ export function accountFact(account: AccountItem, added: readonly string[] = [])
 
 type T = ReturnType<typeof useI18n>["t"];
 
-/** «Валюта рахунку: UAH, одна валюта» / «Кілька валют: UAH, EUR» / «Валюту рахунку не визначено». */
+/** «UAH · одна валюта» / «UAH, EUR · кілька валют» / «Валюту рахунку не визначено». */
 function factText(t: T, reading: CurrencyReading, codes: readonly string[]): string {
   if (reading.multiCurrency) return t("importAccounts.cur.several", { currencies: codes.join(", ") });
   return reading.currency
@@ -356,6 +356,18 @@ function Effect({
               : t("importAccounts.cur.changesOf", { changed: number(rowsChanged), total: number(rowCount) })}
         </strong>
       </p>
+      {readOtherwise ? (
+        <p className="imp-cur-why">
+          <Icon name="info" size={16} />
+          <span>
+            <strong>{t("importAccounts.cur.why")}</strong> <Why previous={previous} />
+          </span>
+        </p>
+      ) : null}
+      <p>
+        <strong>{t("importAccounts.cur.now")}</strong>{" "}
+        {`${factText(t, next, nextCodes)}. ${groundText(t, next)}.`}
+      </p>
       {examples.length > 0 ? (
         <ul className="imp-cur-examples" aria-label={t("importAccounts.cur.examples")}>
           {examples.slice(0, 3).map((x: CurrencyExample, i) => (
@@ -383,18 +395,6 @@ function Effect({
           ))}
         </ul>
       ) : null}
-      {readOtherwise ? (
-        <p className="imp-cur-why">
-          <Icon name="info" size={16} />
-          <span>
-            <strong>{t("importAccounts.cur.why")}</strong> <Why previous={previous} />
-          </span>
-        </p>
-      ) : null}
-      <p>
-        <strong>{t("importAccounts.cur.now")}</strong>{" "}
-        {`${factText(t, next, nextCodes)}. ${groundText(t, next)}.`}
-      </p>
       {balanceCheck === "differs" ? (
         <Banner tone="warning" inline title={t("importAccounts.cur.balance.differs")} />
       ) : (

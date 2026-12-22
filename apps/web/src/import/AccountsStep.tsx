@@ -335,18 +335,21 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                   <legend className="ws-visually-hidden">
                     {t("importAccounts.wallets.legend", { name })}
                   </legend>
-                  <label>
-                    <input type="radio" name={`wallets-${id}`} checked readOnly />{" "}
-                    {t("importAccounts.wallets.one")}
+                  <label className="imp-q-head">
+                    <input type="radio" name={`wallets-${id}`} checked readOnly />
+                    <span>{t("importAccounts.wallets.one")}</span>
                   </label>
-                  <label>
-                    <input type="radio" name={`wallets-${id}`} checked={false} disabled readOnly />{" "}
-                    {t("importAccounts.wallets.each")}
+                  <label className="imp-q-head">
+                    <input type="radio" name={`wallets-${id}`} checked={false} disabled readOnly />
+                    <span>{t("importAccounts.wallets.each")}</span>
                   </label>
                 </fieldset>
                 {creating ? (
                   <span className="imp-note">
-                    {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+                    {/* With the currency line in the row, the codes are not repeated here. */}
+                    {currency
+                      ? t("importAccounts.balance.multiCreate")
+                      : t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
                   </span>
                 ) : null}
               </>

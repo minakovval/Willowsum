@@ -4132,6 +4132,7 @@ export const en: Messages = {
   "importAccounts.balance.fromFile": "From the statement, as of {date}",
   "importAccounts.balance.multi":
     "Several currencies: {currencies}. One account will be created with a balance in each.",
+  "importAccounts.balance.multiCreate": "One account will be created with a balance in each currency.",
   "importAccounts.wallets.legend": "How to make the multi-currency account {name}",
   "importAccounts.wallets.one": "One account with wallets",
   "importAccounts.wallets.each": "A separate account for each currency (not available yet)",
@@ -4200,8 +4201,8 @@ export const en: Messages = {
   "importAccounts.currency.unknown":
     "The currency of this account was not recognised, so it cannot be created yet. Choose an existing account or skip it.",
   "importAccounts.next.currency": "Set the account currency ({names}) with “Set” in the row",
-  "importAccounts.cur.one": "Account currency: {currency}, one currency",
-  "importAccounts.cur.several": "Several currencies: {currencies}",
+  "importAccounts.cur.one": "{currency} · one currency",
+  "importAccounts.cur.several": "{currencies} · several currencies",
   "importAccounts.cur.unknown": "Account currency not determined",
   "importAccounts.cur.change": "Change",
   "importAccounts.cur.set": "Set",

@@ -135,11 +135,11 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     renderAt(at, client);
     await ready();
     const one = within(rowOf("Подорожі"));
-    expect(one.getByText("Валюта рахунку: EUR, одна валюта")).toBeTruthy();
+    expect(one.getByText("EUR · одна валюта")).toBeTruthy();
     expect(one.getByText("Припущення за заголовком колонки «Валюта операції»")).toBeTruthy();
     expect(one.getByRole("button", { name: "Змінити валюту рахунку Подорожі" })).toBeTruthy();
     const several = within(rowOf("Родинна"));
-    expect(several.getByText("Кілька валют: UAH, EUR")).toBeTruthy();
+    expect(several.getByText("UAH, EUR · кілька валют")).toBeTruthy();
     expect(several.getByText("За колонкою «Валюта рахунку»")).toBeTruthy();
     expect(several.getByRole("button", { name: "Змінити валюту рахунку Родинна" })).toBeTruthy();
     const none = within(rowOf("Заощадження"));
@@ -152,7 +152,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     const { client } = api(() => [row("t1", "Подорожі")]);
     renderAt(at, client);
     await ready();
-    expect(screen.queryByText(/Валюта рахунку:|Кілька валют|не визначено/)).toBeNull();
+    expect(screen.queryByText(/одна валюта|кілька валют|не визначено/)).toBeNull();
     expect(screen.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
   });
 
@@ -202,13 +202,26 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(
       dialog.getByText(/спиралася на заголовок колонки «Валюта операції», а в ній валюта покупки/),
     ).toBeTruthy();
-    expect(dialog.getByText("Валюта рахунку: UAH, одна валюта. Вказали ви.")).toBeTruthy();
+    expect(dialog.getByText("UAH · одна валюта. Вказали ви.")).toBeTruthy();
     expect(dialog.getByText("Залишок із файлу сходиться з новим прочитанням.")).toBeTruthy();
     expect(dialog.getByText("Рядків, що стануть питаннями на кроці «Перевірка»: 2")).toBeTruthy();
+    // The order the person reads in: the count, why it was wrong, how it is read now, then the samples and the checks.
+    const order = [
+      dialog.getByText("Зміниться транзакцій: 12 з 240"),
+      dialog.getByText("Чому було інакше:"),
+      dialog.getByText("Тепер:"),
+      dialog.getByRole("list", { name: "Приклади змін" }),
+      dialog.getByText("Залишок із файлу сходиться з новим прочитанням."),
+      dialog.getByText("Рядків, що стануть питаннями на кроці «Перевірка»: 2"),
+    ];
+    for (let i = 1; i < order.length; i++)
+      expect(
+        order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Скасувати" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(decisions(calls)).toHaveLength(before);
-    expect(within(rowOf("Подорожі")).getByText("Валюта рахунку: EUR, одна валюта")).toBeTruthy();
+    expect(within(rowOf("Подорожі")).getByText("EUR · одна валюта")).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
@@ -306,7 +319,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
       multiCurrency: false,
     });
     const after = within(rowOf("Подорожі"));
-    expect(after.getByText("Валюта рахунку: UAH, одна валюта")).toBeTruthy();
+    expect(after.getByText("UAH · одна валюта")).toBeTruthy();
     expect(after.getByText("Вказали ви")).toBeTruthy();
     const other = within(rowOf("Родинна")).getByRole("combobox", { name: /Що зробити з рахунком/ });
     expect((other as HTMLSelectElement).value).toBe("skip");
@@ -326,7 +339,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     await dialog.findByText("Зміниться транзакцій: 12 з 240");
     fireEvent.click(dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }));
     expect(await dialog.findByText("Помилка: не вдалося зберегти вибір. Спробуйте ще раз.")).toBeTruthy();
-    expect(within(rowOf("Подорожі")).getByText("Валюта рахунку: EUR, одна валюта")).toBeTruthy();
+    expect(within(rowOf("Подорожі")).getByText("EUR · одна валюта")).toBeTruthy();
   });
 
   it("IMP-08@main-flows AC48: a «Створити» row of unknown currency is not sent, the others are, and «Далі» names the reason and the action", async () => {
@@ -366,7 +379,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     renderAt(at, client);
     await ready();
     const one = within(rowOf("Подорожі"));
-    expect(one.getByText("Валюта рахунку: UAH, одна валюта")).toBeTruthy();
+    expect(one.getByText("UAH · одна валюта")).toBeTruthy();
     expect(one.getByText("Валюта наявного рахунку, замінити її не можна")).toBeTruthy();
     expect(one.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
     cleanup();
@@ -374,7 +387,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     const multi = api(() => [taken], {}, [account(["UAH", "EUR"])]);
     renderAt(at, multi.client);
     await ready();
-    expect(within(rowOf("Подорожі")).getByText("Кілька валют: UAH, EUR")).toBeTruthy();
+    expect(within(rowOf("Подорожі")).getByText("UAH, EUR · кілька валют")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
   });
 
@@ -385,7 +398,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     await ready();
     const one = within(rowOf("Подорожі"));
     fireEvent.click(one.getByRole("checkbox", { name: "+ додати ще валюту EUR" }));
-    expect(await one.findByText(/^Кілька валют: UAH, EUR/)).toBeTruthy();
+    expect(await one.findByText(/^UAH, EUR · кілька валют/)).toBeTruthy();
     expect(one.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
   });
 
@@ -425,5 +438,15 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(within(rowOf("Подорожі")).getAllByRole("textbox")).toHaveLength(1);
     expect(within(rowOf("Подорожі")).queryByText("PLN")).toBeNull();
     expect(within(rowOf("Родинна")).getAllByRole("textbox")).toHaveLength(2);
+  });
+
+  it("IMP-08@main-flows FR 7: the currencies of a row are said once, in its currency line; the decision says what will be made", async () => {
+    const { client } = api(() => [family]);
+    renderAt(at, client);
+    await ready();
+    const one = within(rowOf("Родинна"));
+    expect(one.getByText("Буде створено один рахунок із залишком у кожній валюті.")).toBeTruthy();
+    expect(rowOf("Родинна").textContent!.match(/UAH, EUR/g)).toHaveLength(1);
+    expect(one.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeTruthy();
   });
 });

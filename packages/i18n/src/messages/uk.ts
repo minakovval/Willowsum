@@ -4108,6 +4108,7 @@ export const uk = {
   "importAccounts.balance.fromFile": "З виписки, на {date}",
   "importAccounts.balance.multi":
     "Кілька валют: {currencies}. Буде створено один рахунок із залишком у кожній.",
+  "importAccounts.balance.multiCreate": "Буде створено один рахунок із залишком у кожній валюті.",
   "importAccounts.wallets.legend": "Як створити рахунок {name} з кількома валютами",
   "importAccounts.wallets.one": "Один рахунок з гаманцями",
   "importAccounts.wallets.each": "Окремий рахунок на кожну валюту (ще не доступно)",
@@ -4173,8 +4174,8 @@ export const uk = {
   "importAccounts.currency.unknown":
     "Валюту цього рахунку не розпізнано, тому створити його поки не можна. Виберіть наявний рахунок або пропустіть.",
   "importAccounts.next.currency": "Вкажіть валюту рахунку ({names}): кнопка «Вказати» в рядку",
-  "importAccounts.cur.one": "Валюта рахунку: {currency}, одна валюта",
-  "importAccounts.cur.several": "Кілька валют: {currencies}",
+  "importAccounts.cur.one": "{currency} · одна валюта",
+  "importAccounts.cur.several": "{currencies} · кілька валют",
   "importAccounts.cur.unknown": "Валюту рахунку не визначено",
   "importAccounts.cur.change": "Змінити",
   "importAccounts.cur.set": "Вказати",
