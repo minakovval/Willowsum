@@ -2,6 +2,7 @@ import { ANALYSIS_LIMITS, notAmountHeader, roleHeaderWord, type Role } from "./a
 import { headerCurrency } from "./currency.ts";
 import { detectDateParts, partsDate } from "./date-parts.ts";
 import {
+  columnDateTest,
   dateCell,
   isCompactDateColumn,
   numberCell,
@@ -141,7 +142,7 @@ export function dateSources(
     for (const c of columns) {
       const cells = data.map((i) => rows[i]![c.column - 1] ?? "").filter((x) => x.trim() !== "");
       const compact = isCompactDateColumn(cells);
-      const isDate = (x: string) => dateCell(x, { compact }) !== null;
+      const isDate = columnDateTest(cells, { compact });
       const dated = cells.filter((x) => isDate(x) || TIME.test(x.trim())).length;
       if (cells.length === 0 || dated * 2 < cells.length || !cells.some(isDate)) continue;
       const v = variant([c.column]);

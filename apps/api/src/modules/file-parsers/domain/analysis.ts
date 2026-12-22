@@ -4,6 +4,7 @@ import { normalizeHeaderCell } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
+  columnDateTest,
   dateCell,
   dateFormatLabel,
   isAmbiguousInteger,
@@ -617,13 +618,14 @@ function kindOf(cells: readonly string[]): { kind: Kind; count: number; of: numb
   // times are no evidence against it, when at least half of its cells are dates. The same for words («pending»): their
   // rows have no date.
   const dated = values.filter((c) => !TIME_ONLY.test(c) && !WORDS_ONLY.test(c));
+  const isDate = columnDateTest(values);
   if (dated.length > 0 && dated.length < values.length) {
-    const n = share((c) => dateCell(c) !== null, dated);
+    const n = share(isDate, dated);
     if (n * 5 >= dated.length * 4 && n * 2 >= values.length)
       return { kind: "date", count: n, of: values.length };
   }
   for (const [kind, test] of [
-    ["date", (c: string) => dateCell(c) !== null],
+    ["date", isDate],
     ["currency", isCurrencyCell],
     ["number", (c: string) => numberCell(c) !== null],
   ] as const) {
