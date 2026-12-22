@@ -14,6 +14,7 @@ import {
   type SignInGuard,
   type StepUpAction,
 } from "../domain/index.ts";
+import { newPasswordRefusal, type NewPasswordRefusal } from "./new-password.ts";
 import type { MailMessage } from "../../../platform/adapters/mail/index.ts";
 import { checkSession, idleLimitOf } from "./accounts.ts";
 import type { AccountRow, IdentityDeps, IdentityTx } from "./ports.ts";
@@ -217,6 +218,7 @@ export type ChangePasswordResult =
   | { readonly kind: "wrong-password" }
   /** Sign-in is locked: by this attempt (`sessionEnded`: this session ended, a letter went) or already before it. */
   | { readonly kind: "locked"; readonly retryAfterS: number; readonly sessionEnded: boolean }
+  | NewPasswordRefusal
   | NoSession;
 
 /**
@@ -237,6 +239,9 @@ export async function changePassword(
   const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
   const key = deps.secrets.digest(normalizeEmail(first.account.email));
+  // NFR-01 FR 6: a refused new password changes nothing and the current one is not checked or counted.
+  const refusal = await newPasswordRefusal(deps, input.password);
+  if (refusal) return refusal;
   const passwordHash = await deps.hasher.hash(normalizePassword(input.password));
   type Outcome =
     | ChangePasswordResult
