@@ -2,22 +2,38 @@
 import { systemClock, type ProviderMode } from "../../../platform/adapters/index.ts";
 import type { MailSender } from "../../../platform/adapters/mail/index.ts";
 import type { ModuleDatabase } from "../../../platform/db/module-db.ts";
-import { staleAlertMessage } from "../domain/index.ts";
+import {
+  TRACKED_MARKET_INSTRUMENTS,
+  marketFeedBlock,
+  staleAlertMessage,
+  type Instrument,
+  type LicenceConfirmation,
+  type MarketFeedBlock,
+} from "../domain/index.ts";
 import {
   createFxRateReader,
   createFxReportingReader,
+  createMarketPriceReader,
+  refreshMarketPrices,
+  startDailyRefresh,
   startFxRefresh,
+  withMarketRates,
   type FxClock,
   type FxRateFeed,
   type FxRates,
   type FxReporting,
   type FxRefreshDeps,
   type FxRefreshLoop,
+  type MarketPriceFeed,
+  type MarketPrices,
 } from "../application/index.ts";
+import { databaseMarketPriceStore } from "./db/market-store.ts";
 import { databaseFxRateStore } from "./db/store.ts";
 import { fxRateFeed } from "./feeds/index.ts";
+import { marketPriceFeed } from "./feeds/market.ts";
 
 export { databaseFxRateStore } from "./db/store.ts";
+export { MARKET_PRICES_PORT, marketPriceFeed, syntheticMarketFeed } from "./feeds/market.ts";
 export {
   ECB_BASE_URL,
   ECB_RATES_PORT,
@@ -38,7 +54,67 @@ export type { EcbFeedOptions, LiveFeedOptions, NbuFeedOptions } from "./feeds/in
 
 /** Reading rates for display, from the module's history (other modules: net worth, accounts). */
 export function createFxRates(options: { db: ModuleDatabase; now?: () => number }): FxRates {
-  return createFxRateReader({ store: databaseFxRateStore(options.db), now: options.now ?? Date.now });
+  const now = options.now ?? Date.now;
+  const official = createFxRateReader({ store: databaseFxRateStore(options.db), now });
+  // Crypto-assets and metals convert at the market feed's close when the history has one (INV-02@accounts FR 1).
+  return withMarketRates(official, databaseMarketPriceStore(options.db), now);
+}
+
+/** The last known closing prices of instruments (INV-02@accounts FR 3, FR 5), from the module's history. */
+export function createMarketPrices(options: { db: ModuleDatabase }): MarketPrices {
+  return createMarketPriceReader(databaseMarketPriceStore(options.db));
+}
+
+export interface MarketRefreshOptions {
+  db: ModuleDatabase;
+  mode: ProviderMode;
+  /** The switch of the feed (`WS_MARKET_PRICE_FEED=on`); off by default. */
+  enabled: boolean;
+  /** Staging or production: the source then needs a recorded licence confirmation (FR 7). */
+  deployed: boolean;
+  report: FxRefreshDeps["report"];
+  /** What is priced; by default every crypto-asset and metal the platform knows. */
+  instruments?: () => Promise<readonly Instrument[]>;
+  /** Tests only: their own source, licence records and clock. */
+  feed?: MarketPriceFeed | null;
+  confirmations?: readonly LicenceConfirmation[];
+  clock?: FxClock;
+  firstDelayMs?: number;
+}
+
+export type MarketRefresh = { blocked: MarketFeedBlock } | ({ blocked: null } & FxRefreshLoop);
+
+/**
+ * The scheduler's daily load of closing prices, with the retries of the currency rates. A blocked feed (switched
+ * off, no provider, no licence) starts nothing: the source is never asked.
+ */
+export function startMarketPriceRefresh(options: MarketRefreshOptions): MarketRefresh {
+  const feed = options.feed === undefined ? marketPriceFeed(options.mode) : options.feed;
+  const blocked = marketFeedBlock({
+    enabled: options.enabled,
+    deployed: options.deployed,
+    source: feed?.name ?? null,
+    ...(options.confirmations ? { confirmations: options.confirmations } : {}),
+  });
+  if (blocked !== null || feed === null) return { blocked: blocked ?? "no-provider" };
+  const store = databaseMarketPriceStore(options.db);
+  const clock = options.clock ?? systemClock;
+  const instruments = options.instruments ?? (async () => TRACKED_MARKET_INSTRUMENTS);
+  const loop = startDailyRefresh(
+    {
+      work: () => refreshMarketPrices({ feed, store, clock, instruments }),
+      // No alert letter for prices (VAL-05@PoC FR 4 is about the currency rates): the claims are never made.
+      store: {
+        lastSuccessAt: () => store.lastSuccessAt(),
+        claimStaleAlert: async () => false,
+        releaseStaleAlert: async () => undefined,
+      },
+      clock,
+      report: options.report,
+    },
+    options.firstDelayMs !== undefined ? { firstDelayMs: options.firstDelayMs } : {},
+  );
+  return { blocked: null, ...loop };
 }
 
 /**
