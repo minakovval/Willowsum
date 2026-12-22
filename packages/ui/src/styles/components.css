@@ -5445,6 +5445,27 @@ button.ws-calendar-title:focus-visible,
   block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
 }
 
+/*
+ * DS-06@ds FR 7: the `focus` ring (CMP-20@ds FR 5) is below 3 : 1 on the `ink` panel, so it lies on a `surface-200`
+ * band that covers its offset and width and reaches one hairline past it. The band is a border image set outside the
+ * box: no layout change, no shadow (DS-09 FR 6), and it is painted with the border, under the outline.
+ */
+[data-design="v2"] .ws-toast-action:focus-visible,
+[data-design="v2"] .ws-toast-close:focus-visible {
+  border-image-source: linear-gradient(var(--ws-surface-200), var(--ws-surface-200));
+  border-image-slice: 1;
+  border-image-width: calc(var(--ws-focus-ring-offset) + var(--ws-focus-ring-width) + var(--ws-space-1) / 2);
+  border-image-outset: calc(var(--ws-focus-ring-offset) + var(--ws-focus-ring-width) + var(--ws-space-1) / 2);
+}
+
+/* DS-06 edge case «forced colours»: the ring takes a system colour there; an author-coloured band would sit under it. */
+@media (forced-colors: active) {
+  [data-design="v2"] .ws-toast-action:focus-visible,
+  [data-design="v2"] .ws-toast-close:focus-visible {
+    border-image-source: none;
+  }
+}
+
 [data-design="v2"] .ws-toast-action {
   color: var(--ws-inverse-link);
   font-size: var(--ws-text-body-sm-size);
