@@ -1,5 +1,12 @@
-import { UNCONFIRMED_ACCOUNT_TTL_MS } from "../domain/index.ts";
-import type { IdentityStore, IdentityTx, MaintenanceDeps, SignInJournal, SweepCounts } from "./ports.ts";
+import { SESSION_IDLE_MIN_MS, sessionIdleMs, UNCONFIRMED_ACCOUNT_TTL_MS } from "../domain/index.ts";
+import type {
+  FirstSpace,
+  IdentityStore,
+  IdentityTx,
+  MaintenanceDeps,
+  SignInJournal,
+  SweepCounts,
+} from "./ports.ts";
 
 /** Accounts deleted per transaction: a long backlog never holds one long transaction. */
 export const DELETE_BATCH = 200;
@@ -26,10 +33,26 @@ async function withDeadlockRetry<T>(store: IdentityStore, work: (tx: IdentityTx)
   }
 }
 
+interface IdleDeps {
+  readonly store: IdentityStore;
+  readonly spaces: Pick<FirstSpace, "idleTimeoutMinutes">;
+}
+
 export interface DailyCleanupReport extends SweepCounts {
   readonly unconfirmedAccounts: number;
   /** Open sessions that had lapsed, ended here (each written to the sign-in journal by the store). */
   readonly lapsedSessions: number;
+}
+
+/**
+ * The idle limit of every account that may be idle at `now` (no limit is shorter than 5 min), read before the
+ * transaction that ends the sessions. Last actions only move forward, so no other account becomes a candidate.
+ */
+async function idleLimits(deps: IdleDeps, now: number): Promise<Map<string, number>> {
+  const ids = await deps.store.transaction((tx) => tx.accountsIdleSince(now - SESSION_IDLE_MIN_MS));
+  const limits = new Map<string, number>();
+  for (const id of ids) limits.set(id, sessionIdleMs(await deps.spaces.idleTimeoutMinutes(id)));
+  return limits;
 }
 
 /**
@@ -53,7 +76,8 @@ export async function dailyCleanup(deps: MaintenanceDeps): Promise<DailyCleanupR
   }
   // A session nobody came back to has lapsed but was never ended: it ends now, with its reason, so its end is in the
   // sign-in journal (ACC-04 business rules) before the sweep deletes it.
-  const lapsed = await withDeadlockRetry(deps.store, (tx) => tx.endLapsedSessions(now));
+  const idle = await idleLimits(deps, now);
+  const lapsed = await withDeadlockRetry(deps.store, (tx) => tx.endLapsedSessions(now, idle));
   const swept = await withDeadlockRetry(deps.store, (tx) => tx.sweep(now));
   return { unconfirmedAccounts, lapsedSessions: lapsed.length, ...swept };
 }
@@ -68,11 +92,19 @@ export async function dailyCleanup(deps: MaintenanceDeps): Promise<DailyCleanupR
 export function endAllSessions(deps: {
   readonly store: IdentityStore;
   readonly journal: SignInJournal;
+  readonly spaces: IdleDeps["spaces"];
   readonly now: () => number;
 }): Promise<number> {
+  return idleLimits(deps, deps.now()).then((idle) => endEvery(deps, idle));
+}
+
+function endEvery(
+  deps: { readonly store: IdentityStore; readonly journal: SignInJournal; readonly now: () => number },
+  idle: ReadonlyMap<string, number>,
+): Promise<number> {
   return deps.store.transaction(async (tx) => {
     const now = deps.now();
-    const ended = [...(await tx.endLapsedSessions(now)), ...(await tx.endAllSessions(now, "restore"))];
+    const ended = [...(await tx.endLapsedSessions(now, idle)), ...(await tx.endAllSessions(now, "restore"))];
     for (const session of ended)
       await deps.journal.record({
         kind: "session-ended",

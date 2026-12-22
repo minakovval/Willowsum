@@ -11,6 +11,7 @@ export {
   sessionStatus,
   signIn,
   signOut,
+  signOutOthers,
   signUp,
 } from "./accounts.ts";
 export { dailyCleanup, endAllSessions, DEADLOCK_RETRIES, DELETE_BATCH } from "./maintenance.ts";

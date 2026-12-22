@@ -147,8 +147,8 @@ describe("CMP-01@ds Button styles (design v2)", () => {
     }
   });
 
-  it("CMP-01@ds AC11: in the dark theme every variant's label has at least 4.5 : 1 to its fill (tonal: brand on brand-tint 8.0 : 1)", () => {
-    expect(ratio("brand", "brand-tint", "dark")).toBeCloseTo(8.0, 1);
+  it("CMP-01@ds AC11: in the dark theme every variant's label has at least 4.5 : 1 to its fill ", () => {
+    // The reference ratio of `tonal` (brand on brand-tint, 8.0 : 1) is pinned in tokens/contrast.test.ts.
     const pairs: [string, string][] = [
       ["on-brand", "brand"],
       ["on-brand", "brand-hover"],

@@ -31,7 +31,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@import FR 9, FR 10 (#1257 item 1): the parse worker passes the space's flag `import.legacy-currencies` to the
+ * IMP-02@import FR 9, FR 10 (#1257, point 1): the parse worker passes the space's flag `import.legacy-currencies` to the
  * parser as `StatementOptions.legacyCurrencies`; off, or no flag port, the option is absent (the PoC reading). Real
  * PostgreSQL, the real queue and parse worker; the parser is recorded. Synthetic file; the clock is the test's.
  */

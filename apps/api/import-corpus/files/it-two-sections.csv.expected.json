@@ -1,0 +1,92 @@
+{
+  "file": "it-two-sections.csv",
+  "country": "IT",
+  "region": "europe",
+  "locale": "it-IT",
+  "encoding": "utf-8",
+  "accountCurrency": "EUR",
+  "nuances": [
+    "Я-016: дві таблиці в одному файлі (проведені й непроведені операції)",
+    "шапка з реквізитами й залишками",
+    "Accrediti/Addebiti окремими колонками"
+  ],
+  "source": "відтворення форми реального файлу: Intesa Sanpaolo, список операцій, формат 2",
+  "rows": [
+    {
+      "date": "2024-06-03",
+      "amount": "315.00",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-04",
+      "amount": "72.50",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-04",
+      "amount": "1200.00",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-07",
+      "amount": "58.00",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-10",
+      "amount": "410.40",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-10",
+      "amount": "95.00",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-11",
+      "amount": "-31.60",
+      "currency": "EUR",
+      "description": "PAGAMENTO"
+    },
+    {
+      "date": "2024-06-12",
+      "amount": "660.00",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-14",
+      "amount": "-12.90",
+      "currency": "EUR",
+      "description": "PAGAMENTO"
+    },
+    {
+      "date": "2024-06-17",
+      "amount": "230.00",
+      "currency": "EUR",
+      "description": "ACCREDITO"
+    },
+    {
+      "date": "2024-06-19",
+      "amount": "-87.00",
+      "currency": "EUR",
+      "description": "ADDEBITO SALDO E/C CARTA DI CREDITO"
+    },
+    {
+      "date": "2024-06-28",
+      "amount": "-212.40",
+      "currency": "EUR",
+      "description": "PRENOTAZIONE BOLLETTA CBILL",
+      "status": "processing"
+    }
+  ],
+  "format": "csv",
+  "heldOut": false,
+  "multiCurrency": false
+}
