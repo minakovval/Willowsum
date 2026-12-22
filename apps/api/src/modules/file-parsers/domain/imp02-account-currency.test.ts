@@ -73,6 +73,27 @@ describe("IMP-02@main-flows FR 1: the sources of an account's currency, in order
       "UAH",
       [null, false, false],
     ],
+    [
+      "a sparse column against the equal row that agrees with the caller's account",
+      [row("UAH"), row(null, "EUR")],
+      null,
+      "UAH",
+      [null, false, false],
+    ],
+    [
+      "an unclear mark in a sparse column: the column does not tell the currency",
+      [...times(3, row(null, "AED")), { ...row(null), unclear: true }, ...times(5, row(null))],
+      null,
+      "AED",
+      [null, false, false],
+    ],
+    [
+      "an unclear mark in a column filled on most rows: the equal rows do not tell the empty cell",
+      [...times(3, row("UAH", "UAH")), { ...row(null), unclear: true }, row(null)],
+      null,
+      null,
+      [null, false, true],
+    ],
     ["no source in the file: the caller's account", [row(null)], null, "UAH", ["UAH", false, false]],
   ])("IMP-02@main-flows FR 1: %s", (_, rows, header, account, expected) => {
     expect(read(rows, header, account)).toEqual(expected);

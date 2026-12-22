@@ -1,4 +1,4 @@
-import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
+import { amountMark, headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
@@ -813,6 +813,12 @@ const PAYMENT_CURRENCY_WORDS: readonly string[] = [
   "валюта платежу",
   "billing ccy",
   "billing currency",
+  "валюта картки",
+  "валюта рахунку",
+  "card currency",
+  "card ccy",
+  "account currency",
+  "account ccy",
 ];
 /** Headers of the operation's amount beside the card's, besides the dictionary's «original-amount». */
 const OPERATION_AMOUNT_WORDS: readonly string[] = [
@@ -894,10 +900,9 @@ function cardAndOperation(
   if (currency < 0) return false;
   let card = facts.findIndex((f) => numeric(f) && isOnlyPhrase(f.header!, CARD_AMOUNT_WORDS));
   let words: readonly string[] = [...HEADER_WORDS["original-amount"], ...OPERATION_AMOUNT_WORDS];
-  if (card < 0) {
-    card = facts.findIndex((f) => numeric(f) && isOnlyPhrase(f.header!, PAYMENT_AMOUNT_WORDS));
-    if (card >= 0) words = [...words, "сумма операции", "сума операції"];
-  }
+  if (card < 0) card = facts.findIndex((f) => numeric(f) && isOnlyPhrase(f.header!, PAYMENT_AMOUNT_WORDS));
+  // Beside a column that says it is the card's, «Сума операції» is the operation's.
+  if (card >= 0) words = [...words, "сумма операции", "сума операції"];
   if (card < 0) {
     // By its currency code alone, only beside a column that says it is the foreign or original amount, and only when no
     // other column can hold the row's amount, whatever its header's words («Sum», «Value», «Debit»): the column with the
@@ -915,8 +920,15 @@ function cardAndOperation(
         numeric(f) &&
         headerMatch(f.header!, FOREIGN_WORDS) === null &&
         roleHeaderWord(f.header!, "exchange-rate") === null &&
-        // Money is printed with a sign or with decimals; a card's last digits and a row's number are not.
-        f.cells.some((c) => /^\s*[-−]|[.,]\d{1,2}\s*$/.test(c)),
+        // A header that says so («Amount», «Debit»), or money by its cells: a sign in any place («(150)», «150-»), a
+        // currency mark or decimals; a card's last digits and a row's number have none of them.
+        ((["amount", "debit", "credit"] as const).some((r) => roleHeaderWord(f.header!, r) !== null) ||
+          f.cells.some(
+            (c) =>
+              /[.,]\d{1,2}\s*$/.test(c) ||
+              numberCell(c)?.negative === true ||
+              (c.trim() !== "" && amountMark(c) !== null),
+          )),
     );
     if (another) card = -1;
     words = FOREIGN_WORDS;
@@ -932,8 +944,19 @@ function cardAndOperation(
     [currency, "original-currency"],
   ];
   // The account's own currency column beside the operation's («Валюта платежа», «Billing CCY»).
-  const own = facts.findIndex((f) => codes(f) && headerMatch(f.header!, PAYMENT_CURRENCY_WORDS) !== null);
-  if (own >= 0 && own !== currency) roles.push([own, "currency"]);
+  // Else, when the operation's column held the role, the other currency column that is no operation's, fee's or balance's.
+  const others = facts.flatMap((f, i) => (i !== currency && codes(f) ? [i] : []));
+  const own =
+    others.find((i) => headerMatch(facts[i]!.header!, PAYMENT_CURRENCY_WORDS) !== null) ??
+    (taken.get("currency") === currency
+      ? others.find(
+          (i) =>
+            roleHeaderWord(facts[i]!.header!, "currency") !== null &&
+            headerMatch(facts[i]!.header!, currencies) === null &&
+            (["balance", "fee"] as const).every((r) => roleHeaderWord(facts[i]!.header!, r) === null),
+        )
+      : undefined);
+  if (own !== undefined) roles.push([own, "currency"]);
   for (const [column, role] of roles) {
     const holder = taken.get(role);
     if (holder !== undefined && holder !== column) assigned.set(holder, "ignore");

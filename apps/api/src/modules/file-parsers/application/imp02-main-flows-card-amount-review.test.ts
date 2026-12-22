@@ -134,17 +134,21 @@ describe("IMP-02@main-flows FR 1: the account's currency", () => {
   });
 
   it.each([
-    ["fewer than 3 filled cells", ["UAH", "UAH", "", ""]],
-    ["two codes", ["UAH", "UAH", "UAH", "EUR"]],
-  ])("IMP-02@main-flows FR 1: a partly filled column does not tell the currency — %s", (_, codes) => {
-    const p = parse([
-      CARD,
-      ...codes.map((c, i) => row(`-43${i}.00`, c, "-10.00", "EUR")),
-      row("-440.00", "", "-10.00", "EUR"),
-    ]);
-    expect(p.checks.currency).toBeNull();
-    expect(p.events.events.map((e) => e.currency)).toEqual([null, null, null, null, null]);
-  });
+    ["fewer than 3 filled cells", ["UAH", "UAH", "", ""], [null, null, null, null, null]],
+    // Filled on most rows: a row keeps the currency it prints; only the empty cell is asked.
+    ["two codes", ["UAH", "UAH", "UAH", "EUR"], ["UAH", "UAH", "UAH", "EUR", null]],
+  ])(
+    "IMP-02@main-flows FR 1: a partly filled column does not tell the currency — %s",
+    (_, codes, expected) => {
+      const p = parse([
+        CARD,
+        ...codes.map((c, i) => row(`-43${i}.00`, c, "-10.00", "EUR")),
+        row("-440.00", "", "-10.00", "EUR"),
+      ]);
+      expect(p.checks.currency).toBeNull();
+      expect(p.events.events.map((e) => e.currency)).toEqual(expected);
+    },
+  );
 
   it("IMP-02@main-flows FR 1: equal amounts in another currency than the column's leave it unknown", () => {
     const p = parse([

@@ -446,12 +446,6 @@ export function readEvents(
   // rows — the account's currency is never lent to them.
   const headerCells = headerRow === null ? [] : (rows[headerRow] ?? []);
   const tradeJournal = isTradeJournal(headerCells);
-  const headerMark =
-    fileCode !== null
-      ? null
-      : ((["amount", "debit", "credit", "balance"] as const)
-          .map((role) => headerUnknownCurrency((headerCells[column(role) - 1] ?? "").trim()))
-          .find((m) => m !== null) ?? null);
   const account = options.account;
   // The caller's account currency is checked like a file's: a code the kernel does not hold is no currency.
   const accountCode =
@@ -468,39 +462,60 @@ export function readEvents(
     column("original-amount") > 0 &&
     column("original-currency") > 0 &&
     isCardAmountHeader(headerCells[column("amount") - 1] ?? null);
+  // A card amount's header speaks for the card whatever one currency the operations are in; a sign several currencies
+  // print («($)») names none of them, one a single currency prints («(€)») is that currency's.
+  const amountHeader = (headerCells[column("amount") - 1] ?? "").trim();
+  const symbol = cardPair ? (/[([]\s*([$€£¥₴])\s*[)\]]/.exec(amountHeader)?.[1] ?? null) : null;
+  const symbolled = symbol === null ? null : recognizeCurrency(symbol, hints);
+  const headerCode = symbolled?.status === "code" ? symbolled.code : headerCurrency(amountHeader);
+  const headerMark = cardPair
+    ? (headerUnknownCurrency(amountHeader) ?? (symbolled && symbolled.status !== "code" ? symbol : null))
+    : fileCode !== null
+      ? null
+      : ((["amount", "debit", "credit", "balance"] as const)
+          .map((role) => headerUnknownCurrency((headerCells[column(role) - 1] ?? "").trim()))
+          .find((m) => m !== null) ?? null);
   const currencies = cardPair
     ? accountCurrencies(
         data.map(({ r, i }) => {
           const card = amountOf(at(r, "amount"));
           const operation = amountOf(at(r, "original-amount"));
-          const code = (cell: string): string | null => {
-            const rec = recognizeCurrency(cell, hints);
-            return rec?.status === "code" ? rec.code : null;
-          };
+          const codeOf = (rec: ReturnType<typeof recognizeCurrency>): string | null =>
+            rec?.status === "code" ? rec.code : null;
+          const own =
+            recognizeCurrency(currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "", hints) ??
+            recognizeCurrency(amountMark(at(r, "amount")) ?? "", hints);
           const equal =
             !!card && !!operation && !card.value.isZero() && card.value.abs().eq(operation.value.abs());
           return {
             account: accounts.get(i) ?? "",
             card: card !== null,
-            equalIn: equal ? code(at(r, "original-currency")) : null,
-            printed: currencyColumn > 0 ? code(r[currencyColumn - 1] ?? "") : null,
+            equalIn: equal ? codeOf(recognizeCurrency(at(r, "original-currency"), hints)) : null,
+            printed: codeOf(own),
+            // «Card amount (BGN)»: the header's mark is every row's that prints none itself.
+            unclear: own ? own.status !== "code" : headerMark !== null,
           };
         }),
-        headerCurrency((headerCells[column("amount") - 1] ?? "").trim()),
+        headerCode,
         accountCode,
       )
     : null;
 
   // The operation's amounts are printed without the card's sign («-20.00» beside «20.00»): one alone does not tell
   // whether money came or went, so a row without a card amount is not read by it. An indicator column tells the sign.
+  // The same when the card's amounts have expenses and no operation has a minus.
+  const signs = cardPair
+    ? data.map(({ r }) => ({
+        card: amountOf(at(r, "amount")),
+        operation: amountOf(at(r, "original-amount")),
+      }))
+    : [];
   const operationUnsigned =
     cardPair &&
     sign !== "indicator" &&
-    data.some(({ r }) => {
-      const card = amountOf(at(r, "amount"));
-      const operation = amountOf(at(r, "original-amount"));
-      return !!card && !!operation && card.value.times(operation.value).isNegative();
-    });
+    // A zero has no sign: a fee of the card beside «0.00» of the operation tells nothing.
+    (signs.some((s) => !!s.card && !!s.operation && s.card.value.times(s.operation.value).lt(0)) ||
+      (signs.some((s) => s.card?.value.isNegative()) && !signs.some((s) => s.operation?.value.isNegative())));
 
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
@@ -518,14 +533,26 @@ export function readEvents(
 
     const told = currencies?.get(accounts.get(i) ?? "") ?? null;
     // A recipe's fixed currency is the account's: an operation in another one is never read as an amount in it.
-    const pair = told && options.fixedCurrency ? { ...told, code: options.fixedCurrency } : told;
+    // A row that prints its own currency in a column filled on most rows is in that one.
+    const ownCell =
+      told?.printedByRow && currencyColumn > 0 ? recognizeCurrency(r[currencyColumn - 1] ?? "", hints) : null;
+    const pair =
+      told && options.fixedCurrency
+        ? { ...told, code: options.fixedCurrency }
+        : told && ownCell?.status === "code"
+          ? { ...told, code: ownCell.code }
+          : told;
     // A row without a card amount takes the operation's when the operation is in the account's currency, or when that
     // currency is not known: then in the operation's own, and the row never tells the account's.
     const operationCode = pair ? recognizeCurrency(at(r, "original-currency"), hints) : null;
     const emptyCard = at(r, "amount").trim() === "" && operationCode?.status === "code" && !operationUnsigned;
     const inAccount = emptyCard && operationCode.code === pair?.code;
     const currencyOfOperation =
-      emptyCard && pair !== null && pair.code === null && amountOf(at(r, "original-amount")) !== null;
+      emptyCard &&
+      pair !== null &&
+      pair.code === null &&
+      ownCell === null &&
+      amountOf(at(r, "original-amount")) !== null;
     const fromOperation = inAccount || currencyOfOperation;
 
     // The amount and its sign (IMP-06 FR 1 «знак»).
@@ -572,9 +599,16 @@ export function readEvents(
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
     const used = sign === "debit-credit" ? (amountOf(at(r, "debit")) ? "debit" : "credit") : "amount";
     const mark = amountMark(at(r, used));
-    // With a card amount beside the operation's, the row is in its account's currency — its own cell only where the
-    // card currency column names every such row.
-    const settled = pair && !(pair.printedByRow && recognizeCurrency(cell, rowHints)) ? pair : null;
+    // With a card amount beside the operation's, the row is in its account's currency — unless it prints its own: with
+    // the card amount («-5.00 EUR»), or in a card currency column filled on most rows.
+    // A mark that names no single currency stays the row's too.
+    const inCell = pair ? recognizeCurrency(cell, rowHints) : null;
+    const printsOwn =
+      (inCell !== null && (pair!.printedByRow || inCell.status !== "code")) ||
+      (mark !== null && recognizeCurrency(mark, rowHints) !== null);
+    // An unknown code in the card amount's header is asked about, not replaced and not lost.
+    const headerAsks = pair !== null && pair.code === null && headerMark !== null;
+    const settled = pair && !printsOwn && !headerAsks ? pair : null;
     const recognized = options.fixedCurrency
       ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
       : currencyOfOperation
