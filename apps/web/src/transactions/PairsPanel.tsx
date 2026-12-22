@@ -404,10 +404,10 @@ function TotalLine({ part, list }: { part: TotalPart; list: Parameters<typeof us
         <Button label={t("state.error.retry")} variant="quiet" onClick={reload} />
       </div>
     );
-  if (state.data.entries.every((s) => s.count === 0)) return null;
+  if (state.data.directions.every((s) => s.count === 0)) return null;
   return (
     <dl className="pairs-total">
-      {state.data.entries.map((s) => (
+      {state.data.directions.map((s) => (
         <div key={s.direction} className="pairs-total-sum">
           <dt>{t(TOTAL_LABELS[s.direction])}</dt>
           <dd>

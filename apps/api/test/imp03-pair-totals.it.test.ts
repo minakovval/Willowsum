@@ -221,13 +221,13 @@ interface Sum {
 const totals = async (space: Space, part: Part, principal: Principal = {}) => {
   const res = await call(space, "GET", `/v1/pair-totals?part=${part}`, undefined, principal);
   expect(res.statusCode, res.body).toBe(200);
-  return res.json() as { currency: string; entries: Sum[] };
+  return res.json() as { currency: string; directions: Sum[] };
 };
 const only = async (space: Space, part: Part) => {
-  const { currency, entries } = await totals(space, part);
+  const { currency, directions } = await totals(space, part);
   expect(currency).toBe("EUR");
-  expect(entries).toHaveLength(1);
-  const sum = entries[0]!;
+  expect(directions).toHaveLength(1);
+  const sum = directions[0]!;
   expect(sum.direction).toBe("all");
   return { ...sum, amount: sum.amount && Number(sum.amount.amount) };
 };
@@ -307,8 +307,8 @@ describe("IMP-03@poc FR 34: the total of a part of «Пари»", () => {
       const t = await add(space, card, amount, date);
       await ok(call(space, "PUT", `/v1/transactions/${t.id}/one-sided-transfer`, { isTransfer: true }));
     }
-    const { entries } = await totals(space, "one-sided");
-    expect(entries.map((s) => [s.direction, Number(s.amount?.amount), s.count])).toEqual([
+    const { directions } = await totals(space, "one-sided");
+    expect(directions.map((s) => [s.direction, Number(s.amount?.amount), s.count])).toEqual([
       ["out", 400, 2],
       ["in", 250, 1],
     ]);
@@ -389,19 +389,19 @@ describe("IMP-03@poc FR 34: the total of a part of «Пари»", () => {
     const space = await newSpace();
     await manyPairs(space, 2);
     for (const role of ["editor", "viewer", "advisor"]) {
-      expect((await totals(space, "proposals", { role })).entries[0]!.count).toBe(2);
+      expect((await totals(space, "proposals", { role })).directions[0]!.count).toBe(2);
       for (const part of ["proposals", "one-sided", "confirmed"]) {
         const res = await call(space, "GET", `/v1/pair-totals?part=${part}`, undefined, {
           role,
           scoped: true,
         });
         expect(res.statusCode, `${role} ${part}`).toBe(404);
-        expect(leakText(res.body)).not.toContain('"entries"');
+        expect(leakText(res.body)).not.toContain('"directions"');
       }
     }
     const other = await newSpace();
     for (const part of ["proposals", "one-sided", "confirmed"] as const)
-      for (const sum of (await totals(other, part)).entries) expect(sum.count).toBe(0);
+      for (const sum of (await totals(other, part)).directions) expect(sum.count).toBe(0);
     const bad = await call(space, "GET", "/v1/pair-totals?part=all");
     expect(bad.statusCode).toBe(400);
   });

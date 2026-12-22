@@ -32630,7 +32630,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         currency: string;
-                        entries: {
+                        directions: {
                             amount: {
                                 amount: string;
                                 currency: string;
@@ -32745,7 +32745,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         currency: string;
-                        results: {
+                        directions: {
                             amount: {
                                 amount: string;
                                 currency: string;

@@ -118,7 +118,7 @@ const proposalSchema = z.object({
    * refund); else null.
    */
   shortfall: moneySchema.nullable(),
-  /** One currency: the difference, «Комісії банку» once confirmed (FR 8; negative or 0); else null. */
+  /** One currency: the difference, «Комісії банку» once confirmed (FR 8; negative; null when equal). */
   fee: moneySchema.nullable(),
   /** Two currencies: 1 unit of the outflow's currency in the inflow's, the official rate of the date (or earlier). */
   rate: z.object({ rate: z.string(), date: z.string(), source: z.string() }).nullable(),
@@ -217,10 +217,7 @@ export function proposalViews(open: Awaited<ReturnType<typeof openProposals>>) {
   return open.items.map((p) => {
     const first = p.kind === "hold" ? p.hold : p.outflow;
     const second = p.kind === "hold" ? p.charge : p.inflow;
-    const fitting =
-      p.kind === "refund" && open.found
-        ? fittingPurchases(p, open.found.proposals, open.found.candidates)
-        : [];
+    const fitting = p.kind === "refund" && open.found ? fittingPurchases(p, open.found.candidates) : [];
     return {
       id: second.transactionId,
       kind: p.kind === "hold" || p.kind === "refund" ? p.kind : ("transfer" as const),
@@ -358,7 +355,7 @@ export async function openProposals(ctx: ProposalsContext, max?: number) {
   const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
   const choices = new Map(
     (capped && found ? found.proposals : []).flatMap((p) => {
-      const fitting = fittingPurchases(p, found!.proposals, found!.candidates);
+      const fitting = fittingPurchases(p, found!.candidates);
       return fitting.length ? [[p.inflow.transactionId, fitting] as const] : [];
     }),
   );
@@ -1099,7 +1096,8 @@ async function countedOf(
 
 const summarySchema = z.object({
   currency: z.string(),
-  entries: z.array(
+  // Not «entries»: the API names no journal entry (FIN-04 FR 8).
+  directions: z.array(
     z.object({
       direction: z.enum(["all", "out", "in"]),
       /** Null — no operation has a rate. */
@@ -1115,15 +1113,15 @@ const summarySchema = z.object({
 });
 
 async function summaryOf(totals: ReportingTotals, counted: Awaited<ReturnType<typeof countedOf>>) {
-  const entries = await Promise.all(
+  const directions = await Promise.all(
     counted.map(async ([direction, operations]) => ({
       direction,
       ...(await sumOfOperations(totals, operations)),
     })),
   );
   return {
-    currency: entries[0]!.currency,
-    entries: entries.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
+    currency: directions[0]!.currency,
+    directions: directions.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
       direction,
       amount: amount?.toJSON() ?? null,
       approximate,
@@ -1173,16 +1171,14 @@ export const sumPairSelectionRoute = defineRoute({
   response: {
     status: 200,
     description: "The sums, as those of GET /v1/pair-totals",
-    // Not «entries»: the API names no journal entry (FIN-04 FR 8).
-    schema: z.object({ currency: z.string(), results: summarySchema.shape.entries }),
+    schema: summarySchema,
   },
   handler: async ({ body }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { totals } = transferMatchingServices(ctx);
     if (totals === null) throw new ApiProblem("INTERNAL");
     const only = new Set(body.ids.map((id) => id.toLowerCase()));
-    const { currency, entries } = await summaryOf(totals, await countedOf(ctx, body.part, only));
-    return { currency, results: entries };
+    return summaryOf(totals, await countedOf(ctx, body.part, only));
   },
 });
 

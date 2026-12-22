@@ -423,7 +423,7 @@ describe("IMP-03@PoC FR 32, FR 33: bulk actions on proposals", () => {
       ids: [made[0]!.into, made[1]!.into],
     });
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().results[0]).toMatchObject({ amount: { amount: "580", currency: "EUR" }, count: 2 });
+    expect(res.json().directions[0]).toMatchObject({ amount: { amount: "580", currency: "EUR" }, count: 2 });
   });
 
   it("IMP-03@PoC AC62: another space's proposal is skipped as a nonexistent one", async () => {
