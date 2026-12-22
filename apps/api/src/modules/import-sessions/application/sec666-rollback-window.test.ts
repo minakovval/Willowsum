@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { rollbackBatch, rollbackUntil, type RollbackPorts, type StoredRollback } from "./rollback.ts";
 
 /**
- * Security review of PR #666 (IMP-16@poc FR 1, FR 3, FR 9; IMP-04@poc AC8): the 7 days to the millisecond on the
+ * Security review of PR #666 (IMP-16@poc FR 1, FR 3, FR 9; IMP-04@poc AC8): the 30 days (7 before release import) to the millisecond on the
  * server's clock, the batch's state, once, and the audit entry — against ports in memory. Synthetic data.
  */
 const BATCH = "00000000-0000-4000-8000-0000000000b0";
@@ -56,18 +56,18 @@ function world(options: {
   return { run, rollbacks, audit, state: () => state, stored: () => stored };
 }
 
-describe("IMP-16@poc FR 1: the 7 days on the server's clock (security review of PR 666)", () => {
+describe("IMP-16@poc FR 1: the 30 days on the server's clock (security review of PR 666)", () => {
   const until = rollbackUntil(APPLIED).getTime();
 
-  it("IMP-16@poc FR 1: 7 days are exactly 604 800 000 ms after the apply, whatever the time zone or a change of the clocks", () => {
-    expect(until - APPLIED.getTime()).toBe(604_800_000);
-    // Across the end of summer time in Europe (2026-10-25) the 7 days are still 168 hours.
+  it("IMP-16@poc FR 1: 30 days are exactly 2 592 000 000 ms after the apply, whatever the time zone or a change of the clocks", () => {
+    expect(until - APPLIED.getTime()).toBe(2_592_000_000);
+    // Across the end of summer time in Europe (2026-10-25) the 30 days are still 720 hours.
     expect(rollbackUntil(new Date("2026-10-22T10:00:00+02:00")).toISOString()).toBe(
-      "2026-10-29T08:00:00.000Z",
+      "2026-11-21T08:00:00.000Z",
     );
   });
 
-  it("IMP-04@poc AC8: at exactly 7 days the batch is rolled back; one millisecond later it is refused and module transactions is never called (FLW-10@poc AC5)", async () => {
+  it("IMP-04@poc AC8: at exactly 30 days the batch is rolled back; one millisecond later it is refused and module transactions is never called (FLW-10@poc AC5)", async () => {
     const onTime = world({ nowMs: until });
     await expect(onTime.run()).resolves.toMatchObject({ result: { first: true } });
     expect(onTime.rollbacks).toHaveLength(1);
@@ -81,7 +81,7 @@ describe("IMP-16@poc FR 1: the 7 days on the server's clock (security review of 
     ]);
   });
 
-  it("IMP-16@poc FR 3: past 7 days only a rollback module transactions has already done is finished — it is not run again", async () => {
+  it("IMP-16@poc FR 3: past 30 days only a rollback module transactions has already done is finished — it is not run again", async () => {
     const w = world({ nowMs: until + 86_400_000, doneInTransactions: true });
     await expect(w.run()).resolves.toMatchObject({ result: { first: true, rollback: { counts: COUNTS } } });
     expect(w.rollbacks).toHaveLength(0);
