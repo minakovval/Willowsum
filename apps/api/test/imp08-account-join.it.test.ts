@@ -1,0 +1,424 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import {
+  createAccountDirectory,
+  createAccountsServices,
+  createAccountsWorkerQueue,
+  createImportedAccountRollback,
+  createWalletProvisioner,
+  createFileAccountCreation,
+  type AccountsServices,
+} from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import {
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+} from "../src/modules/import-sessions/index.ts";
+import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import {
+  createImportedTransactions,
+  createTransactionPendingPostings,
+  createTransactionWalletUsage,
+  createTransactionsServices,
+} from "../src/modules/transactions/index.ts";
+import {
+  createCategoriesServices,
+  createCategoryDirectory,
+  createImportedCategoryRemoval,
+} from "../src/modules/categories/index.ts";
+import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
+import { createAccountCreationGate } from "../src/account-creation-gate.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+
+/**
+ * IMP-08@main-flows FR 21 (AC51, AC52, AC55): several statement files of one account over different periods make ONE
+ * account at «Застосувати», through the real API, the real parse worker, accounts, transactions, ledger and duplicate
+ * matching on a real PostgreSQL. Every bank, name and amount is synthetic; the clock is the test's.
+ */
+const WEB = "http://localhost:5173";
+const now = Date.parse("2026-11-20T10:00:00Z");
+const clock = { now: () => now };
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let ledger: Ledger;
+let accountsServices: AccountsServices;
+let app: ReturnType<typeof buildServer>;
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+}
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  return { accountId, householdId };
+}
+
+function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body?: unknown) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+const text = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
+
+async function batchWith(space: Space, parts: readonly Buffer[]) {
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const body = Buffer.concat([
+    ...parts.map((bytes, i) =>
+      Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="part-${i}.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+        ),
+        bytes,
+        Buffer.from("\r\n"),
+      ]),
+    ),
+    Buffer.from(`--${boundary}--\r\n`),
+  ]);
+  const res = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: body,
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return { batchId, fileIds: (res.json().files as { id: string }[]).map((f) => f.id) };
+}
+
+/** Runs the space's import queue and the accounts queue until nothing is due. */
+async function work(householdId: string): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(
+        db.databases.for("import-sessions"),
+        audit,
+        {
+          modules: {
+            files,
+            keys,
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts: createAccountDirectory(db.databases.for("accounts")),
+            parser: isolatedStatementParser(),
+          },
+          now: clock.now,
+          newId: randomUUID,
+        },
+        {
+          // IMP-16@poc FR 7: the restore of rows later batches skipped as duplicates (sec1792).
+          keys,
+          transactions: createImportedTransactions(db.databases.for("transactions"), {
+            accounts: createAccountDirectory(db.databases.for("accounts")),
+            wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
+            ledger,
+            categories: createTransactionCategoryRead(db.databases.for("categorization")),
+            audit,
+            newId: randomUUID,
+            now: clock.now,
+          }),
+          // #1802: the restore makes again the wallet the cancelled import added.
+          accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
+          now: clock.now,
+          newId: randomUUID,
+        },
+      ),
+      createAccountsWorkerQueue(db.databases.for("accounts"), {
+        ledger,
+        liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+        audit,
+      }),
+    ],
+    households: async () => [householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+beforeAll(async () => {
+  db = await setupRealModules(3);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  ledger = createLedger(db.databases.for("ledger"));
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  const directory = createAccountDirectory(db.databases.for("accounts"));
+  const accounts = createAccountsServices({
+    walletUsage: [createTransactionWalletUsage(db.databases.for("transactions"))],
+    pendingPostings: [
+      createTransactionPendingPostings(db.databases.for("transactions"), {
+        accounts: directory,
+        ledger,
+        audit,
+      }),
+    ],
+    mergeTransactions: [],
+    ledger,
+    liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+    keys,
+    fx: createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now }),
+    audit,
+    clock,
+    newId: randomUUID,
+  });
+  accountsServices = accounts;
+  const wallets = createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
+        rateLimits: "off",
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        accounts,
+        ...manualRecords(),
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
+          accountCreation: createAccountCreationGate({
+            flags: { isEnabled: async () => true },
+            entitlements: { isEnabled: async () => true },
+          }),
+          parse: {
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts: directory,
+            keys,
+          },
+          apply: {
+            accounts: createFileAccountCreation(db.databases.for("accounts"), accounts),
+            cleanup: {
+              accounts: createImportedAccountRollback(db.databases.for("accounts"), accounts),
+              categories: createImportedCategoryRemoval({
+                db: db.databases.for("categories"),
+                audit,
+                newId: randomUUID,
+                clock,
+                usage: [],
+              }),
+            },
+            transactions: createImportedTransactions(db.databases.for("transactions"), {
+              accounts: directory,
+              wallets,
+              ledger,
+              categories: createTransactionCategoryRead(db.databases.for("categorization")),
+              audit,
+              newId: randomUUID,
+              now: clock.now,
+            }),
+          },
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+/** The transactions and categories services of the person's own records (a manual GBP record in the wallet). */
+function manualRecords() {
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
+  return {
+    transactions: createTransactionsServices({
+      accounts: createAccountDirectory(db.databases.for("accounts")),
+      ledger,
+      totals: createListTotals({ rates: officialDatedRates(fx), now: clock.now }),
+      audit,
+      clock,
+      newId: randomUUID,
+      categories: createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID }),
+      flags: { isEnabled: async () => true },
+      rates: (requests) => fx.rates(requests),
+      duplicates: createDuplicateCheck(),
+    }),
+    categories: createCategoriesServices({ audit, clock, newId: randomUUID, usage: [] }),
+  };
+}
+
+const statement = (rows: readonly string[]) =>
+  text(["Банк;Приклад Банк", "Дата;Сума;Валюта;Залишок;Опис", ...rows]);
+/** The last day of the first file, which the second file prints again: two payments that are really identical. */
+const BORDER = ["31.01.2026;-5.25;EUR;84.65;Кава", "31.01.2026;-5.25;EUR;79.40;Кава"];
+const JAN = statement(["10.01.2026;-10.10;EUR;89.90;Ринок", ...BORDER]);
+const FEB = statement([...BORDER, "15.02.2026;-20.15;EUR;59.25;Аптека"]);
+const MAR = statement(["01.03.2026;40.30;EUR;99.55;Повернення", "02.03.2026;-1.01;EUR;98.54;Хліб"]);
+
+const decide = (space: Space, batchId: string, decisions: readonly unknown[]) =>
+  call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
+const apply = (space: Space, batchId: string) => call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+const own = (fileId: string, more: object) => ({ kind: "file-account", fileId, account: "own", ...more });
+const into = (fileId: string, intoFile: string) => own(fileId, { action: "merge", intoFile });
+const create = (fileId: string, name: string) =>
+  own(fileId, { action: "create", name, balances: [{ currency: "EUR", amount: "98.54" }] });
+
+async function uploaded(space: Space) {
+  const batch = await batchWith(space, [MAR, JAN, FEB]);
+  const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+    files: batch.fileIds.map((fileId) => ({ fileId })),
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  await work(space.householdId);
+  const [mar, jan, feb] = batch.fileIds as [string, string, string];
+  return { batchId: batch.batchId, mar, jan, feb };
+}
+
+/** IMP-16@poc FR 7: a cancel queues a job only when a later batch skipped rows of the cancelled one — none here. */
+async function restoreJobs(householdId: string) {
+  const { rows } = await db.owner.query<{ state: string; last_error: string | null }>(
+    `SELECT state, last_error FROM import_sessions.jobs
+      WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+    [householdId],
+  );
+  return rows;
+}
+async function accountsOfSpace(householdId: string) {
+  const { rows } = await db.owner.query<{ id: string; name: string }>(
+    `SELECT id, name FROM accounts.accounts WHERE household_id = $1 ORDER BY name`,
+    [householdId],
+  );
+  return rows;
+}
+async function written(householdId: string) {
+  const { rows } = await db.owner.query<{ account_id: string; amount: string }>(
+    `SELECT account_id, trim_scale(amount)::text AS amount FROM transactions.transactions
+      WHERE household_id = $1 AND rolled_back_at IS NULL ORDER BY occurred_on, amount`,
+    [householdId],
+  );
+  return rows;
+}
+
+describe("IMP-08@main-flows FR 21: files of one account over different periods", () => {
+  it("IMP-08@main-flows AC51, AC52: three files of one account make one account, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const decided = await decide(space, batchId, [
+      create(jan, "Приклад EUR"),
+      into(feb, jan),
+      into(mar, jan),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    await work(space.householdId);
+    const made = await accountsOfSpace(space.householdId);
+    expect(made.map((a) => a.name)).toEqual(["Приклад EUR"]);
+    const rows = await written(space.householdId);
+    expect(rows.map((r) => r.amount)).toEqual(["-10.1", "-5.25", "-5.25", "-20.15", "40.3", "-1.01"]);
+    expect(new Set(rows.map((r) => r.account_id))).toEqual(new Set([made[0]!.id]));
+    const shown = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
+    expect(shown.json().currencies).toMatchObject([{ currency: "EUR", balance: { amount: "98.54" } }]);
+
+    const cancelled = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
+    expect(cancelled.statusCode, cancelled.body).toBe(200);
+    await work(space.householdId);
+    expect(await written(space.householdId)).toEqual([]);
+    expect(await restoreJobs(space.householdId)).toEqual([]);
+    expect(cancelled.json().rollback.counts).toMatchObject({ rolledBack: 6, accountsRemoved: 1 });
+    const after = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
+    expect(after.json()).toMatchObject({ state: "closed" });
+  });
+
+  it("IMP-08@main-flows AC55: «Розділити» — a decision of its own for each file makes an account for each", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const decided = await decide(space, batchId, [
+      create(jan, "Перший"),
+      create(feb, "Другий"),
+      create(mar, "Третій"),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(3);
+    await work(space.householdId);
+    // The cancel of files with their own «create» runs as before (no later batch skipped their rows).
+    const cancelled = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
+    expect(cancelled.statusCode, cancelled.body).toBe(200);
+    await work(space.householdId);
+    expect(await written(space.householdId)).toEqual([]);
+    expect(await restoreJobs(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 21: a file of another space or batch is unknown in `intoFile`; chains are refused; a skipped target leaves the merged file undecided", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const mine = await uploaded(space);
+    const second = await uploaded(space);
+    const theirs = await uploaded(other);
+    for (const foreign of [theirs.jan, second.jan]) {
+      const res = await decide(space, mine.batchId, [into(mine.feb, foreign)]);
+      expect(res.statusCode, res.body).toBe(422);
+    }
+    expect((await decide(other, mine.batchId, [into(mine.feb, mine.jan)])).statusCode).toBe(404);
+    const chain = await decide(space, mine.batchId, [into(mine.feb, mine.jan), into(mine.mar, mine.feb)]);
+    expect(chain.statusCode, chain.body).toBe(422);
+
+    const skipped = await decide(space, mine.batchId, [
+      own(mine.jan, { action: "skip" }),
+      into(mine.feb, mine.jan),
+      into(mine.mar, mine.jan),
+    ]);
+    expect(skipped.statusCode, skipped.body).toBe(200);
+    const done = await apply(space, mine.batchId);
+    expect(done.statusCode, done.body).toBe(409);
+    expect(await written(space.householdId)).toEqual([]);
+  });
+});

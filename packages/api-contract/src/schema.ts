@@ -22684,6 +22684,8 @@ export interface operations {
                                 /** Format: uuid */
                                 fileId: string;
                                 into?: string;
+                                /** Format: uuid */
+                                intoFile?: string;
                                 /** @constant */
                                 kind: "file-account";
                                 name?: string;
@@ -22876,6 +22878,8 @@ export interface operations {
                         /** Format: uuid */
                         fileId: string;
                         into?: string;
+                        /** Format: uuid */
+                        intoFile?: string;
                         /** @constant */
                         kind: "file-account";
                         name?: string;
@@ -22987,6 +22991,8 @@ export interface operations {
                                 /** Format: uuid */
                                 fileId: string;
                                 into?: string;
+                                /** Format: uuid */
+                                intoFile?: string;
                                 /** @constant */
                                 kind: "file-account";
                                 name?: string;

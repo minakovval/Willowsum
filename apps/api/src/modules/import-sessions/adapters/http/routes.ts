@@ -631,6 +631,11 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .regex(/^a\d{1,3}$/)
       .optional(),
     /**
+     * IMP-08@main-flows FR 21, the file's own account (`own`) with `merge`: the batch file whose own account this one
+     * goes to — files of one account over different periods.
+     */
+    intoFile: z.uuid().optional(),
+    /**
      * FR 7: the new name of a column of the wide format (at most 80 characters); IMP-08@main-flows FR 8: with
      * «create», the name the account is made under (required for a file's own account, `own`).
      */
