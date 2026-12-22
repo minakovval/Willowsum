@@ -414,7 +414,10 @@ describe("BUD-05@poc c) S-138 «Нова ціль»: the form dialog", () => {
 });
 
 describe("DS-03@poc в) the toast after saving a goal and the error with no known cause", () => {
+  // AC7 of the PoC view is design v1 (its toast stays 8 s, v2: 5 s); v2 is the default, so its tests ask for v1.
+  const askForV1 = () => document.documentElement.setAttribute("data-design", "v1");
   afterEach(() => {
+    document.documentElement.removeAttribute("data-design");
     vi.useRealTimers();
   });
 
@@ -428,6 +431,7 @@ describe("DS-03@poc в) the toast after saving a goal and the error with no know
   }
 
   it("DS-03@poc AC7: «Ціль збережено» has a close button, goes 8 s after it appears and stays while the pointer or the focus is on it", async () => {
+    askForV1();
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
     await createGoal(api([VACATION]));
     const shownToast = toast()!;
@@ -450,6 +454,7 @@ describe("DS-03@poc в) the toast after saving a goal and the error with no know
   });
 
   it("DS-03@poc AC7: untouched, «Ціль збережено» is there just before 8 s and gone at 8 s; «Закрити» closes it at once", async () => {
+    askForV1();
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
     await createGoal(api([VACATION]));
     expect(toast()).not.toBeNull();

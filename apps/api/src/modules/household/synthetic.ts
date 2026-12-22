@@ -83,4 +83,20 @@ export const synthetic = [
       }
     },
   }),
+  defineSyntheticTable({
+    table: "household.idempotency_keys",
+    perHousehold: 2,
+    *rows({ household, rng, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          key: rng.uuid(),
+          request_hash: "0".repeat(64),
+          state: "pending",
+          response_status: null,
+          response_body: null,
+          expires_at: "2026-12-31T00:00:00Z",
+        };
+    },
+  }),
 ];
