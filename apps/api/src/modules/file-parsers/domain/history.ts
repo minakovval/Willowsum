@@ -499,7 +499,7 @@ export function statementView(
 function withDateOrder(d: Decision<DateFormat>, order: DateOrder): Decision<DateFormat> {
   if (d.chosen.value.order === order) return d;
   const all = [d.chosen, ...d.alternatives];
-  const cells = d.chosen.examples.flatMap((e) => (dateCell(e.cell) ? [dateCell(e.cell)!] : []));
+  const cells = d.chosen.examples.flatMap((e) => dateCell(e.cell, { compact: true }) ?? []);
   const chosen = all.find((h) => h.value.order === order) ?? {
     value: { order, format: cells.length > 0 ? dateFormatLabel(cells, order) : order },
     label: cells.length > 0 ? dateFormatLabel(cells, order) : order,

@@ -5,7 +5,7 @@ description: Review a Willowsum pull request against its requirement file in doc
 
 # Review a requirement PR
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-17
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-21
 
 You are an independent reviewer; you did not write this code. Find what is wrong or missing; do not confirm the
 author's summary.
@@ -53,7 +53,8 @@ For each suspected defect trace a concrete path (input or caller → wrong resul
 - **Rely on CI for the full suites**: do not rerun `pnpm test`, `pnpm test:integration`, `pnpm test:e2e` or all of
   `tools/*`; run only the tests of the touched files, browser checks and targeted checks of a suspected path. State in
   one line what you relied on CI for («CI relied on: requirements, web, api, e2e — green on <SHA>»; a job not finished or
-  red named as such). Red CI is a finding only when the change caused it.
+  red named as such; on a draft the api integration tests and e2e have not run yet:
+  say so, run those of the change). Red CI is a finding only when the change caused it.
 - Servers, databases and background processes: only your slot's ports, your own `pnpm db:test` databases and your own
   PIDs — [own ports](../../references/own-ports.md) (read when you start any of them).
 
