@@ -104,10 +104,17 @@ test("ціль накопичення: «Відпустка в Карпатах�
     await card.getByRole("button", { name: "Внести" }).click();
     const dialog = page.getByRole("dialog", { name: "Внести у «Відпустка в Карпатах»" });
     await expect(dialog).toContainText("позначка внеску; гроші не переказуються");
-    // CMP-02@PoC, type «дата»: today's date carries the grey suffix «· сьогодні»; the calendar opens from its button.
-    await expect(dialog.getByRole("textbox", { name: /^Дата/ })).toHaveValue(/\d{4}\sр\./);
+    // CMP-02@ds FR 7, AC 18: today's date carries the grey suffix «· сьогодні»; pressing the field opens the calendar.
+    const date = dialog.getByRole("textbox", { name: /^Дата/ });
+    await expect(date).toHaveValue(/\d{4}\sр\./);
     await expect(dialog.getByText(/сьогодні/)).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Відкрити календар" })).toBeVisible();
+    await date.click();
+    const picker = page.getByRole("dialog", { name: "Оберіть дату" });
+    await expect(picker).toBeVisible();
+    // CMP-02@ds FR 7: Esc closes the calendar and returns the focus to the field.
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(date).toBeFocused();
     await dialog.getByLabel(/^Сума/).fill("300");
     await dialog.getByRole("button", { name: "Внести", exact: true }).click();
     await expect(dialog).toHaveCount(0);
@@ -124,8 +131,8 @@ test("ціль накопичення: «Відпустка в Карпатах�
 
 /** «Дата» → the picker: `months` times «Наступний місяць», then day 1. */
 async function pickFirstOfMonthAhead(page: Page, dialog: Locator, months: number): Promise<void> {
-  // CMP-02@PoC, type «дата»: a text field with the button «Відкрити календар».
-  await dialog.getByRole("button", { name: "Відкрити календар" }).click();
+  // CMP-02@ds FR 7: the date field has no separate button; pressing the field opens the calendar.
+  await dialog.getByRole("textbox", { name: /^Дата/ }).click();
   const picker = page.getByRole("dialog", { name: "Оберіть дату" });
   for (let i = 0; i < months; i++) await picker.getByRole("button", { name: "Наступний місяць" }).click();
   await picker.getByRole("gridcell", { name: /^1 / }).first().click();
