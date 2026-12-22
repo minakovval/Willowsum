@@ -4306,6 +4306,18 @@ export const en: Messages = {
   "import.draft.continue": "Continue import",
   "import.draft.error": "Could not open the draft. Try again.",
   "import.draft.disabled": "There is an unfinished import — continue it from the banner.",
+  "import.draft.cancel": "Cancel import",
+  "import.draft.cancel.title": "Cancel the unfinished import?",
+  "import.draft.cancel.text":
+    "This will be deleted: {files} and everything you have chosen. Nothing has been written to transactions. You cannot undo this.",
+  "import.draft.cancel.keep": "Keep draft",
+  "import.draft.cancel.busy": "Cancelling…",
+  "import.draft.cancel.failed": "Error: could not cancel the import. Try again.",
+  "import.draft.applied.title": "The import was not cancelled",
+  "import.draft.applied.text":
+    "It was already applied in another window or on another device, so the transactions are recorded.",
+  "import.draft.missing.title": "There is no unfinished import any more",
+  "import.draft.missing.text": "It was deleted in another window or on another device.",
   "import.draft.restart": "Start over",
   "import.draft.delete": "Delete draft",
   "import.draft.deleteFailed": "Could not delete the draft. Try again.",
