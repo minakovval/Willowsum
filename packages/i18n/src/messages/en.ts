@@ -4398,6 +4398,8 @@ export const en: Messages = {
     "The file is larger than 100 MB. Split the file, for example by period, and upload the parts.",
   "import.refused.REQUEST_TOO_LARGE":
     "The files of one upload are larger than 600 MB together. Split the file, for example by period, and upload the parts.",
+  "import.refused.ARCHIVE_TOO_LARGE":
+    "The archive is too large: over 200 MB unpacked, over 200 files, deeper than 3 levels or compressed over 200:1. Split the file, for example by period, and upload the parts.",
   "import.refused.ARCHIVE_LIMIT":
     "The book is larger than 200 MB unpacked, has over 1,000 parts or is compressed over 100:1. Split the file, for example by period, and upload the parts.",
   "import.refused.TOO_MANY_ROWS":

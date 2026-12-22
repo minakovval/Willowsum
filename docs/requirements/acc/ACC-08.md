@@ -46,7 +46,7 @@
 - [mobile-apps] Сценарії: UC-ACC-02, UC-ACC-17, UC-ACC-37, UC-ACC-38, UC-ACC-40, UC-ACC-41, UC-ACC-42, UC-ACC-43, UC-ACC-44, UC-ACC-45, UC-ACC-46, UC-ACC-47, UC-ACC-48
 - [family] Модуль: household, data-erasure
 - [лише poc] Перевіряється: apps/api/src/modules/household/household.it.test.ts, apps/api/src/modules/household/domain/spaces.test.ts, apps/api/src/modules/household/space-settings.it.test.ts, apps/api/test/acc08-space-scoped.it.test.ts, apps/api/test/acc08-space-isolation.it.test.ts, apps/api/src/modules/household/acc08-space-time-zone.it.test.ts, apps/api/src/modules/identity/first-space.it.test.ts, apps/web/src/space/acc08b-space.test.tsx
-- [accounts] Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts
+- [accounts] Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/test/acc08-several-spaces.it.test.ts, apps/api/src/modules/data-erasure/acc07-clear-data.it.test.ts
 
 [poc…accounts] **Мета.** Як голова родини, я хочу тримати дані родини в окремому просторі, щоб дані родини не змішувалися з даними інших людей.
 [family] **Мета.** Як голова родини, я хочу тримати дані родини в окремому просторі, бути учасником інших просторів (наприклад, батьків), передавати власність простору іншій людині та видаляти простір, щоб дані різних родин не змішувалися, а керування простором не залежало від однієї людини назавжди.

@@ -377,19 +377,24 @@ export function readinessCheck(deps: {
 
 /**
  * The spaces the worker visits (NFR-12 / ACC-07): every space and, when a «clear all data» runner is wired, the spaces of
- * pending requests, whose record goes during the run. The erasure log never stops the worker: a log that fails (the
- * live log fails closed until it is built) leaves those spaces waiting, and every other space is still served.
+ * pending requests, whose record goes during the run. The erasure log never stops the worker: a log that fails leaves
+ * those spaces waiting, and every other space is still served. With `refreshMs` the log is read at most that often (the
+ * live log is in Object Storage); the spaces that still have their record are served at once either way.
  */
 export function workerHouseholds(
   spaceIds: () => Promise<readonly string[]>,
   clearDataLog?: ErasureLog,
+  options: { readonly refreshMs?: number; readonly now?: () => number } = {},
 ): () => Promise<string[]> {
+  const now = options.now ?? Date.now;
+  let read: { readonly at: number; readonly spaces: readonly string[] } | undefined;
   return async () => {
     const ids = await spaceIds();
     if (!clearDataLog) return [...ids];
     // Never rejects: an unreadable log gives no spaces and logs data_erasure.log_unavailable itself.
-    const pending = await pendingClearDataSpaces(clearDataLog);
-    return [...new Set([...ids, ...pending])];
+    if (read === undefined || now() - read.at >= (options.refreshMs ?? 0))
+      read = { at: now(), spaces: await pendingClearDataSpaces(clearDataLog) };
+    return [...new Set([...ids, ...read.spaces])];
   };
 }
 
@@ -414,7 +419,7 @@ export function schedulerDailyTasks(deps: {
   readonly now?: () => number;
   readonly alertMail?: LedgerIntegrityAlerts["alertMail"];
   readonly spaceKeys?: Pick<SpaceKeys, "rewrapAll">;
-  readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
+  readonly files?: Pick<FileStorage, "store" | "receive" | "remove" | "link" | "open">;
   /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
   readonly erasureLog?: ErasureLog;
   /** G4 (IMP-16@main-flows FR 3, issue #1653): module accounts' and categories' steps for the import recovery below. */

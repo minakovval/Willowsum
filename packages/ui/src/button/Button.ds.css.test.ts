@@ -239,6 +239,12 @@ describe("CMP-59 IconButton, DS-14@ds (design v2)", () => {
         )
         .map((d) => d.selector),
     );
+    // The dialog's «✕» is space-6 too, but CMP-21@ds FR 2 names it and gives it radius-pill: the specific rule of
+    // the component stands against «малі кнопки-іконки» of DS-09@ds (checked here, not dropped from the list).
+    const dialogClose = '[data-design="v2"] .ws-dialog-close.ws-icon-button';
+    expect(value(".ws-dialog-close.ws-icon-button", "border-radius")).toBe("var(--ws-radius-pill)");
+    expect(value(dialogClose, "border-radius")).toBeUndefined();
+    expect(small.delete(dialogClose)).toBe(true);
     expect([...small].sort()).toEqual(
       [
         ".bud-income-figures .ws-icon-button",
