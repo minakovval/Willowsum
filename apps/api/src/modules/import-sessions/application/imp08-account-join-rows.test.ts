@@ -12,7 +12,7 @@ import {
   type StoredDecision,
 } from "./review.ts";
 
-/** IMP-08@main-flows FR 21 (AC43–48): the rows of «Рахунки» and the decision for files of one account. Synthetic checks. */
+/** IMP-08@main-flows FR 21 (AC51–56): the rows of «Рахунки» and the decision for files of one account. Synthetic checks. */
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const BATCH = id(9);
 const MINE = "00000000-0000-4000-8000-0000000000a1";
@@ -58,7 +58,7 @@ const into = (n: number, target: number) => own(n, { action: "merge", intoFile: 
 const create = (n: number) => own(n, { action: "create", name: "Рахунок", currency: "EUR" });
 
 describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
-  it("IMP-08@main-flows AC43: a proven group is one row of all parts, the whole period, the last file's balance and a name", () => {
+  it("IMP-08@main-flows AC51: a proven group is one row of all parts, the whole period, the last file's balance and a name", () => {
     const rows = accountRows([mar, jan, feb], [], forms);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -73,7 +73,7 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
     });
   });
 
-  it("IMP-08@main-flows AC45: an offered group keeps separate rows, each with the offer and its reason", () => {
+  it("IMP-08@main-flows AC53: an offered group keeps separate rows, each with the offer and its reason", () => {
     const other = review(2, ["2026-02-01", "2026-02-28"], ["251.00", "180.00"]);
     const rows = accountRows([jan, other], [], forms);
     expect(rows.map((r) => r.joined)).toEqual([null, null]);
@@ -82,7 +82,7 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
     );
   });
 
-  it("IMP-08@main-flows AC47: «Розділити» — each file with a decision of its own has a row of its own", () => {
+  it("IMP-08@main-flows AC55: «Розділити» — each file with a decision of its own has a row of its own", () => {
     const rows = accountRows([jan, feb, mar], [create(1), create(2), create(3)], forms);
     expect(rows.map((r) => [r.parts.length, r.joined, r.offer])).toEqual(
       [1, 2, 3].map(() => [1, null, null]),

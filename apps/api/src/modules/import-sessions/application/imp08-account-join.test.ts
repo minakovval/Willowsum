@@ -3,7 +3,7 @@ import type { StatementChecks } from "../../file-parsers/index.ts";
 import { joinFiles } from "./account-join.ts";
 import type { Decided, FileReview } from "./review.ts";
 
-/** IMP-08@main-flows FR 21 (and its criteria AC43–48): which files of a batch are one account. Pure; synthetic checks. */
+/** IMP-08@main-flows FR 21 (and its criteria AC51–56): which files of a batch are one account. Pure; synthetic checks. */
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 
 interface Figures {
@@ -55,7 +55,7 @@ const jan: Figures = { start: "2026-01-01", end: "2026-01-31", opening: "100.00"
 const feb: Figures = { start: "2026-02-01", end: "2026-02-28", opening: "250.00", closing: "180.00" };
 
 describe("IMP-08@main-flows FR 21: files of one account", () => {
-  it("IMP-08@main-flows AC43: the closing balance of one file is the opening of the next — one proven group in period order", () => {
+  it("IMP-08@main-flows AC51: the closing balance of one file is the opening of the next — one proven group in period order", () => {
     expect(join([review(2, feb), review(1, jan)])).toEqual([
       { fileIds: [id(1), id(2)], status: "proven", reasons: [], gaps: [] },
     ]);
@@ -77,7 +77,7 @@ describe("IMP-08@main-flows FR 21: files of one account", () => {
     expect(group!.fileIds).toEqual(years.map((r) => r.batchFileId));
   });
 
-  it("IMP-08@main-flows AC44: the later file repeats the earlier one's last day — the balance before that day proves it", () => {
+  it("IMP-08@main-flows AC52: the later file repeats the earlier one's last day — the balance before that day proves it", () => {
     const later: Figures = { start: "2026-01-31", end: "2026-02-28", opening: "300.00", closing: "180.00" };
     expect(join([review(1, { ...jan, beforeLastDay: "300.00" }), review(2, later)])[0]!.status).toBe(
       "proven",
@@ -90,21 +90,21 @@ describe("IMP-08@main-flows FR 21: files of one account", () => {
     ).toMatchObject({ status: "offered", reasons: ["balance-mismatch"] });
   });
 
-  it("IMP-08@main-flows AC45: balances that disagree are only offered, with the reason", () => {
+  it("IMP-08@main-flows AC53: balances that disagree are only offered, with the reason", () => {
     expect(join([review(1, jan), review(2, { ...feb, opening: "251.00" })])[0]).toMatchObject({
       status: "offered",
       reasons: ["balance-mismatch"],
     });
   });
 
-  it("IMP-08@main-flows AC46: an overlap longer than the border day is only offered, with the reason", () => {
+  it("IMP-08@main-flows AC54: an overlap longer than the border day is only offered, with the reason", () => {
     expect(join([review(1, jan), review(2, { ...feb, start: "2026-01-30" })])[0]).toMatchObject({
       status: "offered",
       reasons: ["overlap"],
     });
   });
 
-  it("IMP-08@main-flows AC48: days no file covers are a gap, and an agreeing balance still proves the group", () => {
+  it("IMP-08@main-flows AC56: days no file covers are a gap, and an agreeing balance still proves the group", () => {
     const later = { ...feb, start: "2026-02-10" };
     expect(join([review(1, jan), review(2, later)])[0]).toMatchObject({
       status: "proven",

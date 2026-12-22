@@ -46,7 +46,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-08@main-flows FR 21 (AC43, AC44, AC47): several statement files of one account over different periods make ONE
+ * IMP-08@main-flows FR 21 (AC51, AC52, AC55): several statement files of one account over different periods make ONE
  * account at «Застосувати», through the real API, the real parse worker, accounts, transactions, ledger and duplicate
  * matching on a real PostgreSQL. Every bank, name and amount is synthetic; the clock is the test's.
  */
@@ -350,7 +350,7 @@ async function written(householdId: string) {
 }
 
 describe("IMP-08@main-flows FR 21: files of one account over different periods", () => {
-  it("IMP-08@main-flows AC43, AC44: three files are one proven row; one account is made, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
+  it("IMP-08@main-flows AC51, AC52: three files are one proven row; one account is made, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);
     const [row, ...rest] = await rowsOfStep(space, batchId);
@@ -395,7 +395,7 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(after.json()).toMatchObject({ state: "closed" });
   });
 
-  it("IMP-08@main-flows AC47: «Розділити» — a decision of its own for each file makes an account for each", async () => {
+  it("IMP-08@main-flows AC55: «Розділити» — a decision of its own for each file makes an account for each", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);
     const decided = await decide(space, batchId, [

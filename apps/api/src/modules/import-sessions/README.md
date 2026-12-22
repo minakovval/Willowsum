@@ -359,7 +359,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.
 
-Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC43–AC48), рядки: `application/account-join.ts` — чиста функція
+Один рахунок із кількох файлів (IMP-08@main-flows FR 21, AC51–AC56), рядки: `application/account-join.ts` — чиста функція
 (`judgeFiles`, `joinFiles`) ділить файли без свого рішення на групи `proven` / `offered` за банком, формою файлу (`formKey`),
 валютою, номером картки чи IBAN, періодами й залишками на межах (`StatementBounds.beforeLastDay` — залишок перед останнім
 днем; у старих записах його немає — «невідомий»). `accountRows` показує доведену групу одним рядком (`joined`), пропоновану —
