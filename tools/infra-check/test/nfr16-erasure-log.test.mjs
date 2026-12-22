@@ -53,7 +53,9 @@ test('NFR-16@cloud FR 9: the server may only add, list and read the log, in Madr
       `Allow \${local.server_group} to manage objects in \${local.compartment} where all {target.bucket.name = '\${local.${local}}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}`,
     );
   }
-  assert.doesNotMatch(code(owner('access.tf')), /OBJECT_DELETE|OBJECT_OVERWRITE/);
+  // Only the files bucket, which keeps versions, has them (#2257, sec2257-files-bucket.test.mjs).
+  const others = code(owner('access.tf')).split('\n').filter((l) => !l.includes('${local.bucket_files}'));
+  assert.doesNotMatch(others.join('\n'), /OBJECT_DELETE|OBJECT_OVERWRITE/);
 });
 
 // The lines of docs for api.env, with synthetic values.
