@@ -10,7 +10,7 @@
 - Спільні правила: П-1, П-3, П-9, П-11, ARC-07, ARC-09, ARC-10
 - Сценарії: —
 - Модуль: —
-- Перевіряється: `apps/api/scripts/lib/nfr04-perf-report.test.ts`, `tools/synthetic/src/profiles.test.ts`
+- Перевіряється: `apps/api/scripts/lib/nfr04-perf-report.test.ts`, `apps/api/test/nfr04-measure.it.test.ts`, `tools/synthetic/src/profiles.test.ts`
 
 **Мета.** Як користувач із великою історією, я хочу, щоб Головна і списки відкривалися швидко навіть на великому просторі, щоб продуктом було зручно користуватися щодня.
 
