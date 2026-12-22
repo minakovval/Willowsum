@@ -18,7 +18,7 @@ import { CONTEXT, DEFAULT_DESIGN, FIXED_TIME, FREEZE_CSS, LIBRARY_SHEET, designI
  * `manifest.json` (ids, files, sizes, hashes) and `sheet.html`. Nothing is committed; the folder is a CI artifact.
  * `WS_E2E_CHROMIUM_PATH` points at an installed Chromium; without it Playwright's own one is used.
  * `--design` (release ds, row B2 part 3): the design versions to shoot, each opened with `?design=<version>`; default all.
- * The library sheet is made of the default version's gallery sections.
+ * The library sheet is made of the default version's gallery sections (entry ids are the sections' own).
  * A page that throws (an uncaught error or rejection, or an Error that an error boundary logs to the console) fails the
  * run: every such page is named with its error, and no manifest is written. Other console errors and the reads without
  * an answer of their own are only listed.
@@ -199,8 +199,11 @@ try {
   if (failures.size > 0) throw new Error(`${failures.size} page error(s), no manifest written:\n  ${[...failures].join("\n  ")}`);
   const manifest = manifestOf(entries, { browser: `chromium ${browser.version()}`, designs });
   // S1л: a new top-level key (additive); T1 and B1 read it. Only when the gallery was shot in the default version.
-  const library = manifest.shots.filter((e) => e.design === DEFAULT_DESIGN);
-  if (library.some((e) => e.kind === "component")) manifest.library = libraryOf(library, galleryIds);
+  // The entry ids are the gallery's section ids (no version suffix), so they do not change with the default version.
+  const library = manifest.shots
+    .filter((e) => e.design === DEFAULT_DESIGN && e.kind === "component")
+    .map((e) => ({ ...e, id: e.path.slice(e.path.indexOf("#") + 1) }));
+  if (library.length > 0) manifest.library = libraryOf(library, galleryIds);
   writeFileSync(path.join(out, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   writeFileSync(path.join(out, "sheet.html"), sheetHtml(manifest));
   if (manifest.library) writeFileSync(path.join(out, LIBRARY_SHEET), librarySheetHtml(manifest));

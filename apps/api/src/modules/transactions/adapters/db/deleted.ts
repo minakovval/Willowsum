@@ -156,6 +156,7 @@ export const RESTORED_COLUMNS = [
   "edited_currency",
   "bank_amount",
   "bank_currency",
+  "operation_key",
 ] as const;
 
 /** The kept row back with the next version ($1 the space, $2 the transaction); one row or none. */
@@ -166,7 +167,8 @@ export const RESTORE_ROW_SQL = `INSERT INTO transactions (
   bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
   bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc, manual_fields,
   bank_status, merchant_source, merchant_key, sheet_fingerprint, table_transfer, bank_date,
-  superseded_by_bank, edited_amount, edited_date, edited_currency, bank_amount, bank_currency)
+  superseded_by_bank, edited_amount, edited_date, edited_currency, bank_amount, bank_currency,
+  operation_key)
 SELECT
   household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, description,
   status, source, version, created_at, updated_at, hidden, split_mode, split_needs_review, transfer_id,
@@ -174,7 +176,8 @@ SELECT
   bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
   bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc, manual_fields,
   bank_status, merchant_source, merchant_key, sheet_fingerprint, table_transfer, bank_date,
-  superseded_by_bank, edited_amount, edited_date, edited_currency, bank_amount, bank_currency
+  superseded_by_bank, edited_amount, edited_date, edited_currency, bank_amount, bank_currency,
+  operation_key
   FROM (SELECT r.* FROM deleted_transactions d,
                jsonb_populate_record(NULL::transactions,
                  -- A copy kept before 0021_manual_fields.sql has no manual_fields: the column's default, not null. One kept
