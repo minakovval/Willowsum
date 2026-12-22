@@ -123,6 +123,8 @@ services:
         required: true
       - path: ./smoke.env
         required: true
+    environment: *db-env
+    networks: [app, db]
     entrypoint: ["node"]
   # The letter about a stale copy (C6c; NFR-16@cloud FR 5), never started by `up`: /opt/willowsum/alert-send runs
   # `docker compose run --rm alert scripts/backup-alert.ts wal=22` in the live image with the app configuration

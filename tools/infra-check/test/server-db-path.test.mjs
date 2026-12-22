@@ -111,6 +111,8 @@ test('NFR-18 checklist, server (#2177): setup.sh restarts PostgreSQL only while 
     fs.rmSync(path.join(dir, 'badrule'));
     fs.writeFileSync(path.join(dir, 'widerule'), '');
     assert.match(apply().stderr, /lets in more than localhost/);
+    // A line such as 127.0.0.1/0 opens everything: the netmask is compared with the address (a stubbed psql, so the query text).
+    assert.ok(read('infra/server/setup.sh').includes(String.raw`(address not in ('127.0.0.1', '::1') or netmask !~ '^((255\.){3}255|ffff(:ffff){7})$')`), 'netmask');
     fs.rmSync(path.join(dir, 'widerule'));
     fs.writeFileSync(path.join(dir, 'foreign'), '');
     const other = apply();
@@ -165,6 +167,8 @@ test('NFR-18 checklist, server (#2177): only the services that connect to the da
     assert.match(block(`  ${name}`), /^ {4}environment: \*db-env\n {4}networks: \[app, db\]$/m, name);
   }
   assert.match(block('  release'), /^ {4}networks: \[app, db\]$/m);
+  // The smoke account command writes through the module roles (CICD-05@cloud FR 4, #2197).
+  assert.match(block('  smoke-account'), /^ {4}environment: \*db-env\n {4}networks: \[app, db\]$/m, 'smoke-account');
   for (const name of ['api-a', 'api-b']) assert.match(block(`  ${name}`), /^ {4}<<: \*api\n {4}image: [^\n]+\n$/, `${name} keeps the networks of x-api`);
   for (const name of ['smoke', 'alert', 'logscan']) assert.doesNotMatch(block(`  ${name}`), /networks|db/, name);
   assert.doesNotMatch(compose.slice(compose.indexOf('x-app: &app'), compose.indexOf('x-api: &api')), /- db\b/, 'not every service by default');
@@ -187,7 +191,7 @@ test('NFR-18 checklist, server (#2177): db-logins gives the application roles th
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /== 3 database roles can log in/);
     assert.deepEqual(file('stdin').trimEnd().split('\n'), [
-      "BEGIN; SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_min_duration_statement = -1; SET password_encryption = 'scram-sha-256';",
+      "SET log_statement = 'none'; SET log_min_error_statement = 'panic'; SET log_min_duration_statement = -1; SET log_min_duration_sample = -1; SET log_transaction_sample_rate = 0; SET password_encryption = 'scram-sha-256'; BEGIN;",
       "ALTER ROLE ws_mod_data_erasure LOGIN PASSWORD 'aaaaaaaaaaaaaaaa1';",
       "ALTER ROLE ws_context LOGIN PASSWORD 'bbbbbbbbbbbbbbbb2';",
       "ALTER ROLE ws_probe LOGIN PASSWORD 'cccccccccccccccc3';",
