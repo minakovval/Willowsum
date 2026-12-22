@@ -51,8 +51,9 @@ function isCardNumber(text: string): boolean {
   return sum % 10 === 0;
 }
 
+/** A JSON number is tested as its text: the server takes any JSON object, not only what the form sends. */
 function someText(value: unknown, test: (text: string) => boolean): boolean {
-  if (typeof value === "string") return test(value);
+  if (typeof value === "string" || typeof value === "number") return test(String(value));
   if (typeof value !== "object" || value === null) return false;
   return Object.values(value).some((v) => someText(v, test));
 }

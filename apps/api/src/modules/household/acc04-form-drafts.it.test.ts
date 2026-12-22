@@ -314,6 +314,7 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
     const card = "4111 1111 1111 1111";
     for (const [key, payload] of [
       ["account.new", { number: card }],
+      ["account.new", { number: Number(card.replaceAll(" ", "")) }],
       [edit, { details: [{ number: card.replaceAll(" ", "-") }] }],
     ] as const) {
       const res = await save(who, key, payload);

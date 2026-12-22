@@ -8,9 +8,9 @@ import { draftsTx } from "../db/form-drafts.ts";
 import { householdServices } from "./services.ts";
 
 /**
- * Drafts of unsaved forms (ACC-04@accounts FR 3, AC4, EC3). The space and the author are the session's (П-5): no
- * route takes either, so another member, space or account finds nothing (404). A request never moves the idle
- * deadline (only `POST /v1/session/refresh` does), so saving a draft does not prolong the session. The permission is
+ * Drafts of unsaved forms (ACC-04@accounts FR 3, AC4, EC3). The author is the session's; the space is the one the
+ * platform checked for this request (П-5, `Willowsum-Space`), so another member, space or account finds nothing
+ * (404). A request never moves the idle deadline (only `POST /v1/session/refresh` does), so saving a draft does not prolong the session. The permission is
  * the one of writing records, for reading too: a read-only or scoped member has no draft to keep or restore. The
  * payload is never logged, audited or echoed in a problem.
  */

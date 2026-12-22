@@ -28,7 +28,13 @@ const mail = syntheticMailSender();
 const pending: Promise<void>[] = [];
 let ip = 0;
 
-function request(method: "GET" | "POST" | "PUT", url: string, body?: unknown, cookie?: string) {
+function request(
+  method: "GET" | "POST" | "PUT" | "DELETE",
+  url: string,
+  body?: unknown,
+  cookie?: string,
+  space?: string,
+) {
   return app.inject({
     method,
     url,
@@ -37,6 +43,7 @@ function request(method: "GET" | "POST" | "PUT", url: string, body?: unknown, co
       origin: WEB,
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
       ...(cookie ? { cookie } : {}),
+      ...(space !== undefined ? { "willowsum-space": space } : {}),
     },
     ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
   });
@@ -78,6 +85,8 @@ beforeAll(async () => {
         spaces,
         household: createHouseholdServices({
           audit,
+          spaces,
+          displayName: async () => "Ярема Чернетковий",
           keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
           now: () => t,
         }),
@@ -125,5 +134,41 @@ describe("ACC-04@accounts: the draft survives the end of the session", () => {
     const restored = await request("GET", "/v1/form-drafts/transaction.new", undefined, other);
     expect(restored.statusCode).toBe(200);
     expect(restored.json()).toMatchObject({ formKey: "transaction.new", payload });
+  });
+
+  it("ACC-04@accounts FR 3: a draft stays in the space `Willowsum-Space` names; a foreign space is 404, an ended session 401, and neither writes", async () => {
+    const cookie = await signIn();
+    const made = await request("POST", "/v1/spaces", { name: "Друга" }, cookie);
+    expect(made.statusCode).toBe(201);
+    const second = made.json<{ id: string }>().id;
+    const url = "/v1/form-drafts/goal.new";
+    const stored = async () =>
+      (await db.owner.query(`SELECT * FROM household.space_form_drafts ORDER BY household_id, form_key`))
+        .rows;
+    const every = async (space: string) => {
+      const codes = [];
+      for (const [method, path, body] of [
+        ["PUT", url, { payload: { note: "не пишеться" } }],
+        ["GET", url, undefined],
+        ["DELETE", url, undefined],
+        ["GET", "/v1/form-drafts", undefined],
+      ] as const)
+        codes.push((await request(method, path, body, cookie, space)).statusCode);
+      return codes;
+    };
+
+    expect((await request("PUT", url, { payload: { note: "друга" } }, cookie, second)).statusCode).toBe(200);
+    // Without the header: the earliest space, where this draft does not exist.
+    expect((await request("GET", url, undefined, cookie)).statusCode).toBe(404);
+    expect((await request("DELETE", url, undefined, cookie)).statusCode).toBe(404);
+    expect((await request("PUT", url, { payload: { note: "перша" } }, cookie)).statusCode).toBe(200);
+    const inSecond = await request("GET", url, undefined, cookie, second);
+    expect(inSecond.json()).toMatchObject({ payload: { note: "друга" } });
+
+    const before = await stored();
+    expect(await every("01890a5d-ac96-774b-bcce-b302099a8057")).toEqual([404, 404, 404, 404]);
+    t += 15 * MINUTE + 1000;
+    expect(await every(second)).toEqual([401, 401, 401, 401]);
+    expect(await stored()).toEqual(before);
   });
 });
