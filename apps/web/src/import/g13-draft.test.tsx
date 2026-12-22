@@ -292,6 +292,7 @@ describe("G13: texts", () => {
         <AuthApiProvider value={api.client}>
           <DraftBanner
             draft={draftBody({ deleteAt: "2027-01-14T10:00:00Z", warnsOfDeletion: true }).draft as Draft}
+            onGone={() => undefined}
           />
         </AuthApiProvider>
       </I18nProvider>,
