@@ -322,13 +322,18 @@ async function rowsOfStep(space: Space, batchId: string): Promise<Row[]> {
   return res.json().accounts as Row[];
 }
 
-async function uploaded(space: Space) {
-  const batch = await batchWith(space, [MAR, JAN, FEB]);
+async function parsed(space: Space, parts: readonly Buffer[]) {
+  const batch = await batchWith(space, parts);
   const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
     files: batch.fileIds.map((fileId) => ({ fileId })),
   });
   expect(started.statusCode, started.body).toBe(200);
   await work(space.householdId);
+  return batch;
+}
+
+async function uploaded(space: Space) {
+  const batch = await parsed(space, [MAR, JAN, FEB]);
   const [mar, jan, feb] = batch.fileIds as [string, string, string];
   return { batchId: batch.batchId, mar, jan, feb };
 }
@@ -405,6 +410,37 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     expect(after.json()).toMatchObject({ state: "closed" });
   });
 
+  it("IMP-08@main-flows AC52: two copies of a one-day statement are one proven row; each operation is written once and the balance is right to the cent", async () => {
+    const space = await newSpace();
+    const day = statement(BORDER);
+    const { batchId, fileIds } = await parsed(space, [day, day]);
+    const [row, ...rest] = await rowsOfStep(space, batchId);
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({
+      suggestedBalance: { amount: "79.40", date: "2026-01-31" },
+      joined: { status: "proven", reasons: [] },
+    });
+    const [head, copy] = row!.parts.map((p) => p.fileId) as [string, string];
+    expect([head, copy].sort()).toEqual([...fileIds].sort());
+    const decided = await decide(space, batchId, [
+      own(head, {
+        action: "create",
+        name: "Один день",
+        balances: [{ currency: "EUR", amount: row!.suggestedBalance!.amount }],
+      }),
+      into(copy, head),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    await work(space.householdId);
+    const made = await accountsOfSpace(space.householdId);
+    expect(made).toHaveLength(1);
+    expect((await written(space.householdId)).map((r) => r.amount)).toEqual(["-5.25", "-5.25"]);
+    const shown = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
+    expect(shown.json().currencies).toMatchObject([{ currency: "EUR", balance: { amount: "79.4" } }]);
+  });
+
   it("IMP-08@main-flows AC55: «Розділити» — a decision of its own for each file makes an account for each", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);
@@ -433,10 +469,17 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     const mine = await uploaded(space);
     const second = await uploaded(space);
     const theirs = await uploaded(other);
-    for (const foreign of [theirs.jan, second.jan]) {
+    // Another space's file, another batch's file and an id of nothing: one answer, so none tells which exists.
+    const answers: unknown[] = [];
+    for (const foreign of [theirs.jan, second.jan, randomUUID()]) {
       const res = await decide(space, mine.batchId, [into(mine.feb, foreign)]);
       expect(res.statusCode, res.body).toBe(422);
+      const { code, title, errors } = res.json() as Record<string, unknown>;
+      expect(res.body).not.toContain(foreign);
+      answers.push({ code, title, errors });
     }
+    expect(answers[0]).toMatchObject({ errors: [{ path: "decisions[0]", issue: "UNKNOWN_FILE" }] });
+    expect(answers).toEqual([answers[0], answers[0], answers[0]]);
     expect((await decide(other, mine.batchId, [into(mine.feb, mine.jan)])).statusCode).toBe(404);
     const chain = await decide(space, mine.batchId, [into(mine.feb, mine.jan), into(mine.mar, mine.feb)]);
     expect(chain.statusCode, chain.body).toBe(422);

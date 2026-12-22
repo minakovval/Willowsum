@@ -92,6 +92,15 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
     });
   });
 
+  it.each([
+    ["currency-mismatch", { currency: "PLN" }],
+    ["number-mismatch", { detected: { bank: "Приклад Банк", mask: "…2222" } }],
+  ])("IMP-08@main-flows FR 21: a row the person joined carries why it is not proven — %s", (reason, over) => {
+    const other = { ...feb, checks: { ...feb.checks, ...over } } as FileReview;
+    const rows = accountRows([jan, other], [create(1), into(2, 1)], forms);
+    expect(rows.map((r) => r.joined)).toEqual([{ status: "offered", reasons: [reason], gaps: [] }]);
+  });
+
   it("IMP-08@main-flows FR 21: a target that became the space's account leaves the merged file undecided on its own row", () => {
     const rows = accountRows(
       [jan, feb],
