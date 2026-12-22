@@ -506,7 +506,10 @@ for (const truth of truths()) {
         if (open.length > 0) silent++;
         if (open.some((k) => k !== "text")) silentMoney++;
       }
-      return { w, silent, silentMoney, flagsCount };
+      // A row of the truth the product does not write is lost from the import, however right the engine read it: an error,
+      // with the row's own warning (stage 0: «рядок, показаний як непрочитаний, — помилка з попередженням»).
+      const unreadKept = raw.filter(({ e, t }) => e && t && unread.has(e.row)).length;
+      return { w, silent, silentMoney, flagsCount, unreadKept };
     };
     const sum = (w: typeof wrong): number => Object.values(w).reduce((a, b) => a + b, 0);
     const best = [
@@ -533,7 +536,7 @@ for (const truth of truths()) {
         ? "refused"
         : accountsAsked
           ? "undetermined"
-          : !isWrong
+          : !isWrong && best.unreadKept === 0
             ? accountsQuestion || balanceAsked || valueAsked
               ? "asked-right"
               : flagged

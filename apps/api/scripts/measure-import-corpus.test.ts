@@ -324,3 +324,32 @@ describe("measure-import-corpus an unread row when the flags count for nothing",
     }
   });
 });
+
+describe("measure-import-corpus a right row the product does not write", () => {
+  it("makes the file an error with a warning (5), not «правильно із зайвою позначкою» (2)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-unread-right-"));
+    try {
+      // Read right, but the product takes HRK only before 2023-01-01: no row is written, each is in the error file.
+      writeFileSync(
+        join(dir, "hrk.csv"),
+        "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-06,Salary,1000.00\n",
+      );
+      const rows = [
+        ["2025-01-05", "-3.50", "HRK"],
+        ["2025-01-06", "1000.00", "HRK"],
+      ];
+      writeFileSync(join(dir, "truth.json"), JSON.stringify({ "hrk.csv": { rows } }));
+      expect(
+        run("--truth", join(dir, "truth.json"), "--files", dir, "--out", dir, "--today", "2025-12-31").status,
+      ).toBe(0);
+      const [r] = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as {
+        outcome: string;
+        questions: string[];
+      }[];
+      expect(r?.questions).toContain("рядок:не прочитано");
+      expect(r?.outcome).toBe("flagged-wrong");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
