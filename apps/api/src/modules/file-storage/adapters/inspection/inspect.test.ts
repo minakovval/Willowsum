@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { UNPACK_TIMEOUT_MS } from "../../../../../../../tools/test-guards/budgets.mjs";
-import { FileRejectedError, FILE_LIMITS, type RejectionCode } from "../../domain/index.ts";
+import { FileRejectedError, FILE_LIMITS, PARSE_CEILINGS, type RejectionCode } from "../../domain/index.ts";
 import {
   cfb,
   csv,
@@ -410,11 +410,19 @@ describe("content types of the parts present in a book (IMP-01@poc FR 3, FR 14, 
 describe("the sheets the reader can take are the sheets that are checked (IMP-01@poc FR 13, FR 14, issue #2300)", () => {
   const SML = "application/vnd.openxmlformats-officedocument.spreadsheetml";
   const sheet = `<worksheet><sheetData>${sheetXml(STATEMENT_ROWS)}</sheetData></worksheet>`;
+  const dde = `<worksheet><sheetData><row r="1"><c r="A1"><f>cmd|' /C calc'!A0</f></c></row></sheetData></worksheet>`;
   const rel = (id: string, target: string) => `<Relationship Id="${id}" Type="x" Target="${target}"/>`;
   const ref = (id: string) => `<sheet name="${id}" sheetId="1" r:id="${id}"/>`;
+  const FIRST = rel("rId1", "worksheets/sheet1.xml");
+  const TWO = ref("rId1") + ref("rId2");
 
+  interface Options {
+    readonly extra?: readonly { name: string; data: string | Buffer }[];
+    readonly sheets?: string;
+    readonly first?: string | Buffer;
+  }
   /** A book with these relationships and sheet entries; every extra part is typed as plain XML. */
-  const book = (rels: string | Buffer, extra: readonly string[] = [], sheets = ref("rId1")) =>
+  const book = (rels: string | Buffer, { extra = [], sheets = ref("rId1"), first = sheet }: Options = {}) =>
     zip([
       {
         name: "[Content_Types].xml",
@@ -430,9 +438,15 @@ describe("the sheets the reader can take are the sheets that are checked (IMP-01
         name: "xl/_rels/workbook.xml.rels",
         data: typeof rels === "string" ? `<Relationships>${rels}</Relationships>` : rels,
       },
-      { name: "xl/worksheets/sheet1.xml", data: sheet },
-      ...extra.map((name) => ({ name, data: sheet })),
+      { name: "xl/worksheets/sheet1.xml", data: first },
+      ...extra,
     ]);
+  const under = (rows: number) => ({ ...PARSE_CEILINGS, rows });
+  const tooMany = async (file: Buffer, rows: number) => {
+    const err = await inspectFile(file, under(rows)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FileRejectedError);
+    expect((err as FileRejectedError).rejection.code).toBe("TOO_MANY_ROWS");
+  };
 
   it.each([
     ["a relative target", "worksheets/sheet1.xml"],
@@ -440,47 +454,104 @@ describe("the sheets the reader can take are the sheets that are checked (IMP-01
     ["an escaped character in the target", "worksheets/a&amp;b.xml"],
     ["a numeric reference in the target", "worksheets/sheet&#49;.xml"],
   ])("IMP-01@poc FR 14: a book whose sheet has %s is accepted", async (_, target) => {
-    await expect(inspectFile(book(rel("rId1", target), ["xl/worksheets/a&b.xml"]))).resolves.toMatchObject({
+    const extra = [{ name: "xl/worksheets/a&b.xml", data: sheet }];
+    await expect(inspectFile(book(rel("rId1", target), { extra }))).resolves.toMatchObject({
       format: "xlsx",
     });
   });
 
+  it.each(["chartsheet", "dialogsheet"])(
+    "IMP-01@poc FR 3: an ordinary book with a %s is accepted",
+    async (kind) => {
+      const extra = [{ name: `xl/${kind}s/sheet1.xml`, data: `<${kind}><sheetViews/></${kind}>` }];
+      const rels = FIRST + rel("rId2", `${kind}s/sheet1.xml`);
+      await expect(inspectFile(book(rels, { extra, sheets: TWO }))).resolves.toMatchObject({ rows: 3 });
+    },
+  );
+
   it("IMP-01@poc FR 14: relationships that no sheet entry names may lead anywhere", async () => {
-    const rels =
-      rel("rId1", "worksheets/sheet1.xml") + rel("rId2", "styles.xml") + rel("rId3", "theme/theme1.xml");
+    const rels = FIRST + rel("rId2", "styles.xml") + rel("rId3", "theme/theme1.xml");
     await expect(inspectFile(book(rels))).resolves.toMatchObject({ format: "xlsx" });
   });
 
   it.each([
     ["another folder", "other/s.xml", "xl/other/s.xml"],
     ["an absolute path elsewhere", "/other/s.xml", "other/s.xml"],
-    ["«..», which the reader does not resolve", "worksheets/../other/s.xml", "xl/worksheets/../other/s.xml"],
     ["a folder under xl/worksheets/", "worksheets/more/s.xml", "xl/worksheets/more/s.xml"],
     ["a path written with references", "other&#47;s.xml", "xl/other/s.xml"],
-    ["two leading slashes", "//xl/worksheets/sheet1.xml", "/xl/worksheets/sheet1.xml"],
     ["a part that is not XML by name", "worksheets/s.dat", "xl/worksheets/s.dat"],
-  ])("IMP-01@poc FR 14: a sheet that leads to %s is refused", async (_, target, part) => {
-    expect(await rejectionOf(book(rel("rId1", target), [part]))).toBe("UNSUPPORTED_FORMAT");
+  ])("IMP-01@poc FR 13, FR 14: a sheet in %s is checked like any other", async (_, target, name) => {
+    const rels = FIRST + rel("rId2", target);
+    const safe = book(rels, { extra: [{ name, data: sheet }], sheets: TWO });
+    await expect(inspectFile(safe)).resolves.toMatchObject({ rows: 6, cells: 18, sheets: 2 });
+    await tooMany(safe, 5);
+    expect(await rejectionOf(book(rels, { extra: [{ name, data: dde }], sheets: TWO }))).toBe(
+      "UNSUPPORTED_FORMAT",
+    );
   });
 
-  it("IMP-01@poc FR 14: every sheet entry counts, also a later one and one in a comment", async () => {
-    const rels = rel("rId1", "worksheets/sheet1.xml") + rel("rId2", "other/s.xml");
-    for (const sheets of [ref("rId1") + ref("rId2"), `<!-- ${ref("rId2")} -->` + ref("rId1")])
-      expect(await rejectionOf(book(rels, ["xl/other/s.xml"], sheets))).toBe("UNSUPPORTED_FORMAT");
+  it.each([
+    ["a part the book does not have", "other/absent.xml", "xl/other/s.xml"],
+    ["«..», which the reader does not resolve", "worksheets/../other/s.xml", "xl/other/s.xml"],
+    ["a part named with «..»", "worksheets/../other/s.xml", "xl/worksheets/../other/s.xml"],
+    ["two leading slashes", "//xl/worksheets/sheet1.xml", "/xl/worksheets/sheet1.xml"],
+    ["a part of another case", "Worksheets/sheet1.xml", "xl/other/s.xml"],
+  ])("IMP-01@poc FR 14: a sheet that leads to %s is refused", async (_, target, name) => {
+    const file = book(rel("rId1", target), { extra: [{ name, data: sheet }] });
+    expect(await rejectionOf(file)).toBe("UNSUPPORTED_FORMAT");
+  });
+
+  it("IMP-01@poc FR 14: every sheet entry counts, also one in a comment", async () => {
+    const extra = [{ name: "xl/other/s.xml", data: dde }];
+    const commented = `<!-- ${ref("rId2")} -->` + ref("rId1");
+    const rels = FIRST + rel("rId2", "other/s.xml");
+    expect(await rejectionOf(book(rels, { extra, sheets: commented }))).toBe("UNSUPPORTED_FORMAT");
     // The reader takes a relationship written in a comment too.
-    const commented = `<!-- ${rel("rId1", "other/s.xml")} -->`;
-    expect(await rejectionOf(book(commented, ["xl/other/s.xml"]))).toBe("UNSUPPORTED_FORMAT");
+    const hidden = `<!-- ${rel("rId1", "other/s.xml")} -->`;
+    expect(await rejectionOf(book(hidden, { extra }))).toBe("UNSUPPORTED_FORMAT");
   });
 
   it("IMP-01@poc FR 14: two relationships of one Id are refused", async () => {
-    const rels = rel("rId1", "worksheets/sheet1.xml") + rel("rId&#49;", "worksheets/sheet1.xml");
-    expect(await rejectionOf(book(rels))).toBe("UNSUPPORTED_FORMAT");
+    expect(await rejectionOf(book(FIRST + rel("rId&#49;", "worksheets/sheet1.xml")))).toBe(
+      "UNSUPPORTED_FORMAT",
+    );
   });
 
+  /** UTF-16 by its mark, plain bytes after it: what the reader, which reads UTF-8, sees as plain text. */
+  const marked = (mark: readonly number[], text: string) =>
+    Buffer.concat([Buffer.from(mark), Buffer.from(Buffer.byteLength(text) % 2 ? `${text} ` : text)]);
+  const MARKS = [
+    ["FF FE", [0xff, 0xfe]],
+    ["FE FF", [0xfe, 0xff]],
+  ] as const;
+
+  it.each(MARKS)(
+    "IMP-01@poc FR 13, FR 14: a sheet marked %s that holds plain bytes is checked as the reader reads it",
+    async (_, mark) => {
+      const ascii = `<worksheet><sheetData>${sheetXml([["a"], ["b"], ["c"]])}</sheetData></worksheet>`;
+      const extra = [{ name: "xl/worksheets/sheet2.xml", data: sheet }];
+      const file = book(FIRST, { extra, first: marked(mark, ascii) });
+      await expect(inspectFile(file)).resolves.toMatchObject({ rows: 6, cells: 12 });
+      await tooMany(file, 5);
+      expect(await rejectionOf(book(FIRST, { extra, first: marked(mark, dde) }))).toBe("UNSUPPORTED_FORMAT");
+    },
+  );
+
   it("IMP-01@poc FR 14: the relationships are read as the reader decodes them, whatever their byte order mark", async () => {
-    // UTF-16 by its mark, plain bytes after it: the reader, which reads UTF-8, sees the relationship.
-    const xml = `<Relationships>${rel("rId1", "other/s.xml")}</Relationships> `;
-    const marked = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml.length % 2 ? xml + " " : xml)]);
-    expect(await rejectionOf(book(marked, ["xl/other/s.xml"]))).toBe("UNSUPPORTED_FORMAT");
+    const rels = marked([0xff, 0xfe], `<Relationships>${rel("rId1", "other/s.xml")}</Relationships>`);
+    expect(await rejectionOf(book(rels, { extra: [{ name: "xl/other/s.xml", data: dde }] }))).toBe(
+      "UNSUPPORTED_FORMAT",
+    );
+  });
+
+  it("IMP-01@poc FR 3: a sheet written in UTF-16 is accepted and counted", async () => {
+    const le = Buffer.from(`\uFEFF${sheet}`, "utf16le");
+    for (const first of [le, Buffer.from(le).swap16()])
+      await expect(inspectFile(book(FIRST, { first }))).resolves.toMatchObject({ rows: 3, cells: 9 });
+  });
+
+  it("IMP-01@poc FR 14: a part marked UTF-16 with half a character at its end is refused", async () => {
+    const odd = Buffer.from([0xfe, 0xff, 0x00, 0x3c, 0x00]);
+    expect(await rejectionOf(book(FIRST, { first: odd }))).toBe("UNSUPPORTED_FORMAT");
   });
 });

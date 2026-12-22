@@ -88,11 +88,38 @@ function xmlText(part: Buffer): string {
 function decodeXml(part: Buffer): string {
   if (part.length >= 2 && part[0] === 0xff && part[1] === 0xfe) return part.toString("utf16le", 2);
   if (part.length >= 2 && part[0] === 0xfe && part[1] === 0xff) {
+    if (part.length % 2 !== 0) reject("UNSUPPORTED_FORMAT");
     const swapped = Buffer.from(part.subarray(2));
     swapped.swap16();
     return swapped.toString("utf16le");
   }
   return part.toString("utf8");
+}
+
+/**
+ * A sheet as the check decodes it and, when a UTF-16 mark sends the check another way, as the book's reader does
+ * (always UTF-8): what either of them sees is checked.
+ */
+function sheetTexts(part: Buffer): string[] {
+  const text = xmlText(part);
+  const utf16 = (part[0] === 0xff && part[1] === 0xfe) || (part[0] === 0xfe && part[1] === 0xff);
+  return utf16 ? [text, part.toString("utf8")] : [text];
+}
+
+/**
+ * The parts that hold the sheets: every one in xl/worksheets/ and every one the reader can take as a sheet, wherever
+ * it is (a chart sheet, a dialog sheet). A target that is not a part under that very name cannot be checked.
+ */
+function sheetPartsOf(parts: ReadonlyMap<string, Buffer>): Map<string, Buffer> {
+  const found = new Map([...parts].filter(([name]) => SHEET_RE.test(name)));
+  for (const name of sheetTargets(parts)) {
+    const part = parts.get(name);
+    // «.», «..» and empty segments: the reader takes them literally, another program resolves them.
+    if (part === undefined || name.split("/").some((s) => s === "" || s === "." || s === ".."))
+      return reject("UNSUPPORTED_FORMAT");
+    found.set(name, part);
+  }
+  return found;
 }
 
 function count(text: string, re: RegExp): number {
@@ -104,7 +131,7 @@ function count(text: string, re: RegExp): number {
 
 /**
  * The types of the parts present in the book, each by its effective type: nothing forbidden, exactly one main part, and
- * every worksheet where the rows are counted. A declared type that no part has refuses nothing, except in an
+ * every worksheet in xl/worksheets/. A declared type that no part has refuses nothing, except in an
  * `Override`: one that names an absent part with a forbidden, main or worksheet type is still refused.
  */
 function checkTypes(xml: string, names: readonly string[]): void {
@@ -125,7 +152,7 @@ function checkTypes(xml: string, names: readonly string[]): void {
     if (type === undefined) continue;
     if (FORBIDDEN_TYPE_RE.test(type)) reject("UNSUPPORTED_FORMAT");
     if (type === MAIN_SHEET) mainParts++;
-    // Rows, cells and DDE are counted in xl/worksheets/: a worksheet anywhere else would go unread.
+    // A part that says it is a worksheet belongs in xl/worksheets/; one elsewhere is not a book any writer makes.
     if (type === WORKSHEET && !SHEET_RE.test(name)) reject("UNSUPPORTED_FORMAT");
   }
   if (mainParts !== 1) reject("UNSUPPORTED_FORMAT");
@@ -149,18 +176,15 @@ async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Insp
     xmlText(contentTypes),
     entries.map((e) => e.name),
   );
-  // Whatever the reader can open as a sheet is among the parts counted below.
-  if (sheetTargets(parts).some((name) => !SHEET_RE.test(name))) reject("UNSUPPORTED_FORMAT");
   let rows = 0;
   let cells = 0;
   let sheets = 0;
-  for (const [name, part] of parts) {
-    if (!SHEET_RE.test(name)) continue;
-    const xml = xmlText(part);
-    if (DDE_RE.test(xml)) reject("UNSUPPORTED_FORMAT");
+  for (const part of sheetPartsOf(parts).values()) {
+    const texts = sheetTexts(part);
+    if (texts.some((xml) => DDE_RE.test(xml))) reject("UNSUPPORTED_FORMAT");
     sheets++;
-    rows += count(xml, /<row\b[^>]*>(?!\s*<\/row>)/g);
-    cells += count(xml, /<c\b/g);
+    rows += Math.max(...texts.map((xml) => count(xml, /<row\b[^>]*>(?!\s*<\/row>)/g)));
+    cells += Math.max(...texts.map((xml) => count(xml, /<c\b/g)));
     if (rows > ceilings.rows) reject("TOO_MANY_ROWS");
     if (cells > ceilings.cells) reject("TOO_MANY_CELLS");
   }
