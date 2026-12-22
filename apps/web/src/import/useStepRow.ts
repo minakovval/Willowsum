@@ -108,8 +108,11 @@ function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet
       if (state === "applied" || state === "rolled-back") steps = new Set();
       else if (readiness.ok && parse.ok) {
         steps = new Set(readiness.data.ready ? [] : owner(readiness.data.refusals));
-        // With no file read, «Файли» is not finished either, whatever the readiness lists.
-        if (!parse.data.files.some((f) => f.state === "parsed")) steps.add("files");
+        // The rows of an undecided account cannot be checked yet, so «Перевірка» is not finished either.
+        if (steps.has("accounts")) steps.add("review");
+        // With no file read, no step is finished, whatever the readiness lists.
+        if (!parse.data.files.some((f) => f.state === "parsed"))
+          steps = new Set(["files", "accounts", "categories", "review"]);
       }
       if (live) setKnown({ at, steps });
     })();

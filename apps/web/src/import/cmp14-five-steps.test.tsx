@@ -67,15 +67,18 @@ describe("CMP-14@main-flows: the same five steps on every screen", () => {
     });
     await waitFor(() => expect(state(0)).toBe("done"));
     expect(state(1)).toBe("available");
-    expect(state(3)).toBe("done");
+    expect(state(2)).toBe("done");
+    expect(state(3)).toBe("available");
     cleanup();
     show("result", { accountId: null, categories: true });
     await waitFor(() => expect(state(1)).toBe("done"));
   });
 
-  it("CMP-14@main-flows: with no file read «Файли» is not marked done", async () => {
+  it("CMP-14@main-flows: with no file read no step is marked done", async () => {
     show("review", { accountId: null, state: "failed" });
-    await waitFor(() => expect(state(1)).toBe("done"));
-    expect(state(0)).toBe("available");
+    await screen.findByText("Жоден файл ще не прочитано");
+    // The mark comes from reads of the row's own, answered after the step's.
+    await new Promise((r) => setTimeout(r, 100));
+    for (const i of [0, 1, 2, 4]) expect(state(i)).not.toBe("done");
   });
 });
