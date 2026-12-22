@@ -1657,7 +1657,8 @@
   padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-5) - var(--ws-space-1));
 }
 
-[data-design="v2"] .ws-skeleton-row + .ws-skeleton-row {
+[data-design="v2"] .ws-skeleton-row + .ws-skeleton-row,
+[data-design="v2"] .gallery-skeleton__row + .gallery-skeleton__row {
   border-block-start: 1px solid var(--ws-line);
 }
 

@@ -90,35 +90,38 @@ test("CMP-21@poc AC22: a group that would make a 700 px step is split into two s
   expect(opened.scrolls).toBe(false);
 });
 
-// Equal widths are the @poc look: design v1. v2 puts the buttons at the end at their own width (board DS14).
-const V1 = "?design=v1";
+for (const design of ["v1", "v2"] as const) {
+  test(`CMP-21@poc AC24 and CMP-21@poc AC27 (${design}): closing «Нова ціль» with typed values asks «Зберегти зміни?» in the same dialog; «Редагувати далі» keeps the values; a form left empty closes at once`, async ({
+    page,
+  }) => {
+    await openCase(page, "form", `?design=${design}`);
+    const goal = page.getByRole("dialog", { name: "Нова ціль" });
+    await goal.getByRole("button", { name: "Скасувати" }).click();
+    await expect(page.locator("dialog.ws-dialog[open]")).toHaveCount(0);
 
-test("CMP-21@poc AC24 and CMP-21@poc AC27: closing «Нова ціль» with typed values asks «Зберегти зміни?» in the same dialog; «Редагувати далі» keeps the values; a form left empty closes at once", async ({
-  page,
-}) => {
-  await openCase(page, "form", V1);
-  const goal = page.getByRole("dialog", { name: "Нова ціль" });
-  await goal.getByRole("button", { name: "Скасувати" }).click();
-  await expect(page.locator("dialog.ws-dialog[open]")).toHaveCount(0);
-
-  await openCase(page, "form", V1);
-  const form = page.getByRole("dialog", { name: "Нова ціль" });
-  await form.getByLabel(/^Назва/).fill("Відпустка");
-  const before = await box(page);
-  await page.keyboard.press("Escape");
-  const question = page.getByRole("alertdialog", { name: "Зберегти зміни?" });
-  await expect(question).toBeVisible();
-  await expect(page.locator("dialog.ws-dialog[open]")).toHaveCount(1);
-  const buttons = question.locator(".ws-dialog-action");
-  await expect(buttons).toHaveText(["Редагувати далі", "Не зберігати", "Зберегти"]);
-  const sizes = await buttons.evaluateAll((all) =>
-    all.map((b) => Math.round(b.getBoundingClientRect().width)),
-  );
-  expect(new Set(sizes).size).toBe(1);
-  expect((await box(page)).height).toBeLessThanOrEqual(Math.max(before.height, 0) + 1);
-  await question.getByRole("button", { name: "Редагувати далі" }).click();
-  await expect(page.getByRole("dialog", { name: "Нова ціль" }).getByLabel(/^Назва/)).toHaveValue("Відпустка");
-});
+    await openCase(page, "form", `?design=${design}`);
+    const form = page.getByRole("dialog", { name: "Нова ціль" });
+    await form.getByLabel(/^Назва/).fill("Відпустка");
+    const before = await box(page);
+    await page.keyboard.press("Escape");
+    const question = page.getByRole("alertdialog", { name: "Зберегти зміни?" });
+    await expect(question).toBeVisible();
+    await expect(page.locator("dialog.ws-dialog[open]")).toHaveCount(1);
+    const buttons = question.locator(".ws-dialog-action");
+    await expect(buttons).toHaveText(["Редагувати далі", "Не зберігати", "Зберегти"]);
+    const sizes = await buttons.evaluateAll((all) =>
+      all.map((b) => Math.round(b.getBoundingClientRect().width)),
+    );
+    // Equal widths are the @poc look (design v1); v2 gives each button its own width (board DS14).
+    if (design === "v1") expect(new Set(sizes).size).toBe(1);
+    else expect(new Set(sizes).size).toBeGreaterThan(1);
+    expect((await box(page)).height).toBeLessThanOrEqual(Math.max(before.height, 0) + 1);
+    await question.getByRole("button", { name: "Редагувати далі" }).click();
+    await expect(page.getByRole("dialog", { name: "Нова ціль" }).getByLabel(/^Назва/)).toHaveValue(
+      "Відпустка",
+    );
+  });
+}
 
 test("CMP-21@poc AC24: the focus is never on <body> — on «Редагувати далі» when the question opens, on the first field of the form after «Редагувати далі»", async ({
   page,
