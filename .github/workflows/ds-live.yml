@@ -1,0 +1,66 @@
+name: ds-live
+
+# Owner 2026-12-22 («канва з актуальною дизайн системою, і щоб вона завжди була в актуальному стані»; log
+# docs/decisions/log/2026-12-22-owner-live-design-system.md): the artifact «Willowsum — дизайн-система v2» is built from
+# the code by tools/ds-live/index.mjs and republished every day by a scheduled Claude task (GitHub Actions has no
+# access to artifacts). This check builds the same files in a PR that changes what the build reads, so a /gallery/
+# section that no longer builds, a missing string or a bundle over the artifact limits is caught before merge, not
+# at the next morning's republish. Not a required check (AGENTS.md list); it runs only on these paths.
+# Least privilege (ADR-0008): read-only token, no secrets, checkout without credentials.
+
+on:
+  pull_request:
+    paths:
+      - 'packages/ui/**'
+      - 'packages/i18n/**'
+      - 'packages/domain-kernel/**'
+      - 'apps/web/src/**'
+      - '!apps/web/src/**/*.test.ts'
+      - '!apps/web/src/**/*.test.tsx'
+      - 'apps/web/package.json'
+      - 'apps/web/vite.config.ts'
+      - 'pnpm-lock.yaml'
+      - 'tools/ds-live/**'
+      - 'tools/tokens-json/**'
+      - 'design/design-system/tokens.notes.json'
+      - '.github/workflows/ds-live.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ds-live-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ds-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Enable pnpm (version from package.json via corepack)
+        run: corepack enable
+      - name: pnpm store path
+        id: pnpm-store
+        run: echo "dir=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store (keyed by the lockfile)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-store-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-node22-
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium for the card heights (browser and its system libraries)
+        timeout-minutes: 8
+        run: pnpm --filter @willowsum/web exec playwright install --with-deps --only-shell chromium
+      - name: Unit tests of the producer
+        run: node --test tools/ds-live/index.test.mjs
+      - name: Build the live design system and check the artifact limits
+        run: node tools/ds-live/index.mjs --check

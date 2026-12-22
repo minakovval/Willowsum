@@ -79429,7 +79429,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR); This password was found in data leaks; choose another one (PASSWORD_BREACHED)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -79488,7 +79488,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; The password could not be checked; try again later (PASSWORD_CHECK_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -79850,7 +79850,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR); This password was found in data leaks; choose another one (PASSWORD_BREACHED)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -79909,7 +79909,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; The password could not be checked; try again later (PASSWORD_CHECK_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -86577,7 +86577,7 @@
             }
           },
           "400": {
-            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR); Complete the CAPTCHA and try again (CAPTCHA_REQUIRED)",
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR); Complete the CAPTCHA and try again (CAPTCHA_REQUIRED); This password was found in data leaks; choose another one (PASSWORD_BREACHED)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -86626,7 +86626,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; The password could not be checked; try again later (PASSWORD_CHECK_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -113624,6 +113624,8 @@
               "SESSION_ENDED",
               "INVALID_CREDENTIALS",
               "CAPTCHA_REQUIRED",
+              "PASSWORD_BREACHED",
+              "PASSWORD_CHECK_UNAVAILABLE",
               "PLAN_LIMIT_REACHED",
               "FORBIDDEN",
               "ORIGIN_NOT_ALLOWED",

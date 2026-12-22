@@ -43,7 +43,7 @@
 - Сценарії: —
 - Модуль: —
 - [лише poc, web-mobile] Перевіряється: packages/ui/src/dialog/Dialog.test.tsx, packages/ui/src/dialog/Dialog.css.test.ts, apps/web/src/gallery.test.tsx, apps/web/e2e/contrast.spec.ts, packages/ui/src/dialog/FormDialog.test.tsx, packages/ui/src/dialog/ConfirmDialog.test.tsx, apps/web/e2e/dialog-form.spec.ts, apps/web/src/settings/acc05b-settings.test.tsx
-- [лише ds] Перевіряється: —
+- [лише ds] Перевіряється: packages/ui/src/dialog/Dialog.test.tsx, packages/ui/src/dialog/ConfirmDialog.test.tsx, packages/ui/src/dialog/FormDialog.test.tsx, packages/ui/src/dialog/cmp21-ds.test.tsx, packages/ui/src/dialog/cmp21-ds.css.test.ts, apps/web/src/settings/acc07-clear-data.test.tsx, apps/web/src/settings/cmp21-ds-step-up.css.test.ts, apps/web/e2e/cmp21-ds-dialog.spec.ts
 
 [лише poc] **Мета.** Як користувач, я хочу, щоб важливі рішення (видалення, закінчення сесії) з'являлися поверх сторінки і чітко називали дію, щоб я не помилився.
 [web-mobile] **Мета.** Як користувач, я хочу, щоб важливі рішення (видалення, ліміт плану, закінчення сесії) з'являлися поверх сторінки і чітко називали дію, щоб я не помилився.

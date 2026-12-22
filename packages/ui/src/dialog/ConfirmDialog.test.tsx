@@ -40,7 +40,7 @@ const dialog = () => screen.getByRole("alertdialog");
 const confirm = () => within(dialog()).getByRole("button", { name: "Закрити акаунт" });
 
 describe("CMP-21@poc ConfirmDialog", () => {
-  it("CMP-21@poc AC4: until «ВИДАЛИТИ» is typed the main action is inactive and says why; then it confirms", () => {
+  it("CMP-21@ds AC7, CMP-21@poc AC4: until «ВИДАЛИТИ» is typed the main action is inactive and says why; then it confirms", () => {
     const onConfirm = vi.fn();
     render(<Host confirmWord={WORD} onConfirm={onConfirm} />);
     openIt();

@@ -10,6 +10,7 @@ import {
   PASSWORD_RESET_TTL_MS,
   resetLinkUsable,
 } from "../domain/index.ts";
+import { newPasswordRefusal, type NewPasswordRefusal } from "./new-password.ts";
 import type { IdentityDeps } from "./ports.ts";
 
 /**
@@ -27,7 +28,8 @@ import type { IdentityDeps } from "./ports.ts";
 
 export type ResetLinkState = "valid" | "invalid";
 
-export type CompleteResetResult = { readonly kind: "changed" } | { readonly kind: "invalid" };
+export type CompleteResetResult =
+  { readonly kind: "changed" } | { readonly kind: "invalid" } | NewPasswordRefusal;
 
 /** «Відновлення пароля» → «Надіслати» (AC16): nothing to return; the caller answers the same for every address. */
 export function requestPasswordReset(deps: IdentityDeps, email: string): void {
@@ -80,6 +82,9 @@ export async function completePasswordReset(
       : null;
   });
   if (!seen) return { kind: "invalid" };
+  // NFR-01 FR 6: only for a link that looked usable; a refusal leaves the link and the sessions as they are.
+  const refusal = await newPasswordRefusal(deps, input.password);
+  if (refusal) return refusal;
   const passwordHash = await deps.hasher.hash(normalizePassword(input.password));
   const done = await deps.store.transaction(async (tx) => {
     // The guard first, then the account, then the link: the order of sign-in and of a reset request.
