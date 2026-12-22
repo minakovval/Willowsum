@@ -37,7 +37,7 @@ const DEFINITIVE = new Set([
  * IMP-08@PoC c) (wave 2, row 138): S-174 «Результат» — canvas PocMoneyImport3 and its «Тексти» board PocMoneyImport3Texts.
  * Opening `/import/<batch>/result` (where «Застосувати» of the review leads) applies the reviewed batch and shows the outcome:
  * the counts of created, replaced and skipped rows, what is left to do after it — the pairs of transfers («Пари · N»), the
- * transactions without a category («До розбору»), the card payments recorded as transfers — and «Відкотити» for 7 days.
+ * transactions without a category («До розбору»), the card payments recorded as transfers — and «Відкотити» for 30 days.
  * A refused apply (all rows or none) lists the rows with the API's issue codes. Every number is the API's.
  */
 export function ResultStep({ batchId }: { batchId: string }) {
@@ -650,7 +650,7 @@ function RolledBackNote({
   );
 }
 
-/** «Партію можна відкотити протягом 7 днів.» and «Відкотити партію» (IMP-04 FR 8; the dialog asks which changed rows to keep). */
+/** «Партію можна відкотити протягом 30 днів.» and «Відкотити партію» (IMP-04 FR 8; the dialog asks which changed rows to keep). */
 function RollbackLine({
   result,
   rolling,
@@ -671,8 +671,8 @@ function RollbackLine({
   const counts = useRollbackCounts(batch.id);
   const { load } = counts;
   useEffect(() => {
-    if (batch.state === "applied") load();
-  }, [batch.state, load]);
+    if (batch.state === "applied" && batch.cancelAllowed !== false) load();
+  }, [batch.state, batch.cancelAllowed, load]);
   const num = (n: number) => formatNumber(locale, String(n));
   // IMP-08@main-flows FR 14: the line says what disappears — the numbers of «Залишити змінені вручну» on (the default).
   const gone =
@@ -684,7 +684,7 @@ function RollbackLine({
           groups: num(counts.view.counts.removal.keepChanged.groups.remove.length),
         }
       : null;
-  if (batch.state !== "applied") return null;
+  if (batch.state !== "applied" || batch.cancelAllowed === false) return null;
   if (!canRollback(batch, now))
     return (
       <p className="imp-result-rollback">

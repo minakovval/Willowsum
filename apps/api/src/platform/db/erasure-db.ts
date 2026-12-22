@@ -15,6 +15,9 @@ export interface ErasureDatabasesOptions {
   readonly context: pg.PoolConfig;
 }
 
+const LOCK = `SELECT pg_advisory_lock(hashtextextended('willowsum.erasure-login', 0))`;
+const UNLOCK = `SELECT pg_advisory_unlock(hashtextextended('willowsum.erasure-login', 0))`;
+
 /**
  * One run of the owner's erasure (NFR-12@PoC FR 3, ADR-0013): the erasure roles of `ERASABLE_MODULES` log in with a
  * one-time random password for the length of `work`, through pools bound to one space each transaction like module
@@ -26,6 +29,9 @@ export async function withErasureDatabases<T>(
 ): Promise<T> {
   const password = randomBytes(24).toString("base64url");
   let outcome: { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
+  // One run at a time: the roles are shared, so a second run would replace the password of the first and its end would
+  // take the login away from the other. The lock is the admin connection's: a crashed run releases it.
+  await options.admin.query(LOCK);
   try {
     for (const module of ERASABLE_MODULES) await enableErasureLogin(options.admin, module, password);
     const databases = new ModuleDatabases({
@@ -51,6 +57,7 @@ export async function withErasureDatabases<T>(
       failures.push(error);
     }
   }
+  await options.admin.query(UNLOCK).catch((error: unknown) => failures.push(error));
   if (!outcome.ok) throw outcome.error;
   if (failures.length > 0) throw failures[0];
   return outcome.value;
