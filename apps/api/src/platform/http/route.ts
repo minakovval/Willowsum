@@ -94,12 +94,26 @@ export interface RouteHttp {
    * Personal data of a kind: identity keeps only its SHA-256 and the browser and system it names; never logged.
    */
   readonly userAgent: string;
+  /**
+   * The space the request names (`Willowsum-Space`), as sent, or undefined. Not trusted: whoever uses it checks the
+   * account's membership first (ACC-08@accounts FR 7).
+   */
+  readonly requestedSpace: string | undefined;
   /** HTTPS for cookies (deployed, or the request's protocol): session cookies are `__Secure-` then. */
   readonly https: boolean;
   /** The value of one cookie of the request (only through cookies.ts: one value, `__Secure-` on HTTPS). */
   sessionCookie(name: string): string | undefined;
   /** Adds a `Set-Cookie` header built by cookies.ts (`sessionCookie` / `clearedSessionCookie`). */
   setCookie(header: string): void;
+}
+
+/** The request header that names the space to work in (ACC-08@accounts FR 2); without it, the earliest space. */
+export const SPACE_HEADER = "willowsum-space";
+
+/** The header's value; a repeated header arrives joined and so names no space. */
+export function requestedSpace(headers: Record<string, string | string[] | undefined>): string | undefined {
+  const value = headers[SPACE_HEADER];
+  return Array.isArray(value) ? value.join(",") : value;
 }
 
 /**

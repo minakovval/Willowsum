@@ -1,6 +1,6 @@
 # Модуль data-erasure
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-22
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -36,12 +36,12 @@ NFR-12@poc п. 3 (запит, видалення протягом 30 днів, �
 
 Хто викликає: лише `apps/api/scripts/erasure.ts` — дозволена дія власника продукту в production (зі схваленням власника
 на кожен запуск). `erasureDatabases` дає `withErasureDatabases` (`platform/db/erasure-db.ts`), `log` — `erasureLog`
-(`platform/adapters/erasure-log`; робоча реалізація ще не збудована й відмовляє закрито), `objects` — сховище об'єктів, яким
+(`platform/adapters/erasure-log`; робоча — Object Storage (`WS_ERASURE_LOG_*`), без налаштувань відмовляє закрито), `objects` — сховище об'єктів, яким
 користується процес API (`WS_S3_*`; локально без S3 — `WS_FILES_DIR` або пам'ять; розгорнутий запуск без S3 відмовляє).
 
 ## Очищення всіх даних (NFR-12 / ACC-07@accounts)
 
-`POST /v1/space/clear-data` (`{ confirmation: "ВИДАЛИТИ", stepUpToken }`, лише Owner, прапор `data-erasure.clear-data`) і
+`POST /v1/space/clear-data` (`{ confirmation: "ВИДАЛИТИ", stepUpToken }`, лише Owner, прапор `data-erasure.clear-data`; очищає простір, названий заголовком `Willowsum-Space`, інакше найраніший — ACC-08@accounts) і
 `GET /v1/space/clear-data` (`state`: `idle` / `running` / `completed`; окреме поле `failed: boolean` — `true` + `failedAt`, коли задача мертва і спроби вичерпано (`state` тоді `running`), інакше `false`) і `POST /v1/space/clear-data/retry` (Owner, без нового step-up: повертає в чергу мертву задачу найновішого запиту акаунта і лише її, у просторах самого запиту; запис `retried` у журналі видалень без даних; `409 CLEAR_NOTHING_TO_RETRY`, коли нічого повторювати). API записує запит зі `scope: "space"` у журнал видалень і ставить
 задачу `data-erasure.clear-space` у чергу простору; воркер (`WS_ERASURE_ADMIN_URL`, `WS_ERASURE_LOG_DIR`) стирає простір
 (`eraseSpaceData`, причина аудиту `user-request`), створює новий порожній простір (`ensureFirstSpace`) і дописує «completed».

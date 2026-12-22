@@ -1,20 +1,38 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import type { AuditLog } from "../../../audit/index.ts";
-import type { SpaceRenameAudit } from "../../application/index.ts";
+import type { CreateSpaceResult, ListedSpace, SpaceRenameAudit } from "../../application/index.ts";
 
 const BRAND = Symbol("willowsum-household-services");
 
-/** What the API process wires for household's routes (src/api.ts → `ctx.services`): the space's audit log. */
+/** The account's spaces and a new one (household's own `HouseholdSpaces`, which needs the KMS). */
+export interface AccountSpaces {
+  spacesOf(accountId: string): Promise<ListedSpace[]>;
+  createSpace(owner: {
+    readonly accountId: string;
+    readonly displayName: string;
+    readonly name: string;
+    readonly timeZone?: string | null;
+  }): Promise<CreateSpaceResult>;
+}
+
+/**
+ * What the API process wires for household's routes (src/api.ts → `ctx.services`): the space's audit log and, for
+ * «several spaces» (ACC-08@accounts), the spaces and the account's name (identity) for the new space's owner person.
+ */
 export interface HouseholdServices {
   readonly [BRAND]: true;
   readonly audit: Pick<AuditLog, "record">;
+  readonly spaces?: AccountSpaces;
+  readonly displayName?: (accountId: string) => Promise<string | null>;
 }
 
 export function createHouseholdServices(options: {
   readonly audit: Pick<AuditLog, "record">;
+  readonly spaces?: AccountSpaces;
+  readonly displayName?: (accountId: string) => Promise<string | null>;
 }): HouseholdServices {
-  return { [BRAND]: true, audit: options.audit };
+  return { [BRAND]: true, ...options };
 }
 
 /** The services of a household route; without them (never in the API process) the route answers 500. */

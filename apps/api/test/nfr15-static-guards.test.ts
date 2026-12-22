@@ -209,7 +209,9 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
   it("NFR-15@poc AC3: the hosts the server calls are the mail, CAPTCHA, breached-password and central-bank reference services only (NBU, ECB) — public rates and the NBU registry, not an account of anyone", () => {
     const hosts = new Set<string>();
     for (const f of apiSources) {
-      for (const m of text(f).matchAll(/https:\/\/([A-Za-z0-9.-]+)/g)) hosts.add(m[1]!.toLowerCase());
+      // A host built from the region is read whole, so that only Oracle's own domain passes after it.
+      for (const m of text(f).matchAll(/https:\/\/([A-Za-z0-9.-]+(?:(?:\$\{\w+\}|<\w+>)[A-Za-z0-9.-]*)*)/g))
+        hosts.add(m[1]!.toLowerCase().replace(/\$\{region\}/g, "<region>"));
     }
     const allowed = new Set([
       "api.resend.com",
@@ -223,7 +225,9 @@ describe("NFR-15@poc AC3 / NFR-01@poc FR 4: no bank or aggregator is called, no 
       "app.example.org",
       "schemas.openxmlformats.org",
       // The OCI instance-principal token service, `https://auth.<region>.oraclecloud.com` (the region is read from the instance, C4).
-      "auth.",
+      "auth.<region>.oraclecloud.com",
+      // OCI Object Storage of our own cloud tenancy, `https://objectstorage.<region>.oraclecloud.com` (the erasure log, ADR-0013).
+      "objectstorage.<region>.oraclecloud.com",
     ]);
     expect(
       [...hosts].filter((h) => !allowed.has(h) && !/\.(example|test|invalid)$|^example\./.test(h)),
