@@ -478,6 +478,7 @@ const refundPairLookup = createRefundPairLookup(databases.for("transfer-matching
 
 // IMP-03@PoC FR 25–30 «Очевидна пара»: the pair search confirms the obvious pairs by itself, behind its flag.
 const transferMarking = createTransferMarking(databases.for("transactions"), {
+  inRefundPair: refundPairLookup.inPair,
   accounts: createAccountDirectory(databases.for("accounts")),
   ledger: createLedger(databases.for("ledger")),
   audit,

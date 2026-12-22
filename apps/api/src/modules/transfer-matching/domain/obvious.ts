@@ -25,10 +25,14 @@ export interface ObviousSide {
 /** Calendar days from `from` to `to` (ISO dates). */
 const daysFrom = (from: string, to: string): number => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
-const namesTransfer = (s: ObviousSide): boolean => {
-  const text = normalized(`${s.counterparty ?? ""} ${s.description ?? ""}`);
-  return [...TRANSFER_WORDS, ...OWN_ACCOUNT_WORDS].some((w) => text.includes(w));
-};
+/** A marker at the start of a word: inflected forms follow it, another word's middle does not count. */
+const TRANSFER_MARKER = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${[...TRANSFER_WORDS, ...OWN_ACCOUNT_WORDS].join("|")})`,
+  "u",
+);
+
+/** FR 25 «описи обох операцій»: the description alone, the counterparty is not read. */
+const namesTransfer = (s: ObviousSide): boolean => TRANSFER_MARKER.test(normalized(s.description ?? ""));
 
 /**
  * FR 25: equal amounts (exactly, one currency) and the condition of the kind. Also the check under the rows' locks, on
@@ -45,20 +49,20 @@ export function isObviousPair(kind: ObviousKind, outflow: ObviousSide, inflow: O
       namesTransfer(inflow)
     );
   const days = daysFrom(outflow.date, inflow.date);
-  const merchant = merchantKey(outflow.counterparty ?? "");
+  const merchant = merchantKey(outflow.counterparty);
   return (
     outflow.accountId === inflow.accountId &&
     days >= 0 &&
     days <= OBVIOUS_REFUND_DAYS &&
-    merchant !== "" &&
-    merchant === merchantKey(inflow.counterparty ?? "")
+    merchant !== null &&
+    merchant === merchantKey(inflow.counterparty)
   );
 }
 
 /**
  * FR 26, FR 27: of the `eligible` proposals (scored from the threshold) the ones to join. `links` — every candidate pair
  * of every kind, the proposals among them, whatever its score, rejected ones too: each side of a joined pair is in exactly
- * one. `truncated` — a read of some kind hit its cap, so no uniqueness is proven. `blocked` — rejected or unpaired by a
+ * one. The caller guarantees that an eligible pair is itself in `links`; only the sides' counts are checked. `truncated` — a read of some kind hit its cap, so no uniqueness is proven. `blocked` — rejected or unpaired by a
  * person, a category set by hand, or «Це не переказ».
  */
 export function obviousPairs<

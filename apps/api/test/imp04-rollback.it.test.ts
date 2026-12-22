@@ -31,6 +31,7 @@ import {
   createTransferMarking,
   createTransactionsWorkerQueue,
 } from "../src/modules/transactions/index.ts";
+import { createRefundPairLookup } from "../src/modules/transfer-matching/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
@@ -790,6 +791,7 @@ describe("IMP-16@poc FR 6: a transfer whose other side is outside the batch is u
       (t) => t.import_batch_id === batchId && t.amount === "-30",
     )!;
     const marked = await createTransferMarking(db.databases.for("transactions"), {
+      inRefundPair: createRefundPairLookup(db.databases.for("transfer-matching")).inPair,
       accounts,
       ledger,
       audit,

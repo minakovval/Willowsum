@@ -65,9 +65,17 @@ export interface ObviousDeps {
       householdId: string,
       outflowId: string,
       inflowId: string,
-      join: { readonly batchId: string | null; readonly allows: () => Promise<boolean> },
+      join: {
+        readonly batchId: string | null;
+        /** `facts`: the two rows as read while both are locked. */
+        readonly allows: (facts: readonly ObviousFactsRow[]) => Promise<boolean>;
+      },
     ): Promise<boolean>;
-    holding<T>(householdId: string, ids: readonly [string, string], work: () => Promise<T>): Promise<T>;
+    holding<T>(
+      householdId: string,
+      ids: readonly [string, string],
+      work: (facts: readonly ObviousFactsRow[]) => Promise<T>,
+    ): Promise<T>;
   };
   readonly rates: ProposalDeps["rates"];
   readonly refunds: RefundDeps;
@@ -82,20 +90,15 @@ interface Pair {
   readonly inflowId: string;
 }
 
-async function factsOf(deps: ObviousDeps, householdId: string, ids: readonly string[]) {
-  const rows = await deps.candidates.obviousFacts(householdId, ids);
-  return new Map(rows.map((r) => [r.transactionId, r]));
-}
+const byId = (rows: readonly ObviousFactsRow[]) => new Map(rows.map((r) => [r.transactionId, r]));
 
-/** Whether the pair still meets the rule with the sides as they are now. */
-async function stillObvious(deps: ObviousDeps, householdId: string, pair: Pair): Promise<boolean> {
-  const ids = [pair.outflowId, pair.inflowId];
-  const facts = await factsOf(deps, householdId, ids);
+/** Whether the pair still meets the rule with its sides as `rows` have them; an absent row refuses. */
+function stillObvious(rows: readonly ObviousFactsRow[], pair: Pair): boolean {
+  const facts = byId(rows);
   const outflow = facts.get(pair.outflowId);
   const inflow = facts.get(pair.inflowId);
   if (!outflow || !inflow || !outflow.free || !inflow.free) return false;
   if (outflow.notTransfer || inflow.notTransfer) return false;
-  if ((await deps.refunds.categories.manualAmong(householdId, ids)).size > 0) return false;
   return isObviousPair(pair.kind, outflow, inflow);
 }
 
@@ -170,7 +173,7 @@ async function findObvious(deps: ObviousDeps, householdId: string): Promise<read
 
   const ids = [...new Set(eligible.flatMap((p) => [p.outflowId, p.inflowId]))];
   if (ids.length === 0) return [];
-  const facts = await factsOf(deps, householdId, ids);
+  const facts = byId(await deps.candidates.obviousFacts(householdId, ids));
   const manual = await deps.refunds.categories.manualAmong(householdId, ids);
   const sided = eligible.flatMap((p) => {
     const outflow = facts.get(p.outflowId);
@@ -182,7 +185,12 @@ async function findObvious(deps: ObviousDeps, householdId: string): Promise<read
   return obviousPairs({ eligible: sided, links, truncated });
 }
 
-/** The system's «Підтвердити» of a refund pair, with both transactions held so neither changes meanwhile. */
+/**
+ * The system's «Підтвердити» of a refund pair, with both transactions held so neither changes meanwhile. The sides are
+ * the rows `holding` read: another transactions read here would take a second connection of that pool while holding one,
+ * and several spaces joining at once would wait for each other. A category set by hand (FR 27) is refused by `carry`,
+ * under the category rows' locks.
+ */
 async function joinRefund(
   deps: ObviousDeps,
   householdId: string,
@@ -190,8 +198,12 @@ async function joinRefund(
   batchId: string | null,
 ): Promise<boolean> {
   const { outflowId: purchaseId, inflowId: refundId } = pair;
-  return deps.marking.holding(householdId, [purchaseId, refundId], async () => {
-    if (!(await stillObvious(deps, householdId, pair))) return false;
+  return deps.marking.holding(householdId, [purchaseId, refundId], async (facts) => {
+    if (!stillObvious(facts, pair)) return false;
+    const held: RefundDeps = {
+      ...deps.refunds,
+      sides: { ...deps.refunds.sides, refundSides: () => Promise.resolve(facts) },
+    };
     try {
       return await deps.inRefunds(householdId, async (tx) => {
         await tx.lock(householdId);
@@ -199,7 +211,7 @@ async function joinRefund(
         if ((await tx.dismissed(householdId)).has(key) || (await tx.unpaired(householdId)).has(key))
           return false;
         const result = await confirmRefund(
-          deps.refunds,
+          held,
           tx,
           { householdId, accountId: null },
           { purchaseId, refundId },
@@ -229,7 +241,12 @@ export async function joinObviousPairs(
       pair.kind === "transfer"
         ? await deps.marking.join(householdId, pair.outflowId, pair.inflowId, {
             batchId,
-            allows: () => stillObvious(deps, householdId, pair),
+            // A category is set under the transaction's row lock, so it is read here, while both rows are locked. The
+            // categorization database cannot join this transaction: one connection of another pool, as «Поєднати» takes.
+            allows: async (facts) =>
+              stillObvious(facts, pair) &&
+              (await deps.refunds.categories.manualAmong(householdId, [pair.outflowId, pair.inflowId]))
+                .size === 0,
           })
         : await joinRefund(deps, householdId, pair, batchId);
     if (done) joined++;

@@ -4,7 +4,7 @@
 // GitHub facts, the limit snapshots and the published state.json. No file access, no wall clock (`now` is passed in).
 // A fact the inputs do not have is `value: null` with state NO_DATA, never zero. Only numbers, dates, PR numbers, ids and
 // short titles leave this code; a text that would fail the public check (Д-57) is replaced by NO_DATA.
-import { NO_DATA, publicProblems, weekPrs, levelNumbers } from './levels-lib.mjs';
+import { NO_DATA, publicProblems, weekPrs, levelNumbers, promoPart } from './levels-lib.mjs';
 
 const DAY = 864e5;
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -145,7 +145,7 @@ export function releaseBlocks({ now, pth, state }) {
 export function limitBlocks({ now, th, pth, state, snapshots }) {
   const Q = 'Ліміт і прогноз', lim = state?.limit, out = [];
   out.push(lim && ok(lim.pctEst)
-    ? limited(block('d29-limit', 'Витрачено від тижневого ліміту (оцінка)', Q, { value: r1(lim.pctEst * 100), unit: '%', parts: [`вичерпається: ${dayOrNull(lim.exhaustAt) ?? NO_DATA}`, `скидання: ${dayOrNull(lim.nextReset) ?? NO_DATA}`] }), pth.limitShareMax * 100, lim.pctEst > pth.limitShareMax)
+    ? limited(block('d29-limit', 'Витрачено від тижневого ліміту (оцінка)', Q, { value: r1(lim.pctEst * 100), unit: '%', parts: [`вичерпається: ${dayOrNull(lim.exhaustAt) ?? NO_DATA}`, `скидання: ${dayOrNull(lim.nextReset) ?? NO_DATA}`, ...[promoPart(lim.promo, lim.recordedUntil)].filter(Boolean)] }), pth.limitShareMax * 100, lim.pctEst > pth.limitShareMax)
     : { ...noData('d29-limit', 'Витрачено від тижневого ліміту (оцінка)', Q, { unit: '%' }), threshold: pth.limitShareMax * 100, over: false });
   // accuracy: the forecast date of each release on the last history point at least `periodDays` old against the newest point
   const hist = (Array.isArray(state?.fcHistory) ? state.fcHistory : []).filter((h) => h && dayOrNull(h.date) && h.rel && typeof h.rel === 'object').sort((a, b) => a.date.localeCompare(b.date));

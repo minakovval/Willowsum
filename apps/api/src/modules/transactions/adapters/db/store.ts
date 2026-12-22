@@ -4,6 +4,7 @@ import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
 import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
+import { obviousFacts } from "./pair-reads.ts";
 import {
   REVIEW_STATES,
   TRANSACTION_STATUSES,
@@ -489,6 +490,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         ],
       );
     },
+    obviousFacts: (householdId, ids) => obviousFacts(q, householdId, ids),
     async markJoinedBySystem(householdId, id, batchId) {
       await q.query(
         `UPDATE transfers SET joined_by_system = true, joined_batch_id = $3 WHERE household_id = $1 AND id = $2`,

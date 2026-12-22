@@ -6,6 +6,7 @@ import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { urlAs } from "./db.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
@@ -34,6 +35,8 @@ import {
   type ObviousPairs,
 } from "../src/modules/transfer-matching/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
+import { ModuleDatabases } from "../src/platform/db/module-db.ts";
+import { moduleRoleName } from "../src/platform/modules/rules.ts";
 
 /**
  * IMP-03@poc «Очевидна пара» (FR 25–29, AC23–AC40, AC53–AC59) through the real API on a real PostgreSQL: the search
@@ -98,6 +101,8 @@ async function add(space: Space, accountId: string, amount: string, date: string
     amount: { amount, currency: "EUR" },
     date,
     counterparty: text,
+    // Transfer words are read in the description only (FR 25); the merchant of a refund is the counterparty.
+    description: text,
   });
   expect(res.statusCode, res.body).toBe(201);
   return res.json().id as string;
@@ -169,6 +174,41 @@ async function refundPair(days = 30, amount = "80.00") {
   return { ...s, purchase, refund };
 }
 
+/** The ports of «Очевидна пара» over `databases`, wired as main.ts does. */
+function portsOver(databases: RealModulesDatabase["databases"]) {
+  const trail = createAuditLog(databases.for("audit"));
+  const directory = createCategoryDirectory({
+    db: databases.for("categories"),
+    audit: trail,
+    newId: randomUUID,
+  });
+  const fx = createFxRates({ db: databases.for("fx-rates"), now: () => NOW });
+  const rates = (requests: Parameters<typeof fx.rates>[0]) => fx.rates(requests);
+  const lookup = createRefundPairLookup(databases.for("transfer-matching"));
+  const candidates = createTransferCandidates(databases.for("transactions"));
+  const marking = createTransferMarking(databases.for("transactions"), {
+    inRefundPair: lookup.inPair,
+    accounts: createAccountDirectory(databases.for("accounts")),
+    ledger: createLedger(databases.for("ledger")),
+    audit: trail,
+    newId: randomUUID,
+    rates,
+  });
+  return {
+    db: databases.for("transfer-matching"),
+    enabled: async () => flagOn,
+    candidates,
+    marking,
+    rates,
+    refunds: {
+      audit: trail,
+      sides: candidates,
+      categories: createRefundCategories(databases.for("categorization"), directory),
+    },
+    holds: { sides: candidates },
+  };
+}
+
 const transferAudit = (space: Space, id: string) =>
   audit.entriesFor(space.householdId, { type: "transactions.transaction", id });
 const refundAudit = (space: Space, id: string) =>
@@ -185,19 +225,8 @@ beforeAll(async () => {
   const isEnabled = async (_h: string, flag: string) => flag !== "transactions.obvious-pairs" || flagOn;
   const accounts = createAccountDirectory(db.databases.for("accounts"));
   const lookup = createRefundPairLookup(db.databases.for("transfer-matching"));
-  const candidates = createTransferCandidates(db.databases.for("transactions"));
-  const marking = createTransferMarking(db.databases.for("transactions"), {
-    accounts,
-    ledger,
-    audit,
-    newId: randomUUID,
-    rates,
-  });
-  const refunds = {
-    audit,
-    sides: candidates,
-    categories: createRefundCategories(db.databases.for("categorization"), directory),
-  };
+  const ports = portsOver(db.databases);
+  const { candidates, marking, refunds } = ports;
   const oneSided = {
     singles: candidates.singles,
     oneSided: candidates.oneSided,
@@ -220,15 +249,7 @@ beforeAll(async () => {
       ),
     today: async () => "2026-11-20",
   };
-  obvious = createObviousPairs({
-    db: db.databases.for("transfer-matching"),
-    enabled: (h) => isEnabled(h, "transactions.obvious-pairs"),
-    candidates,
-    marking,
-    rates,
-    refunds,
-    holds: { sides: candidates },
-  });
+  obvious = createObviousPairs(ports);
   cardPayments = createCardPaymentTransfers({
     candidates,
     paired: lookup.pairedIds,
@@ -555,6 +576,66 @@ describe("IMP-03@poc FR 28: joining next to other changes", () => {
     const [c, d] = await Promise.all([search(r.space), search(r.space)]);
     expect(c.joined! + d.joined!).toBe(1);
     expect(await refundAudit(r.space, r.refund)).toHaveLength(1);
+  });
+
+  it("IMP-03@poc FR 12 FR 28: a refund confirmed between the search and the join leaves the transfer unjoined", async () => {
+    const t = await ownTransfer(1);
+    const ports = portsOver(db.databases);
+    let refund: string | undefined;
+    const late = createObviousPairs({
+      ...ports,
+      marking: {
+        holding: ports.marking.holding,
+        join: async (...args) => {
+          // Smaller than the debit: a refund of it, and no second candidate of the transfer's credit.
+          refund = await add(t.space, t.current, "100.00", "2026-10-12", OWN);
+          const res = await call(t.space, "POST", "/v1/refund-pairs", {
+            purchaseId: t.out,
+            refundId: refund,
+          });
+          expect(res.statusCode, res.body).toBeLessThan(300);
+          return ports.marking.join(...args);
+        },
+      },
+    });
+    expect(await late.join(t.space.householdId, null)).toBe(0);
+    expect(await confirmed(t.space)).toMatchObject([
+      { pairKind: "refund", inflow: { transactionId: refund } },
+    ]);
+  });
+
+  it("IMP-03@poc FR 28: several spaces joining at once on a small pool all finish", async () => {
+    const spaced: { space: Space }[] = [];
+    for (let i = 0; i < 6; i++) {
+      const s = await setup();
+      for (const day of ["01", "02", "03"]) {
+        const shop = `Крамниця ${day}`;
+        await add(s.space, s.current, `-${day}0.00`, `2026-10-${day}`, shop);
+        await add(s.space, s.current, `${day}0.00`, `2026-10-${day}`, shop);
+      }
+      await add(s.space, s.current, "-500.00", "2026-10-10", OWN);
+      await add(s.space, s.savings, "500.00", "2026-10-11", OWN);
+      spaced.push(s);
+    }
+    const small = new ModuleDatabases({
+      connectionFor: (module) => ({
+        connectionString: urlAs(
+          db.url,
+          moduleRoleName(module),
+          new URL(db.context.connectionString!).password,
+        ),
+      }),
+      context: db.context,
+      poolSize: 2,
+      connectionTimeoutMillis: 5_000,
+    });
+    try {
+      const crowded = createObviousPairs(portsOver(small));
+      const joined = await Promise.all(spaced.map((s) => crowded.join(s.space.householdId, null)));
+      expect(joined).toEqual(spaced.map(() => 4));
+    } finally {
+      await small.end();
+    }
   });
 
   it("IMP-03@poc AC38: a search next to «Не пара» leaves either the dismissal or a joined pair, never both", async () => {
