@@ -37,6 +37,8 @@ export interface BatchFlag {
   /** `checksum-mismatch`: the difference of the first check that does not agree, and its kind. */
   readonly difference?: string;
   readonly check?: ControlCheck["kind"];
+  /** `checksum-mismatch` of the balances (IMP-17@import FR 5): the first row, from 1, where the chain breaks. */
+  readonly row?: number;
   /** `formula-cells`, `hidden-sheets`: how many. */
   readonly count?: number;
   /** `card-sign`. */

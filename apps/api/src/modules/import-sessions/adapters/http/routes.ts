@@ -985,6 +985,8 @@ const flagSchema = z.object({
   severity: z.enum(["block", "review"]),
   difference: z.string().optional(),
   check: z.string().optional(),
+  /** IMP-17@import FR 5: the first row, from 1, where the chain of balances breaks. */
+  row: z.number().int().optional(),
   count: z.number().int().optional(),
   positive: z.number().int().optional(),
   negative: z.number().int().optional(),

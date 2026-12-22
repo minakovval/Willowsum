@@ -124,6 +124,8 @@ export type { RowSign, SignBasis, SignReview } from "./signs.ts";
 export { clarifications, readingFits } from "./clarify.ts";
 export type { AmountClarification, AmountReading, Clarification, DateOrderClarification } from "./clarify.ts";
 export { accountEvidence, FLAG_SEVERITY, reviewStatement } from "./review.ts";
+export { balanceTolerance, chainBreaks, withBalanceRule } from "./balance-rule.ts";
+export type { ChainResult } from "./balance-rule.ts";
 export type {
   AccountEvidence,
   BatchFlag,

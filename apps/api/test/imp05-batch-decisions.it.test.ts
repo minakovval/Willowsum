@@ -254,6 +254,24 @@ describe("IMP-05@poc FR 2: the control-sum mismatch", () => {
   });
 });
 
+describe("IMP-17@import FR 5: the question of a broken chain", () => {
+  it("IMP-17@import FR 5: the response carries the difference and the first row where the chain breaks", async () => {
+    const space = await newSpace();
+    const batch = await batchWithFile(space);
+    const parse = await statement([
+      "Дата;Сума;Залишок;Опис",
+      "15.03.2026;500,00;1500,00;Зарплата",
+      "20.03.2026;-60,00;1450,00;Кава",
+    ]);
+    await parsed(space, batch, parse.checks);
+    const refused = await readiness(space, batch.batchId);
+    expect(refused.statusCode, refused.body).toBe(200);
+    expect(refused.json().refusals[0].files[0].flags).toEqual([
+      expect.objectContaining({ code: "checksum-mismatch", difference: "10.00", row: 2 }),
+    ]);
+  });
+});
+
 describe("IMP-17@poc FR 5: the balance choice is audited", () => {
   it("IMP-17@poc AC3: «Застосувати без оновлення залишку» leaves an audit entry of the batch with the decision's kind, never a file's content", async () => {
     const space = await newSpace();

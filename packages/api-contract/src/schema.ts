@@ -25682,6 +25682,7 @@ export interface operations {
                                     difference?: string;
                                     negative?: number;
                                     positive?: number;
+                                    row?: number;
                                     /** @enum {string} */
                                     severity: "block" | "review";
                                 }[];
@@ -26103,6 +26104,7 @@ export interface operations {
                                     difference?: string;
                                     negative?: number;
                                     positive?: number;
+                                    row?: number;
                                     /** @enum {string} */
                                     severity: "block" | "review";
                                 }[];
@@ -26134,6 +26136,7 @@ export interface operations {
                                     difference?: string;
                                     negative?: number;
                                     positive?: number;
+                                    row?: number;
                                     /** @enum {string} */
                                     severity: "block" | "review";
                                 }[];

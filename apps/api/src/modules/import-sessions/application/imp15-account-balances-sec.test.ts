@@ -21,9 +21,14 @@ const ev = (row: number, amount: string, balance: string): StatementEvent =>
     account: "a0",
   }) as StatementEvent;
 
-describe("IMP-15@main-flows FR 4: a one-kopiyka break is a mismatch", () => {
-  it("IMP-15@main-flows FR 4: a printed balance 0.01 off the chain is reported, with the difference and the row", () => {
+describe("IMP-17@import FR 4: a break of more than 1 kopiyka is a mismatch", () => {
+  it("IMP-17@import FR 4: a printed balance 0.02 off the chain is reported, with the difference and the row", () => {
+    const out = accountBalanceOf("a0", [ev(1, "-30.00", "70.00"), ev(2, "-10.00", "60.02")]);
+    expect(out).toMatchObject({ key: "a0", status: "mismatch", difference: "0.02", row: 2, breaks: 1 });
+  });
+
+  it("IMP-17@import FR 4: 0.01 off is within the minimal unit", () => {
     const out = accountBalanceOf("a0", [ev(1, "-30.00", "70.00"), ev(2, "-10.00", "60.01")]);
-    expect(out).toMatchObject({ key: "a0", status: "mismatch", difference: "0.01", row: 2, breaks: 1 });
+    expect(out).toMatchObject({ key: "a0", status: "verified", breaks: 0 });
   });
 });

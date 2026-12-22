@@ -127,6 +127,8 @@ export type {
   FileCard,
 } from "./domain/index.ts";
 export { readingColumns, unreadRows } from "./domain/index.ts";
+// IMP-17@import FR 4: the chain of the rows' balances with its 1-minor-unit tolerance, over rows already read.
+export { balanceTolerance, chainBreaks } from "./domain/index.ts";
 export type { ReadingColumn, UnreadRows } from "./domain/index.ts";
 export type {
   AccountBindingKind,

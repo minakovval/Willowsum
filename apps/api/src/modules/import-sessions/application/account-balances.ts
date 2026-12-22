@@ -1,15 +1,19 @@
-import { Decimal } from "@willowsum/domain-kernel";
-import { ACCOUNT_SOURCES, type StatementChecks, type StatementEvent } from "../../file-parsers/index.ts";
+import { currencyInfo, Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
+import {
+  ACCOUNT_SOURCES,
+  chainBreaks,
+  type StatementChecks,
+  type StatementEvent,
+} from "../../file-parsers/index.ts";
 
 /**
  * IMP-15@main-flows FR 4 (G2 part 4): the balance of a file with several accounts is reconciled for each account on
  * its own. The file-level controls of the parser add up rows of every account together, so for such a file they are
  * set aside and each account's rows are checked against the balances printed on them. Pure: no clock, no I/O.
  *
- * What is checked: the balance chain — a row's printed balance is the previous row's plus its amount, the rows
- * taken in the file's order or in the reverse one (statements list the newest first as often as the oldest).
- * An account is «not-checked» when its rows cannot be chained honestly: fewer than two rows, a row with no balance,
- * several currencies, or a fee (the file does not say whether the amount includes it).
+ * What is checked: the balance chain (`chainBreaks`, the same walk and tolerance as a one-account statement).
+ * An account is «not-checked» when its rows cannot be chained honestly: fewer than two rows with a balance, several
+ * currencies, or a fee (the file does not say whether the amount includes it).
  */
 export type AccountBalanceStatus = "verified" | "mismatch" | "not-checked";
 
@@ -46,59 +50,36 @@ const notChecked = (key: string): AccountBalance => ({
   breaks: 0,
 });
 
-interface Broken {
-  readonly breaks: number;
-  readonly row: number;
-  readonly difference: Decimal;
-}
-
-/** The links of `rows` (in this order) that do not hold: `balance[i] = balance[i-1] + amount[i]`. */
-function chainOf(
-  rows: readonly { event: StatementEvent; amount: Decimal; balance: Decimal }[],
-): Broken | null {
-  let breaks = 0;
-  let first: Broken | null = null;
-  for (let i = 1; i < rows.length; i += 1) {
-    const expected = rows[i - 1]!.balance.plus(rows[i]!.amount);
-    const difference = rows[i]!.balance.minus(expected);
-    if (!difference.isZero()) {
-      breaks += 1;
-      first ??= { breaks: 0, row: rows[i]!.event.row, difference };
-    }
-  }
-  return first ? { ...first, breaks } : null;
-}
-
-/** One account's chain from its rows (file order). */
+/**
+ * One account's chain from its rows. IMP-17@import FR 4: a link may be off by 1 minor unit; rows with no balance are
+ * added up across the gap. A break makes it a «mismatch» (a warning only, owner 2026-12-18); without one the account is
+ * «verified» only when every row prints its balance.
+ */
 export function accountBalanceOf(key: string, events: readonly StatementEvent[]): AccountBalance {
   const ops = events.filter((e) => e.bankStatus !== "failed" && e.legs.length > 0);
-  if (ops.length < 2) return notChecked(key);
-  if (ops.some((e) => e.balance === null)) return notChecked(key);
   if (ops.some((e) => e.fee !== null && !new Decimal(e.fee.amount).isZero())) return notChecked(key);
   if (new Set(ops.map((e) => e.legs[0]!.currency)).size > 1) return notChecked(key);
-  let rows: { event: StatementEvent; amount: Decimal; balance: Decimal }[];
+  const currency = ops[0]?.legs[0]!.currency ?? null;
+  let chain: ReturnType<typeof chainBreaks>;
   try {
-    rows = ops.map((event) => ({
-      event,
-      amount: new Decimal(event.legs[0]!.amount),
-      balance: new Decimal(event.balance!),
-    }));
+    chain = chainBreaks(ops, currency);
   } catch {
     // A figure the engine could not read is no evidence either way.
     return notChecked(key);
   }
-  const forward = chainOf(rows);
-  if (forward === null) return { key, status: "verified", difference: null, row: null, breaks: 0 };
-  // Newest first: row i is older than row i-1, so the chain read from the bottom holds.
-  const backward = chainOf([...rows].reverse());
-  if (backward === null) return { key, status: "verified", difference: null, row: null, breaks: 0 };
-  const worse = backward.breaks < forward.breaks ? backward : forward;
+  if (chain === null) return notChecked(key);
+  if (chain.broken === null)
+    return ops.some((e) => e.balance === null)
+      ? notChecked(key)
+      : { key, status: "verified", difference: null, row: null, breaks: 0 };
+  const difference = chain.broken.balance.minus(chain.broken.expected);
+  const scale = currency !== null && isCurrencyCode(currency) ? currencyInfo(currency).minorUnits : 2;
   return {
     key,
     status: "mismatch",
-    difference: worse.difference.toFixed(Math.max(2, worse.difference.decimalPlaces())),
-    row: worse.row,
-    breaks: worse.breaks,
+    difference: difference.toFixed(Math.max(scale, difference.decimalPlaces())),
+    row: chain.broken.row,
+    breaks: chain.breaks,
   };
 }
 

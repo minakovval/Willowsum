@@ -59,14 +59,14 @@ export interface ControlResult {
  * 1e64 with at most 18 decimals, and 20 000 rows of them sum below 1e69 — 87 significant digits. The kernel's 60
  * (NUMERIC(38,18)) would round such a sum, and a file that does not add up would be «перевірено».
  */
-const Decimal = KernelDecimal.clone({ precision: 120 });
-type Decimal = InstanceType<typeof Decimal>;
+export const Decimal = KernelDecimal.clone({ precision: 120 });
+export type Decimal = InstanceType<typeof Decimal>;
 
 const zero = new Decimal("0");
 const scaleOf = (text: string): number => (text.includes(".") ? text.length - text.indexOf(".") - 1 : 0);
 
 /** The currency's scale, or the widest printed one when the currency is not known. */
-function formatter(currency: string | null, printed: readonly string[]): (d: Decimal) => string {
+export function formatter(currency: string | null, printed: readonly string[]): (d: Decimal) => string {
   const scale =
     currency !== null && isCurrencyCode(currency)
       ? currencyInfo(currency).minorUnits
@@ -100,7 +100,7 @@ function compare(
 
 const dec = (text: string | null): Decimal | null => (text === null ? null : new Decimal(text));
 
-interface Link {
+export interface Link {
   readonly event: StatementEvent;
   readonly amount: Decimal;
   readonly balance: Decimal;
@@ -135,7 +135,7 @@ function halfUnit(currency: string | null, amount: Decimal, balance: Decimal): D
  * the balance reached so far, and the rest of the run keeps its printed order (the chain breaks there, as printed).
  * The printed order is kept wherever its links hold; equal rows keep their printed order. Linear per day.
  */
-function chainOrder(links: readonly Link[]): Link[] {
+export function chainOrder(links: readonly Link[]): Link[] {
   const ordered: Link[] = [];
   const key = (d: Decimal) => d.toFixed();
   const before = (l: Link) => l.balance.minus(l.amount);

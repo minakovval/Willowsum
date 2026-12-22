@@ -51,7 +51,7 @@ describe("IMP-05@poc FR 1 (security, #632): a sum check is never «переві�
     expect(p.checks.signs.rows.every((r) => r.basis !== "totals")).toBe(true);
   });
 
-  it("IMP-05@poc FR 1: a difference smaller than the currency's minor unit is shown in full, never rounded away", () => {
+  it("IMP-05@poc FR 1: a difference smaller than the currency's minor unit is shown in full, never rounded away (IMP-17@import FR 4: no question)", () => {
     const p = parse([
       "Opening balance:;1.00 EUR",
       "Date;Amount;Description",
@@ -63,12 +63,8 @@ describe("IMP-05@poc FR 1 (security, #632): a sum check is never «переві�
       computed: "1.0005",
       difference: "-0.0005",
     });
-    expect(p.checks.flags).toContainEqual({
-      code: "checksum-mismatch",
-      severity: "review",
-      check: "balance-equation",
-      difference: "-0.0005",
-    });
+    // IMP-17@import FR 4: within 1 minor unit the difference asks no question.
+    expect(p.checks.flags.map((f) => f.code)).not.toContain("checksum-mismatch");
   });
 
   it("IMP-05@poc FR 1: a row dated after the declared period is a period mismatch", () => {

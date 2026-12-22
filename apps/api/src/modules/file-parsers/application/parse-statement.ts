@@ -8,6 +8,7 @@ import {
   readCardDebt,
   readFigures,
   reviewStatement,
+  withBalanceRule,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
@@ -214,11 +215,17 @@ export function parseStatement(
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
-  const checks = reviewStatement({
+  // The rows as the account moved (fees taken where the amounts leave them out): what the checks count.
+  const counted = feeReading?.basis === "excluded" ? feesTaken(events) : events;
+  // IMP-05@main-flows AC 3: a user's table (not imported as a statement) carries no «залишок не перевірявся».
+  const userTable =
+    statement.userColumns !== "ignore" &&
+    (looksLikeHistory(userColumns) || multi.wide !== null || multi.byRow.size > 0);
+  const reviewed = reviewStatement({
     rows,
     firstRow,
     analysis,
-    events: feeReading?.basis === "excluded" ? feesTaken(events) : events,
+    events: counted,
     figures,
     ...(statement.account ? { account: statement.account } : {}),
     match: account,
@@ -226,11 +233,10 @@ export function parseStatement(
     cardInFile: hasCardMask(preamble),
     cardDebt: debt,
     sources: multi.wideSources,
-    // IMP-05@main-flows AC 3: a user's table (not imported as a statement) carries no «залишок не перевірявся».
-    userTable:
-      statement.userColumns !== "ignore" &&
-      (looksLikeHistory(userColumns) || multi.wide !== null || multi.byRow.size > 0),
+    userTable,
   });
+  // IMP-17@import FR 4, FR 5: the balances' own rule (more than 1 minor unit), over the rows already read.
+  const checks = withBalanceRule(reviewed, counted, figures, { statementFile: !userTable });
   // IMP-08 FR 2 (row 230): the bank, the one currency and the masked number the file names for its own account.
   const fileCurrencies = [...events.currencies, ...(figures.currency ? [figures.currency] : [])];
   const detected = detectAccount(preamble, fileCurrencies, statement.institutions);
