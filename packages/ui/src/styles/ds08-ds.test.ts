@@ -199,6 +199,11 @@ describe("DS-08@ds typography of design v2", () => {
       "text-transform": "none",
     });
     expect(rule(base, ".ws-label")["text-transform"]).toBe("uppercase");
+    // The transaction type is lowercase by design, so design v2 draws it as `caption`, not as `label`.
+    expect(rule(components, '[data-design="v2"] .ws-tx-type')).toMatchObject({
+      "font-size": "var(--ws-text-caption-size)",
+      "letter-spacing": "var(--ws-text-caption-tracking)",
+    });
   });
 
   it("DS-08@ds AC9: the main amount is `amount-xl` in weight 300 with a real 300 face", () => {

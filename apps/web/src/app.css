@@ -2560,3 +2560,10 @@ code {
     pointer-events: none;
   }
 }
+
+/* CMP-70@ds, DS-08@ds FR 3 (design v2): several figures stand side by side in this card, so each is `amount-m`. */
+[data-design="v2"] .debts-summary .debts-figure {
+  font-size: var(--ws-text-amount-m-size);
+  line-height: var(--ws-text-amount-m-line);
+  font-weight: var(--ws-text-amount-m-weight);
+}

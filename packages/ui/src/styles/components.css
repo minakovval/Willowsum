@@ -4279,6 +4279,14 @@ the row's link, so that its title is reachable. */
   text-transform: lowercase;
 }
 
+/* DS-08@ds FR 3 (design v2): `label` is for capitals only, so the lowercase type is `caption`. */
+[data-design="v2"] .ws-tx-type {
+  font-size: var(--ws-text-caption-size);
+  line-height: var(--ws-text-caption-line);
+  font-weight: var(--ws-text-caption-weight);
+  letter-spacing: var(--ws-text-caption-tracking);
+}
+
 .ws-tx-actions {
   position: relative;
   z-index: var(--ws-layer-local-1);
