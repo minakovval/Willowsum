@@ -27,10 +27,10 @@ export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 
 
 /**
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
- * the engine's output raises it. "5": a sign its direction word denies and a «знак картки» without grounds are
+ * the engine's output raises it. "6": a sign its direction word denies and a «знак картки» without grounds are
  * marked (IMP-05 FR 5); amounts with a trailing third decimal («13.300») are asked about (#2318).
  */
-export const PARSE_ENGINE_VERSION = "5";
+export const PARSE_ENGINE_VERSION = "6";
 
 /**
  * The version of the engine's set of bank profiles — the bank-specific readings (the fee columns, the card statement's

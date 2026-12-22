@@ -91,13 +91,21 @@ function withUserCells(
   return cells.length === 0 ? options : { ...options, userCells: cells };
 }
 
+/**
+ * `readDelimitedFile` with the sheet of a workbook chosen by the statement's own reading (IMP-15 FR 8, #2294): every
+ * reader of a statement file — the parse, the original page, the history parse — reads the same sheet.
+ */
+export function readStatementFile(bytes: Uint8Array, options: ReadOptions = {}): FileReading {
+  return readDelimitedFile(bytes, options, (sheet) => parseStatement(sheet).events.events);
+}
+
 export function parseStatement(
   bytes: Uint8Array,
   options: ReadOptions = {},
   statement: StatementOptions = {},
   binding?: OpenedAccountBinding,
 ): StatementParse {
-  const { rows: fileRows, headerRow, ...reading } = readDelimitedFile(bytes, options);
+  const { rows: fileRows, headerRow, ...reading } = readStatementFile(bytes, options);
   // IMP-06 v2 FR 10, FR 11: the file's locale and the currency the caller names are hints of the analysis.
   const hinted =
     statement.fixedCurrency ??
