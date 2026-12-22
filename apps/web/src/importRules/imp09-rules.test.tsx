@@ -328,8 +328,8 @@ describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     ]);
     pick("E", "ignore");
     expect(role("E").value).toBe("ignore");
-    expect(role("E").closest("th")!.hasAttribute("data-ignored")).toBe(true);
-    expect(role("A").closest("th")!.hasAttribute("data-ignored")).toBe(false);
+    expect(role("E").closest("td")!.hasAttribute("data-ignored")).toBe(true);
+    expect(role("A").closest("td")!.hasAttribute("data-ignored")).toBe(false);
   });
 
   it("IMP-09@poc AC1: a column read as the balance gets the role «Сума» and the live preview at once asks for and shows the right sums", async () => {
