@@ -1,0 +1,159 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@willowsum/i18n";
+import { WizardBar } from "../wizard/WizardBar.tsx";
+import { ActionBar } from "./ActionBar.tsx";
+
+const css = readFileSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), "../styles/components.css"),
+  "utf8",
+).replace(/\/\*[\s\S]*?\*\//g, "");
+const block = (selector: string) =>
+  css.match(
+    new RegExp(`(?:^|\\})\\s*${selector.replace(/[.[\]()*+?^$|:>"=-]/g, "\\$&")}\\s*\\{([^{}]*)\\}`),
+  )?.[1] ?? "";
+
+const root = () => document.documentElement.style;
+const height = () => root().getPropertyValue("--ws-action-bar-height");
+const clearance = () => root().getPropertyValue("--ws-action-bar-clearance");
+
+/** jsdom lays nothing out: every action bar reports the box set here (by its text, else the default). */
+let boxes: Record<string, { top: number; bottom: number }> = {};
+const observers: { callback: () => void; disconnected: boolean }[] = [];
+
+beforeEach(() => {
+  boxes = {};
+  observers.length = 0;
+  vi.stubGlobal("innerHeight", 800);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const box = this.classList.contains("ws-action-bar")
+      ? (boxes[this.textContent ?? ""] ?? { top: 728, bottom: 800 })
+      : { top: 0, bottom: 0 };
+    return { ...box, height: box.bottom - box.top } as DOMRect;
+  });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      entry: { callback: () => void; disconnected: boolean };
+      constructor(callback: () => void) {
+        this.entry = { callback, disconnected: false };
+        observers.push(this.entry);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        this.entry.disconnected = true;
+      }
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("DS-14@poc FR 4: the pinned action bar", () => {
+  it("DS-14@poc FR 4: the bar is pinned to the bottom edge, in the flow, opaque, with a top line, on the sticky layer", () => {
+    const rule = block(".ws-action-bar");
+    expect(rule).toContain("position: sticky;");
+    expect(rule).toContain("inset-block-end: 0;");
+    expect(rule).toContain("z-index: var(--ws-layer-sticky);");
+    expect(rule).toContain("border-block-start: 1px solid var(--ws-line);");
+    expect(rule).toContain("background: var(--ws-surface-100);");
+  });
+
+  it("DS-14@poc FR 4: in a window lower than 320 px the bar is not pinned (WCAG 1.4.10)", () => {
+    expect(css).toMatch(/@media \(max-height: 319\.98px\)\s*\{\s*\.ws-action-bar\s*\{\s*position: static;/);
+  });
+
+  it("DS-14@poc FR 4: the page scrolls with a bottom offset of the bar's height, so a focused element is not under it", () => {
+    expect(block("html")).toContain("scroll-padding-block-end: var(--ws-action-bar-height, 0px);");
+    render(<ActionBar>a</ActionBar>);
+    expect(height()).toBe("72px");
+  });
+
+  it("SCR-02 «Майстер»: the wizard bar stands in the shared pinned bar", () => {
+    const { getByRole } = render(
+      <I18nProvider initialLocale="uk">
+        <WizardBar status="" primary={{ label: "Далі", onClick: () => {} }} />
+      </I18nProvider>,
+    );
+    expect(getByRole("group", { name: "Дії майстра" }).parentElement?.className).toBe("ws-action-bar");
+    expect(height()).toBe("72px");
+  });
+
+  it("SCR-02 «Майстер»: toasts stand above the bar, so they do not cover its buttons", () => {
+    for (const toast of [".ws-toast", ".ws-toast-stack"])
+      expect(block(toast)).toContain(
+        "inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));",
+      );
+    // Pinned, then at its own place a little above the edge (scrolled to the end): the toast clears its top.
+    render(<ActionBar>a</ActionBar>);
+    expect(clearance()).toBe("72px");
+    boxes["a"] = { top: 668, bottom: 740 };
+    act(() => void window.dispatchEvent(new Event("scroll")));
+    expect(clearance()).toBe("132px");
+    // Under short content, high in the window, or not yet on screen: the toast keeps its own place.
+    for (const box of [
+      { top: 228, bottom: 300 },
+      { top: 900, bottom: 972 },
+    ]) {
+      boxes["a"] = box;
+      act(() => void window.dispatchEvent(new Event("resize")));
+      expect(clearance()).toBe("");
+    }
+  });
+
+  it("DS-14@poc FR 4: a low window adds no scroll offset, while the toast still clears the bar in the flow", () => {
+    vi.stubGlobal("innerHeight", 300);
+    boxes["a"] = { top: 228, bottom: 300 };
+    render(<ActionBar>a</ActionBar>);
+    expect(height()).toBe("");
+    expect(clearance()).toBe("72px");
+  });
+
+  it("DS-14@poc FR 4: two bars at once give the larger values, and the variables go with the last bar", () => {
+    boxes["a"] = { top: 750, bottom: 800 };
+    boxes["b"] = { top: 700, bottom: 800 };
+    const two = render(
+      <>
+        <ActionBar>a</ActionBar>
+        <ActionBar>b</ActionBar>
+      </>,
+    );
+    expect(height()).toBe("100px");
+    two.rerender(
+      <>
+        <ActionBar>a</ActionBar>
+      </>,
+    );
+    expect(height()).toBe("50px");
+    expect(observers[0]!.disconnected).toBe(false);
+    two.unmount();
+    expect(height()).toBe("");
+    expect(clearance()).toBe("");
+    expect(observers[0]!.disconnected).toBe(true);
+  });
+
+  it("DS-14@poc FR 4: a bar that grows is measured again", () => {
+    render(<ActionBar>a</ActionBar>);
+    boxes["a"] = { top: 678, bottom: 800 };
+    act(() => observers[0]!.callback());
+    expect(height()).toBe("122px");
+  });
+
+  it("DS-14@poc FR 4: without ResizeObserver the bar still works and follows the window", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    const bar = render(<ActionBar>a</ActionBar>);
+    expect(height()).toBe("72px");
+    boxes["a"] = { top: 700, bottom: 800 };
+    act(() => void window.dispatchEvent(new Event("resize")));
+    expect(height()).toBe("100px");
+    bar.unmount();
+    expect(height()).toBe("");
+  });
+});

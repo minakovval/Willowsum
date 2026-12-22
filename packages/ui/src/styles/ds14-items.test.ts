@@ -83,8 +83,12 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     expect(literals).toEqual([]);
   });
 
-  it("DS-14@poc FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and there is no sticky bar", () => {
-    expect(all.filter((d) => d.property === "position" && d.value === "sticky")).toEqual([]);
+  it("DS-14@poc FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and the only sticky bar is the action bar, which the page keeps clear with a bottom scroll offset", () => {
+    const sticky = all
+      .filter((d) => d.property === "position" && d.value === "sticky")
+      .map((d) => d.selector);
+    expect(sticky).toEqual([".ws-action-bar"]);
+    expect(rule(components, "html")["scroll-padding-block-end"]).toBe("var(--ws-action-bar-height, 0px)");
     // The page content starts after the navigation (the sidebar or the rail), so the sidebar never overlaps it.
     expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);
