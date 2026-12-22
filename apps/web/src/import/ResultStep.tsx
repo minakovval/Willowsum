@@ -58,6 +58,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const { row, steps } = useWizardRow(t, batchId, "result");
   const head = (
     <Stepper
+      size="page"
       steps={steps}
       label={t("import.steps.label")}
       onSelect={(i) => {

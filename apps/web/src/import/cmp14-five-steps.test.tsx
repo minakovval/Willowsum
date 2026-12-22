@@ -81,4 +81,12 @@ describe("CMP-14@main-flows: the same five steps on every screen", () => {
     await new Promise((r) => setTimeout(r, 100));
     for (const i of [0, 1, 2, 4]) expect(state(i)).not.toBe("done");
   });
+
+  it.each(["files", "accounts", "categories", "review", "result"] as const)(
+    "CMP-14@main-flows «Кроки · стани»: «%s» shows the row in the page size",
+    (step) => {
+      show(step, { accountId: null, categories: true });
+      expect(screen.getByRole("list", { name: /Кроки/ }).getAttribute("data-size")).toBe("page");
+    },
+  );
 });

@@ -451,6 +451,8 @@ describe("IMP-08@poc — the address of the step", () => {
     // Nothing was created or parsed again on the way in.
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
+    // CMP-14@main-flows «Кроки · стани»: the row of a wizard page is in the page size.
+    expect(steps.getAttribute("data-size")).toBe("page");
     expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Перевірка");
   });
 });

@@ -146,6 +146,7 @@ export function ReviewStep({ batchId }: { batchId: string }) {
   const { row: wizardRow, steps: rowSteps } = useWizardRow(t, batchId, "review");
   const head = (
     <Stepper
+      size="page"
       steps={rowSteps}
       label={t("import.steps.label")}
       onSelect={(i) => {
