@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
@@ -56,6 +57,7 @@ beforeAll(async () => {
   const identity = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit,
     webOrigin: WEB,
     spaces,
