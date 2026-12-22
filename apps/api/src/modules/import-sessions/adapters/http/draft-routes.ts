@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineRoute } from "../../../../platform/http/route.ts";
+import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { openDraft, viewDraft, type DraftView } from "../../application/index.ts";
 import { batchSchema, guarded, owner, presentBatch } from "./routes.ts";
 import { handOffNow, importSessionsServices } from "./services.ts";
@@ -27,9 +27,13 @@ const draftSchema = z.object({
   step: z.enum(DRAFT_STEPS),
 });
 
-const present = (v: DraftView, step: DraftStep): z.input<typeof draftSchema> => ({
+const present = (
+  v: DraftView,
+  step: DraftStep,
+  principal: ProtectedContext["principal"],
+): z.input<typeof draftSchema> => ({
   step,
-  batch: presentBatch(v.batch, v.files),
+  batch: presentBatch(v.batch, v.files, principal),
   deleteAt: v.deleteAt.toISOString(),
   warnsOfDeletion: v.warns,
 });
@@ -54,7 +58,7 @@ export const getImportDraftRoute = defineRoute({
       const view = await viewDraft(deps, batchesTx(q), ctx.principal.userId);
       return view && { view, step: await currentDraftStep(draftStepTx(q), view.batch.id) };
     });
-    return { draft: read ? present(read.view, read.step) : null };
+    return { draft: read ? present(read.view, read.step, ctx.principal) : null };
   },
 });
 
@@ -92,7 +96,7 @@ export const openImportDraftRoute = defineRoute({
       }),
     );
     await handOffNow(audit, householdId, handOffs);
-    return { draft: present(result.view, step), matched: result.matched };
+    return { draft: present(result.view, step, ctx.principal), matched: result.matched };
   },
 });
 

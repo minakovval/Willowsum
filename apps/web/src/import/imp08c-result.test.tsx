@@ -756,11 +756,11 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
     expect(confirm(dialog).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("IMP-04@poc AC8: counts that the server no longer gives (`rollback: null`, the 7 days are over) read «Строк відкату минув» (FLW-10@poc AC5)", async () => {
+  it("IMP-04@poc AC8: counts that the server no longer gives (`rollback: null`, the 30 days are over) read «Строк скасування минув» (FLW-10@poc AC5)", async () => {
     const { dialog } = await openDialog({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () => countsReply(null),
     });
-    expect(await within(dialog).findByText(/Помилка\. Строк відкату минув\./)).toBeTruthy();
+    expect(await within(dialog).findByText(/Помилка\. Строк скасування минув\./)).toBeTruthy();
     expect(confirm(dialog).getAttribute("aria-disabled")).toBe("true");
   });
 
@@ -779,7 +779,7 @@ describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog
 });
 
 describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
-  it("IMP-04@poc FR 8 and IMP-16@poc FR 4: the line names the 7 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default (FLW-10@poc AC4, AC7; FLW-17@poc AC4)", async () => {
+  it("IMP-04@poc FR 8 and IMP-16@poc FR 4: the line names the 30 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default (FLW-10@poc AC4, AC7; FLW-17@poc AC4)", async () => {
     const { client } = api();
     renderAt(at, client);
     await resultShown();
@@ -879,7 +879,7 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(box()).toHaveProperty("checked", true);
   });
 
-  it("IMP-04@poc AC8: after the 7 days the step says «Строк відкату минув» and offers no rollback; the server's refusal reads the same in the dialog (FLW-10@poc AC5)", async () => {
+  it("IMP-04@poc AC8, IMP-04@import AC16: after the 30 days the step says «Строк скасування минув» and offers no rollback; the server's refusal reads the same in the dialog (FLW-10@poc AC5)", async () => {
     const expired = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -901,9 +901,22 @@ describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
-    expect(await within(dialog).findByText(/Помилка\. Строк відкату минув\./)).toBeTruthy();
+    expect(await within(dialog).findByText(/Помилка\. Строк скасування минув\./)).toBeTruthy();
     // The dialog stays open, the batch stays applied.
     expect(screen.getByRole("region", { name: /^Транзакцій записано/ })).toBeTruthy();
+  });
+
+  it("IMP-16@import FR 1, AC10: a user who may not cancel sees neither «Скасувати імпорт» nor «Строк скасування минув»", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf("applied", { batch: batchOf("applied", { cancelAllowed: false }) }),
+      }),
+    });
+    renderAt(at, client);
+    await resultShown();
+    expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
+    expect(screen.queryByText("Строк скасування минув.")).toBeNull();
   });
 
   it("IMP-04@poc FR 8: Escape closes the dialog without a request", async () => {
