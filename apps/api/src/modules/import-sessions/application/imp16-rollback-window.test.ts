@@ -55,9 +55,10 @@ function world(states: Record<string, string>, nowMs: number) {
 }
 
 describe("IMP-16@import FR 1: the cancel's 30 days and who may cancel", () => {
-  it("IMP-16@import FR 1, IMP-04@import FR 8 (IMP-16@poc FR 1): until exactly 30 days after the apply finished, computed from it", () => {
+  it("IMP-16@import FR 1, IMP-04@import FR 8, IMP-08@import AC13 (the date on «Готово»), FLW-10@import FR 6 (IMP-16@poc FR 1): until exactly 30 days after the apply finished, computed from it", () => {
     expect(ROLLBACK_DAYS).toBe(30);
     expect(rollbackUntil(new Date("2026-11-20T10:00:00Z")).toISOString()).toBe("2026-12-20T10:00:00.000Z");
+    expect(rollbackUntil(new Date("2026-12-11T10:00:00Z")).toISOString()).toBe("2027-01-10T10:00:00.000Z");
   });
 
   it("IMP-16@import FR 1, AC7, AC10: the Owner, an Admin and the author Editor; never another Editor, a Viewer or a scoped member", () => {

@@ -347,10 +347,10 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
 });
 
 describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the import", () => {
-  it("IMP-08@main-flows AC13: an import applied on 11 Dec 2026 says «Імпорт можна скасувати до 18 груд. 2026 р.» with the action «Скасувати імпорт» and has no «Відкотити»", async () => {
+  it("IMP-08@main-flows AC13, IMP-08@import AC13, FLW-10@import FR 6: an import applied on 11 Dec 2026 says «Імпорт можна скасувати до 10 січ. 2027 р.» (30 days; the older slice says 18 груд.) with the action «Скасувати імпорт» and has no «Відкотити»", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-11T10:00:00Z") });
     try {
-      const until = "2026-12-18T10:00:00Z";
+      const until = "2027-01-10T10:00:00Z";
       const later = { ...batch(), rollbackUntil: until };
       const { client } = api({
         [`GET /v1/import/batches/${BATCH}/result`]: () => ({
@@ -374,7 +374,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
       });
       renderAt(at, client);
       await shown();
-      expect(await screen.findByText(/Імпорт можна скасувати до 18 груд\. 2026 р\./)).toBeTruthy();
+      expect(await screen.findByText(/Імпорт можна скасувати до 10 січ\. 2027 р\./)).toBeTruthy();
       expect(screen.getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Відкотити/ })).toBeNull();
     } finally {

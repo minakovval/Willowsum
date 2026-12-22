@@ -94,7 +94,7 @@ beforeEach(() => {
 });
 
 describe("IMP-16@poc — «Відкотити» in the history", () => {
-  it("IMP-16@poc FR 1: an applied batch inside the 7 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
+  it("IMP-16@poc FR 1: an applied batch inside its 30 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
     renderAt(AT, api([record(BATCH, FILE, "mono.csv")]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     expect(within(table).queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
@@ -103,12 +103,12 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     expect(within(detail).getByText(/^Імпорт можна скасувати до /)).toBeTruthy();
   });
 
-  it("IMP-16@poc AC4: a batch applied 8 days ago has no «Відкотити» action; nor has a rolled-back one", async () => {
+  it("IMP-16@poc AC4: a batch applied 31 days ago (the older slice says 8) has no «Відкотити» action; nor has a rolled-back one", async () => {
     renderAt(
       AT,
       api([
         record(BATCH, FILE, "old.csv", {
-          appliedAt: new Date(Date.now() - 8 * DAY).toISOString(),
+          appliedAt: new Date(Date.now() - 31 * DAY).toISOString(),
           batch: { id: BATCH, name: null, state: "applied", rollbackUntil: ahead(-1) },
         }),
         record(OLD, OLD_FILE, "back.csv", {

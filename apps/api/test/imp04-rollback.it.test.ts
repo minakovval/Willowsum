@@ -835,7 +835,7 @@ describe("IMP-16@poc FR 6: a transfer whose other side is outside the batch is u
 });
 
 describe("IMP-16@poc FR 1, FR 3: 30 days, once", () => {
-  it("IMP-04@poc AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@poc AC4, IMP-16@import AC9, IMP-04@import FR 8, AC16: applied 31 days ago (the older slices say 8: the period is 30 days since release import) — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@poc AC5)", async () => {
+  it("IMP-04@poc AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@poc AC4, IMP-16@import AC9, IMP-04@import FR 8, AC16, NFR-12@import FR 5 (рядок «Скасування імпорту»: 30 днів, далі імпорт остаточний): applied 31 days ago (the older slices say 8: the period is 30 days since release import) — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@poc AC5)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
