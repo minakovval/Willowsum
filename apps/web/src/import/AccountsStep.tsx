@@ -23,9 +23,9 @@ import {
   createdCount,
   currencyUnknown,
   hasTarget,
+  joinedCurrencies,
   lackingCount,
   missingCurrencies,
-  rowCurrencies,
   rowId,
   targetsOf,
   type Action,
@@ -170,7 +170,12 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     return (
       own ?? {
         reading,
-        codes: [...new Set([...(reading.currency ? [reading.currency] : []), ...rowCurrencies(s.row)])],
+        codes: [
+          ...new Set([
+            ...(reading.currency ? [reading.currency] : []),
+            ...joinedCurrencies(s.row, step.rows, choices),
+          ]),
+        ],
         ofAccount: false,
       }
     );
@@ -194,7 +199,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const taken = choice.action === "existing" ? existing.find((a) => a.id === choice.accountId) : undefined;
     const accountCodes = taken?.currencies.map((c) => c.currency) ?? [];
     const lacks = taken
-      ? missingCurrencies([...new Set([...rowCurrencies(r), ...s.currencies])], accountCodes)
+      ? missingCurrencies(
+          [...new Set([...joinedCurrencies(r, step.rows, choices), ...s.currencies])],
+          accountCodes,
+        )
       : [];
     const sourceLine = [
       // With the fact of the account's currency in the row, the codes of the operations are not repeated here.
@@ -204,7 +212,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       // FR 8: where the offered balance comes from, while it is the one in the field.
       creating &&
       r.suggestedBalance &&
-      choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
+      s.choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
         ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
         : "",
       s.also.length > 0 ? t("importAccounts.also", { names: s.also.join(", ") }) : "",
@@ -492,7 +500,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           name={edited.row.name ?? t("importAccounts.unnamed")}
           fact={editedFact}
           rowCount={edited.row.rowCount}
-          fileCurrencies={rowCurrencies(edited.row)}
+          fileCurrencies={joinedCurrencies(edited.row, step.rows, choices)}
           spaceCurrency={step.spaceCurrency}
           onPreview={(choice) => step.previewCurrency(edited.id, choice)}
           onApply={(choice) => step.applyCurrency(edited.id, choice)}

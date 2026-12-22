@@ -100,6 +100,8 @@ const decisions = (calls: Call[]) =>
   posted(calls, "/decisions").flatMap((c) => (c.body as { decisions: Record<string, unknown>[] }).decisions);
 const rowOf = (name: string) => within(screen.getByRole("table")).getByText(name).closest("tr")!;
 const closed = (button: HTMLElement) => button.getAttribute("aria-disabled") === "true";
+/** The action of the currency line, by its real name (AC44 shows it is there when the currency can be changed). */
+const CHANGE = /^(Змінити|Вказати) валюту рахунку/;
 const next = () => screen.getByRole("button", { name: /^Далі: / });
 const ready = () => screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
 
@@ -148,12 +150,24 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(none.getByRole("button", { name: "Вказати валюту рахунку Заощадження" })).toBeTruthy();
   });
 
+  it.each([
+    ["equal-amounts", "EUR", null, "Припущення: суми в рядках збігаються"],
+    ["header", "EUR", null, "Припущення за заголовком колонки"],
+    ["column", "EUR", null, "За колонкою файлу"],
+    ["chosen", "EUR", null, "Вказали ви"],
+  ])("IMP-08@main-flows FR 7: the ground «%s» is worded", async (basis, currency, column, words) => {
+    const { client } = api(() => [travel(reading(currency, false, basis, column))]);
+    renderAt(at, client);
+    await ready();
+    expect(within(rowOf("Подорожі")).getByText(words)).toBeTruthy();
+  });
+
   it("IMP-08@main-flows FR 7: while the server does not send the reading, the row has no currency line and no button", async () => {
     const { client } = api(() => [row("t1", "Подорожі")]);
     renderAt(at, client);
     await ready();
     expect(screen.queryByText(/одна валюта|кілька валют|не визначено/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: CHANGE })).toBeNull();
   });
 
   it("IMP-08@main-flows AC45: an unknown currency has nothing preselected; the file's, the space's and every other supported currency are offered", async () => {
@@ -179,6 +193,22 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(codes).toEqual(expect.arrayContaining(["USD", "PLN", "GBP", "CHF"]));
     expect(new Set(codes).size).toBe(codes.length);
     expect(posted(calls, "/preview")).toHaveLength(0);
+  });
+
+  it("IMP-08@main-flows FR 7: a currency of a row added to this one is among the file's in the dialog and in the row's line", async () => {
+    const card = row("t1", "Картка", { ...reading(null, true, "column"), currencies: ["EUR"] });
+    const added = row("t2", "Злоті", { currency: "PLN", currencies: ["PLN"], decision: "merge", into: "t1" });
+    const { client } = api(() => [card, added]);
+    renderAt(at, client);
+    await ready();
+    expect(within(rowOf("Картка")).getByText("EUR, PLN · кілька валют")).toBeTruthy();
+    const { dialog } = await openDialog("Картка");
+    pickOne(dialog);
+    openCurrencies(dialog);
+    const codes = within(screen.getByRole("listbox"))
+      .getAllByRole("option")
+      .map((o) => o.textContent!.match(/\b[A-Z]{3}\b/)![0]);
+    expect(codes.slice(0, 3)).toEqual(["EUR", "PLN", "UAH"]);
   });
 
   it("IMP-08@main-flows AC46: the choice shows what changes, samples, why, how it is read now, the balance and the questions; nothing is saved, «Скасувати» changes nothing", async () => {
@@ -373,7 +403,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     creditCard: null,
   });
 
-  it("IMP-08@main-flows AC49: «Це мій наявний» with a one-currency account takes its currency, with no choice; an existing multi-currency account is not asked", async () => {
+  it("IMP-08@main-flows AC49: «Це мій наявний» with a one-currency account takes its currency and says it cannot be replaced; a multi-currency one reads as several", async () => {
     const taken = travel(WRONG, { decision: "existing", accountId: ACC });
     const { client } = api(() => [taken], {}, [account(["UAH"])]);
     renderAt(at, client);
@@ -381,14 +411,14 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     const one = within(rowOf("Подорожі"));
     expect(one.getByText("UAH · одна валюта")).toBeTruthy();
     expect(one.getByText("Валюта наявного рахунку, замінити її не можна")).toBeTruthy();
-    expect(one.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
+    expect(one.queryByRole("button", { name: CHANGE })).toBeNull();
     cleanup();
     resetAuthState();
     const multi = api(() => [taken], {}, [account(["UAH", "EUR"])]);
     renderAt(at, multi.client);
     await ready();
     expect(within(rowOf("Подорожі")).getByText("UAH, EUR · кілька валют")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: CHANGE })).toBeNull();
   });
 
   it("IMP-08@main-flows AC49: «+ додати ще валюту» stays for «Це мій наявний», and with it the account reads as one in several currencies", async () => {
@@ -399,7 +429,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     const one = within(rowOf("Подорожі"));
     fireEvent.click(one.getByRole("checkbox", { name: "+ додати ще валюту EUR" }));
     expect(await one.findByText(/^UAH, EUR · кілька валют/)).toBeTruthy();
-    expect(one.queryByRole("button", { name: /валюту рахунку/ })).toBeNull();
+    expect(one.queryByRole("button", { name: CHANGE })).toBeNull();
   });
 
   it("IMP-08@main-flows AC49: a refused replacement of the existing account's currency is named in its row", async () => {
@@ -432,12 +462,32 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
   });
 
   it("IMP-08@main-flows AC50: an account in one currency asks its balance in that currency only, an account in several one per currency", async () => {
-    const { client } = api(() => [travel(), family]);
+    const { client, calls } = api(() => [travel(), family]);
     renderAt(at, client);
     await ready();
     expect(within(rowOf("Подорожі")).getAllByRole("textbox")).toHaveLength(1);
     expect(within(rowOf("Подорожі")).queryByText("PLN")).toBeNull();
     expect(within(rowOf("Родинна")).getAllByRole("textbox")).toHaveLength(2);
+    await waitFor(() => expect(decisions(calls)).toHaveLength(2));
+    const type = (name: string, i: number, value: string) => {
+      const field = within(rowOf(name)).getAllByRole("textbox")[i]!;
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    type("Подорожі", 0, "12");
+    type("Родинна", 0, "34");
+    type("Родинна", 1, "56");
+    const sent = (key: string) =>
+      decisions(calls)
+        .filter((d) => d.account === key)
+        .at(-1)!.balances;
+    await waitFor(() => {
+      expect(sent("t1")).toEqual([{ amount: "12.00", currency: "EUR" }]);
+      expect(sent("t2")).toEqual([
+        { amount: "34.00", currency: "UAH" },
+        { amount: "56.00", currency: "EUR" },
+      ]);
+    });
   });
 
   it("IMP-08@main-flows FR 7: the currencies of a row are said once, in its currency line; the decision says what will be made", async () => {
@@ -448,5 +498,57 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     expect(one.getByText("Буде створено один рахунок із залишком у кожній валюті.")).toBeTruthy();
     expect(rowOf("Родинна").textContent!.match(/UAH, EUR/g)).toHaveLength(1);
     expect(one.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 7, FR 8: a balance in another currency than the account's one is neither offered nor sent", async () => {
+    const offered = travel(WRONG, {
+      suggestedBalance: { amount: "10.00", currency: "UAH", source: "statement", date: "2025-11-20" },
+    });
+    const { client, calls } = api(() => [offered]);
+    renderAt(at, client);
+    await ready();
+    await waitFor(() => expect(decisions(calls)).toHaveLength(1));
+    expect(decisions(calls)[0]).not.toHaveProperty("balances");
+    expect(rowOf("Подорожі").textContent).not.toContain("З виписки");
+  });
+
+  it("IMP-08@main-flows AC49: «+ додати ще валюту» covers the currency of a row added to this one", async () => {
+    const taken = travel(WRONG, { decision: "existing", accountId: ACC, currencies: ["EUR"] });
+    const other = row("t2", "Злоті", { currency: "PLN", currencies: ["PLN"], decision: "merge", into: "t1" });
+    const { client } = api(() => [taken, other], {}, [account(["EUR"])]);
+    renderAt(at, client);
+    await ready();
+    expect(within(rowOf("Подорожі")).getByRole("checkbox", { name: "+ додати ще валюту PLN" })).toBeTruthy();
+  });
+
+  const taken = travel(WRONG, { decision: "existing", accountId: ACC, currencies: ["EUR"] });
+  const added = (key: string, name: string, currency: string) =>
+    row(key, name, { currency, currencies: [currency], decision: "merge", into: "t1" });
+
+  it("IMP-08@main-flows AC49: «+ додати ще валюту» covers the currencies of every row added to this one", async () => {
+    const { client } = api(() => [taken, added("t2", "Злоті", "PLN"), added("t3", "Долари", "USD")], {}, [
+      account(["EUR"]),
+    ]);
+    renderAt(at, client);
+    await ready();
+    const one = within(rowOf("Подорожі"));
+    expect(one.getByRole("checkbox", { name: "+ додати ще валюту PLN" })).toBeTruthy();
+    expect(one.getByRole("checkbox", { name: "+ додати ще валюту USD" })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC49, AC50: a row with an added one, changed to «Створити», asks its one currency; back to the account, the added currency returns", async () => {
+    const { client, calls } = api(() => [taken, added("t2", "Злоті", "PLN")], {}, [account(["EUR"])]);
+    renderAt(at, client);
+    await ready();
+    const pick = (label: string, value: string) =>
+      fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } });
+    pick("Що зробити з рахунком Подорожі", "create");
+    await waitFor(() => expect(decisions(calls).at(-1)).toMatchObject({ account: "t1", action: "create" }));
+    expect(rowOf("Подорожі").textContent).toContain("Злоті");
+    expect(within(rowOf("Подорожі")).getAllByRole("textbox")).toHaveLength(1);
+    expect(within(rowOf("Подорожі")).queryByRole("checkbox", { name: /додати ще валюту/ })).toBeNull();
+    pick("Що зробити з рахунком Подорожі", "existing");
+    pick("Наявний рахунок для Подорожі", ACC);
+    expect(within(rowOf("Подорожі")).getByRole("checkbox", { name: "+ додати ще валюту PLN" })).toBeTruthy();
   });
 });

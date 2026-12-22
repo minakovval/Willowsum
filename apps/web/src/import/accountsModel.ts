@@ -41,6 +41,21 @@ export const rowCurrencies = (r: AccountRow): readonly string[] =>
   r.currencies && r.currencies.length > 0 ? r.currencies : r.currency ? [r.currency] : [];
 
 /**
+ * The currencies of a row and of the rows added to it («Додати до іншого…»): they stay the file's, also when the account
+ * reads as one-currency.
+ */
+export const joinedCurrencies = (
+  r: AccountRow,
+  rows: readonly AccountRow[],
+  choices: ReadonlyMap<string, Choice>,
+): readonly string[] => [
+  ...new Set([
+    ...rowCurrencies(r),
+    ...rows.filter((x) => choices.get(rowId(x))?.into === rowId(r)).flatMap(rowCurrencies),
+  ]),
+];
+
+/**
  * IMP-02@main-flows FR 3, AC3 (G14): the currencies of a file's rows that a single-currency open account lacks, in the
  * file's order; none for an account with several currencies (the apply gives it the wallets, IMP-02 FR 2) or one whose
  * currency is not known. Pure: the account's own currencies come as codes.
