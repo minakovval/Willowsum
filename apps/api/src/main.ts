@@ -834,6 +834,13 @@ const server = buildServer({
                   audit,
                 }),
               },
+              // IMP-03 FR 35: which operation each side is — its texts and its category.
+              sideFacts: {
+                texts: (householdId, ids) =>
+                  createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
+                categories: (householdId, ids) =>
+                  createTransactionCategories(databases.for("categorization")).categoriesOf(householdId, ids),
+              },
               candidates: createTransferCandidates(databases.for("transactions")),
               rates: (requests) =>
                 createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(

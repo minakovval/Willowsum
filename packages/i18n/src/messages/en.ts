@@ -4341,6 +4341,18 @@ export const en: Messages = {
   "import.draft.continue": "Continue import",
   "import.draft.error": "Could not open the draft. Try again.",
   "import.draft.disabled": "There is an unfinished import — continue it from the banner.",
+  "import.draft.cancel": "Cancel import",
+  "import.draft.cancel.title": "Cancel the unfinished import?",
+  "import.draft.cancel.text":
+    "This will be deleted: {files} and everything you have chosen. Nothing has been written to transactions. You cannot undo this.",
+  "import.draft.cancel.keep": "Keep draft",
+  "import.draft.cancel.busy": "Cancelling…",
+  "import.draft.cancel.failed": "Error: could not cancel the import. Try again.",
+  "import.draft.applied.title": "The import was not cancelled",
+  "import.draft.applied.text":
+    "It was already applied in another window or on another device, so the transactions are recorded.",
+  "import.draft.missing.title": "There is no unfinished import any more",
+  "import.draft.missing.text": "It was deleted in another window or on another device.",
   "import.draft.restart": "Start over",
   "import.draft.delete": "Delete draft",
   "import.draft.deleteFailed": "Could not delete the draft. Try again.",
@@ -4857,7 +4869,7 @@ export const en: Messages = {
   "importResult.notParsed.text": "Upload the files and wait for them to be read first.",
   "txDetail.menu.pair": "Mark as transfer",
   "pairs.intro":
-    "Transfers between your accounts and currency exchanges. A pair counts as neither an expense nor an income.",
+    "Transfers, currency exchanges, refunds and holds that belong together. A transfer or exchange is neither an expense nor an income, a refund is not income, and a confirmed hold is hidden.",
   "pairs.parts": "Parts of the «Pairs» tab",
   "pairs.part.proposals": "Proposals",
   "pairs.part.proposalsCount": "Proposals · {count}",
@@ -4896,6 +4908,10 @@ export const en: Messages = {
   "pairs.side.refund": "Refund",
   "pairs.side.hold": "Hold",
   "pairs.side.charge": "Charge",
+  "pairs.side.out": "Money out",
+  "pairs.side.in": "Money in",
+  "pairs.side.open": "Open transaction",
+  "pairs.side.openLabel": "Open transaction: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":
     "A refund is not income. If it has no category or an income one, it takes the purchase's category.",
   "pairs.hold.effect": "Once confirmed, the hold is hidden. «Unpair» brings it back.",

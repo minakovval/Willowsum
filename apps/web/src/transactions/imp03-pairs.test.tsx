@@ -108,6 +108,7 @@ function pairsPage(items: Proposal[], extra: Record<string, Reply | ((...a: neve
     "GET /v1/transfer-proposals": proposals(items),
     "GET /v1/transaction-review": { status: 200, body: { count: 0 } },
     "GET /v1/accounts": { status: 200, body: ACCOUNTS },
+    "GET /v1/categories": { status: 200, body: { groups: [] } },
     ...(extra as Record<string, Reply>),
   });
   renderAt("#/money/transactions/pairs", api.client);
@@ -115,6 +116,7 @@ function pairsPage(items: Proposal[], extra: Record<string, Reply | ((...a: neve
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "");
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
@@ -1143,5 +1145,97 @@ describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Це переказ" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Рахунок закрито");
     expect(screen.getByRole("article")).toBeTruthy();
+  });
+});
+
+describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () => {
+  const CATEGORY = "00000000-0000-4000-8000-0000000000c1";
+  const categories: Reply = {
+    status: 200,
+    body: {
+      groups: [
+        {
+          kind: "expense",
+          categories: [{ id: CATEGORY, name: "Продукти", icon: "cart" }],
+        },
+      ],
+    },
+  };
+  const texts = (counterparty: string | null, description: string | null, categoryId: string | null) => ({
+    counterparty,
+    description,
+    categoryId,
+  });
+  const withTexts = (p: Proposal, out: object, inn: object): Proposal => ({
+    ...p,
+    outflow: { ...(p["outflow"] as object), ...out },
+    inflow: { ...(p["inflow"] as object), ...inn },
+  });
+  const SHOP = withTexts(
+    REFUND_PAIR,
+    texts("Синтетичний маркет", "SYNTHETIC MARKET 001", CATEGORY),
+    texts("Синтетичний маркет", "синтетичний  МАРКЕТ", null),
+  );
+  const open = (card: HTMLElement) => within(card).getAllByRole("link", { name: /^Відкрити операцію/ });
+
+  it("IMP-03@poc FR 35: a side shows the counterparty, a differing description and the category, and nothing for no category", async () => {
+    pairsPage([SHOP], { "GET /v1/categories": categories });
+    const c = await card(/Повернення/);
+    const [out, inn] = [...c.querySelectorAll<HTMLElement>(".pairs-side")];
+    expect(within(out!).getByText("Синтетичний маркет")).toBeTruthy();
+    expect(within(out!).getByText("SYNTHETIC MARKET 001")).toBeTruthy();
+    expect(await within(out!).findByText("Продукти")).toBeTruthy();
+    // The same text in another case and spacing is not said twice, and no category is no line.
+    expect(within(inn!).getByText("Синтетичний маркет")).toBeTruthy();
+    expect(inn!.textContent).not.toContain("МАРКЕТ");
+    expect(inn!.textContent).not.toContain("Продукти");
+  });
+
+  it("IMP-03@poc FR 35: without a counterparty the description stands for it; without both the side says so", async () => {
+    pairsPage([withTexts(proposal(), texts(null, "переказ на ощадний", null), texts(null, null, null))]);
+    const c = await card(/Переказ/);
+    expect(within(c).getByText("переказ на ощадний")).toBeTruthy();
+    expect(within(c).getByText("Без контрагента")).toBeTruthy();
+  });
+
+  it("IMP-03@poc FR 35: every side of every kind has a link to its operation, named apart", async () => {
+    const hold: Proposal = { ...SHOP, pairKind: "hold", kind: "hold" };
+    for (const p of [proposal(), EXCHANGE, SHOP, hold]) {
+      pairsPage([p]);
+      const c = await screen.findByRole("article");
+      const links = open(c);
+      expect(links.map((l) => l.getAttribute("href"))).toEqual(
+        ["outflow", "inflow"].map(
+          (side) =>
+            `#/money/transactions/${(p[side as "outflow"] as { transactionId: string }).transactionId}`,
+        ),
+      );
+      const names = links.map((l) => plain(l.getAttribute("aria-label")));
+      expect(new Set(names).size).toBe(2);
+      cleanup();
+    }
+  });
+
+  it("IMP-03@poc FR 35: «Підтверджені» says the same of its sides, and Back returns to that part", async () => {
+    const pair = confirmed({});
+    pairsPage([], {
+      "GET /v1/categories": categories,
+      "GET /v1/transfer-pairs": pairList([withTexts(pair, texts("Олена Синтетична", null, CATEGORY), {})]),
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: "Підтверджені · 1" }));
+    const c = await screen.findByRole("article");
+    expect(within(c).getByText("Олена Синтетична")).toBeTruthy();
+    expect(await within(c).findByText("Продукти")).toBeTruthy();
+    fireEvent.click(open(c)[0]!);
+    await waitFor(() => expect(window.location.hash).not.toBe("#/money/transactions/pairs"));
+    window.history.back();
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Підтверджені · 1" }).hasAttribute("checked")).toBe(true),
+    );
+  });
+
+  it("IMP-03@poc FR 35: the line under the tab holds for all four kinds", async () => {
+    pairsPage([proposal()]);
+    expect(await screen.findByText(/повернення й холди/)).toBeTruthy();
   });
 });
