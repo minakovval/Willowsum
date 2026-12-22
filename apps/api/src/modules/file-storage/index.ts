@@ -26,6 +26,7 @@ import {
   type Download,
   type FilesDeps,
   type LinkKey,
+  type Stored,
   type StoredFile,
   type StoreRequest,
   type UploadBudget,
@@ -46,6 +47,7 @@ export {
   REJECTION_CODES,
   rejection,
   SIGNED_LINK_MAX_TTL_MS,
+  ATTACHMENT_FORMATS,
 } from "./domain/index.ts";
 export type { Rejection, RejectionCode } from "./domain/index.ts";
 export { CONTENT_TYPES, FILE_FORMATS, SPACE_LIMITS_LOCK } from "./adapters/index.ts";
@@ -64,6 +66,7 @@ export type {
   Download,
   FileKind,
   LinkKey,
+  Stored,
   StoredFile,
   StoreRequest,
   ScanVerdict,
@@ -79,8 +82,12 @@ export { clamdScanner, eicarTestString, missingVirusScanner, testVirusScanner } 
  * only through signed links of at most 15 minutes.
  */
 export interface FileStorage {
-  /** Reads, checks and stores one file of the space; `FileRejectedError` leaves nothing stored. */
-  store(request: StoreRequest): Promise<StoredFile>;
+  /**
+   * Reads, checks and stores one file of the space; `FileRejectedError` leaves nothing stored. An attachment
+   * (`kind: "attachment"`, BUD-13@import FR 4) is JPG, PNG, HEIC or PDF of at most 20 MiB, and bytes the space already
+   * holds as an attachment are not stored again: that file comes back, marked `duplicate`.
+   */
+  store(request: StoreRequest): Promise<Stored>;
   /** A file of the space, or `FileNotFoundError`. */
   find(householdId: string, fileId: string): Promise<StoredFile>;
   /** A signed link to a file of the space (`ttlMs` ≤ 15 minutes, the default). */
@@ -97,8 +104,11 @@ export interface FileStorage {
   ): { token: string; expiresAt: Date };
   /** The subject id a token of `kind` opens for a caller of the space now; null — malformed, other space, expired. */
   verifySubject(householdId: string, kind: string, token: string): string | null;
-  /** Opens a signed link for a caller of the space: the original bytes, as a download only. */
-  open(householdId: string, token: string): Promise<Download>;
+  /**
+   * Opens a signed link for a caller of the space: the original bytes, as a download only. With `fileId`, a link of
+   * another file is not found.
+   */
+  open(householdId: string, token: string, fileId?: string): Promise<Download>;
   /**
    * The original bytes of a file of the space, for a server step of the same space (the parse step, IMP-01 FR 5);
    * never served to a client (that is `link` and `open`). `FileNotFoundError` for another space's or an unknown file.
@@ -164,7 +174,7 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
       signSubject(deps.linkKey, kind, { householdId, subjectId }, files.now(), ttlMs),
     verifySubject: (householdId, kind, token) =>
       verifySubject(deps.linkKey, kind, householdId, token, files.now()),
-    open: (householdId, token) => openLink(files, householdId, token),
+    open: (householdId, token, fileId) => openLink(files, householdId, token, fileId),
     read: (householdId, fileId) => readFile(files, householdId, fileId),
     remove: (householdId, fileId, actorId) => removeFile(files, householdId, fileId, actorId),
     usage: (householdId) => spaceUsage(files, householdId),

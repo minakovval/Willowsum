@@ -3201,6 +3201,10 @@ export const en: Messages = {
   // BUD-13@PoC b), FIN-03@PoC e): «Розділити транзакцію» (S-049).
   "tx.saving": "Saving…",
   "tx.error.accountClosed": "The account is closed: its transactions are read-only.",
+  "tx.attachments.limit": "The transaction already has 10 attachments",
+  "tx.attachments.tooLarge": "The file is too large (20 MB at most)",
+  "tx.attachments.type": "This file type is not supported",
+  "tx.attachments.infected": "The file did not pass the security check",
   "tx.error.merged": "This transaction is merged into another: change the one that stays.",
   "tx.error.transfer": "Transfers between your own accounts are not split.",
   "tx.error.invalid": "Check the values and try again.",

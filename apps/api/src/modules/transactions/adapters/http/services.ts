@@ -4,6 +4,7 @@ import type { ListTotals } from "../../../../platform/lists/list-total.ts";
 import type { AccountDirectory } from "../../../accounts/index.ts";
 import type { CategoryDirectory, CategoryRef } from "../../../categories/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
+import type { FileStorage } from "../../../file-storage/index.ts";
 import { REPORTING_CURRENCY } from "../../../fx-rates/index.ts";
 import { defaultZoneTodays, type SpaceTodays } from "../../../household/index.ts";
 import type {
@@ -86,6 +87,9 @@ export interface ListAccountNames {
   names(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
+/** Module file-storage, as the attachments use it (BUD-13@import FR 4). */
+export type AttachmentFiles = Pick<FileStorage, "store" | "budget" | "find" | "link" | "open" | "remove">;
+
 const BRAND = Symbol("willowsum-transactions-services");
 
 /**
@@ -96,6 +100,8 @@ const BRAND = Symbol("willowsum-transactions-services");
 export interface TransactionsServices {
   readonly [BRAND]: true;
   readonly deps: TransactionsDeps;
+  /** The storage of attachments; null — not wired, and the attachment routes answer 503. */
+  readonly files: AttachmentFiles | null;
   /** Epoch ms of the services' clock: the window of «Відмінити» after «Видалити» (DS-03@PoC AC10). */
   readonly now: () => number;
   /** «Розділити» (BUD-13 FR 6–8): the same ports and the space's category tree; null when it is not wired. */
@@ -144,6 +150,8 @@ export function createTransactionsServices(options: {
   readonly audit: Pick<AuditLog, "record"> & Partial<Pick<AuditLog, "entriesFor">>;
   readonly clock: { now(): number };
   readonly newId: () => string;
+  /** BUD-13@import FR 4: file-storage, for attachments; without it those routes answer 503. */
+  readonly files?: AttachmentFiles;
   /** The categories module's directory, for the categories of split parts; without it «Розділити» answers 500. */
   readonly categories?: Pick<CategoryDirectory, "category"> & Partial<Pick<CategoryDirectory, "holding">>;
   /** The flag runtime (feature-flags), for `transactions.states` on the create and edit form; without it — off. */
@@ -191,6 +199,7 @@ export function createTransactionsServices(options: {
   return {
     [BRAND]: true,
     deps,
+    files: options.files ?? null,
     now: () => options.clock.now(),
     splits: options.categories ? { ...deps, categories: options.categories } : null,
     transfers: options.rates

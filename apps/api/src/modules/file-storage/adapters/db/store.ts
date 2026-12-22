@@ -79,6 +79,14 @@ export function databaseFilesStore(db: ModuleDatabase): FilesStore {
             );
             return rows[0] ? fromRow(rows[0]) : null;
           },
+          async findByContent(kind, sha256) {
+            const { rows } = await q.query<FileRow>(
+              `SELECT ${COLUMNS} FROM files WHERE household_id = $1 AND sha256 = $2 AND kind = $3
+                ORDER BY created_at, id LIMIT 1`,
+              [householdId, Buffer.from(sha256, "hex"), kind],
+            );
+            return rows[0] ? fromRow(rows[0]) : null;
+          },
           async remove(fileId) {
             const { rowCount } = await q.query("DELETE FROM files WHERE household_id = $1 AND id = $2", [
               householdId,

@@ -48,8 +48,10 @@ AC6 і рядок «Технічна межа сховища»; IMP-01@poc п. 3
     `space-limits:<простір>`, `SPACE_LIMITS_LOCK`) повторна перевірка 100 ГіБ, рядок, об'єкт `spaces/<простір>/files/<файл>`,
     запис аудиту. Відхилення — `FileRejectedError` (`rejection`: `code`, `status` 413 або 422, `ceiling`, `message.uk|en`), і
     нічого не збережено ні в сховищі, ні в базі;
+  - `store` з `kind: "attachment"` (BUD-13@import FR 4, EC6): JPG, PNG, HEIC, PDF за вмістом, до 20 МіБ; ті самі байти
+    серед вкладень простору не зберігаються вдруге — повертається наявний файл із `duplicate: true`;
   - `find(householdId, fileId)`, `link(householdId, fileId, ttlMs?)` → `{ token, expiresAt }` (≤ 15 хв),
-    `open(householdId, token)` → `Download` `{ status: 200, headers, body }`: `content-type` за вмістом,
+    `open(householdId, token, fileId?)` (з `fileId` — лише посилання саме цього файлу) → `Download` `{ status: 200, headers, body }`: `content-type` за вмістом,
     `content-disposition: attachment`, `x-content-type-options: nosniff`, `cache-control: private, no-store`, CSP `sandbox`;
     посилання іншого простору, підроблене, прострочене чи на видалений файл — `FileNotFoundError` (одна відповідь);
   - `read(householdId, fileId)` → байти оригіналу для серверного кроку того самого простору (крок розбору import-sessions,

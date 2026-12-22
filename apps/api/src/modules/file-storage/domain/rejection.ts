@@ -20,6 +20,8 @@ export const REJECTION_CODES = [
   "PARSE_MEMORY",
   "SPACE_STORAGE_LIMIT",
   "INFECTED",
+  "ATTACHMENT_TYPE",
+  "ATTACHMENT_TOO_LARGE",
 ] as const;
 export type RejectionCode = (typeof REJECTION_CODES)[number];
 
@@ -110,6 +112,15 @@ const REJECTIONS: { readonly [C in RejectionCode]: Omit<Rejection, "code"> } = {
   INFECTED: {
     status: 422,
     message: { uk: "Файл не пройшов перевірку безпеки", en: "The file did not pass the security check" },
+  },
+  ATTACHMENT_TYPE: {
+    status: 422,
+    message: { uk: "Тип файлу не підтримується", en: "This file type is not supported" },
+  },
+  ATTACHMENT_TOO_LARGE: {
+    // No `ceiling`: «Розділіть файл» is the advice of an import file, not of a receipt (BUD-13@import FR 4).
+    status: 413,
+    message: { uk: "Файл завеликий (максимум 20 МБ)", en: "The file is too large (20 MB at most)" },
   },
   SPACE_STORAGE_LIMIT: {
     status: 413,

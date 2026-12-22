@@ -8,6 +8,8 @@ const MiB = 1024 * 1024;
 export const FILE_LIMITS = Object.freeze({
   /** One file, counted on the request stream before buffering (ARC-06 FR 4, IMP-01 FR 13). */
   fileBytes: 100 * MiB,
+  /** One attachment of a transaction (BUD-13@import FR 4: «до 20 МБ»). */
+  attachmentBytes: 20 * MiB,
   /** One upload request, counted on the request stream (ARC-06 FR 4; IMP-01 FR 13: a batch is up to 150 MB). */
   requestBytes: 600 * MiB,
   /** A ZIP package (XLSX) after unpacking, all elements together (ARC-06 FR 4). */

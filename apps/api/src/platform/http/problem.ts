@@ -318,6 +318,8 @@ export const PROBLEMS = {
   FILE_REJECTED: { status: 422, title: "The file was not accepted" },
   /** The same for a size: the file, the upload, the batch or the space's storage is over its technical ceiling. */
   FILE_TOO_LARGE: { status: 413, title: "The file is over a technical ceiling" },
+  /** BUD-13@import FR 4: «Досягнуто 10 вкладень»; nothing was attached. */
+  ATTACHMENTS_LIMIT: { status: 409, title: "The transaction already has 10 attachments" },
   /** IMP-01@PoC FR 10: the batch's state does not allow this step; nothing was written. */
   BATCH_STATE_CONFLICT: { status: 409, title: "The batch's state does not allow this" },
   /**

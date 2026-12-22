@@ -43,6 +43,7 @@ function fake(spaceBytes: number) {
             stored.push(f);
           },
           find: async () => null,
+          findByContent: async () => null,
           remove: async () => false,
         };
         try {

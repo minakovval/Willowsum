@@ -591,9 +591,19 @@ IMP-04@main-flows FR 3 (сценарій 5 `main-flows`): `createSheetFingerprin
 - `createTransactionsServices({ …, inRefundPair? })` (IMP-03@poc п. 12): порт модуля transfer-matching — сторона підтвердженої пари
   повернення не є ногою переказу (`POST /v1/transactions/{id}/transfer` → 400 `in_transfer`).
 
+- Вкладення транзакції (BUD-13@import FR 4, EC6; ключ і прапорець `transactions.attributes`):
+  `POST|GET /v1/transactions/{transactionId}/attachments`, `POST …/{fileId}/link`, `GET …/{fileId}/content?token=`,
+  `DELETE …/{fileId}`. Один файл на запит: JPG, PNG, HEIC, PDF до 20 МБ, не більше 10 на транзакцію (під advisory lock
+  простору, тож і одночасні завантаження), після перевірки на віруси модуля file-storage; ті самі байти не зберігаються
+  вдруге (`duplicate: true`). Права — права на транзакцію; обмежений учасник і чужий простір — «не знайдено». Файл без
+  жодної транзакції видаляється зі сховища. Запис, що лишився після «Об'єднати», показує й вкладення злитої копії (IMP-04
+  FR 9, нічого не переноситься); вкладення видаленої транзакції повертаються з «Відмінити». Таблиця
+  `transaction_attachments` (`0030_attachments.sql`), стирається зі стиранням даних простору.
+
 ## Залежності
 
-Шар: subject. Модулі: accounts, audit, bulk-actions (типи портів), categories, fx-rates, ledger (`apps/api/module-rules.json`).
+Шар: subject. Модулі: accounts, audit, bulk-actions (типи портів), categories, file-storage (вкладення), fx-rates, ledger
+(`apps/api/module-rules.json`).
 Викликає його import-sessions (`ImportedTransactions`, `ImportWriteRefused`).
 
 ## Події

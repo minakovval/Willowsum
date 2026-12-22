@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { FILE_LIMITS, reject } from "../domain/index.ts";
+import { ATTACHMENT_CONTENT_TYPES, attachmentFormat, FILE_LIMITS, reject } from "../domain/index.ts";
 import { signLink, verifyLink, type LinkKey } from "./signed-link.ts";
 import type { UploadBudget } from "./upload-budget.ts";
 import { scanFile, type VirusScanner } from "./virus-scan.ts";
@@ -11,7 +11,7 @@ import { scanFile, type VirusScanner } from "./virus-scan.ts";
  * object storage or the database. It is served only through a signed link (≤ 15 minutes) of its own space, only as a
  * download with the type of its content and `nosniff`.
  */
-export const FILE_KINDS = ["statement", "history-file"] as const;
+export const FILE_KINDS = ["statement", "history-file", "attachment"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
 export interface StoredFile {
@@ -29,6 +29,8 @@ export interface StoredFile {
 }
 
 export interface FilesTx {
+  /** The oldest file of a kind with these bytes (SHA-256, hex), or null. */
+  findByContent(kind: FileKind, sha256: string): Promise<StoredFile | null>;
   /** The space-level lock of limits (NFR-15 FR 31: the same lock as plan limits), held to the end of the transaction. */
   lockSpaceLimits(): Promise<void>;
   /** Bytes of every file of the space. */
@@ -99,6 +101,13 @@ export interface StoreRequest {
 
 const FILE_NAME_MAX = 255;
 
+/** BUD-13@import FR 4: an attachment is judged by its size and its first bytes, not by the statement inspection. */
+function inspectAttachment(bytes: Uint8Array): FileInspection {
+  if (bytes.length > FILE_LIMITS.attachmentBytes) reject("ATTACHMENT_TOO_LARGE");
+  const format = attachmentFormat(bytes) ?? reject("ATTACHMENT_TYPE");
+  return { format, contentType: ATTACHMENT_CONTENT_TYPES[format] };
+}
+
 /** A file name safe to keep: one line, no path, at most 255 characters; «file» when nothing is left. */
 export function cleanFileName(name: string): string {
   const base = name.normalize("NFC").split(/[\\/]/).pop() ?? "";
@@ -117,7 +126,10 @@ function purpose(fileId: string): string {
   return `file:${fileId}`;
 }
 
-export async function storeFile(deps: FilesDeps, request: StoreRequest): Promise<StoredFile> {
+/** A stored file, or — for an attachment whose bytes the space already holds — that file, marked `duplicate`. */
+export type Stored = StoredFile & { readonly duplicate?: true };
+
+export async function storeFile(deps: FilesDeps, request: StoreRequest): Promise<Stored> {
   // The file is held in memory from its read to the end of its store; the shared upload memory is given back on every path.
   try {
     return await storeFileHeld(deps, request);
@@ -126,7 +138,7 @@ export async function storeFile(deps: FilesDeps, request: StoreRequest): Promise
   }
 }
 
-async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<StoredFile> {
+async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<Stored> {
   const limit = deps.spaceBytes ?? FILE_LIMITS.spaceBytes;
   const { householdId } = request;
   if (request.declaredBytes !== undefined) {
@@ -134,7 +146,8 @@ async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<St
     if (used + request.declaredBytes > limit) reject("SPACE_STORAGE_LIMIT");
   }
   const bytes = await request.budget.read(request.body);
-  const inspection = await deps.inspector.inspect(bytes);
+  const inspection =
+    request.kind === "attachment" ? inspectAttachment(bytes) : await deps.inspector.inspect(bytes);
   // IMP-19@import FR 6: nothing is stored before the check passes.
   if ((await scanFile(deps.scanner, bytes)) === "infected") reject("INFECTED");
   const id = deps.newId();
@@ -152,9 +165,16 @@ async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<St
   };
   const sealed = await deps.crypto.sealBytes(householdId, purpose(id), bytes);
   let put = false;
+  let existing: StoredFile | null = null;
   try {
     await deps.store.inSpace(householdId, async (tx) => {
       await tx.lockSpaceLimits();
+      // BUD-13@import EC6: the same attachment takes no room twice. Under the space's lock, so two uploads of one new
+      // file at once store one.
+      if (file.kind === "attachment") {
+        existing = await tx.findByContent("attachment", file.sha256);
+        if (existing) return;
+      }
       if ((await tx.usedBytes()) + file.sizeBytes > limit) reject("SPACE_STORAGE_LIMIT");
       await tx.insert(file);
       await deps.objects.put(file.objectKey, sealed);
@@ -165,7 +185,9 @@ async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<St
     if (put) await deps.objects.delete(file.objectKey).catch(() => undefined);
     throw error;
   }
-  return file;
+  // The type is narrowed away by the assignment inside the callback.
+  const found = existing as StoredFile | null;
+  return found ? { ...found, duplicate: true } : file;
 }
 
 export async function findFile(deps: FilesDeps, householdId: string, fileId: string): Promise<StoredFile> {
@@ -200,9 +222,14 @@ function disposition(name: string): string {
  * The answer to a signed link opened by a caller of `householdId`: the original bytes as a download only. A link of
  * another space, a tampered or expired one, or a removed file is FileNotFoundError.
  */
-export async function openLink(deps: FilesDeps, householdId: string, token: string): Promise<Download> {
+export async function openLink(
+  deps: FilesDeps,
+  householdId: string,
+  token: string,
+  expectedFileId?: string,
+): Promise<Download> {
   const fileId = verifyLink(deps.linkKey, householdId, token, deps.now());
-  if (!fileId) throw new FileNotFoundError();
+  if (!fileId || (expectedFileId !== undefined && fileId !== expectedFileId)) throw new FileNotFoundError();
   const file = await findFile(deps, householdId, fileId);
   const sealed = await deps.objects.get(file.objectKey);
   if (!sealed) throw new FileNotFoundError();

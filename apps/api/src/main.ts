@@ -772,6 +772,8 @@ const server = buildServer({
               audit,
               clock: systemClock,
               newId: randomUUID,
+              // BUD-13@import FR 4: attachments, checked for viruses and stored by file-storage.
+              ...(files ? { files } : {}),
               categories: createCategoryDirectory({
                 db: databases.for("categories"),
                 audit,

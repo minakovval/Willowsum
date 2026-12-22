@@ -1,3 +1,4 @@
+import { attachmentRoutes } from "./attachments.ts";
 import { attributesRoutes } from "./attributes.ts";
 import { historyRoutes } from "./history.ts";
 import { reviewRoutes } from "./review.ts";
@@ -7,6 +8,7 @@ import { similarRoutes } from "./similar.ts";
 export const transactionsRoutes = [
   ...recordRoutes,
   ...attributesRoutes,
+  ...attachmentRoutes,
   ...reviewRoutes,
   ...historyRoutes,
   ...similarRoutes,

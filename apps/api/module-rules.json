@@ -191,6 +191,7 @@
         "audit",
         "bulk-actions",
         "categories",
+        "file-storage",
         "fx-rates",
         "household",
         "ledger",

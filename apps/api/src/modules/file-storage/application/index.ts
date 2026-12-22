@@ -22,6 +22,7 @@ export type {
   FilesDeps,
   FilesStore,
   FilesTx,
+  Stored,
   StoredFile,
   StoreRequest,
 } from "./files.ts";
