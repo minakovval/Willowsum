@@ -211,7 +211,7 @@ describe("IMP-08@main-flows FR 13: «Готово» after a refused apply, and a
 });
 
 describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are not offered to be skipped", () => {
-  it("IMP-08@main-flows FR 12: a file with several accounts and no currency column asks nothing about its rows and can be applied", async () => {
+  const open = (decisions: readonly unknown[]) => {
     const rowsPage = (_: unknown, u: URL) => ({
       status: 200,
       body: {
@@ -223,7 +223,12 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
       },
     });
     const review = {
-      counts: { rows: 7, states: { error: 7 }, changed: 0, signUnconfirmed: 0 },
+      counts: {
+        rows: 7,
+        states: { ok: 0, "needs-review": 0, "needs-clarification": 0, error: 7, excluded: 0 },
+        changed: 0,
+        signUnconfirmed: 0,
+      },
       signGroup: { rows: 0, action: null },
       analysis: {
         table: { headerRow: 1, dataRows: 7, evidence: [] },
@@ -240,14 +245,31 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
     const api = wizardApi({
       accountId: null,
       over: {
+        [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
+          status: 200,
+          body: {
+            decisions: decisions.map((decision) => ({ decision, decidedAt: "2026-11-02T10:00:00Z" })),
+            nextCursor: null,
+          },
+        }),
         [`GET ${base}/review`]: () => ({ status: 200, body: review }),
         [`GET ${base}/review/rows`]: rowsPage,
       },
     });
     renderAt(REVIEW_HREF, api.client);
+  };
+
+  it("IMP-08@main-flows FR 12: a file with several accounts and no currency column asks nothing about its rows and can be applied", async () => {
+    open([]);
     await screen.findByText("Питань немає");
     expect(screen.queryByRole("radio", { name: "Пропустити ці рядки" })).toBeNull();
     expect(screen.queryByText(/прочитано без сумнівів/)).toBeNull();
     expect(canApply()).toBe(true);
+  });
+
+  it("IMP-08@main-flows FR 12: a file whose own account «Рахунки» decided keeps the question about its error rows", async () => {
+    open([{ kind: "file-account", fileId: F1, account: "own", action: "existing", accountId: ACCOUNT }]);
+    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(canApply()).toBe(false);
   });
 });

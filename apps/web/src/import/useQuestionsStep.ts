@@ -162,9 +162,18 @@ export function useQuestionsStep(batchId: string) {
             // The review of a file with no account of its own cannot take a row's currency from the «Рахунки» decision:
             // it calls those rows errors, the apply writes them. Such a file has no row questions — «пропустимо» there
             // would drop rows that are fine.
-            const unbound = p.data.files.some((x) => x.fileId === f.fileId && x.accountId === null);
-            if (unbound && errors.ok && errors.data.items.some((x) => x.flags.includes("currency-missing")))
-              return null;
+            const unbound =
+              p.data.files.some((x) => x.fileId === f.fileId && x.accountId === null) &&
+              !d.data.some(
+                (x) =>
+                  x.kind === "file-account" &&
+                  x.fileId === f.fileId &&
+                  x.account === "own" &&
+                  (x.action === "existing" || x.action === "create"),
+              );
+            const noCurrency = (x: { issue?: string | null; flags: readonly string[] }) =>
+              x.issue === "currency" && x.flags.includes("currency-missing");
+            if (unbound && errors.ok && errors.data.items.some(noCurrency)) return null;
             // After the rows are skipped no error is left: the first skipped row stands for the answered question.
             const skipped =
               errors.ok && errors.data.items.length === 0
