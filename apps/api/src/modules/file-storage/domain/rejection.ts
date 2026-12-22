@@ -1,4 +1,4 @@
-import { FILE_LIMITS, INSPECTION_LIMITS, PARSE_CEILINGS } from "./limits.ts";
+import { ARCHIVE_LIMITS, FILE_LIMITS, INSPECTION_LIMITS, PARSE_CEILINGS } from "./limits.ts";
 
 /**
  * Why a file was not accepted (ARC-06@PoC FR 4, NFR-15@PoC FR 18, FR 31, IMP-01@PoC FR 13–15). A rejection is decided
@@ -13,6 +13,7 @@ export const REJECTION_CODES = [
   "FILE_TOO_LARGE",
   "REQUEST_TOO_LARGE",
   "ARCHIVE_LIMIT",
+  "ARCHIVE_TOO_LARGE",
   "TOO_MANY_ROWS",
   "TOO_MANY_CELLS",
   "TOO_MANY_SHEETS",
@@ -76,6 +77,12 @@ const REJECTIONS: { readonly [C in RejectionCode]: Omit<Rejection, "code"> } = {
     FILE_LIMITS.zipUnpackedBytes,
     "Книга після розпакування більша за 512 МБ, має понад 1 000 частин або стиснена понад 100:1.",
     "The book is larger than 512 MB unpacked, has over 1,000 parts or is compressed over 100:1.",
+  ),
+  ARCHIVE_TOO_LARGE: ceiling(
+    "archive",
+    ARCHIVE_LIMITS.unpackedBytes,
+    "Архів занадто великий: понад 200 МБ після розпакування, понад 200 файлів, глибше 3 рівнів або стиснення понад 200:1.",
+    "The archive is too large: over 200 MB unpacked, over 200 files, deeper than 3 levels or compressed over 200:1.",
   ),
   TOO_MANY_ROWS: ceiling(
     "rows",

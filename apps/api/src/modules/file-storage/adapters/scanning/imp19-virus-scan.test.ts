@@ -137,7 +137,10 @@ describe("IMP-19@import FR 6: a file that did not pass is not stored at all", ()
         sealBytes: async () => (touched.push("seal"), Buffer.alloc(1)),
         openBytes: async () => Buffer.alloc(1),
       },
-      inspector: { inspect: async () => ({ format: "csv", contentType: "text/csv" }) },
+      inspector: {
+        inspect: async () => ({ format: "csv", contentType: "text/csv" }),
+        expand: async () => null,
+      },
       scanner,
       audit: { stored: note("audit"), removed: note("audit") },
       linkKey: linkKey(Buffer.alloc(32, 7)),

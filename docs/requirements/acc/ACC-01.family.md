@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-15, NFR-01, NFR-12
 - Сценарії: UC-ACC-01, UC-ACC-02, UC-ACC-03, UC-ACC-04, UC-ACC-05, UC-ACC-06, UC-ACC-07, UC-ACC-08, UC-ACC-09, UC-ACC-18, UC-LEG-04
 - Модуль: identity, household
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/identity/nfr01-breached-password.it.test.ts
 
 **Мета.** Як новий користувач, я хочу зареєструватися за email і паролем або через Google чи Apple і швидко входити в продукт, щоб за кілька хвилин почати вести облік свого капіталу і не помилятися під час введення пароля.
 

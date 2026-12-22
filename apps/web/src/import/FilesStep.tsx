@@ -42,6 +42,7 @@ const KNOWN_CODES: ReadonlySet<string> = new Set([
   "FILE_TOO_LARGE",
   "REQUEST_TOO_LARGE",
   "ARCHIVE_LIMIT",
+  "ARCHIVE_TOO_LARGE",
   "TOO_MANY_ROWS",
   "TOO_MANY_CELLS",
   "TOO_MANY_SHEETS",

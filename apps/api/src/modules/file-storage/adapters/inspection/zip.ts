@@ -1,5 +1,6 @@
+import { isUtf8 } from "node:buffer";
 import { createInflateRaw, crc32 } from "node:zlib";
-import { FILE_LIMITS, reject } from "../../domain/index.ts";
+import { FILE_LIMITS, reject, type RejectionCode } from "../../domain/index.ts";
 
 /**
  * A ZIP package read for the type check (ARC-06@PoC FR 4, NFR-15@PoC FR 18): the central directory gives the
@@ -8,6 +9,25 @@ import { FILE_LIMITS, reject } from "../../domain/index.ts";
  * before it can fill the memory. Every loop is bounded by the package's own size or element count, and elements may
  * not overlap, so a damaged package cannot loop forever. Nothing is written to disk.
  */
+/** The bounds a package is read under: a book's (the default) or an archive's (IMP-01@import FR 16). */
+export interface ZipBounds {
+  readonly entries: number;
+  readonly unpacked: number;
+  readonly ratio: number;
+  /** The code of an exceeded bound. */
+  readonly over: "ARCHIVE_LIMIT" | "ARCHIVE_TOO_LARGE";
+  /** The code of a password-protected element. */
+  readonly encrypted: RejectionCode;
+}
+
+export const BOOK_BOUNDS: ZipBounds = {
+  entries: FILE_LIMITS.zipEntries,
+  unpacked: FILE_LIMITS.zipUnpackedBytes,
+  ratio: FILE_LIMITS.zipRatio,
+  over: "ARCHIVE_LIMIT",
+  encrypted: "UNSUPPORTED_FORMAT",
+};
+
 export interface ZipEntry {
   readonly name: string;
   readonly method: number;
@@ -43,7 +63,7 @@ function findEndOfDirectory(buf: Buffer): number {
 }
 
 /** The elements of a package from its central directory; throws a rejection for a damaged or oversized one. */
-export function readZipDirectory(buf: Buffer): ZipEntry[] {
+export function readZipDirectory(buf: Buffer, bounds: ZipBounds = BOOK_BOUNDS): ZipEntry[] {
   if (buf.length < EOCD_BYTES + LOCAL_BYTES) reject("CORRUPTED");
   const eocd = findEndOfDirectory(buf);
   if (buf.readUInt16LE(eocd + 4) !== 0 || buf.readUInt16LE(eocd + 6) !== 0) reject("UNSUPPORTED_FORMAT");
@@ -52,7 +72,7 @@ export function readZipDirectory(buf: Buffer): ZipEntry[] {
   const offset = buf.readUInt32LE(eocd + 16);
   // ZIP64 markers: a statement book of at most 25 MiB never needs them.
   if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) reject("UNSUPPORTED_FORMAT");
-  if (count > FILE_LIMITS.zipEntries) reject("ARCHIVE_LIMIT");
+  if (count > bounds.entries) reject(bounds.over);
   if (count !== buf.readUInt16LE(eocd + 8) || offset + size > eocd) reject("CORRUPTED");
   const entries: ZipEntry[] = [];
   let at = offset;
@@ -62,7 +82,10 @@ export function readZipDirectory(buf: Buffer): ZipEntry[] {
     const next = at + CENTRAL_BYTES + nameLength + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
     if (next > offset + size) reject("CORRUPTED");
     entries.push({
-      name: buf.toString("utf8", at + CENTRAL_BYTES, at + CENTRAL_BYTES + nameLength),
+      name: entryName(
+        buf.subarray(at + CENTRAL_BYTES, at + CENTRAL_BYTES + nameLength),
+        buf.readUInt16LE(at + 8),
+      ),
       flags: buf.readUInt16LE(at + 8),
       method: buf.readUInt16LE(at + 10),
       crc: buf.readUInt32LE(at + 16),
@@ -80,6 +103,12 @@ export function readZipDirectory(buf: Buffer): ZipEntry[] {
     if (end > limit) reject("CORRUPTED");
   });
   return entries;
+}
+
+/** A name without the UTF-8 flag that is not UTF-8 is in a DOS code page (Windows «Compressed folder»): CP866. */
+function entryName(raw: Buffer, flags: number): string {
+  if (flags & 0x0800 || isUtf8(raw)) return raw.toString("utf8");
+  return new TextDecoder("ibm866").decode(raw);
 }
 
 function dataStart(buf: Buffer, entry: ZipEntry, directoryOffset: number): number {
@@ -155,18 +184,20 @@ class FileRejectionSignal extends Error {
 export async function unpackZip(
   buf: Buffer,
   keep: (name: string) => boolean,
+  bounds: ZipBounds = BOOK_BOUNDS,
 ): Promise<{ entries: ZipEntry[]; parts: Map<string, Buffer>; heads: Map<string, Buffer> }> {
-  const entries = readZipDirectory(buf);
+  const entries = readZipDirectory(buf, bounds);
   const directoryOffset = buf.readUInt32LE(findEndOfDirectory(buf) + 16);
   const parts = new Map<string, Buffer>();
   const heads = new Map<string, Buffer>();
-  let budget = FILE_LIMITS.zipUnpackedBytes;
+  let budget = bounds.unpacked;
   for (const entry of entries) {
-    if (entry.flags & 0x1) reject("UNSUPPORTED_FORMAT");
+    if (entry.flags & 0x1) reject(bounds.encrypted);
     if (entry.method !== 0 && entry.method !== 8) reject("UNSUPPORTED_FORMAT");
-    if (entry.uncompressedSize > FILE_LIMITS.zipRatio * entry.compressedSize) reject("ARCHIVE_LIMIT");
+    if (entry.uncompressedSize > bounds.ratio * entry.compressedSize) reject(bounds.over);
     const start = dataStart(buf, entry, directoryOffset);
-    const cap = Math.min(FILE_LIMITS.zipRatio * entry.compressedSize, budget);
+    const cap = Math.min(bounds.ratio * entry.compressedSize, budget);
+    if (entry.method === 0 && entry.uncompressedSize > cap) reject(bounds.over);
     let unpacked: Unpacked;
     try {
       unpacked = await unpack(
@@ -176,7 +207,8 @@ export async function unpackZip(
         keep(entry.name),
       );
     } catch (error) {
-      if (error instanceof FileRejectionSignal) reject(error.code);
+      if (error instanceof FileRejectionSignal)
+        reject(error.code === "ARCHIVE_LIMIT" ? bounds.over : error.code);
       throw error;
     }
     budget -= entry.uncompressedSize;

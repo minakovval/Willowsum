@@ -155,6 +155,7 @@ import {
 import { createDuplicateCheck, createDuplicateMatchingServices } from "./modules/duplicate-matching/index.ts";
 import { systemClock } from "./platform/adapters/index.ts";
 import { captchaVerifier } from "./platform/adapters/captcha/index.ts";
+import { breachedPasswords } from "./platform/adapters/password-breach/index.ts";
 import {
   keyManagement,
   KmsKeyFileError,
@@ -367,6 +368,7 @@ const identity =
           // #1140: letters to synthetic personas also go to `pnpm evaluator`'s sink file (synthetic adapter only).
           config.identity.mailSink !== undefined ? { sinkFile: config.identity.mailSink } : {},
         ),
+        breaches: breachedPasswords(config.providerMode),
         captcha: captchaVerifier(config.providerMode, () => ({ secret: config.identity.captchaSecret! })),
         audit,
         webOrigin: config.identity.webOrigin,

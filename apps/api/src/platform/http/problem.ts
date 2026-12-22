@@ -28,6 +28,19 @@ export const PROBLEMS = {
    * after its lockout. Nothing else of the request was checked.
    */
   CAPTCHA_REQUIRED: { status: 400, title: "Complete the CAPTCHA and try again" },
+  /** A new password that the breached-password base lists (NFR-01 FR 6, ACC-01 FR 20): another one is needed. */
+  PASSWORD_BREACHED: {
+    status: 400,
+    title: "This password was found in data leaks; choose another one",
+  },
+  /**
+   * The breached-password base did not answer (NFR-01 FR 6): the new password is not stored unchecked. Nothing
+   * changed; try again later.
+   */
+  PASSWORD_CHECK_UNAVAILABLE: {
+    status: 503,
+    title: "The password could not be checked; try again later",
+  },
   PLAN_LIMIT_REACHED: { status: 402, title: "The plan of this space does not include this action" },
   FORBIDDEN: { status: 403, title: "Your role does not allow this action" },
   /** A write request whose `Origin` is not one of the app's own (NFR-15 FR 5): a cross-site request. */

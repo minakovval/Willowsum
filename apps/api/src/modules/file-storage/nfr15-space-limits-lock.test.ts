@@ -57,7 +57,10 @@ function fake(spaceBytes: number) {
       sealBytes: async (_h, _p, b) => Buffer.from(b),
       openBytes: async (_h, _p, b) => Buffer.from(b),
     },
-    inspector: { inspect: async () => ({ format: "csv", contentType: "text/csv" }) },
+    inspector: {
+      inspect: async () => ({ format: "csv", contentType: "text/csv" }),
+      expand: async () => null,
+    },
     audit: { stored: async () => undefined, removed: async () => undefined },
     linkKey: linkKey(Buffer.alloc(32, 7)),
     scanner: testVirusScanner(),
