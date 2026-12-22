@@ -142,6 +142,7 @@ test('CICD-07@cloud FR 3: an absent image is pulled by its digest with the insta
   assert.ok(log.includes('LOGIN-STDIN ok'), 'the token goes by stdin');
   // the drill container is as isolated as before, and docker run never pulls on its own
   assert.match(log.find((l) => l.startsWith('DOCKER run')), /--pull never .*--network none --cap-drop ALL --security-opt no-new-privileges --read-only/);
+  assert.match(log.find((l) => l.startsWith('DOCKER run')), / --user 999:999 /);
 });
 
 test('CICD-07@cloud FR 3: the token is in no argument, output or file; the login has its own DOCKER_CONFIG, logged out and removed — on a failure too', () => {
@@ -172,6 +173,7 @@ test('CICD-07@cloud FR 3: an image already on the server means no login and no p
 test('CICD-07@cloud FR 3: only a digest reference in the server\'s own API repository is accepted, refused before any login', () => {
   const refused = [
     `${REPO}:latest`,
+    `sha256:${HEX}`, // no repository at all
     `${REPO}:drill-1-1`,
     `${REPO}@sha256:${'c'.repeat(63)}`,
     `${REPO}@sha256:${HEX} --all-tags`,
@@ -242,7 +244,7 @@ test('CICD-07@cloud FR 3: a login folder left by a killed run is removed by the 
   assert.ok(!fs.existsSync(path.join(s.root, 'state/login-old')));
 });
 
-test('CICD-07@cloud FR 3: every network call of the pull has a time limit, and setup installs the script for root only', () => {
+test('CICD-07@cloud FR 3: every network call has a time limit (docker pull: the one restore-drill gives the step), and setup installs the script for root only', () => {
   const text = fs.readFileSync(PULL, 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
   const curls = text.split('\n').filter((l) => /(^|\| |\s)curl /.test(l));
   assert.equal(curls.length, 3);

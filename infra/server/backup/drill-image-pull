@@ -22,8 +22,8 @@ image="$1"
 [ -f "$app/release.conf" ] || die "missing $app/release.conf (docs/ops/server-base.md)"
 repo="$(sed -n 's/^WS_API_REPOSITORY=//p' "$app/release.conf" | head -n1)"
 [[ "$repo" =~ $REPO_RE ]] || die "WS_API_REPOSITORY in $app/release.conf is malformed"
-# The prefix is removed only from a reference of this repository, so anything else fails the digest pattern.
-[[ "${image#"$repo@"}" =~ ^sha256:[0-9a-f]{64}$ ]] || die "the drill image must be in the server's API repository, pinned by digest"
+# Both are needed: the prefix check refuses a bare sha256:<hex>, which names no repository.
+[[ "$image" == "$repo@"* && "${image#"$repo@"}" =~ ^sha256:[0-9a-f]{64}$ ]] || die "the drill image must be in the server's API repository, pinned by digest"
 
 if timeout -k 5 60 "$docker" image inspect "$image" >/dev/null 2>&1; then exit 0; fi
 
@@ -52,7 +52,7 @@ registry_login() {
   imds identity/intermediate.pem >"$work/inter.pem" || die "no intermediate certificate from the metadata"
   region="$(imds instance/canonicalRegionName)" || die "no region from the metadata"
   [[ "$region" =~ ^[a-z]{2}-[a-z]+-[0-9]+$ ]] || die "unexpected region name from the instance metadata"
-  tenancy="$(openssl x509 -in "$work/leaf.pem" -noout -subject -nameopt RFC2253 | grep -oE 'opc-tenant:ocid1\.tenancy\.[a-z0-9._-]+' | head -n1 | cut -d: -f2)"
+  tenancy="$(openssl x509 -in "$work/leaf.pem" -noout -subject -nameopt RFC2253 | grep -oE 'opc-tenant:ocid1\.tenancy\.[a-z0-9._-]+' | head -n1 | cut -d: -f2)" || true
   [ -n "$tenancy" ] || die "no tenancy in the instance certificate"
   fp="$(openssl x509 -in "$work/leaf.pem" -noout -fingerprint -sha256 | cut -d= -f2)"
   openssl genrsa -out "$work/session.pem" 2048 2>/dev/null
@@ -70,14 +70,14 @@ registry_login() {
     | curl -sS --max-time 30 -K - -o "$work/session.json" -w '%{http_code}' -X POST "https://$auth/v1/x509" -H "date: $date" \
       -H "x-content-sha256: $body_sha" -H 'content-type: application/json' --data-binary "@$work/x509.json")" || code="no response"
   [[ "$code" =~ ^2[0-9][0-9]$ ]] || die "instance principal session: HTTP $code"
-  jq -r '.token // empty' "$work/session.json" >"$work/session.token"
+  jq -r '.token // empty' "$work/session.json" >"$work/session.token" || true
   [ -s "$work/session.token" ] || die "instance principal session: no token"
   date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S GMT')"
   sig="$(printf 'date: %s\n(request-target): get /20180419/docker/token\nhost: %s' "$date" "$host" | sign "$work/session.pem")"
   code="$(printf 'header = "Authorization: Signature version=\\"1\\",keyId=\\"ST$%s\\",algorithm=\\"rsa-sha256\\",headers=\\"date (request-target) host\\",signature=\\"%s\\""\n' "$(cat "$work/session.token")" "$sig" \
     | curl -sS --max-time 30 -K - -o "$work/registry.json" -w '%{http_code}' -H "date: $date" "https://$host/20180419/docker/token")" || code="no response"
   [[ "$code" =~ ^2[0-9][0-9]$ ]] || die "registry token: HTTP $code"
-  jq -r '.token // empty' "$work/registry.json" >"$work/registry.token"
+  jq -r '.token // empty' "$work/registry.json" >"$work/registry.token" || true
   [ -s "$work/registry.token" ] || die "registry token: empty"
   timeout -k 5 60 "$docker" login --username BEARER_TOKEN --password-stdin "$host" <"$work/registry.token" >/dev/null || die "the registry login failed"
 }

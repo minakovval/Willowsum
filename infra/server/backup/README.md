@@ -220,7 +220,7 @@ digest to the API repository `<registry>/<path>/api` under the tag `drill-<run i
 **How the server gets the image** (`/opt/willowsum/drill-image-pull`, installed by `setup-backup.sh`, step `image` of the drill). `WS_DRILL_IMAGE` must be
 `<WS_API_REPOSITORY of release.conf>@sha256:…`; any other reference is refused before a login. An image already on the server is used as it is: no login, no pull. Else
 the login of the delivery (`deploy`, the server's instance principal, the policy that reads that one repository; no stored credential), one pull by digest and a logout,
-in a temporary `DOCKER_CONFIG` removed on every exit, within 20 minutes. The token goes by stdin only. A refused reference or a failed login or pull is a failed drill
+in a temporary `DOCKER_CONFIG` removed on every exit; `restore-drill` gives the whole step 20 minutes. The token goes by stdin only. A refused reference or a failed login or pull is a failed drill
 (`step=image`, letter `drillfail=image`); the reason is in the Run Command output. The letter `image` needs a live app release that knows the word: an older one refuses
 it, and then only `nodrill` comes after 8 days. After changing this folder, run `setup-backup.sh` again. **Not checked on a real server.**
 
