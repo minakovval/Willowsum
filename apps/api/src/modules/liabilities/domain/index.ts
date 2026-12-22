@@ -1,6 +1,16 @@
 // Domain layer of liabilities: pure rules, no I/O (ARC-01 FR 5). Allowed imports: this folder,
 // @willowsum/domain-kernel, zod, decimal.js.
 export {
+  checkStatement,
+  statementStatus,
+  STATEMENT_STATES,
+  utilisationPercent,
+  type CardStatement,
+  type CardStatementInput,
+  type StatementIssue,
+  type StatementState,
+} from "./cards.ts";
+export {
   availableCredit,
   CHANGEABLE_TERMS,
   checkTerms,

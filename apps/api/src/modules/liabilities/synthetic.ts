@@ -14,12 +14,13 @@ function key(householdId: string, table: string, n: number): string {
 /** Liabilities per household; `liability_terms` has two periods for each of them (its key to `liabilities`, checked at commit). */
 const LIABILITIES = 2;
 const PERIODS_PER_LIABILITY = 2;
+const STATEMENT_MONTHS = 9;
 
 export const synthetic = [
   defineSyntheticTable({
     table: "liabilities.liabilities",
     perHousehold: LIABILITIES,
-    *rows({ household, rng, count }) {
+    *rows({ household, count }) {
       // The terms' periods name the first LIABILITIES liabilities: fewer would break their deferred key.
       if (count < LIABILITIES)
         throw new Error(`liabilities.liabilities: at least ${LIABILITIES} rows (liability_terms name them)`);
@@ -27,7 +28,7 @@ export const synthetic = [
         yield {
           household_id: household.id,
           id: key(household.id, "liability", i),
-          account_id: rng.uuid(),
+          account_id: key(household.id, "card-account", i),
           kind: "loan",
           currency: "EUR",
           annual_rate: "3.9",
@@ -77,6 +78,27 @@ export const synthetic = [
           traceparent: null,
           dispatched_at: "2026-10-30T10:00:01Z",
         };
+    },
+  }),
+  defineSyntheticTable({
+    // Statement i belongs to liability i mod LIABILITIES (its key to `liabilities`), a month earlier per round; FIN-14.
+    table: "liabilities.card_statements",
+    perHousehold: LIABILITIES,
+    *rows({ household, count }) {
+      if (count > LIABILITIES * STATEMENT_MONTHS)
+        throw new Error(`liabilities.card_statements: at most ${LIABILITIES * STATEMENT_MONTHS} rows`);
+      for (let i = 0; i < count; i++) {
+        const month = String(STATEMENT_MONTHS - Math.floor(i / LIABILITIES)).padStart(2, "0");
+        yield {
+          household_id: household.id,
+          account_id: key(household.id, "card-account", i % LIABILITIES),
+          statement_date: `2026-${month}-15`,
+          due_date: `2026-${month}-28`,
+          currency: "EUR",
+          balance: "1840",
+          minimum_payment: "40",
+        };
+      }
     },
   }),
   defineSyntheticTable({

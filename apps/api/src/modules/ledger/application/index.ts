@@ -12,6 +12,7 @@ export {
   INTEGRITY_CHECKS,
   latestOperationDate,
   earliestOperationDate,
+  debitedBetween,
   liveEntries,
   liveEntriesOn,
   openAccount,
