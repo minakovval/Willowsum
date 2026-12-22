@@ -81,9 +81,9 @@ describe("B2 criterion «галерея і знімки для обох»: /gall
     },
   );
 
-  it("B2: without the attribute the frames show the default version v1", () => {
+  it("B2: without the attribute the frames show the default version v2", () => {
     const { container } = renderGallery(<ColorsSection />);
-    expect(frames(container).map((f) => f.getAttribute(DESIGN_ATTRIBUTE))).toEqual(["v1", "v1"]);
+    expect(frames(container).map((f) => f.getAttribute(DESIGN_ATTRIBUTE))).toEqual(["v2", "v2"]);
   });
 
   it("B2: the version links reload the gallery with ?design=; the current version is marked", () => {

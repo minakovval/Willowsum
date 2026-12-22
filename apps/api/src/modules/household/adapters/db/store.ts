@@ -12,8 +12,20 @@ import type { SpaceRole, StoredSpaceKey } from "../../domain/index.ts";
 
 const MEMBERSHIP = `SELECT space_id, role FROM account_spaces WHERE account_id = $1 ORDER BY created_at, space_id LIMIT 1`;
 
-async function membership(q: ModuleQueryRunner, accountId: string): Promise<SpaceMembership | null> {
-  const { rows } = await q.query<{ space_id: string; role: SpaceRole }>(MEMBERSHIP, [accountId]);
+const MEMBERSHIP_IN = `SELECT space_id, role FROM account_spaces WHERE account_id = $1 AND space_id = $2`;
+/** The canonical form of a space id; a client's value of any other shape names no space. */
+const SPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function membership(
+  q: ModuleQueryRunner,
+  accountId: string,
+  requested?: string,
+): Promise<SpaceMembership | null> {
+  if (requested !== undefined && !SPACE_ID.test(requested)) return null;
+  const { rows } = await q.query<{ space_id: string; role: SpaceRole }>(
+    requested === undefined ? MEMBERSHIP : MEMBERSHIP_IN,
+    requested === undefined ? [accountId] : [accountId, requested],
+  );
   return rows[0] ? { householdId: rows[0].space_id, role: rows[0].role } : null;
 }
 
@@ -51,6 +63,13 @@ function tx(q: ModuleQueryRunner): SpacesTx {
         householdId,
         role,
       ]);
+    },
+    async ownedSpaceCount(accountId) {
+      const { rows } = await q.query<{ owned: number }>(
+        `SELECT count(*)::int AS owned FROM account_spaces WHERE account_id = $1 AND role = 'owner'`,
+        [accountId],
+      );
+      return rows[0]!.owned;
     },
     // Keys of spaces (ARC-06; migrations/0002_space_keys.sql). The row policy binds the space; SQL filters it too.
     async encryptionKeyRef(householdId) {
@@ -188,7 +207,31 @@ export function databaseSpacesStore(db: Pick<ModuleDatabase, "inHousehold" | "tr
   return {
     inSpace: (householdId, work) => db.inHousehold(householdId, (q) => work(tx(q))),
     // The directory is read outside any space: the session has to find its space before one is bound.
-    membershipOf: (accountId) => db.transaction((q) => membership(q, accountId)),
+    membershipOf: (accountId, requested) => db.transaction((q) => membership(q, accountId, requested)),
+    async spacesOf(accountId) {
+      const rows = await db.transaction(
+        async (q) =>
+          (
+            await q.query<{ space_id: string; role: SpaceRole }>(
+              `SELECT space_id, role FROM account_spaces WHERE account_id = $1 ORDER BY created_at, space_id`,
+              [accountId],
+            )
+          ).rows,
+      );
+      const spaces = [];
+      for (const { space_id: householdId, role } of rows) {
+        const name = await db.inHousehold(householdId, async (q) => {
+          const found = await q.query<{ name: string }>(
+            `SELECT name FROM households WHERE household_id = $1`,
+            [householdId],
+          );
+          return found.rows[0]?.name ?? null;
+        });
+        // A space erased between the two reads is not listed.
+        if (name !== null) spaces.push({ householdId, role, name });
+      }
+      return spaces;
+    },
     async idleTimeoutMinutes(accountId) {
       // The directory first, then each space's own record under its row policy.
       const spaceIds = await db.transaction(async (q) => {

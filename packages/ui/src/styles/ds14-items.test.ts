@@ -10,7 +10,7 @@ import { asDesignV1, colors, contrastRatio, cssDeclarations, layout, space } fro
  */
 const read = (name: string) => readFileSync(fileURLToPath(new URL(`./${name}`, import.meta.url)), "utf8");
 const base = cssDeclarations(read("base.css"));
-/** Design v1 (the default); design v2: DS-14@ds in button/Button.ds.css.test.ts. */
+/** Design v1 (asked for by name; the default is v2); design v2: DS-14@ds in button/Button.ds.css.test.ts. */
 const components = cssDeclarations(asDesignV1(read("components.css"), read("tokens.css")));
 const shell = cssDeclarations(read("shell.css"));
 const all = [...base, ...components, ...shell];

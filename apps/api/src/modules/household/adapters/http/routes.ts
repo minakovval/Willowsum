@@ -1,13 +1,16 @@
 import { z } from "zod";
 import { DATA_REGIONS } from "../../../../platform/db/isolation.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
-import { defineRoute } from "../../../../platform/http/route.ts";
+import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import { changeSpaceIdleTimeout, changeSpaceTimeZone, renameSpace } from "../../application/index.ts";
 import {
+  SPACE_IDLE_MINUTES_DEFAULT,
   SPACE_IDLE_MINUTES_MAX,
   SPACE_IDLE_MINUTES_MIN,
   SPACE_NAME_MAX,
   SPACE_REPORTING_CURRENCY,
+  SPACE_ROLES,
+  SPACES_OWNED_MAX,
   spaceName,
   spaceTimeZone,
 } from "../../domain/index.ts";
@@ -116,4 +119,96 @@ export const renameSpaceRoute = defineRoute({
   },
 });
 
-export const householdRoutes = [getSpaceRoute, renameSpaceRoute];
+const SPACES_FLAG = "household.spaces";
+
+const listedSpaceSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1),
+  role: z.enum(SPACE_ROLES).meta({ "x-extensible-enum": true }),
+  /** The space this request works in: the one `Willowsum-Space` names, else the account's earliest. */
+  current: z.boolean(),
+});
+
+function accountSpaces(ctx: ProtectedContext) {
+  const { spaces, displayName } = householdServices(ctx);
+  if (!spaces || !displayName) throw new ApiProblem("INTERNAL");
+  return { spaces, displayName };
+}
+
+export const listSpacesRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/spaces",
+  operationId: "listSpaces",
+  summary: "Every space of the account, the earliest first (the space switcher)",
+  access: { permission: "household.data.read", feature: FEATURE, flag: SPACES_FLAG },
+  response: {
+    status: 200,
+    description:
+      "The account's spaces. To work in one of them send its id as the `Willowsum-Space` header on a request of the API: without the header the account's earliest space is used; an id of a space the account does not belong to, or of none, is 404 NOT_FOUND. A space holds at most its own data: no request returns another space's",
+    schema: z.object({ spaces: z.array(listedSpaceSchema) }),
+  },
+  handler: async (_input, ctx) => {
+    const list = await accountSpaces(ctx).spaces.spacesOf(ctx.principal.userId);
+    return {
+      spaces: list.map(({ householdId, name, role }) => ({
+        id: householdId,
+        name,
+        role,
+        current: householdId === ctx.principal.householdId,
+      })),
+    };
+  },
+});
+
+export const createSpaceRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/spaces",
+  operationId: "createSpace",
+  summary: "Create a new empty space of the account, its Owner (at most 10 owned spaces)",
+  access: { permission: "household.create", feature: FEATURE, flag: SPACES_FLAG },
+  create: true,
+  idempotencyScope: "account",
+  problems: ["LIMIT_REACHED"],
+  bodyLimitBytes: 4 * 1024,
+  request: {
+    body: z.object({
+      /** 1–60 characters after trimming, one line; uniqueness is not required. */
+      name: z
+        .string()
+        .max(SPACE_NAME_MAX * 4)
+        .refine((n) => spaceName(n) !== null, { error: "invalid_space_name" }),
+      /** The browser's IANA time zone (FR 8); missing or not a name of the IANA database: `UTC`. */
+      timeZone: z.string().max(64).optional(),
+    }),
+  },
+  response: {
+    status: 201,
+    description:
+      "The new space (EUR, EU region, no data, no members but the Owner); send its id as `Willowsum-Space` to work in it. 422 LIMIT_REACHED when the account already owns 10 spaces",
+    schema: settingsSchema.extend({ id: z.uuid() }),
+  },
+  handler: async ({ body }, ctx) => {
+    const { spaces, displayName } = accountSpaces(ctx);
+    const accountId = ctx.principal.userId;
+    const owner = await displayName(accountId);
+    if (owner === null) throw new ApiProblem("INTERNAL");
+    const result = await spaces.createSpace({
+      accountId,
+      displayName: owner,
+      name: body.name,
+      ...(body.timeZone !== undefined ? { timeZone: body.timeZone } : {}),
+    });
+    if (result.kind === "invalid") throw new ApiProblem("VALIDATION_FAILED");
+    if (result.kind === "limit")
+      throw new ApiProblem("LIMIT_REACHED", { extensions: { limit: SPACES_OWNED_MAX } });
+    return {
+      id: result.householdId,
+      ...result.space,
+      idleTimeoutMinutes: SPACE_IDLE_MINUTES_DEFAULT,
+    } as z.input<typeof settingsSchema> & { id: string };
+  },
+});
+
+export const householdRoutes = [getSpaceRoute, renameSpaceRoute, listSpacesRoute, createSpaceRoute];
