@@ -371,6 +371,18 @@ export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | 
   return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
+/**
+ * The account's currency for a row whose own is not settled (IMP-02@main-flows FR 1); null — it must be asked: the parse
+ * said so, or the one code the file names for the account is another one.
+ */
+function lentCurrency(
+  e: Pick<StatementEvent, "currencyAbsent" | "currencyNamed">,
+  accountCurrency: string | null,
+): string | null {
+  if (e.currencyAbsent) return null;
+  return e.currencyNamed === undefined || e.currencyNamed === accountCurrency ? accountCurrency : null;
+}
+
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
 export function fileRows(
   events: readonly StatementEvent[],
@@ -433,7 +445,7 @@ export function fileRows(
     }
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
     // A row whose currency must not be assumed stays without one: the person sees it (`currency`).
-    const currency = leg?.currency ?? e.currency ?? (e.currencyAbsent ? null : review.accountCurrency);
+    const currency = leg?.currency ?? e.currency ?? lentCurrency(e, review.accountCurrency);
     if (!leg || e.date === null) {
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
@@ -616,7 +628,7 @@ function withSheetFingerprints(
  */
 function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
   const leg = e.legs.length === 1 ? e.legs[0]! : null;
-  const currency = leg?.currency ?? e.currency ?? (e.currencyAbsent ? null : accountCurrency);
+  const currency = leg?.currency ?? e.currency ?? lentCurrency(e, accountCurrency);
   if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
   try {
     let amount = new Decimal(leg.amount);

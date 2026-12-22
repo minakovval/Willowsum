@@ -881,6 +881,10 @@ export function isCardAmountHeader(header: string | null): boolean {
   return !!header && (isOnlyPhrase(header, CARD_AMOUNT_WORDS) || headerCurrency(header) !== null);
 }
 
+/** «Сумма платежа»: the card's amount only beside the operation's amount and currency (`cardAndOperation`). */
+export const isPaymentAmountHeader = (header: string | null): boolean =>
+  !!header && isOnlyPhrase(header, PAYMENT_AMOUNT_WORDS);
+
 /**
  * IMP-02@main-flows FR 1, IMP-06@main-flows FR 1: a table with the amount posted to the card (or the account) beside
  * the operation's amount and the operation's currency. The card's is the amount however empty it is; the operation's

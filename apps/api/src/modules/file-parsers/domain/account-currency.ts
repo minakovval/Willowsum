@@ -29,6 +29,8 @@ export interface AccountCurrency {
   readonly derived: boolean;
   /** The card currency column is filled on most rows with a card amount: each filled row keeps its own code. */
   readonly printedByRow: boolean;
+  /** Every code the file itself names for the account: the header's, the column's, the equal amounts'. */
+  readonly named: readonly string[];
 }
 
 /**
@@ -95,7 +97,8 @@ export function accountCurrencies(
         code = only;
       } else code = null;
     } else if (!unclear && [...printed].every((c) => c === accountCode)) code = accountCode;
-    out.set(account, { code, derived, printedByRow });
+    const named = [...new Set([...(headerCode === null ? [] : [headerCode]), ...printed, ...equalCodes])];
+    out.set(account, { code, derived, printedByRow, named });
   }
   return out;
 }

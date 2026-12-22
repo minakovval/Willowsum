@@ -2,7 +2,14 @@ import type { Institution } from "./detect.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
 import { accountCurrencies } from "./account-currency.ts";
-import { IN_VALUES, isCardAmountHeader, OUT_VALUES, type Role, type StatementAnalysis } from "./analysis.ts";
+import {
+  IN_VALUES,
+  isCardAmountHeader,
+  isPaymentAmountHeader,
+  OUT_VALUES,
+  type Role,
+  type StatementAnalysis,
+} from "./analysis.ts";
 import { partsDate } from "./date-parts.ts";
 import {
   amountMark,
@@ -176,6 +183,8 @@ export interface StatementEvent {
    * apply never gives it the account's one. Absent — it is not so.
    */
   readonly currencyAbsent?: true;
+  /** The currency is not settled, and this is the one code the file names for the account: never another one's. */
+  readonly currencyNamed?: string;
   /**
    * The row prints no card amount and the account's currency is not known: its amount and currency are the
    * operation's. Such a row never tells the account's currency.
@@ -467,7 +476,7 @@ export function readEvents(
     column("amount") > 0 &&
     column("original-amount") > 0 &&
     column("original-currency") > 0 &&
-    isCardAmountHeader(headerCells[column("amount") - 1] ?? null);
+    [isCardAmountHeader, isPaymentAmountHeader].some((is) => is(headerCells[column("amount") - 1] ?? null));
   // A card amount's header speaks for the card whatever one currency the operations are in; a sign several currencies
   // print («($)») names none of them, one a single currency prints («(€)») is that currency's.
   const amountHeader = (headerCells[column("amount") - 1] ?? "").trim();
@@ -507,6 +516,27 @@ export function readEvents(
       )
     : null;
 
+  // A code in a card currency column that is mostly empty is the row's own, unless the balances say otherwise: the row
+  // moves its account's balance by the card amount, next to a row of the same account.
+  const provedByBalance = new Set<number>();
+  if (cardPair && column("balance") > 0) {
+    const last = new Map<string, { balance: Decimal; amount: Decimal | null; i: number }>();
+    for (const { r, i } of data) {
+      const balance = amountOf(at(r, "balance"))?.value;
+      if (!balance) continue;
+      const amount = amountOf(at(r, "amount"))?.value ?? null;
+      const key = accounts.get(i) ?? "";
+      const before = last.get(key);
+      if (before) {
+        // Oldest first, then newest first.
+        if (amount && !amount.isZero() && before.balance.plus(amount).eq(balance)) provedByBalance.add(i);
+        if (before.amount && !before.amount.isZero() && balance.plus(before.amount).eq(before.balance))
+          provedByBalance.add(before.i);
+      }
+      last.set(key, { balance, amount, i });
+    }
+  }
+
   // The operation's amounts are printed without the card's sign («-20.00» beside «20.00»): one alone does not tell
   // whether money came or went, so a row without a card amount is not read by it. An indicator column tells the sign.
   // The same when the card's amounts have expenses and no operation has a minus.
@@ -539,9 +569,14 @@ export function readEvents(
 
     const told = currencies?.get(accounts.get(i) ?? "") ?? null;
     // A recipe's fixed currency is the account's: an operation in another one is never read as an amount in it.
-    // A row that prints its own currency in a column filled on most rows is in that one.
+    // A row that prints its own currency is in that one: in a column filled on most rows always, in a sparser one that
+    // differs from the account's told currency unless the balances prove the account's.
+    const cardCell =
+      told && currencyColumn > 0 ? recognizeCurrency(r[currencyColumn - 1] ?? "", hints) : null;
     const ownCell =
-      told?.printedByRow && currencyColumn > 0 ? recognizeCurrency(r[currencyColumn - 1] ?? "", hints) : null;
+      told?.printedByRow || (cardCell?.status === "code" && told?.code !== null && !provedByBalance.has(i))
+        ? cardCell
+        : null;
     const pair =
       told && options.fixedCurrency
         ? { ...told, code: options.fixedCurrency }
@@ -580,7 +615,7 @@ export function readEvents(
     // A mark that names no single currency stays the row's too.
     const inCell = pair ? recognizeCurrency(cell, rowHints) : null;
     const printsOwn =
-      (inCell !== null && (pair!.printedByRow || inCell.status !== "code")) ||
+      (inCell !== null && (ownCell !== null || inCell.status !== "code")) ||
       (mark !== null && recognizeCurrency(mark, rowHints) !== null);
     // An unknown code in the card amount's header is asked about, not replaced and not lost.
     const headerAsks = pair !== null && pair.code === null && headerMark !== null;
@@ -626,11 +661,16 @@ export function readEvents(
     // An empty currency cell of a table that names currencies: only an amount of the card's column is in the account's
     // currency by definition. Any other is never written in the currency the account is given. An empty ORIGINAL currency
     // is no such cell: it says only that the row is no purchase abroad.
+    // The file names codes for the account and does not settle on one: the apply never lends an account's currency
+    // against them.
+    const named = settled !== null && settled.code === null ? settled.named : null;
+    const currencyNamed = currency === null && named?.length === 1 ? named[0]! : null;
     const currencyAbsent =
       currency === null &&
-      currencyColumn > 0 &&
-      recognizeCurrency(cell, hints) === null &&
-      !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim());
+      ((currencyColumn > 0 &&
+        recognizeCurrency(cell, hints) === null &&
+        !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
+        (named?.length ?? 0) > 1);
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
 
@@ -784,6 +824,7 @@ export function readEvents(
       // Left out when there is none: a parse's answer is bounded in characters (#627).
       ...(bankStatus ? { bankStatus } : {}),
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
+      ...(currencyNamed !== null ? { currencyNamed } : {}),
       ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
       currencyMark,
       flags: [...flags].sort(),
