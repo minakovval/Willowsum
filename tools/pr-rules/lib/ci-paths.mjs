@@ -133,20 +133,65 @@ export function heavyDeferred({ event, live, needed }) {
   return true;
 }
 
-/** The latest check run of `HEAVY_DEFERRED_JOB` (by id) among `runs`, or undefined. */
-export function latestDeferredMarker(runs) {
-  return runs.filter((r) => r.name === HEAVY_DEFERRED_JOB).sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
-}
-
 const HEAVY_RUN = /^(e2e|api integration \d+\/\d+)$/;
+const HEAVY_SKIP = /^(e2e|api (integration \d+\/\d+|\$\{\{ matrix\.part \}\}))$/;
 
 /**
- * Whether heavy tests were put off on this head and none has started since. A skipped marker alone proves nothing: check
- * runs belong to the commit, so a second PR on the same commit with a docs-only diff skips the marker and every heavy job.
+ * The check runs by check suite (one suite = one workflow run; a re-run, full or partial, stays in it), the latest of
+ * each name. Ids order the attempts of one suite and the suites themselves, never two jobs of one attempt: a partial
+ * re-run copies the jobs it does not repeat, with new ids in any order (#2184). A run without a suite id is left out.
  */
-export function heavyStillDeferred(runs) {
-  const put = runs.filter((r) => r.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped').sort((a, b) => (b.id ?? 0) - (a.id ?? 0))[0];
-  return !!put && !runs.some((r) => HEAVY_RUN.test(r.name ?? '') && r.conclusion !== 'skipped' && (r.id ?? 0) > (put.id ?? 0));
+function bySuite(runs) {
+  const suites = new Map();
+  for (const r of runs) {
+    const key = r.check_suite?.id;
+    if (!Number.isSafeInteger(key)) continue;
+    if (!suites.has(key)) suites.set(key, new Map());
+    const names = suites.get(key);
+    if (!names.has(r.name) || (r.id ?? 0) > (names.get(r.name).id ?? 0)) names.set(r.name, r);
+  }
+  return suites;
+}
+
+const isPut = (r) => r?.name === HEAVY_DEFERRED_JOB && r.conclusion !== 'skipped';
+const putOff = (names) => isPut(names.get(HEAVY_DEFERRED_JOB));
+
+/** One workflow run that ran the heavy tests: its marker is skipped, its own gate `api` and at least one heavy job succeeded, and no heavy job ended otherwise. */
+function ranHeavy(names) {
+  const heavy = [...names.values()].filter((r) => HEAVY_RUN.test(r.name ?? '') && r.conclusion !== 'skipped');
+  return names.get(HEAVY_DEFERRED_JOB)?.conclusion === 'skipped' && names.get('api')?.conclusion === 'success' && heavy.length > 0 && heavy.every((r) => r.conclusion === 'success');
+}
+
+/**
+ * The heavy tests of a head, from its check runs:
+ * - `never-deferred`: no run put them off;
+ * - `ran`: a workflow run newer than every run that put them off ran them (`ranHeavy`). A skipped marker alone proves
+ *   nothing: check runs belong to the commit, so a second PR on it with a docs-only diff skips the marker and the tests;
+ * - `deferred`: the newest run with a marker put them off (a draft);
+ * - `unfinished`: the full run after the draft has not (or not successfully) finished.
+ * Fail closed: a marker that put them off without a suite id defers the head; other runs without one prove nothing.
+ */
+export function heavyState(runs) {
+  if (runs.some((r) => isPut(r) && !Number.isSafeInteger(r.check_suite?.id))) return 'deferred';
+  const suites = [...bySuite(runs)].filter(([, names]) => names.has(HEAVY_DEFERRED_JOB));
+  const put = suites.filter(([, names]) => putOff(names)).map(([id]) => id);
+  if (!put.length) return 'never-deferred';
+  const last = Math.max(...put);
+  if (suites.some(([id, names]) => id > last && ranHeavy(names))) return 'ran';
+  return suites.some(([id]) => id > last) ? 'unfinished' : 'deferred';
+}
+
+/** Whether heavy tests were put off on this head and no full run after that has run them. */
+export const heavyStillDeferred = (runs) => ['deferred', 'unfinished'].includes(heavyState(runs));
+
+/**
+ * `runs` without the heavy jobs that a draft's run skipped, once a newer run has run them: a partial re-run of the
+ * draft's run gives those skips new, higher ids. Before that nothing is left out.
+ */
+export function withoutDraftSkips(runs, state = heavyState(runs)) {
+  if (state !== 'ran') return runs;
+  const drafts = new Set([...bySuite(runs)].filter(([, names]) => putOff(names)).map(([id]) => id));
+  return runs.filter((r) => !(r.conclusion === 'skipped' && HEAVY_SKIP.test(r.name ?? '') && drafts.has(r.check_suite?.id)));
 }
 
 /** The `$GITHUB_OUTPUT` lines of the `changes` job. */

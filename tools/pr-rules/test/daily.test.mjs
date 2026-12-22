@@ -422,12 +422,12 @@ test('CI minutes 2026-12-17: a skipped api integration shard passes only when th
 
 // Owner 2026-12-21: heavy tests once per PR, before the merge (docs/decisions/log/2026-12-21-owner-heavy-tests-once.md).
 test('heavy tests once: a merge while they are deferred is a violation; the full run after the draft clears it', () => {
-  const r = (name, conclusion, id) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, completed_at: '2026-11-12T09:50:00Z' });
+  const r = (name, conclusion, id) => ({ id, name, app: 'github-actions', check_suite: { id: Math.floor(id / 100) }, status: 'completed', conclusion, completed_at: '2026-11-12T09:50:00Z' });
   const ci = (checkRuns, files) => findings(input({ pulls: [pr({ files, checkRuns: [...green(), ...checkRuns] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
   const server = [{ filename: 'apps/api/src/main.ts', status: 'modified' }];
   const web = [{ filename: 'apps/web/src/App.tsx', status: 'modified' }];
   const draft = [r('heavy-tests-deferred', 'success', 200), r('api ${{ matrix.part }}', 'skipped', 201)];
-  const full = [r('heavy-tests-deferred', 'skipped', 300), r('api integration 1/5', 'success', 301)];
+  const full = [r('heavy-tests-deferred', 'skipped', 300), r('api integration 1/5', 'success', 301), r('api', 'success', 302)];
   assert.match(ci(draft, server)[0] ?? '', /важкі тести відкладено/);
   assert.match(ci(draft, web)[0] ?? '', /важкі тести відкладено/); // e2e chosen by the changed screens
   assert.deepEqual(ci([...draft, ...full], server), []);
@@ -436,14 +436,28 @@ test('heavy tests once: a merge while they are deferred is a violation; the full
 });
 
 test('heavy tests once: a merge while the full run of e2e was still going is a violation, the draft skip does not hide it', () => {
-  const r = (name, conclusion, id, started, completed) => ({ id, name, app: 'github-actions', status: 'completed', conclusion, started_at: `2026-11-12T${started}:00Z`, completed_at: `2026-11-12T${completed}:00Z` });
+  const r = (name, conclusion, id, started, completed) => ({ id, name, app: 'github-actions', check_suite: { id: Math.floor(id / 100) }, status: 'completed', conclusion, started_at: `2026-11-12T${started}:00Z`, completed_at: `2026-11-12T${completed}:00Z` });
   const draft = [r('heavy-tests-deferred', 'success', 200, '09:40', '09:41'), r('e2e', 'skipped', 201, '09:40', '09:40')];
   const marker = r('heavy-tests-deferred', 'skipped', 300, '09:52', '09:52');
-  const ci = (...runs) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, marker, ...runs] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  const gate = r('api', 'success', 303, '09:58', '09:59');
+  const ci = (...runs) => findings(input({ pulls: [pr({ requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...draft, marker, gate, ...runs] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
   assert.match(ci(r('e2e', 'failure', 301, '09:53', '10:10'))[0] ?? '', /e2e: завершилась після злиття/);
   assert.deepEqual(ci(r('e2e', 'success', 301, '09:53', '09:59')), []);
   // a re-run after the merge is ignored: the heavy run before the merge is enough, and without one it is no proof
   const rerun = r('e2e', 'success', 302, '10:05', '10:20');
-  assert.deepEqual(ci(r('api integration 1/5', 'success', 301, '09:53', '09:59'), rerun), []);
+  assert.deepEqual(ci(r('api integration 1/5', 'success', 301, '09:53', '09:59'), r('e2e', 'skipped', 300, '09:52', '09:52'), rerun), []);
   assert.match(ci(rerun)[0] ?? '', /heavy-tests-deferred/);
+});
+
+test('heavy tests once: a partial re-run of the draft run or of the full run changes nothing for a merged PR', () => {
+  const r = (suite, id, name, conclusion = 'success') => ({ id, name, app: 'github-actions', check_suite: { id: suite }, status: 'completed', conclusion, started_at: '2026-11-12T09:40:00Z', completed_at: '2026-11-12T09:50:00Z' });
+  const server = [{ filename: 'apps/api/src/main.ts', status: 'modified' }, { filename: 'apps/web/e2e/x.spec.ts', status: 'modified' }];
+  const ci = (...runs) => findings(input({ pulls: [pr({ files: server, requiredJobs: [...JOBS, 'e2e'], checkRuns: [...green(), ...runs] })] })).filter((f) => /^CI /.test(f.message)).map((f) => f.message);
+  const draft = (id, suite = 1) => [r(suite, id, 'heavy-tests-deferred'), r(suite, id + 1, 'e2e', 'skipped'), r(suite, id + 2, 'api ${{ matrix.part }}', 'skipped'), r(suite, id + 3, 'api')];
+  const full = [r(2, 401, 'e2e'), r(2, 402, 'api'), r(2, 403, 'api integration 1/5'), r(2, 404, 'heavy-tests-deferred', 'skipped')];
+  assert.deepEqual(ci(...draft(200), ...full), []);
+  assert.deepEqual(ci(...draft(200), ...full, ...draft(500)), []); // the draft's run re-run after the full one
+  // a newer deferral, or a full run that skipped a needed job itself, is still a violation
+  assert.match(ci(...draft(200), ...full, ...draft(500, 3))[0] ?? '', /важкі тести відкладено/);
+  assert.match(ci(...draft(200), r(2, 401, 'e2e', 'skipped'), ...full.slice(1), ...draft(500))[0] ?? '', /e2e: skipped/);
 });
