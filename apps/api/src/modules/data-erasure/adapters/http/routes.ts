@@ -61,7 +61,7 @@ export const clearSpaceDataRoute = defineRoute({
   handler: async ({ body }, ctx) => {
     const service = clearDataService(ctx);
     const token = sessionToken(ctx);
-    const caller = await service.caller(token);
+    const caller = await service.caller(token, ctx.http.requestedSpace);
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     if (!caller.space) throw new ApiProblem("NOT_FOUND");
     const { householdId, role } = caller.space;
@@ -101,7 +101,7 @@ export const clearSpaceDataStatusRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     const service = clearDataService(ctx);
-    const caller = await service.caller(sessionToken(ctx));
+    const caller = await service.caller(sessionToken(ctx), ctx.http.requestedSpace);
     // During the run the old space is already gone: the account alone is enough to answer.
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     return await service.status(caller.accountId);
@@ -124,7 +124,7 @@ export const retryClearSpaceDataRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     const service = clearDataService(ctx);
-    const caller = await service.caller(sessionToken(ctx));
+    const caller = await service.caller(sessionToken(ctx), ctx.http.requestedSpace);
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     // A run that died after its key went leaves the account with no space; the request holds the Owner who confirmed
     // it, and only that account's own request is read. With a space the Owner role is checked as for the start.

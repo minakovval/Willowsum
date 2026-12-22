@@ -50,6 +50,8 @@ export const PERMISSIONS = {
    * («Owner і Admin можуть перейменувати простір») — тоді рядок стане OWNER_ADMIN.
    */
   "household.rename": OWNER,
+  /** Створити власний простір (ACC-08@accounts FR 4): право акаунта, тож від ролі в поточному просторі не залежить. */
+  "household.create": ALL,
   /** Очищення всіх даних власного простору без закриття акаунта: NFR-12 / ACC-07@accounts — лише Owner. */
   "household.clear-data": OWNER,
   /** Повний експорт простору. */

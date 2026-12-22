@@ -46,6 +46,7 @@ import {
   type PublicContext,
   type RouteHttp,
   type RouteInput,
+  requestedSpace,
 } from "./route.ts";
 import { MULTIPART_RE, uploadInput } from "./upload.ts";
 
@@ -515,6 +516,7 @@ export function registerApi(app: FastifyInstance, options: ApiOptions): void {
       clientAddress: clientAddressKey(request.ip),
       userAgent: (request.headers["user-agent"] ?? "").slice(0, 512),
       https: cookies.https,
+      requestedSpace: requestedSpace(request.headers),
       sessionCookie: (name: string) => readSessionCookie(request, name, cookies),
       setCookie: (header: string) => {
         set.push(header);

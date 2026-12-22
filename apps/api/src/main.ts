@@ -99,7 +99,12 @@ import {
   createSpaceKeys,
   createSpaceTodays,
 } from "./modules/household/index.ts";
-import { createIdentityServices, authenticateSession, spendSessionStepUp } from "./modules/identity/index.ts";
+import {
+  authenticateSession,
+  createIdentityErasure,
+  createIdentityServices,
+  spendSessionStepUp,
+} from "./modules/identity/index.ts";
 import {
   createClearData,
   createDataErasure,
@@ -704,7 +709,13 @@ const server = buildServer({
             allowedOrigins: config.http.allowedOrigins,
             ...(identity ? { identity, spaces } : {}),
             // ACC-08: the space's settings write the rename into the space's own log.
-            household: createHouseholdServices({ audit }),
+            household: createHouseholdServices({
+              audit,
+              // ACC-08@accounts: the account's spaces and «Створити простір»; the new owner person has its name.
+              spaces,
+              displayName: (accountId) =>
+                createIdentityErasure({ db: databases.for("identity"), audit }).displayNameOf(accountId),
+            }),
             // NFR-12 / ACC-07: «clear all data» records its request here and queues the run; the worker erases.
             ...(identity && erasureLogPort
               ? {
@@ -714,7 +725,7 @@ const server = buildServer({
                       log: erasureLogPort,
                       session: {
                         account: (token) => authenticateSession(identity, databases.for("identity"), token),
-                        membership: (accountId) => spaces.membershipOf(accountId),
+                        membership: (accountId, requested) => spaces.membershipOf(accountId, requested),
                         spendStepUp: async (token, stepUpToken) => {
                           const result = await spendSessionStepUp(
                             identity,

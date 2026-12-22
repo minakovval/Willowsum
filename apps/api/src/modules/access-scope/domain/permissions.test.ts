@@ -18,9 +18,18 @@ describe("access-scope: one permission check for every module (00-general §0.3,
           ].includes(p),
       ),
     ],
-    ["editor", ["household.data.read", "household.data.write", "assets.dispose", "bank.reconciliation.undo"]],
-    ["viewer", ["household.data.read"]],
-    ["advisor", ["household.data.read"]],
+    [
+      "editor",
+      [
+        "household.data.read",
+        "household.data.write",
+        "assets.dispose",
+        "household.create",
+        "bank.reconciliation.undo",
+      ],
+    ],
+    ["viewer", ["household.data.read", "household.create"]],
+    ["advisor", ["household.data.read", "household.create"]],
   ] as const)("%s holds exactly the matrix row permissions", (role, expected) => {
     expect(permissionsOf({ role, scoped: false })).toEqual(expected);
   });

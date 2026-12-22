@@ -106,6 +106,8 @@ beforeAll(async () => {
     membershipOf: (accountId) => spaces.membershipOf(accountId),
     spaceIds: () => spaces.spaceIds(),
     idleTimeoutMinutes: (accountId) => spaces.idleTimeoutMinutes(accountId),
+    spacesOf: (accountId) => spaces.spacesOf(accountId),
+    createSpace: (owner) => spaces.createSpace(owner),
   };
   const services = createIdentityServices({
     mail,
