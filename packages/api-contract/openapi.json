@@ -51757,7 +51757,7 @@
             }
           },
           "503": {
-            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later; Files cannot be checked right now; try again later (FILE_CHECK_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -113719,6 +113719,7 @@
               "SIGN_IN_LOCKED",
               "INTERNAL",
               "MODULE_UNAVAILABLE",
+              "FILE_CHECK_UNAVAILABLE",
               "SERVICE_UNAVAILABLE"
             ],
             "x-extensible-enum": true,

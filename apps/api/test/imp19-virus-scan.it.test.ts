@@ -191,7 +191,7 @@ describe("IMP-19@import: files refused by the virus check", () => {
     try {
       const res = await upload(space, batchId, [{ name: "a.csv", bytes: csv() }]);
       expect(res.statusCode, res.body).toBe(503);
-      expect(res.json().code).toBe("MODULE_UNAVAILABLE");
+      expect(res.json().code).toBe("FILE_CHECK_UNAVAILABLE");
       expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
       expect(await n("import_sessions.batch_files WHERE household_id = $1", space.householdId)).toBe(0);
       expect(objectsOf(space.householdId)).toEqual([]);
