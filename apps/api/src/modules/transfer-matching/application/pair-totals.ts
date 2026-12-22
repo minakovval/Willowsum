@@ -42,6 +42,29 @@ export function countedOfProposal(p: ChosenProposal | RefundProposal | HoldPropo
   return p.kind === "refund" ? p.inflow : p.outflow;
 }
 
+const KINDS = ["transfer", "exchange", "refund", "hold"];
+
+/**
+ * «Операція, що є в кількох пропозиціях, рахується один раз»: a transfer and a refund may name the same operation, and
+ * only one of them can be confirmed, so only one counts — the higher score, then the kind, as FR 7 prefers them.
+ */
+export function withoutSharedOperations<P extends ChosenProposal | RefundProposal | HoldProposal>(
+  proposals: readonly P[],
+): readonly P[] {
+  const taken = new Set<string>();
+  return [...proposals]
+    .sort((a, b) => b.score - a.score || KINDS.indexOf(a.pairKind) - KINDS.indexOf(b.pairKind))
+    .filter((p) => {
+      const ids =
+        p.kind === "hold"
+          ? [p.hold.transactionId, p.charge.transactionId]
+          : [p.outflow.transactionId, p.inflow.transactionId];
+      if (ids.some((id) => taken.has(id))) return false;
+      for (const id of ids) taken.add(id);
+      return true;
+    });
+}
+
 /** The same rule for a confirmed pair: `inflow` is the refund or the hold's charge. */
 export function countedOfConfirmed(p: {
   readonly pairKind: "transfer" | "refund" | "hold";

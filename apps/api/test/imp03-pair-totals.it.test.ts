@@ -405,4 +405,42 @@ describe("IMP-03@poc FR 34: the total of a part of «Пари»", () => {
     const bad = await call(space, "GET", "/v1/pair-totals?part=all");
     expect(bad.statusCode).toBe(400);
   });
+
+  it("IMP-03@poc FR 34: a partial refund counts what came back and a hold its charge, open and confirmed", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const purchase = await add(space, card, "-80.00", "2026-10-01");
+    const refund = await add(space, card, "50.00", "2026-10-06");
+    const hold = await add(space, card, "-45.20", "2026-11-10", "Синтетична кав'ярня", { status: "pending" });
+    const charge = await add(space, card, "-46.00", "2026-11-11", "Синтетична кав'ярня");
+    expect(await only(space, "proposals")).toMatchObject({ amount: 96, count: 2 });
+    await ok(call(space, "POST", "/v1/refund-pairs", { purchaseId: purchase.id, refundId: refund.id }));
+    await ok(call(space, "POST", "/v1/hold-pairs", { holdId: hold.id, chargeId: charge.id }));
+    expect(await only(space, "confirmed")).toMatchObject({ amount: 96, count: 2 });
+  });
+
+  it("IMP-03@poc FR 34: an operation in a transfer and in a refund proposal counts once", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const savings = await account(space, "Ощадний");
+    await add(space, card, "-80.00", "2026-10-01");
+    await add(space, card, "80.00", "2026-10-04");
+    await add(space, savings, "-80.00", "2026-10-04", "Олена Синтетична");
+    expect(await list(space, "/v1/transfer-proposals")).toHaveLength(2);
+    expect(await only(space, "proposals")).toMatchObject({ amount: 80, count: 1 });
+  });
+
+  it("IMP-03@poc FR 34: one-sided transfers past the 200 rows of the lists are in the total", async () => {
+    const space = await newSpace();
+    await manyPairs(space, 210);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET one_sided = 'marked' WHERE household_id = $1`,
+      [space.householdId],
+    );
+    const { directions } = await totals(space, "one-sided");
+    expect(directions.map((s) => [Number(s.amount?.amount), s.count])).toEqual([
+      [2100, 210],
+      [2100, 210],
+    ]);
+  });
 });

@@ -20,6 +20,7 @@ import {
   PAIR_LIST_MAX,
   searchPairsAgain,
   sumOfOperations,
+  withoutSharedOperations,
   type ConfirmedPair,
   type CountedOperation,
   type OneSidedSide,
@@ -307,9 +308,15 @@ async function openProposals(ctx: Parameters<typeof transferMatchingServices>[0]
   // that several purchases fit is one proposal with their list.
   const { obvious } = transferMatchingServices(ctx);
   const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
+  const byRefund = new Map<string, NonNullable<typeof found>["candidates"][number][]>();
+  for (const c of found?.candidates ?? []) {
+    const same = byRefund.get(c.inflow.transactionId);
+    if (same) same.push(c);
+    else byRefund.set(c.inflow.transactionId, [c]);
+  }
   const choices = new Map(
     (capped && found ? found.proposals : []).flatMap((p) => {
-      const fitting = fittingPurchases(p, found!.candidates);
+      const fitting = fittingPurchases(p, byRefund.get(p.inflow.transactionId) ?? []);
       return fitting.length ? [[p.inflow.transactionId, fitting] as const] : [];
     }),
   );
@@ -1009,7 +1016,7 @@ async function countedOf(
 ): Promise<readonly (readonly ["all" | "out" | "in", readonly CountedOperation[]])[]> {
   if (part === "proposals") {
     const { items } = await openProposals(ctx, TOTAL_MAX);
-    return [["all", items.map(countedOfProposal)]];
+    return [["all", withoutSharedOperations(items).map(countedOfProposal)]];
   }
   const { oneSided } = oneSidedWiring(ctx);
   const householdId = ctx.principal.householdId;
