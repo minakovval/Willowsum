@@ -18,6 +18,9 @@ import {
   type BatchState,
   type IdentityRow,
 } from "../domain/index.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
+import type { RowIssue, RowIssueDetail } from "./apply.ts";
+import { matchAccounts, type AccountMatch } from "./reparse-accounts.ts";
 import {
   BatchNotFoundError,
   BatchStateErrorFor,
@@ -89,6 +92,17 @@ export interface ReparseRowSide {
   readonly description: string | null;
   readonly counterparty: string | null;
   readonly state: ReviewRowState;
+  /** Why the row cannot be written («помилка»), as «Перевірка» says it; null — it can. */
+  readonly issue: RowIssue | null;
+  readonly issueDetail: RowIssueDetail | null;
+}
+
+/** The decisions of one kind the new reading loses, to be made again. */
+export interface LostDecisions {
+  readonly kind: DecisionInput["kind"];
+  readonly count: number;
+  /** For `file-account`: the accounts, as the old reading named them; empty — the file's one account. */
+  readonly accounts: readonly { readonly name: string; readonly currency: string | null }[];
 }
 
 export interface ReparseChange {
@@ -110,6 +124,12 @@ export interface ReparseDiff {
    * reading has nothing left to decide there (Рішення ведучого 2026-11-29).
    */
   readonly decisionsAtRisk: number;
+  /** The same decisions by kind. */
+  readonly decisionsLost: readonly LostDecisions[];
+  /** Rows of both readings that were «помилка» and are read now. */
+  readonly errorsFixed: number;
+  /** Rows of the new reading still in «помилка». */
+  readonly errorsAfter: number;
   readonly changes: readonly ReparseChange[];
   /** More changes than `REPARSE_CHANGES_LISTED`. */
   readonly more: boolean;
@@ -205,8 +225,11 @@ const identityOf = (e: StatementEvent): IdentityRow => ({
 
 const masked = (t: string | null): string | null => (t === null ? null : (maskNumbers(t) ?? t));
 
-/** A stored decision as the person sent it, moved to the row `row` (rows and readings only). */
-function inputOf(d: Decided, row: number | undefined): DecisionInput | null {
+/**
+ * A stored decision as the person sent it, moved to the new reading: a row's to the row `row`, an account's to the
+ * account that is the same one (`matchAccounts`). Null — it has no place there.
+ */
+function inputOf(d: Decided, row: number | undefined, accounts: AccountMatch): DecisionInput | null {
   const stored = d.decision;
   if (stored.kind === "reading") {
     if (row === undefined) return null;
@@ -219,38 +242,67 @@ function inputOf(d: Decided, row: number | undefined): DecisionInput | null {
     };
   }
   if (stored.kind === "row") return row === undefined ? null : { ...stored, row };
-  // IMP-15: an account's key (`a0`…) is by order in the file, so in another reading it may be another account: the
-  // person decides the accounts again.
-  if (stored.kind === "file-account" || stored.kind === "file-accounts-confirm") return null;
-  return stored;
+  if (stored.kind === "file-accounts-confirm") return accounts.all ? stored : null;
+  if (stored.kind !== "file-account") return stored;
+  if (stored.account === OWN_ACCOUNT) return accounts.own ? stored : null;
+  const account = accounts.keys.get(stored.account);
+  if (account === undefined) return null;
+  if (stored.into === undefined) return { ...stored, account };
+  const into = accounts.keys.get(stored.into);
+  return into === undefined ? null : { ...stored, account, into };
+}
+
+/** The lost decisions by kind, in the order of their first one; `file-account` with the accounts' names. */
+function lostByKind(lost: readonly Decided[], before: FileReview): readonly LostDecisions[] {
+  const found = new Map(before.checks.accounts?.accounts.map((a) => [a.key, a]));
+  const kinds = new Map<DecisionInput["kind"], Decided[]>();
+  for (const d of lost) kinds.set(d.decision.kind, [...(kinds.get(d.decision.kind) ?? []), d]);
+  return [...kinds].map(([kind, of]) => ({
+    kind,
+    count: of.length,
+    accounts: of.flatMap((d) => {
+      const a = d.decision.kind === "file-account" ? found.get(d.decision.account) : undefined;
+      return a ? [{ name: a.name, currency: a.currency }] : [];
+    }),
+  }));
 }
 
 /**
  * FR 10: the decisions of the file and the batch's own, carried to the new reading — a row's to its row there (by
- * identity), each kept only if the new reading's checks still take it (`checkDecision`, as when it was made). Pure.
+ * identity), an account's to the same account (by its name and currency), each kept only if the new reading's checks
+ * still take it (`checkDecision`, as when it was made). Pure.
  */
 export function carryDecisions(
   decisions: readonly Decided[],
-  batchFileId: string,
+  before: FileReview,
   pairs: ReadonlyMap<number, number>,
   files: ReadonlyMap<string, FileReview>,
-): { readonly carried: readonly Decided[]; readonly dropped: number } {
+): { readonly carried: readonly Decided[]; readonly lost: readonly LostDecisions[] } {
+  const fileId = before.batchFileId;
+  const after = files.get(fileId);
+  const accounts = matchAccounts(before.checks, (after ?? before).checks);
   const carried: Decided[] = [];
-  let dropped = 0;
+  const lost: Decided[] = [];
   for (const d of decisions) {
-    if (d.fileId !== null && d.fileId !== batchFileId) continue;
+    if (d.fileId !== null && d.fileId !== fileId) continue;
     const stored = d.decision;
     const row = stored.kind === "row" || stored.kind === "reading" ? pairs.get(stored.row) : undefined;
-    const input = inputOf(d, row);
+    const input = inputOf(d, row, accounts);
+    // The file's account came from this very decision: it is taken again as the one the file is bound to.
+    const bound =
+      stored.kind === "file-account" &&
+      stored.action === "existing" &&
+      stored.accountId === after?.accountId?.toLowerCase();
     try {
       if (input === null) throw new DecisionRefused("NOT_IN_CHECKS", 0);
-      carried.push({ ...d, slot: slotOf(input), decision: checkDecision(input, files, 0) });
+      const decision = checkDecision(input, files, 0, undefined, new Set(bound ? [fileId] : []));
+      carried.push({ ...d, slot: slotOf(input), decision });
     } catch (error) {
       if (!(error instanceof DecisionRefused)) throw error;
-      dropped += 1;
+      lost.push(d);
     }
   }
-  return { carried, dropped };
+  return { carried, lost: lostByKind(lost, before) };
 }
 
 interface Reading {
@@ -263,9 +315,7 @@ interface Reading {
 /** The rows of a reading with their states under its decisions (the review's own rule, `reviewRows`). */
 function sidesOf(r: Reading): Map<number, ReparseRowSide> {
   const plan = readiness([r.review], r.decisions).files[0]!;
-  const states = new Map(
-    reviewRows(r.events, r.analysis, r.review, r.decisions, plan).map((x) => [x.row, x.state]),
-  );
+  const rows = new Map(reviewRows(r.events, r.analysis, r.review, r.decisions, plan).map((x) => [x.row, x]));
   return new Map(
     r.events.map((e) => [
       e.row,
@@ -276,7 +326,9 @@ function sidesOf(r: Reading): Map<number, ReparseRowSide> {
         currency: e.currency,
         description: masked(e.description),
         counterparty: masked(e.counterparty),
-        state: states.get(e.row) ?? "ok",
+        state: rows.get(e.row)?.state ?? "ok",
+        issue: rows.get(e.row)?.issue ?? null,
+        issueDetail: rows.get(e.row)?.issueDetail ?? null,
       },
     ]),
   );
@@ -301,7 +353,7 @@ export function reparseDiff(
 ): ReparseDiff & { readonly carried: readonly Decided[] } {
   const match = matchRows(before.events.map(identityOf), after.events.map(identityOf));
   const pairs = new Map(match.pairs.map((p) => [p.before, p.after]));
-  const { carried, dropped } = carryDecisions(before.decisions, before.review.batchFileId, pairs, files);
+  const { carried, lost } = carryDecisions(before.decisions, before.review, pairs, files);
   const old = sidesOf(before);
   const now = sidesOf({ ...after, decisions: carried });
   const changes: ReparseChange[] = [];
@@ -310,6 +362,9 @@ export function reparseDiff(
     if (!same(b, a)) changes.push({ change: "changed", before: b, after: a });
   }
   const changed = changes.length;
+  const errorsFixed = match.pairs.filter(
+    (p) => old.get(p.before)!.state === "error" && !["error", "excluded"].includes(now.get(p.after)!.state),
+  ).length;
   for (const row of match.added) changes.push({ change: "added", before: null, after: now.get(row)! });
   for (const row of match.removed) changes.push({ change: "removed", before: old.get(row)!, after: null });
   const at = (c: ReparseChange) => (c.after ?? c.before)!.row;
@@ -321,7 +376,10 @@ export function reparseDiff(
     added: match.added.length,
     removed: match.removed.length,
     decisionsCarried: carried.length,
-    decisionsAtRisk: dropped,
+    decisionsAtRisk: lost.reduce((n, l) => n + l.count, 0),
+    decisionsLost: lost,
+    errorsFixed,
+    errorsAfter: [...now.values()].filter((s) => s.state === "error").length,
     changes: changes.slice(0, REPARSE_CHANGES_LISTED),
     more: changes.length > REPARSE_CHANGES_LISTED,
     carried,
@@ -337,6 +395,9 @@ const withoutCarried = (d: ReparseDiff & { readonly carried: readonly Decided[] 
   removed: d.removed,
   decisionsCarried: d.decisionsCarried,
   decisionsAtRisk: d.decisionsAtRisk,
+  decisionsLost: d.decisionsLost,
+  errorsFixed: d.errorsFixed,
+  errorsAfter: d.errorsAfter,
   changes: d.changes,
   more: d.more,
 });
@@ -503,7 +564,9 @@ export interface ReparseRowsWindow {
 }
 
 /** A row of the live preview: its side of the reading and, IMP-09@main-flows AC1, the account its row belongs to. */
-export type ReparseRowShown = ReparseRowSide & { readonly account: string | null };
+export type ReparseRowShown = Omit<ReparseRowSide, "issue" | "issueDetail"> & {
+  readonly account: string | null;
+};
 
 export interface ReparseRows {
   /** Rows the recipe reads in the whole file, and how many of them are in each state. */
@@ -689,6 +752,8 @@ async function applyGated(
       { events: next.parsed.events.events, analysis: next.parsed.analysis, review: recorded.result },
       filesWith(reviews, recorded.result),
     );
+    // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
+    await tx.dropDecisions(batchId, batchFileId);
     for (const d of diff.carried) await tx.upsertDecision(batchId, d);
     const finished = await finishBatch(ctx.deps, tx, batchId, actorId);
     const moved = await tx.findBatch(batchId);

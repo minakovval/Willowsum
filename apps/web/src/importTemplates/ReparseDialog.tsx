@@ -69,7 +69,11 @@ const sideText = (t: Translate, locale: Locale, s: Side): string => {
     } catch {
       date = s.date;
     }
-  const state = t(s.state === "ok" ? "reparse.state.ok" : (`importReview.state.${s.state}` as MessageKey));
+  let state = t(s.state === "ok" ? "reparse.state.ok" : (`importReview.state.${s.state}` as MessageKey));
+  if (s.state === "error" && s.issue)
+    state = `${state}: ${t(
+      `importReview.issue.${s.issueDetail === "fee-basis" ? "fee-basis" : s.issue}` as MessageKey,
+    )}`;
   return [date, amount, s.description, s.counterparty, state].filter((x) => x).join(" · ");
 };
 
@@ -264,6 +268,41 @@ export function ReparseDialog({
   );
 }
 
+/** IMP-07 FR 8, FR 10: what of the person's own choices is kept, and what is to be chosen again, by kind. */
+function LostChoices({ data }: { data: ReparsePreview }) {
+  const { t } = useI18n();
+  const name = (a: { name: string; currency: string | null }) =>
+    a.currency ? `${a.name} (${a.currency})` : a.name;
+  return (
+    <>
+      {data.decisionsCarried > 0 ? (
+        <p className="rep-note ws-muted">{t("reparse.carried", { count: String(data.decisionsCarried) })}</p>
+      ) : null}
+      {data.decisionsLost.length === 0 ? (
+        <p className="rep-note">{t("reparse.lost.none")}</p>
+      ) : (
+        <>
+          <p className="rep-note">
+            <b>{t("reparse.lost.title")}</b>
+          </p>
+          <ul className="rep-lost" aria-label={t("reparse.lost.title")}>
+            {data.decisionsLost.map((l) => (
+              <li key={l.kind}>
+                {l.kind === "file-account" && l.accounts.length === 0
+                  ? t("reparse.lost.file-account.own")
+                  : t(`reparse.lost.${l.kind}` as MessageKey, {
+                      count: String(l.count),
+                      names: l.accounts.map(name).join(", "),
+                    })}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
 export function PreviewView({ data }: { data: ReparsePreview }) {
   const { t, locale } = useI18n();
   return (
@@ -273,10 +312,10 @@ export function PreviewView({ data }: { data: ReparsePreview }) {
         <li>{t("reparse.changed", { count: String(data.changed) })}</li>
         <li>{t("reparse.added", { count: String(data.added) })}</li>
         <li>{t("reparse.removed", { count: String(data.removed) })}</li>
-        <li>{t("reparse.carried", { count: String(data.decisionsCarried) })}</li>
-        <li>{t("reparse.atRisk", { count: String(data.decisionsAtRisk) })}</li>
+        <li>{t("reparse.errorsFixed", { count: String(data.errorsFixed) })}</li>
+        <li>{t("reparse.errorsAfter", { count: String(data.errorsAfter) })}</li>
       </ul>
-      {data.decisionsAtRisk > 0 ? <p className="rep-note ws-muted">{t("reparse.atRiskNote")}</p> : null}
+      <LostChoices data={data} />
       {data.formatChanged ? (
         <p className="rep-warn" role="status">
           <b aria-hidden="true">! </b>

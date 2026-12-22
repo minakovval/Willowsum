@@ -119,6 +119,8 @@ describe("IMP-07@poc FR 8: the preview's counts and row changes", () => {
         description: "Синтетична покупка 2",
         counterparty: null,
         state: "ok",
+        issue: null,
+        issueDetail: null,
       },
       after: {
         row: 1,
@@ -128,6 +130,8 @@ describe("IMP-07@poc FR 8: the preview's counts and row changes", () => {
         description: "Синтетична покупка 2",
         counterparty: "ТОВ «Вигадка»",
         state: "ok",
+        issue: null,
+        issueDetail: null,
       },
     });
     expect(diff.changes.filter((c) => c.change === "removed").map((c) => c.before!.row)).toEqual([12, 13]);
@@ -167,13 +171,13 @@ describe("IMP-07@poc FR 10: the person's decisions carried to the new reading", 
       [5, 4],
       [9, 8],
     ]);
-    const { carried, dropped } = carryDecisions(
+    const { carried, lost } = carryDecisions(
       [excluded(4), excluded(5), excluded(9)],
-      FILE,
+      review([]),
       pairs,
       new Map([[FILE, review([3, 4, 8])]]),
     );
-    expect(dropped).toBe(0);
+    expect(lost).toEqual([]);
     expect(carried.map((d) => [d.slot, d.decision])).toEqual([
       [`row:${FILE}:3`, { kind: "row", fileId: FILE, row: 3, action: "exclude" }],
       [`row:${FILE}:4`, { kind: "row", fileId: FILE, row: 4, action: "exclude" }],
@@ -190,7 +194,7 @@ describe("IMP-07@poc FR 10: the person's decisions carried to the new reading", 
     });
     const { carried } = carryDecisions(
       [of(2, "accept"), of(3, "flip-sign"), of(4, "import-anyway"), excluded(2, OTHER)],
-      FILE,
+      review([]),
       new Map([
         [2, 2],
         [3, 3],
@@ -209,12 +213,171 @@ describe("IMP-07@poc FR 10: the person's decisions carried to the new reading", 
   });
 
   it("IMP-07@poc FR 10: a decision the new reading has nothing to decide on (the row is not in its checks) is not carried", () => {
-    const { carried, dropped } = carryDecisions(
+    const { carried, lost } = carryDecisions(
       [excluded(2)],
-      FILE,
+      review([]),
       new Map([[2, 2]]),
       new Map([[FILE, review([])]]),
     );
-    expect([carried.length, dropped]).toEqual([0, 1]);
+    expect([carried.length, lost.map((x) => x.count)]).toEqual([0, [1]]);
+  });
+});
+
+/** A reading of a file with several accounts: its accounts in file order, one row for each. */
+function accountsReview(
+  accounts: readonly (readonly [string, string | null])[],
+  source: "column" | "wide" = "column",
+): FileReview {
+  const base = review([], FILE);
+  return {
+    ...base,
+    accountId: null,
+    checks: {
+      ...base.checks,
+      accounts: {
+        source,
+        unassigned: 0,
+        accounts: accounts.map(([name, currency], i) => ({
+          key: `a${i}`,
+          name,
+          source,
+          currency,
+          period: null,
+          rowCount: 1,
+        })),
+      },
+    } as StatementChecks,
+  };
+}
+
+const chosen = (account: string, over: Record<string, unknown> = {}): Decided => ({
+  slot: `file-account:${FILE}:${account}`,
+  fileId: FILE,
+  decision: {
+    kind: "file-account",
+    fileId: FILE,
+    account,
+    action: "existing",
+    accountId: `00000000-0000-4000-8000-00000000000${Number(account.slice(1)) + 1}`,
+    ...over,
+  },
+  decidedBy: FILE,
+  decidedAt: AT,
+});
+
+describe("IMP-07@poc FR 10: account choices are carried only to the same account", () => {
+  const carry = (before: FileReview, after: FileReview, decisions: readonly Decided[]) => {
+    const out = carryDecisions(decisions, before, new Map(), new Map([[FILE, after]]));
+    return {
+      carried: out.carried.map((d) =>
+        d.decision.kind === "file-account"
+          ? [d.decision.account, d.decision.accountId ?? d.decision.action, d.slot.split(":").pop()]
+          : [d.decision.kind],
+      ),
+      lost: out.lost,
+    };
+  };
+  const two = accountsReview([
+    ["Моно", "EUR"],
+    ["Готівка", "UAH"],
+  ]);
+  const choices = [chosen("a0"), chosen("a1")];
+  const [mono, cash] = choices.map((d) => (d.decision as { accountId: string }).accountId);
+
+  it("IMP-07@poc FR 10: the same accounts — every choice is carried", () => {
+    expect(carry(two, two, choices)).toEqual({
+      carried: [
+        ["a0", mono, "a0"],
+        ["a1", cash, "a1"],
+      ],
+      lost: [],
+    });
+  });
+
+  it("IMP-07@poc FR 10: the accounts in another order — each choice follows its own account, never its place", () => {
+    const swapped = accountsReview([
+      ["Готівка", "UAH"],
+      ["Моно", "EUR"],
+    ]);
+    expect(carry(two, swapped, choices).carried).toEqual([
+      ["a1", mono, "a1"],
+      ["a0", cash, "a0"],
+    ]);
+  });
+
+  it("IMP-07@poc FR 8: a renamed account, one split by currency and two of one name are not carried, and are named", () => {
+    const renamed = accountsReview([
+      ["Моно чорна", "EUR"],
+      ["Готівка", "UAH"],
+    ]);
+    expect(carry(two, renamed, choices)).toEqual({
+      carried: [["a1", cash, "a1"]],
+      lost: [{ kind: "file-account", count: 1, accounts: [{ name: "Моно", currency: "EUR" }] }],
+    });
+    const split = carry(
+      accountsReview([["Картка", null]]),
+      accountsReview([
+        ["Картка", "EUR"],
+        ["Картка", "USD"],
+      ]),
+      [chosen("a0")],
+    );
+    expect([split.carried, split.lost[0]!.count]).toEqual([[], 1]);
+    const twins = accountsReview([
+      ["…1234", "EUR"],
+      ["…1234", "EUR"],
+    ]);
+    expect(carry(twins, twins, choices).carried).toEqual([]);
+    const one = accountsReview([["…1234", "EUR"]]);
+    expect(carry(twins, one, choices).carried).toEqual([]);
+    expect(carry(one, twins, [chosen("a0")]).carried).toEqual([]);
+  });
+
+  it("IMP-07@poc FR 10: accounts found another way, or gone, are not carried", () => {
+    const wide = accountsReview(
+      [
+        ["Моно", "EUR"],
+        ["Готівка", "UAH"],
+      ],
+      "wide",
+    );
+    expect(carry(two, wide, choices).carried).toEqual([]);
+    expect(carry(two, review([]), choices).carried).toEqual([]);
+  });
+
+  it("IMP-07@poc FR 10: a merge is carried with both its accounts; the confirmation of a wide file only when every account is matched", () => {
+    const merge = chosen("a1", { action: "merge", into: "a0", accountId: undefined });
+    const swapped = accountsReview([
+      ["Готівка", "UAH"],
+      ["Моно", "EUR"],
+    ]);
+    const merged = carryDecisions([merge], two, new Map(), new Map([[FILE, swapped]])).carried[0]!.decision;
+    expect(merged).toMatchObject({ account: "a0", into: "a1" });
+    const confirm: Decided = {
+      slot: `file-accounts-confirm:${FILE}`,
+      fileId: FILE,
+      decision: { kind: "file-accounts-confirm", fileId: FILE },
+      decidedBy: FILE,
+      decidedAt: AT,
+    };
+    const wide = accountsReview(
+      [
+        ["Моно", "EUR"],
+        ["Готівка", "UAH"],
+      ],
+      "wide",
+    );
+    const fewer = accountsReview([["Моно", "EUR"]], "wide");
+    expect(carry(wide, wide, [confirm]).carried).toEqual([["file-accounts-confirm"]]);
+    expect(carry(wide, fewer, [confirm]).lost).toEqual([
+      { kind: "file-accounts-confirm", count: 1, accounts: [] },
+    ]);
+  });
+
+  it("IMP-07@poc FR 10: an added currency the new reading no longer has drops that choice", () => {
+    const added = chosen("a0", { addCurrencies: ["USD"] });
+    expect(carry(two, two, [added]).lost).toEqual([
+      { kind: "file-account", count: 1, accounts: [{ name: "Моно", currency: "EUR" }] },
+    ]);
   });
 });

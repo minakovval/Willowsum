@@ -14,6 +14,8 @@ import {
   REPARSE_ROWS_LIMITS,
   ReparseBusy,
   REVIEW_ROW_STATES,
+  ROW_ISSUE_DETAILS,
+  ROW_ISSUES,
   ReparseNotConfirmed,
   type ReparseContext,
   type ReparsePreview,
@@ -36,6 +38,20 @@ const MODULE = "import-sessions";
 const WRITE = { permission: "household.data.write", feature: "data.import" } as const;
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
 const extensible = { "x-extensible-enum": true } as const;
+/** The kinds of a person's decision (`DecisionInput`). */
+const LOST_KINDS = [
+  "file-account",
+  "file-accounts-confirm",
+  "account",
+  "balance",
+  "row",
+  "reading",
+  "date-order",
+  "group",
+  "flag",
+  "file-category",
+  "file-categories",
+] as const;
 /** #624, security review of #803: the process's bound on each space's re-parses (the hour's ceiling, two at once). */
 const REPARSE_GATE = createReparseGate();
 
@@ -59,6 +75,9 @@ const sideSchema = z
     description: z.string().nullable(),
     counterparty: z.string().nullable(),
     state: z.enum(REVIEW_ROW_STATES).meta(extensible),
+    /** Why the row is «помилка» (the codes of «Перевірка»); null — it is not. */
+    issue: z.enum(ROW_ISSUES).meta(extensible).nullable(),
+    issueDetail: z.enum(ROW_ISSUE_DETAILS).meta(extensible).nullable(),
   })
   .nullable();
 
@@ -72,6 +91,17 @@ const previewSchema = z.object({
   decisionsCarried: z.number().int(),
   /** FR 8 «рішення під загрозою»: decisions that would be lost (their row is gone, or nothing is left to decide). */
   decisionsAtRisk: z.number().int(),
+  /** The same decisions by kind; `accounts` — of `file-account`, empty for the file's one account. */
+  decisionsLost: z.array(
+    z.object({
+      kind: z.enum(LOST_KINDS).meta(extensible),
+      count: z.number().int(),
+      accounts: z.array(z.object({ name: z.string(), currency: z.string().nullable() })),
+    }),
+  ),
+  /** Rows that were «помилка» and are read now; rows of the new reading still in «помилка». */
+  errorsFixed: z.number().int(),
+  errorsAfter: z.number().int(),
   /** Up to 200, in the order of the file; `more` — there are more. */
   changes: z.array(
     z.object({
@@ -94,6 +124,9 @@ const present = (p: ReparsePreview): z.input<typeof previewSchema> => ({
   removed: p.removed,
   decisionsCarried: p.decisionsCarried,
   decisionsAtRisk: p.decisionsAtRisk,
+  decisionsLost: p.decisionsLost.map((l) => ({ ...l, accounts: l.accounts.map((a) => ({ ...a })) })),
+  errorsFixed: p.errorsFixed,
+  errorsAfter: p.errorsAfter,
   changes: p.changes.map((c) => ({
     change: c.change,
     before: c.before ? { ...c.before } : null,

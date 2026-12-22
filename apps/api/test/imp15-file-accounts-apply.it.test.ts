@@ -12,6 +12,7 @@ import { createFileStorage, linkKey, type FileStorage } from "../src/modules/fil
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportParsePorts,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -213,7 +214,18 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          parse: {
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts,
+            keys,
+            reparse: createImportParsePorts({
+              files,
+              keys,
+              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+              accounts,
+              parser: isolatedStatementParser(),
+            }),
+          },
           apply: {
             transactions: createImportedTransactions(db.databases.for("transactions"), {
               accounts,
@@ -353,5 +365,74 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
     expect(done.statusCode, done.body).toBe(200);
     expect(done.json().result.counts).toMatchObject({ import: 0, excluded: 7 });
     expect(await imported(space.householdId)).toEqual([]);
+  });
+});
+
+/**
+ * IMP-07@poc FR 8, FR 10: a new reading of a file with several accounts never turns a row the apply refuses into
+ * «гаразд», whether the accounts are decided or not. Invented file; row 3 has no amount.
+ */
+const GAP = text([
+  "Дата;Рахунок;Опис;Сума;Валюта",
+  "13.03.2026;Моно;Кава;-45.00;EUR",
+  "14.03.2026;Готівка;Ринок;;EUR",
+  "15.03.2026;Готівка;Хліб;-30.00;EUR",
+  "16.03.2026;Моно;Аптека;-80.00;EUR",
+]);
+const SAME_RULES = { schemaVersion: 1, file: { delimiter: ";" } };
+
+describe("IMP-07@poc FR 8, FR 10: a re-reading keeps the account choices and the rows' errors", () => {
+  const rowStates = async (space: Space, batchId: string, fileId: string) =>
+    (
+      (await call(space, "GET", `/v1/import/batches/${batchId}/files/${fileId}/review/rows?limit=100`)).json()
+        .items as { row: number; state: string }[]
+    )
+      .filter((r) => r.state !== "ok")
+      .map((r) => [r.row, r.state]);
+  const reread = (space: Space, batchId: string, fileId: string, tail: "reparse" | "reparse/preview") =>
+    call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/${tail}`, {
+      recipe: SAME_RULES,
+      ...(tail === "reparse" ? { confirmed: true } : {}),
+    });
+
+  it("IMP-07@poc FR 10: both accounts decided, read again with the same rules — the choices stay, no row changes, the row stays «помилка» and the apply refuses exactly it", async () => {
+    const space = await newSpace();
+    const cash = await extraAccount(space);
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: GAP }], false);
+    const file = batch.fileIds[0]!;
+    const decided = await decide(space, batch.batchId, [
+      choose(file, "a0", space.eur),
+      choose(file, "a1", cash),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect(await rowStates(space, batch.batchId, file)).toEqual([[3, "error"]]);
+    for (const tail of ["reparse/preview", "reparse"] as const) {
+      const res = await reread(space, batch.batchId, file, tail);
+      expect(res.statusCode, res.body).toBe(200);
+      expect(res.json()).toMatchObject({
+        changed: 0,
+        decisionsCarried: 2,
+        decisionsAtRisk: 0,
+        errorsFixed: 0,
+        errorsAfter: 1,
+      });
+    }
+    expect(await rowStates(space, batch.batchId, file)).toEqual([[3, "error"]]);
+    const refused = await apply(space, batch.batchId);
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json().errors.map((e: { path: string }) => e.path)).toEqual([
+      expect.stringContaining("3"),
+    ]);
+    expect(await imported(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-07@poc FR 8: accounts not decided — the row is «помилка» all the same, before and after a re-reading", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: GAP }], false);
+    const file = batch.fileIds[0]!;
+    expect(await rowStates(space, batch.batchId, file)).toEqual([[3, "error"]]);
+    const res = await reread(space, batch.batchId, file, "reparse/preview");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ changed: 0, errorsAfter: 1 });
   });
 });

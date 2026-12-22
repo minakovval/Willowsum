@@ -24204,6 +24204,8 @@ export interface operations {
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24214,6 +24216,8 @@ export interface operations {
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24223,6 +24227,17 @@ export interface operations {
                         }[];
                         decisionsAtRisk: number;
                         decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
                         formatChanged: boolean;
                         more: boolean;
                         /** @enum {string} */
@@ -24365,6 +24380,8 @@ export interface operations {
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24375,6 +24392,8 @@ export interface operations {
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24384,6 +24403,17 @@ export interface operations {
                         }[];
                         decisionsAtRisk: number;
                         decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
                         formatChanged: boolean;
                         more: boolean;
                         /** @enum {string} */
