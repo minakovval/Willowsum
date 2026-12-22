@@ -25,6 +25,7 @@ export {
   checkPayment,
   FRESH_GRACE_DAYS,
   isFresh,
+  isPaymentCurrencyAccepted,
   isRejected,
   NAME_MAX,
   parsePositiveAmount,

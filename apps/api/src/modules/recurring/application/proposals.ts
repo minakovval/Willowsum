@@ -6,6 +6,7 @@ import {
   historyWindows,
   interruption,
   isFresh,
+  isPaymentCurrencyAccepted,
   isRejected,
   nextDate,
   scheduleAnchor,
@@ -203,8 +204,9 @@ const byName = (a: Proposal, b: Proposal) =>
 /**
  * FR 1–4: the proposals of the space. First the current ones, by next date, then merchant name, then key: FR 2, a series
  * whose latest charge is no older than one interval + 3 days. Then those found in history (EC6), the latest charge
- * first: an older series whose account's transactions broke off where the next charge was due. FR 4: none for a merchant
- * that is a regular payment already, and none for a series rejected («Не регулярний»).
+ * first: an older series whose account's transactions broke off where the next charge was due, none in a currency no
+ * longer accepted today. FR 4: none for a merchant that is a regular payment already, and none for a series rejected
+ * («Не регулярний»).
  */
 export async function listProposals(
   deps: ProposalDeps,
@@ -243,9 +245,14 @@ export async function listProposals(
   const kept = [...current];
   const found: Proposal[] = [];
   // The days before the break first: they hold a whole series where the days up to today hold only its end.
-  for (const f of [...older, ...latest]) {
+  // EC3, EC8: a series that went on later (on another account too) is judged by its later charges.
+  const wentOn = (f: Found) =>
+    latest.some((l) => l.proposal.lastDate > f.proposal.lastDate && isRejected(f.series, l.series));
+  for (const f of [...older.filter((o) => !wentOn(o)), ...latest]) {
     if (fresh(f) || kept.some((k) => isRejected(f.series, k.series))) continue;
-    const { lastDate, frequency, accountId } = f.proposal;
+    const { lastDate, frequency, accountId, anchorDate, expectedAmount } = f.proposal;
+    // «Ще діє» on a payment its own check refuses (a withdrawn currency) would never succeed.
+    if (!isPaymentCurrencyAccepted(expectedAmount.currency, today, anchorDate)) continue;
     const gap = interruption(lastDate, frequency, accountId, breaks, today);
     if (!gap) continue;
     kept.push(f);

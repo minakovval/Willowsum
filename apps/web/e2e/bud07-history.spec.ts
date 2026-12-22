@@ -12,9 +12,14 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 const ACCOUNT = "9b0e7a6e-0000-4000-8000-000000000001";
+// Long texts (about 100 characters for the merchant): they wrap in the row, nothing is cut off.
+const LONG_MERCHANT =
+  "Синтетичний Міжнародний Сервіс Потокового Відео та Музики «Сімейна Підписка Преміум Плюс» Європа";
+const LONG_ACCOUNT = "Спільний сімейний рахунок для щомісячних підписок і комунальних платежів";
+const ACCOUNT_LABEL = `${LONG_ACCOUNT} ··4417`;
 const NAMES = [
   "Синт Стрім",
-  "Синт Хмара",
+  LONG_MERCHANT,
   "Синт Спортзал",
   "Синт Музика",
   "Синт Інтернет",
@@ -56,7 +61,19 @@ for (const design of ["default", "v2"])
         "/v1/recurring/proposals": { items: c.proposals, more: false, noCounterparty: c.noCounterparty },
         "/v1/recurring/statuses": { items: [] },
         "/v1/categories": { groups: [] },
-        "/v1/accounts": { items: [], nextCursor: null },
+        "/v1/accounts": {
+          items: [
+            {
+              id: ACCOUNT,
+              name: LONG_ACCOUNT,
+              kind: "current",
+              status: "active",
+              number: { last4: "4417" },
+              currencies: [{ currency: "EUR" }],
+            },
+          ],
+          nextCursor: null,
+        },
         "/v1/space": { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" },
       };
       await page.clock.setFixedTime(new Date("2026-12-22T10:00:00Z"));
@@ -70,6 +87,22 @@ for (const design of ["default", "v2"])
         await expect(list.getByRole("listitem")).toHaveCount(10);
         await expect(page.getByRole("button", { name: "Показати всі" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Ще діє: Синт Стрім" })).toBeVisible();
+        const long = list.getByRole("listitem").filter({ hasText: LONG_MERCHANT });
+        await expect(long.getByText(LONG_MERCHANT, { exact: true })).toBeVisible();
+        await expect(long).toContainText(ACCOUNT_LABEL);
+        // Nothing in a row clips its content, and no row or text block is wider than its box.
+        const cut = await list.evaluate((ul) =>
+          [...ul.querySelectorAll<HTMLElement>("li, li *:not(svg, svg *)")]
+            .filter((el) => el.clientWidth > 0)
+            .filter((el) => {
+              const wide = el.scrollWidth > el.clientWidth;
+              const clips = getComputedStyle(el).overflow !== "visible";
+              if (clips) return wide || el.scrollHeight > el.clientHeight;
+              return wide && el.matches("li, .rec-proposal-text, .rec-proposal-text *, .rec-amount");
+            })
+            .map((el) => `${el.tagName} ${el.className}: ${el.textContent.slice(0, 40)}`),
+        );
+        expect(cut).toEqual([]);
       }
       expect(
         await page.evaluate(

@@ -128,6 +128,20 @@ describe("BUD-07@poc FR 1, EC6: a series found in history that breaks off", () =
     expect(await brief(all)).toEqual([["Synth Stream", "history", "2025-12-14"]]);
   });
 
+  it("BUD-07@poc EC3, EC8: a series that moved to a live account and stopped there is not proposed", async () => {
+    const all = [
+      ...history("a1"),
+      ...series("a2", "Synth Stream", ["2026-01-14", "2026-02-14", "2026-03-14"]),
+      ...other("a2", "2025-01-05", "2026-12-20"),
+    ];
+    expect(await brief(all)).toEqual([]);
+  });
+
+  it("BUD-07@poc FR 4, EC6: a series in a currency no longer accepted today is not proposed", async () => {
+    const all = series("a1", "Synth Rent", ["2022-08-14", "2022-09-14", "2022-10-14"], "-75.00", "HRK");
+    expect(await brief([...all, ...other("a1", "2022-01-05", "2022-10-31")])).toEqual([]);
+  });
+
   it("BUD-07@poc EC9: one transaction entered today does not hide the history", async () => {
     const all = [...history(), tx("a1", TODAY, "Synth Cafe", "-3.00")];
     expect(await brief(all)).toEqual([["Synth Stream", "history", "2025-12-14"]]);
