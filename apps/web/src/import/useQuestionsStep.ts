@@ -139,13 +139,13 @@ export function useQuestionsStep(batchId: string) {
           setView({ kind: "error", failure: failureOf((!r.ok ? r : d) as Failed) });
           return;
         }
-        const files = reviewFiles(
+        const listed = reviewFiles(
           b.data,
           new Map(p.data.files.map((f) => [f.fileId, f as FileParse])),
           ownSkipped(d.data),
         );
         const entries = await Promise.all(
-          files.map(async (f): Promise<readonly [string, FileData] | Failed> => {
+          listed.map(async (f): Promise<readonly [string, FileData] | Failed | null> => {
             const [review, dups, clarifying, errors, signs] = await Promise.all([
               bounded(loadReview(api, batchId, f.fileId)),
               bounded(loadDuplicates(api, batchId, f.fileId)),
@@ -159,6 +159,12 @@ export function useQuestionsStep(batchId: string) {
               return ex ? rowWithDate(api, batchId, fileId, ex[ex.system]) : null;
             };
             if (!dups.ok) return dups;
+            // The review of a file with no account of its own cannot take a row's currency from the «Рахунки» decision:
+            // it calls those rows errors, the apply writes them. Such a file has no row questions — «пропустимо» there
+            // would drop rows that are fine.
+            const unbound = p.data.files.some((x) => x.fileId === f.fileId && x.accountId === null);
+            if (unbound && errors.ok && errors.data.items.some((x) => x.flags.includes("currency-missing")))
+              return null;
             // After the rows are skipped no error is left: the first skipped row stands for the answered question.
             const skipped =
               errors.ok && errors.data.items.length === 0
@@ -184,7 +190,7 @@ export function useQuestionsStep(batchId: string) {
             ];
           }),
         );
-        const failed = entries.find((e): e is Failed => !Array.isArray(e));
+        const failed = entries.find((e): e is Failed => e !== null && !Array.isArray(e));
         if (!live) return;
         if (failed) {
           setView({ kind: "error", failure: failureOf(failed) });
@@ -192,9 +198,9 @@ export function useQuestionsStep(batchId: string) {
         }
         setView({
           kind: "ready",
-          files,
+          files: listed.filter((_, i) => entries[i] !== null),
           readiness: r.data,
-          data: new Map(entries as [string, FileData][]),
+          data: new Map(entries.filter((e) => e !== null) as [string, FileData][]),
           compared,
         });
         return;

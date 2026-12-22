@@ -209,3 +209,45 @@ describe("IMP-08@main-flows FR 13: «Готово» after a refused apply, and a
     expect(canApply()).toBe(true);
   });
 });
+
+describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are not offered to be skipped", () => {
+  it("IMP-08@main-flows FR 12: a file with several accounts and no currency column asks nothing about its rows and can be applied", async () => {
+    const rowsPage = (_: unknown, u: URL) => ({
+      status: 200,
+      body: {
+        items:
+          u.searchParams.get("filter") === "error"
+            ? [{ row: 2, state: "error", issue: "currency", flags: ["currency-missing"] }]
+            : [],
+        nextCursor: null,
+      },
+    });
+    const review = {
+      counts: { rows: 7, states: { error: 7 }, changed: 0, signUnconfirmed: 0 },
+      signGroup: { rows: 0, action: null },
+      analysis: {
+        table: { headerRow: 1, dataRows: 7, evidence: [] },
+        columns: [],
+        dates: null,
+        numbers: null,
+        sign: null,
+        currency: null,
+      },
+      encoding: null,
+      delimiter: null,
+    };
+    const base = `/v1/import/batches/${BATCH}/files/${F1}`;
+    const api = wizardApi({
+      accountId: null,
+      over: {
+        [`GET ${base}/review`]: () => ({ status: 200, body: review }),
+        [`GET ${base}/review/rows`]: rowsPage,
+      },
+    });
+    renderAt(REVIEW_HREF, api.client);
+    await screen.findByText("Питань немає");
+    expect(screen.queryByRole("radio", { name: "Пропустити ці рядки" })).toBeNull();
+    expect(screen.queryByText(/прочитано без сумнівів/)).toBeNull();
+    expect(canApply()).toBe(true);
+  });
+});

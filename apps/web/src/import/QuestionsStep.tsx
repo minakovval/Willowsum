@@ -469,7 +469,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         </h2>
       ) : null}
       {/* Rows of accounts not decided yet are not all checked: no count of rows «without a doubt» then. */}
-      {noAccounts || (questions.length === 0 && blocked) ? null : (
+      {noAccounts || view.files.length === 0 || (questions.length === 0 && blocked) ? null : (
         <p className="imp-note">
           {questions.length > 0
             ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
