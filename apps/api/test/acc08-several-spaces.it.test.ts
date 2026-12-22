@@ -384,7 +384,7 @@ describe("ACC-08@accounts: switching and isolation between two spaces of one own
 });
 
 describe("ACC-08@accounts: renaming one of several spaces", () => {
-  it("ACC-08@accounts AC6: the Owner renames the named space; a name of 1–60 characters and an audit entry", async () => {
+  it("ACC-08@accounts FR 6, AC6: the Owner renames the named space; a name of 1–60 characters and an audit entry", async () => {
     const me = await signedIn("ac6");
     const second = await me.created("Стара назва");
 
