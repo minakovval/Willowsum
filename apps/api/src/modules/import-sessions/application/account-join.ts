@@ -127,7 +127,7 @@ function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
   if (next.opening === null || earlier === null) return "balance-unknown";
   const opening = new Decimal(next.opening);
   if (!opening.eq(earlier)) return "balance-mismatch";
-  // Whether the shared day is repeated cannot be told: the closing balance may count it twice.
+  // The day may be repeated, its operations are not known: the closing balance may already have them.
   if (repeated === null) return "balance-unknown";
   // Two cards both at 0.00 agree by chance: nothing moved between them that could tell them apart.
   return opening.isZero() ? "zero-balance" : null;
