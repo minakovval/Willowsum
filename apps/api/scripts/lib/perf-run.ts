@@ -33,7 +33,13 @@ import {
 import type { SchemaExemptions } from "../../src/platform/db/schema-rules.ts";
 import { topologicalOrder, type ModuleRules } from "../../src/platform/modules/rules.ts";
 import { fileKeyManagement } from "../../src/platform/adapters/kms/key-file.ts";
-import { assertLocalServer, releaseFlagKeys, requiredOperationalFlagKeys, roleEnv } from "./local-dev.ts";
+import {
+  assertLocalServer,
+  DEV_DATABASE,
+  releaseFlagKeys,
+  requiredOperationalFlagKeys,
+  roleEnv,
+} from "./local-dev.ts";
 import {
   summarise,
   type Kind,
@@ -97,6 +103,17 @@ async function prepare(owner: pg.Client, modules: readonly string[], password: s
   if (busy.rows.length > 0)
     throw new Error(
       "An application is connected to this PostgreSQL: the measurement needs a server of its own.",
+    );
+  // An idle or stopped application has no connection: its database shows by the objects the module roles own.
+  const lived = await owner.query(
+    `SELECT 1 FROM pg_shdepend s JOIN pg_database d ON d.oid = s.dbid JOIN pg_roles r ON r.oid = s.refobjid
+      WHERE s.refclassid = 'pg_authid'::regclass AND starts_with(r.rolname, 'ws_mod_')
+        AND d.datname <> current_database() AND d.datname !~ '^ws_(it|t)_' AND d.datname <> $1 LIMIT 1`,
+    [DEV_DATABASE],
+  );
+  if (lived.rows.length > 0)
+    throw new Error(
+      "This PostgreSQL holds an application's database: the measurement needs a server of its own.",
     );
   await bootstrapDatabase(owner);
   await migrate(owner, {
@@ -447,6 +464,7 @@ export async function measure(options: Options): Promise<Report> {
         "Постачальники синтетичні, телеметрія тестова, ліміти частоти вимкнені; воркер і планувальник не працюють.",
         "Запити йдуть по одному: одночасне навантаження (ARC-10 FR 1) не вимірюється.",
         `Сценарій зупиняється через ${SCENARIO_BUDGET_MS / 1000} с, щойно є ${MIN_RUNS} прогонів (колонка «Прогонів»).`,
+        "Час містить роботу самого лічильника SQL: десятки тисяч запитів на один виклик API додають до секунди.",
         "Один простір у базі: інші простори не займають таблиць і кешу.",
       ],
       dataSet,

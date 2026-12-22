@@ -86,4 +86,31 @@ describe("NFR-04@accounts: the API speed measurement", () => {
       await other.drop();
     }
   });
+
+  it("NFR-04@accounts FR 5: the measurement refuses a PostgreSQL that holds an application's database, even with nobody connected", async () => {
+    const application = await createTestDatabase({ prefix: "ws_app_" });
+    const empty = await createTestDatabase();
+    const admin = new pg.Client({ connectionString: application.url });
+    await admin.connect();
+    const secret = "SELECT rolpassword FROM pg_authid WHERE rolname = 'ws_mod_transactions'";
+    try {
+      await admin.query("CREATE TABLE public.synthetic_marker (id int)");
+      await admin.query("ALTER TABLE public.synthetic_marker OWNER TO ws_mod_transactions");
+      const before = (await admin.query(secret)).rows;
+      await expect(
+        measure({
+          databaseUrl: empty.url,
+          runs: 1,
+          warmup: 0,
+          label: "test",
+          counts: { "accounts.accounts": 0 },
+        }),
+      ).rejects.toThrow("needs a server of its own");
+      expect((await admin.query(secret)).rows).toEqual(before);
+    } finally {
+      await admin.end();
+      await empty.drop();
+      await application.drop();
+    }
+  }, 120_000);
 });
