@@ -409,7 +409,7 @@ export const PROBLEMS = {
    */
   IMPORT_APPLY_UNSUPPORTED: { status: 409, title: "The batch needs a step the apply does not take yet" },
   /**
-   * IMP-04@PoC FR 8, AC8; IMP-16@PoC FR 1: «Відкотити» more than 7 days after the batch was applied — «Строк відкату
+   * IMP-04@import FR 8, IMP-16@import FR 1: «Скасувати» more than 30 days after the batch was applied — «Строк відкату
    * минув»; its transactions can only be hidden one by one. Nothing was changed.
    */
   IMPORT_ROLLBACK_EXPIRED: { status: 409, title: "The time to roll back the batch has passed" },
