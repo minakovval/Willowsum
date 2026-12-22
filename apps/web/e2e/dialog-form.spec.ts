@@ -23,8 +23,8 @@ async function box(page: Page) {
   });
 }
 
-async function openCase(page: Page, name: string) {
-  await page.goto("/#/gallery/tokens");
+async function openCase(page: Page, name: string, design = "") {
+  await page.goto(`/${design}#/gallery/tokens`);
   const opener = page.locator(`button[data-case="${name}"]`);
   await opener.scrollIntoViewIfNeeded();
   await opener.click();
@@ -90,15 +90,18 @@ test("CMP-21@poc AC22: a group that would make a 700 px step is split into two s
   expect(opened.scrolls).toBe(false);
 });
 
+// Equal widths are the @poc look: design v1. v2 puts the buttons at the end at their own width (board DS14).
+const V1 = "?design=v1";
+
 test("CMP-21@poc AC24 and CMP-21@poc AC27: closing «Нова ціль» with typed values asks «Зберегти зміни?» in the same dialog; «Редагувати далі» keeps the values; a form left empty closes at once", async ({
   page,
 }) => {
-  await openCase(page, "form");
+  await openCase(page, "form", V1);
   const goal = page.getByRole("dialog", { name: "Нова ціль" });
   await goal.getByRole("button", { name: "Скасувати" }).click();
   await expect(page.locator("dialog.ws-dialog[open]")).toHaveCount(0);
 
-  await openCase(page, "form");
+  await openCase(page, "form", V1);
   const form = page.getByRole("dialog", { name: "Нова ціль" });
   await form.getByLabel(/^Назва/).fill("Відпустка");
   const before = await box(page);
