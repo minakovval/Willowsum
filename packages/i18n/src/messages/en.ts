@@ -1843,7 +1843,6 @@ export const en: Messages = {
   "profile.initialsNote": "Initials from your name · no profile photo",
   "profile.email.note": "Your sign-in address; it cannot be changed",
   "profile.email.checkMailbox": "Check your new mailbox",
-  "profile.email.pending": "Waiting for the email to be confirmed",
   "profile.email.changed": "Your email address was changed",
   "profile.email.unchanged": "This is already your email address",
   "profile.email.invalid": "Enter a valid email address",

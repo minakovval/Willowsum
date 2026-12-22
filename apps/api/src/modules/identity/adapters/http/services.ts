@@ -311,7 +311,17 @@ function depsFor(
       },
       emailChanged: async (accountId, before, after) => {
         const space = await services.spaces.membershipOf(accountId);
-        if (!space) return;
+        if (!space) {
+          // The platform log holds no personal data: only the fact of the change.
+          await services.audit.recordPlatform({
+            actor: { kind: "user", id: accountId },
+            channel: "web",
+            entity: { type: "identity.account", id: accountId },
+            action: "update",
+            changes: [{ field: "email", before: "set", after: "set", sensitive: true }],
+          });
+          return;
+        }
         await services.audit.record(space.householdId, {
           actor: { kind: "user", id: accountId },
           channel: "web",

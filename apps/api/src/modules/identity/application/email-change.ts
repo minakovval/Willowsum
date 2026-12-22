@@ -54,7 +54,8 @@ export async function requestEmailChange(
   type Outcome =
     | RequestEmailChangeResult
     | { kind: "locked-now"; retryAfterS: number; letter: MailMessage }
-    | { kind: "stored"; letter: MailMessage | null };
+    | { kind: "stored"; letter: MailMessage | null }
+    | { kind: "address-changed" };
   const outcome = await deps.store.transaction(async (tx): Promise<Outcome> => {
     const guard = await tx.lockGuard(key);
     const account = await tx.findAccount(first.account.accountId, "update");
@@ -62,6 +63,8 @@ export async function requestEmailChange(
     const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     if (!account || check.account.accountId !== account.id) return { kind: "none" };
+    // The address changed since the first read: the locked guard is the old address's, so nothing is counted on it.
+    if (normalizeEmail(account.email) !== currentNormalized) return { kind: "address-changed" };
     const verdict = await verifyCurrentPassword(deps, tx, {
       guard,
       key,
@@ -107,6 +110,7 @@ export async function requestEmailChange(
     if (letter) await tx.addEvent(scope, recipient, now);
     return { kind: "stored", letter };
   });
+  if (outcome.kind === "address-changed") return requestEmailChange(deps, token, input);
   if (outcome.kind === "locked-now") {
     await deps.journal.record({
       kind: "sign-in-locked",
@@ -162,6 +166,11 @@ export async function confirmEmailChange(deps: IdentityDeps, token: string): Pro
     });
   } catch (error) {
     if (!addressTaken(error)) throw error;
+    // The rollback kept the request: end it here, or a link just called invalid could work later.
+    await deps.store.transaction(async (tx) => {
+      const change = await tx.findEmailChange(digest, true);
+      if (change && change.confirmedAt === null) await tx.revokeEmailChange(change.id, deps.now());
+    });
     done = null;
   }
   if (!done) return { kind: "invalid" };

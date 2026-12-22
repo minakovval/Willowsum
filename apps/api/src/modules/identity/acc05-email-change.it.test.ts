@@ -323,6 +323,15 @@ describe("ACC-05@accounts: asking for an email change", () => {
     t += 16 * MINUTE;
     expect(code(await new Browser().signIn(email))).toBe("CAPTCHA_REQUIRED");
   });
+
+  it("ACC-05@accounts AC15: failed sign-ins and wrong passwords of the email change share one counter", async () => {
+    const { email, browser } = await signedIn();
+    for (let i = 0; i < 4; i++) expect((await new Browser().signIn(email, WRONG)).statusCode).toBe(401);
+    const fifth = await browser.changeEmail(nextEmail(), WRONG);
+    expect([fifth.statusCode, code(fifth)]).toEqual([429, "SIGN_IN_LOCKED"]);
+    expect(await openSessions((await idOf(email))!)).toBe(0);
+    await flush();
+  });
 });
 
 describe("ACC-05@accounts: the confirmation link", () => {
@@ -431,6 +440,10 @@ describe("ACC-05@accounts: the confirmation link", () => {
       if (open) await db.owner.query("ROLLBACK");
     }
     expect((await new Browser().signIn(email)).json()).toEqual({ status: "signed-in" });
+    // The refused request does not wait on: the link stays invalid when the address is free again.
+    expect((await browser.profile()).json()).toMatchObject({ pendingEmail: null });
+    await db.owner.query(`DELETE FROM identity.accounts WHERE email_normalized = $1`, [next]);
+    expect(code(await confirm(token))).toBe("EMAIL_LINK_INVALID");
   });
 
   it("ACC-05@accounts AC12: «Це був не я» cancels the waiting change", async () => {

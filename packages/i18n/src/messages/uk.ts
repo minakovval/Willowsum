@@ -1830,7 +1830,6 @@ export const uk = {
   "profile.initialsNote": "Ініціали з імені · фото профілю немає",
   "profile.email.note": "Адреса для входу; змінити її не можна",
   "profile.email.checkMailbox": "Перевірте нову скриньку",
-  "profile.email.pending": "Очікування підтвердження email",
   "profile.email.changed": "Вашу адресу email змінено",
   "profile.email.unchanged": "Це і є ваш поточний email",
   "profile.email.invalid": "Вкажіть коректну адресу email",

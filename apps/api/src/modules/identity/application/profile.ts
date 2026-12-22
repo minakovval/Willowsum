@@ -177,8 +177,12 @@ export async function confirmStepUp(
   const idleMs = await idleLimitOf(deps, token, deps.now(), true);
   const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
-  const key = deps.secrets.digest(normalizeEmail(first.account.email));
-  type Outcome = StepUpResult | { kind: "locked-now"; retryAfterS: number; letter: MailMessage };
+  const addressSeen = normalizeEmail(first.account.email);
+  const key = deps.secrets.digest(addressSeen);
+  type Outcome =
+    | StepUpResult
+    | { kind: "locked-now"; retryAfterS: number; letter: MailMessage }
+    | { kind: "address-changed" };
   const outcome = await deps.store.transaction(async (tx): Promise<Outcome> => {
     const guard = await tx.lockGuard(key);
     const account = await tx.findAccount(first.account.accountId, "share");
@@ -186,6 +190,8 @@ export async function confirmStepUp(
     const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     if (!account || check.account.accountId !== account.id) return { kind: "none" };
+    // The address changed since the first read: the locked guard is the old address's, so nothing is counted on it.
+    if (normalizeEmail(account.email) !== addressSeen) return { kind: "address-changed" };
     const verdict = await verifyCurrentPassword(deps, tx, {
       guard,
       key,
@@ -205,6 +211,7 @@ export async function confirmStepUp(
     });
     return { kind: "confirmed", stepUpToken, expiresInS: STEP_UP_TTL_MS / 1000 };
   });
+  if (outcome.kind === "address-changed") return confirmStepUp(deps, token, input);
   if (outcome.kind !== "locked-now") return outcome;
   // After the commit: the letter and the journal's entry only for a lock that happened (#209).
   await deps.journal.record({
@@ -242,7 +249,8 @@ export async function changePassword(
   const idleMs = await idleLimitOf(deps, token, deps.now(), true);
   const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
-  const key = deps.secrets.digest(normalizeEmail(first.account.email));
+  const addressSeen = normalizeEmail(first.account.email);
+  const key = deps.secrets.digest(addressSeen);
   // NFR-01 FR 6: a refused new password changes nothing and the current one is not checked or counted.
   const refusal = await newPasswordRefusal(deps, input.password);
   if (refusal) return refusal;
@@ -250,7 +258,8 @@ export async function changePassword(
   type Outcome =
     | ChangePasswordResult
     | { kind: "locked-now"; retryAfterS: number; letter: MailMessage }
-    | { kind: "done"; account: { id: string; email: string; displayName: string } };
+    | { kind: "done"; account: { id: string; email: string; displayName: string } }
+    | { kind: "address-changed" };
   const outcome = await deps.store.transaction(async (tx): Promise<Outcome> => {
     // The guard, then the account, then its session, as sign-in, reset and «Це був не я» lock them.
     const guard = await tx.lockGuard(key);
@@ -259,6 +268,8 @@ export async function changePassword(
     const check = await checkSession(deps, tx, token, now, idleMs, true);
     if (check.kind !== "alive") return check;
     if (!account || check.account.accountId !== account.id) return { kind: "none" };
+    // The address changed since the first read: the locked guard is the old address's, so nothing is counted on it.
+    if (normalizeEmail(account.email) !== addressSeen) return { kind: "address-changed" };
     const verdict = await verifyCurrentPassword(deps, tx, {
       guard,
       key,
@@ -276,6 +287,7 @@ export async function changePassword(
     await tx.endOtherSessions(account.id, check.session.id, now, "password-change");
     return { kind: "done", account };
   });
+  if (outcome.kind === "address-changed") return changePassword(deps, token, input);
   if (outcome.kind === "locked-now") {
     await deps.journal.record({
       kind: "sign-in-locked",
