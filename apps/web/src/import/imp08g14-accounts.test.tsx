@@ -618,7 +618,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     },
   });
 
-  it("IMP-08@main-flows FR 8, AC43: a refused decision names the account and the reason, the others are saved, and a new choice clears it", async () => {
+  it("IMP-08@main-flows FR 8: a refused decision names the account and the reason, the others are saved, and a new choice clears it", async () => {
     const { client, calls } = api(THREE, refuses({ a1: "ACCOUNT_NAME_REQUIRED" }));
     renderAt(at, client);
     const alert = await screen.findByRole("alert");
@@ -648,7 +648,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     ["ADD_CURRENCY_INVALID", "вибрану валюту не можна додати до цього рахунку"],
     ["ACCOUNT_BALANCE_INVALID", "залишок на сьогодні записано неправильно — перевірте суму"],
     ["NOT_IN_CHECKS", "це рішення не підходить до файлу — виберіть інше"],
-  ])("IMP-08@main-flows FR 8, AC43: the refusal %s is said in plain words", async (issue, words) => {
+  ])("IMP-08@main-flows FR 8: the refusal %s is said in plain words", async (issue, words) => {
     const { client } = api(THREE, refuses({ a0: issue }));
     renderAt(at, client);
     expect((await screen.findByRole("alert")).textContent).toContain(`Перша: ${words}`);
@@ -674,7 +674,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     expect(alert.textContent).not.toMatch(/BATCH_|INTERNAL/);
   });
 
-  it("IMP-08@main-flows FR 8, AC43: a new choice lost to the network is not explained by the old refusal", async () => {
+  it("IMP-08@main-flows FR 8: a new choice lost to the network is not explained by the old refusal", async () => {
     let down = false;
     const h = refuses({ a1: "ACCOUNT_NAME_REQUIRED" });
     const key = `POST /v1/import/batches/${BATCH}/decisions`;
@@ -687,7 +687,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
   });
 
-  it("IMP-08@main-flows FR 8, AC43: with a row that cannot be created yet, «the other decisions are saved» is not claimed", async () => {
+  it("IMP-08@main-flows FR 8: with a row that cannot be created yet, «the other decisions are saved» is not claimed", async () => {
     const { client } = api([...TWO, row("a2", "Третя", 2)], refuses({ a2: "ACCOUNT_NAME_REQUIRED" }));
     renderAt(at, client);
     const alert = await screen.findByRole("alert");
