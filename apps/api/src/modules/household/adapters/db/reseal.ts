@@ -8,11 +8,11 @@ export function householdResealPart(db: ModuleDatabase): ResealPart {
     {
       keys: ["account_id", "form_key"],
       column: "sealed_payload",
-      select: `SELECT account_id, form_key, sealed_payload FROM form_drafts
+      select: `SELECT account_id, form_key, sealed_payload FROM space_form_drafts
                WHERE household_id = $1 AND ($2::uuid IS NULL OR (account_id, form_key) > ($2::uuid, $3::text))
                ORDER BY account_id, form_key LIMIT $4 FOR UPDATE`,
-      update: `UPDATE form_drafts SET sealed_payload = $4 WHERE household_id = $1 AND account_id = $2 AND form_key = $3`,
-      count: `SELECT count(*)::text AS n FROM form_drafts WHERE household_id = $1`,
+      update: `UPDATE space_form_drafts SET sealed_payload = $4 WHERE household_id = $1 AND account_id = $2 AND form_key = $3`,
+      count: `SELECT count(*)::text AS n FROM space_form_drafts WHERE household_id = $1`,
       sealedFor: {
         kind: "bytes",
         purpose: (row) => draftPurpose(row["account_id"] as string, row["form_key"] as string),

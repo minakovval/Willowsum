@@ -1,7 +1,8 @@
 -- Server drafts of unsaved forms (ACC-04@accounts FR 3): one per space, account and form, sealed with the space's key
 -- (ARC-06 FR 2), gone 7 days after the last save. Under the household policy like every customer-data table (the
 -- migration runner enables and forces row-level security); deleted with its space. Expand only: a new table.
-CREATE TABLE form_drafts (
+-- The name sorts after `households`: the synthetic generator loads a module's tables by name, parents first.
+CREATE TABLE space_form_drafts (
   household_id uuid NOT NULL REFERENCES households (household_id) ON DELETE CASCADE,
   account_id uuid NOT NULL,
   -- A form of the module's allowlist, with the record's id when it edits one; never free text.

@@ -78,7 +78,7 @@ const listed = async (who: Who): Promise<string[]> =>
 
 async function rows(householdId: string) {
   const res = await db.owner.query<{ account_id: string; form_key: string; sealed_payload: Buffer }>(
-    `SELECT account_id, form_key, sealed_payload FROM household.form_drafts WHERE household_id = $1 ORDER BY form_key`,
+    `SELECT account_id, form_key, sealed_payload FROM household.space_form_drafts WHERE household_id = $1 ORDER BY form_key`,
     [householdId],
   );
   return res.rows;
@@ -185,14 +185,16 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
     const who = await newSpace();
     expect((await save(who, "transaction.new")).statusCode).toBe(200);
     await db.owner.query(
-      `UPDATE household.form_drafts SET form_key = 'account.new' WHERE household_id = $1`,
+      `UPDATE household.space_form_drafts SET form_key = 'account.new' WHERE household_id = $1`,
       [who.householdId],
     );
     const read = await call(who, "GET", "account.new");
     expect(read.statusCode).toBe(500);
     expect(leakText(read.body)).not.toContain("4815162342");
     // Nothing else in this database may hold a value no key opens (the key replacement below walks every space).
-    await db.owner.query(`DELETE FROM household.form_drafts WHERE household_id = $1`, [who.householdId]);
+    await db.owner.query(`DELETE FROM household.space_form_drafts WHERE household_id = $1`, [
+      who.householdId,
+    ]);
   });
 
   it.each([

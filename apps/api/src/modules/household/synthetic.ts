@@ -100,7 +100,7 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
-    table: "household.form_drafts",
+    table: "household.space_form_drafts",
     perHousehold: 1,
     maxPerHousehold: 1,
     // ACC-04@accounts FR 3. The «sealed payload» is random-looking bytes, not a sealing of any form.
