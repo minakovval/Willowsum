@@ -9,6 +9,7 @@
  */
 export const DRILL_STEPS = {
   leftover: "знищення середовища попереднього запуску",
+  image: "завантаження образу перевірки з реєстру",
   download: "завантаження копій",
   restore: "відновлення в контейнері",
   verify: "перевірка цілісності й кількості записів",
@@ -32,7 +33,7 @@ export const isDrillArgs = (args: readonly string[]): boolean =>
   args.length > 0 && args.every((a) => DRILL_ARG.test(a));
 
 const USAGE =
-  "usage: backup-alert.ts drill=<minutes> … | nodrill=<hours|?> | drillfail=<leftover|download|restore|verify>";
+  "usage: backup-alert.ts drill=<minutes> … | nodrill=<hours|?> | drillfail=<leftover|image|download|restore|verify>";
 
 export function parseDrill(args: readonly string[]): DrillFindings {
   if (args.length === 0 || args.length > 10) throw new Error(USAGE);

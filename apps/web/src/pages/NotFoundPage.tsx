@@ -10,13 +10,15 @@ export function NotFoundPage() {
   useDocumentTitle(t("notFound.title"));
   return (
     <AppLayout sectionId={null} pageId={null}>
-      <h1>{t("notFound.title")}</h1>
-      <p className="ws-muted">{t("notFound.body")}</p>
-      <p>
-        <a className="ws-button ws-button-primary" href={hrefFor(START_PATH)}>
-          {t("notFound.home")}
-        </a>
-      </p>
+      <div className="not-found-page">
+        <h1>{t("notFound.title")}</h1>
+        <p className="ws-muted">{t("notFound.body")}</p>
+        <p>
+          <a className="ws-button ws-button-primary" href={hrefFor(START_PATH)}>
+            {t("notFound.home")}
+          </a>
+        </p>
+      </div>
     </AppLayout>
   );
 }

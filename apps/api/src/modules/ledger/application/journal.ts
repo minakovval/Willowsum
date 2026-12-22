@@ -93,9 +93,46 @@ export const INTEGRITY_CHECKS = [
   "reversal-mismatch",
   "balance-cache",
 ] as const;
-export type IntegrityCheck = (typeof INTEGRITY_CHECKS)[number];
-/** How many entries fail each check; for `balance-cache`, how many accounts' cached balances differ from postings. */
-export type IntegrityFindings = Record<IntegrityCheck, number>;
+export type LedgerIntegrityCheck = (typeof INTEGRITY_CHECKS)[number];
+/**
+ * The checks of the source events (ARC-11@accounts FR 23), answered with the source modules: `missing-entry` — a
+ * source record that should have an entry in effect and has none; `stuck-hand-off` — a source event not handed to the
+ * journal after HAND_OFF_GRACE_MS.
+ */
+export const SOURCE_CHECKS = ["missing-entry", "stuck-hand-off"] as const;
+export type SourceCheck = (typeof SOURCE_CHECKS)[number];
+export type IntegrityCheck = LedgerIntegrityCheck | SourceCheck;
+/** What the ledger's own tables show of one space. */
+export type LedgerFindings = Record<LedgerIntegrityCheck, number>;
+/**
+ * How many entries fail each check; for `balance-cache`, how many accounts' cached balances differ from postings; for
+ * the source checks (present only when the run has sources), how many records or events.
+ */
+export type IntegrityFindings = LedgerFindings & Partial<Record<SourceCheck, number>>;
+
+/** A source record this young may still be on its way to the journal (ARC-04 hand-off). */
+export const HAND_OFF_GRACE_MS = 60 * 60 * 1000;
+/** Source records read at once: a large space is checked page by page, never loaded whole. */
+export const SOURCE_PAGE = 1000;
+
+/** A module whose events become journal entries, as the daily check asks it. Reads only; ids and counts. */
+export interface SourceEvents {
+  /** The `source` module of its entries. */
+  readonly module: string;
+  /**
+   * The source ids of up to `limit` records, last changed before `before`, that must have an entry in effect, after
+   * the cursor `after`; `next` — the cursor of the next page, null on the last. Absent for a module whose events leave
+   * no record to compare (their hand-offs are checked instead).
+   */
+  expected?(
+    householdId: string,
+    before: Date,
+    after: string | null,
+    limit: number,
+  ): Promise<{ readonly sourceIds: readonly string[]; readonly next: string | null }>;
+  /** Events made before `before` that are still not handed to the journal. */
+  stuckHandOffs(householdId: string, before: Date): Promise<number>;
+}
 
 /** One transaction of the ledger schema, bound to one space. */
 export interface LedgerTx {
@@ -175,7 +212,9 @@ export interface LedgerTx {
   accountIds(accountId: string | null): Promise<string[]>;
   /** Rebuilds an account's cache from its postings under a new version; the number of days it holds. */
   rebuildBalance(accountId: string): Promise<number>;
-  integrity(): Promise<IntegrityFindings>;
+  integrity(): Promise<LedgerFindings>;
+  /** Which of the source records have no entry in effect (neither a reversal nor reversed). */
+  unjournaled(sourceModule: string, sourceIds: readonly string[]): Promise<readonly string[]>;
 }
 
 export interface LedgerStore {
@@ -696,9 +735,10 @@ export async function rebuildBalances(
 }
 
 /**
- * The daily integrity check (FIN-04 FR 9, FR 10, AC6; ARC-11): every space's entries are balanced, not empty,
- * every reversal exactly offsets its entry, and every account's cached daily balances equal the sum of its postings. Each failing check is reported once with the number of entries only —
- * no amounts, accounts or spaces; the user is shown nothing.
+ * The daily integrity check (FIN-04 FR 9, FR 10, AC6; ARC-11@accounts FR 23): every space's entries are balanced, not
+ * empty, every reversal exactly offsets its entry, every account's cached daily balances equal the sum of its
+ * postings, and, with `sources`, every source record has its entry and no source event is stuck. It only reads. Each
+ * failing check is reported once with a number only — no amounts, accounts or spaces; the user is shown nothing.
  */
 export async function dailyIntegrityCheck(deps: {
   readonly store: LedgerStore;
@@ -706,21 +746,54 @@ export async function dailyIntegrityCheck(deps: {
   readonly report: (check: IntegrityCheck, entries: number) => void;
   /** Spaces whose check could not run (an error in their query); reported with the count only, the rest go on. */
   readonly failed?: (spaces: number) => void;
+  readonly sources?: readonly SourceEvents[];
+  readonly clock?: { now(): number };
 }): Promise<IntegrityFindings> {
   const total = Object.fromEntries(INTEGRITY_CHECKS.map((c) => [c, 0])) as IntegrityFindings;
+  const sources = deps.sources ?? [];
+  if (sources.length > 0) for (const check of SOURCE_CHECKS) total[check] = 0;
+  const before = new Date((deps.clock?.now() ?? Date.now()) - HAND_OFF_GRACE_MS);
   let failed = 0;
   for (const householdId of await deps.spaces()) {
-    let found: IntegrityFindings;
+    // One space's failure does not hide the findings of the others, nor one check of a space those of another.
+    let complete = true;
     try {
-      found = await deps.store.inHousehold(householdId, (tx) => tx.integrity());
+      const found = await deps.store.inHousehold(householdId, (tx) => tx.integrity());
+      for (const check of INTEGRITY_CHECKS) total[check] += found[check];
     } catch {
-      // One space's failure does not hide the findings of the others.
-      failed++;
-      continue;
+      complete = false;
     }
-    for (const check of INTEGRITY_CHECKS) total[check] += found[check];
+    for (const source of sources) {
+      try {
+        const stuck = await source.stuckHandOffs(householdId, before);
+        total["stuck-hand-off"]! += stuck;
+        if (!source.expected) continue;
+        let after: string | null = null;
+        do {
+          const page: { readonly sourceIds: readonly string[]; readonly next: string | null } =
+            await source.expected(householdId, before, after, SOURCE_PAGE);
+          let missing: readonly string[] = [];
+          if (page.sourceIds.length > 0)
+            missing = await deps.store.inHousehold(householdId, (tx) =>
+              tx.unjournaled(source.module, page.sourceIds),
+            );
+          if (missing.length > 0) {
+            // The two reads are two transactions: a row rolled back, merged or deleted between them has lost its entry
+            // rightly. Only what the source still expects counts.
+            const still = new Set((await source.expected(householdId, before, after, SOURCE_PAGE)).sourceIds);
+            missing = missing.filter((id) => still.has(id));
+          }
+          total["missing-entry"]! += missing.length;
+          after = page.next;
+        } while (after !== null);
+      } catch {
+        complete = false;
+      }
+    }
+    if (!complete) failed++;
   }
-  for (const check of INTEGRITY_CHECKS) if (total[check] > 0) deps.report(check, total[check]);
+  for (const check of [...INTEGRITY_CHECKS, ...SOURCE_CHECKS])
+    if ((total[check] ?? 0) > 0) deps.report(check, total[check]!);
   if (failed > 0) deps.failed?.(failed);
   return total;
 }
