@@ -196,6 +196,9 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
       }>(
         `SELECT batch_id, batch_file_id, row_number, account_id, of_transaction_id, of_batch_id FROM skipped_rows
           WHERE household_id = $1 AND of_batch_id = $2 AND restored_at IS NULL
+            -- Issue 2357: a later batch cancelled or deleted since gets nothing back, so it holds no account or wallet.
+            AND EXISTS (SELECT 1 FROM batches b WHERE b.household_id = skipped_rows.household_id
+                  AND b.id = skipped_rows.batch_id AND b.state = 'applied' AND b.deleting_at IS NULL)
           ORDER BY batch_id, batch_file_id, row_number`,
         [h, ofBatchId],
       );
