@@ -4,8 +4,9 @@
 -- `edited_amount`, `edited_date`: the amount and date the person had set by hand that the bank's completed row differs
 -- from — the conflict shown while the row is in «До розбору»; the money is the bank's.
 -- `bank_amount`, `bank_currency`: the amount the bank's file printed (as `bank_date`, 0027), so the completed row still finds the
--- «в обробці» one whose amount the person corrected. Null — read at `amount`; an amount corrected before this migration
--- is not known and is left null.
+-- «в обробці» one whose amount the person corrected. Null — read at `amount`. No backfill here: a
+-- migration runs under row security and sees no household's rows (ADR-0002). A row written before this migration, or by
+-- earlier code, gets them at the person's first correction (`update` in store.ts); one corrected before stays null.
 -- Expand only: columns with a default or nullable. Earlier code neither writes nor reads them.
 ALTER TABLE transactions ADD COLUMN superseded_by_bank boolean NOT NULL DEFAULT false;
 ALTER TABLE transactions ADD COLUMN edited_amount numeric(38, 18) CHECK (edited_amount <> 0);
@@ -16,5 +17,3 @@ ALTER TABLE transactions ADD COLUMN bank_amount numeric(38, 18)
   CHECK (bank_amount IS NULL OR source = 'imported');
 ALTER TABLE transactions ADD COLUMN bank_currency text
   CHECK (bank_currency ~ '^[A-Z][A-Z0-9]{2,9}$' AND (bank_amount IS NULL) = (bank_currency IS NULL));
-UPDATE transactions SET bank_amount = amount, bank_currency = currency
- WHERE source = 'imported' AND bank_amount IS NULL AND NOT ('amount' = ANY (manual_fields));

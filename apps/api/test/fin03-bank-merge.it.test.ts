@@ -524,6 +524,69 @@ describe("FIN-03@accounts: merging a manual transaction with the bank's one", ()
     ]);
   });
 
+  it("FIN-03@accounts FR 44, EC3: a row stored before 0029 keeps the bank's amount at the person's first correction, and the import plan links its completed row", async () => {
+    const { space, a } = await manualSpent("-31.00");
+    const held = await bankRow(space, a, "-30.00", "2026-10-11", { bankStatus: "processing" });
+    // As the migration leaves an existing row: it runs under row security and fills nothing in (ADR-0002).
+    await db.owner.query(
+      `UPDATE transactions.transactions SET bank_amount = NULL, bank_currency = NULL
+        WHERE household_id = $1 AND id = $2`,
+      [space.householdId, held.id],
+    );
+    const bankAmount = async () =>
+      (
+        await db.owner.query<{ amount: string | null; currency: string | null }>(
+          `SELECT trim_scale(bank_amount)::text AS amount, bank_currency AS currency
+             FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+          [space.householdId, held.id],
+        )
+      ).rows;
+    await patch(space, held.id, { counterparty: "Синтетична крамниця" });
+    expect(await bankAmount()).toEqual([{ amount: null, currency: null }]);
+    for (const amount of ["-31.00", "-32.00"]) {
+      await patch(space, held.id, { amount: { amount, currency: "EUR" } });
+      expect(await bankAmount()).toEqual([{ amount: "-30", currency: "EUR" }]);
+    }
+    const batchId = randomUUID();
+    await port().write(
+      space.householdId,
+      {
+        batchId,
+        attemptId: randomUUID(),
+        actorId: space.accountId,
+        accountIds: [a],
+        fileIds: [randomUUID()],
+      },
+      async (context) => {
+        const planned = await planImport({ candidates: context.candidates }, space.householdId, {
+          batchId,
+          accountId: a,
+          sameFileAppliedIn: null,
+          rows: [
+            {
+              row: 1,
+              date: "2026-10-12",
+              amount: Money.of("-30.00", "EUR"),
+              description: "SYNTH MARKET *0001",
+              balance: null,
+              status: "posted",
+            },
+          ],
+        });
+        expect(planned).toEqual([expect.objectContaining({ kind: "replace", replaces: held.id })]);
+        return { imported: 0 };
+      },
+    );
+    // One corrected before 0029: the bank's amount is not known, and the person's is never taken for it.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET bank_amount = NULL, bank_currency = NULL
+        WHERE household_id = $1 AND id = $2`,
+      [space.householdId, held.id],
+    );
+    await patch(space, held.id, { amount: { amount: "-33.00", currency: "EUR" } });
+    expect(await bankAmount()).toEqual([{ amount: null, currency: null }]);
+  });
+
   it("FIN-03@accounts FR 44: the conflict survives a second «в обробці» version before the completed row; a confirmed one does not come back", async () => {
     for (const confirm of [false, true]) {
       const { space, a, held } = await mergedAfterCorrection("-31.00");

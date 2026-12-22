@@ -427,6 +427,12 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
                 merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
                 superseded_by_bank = coalesce($28::boolean, superseded_by_bank),
+                -- FIN-03@accounts FR 44 (0029): the first correction of a row stored without the bank's amount keeps it
+                -- (the right-hand sides read the row as it was; one corrected before 0029 is not known and stays null).
+                bank_amount = CASE WHEN bank_amount IS NULL AND source = 'imported' AND (amount <> $5 OR currency <> $6)
+                                    AND NOT ('amount' = ANY (manual_fields)) THEN amount ELSE bank_amount END,
+                bank_currency = CASE WHEN bank_amount IS NULL AND source = 'imported' AND (amount <> $5 OR currency <> $6)
+                                      AND NOT ('amount' = ANY (manual_fields)) THEN currency ELSE bank_currency END,
                 updated_at = now()
           WHERE household_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
         [
