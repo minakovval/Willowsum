@@ -257,7 +257,12 @@ describe("NFR-01@poc FR 2 (security review of #736): the data-key rotation", () 
     expect(await rotate(keysWith(installation), stopping)).toMatchObject({ rotated: 0, failed: 1 });
     // Every value is under the new key already; the old key is still the space's key (not retired).
     expect(await keyRow(h)).toEqual(oldKey);
-    expect((await rotationRow(h))!.done_parts).toEqual(["accounts", "import-recipes", "import-sessions"]);
+    expect((await rotationRow(h))!.done_parts).toEqual([
+      "accounts",
+      "import-recipes",
+      "import-sessions",
+      "household",
+    ]);
     const sealedOnce = await snapshot(h);
     expect(await rotate(keysWith(installation))).toEqual({ found: 1, rotated: 1, failed: 0, values: 0 });
     expect(await snapshot(h)).toEqual(sealedOnce);
@@ -277,7 +282,7 @@ describe("NFR-01@poc FR 2 (security review of #736): the data-key rotation", () 
     const oldKey = await keyRow(h);
     expect(await rotate(keysWith(installation, failing))).toMatchObject({ rotated: 0, failed: 1 });
     expect(await keyRow(h)).toEqual(oldKey);
-    expect((await rotationRow(h))!.done_parts).toHaveLength(4);
+    expect((await rotationRow(h))!.done_parts).toHaveLength(5);
     await expect(keysWith(installation).seal(h, NUMBER_FIELD, synthetic("new"))).rejects.toMatchObject({
       code: "SPACE_KEY_ROTATING",
     });

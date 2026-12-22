@@ -115,7 +115,8 @@ describe("ACC-04@accounts: the draft survives the end of the session", () => {
       first,
     );
     expect(late.statusCode).toBe(401);
-    expect(late.json()).toMatchObject({ code: "SESSION_ENDED", sessionEndReason: "idle" });
+    const ended = await request("GET", "/v1/session", undefined, first);
+    expect(ended.json()).toMatchObject({ code: "SESSION_ENDED", sessionEndReason: "idle" });
 
     t += 8 * 60 * MINUTE;
     const other = await signIn();

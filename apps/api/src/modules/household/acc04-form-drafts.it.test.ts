@@ -11,6 +11,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "../../../test/http
 import { leakText } from "../../../test/leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
+import { draftPurpose } from "./application/index.ts";
 import {
   createFormDraftCleanup,
   createHouseholdServices,
@@ -190,6 +191,8 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
     const read = await call(who, "GET", "account.new");
     expect(read.statusCode).toBe(500);
     expect(leakText(read.body)).not.toContain("4815162342");
+    // Nothing else in this database may hold a value no key opens (the key replacement below walks every space).
+    await db.owner.query(`DELETE FROM household.form_drafts WHERE household_id = $1`, [who.householdId]);
   });
 
   it.each([
@@ -225,7 +228,7 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
       ["account.edit", { payload: PAYLOAD }],
       ["transaction.new", { payload: [SECRET] }],
       ["transaction.new", { payload: SECRET }],
-      ["transaction.new", { payload: { note: SECRET.repeat(2000) } }],
+      ["transaction.new", { payload: { note: SECRET, rest: "x".repeat(33_000) } }],
       ["transaction.new", { payload: PAYLOAD, extra: SECRET }],
       ["transaction.new", {}],
     ];
@@ -316,7 +319,7 @@ describe("ACC-04@accounts FR 3: the draft of an unsaved form is kept on the serv
       expect(after.sealed_payload.equals(before)).toBe(false);
       const opened = await rotated.openBytes(
         who.householdId,
-        (await import("./application/index.ts")).draftPurpose(who.accountId, "transaction.new"),
+        draftPurpose(who.accountId, "transaction.new"),
         after.sealed_payload,
       );
       expect(JSON.parse(opened.toString("utf8"))).toEqual(PAYLOAD);

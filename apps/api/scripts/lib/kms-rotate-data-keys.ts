@@ -76,10 +76,10 @@ export function parseKmsRotateArgs(argv: readonly string[]): KmsRotateCommand {
 /** Every module that keeps sealed values of a space, each through its own database role. */
 export function resealParts(databases: ModuleDatabases, objects: ObjectStorage | undefined): ResealPart[] {
   return [
-    householdResealPart(databases.for("household")),
     accountsResealPart(databases.for("accounts")),
     importRecipesResealPart(databases.for("import-recipes")),
     importSessionsResealPart(databases.for("import-sessions")),
+    householdResealPart(databases.for("household")),
     fileStorageResealPart(databases.for("file-storage"), objects),
   ];
 }
