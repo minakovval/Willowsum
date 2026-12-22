@@ -146,6 +146,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-duration-hover-min: 120ms;
   --ws-duration-hover-max: 200ms;
   --ws-duration-interaction: 150ms;
+  --ws-duration-tab-slide: 200ms;
   --ws-duration-spinner: 800ms;
   --ws-duration-spinner-reduced: 2400ms;
   --ws-duration-skeleton: 1600ms;
@@ -157,6 +158,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-duration-reveal-visible: 3000ms;
   --ws-duration-reduced: 0.01ms;
   --ws-easing-out: ease-out;
+  --ws-easing-standard: cubic-bezier(.2,.7,.2,1);
   --ws-easing-in-out: ease-in-out;
   --ws-easing-linear: linear;
   --ws-content-max: 1200px;
@@ -741,6 +743,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   :root {
     --ws-duration-interaction: 0.01ms;
     --ws-duration-spinner: 2400ms;
+    --ws-duration-tab-slide: 0.01ms;
   }
 }
 
@@ -1488,6 +1491,7 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "easing-in-out": "ease-in-out",
     "easing-linear": "linear",
     "easing-out": "ease-out",
+    "easing-standard": "cubic-bezier(.2,.7,.2,1)",
   },
   "layers": {
     "layer-content": 0,
@@ -1535,6 +1539,7 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "duration-skeleton-slow": 3000,
     "duration-spinner": 800,
     "duration-spinner-reduced": 2400,
+    "duration-tab-slide": 200,
     "duration-toast": 8000,
     "duration-toast-undo": 10000,
   },

@@ -9,6 +9,7 @@ import {
   isAmbiguousInteger,
   numberCell,
   numberFormatLabel,
+  isCompactDateColumn,
   readDate,
   readNumber,
   type DateCell,
@@ -210,13 +211,18 @@ interface DateSample {
   readonly cell: DateCell;
 }
 
-function decideDates(samples: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
-  if (samples.length === 0) return null;
+function decideDates(all: readonly DateSample[], locale?: string): Decision<DateFormat> | null {
+  if (all.length === 0) return null;
+  // «20260301» is year-first by its form: beside another date column it is no evidence of that column's order (FR 12).
+  const printed = all.filter((s) => !s.cell.compact);
+  const samples = printed.length > 0 ? printed : all;
   const cells = samples.map((s) => s.cell);
   const valid = (order: DateOrder) => samples.filter((s) => readDate(s.cell, order, locale) !== null);
   const share = (order: DateOrder) => valid(order).length / samples.length;
-  const firstOver12 = samples.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[0]) > 12);
-  const secondOver12 = samples.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[1]) > 12);
+  // A month printed by name reads the same under every order: it is no evidence of one.
+  const numeric = samples.filter((s) => !s.cell.named);
+  const firstOver12 = numeric.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[0]) > 12);
+  const secondOver12 = numeric.filter((s) => s.cell.parts[0].length <= 2 && Number(s.cell.parts[1]) > 12);
   const evidence: Evidence[] = [];
   const flags: DecisionFlag[] = [];
   const score: Record<DateOrder, number> = { dmy: share("dmy"), mdy: share("mdy"), ymd: share("ymd") };
@@ -249,7 +255,7 @@ function decideDates(samples: readonly DateSample[], locale?: string): Decision<
       of: samples.length,
       example: firstOver12[0]!.text,
     });
-  else if (score.dmy === score.mdy && score.dmy > 0) {
+  else if (numeric.length > 0 && score.dmy === score.mdy && score.dmy > 0) {
     // FR 12: no day over 12 and no other evidence — day-month with 0.55 and the flag «порядок дати припущено»,
     // also when some cells (a «00.00.0000» placeholder) read under neither order.
     evidence.push({ code: "no-day-over-12", count: samples.length });
@@ -266,7 +272,10 @@ function decideDates(samples: readonly DateSample[], locale?: string): Decision<
       value: { order, format: dateFormatLabel(cells, order) },
       label: dateFormatLabel(cells, order),
       score: round2(score[order]),
-      examples: shown.map((text) => ({ cell: clip(text), reads: readDate(dateCell(text)!, order, locale) })),
+      examples: shown.map((text) => ({
+        cell: clip(text),
+        reads: readDate(samples.find((s) => s.text === text)!.cell, order, locale),
+      })),
     }));
   return decide(hypotheses, evidence, flags);
 }
@@ -597,17 +606,20 @@ const currencyOf = (cell: string): string | null => {
 };
 
 const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+/** A short cell without a digit: «pending», «в обробці», «N/A». */
+const WORDS_ONLY = /^\P{Nd}{1,40}$/u;
 
 function kindOf(cells: readonly string[]): { kind: Kind; count: number; of: number } {
   const values = cells.map((c) => c.trim()).filter((c) => c !== "");
   if (values.length === 0) return { kind: "empty", count: 0, of: 0 };
   const share = (test: (c: string) => boolean, of: readonly string[] = values) => of.filter(test).length;
   // IMP-06@main-flows FR 1: a column of dates where some rows print only a time («14:05:00») is a date column: the
-  // times are no evidence against it, when at least half of its cells are dates.
-  const withoutTimes = values.filter((c) => !TIME_ONLY.test(c));
-  if (withoutTimes.length > 0 && withoutTimes.length < values.length) {
-    const n = share((c) => dateCell(c) !== null, withoutTimes);
-    if (n * 5 >= withoutTimes.length * 4 && n * 2 >= values.length)
+  // times are no evidence against it, when at least half of its cells are dates. The same for words («pending»): their
+  // rows have no date.
+  const dated = values.filter((c) => !TIME_ONLY.test(c) && !WORDS_ONLY.test(c));
+  if (dated.length > 0 && dated.length < values.length) {
+    const n = share((c) => dateCell(c) !== null, dated);
+    if (n * 5 >= dated.length * 4 && n * 2 >= values.length)
       return { kind: "date", count: n, of: values.length };
   }
   for (const [kind, test] of [
@@ -630,6 +642,8 @@ interface ColumnFacts {
   readonly codeLike: boolean;
   /** IMP-06@main-flows FR 1: the column is the day, the month or the year of a date printed in three columns. */
   readonly part?: "day" | "month" | "year";
+  /** The column is dates printed as «20260301». */
+  readonly compact?: true;
 }
 
 /**
@@ -897,7 +911,7 @@ function contentPair(
 
 function decideColumns(
   facts: readonly ColumnFacts[],
-  readCell: (role: Role, cell: string) => string | null,
+  readCell: (role: Role, cell: string, compact?: boolean) => string | null,
 ): ColumnAnalysis[] {
   const scored = facts.map((f) => roleScores(f));
   pairWords(facts, scored);
@@ -938,7 +952,7 @@ function decideColumns(
       value: role,
       label: role,
       score: round2(scores.get(role)?.score ?? 0),
-      examples: examples.map((c) => ({ cell: clip(c), reads: readCell(role, c) })),
+      examples: examples.map((c) => ({ cell: clip(c), reads: readCell(role, c, f.compact) })),
     });
     const evidence: Evidence[] = [];
     const word = scores.get(chosenRole)?.word;
@@ -1143,24 +1157,43 @@ export function analyzeTable(
   );
   const partOf = (column: number): ColumnFacts["part"] =>
     dateParts === null ? undefined : (["day", "month", "year"] as const)[dateParts.columns.indexOf(column)];
-  const facts: ColumnFacts[] = Array.from({ length: width }, (_, i) => {
+  const printedColumns = Array.from({ length: width }, (_, i) => {
     const cells = sample.map((r) => blankPlaceholder(r[i] ?? ""));
     const h = header?.[i]?.trim();
     const part = partOf(i + 1);
     // Header words are matched on the first characters only: a longer header is not a bank's column name.
+    const name = h ? h.slice(0, ANALYSIS_LIMITS.headerChars) : null;
+    // «20260301» is also a number: a date only without a header or under a date's header, never under an id's.
+    const compact =
+      isCompactDateColumn(cells) &&
+      (name === null || headerMatch(name, [...HEADER_WORDS.date, ...HEADER_WORDS["value-date"]]) !== null);
+    return { cells, name, compact, printed: kindOf(cells), part };
+  });
+  // A column without a header is weaker evidence: its 8 digits are dates only where nothing else dates the rows.
+  const dated =
+    dateParts !== null ||
+    printedColumns.some((c) => c.printed.kind === "date" || (c.compact && c.name !== null));
+  const facts: ColumnFacts[] = printedColumns.map((c, i) => {
+    const { cells, name, part, printed } = c;
+    const compact = c.compact && (name !== null || !dated);
+    const filledCells = cells.filter((x) => x.trim() !== "").length;
     return {
       column: i + 1,
-      header: h ? h.slice(0, ANALYSIS_LIMITS.headerChars) : null,
+      header: name,
       cells,
-      kind: kindOf(cells),
-      codeLike: cells.some((c) => c.trim() !== "") && cells.every((c) => c.trim() === "" || isCodeLike(c)),
+      kind: compact ? { kind: "date", count: filledCells, of: filledCells } : printed,
+      ...(compact ? { compact } : {}),
+      codeLike: cells.some((x) => x.trim() !== "") && cells.every((x) => x.trim() === "" || isCodeLike(x)),
       ...(part ? { part } : {}),
     };
   });
   const dateSamples = facts
     .filter((f) => f.kind.kind === "date")
     .flatMap((f) =>
-      f.cells.flatMap((text) => (dateCell(text) ? [{ text: text.trim(), cell: dateCell(text)! }] : [])),
+      f.cells.flatMap((text) => {
+        const cell = dateCell(text, f);
+        return cell ? [{ text: text.trim(), cell }] : [];
+      }),
     );
   const dates = decideDates(dateSamples, context.locale);
   const numberSamples = facts
@@ -1177,10 +1210,10 @@ export function analyzeTable(
   });
   const numbers = decideNumbers(numberSamples, zeroDecimal);
   const decimal = numbers?.chosen.value.decimalSeparator ?? ",";
-  const readCell = (role: Role, cell: string): string | null => {
+  const readCell = (role: Role, cell: string, compact = false): string | null => {
     const kinds = EXPECTS[role];
     if (role !== "ignore" && kinds.includes("date") && dates) {
-      const d = dateCell(cell);
+      const d = dateCell(cell, { compact });
       return d ? readDate(d, dates.chosen.value.order, context.locale) : null;
     }
     if (role !== "ignore" && kinds[0] === "number") {

@@ -143,6 +143,7 @@
   --ws-duration-hover-min: 120ms;
   --ws-duration-hover-max: 200ms;
   --ws-duration-interaction: 150ms;
+  --ws-duration-tab-slide: 200ms;
   --ws-duration-spinner: 800ms;
   --ws-duration-spinner-reduced: 2400ms;
   --ws-duration-skeleton: 1600ms;
@@ -154,6 +155,7 @@
   --ws-duration-reveal-visible: 3000ms;
   --ws-duration-reduced: 0.01ms;
   --ws-easing-out: ease-out;
+  --ws-easing-standard: cubic-bezier(.2,.7,.2,1);
   --ws-easing-in-out: ease-in-out;
   --ws-easing-linear: linear;
   --ws-content-max: 1200px;
@@ -738,6 +740,7 @@
   :root {
     --ws-duration-interaction: 0.01ms;
     --ws-duration-spinner: 2400ms;
+    --ws-duration-tab-slide: 0.01ms;
   }
 }
 

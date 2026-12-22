@@ -1873,6 +1873,11 @@ a.ws-goal-line:focus-visible {
   margin-block-start: var(--ws-space-5);
 }
 
+/* CMP-11@ds FR 1, FR 6 (design v2): the count in a page tab's label has digits of one width. */
+[data-design="v2"] .ws-page-tab {
+  font-variant-numeric: tabular-nums;
+}
+
 /* CMP-11@ds FR 6 (design v2): a disabled page tab is `disabled-bg` under `disabled-ink` with a not-allowed cursor. */
 [data-design="v2"] .ws-page-tab[aria-disabled="true"],
 [data-design="v2"] .ws-page-tab[aria-disabled="true"]:hover {
@@ -1959,9 +1964,12 @@ a.ws-goal-line:focus-visible {
  * jump); the selected tab has an `ink` underline `tab-indicator` thick (twice the 1 px divider) with round ends and
  * the tab's exact width, lying on the divider. Focus: the 3 px ring outside the tab with a 1 px offset and radius-sm (it
  * fits in the gap; the row's block padding keeps it from the clip of the sideways scroll). Disabled: `disabled-bg`
- * 4 px wider than the label on each side, behind it. The sliding of the underline is row C7.
+ * 4 px wider than the label on each side, behind it.
+ * The underline (row C7; DS-13@ds FR 10) is one bar of the row, placed by `--ws-tab-x` and `--ws-tab-w` (the selected
+ * tab's exact position and width, written by `Tabs`); after the selection changes it slides there in 200 ms.
  */
 [data-design="v2"] .ws-tabs {
+  position: relative;
   gap: var(--ws-tab-gap);
   /* Room for the focus ring and the disabled ground of the first and the last tab inside the sideways clip; the negative
      inline margin keeps the labels on the content edge. */
@@ -1982,14 +1990,23 @@ a.ws-goal-line:focus-visible {
   font-weight: var(--ws-text-action-weight);
 }
 
-[data-design="v2"] .ws-tab[aria-selected="true"]::after {
+[data-design="v2"] .ws-tabs::after {
   content: "";
   position: absolute;
-  inset-inline: 0;
-  inset-block-end: calc(var(--ws-space-1) * -1);
+  left: 0;
+  inset-block-end: 0;
+  inline-size: var(--ws-tab-w, 0);
   block-size: var(--ws-tab-indicator);
   border-radius: var(--ws-radius-pill);
   background: var(--ws-ink);
+  transform: translateX(var(--ws-tab-x, 0));
+  pointer-events: none;
+}
+
+[data-design="v2"] .ws-tabs[data-tab-moves]::after {
+  transition:
+    transform var(--ws-duration-tab-slide) var(--ws-easing-standard),
+    inline-size var(--ws-duration-tab-slide) var(--ws-easing-standard);
 }
 
 [data-design="v2"] .ws-tab:focus-visible {

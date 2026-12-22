@@ -1,6 +1,6 @@
 # Token economy (model choice and briefs)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-20
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
 
 Read when you choose a model for an agent or write a brief, after every merge, after a compaction, and when a lead
 session starts or finishes.
@@ -34,7 +34,7 @@ session starts or finishes.
      starts, and a `security-review` is never moved to a cheaper model for that reason (the PR waits). Extra counting
      and trials draw on the same budget.
 2. Reviewers rely on green CI for full suites: locally only the tests of the changed code (plus integration tests for
-   database changes).
+   database changes). On a draft PR CI has not run the integration tests and `e2e` yet; they run before the merge.
 3. Never resume a reviewer; resume an implementing agent only while its context is under ≈ 100 k tokens; otherwise a
    fresh agent with the diff, the findings and the patch.
 

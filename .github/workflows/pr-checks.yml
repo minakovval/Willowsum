@@ -3,7 +3,8 @@ name: PR checks
 # PR checks (CICD-02). More checks are added as the code grows. The `traceability` job (PR title and
 # description, CICD-01 FR 2) is in pr-description.yml: it also runs when the description is edited.
 #
-# CI minutes (lead decision 2026-11-12; private repository, 2,000 free minutes a month):
+# CI time (lead decision 2026-11-12). The repository is public, so minutes are free; the limit that bites is 20 jobs
+# running at once for the whole account (2026-12-21), so the heavy tests run once per PR (below):
 # - a new push cancels the PR's run still in progress (concurrency, keyed by the PR);
 # - the pnpm store is cached, keyed by the lockfile;
 # - the `changes` job decides from the PR's changed paths (tools/pr-rules/lib/ci-paths.mjs) which heavy jobs
@@ -12,16 +13,24 @@ name: PR checks
 #   the api integration shards are (owner and lead 2026-12-17, `api_integration`); a job that is not needed is skipped by its `if` and its check
 #   concludes `skipped`. The daily check of main accepts a skipped job only when the same function says the
 #   merged PR did not need it. `requirements`, `secrets`, `security` and `changes` (and `traceability`) always run.
+#
+# Heavy tests once per PR, before the merge (owner 2026-12-21, docs/decisions/log/2026-12-21-owner-heavy-tests-once.md):
+# on a draft PR `changes` says `deferred=true`, and `api-integration` and `e2e` are skipped; the job
+# `heavy-tests-deferred` then succeeds as a mark that they have not run, and no merge tool takes such a head as green.
+# «Ready for review» starts the whole run, and so does every later push to a PR that is not a draft.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review] # the default three, and the end of the draft
 
 permissions:
   contents: read
 
 concurrency:
   group: pr-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # «Ready for review» waits for the draft's run instead of cancelling it: both are of one commit, and a cancelled job
+  # without a later success of the same name (the matrix `api-parts` before it expands) would block the merge tools.
+  cancel-in-progress: ${{ github.event.action != 'ready_for_review' }}
 
 jobs:
   changes:
@@ -39,6 +48,7 @@ jobs:
       e2e: ${{ steps.paths.outputs.e2e }}
       api_integration: ${{ steps.paths.outputs.api_integration }}
       e2e_specs: ${{ steps.paths.outputs.e2e_specs }}
+      deferred: ${{ steps.paths.outputs.deferred }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -51,6 +61,18 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node tools/pr-rules/index.mjs changes
+
+  heavy-tests-deferred:
+    # A mark, not a check: it runs only on a draft PR whose heavy tests wait for «Ready for review» (owner 2026-12-21).
+    # The merge tools and the daily check of main read it (HEAVY_DEFERRED_JOB in tools/pr-rules/lib/ci-paths.mjs).
+    needs: changes
+    if: ${{ needs.changes.outputs.deferred == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: The heavy tests run once the PR is ready for review
+        run: echo "::notice::Draft PR; api integration and e2e have not run. Mark the PR ready for review to run them."
 
   requirements:
     runs-on: ubuntu-latest
@@ -536,7 +558,7 @@ jobs:
 
   api-integration:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' && needs.changes.outputs.api_integration != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.api != 'false' && needs.changes.outputs.api_integration != 'false' && needs.changes.outputs.deferred != 'true' }}
     # The integration tests of the API on a real PostgreSQL 17 (ARC-03) in 5 parallel shards (vitest --shard). Owner
     # decision 2026-12-17 (option 2), narrowed by the lead the same day: a PR whose changed paths the shards provably do
     # not read (web sources, the UI and translation packages, most repository tools; tools/pr-rules/lib/ci-paths.mjs
@@ -605,34 +627,37 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.api != 'false' }}
     # The required check `api` (AGENTS.md, branch rules, the daily check of main): passes only when `api-parts`
     # (checks) passed and the five integration shards passed, or were skipped because `changes` said exactly `false`
-    # for them (owner and lead, 2026-12-17). Any other result of the shards (failure, cancelled, skipped while needed
+    # for them (owner and lead, 2026-12-17) or put them off on a draft PR (owner, 2026-12-21; the job
+    # `heavy-tests-deferred` then keeps the head from being merged). Any other result of the shards (failure, cancelled, skipped while needed
     # or while `changes` gave no answer) fails it. It is skipped, and counts as passed, only when the path filter says
     # the PR does not need `api`; then the parts are skipped too. When `changes` fails, its outputs are empty, the
     # parts and this job run (fail closed).
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every part passed — checks, and integration 1/5 … 5/5 unless the path filter skipped them
+      - name: Every part passed — checks, and integration 1/5 … 5/5 unless `changes` skipped or deferred them
         env:
           PARTS: ${{ needs.api-parts.result }}
           INTEGRATION: ${{ needs.api-integration.result }}
           INTEGRATION_NEEDED: ${{ needs.changes.outputs.api_integration }}
+          DEFERRED: ${{ needs.changes.outputs.deferred }}
         run: |
-          echo "api-parts: $PARTS; api-integration: $INTEGRATION (needed: $INTEGRATION_NEEDED)"
+          echo "api-parts: $PARTS; api-integration: $INTEGRATION (needed: $INTEGRATION_NEEDED, deferred: $DEFERRED)"
           test "$PARTS" = "success"
           if [ "$INTEGRATION" = "skipped" ] && [ "$INTEGRATION_NEEDED" = "false" ]; then exit 0; fi
+          if [ "$INTEGRATION" = "skipped" ] && [ "$DEFERRED" = "true" ]; then exit 0; fi
           test "$INTEGRATION" = "success"
 
   e2e:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.e2e != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.e2e != 'false' && needs.changes.outputs.deferred != 'true' }}
     # NFR-07@PoC: end-to-end tests at 1280 px in Chromium (WebKit dropped from CI, owner 2026-11-20; Firefox from PoC v2), and the contrast check of
     # every route (DS-06@PoC AC2). The static build behind `vite preview`, the real API process and a fresh database
     # (apps/web/e2e). Only Chromium is installed, and it is cached by the Playwright version.
     runs-on: ubuntu-latest
-    # 22 = a normal run (8 min measured, run 44471838826 attempt 2, of it 4 min install) + the install step's limit (14 min) with margin.
+    # 30 = a normal run (14–21 min measured 2026-12-21, 487 tests, of it about 4 min install) + margin for a slow runner; 22 cancelled a run without a failed test.
     # A browser cache miss (only after a Playwright version change) adds up to 6 min of browser download; this limit still caps it.
-    timeout-minutes: 22
+    timeout-minutes: 30
     services:
       postgres:
         # Same pinned image as the local environment (infra/local/compose.yaml).
