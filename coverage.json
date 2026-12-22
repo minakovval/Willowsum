@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T07:32:18.841Z",
-  "sha": "a7f0a7f5068b2d66b96d8e070f5ed8f4a902630a",
+  "generatedAt": "2026-12-22T07:53:33.765Z",
+  "sha": "70ad560a0032e6756299eaa4fc9af0344e6a515d",
   "releases": [
     {
       "release": "PoC",
@@ -368,7 +368,7 @@
       "release": "beta",
       "slices": 45,
       "FR": {
-        "covered": 153,
+        "covered": 152,
         "total": 449
       },
       "AC": {
@@ -380,7 +380,7 @@
         "total": 90
       },
       "items": {
-        "covered": 276,
+        "covered": 275,
         "total": 875
       }
     },
@@ -1093,12 +1093,12 @@
     "ARC-11:86b92002e9aedaa1",
     "ARC-11:8dfad0dd91ad2b1f",
     "ARC-11:a79adee7efc49ed9",
+    "ARC-11:aea4a03daddf15d6",
     "ARC-11:b4a94c8d209a7fc9",
     "ARC-11:b5f4eeb0d4e3a232",
     "ARC-11:bf6a36237f97c261",
     "ARC-11:c629999cfad94221",
     "ARC-11:cefa7ffa94ee4144",
-    "ARC-11:dab90513ea44c384",
     "ARC-11:f64cc7248e8559eb",
     "ARC-11:f87f07b2ee75f28c",
     "ARC-11:fa1d240b6b0dde53",
