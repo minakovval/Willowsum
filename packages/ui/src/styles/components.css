@@ -5843,6 +5843,40 @@ button.ws-calendar-title:focus-visible,
   transform: scale(1.1);
 }
 
+/*
+ * Release ds, row C6 part 2 (board DS15): in design v2 the first series of every chart is `chart-cat-1`, so the bars
+ * and the spending steps that name `brand-2` take it too. A dashed stepped line over bars (a plan, a limit) is a cap
+ * over each column, and the value label of a column stands above its cap. Design v1 draws none of these rules.
+ */
+.ws-chart-caps {
+  display: none;
+}
+
+[data-design="v2"] .ws-chart {
+  --ws-brand-2: var(--ws-chart-cat-1);
+}
+
+[data-design="v2"] .ws-chart-caps {
+  display: inline;
+}
+
+[data-design="v2"] .ws-chart-legend-item[data-capped] .ws-chart-swatch-marker {
+  display: none;
+}
+
+[data-design="v2"] .ws-chart-step-path {
+  display: none;
+}
+
+[data-design="v2"] .ws-chart-value {
+  transform: translateY(var(--ws-chart-cap-lift, 0px));
+}
+
+/* A bar chart's line has 7 px markers: the square and the diamond grow to `chart-marker-last` (11 px across). */
+[data-design="v2"] [data-chart="bar"] .ws-chart-marker-last:not([data-marker="circle"]) {
+  transform: scale(1.57);
+}
+
 .ws-chart-legend-item > .ws-muted,
 .ws-chart-legend-button > span {
   min-inline-size: 0;
