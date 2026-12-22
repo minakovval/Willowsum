@@ -1002,30 +1002,37 @@ export const listManualPairSidesRoute = defineRoute({
 });
 
 /**
- * IMP-03 FR 34: «за всіма її елементами» — the most a total looks at, far above a space's size; the lists stop at
- * their own limits (500 candidate pairs, 200 rows).
+ * IMP-03 FR 34: «за всіма її елементами» — the most one read of a total takes (candidate pairs of a kind, or rows);
+ * the lists stop at their own limits (500 candidate pairs, 200 rows). Years of data in different currencies can pass it:
+ * then the total has no amount.
  */
 const TOTAL_MAX = 100_000;
 
 type Part = "proposals" | "one-sided" | "confirmed";
 
-/** The operations each sum of a part takes, within the caller's space. */
+/** The operations each sum of a part takes, within the caller's space; `incomplete` — a read stopped at TOTAL_MAX. */
 async function countedOf(
   ctx: Parameters<typeof transferMatchingServices>[0],
   part: Part,
-): Promise<readonly (readonly ["all" | "out" | "in", readonly CountedOperation[]])[]> {
+): Promise<{
+  readonly sums: readonly (readonly ["all" | "out" | "in", readonly CountedOperation[]])[];
+  readonly incomplete: boolean;
+}> {
   if (part === "proposals") {
-    const { items } = await openProposals(ctx, TOTAL_MAX);
-    return [["all", withoutSharedOperations(items).map(countedOfProposal)]];
+    const { items, more } = await openProposals(ctx, TOTAL_MAX);
+    return { sums: [["all", withoutSharedOperations(items).map(countedOfProposal)]], incomplete: more };
   }
   const { oneSided } = oneSidedWiring(ctx);
   const householdId = ctx.principal.householdId;
   if (part === "one-sided") {
-    const { items } = await oneSided.oneSided(householdId, TOTAL_MAX);
-    return [
-      ["out", items.filter((t) => t.amount.isNegative())],
-      ["in", items.filter((t) => !t.amount.isNegative())],
-    ];
+    const { items, count } = await oneSided.oneSided(householdId, TOTAL_MAX);
+    return {
+      sums: [
+        ["out", items.filter((t) => t.amount.isNegative())],
+        ["in", items.filter((t) => !t.amount.isNegative())],
+      ],
+      incomplete: count > TOTAL_MAX,
+    };
   }
   const transfers = await oneSided.confirmed(householdId, TOTAL_MAX);
   const { refunds, holds } = transferMatchingServices(ctx);
@@ -1037,15 +1044,18 @@ async function countedOf(
       TOTAL_MAX,
     ),
   );
-  return [
-    [
-      "all",
+  return {
+    sums: [
       [
-        ...transfers.items.map((p) => countedOfConfirmed({ ...p, pairKind: "transfer" })),
-        ...others.items.map(countedOfConfirmed),
+        "all",
+        [
+          ...transfers.items.map((p) => countedOfConfirmed({ ...p, pairKind: "transfer" })),
+          ...others.items.map(countedOfConfirmed),
+        ],
       ],
     ],
-  ];
+    incomplete: transfers.count > TOTAL_MAX || others.count > TOTAL_MAX,
+  };
 }
 
 export const getPairSummaryRoute = defineRoute({
@@ -1066,7 +1076,7 @@ export const getPairSummaryRoute = defineRoute({
       directions: z.array(
         z.object({
           direction: z.enum(["all", "out", "in"]),
-          /** Null — no operation has a rate. */
+          /** Null — no operation has a rate, or the elements are more than one read takes. */
           amount: moneySchema.nullable(),
           /** Some amount was converted at the rate of another date than the operation's. */
           approximate: z.boolean(),
@@ -1082,11 +1092,11 @@ export const getPairSummaryRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { totals } = transferMatchingServices(ctx);
     if (totals === null) throw new ApiProblem("INTERNAL");
-    const counted = await countedOf(ctx, query.part);
+    const { sums, incomplete } = await countedOf(ctx, query.part);
     const directions = await Promise.all(
-      counted.map(async ([direction, operations]) => ({
+      sums.map(async ([direction, operations]) => ({
         direction,
-        ...(await sumOfOperations(totals, operations)),
+        ...(await sumOfOperations(totals, operations, incomplete)),
       })),
     );
     return {

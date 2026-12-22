@@ -74,10 +74,14 @@ export function countedOfConfirmed(p: {
   return p.pairKind === "transfer" ? p.outflow : p.inflow;
 }
 
-/** The sum of the operations without their signs, each counted once however many pairs name it. */
+/**
+ * The sum of the operations without their signs, each counted once however many pairs name it. `incomplete` — the read
+ * stopped at its limit, so there is no amount: a part of a sum is never shown as the sum.
+ */
 export async function sumOfOperations(
   totals: ReportingTotals,
   operations: readonly CountedOperation[],
+  incomplete = false,
 ): Promise<PairSum> {
   const once = [...new Map(operations.map((o) => [o.transactionId, o])).values()];
   const reported = await totals(
@@ -85,9 +89,9 @@ export async function sumOfOperations(
   );
   return {
     currency: reported.currency,
-    amount: reported.total,
-    approximate: reported.nearestRateCount > 0,
-    withoutRateCount: reported.unavailableCount,
+    amount: incomplete ? null : reported.total,
+    approximate: !incomplete && reported.nearestRateCount > 0,
+    withoutRateCount: incomplete ? 0 : reported.unavailableCount,
     count: once.length,
   };
 }

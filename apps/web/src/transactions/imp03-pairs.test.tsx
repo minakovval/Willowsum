@@ -1350,6 +1350,23 @@ describe("IMP-03@poc FR 34: the total of the open part, one line under the switc
     await waitFor(() => expect(lineText()).toContain("300,00 €"));
   });
 
+  it("IMP-03@poc FR 34: «Це не переказ» on «Односторонні» reads the total again", async () => {
+    let left = [oneSided()];
+    await openOneSided([], {
+      "GET /v1/one-sided-transfers": (() => oneSidedList(left)) as never,
+      "GET /v1/pair-totals": totals(() =>
+        total(sum(left.length ? "400.00" : "150.00", { direction: "out" })),
+      ),
+      [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: (() => {
+        left = [];
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    await waitFor(() => expect(lineText()).toContain("400,00 €"));
+    fireEvent.click(screen.getByRole("button", { name: "Це не переказ" }));
+    await waitFor(() => expect(lineText()).toContain("150,00 €"));
+  });
+
   it("IMP-03@poc FR 34: a failed total says so with the code, keeps the list and can be read again", async () => {
     let fail = true;
     pairsPage([proposal()], {

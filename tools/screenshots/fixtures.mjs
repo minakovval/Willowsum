@@ -56,6 +56,7 @@ export const ANSWERS = [
   { method: "GET", path: /^\/v1\/transactions\/([^/]+)\/merchant$/, contract: "/v1/transactions/{transactionId}/merchant", answer: ([, id]) => ok(d.transactionMerchant(id)) },
   { method: "GET", path: /^\/v1\/transfer-proposals$/, contract: "/v1/transfer-proposals", answer: ok(d.TRANSFER_PROPOSALS) },
   { method: "GET", path: /^\/v1\/transfer-pairs$/, contract: "/v1/transfer-pairs", answer: ok(d.TRANSFER_PAIRS) },
+  { method: "GET", path: /^\/v1\/pair-totals$/, contract: "/v1/pair-totals", answer: ok(d.PAIR_TOTALS) },
   { method: "GET", path: /^\/v1\/one-sided-transfers$/, contract: "/v1/one-sided-transfers", answer: ok(d.ONE_SIDED) },
   { method: "GET", path: /^\/v1\/duplicate-proposals$/, contract: "/v1/duplicate-proposals", answer: ok(d.DUPLICATE_PROPOSALS) },
   { method: "GET", path: /^\/v1\/category-rules$/, contract: "/v1/category-rules", answer: ok(d.CATEGORY_RULES) },

@@ -28,6 +28,16 @@ describe("IMP-03@PoC FR 34: the sum of the operations taken", () => {
     expect(sum.count).toBe(2);
   });
 
+  it("a read that stopped at its limit has no amount and no hint, never a part of the sum", async () => {
+    const stopped: ReportingTotals = async (amounts) => ({
+      ...(await inEuro(amounts)),
+      nearestRateCount: 1,
+      unavailableCount: 1,
+    });
+    const sum = await sumOfOperations(stopped, [operation("a", "-0.10")], true);
+    expect(sum).toEqual({ currency: "EUR", amount: null, approximate: false, withoutRateCount: 0, count: 1 });
+  });
+
   it("any set of chosen pairs: nothing chosen is zero", async () => {
     const sum = await sumOfOperations(inEuro, []);
     expect(sum.amount?.isZero()).toBe(true);
