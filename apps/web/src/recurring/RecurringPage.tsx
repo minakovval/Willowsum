@@ -325,7 +325,7 @@ function Proposals({
             {(allHistory ? history : history.slice(0, HISTORY_SHOWN)).map(row)}
           </ul>
           {!allHistory && history.length > HISTORY_SHOWN ? (
-            <div className="rec-show-all">
+            <div className="rec-proposal rec-show-all">
               <Button
                 label={t("recurring.history.showAll")}
                 onClick={() => {

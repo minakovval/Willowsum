@@ -1431,10 +1431,7 @@ code {
 }
 
 .rec-show-all {
-  display: flex;
   justify-content: center;
-  padding: var(--ws-space-3) var(--ws-space-4);
-  border-block-start: 1px solid var(--ws-line);
 }
 
 .rec-proposals > .rec-hint {
