@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { REFRESH_GAP_MS, SESSION_CHECKED_KEY, SESSION_END_KEY, SIGNED_IN_KEY } from "./session.ts";
+import { createAuthClient } from "./api.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "./testing.tsx";
 
 /**
@@ -333,5 +334,27 @@ describe("ACC-04@poc web session", () => {
       await Promise.resolve();
     });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("ACC-04@poc FR 1: the refresh survives leaving the page (NFR-01 FR 12, issue 2355)", () => {
+  it("ACC-04@poc FR 1: only POST /v1/session/refresh is keepalive, so a reload does not drop the rotated token", async () => {
+    const sent: { call: string; keepalive: boolean }[] = [];
+    const client = createAuthClient((async (input: Request) => {
+      const call = `${input.method} ${new URL(input.url).pathname}`;
+      sent.push({ call, keepalive: input.keepalive });
+      const reply = call === "POST /v1/session/refresh" ? REFRESHED : SESSION_OK;
+      const { status, body } = reply as { status: number; body: unknown };
+      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    }) as typeof fetch);
+    renderAt("#/planning/goals", client);
+    await waitFor(() => expect(sent.some((r) => r.call === "GET /v1/session")).toBe(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.keyDown(document.body, { key: "a" });
+    await waitFor(() => expect(sent.some((r) => r.call === "POST /v1/session/refresh")).toBe(true));
+    expect(sent.filter((r) => r.keepalive).map((r) => r.call)).toEqual(["POST /v1/session/refresh"]);
+    expect(sent.filter((r) => r.call === "GET /v1/session" && r.keepalive)).toEqual([]);
   });
 });

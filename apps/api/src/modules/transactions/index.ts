@@ -16,6 +16,7 @@ import {
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
+  budgetLastDate,
   budgetRows,
   transfersDatedIn,
   categoriesInParts,
@@ -1094,6 +1095,8 @@ export interface BudgetTransactions {
        * for the space (the mark then acts nowhere); absent — not marked.
        */
       readonly oneOff?: boolean;
+      /** A row calculated from a transfer (its fee or difference), not an operation of its date; absent — one. */
+      readonly derived?: boolean;
     }[]
   >;
   /**
@@ -1101,6 +1104,8 @@ export interface BudgetTransactions {
    * the space's history starts (an average counts whole months after it; «Минулий рік» needs data there); null — none.
    */
   firstDate(householdId: string, accountIds: readonly string[]): Promise<string | null>;
+  /** BUD-02@PoC FR 2: the date of the last such transaction up to `until` (inclusive); null — none. */
+  lastDate(householdId: string, accountIds: readonly string[], until: string): Promise<string | null>;
 }
 
 /**
@@ -1134,6 +1139,8 @@ export function createBudgetTransactions(
     },
     firstDate: (householdId, accountIds) =>
       db.inHousehold(householdId, (q) => budgetFirstDate(q, householdId, accountIds)),
+    lastDate: (householdId, accountIds, until) =>
+      db.inHousehold(householdId, (q) => budgetLastDate(q, householdId, accountIds, until)),
   };
 }
 
@@ -1172,6 +1179,7 @@ async function transferDifferences(
   // A loss is spending in «Комісії банку»; a gain is income under the same category (FIN-03 AC31).
   return counted.map(({ categoryId, ...d }) => ({
     ...d,
+    derived: true,
     parts: [
       {
         categoryId,
