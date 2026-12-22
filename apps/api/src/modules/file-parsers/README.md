@@ -222,9 +222,8 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 
 ## Тести
 
-`domain/imp12-pdf-text.test.ts`, `adapters/isolation/imp12-pdf-worker.test.ts` (ворожі файли зібрано в коді:
-`test/fixtures/file-parsers/pdf.ts`), `adapters/isolation/imp12-pdf-lost-signs.test.ts`, `imp12-review-2289.test.ts`,
-`sec2289-pdf-lost-text.test.ts`, `sec2289-pdf-guards.test.ts`, `imp12-pdf-worker-only.test.ts` (pdf.js — лише у воркері).
+PDF: `domain/imp12-pdf-text.test.ts`, `adapters/isolation/{imp12,sec2289}-*.test.ts` (ворожі файли зібрано в коді),
+`imp12-pdf-worker-only.test.ts` (pdf.js — лише у воркері).
 `domain/imp06-safe-pattern.test.ts`, `domain/imp06-encoding.test.ts`, `domain/imp06-table.test.ts`,
 `domain/imp06-format.test.ts`, `application/imp06-read-file.test.ts`, `domain/imp06-alternatives.test.ts`,
 `adapters/isolation/imp06-parse-worker.test.ts`, `sec607-parse-worker-only.test.ts` (читання й збіг — лише у воркері),
