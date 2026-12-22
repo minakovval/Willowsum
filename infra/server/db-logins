@@ -62,8 +62,11 @@ if [ "$mode" = check ]; then
   stale=()
   for name in "${names[@]}"; do
     [[ "$login" == *" ${role_of[$name]} "* ]] || continue
-    PGPASSWORD="${password[$name]}" PGCONNECT_TIMEOUT=10 psql -w -XAtc 'select 1' -h 10.213.0.1 -U "${role_of[$name]}" -d willowsum </dev/null >/dev/null 2>&1 \
-      || stale+=("$name")
+    (
+      printf -v PGPASSWORD '%s' "${password[$name]}"
+      export PGPASSWORD PGCONNECT_TIMEOUT=10
+      exec psql -w -XAtc 'select 1' -h 10.213.0.1 -U "${role_of[$name]}" -d willowsum </dev/null >/dev/null 2>&1
+    ) || stale+=("$name")
   done
   [ "${#stale[@]}" -eq 0 ] || die "the database refuses ${stale[*]} of api.env: after a password change run sudo /opt/willowsum/db-logins, then deliver again"
   exit 0

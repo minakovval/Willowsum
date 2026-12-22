@@ -200,10 +200,14 @@ migrate_schema() { compose run --rm --no-deps -T release scripts/migrate.ts; }
 # module-rules.json) and every role that already logs in. db-logins names the variables, never a value.
 check_db_passwords() {
   local modules why
-  modules="$(docker run --rm --network none --read-only --cap-drop ALL --entrypoint cat "$new_img" module-rules.json | jq -r '.modules | keys[]')" \
+  modules="$(docker run --rm --network none --read-only --cap-drop=ALL --entrypoint cat "$new_img" module-rules.json | jq -r '.modules | keys[]')" \
     && [ -n "$modules" ] || die "the module list of the image $tag cannot be read"
   # shellcheck disable=SC2086 # one word per module; db-logins checks each
-  why="$("$db_logins" check $modules 2>&1)" || { printf '%s\n' "$why" >&2; die "database passwords: $(printf '%s' "${why##*ERROR: }" | tr '\n' ' ')"; }
+  why="$("$db_logins" check $modules 2>&1)" && return 0
+  printf '%s\n' "$why" >&2 # the whole message; the journal line below keeps its alphabet
+  why="${why##*ERROR: }"
+  why="${why//$'\n'/ }"
+  die "database passwords: ${why//[^A-Za-z0-9 ,;:()._\/-]/}"
 }
 
 # CICD-05@cloud FR 4: the smoke account of the test space, made by the new release's image before its smoke test can need

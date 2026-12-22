@@ -20,7 +20,8 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root: sudo bash setup.sh"
 [ -r /etc/os-release ] && . /etc/os-release
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
-for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy registry-login.sh watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+for f in compose.yaml Caddyfile placeholder/index.html db-guard db-logins compose.app.yaml deploy watch imds-guard; do [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"; done
+[ -f "$here/registry-login.sh" ] || die "missing $here/registry-login.sh: copy the whole infra/server folder"
 for f in logs/journald-willowsum.conf logs/log-scan logs/willowsum-log-scan.service logs/willowsum-log-scan.timer backup/alert-send; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server folder"
 done

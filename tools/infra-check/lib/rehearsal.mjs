@@ -25,6 +25,7 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$T/log"
 mkdir -p "$T/run" "$T/unhealthy"
 case "$*" in
+  "run --rm --network none "*" module-rules.json") echo '{"modules":{"accounts":{}}}' ;;
   *" up -d "*) for a in "$@"; do case "$a" in api-a|api-b|worker|scheduler) touch "$T/run/$a" ;; esac; done ;;
   *" stop "*) for a in "$@"; do case "$a" in api-a|api-b|worker|scheduler) rm -f "$T/run/$a" ;; esac; done ;;
   *" run "*restore-point.ts*) echo "restore point made" ;;
@@ -55,6 +56,7 @@ export async function createRehearsal() {
   const T = fs.mkdtempSync(path.join(os.tmpdir(), 'c5f-'));
   for (const d of ['bin', 'app', 'proxy/upstream', 'data', 'ports', 'run', 'unhealthy']) fs.mkdirSync(path.join(T, d), { recursive: true });
   fs.writeFileSync(path.join(T, 'bin/docker'), FAKE_DOCKER, { mode: 0o755 });
+  fs.writeFileSync(path.join(T, 'bin/db-logins'), '#!/bin/sh\nprintf "db-logins %s\\n" "$*" >>"$T/log"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/sleep'), FAKE_SLEEP, { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'bin/systemd-run'), '#!/bin/sh\nprintf "systemd-run %s\\n" "$*" >>"$T/log"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(T, 'proxy/upstream/active.caddy'), 'respond "Not deployed" 503\n');
@@ -111,7 +113,7 @@ export async function createRehearsal() {
       'set -euo pipefail',
       `app='${T}/app'; proxy='${T}/proxy'; repo='${REPO}'; action='${action}'; tag='${tag}'; digest='${digest}'; previous='${previous}'; restore=''`,
       `journal="$app/releases.log"; prev_tag="\${previous%% *}"; smoke='-'; started="$(date +%s)"; recorded=''`,
-      'say() { :; }; registry_login() { :; }; check_tag() { :; }',
+      `say() { :; }; registry_login() { :; }; check_tag() { :; }; db_logins='${T}/bin/db-logins'`,
       recordFn,
       'die() { record "refused: $*"; exit 1; }',
       'alert() { printf "ALERT %s\\n" "$*" >>"$T/log"; }',
