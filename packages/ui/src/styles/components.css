@@ -1013,6 +1013,11 @@
   inline-size: 100%;
 }
 
+/* The cell clips (`overflow: hidden`): without its own block padding a control touches the row's edge and loses its focus ring. */
+.ws-dtable td.ws-dtable-decision {
+  padding-block: var(--ws-space-2);
+}
+
 .ws-select[data-size="cell"] .ws-select-control {
   block-size: var(--ws-space-6);
 }
@@ -3561,8 +3566,50 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
- * SCR-02 «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
- * is pinned over the content). «Назад», the status line (Inter 14/20, `ink-muted`),
+ * The action bar of a page (forms, wizard steps, long lists): pinned to the bottom edge of the window at every
+ * width and still in the page flow, so under short content and after the last row it stands at its own place.
+ * The root's variables are set by `useActionBar`: the page's bottom scroll padding keeps a focused element clear of
+ * it (DS-14) and the toasts stand above it. A low window (strong zoom) does not pin it.
+ */
+.ws-action-bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--ws-layer-sticky);
+  border-block-start: 1px solid var(--ws-line);
+  background: var(--ws-surface-100);
+}
+
+html {
+  /* Zero until a bar is pinned: `useActionBar` sets the height inline on the root. */
+  --ws-action-bar-height: 0px;
+  scroll-padding-block-end: var(--ws-action-bar-height, 0px);
+}
+
+@media (max-height: 319.98px) {
+  .ws-action-bar {
+    position: static;
+  }
+}
+
+/* On paper the bar stands after the content, not over a row of each sheet. */
+@media print {
+  .ws-action-bar {
+    position: static;
+  }
+}
+
+/* The wizard bar draws its own top line (v1) or card (v2). */
+.ws-action-bar:has(> .ws-wizard-bar) {
+  border-block-start: 0;
+}
+
+/* Under the v2 card the wrapper keeps the page background, so no row shows through at its rounded corners. */
+[data-design="v2"] .ws-action-bar:has(> .ws-wizard-bar) {
+  padding-block-end: var(--ws-space-2);
+}
+
+/*
+ * SCR-02 «Майстер»: the bottom bar of a wizard page. «Назад», the status line (Inter 14/20, `ink-muted`),
  * the reason of an unavailable action, then the quiet and the primary action on the right.
  */
 .ws-wizard-bar {
@@ -3627,6 +3674,29 @@ button.ws-stepper-step[aria-disabled="true"] {
   font-size: var(--ws-text-subline-size);
   line-height: var(--ws-text-subline-line);
   text-align: end;
+}
+
+/*
+ * A narrow window: the pinned bar stays low — the status line (and the reason) across its width, «Назад» and the
+ * actions in one row. Only the visual order changes; the DOM and the tab order stay.
+ */
+@media (max-width: 40rem) {
+  .ws-wizard-bar,
+  [data-design="v2"] .ws-wizard-bar {
+    row-gap: var(--ws-space-2);
+    padding-block: var(--ws-space-2);
+  }
+
+  .ws-wizard-bar-status {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .ws-wizard-bar-reason,
+  [data-design="v2"] .ws-wizard-bar-reason {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 /*
@@ -5383,7 +5453,7 @@ button.ws-calendar-title:focus-visible,
  */
 .ws-toast {
   position: fixed;
-  inset-block-end: var(--ws-space-5);
+  inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));
   inset-inline-start: calc(var(--ws-nav-width, 0px) + var(--ws-space-6));
   z-index: var(--ws-layer-toast);
   display: flex;
@@ -5403,7 +5473,7 @@ button.ws-calendar-title:focus-visible,
 
 .ws-toast-stack {
   position: fixed;
-  inset-block-end: var(--ws-space-5);
+  inset-block-end: calc(var(--ws-space-5) + var(--ws-action-bar-clearance, 0px));
   inset-inline-start: calc(var(--ws-nav-width, 0px) + var(--ws-space-6));
   z-index: var(--ws-layer-toast);
   display: flex;

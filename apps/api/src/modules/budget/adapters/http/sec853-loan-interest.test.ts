@@ -13,7 +13,7 @@ function reads(loanInterest: BudgetLoanInterest) {
   return budgetReads({
     categories: { categories: async () => [] },
     accounts: { accounts: async () => [] },
-    transactions: { firstDate: async () => null, inPeriod: async () => [] },
+    transactions: { firstDate: async () => null, lastDate: async () => null, inPeriod: async () => [] },
     categorization: { categoriesOf: async () => new Map() },
     fx: {
       total: async (xs) => ({

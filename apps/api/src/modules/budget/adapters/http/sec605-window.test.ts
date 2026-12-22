@@ -13,6 +13,7 @@ function reads(rows: { amount: Money; date: string }[], total: Fx["total"]) {
     accounts: { accounts: async () => [] },
     transactions: {
       firstDate: async () => null,
+      lastDate: async () => null,
       inPeriod: async () =>
         rows.map((r, i) => ({ id: `t${i}`, accountId: "a", amount: r.amount, date: r.date, parts: null })),
     },

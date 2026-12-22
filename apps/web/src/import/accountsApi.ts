@@ -29,6 +29,22 @@ export const saveAccountDecisions = (
   );
 
 /**
+ * The decision of one request the server refused (422 `IMPORT_DECISION_INVALID`, path `decisions[i]`): its index and the
+ * issue's code; null — any other failure.
+ */
+export function refusedDecision(
+  o: Outcome<unknown>,
+  length: number,
+): { readonly index: number; readonly issue: string } | null {
+  if (o.ok || o.kind !== "problem" || o.problem.code !== "IMPORT_DECISION_INVALID") return null;
+  for (const e of o.problem.errors ?? []) {
+    const index = Number(/^decisions\[(\d+)\]$/.exec(e.path ?? "")?.[1] ?? NaN);
+    if (index < length) return { index, issue: e.issue };
+  }
+  return null;
+}
+
+/**
  * IMP-08@main-flows FR 8 (owner, 2026-12-17): whether the member holds `accounts.create` — the import permission alone
  * does not make accounts within an import. Only a help for the screen (the server is the check, 403): when the read
  * fails, the option stays and the server's answer decides.
