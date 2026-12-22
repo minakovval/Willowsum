@@ -237,6 +237,124 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     },
   );
 
+  it.each([
+    [
+      "the currency in the titles",
+      ["Date;Description;Amount (EUR);Balance (EUR):", "13.11.2026;SAMPLE BAR;-3.00;1000.00"],
+      [
+        "Date;Description;Amount (USD);Balance (USD)",
+        "14.11.2026;SAMPLE SHOP;-10.00;990.00",
+        "15.11.2026;SAMPLE CAFE;-5.50;984.50",
+        "16.11.2026;SAMPLE PAY;100.00;1084.50",
+      ],
+    ],
+    [
+      "a currency column the first block lacks",
+      ["Date;Description;Amount:", "30.11.2026;Closing balance;1084.50"],
+      [
+        "Date;Description;Amount;Currency",
+        "14.11.2026;SAMPLE SHOP;-10.00;USD",
+        "15.11.2026;SAMPLE CAFE;-5.50;USD",
+        "16.11.2026;SAMPLE PAY;100.00;USD",
+      ],
+    ],
+  ])("IMP-01@PoC FR 5: operations keep the currency of their own header: %s", (_, block, table) => {
+    const out = read(...block, "", ...table);
+    expect(out.analysis.table.headerRow).toBe(block.length + 2);
+    expect(out.events.events.map((e) => [e.legs[0]?.amount, e.legs[0]?.currency])).toEqual([
+      ["-10.00", "USD"],
+      ["-5.50", "USD"],
+      ["100.00", "USD"],
+    ]);
+  });
+
+  it("IMP-01@PoC FR 5: both tables with a debit or credit mark — an expense stays an expense", () => {
+    const out = read(
+      "Date;Description;Amount;D/C;Made via:",
+      "10.11.2026;SAMPLE BAKERY;7.00;D;App",
+      "11.11.2026;SAMPLE REFUND;12.00;C;App",
+      "",
+      "Date;Description;Amount;D/C",
+      "14.11.2026;SAMPLE SHOP;10.00;D",
+      "15.11.2026;SAMPLE CAFE;5.50;D",
+    );
+    expect(out.analysis.table.headerRow).toBe(1);
+    const operations = out.events.events.filter((e) => e.legs.length > 0);
+    expect(operations.map((e) => e.legs[0]?.amount)).toEqual(["-7.00", "12.00", "-10.00", "-5.50"]);
+  });
+
+  // A repeated header is a row of the table, but its words are no values of a column (`repeatsHeader`).
+  const SHOP = "SAMPLE SHOP;-10.00";
+  const CAFE = "SAMPLE CAFE;-5.50";
+  const OUT = ["-10.00 EUR", "-5.50 EUR"];
+  it.each([
+    ["no mark at all", "Date;Description;Amount", [SHOP, CAFE], OUT],
+    [
+      "a sign column",
+      "Date;Description;Amount;D/C",
+      ["SHOP;10.00;D", "PAY;5.50;C"],
+      ["-10.00 EUR", "5.50 EUR"],
+    ],
+    [
+      "a currency column",
+      "Date;Description;Amount;Currency",
+      [`${SHOP};USD`, `${CAFE};USD`],
+      ["-10.00 USD", "-5.50 USD"],
+    ],
+    ["a status column", "Date;Description;Amount;Status", [`${SHOP};Pending`, `${CAFE};Booked`], OUT],
+    [
+      "a type column",
+      "Date;Type;Description;Amount",
+      ["Debit;SHOP;10.00", "Credit;PAY;5.50"],
+      ["-10.00 EUR", "5.50 EUR"],
+    ],
+    [
+      "a merchant code",
+      "Date;Description;MCC;Commission;Amount",
+      ["SHOP;5411;0.00;-10.00", "CAFE;5812;0.00;-5.50"],
+      OUT,
+    ],
+    [
+      "debit and credit",
+      "Date;Description;Debit;Credit",
+      ["SHOP;10.00;", "PAY;;5.50"],
+      ["-10.00 EUR", "5.50 EUR"],
+    ],
+    [
+      "a thousands point",
+      "Date;Description;Amount",
+      ["SHOP;-1.000", "CAFE;-5,50"],
+      ["-1000 EUR", "-5.50 EUR"],
+    ],
+  ])("IMP-01@PoC FR 5: a small second table is read as alone: %s", (_, header, cells, expected) => {
+    const rows = cells.map((c, i) => `1${4 + i}.11.2026;${c}`);
+    const out = read(`${header};Made via:`, `${rows[0]};App`, "", header, ...rows);
+    const second = out.events.events.filter((e) => e.row === 5 || e.row === 6);
+    expect(second.map((e) => `${e.legs[0]?.amount} ${e.legs[0]?.currency}`)).toEqual(expected);
+    // The repeated header stays a row of the table, as no operation.
+    expect(out.events.events.find((e) => e.row === 4)?.legs).toEqual([]);
+  });
+
+  it("IMP-01@PoC FR 5: a repeated header opens no account of its own", () => {
+    const out = read(
+      "Date;Description;Amount;Account;Made via:",
+      "13.11.2026;SAMPLE BAR;-3.00;Main;App",
+      "",
+      "Date;Description;Amount;Account",
+      "14.11.2026;SAMPLE SHOP;-10.00;Main",
+      "15.11.2026;SAMPLE CAFE;-5.50;Main",
+      "16.11.2026;SAMPLE BAR;-2.50;Spare",
+      "17.11.2026;SAMPLE BAR;-2.50;Spare",
+    );
+    expect(out.checks.accounts?.accounts.map((a) => a.name)).toEqual(["Main", "Spare"]);
+  });
+
+  it("IMP-01@PoC FR 5: compact dates are read under a header printed twice", () => {
+    const header = "Date;Description;Amount";
+    const out = read(header, "20261113;SAMPLE BAR;-3.00", header, "20261114;SAMPLE SHOP;-10.00");
+    expect(out.events.events.map((e) => e.date)).toEqual(["2026-11-13", null, "2026-11-14"]);
+  });
+
   it("IMP-01@PoC FR 5: a second table with a header and no rows does not hide the first table", () => {
     const out = read(HEADER, ...POSTED, ...PENDING.slice(0, -1));
     expect(out.analysis.table.headerRow).toBe(1);

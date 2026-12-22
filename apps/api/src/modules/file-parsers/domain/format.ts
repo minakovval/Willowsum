@@ -74,15 +74,41 @@ const isDated = (cells: readonly string[], needed: number): boolean =>
   cells.some((c) => dateCell(c) !== null) &&
   cells.some((c) => dateCell(c) === null && numberCell(c) !== null);
 
+const isCode = (cell: string): boolean => isCurrencyCode(cell.toUpperCase());
+
 /** Free text of an operation (a description, a payee): words that are no date, number or currency code. */
 const isText = (cell: string): boolean =>
-  /\p{L}/u.test(cell) &&
-  dateCell(cell) === null &&
-  numberCell(cell) === null &&
-  !isCurrencyCode(cell.toUpperCase());
+  /\p{L}/u.test(cell) && dateCell(cell) === null && numberCell(cell) === null && !isCode(cell);
 
-/** An amount, a balance or another number, but no date. */
-const isNumber = (cell: string): boolean => dateCell(cell) === null && numberCell(cell) !== null;
+/** Any value but a date: a text, an amount, a currency, a sign. */
+const isValue = (cell: string): boolean => cell !== "" && dateCell(cell) === null;
+
+/** A title as two tables compare it: unlike the signature's, with its currency and digits («Amount (USD)»). */
+const titleOf = (cell: string): string =>
+  cell
+    .normalize("NFKC")
+    .replace(/[\s:]+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/**
+ * A row under the header that only repeats its titles (the header of a second table): no date or number, and at least two
+ * cells, half of the filled ones or more, say the title of their own column. It stays a row of the table, read as no
+ * operation, but its words are no values of a column: every fact about what a column holds is told without it
+ * (IMP-01@PoC FR 5).
+ */
+export function repeatsHeader(row: readonly string[], header: readonly string[]): boolean {
+  let words = 0;
+  let same = 0;
+  for (let c = 0; c < row.length; c++) {
+    const cell = row[c]!.trim();
+    if (cell === "") continue;
+    if (dateCell(cell) !== null || numberCell(cell) !== null) return false;
+    words += 1;
+    if (titleOf(cell) === titleOf(header[c] ?? "")) same += 1;
+  }
+  return same >= 2 && same * 2 >= words;
+}
 
 /** The columns with such a cell in the rows under a header. */
 const columnsOf = (
@@ -93,10 +119,10 @@ const columnsOf = (
 
 /**
  * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
- * first table, and every free text or number column of the second stands under the same title in the same place in the
- * first. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however many rows of
- * values it has, lacks the table's description or its amounts, or has them in another order: read under its titles, a
- * balance would become the amount.
+ * first table, and every column of the second but a date stands under the same title, currency included, in the same
+ * place in the first. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however
+ * many rows of values it has, lacks the table's description, amounts or currency, or has them in another order: read
+ * under its titles, a balance would become the amount and an operation in USD one in EUR.
  */
 const sameKind = (
   a: readonly string[],
@@ -104,14 +130,14 @@ const sameKind = (
   b: readonly string[],
   underB: readonly (readonly string[])[],
 ): boolean => {
-  const [first, second] = [a.map(normalizeHeaderCell), b.map(normalizeHeaderCell)];
+  const [first, second] = [a.map(titleOf), b.map(titleOf)];
   const shared = new Set(second.filter((t) => t !== "" && first.includes(t)));
   return (
     shared.size >= 2 &&
     columnsOf(a, underA, isText).some((c) => shared.has(first[c]!)) &&
-    columnsOf(b, underB, (cell) => isText(cell) || isNumber(cell)).every(
-      (c) => second[c] !== "" && second[c] === first[c],
-    )
+    columnsOf(b, underB, isValue).every((c) => second[c] !== "" && second[c] === first[c]) &&
+    // A currency the first names and the second does not would become the second's.
+    columnsOf(a, underA, isCode).every((c) => second[c] === first[c])
   );
 };
 

@@ -1,4 +1,5 @@
 import type { Institution } from "./detect.ts";
+import { repeatsHeader } from "./format.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
 import { IN_VALUES, OUT_VALUES, type Role, type StatementAnalysis } from "./analysis.ts";
@@ -366,6 +367,10 @@ export function readEvents(
     .map((r, i) => ({ r, i }))
     .filter(({ r, i }) => i >= from && filled(r) >= 2 && !exclude.has(i));
 
+  // A header repeated below is an event with nothing read, but no value of a column (`repeatsHeader`).
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const valued = header === null ? data : data.filter(({ r }) => !repeatsHeader(r, header));
+
   const amountOf = (cell: string): Amount | null => {
     if (cell.trim() === "") return null;
     const n = numberCell(cell);
@@ -380,7 +385,7 @@ export function readEvents(
   const compactColumns = new Set(
     (["date", "value-date"] as const)
       .map(column)
-      .filter((c) => c > 0 && isCompactDateColumn(data.map(({ r }) => r[c - 1] ?? ""))),
+      .filter((c) => c > 0 && isCompactDateColumn(valued.map(({ r }) => r[c - 1] ?? ""))),
   );
   const dateRead = (
     cell: string,
