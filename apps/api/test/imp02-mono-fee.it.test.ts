@@ -454,4 +454,40 @@ describe("IMP-02@poc FR 5: a net amount is written as it is, its fee not taken o
     await handedOff();
     expect((await listed(space)).map((t) => t["amount"])).toEqual([{ amount: "-5000", currency: "ARS" }]);
   });
+
+  it("IMP-02@poc FR 5: a pair «Net Credit», «Debit» without balances — the fee rows are shown as «fee-basis» and apply writes no doubled fee", async () => {
+    const space = await newSpace("ARS");
+    const bytes = Buffer.from(
+      [
+        "Date,Description,Net Credit,Debit,Fee",
+        "2026-05-14,Synthetic sale 1,1900.00,,100.00",
+        "2026-05-15,Synthetic sale 2,3800.00,,200.00",
+        "2026-05-19,Synthetic payout,,5000.00,0.00",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+    const { batchId, fileId } = await parsed(space, "half-net-pair.csv", bytes);
+    const review = await call(space, "GET", `/v1/import/batches/${batchId}/files/${fileId}/review/rows`);
+    expect(review.statusCode, review.body).toBe(200);
+    expect(review.json().items).toMatchObject([
+      { row: 2, state: "error", issue: "fee", issueDetail: "fee-basis" },
+      { row: 3, state: "error", issue: "fee", issueDetail: "fee-basis" },
+      { row: 4, state: "ok" },
+    ]);
+    expect((await apply(space, batchId)).statusCode).not.toBe(200);
+    await handedOff();
+    expect(await listed(space)).toEqual([]);
+    const balance = await ledger.balanceAt(space.householdId, space.ledgerAccountId, "2026-12-31");
+    expect(balance.equals(Money.of("0", "ARS"))).toBe(true);
+    for (const row of [2, 3]) {
+      const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+        decisions: [{ kind: "row", fileId, row, action: "exclude" }],
+      });
+      expect(decided.statusCode, decided.body).toBe(200);
+    }
+    const res = await apply(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    await handedOff();
+    expect((await listed(space)).map((t) => t["amount"])).toEqual([{ amount: "-5000", currency: "ARS" }]);
+  });
 });

@@ -15,21 +15,24 @@ import type { DeclaredFigures } from "./figures.ts";
  * with a fee are flagged `fee-basis-unknown` and never written by a guess (#703 round 1, a fee taken off twice); only
  * where both readings verify (no break; the fee rows on no link) may the amount header still tell.
  * Where the balances do not decide because there is nothing to check them by, the amount header tells — `included` for
- * «Сума в валюті картки» and for a header that says «net» (#2270, `saysNet`). Else: balances in the file that could not
+ * «Сума в валюті картки» and for a header that says «net» (#2270, `saysNet`). A debit and credit pair where only one
+ * side says «net» leaves the basis unknown. Else: balances in the file that could not
  * be checked (a total row, a row without its balance) leave the basis unknown (#2270); a file without balances is read
  * as `excluded` (2026-11-19).
  * Null — no row has a fee. Pure.
  */
 export type FeeBasis = "included" | "excluded";
 export interface FeeReading {
-  /** Null — the balances do not tell (the rows with a fee are flagged). */
+  /** Null — neither the balances nor the header tell (the rows with a fee are flagged). */
   readonly basis: FeeBasis | null;
   readonly by: "balances" | "header" | "default";
 }
 
 const CARD_AMOUNT = /валют[іи] картки/;
-/** Whole words that say «net»; `nettobetrag` is German «net amount» written as one word. */
-const NET_WORDS = new Set(["net", "neto", "netto", "nettobetrag"]);
+/** Whole words that say «net». */
+const NET_WORDS = new Set(["net", "neto", "netto", "нетто"]);
+/** «Net amount» written as one word: `NETAMOUNT`, German «Nettobetrag» — a closed list, so «Network» is not one. */
+const NET_COMPOUND = /^net(?:t?o)?(?:amount|amt|betrag|credit|debit|total|value)$/;
 
 /** Whether a header says the amount is net: «Net Amount», `NET_CREDIT_AMOUNT`, `NetAmount`, «Чиста сума» — not «Network». */
 function saysNet(header: string): boolean {
@@ -38,19 +41,25 @@ function saysNet(header: string): boolean {
     .toLowerCase()
     .split(/[^\p{L}]+/u)
     .filter(Boolean);
-  return words.some((w) => NET_WORDS.has(w)) || ` ${words.join(" ")} `.includes(" чиста сума ");
+  return (
+    words.some((w) => NET_WORDS.has(w) || NET_COMPOUND.test(w)) ||
+    (words.includes("чиста") && words.includes("сума"))
+  );
 }
 
 /**
  * The header says the fee is in the amount: «Сума в валюті картки» on the amount column, or «net» on the column the
- * amounts are read from — of a debit and credit pair, on every side.
+ * amounts are read from — of a debit and credit pair, on every side. Null — one side of the pair says «net» and the
+ * other does not: the header does not tell for the whole file.
  */
-function headerIncludes({ columns, sign }: Pick<StatementAnalysis, "columns" | "sign">): boolean {
+function headerIncludes({ columns, sign }: Pick<StatementAnalysis, "columns" | "sign">): boolean | null {
   const amount = columns.find((c) => c.role.chosen.value === "amount");
   if (amount?.header && CARD_AMOUNT.test(amount.header.toLowerCase())) return true;
   const roles = sign?.chosen.value === "debit-credit" ? ["debit", "credit"] : ["amount"];
   const sides = columns.filter((c) => roles.includes(c.role.chosen.value));
-  return sides.length > 0 && sides.every((c) => saysNet(c.header ?? ""));
+  const net = sides.filter((c) => saysNet(c.header ?? "")).length;
+  if (net === 0) return false;
+  return net === sides.length ? true : null;
 }
 
 /** The rows as the account moves under `excluded`: each fee taken off its amount. */
@@ -98,6 +107,8 @@ export function readFeeBasis(
     return { basis: null, by: "balances" };
   }
   if (header) return { basis: "included", by: "header" };
+  // Taking the fee off a side that says «net» would take it off twice; the other side does not say it: never guessed.
+  if (header === null) return { basis: null, by: "header" };
   // #2270: a balance read on a row or declared, yet nothing checked — the default would be a guess.
   const balances =
     figures.opening !== null || figures.closing !== null || statement.events.some((e) => e.balance !== null);
