@@ -76,19 +76,32 @@ const period = (row: Row & { valid_from: string | null }): TermsPeriod<Liability
   terms: liability(row),
 });
 
-/** The recorded periods of the liabilities asked, each liability's in the order of its history. */
-async function termsRows(q: ModuleQueryRunner, householdId: string, liabilityIds: readonly string[]) {
-  const { rows } = await q.query<Row & { valid_from: string | null }>(
-    `SELECT t.liability_id AS id, l.account_id, t.kind, t.currency, t.annual_rate::text AS annual_rate,
-       t.monthly_payment::text AS monthly_payment, t.credit_limit::text AS credit_limit, t.grace_period_days, t.rate_variable,
-       to_char(t.valid_from, 'YYYY-MM-DD') AS valid_from
-     FROM liability_terms t
-     JOIN liabilities l ON l.household_id = t.household_id AND l.id = t.liability_id
-     WHERE t.household_id = $1 AND t.liability_id = ANY($2::uuid[])
-     ORDER BY t.liability_id, t.valid_from ASC NULLS FIRST, t.seq ASC`,
-    [householdId, [...liabilityIds]],
-  );
+/** The most ids one statement of a batch read takes: a longer list goes in several. */
+const BATCH_MAX = 10_000;
+
+/** The rows of `read` over the ids, `BATCH_MAX` of them per statement. */
+async function inBatches<T>(ids: readonly string[], read: (batch: string[]) => Promise<T[]>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; from < ids.length; from += BATCH_MAX)
+    rows.push(...(await read(ids.slice(from, from + BATCH_MAX))));
   return rows;
+}
+
+/** The recorded periods of the liabilities asked, each liability's in the order of its history. */
+function termsRows(q: ModuleQueryRunner, householdId: string, liabilityIds: readonly string[]) {
+  return inBatches(liabilityIds, async (batch) => {
+    const { rows } = await q.query<Row & { valid_from: string | null }>(
+      `SELECT t.liability_id AS id, l.account_id, t.kind, t.currency, t.annual_rate::text AS annual_rate,
+         t.monthly_payment::text AS monthly_payment, t.credit_limit::text AS credit_limit, t.grace_period_days,
+         t.rate_variable, to_char(t.valid_from, 'YYYY-MM-DD') AS valid_from
+       FROM liability_terms t
+       JOIN liabilities l ON l.household_id = t.household_id AND l.id = t.liability_id
+       WHERE t.household_id = $1 AND t.liability_id = ANY($2::uuid[])
+       ORDER BY t.liability_id, t.valid_from ASC NULLS FIRST, t.seq ASC`,
+      [householdId, batch],
+    );
+    return rows;
+  });
 }
 
 export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
@@ -115,10 +128,13 @@ export function liabilitiesTx(q: ModuleQueryRunner): LiabilitiesTx {
       return rowCount === 1;
     },
     async byAccounts(householdId, accountIds) {
-      const { rows } = await q.query<Row>(
-        `SELECT ${COLUMNS} FROM liabilities WHERE household_id = $1 AND account_id = ANY($2::uuid[])`,
-        [householdId, [...accountIds]],
-      );
+      const rows = await inBatches(accountIds, async (batch) => {
+        const found = await q.query<Row>(
+          `SELECT ${COLUMNS} FROM liabilities WHERE household_id = $1 AND account_id = ANY($2::uuid[])`,
+          [householdId, batch],
+        );
+        return found.rows;
+      });
       return rows.map(liability);
     },
     async lockByAccount(householdId, accountId) {

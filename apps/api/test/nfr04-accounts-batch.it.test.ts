@@ -446,6 +446,17 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
           (await ledger.balanceAt(space.householdId, accountId, date)).toJSON(),
         );
     }
+    // More balances than one statement takes (10 000): the answers stay in the order asked.
+    const many = Array.from({ length: 10_001 }, (_, i) => ({
+      accountId: subaccounts[i % subaccounts.length]!,
+      date: i % 2 === 0 ? TODAY : "2026-01-01",
+    }));
+    const answers = await ledger.balancesOn(space.householdId, many);
+    expect(answers).toHaveLength(many.length);
+    for (const i of [0, 1, 9_999, 10_000])
+      expect(answers[i]!.toJSON()).toEqual(
+        (await ledger.balanceAt(space.householdId, many[i]!.accountId, many[i]!.date)).toJSON(),
+      );
     expect(await body(space, "/v1/accounts/summary")).toEqual(before);
     await expectSame();
   });
@@ -483,6 +494,39 @@ describe("NFR-04@accounts: the list and the summary of accounts in batches, with
     const big = await counted();
     expect(big).toEqual(small);
     await expectSame();
+  });
+
+  it("NFR-04@accounts FR 1: batch reads of more ids than one statement takes give the same answers", async () => {
+    const { rows } = await db.owner.query<{ id: string }>(
+      "SELECT id FROM accounts.subaccounts WHERE household_id = $1",
+      [space.householdId],
+    );
+    // The known ids at both ends of a list longer than one statement (10 000 ids).
+    const pad = (known: readonly string[]) => [
+      ...Array.from({ length: 10_000 }, () => randomUUID()),
+      ...known,
+    ];
+    const subaccounts = rows.map((r) => r.id);
+    const one = await ledger.latestLiveDates(
+      space.householdId,
+      "accounts",
+      subaccounts,
+      "balance-adjustment",
+    );
+    const many = await ledger.latestLiveDates(
+      space.householdId,
+      "accounts",
+      pad(subaccounts),
+      "balance-adjustment",
+    );
+    expect(many).toEqual(one);
+    const accountIds = Object.values(ids);
+    expect(await liabilities.forAccounts(space.householdId, pad(accountIds))).toEqual(
+      await liabilities.forAccounts(space.householdId, accountIds),
+    );
+    expect(await liabilities.termsHistories(space.householdId, pad(accountIds))).toEqual(
+      await liabilities.termsHistories(space.householdId, accountIds),
+    );
   });
 
   it("NFR-04@accounts FR 1: the batch reads keep to the caller's space", async () => {
