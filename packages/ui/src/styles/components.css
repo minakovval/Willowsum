@@ -3042,6 +3042,8 @@ a.ws-goal-line:focus-visible {
 
 [data-design="v2"] .ws-dialog-close.ws-icon-button::after {
   inset: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
+  /* `.ws-icon-button::after` centres by top/left 50 %; with `inset` its shift would move the target off the button. */
+  transform: none;
 }
 
 [data-design="v2"] .ws-dialog[data-align] .ws-dialog-head {
@@ -3102,6 +3104,18 @@ a.ws-goal-line:focus-visible {
 /* The hit area is 44 px high on a 40 px button: the button must not clip its own extension. */
 [data-design="v2"] .ws-dialog-action {
   overflow: visible;
+}
+
+/* FR 1: the typed word of «Очистити всі дані» is a bare `.ws-input`; the browser's own box stays grey in the dark theme. */
+[data-design="v2"] input.ws-input {
+  padding-inline: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
 }
 
 /* The bar of a form keeps a line above it, as the side panel of the board. */

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { DESIGN_ATTRIBUTE } from "../tokens/index.ts";
 import { Dialog, type DialogAction } from "./Dialog.tsx";
 
@@ -9,6 +9,7 @@ import { Dialog, type DialogAction } from "./Dialog.tsx";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   document.documentElement.removeAttribute(DESIGN_ATTRIBUTE);
 });
 
@@ -89,5 +90,96 @@ describe("CMP-21@ds the button row of design v2", () => {
     expect(row().getAttribute("data-layout")).toBe("column");
     expect(labels()[0]).toBe("Додати ціль");
     expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
+  });
+});
+
+/** A ResizeObserver that reports only what it observes; `resize` is the browser noticing that `el` changed size. */
+function fakeResizeObserver() {
+  const live = new Set<{ run: () => void; seen: Set<Element> }>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      entry: { run: () => void; seen: Set<Element> };
+      constructor(run: () => void) {
+        this.entry = { run, seen: new Set() };
+        live.add(this.entry);
+      }
+      observe(el: Element) {
+        this.entry.seen.add(el);
+      }
+      disconnect() {
+        this.entry.seen.clear();
+        live.delete(this.entry);
+      }
+    },
+  );
+  return {
+    resize: (el: Element) => act(() => live.forEach((o) => o.seen.has(el) && o.run())),
+    watched: () => [...live].flatMap((o) => [...o.seen]),
+  };
+}
+
+describe("CMP-21@ds the v2 button row after it was first measured", () => {
+  it("CMP-21@ds FR 4: a label that grows later, the row keeping its size, is measured again; closing stops watching", () => {
+    v2();
+    const observer = fakeResizeObserver();
+    const widths = { Скасувати: 100, Видалити: 100 };
+    sizes(widths, 392, 512);
+    const view = show([action("Скасувати"), action("Видалити", "danger")]);
+    expect(row().getAttribute("data-layout")).toBe("row");
+    widths.Видалити = 600;
+    observer.resize(screen.getByRole("button", { name: "Видалити" }));
+    expect(row().getAttribute("data-layout")).toBe("column");
+    view.unmount();
+    expect(observer.watched()).toEqual([]);
+  });
+
+  it("CMP-21@ds FR 4: a widened confirmation does not narrow while its action runs with a shorter label", () => {
+    v2();
+    const observer = fakeResizeObserver();
+    sizes({ Скасувати: 200, "Видалити рахунок": 220, "Видаляємо…": 90 }, 392, 512);
+    const dialog = (busy: boolean) => (
+      <Dialog
+        open
+        busy={busy}
+        onClose={vi.fn()}
+        title="Видалити рахунок?"
+        actions={[action("Скасувати"), { ...action("Видалити рахунок", "danger"), busyLabel: "Видаляємо…" }]}
+      />
+    );
+    const view = render(dialog(false));
+    view.rerender(dialog(true));
+    observer.resize(screen.getByRole("button", { name: "Видаляємо…" }));
+    expect(dialogEl().hasAttribute("data-wide")).toBe(true);
+  });
+});
+
+describe("design v1 keeps its own button row (CMP-21@ds changes v2 only)", () => {
+  it("stacks by the widest label times the count, not by the sum of the labels", () => {
+    sizes({ Ні: 40, Зберегти: 80, "Дуже довгий підпис кнопки": 240 }, 512, 512);
+    show([action("Ні"), action("Зберегти", "primary"), action("Дуже довгий підпис кнопки")]);
+    expect(row().getAttribute("data-layout")).toBe("column");
+    expect(dialogEl().hasAttribute("data-wide")).toBe(false);
+  });
+
+  it("leaves a stacked `danger` confirmation in its order: only a primary goes on top", () => {
+    sizes({ Скасувати: 300, "Видалити рахунок": 300 }, 392, 392);
+    show([action("Скасувати"), action("Видалити рахунок", "danger")]);
+    expect(row().getAttribute("data-layout")).toBe("column");
+    expect(labels()).toEqual(["Скасувати", "Видалити рахунок"]);
+  });
+
+  it("never stacks a form bar", () => {
+    sizes({ Скасувати: 300, "Додати ціль": 300 }, 392, 392);
+    render(
+      <Dialog
+        open
+        onClose={vi.fn()}
+        title="Нова ціль"
+        bar="form"
+        actions={[action("Скасувати", "quiet"), action("Додати ціль", "primary")]}
+      />,
+    );
+    expect(row().getAttribute("data-layout")).toBe("row");
   });
 });

@@ -82,4 +82,19 @@ describe("CMP-21@ds dialog in design v2", () => {
       color: "var(--ws-ink)",
     });
   });
+
+  it("CMP-21@ds FR 4: a confirmation marked `data-wide` leaves the confirmation width", () => {
+    const narrow = all.filter((d) => d.property === "width" && d.value.includes("dialog-width-confirm"));
+    expect(narrow.length).toBeGreaterThan(0);
+    for (const d of narrow) expect(d.selector).toContain("[data-wide]");
+  });
+
+  it("CMP-21@ds FR 1: a bare `.ws-input` is drawn as a field of the kit, not as the browser's own", () => {
+    expect(rule('[data-design="v2"] input.ws-input')).toMatchObject({
+      border: expect.stringContaining("solid var(--ws-border-control)"),
+      "border-radius": "var(--ws-radius-control, var(--ws-radius-md))",
+      background: "var(--ws-surface-200)",
+      color: "var(--ws-ink)",
+    });
+  });
 });

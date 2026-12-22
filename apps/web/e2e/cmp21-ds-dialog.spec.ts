@@ -39,6 +39,10 @@ function measure(dialog: Locator) {
     return {
       box: rect(d),
       row: rect(row),
+      gapAbove:
+        row.getBoundingClientRect().top -
+        d.querySelector(".ws-dialog-body")!.lastElementChild!.getBoundingClientRect().bottom,
+      line: getComputedStyle(d.querySelector(".ws-dialog-foot")!).borderTopWidth,
       layout: row.getAttribute("data-layout"),
       title: rect(d.querySelector(".ws-dialog-title")!),
       close: close ? rect(close) : null,
@@ -71,6 +75,8 @@ test("CMP-21@ds AC1, AC6: a confirmation is `dialog-width-confirm` wide, left-al
   const m = await measure(await openCase(page, "delete"));
   same(m.box.width, m.token.confirm);
   same(m.title.left - m.box.left, m.token.space5);
+  same(m.gapAbove, m.token.space5);
+  expect(m.line).toBe("0px");
   const [cancel, remove] = m.buttons;
   same(m.box.right - remove!.right, m.token.space5);
   same(remove!.left - cancel!.right, m.token.space3);
@@ -79,6 +85,21 @@ test("CMP-21@ds AC1, AC6: a confirmation is `dialog-width-confirm` wide, left-al
   same(remove!.height, m.token.controlMd);
   same(m.close!.width, m.token.space6);
   same(m.close!.height, m.token.space6);
+});
+
+test("CMP-21@ds AC6: «✕» takes presses in a 44 × 44 px square around its centre", async ({ page }) => {
+  const dialog = await openCase(page, "delete");
+  const hits = await dialog.locator(".ws-dialog-close").evaluate((close) => {
+    const r = close.getBoundingClientRect();
+    const half =
+      Number(getComputedStyle(close).getPropertyValue("--ws-touch-target").replace("px", "")) / 2 - 1; // inside
+    return [-half, half].flatMap((dx) =>
+      [-half, half].map((dy) =>
+        close.contains(document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2 + dy)),
+      ),
+    );
+  });
+  expect(hits).toEqual([true, true, true, true]);
 });
 
 test("CMP-21@ds AC10: «Зберегти зміни?» is 560 px with the quiet «Редагувати далі» at the left and two buttons at the right, in one row", async ({
@@ -104,6 +125,7 @@ test("CMP-21@ds AC13, AC14: a form with two actions has bordered «Скасув�
   same(two.box.width, two.token.width);
   const [cancel, submit] = two.buttons;
   expect(two.buttons).toHaveLength(2);
+  expect(two.line).not.toBe("0px");
   expect(cancel!.bordered).toBe(true);
   same(submit!.left - cancel!.right, two.token.space3);
   same(two.box.right - submit!.right, two.token.space5);
@@ -126,6 +148,23 @@ test("CMP-21@ds AC15, EC2: labels that do not fit 560 px stack full width, the m
   }
 });
 
+test("CMP-21@ds FR 4: a label that grows after opening stacks the buttons inside the dialog, without page errors", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const dialog = await openCase(page, "delete");
+  expect((await measure(dialog)).layout).toBe("row");
+  await dialog
+    .locator(".ws-dialog-action-label")
+    .first()
+    .evaluate((label) => (label.textContent = `${label.textContent} `.repeat(5).trim()));
+  await expect(dialog.locator(".ws-dialog-actions")).toHaveAttribute("data-layout", "column");
+  const m = await measure(dialog);
+  for (const b of m.buttons) same(b.width, m.row.width);
+  expect(errors).toEqual([]);
+});
+
 test("CMP-21@ds AC25: 640 px for the split, 900 px for the receipt size, 560 px for a form", async ({
   page,
 }) => {
@@ -139,7 +178,7 @@ test("CMP-21@ds AC25: 640 px for the split, 900 px for the receipt size, 560 px 
   }
 });
 
-test("CMP-21@ds AC16, AC24, EC1: «Нова ціль» in three steps is at most the window minus 96 px, keeps one height and bar position, and nothing scrolls", async ({
+test("CMP-21@ds AC16, AC24, FR 8: «Нова ціль» in three steps is at most the window minus 96 px, keeps one height and bar position, and nothing scrolls", async ({
   page,
 }) => {
   const dialog = await openCase(page, "form");

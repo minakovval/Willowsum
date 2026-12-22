@@ -281,6 +281,8 @@ export function Dialog({
     const v2 = designNear(row) === "v2";
     if (bar === "form" && !v2) return;
     const measure = () => {
+      // While the action runs a widened dialog keeps its layout: the busy label must not make it jump to 440 px.
+      if (busy && box.hasAttribute("data-wide")) return;
       box.removeAttribute("data-wide");
       let over = overflows(row, !v2);
       if (over && v2) {
@@ -293,8 +295,11 @@ export function Dialog({
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(row);
+    // v2 buttons take their labels' widths, so a label that grows late (a font, a translation) can leave the row's size
+    // alone. No loop: labels never wrap, so the widths read are the same in a row and in a column.
+    if (v2) row.querySelectorAll(".ws-dialog-action").forEach((button) => ro.observe(button));
     return () => ro.disconnect();
-  }, [shown, actions, bar]);
+  }, [shown, actions, bar, busy]);
 
   // A body taller than the dialog allows is a keyboard stop of its own (WebKit never makes a scroller focusable, and
   // Chromium's implicit stop is outside the trap's list): Tab reaches it, arrows scroll it, then Tab goes on.
