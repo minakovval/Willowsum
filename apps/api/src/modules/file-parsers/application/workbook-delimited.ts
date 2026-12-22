@@ -1,4 +1,4 @@
-import { findHeaderRow, planFromSummaries, summarizeSheet } from "../domain/index.ts";
+import { analyzeTable, findHeaderRow, planFromSummaries, summarizeSheet } from "../domain/index.ts";
 import { SHEET_NOTES_MAX_SHEETS } from "./sheet-notes.ts";
 import { excelRows, excelSheetNames, rowsAsDelimited } from "./xlsx.ts";
 
@@ -6,12 +6,29 @@ import { excelRows, excelSheetNames, rowsAsDelimited } from "./xlsx.ts";
 export const SHEET_ACCOUNT_HEADER = "Рахунок";
 
 /**
+ * IMP-15@main-flows FR 8 (#2294): the rows of the workbook's only table when it is not on the first sheet (a summary or
+ * an empty sheet comes first) — the sheet `sheetNotes` calls skipped is then really the one not read. Null — read the
+ * first sheet as before: the table is there, or has no header, or the engine reads dates on the first sheet that the
+ * sheet plan does not see (compact dates, day, month and year columns), so it is no summary.
+ */
+function onlyTableSheet(
+  read: readonly { readonly name: string; readonly rows: string[][] }[],
+  table: string | undefined,
+): Uint8Array | null {
+  const first = read[0]!;
+  const sheet = read.find((s) => s.name === table);
+  if (!sheet || sheet === first || findHeaderRow(sheet.rows, 0) === null) return null;
+  const own = analyzeTable(first.rows, findHeaderRow(first.rows, 0), 0);
+  return !own.dates && !own.dateParts ? rowsAsDelimited(sheet.rows) : null;
+}
+
+/**
  * IMP-15@main-flows FR 1 (#1723): a workbook with a sheet for each account as one table with an account column. Every
  * table of the sheet plan (sheets of years or months with the same columns are one table, empty or summary sheets are
  * skipped: FR 8) becomes the rows of an account named for its first sheet; the
  * account column is added after the last column, so the rest of the reading — the engine, the accounts step — is the
  * one for a table with an account column. Tables with different columns (#1730) are joined by the header names: a cell with no column in a sheet is empty.
- * Null — not this shape (one table, or a blank or repeated header name), the first sheet is read as before. A sheet is read, its rows kept and
+ * Null — not this shape (one table on the first sheet, or a blank or repeated header name), the first sheet is read as before. A sheet is read, its rows kept and
  * let go with the table; the bound of the text is the CSV's.
  */
 export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
@@ -25,7 +42,8 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
   // IMP-08@main-flows AC27: one table over several sheets (years or months with the same columns) is read whole too —
   // the rows of its sheets one after another, with no account column: it is one account.
   const joined = plan.tables.length === 1 && plan.tables[0]!.sheets.length > 1;
-  if (plan.tables.length < 2 && !joined) return null;
+  // IMP-15@main-flows FR 8 (#2294): the only table of the workbook is read from the sheet it is on.
+  if (plan.tables.length < 2 && !joined) return onlyTableSheet(read, plan.tables[0]?.sheets[0]);
   const byName = new Map(read.map((s) => [s.name, s]));
   const columns: { key: string; label: string }[] = [];
   const out: { cells: Map<string, string>; account: string }[] = [];
