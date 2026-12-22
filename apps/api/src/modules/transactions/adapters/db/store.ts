@@ -635,6 +635,7 @@ export const BANK_FIELDS = {
   bankFeeCurrency: "bank_fee_currency",
   // FIN-03@accounts FR 44: the person's values the bank's completed row differs from.
   editedAmount: "edited_amount",
+  editedCurrency: "edited_currency",
   editedDate: "edited_date",
 } as const;
 export type BankFields = { readonly [K in keyof typeof BANK_FIELDS]: unknown } & {

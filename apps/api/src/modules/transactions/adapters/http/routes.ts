@@ -346,7 +346,7 @@ function conflictOut(
   const mine =
     f.editedAmount === null || f.editedAmount === undefined
       ? null
-      : Money.of(String(f.editedAmount), amount.currency);
+      : Money.of(String(f.editedAmount), String(f.editedCurrency));
   const day = f.editedDate === null || f.editedDate === undefined ? null : dateText(f.editedDate);
   const conflict = {
     amount: mine && !mine.equals(amount) ? mine.toJSON() : null,

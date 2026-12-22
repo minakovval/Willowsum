@@ -126,9 +126,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    one_off, original_amount, original_currency, exchange_rate, value_date,
                                    bank_reference, bank_fee, bank_fee_currency, bank_category, mcc, split_mode,
                                    split_needs_review, hidden, bank_status, manual_fields, sheet_fingerprint, table_transfer, bank_date,
-                                   edited_amount, edited_date)
+                                   edited_amount, edited_currency, edited_date)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37, $7, $38, $39)
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37, $7, $38, $39, $40)
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [
@@ -179,6 +179,7 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           t.tableTransfer,
           // FIN-03@accounts FR 44 (0029_bank_conflict.sql).
           t.edited?.amount?.toDecimalString() ?? null,
+          t.edited?.amount?.currency ?? null,
           t.edited?.date ?? null,
         ],
       );
