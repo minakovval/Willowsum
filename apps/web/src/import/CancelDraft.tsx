@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useI18n } from "@willowsum/i18n";
 import { Button, ConfirmDialog } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
-import { deleteBatch } from "./api.ts";
+import { deleteBatch, loadBatch } from "./api.ts";
 import { loadDraft } from "./draft.ts";
 import "./import.css";
 
@@ -31,6 +31,8 @@ export function CancelDraft({
   const [failed, setFailed] = useState(false);
   // Two presses before the next render send one request.
   const sending = useRef(false);
+  // An earlier press got no clear answer: a later «not found» may be that press's own deletion.
+  const unclear = useRef(false);
   const close = () => {
     setOpen(false);
     setFailed(false);
@@ -47,7 +49,14 @@ export function CancelDraft({
       const code = o.kind === "problem" ? o.problem.code : undefined;
       if (!now.ok || now.data.draft?.batch.id === batchId) how = null;
       else if (code === "BATCH_STATE_CONFLICT") how = "applied";
-      else if (code === "NOT_FOUND") how = "missing";
+      else if (code === "NOT_FOUND") how = unclear.current ? "cancelled" : "missing";
+      else {
+        // No clear answer, and the draft is gone: deleted by this press, or applied elsewhere. The batch tells which.
+        const b = await loadBatch(api, batchId);
+        if (b.ok) how = b.data.state === "applied" ? "applied" : "missing";
+        else if (b.kind !== "problem" || b.problem.code !== "NOT_FOUND") how = null;
+      }
+      if (how === null && code !== "BATCH_STATE_CONFLICT") unclear.current = true;
     }
     sending.current = false;
     setBusy(false);

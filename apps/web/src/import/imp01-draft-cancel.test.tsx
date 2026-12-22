@@ -46,14 +46,30 @@ const draft: Reply = {
   body: { draft: { batch, deleteAt: "2026-11-29T09:14:00Z", warnsOfDeletion: false, step: "files" } },
 };
 const none: Reply = { status: 200, body: { draft: null } };
+/** The server's real answer (`deleteImportBatchRoute`): 200 with a body, not 204. */
+const deleted: Reply = { status: 200, body: { deleted: true } };
 const problem = (status: number, code: string): Reply => ({
   status,
   body: { type: "about:blank", title: code, status, code },
 });
 
+const opened: Reply = {
+  status: 200,
+  body: {
+    ...batch,
+    fileList: [{ id: "f1", position: 1, fileName: "synthetic.csv", status: "accepted" }],
+  },
+};
+
 /** `drafts` answers the reads of the draft in order; the last one repeats. */
-function open(remove: Reply | ((call: Call) => Reply | Promise<Reply>), drafts: Reply[] = [draft, none]) {
+function open(
+  remove: Reply | ((call: Call) => Reply | Promise<Reply>),
+  drafts: Reply[] = [draft, none],
+  /** The batch as it is read after the banner's first read (by default unchanged). */
+  later?: Reply,
+) {
   let read = 0;
+  let batchReads = 0;
   const api = fakeApi({
     "GET /v1/transactions": emptyList,
     "GET /v1/accounts": { status: 200, body: { items: [], nextCursor: null } },
@@ -63,13 +79,7 @@ function open(remove: Reply | ((call: Call) => Reply | Promise<Reply>), drafts: 
     "GET /v1/merchants": { status: 200, body: { items: [] } },
     "GET /v1/import/batches": { status: 200, body: { items: [], nextCursor: null } },
     "GET /v1/import/draft": () => drafts[Math.min(read++, drafts.length - 1)]!,
-    [`GET /v1/import/batches/${BATCH}`]: {
-      status: 200,
-      body: {
-        ...batch,
-        fileList: [{ id: "f1", position: 1, fileName: "synthetic.csv", status: "accepted" }],
-      },
-    },
+    [`GET /v1/import/batches/${BATCH}`]: () => (batchReads++ > 0 && later ? later : opened),
     [DELETE]: remove,
   });
   renderAt("#/money/transactions", api.client);
@@ -106,7 +116,7 @@ afterEach(() => {
 
 describe("«Скасувати імпорт» on the draft banner", () => {
   it("IMP-01@main-flows FR 7: the press only asks; the dialog names the files and what is deleted, and focus is on the safe button", async () => {
-    const api = open({ status: 204 });
+    const api = open(deleted);
     const dialog = await press();
     expect(dialog.textContent).toContain("synthetic.csv і все, що ви вже обрали");
     expect(dialog.textContent).toContain("У транзакції нічого не записано");
@@ -116,7 +126,7 @@ describe("«Скасувати імпорт» on the draft banner", () => {
   });
 
   it("IMP-01@main-flows FR 7: «Лишити чернетку» and Esc delete nothing and give focus back to the banner's button", async () => {
-    const api = open({ status: 204 });
+    const api = open(deleted);
     let dialog = await press();
     fireEvent.click(within(dialog).getByRole("button", { name: "Лишити чернетку" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -129,7 +139,7 @@ describe("«Скасувати імпорт» on the draft banner", () => {
   });
 
   it("IMP-08@main-flows AC23: after a confirmed cancel the banner is gone and the entry is active, without a reload, with focus on it", async () => {
-    const api = open({ status: 204 });
+    const api = open(deleted);
     confirm(await press());
     const link = await entry();
     expect(link.getAttribute("href")).toBe("#/import");
@@ -137,6 +147,8 @@ describe("«Скасувати імпорт» on the draft banner", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(link));
     expect(sent(api)).toHaveLength(1);
+    // The success needs no second look: the draft is read at opening and once for the page.
+    expect(api.calls.filter((c) => c.path === "/v1/import/draft")).toHaveLength(2);
     expect(screen.queryByText("Імпорт не скасовано")).toBeNull();
   });
 
@@ -151,7 +163,7 @@ describe("«Скасувати імпорт» on the draft banner", () => {
     });
     await waitFor(() => expect(sent(api)).toHaveLength(1));
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасовуємо…" }));
-    await act(async () => answer({ status: 204 }));
+    await act(async () => answer(deleted));
     await entry();
     expect(sent(api)).toHaveLength(1);
   });
@@ -188,18 +200,47 @@ describe("«Скасувати імпорт» on the draft banner", () => {
       await waitFor(() => expect(banner()).toBeNull());
       expect(screen.queryByRole("alertdialog")).toBeNull();
       await entry();
-      // The list is read again: the other window may have written transactions.
-      expect(api.calls.filter((c) => c.path === "/v1/transactions").length).toBeGreaterThan(1);
+      // Applied: the other window wrote transactions, so the list is read again.
+      if (title === "Імпорт не скасовано")
+        await waitFor(() =>
+          expect(api.calls.filter((c) => c.path === "/v1/transactions").length).toBeGreaterThan(1),
+        );
+      else await waitFor(async () => expect(document.activeElement).toBe(await entry()));
       fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
       expect(screen.queryByText(title)).toBeNull();
     },
   );
 
-  it("IMP-01@main-flows FR 7: a failed reply for a draft that is already gone removes the banner without an error", async () => {
-    open(problem(500, "INTERNAL"));
+  it("IMP-01@main-flows FR 7: a failed reply for a draft this press did delete removes the banner without an error", async () => {
+    open(problem(500, "INTERNAL"), [draft, none], problem(404, "NOT_FOUND"));
     confirm(await press());
     await entry();
     await waitFor(() => expect(banner()).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Незавершеного імпорту вже немає")).toBeNull();
+  });
+
+  it("IMP-01@main-flows FR 7: a failed reply for a draft applied elsewhere says so and reads the list again", async () => {
+    const applied: Reply = { status: 200, body: { ...batch, state: "applied", fileList: [] } };
+    const api = open(problem(503, "MODULE_UNAVAILABLE"), [draft, none], applied);
+    confirm(await press());
+    expect(await screen.findByText("Імпорт не скасовано")).toBeTruthy();
+    await waitFor(() =>
+      expect(api.calls.filter((c) => c.path === "/v1/transactions").length).toBeGreaterThan(1),
+    );
+  });
+
+  it("IMP-01@main-flows FR 7: a retry that finds this window's own deletion does not blame another window", async () => {
+    let presses = 0;
+    open(
+      () => (presses++ === 0 ? problem(500, "INTERNAL") : problem(404, "NOT_FOUND")),
+      [draft, problem(503, "X"), none],
+    );
+    const dialog = await press();
+    confirm(dialog);
+    await within(dialog).findByRole("alert");
+    confirm(dialog);
+    await entry();
+    expect(screen.queryByText("Незавершеного імпорту вже немає")).toBeNull();
   });
 });

@@ -66,7 +66,11 @@ test("IMP-08@main-flows AC23: the draft is cancelled from the banner by the keyb
     const path = new URL(route.request().url()).pathname;
     if (route.request().method() === "DELETE") {
       deleted += 1;
-      return route.fulfill({ status: 204 });
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ deleted: true }),
+      });
     }
     const body =
       path === "/v1/import/draft"

@@ -125,8 +125,8 @@ export function TransactionsPage({
   const onDraftGone = (how: DraftGone) => {
     setDraftGone(how);
     focusEntry.current = true;
-    // Applied or deleted elsewhere: the list and the banners of this page are out of date.
-    if (how !== "cancelled") setCreated((n) => n + 1);
+    // Applied elsewhere: the list and the banners of this page are out of date.
+    if (how === "applied") setCreated((n) => n + 1);
     reloadDraft();
   };
   useEffect(() => {
