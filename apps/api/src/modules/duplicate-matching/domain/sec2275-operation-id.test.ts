@@ -78,7 +78,7 @@ describe("IMP-18@import FR 4: guards of the operation identifier (security revie
     expect(out.map((o) => o.kind)).toEqual(["import"]);
   });
 
-  it("IMP-18@import FR 4: a posted row with the identifier and amount of a «в обробці» one outside the FR 6 window replaces it", () => {
+  it("IMP-18@import FR 4: a posted row with the identifier and amount of a «в обробці» one outside the replacement window replaces it", () => {
     for (const date of ["2026-06-07", "2026-06-25"]) {
       const out = plan(
         [row(1, { operationKey: FITID, date })],
