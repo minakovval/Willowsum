@@ -90,6 +90,9 @@ const checkBody = (over: Record<string, unknown> = {}) => ({
   removed: 2,
   decisionsCarried: 3,
   decisionsAtRisk: 4,
+  decisionsLost: [{ kind: "row", count: 4, accounts: [] }],
+  errorsFixed: 0,
+  errorsAfter: 0,
   formatChanged: false,
   recipeFormat: "match",
   more: false,
@@ -528,10 +531,10 @@ describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
     expect(bodyOf(posts(calls, "reparse/preview")[0]!).recipe.columns).toEqual([
       { column: 3, role: "amount" },
     ]);
-    const apply = within(dialog).getByRole("button", { name: "Застосувати до партії" });
+    const apply = within(dialog).getByRole("button", { name: "Прочитати за новими правилами" });
     expect(isOff(apply)).toBe(true);
     expect(posts(calls, "reparse")).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Так, прочитати/ }));
     expect(isOff(apply)).toBe(false);
     fireEvent.click(apply);
     await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
@@ -545,7 +548,7 @@ describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
-    await within(dialog).findByText("Рішень під загрозою: 4");
+    await within(dialog).findByText(/Рішень під загрозою: 4/);
   });
 
   it("IMP-09@poc FR 7 states: the check is loading, then fails with a retry, and Esc closes it without applying", async () => {
@@ -718,10 +721,10 @@ describe("IMP-09@poc FR 9, AC6 — «Формат змінився»", () => {
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
     await within(dialog).findByText("Змінено: 12");
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
-    expect(isOff(within(dialog).getByRole("button", { name: "Застосувати до партії" }))).toBe(true);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Так, прочитати/ }));
+    expect(isOff(within(dialog).getByRole("button", { name: "Прочитати за новими правилами" }))).toBe(true);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Я переглянув зміну формату" }));
-    expect(isOff(within(dialog).getByRole("button", { name: "Застосувати до партії" }))).toBe(false);
+    expect(isOff(within(dialog).getByRole("button", { name: "Прочитати за новими правилами" }))).toBe(false);
   });
 
   it("IMP-09@poc FR 9: a file in the format of its template has no warning", async () => {
@@ -838,8 +841,8 @@ describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on 
     // Nothing is written before the confirmation (IMP-09 FR 7), and the wizard is still open.
     expect(posts(calls, "reparse")).toHaveLength(0);
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
-    fireEvent.click(within(check).getByRole("checkbox", { name: /Підтверджую/ }));
-    fireEvent.click(within(check).getByRole("button", { name: "Застосувати до партії" }));
+    fireEvent.click(within(check).getByRole("checkbox", { name: /Так, прочитати/ }));
+    fireEvent.click(within(check).getByRole("button", { name: "Прочитати за новими правилами" }));
     await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
     expect(posts(calls, "reparse")[0]!.body).toMatchObject({
       recipe: { columns: [{ column: 3, role: "amount" }] },
@@ -1048,8 +1051,8 @@ describe("IMP-09@main-flows FR 3, AC2 — the bank statement's roles in the role
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
     await within(dialog).findByText("Змінено: 12");
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати до партії" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Так, прочитати/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Прочитати за новими правилами" }));
     await waitFor(() => expect(posts(calls, "reparse")).toHaveLength(1));
     expect(posts(calls, "reparse")[0]!.body).toMatchObject({
       confirmed: true,

@@ -46,8 +46,8 @@ test("IMP-09@main-flows FR 1, FR 2, AC1: the action on the card opens the editor
     });
     await page.getByRole("button", { name: "Перевірити на всьому файлі" }).click();
     const check = page.getByRole("dialog");
-    await check.getByLabel("Підтверджую застосування цих правил до партії").check();
-    await check.getByRole("button", { name: "Застосувати до партії" }).click();
+    await check.getByLabel("Так, прочитати файл за новими правилами").check();
+    await check.getByRole("button", { name: "Прочитати за новими правилами" }).click();
     await expect(check).toBeHidden({ timeout: 25_000 });
     await page.getByRole("button", { name: /^Крок \d: Рахунки/ }).click();
     await expect(page.getByText("Синтетична картка А").first()).toBeVisible({ timeout: 25_000 });

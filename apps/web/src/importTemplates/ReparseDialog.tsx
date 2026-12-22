@@ -271,6 +271,7 @@ export function ReparseDialog({
 /** IMP-07 FR 8, FR 10: what of the person's own choices is kept, and what is to be chosen again, by kind. */
 function LostChoices({ data }: { data: ReparsePreview }) {
   const { t } = useI18n();
+  const title = t("reparse.lost.title", { count: String(data.decisionsAtRisk) });
   const name = (a: { name: string; currency: string | null }) =>
     a.currency ? `${a.name} (${a.currency})` : a.name;
   return (
@@ -283,9 +284,9 @@ function LostChoices({ data }: { data: ReparsePreview }) {
       ) : (
         <>
           <p className="rep-note">
-            <b>{t("reparse.lost.title")}</b>
+            <b>{title}</b>
           </p>
-          <ul className="rep-lost" aria-label={t("reparse.lost.title")}>
+          <ul className="rep-lost" aria-label={title}>
             {data.decisionsLost.map((l) => (
               <li key={l.kind}>
                 {l.kind === "file-account" && l.accounts.length === 0
