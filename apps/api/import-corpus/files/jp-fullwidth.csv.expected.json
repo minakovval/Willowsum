@@ -1,0 +1,92 @@
+{
+  "file": "jp-fullwidth.csv",
+  "country": "JP",
+  "region": "asia",
+  "locale": "ja-JP",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "JPY",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "повноширинні цифри «１２，５００»",
+    "рідко, але трапляється після копіювання з PDF чи порталу"
+  ],
+  "source": "типовий (повноширинні цифри Unicode)",
+  "opening": "651154",
+  "closing": "860712",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "369044",
+      "currency": "JPY",
+      "description": "給与　ミライサンプル（カ"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-2131",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-17146",
+      "currency": "JPY",
+      "description": "デビット　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-9802",
+      "currency": "JPY",
+      "description": "口座振替　サンプル電力"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-144413",
+      "currency": "JPY",
+      "description": "振込　タナカ　タロウ"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-1293",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-4788",
+      "currency": "JPY",
+      "description": "ＡＴＭ引出"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "56560",
+      "currency": "JPY",
+      "description": "振込入金　スズキ　ハナコ"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-34328",
+      "currency": "JPY",
+      "description": "デビット　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "2806",
+      "currency": "JPY",
+      "description": "返金　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-606",
+      "currency": "JPY",
+      "description": "振込手数料"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-4345",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    }
+  ]
+}
