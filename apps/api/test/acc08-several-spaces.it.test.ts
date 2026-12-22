@@ -184,7 +184,7 @@ beforeAll(async () => {
         }),
         categories: createCategoriesServices({
           audit,
-          clock: { now: () => new Date() },
+          clock: { now: () => Date.now() },
           newId: randomUUID,
           usage: [],
         }),

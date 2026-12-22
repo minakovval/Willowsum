@@ -9,8 +9,9 @@ import { clearDataService, erasureProblem } from "./services.ts";
 
 /**
  * «Очистити всі дані» (NFR-12 / ACC-07; owner decision 2026-12-05): the caller's own space is erased and a fresh one
- * made, the account stays; no undo. The space is the session's (П-5): no route takes a space id, so another person's
- * space can be neither named nor cleared. The routes are public in the sense of identity's profile: they read the
+ * made, the account stays; no undo. The space is the session's (П-5): of the account's own spaces the start clears the
+ * one `Willowsum-Space` names (ACC-08@accounts), membership checked, so another person's space can be neither named nor
+ * cleared; the state and the retry are the account's and do not read the header. The routes are public in the sense of identity's profile: they read the
  * session cookie themselves (a step-up belongs to a session), then check the Owner role of the session's space.
  */
 const MODULE = "data-erasure";
@@ -101,7 +102,7 @@ export const clearSpaceDataStatusRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     const service = clearDataService(ctx);
-    const caller = await service.caller(sessionToken(ctx), ctx.http.requestedSpace);
+    const caller = await service.caller(sessionToken(ctx));
     // During the run the old space is already gone: the account alone is enough to answer.
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     return await service.status(caller.accountId);
@@ -124,7 +125,7 @@ export const retryClearSpaceDataRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     const service = clearDataService(ctx);
-    const caller = await service.caller(sessionToken(ctx), ctx.http.requestedSpace);
+    const caller = await service.caller(sessionToken(ctx));
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     // A run that died after its key went leaves the account with no space; the request holds the Owner who confirmed
     // it, and only that account's own request is read. With a space the Owner role is checked as for the start.
