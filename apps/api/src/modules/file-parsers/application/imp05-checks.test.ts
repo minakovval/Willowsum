@@ -91,6 +91,8 @@ describe("IMP-05@poc FR 1: control figures against the parsed rows", () => {
       closing: "124.50",
       currency: null,
       beforeLastDay: "124.50",
+      firstDayAmounts: ["50.00"],
+      lastDayAmounts: [],
     });
   });
 

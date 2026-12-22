@@ -12,6 +12,8 @@ interface Figures {
   readonly opening: string | null;
   readonly closing: string | null;
   readonly beforeLastDay?: string | null;
+  readonly firstDayAmounts?: readonly string[];
+  readonly lastDayAmounts?: readonly string[];
   readonly bank?: string | null;
   readonly mask?: string | null;
   readonly currency?: string | null;
@@ -35,6 +37,8 @@ const review = (n: number, f: Figures, over: Partial<FileReview> = {}): FileRevi
         closing: f.closing,
         currency,
         ...(f.beforeLastDay === undefined ? {} : { beforeLastDay: f.beforeLastDay }),
+        firstDayAmounts: f.firstDayAmounts,
+        lastDayAmounts: f.lastDayAmounts,
       },
       detected: {
         bank: f.bank === undefined ? "Приклад Банк" : f.bank,
@@ -79,9 +83,28 @@ describe("IMP-08@main-flows FR 21: files of one account", () => {
 
   it("IMP-08@main-flows AC52: the later file repeats the earlier one's last day — the balance before that day proves it", () => {
     const later: Figures = { start: "2026-01-31", end: "2026-02-28", opening: "300.00", closing: "180.00" };
-    expect(join([review(1, { ...jan, beforeLastDay: "300.00" }), review(2, later)])[0]!.status).toBe(
+    const earlier: Figures = { ...jan, beforeLastDay: "300.00", lastDayAmounts: ["-50.00"] };
+    expect(join([review(1, earlier), review(2, { ...later, firstDayAmounts: ["-50.00"] })])[0]!.status).toBe(
       "proven",
     );
+    // Another operation on that day: nothing is repeated, so the person is asked.
+    expect(join([review(1, earlier), review(2, { ...later, firstDayAmounts: ["-20.00"] })])[0]).toMatchObject(
+      {
+        status: "offered",
+        reasons: ["balance-mismatch"],
+      },
+    );
+    // Two operations of the same amount need two: one present once repeats only a part of the day.
+    const twice: Figures = { ...earlier, beforeLastDay: "350.00", lastDayAmounts: ["-50.00", "-50.00"] };
+    const again = { ...later, opening: "350.00" };
+    expect(join([review(1, twice), review(2, { ...again, firstDayAmounts: ["-50.00"] })])[0]).toMatchObject({
+      status: "offered",
+      reasons: ["balance-mismatch"],
+    });
+    expect(
+      join([review(1, twice), review(2, { ...again, firstDayAmounts: ["-50.00", "-7.00", "-50.00"] })])[0]!
+        .status,
+    ).toBe("proven");
     // Checks recorded before the field: not known, so the person is asked.
     expect(join([review(1, jan), review(2, later)])[0]!.reasons).toEqual(["balance-mismatch"]);
     // Without the repeat the balance before the day proves nothing.
