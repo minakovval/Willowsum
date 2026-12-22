@@ -4756,7 +4756,7 @@ export const en: Messages = {
   "importResult.already": "The batch was already applied on {date}. Here is its result.",
   "importResult.again": "Import more",
   "importResult.toTransactions": "To transactions",
-  "importResult.rollback.note": "The batch can be rolled back within 7 days.",
+  "importResult.rollback.note": "The batch can be rolled back within 30 days.",
   "importResult.rollback.until": "You can roll it back until {date}.",
   "importResult.rollback.expired": "The time to cancel the import has passed.",
   "importResult.rollback.dialog.title": "Roll back the batch?",
@@ -4774,7 +4774,7 @@ export const en: Messages = {
   "importResult.pairing.error.network": "Error. The pair search could not be started. Check your connection.",
   "importResult.rollback.error": "Error. The batch could not be rolled back.",
   "importResult.rollback.error.network": "Error. The batch could not be rolled back. Check your connection.",
-  "importResult.rollback.error.expired": "Error. The time to roll back has passed.",
+  "importResult.rollback.error.expired": "Error. The time to cancel the import has passed.",
   "importResult.rollback.error.conflict": "Error. The state of the batch changed: reload the page.",
   "importResult.rollback.counts.loading": "Counting the transactions to roll back…",
   "importResult.rollback.counts.keep":
