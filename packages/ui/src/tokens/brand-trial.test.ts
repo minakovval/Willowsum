@@ -110,14 +110,6 @@ const fromHex = (hex: string): Rgb => {
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as unknown as Rgb;
 };
 
-function fromHsl(h: number, s: number, l: number): Rgb {
-  const channel = (n: number) => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-  };
-  return [channel(0), channel(8), channel(4)];
-}
-
 /** Every `brand*` colour of every design and theme. */
 const BRAND: readonly Rgb[] = DESIGNS.flatMap((d) =>
   Object.entries(designTokens(d).colors)
@@ -125,10 +117,21 @@ const BRAND: readonly Rgb[] = DESIGNS.flatMap((d) =>
     .flatMap(([, token]) => THEMES.map((t) => fromHex(token[t].slice(1)))),
 );
 
+function toHsl([r, g, b]: Rgb): Rgb {
+  const [max, min] = [Math.max(r, g, b) / 255, Math.min(r, g, b) / 255];
+  const l = (max + min) / 2;
+  const d = max - min;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const [rn, gn, bn] = [r / 255, g / 255, b / 255];
+  const sector =
+    d === 0 ? 0 : max === rn ? (gn - bn) / d : max === gn ? (bn - rn) / d + 2 : (rn - gn) / d + 4;
+  return [(sector * 60 + 360) % 360, s * 100, l * 100];
+}
+
 /** The brand colours written in `text` as hex (also URL-encoded), `rgb()` or `hsl()`, with any alpha. */
 function brandLiterals(text: string, palette: readonly Rgb[] = BRAND): string[] {
-  const near = (c: Rgb, tolerance: number) =>
-    palette.some((b) => b.every((v, i) => Math.abs(v - c[i]!) <= tolerance));
+  const near = (c: Rgb, tolerance: number, of: readonly Rgb[] = palette) =>
+    of.some((b) => b.every((v, i) => Math.abs(v - c[i]!) <= tolerance));
   const found: string[] = [];
   for (const m of text.matchAll(/(?:#|%23)([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi))
     if (near(fromHex(m[1]!), 0)) found.push(m[0]);
@@ -139,11 +142,11 @@ function brandLiterals(text: string, palette: readonly Rgb[] = BRAND): string[] 
       .map((part) => ({ n: parseFloat(part), percent: part.endsWith("%") }));
     if (!x || !y || !z) continue;
     const isHsl = m[1]!.toLowerCase() === "hsl";
-    const colour = isHsl
-      ? fromHsl(x.n, y.n / 100, z.n / 100)
-      : ([x, y, z].map((c) => Math.round(c.percent ? c.n * 2.55 : c.n)) as unknown as Rgb);
-    // `hsl()` is written rounded to whole degrees and percents.
-    if (near(colour, isHsl ? 1 : 0)) found.push(m[0]);
+    // `hsl()` is written rounded to whole degrees and percents, so it is compared in that notation.
+    const colour = (isHsl
+      ? [x.n, y.n, z.n]
+      : [x, y, z].map((c) => Math.round(c.percent ? c.n * 2.55 : c.n))) as unknown as Rgb;
+    if (isHsl ? near(colour, 1, palette.map(toHsl)) : near(colour, 0)) found.push(m[0]);
   }
   return found;
 }
@@ -181,12 +184,16 @@ const isTest = (f: string) => /\.test\.[a-z]+$|\/e2e\/|\/test-utils\/|__snapshot
 const isTokenTest = (f: string) => f.startsWith("packages/ui/src/tokens/");
 
 const read = (f: string) => readFileSync(join(root, f), "utf8");
+/** A string literal (kept), else a comment (dropped): `"**\/v1/**"` opens no comment. */
+const STRING_OR_COMMENT =
+  /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|(?<![:\\])\/\/.*$/gm;
+const strip = (text: string) => text.replace(STRING_OR_COMMENT, (_all, literal?: string) => literal ?? "");
 /** Code without comments and test titles: neither draws anything nor asserts anything. */
 const code = (f: string) =>
-  read(f)
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/(^|\s)\/\/.*$/gm, "$1")
-    .replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1(?=\s*,\s*(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>)/g, '""');
+  strip(read(f)).replace(
+    /(["'`])(?:\\.|(?!\1)[^\\\n])*\1(?=\s*,\s*(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>)/g,
+    '""',
+  );
 
 const offenders = (list: readonly string[]) =>
   list.flatMap((f) => brandLiterals(code(f)).map((literal) => `${f}: ${literal}`));
@@ -214,8 +221,14 @@ describe("release ds DoD: the brand colour is written only in the token source",
       `rgb(${r}, ${g}, ${b})`,
       `rgba(${r} ${g} ${b} / 45%)`,
       hsl,
+      hsl.replace(/[\d.]+/g, (n) => String(Math.round(Number(n)))),
     ])
       expect(brandLiterals(`color: ${literal};`), literal).toHaveLength(1);
+  });
+
+  it("the scan reads past `/*` inside a string", () => {
+    const text = 'a("**/v1/**"); /* #000000 */ const c = "#123456"; // tail\nb("image/*"); d(); /** doc */';
+    expect(strip(text)).toBe('a("**/v1/**");  const c = "#123456"; \nb("image/*"); d(); ');
   });
 
   it("no screen, gallery or component writes a brand colour (apps/web, packages/ui)", () => {
@@ -232,10 +245,22 @@ describe("release ds DoD: the brand colour is written only in the token source",
     const named = [...BRAND, ...Object.values(brandColors).map((hex) => fromHex(hex.slice(1)))];
     for (const f of Object.keys(EXCEPTIONS))
       expect(brandLiterals(code(f), named).length, `${f}: ${EXCEPTIONS[f]}`).toBeGreaterThan(0);
+    // By file name: a module inside `brand/` imports them as "./assets/…".
+    const brandFile = /assets\/(?:app-icon|mark-(?:light|dark|mono))\.svg/;
     const importers = files.filter(
-      (f) => !isTest(f) && /\.tsx?$/.test(f) && code(f).includes("brand/assets"),
+      (f) => !isTest(f) && /\.(tsx?|jsx?|mjs|css|html)$/.test(f) && brandFile.test(code(f)),
     );
     expect(importers).toEqual([]);
+    // The exception covers one deliberate colour, not the whole file.
+    expect(brandLiterals(code("apps/web/e2e/ugly-theme.spec.ts"))).toEqual(["#1D4E89"]);
+  });
+
+  it("no screen, gallery or component takes a brand value from the token objects instead of `var(--ws-…)`", () => {
+    const value = /\bbrandColors\b|\bcolors(?:\.brand\b|\[["'`]brand)/;
+    const takers = files.filter(
+      (f) => !isTest(f) && !f.startsWith("packages/ui/src/tokens/") && value.test(code(f)),
+    );
+    expect(takers).toEqual([]);
   });
 
   it("no component test writes a brand colour: only the token tests can fail on a new one", () => {
