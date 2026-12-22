@@ -81,11 +81,56 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
       "«key: value» pairs and a dated balance",
       ["Account holder;SAMPLE NAME;Account:;current", "Opening balance;01.11.2026;1000.00"],
     ],
+    [
+      "three dated balances, date first",
+      [
+        "01.11.2026;Opening balance EUR;1000.00",
+        "01.11.2026;Opening balance USD;200.00",
+        "14.11.2026;Closing balance EUR;1084.50",
+      ],
+    ],
+    [
+      "three dated balances as wide as the table",
+      ["01.11.2026;Saldo;1000.00;EUR", "01.11.2026;Saldo;200.00;USD", "14.11.2026;Saldo;1084.50;EUR"],
+    ],
+    [
+      "three dated lines with no balance word",
+      ["01.11.2026;SAMPLE A;1000.00", "01.11.2026;SAMPLE B;200.00", "14.11.2026;SAMPLE C;1084.50"],
+    ],
+    [
+      "a one-row summary that shares titles with the table",
+      ["Date:;Opening:;Amount:;Balance:", "14.11.2026;1000.00;84.50;1084.50"],
+    ],
     ["a summary with «:» titles", ["From:;To:;Opening:;Closing:", "01.11.2026;14.11.2026;1000.00;1084.50"]],
   ])("IMP-01@PoC FR 5: %s above the header stays the preamble", (_, preamble) => {
     const out = read(...preamble, ...TABLE);
     expect(out.analysis.table.headerRow).toBe(preamble.length + 1);
     expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+  });
+
+  it("IMP-01@PoC FR 5: three dated balances above a debit and credit table do not become income", () => {
+    const out = read(
+      "01.11.2026;Opening balance EUR;1000.00",
+      "01.11.2026;Opening balance USD;200.00",
+      "14.11.2026;Closing balance EUR;1084.50",
+      "Date;Description;Debit;Credit;Balance",
+      "02.11.2026;SAMPLE SHOP;10.00;;990.00",
+      "13.11.2026;SAMPLE CAFE;5.50;;984.50",
+      "14.11.2026;SAMPLE PAY;;100.00;1084.50",
+    );
+    expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+  });
+
+  it("IMP-01@PoC FR 5: a first table with no header, debit and credit columns — its rows stay", () => {
+    const rows = ["02.11.2026;SAMPLE SHOP;10.00;;990.00", "13.11.2026;SAMPLE CAFE;5.50;;984.50"];
+    const out = read(
+      ...rows,
+      "14.11.2026;SAMPLE PAY;;100.00;1084.50",
+      "",
+      "Date;Description;Debit;Credit;Balance",
+      "20.11.2026;PENDING;7.00;;1077.50",
+    );
+    expect(rowsOf(out)).toEqual(expect.arrayContaining([1, 2, 3, 6]));
   });
 
   it("IMP-01@PoC FR 5: every title of the first table ends with «:» — its rows are read too", () => {

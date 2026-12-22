@@ -84,15 +84,20 @@ const sharedTitles = (a: readonly string[], b: readonly string[]): number => {
   return new Set(b.map(normalizeHeaderCell).filter((t) => names.has(t))).size;
 };
 
+/** A dated balance of the preamble («01.11.2026;Opening balance;1000.00»), however many there are: no operation. */
+const BALANCE_LINE =
+  /(?<!\p{L})(?:balance|saldo|saldi|solde|kontostand|bakiye|залиш\p{L}*|сальдо|баланс\p{L}*)(?!\p{L})/iu;
+
 /** Rows with no header of their own that make a first table; one or two dated lines are a preamble (balances, a print date). */
 const HEADERLESS_ROWS = 3;
 
 /**
  * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
  * Rows of operations do not stay above it (IMP-01@PoC FR 5, #2293: a second table's header would hide the first table):
- * the header is the first table's when a «:» in a title had ruled that row out, dated rows follow it and it repeats at
- * least two titles of the row found; with no such row and `HEADERLESS_ROWS` rows that start with a date there is none,
- * and every row is data, read or shown as unread. Any other dated line above the header is the preamble's.
+ * the header is the first table's when a «:» in a title had ruled that row out, dated rows follow it (two when its first
+ * cell is a «key:», as in a summary with one row of values) and it repeats at least two titles of the row found; with no
+ * such row and `HEADERLESS_ROWS` rows that start with a date, reach the header's last column and name no balance there is
+ * none, and every row is data, read or shown as unread. Any other dated line above the header is the preamble's.
  */
 export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
   const widths = new Map<number, number>();
@@ -105,22 +110,27 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
   const needed = Math.max(2, Math.ceil(usual * 0.6));
   const titled: { readonly at: number; readonly cells: readonly string[] }[] = [];
-  let lastDated = -1;
-  let dateFirst = 0;
+  const dated: number[] = [];
+  const dateFirst: number[] = [];
   for (let i = from; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
     if (isDated(cells, needed)) {
-      lastDated = i;
-      if (startsWithDate(cells)) dateFirst++;
+      dated.push(i);
+      if (startsWithDate(cells) && !cells.some((c) => BALANCE_LINE.test(c))) dateFirst.push(width(rows[i]!));
     }
     if (!wordy(cells, needed)) continue;
     if (cells.some((c) => c.endsWith(":"))) {
       titled.push({ at: i, cells });
       continue;
     }
-    const first = titled.find((t) => t.at < lastDated && sharedTitles(t.cells, cells) >= 2);
+    const first = titled.find(
+      (t) =>
+        dated.filter((d) => d > t.at).length >= (t.cells[0]!.endsWith(":") ? 2 : 1) &&
+        sharedTitles(t.cells, cells) >= 2,
+    );
     if (first) return first.at;
-    return dateFirst >= HEADERLESS_ROWS ? null : i;
+    const reach = width(rows[i]!);
+    return dateFirst.filter((w) => w >= reach).length >= HEADERLESS_ROWS ? null : i;
   }
   return null;
 }
