@@ -133,7 +133,7 @@ describe("INV-02@accounts: the market price feed", () => {
     expect(shown.conversion.rateDate).toBe("2026-11-09");
   });
 
-  it("INV-02@accounts EC2: switched off, without a provider or without a licence the source is never asked and nothing is stored", async () => {
+  it("INV-02@accounts EC2, FR 10: switched off, without a provider or without a licence the source is never asked and nothing is stored", async () => {
     expect(await refresh({ enabled: false })).toBe("off");
     expect(await refresh({ mode: "live", feed: null })).toBe("no-provider");
     expect(await refresh({ confirmations: LICENCE_CONFIRMATIONS })).toBe("no-licence");
