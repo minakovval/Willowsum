@@ -184,7 +184,7 @@ describe("IMP-19@import: files refused by the virus check", () => {
     expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 
-  it("IMP-19@import FR 6 (NFR-01 FR 19): while the checker is unavailable the upload answers 503 and nothing is stored; a repeat works", async () => {
+  it("IMP-19@import FR 6 (NFR-01@accounts FR 19): while the checker is unavailable the upload answers 503 and nothing is stored; a repeat works", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     checkerDown = true;

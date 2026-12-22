@@ -93,12 +93,15 @@ describe("IMP-19@import: the virus check of uploads", () => {
     ["a closed connection", (s: Socket) => void s.destroy()],
     ["no answer in time", () => undefined],
     ["an endless answer", (s: Socket) => void s.write("x".repeat(10_000))],
-  ])("IMP-19@import FR 6 (NFR-01 FR 19): %s fails the check, never «clean»", async (_name, answer) => {
-    const address = await fakeClamd(answer);
-    await expect(clamdScanner({ address, timeoutMs: 300 }).scan(Buffer.from("x"))).rejects.toThrow(
-      /^clamd: /,
-    );
-  });
+  ])(
+    "IMP-19@import FR 6 (NFR-01@accounts FR 19): %s fails the check, never «clean»",
+    async (_name, answer) => {
+      const address = await fakeClamd(answer);
+      await expect(clamdScanner({ address, timeoutMs: 300 }).scan(Buffer.from("x"))).rejects.toThrow(
+        /^clamd: /,
+      );
+    },
+  );
 
   it("IMP-19@import FR 6: no daemon at the address fails the check", async () => {
     const address = await fakeClamd(reply("stream: OK"));
@@ -163,7 +166,7 @@ describe("IMP-19@import FR 6: a file that did not pass is not stored at all", ()
     expect(touched).toEqual([]);
   });
 
-  it("IMP-19@import FR 6 (NFR-01 FR 19): with no checker the file is refused with nothing written", async () => {
+  it("IMP-19@import FR 6 (NFR-01@accounts FR 19): with no checker the file is refused with nothing written", async () => {
     const { error, touched } = await stored(missingVirusScanner());
     expect(error).toBeInstanceOf(FileScanUnavailableError);
     expect(touched).toEqual([]);
