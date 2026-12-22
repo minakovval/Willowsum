@@ -77,7 +77,9 @@ import {
   ParseRequestRefused,
   parseRefusal,
   parseViewOf,
+  removeImportFile,
   requestParse,
+  type ParseBatchesTx,
   rereadForKind,
   ownBoundFiles,
   rowsOf,
@@ -553,6 +555,37 @@ export const deleteImportBatchRoute = defineRoute({
 });
 
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+
+export const removeImportFileRoute = defineRoute({
+  module: MODULE,
+  method: "DELETE",
+  path: "/v1/import/batches/{batchId}/files/{fileId}",
+  operationId: "removeImportFile",
+  summary:
+    "«Прибрати файл» (IMP-01@main-flows FR 10): one file leaves the batch before apply, with its original; the other files keep what they have",
+  access: WRITE,
+  request: { params: fileParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "The batch without the file", schema: batchSchema },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { deps, originals, audit } = importSessionsServices(ctx);
+    const { householdId, userId } = ctx.principal;
+    const run = routeTx(ctx);
+    const { result, handOffs } = await guarded(() =>
+      removeImportFile(
+        deps,
+        <T>(work: (tx: ParseBatchesTx) => Promise<T>) => inSpace(ctx, (q) => work(batchesTx(q))),
+        originals,
+        { actorId: userId, householdId },
+        params.batchId,
+        params.fileId,
+      ),
+    );
+    await handOffNow(audit, householdId, handOffs);
+    return presentBatch(result, await run((tx) => tx.files(result.id)), ctx.principal);
+  },
+});
 
 export const linkImportOriginalRoute = defineRoute({
   module: MODULE,
@@ -2282,6 +2315,7 @@ export const importSessionsRoutes = [
   uploadImportFilesRoute,
   cancelImportBatchRoute,
   deleteImportBatchRoute,
+  removeImportFileRoute,
   linkImportOriginalRoute,
   openImportOriginalRoute,
   decideImportBatchRoute,

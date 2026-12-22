@@ -102,6 +102,7 @@ export {
   INSTITUTION_LIMITS,
   PRINTED_BANK_LIMITS,
   printedBank,
+  isTradeJournal,
 } from "./detect.ts";
 export type { DetectedAccount, Institution } from "./detect.ts";
 export { readFigures } from "./figures.ts";

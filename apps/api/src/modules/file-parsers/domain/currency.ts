@@ -188,7 +188,7 @@ export function isCurrencyCell(cell: string): boolean {
 export const isCodeLike = (cell: string): boolean => /^[A-Z]{3}$/.test(cell.trim());
 
 const AMOUNT_MARK =
-  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*[-+−–(\d]|[\d)]\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/u;
+  /^([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)\s*[-+−–(\d]|[\d)]\s*[-−–]?\s*([A-Za-z]{3,4}|[₴$€£¥]|zł|грн\.?|kr\.?)$/u;
 
 /** The currency mark printed with an amount («12,50 kr», «$ 3.00», «-5,00 грн»), or null. */
 export function amountMark(cell: string): string | null {

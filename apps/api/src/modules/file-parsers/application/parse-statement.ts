@@ -5,6 +5,7 @@ import {
   hasCardMask,
   maskedMismatch,
   matchAccount,
+  isTradeJournal,
   readCardDebt,
   readFigures,
   reviewStatement,
@@ -87,13 +88,21 @@ function withUserCells(
   return cells.length === 0 ? options : { ...options, userCells: cells };
 }
 
+/**
+ * `readDelimitedFile` with the sheet of a workbook chosen by the statement's own reading (IMP-15 FR 8, #2294): every
+ * reader of a statement file — the parse, the original page, the history parse — reads the same sheet.
+ */
+export function readStatementFile(bytes: Uint8Array, options: ReadOptions = {}): FileReading {
+  return readDelimitedFile(bytes, options, (sheet) => parseStatement(sheet).events.events);
+}
+
 export function parseStatement(
   bytes: Uint8Array,
   options: ReadOptions = {},
   statement: StatementOptions = {},
   binding?: OpenedAccountBinding,
 ): StatementParse {
-  const { rows: fileRows, headerRow, ...reading } = readDelimitedFile(bytes, options);
+  const { rows: fileRows, headerRow, ...reading } = readStatementFile(bytes, options);
   // IMP-06 v2 FR 10, FR 11: the file's locale and the currency the caller names are hints of the analysis.
   const hinted =
     statement.fixedCurrency ??
@@ -165,26 +174,6 @@ export function parseStatement(
         new Set([...labelled, ...exclude]),
       )
     : new Set<number>();
-  const extracted = readEvents(
-    rows,
-    headerRow,
-    firstRow,
-    analysis,
-    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
-    withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
-    new Set([...labelled, ...exclude, ...zero]),
-  );
-  const extract = rules?.extract
-    ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
-    : null;
-  const read = extract ? { ...extracted, events: extract.events } : extracted;
-  // IMP-05 FR 6 (Рішення власника (2026-11-20), п. 6): a credit card's positive balance is debt; the reading is
-  // inverted only when the balance chain confirms it.
-  const card = readCardDebt(read, printed, statement.account?.kind);
-  const { figures, debt } = card;
-  // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
-  const feeReading = readFeeBasis(card.events, figures, analysis);
-  const read2 = withFeeBasis(card.events, feeReading);
   // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
   // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
   const multi = readFileAccounts(
@@ -197,8 +186,29 @@ export function parseStatement(
         c.role.evidence.some((e) => ["header-word", "recipe-rule", "debit-credit-columns"].includes(e.code)),
     ) ||
       // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
-      read2.events.some((e) => e.flags.includes("not-cash-movement")),
+      isTradeJournal(headerRow === null ? [] : (rows[headerRow] ?? [])),
   );
+  const extracted = readEvents(
+    rows,
+    headerRow,
+    firstRow,
+    analysis,
+    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
+    withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
+    new Set([...labelled, ...exclude, ...zero]),
+    multi.byRow,
+  );
+  const extract = rules?.extract
+    ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
+    : null;
+  const read = extract ? { ...extracted, events: extract.events } : extracted;
+  // IMP-05 FR 6 (Рішення власника (2026-11-20), п. 6): a credit card's positive balance is debt; the reading is
+  // inverted only when the balance chain confirms it.
+  const card = readCardDebt(read, printed, statement.account?.kind);
+  const { figures, debt } = card;
+  // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
+  const feeReading = readFeeBasis(card.events, figures, analysis);
+  const read2 = withFeeBasis(card.events, feeReading);
   const events =
     multi.wide !== null
       ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
@@ -249,7 +259,11 @@ export function parseStatement(
       detected,
       ...(userColumns.length > 0 ? { userColumns } : {}),
       // IMP-08@main-flows FR 7: an account named in the rows takes the one currency its rows print.
-      ...(multi.summary ? { accounts: withRowCurrencies(multi.summary, events.events) } : {}),
+      ...(multi.summary
+        ? { accounts: withRowCurrencies(multi.summary, events.events, events.derivedCurrencies) }
+        : events.derivedCurrencies
+          ? { currencyDerived: true as const }
+          : {}),
       ...(sheets.length > 0 ? { sheets } : {}),
       card: fileCard({
         workbook: isExcelPackage(bytes),

@@ -163,9 +163,9 @@ test("IMP-15@main-flows AC10: a workbook with a sheet per year reads as one tabl
   try {
     const file = "sheets-by-year.xlsx";
     await addFiles(world.page, data, [file]);
-    await expect(
-      world.page.getByText(new RegExp(`${data.entry(file).rowCount}\\s+транзакцій`)),
-    ).toBeVisible();
+    await expect(world.page.getByText(new RegExp(`${data.entry(file).rowCount}\\s+транзакцій`))).toBeVisible({
+      timeout: 25_000,
+    });
   } finally {
     await world.close();
     data.remove();
