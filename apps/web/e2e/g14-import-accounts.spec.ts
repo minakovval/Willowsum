@@ -256,3 +256,65 @@ test("IMP-02@main-flows AC2: «Винести в окремий рахунок»
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("wallets"), fullPage: true });
 });
+
+test("IMP-08@main-flows AC43, AC44: two statements in several currencies are asked for the account's currency, the other is saved; a refusal names the account; the focus ring is not clipped", async ({
+  page,
+}) => {
+  const several = (fileId: string, name: string, currencies: string[]) => ({
+    ...row("own", name, 0, "UAH"),
+    parts: [{ fileId, key: null }],
+    source: "statement",
+    currency: null,
+    currencies,
+    rowCount: null,
+  });
+  await answer(page, false, [
+    several(F1, "Мандрівна картка", ["EUR", "UAH", "USD"]),
+    several(F2, "Запасна картка", ["EUR", "USD"]),
+    row("a1", "Готівка", 61),
+  ]);
+  const sent: { account: string; action: string; currency?: string }[][] = [];
+  await page.route(`**/v1/import/batches/${BATCH}/decisions`, (route) => {
+    const list = (route.request().postDataJSON() as { decisions: (typeof sent)[number] }).decisions;
+    sent.push(list);
+    const i = list.findIndex((d) => d.action === "create" && d.currency === "USD");
+    return route.fulfill(
+      i < 0
+        ? { status: 200, contentType: "application/json", body: JSON.stringify({ version: 4 }) }
+        : {
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "urn:willowsum:problem:import-decision-invalid",
+              title: "IMPORT_DECISION_INVALID",
+              status: 422,
+              code: "IMPORT_DECISION_INVALID",
+              errors: [{ in: "body", path: `decisions[${i}]`, issue: "ACCOUNT_NAME_REQUIRED" }],
+            }),
+          },
+    );
+  });
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  const currency = page.getByRole("combobox", { name: "Валюта рахунку Мандрівна картка" });
+  await expect(currency).toBeVisible();
+  await expect.poll(() => sent.map((s) => s.map((d) => d.account))).toEqual([["a1"]]);
+  const next = page.getByRole("button", { name: /^Далі: / });
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  // The cell clips: the ring (2 px at 2 px) needs at least 4 px on every side of each control.
+  const gaps = await page.locator("td.ws-dtable-decision").evaluateAll((cells) =>
+    cells.flatMap((cell) => {
+      const c = cell.getBoundingClientRect();
+      return [...cell.querySelectorAll("select, input:not([type])")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.min(r.top - c.top, c.bottom - r.bottom, r.left - c.left, c.right - r.right);
+      });
+    }),
+  );
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+  await currency.selectOption("UAH");
+  await page.getByRole("combobox", { name: "Валюта рахунку Запасна картка" }).selectOption("USD");
+  await expect(page.getByRole("alert")).toContainText("Запасна картка: немає назви для нового рахунку");
+  await expect(page.getByRole("alert")).toContainText("Решту рішень збережено");
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts-currency"), fullPage: true });
+});
