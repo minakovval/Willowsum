@@ -27,6 +27,8 @@ node tools/synthetic/index.ts --out <dir> [--seed willowsum] [--households 1] [-
 
 `--profile full` — повний набір форми production; `--count` перекриває його. Для тимчасового середовища:
 `node tools/synthetic/index.ts --out <dir> --profile full --format sql`, далі `synthetic.sql` через psql.
+Набір виміру швидкодії (NFR-04) — той самий профіль, розкладений `spreadOverCurrencies()` на три валюти, три роки і
+300 рахунків.
 
 `csv` — файл `<схема.таблиця>.csv` на таблицю; `sql` — `synthetic.sql` з блоками `COPY … FROM stdin` для
 завантаження власником схем через psql у тестову базу.
