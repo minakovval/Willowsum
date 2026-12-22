@@ -139,6 +139,11 @@ describe('Д-29: the limit and the forecast', () => {
     assert.deepEqual([by(lim(), 'd29-limit').value, by(lim(), 'd29-limit').over], [62, false]);
     assert.equal(by(lim({ ...state, limit: { pctEst: 1.2 } }), 'd29-limit').over, true);
   });
+  it('PRC-02 (owner, 2026-12-22): a running promotion adds its row', () => {
+    const promo = { active: true, name: 'Акція', from: '2026-12-10T00:00:00Z', to: '2027-01-04T00:00:00Z', factor: 0.5, source: 's', usdReal: 40, usdLimit: 20 };
+    assert.match(by(lim({ ...state, limit: { ...state.limit, promo } }), 'd29-limit').parts.join('|'), /акція до 4 січня 01:00 \(Мадрид\).*витрачено \$40, у ліміт пішло \$20/u);
+    assert.doesNotMatch(by(lim(), 'd29-limit').parts.join(), /акція/u);
+  });
   it('Д-29: the forecast accuracy is the shift of the forecast date over the period, per release', () => {
     const b = by(lim(), 'd29-accuracy');
     assert.equal(b.value, 19);

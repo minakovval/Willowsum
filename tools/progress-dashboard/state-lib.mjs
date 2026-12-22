@@ -483,25 +483,61 @@ export function explainSpikes(split) {
 }
 
 // ---------- the weekly limit (owner, 2026-12-06: forecasts start from the weekly limit, not from the pace) ----------
-// Dollars of the ledger spent between a and b (ms), every session spread evenly over its hours.
-export function usdBetween(sessions, a, b) {
+// Holiday promotions and off-schedule resets (owner, 2026-12-22, docs/decisions/log/2026-12-22-owner-holiday-usage.md;
+// data: limit-periods.json). Real dollars never change; «dollars to the limit» are the real ones × the factor of the hour
+// they were spent in. A percentage Claude shows already counts the promotion, so it is never multiplied again.
+export function limitPeriods(raw) {
+  const fail = (m) => { throw new Error(`limit-periods.json: ${m}`); };
+  const time = (v, what) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?Z$/u.test(v) && Number.isFinite(Date.parse(v)) ? Date.parse(v) : fail(`${what}: UTC time, YYYY-MM-DDTHH:MM:SSZ`));
+  const text = (v, what) => (typeof v === 'string' && v.trim() ? v : fail(`${what}: text needed`));
+  const flag = (v, what) => (v === undefined || typeof v === 'boolean' ? v === true : fail(`${what}: true or false`));
+  if (!raw || !Array.isArray(raw.promotions) || !Array.isArray(raw.resets)) fail('«promotions» and «resets» arrays needed');
+  let prevTo = -Infinity;
+  const promotions = raw.promotions.map((p, i) => {
+    const w = `promotions[${i}]`, from = time(p?.from, `${w}.from`), to = time(p?.to, `${w}.to`);
+    if (to <= from) fail(`${w}: «to» is not after «from»`);
+    if (from < prevTo) fail(`${w}: promotions overlap or are out of order`);
+    prevTo = to;
+    if (!(typeof p.factor === 'number' && p.factor > 0 && p.factor <= 1)) fail(`${w}.factor: a number in (0, 1]`);
+    return { from, to, factor: p.factor, name: text(p.name, `${w}.name`), source: text(p.source, `${w}.source`) };
+  });
+  const resets = raw.resets.map((r, i) => ({ at: time(r?.at, `resets[${i}].at`), note: text(r.note, `resets[${i}].note`), manual: flag(r.manual, `resets[${i}].manual`), approx: flag(r.approx, `resets[${i}].approx`) })).sort((a, b) => a.at - b.at);
+  return { promotions, resets };
+}
+export const NO_PERIODS = Object.freeze({ promotions: [], resets: [] });
+// The part of the time a…b (ms) that counts toward the limit: its length, each promotion hour × its factor.
+export function limitMs(a, b, promos = []) {
+  let ms = b - a;
+  for (const p of promos) ms -= Math.max(0, Math.min(b, p.to) - Math.max(a, p.from)) * (1 - p.factor);
+  return ms;
+}
+// The current limit window starts at the later of the scheduled reset and an off-schedule one since it.
+export function windowStart(scheduled, now, resets = []) {
+  const extra = resets.filter((r) => r.at > scheduled && r.at <= now).at(-1)?.at ?? null;
+  return { start: extra ?? scheduled, extra };
+}
+// Dollars of the ledger spent between a and b (ms), every session spread evenly over its hours. With `promos`, the
+// dollars that count toward the limit; without, the real ones.
+export function usdBetween(sessions, a, b, promos = []) {
   let s = 0;
   for (const x of sessions) {
     if (!x.usd) continue;
     const span = Math.max(1, x.end - x.start), lo = Math.max(a, +x.start), hi = Math.min(b, +x.end);
-    if (hi > lo) s += (x.usd * (hi - lo)) / span;
+    if (hi > lo) s += (x.usd * limitMs(lo, hi, promos)) / span;
   }
   return s;
 }
 // What one weekly limit holds, in dollars at API prices: the spend from the week's reset to a snapshot ÷ its share.
-// Snapshots taken under 10 % into the week are too noisy and are skipped; the median of the rest is used.
-export function limitCapacity(sessions, snaps) {
+// Snapshots taken under 10 % into the week are too noisy and are skipped; the median of the rest is used. A snapshot
+// whose window starts at an off-schedule reset is skipped too: the time of that reset is not known exactly.
+export function limitCapacity(sessions, snaps, { promotions = [], resets = [] } = NO_PERIODS) {
   const caps = snaps.filter((s) => s.weeklyUsedPct >= 10).map((s) => {
     // `resetAt` may be a reset before the reading (the dashboard copies the file's last one): the week is the one the reading falls in.
     let reset = Date.parse(s.resetAt);
     while (reset - 7 * DAY >= Date.parse(s.at)) reset -= 7 * DAY;
     while (reset < Date.parse(s.at)) reset += 7 * DAY;
-    return usdBetween(sessions, reset - 7 * DAY, Date.parse(s.at)) / (s.weeklyUsedPct / 100);
+    if (windowStart(reset - 7 * DAY, Date.parse(s.at), resets).extra !== null) return 0;
+    return usdBetween(sessions, reset - 7 * DAY, Date.parse(s.at), promotions) / (s.weeklyUsedPct / 100);
   }).filter((x) => x > 0).sort((x, y) => x - y);
   return caps.length ? caps[Math.floor(caps.length / 2)] : null;
 }
@@ -527,25 +563,52 @@ export function runwayOf(waveRows, rels, statuses) {
   return { freeSp: sp(free), ownerSp: sp(owner), waves: [...new Set(open.map((r) => r.file.replace(/\.md$/, '')))],
     rels: runwayByRelease(free, rels), ownerRows: owner.map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
 }
-// USD used this week (README §5.8): the #180 record plus the pace since it ends, but not below the latest limit reading
-// of this week priced at the median capacity (`cap × pct`) plus the pace since the reading, because the session record
-// lags behind what Claude shows. The floor is median capacity × the last reading, so it can differ from that week's own capacity.
-export function usedEstimate({ cap, pct, readAt, lastReset, usedRec, rate, now, recTo }) {
-  const read = Date.parse(readAt);
-  const readUsd = cap && read > lastReset ? (cap * pct) / 100 + rate * Math.max(0, now - read) : 0;
-  return Math.max(readUsd, usedRec + rate * Math.max(0, now - Math.max(recTo, lastReset)));
+// Dollars to the limit used this week (README §5.8): the #180 record plus the pace since it ends, but not below the latest
+// limit reading of this window priced at the median capacity (`cap × pct`) plus the pace since the reading, because the
+// session record lags behind what Claude shows. The floor is median capacity × the last reading, so it can differ from
+// that week's own capacity. `rate` is real dollars per ms; `usedRec` and the result are dollars to the limit.
+export function usedEstimate({ cap, pct, readAt, lastReset, usedRec, rate, now, recTo, promos = [] }) {
+  const read = Date.parse(readAt), since = (t) => rate * limitMs(t, Math.max(t, now), promos);
+  const readUsd = cap && read > lastReset ? (cap * pct) / 100 + since(read) : 0;
+  return Math.max(readUsd, usedRec + since(Math.max(recTo, lastReset)));
 }
-// The pace of spend for the limit forecast, USD per day (owner, 2026-12-12: «як рахується цей предікшн?»). The average
+// The pace of spend for the limit forecast, real USD per day (owner, 2026-12-12: «як рахується цей предікшн?»). The average
 // of the last 7 calendar days counted days without sessions (the idle days after the previous week's limit ran out) and
 // today, not yet in the ledger, as $0: $95 a day against ≈23 % of the limit a day this week. So the pace is this week's
-// own: the latest limit reading of this week priced at the capacity ÷ the days since the reset (it includes sessions the
-// ledger does not hold); without a reading at least half a day into the week, the ledger since the reset ÷ its days;
-// earlier in the week, the previous week's spend ÷ 7.
-export function limitPace({ cap, pct, readAt, lastReset, usedRec, recTo, prevWeekUsd }) {
-  const MIN = DAY / 2, read = Date.parse(readAt);
-  if (cap && read - lastReset >= MIN) return { perDay: (cap * pct) / 100 / ((read - lastReset) / DAY), from: 'reading', days: (read - lastReset) / DAY, pct };
-  if (usedRec > 0 && recTo - lastReset >= MIN) return { perDay: usedRec / ((recTo - lastReset) / DAY), from: 'record', days: (recTo - lastReset) / DAY };
+// own: the latest limit reading of this window priced at the capacity ÷ the days since its start (it includes sessions the
+// ledger does not hold); without a reading at least half a day into the window, the ledger since the start ÷ its days;
+// earlier in the window, the previous week's real spend ÷ 7. Dollars to the limit are divided by days to the limit (a
+// promotion day is `factor` of a day), which gives real dollars; `days` is the real time.
+export function limitPace({ cap, pct, readAt, lastReset, usedRec, recTo, prevWeekUsd, promos = [] }) {
+  const MIN = DAY / 2, read = Date.parse(readAt), per = (usd, to) => usd / (limitMs(lastReset, to, promos) / DAY);
+  if (cap && read - lastReset >= MIN) return { perDay: per((cap * pct) / 100, read), from: 'reading', days: (read - lastReset) / DAY, pct };
+  if (usedRec > 0 && recTo - lastReset >= MIN) return { perDay: per(usedRec, recTo), from: 'record', days: (recTo - lastReset) / DAY };
   return { perDay: (prevWeekUsd ?? 0) / 7, from: 'prevWeek', days: 7 };
+}
+// When `left` dollars to the limit are spent at `rate` real dollars per ms from `now`: while a promotion runs they last
+// 1/factor times longer. null at a pace of 0.
+export function exhaustTime({ now, left, rate, promos = [] }) {
+  if (!(rate > 0)) return null;
+  let t = now, rest = left;
+  for (const p of promos) {
+    if (p.to <= t) continue;
+    if (p.from > t) {
+      const plain = rate * (p.from - t);
+      if (rest <= plain) break;
+      rest -= plain; t = p.from;
+    }
+    const slow = rate * p.factor * (p.to - t);
+    if (rest <= slow) return t + rest / (rate * p.factor);
+    rest -= slow; t = p.to;
+  }
+  return t + rest / rate;
+}
+// The limit box's words on the promotion for the window from `start` to `end` (ms): null when it does not touch it.
+export function promoBox({ sessions, promos, start, end, now, recTo }) {
+  const p = promos.find((x) => x.from < end && x.to > start);
+  if (!p) return null;
+  return { active: p.from <= now && now < p.to, name: p.name, from: new Date(p.from).toISOString(), to: new Date(p.to).toISOString(), factor: p.factor, source: p.source,
+    usdReal: usdBetween(sessions, start, recTo), usdLimit: usdBetween(sessions, start, recTo, promos) };
 }
 
 // SP a release still needs in the forecast (2026-12-12: the releases.md figure of a release in progress counted its
@@ -568,18 +631,33 @@ export function estSpPrice(weeks, factVsEst) {
   return { mid: fact * k, lo: ps[0] * k, hi: ps.at(-1) * k, fact, weeks: ps.length, factVsEst: k };
 }
 // Releases in order → the limit week each one ends in, for a low, a middle and a high price of one estimated SP.
-// `left` is this week's limit still unspent ($); `weekEnds` the reset times (ms) from the next one on.
-export function limitForecast(items, { cap, left, price, lo, hi, nextReset }) {
+// `left` is this week's limit still unspent ($ to the limit); `nextReset` the next scheduled reset (ms). A week a
+// promotion touches holds more real dollars: capacity ÷ the share of its time that counts; so does the rest of this week.
+export function limitForecast(items, { cap, left, price, lo, hi, nextReset, now = nextReset - 7 * DAY, promos = [] }) {
   if (!cap || !price) return items.map((r) => ({ ...r, eta: null }));
+  const share = (a, b) => (b > a ? limitMs(a, b, promos) / (b - a) : 1);
+  // how many weeks after the first one `usd` real dollars reach: whole weeks from `from`, then the fraction of the last
+  const walk = (usd, from) => {
+    let rest = usd, k = 0;
+    for (; promos.some((p) => p.to > from + k * 7 * DAY); k++) {
+      const holds = cap / share(from + k * 7 * DAY, from + (k + 1) * 7 * DAY);
+      if (rest <= holds) return { whole: k, part: rest / holds };
+      rest -= holds;
+    }
+    return { whole: k, part: rest / cap };
+  };
+  const leftReal = left / share(now, nextReset);
   const weekOf = (usd) => {
-    if (usd <= left) return 0;
-    return Math.ceil((usd - left) / cap);
+    if (usd <= leftReal) return 0;
+    const w = walk(usd - leftReal, nextReset);
+    return Math.ceil(w.whole + w.part);
   };
   let acc = 0;
   return items.map((r) => {
     acc += r.sp ?? 0;
     const at = (p) => nextReset + weekOf(acc * p) * 7 * DAY;
-    return { ...r, cumSp: acc, eta: { early: at(lo), mid: at(price), late: at(hi), weeks: (acc * price) / cap } };
+    const w = walk(acc * price, nextReset - 7 * DAY);
+    return { ...r, cumSp: acc, eta: { early: at(lo), mid: at(price), late: at(hi), weeks: w.whole + w.part } };
   });
 }
 

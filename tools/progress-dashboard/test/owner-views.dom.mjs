@@ -683,3 +683,20 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.equal(doc(old).getElementById('coordfold').hidden, true);
   });
 });
+
+describe('owner.html: the holiday promotion and the manual reset (owner, 2026-12-22)', () => {
+  const withLimit = (extra) => { const S = structuredClone(STATE); Object.assign(S.limit, extra); return S; };
+  const soon = new Date(Date.parse(STATE.limit.nextReset) - 2 * DAY).toISOString();
+  const promo = { active: true, name: 'Святкова акція Claude', from: soon, to: '2027-01-04T00:00:00Z', factor: 0.5, source: 'https://example.test/p', usdReal: 40, usdLimit: 20 };
+  it('PRC-02 (owner, 2026-12-22): the promotion row and the reset line, without advice to reset', async () => {
+    const w = await open({ state: withLimit({ promo, lastExtraReset: soon, lastExtraResetManual: true, lastExtraResetApprox: true }) });
+    assert.match(doc(w).getElementById('limpromo').textContent, /акція до 4 січня 01:00 \(Мадрид\).*наполовину.*витрачено \$40, у ліміт пішло \$20/u);
+    assert.match(doc(w).getElementById('limreset').textContent, /Тижневий ліміт скинуто вручну .*, час приблизний/u);
+    assert.doesNotMatch(doc(w).getElementById('limit').textContent, /можете скинути|скиньте|Reset/iu);
+  });
+  it('PRC-02 (owner, 2026-12-22): after the promotion the row is gone', async () => {
+    const w = await open({ state: withLimit({ promo: { ...promo, active: false }, lastExtraReset: null }) });
+    assert.equal(doc(w).getElementById('limpromo'), null);
+    assert.equal(doc(w).getElementById('limreset'), null);
+  });
+});

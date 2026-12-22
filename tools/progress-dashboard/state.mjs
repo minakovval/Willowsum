@@ -256,22 +256,33 @@ for (const r of releases) {
 // ---- the weekly limit and the forecast (owner, 2026-12-06: from the weekly limit, not from the pace) ----
 const recTo = cost.recordedUntil ? Date.parse(cost.recordedUntil) : +now;
 // a reading after the end of the #180 ledger would count only part of the money spent before it
-const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo));
-const usedRec = L.usdBetween(sessions, +lastReset, recTo);
+// a holiday promotion counts its hours at `factor`; an off-schedule reset starts a new window (owner, 2026-12-22)
+const periods = L.limitPeriods(JSON.parse(R('tools/progress-dashboard/limit-periods.json')));
+const promos = periods.promotions;
+const { start: winStart } = L.windowStart(+lastReset, +now, periods.resets);
+const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo), periods);
+const usedRec = L.usdBetween(sessions, winStart, recTo, promos);
 // this week's own pace (owner, 2026-12-12), not the 7-day calendar average that counted idle and unrecorded days as $0
-const limPace = L.limitPace({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, recTo,
-  prevWeekUsd: L.usdBetween(sessions, +lastReset - 7 * DAY, +lastReset) });
+const limPace = L.limitPace({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: winStart, usedRec, recTo,
+  prevWeekUsd: L.usdBetween(sessions, winStart - 7 * DAY, winStart), promos });
 const rate = limPace.perDay / DAY;
-const usedEst = L.usedEstimate({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, rate, now: +now, recTo });
-const exhaustAt = cap && usedEst < cap ? (rate > 0 ? +now + (cap - usedEst) / rate : null) : cap ? +now : null;
+const usedEst = L.usedEstimate({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: winStart, usedRec, rate, now: +now, recTo, promos });
+const exhaustAt = cap && usedEst < cap ? L.exhaustTime({ now: +now, left: cap - usedEst, rate, promos }) : cap ? +now : null;
 const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,
   ...L.forecastSp(r, current) }));
-const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst), price: priceEst, lo, hi, nextReset: reset });
+const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst), price: priceEst, lo, hi, nextReset: reset, now: +now, promos });
 const weeksUse = spend.weeks.map((w) => { const u = split.filter((d) => `${d.day}T12:00:00Z` >= w.start && `${d.day}T12:00:00Z` < w.end).reduce((a, d) => a + d.total, 0);
-  return { start: w.start, end: w.end, current: w.current, usd: u, pct: cap ? u / cap : null, partial: w.partial, sp: w.sp }; });
+  // `pct` counts the promotion hours at `factor`; a week with an off-schedule reset holds two windows and can pass 100 %
+  const a = Date.parse(w.start), b = Date.parse(w.end), real = L.usdBetween(sessions, a, b), share = real ? L.usdBetween(sessions, a, b, promos) / real : 1;
+  return { start: w.start, end: w.end, current: w.current, usd: u, pct: cap ? (u * share) / cap : null, partial: w.partial, sp: w.sp,
+    extraReset: periods.resets.some((r) => r.at > a && r.at < b && r.at <= +now) }; });
+const extraReset = periods.resets.filter((r) => r.at <= +now).at(-1) ?? null;
 const limitBox = { cap, pctRec: cap ? usedRec / cap : null, pctEst: cap ? usedEst / cap : null, usedRec, usedEst, recordedUntil: cost.recordedUntil,
-  snapshot: limit, snapshots: snaps.length, weekSnapshots: snaps.filter((x) => Date.parse(x.at ?? `${x.date}T12:00:00Z`) >= +reset - 7 * DAY).length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
+  usedRecReal: L.usdBetween(sessions, winStart, recTo), leftReal: cap ? Math.max(0, cap - usedEst) / (L.limitMs(+now, reset, promos) / (reset - +now)) : null,
+  promo: L.promoBox({ sessions, promos, start: winStart, end: reset, now: +now, recTo }), lastExtraReset: extraReset && new Date(extraReset.at).toISOString(),
+  lastExtraResetManual: extraReset?.manual ?? false, lastExtraResetApprox: extraReset?.approx ?? false,
+  snapshot: limit, snapshots: snaps.length, weekSnapshots: snaps.filter((x) => Date.parse(x.at ?? `${x.date}T12:00:00Z`) >= winStart).length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
   idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: limPace.perDay, pace: { from: limPace.from, days: limPace.days, pct: limPace.pct ?? null },
   price: { mid: priceEst, lo, hi }, spPerWeek: cap && priceEst ? { mid: cap / priceEst, lo: cap / hi, hi: cap / lo } : null,
   forecast: fc.map((r) => ({ ...r, eta: r.eta && { early: new Date(r.eta.early).toISOString(), mid: new Date(r.eta.mid).toISOString(), late: new Date(r.eta.late).toISOString(), weeks: r.eta.weeks } })),
