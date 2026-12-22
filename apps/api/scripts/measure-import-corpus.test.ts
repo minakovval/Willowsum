@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { xls } from "../src/modules/file-storage/synthetic-files.ts";
 
 const script = fileURLToPath(new URL("./measure-import-corpus.ts", import.meta.url));
 const run = (...args: string[]) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
@@ -465,8 +466,9 @@ describe("measure-import-corpus the tenth rule at its edge", () => {
 });
 
 describe("measure-import-corpus second view: the sign of a card is one answer for the file", () => {
+  // The title line has the delimiter too: without one the upload check refuses the file, and nothing is read.
   const card =
-    "Card: **** **** **** 1234\nDate,Description,Amount\n2025-01-05,Coffee,3.50\n2025-01-06,Books,20.00\n2025-01-07,Fuel,70.00\n";
+    "Card: **** **** **** 1234,,\nDate,Description,Amount\n2025-01-05,Coffee,3.50\n2025-01-06,Books,20.00\n2025-01-07,Fuel,70.00\n";
   const rows = (...signs: string[]) => [
     ["2025-01-05", `${signs[0]}3.50`, "EUR"],
     ["2025-01-06", `${signs[1]}20.00`, "EUR"],
@@ -680,5 +682,72 @@ describe("measure-import-corpus a truth it cannot trust", () => {
     const { status, stderr } = refused(["2025-01-05", "-3.50", "EUR"], "--today", "2025-12-31");
     expect(status).not.toBe(0);
     expect(stderr).toContain("--truth needs --out");
+  });
+});
+
+describe("measure-import-corpus a file the product refuses before reading", () => {
+  const csv = "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-06,Salary,1000.00\n";
+  // A control byte in a cell: the upload check takes it for no CSV, the CSV reader reads the rows all the same.
+  const control = csv.replace("Coffee", "Coffee\u000c");
+  const rows = [
+    ["2025-01-05", "-3.50", "EUR"],
+    ["2025-01-06", "1000.00", "EUR"],
+  ];
+  type Row = { file: string; outcome: string; refusedBefore?: string; readingOutcome?: string };
+  let dir: string;
+  let report: string;
+  let results: Record<string, Row>;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "measure-refused-"));
+    writeFileSync(join(dir, "plain.csv"), csv);
+    writeFileSync(join(dir, "control.csv"), control);
+    writeFileSync(join(dir, "old.xls"), xls());
+    // A wrong amount in the truth of the refused CSV: its reading is an error, which the report's lines must not count.
+    const truth = {
+      "plain.csv": { rows },
+      "control.csv": { rows: [rows[0], ["2025-01-06", "100.00", "EUR"]] },
+      "old.xls": { rows },
+    };
+    writeFileSync(join(dir, "truth.json"), JSON.stringify(truth));
+    const result = run("--truth", join(dir, "truth.json"), "--files", dir, "--out", dir);
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    report = readFileSync(join(dir, "REPORT.md"), "utf8");
+    results = Object.fromEntries(
+      (JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as Row[]).map((r) => [r.file, r]),
+    );
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("gives 6 to an old .xls the upload takes and the statement parse refuses, with no reading", () => {
+    expect(results["old.xls"]).toMatchObject({ outcome: "refused", refusedBefore: "FORMAT_NOT_PARSED" });
+    expect(results["old.xls"]).not.toHaveProperty("readingOutcome");
+  });
+
+  it("gives 6 to a file the upload check refuses, and keeps the outcome of its reading apart", () => {
+    expect(results["control.csv"]).toMatchObject({
+      outcome: "refused",
+      refusedBefore: "UNSUPPORTED_FORMAT",
+      readingOutcome: "silent-money",
+    });
+  });
+
+  it("leaves an ordinary CSV as it was", () => {
+    expect(results["plain.csv"]?.outcome).toBe("clean");
+    expect(results["plain.csv"]).not.toHaveProperty("refusedBefore");
+  });
+
+  it("counts a refused file once, under 6, and names the refusals in their own lines", () => {
+    expect(report).toContain("| 6 не прочитано | 2 |");
+    expect(report).toContain("| 8 тиха помилка в грошах чи фактах | 0 |");
+    expect(report).toContain("хибна сума: 0,");
+    expect(report).toContain(
+      "Продукт відмовляє до читання (вище це «6 не прочитано»): файлів 2 (FORMAT_NOT_PARSED: 1, UNSUPPORTED_FORMAT: 1).",
+    );
+    expect(report).toContain(
+      "Якби продукт прийняв відмовлені під час завантаження (файлів 1), читання дало б: 8 тиха помилка в грошах чи фактах: 1.",
+    );
   });
 });

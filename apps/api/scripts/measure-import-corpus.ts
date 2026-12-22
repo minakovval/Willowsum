@@ -3,6 +3,9 @@
  * no question, how many are right after questions, and where the engine is wrong without saying so («тиха помилка»).
  * A report, not a gate: it changes nothing in the engine and never fails on a result.
  *
+ * A file the product refuses before reading is 6 (`refusedBefore`): by the upload check, or an accepted format the
+ * statement parse does not read. For the upload check's refusals the reading is still measured, apart (`readingOutcome`).
+ *
  *   node apps/api/scripts/measure-import-corpus.ts                      → apps/api/import-corpus/REPORT.md + results.json
  *   node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files <dir> --out <dir> [--today YYYY-MM-DD]
  *                                                                       → another set with a truth.json
@@ -35,7 +38,10 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Decimal } from "@willowsum/domain-kernel";
 import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { isolatedInspector } from "../src/modules/file-storage/adapters/index.ts";
+import { FileRejectedError } from "../src/modules/file-storage/index.ts";
 import { fileRows } from "../src/modules/import-sessions/application/apply.ts";
+import { readsAsStatement } from "../src/modules/import-sessions/application/parse.ts";
 import type { FilePlan } from "../src/modules/import-sessions/application/review.ts";
 import { prettyJson } from "./lib/corpus/json.ts";
 
@@ -131,6 +137,10 @@ interface Result {
   readonly questions: readonly string[];
   readonly balance: "verified" | "mismatch" | "not-checked";
   readonly error?: string;
+  /** The code of the product's refusal before any reading: the upload check's, or FORMAT_NOT_PARSED. */
+  readonly refusedBefore?: string;
+  /** For a file the upload check refuses: the outcome its reading would get. Only the lines about refusals count it. */
+  readonly readingOutcome?: Outcome;
 }
 
 const args = process.argv.slice(2);
@@ -271,35 +281,39 @@ const nonZero = (v: string | null | undefined): boolean => !!v && !new Decimal(v
 /** A fee outside the amount, as the truth says: the rows the product has to show a fee on. */
 const feeOutside = (t: TruthRow): boolean => t.feeInAmount === false && nonZero(t.fee);
 
+/** What a result says of the file before anything is read. */
+const baseOf = (truth: Truth) => ({
+  file: truth.file,
+  region: truth.region,
+  country: truth.country,
+  format: truth.format,
+  encoding: truth.encoding,
+  nuances: truth.nuances,
+  heldOut: truth.heldOut === true,
+  expectedRows: truth.rows.length,
+  ...(truth.rows.some(feeOutside) ? { feeOutside: true, feeHidden: true } : {}),
+});
+const noWrong = (): Record<WrongKind, number> => ({
+  date: 0,
+  amount: 0,
+  sign: 0,
+  currency: 0,
+  status: 0,
+  pending: 0,
+  text: 0,
+  account: 0,
+  missing: 0,
+  extra: 0,
+});
+
 const parser = isolatedStatementParser();
 const results: Result[] = [];
 const allTruths = truths();
-for (const truth of allTruths) {
-  const bytes = new Uint8Array(readFileSync(join(filesDir, truth.file)));
+/** The result of reading the file's bytes, whether or not the product would let them get to the reader. */
+async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> {
   const currencies = [...new Set([truth.accountCurrency, ...truth.rows.map((r) => r.currency)])];
-  const base = {
-    file: truth.file,
-    region: truth.region,
-    country: truth.country,
-    format: truth.format,
-    encoding: truth.encoding,
-    nuances: truth.nuances,
-    heldOut: truth.heldOut === true,
-    expectedRows: truth.rows.length,
-    ...(truth.rows.some(feeOutside) ? { feeOutside: true, feeHidden: true } : {}),
-  };
-  const wrong = {
-    date: 0,
-    amount: 0,
-    sign: 0,
-    currency: 0,
-    status: 0,
-    pending: 0,
-    text: 0,
-    account: 0,
-    missing: 0,
-    extra: 0,
-  };
+  const base = baseOf(truth);
+  const wrong = noWrong();
   try {
     const parsed = await parser.parse(
       bytes,
@@ -700,7 +714,7 @@ for (const truth of allTruths) {
             : silentRows === 0
               ? "flagged-wrong"
               : silentKind;
-    results.push({
+    return {
       ...base,
       outcome,
       readRows: events.length,
@@ -711,9 +725,9 @@ for (const truth of allTruths) {
       ...(feeTwice > 0 ? { feeTwice } : {}),
       questions: [...questions].sort(),
       balance,
-    });
+    };
   } catch (error) {
-    results.push({
+    return {
       ...base,
       outcome: "refused",
       readRows: 0,
@@ -722,8 +736,40 @@ for (const truth of allTruths) {
       questions: [],
       balance: "not-checked",
       error: String(error).slice(0, 160),
-    });
+    };
   }
+}
+
+const inspector = isolatedInspector();
+for (const truth of allTruths) {
+  const bytes = new Uint8Array(readFileSync(join(filesDir, truth.file)));
+  // Only a rejection is the product's refusal; any other error of the check stops the script.
+  let format: string | null = null;
+  let rejected: string | undefined;
+  try {
+    ({ format } = await inspector.inspect(bytes));
+  } catch (error) {
+    if (!(error instanceof FileRejectedError)) throw error;
+    rejected = error.code;
+  }
+  const refusedBefore = rejected ?? (readsAsStatement(format) ? undefined : "FORMAT_NOT_PARSED");
+  if (refusedBefore === undefined) {
+    results.push(await measureReading(truth, bytes));
+    continue;
+  }
+  // The bytes of an accepted format that is not read would go to the CSV reader and mean nothing: no reading of them.
+  const reading = rejected === undefined ? undefined : await measureReading(truth, bytes);
+  results.push({
+    ...baseOf(truth),
+    outcome: "refused",
+    readRows: 0,
+    wrong: noWrong(),
+    silentRows: 0,
+    questions: [],
+    balance: "not-checked",
+    refusedBefore,
+    ...(reading ? { readingOutcome: reading.outcome } : {}),
+  });
 }
 
 // Per region: right with no question, and wrong without a warning (target 0).
@@ -792,6 +838,26 @@ lines.push(
   `Звірка залишків: зійшлася в ${results.filter((r) => r.balance === "verified").length}, не зійшлася в ${results.filter((r) => r.balance === "mismatch").length}, не перевірялась у ${results.filter((r) => r.balance === "not-checked").length} файлах.`,
   "",
 );
+const refused = results.filter((r) => r.refusedBefore !== undefined);
+if (refused.length > 0) {
+  const byCode = [...new Set(refused.map((r) => r.refusedBefore!))]
+    .sort()
+    .map((code) => `${code}: ${refused.filter((r) => r.refusedBefore === code).length}`);
+  lines.push(
+    `Продукт відмовляє до читання (вище це «6 не прочитано»): файлів ${refused.length} (${byCode.join(", ")}).`,
+  );
+  const readAnyway = refused.filter((r) => r.readingOutcome !== undefined);
+  if (readAnyway.length > 0) {
+    const would = outcomes
+      .map((o) => [o, readAnyway.filter((r) => r.readingOutcome === o).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([o, n]) => `${OUTCOME_TEXT[o]}: ${n}`);
+    lines.push(
+      `Якби продукт прийняв відмовлені під час завантаження (файлів ${readAnyway.length}), читання дало б: ${would.join("; ")}.`,
+    );
+  }
+  lines.push("");
+}
 const groups = (by: (r: Result) => string, title: string): void => {
   lines.push(
     `## ${title} (робоча група)`,
@@ -837,7 +903,7 @@ for (const r of working) {
     .map(([k, n]) => `${k} ${n}`)
     .join(", ");
   lines.push(
-    `| ${r.file} | ${r.country} | ${OUTCOME_TEXT[r.outcome]} | ${r.readRows}/${r.expectedRows} | ${w || r.error || ""} | ${r.silentRows || ""} | ${r.questions.join(", ")} | ${r.balance} | ${r.nuances.join("; ")} |`,
+    `| ${r.file} | ${r.country} | ${OUTCOME_TEXT[r.outcome]} | ${r.readRows}/${r.expectedRows} | ${w || r.refusedBefore || r.error || ""} | ${r.silentRows || ""} | ${r.questions.join(", ")} | ${r.balance} | ${r.nuances.join("; ")} |`,
   );
 }
 writeFileSync(join(outDir, "REPORT.md"), `${lines.join("\n")}\n`);
