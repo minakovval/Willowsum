@@ -372,6 +372,15 @@ export function checkDecision(
           // IMP-05 FR 10: the account came from the file's own decision — that decision is replaced like any.
           ownBound.has(d.fileId));
       if (!listed && !own) return refuse();
+      if (d.intoFile !== undefined) {
+        // FR 21: two files with one account each; this one bound to none. Chains are refused by `decide`.
+        if (!own || d.action !== "merge" || d.into !== undefined || file!.accountId !== null) return refuse();
+        const target = files.get(d.intoFile.toLowerCase());
+        if (!target) throw new DecisionRefused("UNKNOWN_FILE", index);
+        if (target === file || target.checks.accounts) return refuse();
+        const intoFile = target.batchFileId;
+        return { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, intoFile };
+      }
       // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
       const name =
         (found?.source === "wide" || d.action === "create") && d.name !== undefined ? tidyName(d.name) : "";
@@ -755,7 +764,14 @@ export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecisi
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
   if (d?.kind !== "file-account") return null;
   if (d.action === "existing") return d.accountId ?? null;
-  return d.action === "create" ? createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT) : null;
+  if (d.action === "create") return createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT);
+  // IMP-08@main-flows FR 21: the account made for the target file. Anything else decided there (or nothing, or a new
+  // reading dropped it) leaves this file undecided — never written elsewhere, never dropped.
+  if (d.intoFile === undefined) return null;
+  const target = at.get(`file-account:${d.intoFile}:${OWN_ACCOUNT}`);
+  return target?.kind === "file-account" && target.action === "create"
+    ? createdAccountId(f.batchId, d.intoFile, OWN_ACCOUNT)
+    : null;
 }
 
 /**

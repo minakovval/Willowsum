@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
-import { slotOf, type Decided, type DecisionInput, type FileReview, type StoredDecision } from "./review.ts";
+import { createdAccountId } from "./account-ids.ts";
+import {
+  checkDecision,
+  ownAccountOf,
+  slotOf,
+  type Decided,
+  type DecisionInput,
+  type FileReview,
+  type StoredDecision,
+} from "./review.ts";
 
 /** IMP-08@main-flows FR 21 (AC43–48): the rows of «Рахунки» and the decision for files of one account. Synthetic checks. */
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -34,6 +43,7 @@ const jan = review(1, ["2026-01-01", "2026-01-31"], ["100.00", "250.00"]);
 const feb = review(2, ["2026-02-01", "2026-02-28"], ["250.00", "180.00"]);
 const mar = review(3, ["2026-03-01", "2026-03-31"], ["180.00", "90.00"]);
 const forms = new Map([1, 2, 3].map((n) => [id(n), "form"]));
+const files = new Map([jan, feb, mar].map((f) => [f.batchFileId, f]));
 
 const stored = (d: DecisionInput): Decided => ({
   slot: slotOf(d),
@@ -109,5 +119,49 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
     });
     const silent = bound(review(3, ["2026-03-01", "2026-03-31"], ["180.00", null]));
     expect(accountRows([bound(jan), silent], [], forms)[0]!.suggestedBalance).toBeNull();
+  });
+});
+
+describe("IMP-08@main-flows FR 21: the decision `intoFile`", () => {
+  const input = (more: object) =>
+    ({ kind: "file-account", fileId: id(2), account: "own", action: "merge", ...more }) as DecisionInput;
+
+  it("IMP-08@main-flows FR 21: kept for two files with one account each", () => {
+    expect(checkDecision(input({ intoFile: id(1) }), files, 0)).toEqual({
+      kind: "file-account",
+      fileId: id(2),
+      account: "own",
+      action: "merge",
+      intoFile: id(1),
+    });
+  });
+
+  it("IMP-08@main-flows FR 21: a file of another batch or space is unknown", () => {
+    expect(() => checkDecision(input({ intoFile: id(7) }), files, 0)).toThrow(
+      expect.objectContaining({ issue: "UNKNOWN_FILE" }),
+    );
+  });
+
+  it("IMP-08@main-flows FR 21: refused for itself, a bound file, a file with several accounts or another action", () => {
+    const several = {
+      ...jan,
+      checks: { ...jan.checks, accounts: { source: "column", accounts: [], unassigned: 0 } },
+    } as FileReview;
+    const cases: [DecisionInput, ReadonlyMap<string, FileReview>][] = [
+      [input({ intoFile: id(2) }), files],
+      [input({ intoFile: id(1), action: "skip" }), files],
+      [input({ intoFile: id(1) }), new Map([...files, [id(1), several]])],
+      [input({ intoFile: id(1) }), new Map([...files, [id(2), { ...feb, accountId: MINE }]])],
+    ];
+    for (const [d, known] of cases)
+      expect(() => checkDecision(d, known, 0)).toThrow(expect.objectContaining({ issue: "NOT_IN_CHECKS" }));
+  });
+
+  it("IMP-08@main-flows FR 21: the merged file goes to the account made for the target; otherwise it is undecided", () => {
+    const at = (...all: Decided[]) => new Map(all.map((d) => [d.slot, d.decision]));
+    expect(ownAccountOf(feb, at(create(1), into(2, 1)))).toBe(createdAccountId(BATCH, id(1), "own"));
+    expect(ownAccountOf(feb, at(into(2, 1)))).toBeNull();
+    expect(ownAccountOf(feb, at(own(1, { action: "skip" }), into(2, 1)))).toBeNull();
+    expect(ownAccountOf(feb, at(own(1, { action: "existing", accountId: MINE }), into(2, 1)))).toBeNull();
   });
 });
