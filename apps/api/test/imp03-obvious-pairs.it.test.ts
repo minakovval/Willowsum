@@ -19,6 +19,7 @@ import {
 import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
 import {
+  createHoldSettlement,
   createOneSidedFlagging,
   createTransactionLookup,
   createTransactionsServices,
@@ -50,6 +51,7 @@ let audit: ReturnType<typeof createAuditLog>;
 let obvious: ObviousPairs;
 let cardPayments: ReturnType<typeof createCardPaymentTransfers>;
 let flagOn = true;
+const cardAccounts = new Set<string>();
 
 interface Space {
   readonly accountId: string;
@@ -200,7 +202,7 @@ beforeAll(async () => {
     singles: candidates.singles,
     oneSided: candidates.oneSided,
     confirmed: candidates.confirmed,
-    cards: async () => new Set<string>(),
+    cards: async () => cardAccounts,
     ownNumbers: (h: string) =>
       createAccountNumbers(
         db.databases.for("accounts"),
@@ -275,6 +277,11 @@ beforeAll(async () => {
           paired: lookup.pairedIds,
           oneSided,
           refunds,
+          holds: {
+            audit,
+            sides: candidates,
+            settlement: createHoldSettlement(db.databases.for("transactions"), { accounts, ledger, audit }),
+          },
           obvious,
         }),
         categories: createCategoriesServices({
@@ -485,6 +492,42 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     await add(r.space, r.savings, "-80.00", "2026-10-04", OWN);
     expect(await search(r.space)).toMatchObject({ joined: 0 });
     expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 26, FR 30: what the rule never joins", () => {
+  it("IMP-03@poc AC30: a hold and its charge stay a proposal", async () => {
+    const s = await setup();
+    const res = await call(s.space, "POST", "/v1/transactions", {
+      accountId: s.current,
+      amount: { amount: "-45.20", currency: "EUR" },
+      date: "2026-10-10",
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    await add(s.space, s.current, "-45.20", "2026-10-11");
+    expect(await search(s.space)).toMatchObject({ joined: 0 });
+    expect((await proposals(s.space)).map((p) => p.pairKind)).toEqual(["hold"]);
+    expect(await confirmed(s.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC52: a card payment −500/+498 is still marked without a confirmation, and nowhere «висока»", async () => {
+    const s = await setup();
+    cardAccounts.add(s.savings);
+    const out = await add(s.space, s.current, "-500.00", "2026-10-10", OWN);
+    await add(
+      s.space,
+      s.savings,
+      "498.00",
+      "2026-10-10",
+      "Погашення заборгованості, переказ між своїми рахунками",
+    );
+    const [proposal] = await proposals(s.space);
+    expect(proposal!.score).toBeGreaterThanOrEqual(80);
+    expect(proposal!.confidence).toBe("medium");
+    await cardPayments.markFor(s.space.householdId, s.space.accountId, { transactionIds: [out] });
+    expect(await confirmed(s.space)).toMatchObject([{ pairKind: "transfer", joinedBySystem: false }]);
   });
 });
 
