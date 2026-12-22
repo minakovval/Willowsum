@@ -188,6 +188,15 @@ describe("NFR-16@cloud FR 9, NFR-03@cloud FR 10: the live erasure log in Object 
     expect(error.causeName).toBe("CopyDiffers");
   });
 
+  it("NFR-16@cloud FR 9: a copy that already holds the same record (a parallel writer completed it) is accepted", async () => {
+    await live().append(record());
+    const body = objects().get(NAME(1))!.body;
+    fake.buckets.set(COPY, new Map([[NAME(1), { body, etag: "same" }]]));
+    await live(withCopy).append(record());
+    expect(names(COPY)).toEqual([NAME(1), NAME(2)]);
+    expect(objects(COPY).get(NAME(1))!.etag).toBe("same");
+  });
+
   it("NFR-16@cloud FR 9: a refusal or an outage of the store, the metadata service or the token service fails closed", async () => {
     for (const status of [401, 403, 404, 429, 500, 503]) {
       fake.storage.failWith = () => status;
