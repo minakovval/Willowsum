@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T05:16:38.151Z",
-  "sha": "9c3476814adfe7bff9cc87ef40c3e7d329c20999",
+  "generatedAt": "2026-12-22T05:23:48.930Z",
+  "sha": "664c43c4bdf18bd1753dfb0b3e94df76627fdaf2",
   "releases": [
     {
       "release": "PoC",
@@ -88,7 +88,7 @@
       "release": "accounts",
       "slices": 65,
       "FR": {
-        "covered": 514,
+        "covered": 517,
         "total": 642
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 79
       },
       "items": {
-        "covered": 972,
+        "covered": 975,
         "total": 1237
       }
     },
@@ -188,7 +188,7 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 365,
+        "covered": 368,
         "total": 1223
       },
       "AC": {
@@ -200,7 +200,7 @@
         "total": 333
       },
       "items": {
-        "covered": 814,
+        "covered": 817,
         "total": 2790
       }
     },
@@ -408,7 +408,7 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 156,
+        "covered": 159,
         "total": 1073
       },
       "AC": {
@@ -420,7 +420,7 @@
         "total": 284
       },
       "items": {
-        "covered": 382,
+        "covered": 385,
         "total": 2384
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3387,
-    "mentions": 17573
+    "covered": 3390,
+    "mentions": 17581
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3127,6 +3127,9 @@
     "FIN-12:eebc28cacec76e33",
     "FIN-12:f66239f9bbddf06a",
     "FIN-12:fbdd7f3c73cca16a",
+    "FIN-14:57d93f13fde5ba87",
+    "FIN-14:9dbf66b346d38f3d",
+    "FIN-14:ff6572022ea47745",
     "FLW-01:098d06d00359bf74",
     "FLW-01:10b42738ec56fdcb",
     "FLW-01:295f90de1df6ed54",
@@ -8141,7 +8144,7 @@
     "slice": "accounts",
     "slices": 65,
     "FR": {
-      "covered": 514,
+      "covered": 517,
       "total": 642
     },
     "AC": {
@@ -8153,7 +8156,7 @@
       "total": 79
     },
     "items": {
-      "covered": 972,
+      "covered": 975,
       "total": 1237
     },
     "features": [
@@ -9239,7 +9242,7 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 0,
+          "covered": 3,
           "total": 11
         },
         "AC": {
@@ -9251,11 +9254,11 @@
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 3,
           "total": 21
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "FLW-01",
