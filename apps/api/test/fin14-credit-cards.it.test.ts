@@ -616,3 +616,78 @@ describe("FIN-14@accounts: the statement", () => {
     expect((await one(space, id)).statement?.balance).toEqual(eur("1840"));
   });
 });
+
+describe("SEC #2242: what counts as paid, «today» and «приблизно»", () => {
+  const post = async (
+    space: Space,
+    id: string,
+    type: "transaction" | "opening-balance",
+    amount: string,
+    date: string,
+  ) =>
+    ledger.post(space.householdId, {
+      source: { module: "transactions", id: randomUUID() },
+      idempotencyKey: randomUUID(),
+      operationDate: date,
+      event: { type, account: await ledgerAccountOf(id), amount: Money.of(amount, "EUR") },
+    });
+
+  it("FIN-14@accounts FR 3: a payment dated in the future is not paid yet; from its day on it is", async () => {
+    const space = await newSpace();
+    const id = await card(space, "К", "1840.00", "5000.00");
+    await putStatement(space, id);
+    await post(space, id, "transaction", "500", "2026-10-01");
+    const before = await one(space, id);
+    expect([before.statement!.paid, before.statement!.state, before.debt]).toEqual([
+      eur("0"),
+      "unpaid",
+      eur("1840"),
+    ]);
+    now = Date.parse("2026-10-01T10:00:00Z");
+    const after = await one(space, id);
+    expect([after.statement!.paid, after.statement!.state, after.debt]).toEqual([
+      eur("500"),
+      "partly-paid",
+      eur("1340"),
+    ]);
+  });
+
+  it("FIN-14@accounts FR 3, FR 9: an overpaid opening balance dated after the statement is not a payment", async () => {
+    const space = await newSpace();
+    const id = await card(space, "К", "0", "5000.00");
+    await putStatement(space, id);
+    await post(space, id, "opening-balance", "70", "2026-09-20");
+    const c = await one(space, id);
+    expect([c.debt, c.statement!.paid, c.statement!.state]).toEqual([eur("-70"), eur("0"), "unpaid"]);
+  });
+
+  it("FIN-14@accounts FR 10: the debt of a card without a limit and without a rate makes the total approximate", async () => {
+    const space = await newSpace();
+    await card(space, "Фунти", "300.00", null, "GBP");
+    await card(space, "Євро", "200.00", "1000.00");
+    const { overall } = await cards(space);
+    expect(overall).toEqual({
+      debt: eur("200"),
+      limit: eur("1000"),
+      limitedDebt: eur("200"),
+      utilisationPercent: 20,
+      approximate: true,
+      excluded: { withoutLimit: 1, unconverted: 0 },
+    });
+  });
+
+  it("FIN-14@accounts FR 3: «today» of a statement is the space's, not UTC's", async () => {
+    const space = await newSpace();
+    const id = await card(space, "К", "1840.00", "5000.00");
+    await db.owner.query(`UPDATE household.households SET time_zone = $2 WHERE household_id = $1`, [
+      space.householdId,
+      "Europe/Kyiv",
+    ]);
+    now = Date.parse("2026-09-25T23:30:00Z");
+    const res = await putStatement(space, id, { ...STATEMENT, statementDate: "2026-09-26" });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await putStatement(space, id, { ...STATEMENT, statementDate: "2026-09-27" })).statusCode).toBe(
+      400,
+    );
+  });
+});
