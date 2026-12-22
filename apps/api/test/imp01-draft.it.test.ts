@@ -734,6 +734,8 @@ describe("IMP-01@import FR 1: «обмежена» batches and who creates batch
       expect((await callAs(who_, "GET", `/v1/import/batches/${hidden}`)).statusCode).toBe(404);
       expect((await callAs(who_, "POST", link)).statusCode).toBe(404);
     }
+    // A scoped member reaches no batch at all.
+    expect((await call(space, "GET", `/v1/import/batches/${hidden}`, undefined, true)).statusCode).toBe(404);
     // Writing steps of an Editor do not reach it either.
     const editor = member(space);
     expect((await callAs(editor, "DELETE", `/v1/import/batches/${hidden}`)).statusCode).toBe(404);

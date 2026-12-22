@@ -236,7 +236,7 @@ afterAll(async () => {
 });
 
 describe("IMP-02@poc FR 4: an imported transaction keeps and shows its statement row's data", () => {
-  it("IMP-02@poc FR 4: a BBVA-like row keeps «Concepto · Movimiento · Observaciones» masked, its balance and where it came from — in the list and the transaction", async () => {
+  it("IMP-01@import FR 14, IMP-02@poc FR 4: a BBVA-like row keeps «Concepto · Movimiento · Observaciones» masked, its balance and where it came from — in the list and the transaction", async () => {
     const space = await newSpace("EUR");
     const { batchId, fileId } = await applied(space, "bbva-marzo.csv", BBVA);
     const items = await listed(space);
@@ -295,6 +295,23 @@ describe("IMP-02@poc FR 4: an imported transaction keeps and shows its statement
       [space.householdId],
     );
     expect(rows[0]!.n).toBe(0);
+  });
+
+  it("IMP-08@import FR 21: the list and the card say «processing» for the row the bank had «в обробці», and null for the others", async () => {
+    const space = await newSpace("EUR");
+    const file = Buffer.from(
+      [
+        "Дата;Сума;Опис;Статус",
+        "15.03.2026;500.00;Синтетична зарплата;Виконано",
+        "20.03.2026;-60.00;Синтетичний переказ;В обробці",
+      ].join("\r\n") + "\r\n",
+      "utf8",
+    );
+    await applied(space, "status.csv", file);
+    const items = await listed(space);
+    expect(items.map((t) => t["bankStatus"])).toEqual([null, "processing"]);
+    const one = await call(space, "GET", `/v1/transactions/${String(items[1]!["id"])}`);
+    expect(one.json()).toMatchObject({ status: "posted", bankStatus: "processing" });
   });
 
   it("IMP-02@poc FR 4: a monobank-like row keeps «початкова сума, курс, сума розрахунку, дата валютування» and the reference", async () => {

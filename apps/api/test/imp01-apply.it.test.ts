@@ -798,10 +798,13 @@ describe("IMP-01@poc FR 16: a row the bank marked «Невдала» through the
       [5, "-25"],
       [6, "-60"],
     ]);
-    // IMP-08@import FR 21: the transaction says the bank had it «в обробці»; no other row says so.
-    const listed = await call(space, "GET", "/v1/transactions");
-    const items = listed.json().items as { bankStatus: string | null; importedFrom: { row: number } }[];
-    expect(items.map((t) => [t.importedFrom.row, t.bankStatus]).sort()).toEqual([
+    // IMP-08@import FR 21: the transaction keeps that the bank had it «в обробці»; no other row does.
+    const { rows: marks } = await db.owner.query<{ import_row: number; bank_status: string | null }>(
+      `SELECT import_row, bank_status FROM transactions.transactions
+        WHERE household_id = $1 ORDER BY import_row`,
+      [space.householdId],
+    );
+    expect(marks.map((r) => [r.import_row, r.bank_status])).toEqual([
       [3, null],
       [5, null],
       [6, "processing"],
