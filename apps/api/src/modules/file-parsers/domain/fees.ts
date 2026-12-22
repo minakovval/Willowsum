@@ -1,4 +1,4 @@
-import { Decimal } from "@willowsum/domain-kernel";
+import { Decimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { StatementAnalysis } from "./analysis.ts";
 import { checkControls } from "./checks.ts";
 import type { StatementEvent, StatementEvents } from "./events.ts";
@@ -16,7 +16,8 @@ import type { DeclaredFigures } from "./figures.ts";
  * where both readings verify (no break; the fee rows on no link) may the amount header still tell.
  * Where the balances do not decide because there is nothing to check them by, the amount header tells — `included` for
  * «Сума в валюті картки» and for a header that says «net» (#2270, `saysNet`). A debit and credit pair where only one
- * side says «net» leaves the basis unknown. Else: balances in the file that could not
+ * side says «net» leaves the basis unknown; so does a name written as one word that may or may not say net
+ * (#2310). Else: balances in the file that could not
  * be checked (a total row, a row without its balance) leave the basis unknown (#2270); a file without balances is read
  * as `excluded` (2026-11-19).
  * Null — no row has a fee. Pure.
@@ -31,35 +32,62 @@ export interface FeeReading {
 const CARD_AMOUNT = /валют[іи] картки/;
 /** Whole words that say «net». */
 const NET_WORDS = new Set(["net", "neto", "netto", "нетто"]);
-/** «Net amount» written as one word: `NETAMOUNT`, German «Nettobetrag» — a closed list, so «Network» is not one. */
-const NET_COMPOUND = /^net(?:t?o)?(?:amount|amt|betrag|credit|debit|total|value)$/;
+/** The words of an amount's one-word name, in the languages of the statements read. */
+const AMOUNT_WORDS =
+  "(?:amount|amt|betrag|credit|debit|total|value|importe|importo|monto|montant|valor|kwota|summe|suma|sum)";
+/**
+ * «Net amount» written as one word, the net first or last: `NETAMOUNT`, German «Nettobetrag», `IMPORTENETO`,
+ * `NETCREDITAMOUNT` — built from a closed list of amount words, so «Network» is not one. A currency code may end it.
+ */
+const NET_COMPOUND = new RegExp(`^(?:net(?:t?o)?${AMOUNT_WORDS}+|${AMOUNT_WORDS}+net(?:t?o)?)([a-z]{3})?$`);
+/** A word that looks net: it starts with «net», «neto», «netto» or ends with «neto», «netto». */
+const LOOKS_NET = /^net|net(?:o|to)$/;
+/** Ordinary words that start with «net». */
+const NOT_NET = /^(?:network|netbank|netflix|netherlands|netting)/;
 
-/** Whether a header says the amount is net: «Net Amount», `NET_CREDIT_AMOUNT`, `NetAmount`, «Чиста сума» — not «Network». */
-function saysNet(header: string): boolean {
+const isCurrencyWord = (word: string) => isCurrencyCode(word.toUpperCase());
+
+function isNetCompound(word: string): boolean {
+  const match = NET_COMPOUND.exec(word);
+  return match !== null && (match[1] === undefined || isCurrencyWord(match[1]));
+}
+
+/**
+ * Whether a header says the amount is net: «Net Amount», `NET_CREDIT_AMOUNT`, `NetAmount`, `IMPORTENETO`, «Чиста сума»
+ * — not «Network». Null — cannot tell (#2310): the name is one word (a currency code aside) that looks net and is
+ * neither a known net name nor an ordinary word.
+ */
+function saysNet(header: string): boolean | null {
   const words = header
     .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
     .toLowerCase()
     .split(/[^\p{L}]+/u)
     .filter(Boolean);
-  return (
-    words.some((w) => NET_WORDS.has(w) || NET_COMPOUND.test(w)) ||
+  if (
+    words.some((w) => NET_WORDS.has(w) || isNetCompound(w)) ||
     (words.includes("чиста") && words.includes("сума"))
-  );
+  )
+    return true;
+  const [name, ...rest] = words.filter((w) => !isCurrencyWord(w));
+  return name !== undefined && rest.length === 0 && LOOKS_NET.test(name) && !NOT_NET.test(name)
+    ? null
+    : false;
 }
 
 /**
  * The header says the fee is in the amount: «Сума в валюті картки» on the amount column, or «net» on the column the
- * amounts are read from — of a debit and credit pair, on every side. Null — one side of the pair says «net» and the
- * other does not: the header does not tell for the whole file.
+ * amounts are read from — of a debit and credit pair, on every side. Null — the header does not tell for the whole file:
+ * one side of the pair says «net» and the other does not, or a name cannot be told either way.
  */
 function headerIncludes({ columns, sign }: Pick<StatementAnalysis, "columns" | "sign">): boolean | null {
   const amount = columns.find((c) => c.role.chosen.value === "amount");
   if (amount?.header && CARD_AMOUNT.test(amount.header.toLowerCase())) return true;
   const roles = sign?.chosen.value === "debit-credit" ? ["debit", "credit"] : ["amount"];
-  const sides = columns.filter((c) => roles.includes(c.role.chosen.value));
-  const net = sides.filter((c) => saysNet(c.header ?? "")).length;
-  if (net === 0) return false;
-  return net === sides.length ? true : null;
+  const sides = columns
+    .filter((c) => roles.includes(c.role.chosen.value))
+    .map((c) => saysNet(c.header ?? ""));
+  if (sides.every((side) => side === false)) return false;
+  return sides.every((side) => side === true) ? true : null;
 }
 
 /** The rows as the account moves under `excluded`: each fee taken off its amount. */
@@ -81,6 +109,7 @@ function evidence(figures: DeclaredFigures, statement: StatementEvents, feeRows:
   const balances = result.checks.filter((c) => BALANCE_CHECKS.has(c.kind));
   return {
     verified: balances.some((c) => c.status === "verified"),
+    broken: balances.some((c) => c.status === "mismatch"),
     checked: balances.some((c) => c.status !== "not-checked"),
     linked: [...feeRows].filter((row) => result.chainRows.has(row)).length,
   };
@@ -103,11 +132,11 @@ export function readFeeBasis(
     if (printed.linked > 0 && taken.linked === 0) return { basis: "included", by: "balances" };
     if (taken.linked > 0 && printed.linked === 0) return { basis: "excluded", by: "balances" };
     // Both verify (the only fee rows sit where no link reaches): the header may still tell. A real break never guesses.
-    if (printed.verified && header) return { basis: "included", by: "header" };
+    if (printed.verified && !printed.broken && header) return { basis: "included", by: "header" };
     return { basis: null, by: "balances" };
   }
   if (header) return { basis: "included", by: "header" };
-  // Taking the fee off a side that says «net» would take it off twice; the other side does not say it: never guessed.
+  // Taking the fee off an amount that says «net», or may say it, would take it off twice: never guessed.
   if (header === null) return { basis: null, by: "header" };
   // #2270: a balance read on a row or declared, yet nothing checked — the default would be a guess.
   const balances =
