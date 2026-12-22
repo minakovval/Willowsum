@@ -419,7 +419,7 @@ export async function moveToHistoryFile(
       // The same file still in the batch: a parallel move of it, or its batch's deletion, finds it gone (404).
       if (!files.some((f) => f.id === batchFileId && f.fileId === source.fileId))
         throw new BatchNotFoundError();
-      const opened = await openHistoryBatch(deps, history, caller, kept, batchId);
+      const opened = await openHistoryBatch(deps, history, caller, kept, batch);
       handOffs.push(...opened.handOffs);
       // The batch's own decisions go too: they were taken over the files as they were.
       await statement.dropDecisions(batchId, batchFileId);
@@ -461,7 +461,7 @@ async function openHistoryBatch(
   tx: HistoryTx,
   caller: { readonly actorId: string; readonly householdId: string },
   kept: StoredOriginal,
-  from?: string,
+  from?: Batch,
 ): Promise<Handed<{ readonly batch: Batch; readonly file: BatchFile | null; readonly existing: boolean }>> {
   await tx.lockContent(kept.sha256);
   const at = deps.now();
@@ -488,6 +488,8 @@ async function openHistoryBatch(
     name: null,
     state: move("uploaded", "processing"),
     createdBy: caller.actorId,
+    // IMP-01@import FR 1: a file of an «обмежена» batch stays restricted where it goes.
+    restricted: from?.restricted ?? false,
     version: 1,
     createdAt: at,
     lastActionAt: at,

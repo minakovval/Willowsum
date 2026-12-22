@@ -505,3 +505,43 @@ describe("BUD-21@poc FR 2: «імпортувати як виписку» does n
     expect(unknown.statusCode, unknown.body).toBe(422);
   });
 });
+
+describe("IMP-01@import FR 1: «вивести правила» on a file of an «обмежена» batch", () => {
+  it("IMP-01@import FR 1, AC13: the history batch is restricted too — an Editor does not reach it, an Admin does", async () => {
+    const space = await newSpace();
+    const made = await call(space, "POST", "/v1/import/batches", { restricted: true });
+    expect(made.statusCode, made.body).toBe(201);
+    const batchId = made.json().id as string;
+    const boundary = `ws-${randomUUID()}`;
+    const uploaded = await app.inject({
+      method: "POST",
+      url: `/v1/import/batches/${batchId}/files`,
+      headers: { ...headers(space), "content-type": `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="istoriya.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+        ),
+        HISTORY,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    expect(uploaded.statusCode, uploaded.body).toBe(201);
+    const fileId = (uploaded.json().files as { id: string }[])[0]!.id;
+    expect((await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {})).statusCode).toBe(200);
+    await work(space.householdId);
+    const moved = await call(space, "POST", moveUrl(batchId, fileId));
+    expect(moved.statusCode, moved.body).toBe(201);
+    const view = `/v1/import/history-files/${moved.json().batch.id as string}`;
+    const as = (role: "editor" | "admin") =>
+      app.inject({
+        method: "GET",
+        url: view,
+        headers: {
+          origin: WEB,
+          ...principalHeader({ userId: randomUUID(), householdId: space.householdId, role }),
+        },
+      });
+    expect((await as("editor")).statusCode).toBe(404);
+    expect((await as("admin")).statusCode).toBe(200);
+  });
+});
