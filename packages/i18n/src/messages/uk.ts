@@ -4170,6 +4170,22 @@ export const uk = {
   "importAccounts.empty": "У файлах немає рахунків.",
   "importAccounts.error.rows": "Не вдалося завантажити рахунки з файлів.",
   "importAccounts.saveFailed": "Помилка: не вдалося зберегти рішення. Спробуйте ще раз.",
+  "importAccounts.currency.unknown":
+    "Валюту цього рахунку не розпізнано, тому створити його поки не можна. Виберіть наявний рахунок або пропустіть.",
+  "importAccounts.refused.title": "Не всі рішення збережено",
+  "importAccounts.refused.saved": "Решту рішень збережено. Змініть рішення в цих рядках:",
+  "importAccounts.refused.fix": "Змініть рішення в цих рядках:",
+  "importAccounts.refused.row": "Не збережено: {reason}",
+  "importAccounts.refused.currency": "валюту рахунку не розпізнано — виберіть наявний рахунок або пропустіть",
+  "importAccounts.refused.name": "немає назви для нового рахунку",
+  "importAccounts.refused.unknownAccount": "вибраного рахунку вже немає серед ваших — виберіть інший",
+  "importAccounts.refused.iban": "IBAN у файлі інший, ніж у вибраного рахунку",
+  "importAccounts.refused.addCurrency": "вибрану валюту не можна додати до цього рахунку",
+  "importAccounts.refused.balance": "залишок на сьогодні записано неправильно — перевірте суму",
+  "importAccounts.refused.other": "це рішення не підходить до файлу — виберіть інше",
+  "importAccounts.saveBusy": "Файл ще читається. Спробуйте ще раз за мить.",
+  "importAccounts.saveFailed.text":
+    "Перевірте з’єднання з інтернетом і натисніть «Далі» або змініть рішення ще раз.",
   "importAccounts.blocked.forbidden.title": "Створити рахунок тут не можна",
   "importAccounts.blocked.forbidden.text":
     "Створення рахунків вимкнено для цього простору. Оберіть наявний рахунок або пропустіть цей.",
