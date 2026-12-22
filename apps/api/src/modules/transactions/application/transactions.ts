@@ -65,6 +65,12 @@ export interface TransactionsTx {
   remove(householdId: string, id: string): Promise<void>;
   /** FIN-03 FR 7: the pair of a transfer, written before its two rows point at it. */
   insertTransfer(householdId: string, link: TransferLink): Promise<void>;
+  /** IMP-03@PoC FR 29: the mark that the system joined the pair `id`; `batchId` — the import batch whose search did. */
+  markJoinedBySystem(householdId: string, id: string, batchId: string | null): Promise<void>;
+  /** IMP-03@PoC FR 26: the system never joins this pair: «Не пара» said it, or a person took it apart. */
+  isPairRefused(householdId: string, outflowId: string, inflowId: string): Promise<boolean>;
+  /** «Роз'єднати» of a transfer: remembered, so the system does not join the pair again (it stays a proposal). */
+  insertTransferUnpair(householdId: string, outflowId: string, inflowId: string): Promise<void>;
   /** IMP-03 FR 21: the category the budget counts the pair's fee or difference in; null — «Комісії банку». */
   setTransferFeeCategory(householdId: string, id: string, categoryId: string | null): Promise<void>;
   /** FR 9: the pair removed, once neither row points at it. */

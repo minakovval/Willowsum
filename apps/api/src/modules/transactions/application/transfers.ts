@@ -97,7 +97,7 @@ export async function anyClosed(
 
 async function changeBoth(
   tx: TransactionsTx,
-  caller: Caller,
+  caller: { readonly householdId: string; readonly accountId: string | null },
   action: "transfer" | "untransfer",
   transferId: string,
   pairs: readonly (readonly [StoredTransaction, StoredTransaction["transfer"]])[],
@@ -172,6 +172,14 @@ function checkedPair(
   return issues.length > 0 ? issues : pair;
 }
 
+/** Who joins when no person does (IMP-03@PoC FR 28). */
+export interface SystemJoin {
+  /** The import batch whose search joined the pair; null — «Шукати пари знову». */
+  readonly batchId: string | null;
+  /** The rule checked again on the rows as they are, while both are locked. */
+  readonly allows: () => Promise<boolean>;
+}
+
 /**
  * «Позначити як переказ» (FR 27) and «Підтвердити» (FR 6) on `id` with `counterpartId`: both of the space, posted,
  * shown, not split, in no transfer, on two active accounts (or two wallets of one in two currencies — an exchange,
@@ -187,6 +195,11 @@ export async function markTransfer(
   counterpartId: string,
   /** IMP-03 FR 21: the fee category chosen with «Змінити категорію» before «Підтвердити»; absent — «Комісії банку». */
   fee: { readonly categoryId: string; readonly check: FeeCategoryCheck } | null = null,
+  /**
+   * IMP-03@PoC FR 28 «Очевидна пара»: the system joins the pair — the audit actor is the system, the pair is marked, and
+   * under the rows' locks it is refused when «Не пара» or «Роз'єднати» refused it or `allows` no longer holds.
+   */
+  system: SystemJoin | null = null,
 ): Promise<TransferResult> {
   const householdId = caller.householdId;
   if (fee && !(await fee.check(householdId, fee.categoryId)))
@@ -227,6 +240,11 @@ export async function markTransfer(
               issue: "in_transfer" as const,
             })),
         };
+      if (
+        system &&
+        ((await tx.isPairRefused(householdId, pair.outflow.id, pair.inflow.id)) || !(await system.allows()))
+      )
+        return { kind: "conflict" };
       const now = transferRateRequest(pair.outflow, pair.inflow);
       if (JSON.stringify(now) !== JSON.stringify(request)) return { kind: "conflict" };
       // The journal keeps the credit converted into the debit's currency at the kept rate (fx-transfer, ARC-11): a
@@ -247,8 +265,10 @@ export async function markTransfer(
         feeCategoryId: fee?.categoryId ?? null,
       };
       await tx.insertTransfer(householdId, link);
+      if (system) await tx.markJoinedBySystem(householdId, link.id, system.batchId);
       // The inflow first: its own event goes before the outflow's turns into the fee and the transfer (hand-off.ts).
-      const { rows, handOffs } = await changeBoth(tx, caller, "transfer", link.id, [
+      const actor = system ? { householdId, accountId: null } : caller;
+      const { rows, handOffs } = await changeBoth(tx, actor, "transfer", link.id, [
         [pair.inflow, link],
         [pair.outflow, link],
       ]);
@@ -291,6 +311,8 @@ export async function unmarkTransfer(
       [inflow, null],
     ]);
     await tx.removeTransfer(householdId, link.id);
+    // IMP-03@PoC FR 26: a pair a person took apart is never joined again by the system.
+    await tx.insertTransferUnpair(householdId, outflow.id, inflow.id);
     return { kind: "ok", transaction: rows.find((r) => r.id === id)!, handOffs };
   });
 }
