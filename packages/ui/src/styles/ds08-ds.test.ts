@@ -227,3 +227,14 @@ describe("DS-08@ds typography of design v2", () => {
     }
   });
 });
+
+describe("DS-05@poc FR 3 with the amount-xl of design v2", () => {
+  it("DS-05@poc FR3: in a narrow box a display amount starts from amount-l, so the 55 % step of the ladder stays small enough to fit", () => {
+    const narrow = components.filter(
+      (d) =>
+        d.atRules.join().includes("@container (max-width:") &&
+        d.selector === '[data-design="v2"] .ws-amount-fit[data-size="display"]',
+    );
+    expect(narrow.map((d) => [d.property, d.value])).toEqual([["font-size", "var(--ws-text-amount-l-size)"]]);
+  });
+});

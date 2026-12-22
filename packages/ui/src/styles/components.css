@@ -589,6 +589,16 @@
   font-size: 0.55em;
 }
 
+/*
+ * DS-05@poc FR 3 with the larger `amount-xl` of design v2: the fit ladder stops at 55 % of the base size, so in a box too
+ * narrow for that the hero sum starts from `amount-l` instead. The box is a size container of the screen.
+ */
+@container (max-width: 16rem) {
+  [data-design="v2"] .ws-amount-fit[data-size="display"] {
+    font-size: var(--ws-text-amount-l-size);
+  }
+}
+
 /* CMP-07, DS-08 item 11: one unbreakable run; after a label it moves to a new line as a whole. */
 .ws-amount-fit {
   position: relative;
@@ -2065,7 +2075,8 @@ a.ws-goal-line:focus-visible {
 [data-design="v2"] .ws-page-tabs {
   position: relative;
   gap: var(--ws-tab-gap);
-  padding: var(--ws-space-1) var(--ws-space-1) 0;
+  /* The row scrolls sideways, so it clips: room for the focus ring (3 px and its 1 px offset) on every side. */
+  padding: var(--ws-space-1);
   border-block-end: 1px solid var(--ws-line);
 }
 
@@ -2112,6 +2123,15 @@ a.ws-goal-line:focus-visible {
   transition:
     transform var(--ws-duration-tab-slide) var(--ws-easing-standard),
     inline-size var(--ws-duration-tab-slide) var(--ws-easing-standard);
+}
+
+/* Forced colours drop an author's ground: the underline that marks the selected tab is also a border, which stays. */
+@media (forced-colors: active) {
+  [data-design="v2"] .ws-tabs::after,
+  [data-design="v2"] .ws-page-tabs::after {
+    box-sizing: border-box;
+    border-block-start: var(--ws-tab-indicator) solid;
+  }
 }
 
 /* The label is positioned, so it paints over the disabled ground, as on a card tab. */

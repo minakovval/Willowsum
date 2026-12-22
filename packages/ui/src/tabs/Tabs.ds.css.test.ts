@@ -143,6 +143,33 @@ describe("CMP-11@ds card tabs (design v2)", () => {
   });
 });
 
+describe("CMP-11@ds underline tabs: what the browser needs (design v2)", () => {
+  it("CMP-11@ds FR6, AC7: the page-tab row clips sideways, so it keeps room for the focus ring and its offset on every side", () => {
+    const offset = px(rule(".ws-page-tab:focus-visible")["outline-offset"]!);
+    const row = rule(`${V2} .ws-page-tabs`);
+    expect(row["padding"]!.trim().split(/\s+(?=var|0)/)).toHaveLength(1);
+    expect(px(row["padding"]!)).toBeGreaterThanOrEqual(layout["focus-ring-width"] + offset);
+  });
+
+  it("CMP-11@ds FR6, AC7: in forced colours the underline of card tabs and page tabs is a border, which stays, so the selected tab stays marked", () => {
+    for (const row of [".ws-tabs", ".ws-page-tabs"]) {
+      const forced = Object.fromEntries(
+        all
+          .filter(
+            (d) =>
+              d.atRules.join().includes("forced-colors: active") &&
+              d.selector.split(", ").includes(`${V2} ${row}::after`),
+          )
+          .map((d) => [d.property, d.value]),
+      );
+      expect(forced, row).toEqual({
+        "box-sizing": "border-box",
+        "border-block-start": "var(--ws-tab-indicator) solid",
+      });
+    }
+  });
+});
+
 describe("CMP-11@ds page tabs and the other tab-like controls (design v2)", () => {
   it("CMP-11@ds AC7, FR 6: the page tabs are underline tabs over a 1 px line, tab-gap apart, page-tab 14.5 px, the selected one ink in 600 with the ink bar, the others ink-muted in 400 without a ground", () => {
     const row = rule(`${V2} .ws-page-tabs`);

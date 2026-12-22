@@ -472,3 +472,17 @@ p.accounts-total .ws-amount-fit .ws-amount-currency {
 [data-design="v2"] p.accounts-total .ws-amount-fit .ws-amount-currency {
   font-size: 0.55em;
 }
+
+/* The main amount keeps design v1 as it was (no tracking) and takes `amount-xl` tracking in design v2 (DS-08@ds). */
+p.accounts-total .ws-amount-fit {
+  letter-spacing: normal;
+}
+
+[data-design="v2"] p.accounts-total .ws-amount-fit {
+  letter-spacing: var(--ws-text-amount-xl-tracking);
+}
+
+/* A narrow card starts the main amount from a smaller size (the rule of the amount itself, DS-05@poc FR 3). */
+p.accounts-total {
+  container-type: inline-size;
+}

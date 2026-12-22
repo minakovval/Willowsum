@@ -36,7 +36,7 @@ import {
   type Block,
   type RecurringPayment,
 } from "./card.ts";
-import { maskedNumber, money, negated, shortDate } from "./format.ts";
+import { compactMoney, maskedNumber, money, negated, shortDate } from "./format.ts";
 import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
 import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
 import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
@@ -417,7 +417,11 @@ function BalanceCard({
       {main ? (
         main.balanceSet ? (
           <p className="accounts-total">
-            <FitAmount value={money(locale, main.balance)} compact={null} size="display" />
+            <FitAmount
+              value={money(locale, main.balance)}
+              compact={compactMoney(locale, main.balance)}
+              size="display"
+            />
           </p>
         ) : (
           <NoBalance currency={main.currency} closed={a.status === "closed"} onSet={onSetBalance} />

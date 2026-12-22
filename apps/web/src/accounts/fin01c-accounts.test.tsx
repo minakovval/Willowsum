@@ -803,3 +803,46 @@ describe("GRID-02@poc «Рахунки» page grid", () => {
     }
   });
 });
+
+describe("DS-08@ds: the main amount of «Рахунки» and of the account card", () => {
+  it("DS-08@ds AC1: design v1 draws it without tracking, design v2 with the amount-xl tracking; the card is the size container of its fit", () => {
+    expect(css).toMatch(/p\.accounts-total \.ws-amount-fit \{\s*letter-spacing: normal;/);
+    expect(css).toMatch(
+      /\[data-design="v2"\] p\.accounts-total \.ws-amount-fit \{\s*letter-spacing: var\(--ws-text-amount-xl-tracking\);/,
+    );
+    expect(css).toMatch(/p\.accounts-total \{\s*container-type: inline-size;/);
+  });
+
+  it("DS-05@poc FR3, DS-08@ds AC1: a total too long for its card switches to the abbreviated form; the full value stays in the accessible name", async () => {
+    // jsdom has no layout: in the total's line every character is 10 px wide at full size and the line is 100 px.
+    const boxWidth = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!.get!;
+    const boxRect = Object.getOwnPropertyDescriptor(Element.prototype, "getBoundingClientRect")!
+      .value as () => DOMRect;
+    const width = vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(function (
+      this: Element,
+    ) {
+      return this.matches(".accounts-total") ? 100 : (boxWidth.call(this) as number);
+    });
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      if (!this.matches(".accounts-total .ws-amount-fit__probe")) return boxRect.call(this);
+      const scale = parseFloat((this as HTMLElement).style.fontSize) || 1;
+      return { width: (this.textContent?.length ?? 0) * 10 * scale } as DOMRect;
+    });
+    try {
+      renderAt("#/money/accounts", api([current], summary({ total: eur("12345678.90") })).client);
+      const card = await screen.findByRole("region", { name: "Гроші разом" });
+      const fit = () => card.querySelector(".accounts-total .ws-amount-fit")!;
+      await waitFor(() =>
+        expect(plain(fit().querySelector(".ws-amount:not(.ws-amount-fit__probe)")?.textContent)).toMatch(
+          /12,35 млн €/,
+        ),
+      );
+      expect(plain(fit().querySelector(".ws-visually-hidden")?.textContent)).toContain("12 345 678,90 €");
+    } finally {
+      width.mockRestore();
+      rect.mockRestore();
+    }
+  });
+});
