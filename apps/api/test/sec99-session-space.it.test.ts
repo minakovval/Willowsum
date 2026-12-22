@@ -11,6 +11,7 @@ import { defineRoute } from "../src/platform/http/route.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * Security review of PR #99 (ACC-01@poc part c1): the session → space binding of src/api.ts observed through the
@@ -108,6 +109,7 @@ beforeAll(async () => {
   const identity = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(db.databases.for("audit")),
     webOrigin: WEB,
     spaces,
