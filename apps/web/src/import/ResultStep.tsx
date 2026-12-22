@@ -12,6 +12,7 @@ import { ITEM_ORDER } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
@@ -45,16 +46,16 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const step = useResultStep(batchId);
   const { view } = step;
 
+  const { row, steps } = useWizardRow(t, batchId, "result");
   const head = (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "done" },
-        { label: t("import.step.result"), state: "current" },
-      ]}
+      size="page"
+      // CMP-14@main-flows «Поведінка»: after the apply the steps are shown passed and are not pressed.
+      steps={view.kind === "done" ? steps.map((s) => ({ ...s, locked: true })) : steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        window.location.assign(hrefFor(importPath(batchId, i === 0 ? "files" : "review")));
+        const r = row[i];
+        if (r && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );

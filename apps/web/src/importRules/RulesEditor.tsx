@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
-import { importPath } from "../routing/routes.ts";
-import { hrefFor } from "../routing/useHashPath.ts";
+import { stepHref, useWizardRow } from "../import/useStepRow.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
 import { ColumnReading, UnreadBlock } from "./ColumnReading.tsx";
 import { CheckDialog } from "./CheckDialog.tsx";
@@ -26,19 +25,18 @@ import "../import/import.css";
 import "../importTemplates/importTemplates.css";
 import "./importRules.css";
 
-/** The steps of the wizard above the editor (canvas PocMoneyImportRules): «Перевірка» is the current one. */
+/** The steps of the wizard above the editor: the real row, «Перевірка» is the current one. */
 function Steps({ batchId }: { batchId: string }) {
   const { t } = useI18n();
+  const { row, steps } = useWizardRow(t, batchId, "review");
   return (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "current" },
-        { label: t("import.step.result"), state: "unavailable" },
-      ]}
+      size="page"
+      steps={steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+        const r = row[i];
+        if (r && i < row.findIndex((x) => x.id === "review")) window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );

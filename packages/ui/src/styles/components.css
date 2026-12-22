@@ -3374,6 +3374,15 @@ button.ws-stepper-step[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
+/* CMP-14@main-flows: «не потрібен» under the name of a step that has nothing to choose. */
+.ws-stepper-note {
+  display: block;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  text-align: start;
+}
+
 .ws-stepper-mark {
   display: grid;
   place-items: center;
