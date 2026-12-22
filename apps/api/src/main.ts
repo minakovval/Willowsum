@@ -497,6 +497,7 @@ const cardPaymentTransfers = createCardPaymentTransfers({
   enabled: (householdId) => flags.isEnabled(householdId, "transactions.transfers"),
   mark: (householdId, actorAccountId, outflowId, inflowId) =>
     createTransferMarking(databases.for("transactions"), {
+      inRefundPair: refundPairLookup.inPair,
       accounts: createAccountDirectory(databases.for("accounts")),
       ledger: createLedger(databases.for("ledger")),
       audit,

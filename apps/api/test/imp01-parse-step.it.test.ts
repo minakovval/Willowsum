@@ -302,7 +302,7 @@ describe("IMP-01@poc FR 5, FR 10: «Розібрати» parses each file in the
       state: "parsed",
       refusal: null,
       accountId: space.eur,
-      engineVersion: "4",
+      engineVersion: "5",
       rowCount: 2,
       checks: { currency: "EUR", flags: [] },
       history: { status: "unknown" },
