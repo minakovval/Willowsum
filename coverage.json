@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T16:21:39.649Z",
-  "sha": "970e84dc004d4a8900f29ef0a855637fbf75b7cb",
+  "generatedAt": "2026-12-22T16:34:18.311Z",
+  "sha": "f0d7fe3b749b856c336c85d969ee387c149af7f0",
   "releases": [
     {
       "release": "PoC",
@@ -88,11 +88,11 @@
       "release": "accounts",
       "slices": 66,
       "FR": {
-        "covered": 542,
+        "covered": 543,
         "total": 649
       },
       "AC": {
-        "covered": 424,
+        "covered": 428,
         "total": 530
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 79
       },
       "items": {
-        "covered": 1033,
+        "covered": 1038,
         "total": 1258
       }
     },
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 36,
       "FR": {
-        "covered": 256,
+        "covered": 257,
         "total": 327
       },
       "AC": {
-        "covered": 289,
+        "covered": 293,
         "total": 353
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 29
       },
       "items": {
-        "covered": 569,
+        "covered": 574,
         "total": 709
       }
     },
@@ -368,11 +368,11 @@
       "release": "beta",
       "slices": 45,
       "FR": {
-        "covered": 152,
+        "covered": 153,
         "total": 450
       },
       "AC": {
-        "covered": 95,
+        "covered": 97,
         "total": 340
       },
       "EC": {
@@ -380,7 +380,7 @@
         "total": 90
       },
       "items": {
-        "covered": 275,
+        "covered": 278,
         "total": 880
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3508,
-    "mentions": 18237
+    "covered": 3513,
+    "mentions": 18254
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2863,10 +2863,13 @@
     "DS-13:eaa9c1d5b4ec1417",
     "DS-13:f055c40e577bc9f9",
     "DS-13:f9904532afd90cd3",
+    "DS-14:065c0e2c1735d62a",
     "DS-14:075b4a494ba455c0",
     "DS-14:10dc4224e15d43be",
     "DS-14:1127e09d1ec896ea",
     "DS-14:37c5952e9e836133",
+    "DS-14:3f922e19e89b7bd5",
+    "DS-14:4054f52ff8bbafcb",
     "DS-14:48521d9a2968b3f8",
     "DS-14:53ff389238c01372",
     "DS-14:579a9793738eccc9",
@@ -2880,8 +2883,10 @@
     "DS-14:914f88ce3b386f2f",
     "DS-14:96d6a1ab0b4d2e43",
     "DS-14:9bc2ff2e06b72764",
+    "DS-14:a328fb2bf16a55fc",
     "DS-14:a91a5991aeb409cf",
     "DS-14:aa8b247ba0a42011",
+    "DS-14:b5b23cd766f7f20f",
     "DS-14:c55d65f6c954918a",
     "DS-14:d0f08690f94d284b",
     "DS-14:d80b5b5354ee8515",
@@ -8262,11 +8267,11 @@
     "slice": "accounts",
     "slices": 66,
     "FR": {
-      "covered": 542,
+      "covered": 543,
       "total": 649
     },
     "AC": {
-      "covered": 424,
+      "covered": 428,
       "total": 530
     },
     "EC": {
@@ -8274,7 +8279,7 @@
       "total": 79
     },
     "items": {
-      "covered": 1033,
+      "covered": 1038,
       "total": 1258
     },
     "features": [
@@ -9210,11 +9215,11 @@
         "sectionName": "Дизайн-система",
         "block": "screens",
         "FR": {
-          "covered": 11,
+          "covered": 12,
           "total": 12
         },
         "AC": {
-          "covered": 8,
+          "covered": 12,
           "total": 13
         },
         "EC": {
@@ -9222,7 +9227,7 @@
           "total": 2
         },
         "items": {
-          "covered": 21,
+          "covered": 26,
           "total": 27
         },
         "fingerprintErrors": 0,
