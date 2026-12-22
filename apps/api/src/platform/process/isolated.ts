@@ -17,6 +17,12 @@ export type IsolatedOutcome<T> =
 
 export interface IsolatedLimits {
   readonly memoryMb: number;
+  /**
+   * The heap and the buffers outside it together (IMP-12@import FR 2): `resourceLimits` bound only V8's heap, while an
+   * unpacked stream is an ArrayBuffer beside it. Not given — only the heap is watched. Checked every 50 ms, so a job may
+   * pass it for a moment before it is ended.
+   */
+  readonly totalMemoryMb?: number;
   readonly timeoutMs: number;
 }
 
@@ -57,11 +63,16 @@ export function runIsolated<T>(
     // the hog then grows to that size, not to `memoryMb`, and the 60 s limit ends it (the flaky PARSE_MEMORY test).
     // The parent therefore also watches the worker's heap and ends it past the limit it was given.
     const heapCeiling = (limits.memoryMb + Math.min(32, limits.memoryMb)) * 1024 * 1024;
+    const totalCeiling = (limits.totalMemoryMb ?? Infinity) * 1024 * 1024;
     const watchdog = setInterval(() => {
       void worker
         .getHeapStatistics()
         .then((stats) => {
-          if (stats.used_heap_size > heapCeiling) finish({ ok: false, failure: "memory" });
+          if (
+            stats.used_heap_size > heapCeiling ||
+            stats.used_heap_size + stats.external_memory > totalCeiling
+          )
+            finish({ ok: false, failure: "memory" });
         })
         .catch(() => undefined);
     }, HEAP_WATCH_MS);

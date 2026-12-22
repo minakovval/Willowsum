@@ -4,6 +4,7 @@ import {
   type HistoryParser,
   type HistoryReadOptions,
   type Institution,
+  type PdfReadError,
   type StatementParser,
 } from "../../file-parsers/index.ts";
 import { FileNotFoundError, rejection, REJECTION_CODES, type FileStorage } from "../../file-storage/index.ts";
@@ -90,6 +91,11 @@ export function refusalCode(error: StatementParseError): string {
     case "UNKNOWN_SHEET":
       return "CORRUPTED";
   }
+}
+
+/** The same for a PDF (IMP-12@import FR 12, FR 13): a password is named as one, never as damage. */
+export function pdfRefusalCode(error: PdfReadError): string {
+  return error.code === "ENCRYPTED" || error.code === "CORRUPTED" ? error.code : `PDF_${error.code}`;
 }
 
 export function parsePorts(modules: ParseModules): ParsePorts {
