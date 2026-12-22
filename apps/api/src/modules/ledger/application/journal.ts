@@ -158,6 +158,16 @@ export interface LedgerTx {
   hasLiveEntries(accountId: string, exceptEventTypes: readonly string[]): Promise<boolean>;
   /** The entries in effect of the event types given with a posting on the account, in the order recorded. */
   liveEntriesOn(accountId: string, eventTypes: readonly string[]): Promise<Entry[]>;
+  /**
+   * The sum debited to the account by entries in effect (neither a reversal nor reversed) dated after `after` and up to
+   * `through`, of any event type but those given; a decimal string.
+   */
+  debitedBetween(
+    accountId: string,
+    after: string,
+    through: string,
+    exceptEventTypes: readonly string[],
+  ): Promise<string>;
   /** False when an entry with this idempotency key already exists (nothing is written then). */
   insertEntry(entry: NewEntry): Promise<boolean>;
   insertPostings(entryId: string, postings: readonly StoredPosting[]): Promise<void>;
@@ -580,6 +590,30 @@ export async function liveEntriesOn(
     const [account] = await tx.accounts([accountId]);
     if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
     return tx.liveEntriesOn(account.id, eventTypes);
+  });
+}
+
+/**
+ * FIN-14@accounts FR 3 (module accounts): what was debited to the account — for a card, the money put on it — after
+ * `after` and up to `through` (both YYYY-MM-DD), by the entries in effect of every event type but those given.
+ */
+export async function debitedBetween(
+  deps: JournalDeps,
+  householdId: string,
+  accountId: string,
+  period: { readonly after: string; readonly through: string },
+  exceptEventTypes: readonly LedgerEventType[],
+): Promise<Money> {
+  assertId(accountId, "UNKNOWN_ACCOUNT");
+  assertDate(period.after);
+  assertDate(period.through);
+  return deps.store.inHousehold(householdId, async (tx) => {
+    const [account] = await tx.accounts([accountId]);
+    if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
+    return Money.of(
+      await tx.debitedBetween(account.id, period.after, period.through, exceptEventTypes),
+      account.currency,
+    );
   });
 }
 

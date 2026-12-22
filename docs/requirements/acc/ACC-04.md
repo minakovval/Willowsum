@@ -54,7 +54,7 @@
 - [mobile-apps] Сценарії: UC-ACC-06, UC-ACC-22, UC-ACC-23, UC-ACC-24, UC-ACC-25, UC-ACC-26, UC-ACC-66
 - Модуль: identity
 - [лише poc] Перевіряється: apps/api/src/modules/identity/acc04-sessions.it.test.ts, apps/api/src/modules/identity/domain/rules.test.ts, apps/api/src/modules/identity/acc04-new-device.it.test.ts, apps/api/src/modules/identity/domain/device.test.ts, apps/api/src/modules/identity/acc05-profile.it.test.ts, apps/api/src/modules/identity/acc04-sign-in-journal.it.test.ts, apps/api/src/modules/identity/domain/journal.test.ts, apps/api/test/acc04-background.it.test.ts, apps/api/test/acc04-migration-0007.it.test.ts, apps/api/src/modules/identity/sec221-journal.it.test.ts, apps/api/src/modules/identity/sec221-letter.it.test.ts, apps/api/src/modules/identity/application/journal.test.ts, apps/web/src/auth/acc04-session.test.tsx, apps/web/src/auth/acc04-session-security.test.tsx, apps/web/src/auth/notMe.test.tsx, apps/web/src/auth/acc04-sign-out.test.tsx, apps/web/e2e/acc04-sign-out.spec.ts
-- [accounts] Перевіряється: —
+- [accounts] Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/src/modules/household/space-settings.it.test.ts, apps/api/src/modules/household/domain/spaces.test.ts, apps/api/src/modules/identity/domain/rules.test.ts
 
 [лише poc] **Мета.** Як користувач, я хочу, щоб забуті сесії завершувалися самі, а підозрілий вхід можна було одразу зупинити, щоб доступ до моїх даних був під контролем.
 [лише accounts] **Мета.** Як користувач, я хочу, щоб забуті сесії завершувалися самі, я міг вийти з усіх інших пристроїв і одразу зупинити підозрілий вхід, а також не втрачати незбережені зміни через тайм-аут, щоб доступ до моїх даних був під контролем.

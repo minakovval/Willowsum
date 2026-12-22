@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type MouseEvent,
   type ReactElement,
@@ -15,11 +16,17 @@ import {
 import { createPortal } from "react-dom";
 import { usePortalRoot } from "../dialog/portal.ts";
 import { space } from "../tokens/spacing.ts";
+import { designNear } from "../theme/useDesign.ts";
 
 /** Gap between the element and the tooltip; the `::before` bridge in components.css covers it. */
 const GAP = space["space-1"];
 /** The tooltip never comes closer than this to the window edges. */
 const EDGE = space["space-2"];
+
+/** Design v2 (CMP-25@ds FR 2): the arrow, a 10 px square turned 45°, starts 24 px from the panel's left edge. */
+const ARROW_SIZE = space["space-2"] + space["space-1"] / 2;
+const ARROW_OFFSET = space["space-5"];
+const ARROW_CENTRE = ARROW_OFFSET + ARROW_SIZE / 2;
 
 /** One tooltip at a time: opening one closes the one that is open (e.g. hover on one element, Tab to another). */
 let closeCurrent: (() => void) | null = null;
@@ -29,6 +36,8 @@ interface Position {
   top: number;
   left: number;
   placement: Placement;
+  /** Design v2: the left edge of the arrow inside the panel. */
+  arrow?: number;
 }
 
 export interface TooltipTriggerProps {
@@ -49,17 +58,25 @@ export function placeTooltip(
   trigger: Pick<DOMRect, "left" | "top" | "width" | "bottom">,
   tip: { width: number; height: number },
   view: { width: number; height: number },
+  arrowed = false,
 ): Position {
+  // With an arrow the gap is wider, so the arrow does not cover the element.
+  const gap = arrowed ? space["space-2"] : GAP;
   let placement: Placement = "top";
-  let top = trigger.top - GAP - tip.height;
+  let top = trigger.top - gap - tip.height;
   if (top < EDGE) {
     placement = "bottom";
-    top = trigger.bottom + GAP;
+    top = trigger.bottom + gap;
     if (top + tip.height > view.height - EDGE) top = Math.max(EDGE, view.height - EDGE - tip.height);
   }
-  const centred = trigger.left + trigger.width / 2 - tip.width / 2;
-  const left = Math.max(EDGE, Math.min(centred, view.width - EDGE - tip.width));
-  return { top, left, placement };
+  const middle = trigger.left + trigger.width / 2;
+  // Without an arrow the panel is centred on the element; with one, the arrow stands under the element's middle.
+  const wanted = middle - (arrowed ? ARROW_CENTRE : tip.width / 2);
+  const left = Math.max(EDGE, Math.min(wanted, view.width - EDGE - tip.width));
+  if (!arrowed) return { top, left, placement };
+  // The window edge moved the panel: the arrow moves the other way to keep pointing at the element.
+  const arrow = Math.max(0, Math.min(ARROW_OFFSET + wanted - left, tip.width - ARROW_SIZE));
+  return { top, left, placement, arrow };
 }
 
 /**
@@ -144,6 +161,7 @@ export function useTooltip(
           el.getBoundingClientRect(),
           { width: size.width, height: size.height },
           { width: window.innerWidth, height: window.innerHeight },
+          designNear(el) === "v2",
         ),
       );
     };
@@ -201,7 +219,15 @@ export function useTooltip(
             hidden={!open}
             data-placement={pos?.placement ?? "top"}
             data-positioned={pos ? "true" : undefined}
-            style={pos ? { top: `${pos.top}px`, left: `${pos.left}px` } : undefined}
+            style={
+              pos
+                ? ({
+                    top: `${pos.top}px`,
+                    left: `${pos.left}px`,
+                    ...(pos.arrow === undefined ? {} : { "--ws-tooltip-arrow": `${pos.arrow}px` }),
+                  } as CSSProperties)
+                : undefined
+            }
             onMouseEnter={() => setHover(true)}
             onMouseLeave={(e) => {
               if (e.relatedTarget instanceof Node && trigger.current?.contains(e.relatedTarget)) return;

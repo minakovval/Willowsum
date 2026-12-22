@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { brandColors, colors, contrastRatio, layout, radii, space } from "../tokens/index.ts";
+import { colors, contrastRatio, layout, radii, space } from "../tokens/index.ts";
 import { Segmented } from "./Segmented.tsx";
 
 /**
@@ -153,7 +153,7 @@ describe("CMP-12@poc Segmented: the group in the accessibility tree and the quie
     const chosen = rule('.ws-segmented[data-variant="quiet"] .ws-segmented-option:has(input:checked)');
     expect(chosen).toContain("box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);");
     expect(space["space-1"] / 2).toBe(2);
-    expect(colors.brand).toMatchObject({ light: brandColors.navy, dark: brandColors.sand });
+    // The value of `brand` in both themes is pinned in tokens/ds06-items.test.ts (DS-06@poc FR 6).
     for (const theme of ["light", "dark"] as const) {
       expect(contrastRatio(colors.brand[theme], colors["surface-200"][theme])).toBeGreaterThanOrEqual(3);
     }

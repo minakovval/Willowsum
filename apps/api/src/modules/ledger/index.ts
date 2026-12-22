@@ -17,6 +17,7 @@ import {
 import {
   alertIntegrityFindings,
   balanceAt,
+  debitedBetween,
   balancesAt,
   correct,
   dailyIntegrityCheck,
@@ -139,6 +140,16 @@ export interface Ledger {
     eventTypes: readonly LedgerEventType[],
   ): Promise<Entry[]>;
   /**
+   * FIN-14@accounts FR 3: what was debited to the account (for a card, the money put on it) by entries in effect dated
+   * after `period.after` and up to `period.through`, of any event type but those given.
+   */
+  debitedBetween(
+    householdId: string,
+    accountId: string,
+    period: { readonly after: string; readonly through: string },
+    exceptEventTypes: readonly LedgerEventType[],
+  ): Promise<Money>;
+  /**
    * The balance of an account on a date (inclusive); `asKnownAt` limits it to entries recorded by then. Served from
    * the daily balance cache when it can answer, else from the postings: the same numbers either way.
    */
@@ -177,6 +188,8 @@ export function createLedger(db: ModuleDatabase): Ledger {
     liveEntries: (householdId, source, eventType) => liveEntries(deps, householdId, source, eventType),
     hasLiveEntries: (householdId, accountId, except) => hasLiveEntries(deps, householdId, accountId, except),
     liveEntriesOn: (householdId, accountId, types) => liveEntriesOn(deps, householdId, accountId, types),
+    debitedBetween: (householdId, accountId, period, except) =>
+      debitedBetween(deps, householdId, accountId, period, except),
     balanceAt: (householdId, accountId, date, options) =>
       balanceAt(deps, householdId, accountId, date, options),
     balancesAt: (householdId, accountId, dates) => balancesAt(deps, householdId, accountId, dates),

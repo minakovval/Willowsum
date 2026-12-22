@@ -207,6 +207,7 @@ describe("ARC-03@poc FR 7: the web's «сьогодні» is the date in the spa
         dataRegion: "eu",
         reportingCurrency: "EUR",
         timeZone: "Europe/Kyiv",
+        idleTimeoutMinutes: 15,
       }),
     );
     await waitFor(() =>

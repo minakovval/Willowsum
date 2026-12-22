@@ -15,6 +15,7 @@ export {
   SOURCE_PAGE,
   latestOperationDate,
   earliestOperationDate,
+  debitedBetween,
   liveEntries,
   liveEntriesOn,
   openAccount,

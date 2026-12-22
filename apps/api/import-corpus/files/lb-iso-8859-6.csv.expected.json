@@ -1,0 +1,89 @@
+{
+  "file": "lb-iso-8859-6.csv",
+  "country": "LB",
+  "region": "middle-east",
+  "locale": "ar-LB",
+  "format": "csv",
+  "encoding": "iso-8859-6",
+  "accountCurrency": "LBP",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["ISO-8859-6 (старе арабське кодування)", "дуже великі суми лір після девальвації"],
+  "source": "типовий",
+  "opening": "354330900.00",
+  "closing": "420777000.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "192262500.00",
+      "currency": "LBP",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-942300.00",
+      "currency": "LBP",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-8829000.00",
+      "currency": "LBP",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-5985000.00",
+      "currency": "LBP",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-104612400.00",
+      "currency": "LBP",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-2097900.00",
+      "currency": "LBP",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-4500900.00",
+      "currency": "LBP",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "21353400.00",
+      "currency": "LBP",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-20312100.00",
+      "currency": "LBP",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1060200.00",
+      "currency": "LBP",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-101700.00",
+      "currency": "LBP",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-848700.00",
+      "currency": "LBP",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}
