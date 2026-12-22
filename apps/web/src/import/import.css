@@ -945,7 +945,7 @@
   flex-direction: column;
   gap: var(--ws-space-2);
   min-width: 0;
-  max-height: 100vh;
+  max-height: calc(100vh - var(--ws-space-4) - var(--ws-action-bar-height));
   overflow: auto;
 }
 .imp-q-compare {
