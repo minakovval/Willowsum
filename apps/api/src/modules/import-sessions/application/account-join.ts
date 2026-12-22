@@ -50,7 +50,7 @@ interface Candidate {
   readonly opening: string | null;
   readonly closing: string | null;
   readonly beforeLastDay: string | null;
-  readonly firstDayAmounts: readonly string[];
+  readonly firstDayAmounts: readonly string[] | null;
   readonly lastDayAmounts: readonly string[] | null;
 }
 
@@ -83,7 +83,7 @@ function candidateOf(f: FileReview): Candidate {
     opening: known ? bounds.opening : null,
     closing: known ? bounds.closing : null,
     beforeLastDay: known ? (bounds.beforeLastDay ?? null) : null,
-    firstDayAmounts: bounds.firstDayAmounts ?? [],
+    firstDayAmounts: bounds.firstDayAmounts ?? null,
     lastDayAmounts: bounds.lastDayAmounts ?? null,
   };
 }
@@ -106,9 +106,9 @@ const order = (a: Candidate, b: Candidate): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
-/** Every operation of the earlier file's last day is among the later file's first day. */
-function repeats(previous: Candidate, next: Candidate): boolean {
-  if (previous.lastDayAmounts === null) return false;
+/** Every operation of the earlier file's last day is among the later file's first day; null — a day is not known. */
+function repeats(previous: Candidate, next: Candidate): boolean | null {
+  if (previous.lastDayAmounts === null || next.firstDayAmounts === null) return null;
   const left = next.firstDayAmounts.map((v) => new Decimal(v));
   return previous.lastDayAmounts.every((v) => {
     const at = left.findIndex((x) => x.eq(v));
@@ -127,6 +127,8 @@ function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
   if (next.opening === null || earlier === null) return "balance-unknown";
   const opening = new Decimal(next.opening);
   if (!opening.eq(earlier)) return "balance-mismatch";
+  // The day may be repeated, its operations are not known: the closing balance may already have them.
+  if (repeated === null) return "balance-unknown";
   // Two cards both at 0.00 agree by chance: nothing moved between them that could tell them apart.
   return opening.isZero() ? "zero-balance" : null;
 }
