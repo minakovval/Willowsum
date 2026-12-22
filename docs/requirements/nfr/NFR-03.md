@@ -29,7 +29,7 @@
 - [cloud] Спільні правила: П-1, П-22, ARC-05, ARC-08, ARC-09, CICD-07
 - Сценарії: —
 - Модуль: —
-- [cloud] Перевіряється: tools/infra-check/test/server-backup-copies.test.mjs
+- [cloud] Перевіряється: tools/infra-check/test/server-backup-copies.test.mjs, apps/api/src/platform/adapters/erasure-log/live.test.ts
 
 **Мета.** Як користувач, я хочу, щоб сервіс був доступний і щоб мої дані можна було відновити після збою диска, сервера чи помилки оператора, щоб не втратити облік, який я вів роками.
 
