@@ -14,7 +14,7 @@ import {
   createCategoryDirectory,
   createFileCategoryCreation,
 } from "../src/modules/categories/index.ts";
-import { createCategoryCreationGate } from "../src/account-creation-gate.ts";
+import { createAccountCreationGate, createCategoryCreationGate } from "../src/account-creation-gate.ts";
 import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
 import {
   createTransferMatchingServices,
@@ -48,6 +48,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
 
@@ -107,6 +108,20 @@ async function newSpace(): Promise<Space> {
   };
 }
 
+/** One more EUR account of the space, as the test's accounts port and the accounts tables hold it. */
+async function addAccount(householdId: string, accountId: string = randomUUID()): Promise<string> {
+  const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
+  const posting: PostingAccount = { accountId, kind: "current", status: "active", subaccounts: [sub] };
+  accountsOf.set(`${householdId}/${accountId}`, posting);
+  await seedPostingAccount(db.owner, householdId, posting);
+  await ledger.openAccount(
+    householdId,
+    { module: "accounts", id: sub.subaccountId },
+    { type: "asset", currency: "EUR", id: sub.ledgerAccountId },
+  );
+  return accountId;
+}
+
 function call(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown) {
   return app.inject({
     method,
@@ -140,8 +155,16 @@ function statement(lines: readonly Line[]): Buffer {
   );
 }
 
-async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<string> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+async function parsedBatch(
+  space: Space,
+  name: string,
+  bytes: Buffer,
+  bound = true,
+  second?: { bytes: Buffer; accountId: string },
+): Promise<string> {
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -150,6 +173,14 @@ async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<s
       `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
     ),
     bytes,
+    ...(second
+      ? [
+          Buffer.from(
+            `\r\n--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="second.csv"\r\nContent-Type: text/csv\r\n\r\n`,
+          ),
+          second.bytes,
+        ]
+      : []),
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ]);
   const uploaded = await app.inject({
@@ -165,7 +196,10 @@ async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<s
   expect(uploaded.statusCode, uploaded.body).toBe(201);
   const fileIds = (uploaded.json().files as { id: string }[]).map((f) => f.id);
   const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
-    files: fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    files: fileIds.map((fileId, i) => ({
+      fileId,
+      ...(bound ? { accountId: i === 1 && second ? second.accountId : space.eur } : {}),
+    })),
   });
   expect(started.statusCode, started.body).toBe(200);
   const worker = createWorker({
@@ -338,11 +372,22 @@ beforeAll(async () => {
           clock,
           newId: randomUUID,
           parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          accountCreation: createAccountCreationGate({
+            flags: { isEnabled: async () => true },
+            entitlements: { isEnabled: async () => true },
+          }),
           categoryCreation: createCategoryCreationGate({
             flags: { isEnabled: async () => true },
             entitlements: { isEnabled: async () => true },
           }),
           apply: {
+            accounts: {
+              create: async (householdId, _actor, input) => {
+                if (!accountsOf.has(`${householdId}/${input.id}`)) await addAccount(householdId, input.id);
+                return { kind: "created", accountId: input.id };
+              },
+              setOpeningBalance: async () => ({ kind: "not-found" }) as never,
+            },
             categories: createFileCategoryCreation({
               db: db.databases.for("categories"),
               audit,
@@ -918,6 +963,209 @@ describe("IMP-04@main-flows FR 4 (#1798): the holder of the fingerprint is a row
 const preview = async (space: Space, batchId: string) =>
   (await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback;
 
+describe("IMP-16@poc AC3: the later file got its account by a decision, not at the upload (#2347)", () => {
+  const decide = async (space: Space, batchId: string, decisions: (fileId: string) => object[]) => {
+    const { rows } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM import_sessions.batch_files WHERE household_id = $1 AND batch_id = $2`,
+      [space.householdId, batchId],
+    );
+    const res = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+      decisions: decisions(rows[0]!.id),
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  };
+  const applyNow = (space: Space, batchId: string) =>
+    call(space, "POST", `/v1/import/batches/${batchId}/apply`);
+  const own = (fileId: string, extra: object) => [{ kind: "file-account", fileId, account: "own", ...extra }];
+  const states = async (space: Space) => (await restoreJobs(space.householdId)).map((j) => j.state);
+  const inAccount = async (space: Space, batchId: string) =>
+    (await ofBatch(space, batchId)).map((t) => [t.amount, t.account_id]);
+  const rows: Line[] = [
+    ...lines("-10.00", "-20.00"),
+    { date: "20.04.2026", amount: "-7.00", description: "Нова" },
+  ];
+
+  async function existingOwn(space: Space) {
+    const first = await applied(space, "a.csv", lines("-10.00", "-20.00", "-5.00"));
+    const later = await parsedBatch(space, "b.csv", statement(rows), false);
+    await decide(space, later, (f) => own(f, { action: "existing", accountId: space.eur }));
+    const res = await applyNow(space, later);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await ofBatch(space, later)).toHaveLength(1);
+    return { first, later };
+  }
+
+  it("IMP-16@poc AC3: «Це мій наявний» — the skipped rows are in the account after the rollback, the balance is right, the job is done and writes nothing more", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await existingOwn(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await states(space)).toEqual(["done"]);
+    expect(await inAccount(space, later)).toEqual([
+      ["-10", space.eur],
+      ["-20", space.eur],
+      ["-7", space.eur],
+    ]);
+    expect(await balance(space)).toBe("-37.00");
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'queued', attempts = 0 WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-37.00");
+  });
+
+  it("IMP-16@poc FR 7 (sec2352): the job ends after the rows are written and before they are marked — the second run writes nothing twice", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await existingOwn(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    const once = await transactions(space.householdId);
+    await db.owner.query(
+      `UPDATE import_sessions.skipped_rows SET restored_at = NULL WHERE household_id = $1`,
+      [space.householdId],
+    );
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'queued', attempts = 0
+        WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    await drain(space);
+    expect(await states(space)).toEqual(["done"]);
+    expect(await transactions(space.householdId)).toEqual(once);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-37.00");
+    expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
+  });
+
+  it("IMP-16@poc FR 7, AC5 (sec2352): a decision that names another space's account — nothing is written in either space, the rows stay skipped", async () => {
+    nowMs = start;
+    const [space, other] = [await newSpace(), await newSpace()];
+    const { first, later } = await existingOwn(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    const changed = await db.owner.query(
+      `UPDATE import_sessions.decisions SET decision = jsonb_set(decision, '{accountId}', to_jsonb($3::text))
+        WHERE household_id = $1 AND batch_id = $2 AND decision->>'kind' = 'file-account'`,
+      [space.householdId, later, other.eur],
+    );
+    expect(changed.rowCount).toBe(1);
+    await db.owner.query(`UPDATE import_sessions.skipped_rows SET account_id = $2 WHERE household_id = $1`, [
+      space.householdId,
+      other.eur,
+    ]);
+    await drain(space);
+    expect(await states(space)).not.toEqual(["done"]);
+    expect(await ofBatch(space, later)).toHaveLength(1);
+    expect(await transactions(other.householdId)).toEqual([]);
+    expect(await balance(other)).toBe("0.00");
+    expect((await skippedRows(space.householdId)).some((r) => r.restored)).toBe(false);
+  });
+
+  it("IMP-16@poc AC3: a job left dead from before the fix is picked up by the daily recovery and writes the rows", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await existingOwn(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET state = 'dead', attempts = 8
+        WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+      [space.householdId],
+    );
+    const tasks = schedulerDailyTasks({
+      databases: db.databases,
+      audit,
+      spaces: { spaceIds: async () => [space.householdId], membershipOf: spaces.membershipOf },
+      now: clock.now,
+    });
+    await tasks.find((t) => t.name === "import-sessions.hand-off-recovery")!.run();
+    await drain(space);
+    expect(await states(space)).toEqual(["done"]);
+    expect(await ofBatch(space, later)).toHaveLength(3);
+    expect(await balance(space)).toBe("-37.00");
+  });
+
+  it("IMP-16@poc AC3: an account «Створити рахунок» made (left by a refused apply, then imported into) gets its skipped rows", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const later = await parsedBatch(space, "b.csv", statement(rows), false);
+    await decide(space, later, (f) => own(f, { action: "create", name: "Нова картка", currency: "EUR" }));
+    refuseWrites = true;
+    try {
+      expect((await applyNow(space, later)).statusCode).not.toBe(200);
+    } finally {
+      refuseWrites = false;
+    }
+    const made = [...accountsOf.keys()]
+      .filter((k) => k.startsWith(`${space.householdId}/`))
+      .map((k) => k.split("/")[1]!)
+      .find((id) => id !== space.eur)!;
+    const first = await applied({ ...space, eur: made }, "a.csv", lines("-10.00", "-20.00", "-5.00"));
+    const res = await applyNow(space, later);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await inAccount(space, later)).toEqual([["-7", made]]);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await states(space)).toEqual(["done"]);
+    expect(await inAccount(space, later)).toEqual([
+      ["-10", made],
+      ["-20", made],
+      ["-7", made],
+    ]);
+  });
+
+  it("IMP-16@poc AC3: a file with several accounts — each account's skipped rows are written into that account", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const cash = await addAccount(space.householdId);
+    const table = (...more: string[]) =>
+      Buffer.from(
+        [
+          "Дата;Рахунок;Опис;Сума;Валюта",
+          "13.04.2026;Картка;Кава;-10.00;EUR",
+          "14.04.2026;Готівка;Ринок;-20.00;EUR",
+          "17.04.2026;Картка;Аптека;-30.00;EUR",
+          "18.04.2026;Готівка;Квиток;-40.00;EUR",
+          ...more,
+        ].join("\r\n") + "\r\n",
+        "utf8",
+      );
+    const applyTable = async (name: string, bytes: Buffer) => {
+      const batchId = await parsedBatch(space, name, bytes, false);
+      await decide(space, batchId, (fileId) => [
+        { kind: "file-account", fileId, account: "a0", action: "existing", accountId: space.eur },
+        { kind: "file-account", fileId, account: "a1", action: "existing", accountId: cash },
+      ]);
+      const res = await applyNow(space, batchId);
+      expect(res.statusCode, res.body).toBe(200);
+      return batchId;
+    };
+    const first = await applyTable("a.csv", table());
+    const later = await applyTable(
+      "b.csv",
+      table("15.04.2026;Картка;Хліб;-3.00;EUR", "16.04.2026;Готівка;Сік;-4.00;EUR"),
+    );
+    expect(await inAccount(space, later)).toEqual([
+      ["-3", space.eur],
+      ["-4", cash],
+    ]);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect(await states(space)).toEqual(["done"]);
+    expect(await inAccount(space, later)).toEqual([
+      ["-10", space.eur],
+      ["-20", cash],
+      ["-30", space.eur],
+      ["-40", cash],
+      ["-3", space.eur],
+      ["-4", cash],
+    ]);
+    expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
+  });
+});
+
 describe("IMP-16@poc FR 7: the rollback dialog counts the rows later batches skipped", () => {
   it("IMP-16@poc FR 7: GET …/rollback gives skippedLater — the rows of later batches skipped as duplicates of this batch; the later batch itself and a batch nobody skipped against give 0", async () => {
     nowMs = start;
@@ -1136,5 +1384,27 @@ describe("BUD-01@main-flows FR 4 (#1724): the category from the file after a rol
     expect(rows.map((r) => new Decimal(r.amount).toFixed(0))).toEqual(["-20", "-10", "-7"]);
     expect(rows.map((r) => r.category_id)).toEqual([made, made, made]);
     expect(new Set(rows.map((r) => r.source))).toEqual(new Set([rows[0]!.source]));
+  });
+});
+
+describe("IMP-16@poc AC3: a closed account of another file of the later batch", () => {
+  it("IMP-16@poc AC3: the later batch's other file is bound to an account closed since — the skipped rows are still written", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const other = await addAccount(space.householdId);
+    const first = await applied(space, "a.csv", lines("-10.00", "-20.00", "-5.00"));
+    const later = await parsedBatch(space, "b.csv", statement(lines("-10.00", "-20.00")), true, {
+      bytes: statement([{ date: "21.04.2026", amount: "-8.00", description: "Інша" }]),
+      accountId: other,
+    });
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    const key = `${space.householdId}/${other}`;
+    accountsOf.set(key, { ...accountsOf.get(key)!, status: "closed" });
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    await drain(space);
+    expect((await restoreJobs(space.householdId)).map((j) => j.state)).toEqual(["done"]);
+    expect((await skippedRows(space.householdId)).every((r) => r.restored)).toBe(true);
+    expect(await balance(space)).toBe("-30.00");
   });
 });

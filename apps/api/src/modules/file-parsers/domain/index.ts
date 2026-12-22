@@ -102,6 +102,7 @@ export {
   INSTITUTION_LIMITS,
   PRINTED_BANK_LIMITS,
   printedBank,
+  isTradeJournal,
 } from "./detect.ts";
 export type { DetectedAccount, Institution } from "./detect.ts";
 export { readFigures } from "./figures.ts";
@@ -117,6 +118,7 @@ export type {
 } from "./checks.ts";
 export { feesTaken, readFeeBasis, withFeeBasis } from "./fees.ts";
 export type { FeeBasis, FeeReading } from "./fees.ts";
+export { settleAmountDecimal } from "./amount-decimal.ts";
 export { readCardDebt } from "./card-debt.ts";
 export type { CardDebt, CardDebtReading } from "./card-debt.ts";
 export { SIGN_BASES, SIGN_CONFIDENCE, reviewSigns } from "./signs.ts";

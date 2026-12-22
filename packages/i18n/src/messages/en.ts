@@ -1104,19 +1104,37 @@ export const en: Messages = {
   "planning.budget.wizard.method.spending.body":
     "Each category limit is the average spending for {months}, rounded to {unit}. The income plan is the average income for those months: {income}. You can change every amount before saving.",
   "planning.budget.wizard.method.spending.none":
-    "Each category limit is the average spending over the last 3 full months, rounded to {unit}. The income plan is the average income for those months.",
+    "Each category limit is the average spending over the last 3 full months with transactions, rounded to {unit}. The income plan is the average income for those months.",
   "planning.budget.wizard.method.history.one": "{count} full month of categorised transactions.",
   "planning.budget.wizard.method.history.few": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.history.many": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.history.other": "{count} full months of categorised transactions.",
   "planning.budget.wizard.method.needHistory.one":
-    "At least 3 months of categorised transactions are needed · now {count} full month",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full month",
   "planning.budget.wizard.method.needHistory.few":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.many":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
   "planning.budget.wizard.method.needHistory.other":
-    "At least 3 months of categorised transactions are needed · now {count} full months",
+    "At least 3 months of categorised transactions in a row are needed · now {count} full months",
+  "planning.budget.wizard.method.uncategorized.one":
+    "There are transactions, but {count} of them has no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.uncategorized.other":
+    "There are transactions, but {count} of them have no category. 3 full months in a row with categorised transactions are needed.",
+  "planning.budget.wizard.method.noTransactions": "There are no transactions yet.",
+  "planning.budget.wizard.method.needHistory.none":
+    "At least 3 full months in a row are needed — there is no full month with transactions yet.",
+  "planning.budget.wizard.method.categorize": "Assign categories",
+  "planning.budget.wizard.method.import": "Import statements",
+  "planning.budget.wizard.base.label": "Months to calculate from",
+  "planning.budget.wizard.base.dataEnds": "The data ends in {month} {year}",
+  "planning.budget.wizard.base.older": "Not the latest months: {months}",
+  "planning.budget.wizard.base.check": "Check the limits: spending may have changed.",
+  "planning.budget.wizard.base.error": "Could not calculate for this period. Try again.",
   "planning.budget.wizard.method.zero": "Start from scratch",
   "planning.budget.wizard.method.zero.body":
     "Standard category groups without amounts. You set the limits and the income plan yourself.",
@@ -2540,7 +2558,20 @@ export const en: Messages = {
   "recurring.count.other": "{count} payments",
   "recurring.add": "Add manually",
   "recurring.empty.title": "No regular payments yet",
-  "recurring.empty.body": "Add a payment manually or confirm the ones found in your transactions.",
+  "recurring.empty.body":
+    "Add a payment manually. The app finds repeating charges by itself once it sees at least three similar ones.",
+  "recurring.empty.body.found": "Add a payment manually or look through the ones found below.",
+  "recurring.empty.body.noCounterparty":
+    "Add a payment manually. Your transactions name no counterparty, so the app cannot find repeating charges.",
+  "recurring.history.title": "Found in history",
+  "recurring.history.hint":
+    "Transactions on the accounts of these payments stop in {month} {year}. Are the payments still active?",
+  "recurring.history.last": "last {date}",
+  "recurring.history.keep": "Still active",
+  "recurring.history.keep.named": "Still active: {name}",
+  "recurring.history.stop": "Not any more",
+  "recurring.history.stop.named": "Not any more: {name}",
+  "recurring.history.showAll": "Show all",
   "recurring.error.title": "Error. Could not load regular payments",
   "recurring.error.retry": "Try again",
   "recurring.error.code": "Code: {code}",
@@ -4197,6 +4228,23 @@ export const en: Messages = {
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",
   "importAccounts.saveFailed": "Error: could not save the choice. Try again.",
+  "importAccounts.currency.unknown":
+    "The currency of this account was not recognised, so it cannot be created yet. Choose an existing account or skip it.",
+  "importAccounts.refused.title": "Not every choice was saved",
+  "importAccounts.refused.saved": "The other choices are saved. Change the choice in these rows:",
+  "importAccounts.refused.fix": "Change the choice in these rows:",
+  "importAccounts.refused.row": "Not saved: {reason}",
+  "importAccounts.refused.currency":
+    "the account's currency was not recognised — choose an existing account or skip it",
+  "importAccounts.refused.name": "there is no name for the new account",
+  "importAccounts.refused.unknownAccount": "the chosen account is no longer among yours — choose another one",
+  "importAccounts.refused.iban": "the IBAN in the file differs from the IBAN of the chosen account",
+  "importAccounts.refused.addCurrency": "the chosen currency cannot be added to this account",
+  "importAccounts.refused.balance": "today's balance is not valid — check the amount",
+  "importAccounts.refused.other": "this choice does not fit the file — choose another one",
+  "importAccounts.saveBusy": "The file is still being read. Try again in a moment.",
+  "importAccounts.saveFailed.text":
+    "Check your internet connection and press “Next” or change the choice again.",
   "importAccounts.blocked.forbidden.title": "You cannot create an account here",
   "importAccounts.blocked.forbidden.text":
     "Creating accounts is switched off for this space. Choose an existing account or skip this one.",
@@ -4306,6 +4354,18 @@ export const en: Messages = {
   "import.draft.continue": "Continue import",
   "import.draft.error": "Could not open the draft. Try again.",
   "import.draft.disabled": "There is an unfinished import — continue it from the banner.",
+  "import.draft.cancel": "Cancel import",
+  "import.draft.cancel.title": "Cancel the unfinished import?",
+  "import.draft.cancel.text":
+    "This will be deleted: {files} and everything you have chosen. Nothing has been written to transactions. You cannot undo this.",
+  "import.draft.cancel.keep": "Keep draft",
+  "import.draft.cancel.busy": "Cancelling…",
+  "import.draft.cancel.failed": "Error: could not cancel the import. Try again.",
+  "import.draft.applied.title": "The import was not cancelled",
+  "import.draft.applied.text":
+    "It was already applied in another window or on another device, so the transactions are recorded.",
+  "import.draft.missing.title": "There is no unfinished import any more",
+  "import.draft.missing.text": "It was deleted in another window or on another device.",
   "import.draft.restart": "Start over",
   "import.draft.delete": "Delete draft",
   "import.draft.deleteFailed": "Could not delete the draft. Try again.",
@@ -4355,6 +4415,9 @@ export const en: Messages = {
   "import.template.fixFor": "Fix the rules: {name}",
   "import.template.banner":
     "A template was found but the format has changed. Review the changes in the check step.",
+  "import.file.remove": "Remove file",
+  "import.file.removeFailed": "Could not remove the file. Try again.",
+  "import.file.removed": "File {name} removed",
   "import.action.another": "Upload another file",
   "import.action.retry": "Try again",
   "import.refused.network": "Could not upload the file. Check your connection.",

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Badge, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper, WizardBar } from "@willowsum/ui";
 import {
@@ -80,6 +80,23 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const [dragging, setDragging] = useState(false);
   const [removeFailed, setRemoveFailed] = useState(false);
   const groupId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  // IMP-01@main-flows FR 10: the rows whose «Прибрати файл» runs or did not work, the announcement and the next focus.
+  const removing = useRef(new Set<string>());
+  const [busyRows, setBusyRows] = useState<ReadonlySet<string>>(new Set());
+  const [failedRows, setFailedRows] = useState<ReadonlySet<string>>(new Set());
+  const [announcement, setAnnouncement] = useState("");
+  const focusKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = focusKey.current;
+    if (key === null) return;
+    focusKey.current = null;
+    // Only a focus that went with the removed row is placed again.
+    if (document.activeElement === null || document.activeElement === document.body) {
+      const next = root.current?.querySelector<HTMLElement>(`[data-remove-key="${key}"]`);
+      (next ?? root.current?.querySelector<HTMLElement>(".imp-drop button"))?.focus();
+    }
+  });
 
   // CMP-14@main-flows «Крок, якого може не бути»: the row is built from the steps that exist. «Категорії» (IMP-08@main-flows
   // FR 5) is in it when one of the parsed files has the user's category column; it is asked once every file is parsed.
@@ -180,9 +197,31 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     else setRemoveFailed(true);
   };
 
+  const removeRow = async (row: FileRow) => {
+    if (removing.current.has(row.key)) return;
+    removing.current.add(row.key);
+    setBusyRows(new Set(removing.current));
+    setFailedRows((old) => new Set([...old].filter((k) => k !== row.key)));
+    setAnnouncement("");
+    const next = rows.slice(rows.indexOf(row) + 1).find(removable)?.key ?? "";
+    const result = await step.removeRow(row);
+    removing.current.delete(row.key);
+    if (result !== "failed") focusKey.current = next;
+    setBusyRows(new Set(removing.current));
+    if (result === "failed") return setFailedRows((old) => new Set([...old, row.key]));
+    setAnnouncement(t("import.file.removed", { name: row.name }));
+    if (result === "emptied") {
+      const preselected = preset ? importForAccountPath(preset) : IMPORT_WIZARD_PATH;
+      window.location.replace(hrefFor(preselected));
+    }
+  };
+
   return (
-    <div className="imp">
+    <div className="imp" ref={root}>
       {head}
+      <span className="ws-visually-hidden" data-testid="import-announcement" aria-live="polite">
+        {announcement}
+      </span>
       <h2 className="imp-title ws-text-heading-3">{t("import.files.title", { count: rows.length })}</h2>
       <p className="imp-intro ws-muted">{t("import.files.text")}</p>
 
@@ -271,6 +310,9 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
                   step.dismiss(row.key);
                   picker.current?.click();
                 }}
+                onRemove={() => void removeRow(row)}
+                removing={busyRows.has(row.key)}
+                removeFailed={failedRows.has(row.key)}
               />
             ))}
           </ul>
@@ -334,6 +376,14 @@ interface LineProps {
   onRetryUpload: () => void;
   onRetryParse: () => void;
   onAnother: () => void;
+  onRemove: () => void;
+  removing: boolean;
+  removeFailed: boolean;
+}
+
+/** IMP-01@main-flows FR 10: the rows that hold the import back or were refused have «Прибрати файл». */
+function removable(row: FileRow): boolean {
+  return ["failed", "rejected", "network", "needs-rules"].includes(row.phase);
 }
 
 /**
@@ -485,7 +535,7 @@ function FileLine(p: LineProps) {
         {refused ? (
           <span className="imp-reason">
             <span>{reasonText(t, locale, row)}</span>
-            {row.code ? (
+            {row.code && row.code !== "NO_TRANSACTIONS" ? (
               <span className="ws-muted">{t("import.refused.code", { code: row.code })}</span>
             ) : null}
           </span>
@@ -523,18 +573,32 @@ function FileLine(p: LineProps) {
             ) : null}
           </fieldset>
         ) : null}
-        {row.phase === "network" ? (
+        {removable(row) ? (
           <span className="imp-actions">
-            <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
+            {row.phase === "network" ? (
+              <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryUpload} />
+            ) : null}
+            {/* A file with no transactions reads the same every time: no retry. */}
+            {row.phase === "failed" && row.code !== "NO_TRANSACTIONS" ? (
+              <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryParse} />
+            ) : null}
+            {row.phase === "failed" || row.phase === "rejected" ? (
+              <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
+            ) : null}
+            <Button
+              size="sm"
+              variant="quiet"
+              label={t("import.file.remove")}
+              ariaLabel={`${t("import.file.remove")} ${row.name}`}
+              disabled={p.removing}
+              data-remove-key={row.key}
+              onClick={p.onRemove}
+            />
           </span>
-        ) : row.phase === "failed" ? (
-          <span className="imp-actions">
-            <Button size="sm" label={t("import.action.retry")} onClick={p.onRetryParse} />
-            <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
-          </span>
-        ) : row.phase === "rejected" ? (
-          <span className="imp-actions">
-            <Button size="sm" variant="quiet" label={t("import.action.another")} onClick={p.onAnother} />
+        ) : null}
+        {p.removeFailed ? (
+          <span role="alert" className="imp-note imp-note-warn">
+            {t("import.file.removeFailed")}
           </span>
         ) : null}
       </span>

@@ -38,6 +38,14 @@ export function isFresh(lastDate: string, frequency: Frequency, today: string): 
   return addDays(scheduleDate(lastDate, frequency, 1), FRESH_GRACE_DAYS) >= today;
 }
 
+/**
+ * ACC-06@accounts AC6: whether a payment in `currency`, set on `today` with `anchorDate`, is accepted — a withdrawn
+ * currency only when both days are before its withdrawal. A day that is no date is left to the field's own check.
+ */
+export function isPaymentCurrencyAccepted(currency: string, today: string, anchorDate: string): boolean {
+  return [today, anchorDate].every((date) => !isCalendarDate(date) || isCurrencyAcceptedOn(currency, date));
+}
+
 /** A positive amount as typed, with at most the currency's minor units; null when it is not one. */
 export function parsePositiveAmount(text: string, currency: string): Money | null {
   if (!AMOUNT_RE.test(text) || !isCurrencyCode(currency)) return null;
@@ -99,9 +107,8 @@ export function checkPayment(
   else if ([...name].length > NAME_MAX || /[\p{Cc}\u2028\u2029]/u.test(name))
     issues.push({ field: "name", issue: "too_long" });
   const parsed = parsePositiveAmount(input.amount.amount, input.amount.currency);
-  const accepted = (date: string) =>
-    !isCalendarDate(date) || isCurrencyAcceptedOn(input.amount.currency, date);
-  const expected = parsed !== null && accepted(today) && accepted(input.anchorDate) ? parsed : null;
+  const accepted = isPaymentCurrencyAccepted(input.amount.currency, today, input.anchorDate);
+  const expected = parsed !== null && accepted ? parsed : null;
   if (expected === null) issues.push({ field: "amount", issue: "invalid" });
   if (!FREQUENCIES.includes(input.frequency)) issues.push({ field: "frequency", issue: "invalid" });
   if (!isCalendarDate(input.anchorDate)) issues.push({ field: "anchorDate", issue: "invalid" });

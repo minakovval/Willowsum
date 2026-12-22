@@ -167,12 +167,22 @@ export interface BudgetReads {
     to: string,
     currency: string,
   ): Promise<{
-    readonly amounts: readonly (CountedAmount & { readonly period: Period; readonly oneOff?: boolean })[];
+    readonly amounts: readonly (CountedAmount & {
+      readonly period: Period;
+      readonly oneOff?: boolean;
+      /**
+       * Counted in the sums, but no operation of its month (FR 2): a share «На кілька місяців» of an operation dated in
+       * another month, a transfer's fee or difference, a loan's calculated interest.
+       */
+      readonly noOperation?: boolean;
+    })[];
     readonly nearestRateCount: number;
     readonly unavailableCount: number;
   }>;
   /** BUD-06@PoC FR 4, FR 5: the date of the first counted transaction of these accounts; null — none. */
   historyStart(householdId: string, accountIds: readonly string[]): Promise<string | null>;
+  /** BUD-02@PoC FR 2: the date of the last counted transaction of these accounts up to `until`; null — none. */
+  historyEnd(householdId: string, accountIds: readonly string[], until: string): Promise<string | null>;
 }
 
 /**

@@ -1371,6 +1371,24 @@ export async function budgetFirstDate(
   return rows[0]?.first ?? null;
 }
 
+/** BUD-02@PoC FR 2: the date of the last such transaction up to `until` — where the wizard starts looking back. */
+export async function budgetLastDate(
+  q: ModuleQueryRunner,
+  householdId: string,
+  accountIds: readonly string[],
+  until: string,
+): Promise<string | null> {
+  if (accountIds.length === 0) return null;
+  const { rows } = await q.query<{ last: string | null }>(
+    `SELECT to_char(max(t.occurred_on), 'YYYY-MM-DD') AS last
+       FROM transactions t
+      WHERE t.household_id = $1 AND t.account_id = ANY($2::uuid[]) AND NOT t.hidden AND t.merged_into IS NULL
+        AND t.transfer_id IS NULL AND t.one_sided IS DISTINCT FROM 'marked' AND t.occurred_on <= $3::date`,
+    [householdId, [...accountIds], until],
+  );
+  return rows[0]?.last ?? null;
+}
+
 /**
  * BUD-03@PoC FR 5 «Платіж місяця вважається сплаченим, коли в місяці є перший платіж на цей рахунок»: which of these
  * accounts got money in the dates — a shown transaction with a positive amount, a side of a transfer too (a loan is
@@ -1520,6 +1538,107 @@ export async function recurringHistory(
     currency: r.currency,
     counterparty: r.counterparty,
   }));
+}
+
+/**
+ * BUD-07@PoC EC6 (module recurring): the breaks of each account's transactions up to `to` — a day with `gapDays` or more
+ * to the account's next one, and its latest day — latest first, at most `limit`. Every transaction counts, with a
+ * counterparty or not, hidden or a side of a transfer; one merged into another does not. `dense` — a transaction less
+ * than `gapDays` before that day. Read only.
+ */
+export async function recurringBreaks(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: { readonly to: string; readonly gapDays: number; readonly limit: number },
+): Promise<
+  {
+    readonly accountId: string;
+    readonly after: string;
+    readonly until: string | null;
+    readonly dense: boolean;
+  }[]
+> {
+  const { rows } = await q.query<{
+    account_id: string;
+    after: string;
+    until: string | null;
+    dense: boolean;
+  }>(
+    `WITH days AS (
+       SELECT DISTINCT account_id, occurred_on AS day FROM transactions
+        WHERE household_id = $1 AND occurred_on <= $2::date AND merged_into IS NULL),
+     around AS (
+       SELECT account_id, day, lag(day) OVER w AS before, lead(day) OVER w AS next FROM days
+       WINDOW w AS (PARTITION BY account_id ORDER BY day))
+     SELECT account_id, to_char(day, 'YYYY-MM-DD') AS after, to_char(next, 'YYYY-MM-DD') AS until,
+            coalesce(day - before < $3::int, false) AS dense
+       FROM around
+      WHERE next IS NULL OR next - day >= $3::int
+      ORDER BY day DESC, account_id
+      LIMIT $4`,
+    [householdId, query.to, query.gapDays, query.limit],
+  );
+  return rows.map((r) => ({ accountId: r.account_id, after: r.after, until: r.until, dense: r.dense }));
+}
+
+/** As `recurringHistory`, each account within its own days (BUD-07@PoC FR 1, EC6). Read only. */
+export async function recurringWindowHistory(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: {
+    readonly windows: readonly { readonly accountId: string; readonly from: string; readonly to: string }[];
+    readonly limit: number;
+  },
+): ReturnType<typeof recurringHistory> {
+  const { rows } = await q.query<{
+    id: string;
+    account_id: string;
+    occurred_on: string;
+    amount: string;
+    currency: string;
+    counterparty: string;
+  }>(
+    `SELECT t.id, t.account_id, to_char(t.occurred_on, 'YYYY-MM-DD') AS occurred_on, t.amount::text AS amount,
+            t.currency, t.counterparty
+       FROM transactions t
+       JOIN unnest($2::uuid[], $3::date[], $4::date[]) AS w(account_id, first_day, last_day)
+         ON t.account_id = w.account_id AND t.occurred_on BETWEEN w.first_day AND w.last_day
+      WHERE t.household_id = $1 AND t.counterparty IS NOT NULL AND NOT t.hidden AND t.transfer_id IS NULL
+        AND t.merged_into IS NULL
+      ORDER BY t.occurred_on DESC, t.id DESC
+      LIMIT $5`,
+    [
+      householdId,
+      query.windows.map((w) => w.accountId),
+      query.windows.map((w) => w.from),
+      query.windows.map((w) => w.to),
+      query.limit,
+    ],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    accountId: r.account_id,
+    date: r.occurred_on,
+    amount: r.amount,
+    currency: r.currency,
+    counterparty: r.counterparty,
+  }));
+}
+
+/** Whether `recurringHistory` would have anything to read if every transaction had a counterparty. Read only. */
+export async function recurringHasTransactions(
+  q: ModuleQueryRunner,
+  householdId: string,
+  query: { readonly from: string; readonly to: string },
+): Promise<boolean> {
+  const { rows } = await q.query<{ found: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM transactions
+        WHERE household_id = $1 AND occurred_on BETWEEN $2::date AND $3::date
+          AND NOT hidden AND transfer_id IS NULL AND merged_into IS NULL) AS found`,
+    [householdId, query.from, query.to],
+  );
+  return rows[0]?.found === true;
 }
 
 /**

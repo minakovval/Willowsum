@@ -53,6 +53,8 @@ export interface Local {
   readonly phase: "uploading" | "rejected" | "network";
   readonly code: string | null;
   readonly message: { readonly uk: string; readonly en: string } | null;
+  /** Refused by the server as a whole, whose rows could not be read: the server may hold this file. */
+  readonly unread?: boolean;
 }
 
 export interface Snapshot {

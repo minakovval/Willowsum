@@ -16,6 +16,7 @@ import {
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
+  budgetLastDate,
   budgetRows,
   transfersDatedIn,
   categoriesInParts,
@@ -23,8 +24,11 @@ import {
   categorizableFacts,
   counterpartiesOf,
   counterpartyCounts,
+  recurringBreaks,
+  recurringHasTransactions,
   recurringHistory,
   recurringMatching,
+  recurringWindowHistory,
   subaccountsInUse,
   subaccountsInLiveUse,
   walletsInLiveUse,
@@ -1152,6 +1156,8 @@ export interface BudgetTransactions {
        * for the space (the mark then acts nowhere); absent — not marked.
        */
       readonly oneOff?: boolean;
+      /** A row calculated from a transfer (its fee or difference), not an operation of its date; absent — one. */
+      readonly derived?: boolean;
     }[]
   >;
   /**
@@ -1159,6 +1165,8 @@ export interface BudgetTransactions {
    * the space's history starts (an average counts whole months after it; «Минулий рік» needs data there); null — none.
    */
   firstDate(householdId: string, accountIds: readonly string[]): Promise<string | null>;
+  /** BUD-02@PoC FR 2: the date of the last such transaction up to `until` (inclusive); null — none. */
+  lastDate(householdId: string, accountIds: readonly string[], until: string): Promise<string | null>;
 }
 
 /**
@@ -1192,6 +1200,8 @@ export function createBudgetTransactions(
     },
     firstDate: (householdId, accountIds) =>
       db.inHousehold(householdId, (q) => budgetFirstDate(q, householdId, accountIds)),
+    lastDate: (householdId, accountIds, until) =>
+      db.inHousehold(householdId, (q) => budgetLastDate(q, householdId, accountIds, until)),
   };
 }
 
@@ -1230,6 +1240,7 @@ async function transferDifferences(
   // A loss is spending in «Комісії банку»; a gain is income under the same category (FIN-03 AC31).
   return counted.map(({ categoryId, ...d }) => ({
     ...d,
+    derived: true,
     parts: [
       {
         categoryId,
@@ -1518,6 +1529,21 @@ export interface TransactionHistory {
       readonly counterparty: string;
     }[]
   >;
+  /** BUD-07@PoC EC6: the breaks of each account's transactions up to `to`, latest first. */
+  breaks(
+    householdId: string,
+    query: { readonly to: string; readonly gapDays: number; readonly limit: number },
+  ): ReturnType<typeof recurringBreaks>;
+  /** As `charges`, each account within its own days. */
+  chargesInWindows(
+    householdId: string,
+    query: Parameters<typeof recurringWindowHistory>[2],
+  ): ReturnType<typeof recurringWindowHistory>;
+  /** Whether there is any transaction `charges` would read if it had a counterparty. */
+  hasTransactions(
+    householdId: string,
+    query: { readonly from: string; readonly to: string },
+  ): Promise<boolean>;
   /**
    * BUD-07@PoC FR 8 (wave 2 row 26): the same, with or without a counterparty — the charges of a regular payment are
    * matched by its category too.
@@ -1544,6 +1570,12 @@ export function createTransactionHistory(db: ModuleDatabase): TransactionHistory
       db.inHousehold(householdId, (q) => recurringHistory(q, householdId, query)),
     matching: (householdId, query) =>
       db.inHousehold(householdId, (q) => recurringMatching(q, householdId, query)),
+    breaks: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringBreaks(q, householdId, query)),
+    chargesInWindows: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringWindowHistory(q, householdId, query)),
+    hasTransactions: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringHasTransactions(q, householdId, query)),
   };
 }
 
