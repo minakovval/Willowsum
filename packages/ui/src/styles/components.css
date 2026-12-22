@@ -1032,6 +1032,11 @@
   inline-size: 100%;
 }
 
+/* The cell clips (`overflow: hidden`): without its own block padding a control touches the row's edge and loses its focus ring. */
+.ws-dtable td.ws-dtable-decision {
+  padding-block: var(--ws-space-2);
+}
+
 .ws-select[data-size="cell"] .ws-select-control {
   block-size: var(--ws-space-6);
 }

@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import { corridor, cusum, forecastCalibration, limitRate, limitWeeks, renderDashboardB, tokenShares } from "./dashboard-b.mjs";
+import { limitPeriods } from "../progress-dashboard/state-lib.mjs";
 import { exitChecklist, renderExitChecklist } from "./exit-poc.mjs";
 import { BLOCKING, defects, earliest, issueList, latest, parseRegister, releaseOrder, renderDefects, renderTechDebt, renderWaiting, techDebt, waitingOnOwner } from "./dashboard-blocks.mjs";
 import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
@@ -1630,7 +1631,7 @@ export function main(argv, io) {
       const weeks = snapshots ? limitWeeks(snapshots) : [];
       const part = {
         shares: snapshots ? tokenShares(records, weeks) : null,
-        rate: snapshots ? limitRate(snapshots) : null,
+        rate: snapshots ? limitRate(snapshots, limitPeriods(JSON.parse(fs.readFileSync(new URL("../progress-dashboard/limit-periods.json", import.meta.url), "utf8")))) : null,
         forecast: forecasts ? forecastCalibration(forecasts, { history, records, asOf, weeks }) : null,
         corridor: corridor(data.price.groups, { window }),
         cusum: cusum(data.calibration.rows),
