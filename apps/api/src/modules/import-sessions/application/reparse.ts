@@ -388,7 +388,6 @@ function appliedSides(r: Reading) {
   const readings = new Map(plan.readings.map((x) => [x.row, x.value]));
   for (const e of r.events) {
     const side = sides.get(e.row)!;
-    // A row in no account of a file that has a list of them is left out, whatever is decided on the accounts.
     const to = plan.accounts
       ? e.account === undefined
         ? null
@@ -620,8 +619,7 @@ function keepsOwn(review: FileReview, checks: StatementChecks, decisions: readon
 
 /**
  * The new reading with its checks and the account it is for. A file bound by its own decision that the new reading does
- * not keep is read for no account: bound without the decision, its rows would go to the old account unasked, and
- * another could not be chosen.
+ * not keep is read for no account: otherwise its rows would go to the old account unasked and another be refused.
  */
 async function readFor(
   ctx: ReparseContext,
