@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import type { MessageKey } from "@willowsum/i18n";
-import { accountNames, failed, type Loaded } from "./list.ts";
+import { accountNames, categoryIndex, failed, type Loaded } from "./list.ts";
 import { changeFailure, type Transaction } from "./api.ts";
 
 /**
@@ -24,6 +24,14 @@ export interface PairsData {
   readonly proposals: Proposals;
   /** Account label («Поточний ··4417») by id; a failed read leaves the id without a name. */
   readonly names: ReadonlyMap<string, string>;
+  /** Category name by id; a failed read leaves the sides without one. */
+  readonly categories: ReadonlyMap<string, string>;
+}
+
+async function categoryNames(api: ApiClient): Promise<ReadonlyMap<string, string>> {
+  const tree = await outcome(api.GET("/v1/categories"));
+  if (!tree.ok) return new Map();
+  return new Map([...categoryIndex(tree.data.groups)].map(([id, c]) => [id, c.name]));
 }
 
 /** The open proposals with the account names, read again by `reload` (after an action, «Шукати пари знову»). */
@@ -35,10 +43,14 @@ export function usePairs(): { state: Loaded<PairsData>; reload: () => void; relo
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [o, names] = await Promise.all([outcome(api.GET("/v1/transfer-proposals")), accountNames(api)]);
+      const [o, names, categories] = await Promise.all([
+        outcome(api.GET("/v1/transfer-proposals")),
+        accountNames(api),
+        categoryNames(api),
+      ]);
       if (!live) return;
       setReloading(false);
-      setState(o.ok ? { kind: "ready", data: { proposals: o.data, names } } : failed(o));
+      setState(o.ok ? { kind: "ready", data: { proposals: o.data, names, categories } } : failed(o));
     })();
     return () => {
       live = false;
@@ -110,22 +122,32 @@ export const dismissPair = (api: ApiClient, transactionId: string, counterpartId
     }),
   );
 
+export interface ConfirmedData {
+  readonly pairs: ConfirmedPairs;
+  readonly names: ReadonlyMap<string, string>;
+  readonly categories: ReadonlyMap<string, string>;
+}
+
 /** «Підтверджені»: the confirmed pairs of every kind, read when the part opens and again by `reload`. */
 export function useConfirmed(): {
-  state: Loaded<{ pairs: ConfirmedPairs; names: ReadonlyMap<string, string> }>;
+  state: Loaded<ConfirmedData>;
   reload: () => void;
 } {
   const api = useAuthApi();
-  const [state, setState] = useState<Loaded<{ pairs: ConfirmedPairs; names: ReadonlyMap<string, string> }>>({
+  const [state, setState] = useState<Loaded<ConfirmedData>>({
     kind: "loading",
   });
   const [version, setVersion] = useState(0);
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [o, names] = await Promise.all([outcome(api.GET("/v1/transfer-pairs")), accountNames(api)]);
+      const [o, names, categories] = await Promise.all([
+        outcome(api.GET("/v1/transfer-pairs")),
+        accountNames(api),
+        categoryNames(api),
+      ]);
       if (!live) return;
-      setState(o.ok ? { kind: "ready", data: { pairs: o.data, names } } : failed(o));
+      setState(o.ok ? { kind: "ready", data: { pairs: o.data, names, categories } } : failed(o));
     })();
     return () => {
       live = false;
