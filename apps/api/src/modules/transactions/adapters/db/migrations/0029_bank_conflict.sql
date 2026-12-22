@@ -6,7 +6,6 @@
 -- Expand only: columns with a default or nullable. Earlier code neither writes nor reads them.
 ALTER TABLE transactions ADD COLUMN superseded_by_bank boolean NOT NULL DEFAULT false;
 ALTER TABLE transactions ADD COLUMN edited_amount numeric(38, 18) CHECK (edited_amount <> 0);
-ALTER TABLE transactions ADD COLUMN edited_currency text CHECK (edited_currency ~ '^[A-Z][A-Z0-9]{2,9}$');
 ALTER TABLE transactions ADD COLUMN edited_date date;
-ALTER TABLE transactions ADD CONSTRAINT transactions_edited_pair
-  CHECK ((edited_amount IS NULL) = (edited_currency IS NULL));
+ALTER TABLE transactions ADD COLUMN edited_currency text
+  CHECK (edited_currency ~ '^[A-Z][A-Z0-9]{2,9}$' AND (edited_amount IS NULL) = (edited_currency IS NULL));
