@@ -90,7 +90,19 @@ describe("IMP-05@poc FR 1: control figures against the parsed rows", () => {
       opening: "100.00",
       closing: "124.50",
       currency: null,
+      beforeLastDay: "124.50",
     });
+  });
+
+  it("IMP-08@main-flows FR 21: the bounds keep the balance before the last day's operations, only of a statement that adds up", () => {
+    const rows = (last: string) =>
+      parse(["Дата;Сума;Залишок;Опис", "01.03.2026;-10,00;90,00;А", "02.03.2026;-5,00;85,00;Б", last]);
+    expect(rows("02.03.2026;-20,00;65,00;В").checks.bounds).toMatchObject({
+      closing: "65.00",
+      beforeLastDay: "90.00",
+    });
+    expect(rows("02.03.2026;-20,00;60,00;В").checks.bounds.beforeLastDay).toBeUndefined();
+    expect(parse(EUR_STATEMENT).checks.bounds.beforeLastDay).toBeUndefined();
   });
 
   it("IMP-05@poc FR 1: a broken chain names its first row and the difference; the newest-first order is read too", () => {

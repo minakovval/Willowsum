@@ -1,0 +1,171 @@
+import { Decimal } from "@willowsum/domain-kernel";
+import { historyGap } from "../../file-parsers/index.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
+import type { Decided, FileReview } from "./review.ts";
+
+/**
+ * IMP-08@main-flows FR 21: several statement files of one batch that are one account over different periods. Pure: no
+ * clock, no I/O. «proven» — the balances agree at every border and the files may be one row without asking; «offered» —
+ * they look like one account, but the proof is missing or contradicts, so the person is asked.
+ */
+export type JoinReason =
+  | "bank-unknown"
+  | "currency-unknown"
+  | "period-unknown"
+  | "overlap"
+  | "balance-unknown"
+  | "balance-mismatch"
+  | "zero-balance";
+
+export interface JoinGroup {
+  /** In the order of their periods. */
+  readonly fileIds: readonly string[];
+  readonly status: "proven" | "offered";
+  /** Why the group is only offered; empty — proven. */
+  readonly reasons: readonly JoinReason[];
+  /** The days between two periods which no file of the group covers. */
+  readonly gaps: readonly { readonly from: string; readonly to: string }[];
+}
+
+const REASONS: readonly JoinReason[] = [
+  "bank-unknown",
+  "currency-unknown",
+  "period-unknown",
+  "overlap",
+  "balance-unknown",
+  "balance-mismatch",
+  "zero-balance",
+];
+
+/** A control which failed makes the file's balances prove nothing. */
+const BALANCE_CONTROLS: ReadonlySet<string> = new Set([
+  "balance-chain",
+  "balance-equation",
+  "opening-balance",
+  "closing-balance",
+]);
+
+interface Candidate {
+  readonly fileId: string;
+  readonly bank: string | null;
+  readonly currency: string | null;
+  readonly mask: string | null;
+  readonly start: string | null;
+  readonly end: string | null;
+  readonly opening: string | null;
+  readonly closing: string | null;
+  readonly beforeLastDay: string | null;
+}
+
+/** Ids of the files a decision of this batch already speaks of: they are never regrouped. */
+function decidedFiles(decisions: readonly Decided[]): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const { decision: d } of decisions) {
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    ids.add(d.fileId);
+    if (d.intoFile !== undefined) ids.add(d.intoFile);
+  }
+  return ids;
+}
+
+function candidateOf(f: FileReview): Candidate {
+  const { checks } = f;
+  const known = !(checks.controls ?? []).some((c) => c.status === "mismatch" && BALANCE_CONTROLS.has(c.kind));
+  const { bounds } = checks;
+  return {
+    fileId: f.batchFileId,
+    bank: checks.detected?.bank ?? null,
+    currency: checks.currency,
+    mask: checks.detected?.mask ?? null,
+    start: bounds.start,
+    end: bounds.end,
+    opening: known ? bounds.opening : null,
+    closing: known ? bounds.closing : null,
+    beforeLastDay: known ? (bounds.beforeLastDay ?? null) : null,
+  };
+}
+
+/** Splits files that name two different values of `of`; a file that names none then belongs to neither. */
+function splitBy(files: Candidate[], of: (c: Candidate) => string | null): Candidate[][] {
+  const byValue = new Map<string, Candidate[]>();
+  for (const f of files) {
+    const value = of(f);
+    if (value === null) continue;
+    const list = byValue.get(value);
+    if (list) list.push(f);
+    else byValue.set(value, [f]);
+  }
+  return byValue.size > 1 ? [...byValue.values()] : [files];
+}
+
+const order = (a: Candidate, b: Candidate): number => {
+  const key = (c: Candidate) => `${c.start ?? "~"}|${c.end ?? "~"}|${c.fileId}`;
+  return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
+};
+
+/** The balance at the border of two statements: why it does not prove them one account; null — it does. */
+function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
+  if (!previous.end || !next.start) return "period-unknown";
+  if (next.start < previous.end) return "overlap";
+  // The later file may repeat the earlier one's last day: its opening is then the balance before that day.
+  const earlier = [previous.closing, ...(next.start === previous.end ? [previous.beforeLastDay] : [])];
+  const known = earlier.filter((v): v is string => v !== null);
+  if (next.opening === null || known.length === 0) return "balance-unknown";
+  const opening = new Decimal(next.opening);
+  if (!known.some((v) => opening.eq(v))) return "balance-mismatch";
+  // Two cards both at 0.00 agree by chance: nothing moved between them that could tell them apart.
+  return opening.isZero() ? "zero-balance" : null;
+}
+
+function judge(files: Candidate[]): JoinGroup {
+  const sorted = [...files].sort(order);
+  const reasons = new Set<JoinReason>();
+  const gaps: { from: string; to: string }[] = [];
+  if (sorted.some((f) => f.bank === null)) reasons.add("bank-unknown");
+  if (sorted.some((f) => f.currency === null)) reasons.add("currency-unknown");
+  if (sorted.some((f) => !f.start || !f.end)) reasons.add("period-unknown");
+  // The file covering the latest day so far: the one the next file has to follow.
+  let last = sorted[0]!;
+  for (const next of sorted.slice(1)) {
+    const reason = atBorder(last, next);
+    if (reason) reasons.add(reason);
+    const gap = historyGap(last, next);
+    if (gap.status === "gap" && gap.range) gaps.push(gap.range);
+    if (next.end && (!last.end || next.end >= last.end)) last = next;
+  }
+  return {
+    fileIds: sorted.map((f) => f.fileId),
+    status: reasons.size === 0 ? "proven" : "offered",
+    reasons: REASONS.filter((r) => reasons.has(r)),
+    gaps,
+  };
+}
+
+/**
+ * The groups among the files still undecided: one account each, not bound to a space account, and of the same bank and
+ * the same file form (`forms`: the form by batch file id; absent — not known, the file is in no group).
+ */
+export function joinFiles(
+  reviews: readonly FileReview[],
+  decisions: readonly Decided[],
+  forms: ReadonlyMap<string, string>,
+): readonly JoinGroup[] {
+  const decided = decidedFiles(decisions);
+  const buckets = new Map<string, Candidate[]>();
+  for (const f of reviews) {
+    const form = forms.get(f.batchFileId);
+    if (form === undefined || f.checks.accounts || f.accountId !== null || decided.has(f.batchFileId))
+      continue;
+    if ((f.checks.currencies?.length ?? 0) > 1) continue;
+    const c = candidateOf(f);
+    const key = JSON.stringify([c.bank, form]);
+    const bucket = buckets.get(key);
+    if (bucket) bucket.push(c);
+    else buckets.set(key, [c]);
+  }
+  return [...buckets.values()]
+    .flatMap((b) => splitBy(b, (c) => c.currency))
+    .flatMap((b) => splitBy(b, (c) => c.mask))
+    .filter((b) => b.length > 1)
+    .map(judge);
+}

@@ -42,6 +42,11 @@ export interface StatementBounds {
   readonly opening: string | null;
   readonly closing: string | null;
   readonly currency: string | null;
+  /**
+   * IMP-08@main-flows FR 21: the balance before the operations of the last day (`end`) — what a next statement which
+   * repeats that day opens with. Absent — not known (also in checks recorded before it was kept).
+   */
+  readonly beforeLastDay?: string;
 }
 
 export interface ControlResult {
@@ -422,12 +427,24 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     status("balance-equation") === "verified" &&
     (declaredOpening !== null || declaredClosing !== null) &&
     !sum.isZero();
+  const end = period?.to ?? span?.to ?? null;
+  // Only of a statement that adds up: one currency, every operation read and dated, no balance control failed.
+  const lastDayKnown =
+    closing !== null &&
+    end !== null &&
+    rowsSum !== null &&
+    ops.every((e) => e.date !== null) &&
+    !checks.some((c) => c.status === "mismatch" && /balance/.test(c.kind));
+  const beforeLastDay = lastDayKnown
+    ? ops.reduce((a, e) => (e.date === end ? a.minus(e.legs[0]!.amount) : a), closing)
+    : null;
   return {
     currency,
     checks,
     bounds: {
       start: period?.from ?? span?.from ?? null,
-      end: period?.to ?? span?.to ?? null,
+      end,
+      ...(beforeLastDay === null ? {} : { beforeLastDay: fmt(beforeLastDay) }),
       opening: opening && fmt(opening),
       closing: closing && fmt(closing),
       currency,
