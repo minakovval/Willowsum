@@ -41,6 +41,7 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakNumber, leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -173,7 +174,7 @@ async function expectSnapshotEqualsSummary(space: Space): Promise<string> {
   return live.total.amount as string;
 }
 
-/** A loan of 12 000 at 6 % and a confirmed-as-nothing payment of 650 on it, imported as a bank writes it. */
+/** A loan of 12 000 at 6 % and a payment of 650 on it, imported as a bank writes it. */
 async function loanWithPayment(space: Space) {
   const current = await account(space, "current", "50000.00");
   const credit = await account(space, "loan", "12000.00");
@@ -306,10 +307,10 @@ describe("ARC-10@accounts FR 2: the read of the net-worth snapshots", () => {
       }
       const scoped = await call(space, "GET", url, undefined, { role: "viewer", scoped: true });
       expect(scoped.statusCode).toBe(404);
-      expect(scoped.body).not.toContain("4417");
+      expect(leakText(scoped.body)).not.toMatch(leakNumber("4417"));
       const other = await call(await newSpace(), "GET", url);
       expect(other.statusCode).toBe(200);
-      expect(other.body).not.toContain("4417");
+      expect(leakText(other.body)).not.toMatch(leakNumber("4417"));
       expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
     }
   });
