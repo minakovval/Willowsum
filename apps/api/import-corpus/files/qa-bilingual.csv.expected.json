@@ -1,0 +1,89 @@
+{
+  "file": "qa-bilingual.csv",
+  "country": "QA",
+  "region": "middle-east",
+  "locale": "ar-QA",
+  "format": "csv",
+  "encoding": "utf-8-bom",
+  "accountCurrency": "QAR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["двомовні заголовки: англійською й арабською в одній клітинці", "арабські описи"],
+  "source": "типовий для банків Перської затоки",
+  "opening": "4882.56",
+  "closing": "11782.92",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "11022.16",
+      "currency": "QAR",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-68.68",
+      "currency": "QAR",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-100.04",
+      "currency": "QAR",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-151.96",
+      "currency": "QAR",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-4244.68",
+      "currency": "QAR",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-178.08",
+      "currency": "QAR",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-96.52",
+      "currency": "QAR",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1257.84",
+      "currency": "QAR",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-606.40",
+      "currency": "QAR",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "110.32",
+      "currency": "QAR",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-10.48",
+      "currency": "QAR",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-33.12",
+      "currency": "QAR",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}
