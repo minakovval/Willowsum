@@ -11,6 +11,8 @@ import type { Decided, FileReview } from "./review.ts";
 export const JOIN_REASONS = [
   "bank-unknown",
   "currency-unknown",
+  "currency-mismatch",
+  "number-mismatch",
   "period-unknown",
   "overlap",
   "balance-unknown",
@@ -47,6 +49,8 @@ interface Candidate {
   readonly opening: string | null;
   readonly closing: string | null;
   readonly beforeLastDay: string | null;
+  readonly firstDayAmounts: readonly string[];
+  readonly lastDayAmounts: readonly string[] | null;
 }
 
 /** Ids of the files a decision of this batch already speaks of: they are never regrouped. */
@@ -64,16 +68,22 @@ function candidateOf(f: FileReview): Candidate {
   const { checks } = f;
   const known = !(checks.controls ?? []).some((c) => c.status === "mismatch" && BALANCE_CONTROLS.has(c.kind));
   const { bounds } = checks;
+  // Operations outside the printed period, or a period printed backwards: its dates prove no order of the files.
+  const dated =
+    !(checks.controls ?? []).some((c) => c.kind === "period" && c.status === "mismatch") &&
+    !(bounds.start && bounds.end && bounds.start > bounds.end);
   return {
     fileId: f.batchFileId,
     bank: checks.detected?.bank ?? null,
     currency: checks.currency,
     mask: checks.detected?.mask ?? null,
-    start: bounds.start,
-    end: bounds.end,
+    start: dated ? bounds.start : null,
+    end: dated ? bounds.end : null,
     opening: known ? bounds.opening : null,
     closing: known ? bounds.closing : null,
     beforeLastDay: known ? (bounds.beforeLastDay ?? null) : null,
+    firstDayAmounts: bounds.firstDayAmounts ?? [],
+    lastDayAmounts: bounds.lastDayAmounts ?? null,
   };
 }
 
@@ -95,12 +105,24 @@ const order = (a: Candidate, b: Candidate): number => {
   return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0;
 };
 
+/** Every operation of the earlier file's last day is among the later file's first day. */
+function repeats(previous: Candidate, next: Candidate): boolean {
+  if (previous.lastDayAmounts === null) return false;
+  const left = next.firstDayAmounts.map((v) => new Decimal(v));
+  return previous.lastDayAmounts.every((v) => {
+    const at = left.findIndex((x) => x.eq(v));
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
+}
+
 /** The balance at the border of two statements: why it does not prove them one account; null — it does. */
 function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
   if (!previous.end || !next.start) return "period-unknown";
   if (next.start < previous.end) return "overlap";
   // The later file may repeat the earlier one's last day: its opening is then the balance before that day.
-  const earlier = [previous.closing, ...(next.start === previous.end ? [previous.beforeLastDay] : [])];
+  const repeated = next.start === previous.end && repeats(previous, next);
+  const earlier = [previous.closing, ...(repeated ? [previous.beforeLastDay] : [])];
   const known = earlier.filter((v): v is string => v !== null);
   if (next.opening === null || known.length === 0) return "balance-unknown";
   const opening = new Decimal(next.opening);
@@ -109,12 +131,18 @@ function atBorder(previous: Candidate, next: Candidate): JoinReason | null {
   return opening.isZero() ? "zero-balance" : null;
 }
 
+const differ = (files: readonly Candidate[], of: (c: Candidate) => string | null): boolean =>
+  new Set(files.map(of).filter((v) => v !== null)).size > 1;
+
 function judge(files: Candidate[]): JoinGroup {
   const sorted = [...files].sort(order);
   const reasons = new Set<JoinReason>();
   const gaps: { from: string; to: string }[] = [];
   if (sorted.some((f) => f.bank === null)) reasons.add("bank-unknown");
   if (sorted.some((f) => f.currency === null)) reasons.add("currency-unknown");
+  // `joinFiles` never puts these together; the person may (`judgeFiles`).
+  if (differ(sorted, (f) => f.currency)) reasons.add("currency-mismatch");
+  if (differ(sorted, (f) => f.mask)) reasons.add("number-mismatch");
   if (sorted.some((f) => !f.start || !f.end)) reasons.add("period-unknown");
   // The file covering the latest day so far: the one the next file has to follow.
   let last = sorted[0]!;
