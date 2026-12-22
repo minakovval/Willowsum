@@ -58,8 +58,6 @@ export interface TransactionRowProps extends RowOpen {
   /** The bank authorised but did not post the operation; the amount may change. */
   pending?: boolean | undefined;
   possibleDuplicate?: boolean | undefined;
-  /** IMP-08@import FR 21: imported while the bank had the operation «в обробці» (it is posted, unlike `pending`). */
-  bankProcessing?: boolean | undefined;
   /** BUD-06@PoC FR 9: an expense paid from a savings goal — the mark «з цілі». */
   fromGoal?: boolean | undefined;
   /** A transfer between own accounts. */
@@ -159,14 +157,10 @@ type Mark = { text: string; tone: BadgeTone };
 /** The marks beside the merchant, in the card's order; no others (CMP-28 «Будова»). */
 function transactionMarks(
   t: Translate,
-  p: Pick<
-    TransactionRowProps,
-    "pending" | "bankProcessing" | "possibleDuplicate" | "split" | "transfer" | "fromGoal"
-  >,
+  p: Pick<TransactionRowProps, "pending" | "possibleDuplicate" | "split" | "transfer" | "fromGoal">,
 ): Mark[] {
   const marks: Mark[] = [];
   if (p.pending) marks.push({ text: t("transactionRow.pending"), tone: "info" });
-  if (p.bankProcessing) marks.push({ text: t("transactionRow.bankProcessing"), tone: "info" });
   if (p.possibleDuplicate) marks.push({ text: t("transactionRow.possibleDuplicate"), tone: "attention" });
   if (p.split)
     marks.push({
@@ -298,7 +292,6 @@ export function TransactionRow({
   noRate = false,
   review = false,
   pending = false,
-  bankProcessing = false,
   possibleDuplicate = false,
   fromGoal = false,
   transfer = false,
@@ -343,14 +336,7 @@ export function TransactionRow({
   const table = layout === "table";
   const when = formatDate(locale, date);
   const tagList = tags?.length ? tags : undefined;
-  const marks = transactionMarks(t, {
-    pending,
-    bankProcessing,
-    possibleDuplicate,
-    split,
-    transfer,
-    fromGoal,
-  });
+  const marks = transactionMarks(t, { pending, possibleDuplicate, split, transfer, fromGoal });
   const name = transactionName(t, locale, hidden, marks, {
     merchant,
     date,

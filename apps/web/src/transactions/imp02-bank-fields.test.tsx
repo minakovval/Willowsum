@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
@@ -196,15 +196,5 @@ describe("IMP-02@poc FR 4: the statement's data in S-047", () => {
     await open(tx(FULL));
     expect(within(block()!).queryAllByRole("button")).toHaveLength(0);
     expect(within(block()!).queryAllByRole("textbox")).toHaveLength(0);
-  });
-});
-
-describe("IMP-08@import FR 21: the bank's «в обробці» on the card of the transaction", () => {
-  it("IMP-08@import FR 21: the card shows the badge word for such a transaction and none for another", async () => {
-    await open(tx({ ...FULL, bankStatus: "processing" }));
-    expect(screen.getByText("В обробці")).toBeTruthy();
-    cleanup();
-    await open(tx(FULL));
-    expect(screen.queryByText("В обробці")).toBeNull();
   });
 });

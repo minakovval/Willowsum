@@ -657,21 +657,3 @@ describe("DAT-01@poc FR 1: a transaction in the shared CMP-26 Table", () => {
     expect(screen.getByRole("cell", { name: /Перевірити/ })).toBeTruthy();
   });
 });
-
-describe("IMP-08@import TransactionRow", () => {
-  it("IMP-08@import FR 21: a transaction imported as «в обробці» carries the badge word; others do not", () => {
-    const row = (bankProcessing: boolean) => (
-      <TransactionRow
-        merchant="Сільпо"
-        date="2026-10-12"
-        category={food}
-        amount={spend}
-        bankProcessing={bankProcessing}
-      />
-    );
-    const { container, rerender } = render(wrap(row(true)));
-    expect([...container.querySelectorAll(".ws-badge")].map((b) => b.textContent)).toContain("iВ обробці");
-    rerender(wrap(row(false)));
-    expect(container.textContent).not.toContain("В обробці");
-  });
-});

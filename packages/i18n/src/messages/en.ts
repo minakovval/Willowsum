@@ -83,7 +83,6 @@ export const en: Messages = {
   "transactionRow.pending": "Pending",
   "transactionRow.fromGoal": "from goal",
   "transactionRow.possibleDuplicate": "Possible duplicate",
-  "transactionRow.bankProcessing": "Processing",
   "transactionRow.split": "split",
   "transactionRow.splitMonths": "split over {count} mo.",
   "transactionRow.transfer": "transfer",

@@ -560,7 +560,6 @@ function TransactionsCard({ accountId }: { accountId: string }) {
                 secondaryAmount={shownAmount(item).secondary}
                 noRate={shownAmount(item).noRate}
                 pending={item.status === "pending"}
-                bankProcessing={item.bankStatus === "processing"}
                 transfer={item.transfer !== null}
                 split={item.split !== null}
                 tags={item.tags.map((tag) => tag.name)}
