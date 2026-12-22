@@ -38,5 +38,6 @@ describe("design v2 layout, money and system screens", () => {
     const css = read("transactions/transactionDetail.css");
     expect(rule(css, `${V2} .txd-facts > div`)).toMatch(/align-items:\s*baseline/);
     expect(rule(css, `${V2} .txd-facts .txd-row-action`)).toMatch(/align-self:\s*start/);
+    expect(rule(css, `${V2} .txd-facts .ws-tx-category::before`)).toMatch(/align-self:\s*baseline/);
   });
 });

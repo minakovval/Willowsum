@@ -1,5 +1,5 @@
 import { formatDate, useI18n, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { Badge, type BadgeTone } from "../badge/Badge.tsx";
 import { Button } from "../button/Button.tsx";
 import { CategoryGlyph } from "../icons/CategoryIcon.tsx";
@@ -112,8 +112,18 @@ export function CategoryChip({ category }: { category: TransactionCategory | nul
   if (!category)
     return <span className="ws-tx-category ws-tx-category-none">{t("transactionRow.uncategorized")}</span>;
   const fallback = category.icon ?? "other";
+  // A cut chip lies above the row's link, for its title: a click on it is handed on to that link.
+  const openRow = (e: MouseEvent<HTMLSpanElement>) => {
+    if (e.currentTarget.closest(".ws-row-open")) return;
+    const row = e.currentTarget.closest(".ws-dtable-row, .ws-tx-row");
+    row?.querySelector(".ws-row-open")?.dispatchEvent(new window.MouseEvent("click", e.nativeEvent));
+  };
   return (
-    <span className="ws-tx-category" title={cut ? category.name : undefined}>
+    <span
+      className="ws-tx-category"
+      title={cut ? category.name : undefined}
+      onClick={cut ? openRow : undefined}
+    >
       <span className="ws-tx-category-dot" data-tone={category.tone ?? "transfer"} aria-hidden="true">
         {category.categoryIcon === undefined ? (
           <Icon name={fallback} size={16} />

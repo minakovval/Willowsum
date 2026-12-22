@@ -460,3 +460,11 @@
 [data-design="v2"] .txd-facts .txd-row-action {
   align-self: start;
 }
+
+/* The chip's baseline is its name's, not the icon circle's: the label «Категорія» stands level with it. */
+[data-design="v2"] .txd-facts .ws-tx-category::before {
+  content: "\200b";
+  align-self: baseline;
+  line-height: var(--ws-space-5);
+  margin-inline-end: calc(var(--ws-space-1) * -1.5);
+}

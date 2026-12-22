@@ -1,11 +1,12 @@
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CategoryDisc } from "../icons/CategoryIcon.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import { CategoryChip } from "./TransactionRow.tsx";
+import { HideAmountsProvider } from "../privacy/HideAmounts.tsx";
+import { CategoryChip, TransactionRow } from "./TransactionRow.tsx";
 
 /** Release ds, row D1: the category chip in design v2 (its icon, its circle and a long name). */
 const css = readFileSync(join(import.meta.dirname, "../styles/components.css"), "utf8");
@@ -42,6 +43,12 @@ describe("CategoryChip in design v2", () => {
     expect(v1(dot)).toBe(v1(other));
   });
 
+  it("draws an unknown icon name as «shapes»", () => {
+    const known = layer(chip("shapes"), "main");
+    cleanup();
+    expect(layer(chip("no-such-icon"), "main")).toBe(known);
+  });
+
   it("keeps the icon circle's size and cuts a long name with an ellipsis", () => {
     expect(rule('[data-design="v2"] .ws-tx-category-dot')).toMatch(/flex:\s*none/);
     expect(rule('[data-design="v2"] .ws-tx-category')).toMatch(/min-inline-size:\s*0;/);
@@ -57,5 +64,27 @@ describe("CategoryChip in design v2", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     expect(chip().parentElement!.getAttribute("title")).toBe("Кафе і ресторани");
+  });
+
+  it("opens the row by a click on a cut chip", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
+    const onOpen = vi.fn();
+    const { container } = render(
+      <I18nProvider>
+        <HideAmountsProvider>
+          <TransactionRow
+            layout="table"
+            merchant="Сільпо"
+            date="2026-12-09"
+            amount={{ value: "-42.90", currency: "EUR" }}
+            category={{ name: "Кафе і ресторани" }}
+            onOpen={onOpen}
+          />
+        </HideAmountsProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(container.querySelector(".ws-tx-category")!);
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });
