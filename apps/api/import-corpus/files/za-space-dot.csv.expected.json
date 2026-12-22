@@ -1,0 +1,89 @@
+{
+  "file": "za-space-dot.csv",
+  "country": "ZA",
+  "region": "africa",
+  "locale": "en-ZA",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "ZAR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["пробіл між тисячами, крапка в дробах", "сальдо до і після таблиці з кодами рядків"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "64833.80",
+  "closing": "103260.60",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "55783.20",
+      "currency": "ZAR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-733.40",
+      "currency": "ZAR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-667.40",
+      "currency": "ZAR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-860.40",
+      "currency": "ZAR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-18402.80",
+      "currency": "ZAR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-743.00",
+      "currency": "ZAR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2659.80",
+      "currency": "ZAR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "6992.40",
+      "currency": "ZAR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-773.00",
+      "currency": "ZAR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "696.00",
+      "currency": "ZAR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-65.80",
+      "currency": "ZAR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-139.20",
+      "currency": "ZAR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

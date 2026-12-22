@@ -92,7 +92,7 @@ export function buildTokensJson(t, notes) {
     type: { fonts: [], families: { ...base.fontFamilies }, groups },
     spacing: { tokens: flat(Object.entries(t.space), px) },
     radius: { tokens: flat([...Object.entries(base.radii), ...Object.entries(base.addedRadii ?? {})], px) },
-    shadow: { tokens: ordered(Object.entries(base.shadows).map(([name, v]) => ({ name, value: { ...v }, ...usage(name) }))) },
+    shadow: { tokens: ordered(Object.entries({ ...base.shadows, ...base.addedShadows }).map(([name, v]) => ({ name, value: { ...v }, ...usage(name) }))) },
     layout: {
       ...groupNote('layout'),
       tokens: ordered([
@@ -102,7 +102,7 @@ export function buildTokensJson(t, notes) {
       ]),
     },
     zIndex: { ...groupNote('zIndex'), tokens: flat(Object.entries(t.layers), String) },
-    duration: { ...groupNote('duration'), tokens: flat(Object.entries(t.motion), (v) => `${v}ms`) },
+    duration: { ...groupNote('duration'), tokens: flat(Object.entries(base.motion ?? t.motion), (v) => `${v}ms`) },
     easing: { tokens: flat(Object.entries(t.easings), String) },
     opacity: { tokens: flat([['chart-area-opacity', t.CHART_AREA_OPACITY]], String) },
     blur: { tokens: flat([['scrim-blur', t.SCRIM_BLUR]], px) },
@@ -119,6 +119,8 @@ function overridesOf(v, base, rem) {
   const themed = (list) => list.map(([name, x]) => ({ name, value: { light: lowerHex(x.light), dark: lowerHex(x.dark) } }));
   const colors = differs(v.colors, base.colors);
   const shadows = differs(v.shadows, base.shadows);
+  const addedShadows = differs(v.addedShadows ?? {}, base.addedShadows ?? {});
+  const motion = differs(v.motion ?? {}, base.motion ?? {});
   const radii = differs(v.radii, base.radii);
   const families = differs(v.fontFamilies, base.fontFamilies);
   // Tokens of this version only (`added*` in design.ts): listed with the overrides; those the default has and this
@@ -128,6 +130,7 @@ function overridesOf(v, base, rem) {
   const absent = [
     ...Object.keys(base.addedColors ?? {}).filter((n) => !(n in (v.addedColors ?? {}))),
     ...Object.keys(base.addedRadii ?? {}).filter((n) => !(n in (v.addedRadii ?? {}))),
+    ...Object.keys(base.addedShadows ?? {}).filter((n) => !(n in (v.addedShadows ?? {}))),
   ];
   const METRICS = [['size', 'fontSize', rem], ['lineHeight', 'lineHeight', rem], ['weight', 'fontWeight', (x) => x], ['tracking', 'letterSpacing', (x) => `${x}em`]];
   const styles = Object.entries(v.typeStyles ?? {}).flatMap(([name, s]) => {
@@ -136,7 +139,8 @@ function overridesOf(v, base, rem) {
     return changed.length ? [{ name, ...Object.fromEntries(changed.map(([k, key, f]) => [key, f(s[k])])) }] : [];
   });
   if (colors.length + addedColors.length) out.color = themed([...colors, ...addedColors]);
-  if (shadows.length) out.shadow = themed(shadows);
+  if (shadows.length + addedShadows.length) out.shadow = themed([...shadows, ...addedShadows]);
+  if (motion.length) out.duration = motion.map(([name, x]) => ({ name, value: `${x}ms` }));
   if (radii.length + addedRadii.length) out.radius = [...radii, ...addedRadii].map(([name, x]) => ({ name, value: `${x}px` }));
   if (families.length) out.families = Object.fromEntries(families);
   if (styles.length) out.type = styles;

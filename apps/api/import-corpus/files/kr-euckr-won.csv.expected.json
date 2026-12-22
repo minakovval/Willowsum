@@ -1,0 +1,89 @@
+{
+  "file": "kr-euckr-won.csv",
+  "country": "KR",
+  "region": "asia",
+  "locale": "ko-KR",
+  "format": "csv",
+  "encoding": "euc-kr",
+  "accountCurrency": "KRW",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["EUC-KR", "вони без дробів", "порожня сторона — «0»"],
+  "source": "типовий для корейських банків",
+  "opening": "5131500",
+  "closing": "7913400",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "4935900",
+      "currency": "KRW",
+      "description": "급여 가상주식회사"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-59400",
+      "currency": "KRW",
+      "description": "카드결제 테스트카페"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-177100",
+      "currency": "KRW",
+      "description": "체크카드 샘플마트"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-125400",
+      "currency": "KRW",
+      "description": "자동이체 가상수도"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-2038100",
+      "currency": "KRW",
+      "description": "이체 김철수(가상)"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-23800",
+      "currency": "KRW",
+      "description": "카드결제 테스트카페"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-202600",
+      "currency": "KRW",
+      "description": "ATM출금"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "903400",
+      "currency": "KRW",
+      "description": "입금 이영희(가상)"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-382700",
+      "currency": "KRW",
+      "description": "체크카드 샘플마트"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "13600",
+      "currency": "KRW",
+      "description": "환불 샘플마트"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-2400",
+      "currency": "KRW",
+      "description": "타행이체수수료"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-59500",
+      "currency": "KRW",
+      "description": "카드결제 테스트카페"
+    }
+  ]
+}

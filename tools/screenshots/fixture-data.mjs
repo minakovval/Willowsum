@@ -165,7 +165,7 @@ export const CATEGORIES = {
       category(GROUP.food, CAT.cafe, "Кафе і ресторани", "expense", "coffee", "#099673"),
     ]),
     group(GROUP.transport, "expense", "Транспорт", "#C77A0A", [
-      category(GROUP.transport, CAT.fuel, "Пальне", "expense", "car", "#9A5A00"),
+      category(GROUP.transport, CAT.fuel, "Пальне", "expense", "fuel", "#9A5A00"),
       category(GROUP.transport, CAT.transit, "Громадський транспорт", "expense", "shapes", "#B8860B", { iconTone: "ink" }),
     ]),
     group(GROUP.leisure, "expense", "Відпочинок", "#0F899B", [
@@ -418,7 +418,7 @@ export const REVIEW_COUNT = {
     noRateCount: 0,
     partial: false,
     rateSources: [],
-    total: { amount: "120.50", currency: "EUR" },
+    total: { amount: "135.00", currency: "EUR" },
   },
 };
 
@@ -556,4 +556,223 @@ export const DEBT_STRATEGY = {
   snowball: { status: "paid", months: 13, payoffMonth: "2028-01", totalInterest: eur("284.90"), debts: [{ accountId: ACC.card, months: 5, payoffMonth: "2027-05" }, { accountId: ACC.loan, months: 13, payoffMonth: "2028-01" }] },
   included: [ACC.loan, ACC.card],
   excluded: [],
+};
+
+// ── Plan grid (S-126 «План»: 12 months from December 2026) ─────────────────────────────────────────────────────────────
+const PLAN_MONTHS = Array.from({ length: 12 }, (_, i) => (i === 0 ? PERIOD : `2027-${String(i).padStart(2, "0")}`));
+const perMonth = (make) => PLAN_MONTHS.map((_, i) => make(i));
+/** A default cell of the grid: the budget's own figure, never typed by hand. */
+const planCell = (amount) => ({ amount: eur(amount), own: false, version: 0 });
+export const PLAN_GRID = {
+  currency: CURRENCY,
+  months: PLAN_MONTHS.map((period, i) => ({ period, mode: i === 0 ? "current" : "future", inBudget: true })),
+  income: {
+    categories: BUDGET.budget.incomePlans.map((p) => ({ categoryId: p.categoryId, cells: perMonth(() => planCell(p.amount.amount)) })),
+    plan: perMonth(() => ({ amount: null, own: false, version: 0 })),
+    rows: [],
+    other: perMonth(() => null),
+    totals: perMonth(() => eur("3650.00")),
+  },
+  expenses: {
+    groups: CATEGORIES.groups
+      .filter((g) => g.kind === "expense")
+      .map((g) => ({
+        groupId: g.id,
+        categories: LIMITS.filter(([id]) => GROUP_OF[id] === g.id).map(([categoryId, limit]) => ({ categoryId, cells: perMonth(() => planCell(limit)) })),
+      })),
+    totals: perMonth(() => eur(limitsTotal)),
+  },
+  goals: {
+    rows: [
+      { goalId: uid("f1", 1), cells: perMonth((i) => ({ ...(i < 7 ? planCell("110.00") : { amount: null, own: false, version: 0 }), required: eur("110.00") })) },
+      { goalId: uid("f1", 2), cells: perMonth(() => ({ amount: null, own: false, version: 0, required: null })) },
+    ],
+    savings: perMonth((i) => ({ amount: eur(i < 7 ? "290.00" : "400.00"), own: true, version: 1 })),
+    totals: perMonth(() => eur("400.00")),
+  },
+  debts: {
+    rows: [
+      { accountId: ACC.loan, cells: perMonth(() => ({ minimum: eur("310.00"), extra: null })) },
+      { accountId: ACC.card, cells: perMonth((i) => ({ minimum: i < 6 ? eur("120.00") : null, extra: null })) },
+    ],
+    totals: perMonth((i) => eur(i < 6 ? "430.00" : "310.00")),
+  },
+  rates: [],
+  // Income − expenses − goals − debts of each month.
+  unallocated: perMonth((i) => ({ kind: "unallocated", amount: eur(i < 6 ? "980.00" : "1100.00") })),
+};
+
+// ── «Порівняння» (S-132): December 2026 against November 2026 ──────────────────────────────────────────────────────────
+const BASE_SPENT = {
+  [CAT.rent]: "850.00", [CAT.utilities]: "74.10", [CAT.groceries]: "298.40", [CAT.cafe]: "72.30",
+  [CAT.fuel]: "52.00", [CAT.transit]: "18.40", [CAT.travel]: "0.00", [CAT.cinema]: "15.00",
+};
+const cents = (amount) => Math.round(Number(amount) * 100);
+/** One change against a base or a plan, as the server writes it: signed amount, one-decimal percent, arrow and colour. */
+function change(current, against, kind) {
+  const d = cents(current) - cents(against);
+  const share = cents(against) === 0 ? null : Math.abs(d) / Math.abs(cents(against));
+  const better = kind === "expense" ? d < 0 : d >= 0;
+  const strong = share === null || share > 0.1;
+  return {
+    amount: eur((d / 100).toFixed(2)),
+    percent: share === null ? null : (share * 100).toFixed(1),
+    direction: d === 0 ? "none" : d < 0 ? "down" : "up",
+    tone: d === 0 ? "none" : `${better ? "gain" : "loss"}${strong ? "" : "-soft"}`,
+  };
+}
+const compareRow = (categoryId, current, plan, base, kind, counts) => ({
+  categoryId,
+  current: eur(current),
+  plan: eur(plan),
+  planDifference: change(current, plan, kind),
+  base: eur(base),
+  difference: change(current, base, kind),
+  transactions: { current: counts[0], base: counts[1] },
+});
+const expenseRows = LIMITS.map(([categoryId, limit, spent]) => compareRow(categoryId, spent, limit, BASE_SPENT[categoryId], "expense", [spent === "0.00" ? 0 : 1, BASE_SPENT[categoryId] === "0.00" ? 0 : 1]));
+const monthsBase = (base, available, months = null) => ({ base, available, reason: available ? null : "no_history", months });
+export const BUDGET_COMPARE = {
+  currency: CURRENCY,
+  type: "month",
+  window: { from: "2026-12-01", to: "2026-12-10" },
+  inProgress: true,
+  finished: false,
+  year: "2026",
+  finishedPeriods: 3,
+  bases: [monthsBase("previous", true), monthsBase("last-year", false), monthsBase("avg3", true, 3), monthsBase("avg6", false), monthsBase("avg12", false)],
+  base: { base: "previous", available: true, window: { from: "2026-11-01", to: "2026-11-10" }, months: null, full: false },
+  expenses: { overall: compareRow(null, spentTotal, limitsTotal, "1380.20", "expense", [7, 7]), categories: expenseRows },
+  income: {
+    overall: compareRow(null, "3200.00", "3650.00", "3200.00", "income", [1, 1]),
+    categories: [compareRow(CAT.salary, "3200.00", "3200.00", "3200.00", "income", [1, 1]), compareRow(CAT.sideJob, "0.00", "450.00", "0.00", "income", [0, 0])],
+  },
+  largest: [CAT.groceries, CAT.cafe, CAT.cinema].map((id) => {
+    const row = expenseRows.find((r) => r.categoryId === id);
+    return { categoryId: id, difference: row.difference.amount, transactions: row.transactions };
+  }),
+  approximate: { nearestRateCount: 0, unavailableCount: 0 },
+};
+
+// ── «Грошовий потік» (S-134): December 2026 ────────────────────────────────────────────────────────────────────────────
+const flow = {
+  income: eur("3200.00"),
+  expenses: eur(spentTotal),
+  netFlow: eur("1744.60"),
+  savingsRate: "54.5",
+  goalContributions: { total: eur("200.00"), goals: [{ goalId: uid("f1", 1), amount: eur("200.00") }] },
+  investmentContributions: eur("0.00"),
+  investmentWithdrawals: eur("0.00"),
+  debtRepayment: eur("0.00"),
+  leftOnAccounts: eur("1544.60"),
+  fromGoals: eur("0.00"),
+};
+export const CASHFLOW = {
+  type: "month",
+  period: PERIOD,
+  view: "month",
+  currency: CURRENCY,
+  months: [{ month: PERIOD, ...flow, uncategorizedInflows: { count: 0, amount: eur("0.00") } }],
+  totals: { ...flow, averageMonthlyRate: null, highest: null, lowest: null },
+  loansWithoutRate: [],
+  unpairedTransfers: 0,
+  approximate: { nearestRateCount: 0, unavailableCount: 0 },
+  unavailableFlows: { count: 0, months: [] },
+  empty: false,
+};
+
+// ── «Перевірка» (S-058): the three transactions not yet reviewed (tx 1 and 10 by merchant, tx 2 alone) ────────────────
+export const MERCHANT = uid("a3", 1);
+const merchant = (n, name, initials, transactionCount) => ({ id: uid("a3", n), name, initials, intermediary: false, mergedInto: null, transactionCount });
+export const MERCHANTS = { items: [merchant(1, "Сільпо-Зразок", "СЗ", 2), merchant(2, "Кав'ярня «Вишня»", "КВ", 1)] };
+export const MERCHANT_GROUPS = {
+  items: [
+    {
+      id: uid("a4", 1), merchant: { id: MERCHANT, name: "Сільпо-Зразок", initials: "СЗ", intermediary: false }, count: 2,
+      totals: [eur("-122.50")], oldest: "2026-11-18", suggestedCategoryId: CAT.groceries, mixedCategories: false, counterparty: "Сільпо-Зразок",
+    },
+  ],
+  page: 1,
+  pageSize: 100,
+  count: 1,
+  ungrouped: { count: 1, totals: [eur("-12.50")] },
+  transactionCount: 3,
+  truncated: false,
+};
+export const UNGROUPED = { items: [uid("b1", 2)], nextCursor: null };
+export function transactionMerchant(transactionId) {
+  const t = TRANSACTIONS.find((x) => x.id === transactionId) ?? TRANSACTIONS[0];
+  const m = MERCHANTS.items.find((x) => x.name === t.counterparty);
+  const { transactionCount, ...shown } = m ?? {};
+  void transactionCount;
+  return { transactionId: t.id, originalDescription: t.bankDescription, channel: null, merchant: m ? shown : null, joinedFrom: null };
+}
+
+// ── «Пропозиції» (S-059): one proposed pair, one confirmed pair, no duplicates ────────────────────────────────────────
+const leg = (n, accountId, amount, date) => ({ transactionId: uid("b1", n), accountId, amount: eur(amount), date });
+export const TRANSFER_PROPOSALS = {
+  items: [
+    {
+      outflow: leg(12, ACC.main, "-120.00", "2026-11-05"), inflow: leg(20, ACC.cash, "120.00", "2026-11-05"), date: "2026-11-05",
+      pairKind: "transfer", kind: "same-currency", shortfall: null, fee: null, rate: null, converted: null, difference: null, bankRate: null,
+      rateBand: null, score: 90, confidence: "high",
+      evidence: [{ code: "exact-amount", points: 60, days: null }, { code: "same-day", points: 30, days: 0 }], ambiguousWith: [],
+    },
+  ],
+  count: 1,
+  more: false,
+};
+const pairLeg = (n, accountId, amount, date, counterparty) => ({ ...leg(n, accountId, amount, date), counterparty, description: null });
+export const TRANSFER_PAIRS = {
+  items: [
+    {
+      id: uid("a5", 1), pairKind: "transfer", outflow: pairLeg(21, ACC.main, "-300.00", "2026-11-30", "Скарбничка"),
+      inflow: pairLeg(22, ACC.savings, "300.00", "2026-11-30", "Щоденна картка"), date: "2026-11-30", kind: "same-currency",
+      fee: null, currencyDifference: null, rate: null, feeCategoryId: null,
+    },
+  ],
+  count: 1,
+};
+export const ONE_SIDED = { items: [], count: 0 };
+export const DUPLICATE_PROPOSALS = { items: [], count: 0, more: false };
+
+// ── Rules, import, recurring proposals and the other small lists ──────────────────────────────────────────────────────
+const rule = (n, value, categoryId, appliedCount) => ({
+  id: uid("a6", n), position: n, conditions: [{ field: "merchant", operator: "contains", value }], accountIds: [], categoryId,
+  enabled: true, tags: [], needsAttention: null, appliedCount, origin: null,
+});
+export const CATEGORY_RULES = { items: [rule(1, "Сільпо", CAT.groceries, 2), rule(2, "Пальне Експрес", CAT.fuel, 1)], hasFileCategories: false };
+export const MERGE_GROUPS = { count: 0, items: [], truncated: false };
+export const CATEGORY_RULE_RUNS = { items: [] };
+export const CATEGORY_RULE_DERIVATIONS = { items: [], nextCursor: null, pending: 0 };
+export const IMPORT_BATCHES = { items: [], nextCursor: null };
+export const IMPORT_DRAFT = { draft: null };
+export const IMPORT_HISTORY = {
+  items: [
+    {
+      batch: { id: uid("a7", 1), name: "Виписка за листопад", state: "applied", rollbackUntil: null },
+      appliedAt: "2026-12-01T10:15:00.000Z", author: "you", counts: { import: 6 }, transactions: 6, createdAccounts: [], createdCategories: [],
+      files: [
+        {
+          fileId: uid("a7", 2), fileName: "vypyska-2026-11.csv", accountId: ACC.main, recipe: null, engineVersion: "1",
+          profileSetVersion: null, reconciliation: "agrees", errorRows: 0,
+        },
+      ],
+    },
+  ],
+  nextCursor: null,
+};
+const template = (n, name, accountId, useCount) => ({
+  id: uid("a8", n), name, schemaVersion: 1, fingerprint: null, createdAt: "2026-10-01T09:00:00.000Z", scope: accountId ? "account" : "space",
+  accountId, version: 1, updatedAt: "2026-11-01T09:00:00.000Z", stale: false, useCount, lastUsedAt: "2026-12-01T10:15:00.000Z",
+});
+export const IMPORT_RECIPES = { items: [template(1, "Зразок-банк: CSV", ACC.main, 3), template(2, "Тест-банк: виписка", null, 1)], nextCursor: null };
+export const RECURRING_PROPOSALS = { items: [], more: false };
+export const CLEAR_DATA = { state: "idle", failed: false };
+export const SAVED_VIEWS = { views: [] };
+export const LIST_COLUMNS = { list: "liabilities", columns: null, version: 0 };
+export const BANKS = {
+  items: [{ code: "000001", name: "Зразок-банк", country: "UA" }, { code: "000002", name: "Тест-банк", country: "UA" }],
+  nextCursor: null,
+  source: { attribution: "Вигаданий довідник", url: "https://example.test/banks", asOf: "2026-12-01" },
 };

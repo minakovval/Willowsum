@@ -1,0 +1,13 @@
+Buchungsdatum;Valuta;Buchungstext;Belastung;Gutschrift;Saldo
+28.10.2025;28.10.2025;LOHN/GEHALT Beispiel GmbH;;2'867.43;6'612.54
+30.10.2025;30.10.2025;Lastschrift Müller Märkte Fiktiv;36.94;;6'575.60
+03.11.2025;03.11.2025;Kartenzahlung Bäckerei Muster;45.77;;6'529.83
+03.11.2025;03.11.2025;Stadtwerke Musterstadt Abschlag;48.26;;6'481.57
+07.11.2025;07.11.2025;Überweisung an Jürgen Beispiel;1'134.15;;5'347.42
+12.11.2025;12.11.2025;Lastschrift Müller Märkte Fiktiv;12.40;;5'335.02
+14.11.2025;14.11.2025;Bargeldauszahlung GA 4711;131.06;;5'203.96
+18.11.2025;18.11.2025;Gutschrift von Grete Muster;;271.74;5'475.70
+21.11.2025;21.11.2025;Kartenzahlung Bäckerei Muster;135.90;;5'339.80
+25.11.2025;25.11.2025;Rückerstattung Müller Märkte Fiktiv;;35.02;5'374.82
+30.11.2025;30.11.2025;Kontoführungsentgelt;4.39;;5'370.43
+04.12.2025;04.12.2025;Lastschrift Müller Märkte Fiktiv;12.06;;5'358.37

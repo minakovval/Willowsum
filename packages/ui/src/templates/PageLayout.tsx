@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { motion } from "../tokens/motion.ts";
-import { SkeletonShapes } from "../skeleton/Skeleton.tsx";
+import { DelayedShapes, SkeletonShapes } from "../skeleton/Skeleton.tsx";
 
 /** What an area of the page holds: the skeleton draws the form of it (CMP-22 «Вміст»). */
 export type LayoutShape =
@@ -107,7 +107,7 @@ function AreaShape({ shape }: { shape: LayoutShape }) {
     case "table": {
       const cols = Array.from({ length: shape.columns ?? TABLE_COLUMNS }, (_, i) => i);
       return (
-        <div className="ws-skeleton-table" aria-hidden="true">
+        <DelayedShapes className="ws-skeleton-table">
           {Array.from({ length: count + 1 }, (_, r) => (
             <span key={r} className="ws-skeleton-table__row" data-head={r === 0 || undefined}>
               {cols.map((c) => (
@@ -115,16 +115,16 @@ function AreaShape({ shape }: { shape: LayoutShape }) {
               ))}
             </span>
           ))}
-        </div>
+        </DelayedShapes>
       );
     }
     case "calendar":
       return (
-        <div className="ws-skeleton-calendar" aria-hidden="true">
+        <DelayedShapes className="ws-skeleton-calendar">
           {Array.from({ length: count * 7 }, (_, i) => (
             <span key={i} className="ws-skeleton" />
           ))}
-        </div>
+        </DelayedShapes>
       );
     case "list":
       return <SkeletonShapes variant="row" count={count} leading="tile" />;
