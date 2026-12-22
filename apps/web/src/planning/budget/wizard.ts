@@ -13,6 +13,8 @@ type Json<T> = T extends { responses: { 200: { content: { "application/json": in
  */
 export type Wizard = Json<operations["getBudgetWizard"]>;
 export type Start = Wizard["starts"][number];
+/** The months a proposal is over (BUD-02@PoC FR 2): `from`–`to`, YYYY-MM. */
+export type Base = Wizard["fromSpending"]["periods"][number];
 type TreeJson = Json<operations["listCategories"]>;
 export type Money = { amount: string; currency: string };
 
@@ -46,6 +48,11 @@ export interface IncomeRow {
   readonly amount: string | null;
 }
 export type Tree = TreeJson;
+
+/** The wizard's figures over another base (`to` — its last month). */
+export async function wizardOver(api: ApiClient, to: string) {
+  return outcome(api.GET("/v1/budget/wizard", { params: { query: { to } } }));
+}
 
 export async function loadWizard(api: ApiClient): Promise<Load<WizardData>> {
   const budget = await outcome(api.GET("/v1/budget"));

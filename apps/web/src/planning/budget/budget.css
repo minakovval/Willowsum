@@ -243,6 +243,23 @@
   padding-block-start: var(--ws-space-4);
 }
 
+.bud-wiz-currency {
+  margin-block-end: var(--ws-space-4);
+}
+
+.bud-wiz-fix,
+.bud-wiz-base {
+  margin-block-start: var(--ws-space-4);
+}
+
+.bud-wiz-base {
+  max-inline-size: calc(var(--ws-space-8) * 7);
+}
+
+.bud-wiz section > .ws-banner {
+  margin-block: var(--ws-space-4);
+}
+
 .bud-wiz-options {
   display: grid;
   gap: var(--ws-space-3);
