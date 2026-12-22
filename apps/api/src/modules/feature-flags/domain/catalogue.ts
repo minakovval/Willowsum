@@ -313,6 +313,13 @@ export const FLAGS = {
     description:
       "Застарілі валюти в розборі виписок (IMP-02@PoC v2 FR 9, FR 10): локальні назви валют, застарілі коди (HRK, BGN) із позначкою «наступник», RUR як RUB, валюта в заголовку суми; вимкнено — розбір PoC",
   },
+  "fx.frequency": {
+    kind: "operational",
+    owner: "product-owner",
+    reviewBy: "2027-03-21",
+    description:
+      "Ключ плану частоти курсів і цін (INV-02@accounts FR 8). Маршрутів не має: щоденне оновлення платформне, цей прапорець його не вимикає",
+  },
   "debts.payoff": {
     kind: "release",
     owner: "product-owner",
