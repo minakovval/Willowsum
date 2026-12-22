@@ -5,6 +5,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -292,7 +293,7 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
       for (const url of ["/v1/transfer-proposals", "/v1/transfer-pairs"]) {
         const res = await call(s.space, "GET", url, undefined, { role, scoped: true });
         expect(res.statusCode, `${role} ${url}`).toBe(404);
-        expect(res.body).not.toContain("Синтетична");
+        expect(leakText(res.body)).not.toContain("Синтетична");
       }
   });
 

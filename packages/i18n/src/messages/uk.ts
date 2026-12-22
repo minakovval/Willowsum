@@ -4828,8 +4828,8 @@ export const uk = {
   "pairs.side.refund": "Повернення",
   "pairs.side.hold": "Холд",
   "pairs.side.charge": "Списання",
-  "pairs.side.debit": "Списання",
-  "pairs.side.credit": "Зарахування",
+  "pairs.side.out": "Списання",
+  "pairs.side.in": "Зарахування",
   "pairs.side.open": "Відкрити операцію",
   "pairs.side.openLabel": "Відкрити операцію: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":

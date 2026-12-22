@@ -4861,8 +4861,8 @@ export const en: Messages = {
   "pairs.side.refund": "Refund",
   "pairs.side.hold": "Hold",
   "pairs.side.charge": "Charge",
-  "pairs.side.debit": "Debit",
-  "pairs.side.credit": "Credit",
+  "pairs.side.out": "Money out",
+  "pairs.side.in": "Money in",
   "pairs.side.open": "Open transaction",
   "pairs.side.openLabel": "Open transaction: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":

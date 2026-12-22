@@ -60,7 +60,7 @@ const SIDES: Readonly<Partial<Record<PairKind, readonly [MessageKey, MessageKey]
   hold: ["pairs.side.hold", "pairs.side.charge"],
 };
 /** The sides of a transfer and of an exchange have no visible name; their links are told apart by the direction. */
-const DIRECTIONS: readonly [MessageKey, MessageKey] = ["pairs.side.debit", "pairs.side.credit"];
+const DIRECTIONS: readonly [MessageKey, MessageKey] = ["pairs.side.out", "pairs.side.in"];
 /**
  * The part of the tab is kept on the history entry, so that Back from an operation opened by a side returns to it; a fresh
  * visit of the tab starts at «Пропозиції».
