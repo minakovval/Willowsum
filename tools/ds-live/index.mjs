@@ -1,0 +1,484 @@
+#!/usr/bin/env node
+// Створено: 2026-12-22 · Оновлено: 2026-12-22
+// The live design system (owner 2026-12-22: «канва з актуальною дизайн системою, і щоб вона завжди була в актуальному
+// стані»). Builds the files of the artifact «Willowsum — дизайн-система v2» from the code: one bundle that draws the
+// real /gallery/ sections (tools/ds-live/entry.tsx), one card per section, tokens from packages/ui/src/tokens/*.ts
+// (v2 = main version, v1 as the themes `v1-light` / `v1-dark` until v1 is removed), a brand book and a cover.
+//
+//   node tools/ds-live/index.mjs --out <dir>     write the artifact files under <dir>/project/
+//   node tools/ds-live/index.mjs --check         build into a temporary folder and check the limits (CI)
+//
+// Nothing it writes is committed: the daily task publishes <dir>/project/ to the artifact. Needs `pnpm install`
+// (Vite and React from apps/web) and, for card heights, Playwright's Chromium.
+import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { buildTokensJson } from '../tokens-json/lib.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
+const WEB = path.join(ROOT, 'apps/web');
+const TITLE = 'Willowsum — дизайн-система v2';
+const NS = 'Willowsum';
+const LIMITS = { bundle: 6 * 1024 * 1024, css: 2 * 1024 * 1024, preview: 256 * 1024, font: 1024 * 1024 };
+
+// ---------- sections of /gallery/ ----------
+
+export function readSections() {
+  const src = readFileSync(path.join(WEB, 'src/pages/GalleryTokensPage.tsx'), 'utf8');
+  const uk = readFileSync(path.join(ROOT, 'packages/i18n/src/messages/uk.ts'), 'utf8');
+  const text = (key) => {
+    const m = uk.match(new RegExp(`^\\s*"${key.replace(/\./g, '\\.')}":\\s*"((?:[^"\\\\]|\\\\.)*)"`, 'm'));
+    if (!m) throw new Error(`uk.ts has no string ${key}`);
+    return JSON.parse(`"${m[1]}"`);
+  };
+  const out = [];
+  for (const m of src.matchAll(/<Section\s+id="([^"]+)"\s+component="([^"]*)"\s+title=\{([^}]*)\}/g)) {
+    const [, id, component, titleExpr] = m;
+    const key = titleExpr.match(/^t\("([^"]+)"\)$/)?.[1];
+    if (!key) throw new Error(`section ${id}: title is not t("…"): ${titleExpr}`);
+    out.push({ id, codes: component.split(/\s+/).filter(Boolean), title: text(key), name: cardName(id) });
+  }
+  const all = (src.match(/<Section\b/g) ?? []).length;
+  if (out.length !== all) throw new Error(`parsed ${out.length} of ${all} <Section> entries in GalleryTokensPage.tsx`);
+  const names = new Set();
+  for (const s of out) {
+    if (names.has(s.name)) throw new Error(`two sections give the card name ${s.name}`);
+    names.add(s.name);
+  }
+  return out;
+}
+
+export function cardName(id) {
+  return id.replace(/^g-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+}
+
+export function groupOf(section) {
+  const c = section.codes;
+  if (c.some((x) => x.startsWith('CHT-')) || c.includes('CMP-47') || c.includes('DS-07')) return 'Графіки';
+  if (c.every((x) => x.startsWith('DS-'))) return 'Основи';
+  return 'Компоненти';
+}
+
+// ---------- bundle ----------
+
+async function buildBundle(sections, outDir) {
+  const req = createRequire(path.join(WEB, 'package.json'));
+  const vite = await import(req.resolve('vite'));
+  const react = (await import(req.resolve('@vitejs/plugin-react'))).default;
+  const pkg = (name) => path.dirname(req.resolve(`${name}/package.json`));
+  const virtual = '\0virtual:ds-sections';
+  const tmp = mkdtempSync(path.join(tmpdir(), 'ds-live-'));
+  await vite.build({
+    configFile: false,
+    root: WEB,
+    logLevel: 'warn',
+    mode: 'production',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [
+      react(),
+      {
+        name: 'ds-sections',
+        // The entry lives outside apps/web: its bare imports resolve as if it were an apps/web source file.
+        async resolveId(id, importer) {
+          if (id === 'virtual:ds-sections') return virtual;
+          if (importer?.startsWith(HERE) && !id.startsWith('.') && !id.startsWith('/') && !id.startsWith('\0'))
+            return this.resolve(id, path.join(WEB, 'src/main.tsx'), { skipSelf: true });
+          return null;
+        },
+        load: (id) => (id === virtual ? `export const SECTIONS = ${JSON.stringify(sections.map(({ id, name }) => ({ id, name })))};` : null),
+      },
+    ],
+    resolve: {
+      alias: [
+        { find: /^react$/, replacement: path.join(pkg('react'), 'index.js') },
+        { find: /^react\/(.*)$/, replacement: `${pkg('react')}/$1` },
+        { find: /^react-dom$/, replacement: path.join(pkg('react-dom'), 'index.js') },
+        { find: /^react-dom\/(.*)$/, replacement: `${pkg('react-dom')}/$1` },
+      ],
+      dedupe: ['react', 'react-dom'],
+    },
+    build: {
+      outDir: tmp,
+      emptyOutDir: true,
+      minify: true,
+      cssCodeSplit: false,
+      assetsInlineLimit: () => true,
+      lib: { entry: path.join(HERE, 'entry.tsx'), name: NS, formats: ['iife'], fileName: () => 'bundle.js', cssFileName: 'bundle' },
+    },
+  });
+  const files = readdirSync(tmp);
+  const css = files.find((f) => f.endsWith('.css'));
+  if (!files.includes('bundle.js') || !css) throw new Error(`vite wrote ${files.join(', ')}`);
+  let js = readFileSync(path.join(tmp, 'bundle.js'), 'utf8');
+  // The artifact inlines the bundle in a <script>: these two sequences would end or change it.
+  js = js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+  const header = { format: 4, namespace: NS, components: sections.map((s) => ({ name: s.name })) };
+  writeFileSync(path.join(outDir, 'components/bundle.js'), `/* @ds-bundle: ${JSON.stringify(header)} */\n${js}\nObject.assign(${NS}, ${NS}.cards);\n`);
+  copyFileSync(path.join(tmp, css), path.join(outDir, 'components/bundle.css'));
+  rmSync(tmp, { recursive: true, force: true });
+}
+
+// ---------- tokens ----------
+
+const hex2 = (n) => Math.round(n).toString(16).padStart(2, '0');
+function parseColor(v) {
+  let m = v.match(/^#([0-9a-f]{3,8})$/i);
+  if (m) {
+    let h = m[1];
+    if (h.length <= 4) h = [...h].map((c) => c + c).join('');
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1);
+  }
+  m = v.match(/^rgba?\(([^)]+)\)$/);
+  if (m) {
+    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    return [p[0], p[1], p[2], p[3] ?? 1];
+  }
+  throw new Error(`cannot mix colour ${v}`);
+}
+function mix(a, pct, b) {
+  const [x, y] = [parseColor(a), parseColor(b)];
+  const w = pct / 100;
+  const c = [0, 1, 2].map((i) => x[i] * w + y[i] * (1 - w));
+  const al = x[3] * w + y[3] * (1 - w);
+  return `#${c.map(hex2).join('')}${al < 1 ? hex2(al * 255) : ''}`;
+}
+
+/** Flattens one version's colour values: `{ref}` stays an alias, color-mix() is computed, var() is refused. */
+function resolveColors(tokens, theme) {
+  const byName = new Map(tokens.map((t) => [t.name, t]));
+  const value = (name, seen = new Set()) => {
+    if (seen.has(name)) throw new Error(`colour loop at ${name}`);
+    seen.add(name);
+    const t = byName.get(name);
+    if (!t) throw new Error(`unknown colour ${name}`);
+    const v = typeof t.value === 'string' ? t.value : t.value[theme];
+    return concrete(v, seen);
+  };
+  const concrete = (v, seen) => {
+    const ref = v.match(/^\{([^}]+)\}$/);
+    if (ref) return value(ref[1], seen);
+    const m = v.match(/^color-mix\(in srgb,\s*(.+?)\s+(\d+(?:\.\d+)?)%,\s*(.+)\)$/);
+    if (m) return mix(concrete(m[1].trim(), new Set(seen)), Number(m[2]), concrete(m[3].trim(), new Set(seen)));
+    if (/var\(|color-mix|calc\(/.test(v)) throw new Error(`colour value the canvas cannot read: ${v}`);
+    return v;
+  };
+  return (t) => {
+    const v = typeof t.value === 'string' ? t.value : t.value[theme];
+    return /^\{[^}]+\}$/.test(v) ? v : concrete(v, new Set([t.name]));
+  };
+}
+
+export function buildCanvasTokens(t, notes, sha, date) {
+  const v2 = buildTokensJson({ ...t, DEFAULT_DESIGN: 'v2' }, notes);
+  const v1 = buildTokensJson({ ...t, DEFAULT_DESIGN: 'v1' }, notes);
+  const themes = [
+    { id: 'light', name: 'v2 · Світла', src: v2, theme: 'light' },
+    { id: 'dark', name: 'v2 · Темна', src: v2, theme: 'dark' },
+    { id: 'v1-light', name: 'v1 · Світла (до вилучення v1)', src: v1, theme: 'light' },
+    { id: 'v1-dark', name: 'v1 · Темна (до вилучення v1)', src: v1, theme: 'dark' },
+  ];
+  const resolvers = themes.map((th) => ({ id: th.id, byName: new Map(th.src.color.tokens.map((x) => [x.name, x])), get: resolveColors(th.src.color.tokens, th.theme) }));
+  const color = {
+    themes: themes.map(({ id, name }) => ({ id, name })),
+    tokens: v2.color.tokens.map((tok) => {
+      const value = {};
+      for (const r of resolvers) {
+        const own = r.byName.get(tok.name);
+        value[r.id] = own ? r.get(own) : r.get(tok);
+      }
+      return { name: tok.name, value, usage: tok.usage };
+    }),
+  };
+  const shadowOf = (src, theme, name) => src.shadow.tokens.find((x) => x.name === name)?.value[theme];
+  const shadow = {
+    tokens: v2.shadow.tokens.map((tok) => ({
+      name: tok.name,
+      value: Object.fromEntries(themes.map((th) => [th.id, shadowOf(th.src, th.theme, tok.name) ?? tok.value[th.theme]])),
+      usage: tok.usage,
+    })),
+  };
+  const plain = (fam) => ({ tokens: v2[fam].tokens.map(({ name, value, usage }) => ({ name, value: String(value), usage })) });
+  const out = {
+    name: TITLE,
+    meta: {
+      source: 'github',
+      repo: 'minakovval/Willowsum',
+      ref: `main@${sha}`,
+      package: 'packages/ui',
+      paths: { tokens: ['packages/ui/src/tokens/*.ts'], components: ['packages/ui/src', 'apps/web/src/pages/GalleryTokensPage.tsx'], generator: 'tools/ds-live/index.mjs' },
+      components: { from: '/gallery/ (GalleryTokensPage.tsx), one card per section' },
+      synced: date,
+    },
+    color,
+    type: { fonts: [], families: Object.fromEntries(Object.entries(v2.type.families).map(([k, v]) => [k, v.replace(/"/g, '')])), groups: v2.type.groups },
+    spacing: plain('spacing'),
+    radius: plain('radius'),
+    shadow,
+    layout: plain('layout'),
+    layer: plain('zIndex'),
+    opacity: plain('opacity'),
+    blur: plain('blur'),
+    // No motion family on the canvas: durations and easings are listed as plain values under one family.
+    timing: { tokens: [...plain('duration').tokens, ...plain('easing').tokens] },
+  };
+  for (const [fam, v] of Object.entries(out)) {
+    if (!v?.tokens) continue;
+    if (fam !== "color" && v.tokens.length > 60) throw new Error(`family ${fam} has ${v.tokens.length} tokens (canvas limit 60)`);
+    for (const x of v.tokens) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(x.name)) throw new Error(`token name ${x.name}`);
+      if (/var\(|color-mix/.test(JSON.stringify(x.value)) && fam !== 'layout') throw new Error(`${fam}.${x.name}: ${JSON.stringify(x.value)}`);
+    }
+  }
+  return out;
+}
+
+export function splitColorFamily(tokens) {
+  // The canvas allows at most 60 tokens a family; colours are split by their part of the system.
+  const fams = { color: [], chart: [], category: [] };
+  for (const t of tokens.tokens) {
+    if (/^(chart|heat|usage|over|goal|mark)-/.test(t.name)) fams.chart.push(t);
+    else if (/^asset-/.test(t.name)) fams.category.push(t);
+    else fams.color.push(t);
+  }
+  return fams;
+}
+
+function tokensCss(tj) {
+  const lines = [`/* ${TITLE} — generated from tokens.json */`];
+  const themes = tj.color.themes.map((x) => x.id);
+  const colorFams = Object.entries(tj).filter(([, v]) => v?.themes);
+  const resolve = (v) => v.replace(/\{([^}]+)\}/g, (_, n) => `var(--${n})`);
+  themes.forEach((th, i) => {
+    lines.push(`${i === 0 ? ':root, ' : ''}[data-theme="${th}"] {`);
+    for (const [, fam] of colorFams) for (const t of fam.tokens) lines.push(`  --${t.name}: ${resolve(t.value[th])};`);
+    for (const t of tj.shadow.tokens) lines.push(`  --${t.name}: ${t.value[th]};`);
+    lines.push('}');
+  });
+  lines.push(':root {');
+  for (const [fam, v] of Object.entries(tj)) {
+    if (!v?.tokens || v.themes || fam === 'shadow') continue;
+    for (const t of v.tokens) lines.push(`  --${t.name}: ${t.value};`);
+  }
+  for (const [k, v] of Object.entries(tj.type.families)) lines.push(`  --font-${k}: ${v};`);
+  lines.push('}');
+  return lines.join('\n') + '\n';
+}
+
+function tokensMd(tj) {
+  const out = [`# Токени\n`, `Згенеровано з \`packages/ui/src/tokens/*.ts\` (${tj.meta.ref}). У коді змінна має префікс \`--ws-\`.\n`];
+  for (const [fam, v] of Object.entries(tj)) {
+    if (!v?.tokens) continue;
+    out.push(`\n## ${fam}\n`, '| Токен | Значення | Де вживати |', '|---|---|---|');
+    for (const t of v.tokens) {
+      const val = typeof t.value === 'string' ? t.value : Object.entries(t.value).map(([k, x]) => `${k}: ${x}`).join('<br>');
+      out.push(`| \`${t.name}\` | ${val.replace(/\|/g, '\\|')} | ${(t.usage ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`);
+    }
+  }
+  return out.join('\n') + '\n';
+}
+
+// ---------- cards, README, cover ----------
+
+function preview(section, height) {
+  return `<!-- @dsCard group="${groupOf(section)}" height=${height} -->
+<div id="root"></div>
+<script>${NS}.mount(document.getElementById("root"), ${JSON.stringify(section.id)});</script>
+`;
+}
+
+function cardReadme(s) {
+  return `# ${s.title}
+
+${s.title}: розділ \`${s.id}\` галереї \`/gallery/\`, намальований тим самим кодом, що й застосунок.
+
+- Вимоги: ${s.codes.map((c) => `\`${c}\``).join(', ')} (\`docs/requirements/\`).
+- Код: \`packages/ui/src\` і \`apps/web/src/pages/GalleryTokensPage.tsx\`.
+- Тема канви \`light\` / \`dark\` — v2 (основна версія); \`v1-light\` / \`v1-dark\` — v1, доки її не вилучено.
+`;
+}
+
+function brandBook(sections, sha, date) {
+  const groups = {};
+  for (const s of sections) (groups[groupOf(s)] ??= []).push(s);
+  return `# ${TITLE}
+
+Жива дизайн-система Willowsum: кожна картка — справжній розділ галереї \`/gallery/\`, зібраний з коду
+\`main@${sha}\` (${date}). Основна версія — **v2**; v1 показано темами \`v1-light\` і \`v1-dark\`, доки її не вилучено.
+
+## Не синхронізується вручну
+
+Цю канву не редагують руками. Щодня о 08:00 (Мадрид) її перезбирає \`tools/ds-live/index.mjs\` з \`main\`, і правка
+на канві зникне. Змінюйте код (\`packages/ui\`, \`apps/web/src/pages/GalleryTokensPage.tsx\`) або вимоги.
+
+## Що перемагає
+
+Рішення власника (новіше перемагає) → затверджена дошка → вимога → код; лише для вигляду й розкладки
+(\`.claude/references/canvas-process.md\` §1, пункт 3а).
+
+## Правила вживання
+
+- Тло сторінки — \`surface-100\`, картки й поля — \`surface-200\`; текст — \`ink\`, другорядний — \`ink-muted\`.
+- Головна дія — кнопка на \`brand\`; одна головна дія на екран.
+- Суми: зростання — \`gain\`, витрата — \`loss\`; цифри завжди табличні (\`tnum\`).
+- Відступи лише з \`space-*\`, радіуси з \`radius-*\`, тіні з \`shadow-*\`, шари з \`layer-*\`.
+- Діалог: радіус \`radius-lg\` (16 px), затемнення тла за \`scrim\` (36 %).
+
+## Розділи
+
+${Object.entries(groups).map(([g, list]) => `### ${g}\n\n${list.map((s) => `- ${s.title} (\`${s.codes.join(' ')}\`)`).join('\n')}`).join('\n\n')}
+`;
+}
+
+function cover() {
+  // Derivation: identity = navy surface (dark surface-100), brand blue, gain green and the warm accent of v2.
+  // Pattern: a ledger grid of thin rows (the product reads statements and tables), one bar column per colour.
+  // Name bottom-left in the display family; tagline from the product line.
+  // Static, fixed 960 px layout; colours bound to token vars so the dark theme repaints it.
+  return `<!-- @dsCard height=288 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="288" viewBox="0 0 960 288" role="img" aria-label="Willowsum — дизайн-система v2" style="display:block;font-family:var(--font-display, Onest, system-ui, sans-serif)">
+  <rect width="960" height="288" fill="var(--surface-100)"/>
+  <g stroke="var(--border, #d9dce1)" stroke-width="1">
+    ${Array.from({ length: 9 }, (_, i) => `<line x1="0" x2="960" y1="${32 * i + 16}" y2="${32 * i + 16}" opacity="0.5"/>`).join('\n    ')}
+  </g>
+  <rect x="520" y="48" width="88" height="192" rx="16" fill="var(--brand)"/>
+  <rect x="624" y="96" width="88" height="144" rx="16" fill="var(--gain)"/>
+  <rect x="728" y="144" width="88" height="96" rx="16" fill="var(--loss)"/>
+  <rect x="832" y="80" width="88" height="160" rx="16" fill="var(--ink)"/>
+  <text x="48" y="208" font-size="64" font-weight="600" letter-spacing="-1.5" fill="var(--ink)">Willowsum</text>
+  <text x="50" y="240" font-size="14" fill="var(--ink-muted)">Дизайн-система v2 · зібрано з коду щодня</text>
+</svg>
+`;
+}
+
+// ---------- heights ----------
+
+async function measure(outDir, sections) {
+  let chromium;
+  try {
+    chromium = createRequire(path.join(WEB, 'package.json'))('playwright').chromium;
+  } catch {
+    try {
+      chromium = createRequire(import.meta.url)('playwright').chromium;
+    } catch {
+      return null;
+    }
+  }
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+  const css = readFileSync(path.join(outDir, 'tokens.css'), 'utf8') + readFileSync(path.join(outDir, 'components/bundle.css'), 'utf8');
+  const js = readFileSync(path.join(outDir, 'components/bundle.js'), 'utf8');
+  const heights = {};
+  const errors = [];
+  for (const theme of ['light', 'dark', 'v1-light', 'v1-dark']) {
+    for (const s of sections) {
+      const pageErrors = [];
+      page.removeAllListeners('pageerror');
+      page.on('pageerror', (e) => pageErrors.push(String(e)));
+      await page.setContent(`<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><style>${css}</style></head><body><div id="root"></div></body></html>`);
+      await page.addScriptTag({ content: js });
+      await page.evaluate((id) => window.Willowsum.mount(document.getElementById('root'), id), s.id);
+      await page.waitForTimeout(50);
+      const h = await page.evaluate((id) => {
+        const sec = document.getElementById(id)?.closest('section');
+        if (!sec || sec.offsetHeight === 0) return 0;
+        return Math.ceil(document.getElementById('root').getBoundingClientRect().height);
+      }, s.id);
+      if (!h || pageErrors.length) errors.push(`${theme} ${s.id}: ${h ? '' : 'empty '}${pageErrors.join('; ')}`);
+      if (theme === 'light') heights[s.name] = Math.min(4000, Math.max(120, h + 8));
+    }
+  }
+  await browser.close();
+  if (errors.length) throw new Error(`cards that do not draw:\n${errors.join('\n')}`);
+  return heights;
+}
+
+// ---------- main ----------
+
+async function produce(outRoot) {
+  const out = path.join(outRoot, 'project');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(path.join(out, 'components/Cover'), { recursive: true });
+  mkdirSync(path.join(out, 'api'), { recursive: true });
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const date = new Date().toISOString().slice(0, 10);
+  const sections = readSections();
+  const t = await import(path.join(ROOT, 'packages/ui/src/tokens/index.ts'));
+  const notes = JSON.parse(readFileSync(path.join(ROOT, 'design/design-system/tokens.notes.json'), 'utf8'));
+  const tj = buildCanvasTokens(t, notes, sha, date);
+  const { color, chart, category } = splitColorFamily(tj.color);
+  const themes = tj.color.themes;
+  const ordered = { name: tj.name, meta: tj.meta, color: { themes, tokens: color } };
+  if (chart.length) ordered.chart = { themes, tokens: chart };
+  if (category.length) ordered.asset = { themes, tokens: category };
+  for (const [k, v] of Object.entries(tj)) if (!(k in ordered) && k !== 'color') ordered[k] = v;
+  for (const [fam, v] of Object.entries(ordered)) if (v?.tokens?.length > 60) throw new Error(`family ${fam} has ${v.tokens.length} tokens`);
+  writeFileSync(path.join(out, 'tokens.json'), JSON.stringify(ordered, null, 2) + '\n');
+  writeFileSync(path.join(out, 'tokens.css'), tokensCss(ordered));
+  writeFileSync(path.join(out, 'api/tokens.md'), tokensMd(ordered));
+  writeFileSync(path.join(out, 'README.md'), brandBook(sections, sha.slice(0, 9), date));
+  writeFileSync(path.join(out, 'components/Cover/preview.html'), cover());
+  await buildBundle(sections, out);
+  const heights = (await measure(out, sections)) ?? {};
+  for (const s of sections) {
+    const dir = path.join(out, 'components', s.name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'preview.html'), preview(s, heights[s.name] ?? 600));
+    writeFileSync(path.join(dir, 'README.md'), cardReadme(s));
+  }
+  check(out, sections);
+  // The index goes last: the canvas reads the other files through it.
+  const at = new Date().toISOString();
+  const index = {
+    v: 3, layout: 'files', createdOnFiles: { v: 1, at },
+    title: 'Willowsum — дизайн-система v2', namespace: NS,
+    libraries: [], sections: {}, groups: [], assetGroups: {}, blobs: {},
+    docs: { readme: 'project/README.md', sections: [] },
+    editing: 'code',
+    lastChange: {
+      by: process.env.DS_LIVE_BY || 'tools/ds-live',
+      at,
+      via: `${process.env.DS_LIVE_VIA || 'GitHub'} · minakovval/Willowsum@${sha.slice(0, 9)}`,
+      note: `Зібрано з коду main@${sha.slice(0, 9)}: ${sections.length} розділів, теми light, dark, v1-light, v1-dark`,
+    },
+  };
+  writeFileSync(path.join(out, 'design-system.json'), JSON.stringify(index, null, 2) + '\n');
+  return { out, sha, sections, measured: Object.keys(heights).length > 0 };
+}
+
+function check(out, sections) {
+  const size = (f) => statSync(path.join(out, f)).size;
+  const js = readFileSync(path.join(out, 'components/bundle.js'), 'utf8');
+  const problems = [];
+  if (size('components/bundle.js') > LIMITS.bundle) problems.push(`bundle.js ${size('components/bundle.js')} B > 6 MB`);
+  if (size('components/bundle.css') > LIMITS.css) problems.push(`bundle.css ${size('components/bundle.css')} B > 2 MB`);
+  if (/<\/script|<!--/i.test(js)) problems.push('bundle.js holds </script or <!--');
+  for (const s of sections) {
+    const f = `components/${s.name}/preview.html`;
+    if (size(f) > LIMITS.preview) problems.push(`${f} > 256 KB`);
+  }
+  if (problems.length) throw new Error(problems.join('\n'));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [mode, dir] = process.argv.slice(2);
+  if (mode === '--out' && dir) {
+    const r = await produce(path.resolve(dir));
+    console.log(`${r.out}: ${r.sections.length} cards from main@${r.sha.slice(0, 9)}${r.measured ? '' : ' (heights not measured: no Playwright)'}`);
+  } else if (mode === '--check') {
+    const tmp = mkdtempSync(path.join(tmpdir(), 'ds-live-check-'));
+    try {
+      const r = await produce(tmp);
+      if (!r.measured) throw new Error('Playwright is needed for --check (every card must draw in all four themes)');
+      console.log(`live design system: ${r.sections.length} cards build and draw in 4 themes`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  } else {
+    console.error('usage: node tools/ds-live/index.mjs --out <dir> | --check');
+    process.exit(2);
+  }
+}
