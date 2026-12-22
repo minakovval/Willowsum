@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-08, DS-09, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/dialog/Dialog.test.tsx, packages/ui/src/dialog/ConfirmDialog.test.tsx, packages/ui/src/dialog/FormDialog.test.tsx, packages/ui/src/dialog/cmp21-ds.test.tsx, packages/ui/src/dialog/cmp21-ds.css.test.ts, apps/web/src/settings/acc07-clear-data.test.tsx, apps/web/src/settings/cmp21-ds-step-up.css.test.ts, apps/web/e2e/cmp21-ds-dialog.spec.ts
 
 
 **Мета.** Як користувач, я хочу, щоб важливі рішення (видалення, закінчення сесії) з'являлися поверх сторінки і чітко називали дію, щоб я не помилився.

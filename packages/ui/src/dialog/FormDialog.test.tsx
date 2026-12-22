@@ -149,7 +149,7 @@ const fillStep1 = () => {
 };
 
 describe("CMP-21@poc FormDialog", () => {
-  it("CMP-21@poc AC13: three steps «1 Основне · 2 … · 3 …», required fields on step 1; «Далі» on step 1, «Назад» from step 2, the main action on every step", () => {
+  it("CMP-21@ds AC16, CMP-21@poc AC13: three steps «1 Основне · 2 … · 3 …», required fields on step 1; «Далі» on step 1, «Назад» from step 2, the main action on every step", () => {
     render(<GoalForm />);
     expect(stepItems().map((s) => s.textContent?.replace(/Крок.*$/, ""))).toEqual([
       "1Основне",
@@ -209,7 +209,7 @@ describe("CMP-21@poc FormDialog", () => {
     ]);
   });
 
-  it("CMP-21@poc AC15: leaving the empty «Цільова сума» shows «Обов’язкове поле» and the reason line; «Далі», the main action and steps 2–3 are inactive", () => {
+  it("CMP-21@ds AC18, CMP-21@poc AC15: leaving the empty «Цільова сума» shows «Обов’язкове поле» and the reason line; «Далі», the main action and steps 2–3 are inactive", () => {
     render(<GoalForm />);
     type("Назва", "Відпустка");
     act(() => input("Цільова сума").focus());
@@ -262,7 +262,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(reasonLine()!.textContent).toBe("Щоб продовжити, заповніть: Назва, Рахунок (крок 2)");
   });
 
-  it("CMP-21@poc AC16: «Назад» and step 1 on the indicator open the step with every value kept; passed steps show «✓»", () => {
+  it("CMP-21@ds AC19, CMP-21@poc AC16: «Назад» and step 1 on the indicator open the step with every value kept; passed steps show «✓»", () => {
     render(<GoalForm />);
     fillStep1();
     act(() => button("Далі").click());
@@ -290,7 +290,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(input("Нотатка").value).toBe("Море");
   });
 
-  it("CMP-21@poc AC17: with every required field on step 1 filled the main action works from step 1; while one is empty it is inactive on every step", () => {
+  it("CMP-21@ds AC20, CMP-21@poc AC17: with every required field on step 1 filled the main action works from step 1; while one is empty it is inactive on every step", () => {
     const submit = vi.fn();
     render(<GoalForm onSubmit={submit} />);
     act(() => button("Додати ціль").click());
@@ -315,7 +315,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(button("Додати ціль").getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("CMP-21@poc AC18, DS-01@poc AC28: the inactive «Далі» is reached by Tab, has aria-disabled and aria-describedby on the reason line, shows it on hover; Enter and Space do nothing", () => {
+  it("CMP-21@ds AC21, CMP-21@poc AC18, DS-01@poc AC28: the inactive «Далі» is reached by Tab, has aria-disabled and aria-describedby on the reason line, shows it on hover; Enter and Space do nothing", () => {
     render(<GoalForm />);
     type("Назва", "Відпустка");
     act(() => input("Цільова сума").focus());
@@ -339,7 +339,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(shownStep().dataset.step).toBe("0");
   });
 
-  it("CMP-21@poc AC19: editing — clearing «Назва» makes «Зберегти» inactive with the reason line and later steps unavailable; typing it back makes it active", () => {
+  it("CMP-21@ds AC22, CMP-21@poc AC19: editing — clearing «Назва» makes «Зберегти» inactive with the reason line and later steps unavailable; typing it back makes it active", () => {
     render(<GoalForm editing initial={{ ...EMPTY, name: "Відпустка", target: "3000" }} />);
     expect(stepItems().map((s) => s.dataset.state)).toEqual(["current", "done", "done"]);
     expect(button("Зберегти").getAttribute("aria-disabled")).toBeNull();
@@ -395,7 +395,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(within(steps()).getByRole("button", { name: "Крок 1: Основне — є помилка" })).toBeTruthy();
   });
 
-  it("CMP-21@poc AC20: a taken «Номер» in an optional field blocks the main action with «Щоб продовжити, виправте: Номер»", () => {
+  it("CMP-21@ds AC23, CMP-21@poc AC20: a taken «Номер» in an optional field blocks the main action with «Щоб продовжити, виправте: Номер»", () => {
     render(<GoalForm taken="4417" />);
     fillStep1();
     act(() => stepItems()[2]!.click());
@@ -441,7 +441,7 @@ describe("CMP-21@poc FormDialog", () => {
     );
   });
 
-  it("CMP-21@poc AC24: on steps 2 and 3 the bar has «Скасувати», «Назад» and the main action (step 2 also «Далі»); «Скасувати» does not save", () => {
+  it("CMP-21@ds AC14, CMP-21@poc AC24: on steps 2 and 3 the bar has «Скасувати», «Назад» and the main action (step 2 also «Далі»); «Скасувати» does not save", () => {
     const close = vi.fn();
     const submit = vi.fn();
     render(<GoalForm onClose={close} onSubmit={submit} />);
@@ -455,7 +455,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("CMP-21@poc AC24, CMP-21@poc AC27: «Скасувати» with unsaved changes asks «Зберегти зміни?» in the same dialog (one dialog, three buttons) instead of closing", () => {
+  it("CMP-21@ds AC11, CMP-21@poc AC24, CMP-21@poc AC27: «Скасувати» with unsaved changes asks «Зберегти зміни?» in the same dialog (one dialog, three buttons) instead of closing", () => {
     const close = vi.fn();
     const submit = vi.fn();
     render(<GoalForm onClose={close} onSubmit={submit} />);
@@ -500,7 +500,7 @@ describe("CMP-21@poc FormDialog", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-21@poc AC27: a form without changes closes at once; so does one whose values were put back; «Зберегти» is inactive while a required field is empty", () => {
+  it("CMP-21@ds AC11, CMP-21@poc AC27: a form without changes closes at once; so does one whose values were put back; «Зберегти» is inactive while a required field is empty", () => {
     const close = vi.fn();
     render(<GoalForm onClose={close} />);
     act(() => button("Скасувати").click());
@@ -615,7 +615,7 @@ describe("CMP-21@poc FormMore («Додатково»)", () => {
   const toggle = () => within(dialog()).getByRole("button", { name: "Додатково: нотатка" });
   const body = () => document.querySelector<HTMLElement>(".ws-form-more-body")!;
 
-  it("CMP-21@poc AC14: collapsed by default; a field with a value opens it, and its error under the field opens it too", () => {
+  it("CMP-21@ds AC17, CMP-21@poc AC14: collapsed by default; a field with a value opens it, and its error under the field opens it too", () => {
     const { unmount } = render(<RuleForm />);
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(body().hidden).toBe(true);

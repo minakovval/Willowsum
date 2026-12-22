@@ -181,6 +181,16 @@
       "owner": "lead agent",
       "decision": "Рішення ведучого (2026-12-04; власник не схвалював): запропоновано в security review #1119",
       "review_by": "2027-06-04"
+    },
+    {
+      "rule": "ws-weak-hash",
+      "path": "apps/api/src/platform/adapters/password-breach/http.ts",
+      "match": "createHash(\"sha1\").update(password, \"utf8\")",
+      "kind": "false-positive",
+      "reason": "SHA-1 is the lookup key the Have I Been Pwned range API requires (k-anonymity): only the first 5 hex characters leave the server, the hash is never stored or logged, and passwords are still stored with argon2.",
+      "owner": "lead agent",
+      "decision": "Рішення ведучого (2026-12-22; власник не схвалював): NFR-01, перевірка паролів на витік",
+      "review_by": "2027-06-22"
     }
   ],
   "sca": []

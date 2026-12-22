@@ -74,3 +74,4 @@ export {
   type CategoryTransactions,
   type TransactionsServices,
 } from "./http/index.ts";
+export { journaledRows } from "./db/journal-check.ts";

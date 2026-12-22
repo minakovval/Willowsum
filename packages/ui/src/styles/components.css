@@ -3092,12 +3092,21 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
  * at the end at their own width. Corners, shadow, scrim and blur stay as DS-09@ds states them (PR body).
  */
 [data-design="v2"] .ws-dialog-body {
+  gap: var(--ws-space-3);
   padding: var(--ws-space-5) var(--ws-space-5) var(--ws-space-3);
 }
 
 [data-design="v2"] .ws-dialog-close.ws-icon-button {
   inset-block-start: calc(var(--ws-space-5) - var(--ws-space-1));
   inset-inline-end: var(--ws-space-4);
+  min-width: var(--ws-space-6);
+  min-height: var(--ws-space-6);
+}
+
+[data-design="v2"] .ws-dialog-close.ws-icon-button::after {
+  inset: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
+  /* `.ws-icon-button::after` centres by top/left 50 %; with `inset` its shift would move the target off the button. */
+  transform: none;
 }
 
 [data-design="v2"] .ws-dialog[data-align] .ws-dialog-head {
@@ -3108,12 +3117,14 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
 
 /*
  * A short confirmation (a title, one or two sentences, one or two buttons) is 440 px wide. A dialog with fields keeps
- * 560, and so does a question with three buttons: CMP-21 wants «Зберегти зміни?» in one row.
+ * 560, and so does a question with three buttons: CMP-21 wants «Зберегти зміни?» in one row. So does a confirmation
+ * whose two buttons do not fit 440 (`data-wide`, set by Dialog).
  */
 [data-design="v2"]
   .ws-dialog[data-align="center"]:not(
     [data-size="split"],
     [data-size="wide"],
+    [data-wide],
     :has(.ws-dialog-action:nth-child(3))
   ) {
   width: min(var(--ws-dialog-width-confirm), calc(100% - 2 * var(--ws-space-4)));
@@ -3147,9 +3158,27 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
   border-block-start: 1px solid var(--ws-line);
 }
 
-[data-design="v2"] .ws-dialog-actions:not([data-layout="column"], [data-bar="form"]) {
-  grid-auto-columns: max-content;
-  justify-content: end;
+/* Each button at its own width at the end of the row; the third one (`aside`) takes the free space after itself. */
+[data-design="v2"] .ws-dialog-actions:not([data-layout="column"]) {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The hit area is 44 px high on a 40 px button: the button must not clip its own extension. */
+[data-design="v2"] .ws-dialog-action {
+  overflow: visible;
+}
+
+/* FR 1: the typed word of «Очистити всі дані» is a bare `.ws-input`; the browser's own box stays grey in the dark theme. */
+[data-design="v2"] input.ws-input {
+  padding-inline: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
 }
 
 /* The bar of a form keeps a line above it, as the side panel of the board. */
@@ -3166,6 +3195,50 @@ stays for screen readers (CMP-02@ds FR 8). No -1px margin: the U1 baseline must 
 
 .ws-dialog-actions[data-bar="form"] > .ws-dialog-action:first-child {
   margin-inline-end: auto;
+}
+
+/*
+ * CMP-21@ds FR 4 (design v2): the third action of a row is quiet (no fill, no border) at the left; with two actions
+ * «Скасувати» is the bordered secondary button next to the main one (FR 8.6). Stacked, every button takes the width.
+ */
+[data-design="v2"] .ws-dialog-action[data-place="aside"] {
+  --ws-button-pad: var(--ws-space-3);
+  margin-inline-end: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ws-link);
+}
+
+[data-design="v2"] .ws-dialog-action[data-place="aside"]:not([aria-disabled="true"]):hover {
+  background: var(--ws-surface-300);
+  text-decoration: underline;
+}
+
+[data-design="v2"] .ws-dialog-action[data-place="aside"]:not([aria-disabled="true"]):active {
+  background: var(--ws-line);
+}
+
+[data-design="v2"] .ws-dialog-actions > .ws-dialog-action[data-place="paired"] {
+  --ws-button-pad: calc(var(--ws-space-4) - var(--ws-space-1) / 2);
+  margin-inline-end: 0;
+  border-color: var(--ws-border-control);
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+}
+
+[data-design="v2"]
+  .ws-dialog-actions
+  > .ws-dialog-action[data-place="paired"]:not([aria-disabled="true"]):hover {
+  background: var(--ws-surface-300);
+  text-decoration: none;
+}
+
+[data-design="v2"] .ws-dialog-actions[data-layout="column"] {
+  display: grid;
+}
+
+[data-design="v2"] .ws-dialog-actions[data-layout="column"] > .ws-dialog-action {
+  margin-inline-end: 0;
 }
 
 /*
