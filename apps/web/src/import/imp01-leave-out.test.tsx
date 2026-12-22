@@ -28,7 +28,7 @@ const summary = (errors: number, leftOut: number) => ({
             name: "Назва з файлу",
             rows: errors - 1,
             sums: [
-              { currency: "EUR", income: "0", expense: "120.50" },
+              { currency: "EUR", income: "0", expense: "-120.50" },
               { currency: "USD", income: "30", expense: "0" },
             ],
             unknownAmountRows: 3,
@@ -134,6 +134,9 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
     const sizes = () => posts().map((c) => (c.body as { decisions: unknown[] }).decisions.length);
     expect(sizes()).toEqual([PER_REQUEST, 50]);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByText(new RegExp(`Виключено: ${many}`))),
+    );
     expect((posts()[0]!.body as { decisions: unknown[] }).decisions[0]).toEqual({
       kind: "row",
       fileId: F1,

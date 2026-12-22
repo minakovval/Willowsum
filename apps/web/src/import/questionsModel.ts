@@ -67,6 +67,7 @@ export interface ErrorsQuestion extends Base {
     readonly row: number;
     readonly text: string | null;
     readonly date: string | null;
+    readonly missing: string | null;
   } | null;
 }
 export interface ChecksumQuestion extends Base {
@@ -105,7 +106,12 @@ export interface FileData {
   /** The first rows with a clarification (a page), for the number question's sample. */
   readonly clarifying: readonly ReviewRow[];
   /** The first row that cannot be read, and the file's row of the first error row (its values), if known. */
-  readonly firstError: { readonly row: number; readonly values: FileRow | null } | null;
+  readonly firstError: {
+    readonly row: number;
+    /** IMP-01@PoC FR 11: what could not be read in that row, as the review says it. */
+    readonly missing?: string | null;
+    readonly values: FileRow | null;
+  } | null;
   /** The file's row the date question's example stands in, if found. */
   readonly dateRow: number | null;
   readonly firstSign: number | null;
@@ -289,6 +295,7 @@ export function questionsOf(
               row: d.firstError.row,
               text: d.firstError.values?.counterparty ?? d.firstError.values?.description ?? null,
               date: d.firstError.values?.date ?? null,
+              missing: d.firstError.missing ?? null,
             }
           : null,
       });

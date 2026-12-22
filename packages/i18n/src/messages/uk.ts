@@ -5785,7 +5785,7 @@ export const uk = {
   "importQ.dups.both": "Залишити обидві",
   "importQ.dups.bothWaits": "Недоступно: сервер ще не вміє записати обидві.",
   "importQ.dups.compare": "Порівняти пари",
-  "importQ.errors.title": "{rows} без суми — пропустимо",
+  "importQ.errors.title": "{rows} з помилкою — пропустимо",
   "importQ.errors.titleDone": "{rows} пропущено",
   "importQ.errors.text": "Рядки, які не вдалося прочитати, не потраплять в облік.",
   "importQ.errors.example": "Наприклад, рядок {row}: {text}.",

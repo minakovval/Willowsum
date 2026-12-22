@@ -36,6 +36,7 @@ interface Model {
   duplicates?: { row: number; kind: string }[];
   clarifying?: number[];
   errorRows?: number[];
+  errorDetail?: string;
   refusals?: unknown[];
   flags?: { code: string; severity?: string; difference?: string }[];
   decisions?: Record<string, unknown>[];
@@ -224,7 +225,9 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
               }),
             )
           : f === "error"
-            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable" }))
+            ? errors.map((n) =>
+                mk(n, { state: "error", issue: "unreadable", issueDetail: m.errorDetail ?? null }),
+              )
             : f === "sign-unconfirmed" && m.signRows
               ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
               : [];
@@ -291,6 +294,10 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         description: "SILPO book",
         counterparty: "SILPO book",
       },
+    }),
+    [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+      status: 200,
+      body: { rowCount: m.errorRows?.length ?? 0, files: [], accounts: [] },
     }),
     ...over,
   };
@@ -505,7 +512,7 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
   it("IMP-08@main-flows FR 12: rows with an error are «пропустимо»: the answer excludes each of them, the error file is offered after the apply", async () => {
     const { client, calls } = api({ rows: 100, errorRows: [10, 20, 30], states: {} });
     show(client);
-    const group = await screen.findByRole("radiogroup", { name: /3\s+рядки без суми/ });
+    const group = await screen.findByRole("radiogroup", { name: /3\s+рядки з помилкою/ });
     expect(isDisabled(applyButton())).toBe(true);
     expect(
       screen.getByRole("button", { name: /^Завантажити 3\s+рядки$/ }).getAttribute("aria-disabled"),
@@ -519,6 +526,22 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
         },
       ]),
     );
+  });
+
+  it("IMP-01@poc FR 11: «Перевірка» offers to leave all rows with an error out, above the questions", async () => {
+    const { client, calls } = api({ rows: 100, errorRows: [10, 20, 30], states: {} });
+    show(client);
+    expect(
+      await screen.findByRole("button", { name: /Виключити всі рядки з помилкою \(3\s+рядки\)/ }),
+    ).toBeTruthy();
+    expect(posted(calls)).toEqual([]);
+  });
+
+  it("IMP-01@poc FR 11: the example of a row with an error says what could not be read in it", async () => {
+    const { client } = api({ rows: 100, errorRows: [10], errorDetail: "no-date", states: {} });
+    show(client);
+    await screen.findByRole("radiogroup", { name: /з помилкою/ });
+    expect(paragraph(/Наприклад, рядок 10: SILPO 10.*Не вдалося прочитати дату\./)).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 12, IMP-05@main-flows FR 1, IMP-17@main-flows FR 2: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
@@ -662,7 +685,7 @@ describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and am
       },
     );
     show(client);
-    await screen.findByRole("radiogroup", { name: /без суми/ });
+    await screen.findByRole("radiogroup", { name: /з помилкою/ });
     const example = paragraph(/Наприклад, рядок 10/);
     expect(Array.from(example.querySelectorAll("bdi")).map((b) => b.textContent)).toContain(arabic);
     const sum = paragraph(/відрізнятиметься від виписки/);

@@ -55,6 +55,11 @@ export function LeaveOutErrors({
   const [done, setDone] = useState<{ action: Action; rows: number } | null>(null);
   const [own, setOwn] = useState(0);
   const alive = useRef(true);
+  // The pressed button leaves with the rows it counted: the focus goes to what says the outcome.
+  const said = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) said.current?.focus();
+  }, [done]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -144,7 +149,7 @@ export function LeaveOutErrors({
   return (
     <div className="imp-leave-out">
       {done ? (
-        <p role="status">
+        <p role="status" ref={said} tabIndex={-1}>
           {t(`importReview.leaveOut.done.${done.action}`, { rows: rowsText(t, locale, done.rows) })}
         </p>
       ) : null}
@@ -240,13 +245,16 @@ function Confirm({
                 </b>
                 {`: ${rowsText(t, locale, a.rows)}`}
                 {a.sums.map((s) => (
+                  // «витрати» names the direction: the minus of the server's sum is not shown beside it.
                   <span key={s.currency}>
                     {[
                       s.income !== "0" || s.expense === "0"
                         ? t("importReview.leaveOut.income", { sum: money(locale, s.income, s.currency) })
                         : null,
                       s.expense !== "0"
-                        ? t("importReview.leaveOut.expense", { sum: money(locale, s.expense, s.currency) })
+                        ? t("importReview.leaveOut.expense", {
+                            sum: money(locale, s.expense.replace(/^-/, ""), s.currency),
+                          })
                         : null,
                     ]
                       .filter(Boolean)

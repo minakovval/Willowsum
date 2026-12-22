@@ -37,6 +37,7 @@ import {
   type SignAction,
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
+import { LeaveOutErrors } from "./leaveOut.tsx";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
 import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
@@ -76,6 +77,12 @@ const FLAG_KNOWN = ["card-sign", "no-transactions"];
  * файл» at the question's row, the comparison of duplicates and «Застосувати». The rows read without a doubt are one
  * line. Every answer is a decision of the import API; nothing is written before «Застосувати».
  */
+const MISSING: Readonly<Record<string, MessageKey>> = {
+  "no-date": "importReview.issue.no-date",
+  "no-amount": "importReview.issue.no-amount",
+  "no-date-amount": "importReview.issue.no-date-amount",
+};
+
 export function QuestionsStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
   const step = useQuestionsStep(batchId);
@@ -353,8 +360,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           q.excluded
             ? t("importQ.errors.titleDone", { rows: rowsText(t, locale, q.rows) })
             : t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
-          ex
-            ? isolating(
+          ex ? (
+            <>
+              {isolating(
                 t,
                 "importQ.errors.example",
                 {
@@ -363,8 +371,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                     [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
                 },
                 ["text"],
-              )
-            : t("importQ.errors.text"),
+              )}
+              {/* IMP-01@PoC FR 11: what that row misses, not «дату або суму» together. */}
+              {ex.missing && ex.missing in MISSING ? <> {t(MISSING[ex.missing]!)}</> : null}
+            </>
+          ) : (
+            t("importQ.errors.text")
+          ),
           group(
             t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
             q.excluded ? "skip" : null,
@@ -557,6 +570,13 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
+      {/* IMP-01@PoC FR 11: the rows with an error of all the files left out in one confirmed action. */}
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={new Map(view.files.map((f) => [f.fileId, f.name]))}
+        round={step.round}
+        onChanged={step.refresh}
+      />
       <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
         <div className="imp-q-list">
           {questions.map((q) => (

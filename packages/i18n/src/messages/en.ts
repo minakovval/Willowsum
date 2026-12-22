@@ -5830,7 +5830,7 @@ export const en: Messages = {
   "importQ.dups.both": "Keep both",
   "importQ.dups.bothWaits": "Not available: the server cannot write both yet.",
   "importQ.dups.compare": "Compare pairs",
-  "importQ.errors.title": "{rows} without an amount — we will skip",
+  "importQ.errors.title": "{rows} with an error — will be skipped",
   "importQ.errors.titleDone": "{rows} skipped",
   "importQ.errors.text": "Rows that could not be read will not reach the books.",
   "importQ.errors.example": "For example, row {row}: {text}.",

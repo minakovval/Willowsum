@@ -168,7 +168,11 @@ export function useQuestionsStep(batchId: string) {
               ? (errors.data.items[0] ?? (skipped?.ok ? skipped.data.items[0] : undefined))
               : undefined;
             const firstError = first
-              ? { row: first.row, values: await valuesOf(api, batchId, f.fileId, first.row) }
+              ? {
+                  row: first.row,
+                  missing: first.issueDetail,
+                  values: await valuesOf(api, batchId, f.fileId, first.row),
+                }
               : null;
             return [
               f.fileId,
@@ -258,5 +262,8 @@ export function useQuestionsStep(batchId: string) {
     setRound((n) => n + 1);
   }, []);
 
-  return { view, questions, clear, answer, skipErrors, deciding, decisionFailure, reload };
+  // Reads the step again in place (no «loading» view): decisions were saved outside `answer`.
+  const refresh = useCallback(() => setRound((n) => n + 1), []);
+
+  return { view, questions, clear, round, refresh, answer, skipErrors, deciding, decisionFailure, reload };
 }
