@@ -235,7 +235,7 @@ CONF
   [ "$(sudo -u postgres psql -XAtc 'select count(*) from pg_hba_file_rules where error is not null')" = 0 ] \
     || die "pg_hba.conf has a line PostgreSQL cannot read: sudo -u postgres psql -c 'select * from pg_hba_file_rules where error is not null'"
   # The first matching line of pg_hba.conf wins and ours is included last: a wider line of the machine would undo it.
-  [ "$(sudo -u postgres psql -XAtc "select count(*) from pg_hba_file_rules where type <> 'local' and address not in ('127.0.0.1', '::1') and file_name not like '%/willowsum_hba.conf'")" = 0 ] \
+  [ "$(sudo -u postgres psql -XAtc "select count(*) from pg_hba_file_rules where type <> 'local' and (address not in ('127.0.0.1', '::1') or netmask !~ '^((255\.){3}255|ffff(:ffff){7})$') and file_name not like '%/willowsum_hba.conf'")" = 0 ] \
     || die "pg_hba.conf lets in more than localhost and the application's roles: sudo -u postgres psql -c 'select * from pg_hba_file_rules'"
 else
   log "no PostgreSQL 16 cluster «main» yet: install postgresql-16, then run this script again (docs/ops/server-base.md)"
