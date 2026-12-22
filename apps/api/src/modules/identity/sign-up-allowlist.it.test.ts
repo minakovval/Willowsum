@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../../api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../../platform/adapters/captcha/index.ts";
+import { syntheticBreachedPasswords } from "../../platform/adapters/password-breach/index.ts";
 import { syntheticMailSender, type MailMessage } from "../../platform/adapters/mail/index.ts";
 import type { ModuleDatabase, ModuleQueryRunner } from "../../platform/db/module-db.ts";
 import { buildServer } from "../../platform/process/server.ts";
@@ -77,6 +78,7 @@ function makeApp(list: readonly string[]) {
   const services = createIdentityServices({
     mail,
     captcha,
+    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(db.databases.for("audit")),
     webOrigin: WEB,
     spaces: householdSpaces(db),

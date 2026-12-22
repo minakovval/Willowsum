@@ -3,13 +3,14 @@ import { defineProviderPort } from "../port.ts";
 
 /**
  * Port of the erasure-request log (NFR-16@PoC FR 9, NFR-12@PoC FR 3; ADR-0013). Kept outside the main database —
- * in the deployed profile an object store in another EU region with a retention lock — so that after a restore
+ * in the deployed profile an object store (live.ts; its encrypted copy in a second EU region comes with the database
+ * copies, Q-065) — so that after a restore
  * every erasure made after the copy is applied again. Append-only. A record holds only opaque ids and times: no
  * address, name or data of the person (the log outlives the data it erases).
  */
 export const ERASURE_LOG_PORT = defineProviderPort("erasure-log", {
   // Not safe to repeat blindly: a retry after a timeout could add the record twice.
-  append: { idempotent: false, fields: ["record"], path: "records" },
+  append: { idempotent: false, fields: ["seq", "prev", "record"], path: "records" },
   records: { idempotent: true, fields: [], path: "records" },
 });
 

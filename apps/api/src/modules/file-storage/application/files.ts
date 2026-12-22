@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { FILE_LIMITS, reject } from "../domain/index.ts";
 import { signLink, verifyLink, type LinkKey } from "./signed-link.ts";
-import type { UploadBudget } from "./upload-budget.ts";
+import { UploadMemoryBusyError, type UploadBudget } from "./upload-budget.ts";
 
 /**
  * Stored files (ARC-06@PoC FR 4, NFR-01@PoC FR 4, NFR-15@PoC FR 18, FR 31). A file is read under the request's
@@ -67,7 +67,15 @@ export interface FilesDeps {
   readonly store: FilesStore;
   readonly objects: FileObjects;
   readonly crypto: FileCrypto;
-  readonly inspector: { inspect(bytes: Uint8Array): Promise<FileInspection> };
+  readonly inspector: {
+    inspect(bytes: Uint8Array): Promise<FileInspection>;
+    expand(
+      bytes: Uint8Array,
+      name: string,
+    ): Promise<readonly { readonly name: string; readonly bytes: Uint8Array }[] | null>;
+  };
+  /** Archives whose files are held unpacked right now (each ≤ 200 MiB); absent — no bound. */
+  readonly openArchives?: { count: number };
   readonly audit: FilesAudit;
   readonly linkKey: LinkKey;
   readonly newId: () => string;
@@ -96,6 +104,8 @@ export interface StoreRequest {
 }
 
 const FILE_NAME_MAX = 255;
+/** IMP-01@import FR 16: archives one process holds unpacked at once; a further one is refused (429) once unpacked. */
+export const OPEN_ARCHIVES_MAX = 2;
 
 /** A file name safe to keep: one line, no path, at most 255 characters; «file» when nothing is left. */
 export function cleanFileName(name: string): string {
@@ -124,14 +134,98 @@ export async function storeFile(deps: FilesDeps, request: StoreRequest): Promise
   }
 }
 
+async function assertRoom(deps: FilesDeps, request: StoreRequest): Promise<void> {
+  if (request.declaredBytes === undefined) return;
+  const used = await deps.store.inSpace(request.householdId, (tx) => tx.usedBytes());
+  if (used + request.declaredBytes > (deps.spaceBytes ?? FILE_LIMITS.spaceBytes))
+    reject("SPACE_STORAGE_LIMIT");
+}
+
 async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<StoredFile> {
+  await assertRoom(deps, request);
+  return storeBytes(deps, request, await request.budget.read(request.body), request.fileName);
+}
+
+/** One file of an upload, stored on demand. */
+export interface ReceivedFile {
+  readonly fileName: string;
+  /** Checks the file in its own worker and stores it; `FileRejectedError` leaves nothing of it stored. */
+  store(): Promise<StoredFile>;
+}
+
+export interface Received {
+  /** The uploaded file itself, or — for an archive — its files. */
+  readonly files: readonly ReceivedFile[];
+  /** Gives back the memory the upload holds; call once, after the last `store`. */
+  done(): void;
+}
+
+/**
+ * IMP-01@import FR 10, FR 16: reads one upload and unpacks a ZIP or GZ archive (books stay whole) in a worker; each
+ * file is checked and stored apart and the archive is not kept. A `FileRejectedError` here stores nothing.
+ */
+export async function receiveFiles(
+  deps: FilesDeps,
+  request: StoreRequest,
+  store: (request: StoreRequest) => Promise<StoredFile> = (r) => storeFile(deps, r),
+): Promise<Received> {
+  // Bytes already read under the upload's budget, handed to the one-file store; `done` gives that budget back.
+  const storeHeld = (bytes: Buffer, fileName: string): Promise<StoredFile> =>
+    store({
+      ...request,
+      fileName,
+      declaredBytes: bytes.length,
+      budget: { read: async () => bytes, done: () => undefined, used: bytes.length },
+      body: (async function* () {})(),
+    });
+  let held = false;
+  const done = () => {
+    request.budget.done();
+    if (held) deps.openArchives!.count--;
+    held = false;
+  };
+  try {
+    await assertRoom(deps, request);
+    const bytes = await request.budget.read(request.body);
+    let members: Awaited<ReturnType<FilesDeps["inspector"]["expand"]>> = null;
+    // ZIP («PK») or GZ (1f 8b) by its first bytes; the worker tells an archive from a book.
+    if ((bytes[0] === 0x50 && bytes[1] === 0x4b) || (bytes[0] === 0x1f && bytes[1] === 0x8b)) {
+      members = await deps.inspector.expand(bytes, cleanFileName(request.fileName));
+      // Counted only for an archive: a book is a ZIP too and is never refused here.
+      if (members !== null && deps.openArchives) {
+        if (deps.openArchives.count >= OPEN_ARCHIVES_MAX) throw new UploadMemoryBusyError();
+        deps.openArchives.count++;
+        held = true;
+      }
+    }
+    if (members === null) {
+      const whole = () => storeHeld(bytes, request.fileName);
+      return { files: [{ fileName: request.fileName, store: whole }], done };
+    }
+    return {
+      files: members.map((m) => ({
+        fileName: m.name,
+        async store() {
+          if (m.bytes.length > FILE_LIMITS.fileBytes) reject("FILE_TOO_LARGE", m.bytes.length);
+          return storeHeld(Buffer.from(m.bytes), m.name);
+        },
+      })),
+      done,
+    };
+  } catch (error) {
+    done();
+    throw error;
+  }
+}
+
+async function storeBytes(
+  deps: FilesDeps,
+  request: StoreRequest,
+  bytes: Buffer,
+  fileName: string,
+): Promise<StoredFile> {
   const limit = deps.spaceBytes ?? FILE_LIMITS.spaceBytes;
   const { householdId } = request;
-  if (request.declaredBytes !== undefined) {
-    const used = await deps.store.inSpace(householdId, (tx) => tx.usedBytes());
-    if (used + request.declaredBytes > limit) reject("SPACE_STORAGE_LIMIT");
-  }
-  const bytes = await request.budget.read(request.body);
   const inspection = await deps.inspector.inspect(bytes);
   const id = deps.newId();
   const file: StoredFile = {
@@ -140,7 +234,7 @@ async function storeFileHeld(deps: FilesDeps, request: StoreRequest): Promise<St
     kind: request.kind,
     format: inspection.format,
     contentType: inspection.contentType,
-    fileName: cleanFileName(request.fileName),
+    fileName: cleanFileName(fileName),
     sizeBytes: bytes.length,
     sha256: createHash("sha256").update(bytes).digest("hex"),
     objectKey: objectKey(householdId, id),
