@@ -23,6 +23,7 @@ export {
   type StoredSubaccount,
   type StoredWalletMove,
 } from "./accounts.ts";
+export { netWorthHoldings, type Holdings } from "./net-worth.ts";
 export {
   accountsPage,
   accountsSummary,

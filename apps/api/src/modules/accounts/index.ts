@@ -1,7 +1,9 @@
 // Public interface of the accounts module (ARC-01 FR 2). Other modules import only this file.
-import { groupOf, type AccountGroup, type AccountKind } from "./domain/index.ts";
+import { type AccountKind } from "./domain/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
-import { NUMBER_FIELD } from "./application/index.ts";
+import { netWorthHoldings, NUMBER_FIELD, type Holdings } from "./application/index.ts";
+import type { Ledger } from "../ledger/index.ts";
+import { netWorthAccountsChanged } from "./events.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
@@ -54,7 +56,7 @@ export type { LoanInterest };
 
 export const accountsModule = defineModule({
   name: "accounts",
-  publishes: [],
+  publishes: [netWorthAccountsChanged],
   consumes: [],
   routes: accountsRoutes,
 });
@@ -123,6 +125,8 @@ export type {
   StatementRollbackResult,
   WalletUsage,
 } from "./application/index.ts";
+export type { Holdings } from "./application/index.ts";
+export { netWorthAccountsChanged } from "./events.ts";
 export { ACCOUNT_KINDS, depositAccrual, groupOf, maskedNumber, parseAccountNumber } from "./domain/index.ts";
 export type { AccountGroup, AccountKind, DepositAccrual } from "./domain/index.ts";
 
@@ -538,40 +542,42 @@ export function createAccountList(db: ModuleDatabase): AccountList {
 }
 
 /**
- * The ledger accounts that net worth sums (FIN-12@accounts FR 4, FR 10; ARC-10@accounts FR 2, module reports): each
- * subaccount of every account marked «Враховувати в net worth», hidden or closed ones too (a closed one holds what
- * is left). Read only; every call is bound to one space.
+ * What counts in net worth on each of some dates (FIN-12@accounts FR 4, FR 10; ARC-10@accounts FR 2, module reports),
+ * summed the way the accounts summary sums it. Read only; every call is bound to one space.
  */
-export interface NetWorthAccounts {
-  ledgerAccounts(householdId: string): Promise<
-    readonly {
-      readonly ledgerAccountId: string;
-      readonly currency: string;
-      readonly group: AccountGroup;
-    }[]
-  >;
+export interface NetWorthHoldings {
+  at(householdId: string, dates: readonly string[], today: string): Promise<readonly Holdings[]>;
 }
 
-/** `db` is the accounts module's own database (`ModuleDatabases.for("accounts")`). */
-export function createNetWorthAccounts(db: ModuleDatabase): NetWorthAccounts {
+/** `db` is the accounts module's own database; `ledger` the journal; `loanInterest` as the routes' (FIN-01 FR 26). */
+export function createNetWorthHoldings(deps: {
+  readonly db: ModuleDatabase;
+  readonly ledger: Pick<Ledger, "balancesAt">;
+  readonly loanInterest?: LoanInterest;
+}): NetWorthHoldings {
   return {
-    ledgerAccounts: (householdId) =>
-      db.inHousehold(householdId, async (q) => {
-        const tx = accountsTx(q);
-        const accounts = await accountsListTx(q).listAccounts(householdId, {
+    async at(householdId, dates, today) {
+      const { accounts, subaccounts } = await deps.db.inHousehold(householdId, async (q) => {
+        const tx = accountsListTx(q);
+        const accounts = await tx.listAccounts(householdId, {
           includeClosed: true,
           kinds: null,
           after: null,
           limit: null,
         });
-        const out: { ledgerAccountId: string; currency: string; group: AccountGroup }[] = [];
-        for (const a of accounts) {
-          if (!a.inNetWorth) continue;
-          for (const s of await tx.subaccounts(householdId, a.id))
-            out.push({ ledgerAccountId: s.ledgerAccountId, currency: s.currency, group: groupOf(a.kind) });
-        }
-        return out;
-      }),
+        return {
+          accounts,
+          subaccounts:
+            accounts.length === 0
+              ? []
+              : await tx.subaccountsOf(
+                  householdId,
+                  accounts.map((a) => a.id),
+                ),
+        };
+      });
+      return netWorthHoldings(deps, householdId, accounts, subaccounts, dates, today);
+    },
   };
 }
 

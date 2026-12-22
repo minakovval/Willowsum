@@ -24,6 +24,7 @@ function reads(loanInterest: BudgetLoanInterest) {
         staleRateCount: 0,
         unavailableCount: 0,
         restricted: false,
+        rateStale: false,
         items: xs.map((x) => ({ kind: "reporting-currency" as const, original: x.amount, value: x.amount })),
       }),
     },

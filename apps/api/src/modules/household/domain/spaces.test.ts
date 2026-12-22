@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstSpaceName, SPACE_NAME_MAX, spaceName, spaceToday } from "./index.ts";
+import { firstSpaceName, nextDayStart, SPACE_NAME_MAX, spaceName, spaceToday } from "./index.ts";
 
 describe("ACC-01 FR 7 / ACC-08 FR 1: the first space is «Родина <Прізвище>»", () => {
   it("the surname is the last word of the name", () => {
@@ -104,5 +104,21 @@ describe("ARC-03@poc FR 7: «сьогодні» of a space in Pacific/Auckland a
     // The next midnight is on NZST (UTC+12): 2027-04-04 12:00 UTC, 25 hours later.
     expect(at("2027-04-04T11:59:59Z")).toBe("2027-04-04");
     expect(at("2027-04-04T12:00:00Z")).toBe("2027-04-05");
+  });
+});
+
+describe("C11 part 2c (ARC-03 FR 7): the moment a space's day ends", () => {
+  it.each([
+    ["UTC", "2026-02-10", "2026-02-11T00:00:00.000Z"],
+    ["Pacific/Kiritimati", "2026-02-10", "2026-02-10T10:00:00.000Z"],
+    ["Etc/GMT+12", "2026-02-10", "2026-02-11T12:00:00.000Z"],
+    // Europe/Kyiv moves its clocks on 29 March 2026: that day is 23 hours long.
+    ["Europe/Kyiv", "2026-03-28", "2026-03-28T22:00:00.000Z"],
+    ["Europe/Kyiv", "2026-03-29", "2026-03-29T21:00:00.000Z"],
+  ])("C11 part 2c: in %s the day %s ends at %s", (zone, date, end) => {
+    const at = nextDayStart(zone, date);
+    expect(at.toISOString()).toBe(end);
+    expect(spaceToday(zone, at) > date).toBe(true);
+    expect(spaceToday(zone, new Date(at.getTime() - 1000))).toBe(date);
   });
 });
