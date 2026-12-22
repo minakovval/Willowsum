@@ -4,7 +4,10 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type PublicContext } from "../../../../platform/http/route.ts";
 import {
   changeEmail,
+  cancelEmailChange,
   changePassword,
+  confirmEmailChange,
+  requestEmailChange,
   completePasswordReset,
   confirmStepUp,
   confirmEmail,
@@ -528,12 +531,14 @@ const SESSION_PROBLEMS = ["UNAUTHENTICATED", "SESSION_ENDED"] as const;
 
 const profileSchema = z.object({
   name: z.string(),
-  /** Read only: there is no email change in this release (ACC-05 FR 4). */
+  /** The sign-in address; changed only by `POST /v1/profile/email` and its letters (ACC-05 FR 4). */
   email: z.string(),
   /** The format of dates and numbers from the browser at sign-up (BCP 47), or null: then the browser's own. */
   locale: z.string().nullable(),
   /** The IANA time zone from the browser at sign-up, or null: then the browser's own. */
   timeZone: z.string().nullable(),
+  /** The new address that waits for its confirmation link («Очікування підтвердження email»), or null. */
+  pendingEmail: z.string().nullable(),
 });
 
 function sessionToken(ctx: PublicContext): string {
@@ -558,7 +563,7 @@ export const getProfileRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "Name, email (read only), the format and time zone taken from the browser at sign-up (ACC-05 FR 1, 3). Read at every load, never cached (FR 2). Reading does not extend the session",
+      "Name, email, a waiting new address, the format and time zone taken from the browser at sign-up (ACC-05 FR 1, 3). Read at every load, never cached (FR 2). Reading does not extend the session",
     schema: profileSchema,
   },
   handler: async (_input, ctx) => profileAnswer(ctx, await profileOf(identityDeps(ctx), sessionToken(ctx))),
@@ -580,7 +585,7 @@ export const updateProfileRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The saved profile. Other tabs and devices show it at their next load or focus (ACC-05 FR 2). 400 VALIDATION_FAILED for an email or any other field: the email cannot be changed in this release",
+      "The saved profile. Other tabs and devices show it at their next load or focus (ACC-05 FR 2). 400 VALIDATION_FAILED for an email or any other field: the email is changed by `POST /v1/profile/email` only",
     schema: profileSchema,
   },
   handler: async ({ body }, ctx) =>
@@ -716,6 +721,112 @@ export const changePasswordRoute = defineRoute({
   },
 });
 
+const EMAIL_FLAG = "identity.email-change";
+const EMAIL_LINK_PUBLIC =
+  "The links of the email change are opened from a mailbox, on any device, without a session (ACC-05 FR 4, 5)";
+
+export const requestEmailChangeRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/profile/email",
+  operationId: "requestEmailChange",
+  summary: "Ask to change the email («Змінити email»), with the current password",
+  access: { public: PROFILE_PUBLIC, flag: EMAIL_FLAG },
+  bodyLimitBytes: BODY_LIMIT,
+  problems: [
+    ...SESSION_PROBLEMS,
+    "EMAIL_INVALID",
+    "EMAIL_UNCHANGED",
+    "STEP_UP_PASSWORD_INVALID",
+    "SIGN_IN_LOCKED",
+  ],
+  request: {
+    body: z.strictObject({
+      /** The new address; checked by the use case, so its refusal has its own code (ACC-05 AC6). */
+      email: z.string().max(1024),
+      currentPassword: z.string().min(1).max(1024),
+    }),
+  },
+  response: {
+    status: 200,
+    description:
+      "«Перевірте нову скриньку»: the same whether the new address is free or belongs to another account; the change is made only by the link sent to it, valid 24 h, and until then sign-in uses the old address (ACC-05 FR 4). A new request ends the earlier link. 400 EMAIL_INVALID or EMAIL_UNCHANGED: nothing is sent. 403 STEP_UP_PASSWORD_INVALID and 429 SIGN_IN_LOCKED as at the password change. 429 RATE_LIMITED: 1 request a minute, 5 an hour",
+    schema: z.object({ status: z.literal("check-new-mailbox") }),
+  },
+  handler: async ({ body }, ctx) => {
+    const result = await requestEmailChange(identityDeps(ctx), sessionToken(ctx), {
+      email: body.email,
+      currentPassword: body.currentPassword,
+    });
+    switch (result.kind) {
+      case "check-new-mailbox":
+        return { status: "check-new-mailbox" as const };
+      case "invalid-email":
+        throw new ApiProblem("EMAIL_INVALID");
+      case "same-email":
+        throw new ApiProblem("EMAIL_UNCHANGED");
+      case "wrong-password":
+        throw new ApiProblem("STEP_UP_PASSWORD_INVALID");
+      case "too-many":
+        throw new ApiProblem("RATE_LIMITED", { retryAfterS: result.retryAfterS });
+      case "locked":
+        if (result.sessionEnded)
+          ctx.http.setCookie(clearedSessionCookie(SESSION_COOKIE, { https: ctx.http.https }));
+        throw new ApiProblem("SIGN_IN_LOCKED", { retryAfterS: result.retryAfterS });
+      default:
+        return sessionGone(ctx, result);
+    }
+  },
+});
+
+export const confirmEmailChangeRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/email-changes/confirm",
+  operationId: "confirmEmailChange",
+  summary: "Make the email change with the link sent to the new address",
+  access: { public: EMAIL_LINK_PUBLIC, flag: EMAIL_FLAG },
+  bodyLimitBytes: BODY_LIMIT,
+  problems: ["EMAIL_LINK_INVALID"],
+  request: { body: z.strictObject({ token }) },
+  response: {
+    status: 200,
+    description:
+      "The email is changed and the old address got the cancel link, valid 72 h. POST only: a mail scanner that fetches the link changes nothing. 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, replaced, cancelled, older than 24 h, unknown, or the address is no longer free",
+    schema: z.object({ status: z.literal("email-changed") }),
+  },
+  handler: async ({ body }, ctx) => {
+    const result = await confirmEmailChange(identityDeps(ctx), body.token);
+    if (result.kind !== "done") throw new ApiProblem("EMAIL_LINK_INVALID");
+    return { status: "email-changed" as const };
+  },
+});
+
+export const cancelEmailChangeRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/email-changes/cancel",
+  operationId: "cancelEmailChange",
+  summary: "Undo an email change with the link sent to the old address",
+  // Not behind the email change's own flag: a cancel link already sent must work when the change is switched off.
+  access: { public: EMAIL_LINK_PUBLIC, flag: FLAG },
+  bodyLimitBytes: BODY_LIMIT,
+  problems: ["EMAIL_LINK_INVALID"],
+  request: { body: z.strictObject({ token }) },
+  response: {
+    status: 200,
+    description:
+      "The old email is back, every session of the account has ended (this browser's cookie is removed), the next sign-in needs a new password, and its reset link is on its way to the old address (ACC-05 FR 5). 410 EMAIL_LINK_INVALID: «Посилання недійсне» — used, older than 72 h, ended by an earlier cancellation or unknown",
+    schema: z.object({ status: z.literal("email-restored") }),
+  },
+  handler: async ({ body }, ctx) => {
+    const result = await cancelEmailChange(identityDeps(ctx), body.token);
+    if (result.kind !== "done") throw new ApiProblem("EMAIL_LINK_INVALID");
+    ctx.http.setCookie(clearedSessionCookie(SESSION_COOKIE, { https: ctx.http.https }));
+    return { status: "email-restored" as const };
+  },
+});
+
 export const identityRoutes = [
   signUpRoute,
   resendRegistrationRoute,
@@ -736,4 +847,7 @@ export const identityRoutes = [
   updateProfileRoute,
   stepUpRoute,
   changePasswordRoute,
+  requestEmailChangeRoute,
+  confirmEmailChangeRoute,
+  cancelEmailChangeRoute,
 ];

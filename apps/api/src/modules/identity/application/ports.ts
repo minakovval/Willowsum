@@ -114,8 +114,62 @@ export interface SessionRow {
  */
 export type ThrottleScope = "sign-in-failure" | "confirmation-mail" | "attempt-mail" | "registration-resend";
 
+/**
+ * One request to change the address (ACC-05 FR 4, 5) as stored. Pending: not confirmed, not revoked, its
+ * confirmation link still valid. Confirmed: its cancel link, sent to the old address, works until `cancelExpiresAt`
+ * unless it was used (`cancelledAt`) or an earlier change was cancelled (`revokedAt`).
+ */
+export interface EmailChangeRow {
+  readonly id: string;
+  /** The order of the account's changes. */
+  readonly seq: string;
+  readonly accountId: string;
+  readonly oldEmail: string;
+  readonly oldNormalized: string;
+  readonly newEmail: string;
+  readonly newNormalized: string;
+  readonly confirmExpiresAt: number;
+  readonly confirmedAt: number | null;
+  readonly revokedAt: number | null;
+  readonly cancelExpiresAt: number | null;
+  readonly cancelledAt: number | null;
+}
+
+/** The part of the transaction that only the email change needs. */
+export interface EmailChangeTx {
+  /** Serialises this transaction with every other one that gives or takes these addresses, until it ends. */
+  lockAddresses(digests: readonly Buffer[]): Promise<void>;
+  setEmail(accountId: string, email: string, normalizedEmail: string, now: number): Promise<void>;
+  /** Marks every unused «Це був не я» link of the account used. */
+  revokeNotMeLinks(accountId: string, now: number): Promise<void>;
+  insertEmailChange(change: {
+    accountId: string;
+    oldEmail: string;
+    oldNormalized: string;
+    newEmail: string;
+    newNormalized: string;
+    confirmDigest: Buffer;
+    confirmExpiresAt: number;
+    now: number;
+  }): Promise<void>;
+  /** The request of a confirmation or cancel token's digest; `lock` holds its row (single use). */
+  findEmailChange(kind: "confirm" | "cancel", digest: Buffer, lock?: boolean): Promise<EmailChangeRow | null>;
+  /** The new address that waits for confirmation, or null. */
+  pendingEmail(accountId: string, now: number): Promise<string | null>;
+  /** Times of the account's requests since `since`, oldest first: its letter limit. */
+  emailChangeTimes(accountId: string, since: number): Promise<number[]>;
+  revokePendingEmailChanges(accountId: string, now: number): Promise<void>;
+  revokeEmailChange(id: string, now: number): Promise<void>;
+  /** Revokes every request of the account made after the one of `seq`: their links die. */
+  revokeLaterEmailChanges(accountId: string, seq: string, now: number): Promise<void>;
+  markEmailChanged(id: string, cancelDigest: Buffer, now: number, cancelExpiresAt: number): Promise<void>;
+  markEmailChangeCancelled(id: string, now: number): Promise<void>;
+  /** Is the address the old one of another account's change whose cancel link still works (reserved for it)? */
+  addressReservedByOther(normalizedEmail: string, accountId: string | null, now: number): Promise<boolean>;
+}
+
 /** One transaction of the identity schema. Digests and keys are SHA-256 (32 bytes); never a token or an address. */
-export interface IdentityTx {
+export interface IdentityTx extends EmailChangeTx {
   findAccountByEmail(normalizedEmail: string, lock?: AccountLock): Promise<AccountRow | null>;
   findAccount(id: string, lock?: AccountLock): Promise<AccountRow | null>;
   /** Null when an account with the address already exists (a concurrent sign-up won). */
@@ -275,6 +329,7 @@ export interface SweepCounts {
   readonly passwordResets: number;
   readonly sessions: number;
   readonly notMeLinks: number;
+  readonly emailChanges: number;
 }
 
 /**
@@ -333,6 +388,11 @@ export interface AccountAudit {
   passwordChanged(accountId: string): Promise<void>;
   /** The profile's name changed (ACC-05 FR 1); the values are masked (no personal data in the platform log). */
   displayNameChanged(accountId: string): Promise<void>;
+  /**
+   * The address changed or was restored (ACC-05 FR 4, 5): the old and the new value, in the audit log of the
+   * account's space (the platform log holds no personal data).
+   */
+  emailChanged(accountId: string, before: string, after: string): Promise<void>;
   /** «Це був не я» (ACC-04 FR 5): sign-in refused until a new password (`password-reset-required`), or allowed again. */
   signInChanged(accountId: string, before: SignInState, after: SignInState): Promise<void>;
   /** The daily task deleted an unconfirmed account (ACC-01 FR 6). */

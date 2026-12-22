@@ -96,6 +96,14 @@ export const FLAGS = {
     description:
       "Профіль і зміна пароля зі step-up (ACC-05@PoC): /v1/profile, /v1/session/step-up; маршрути без простору, тож діє лише етап «all»",
   },
+  "identity.email-change": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-02-14",
+    requires: "identity.profile",
+    description:
+      "Email change in the profile and its confirmation link (ACC-05@accounts); off until the web pages of the letters' links exist",
+  },
   "transactions.manual": {
     kind: "release",
     owner: "product-owner",

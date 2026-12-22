@@ -330,3 +330,116 @@ export function newSignInLetter(
     link,
   );
 }
+
+/** The links of the email change (ACC-05 FR 4, 5). The token is in the fragment, as in the other letters. */
+export function emailConfirmLink(webOrigin: string, token: string): string {
+  return `${webOrigin}/#/email/confirm?token=${encodeURIComponent(token)}`;
+}
+
+export function emailCancelLink(webOrigin: string, token: string): string {
+  return `${webOrigin}/#/email/cancel?token=${encodeURIComponent(token)}`;
+}
+
+const EMAIL_CONFIRM: Record<MailLocale, (name: string, link: string) => Letter> = {
+  uk: (name, link) => ({
+    subject: "Підтвердьте нову адресу email для Willowsum",
+    text: [
+      `Вітаємо, ${name}!`,
+      "",
+      "Цю адресу вказано як нову для акаунта у Willowsum. Щоб змінити email, відкрийте посилання:",
+      link,
+      "",
+      "Посилання дійсне 24 години і спрацьовує один раз. Діє лише посилання з останнього листа.",
+      "Якщо ви цього не чекали — нічого не робіть: без посилання нічого не зміниться.",
+    ].join("\n"),
+  }),
+  en: (name, link) => ({
+    subject: "Confirm your new email for Willowsum",
+    text: [
+      `Hello, ${name}!`,
+      "",
+      "This address was given as the new one of a Willowsum account. To change the email, open this link:",
+      link,
+      "",
+      "The link is valid for 24 hours and works once. Only the link in the latest email works.",
+      "If you did not expect this, do nothing: without the link nothing will change.",
+    ].join("\n"),
+  }),
+};
+
+const EMAIL_TAKEN: Record<MailLocale, (name: string, link: string) => Letter> = {
+  uk: (name, link) => ({
+    subject: "Спроба використати вашу адресу у Willowsum",
+    text: [
+      `Вітаємо, ${name}!`,
+      "",
+      "Хтось спробував зробити цю адресу email адресою іншого акаунта Willowsum. Нічого не змінено.",
+      "Якщо ви не пам'ятаєте свій пароль, скиньте його тут:",
+      link,
+    ].join("\n"),
+  }),
+  en: (name, link) => ({
+    subject: "Someone tried to use your address at Willowsum",
+    text: [
+      `Hello, ${name}!`,
+      "",
+      "Someone tried to make this address the email of another Willowsum account. Nothing has changed.",
+      "If you do not remember your password, reset it here:",
+      link,
+    ].join("\n"),
+  }),
+};
+
+const EMAIL_CHANGED: Record<MailLocale, (name: string, link: string) => Letter> = {
+  uk: (name, link) => ({
+    subject: "Вашу адресу email змінено",
+    text: [
+      `Вітаємо, ${name}!`,
+      "",
+      "Адресу email вашого акаунта у Willowsum щойно змінено: ця адреса більше не використовується для входу.",
+      "Якщо це були не ви, скасуйте зміну протягом 72 годин за посиланням:",
+      link,
+      "",
+      "Після скасування всі сесії буде завершено, а перед входом треба буде задати новий пароль.",
+    ].join("\n"),
+  }),
+  en: (name, link) => ({
+    subject: "Your email address was changed",
+    text: [
+      `Hello, ${name}!`,
+      "",
+      "The email of your Willowsum account was just changed: this address is no longer used to sign in.",
+      "If it was not you, cancel the change within 72 hours with this link:",
+      link,
+      "",
+      "After the cancellation every session ends, and a new password must be set before signing in.",
+    ].join("\n"),
+  }),
+};
+
+/** To the new address (AC5): the link that makes the change. */
+export function emailChangeConfirmationLetter(
+  name: string,
+  link: string,
+  locale: MailLocale = DEFAULT_MAIL_LOCALE,
+): Letter {
+  return EMAIL_CONFIRM[locale](name, link);
+}
+
+/** To the owner of an address that another account asked for (AC11): no link to the change. */
+export function emailTakenLetter(
+  name: string,
+  link: string,
+  locale: MailLocale = DEFAULT_MAIL_LOCALE,
+): Letter {
+  return EMAIL_TAKEN[locale](name, link);
+}
+
+/** To the old address after the change (AC7), with the cancel link. */
+export function emailChangedLetter(
+  name: string,
+  link: string,
+  locale: MailLocale = DEFAULT_MAIL_LOCALE,
+): Letter {
+  return EMAIL_CHANGED[locale](name, link);
+}

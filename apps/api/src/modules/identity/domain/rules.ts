@@ -8,6 +8,8 @@ const HOUR = 60 * MINUTE;
 export const CONFIRMATION_TTL_MS = 24 * HOUR;
 /** The «Перевірте пошту» screen's token lives as long as the link it stands for. */
 export const REGISTRATION_TTL_MS = 24 * HOUR;
+/** The cancel link sent to the old address after an email change works for 72 h (ACC-05 FR 5). */
+export const EMAIL_CHANGE_CANCEL_TTL_MS = 72 * HOUR;
 /** A password reset link is valid 60 min and works once; a newer one revokes the older (ACC-01 FR 10, NFR-15 FR 3). */
 export const PASSWORD_RESET_TTL_MS = 60 * MINUTE;
 /** «Надіслати ще раз»: at most once per 60 s … (ACC-01 FR 15) */

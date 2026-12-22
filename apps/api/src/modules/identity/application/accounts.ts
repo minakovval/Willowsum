@@ -118,7 +118,12 @@ async function sendRegistrationLetter(
  * The mail limit of a subject, read under its lock: parallel requests for one address are checked one after
  * another, so the limit holds (ACC-01 FR 15). Returns the seconds to wait; records nothing.
  */
-async function mailLimit(tx: IdentityTx, scope: ThrottleScope, key: Buffer, now: number): Promise<number> {
+export async function mailLimit(
+  tx: IdentityTx,
+  scope: ThrottleScope,
+  key: Buffer,
+  now: number,
+): Promise<number> {
   await tx.lockSubject(scope, key);
   return mailWaitS(await tx.eventTimes(scope, key, now - MAIL_WINDOW_MS), now);
 }
@@ -154,20 +159,29 @@ export async function signUp(
   const now = deps.now();
   const registrationToken = deps.secrets.token();
   const normalizedEmail = normalizeEmail(input.email);
+  // The token of a sign-up that makes no account: stored, tied to no account and to no address. The address's mail
+  // limit is read under its lock as for a listed address's letter; nothing is recorded on it.
+  const registerWithoutAccount = async (tx: IdentityTx) => {
+    const tokenKey = deps.secrets.digest(registrationToken);
+    await tx.insertRegistration(null, "outside", tokenKey, now, now + REGISTRATION_TTL_MS);
+    await tx.addEvent("registration-resend", tokenKey, now);
+    await mailLimit(tx, mailScope("new"), deps.secrets.digest(normalizedEmail), now);
+  };
   if (!deps.signUpAllowed(normalizedEmail)) {
     // ACC-01 FR 16, AC26: an address outside the family's list. No account, no letter, no audit entry; the answer
     // is the same (the password was hashed above, as for every address). The token's buttons must answer like any
-    // other, so it is stored, tied to no account and to no address. The address's mail limit is read under its
-    // lock as for a listed address's letter; nothing is recorded on it.
-    await deps.store.transaction(async (tx) => {
-      const tokenKey = deps.secrets.digest(registrationToken);
-      await tx.insertRegistration(null, "outside", tokenKey, now, now + REGISTRATION_TTL_MS);
-      await tx.addEvent("registration-resend", tokenKey, now);
-      await mailLimit(tx, mailScope("new"), deps.secrets.digest(normalizedEmail), now);
-    });
+    // other (`registerWithoutAccount`).
+    await deps.store.transaction(registerWithoutAccount);
     return { kind: "check-email", registrationToken, resendAfterS: RESEND_AFTER_S };
   }
   const changed = await deps.store.transaction(async (tx) => {
+    // An address that an email change just left is held for its account while the cancel link works (ACC-05 FR 5):
+    // no account is made with it, and the answer is the same as for any other address.
+    await tx.lockAddresses([deps.secrets.digest(normalizedEmail)]);
+    if (await tx.addressReservedByOther(normalizedEmail, null, now)) {
+      await registerWithoutAccount(tx);
+      return null;
+    }
     const insert = () =>
       tx.insertAccount({
         email: input.email.trim(),

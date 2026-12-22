@@ -56,6 +56,15 @@ export const PROBLEMS = {
    * client shows «Посилання недійсне».
    */
   NOT_ME_LINK_INVALID: { status: 410, title: "This link is no longer valid" },
+  /** The new address of an email change is not an address (ACC-05 AC6): «Вкажіть коректну адресу email». */
+  EMAIL_INVALID: { status: 400, title: "Enter a valid email address" },
+  /** The new address of an email change is the current one (ACC-05 AC6): «Це і є ваш поточний email». */
+  EMAIL_UNCHANGED: { status: 400, title: "This is already your email address" },
+  /**
+   * A confirmation or cancel link of an email change that no longer works (ACC-05 FR 4, 5): used, replaced,
+   * cancelled, too old or unknown — one answer for all; the client shows «Посилання недійсне».
+   */
+  EMAIL_LINK_INVALID: { status: 410, title: "This link is no longer valid" },
   /**
    * The right password, but «Це був не я» was confirmed for the account: every sign-in is refused until the password
    * is changed with the reset link sent to its email (ACC-04 FR 5). Never given for a wrong password.

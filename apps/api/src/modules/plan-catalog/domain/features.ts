@@ -14,6 +14,7 @@ export const FEATURES = {
   "identity.sign-in": "Реєстрація за email і паролем, підтвердження email, вхід і вихід (ACC-01)",
   "identity.profile":
     "Профіль (ім'я, email лише для читання) і зміна пароля зі step-up поточним паролем (ACC-05@PoC)",
+  "identity.email-change": "Зміна email у профілі з підтвердженням і скасуванням (ACC-05@accounts)",
   "transactions.manual":
     "Ручні транзакції: створення, зміна і видалення через журнал, список транзакцій з підсумками (FIN-03@PoC)",
   "transactions.states": "Стан транзакції «Очікує» і приховані транзакції (FIN-03@PoC)",

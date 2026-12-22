@@ -96,6 +96,7 @@ export async function completePasswordReset(
     await tx.usePasswordReset(link.id, now);
     await tx.revokePasswordResets(account.id, now);
     await tx.setPassword(account.id, passwordHash, now);
+    await tx.revokePendingEmailChanges(account.id, now);
     // NFR-15 FR 3, AC17: every session of the account ends, whichever device or browser holds it.
     await tx.endSessions(account.id, now, "password-reset");
     // FR 10: the link proved control of the address. Its pending confirmation links have nothing left to do.
