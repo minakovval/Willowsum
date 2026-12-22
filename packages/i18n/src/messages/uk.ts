@@ -4226,7 +4226,7 @@ export const uk = {
   "importAccounts.cur.balance.matches": "Залишок із файлу сходиться з новим прочитанням.",
   "importAccounts.cur.balance.differs": "Залишок із файлу не сходиться з новим прочитанням. Перевірте вибір.",
   "importAccounts.cur.balance.unknown": "У файлі немає залишку, щоб перевірити вибір.",
-  "importAccounts.cur.toAsk": "Рядків, що стануть питаннями на кроці «Питання»: {count}",
+  "importAccounts.cur.toAsk": "Рядків, що стануть питаннями на кроці «Перевірка»: {count}",
   "importAccounts.cur.refused.account": "У наявного рахунку інша валюта, і змінити її тут не можна",
   "importAccounts.cur.refused.other": "Цей вибір не підходить до файлу. Виберіть інший",
   "importAccounts.cur.dialog.apply": "Застосувати",

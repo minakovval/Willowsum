@@ -204,7 +204,7 @@ describe("IMP-08@main-flows FR 7: the currency of an account", () => {
     ).toBeTruthy();
     expect(dialog.getByText("Валюта рахунку: UAH, одна валюта. Вказали ви.")).toBeTruthy();
     expect(dialog.getByText("Залишок із файлу сходиться з новим прочитанням.")).toBeTruthy();
-    expect(dialog.getByText("Рядків, що стануть питаннями на кроці «Питання»: 2")).toBeTruthy();
+    expect(dialog.getByText("Рядків, що стануть питаннями на кроці «Перевірка»: 2")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Скасувати" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(decisions(calls)).toHaveLength(before);

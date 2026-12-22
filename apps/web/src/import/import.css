@@ -1167,6 +1167,17 @@
 }
 
 /* IMP-08@main-flows FR 7: the currency of an account in its row and the dialog that changes it. */
+/* The list of accounts is a card: the large radius and the light shadow of .ws-card-raised, rows split by lines. */
+.imp-accounts .ws-dtable-frame {
+  border-color: transparent;
+  border-radius: var(--ws-card-radius, var(--ws-radius-md));
+  box-shadow: var(--ws-shadow-raised);
+}
+
+.imp-acc-count {
+  font-variant-numeric: tabular-nums;
+}
+
 .imp-acc-currency {
   display: flex;
   flex-direction: column;

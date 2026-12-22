@@ -4256,7 +4256,7 @@ export const en: Messages = {
   "importAccounts.cur.balance.differs":
     "The balance in the file does not agree with the new reading. Check your choice.",
   "importAccounts.cur.balance.unknown": "The file has no balance to check the choice with.",
-  "importAccounts.cur.toAsk": "Rows that become questions on the “Questions” step: {count}",
+  "importAccounts.cur.toAsk": "Rows that become questions on the “Check” step: {count}",
   "importAccounts.cur.refused.account":
     "The existing account has another currency, and it cannot be changed here",
   "importAccounts.cur.refused.other": "This choice does not fit the file. Choose another",
