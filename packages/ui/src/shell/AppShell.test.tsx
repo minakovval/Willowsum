@@ -53,10 +53,13 @@ const shell = (
       }}
       profile={{
         name: "Олена Коваль",
+        role: "власник",
+        ownerLine: "власник простору «Мій простір»",
         space: "Мій простір",
         menuLabel: "Меню профілю",
         items: [{ id: "settings", label: "Налаштування", icon: "settings", href: "#/settings" }],
       }}
+      searchHref="#/money/transactions"
     >
       <h1>Сторінка</h1>
     </AppShell>
@@ -139,14 +142,19 @@ describe("AppShell top menu (CMP-69@ds, UX-09@ds)", () => {
     expect(row("Гроші").querySelectorAll("svg")).toHaveLength(0);
   });
 
-  it("CMP-69@ds AC6, FR 6; UX-09@ds AC14: the header holds the brand, the sections, «+ Додати» and the space block — no search, bell or «Приховати суми»", () => {
+  it("CMP-69@ds AC6, FR 6; UX-09@ds AC14: the header holds the brand, the sections, «Пошук», «Приховати суми», «Сповіщення», «+ Додати» and the space block, in this order", () => {
     const { container } = render(shell(transactions));
     const header = container.querySelector<HTMLElement>("header")!;
     expect(within(header).getByRole("link", { name: "Willowsum, Бюджет" })).toBeTruthy();
     expect(header.contains(mainNav())).toBe(true);
-    expect(within(header).getAllByRole("button")).toHaveLength(2);
-    expect(header.querySelector("input, [role='search']")).toBeNull();
-    expect(header.textContent).not.toContain("Приховати суми");
+    const buttons = within(header).getAllByRole("button");
+    expect(buttons.slice(0, 4).map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "Пошук",
+      "Приховати суми",
+      "Сповіщення",
+      "Додати",
+    ]);
+    expect(buttons).toHaveLength(5);
     fireEvent.click(within(header).getByRole("button", { name: "Додати" }));
     const menu = screen.getByRole("menu", { name: "Додати" });
     expect(document.querySelector(".ws-menu-add.ws-menu-down")).toBeTruthy();
@@ -159,19 +167,90 @@ describe("AppShell top menu (CMP-69@ds, UX-09@ds)", () => {
     expect(item.querySelector(".ws-menu-shortcut")!.textContent).toBe("T");
   });
 
-  it("UX-09@ds FR 17, FR 18: the space block shows the initials, the space and the user; its menu opens downwards and leads to «Налаштування»", () => {
+  it("UX-09@ds FR 17, FR 18: the space block shows the space letter, the space and «ім'я · роль»; its menu names who is signed in and leads to the item's page", () => {
     render(shell(transactions));
     const profile = screen.getByRole("button", { name: /Меню профілю/ });
-    expect(profile.querySelector(".ws-avatar")!.textContent).toBe("ОК");
+    expect(profile.querySelector(".ws-avatar")!.textContent).toBe("М");
     expect(profile.querySelector(".ws-nav-profile-space")!.textContent).toBe("Мій простір");
-    expect(profile.querySelector(".ws-nav-profile-name")!.textContent).toBe("Олена Коваль");
+    expect(profile.querySelector(".ws-nav-profile-name")!.textContent).toBe("Олена Коваль · власник");
     fireEvent.click(profile);
     expect(document.querySelector(".ws-menu.ws-menu-down")).toBeTruthy();
+    const head = document.querySelector(".ws-menu-header")!;
+    expect(head.querySelector(".ws-avatar")!.textContent).toBe("О");
+    expect(head.textContent).toContain("власник простору «Мій простір»");
     const item = within(screen.getByRole("menu", { name: "Меню профілю" })).getByRole("menuitem", {
       name: "Налаштування",
     });
-    expect(item.querySelector("svg")).toBeTruthy();
     expect(item.getAttribute("href")).toBe("#/settings");
+  });
+
+  it("UX-09@ds AC15, FR 3: a section with one page has no row", () => {
+    const { container } = render(shell({ currentSectionId: "planning", currentPageId: "budget" }));
+    expect(container.querySelector(".ws-subnav")).toBeNull();
+    expect(within(mainNav()).getByRole("link", { name: "Планування" }).getAttribute("aria-current")).toBe(
+      "true",
+    );
+  });
+
+  const tool = (name: string) => screen.getByRole("button", { name });
+  const escape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+  it("UX-09@ds AC21, FR 23: «Пошук» opens the field «Пошук і команди», says global search is being built, links to «Транзакції»; Esc closes and returns focus", () => {
+    render(shell(transactions));
+    fireEvent.click(tool("Пошук"));
+    const field = screen.getByRole("searchbox", { name: "Пошук і команди" });
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("search").textContent).toContain("Загальний пошук ще будується");
+    expect(screen.getByRole("link", { name: "Транзакції", description: "" })).toBeTruthy();
+    expect(screen.getByRole("search").querySelector("a")!.getAttribute("href")).toBe("#/money/transactions");
+    escape();
+    expect(screen.queryByRole("search")).toBeNull();
+    expect(document.activeElement).toBe(tool("Пошук"));
+  });
+
+  it("UX-09@ds AC22, FR 24: «Приховати суми» says hiding is still being built and never looks switched on", () => {
+    render(shell(transactions));
+    const eye = tool("Приховати суми");
+    fireEvent.click(eye);
+    expect(screen.getByRole("status").textContent).toBe("Приховування сум ще будується");
+    expect(eye.getAttribute("aria-pressed")).toBeNull();
+    escape();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.activeElement).toBe(eye);
+  });
+
+  it("UX-09@ds AC23, FR 25; CMP-69@ds FR 6: the bell opens a panel that says notifications are being built, with no counter; the cross, Esc and a second click close it", () => {
+    render(shell(transactions));
+    const bell = tool("Сповіщення");
+    expect(bell.textContent).toBe("");
+    fireEvent.click(bell);
+    const panel = screen.getByRole("region", { name: "Сповіщення" });
+    expect(panel.textContent).toContain("Сповіщення ще будуються");
+    // Only one panel at a time.
+    fireEvent.click(tool("Приховати суми"));
+    expect(screen.queryByRole("region", { name: "Сповіщення" })).toBeNull();
+    fireEvent.click(bell);
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    expect(screen.queryByRole("region", { name: "Сповіщення" })).toBeNull();
+    expect(document.activeElement).toBe(bell);
+    fireEvent.click(bell);
+    escape();
+    expect(screen.queryByRole("region", { name: "Сповіщення" })).toBeNull();
+    fireEvent.click(bell);
+    fireEvent.click(bell);
+    expect(screen.queryByRole("region", { name: "Сповіщення" })).toBeNull();
+  });
+
+  it("UX-09@ds AC24, FR 16: once the window has scrolled the header is marked for the shadow", () => {
+    const { container } = render(shell(transactions));
+    const header = container.querySelector("header")!;
+    expect(header.hasAttribute("data-scrolled")).toBe(false);
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 40 });
+    fireEvent.scroll(window);
+    expect(header.hasAttribute("data-scrolled")).toBe(true);
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+    fireEvent.scroll(window);
+    expect(header.hasAttribute("data-scrolled")).toBe(false);
   });
 
   it("UX-09@ds FR 12: the first two stops are «Перейти до вмісту» and «Перейти до навігації»; they move focus to the main area and into the header navigation", () => {
@@ -183,8 +262,8 @@ describe("AppShell top menu (CMP-69@ds, UX-09@ds)", () => {
     expect(document.activeElement).toBe(screen.getByRole("main"));
     fireEvent.click(skips[1]!);
     expect(mainNav().contains(document.activeElement)).toBe(true);
-    const items = container.querySelectorAll(".ws-nav-item, .ws-nav-profile, .ws-nav-add");
-    expect(items.length).toBe(6);
+    const items = container.querySelectorAll(".ws-nav-item, .ws-header-tool, .ws-nav-profile, .ws-nav-add");
+    expect(items.length).toBe(9);
     for (const item of items) expect(["A", "BUTTON"]).toContain(item.tagName);
   });
 });

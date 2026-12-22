@@ -51,6 +51,162 @@
   padding-inline: var(--ws-shell-inset);
   background: var(--ws-surface-200);
   border-block-end: 1px solid var(--ws-line);
+  transition:
+    box-shadow var(--ws-duration-interaction) var(--ws-easing-out),
+    border-color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+/* Once the window has scrolled, the line gives way to the `elev-1` shadow. */
+.ws-header[data-scrolled] {
+  border-block-end-color: transparent;
+  box-shadow: var(--ws-shadow-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-header {
+    transition: none;
+  }
+}
+
+/* Search, «Приховати суми», notifications: 40 px to the eye, 44 px to the finger (GRID-00@ds FR 14). */
+.ws-header-tools {
+  display: flex;
+  gap: var(--ws-space-2);
+}
+
+.ws-header-toolbox {
+  display: flex;
+}
+
+/* The panels of search and the eye hang from their button; the notifications from the header itself. */
+.ws-header-toolbox:not(:last-child) {
+  position: relative;
+}
+
+.ws-header-tool {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ws-control-md);
+  height: var(--ws-control-md);
+  padding: 0;
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  cursor: pointer;
+}
+
+.ws-header-tool::after {
+  content: "";
+  position: absolute;
+  inset: calc((var(--ws-control-md) - var(--ws-touch-target)) / 2);
+}
+
+.ws-header-tool:hover,
+.ws-header-tool[aria-expanded="true"] {
+  background: var(--ws-surface-300);
+}
+
+.ws-header-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--ws-space-2));
+  inset-inline-end: 0;
+  z-index: var(--ws-layer-tooltip);
+  box-sizing: border-box;
+  inline-size: var(--ws-shell-search-width);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-surface-200);
+  box-shadow: var(--ws-shadow-popover);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+.ws-header-panel p {
+  margin: 0;
+}
+
+.ws-search-panel a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ws-touch-target);
+}
+
+/* The field grows leftwards from the search button, over the menu, which does not move. */
+.ws-search {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--ws-shell-search-width);
+}
+
+.ws-search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  box-sizing: border-box;
+  height: var(--ws-control-md);
+  padding-inline: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+  position: relative;
+  z-index: var(--ws-layer-tooltip);
+}
+
+.ws-search-field:focus-within {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus);
+}
+
+.ws-search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
+  font-size: var(--ws-text-body-sm-size);
+}
+
+.ws-search-field kbd {
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+}
+
+/* Notifications: a panel at the right under the header, no backdrop; the page stays visible and scrolls. */
+.ws-bell-panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--ws-space-2));
+  inset-inline-end: var(--ws-shell-inset);
+  inline-size: var(--ws-shell-panel-width);
+}
+
+.ws-bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+
+.ws-bell-head h2 {
+  margin: 0;
+  font-size: var(--ws-text-body-size);
+}
+
+.ws-bell-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-6) var(--ws-space-4);
+  color: var(--ws-ink-muted);
+  text-align: center;
 }
 
 .ws-header-brand {
@@ -225,7 +381,7 @@
   align-items: center;
   gap: var(--ws-space-3);
   min-height: var(--ws-touch-target);
-  padding: 0 var(--ws-space-1);
+  padding: var(--ws-space-1) var(--ws-space-2);
   border: 0;
   border-radius: var(--ws-radius-md);
   background: transparent;
@@ -445,6 +601,48 @@ button.ws-menu-item {
   padding: 0 var(--ws-space-1);
   border: 1px solid var(--ws-line);
   border-radius: var(--ws-radius-sm);
+}
+
+/* The profile menu: who is signed in, then the groups of the canvas. */
+.ws-menu.ws-menu-profile {
+  inline-size: var(--ws-shell-menu-width);
+  border-radius: var(--ws-radius-lg);
+}
+
+.ws-menu-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-2) var(--ws-space-3);
+}
+
+.ws-menu-header .ws-nav-profile-text {
+  max-width: none;
+}
+
+.ws-menu-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ws-space-5);
+  height: var(--ws-space-5);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+  font-size: var(--ws-text-caption-size, var(--ws-text-label-size));
+  font-weight: 600;
+}
+
+.ws-menu-profile .ws-menu-item .ws-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-menu-profile .ws-menu-item > .ws-icon:last-child:not(:first-child) {
+  margin-inline-start: auto;
 }
 
 /* Focus mode (UX-09 item 10): no navigation, one step per screen. */

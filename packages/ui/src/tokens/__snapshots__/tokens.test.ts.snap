@@ -176,6 +176,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-shell-avatar: 36px;
   --ws-shell-pill-height: 32px;
   --ws-shell-menu-width: 300px;
+  --ws-shell-search-width: 300px;
+  --ws-shell-panel-width: 400px;
   --ws-shell-menu-pad: 6px;
   --ws-shell-menu-tile: 30px;
   --ws-bottom-bar-height: 56px;
@@ -1599,9 +1601,11 @@ exports[`design tokens > snapshot of every token (a change here must be a delibe
     "shell-menu-width": 300,
     "shell-name": 20,
     "shell-nav-gap": 30,
+    "shell-panel-width": 400,
     "shell-pill-height": 32,
     "shell-row-height": 48,
     "shell-row-inset": 34,
+    "shell-search-width": 300,
     "tab-gap": 28,
     "tab-indicator": 2,
     "table-stack-below": 520,

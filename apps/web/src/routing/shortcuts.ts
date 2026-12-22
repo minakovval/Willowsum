@@ -5,7 +5,7 @@ import { hrefFor } from "./useHashPath.ts";
 
 /** What a shortcut does: the list of shortcuts, the «Додати» menu, or a page. */
 export type ShortcutAction =
-  { kind: "help" } | { kind: "add" } | { kind: "go"; path: string; page: MessageKey };
+  { kind: "help" } | { kind: "search" } | { kind: "add" } | { kind: "go"; path: string; page: MessageKey };
 
 /**
  * One single-key shortcut or a two-key sequence. `codes` are physical keys (`KeyboardEvent.code`), so the shortcuts
@@ -33,6 +33,7 @@ const go = (code: string, key: string, page: PageDef): Shortcut => ({
  */
 export const SHORTCUTS: readonly Shortcut[] = [
   { keys: ["?"], codes: ["Slash"], shift: true, label: "shortcuts.help", action: { kind: "help" } },
+  { keys: ["/"], codes: ["Slash"], shift: false, label: "shortcuts.search", action: { kind: "search" } },
   { keys: ["N"], codes: ["KeyN"], shift: false, label: "shortcuts.add", action: { kind: "add" } },
   go("KeyT", "T", TRANSACTIONS),
   go("KeyB", "B", BUDGET),
@@ -62,6 +63,7 @@ const matches = (s: Shortcut, e: KeyboardEvent, at: number): boolean =>
 export interface ShortcutHandlers {
   onHelp: () => void;
   onAdd: () => void;
+  onSearch: () => void;
 }
 
 /**
@@ -80,6 +82,7 @@ export function useShortcuts(handlers: ShortcutHandlers): void {
       e.preventDefault();
       if (s.action.kind === "help") latest.current.onHelp();
       else if (s.action.kind === "add") latest.current.onAdd();
+      else if (s.action.kind === "search") latest.current.onSearch();
       else window.location.hash = hrefFor(s.action.path);
     };
     const onKey = (e: KeyboardEvent) => {

@@ -63,6 +63,8 @@ export const layout = {
   "shell-avatar": 36,
   "shell-pill-height": 32,
   "shell-menu-width": 300,
+  "shell-search-width": 300,
+  "shell-panel-width": 400,
   "shell-menu-pad": 6,
   "shell-menu-tile": 30,
   /** CMP-69: bottom bar height without the safe area. */

@@ -1,10 +1,11 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
 import { WillowsumMark } from "../brand/Mark.tsx";
 import { Icon } from "../icons/Icon.tsx";
 import { IconButton } from "../icons/IconButton.tsx";
 import { Dialog } from "../dialog/Dialog.tsx";
 import { MenuButton, type MenuItem } from "./MenuButton.tsx";
+import { HeaderTools } from "./HeaderTools.tsx";
 
 /** An L2 page of a section (UX-09@ds FR 2): a label only, no icon. */
 export interface NavPage {
@@ -39,18 +40,13 @@ const focusTarget = (id: string) => (e: MouseEvent<HTMLAnchorElement>) => {
   focusable?.focus();
 };
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
+const initial = (name: string) => name.trim().charAt(0).toUpperCase();
 
 /**
- * The application shell (CMP-69@ds, UX-09@ds FR 4, 16–17, GRID-00@ds FR 10): skip links, a header with the
- * brand, the L1 sections, «+ Додати» and the space block (profile menu), then a row with the L2 pages of the
- * current section, and the main area. The header stays at the top while the window scrolls; the row does not.
+ * The application shell (CMP-69@ds, UX-09@ds FR 4, 16–17, 23–25, GRID-00@ds FR 10): skip links, a header with the
+ * brand, the L1 sections, search, «Приховати суми», notifications, «+ Додати» and the space block (profile menu),
+ * then a row with the L2 pages of the current section when it has more than one, and the main area. The header stays
+ * at the top while the window scrolls, with a shadow once it has scrolled; the row does not stay.
  * No side panel, bottom bar or width-driven rail.
  */
 export function AppShell({
@@ -60,6 +56,7 @@ export function AppShell({
   brand,
   add,
   profile,
+  searchHref,
   children,
 }: {
   sections: readonly NavSection[];
@@ -68,11 +65,29 @@ export function AppShell({
   /** CMP-71@ds: the mark links here; `label` is the accessible name («Willowsum, Бюджет»). */
   brand: { href: string; label: string };
   add: { label: string; kicker: string; items: readonly MenuItem[] };
-  profile: { name: string; space: string; menuLabel: string; items: readonly MenuItem[] };
+  profile: {
+    /** `null` until the profile is loaded. */
+    name: string | null;
+    role: string;
+    space: string;
+    ownerLine: string;
+    menuLabel: string;
+    items: readonly MenuItem[];
+  };
+  /** Where search already exists, offered while the search of the header is not built. */
+  searchHref: string;
   children: ReactNode;
 }) {
   const t = useT();
   const current = sections.find((s) => s.id === currentSectionId);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const who = profile.name ? `${profile.name} · ${profile.role}` : profile.role;
 
   return (
     <div className="ws-shell" data-nav="top">
@@ -83,7 +98,7 @@ export function AppShell({
         {t("shell.skipToNav")}
       </a>
 
-      <header className="ws-header">
+      <header className="ws-header" data-scrolled={scrolled || undefined}>
         <a className="ws-header-brand" href={brand.href} aria-label={brand.label}>
           <span className="ws-wordmark">
             <WillowsumMark size={MARK_SIZE} decorative />
@@ -108,6 +123,7 @@ export function AppShell({
         </nav>
 
         <div className="ws-header-actions">
+          <HeaderTools searchHref={searchHref} />
           <MenuButton
             menuLabel={add.label}
             kicker={add.kicker}
@@ -127,14 +143,26 @@ export function AppShell({
               placement="down"
               align="end"
               className="ws-nav-profile"
+              menuClassName="ws-menu-profile"
+              header={
+                <>
+                  <span className="ws-avatar" aria-hidden="true">
+                    {initial(profile.name ?? profile.role)}
+                  </span>
+                  <span className="ws-nav-profile-text">
+                    <span className="ws-nav-profile-space">{profile.name ?? profile.role}</span>
+                    <span className="ws-nav-profile-name">{profile.ownerLine}</span>
+                  </span>
+                </>
+              }
             >
               <span className="ws-avatar" aria-hidden="true">
-                {initials(profile.name)}
+                {initial(profile.space)}
               </span>
               <span className="ws-nav-profile-text">
                 <span className="ws-nav-profile-space">{profile.space}</span>
                 <span className="ws-visually-hidden">, </span>
-                <span className="ws-nav-profile-name">{profile.name}</span>
+                <span className="ws-nav-profile-name">{who}</span>
                 <span className="ws-visually-hidden">, {profile.menuLabel}</span>
               </span>
             </MenuButton>
@@ -142,7 +170,7 @@ export function AppShell({
         </div>
       </header>
 
-      {current ? (
+      {current && current.pages.length > 1 ? (
         <nav className="ws-subnav" aria-label={current.label}>
           <ul className="ws-nav-pages">
             {current.pages.map((page) => {

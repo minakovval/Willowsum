@@ -1,25 +1,95 @@
 import type { MessageKey } from "@willowsum/i18n";
 import type { IconName } from "@willowsum/ui";
 
-export type SectionId = "money" | "planning";
+export type SectionId = "home" | "money" | "assets" | "planning" | "more";
 
-/** An L2 page (UX-09@PoC item 2). */
+/** An L2 page (UX-09@ds FR 2). */
 export interface PageDef {
   id: string;
   sectionId: SectionId;
   path: string;
   label: MessageKey;
   icon: IconName;
+  /** A link to a page that belongs to another route («Ще → Правила» opens a tab of «Транзакції»). */
+  alias?: true;
 }
 
-/** An L1 section; its first page is the root (UX-09@PoC items 1–2). */
+/** An L1 section; its link opens `root`, or its first page (UX-09@ds FR 6). */
 export interface SectionDef {
   id: SectionId;
   path: string;
   label: MessageKey;
   icon: IconName;
   pages: readonly PageDef[];
+  root?: string;
 }
+
+/**
+ * UX-09@ds FR 22: every item of the menu whose page is not built yet, each with its own address. `sectionId` is the
+ * section whose row names it; `null` for the items of «+ Додати» and of the profile menu.
+ */
+export interface SoonDef {
+  id: SoonId;
+  sectionId: SectionId | null;
+  path: string;
+  title: MessageKey;
+  body: MessageKey;
+}
+
+const soon = (id: SoonId, sectionId: SectionId | null, path: string, title: MessageKey): SoonDef => ({
+  id,
+  sectionId,
+  path,
+  title,
+  body: `soon.${id}`,
+});
+
+export type SoonId =
+  | "home"
+  | "assets"
+  | "liabilities"
+  | "portfolio"
+  | "locations"
+  | "documents"
+  | "insurance"
+  | "afford"
+  | "forecast"
+  | "reports"
+  | "vault"
+  | "help"
+  | "receipt"
+  | "asset"
+  | "liability"
+  | "document"
+  | "vaultDocument"
+  | "language"
+  | "members"
+  | "access";
+
+export const SOON_PAGES: readonly SoonDef[] = [
+  soon("home", "home", "/home/overview", "shell.nav.home"),
+  soon("assets", "assets", "/assets/overview", "shell.nav.assets"),
+  soon("liabilities", "assets", "/assets/liabilities", "shell.nav.liabilities"),
+  soon("portfolio", "assets", "/assets/portfolio", "shell.nav.portfolio"),
+  soon("locations", "assets", "/assets/locations", "shell.nav.locations"),
+  soon("documents", "assets", "/assets/documents", "shell.nav.documents"),
+  soon("insurance", "assets", "/assets/insurance", "shell.nav.insurance"),
+  soon("afford", "planning", "/planning/afford", "shell.nav.afford"),
+  soon("forecast", "planning", "/planning/forecast", "shell.nav.forecast"),
+  soon("reports", "planning", "/planning/reports", "shell.nav.reports"),
+  soon("vault", "more", "/more/vault", "shell.nav.vault"),
+  soon("help", "more", "/more/help", "shell.nav.help"),
+  soon("receipt", null, "/new/receipt", "shell.add.receipt"),
+  soon("asset", null, "/new/asset", "shell.add.asset"),
+  soon("liability", null, "/new/liability", "shell.add.liability"),
+  soon("document", null, "/new/document", "shell.add.document"),
+  soon("vaultDocument", null, "/new/vault-document", "shell.add.vaultDocument"),
+  soon("language", null, "/profile/language", "shell.profile.language"),
+  soon("members", null, "/profile/members", "shell.profile.members"),
+  soon("access", null, "/profile/access", "shell.profile.access"),
+];
+
+export const soonOf = (id: SoonId): SoonDef => SOON_PAGES.find((p) => p.id === id)!;
 
 const page = (sectionId: SectionId, id: string, icon: IconName, label: MessageKey): PageDef => ({
   id,
@@ -29,13 +99,26 @@ const page = (sectionId: SectionId, id: string, icon: IconName, label: MessageKe
   icon,
 });
 
+const soonPage = (id: SoonId, icon: IconName): PageDef => {
+  const p = soonOf(id);
+  return { id, sectionId: p.sectionId!, path: p.path, label: p.title, icon };
+};
+
+const linkPage = (id: string, icon: IconName, label: MessageKey, path: string, alias?: true): PageDef => ({
+  id,
+  sectionId: "more",
+  path,
+  label,
+  icon,
+  ...(alias ? { alias } : {}),
+});
+
 /**
- * UX-09@PoC, CMP-69@PoC: L1 «Гроші» (root «Транзакції») and «Планування» (root «Бюджет»). No
- * «Головна», «Активи» or «Ще». «Борги» is always visible (its page shows the empty state).
- * «Чи можу я дозволити» (BUD-04, S-142) and the bank connection screens (S-060…S-062) are PoC v2:
- * not registered here (the `shell.nav.afford` text and the `afford` icon are kept for PoC v2).
+ * UX-09@ds FR 1–2, CMP-69@ds: the sections of the header and their pages, in the order of the owner's canvas. A page
+ * not built yet is listed all the same (`SOON_PAGES`).
  */
 export const SECTIONS: readonly SectionDef[] = [
+  { id: "home", path: "/home", label: "shell.nav.home", icon: "home", pages: [soonPage("home", "home")] },
   {
     id: "money",
     path: "/money",
@@ -47,6 +130,20 @@ export const SECTIONS: readonly SectionDef[] = [
     ],
   },
   {
+    id: "assets",
+    path: "/assets",
+    label: "shell.nav.assets",
+    icon: "assets",
+    pages: [
+      soonPage("assets", "assets"),
+      soonPage("liabilities", "debts"),
+      soonPage("portfolio", "investments"),
+      soonPage("locations", "locations"),
+      soonPage("documents", "documents"),
+      soonPage("insurance", "insurance"),
+    ],
+  },
+  {
     id: "planning",
     path: "/planning",
     label: "shell.nav.planning",
@@ -55,12 +152,31 @@ export const SECTIONS: readonly SectionDef[] = [
       page("planning", "budget", "budget", "shell.nav.budget"),
       page("planning", "goals", "goals", "shell.nav.goals"),
       page("planning", "recurring", "recurring", "shell.nav.recurring"),
+      soonPage("afford", "afford"),
       page("planning", "debts", "debts", "shell.nav.debts"),
+      soonPage("forecast", "trend"),
+      soonPage("reports", "reports"),
+    ],
+  },
+  {
+    id: "more",
+    path: "/more",
+    label: "shell.nav.more",
+    icon: "more",
+    // «Налаштування» opens the section until «Сейф» is built.
+    root: "settings",
+    pages: [
+      soonPage("vault", "vault"),
+      linkPage("settings", "settings", "shell.settings", "/settings"),
+      linkPage("import", "upload", "shell.nav.import", "/money/transactions/import", true),
+      linkPage("rules", "filter", "shell.nav.rules", "/money/transactions/rules", true),
+      soonPage("help", "info"),
     ],
   },
 ];
 
-export const rootOf = (section: SectionDef): PageDef => section.pages[0]!;
+export const rootOf = (section: SectionDef): PageDef =>
+  section.pages.find((p) => p.id === section.root) ?? section.pages[0]!;
 
 const findPage = (sectionId: SectionId, id: string): PageDef =>
   SECTIONS.find((s) => s.id === sectionId)!.pages.find((p) => p.id === id)!;
@@ -317,6 +433,7 @@ export const NO_ACCESS_PATH = "/no-access";
 export type Route =
   | { kind: "page"; section: SectionDef; page: PageDef }
   | { kind: "child"; section: SectionDef; child: ChildDef }
+  | { kind: "soon"; soon: SoonDef }
   | { kind: "settings" }
   | { kind: "profile" }
   | { kind: "spaceSettings" }
@@ -377,8 +494,10 @@ export function resolveRoute(path: string): Route {
     };
   const auth = AUTH_PATHS[path];
   if (auth) return { kind: "auth", screen: auth };
+  const unbuilt = SOON_PAGES.find((p) => p.path === path);
+  if (unbuilt) return { kind: "soon", soon: unbuilt };
   for (const section of SECTIONS) {
-    const p = section.pages.find((x) => x.path === path);
+    const p = section.pages.find((x) => x.path === path && !x.alias);
     if (p) return { kind: "page", section, page: p };
   }
   const child =

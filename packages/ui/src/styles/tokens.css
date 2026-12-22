@@ -173,6 +173,8 @@
   --ws-shell-avatar: 36px;
   --ws-shell-pill-height: 32px;
   --ws-shell-menu-width: 300px;
+  --ws-shell-search-width: 300px;
+  --ws-shell-panel-width: 400px;
   --ws-shell-menu-pad: 6px;
   --ws-shell-menu-tile: 30px;
   --ws-bottom-bar-height: 56px;

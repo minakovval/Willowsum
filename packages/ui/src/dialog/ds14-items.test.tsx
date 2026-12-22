@@ -375,7 +375,15 @@ describe("DS-14@poc skip links", () => {
           currentPageId="budget"
           brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
           add={{ label: "Додати", kicker: "Створити", items: [] }}
-          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
+          profile={{
+            name: null,
+            role: "власник",
+            space: "Мій простір",
+            ownerLine: "власник простору «Мій простір»",
+            menuLabel: "Меню профілю",
+            items: [],
+          }}
+          searchHref="#/money/transactions"
         >
           <h1>Сторінка</h1>
           <button type="button">Дія сторінки</button>

@@ -37,7 +37,15 @@ describe("GRID-00@poc FR 11: skip links", () => {
           currentPageId="budget"
           brand={{ href: "#/planning/budget", label: "Willowsum, Бюджет" }}
           add={{ label: "Додати", kicker: "Створити", items: [] }}
-          profile={{ name: "Власник", space: "Мій простір", menuLabel: "Меню профілю", items: [] }}
+          profile={{
+            name: null,
+            role: "власник",
+            space: "Мій простір",
+            ownerLine: "власник простору «Мій простір»",
+            menuLabel: "Меню профілю",
+            items: [],
+          }}
+          searchHref="#/money/transactions"
         >
           <h1>Бюджет</h1>
         </AppShell>

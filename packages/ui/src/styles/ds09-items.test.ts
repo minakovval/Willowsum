@@ -247,12 +247,14 @@ describe("DS-09@poc criteria (stylesheets)", () => {
     }
     // The only raised card of the product is the one shown on the tokens gallery page.
     expect(raised).toBe(1);
-    // In the stylesheets only the raised card and the chosen segment take the level-1 shadow. The raised card has two
+    // In the stylesheets only the raised card, the chosen segment and the header after scrolling (UX-09@ds FR 16) take
+    // the level-1 shadow. The raised card has two
     // selectors: the gallery's `.ws-card-raised` and the `Card` component's `tone="raised"` (CMP-53 «raised»: one per screen).
     const holders = decls.filter((d) => d.property === "box-shadow" && d.value === "var(--ws-shadow-raised)");
     expect(holders.map((d) => d.selector).sort()).toEqual(
       [
         ".tx-segment:has(input:checked)",
+        ".ws-header[data-scrolled]",
         '.ws-card[data-tone="raised"]',
         ".ws-card-raised",
         ".ws-segmented-option:has(input:checked)",
