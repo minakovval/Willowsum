@@ -100,6 +100,8 @@ export interface KnownTransaction {
   readonly transactionId: string;
   readonly accountId: string;
   readonly amount: Money;
+  /** FR 6: the amount the bank printed, when the person corrected `amount`; absent — `amount`. */
+  readonly bankAmount?: Money;
   readonly date: string;
   readonly description: string | null;
   readonly balanceAfter: Money | null;
@@ -227,6 +229,7 @@ export function normalizeDescription(text: string | null): string {
   return (text ?? "").normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 }
 
+const bankAmount = (t: KnownTransaction) => t.bankAmount ?? t.amount;
 const amountText = (m: Money) => `${m.currency} ${m.amount.toString()}`;
 /**
  * FR 1, FR 4 (#654): the balance after the operation as the key compares it — its value first, then only its size. A
@@ -460,16 +463,17 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       const pending = around(pendingByDay, REPLACE_WINDOW_DAYS, 0, (d) => d, r.date)
         .filter(
           (t) =>
-            t.amount.currency === r.amount.currency &&
+            // FR 6 compares the bank's two amounts: a correction by the person never unlinks the operation.
+            bankAmount(t).currency === r.amount.currency &&
             // Posted on the pending date or up to 10 days after it, never before.
             dayNumber(t.date) <= dayNumber(r.date) &&
             // The same direction: a debit never replaces a credit, whatever the tolerance.
-            t.amount.amount.isNegative() === r.amount.amount.isNegative() &&
-            t.amount.amount.minus(r.amount.amount).abs().lte(tolerance),
+            bankAmount(t).amount.isNegative() === r.amount.amount.isNegative() &&
+            bankAmount(t).amount.minus(r.amount.amount).abs().lte(tolerance),
         )
         .map((t) => ({
           t,
-          gap: t.amount.amount.minus(r.amount.amount).abs(),
+          gap: bankAmount(t).amount.minus(r.amount.amount).abs(),
           days: Math.abs(dayNumber(t.date) - dayNumber(r.date)),
         }))
         .sort((a, b) => a.gap.comparedTo(b.gap) || a.days - b.days || byDateThenId(a.t, b.t));

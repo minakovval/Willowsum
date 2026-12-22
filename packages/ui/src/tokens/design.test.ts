@@ -100,7 +100,7 @@ describe("B2 criterion «з одного джерела»", () => {
   it("C1, C3a, C5a: v2 differs from v1 only in the @ds tokens of rows C1, C3a and C5a (dark-panel roles, the toast shadow, two durations) — the disabled field, the asset colours, the danger button fills, three new radii, the Onest font and the `label`, `action` and `amount-s` styles; the other shadows, the wordmark font and every other token keep v1 (values: tokens.test.ts, ds08-ds.test.ts, button/Button.ds.test.ts)", () => {
     expect(designOverrides.v1).toEqual({});
     expect(designDifferences()).toEqual({
-      colors: ["disabled-bg", "disabled-ink", "chart-cat-1"],
+      colors: ["disabled-bg", "disabled-ink", "chart-cat-1", "chart-cat-5", "chart-cat-6"],
       addedColors: [
         ...ASSET_CATEGORIES.flatMap((c) => [`asset-${c}`, `asset-${c}-tint`]),
         "danger-hover",
@@ -243,6 +243,26 @@ describe("B2 criterion «перемикач data-design»", () => {
     },
   );
 
+  it.each(DESIGNS)(
+    "DS-14@ds FR 5 / DS-11@ds FR 2: %s with «Як у системі» and a dark system sets every token its light rule sets to the dark value",
+    (d) => {
+      // The light root rule also matches a root without `data-theme`; whatever it sets, the system rule must reset.
+      const real = buildTokensCss();
+      const a = attr(d);
+      const light = `:root${a}:not([data-theme="dark"]), :root${a} [data-theme="light"]`;
+      const chosen = `:root${a}[data-theme="dark"], :root${a} [data-theme="dark"]`;
+      const set = cssDeclarations(real)
+        .filter((x) => x.selector === light && x.atRules.length === 0)
+        .map((x) => x.property.replace("--ws-", ""));
+      expect(set).toContain("disabled-bg");
+      for (const name of set)
+        expect(
+          valueIn(real, `:root${a}:not([data-theme="light"])`, name, "@media (prefers-color-scheme: dark)"),
+          name,
+        ).toBe(valueIn(real, chosen, name) ?? valueIn(real, '[data-theme="dark"]', name));
+    },
+  );
+
   it.each(DESIGNS)("B2: %s on a gallery frame that carries its own theme", (d) => {
     const a = attr(d);
     expect(valueIn(css, `${a}[data-theme="light"]:not(:root)`, "brand")).toBe(colors[brand(d)].light);
@@ -308,9 +328,24 @@ describe("C1: tokens only one version has", () => {
     const out = buildTokensCss(one);
     expect(valueIn(out, `${attr("v2")}[data-theme="light"]:not(:root)`, "brand")).toBe(colors.accent.light);
     const values = cssDeclarations(out)
-      .filter((d) => d.selector.includes(DESIGN_ATTRIBUTE) && d.property === "--ws-brand")
+      .filter(
+        (d) =>
+          d.selector.includes(DESIGN_ATTRIBUTE) &&
+          d.property === "--ws-brand" &&
+          !d.atRules.includes("@media (prefers-color-scheme: dark)"),
+      )
       .map((d) => d.value);
     expect(new Set(values)).toEqual(new Set([colors.brand.light, colors.accent.light]));
+    // Except the system theme: its light root rule matches too, so the dark value is set back (DS-14@ds FR 5).
+    for (const d of DESIGNS)
+      expect(
+        valueIn(
+          out,
+          `:root${attr(d)}:not([data-theme="light"])`,
+          "brand",
+          "@media (prefers-color-scheme: dark)",
+        ),
+      ).toBe(colors.brand.dark);
   });
 });
 

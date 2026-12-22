@@ -398,8 +398,9 @@ const DS06_DS_TABLE: readonly (readonly [string, string, string])[] = [
   ["chart-cat-2", "#0E9161", "#0E9161"],
   ["chart-cat-3", "#9C7305", "#9C7305"],
   ["chart-cat-4", "#097FCD", "#097FCD"],
-  ["chart-cat-5", "#C35047", "#C35047"],
-  ["chart-cat-6", "#9B5BB6", "#9B5BB6"],
+  // Dark 5 and 6 follow NFR-08@ds FR 3 (3 : 1), not the DS-06@ds table: lead decision, v2-decisions row 13 (#2165).
+  ["chart-cat-5", "#C35047", "#C7544A"],
+  ["chart-cat-6", "#9B5BB6", "#9F5FBA"],
   ["chart-cat-7", "#0F899B", "#0F899B"],
   ["chart-cat-8", "#678800", "#678800"],
   ["chart-group-income-1", "#BA4E84", "#BA4E84"],

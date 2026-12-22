@@ -4,6 +4,7 @@ import {
   checkTermsChange,
   sameTerms,
   termsAsKind,
+  type CardStatement,
   type LiabilityKind,
   type LiabilityTermsInput,
   type TermsChangeInput,
@@ -52,6 +53,15 @@ export interface LiabilitiesTx {
   recordTerms(householdId: string, period: TermsPeriod<Liability>): Promise<void>;
   /** The hand-off job of the change (ARC-04 FR 2), in this transaction; the same change twice is one job. */
   enqueueHandOff(householdId: string, handOff: LiabilityHandOff): Promise<void>;
+  /** The statement of a card with this statement date, or null. */
+  statementOn(householdId: string, accountId: string, statementDate: string): Promise<CardStatement | null>;
+  /** Writes the statement; one with the same date is replaced. */
+  saveStatement(householdId: string, accountId: string, statement: CardStatement): Promise<void>;
+  /** The statement with the latest date of each of these cards that has one, by account id. */
+  latestStatements(
+    householdId: string,
+    accountIds: readonly string[],
+  ): Promise<ReadonlyMap<string, CardStatement>>;
 }
 
 export type RegisterResult =
@@ -253,4 +263,50 @@ export async function changeLiabilityTerms(
   };
   await tx.enqueueHandOff(householdId, handOff);
   return { result: { kind: "changed", liability: after, validFrom }, handOff };
+}
+
+export type RecordStatementResult =
+  | { readonly kind: "recorded" | "unchanged"; readonly statement: CardStatement }
+  | { readonly kind: "not-found" };
+
+const auditStatement = (s: CardStatement | null) => ({
+  "statement.statementDate": s?.statementDate ?? null,
+  "statement.dueDate": s?.dueDate ?? null,
+  "statement.balance": s?.balance.toDecimalString() ?? null,
+  "statement.minimumPayment": s?.minimumPayment.toDecimalString() ?? null,
+});
+
+/**
+ * The statement of a credit card as typed (FIN-14@accounts FR 3), checked by the caller (`checkStatement`). The card's
+ * liability row is locked, so two writes at once are one after the other and each audit entry shows what it replaced;
+ * the same figures again write nothing. Audited as a change of the liability, after the commit.
+ */
+export async function recordCardStatement(
+  deps: Deps,
+  tx: LiabilitiesTx,
+  householdId: string,
+  input: { readonly actorAccountId: string; readonly accountId: string; readonly statement: CardStatement },
+): Promise<Handed<RecordStatementResult>> {
+  const card = await tx.lockByAccount(householdId, input.accountId);
+  if (!card || card.kind !== "credit-card") return { result: { kind: "not-found" }, handOff: null };
+  const before = await tx.statementOn(householdId, input.accountId, input.statement.statementDate);
+  const [was, now] = [auditStatement(before), auditStatement(input.statement)];
+  const changes = (Object.keys(now) as (keyof typeof now)[])
+    .filter((field) => was[field] !== now[field])
+    .map((field) => ({ field, before: was[field], after: now[field] }));
+  if (changes.length === 0)
+    return { result: { kind: "unchanged", statement: input.statement }, handOff: null };
+  await tx.saveStatement(householdId, input.accountId, input.statement);
+  // A replaced statement keeps its date: name it, so the entry says which statement changed.
+  const date = input.statement.statementDate;
+  if (before) changes.unshift({ field: "statement.statementDate", before: date, after: date });
+  const handOff: LiabilityHandOff = {
+    liabilityId: card.id,
+    actorAccountId: input.actorAccountId,
+    action: "update",
+    changeId: deps.newId(),
+    changes,
+  };
+  await tx.enqueueHandOff(householdId, handOff);
+  return { result: { kind: "recorded", statement: input.statement }, handOff };
 }

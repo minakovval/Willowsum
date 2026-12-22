@@ -5,6 +5,8 @@
 # every image runs by digest (<registry>/<path>/api@sha256:<digest>), never by a tag that could move.
 # Configuration: /opt/willowsum/app/api.env and, for the release steps only, /opt/willowsum/app/migrate.env (both root
 # only, mode 0600; the values come from the vault and the owner, never from the repository). No port is published.
+# The worker alone also reads /opt/willowsum/app/worker.env (same mode): WS_ERASURE_ADMIN_URL (#2190), with which the API
+# and the scheduler refuse to start. Optional: without it everything starts and /opt/willowsum/deploy says so.
 # Release cloud C5d (CICD-05@cloud FR 2, FR 3): the API runs in two slots, `api-a` and `api-b`; a release starts the new
 # image in the free slot next to the old one and the proxy (network `willowsum-app`) is switched to it only once it is
 # «готовий». `release` runs the restore point and the migrations in the new image before that, as the migration role;
@@ -80,6 +82,11 @@ services:
     command: ["--role", "worker"]
     environment: *db-env
     networks: [app, db]
+    env_file:
+      - path: ./api.env
+        required: true
+      - path: ./worker.env
+        required: false
   scheduler:
     <<: *app
     command: ["--role", "scheduler"]
@@ -108,6 +115,23 @@ services:
     env_file:
       - path: ./smoke.env
         required: true
+    entrypoint: ["node"]
+  # The smoke account of the test space (CICD-05@cloud FR 4), never started by `up`: /opt/willowsum/deploy runs
+  # `docker compose run --rm smoke-account scripts/smoke-account.ts` in the image being released, after the migrations.
+  # It writes through the modules' own roles (api.env) and takes the account's address and password from smoke.env.
+  # The operator also runs `scripts/flags.ts` here (docs/ops/server-base.md).
+  smoke-account:
+    <<: *app
+    image: ${WS_RELEASE_IMAGE:?WS_RELEASE_IMAGE is set by /opt/willowsum/deploy}
+    profiles: ["release"]
+    restart: "no"
+    env_file:
+      - path: ./api.env
+        required: true
+      - path: ./smoke.env
+        required: true
+    environment: *db-env
+    networks: [app, db]
     entrypoint: ["node"]
   # The letter about a stale copy (C6c; NFR-16@cloud FR 5), never started by `up`: /opt/willowsum/alert-send runs
   # `docker compose run --rm alert scripts/backup-alert.ts wal=22` in the live image with the app configuration

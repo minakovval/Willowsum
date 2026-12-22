@@ -233,3 +233,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Release ds, row D1 (design v2): without the side column the cards take the page's width. */
+[data-design="v2"] .flow-columns:not(:has(> .flow-side)) {
+  grid-template-columns: minmax(0, 1fr);
+}

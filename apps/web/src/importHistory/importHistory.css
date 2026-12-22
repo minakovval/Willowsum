@@ -172,3 +172,8 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Release ds, row D1 (design v2): the cells of a row stand on one middle line. */
+[data-design="v2"] .imh-table .ws-dtable td {
+  vertical-align: middle;
+}

@@ -15,6 +15,8 @@ export interface ImportCandidate {
   readonly accountId: string;
   /** Signed, in the transaction's currency. */
   readonly amount: Money;
+  /** The amount the bank printed (`bank_amount`, 0029), whatever the person corrected; absent — `amount`. */
+  readonly bankAmount?: Money;
   /** The bank's date of an imported one (`bank_date`, 0027), else the date shown. */
   readonly date: string;
   /** The bank's text of an imported one (kept apart from the user's edits, #637), else the description. */
@@ -68,6 +70,8 @@ interface Row {
   transfer: boolean;
   matched: boolean;
   merged: boolean;
+  bank_amount: string | null;
+  bank_currency: string | null;
   bank_status: "processing" | "failed" | null;
   sheet_fingerprint: string | null;
   statement_source: boolean;
@@ -76,7 +80,7 @@ interface Row {
 }
 
 /** The statement of one page (exported for the test of its plan on the index). */
-export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, COALESCE(t.bank_date, t.occurred_on)::text AS occurred_on,
+export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.bank_amount::text AS bank_amount, t.bank_currency, t.currency, COALESCE(t.bank_date, t.occurred_on)::text AS occurred_on,
           COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
           t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields, t.created_at,
           (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL
@@ -113,6 +117,9 @@ export async function importCandidates(
     transactionId: r.id,
     accountId: r.account_id,
     amount: Money.of(r.amount, r.currency),
+    ...(r.bank_amount === null || r.bank_currency === null
+      ? {}
+      : { bankAmount: Money.of(r.bank_amount, r.bank_currency) }),
     date: r.occurred_on,
     description: r.description,
     balanceAfter: r.balance_after === null ? null : Money.of(r.balance_after, r.currency),

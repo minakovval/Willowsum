@@ -171,6 +171,36 @@ describe("CMP-20@ds Toast", () => {
     expect(of2(".ws-toast-action").color).toBe("var(--ws-inverse-link)");
   });
 
+  it("CMP-20@ds FR5, DS-06@ds FR 7: the `focus` ring of the action and «×» lies on a `surface-200` band, at least 3 : 1 in both themes", () => {
+    const width = px("var(--ws-focus-ring-width)");
+    const offset = px("var(--ws-focus-ring-offset)");
+    for (const part of [".ws-toast-action", ".ws-toast-close"]) {
+      // The ring itself keeps `focus`, 3 px.
+      const ring = rule(`${part}:focus-visible`);
+      expect(ring.outline).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
+      // A band painted with the border, under the outline, so the ring does not lie on the `ink` panel.
+      const band = of2(`${part}:focus-visible`);
+      expect(band["border-image-source"]).toBe(
+        "linear-gradient(var(--ws-surface-200), var(--ws-surface-200))",
+      );
+      expect(band["border-image-slice"]).toBe("1");
+      // It starts at the button's edge and reaches past the ring, so both edges of the ring border `surface-200`.
+      expect(band["border-image-width"]).toBe(band["border-image-outset"]);
+      expect(px(band["border-image-outset"]!)).toBeGreaterThan(offset + width);
+      expect(rule(`${part}:focus-visible`, v1)["border-image-source"]).toBeUndefined();
+    }
+    for (const theme of THEMES)
+      expect(ratio("focus", "surface-200", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
+  });
+
+  it("DS-06@ds forced colours: no author-coloured band under the system-coloured focus ring of the toast", () => {
+    const forced = all
+      .filter((d) => d.atRules.includes("@media (forced-colors: active)"))
+      .map((d) => ({ ...d, atRules: [] }));
+    for (const part of [".ws-toast-action", ".ws-toast-close"])
+      expect(rule(`[data-design="v2"] ${part}:focus-visible`, forced)["border-image-source"]).toBe("none");
+  });
+
   it("CMP-20@ds FR3, AC12: text, state symbol and action are at least 4.5 : 1 on `ink` in both themes", () => {
     for (const theme of THEMES)
       for (const fg of ["surface-200", "inverse-gain", "inverse-loss", "inverse-link"])
