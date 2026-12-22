@@ -136,7 +136,7 @@ export const complete = (c: Choice | undefined, r: AccountRow): boolean =>
     ? !currencyUnknown(r)
     : c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
 
-/** The rows that can be a target of `source`: of the same file, not itself, itself made or existing. */
+/** The rows that can be a target of `source`: in every file of it (the server joins within one file), not itself, itself made or existing. */
 export function targetsOf(
   source: AccountRow,
   rows: readonly AccountRow[],
@@ -155,10 +155,10 @@ export function hasTarget(
 }
 
 function isTargetOf(source: AccountRow, choices: ReadonlyMap<string, Choice>): (r: AccountRow) => boolean {
-  const file = source.parts[0]!.fileId;
   const sid = rowId(source);
   return (r) => {
-    if (rowId(r) === sid || !r.parts.some((p) => p.fileId === file)) return false;
+    if (rowId(r) === sid) return false;
+    if (!source.parts.every((q) => r.parts.some((p) => p.fileId === q.fileId))) return false;
     const a = choices.get(rowId(r))?.action;
     return (a === "create" && !currencyUnknown(r)) || a === "existing";
   };
