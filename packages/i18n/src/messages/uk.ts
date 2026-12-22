@@ -4359,6 +4359,9 @@ export const uk = {
   "import.refused.UNSUPPORTED_FORMAT": "Формат не підтримується",
   "import.refused.ENCRYPTED": "Файл зашифровано. Зніміть пароль і завантажте файл знову",
   "import.refused.CORRUPTED": "Файл пошкоджено",
+  "import.refused.IMAGE_TOO_LARGE": "Зображення завелике",
+  "import.refused.OCR_UNAVAILABLE": "Розпізнавання тимчасово недоступне",
+  "import.refused.LANGUAGE_UNAVAILABLE": "Мова недоступна",
   "import.refused.NO_TRANSACTIONS": "У файлі немає транзакцій",
   "import.refused.FILE_TOO_LARGE":
     "Файл більший за 100 МБ. Розділіть файл, наприклад за періодом, і завантажте частини.",
