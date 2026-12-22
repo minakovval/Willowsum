@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-22T04:43:16.794Z",
+  "builtAt": "2026-12-22T05:18:00.665Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -141,10 +141,10 @@
       "question": "Скільки вимог змінилось після базової позначки?",
       "owner": "розробка",
       "href": "#week",
-      "value": 0.3,
+      "value": 0.8,
       "unit": "%",
       "parts": [
-        "1 з 385",
+        "3 з 385",
         "позначка: req-baseline-main-flows"
       ],
       "threshold": 30,
@@ -948,7 +948,7 @@
       "question": "Релізи: стан і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 16973,
+      "value": 17061,
       "unit": "пунктів вимог",
       "parts": [
         "PoC: 2515 → 2555",
@@ -956,11 +956,11 @@
         "cloud: 0 → 115",
         "admin: 0 → 254",
         "accounts: 0 → 1237",
-        "import: 0 → 633",
+        "import: 0 → 716",
         "ui-base: 0 → 76",
         "ds: 0 → 704",
         "budget: 0 → 781",
-        "family: 0 → 2785",
+        "family: 0 → 2790",
         "shop-orders: 0 → 16",
         "web-mobile: 0 → 981",
         "capital-1: 0 → 885",
@@ -1008,7 +1008,7 @@
       "question": "Ліміт і прогноз",
       "owner": "розробка",
       "href": "#week",
-      "value": 118.5,
+      "value": 119,
       "unit": "%",
       "parts": [
         "вичерпається: 2026-12-22",
@@ -1076,7 +1076,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 3,
+      "value": 6,
       "unit": "хв",
       "threshold": 120,
       "over": false,
@@ -1088,7 +1088,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 4132,
+      "value": 4167,
       "unit": "хв",
       "threshold": 1560,
       "over": true,
