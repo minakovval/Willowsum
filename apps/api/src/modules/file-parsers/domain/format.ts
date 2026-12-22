@@ -81,16 +81,22 @@ const isText = (cell: string): boolean =>
   numberCell(cell) === null &&
   !isCurrencyCode(cell.toUpperCase());
 
-/** The titles (normalised) of the columns with free text in the dated rows under a header. */
-const textTitles = (header: readonly string[], under: readonly (readonly string[])[]): string[] =>
-  header
-    .map((title, c) => (under.some((row) => isText((row[c] ?? "").trim())) ? normalizeHeaderCell(title) : ""))
-    .filter((title) => title !== "");
+/** An amount, a balance or another number, but no date. */
+const isNumber = (cell: string): boolean => dateCell(cell) === null && numberCell(cell) !== null;
+
+/** The titles (normalised, "" for none) of the columns with such a cell in the dated rows under a header. */
+const titlesOver = (
+  header: readonly string[],
+  under: readonly (readonly string[])[],
+  is: (cell: string) => boolean,
+): string[] =>
+  header.filter((_, c) => under.some((row) => is((row[c] ?? "").trim()))).map(normalizeHeaderCell);
 
 /**
  * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
- * first table, and no free text column of the second missing from the first. A summary of the preamble («From:;To:;
- * Currency;Balance»), however many rows of values it has, repeats titles of the table but not its description.
+ * first table, and no free text or number column of the second missing from the first. A summary of the preamble («From:;
+ * To:;Currency;Balance», «Description;Date;Balance:»), however many rows of values it has, repeats titles of the table
+ * but lacks its description or its amounts.
  */
 const sameKind = (
   a: readonly string[],
@@ -102,8 +108,8 @@ const sameKind = (
   const [first, second] = [titles(a), titles(b)];
   return (
     [...second].filter((t) => first.has(t)).length >= 2 &&
-    textTitles(a, underA).some((t) => second.has(t)) &&
-    textTitles(b, underB).every((t) => first.has(t))
+    titlesOver(a, underA, isText).some((t) => second.has(t)) &&
+    titlesOver(b, underB, (cell) => isText(cell) || isNumber(cell)).every((t) => first.has(t))
   );
 };
 

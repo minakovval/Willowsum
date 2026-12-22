@@ -160,6 +160,48 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
   });
 
+  const DEBIT_CREDIT = [
+    "Date;Description;Debit;Credit;Balance",
+    "02.11.2026;SAMPLE SHOP;10.00;;990.00",
+    "13.11.2026;SAMPLE CAFE;5.50;;984.50",
+    "14.11.2026;SAMPLE PAY;;100.00;1084.50",
+  ];
+  const TYPED = TABLE.map((row, i) =>
+    row
+      .split(";")
+      .with(1, i === 0 ? "Type" : "Card")
+      .join(";"),
+  );
+  const UNTITLED = ["Date;Description;;Balance", ...TABLE.slice(1)];
+  it.each([
+    [
+      "balances by description, debit and credit columns",
+      ["Description;Currency;Date;Balance:", "Closing balance;EUR;30.11.2026;1084.50"],
+      DEBIT_CREDIT,
+    ],
+    [
+      "turnover by description, debit and credit columns",
+      ["Description:;Date:;Amount:", "Money in;30.11.2026;100.00", "Money out;30.11.2026;15.50"],
+      DEBIT_CREDIT,
+    ],
+    ["balances by description", ["Description;Date;Balance:", "Closing balance;30.11.2026;1084.50"], TABLE],
+    [
+      "accounts by type",
+      ["Account;Type;Currency;Date;Balance:", "Main;Current;EUR;30.11.2026;1084.50"],
+      TYPED,
+    ],
+    [
+      "balances by description, amounts under no title",
+      ["Description;Date;Balance:", "Closing balance;30.11.2026;1084.50"],
+      UNTITLED,
+    ],
+  ])("IMP-01@PoC FR 5: a summary without the table's amounts stays the preamble: %s", (_, summary, table) => {
+    const out = read(...summary, "", ...table);
+    // The blank line counts as a row of the file.
+    expect(out.analysis.table.headerRow).toBe(summary.length + 2);
+    expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+  });
+
   it("IMP-01@PoC FR 5: a second table with a header and no rows does not hide the first table", () => {
     const out = read(HEADER, ...POSTED, ...PENDING.slice(0, -1));
     expect(out.analysis.table.headerRow).toBe(1);
