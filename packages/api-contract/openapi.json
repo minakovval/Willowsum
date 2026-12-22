@@ -48611,6 +48611,7 @@
                                       "type": "string",
                                       "enum": [
                                         "bank-unknown",
+                                        "bank-mismatch",
                                         "currency-unknown",
                                         "currency-mismatch",
                                         "number-mismatch",
@@ -48674,6 +48675,7 @@
                                       "type": "string",
                                       "enum": [
                                         "bank-unknown",
+                                        "bank-mismatch",
                                         "currency-unknown",
                                         "currency-mismatch",
                                         "number-mismatch",

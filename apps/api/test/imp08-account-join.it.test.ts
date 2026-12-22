@@ -42,6 +42,7 @@ import {
 import { createTransactionCategoryRead } from "../src/modules/categorization/index.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -475,7 +476,7 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
       const res = await decide(space, mine.batchId, [into(mine.feb, foreign)]);
       expect(res.statusCode, res.body).toBe(422);
       const { code, title, errors } = res.json() as Record<string, unknown>;
-      expect(res.body).not.toContain(foreign);
+      expect(leakText(res.body)).not.toContain(foreign);
       answers.push({ code, title, errors });
     }
     expect(answers[0]).toMatchObject({ errors: [{ path: "decisions[0]", issue: "UNKNOWN_FILE" }] });

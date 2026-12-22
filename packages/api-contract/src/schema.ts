@@ -22010,7 +22010,7 @@ export interface operations {
                                     from: string;
                                     to: string;
                                 }[];
-                                reasons: ("bank-unknown" | "currency-unknown" | "currency-mismatch" | "number-mismatch" | "period-unknown" | "overlap" | "balance-unknown" | "balance-mismatch" | "zero-balance")[];
+                                reasons: ("bank-unknown" | "bank-mismatch" | "currency-unknown" | "currency-mismatch" | "number-mismatch" | "period-unknown" | "overlap" | "balance-unknown" | "balance-mismatch" | "zero-balance")[];
                                 /** @enum {string} */
                                 status: "proven" | "offered";
                             } | null;
@@ -22019,7 +22019,7 @@ export interface operations {
                             name: string | null;
                             offer: {
                                 fileIds: string[];
-                                reasons: ("bank-unknown" | "currency-unknown" | "currency-mismatch" | "number-mismatch" | "period-unknown" | "overlap" | "balance-unknown" | "balance-mismatch" | "zero-balance")[];
+                                reasons: ("bank-unknown" | "bank-mismatch" | "currency-unknown" | "currency-mismatch" | "number-mismatch" | "period-unknown" | "overlap" | "balance-unknown" | "balance-mismatch" | "zero-balance")[];
                             } | null;
                             parts: {
                                 /** Format: uuid */

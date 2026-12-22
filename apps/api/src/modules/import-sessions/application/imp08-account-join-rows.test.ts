@@ -95,6 +95,7 @@ describe("IMP-08@main-flows FR 21: the rows of files of one account", () => {
   it.each([
     ["currency-mismatch", { currency: "PLN" }],
     ["number-mismatch", { detected: { bank: "Приклад Банк", mask: "…2222" } }],
+    ["bank-mismatch", { detected: { bank: "Інший Банк", mask: "…4417" } }],
   ])("IMP-08@main-flows FR 21: a row the person joined carries why it is not proven — %s", (reason, over) => {
     const other = { ...feb, checks: { ...feb.checks, ...over } } as FileReview;
     const rows = accountRows([jan, other], [create(1), into(2, 1)], forms);
