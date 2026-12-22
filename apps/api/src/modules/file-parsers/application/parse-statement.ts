@@ -9,6 +9,7 @@ import {
   readFigures,
   reviewStatement,
   settleAmountDecimal,
+  withoutZeroTailFees,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
@@ -165,7 +166,7 @@ export function parseStatement(
         new Set([...labelled, ...exclude]),
       )
     : new Set<number>();
-  const extracted = readEvents(
+  const events0 = readEvents(
     rows,
     headerRow,
     firstRow,
@@ -174,6 +175,8 @@ export function parseStatement(
     withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
     new Set([...labelled, ...exclude, ...zero]),
   );
+  // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken.
+  const extracted = withoutZeroTailFees(rows, analysis, events0);
   const extract = rules?.extract
     ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
     : null;

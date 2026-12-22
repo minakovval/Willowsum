@@ -122,7 +122,7 @@ export { readCardDebt } from "./card-debt.ts";
 export type { CardDebt, CardDebtReading } from "./card-debt.ts";
 export { SIGN_BASES, SIGN_CONFIDENCE, reviewSigns } from "./signs.ts";
 export type { RowSign, SignBasis, SignReview } from "./signs.ts";
-export { clarifications, readingFits } from "./clarify.ts";
+export { clarifications, readingFits, withoutZeroTailFees } from "./clarify.ts";
 export type { AmountClarification, AmountReading, Clarification, DateOrderClarification } from "./clarify.ts";
 export { accountEvidence, FLAG_SEVERITY, reviewStatement } from "./review.ts";
 export type {
