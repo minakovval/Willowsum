@@ -26,6 +26,7 @@ import {
   uploadBudget,
   type Download,
   type FileStorage,
+  type StoredFile,
   type UploadBudget,
 } from "../../../file-storage/index.ts";
 import {
@@ -38,6 +39,7 @@ import {
   type HistoryLabelChoice,
   type HistoryLabelsPort,
   type Originals,
+  type StoredOriginal,
   type OriginalService,
   type ParsePorts,
 } from "../../application/index.ts";
@@ -51,23 +53,37 @@ export interface BatchOriginals extends Originals {
 }
 
 export function fileOriginals(
-  files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
+  files: Pick<FileStorage, "store" | "receive" | "remove" | "link" | "open"> &
     Partial<Pick<FileStorage, "read" | "budget">>,
 ): BatchOriginals {
+  const toRequest = (request: Parameters<Originals["store"]>[0]) => ({
+    ...request,
+    kind: request.kind ?? ("statement" as const),
+    budget: request.budget as UploadBudget,
+  });
+  const kept = async (work: () => Promise<StoredFile>): Promise<StoredOriginal> => {
+    try {
+      const file = await work();
+      return {
+        id: file.id,
+        format: file.format,
+        sizeBytes: file.sizeBytes,
+        fileName: file.fileName,
+        sha256: file.sha256,
+      };
+    } catch (error) {
+      if (error instanceof FileRejectedError) throw new RejectedFile(error.rejection);
+      throw error;
+    }
+  };
   return {
-    async store(request) {
+    store: (request) => kept(() => files.store(toRequest(request))),
+    async receive(request) {
       try {
-        const file = await files.store({
-          ...request,
-          kind: request.kind ?? "statement",
-          budget: request.budget as UploadBudget,
-        });
+        const received = await files.receive(toRequest(request));
         return {
-          id: file.id,
-          format: file.format,
-          sizeBytes: file.sizeBytes,
-          fileName: file.fileName,
-          sha256: file.sha256,
+          files: received.files.map((f) => ({ fileName: f.fileName, store: () => kept(() => f.store()) })),
+          done: () => received.done(),
         };
       } catch (error) {
         if (error instanceof FileRejectedError) throw new RejectedFile(error.rejection);
@@ -363,7 +379,7 @@ export interface ErrorFileLinks {
 export const ERROR_LINK_KIND = "ef";
 
 export function createImportSessionsServices(options: {
-  readonly files: Pick<FileStorage, "store" | "remove" | "link" | "open"> &
+  readonly files: Pick<FileStorage, "store" | "receive" | "remove" | "link" | "open"> &
     Partial<Pick<FileStorage, "read" | "signSubject" | "verifySubject">>;
   readonly audit: Pick<AuditLog, "record">;
   readonly clock: { now(): number };
