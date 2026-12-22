@@ -12,6 +12,8 @@ import { ITEM_ORDER } from "./doneModel.ts";
 import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
+import { blockerOf, type Blocker, type Refusal } from "./readiness.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
@@ -24,6 +26,14 @@ const ISSUE = {
   account: "importReview.issue.account",
   text: "importReview.issue.text",
 } as const satisfies Record<string, MessageKey>;
+
+/** The text of each reason the server does not apply the batch; `accounts` is settled on «Рахунки», the rest on «Перевірка». */
+const BLOCKED_TEXT = {
+  accounts: "importBlocked.accounts.result",
+  account: "importBlocked.account.result",
+  totals: "importBlocked.totals.result",
+  rows: "importBlocked.rows.result",
+} as const satisfies Record<Blocker, MessageKey>;
 
 /** A refusal that a second try of the same apply does not change: the batch itself has to change first. */
 const DEFINITIVE = new Set([
@@ -45,16 +55,14 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const step = useResultStep(batchId);
   const { view } = step;
 
+  const { row, steps } = useWizardRow(t, batchId, "result");
   const head = (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "done" },
-        { label: t("import.step.result"), state: "current" },
-      ]}
+      steps={steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        window.location.assign(hrefFor(importPath(batchId, i === 0 ? "files" : "review")));
+        const r = row[i];
+        if (r && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
@@ -70,7 +78,6 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "loading":
       return shell(
         <>
-          {title(t("importResult.title"))}
           <p role="status" className="imp-intro">
             {t("importResult.loading")}
           </p>
@@ -131,15 +138,10 @@ export function ResultStep({ batchId }: { batchId: string }) {
     case "error":
       return shell(
         <>
-          {title(t("importResult.title"))}
+          {view.where === "result" ? title(t("importResult.title")) : null}
           <ErrorState text={errorText(t, view)} code={codeOf(view.failure)} onRetry={step.retry} />
           {view.where === "apply" && !DEFINITIVE.has(view.failure.code ?? "") ? (
             <p className="imp-intro">{t("importResult.error.safe")}</p>
-          ) : null}
-          {view.where === "apply" && view.failure.code === "IMPORT_NOT_READY" ? (
-            <div className="imp-footer">
-              <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
-            </div>
           ) : null}
           {view.where === "apply" && view.failure.code === "ACCOUNT_CLOSED" ? (
             <div className="imp-footer">
@@ -148,6 +150,8 @@ export function ResultStep({ batchId }: { batchId: string }) {
           ) : null}
         </>,
       );
+    case "blocked":
+      return shell(<Blocked batchId={batchId} refusals={view.refusals} />);
     case "refused":
       return shell(<Refused batchId={batchId} view={view} onRetry={step.retry} />);
     case "new-pairs":
@@ -175,12 +179,37 @@ function errorText(t: Translate, v: Extract<ResultView, { kind: "error" }>): str
   if (v.where === "batch") return t("import.error.batch");
   if (v.where === "result") return t("importResult.error.result");
   if (v.failure.network) return t("importResult.error.applyNetwork");
-  if (c === "IMPORT_NOT_READY") return t("importResult.notReady");
   if (c === "IMPORT_PLAN_TOO_LARGE") return t("importResult.tooLarge");
   if (c === "IMPORT_APPLY_UNSUPPORTED") return t("importResult.unsupported");
   if (c === "ACCOUNT_CLOSED") return t("importResult.accountClosed");
   if (c === "BATCH_STATE_CONFLICT") return t("importResult.conflict");
   return t("importResult.error.apply");
+}
+
+// ——— The server does not apply the batch yet (IMP-08@main-flows FR 13): the reason and the one way to settle it ———
+
+function Blocked({ batchId, refusals }: { batchId: string; refusals: readonly Refusal[] | null }) {
+  const { t, locale } = useI18n();
+  const found = refusals ? blockerOf(refusals) : null;
+  const accounts = found?.blocker === "accounts";
+  return (
+    <EmptyState
+      icon="documents"
+      title={
+        !found
+          ? t("importBlocked.unknown.title")
+          : accounts
+            ? t("importBlocked.accounts.title")
+            : found.refusal.message[locale === "uk" ? "uk" : "en"]
+      }
+      text={t(found ? BLOCKED_TEXT[found.blocker] : "importBlocked.unknown.text")}
+      primary={
+        accounts
+          ? { label: t("importBlocked.accounts.action"), href: stepHref(batchId, "accounts") }
+          : { label: t("importResult.toReview"), href: stepHref(batchId, "review") }
+      }
+    />
+  );
 }
 
 // ——— A refused apply: all rows or none (IMP-05 FR 11), the rows with the API's issue codes ———

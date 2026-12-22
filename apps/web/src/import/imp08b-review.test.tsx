@@ -950,15 +950,16 @@ describe("IMP-08@poc FR 16 — states of the step", () => {
     expect(isDisabled(applyButton())).toBe(false);
   });
 
-  it("IMP-08@poc AC12, IMP-08@poc FR 12: the wizard has three steps and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
+  it("IMP-08@poc AC12, IMP-08@poc FR 12: the wizard has the steps of the main flow (IMP-08@main-flows FR 1) and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
     const { client } = api(new Server([row(1), row(2)]));
     renderAt(at(), client);
     expect(await screen.findByText("Питань немає")).toBeTruthy();
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
     const items = Array.from(steps.querySelectorAll("li"));
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(4);
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining("Файли"),
+      expect.stringContaining("Рахунки"),
       expect.stringContaining("Перевірка"),
       expect.stringContaining("Готово"),
     ]);

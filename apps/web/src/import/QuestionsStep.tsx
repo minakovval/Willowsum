@@ -28,6 +28,7 @@ import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
 import { ReimportReview } from "./reimport/ReimportReview.tsx";
 import { rowsText } from "./model.ts";
 import { OriginalPane } from "./OriginalPane.tsx";
+import { blockerOf } from "./readiness.ts";
 import {
   decisionOf,
   type DateOrder,
@@ -141,6 +142,24 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       </div>
     );
 
+  // IMP-08@main-flows FR 13: with no file read there is nothing to check and nothing to apply.
+  if (view.compared.length === 0)
+    return (
+      <div className="imp">
+        {head}
+        <EmptyState
+          icon="upload"
+          title={t("importQ.noFiles.title")}
+          text={t("importQ.noFiles.text")}
+          primary={{ label: t("importQ.noFiles.action"), href: stepHref(batchId, "files") }}
+        />
+      </div>
+    );
+
+  const blocked = blockerOf(view.readiness.refusals);
+  const noAccounts = blocked?.blocker === "accounts";
+  // A refusal no question below answers is named above, with a way on.
+  const unasked = blocked !== null && !noAccounts && !questions.some((q) => q.blocking);
   const nameOf = (fileId: string) => view.files.find((f) => f.fileId === fileId)?.name ?? "";
   const open1 = questions.filter((q) => q.blocking);
   const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
@@ -442,16 +461,39 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   return (
     <div className="imp" aria-busy={step.deciding || undefined}>
       {head}
-      <h2 className="imp-q-title">
-        {questions.length > 0
-          ? t("importQ.title", { questions: questionsText(t, locale, questions.length) })
-          : t("importQ.none.title")}
-      </h2>
-      <p className="imp-note">
-        {questions.length > 0
-          ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
-          : t("importQ.none.text", { rows: rowsText(t, locale, step.clear) })}
-      </p>
+      {questions.length > 0 || !blocked ? (
+        <h2 className="imp-q-title">
+          {questions.length > 0
+            ? t("importQ.title", { questions: questionsText(t, locale, questions.length) })
+            : t("importQ.none.title")}
+        </h2>
+      ) : null}
+      {/* Rows of accounts not decided yet are not all checked: no count of rows «without a doubt» then. */}
+      {noAccounts || (questions.length === 0 && blocked) ? null : (
+        <p className="imp-note">
+          {questions.length > 0
+            ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
+            : // «Можна застосовувати» only when «Застосувати» below really is available.
+              t(reason === null ? "importQ.none.text" : "importQ.none.read", {
+                rows: rowsText(t, locale, step.clear),
+              })}
+        </p>
+      )}
+      {noAccounts ? (
+        <Banner
+          tone="warning"
+          title={t("importBlocked.accounts.title")}
+          text={t("importBlocked.accounts.text")}
+          action={{ label: t("importBlocked.accounts.action"), href: stepHref(batchId, "accounts") }}
+        />
+      ) : null}
+      {unasked ? (
+        <Banner
+          tone="warning"
+          title={blocked.refusal.message[locale === "uk" ? "uk" : "en"]}
+          action={{ label: t("importResult.toFiles"), href: stepHref(batchId, "files") }}
+        />
+      ) : null}
       <ul className="imp-q-files" aria-label={t("importQ.files.label")}>
         {view.files.map((f) => (
           <li key={f.fileId}>
@@ -465,7 +507,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
                 setReparse({ fileId: f.fileId, n: opened + 1 });
               }}
             />
-            <Button label={t("importRules.open")} href={hrefFor(rulesPath(batchId, f.fileId))} />
+            <Button
+              label={t("importRules.open")}
+              href={hrefFor(rulesPath(batchId, f.fileId, null, "review"))}
+            />
           </li>
         ))}
       </ul>

@@ -5702,6 +5702,23 @@ export const uk = {
     "Решту — {rows} — прочитано без сумнівів. У кожному питанні вже обрано варіант системи: можна застосувати й так.",
   "importQ.none.title": "Питань немає",
   "importQ.none.text": "Усі {rows} прочитано без сумнівів. Можна застосовувати.",
+  "importQ.none.read": "Усі {rows} прочитано без сумнівів.",
+  "importQ.noFiles.title": "Жоден файл ще не прочитано",
+  "importQ.noFiles.text":
+    "Перевіряти ще нічого. Додайте файл або виправте той, що не прочитався, на кроці «Файли».",
+  "importQ.noFiles.action": "Відкрити «Файли»",
+  "importBlocked.accounts.title": "Рахунки не визначено",
+  "importBlocked.accounts.text":
+    "Визначте, куди записати кожен рахунок файлу: без цього застосувати не можна.",
+  "importBlocked.accounts.action": "Визначити рахунки",
+  "importBlocked.accounts.result": "Імпорт не застосовано. Визначте, куди записати кожен рахунок файлу.",
+  "importBlocked.account.result":
+    "Імпорт не застосовано. Рахунок у файлі не збігається з обраним: дайте відповідь на кроці «Перевірка».",
+  "importBlocked.totals.result":
+    "Імпорт не застосовано. Оберіть на кроці «Перевірка», що зробити із залишком.",
+  "importBlocked.rows.result": "Імпорт не застосовано. Дайте відповіді на кроці «Перевірка».",
+  "importBlocked.unknown.title": "Імпорт ще не застосовано",
+  "importBlocked.unknown.text": "Поверніться на крок «Перевірка» й застосуйте ще раз.",
   "importQ.system": "Вибір системи",
   "importQ.openFile": "Відкрити файл",
   "importQ.history.keep": "Записати так",

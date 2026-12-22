@@ -20,7 +20,7 @@ import {
   type DecisionInput,
   type FileRow,
 } from "./reviewApi.ts";
-import { ownDecided, reviewFiles, type ReviewFile } from "./reviewModel.ts";
+import { ownSkipped, reviewFiles, type ReviewFile } from "./reviewModel.ts";
 import { POLLING } from "./useImportStep.ts";
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 
@@ -34,10 +34,7 @@ export type QuestionsView =
       readonly files: readonly ReviewFile[];
       readonly readiness: Readiness;
       readonly data: ReadonlyMap<string, FileData>;
-      /**
-       * IMP-04@main-flows FR 3: the accepted, read files that may be a table imported before, the account-column ones
-       * included (they have no single account, so `files` leaves them out); each is compared with its last import.
-       */
+      /** IMP-04@main-flows FR 3: the accepted, read files that may be a table imported before; each is compared. */
       readonly compared: readonly string[];
     };
 
@@ -145,7 +142,7 @@ export function useQuestionsStep(batchId: string) {
         const files = reviewFiles(
           b.data,
           new Map(p.data.files.map((f) => [f.fileId, f as FileParse])),
-          ownDecided(d.data),
+          ownSkipped(d.data),
         );
         const entries = await Promise.all(
           files.map(async (f): Promise<readonly [string, FileData] | Failed> => {

@@ -5746,6 +5746,23 @@ export const en: Messages = {
     "The rest — {rows} — was read without doubt. Each question already has the system's variant chosen: you can apply as it is.",
   "importQ.none.title": "No questions",
   "importQ.none.text": "All {rows} were read without doubt. You can apply.",
+  "importQ.none.read": "All {rows} were read without doubt.",
+  "importQ.noFiles.title": "No file has been read yet",
+  "importQ.noFiles.text":
+    "There is nothing to check yet. Add a file, or fix the one that could not be read, on the “Files” step.",
+  "importQ.noFiles.action": "Open “Files”",
+  "importBlocked.accounts.title": "Accounts not decided",
+  "importBlocked.accounts.text":
+    "Decide where each account of the file goes: the import cannot be applied without it.",
+  "importBlocked.accounts.action": "Decide accounts",
+  "importBlocked.accounts.result": "The import was not applied. Decide where each account of the file goes.",
+  "importBlocked.account.result":
+    "The import was not applied. The account in the file differs from the chosen one: answer on the “Review” step.",
+  "importBlocked.totals.result":
+    "The import was not applied. Choose on the “Review” step what to do with the balance.",
+  "importBlocked.rows.result": "The import was not applied. Give your answers on the “Review” step.",
+  "importBlocked.unknown.title": "The import is not applied yet",
+  "importBlocked.unknown.text": "Go back to the “Review” step and apply again.",
   "importQ.system": "System's choice",
   "importQ.openFile": "Open file",
   "importQ.history.keep": "Record as is",

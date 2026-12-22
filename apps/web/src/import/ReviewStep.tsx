@@ -43,6 +43,7 @@ import {
 } from "./reviewModel.ts";
 import { rowsText } from "./model.ts";
 import { useReviewStep, type Failure } from "./useReviewStep.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { armApply } from "./applyIntent.ts";
 import "./import.css";
 
@@ -142,16 +143,14 @@ export function ReviewStep({ batchId }: { batchId: string }) {
   const [done, setDone] = useState<Reparsed | null>(null);
   const [opened, setOpened] = useState(0);
 
+  const { row: wizardRow, steps: rowSteps } = useWizardRow(t, batchId, "review");
   const head = (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "current" },
-        { label: t("import.step.result"), state: "unavailable" },
-      ]}
+      steps={rowSteps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+        const r = wizardRow[i];
+        if (r && r.id !== "review" && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
@@ -261,7 +260,7 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         <Button
           label={t("importRules.open")}
           variant="secondary"
-          href={hrefFor(rulesPath(batchId, file.fileId))}
+          href={hrefFor(rulesPath(batchId, file.fileId, null, "review"))}
         />
       </div>
       {done ? (
