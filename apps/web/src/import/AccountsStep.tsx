@@ -16,8 +16,8 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import {
-  asksCurrency,
   createdCount,
+  currencyUnknown,
   hasTarget,
   lackingCount,
   missingCurrencies,
@@ -134,12 +134,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const made = createdCount(shown);
   const lacking = lackingCount(shown);
   const blocked = step.waiting.length > 0 || step.unresolved > 0;
-  const reason =
-    step.waiting.length > 0
-      ? t("importAccounts.next.confirm")
-      : step.currencyOnly
-        ? t("importAccounts.next.currency")
-        : t("importAccounts.next.choose");
+  const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
   const refusedRows = shown.flatMap((s) => {
     const issue = step.refused.get(s.id);
     return issue === undefined
@@ -154,6 +149,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
     const name = r.name ?? t("importAccounts.unnamed");
+    const noCurrency = choice.action === "create" && currencyUnknown(r);
+    const creating = choice.action === "create" && !noCurrency;
     // AC30: the bank and the card of the statement's one account are data of the row.
     const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
     // IMP-02@main-flows FR 3, AC3: «Це мій наявний» with a one-currency account the file has more currencies than.
@@ -167,7 +164,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       fact?.bank ?? "",
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
       // FR 8: where the offered balance comes from, while it is the one in the field.
-      choice.action === "create" &&
+      creating &&
       r.suggestedBalance &&
       choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
         ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
@@ -275,34 +272,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
-            {choice.action === "create" && asksCurrency(r) ? (
-              <>
-                <span className="imp-note" aria-hidden="true">
-                  {t("importAccounts.currency.title")}
-                </span>
-                <Select
-                  size="cell"
-                  labelHidden
-                  label={t("importAccounts.currency.label", { name })}
-                  value={choice.currency ?? r.currency ?? ""}
-                  placeholder={t("importAccounts.currency.placeholder")}
-                  options={[...new Set([...rowCurrencies(r), ...(r.currency ? [r.currency] : [])])].map(
-                    (code) => ({ value: code, label: code }),
-                  )}
-                  onChange={(code) => step.setCurrency(id, code)}
-                />
-                {r.currency === null ? (
-                  <span className="imp-note">
-                    {t(
-                      rowCurrencies(r).length > 1
-                        ? "importAccounts.currency.why.several"
-                        : "importAccounts.currency.why.one",
-                    )}
-                  </span>
-                ) : null}
-              </>
-            ) : null}
-            {choice.action === "create"
+            {noCurrency ? <span className="imp-note">{t("importAccounts.currency.unknown")}</span> : null}
+            {creating
               ? s.currencies.map((cur) => (
                   <AmountField
                     key={cur}
@@ -319,7 +290,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                   />
                 ))
               : null}
-            {choice.action === "create" && s.currencies.length > 1 ? (
+            {creating && s.currencies.length > 1 ? (
               <>
                 <fieldset className="imp-acc-wallets">
                   <legend className="ws-visually-hidden">
