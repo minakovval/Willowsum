@@ -94,7 +94,7 @@ beforeEach(() => {
 });
 
 describe("IMP-16@poc — «Відкотити» in the history", () => {
-  it("IMP-16@poc FR 1: an applied batch inside the 7 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
+  it("IMP-16@poc FR 1: an applied batch inside its 30 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
     renderAt(AT, api([record(BATCH, FILE, "mono.csv")]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     expect(within(table).queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
@@ -103,12 +103,12 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     expect(within(detail).getByText(/^Імпорт можна скасувати до /)).toBeTruthy();
   });
 
-  it("IMP-16@poc AC4: a batch applied 8 days ago has no «Відкотити» action; nor has a rolled-back one", async () => {
+  it("IMP-16@poc AC4: a batch applied 31 days ago (the older slice says 8) has no «Відкотити» action; nor has a rolled-back one", async () => {
     renderAt(
       AT,
       api([
         record(BATCH, FILE, "old.csv", {
-          appliedAt: new Date(Date.now() - 8 * DAY).toISOString(),
+          appliedAt: new Date(Date.now() - 31 * DAY).toISOString(),
           batch: { id: BATCH, name: null, state: "applied", rollbackUntil: ahead(-1) },
         }),
         record(OLD, OLD_FILE, "back.csv", {
@@ -121,6 +121,26 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
       fireEvent.click(toggle);
     expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
     expect(screen.getAllByText("Імпорт скасовано").length).toBeGreaterThan(0);
+  });
+
+  it("IMP-16@import AC9, AC10: a batch past its 30 days has no action; one of another author for an Editor has neither the action nor «Строк скасування минув»", async () => {
+    renderAt(
+      AT,
+      api([
+        record(BATCH, FILE, "old.csv", {
+          appliedAt: new Date(Date.now() - 31 * DAY).toISOString(),
+          batch: { id: BATCH, name: null, state: "applied", rollbackUntil: ahead(-1), cancelAllowed: true },
+        }),
+        record(OLD, OLD_FILE, "their.csv", {
+          batch: { id: OLD, name: null, state: "applied", rollbackUntil: ahead(5), cancelAllowed: false },
+        }),
+      ]).client,
+    );
+    await screen.findByRole("table", { name: "Історія імпорту" });
+    for (const toggle of screen.getAllByRole("button", { name: /^Подробиці партії від / }))
+      fireEvent.click(toggle);
+    expect(screen.queryByRole("button", { name: /^Скасувати імпорт/ })).toBeNull();
+    expect(screen.getAllByText("Строк скасування минув.")).toHaveLength(1);
   });
 
   it("IMP-16@poc FR 4, AC2: the dialog shows the counts, the box «Залишити змінені вручну» is on, and the confirmation sends keep-changed; the row becomes «Відкочено» without the action", async () => {
@@ -236,7 +256,7 @@ describe("IMP-16@poc — «Відкотити» in the history", () => {
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findAllByText(/78/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
-    expect(await within(dialog).findByText(/Помилка\. Строк відкату минув\./)).toBeTruthy();
+    expect(await within(dialog).findByText(/Помилка\. Строк скасування минув\./)).toBeTruthy();
     expect(posts(calls, "/rollback")).toHaveLength(1);
     expect(screen.queryByText("Імпорт скасовано.")).toBeNull();
     expect(screen.queryByText("Імпорт скасовано")).toBeNull();
