@@ -33,6 +33,14 @@ ACC-05@poc, частина a (сервер): п. 1–5, AC1, AC3, AC5, AC6 — �
 
 `index.ts`:
 
+NFR-01@accounts п. 6, ACC-01@accounts п. 20, AC3 (сервер): кожен новий пароль (реєстрація, скидання за посиланням, зміна
+в профілі) перевіряється за базою скомпрометованих паролів методом k-anonymity (порт `breached-passwords`,
+`platform/adapters/password-breach`): сервер надсилає лише перші 5 символів SHA-1. Пароль із бази — 400
+`PASSWORD_BREACHED`; база не відповіла (збій, відмова, нечитна відповідь, понад 2 с двічі) — 503
+`PASSWORD_CHECK_UNAVAILABLE` з `Retry-After`, пароль не зберігається. В обох випадках нічого не змінено: посилання
+скидання чинне, сесії живі, поточний пароль не перевірявся і невдача не порахована. Під час реєстрації перевірка йде до
+переліку родини й пошуку акаунта, тож відповідь не залежить від адреси. Вхід наявним паролем не перевіряється.
+
 - `identityModule` — опис модуля; публічні маршрути модуля (без сесії; за вимикачем модуля і прапорцем
   `identity.sign-in`, який діє лише на етапі `all`):
   - `POST /v1/registrations` (`signUp`) — ім'я, email, пароль (≥ 12 символів), `captchaToken` → завжди
@@ -100,11 +108,11 @@ expiresInS: 300 }`: одноразове підтвердження цієї с�
   так само і нічого не надсилає.
   - Повторна реєстрація з адресою непідтвердженого акаунта замінює його ім'я і пароль і скасовує посилання (рішення
     власника 2026-11-12); підтверджений акаунт не змінюється.
-- `createIdentityServices({ mail, captcha, audit, webOrigin, spaces, signUpAllowlist?, now?, hasher?, deliver? })` → `IdentityServices` —
+- `createIdentityServices({ mail, captcha, breaches, audit, webOrigin, spaces, signUpAllowlist?, now?, hasher?, deliver? })` → `IdentityServices` —
   `audit` — `recordPlatform` (стани акаунта) і `record` (журнал входів простору); `spaces` — `ensureFirstSpace` і
   `membershipOf` модуля `household`;
-  порти і налаштування, які `src/api.ts` передає маршрутам (`ctx.services`); `main.ts` вибирає реалізації пошти й
-  CAPTCHA за `WS_PROVIDER_MODE`, а перелік адрес родини — з `WS_SIGNUP_ALLOWLIST` (без нього — будь-яка адреса; у
+  порти і налаштування, які `src/api.ts` передає маршрутам (`ctx.services`); `main.ts` вибирає реалізації пошти,
+  CAPTCHA і перевірки паролів за `WS_PROVIDER_MODE`, а перелік адрес родини — з `WS_SIGNUP_ALLOWLIST` (без нього — будь-яка адреса; у
   `staging`/`production` роль `api` без нього не стартує). `spaces` (порт `FirstSpace`) — `ensureFirstSpace` модуля `household`: вхід
   підтвердженого акаунта створює перший простір «Родина <Прізвище>», якщо простору ще немає; якщо простір не вдалося
   створити, нова сесія завершується, а вхід відповідає 500.

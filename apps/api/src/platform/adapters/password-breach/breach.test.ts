@@ -10,7 +10,7 @@ import {
   SYNTHETIC_BREACHED,
 } from "./index.ts";
 
-/** ARC-05 port «breached-passwords» (NFR-01 FR 6, ACC-01 FR 20). No test reaches the network. */
+/** ARC-05 port «breached-passwords» (NFR-01@accounts FR 6, ACC-01@accounts FR 20). No test reaches the network. */
 const PASSWORD = "synthetic horse staple battery";
 const HASH = createHash("sha1").update(PASSWORD).digest("hex").toUpperCase();
 const PREFIX = HASH.slice(0, 5);
