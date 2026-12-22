@@ -177,13 +177,27 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
       return rows.length > 0;
     },
     async relink(of, from, to) {
-      for (const side of ["before", "after"] as const)
-        await q.query(
-          `UPDATE statement_steps SET ${side}_delta = $6, ${side}_date = $7::date
-            WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state = 'done'
-              AND ${side}_delta::numeric = $4::numeric AND ${side}_date = $5::date`,
-          [h, of.accountId, of.currency, from.amount, from.date, to?.amount ?? null, to?.date ?? null],
-        );
+      const values = [
+        h,
+        of.accountId,
+        of.currency,
+        from.amount,
+        from.date,
+        to?.amount ?? null,
+        to?.date ?? null,
+      ];
+      await q.query(
+        `UPDATE statement_steps SET before_delta = $6, before_date = $7::date
+          WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state = 'done'
+            AND before_delta::numeric = $4::numeric AND before_date = $5::date`,
+        values,
+      );
+      await q.query(
+        `UPDATE statement_steps SET after_delta = $6, after_date = $7::date
+          WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state = 'done'
+            AND after_delta::numeric = $4::numeric AND after_date = $5::date`,
+        values,
+      );
     },
     async recordBefore(batchId, batchFileId, before) {
       await q.query(
