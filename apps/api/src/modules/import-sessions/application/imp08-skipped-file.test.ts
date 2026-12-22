@@ -3,8 +3,10 @@ import type { StatementChecks } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
 import { accountParts } from "./apply.ts";
 import { categoriesToCreate } from "./created-categories.ts";
+import { recordChecks } from "./decisions.ts";
 import {
   checkDecision,
+  ownSkipped,
   readiness,
   slotOf,
   type Decided,
@@ -151,5 +153,47 @@ describe("IMP-08@main-flows FR 13 (#2376): a skipped file holds nothing up", () 
     };
     expect(categoriesToCreate([file()], decided(category))).toHaveLength(1);
     expect(categoriesToCreate([file()], decided(category, own("skip")))).toEqual([]);
+  });
+
+  it("IMP-15@main-flows FR 3: a file with a list of accounts is never left out by an `own` decision: it is refused, and a stray one skips nothing", () => {
+    const listed = file({
+      checks: {
+        ...checks(),
+        accounts: { source: "column", accounts: [{ key: "a0" }, { key: "a1" }] },
+      } as unknown as FileReview["checks"],
+    });
+    expect(() => checkDecision(own("skip"), new Map([[FILE, listed]]), 0)).toThrow();
+    expect(ownSkipped(listed, new Map([[slotOf(own("skip")), own("skip") as never]]))).toBe(false);
+    expect(ownSkipped(file(), new Map([[slotOf(own("skip")), own("skip") as never]]))).toBe(true);
+  });
+
+  it("IMP-15@main-flows FR 3: a skipped file read again keeps «Пропустити», unless it now has a list of accounts", async () => {
+    const run = async (accounts?: object) => {
+      const kept: unknown[] = [];
+      const tx = {
+        lockBatch: async () => ({ id: BATCH, state: "processing" }),
+        files: async () => [{ id: FILE, fileId: "f", position: 1 }],
+        reviews: async () => [file()],
+        previousStatement: async () => null,
+        upsertReview: async () => undefined,
+        decisions: async () => decided(own("skip")),
+        dropDecisions: async () => undefined,
+        upsertDecision: async (_: string, d: unknown) => void kept.push(d),
+        updateBatch: async () => undefined,
+        enqueueHandOff: async () => undefined,
+      };
+      await recordChecks({ now: () => AT, newId: () => id("c1") } as never, tx as never, {
+        actorId: null,
+        batchId: BATCH,
+        batchFileId: FILE,
+        account: { id: null, currency: null },
+        checks: { ...checks({ clarifications: [] }), ...(accounts ? { accounts } : {}) } as never,
+      });
+      return kept.length;
+    };
+    expect(await run()).toBe(1);
+    expect(await run({ source: "column", accounts: [{ key: "a0", name: "Моно", source: "column" }] })).toBe(
+      0,
+    );
   });
 });

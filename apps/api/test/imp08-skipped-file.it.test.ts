@@ -351,4 +351,28 @@ describe("IMP-08@main-flows FR 13 (#2376): «Пропустити» on a file's 
     expect(await applied(space, again.batchId)).toMatchObject({ import: 2 });
     expect(await imported(space.householdId, space.eur)).toHaveLength(2);
   });
+
+  it("IMP-08@main-flows FR 13: a file imported by «Це мій наявний» stays an earlier import; a later skip of it hides nothing", async () => {
+    const space = await newSpace();
+    const key = `${space.householdId}/${space.eur}`;
+    // A credit card: the own decision binds the file to it (it is read again for the card).
+    accountsOf.set(key, { ...accountsOf.get(key)!, kind: "credit-card" });
+    const first = await parsedBatch(space, [LEFT], false);
+    await decide(space, first.batchId, [own(first.fileIds[0]!, "existing", { accountId: space.eur })]);
+    await work(space.householdId);
+    expect(await applied(space, first.batchId)).toMatchObject({ import: 3 });
+
+    const skipped = await parsedBatch(space, [LEFT], false);
+    await decide(space, skipped.batchId, [own(skipped.fileIds[0]!, "skip")]);
+    expect(await applied(space, skipped.batchId)).toMatchObject({ import: 0, excluded: 3 });
+
+    const again = await parsedBatch(space, [LEFT]);
+    const { rows } = await db.owner.query<{ previous_file_id: string | null }>(
+      `SELECT previous_file_id FROM import_sessions.file_checks WHERE batch_id = $1`,
+      [again.batchId],
+    );
+    expect(rows).toEqual([{ previous_file_id: first.fileIds[0] }]);
+    expect(await applied(space, again.batchId)).toMatchObject({ import: 0, "already-imported": 3 });
+    expect(await imported(space.householdId)).toHaveLength(3);
+  });
 });
