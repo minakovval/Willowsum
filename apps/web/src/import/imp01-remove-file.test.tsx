@@ -394,6 +394,131 @@ describe("IMP-01@main-flows FR 10, AC5: «Прибрати файл» on the ste
     await waitFor(() => expect(of("POST", "/v1/import/batches")).toHaveLength(2));
   });
 
+  it("IMP-01@main-flows FR 10: of two files refused in one upload the removed one leaves the draft on the server too", async () => {
+    const refused = (id: string, name: string) =>
+      file(id, name, { status: "rejected", rejectionCode: "UNSUPPORTED_FORMAT" });
+    const { client, of } = api({
+      "POST /v1/import/batches/{b}/files": {
+        status: 422,
+        body: {
+          type: "urn:willowsum:problem:file_rejected",
+          title: "FILE_REJECTED",
+          status: 422,
+          code: "FILE_REJECTED",
+          rejection: { code: "UNSUPPORTED_FORMAT" },
+        },
+      },
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("failed", 0, 2), fileList: [refused(F1, "bad1.csv"), refused(F2, "bad2.csv")] },
+      },
+      [del(F1)]: { status: 200, body: batch("failed", 0, 1) },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("bad1.csv"), csv("bad2.csv")]);
+    await userEvent.click(await screen.findByRole("button", { name: removeName("bad1.csv") }));
+    await waitFor(() => expect(screen.queryByText("bad1.csv")).toBeNull());
+    expect(of("DELETE", `/v1/import/batches/{b}/files/${F1}`)).toHaveLength(1);
+    expect(screen.getAllByText("bad2.csv")).toHaveLength(1);
+  });
+
+  it.each([
+    ["the batch is not closed", "POST /v1/import/batches/{b}/cancel"],
+    ["the batch is not read", "GET /v1/import/batches/{b}"],
+  ])(
+    "IMP-01@main-flows FR 10: the last refused row, %s — the row stays with an alert",
+    async (_, failing) => {
+      const { client } = api({
+        "POST /v1/import/batches/{b}/files": problem(422, "UNSUPPORTED_FORMAT"),
+        "GET /v1/import/batches/{b}": { status: 200, body: { ...batch("failed", 0, 1), fileList: [] } },
+        [failing]: problem(500, "INTERNAL"),
+      });
+      renderAt("#/import", client);
+      await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+      pick([csv("bad.csv")]);
+      await userEvent.click(await screen.findByRole("button", { name: removeName("bad.csv") }));
+      expect(await stateOf("bad.csv").findByRole("alert")).toBeTruthy();
+      expect(announced()).toBe("");
+    },
+  );
+
+  const rejection422 = (code: string): Reply => ({
+    status: 422,
+    body: {
+      type: "urn:willowsum:problem:file_rejected",
+      title: "FILE_REJECTED",
+      status: 422,
+      code: "FILE_REJECTED",
+      rejection: { code },
+    },
+  });
+  const refusedRow = (id: string, name: string) =>
+    file(id, name, { status: "rejected", rejectionCode: "UNSUPPORTED_FORMAT" });
+
+  it("IMP-01@main-flows FR 10: a file the full batch made no row for stays on the screen", async () => {
+    const { client, of } = api({
+      "POST /v1/import/batches/{b}/files": rejection422("BATCH_TOO_MANY_FILES"),
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "berezen.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1)]) },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("berezen.csv");
+    pick([csv("zaivyi.csv")]);
+    await userEvent.click(await screen.findByRole("button", { name: removeName("zaivyi.csv") }));
+    await waitFor(() => expect(screen.queryByText("zaivyi.csv")).toBeNull());
+    expect(of("DELETE", `/v1/import/batches/{b}/files/${F1}`)).toHaveLength(0);
+  });
+
+  it("IMP-01@main-flows FR 10: refused rows that could not be read are read and removed on the server", async () => {
+    let reads = 0;
+    const { client, of } = api({
+      "POST /v1/import/batches/{b}/files": rejection422("UNSUPPORTED_FORMAT"),
+      // The read after the upload and the one of the first press fail, the next one works.
+      "GET /v1/import/batches/{b}": () =>
+        ++reads < 3
+          ? problem(500, "INTERNAL")
+          : {
+              status: 200,
+              body: {
+                ...batch("failed", 0, 2),
+                fileList: [refusedRow(F1, "bad1.csv"), refusedRow(F2, "bad2.csv")],
+              },
+            },
+      [del(F1)]: { status: 200, body: batch("failed", 0, 1) },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Перетягніть файли виписок сюди або оберіть їх");
+    pick([csv("bad1.csv"), csv("bad2.csv")]);
+    await userEvent.click(await screen.findByRole("button", { name: removeName("bad1.csv") }));
+    expect(await stateOf("bad1.csv").findByRole("alert")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: removeName("bad1.csv") }));
+    await waitFor(() => expect(screen.queryByText("bad1.csv")).toBeNull());
+    expect(of("DELETE", `/v1/import/batches/{b}/files/${F1}`)).toHaveLength(1);
+    expect(screen.getAllByText("bad2.csv")).toHaveLength(1);
+  });
+
+  it("IMP-01@main-flows FR 10: a file already gone, the batch not read — the row stays with an alert", async () => {
+    let gone = false;
+    const list = [file(F1, "berezen.csv"), file(F2, "kviten.csv")];
+    const { client } = api({
+      "GET /v1/import/batches/{b}": () =>
+        gone ? problem(500, "INTERNAL") : { status: 200, body: { ...batch("parsed", 2), fileList: list } },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1), failedParse(F2)]) },
+      [del(F2)]: () => {
+        gone = true;
+        return problem(404, "NOT_FOUND");
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await userEvent.click(await screen.findByRole("button", { name: removeName("kviten.csv") }));
+    expect(await stateOf("kviten.csv").findByRole("alert")).toBeTruthy();
+    expect(announced()).toBe("");
+  });
+
   it("IMP-01@main-flows FR 10: the button and its messages read in English too", async () => {
     const { client } = threeFiles({ [del(F2)]: problem(500, "INTERNAL") });
     window.location.hash = `#/import/${BATCH}`;
