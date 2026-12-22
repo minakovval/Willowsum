@@ -209,9 +209,10 @@
   border-spacing: 0;
 }
 
+/* Separate borders would double between cells: the cells of `.imp-orig-grid` draw only their right and bottom lines. */
 .imr-grid th,
 .imr-grid td {
-  border-width: 0 1px 1px 0;
+  border-style: none solid solid none;
 }
 
 .imr-grid thead {
