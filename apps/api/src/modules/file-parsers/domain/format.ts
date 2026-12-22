@@ -1,5 +1,5 @@
 import { isCurrencyCode } from "@willowsum/domain-kernel";
-import { holdsFigureLabel } from "./figures.ts";
+import { holdsFigureLabel } from "./figure-labels.ts";
 import { dateCell, numberCell } from "./values.ts";
 
 /**
@@ -156,7 +156,7 @@ function neededWidth(rows: readonly (readonly string[])[], from: number): number
 }
 
 /**
- * The lines with a figure's label (`figures.ts`: balances, totals, turnovers, counts, periods) between a header with «:»
+ * The lines with a figure's label or word (`figure-labels.ts`: balances, totals, turnovers, counts, periods) between a header with «:»
  * and the header without one below it (0-based). Without the «:» rule of `findHeaderRow` they are preamble, so they stay
  * no operations when the block above the lower header is read as the table (IMP-01@PoC FR 5). None with no header below.
  */

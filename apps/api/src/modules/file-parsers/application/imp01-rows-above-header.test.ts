@@ -348,6 +348,67 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(rowsOf(out)).not.toContain(2);
   });
 
+  it.each([
+    "Credit limit",
+    "Available balance",
+    "Turnover",
+    "Grand total",
+    "Your closing balance",
+    "Saldo finale",
+    "Ліміт кредиту",
+    "Доступний залишок",
+    "Баланс",
+  ])(
+    "IMP-01@PoC FR 5: a balance, turnover, total or limit line above the table is no income: %s",
+    (label) => {
+      const out = read(
+        "Date;Description;Amount:",
+        `30.11.2026;${label};5000.00`,
+        "",
+        "Date;Description;Amount",
+        "14.11.2026;SAMPLE SHOP;-10.00",
+        "15.11.2026;SAMPLE CAFE;-5.50",
+      );
+      expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50"]);
+    },
+  );
+
+  it("IMP-01@PoC FR 5: empty marks in the rows do not turn a closing balance into income", () => {
+    const out = read(
+      "Date;Description;Amount;Ref;Note:",
+      "12.11.2026;SAMPLE BAR;-3.00;—;—",
+      "Not booked;see below",
+      "30.11.2026;Closing balance;1084.50;—;—",
+      "",
+      "Date;Description;Amount;Ref;Note",
+      "14.11.2026;SAMPLE SHOP;-10.00;—;—",
+      "15.11.2026;SAMPLE CAFE;-5.50;—;—",
+      "16.11.2026;SAMPLE PAY;100.00;—;—",
+      "17.11.2026;SAMPLE PAY;7.00;—;—",
+    );
+    expect(rowsOf(out)).not.toContain(4);
+    expect(rowsOf(out)).toEqual(expect.arrayContaining([2, 7, 8, 9, 10]));
+  });
+
+  it("IMP-01@PoC FR 5: with the header given by the user or a recipe no operation is left out by its first word", () => {
+    const bytes = new TextEncoder().encode(
+      [
+        "Date;Description;Amount;Made via:",
+        "13.11.2026;SAMPLE BAR;-3.00;App",
+        "14.11.2026;TOTAL 1234 FUEL;-40.00;Card",
+        "",
+        "Date;Description;Amount",
+        "16.11.2026;SAMPLE SHOP;-10.00",
+      ].join("\n") + "\n",
+    );
+    const account = { currencies: ["EUR"], multiCurrency: false };
+    const amounts = ["-3.00", "-40.00", undefined, "-10.00"];
+    const statement = parseStatement(bytes, { headerRow: 0 }, { account });
+    expect(statement.events.events.map((e) => e.legs[0]?.amount)).toEqual(amounts);
+    const history = parseHistory(bytes, {}, { headerRow: 1 });
+    expect(history.rows.map((r) => r.amount ?? undefined)).toEqual(amounts);
+  });
+
   it("IMP-01@PoC FR 5: both tables with a debit or credit mark — an expense stays an expense", () => {
     const out = read(
       "Date;Description;Amount;D/C;Made via:",

@@ -108,8 +108,10 @@ export function parseHistory(
   });
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
-  // The figure lines of a block above a second table's header are no operations either (`preambleFigures`).
-  const above = preambleFigures(raw, firstRow, headerRow);
+  // The figure lines of a block above a second table's header are no operations either (`preambleFigures`), when the
+  // engine chose the header: a header the user or a recipe gave reads every row under it.
+  const given0 = options.headerRow !== undefined || Boolean(corrections.headerRow);
+  const above = given0 ? new Set<number>() : preambleFigures(raw, firstRow, headerRow);
   const rows = blankEmptyMarks(
     raw.map((r, i) => (above.has(i) ? [] : r)),
     headerRow === null ? firstRow : headerRow + 1,

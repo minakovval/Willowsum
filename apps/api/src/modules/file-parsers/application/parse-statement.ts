@@ -116,8 +116,10 @@ export function parseStatement(
       : fileRows.map((r, i) => (left.excluded.has(i) && i >= firstRow ? [] : r));
   // IMP-06@main-flows FR 1 (BUD-21 FR 29): «—», «N/A» and the like print «no value»: an empty cell in every column.
   const rows = blankEmptyMarks(kept, headerRow === null ? firstRow : headerRow + 1);
-  // The figure lines of a block above a second table's header are no operations, whichever header is chosen.
-  const above = preambleFigures(rows, firstRow, headerRow);
+  // The figure lines of a block above a second table's header are no operations, when the engine chose the header (a
+  // given header reads every row under it). Told from the file's own rows, as `findHeaderRow` does.
+  const above =
+    options.headerRow === undefined ? preambleFigures(fileRows, firstRow, headerRow) : new Set<number>();
   const operations = above.size === 0 ? rows : rows.map((r, i) => (above.has(i) ? [] : r));
   // IMP-05 FR 1: the statement's own figures («Вхідний залишок», «Разом») are found first and left out of the table's
   // analysis and of the events; their values are then read under the table's number format.
