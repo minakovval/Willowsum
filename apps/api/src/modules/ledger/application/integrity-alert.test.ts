@@ -252,7 +252,7 @@ describe("FIN-04@poc FR 10: the letter and the period key hold only the kinds an
     expect(integrityPeriodKey(found)).toBe(`${integrityPeriodKey(base)};missing-entry=2;stuck-hand-off=1`);
     const letter = integrityAlertMessage({ findings: found, failedSpaces: 0 });
     expect(letter.text).toContain("Записи-джерела без запису журналу: 2.");
-    expect(letter.text).toContain("Події джерел, не передані в журнал понад годину: 1.");
+    expect(letter.text).toContain("Задачі передачі в журнал, не виконані понад годину: 1.");
   });
 
   it("the period key is the kinds and counts of the findings, in a fixed order", () => {

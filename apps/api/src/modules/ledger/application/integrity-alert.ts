@@ -63,7 +63,7 @@ const CHECK_TITLES: Record<IntegrityCheck, string> = {
   "reversal-mismatch": "Сторно не збігається з початковим записом",
   "balance-cache": "Рахунки, кеш залишків яких не дорівнює сумі проводок",
   "missing-entry": "Записи-джерела без запису журналу",
-  "stuck-hand-off": "Події джерел, не передані в журнал понад годину",
+  "stuck-hand-off": "Задачі передачі в журнал, не виконані понад годину",
 };
 
 const ALL_CHECKS = [...INTEGRITY_CHECKS, ...SOURCE_CHECKS] as const;

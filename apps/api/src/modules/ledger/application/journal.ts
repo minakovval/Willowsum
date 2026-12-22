@@ -203,8 +203,8 @@ export interface LedgerTx {
   /** Rebuilds an account's cache from its postings under a new version; the number of days it holds. */
   rebuildBalance(accountId: string): Promise<number>;
   integrity(): Promise<LedgerFindings>;
-  /** How many of the source records have no entry in effect (neither a reversal nor reversed). */
-  unjournaled(sourceModule: string, sourceIds: readonly string[]): Promise<number>;
+  /** Which of the source records have no entry in effect (neither a reversal nor reversed). */
+  unjournaled(sourceModule: string, sourceIds: readonly string[]): Promise<readonly string[]>;
 }
 
 export interface LedgerStore {
@@ -738,13 +738,18 @@ export async function dailyIntegrityCheck(deps: {
         do {
           const page: { readonly sourceIds: readonly string[]; readonly next: string | null } =
             await source.expected(householdId, before, after, SOURCE_PAGE);
-          const missing =
-            page.sourceIds.length === 0
-              ? 0
-              : await deps.store.inHousehold(householdId, (tx) =>
-                  tx.unjournaled(source.module, page.sourceIds),
-                );
-          total["missing-entry"]! += missing;
+          let missing: readonly string[] = [];
+          if (page.sourceIds.length > 0)
+            missing = await deps.store.inHousehold(householdId, (tx) =>
+              tx.unjournaled(source.module, page.sourceIds),
+            );
+          if (missing.length > 0) {
+            // The two reads are two transactions: a row rolled back, merged or deleted between them has lost its entry
+            // rightly. Only what the source still expects counts.
+            const still = new Set((await source.expected(householdId, before, after, SOURCE_PAGE)).sourceIds);
+            missing = missing.filter((id) => still.has(id));
+          }
+          total["missing-entry"]! += missing.length;
           after = page.next;
         } while (after !== null);
       } catch {

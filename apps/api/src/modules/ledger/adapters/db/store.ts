@@ -37,7 +37,7 @@ const INTEGRITY_TIMEOUT_MS = 120_000;
 
 /** Of the source ids `$3` of module `$2`, how many have no entry in effect (ARC-11@accounts FR 23). */
 const UNJOURNALED = `
-  SELECT count(*)::int AS n FROM unnest($3::uuid[]) AS s(id)
+  SELECT s.id FROM unnest($3::uuid[]) AS s(id)
    WHERE NOT EXISTS (
      SELECT 1 FROM entries e
       WHERE e.household_id = $1 AND e.source_module = $2 AND e.source_id = s.id AND e.reverses_entry_id IS NULL
@@ -505,8 +505,8 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
       return rebuildDays(q, accountId);
     },
     async unjournaled(sourceModule, sourceIds) {
-      const { rows } = await q.query<{ n: number }>(UNJOURNALED, [q.householdId, sourceModule, sourceIds]);
-      return rows[0]!.n;
+      const { rows } = await q.query<{ id: string }>(UNJOURNALED, [q.householdId, sourceModule, sourceIds]);
+      return rows.map((r) => r.id);
     },
     async integrity(): Promise<LedgerFindings> {
       await q.query(`SET LOCAL statement_timeout = ${INTEGRITY_TIMEOUT_MS}`);

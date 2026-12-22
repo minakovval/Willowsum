@@ -113,8 +113,9 @@ AC10 — точні суми з 18 знаками (зокрема криптов
   `sources` (`SourceEvents[]`, ARC-11@accounts FR 23; `src/wiring.ts`: `createAccountsSourceEvents`,
   `createTransactionsSourceEvents`) додають дві перевірки `SOURCE_CHECKS`, лише лічильники: `missing-entry` — рядки, для
   яких журнал мав би мати чинний запис (`expected`, сторінками по `SOURCE_PAGE`), але не має; `stuck-hand-off` — задачі
-  передачі в журнал, не виконані довше `HAND_OFF_GRACE_MS` (година). Перевірка нічого не змінює; один запит до журналу
-  обмежений 120 с. На вимогу (`scripts/ledger-integrity.ts`) джерела не передаються. Звірки залишків підключених
+  передачі в журнал, не виконані довше `HAND_OFF_GRACE_MS` (година). Перевірка нічого не змінює; знахідки
+  `missing-entry` перечитуються в джерела, щоб відкат між двома читаннями не був тривогою. Зайвий або змінений запис
+  перевірка не бачить: вона питає лише, чи чинний запис є. Запит цілісності журналу обмежений 120 с, запити джерел — ні. На вимогу (`scripts/ledger-integrity.ts`) джерела не передаються. Звірки залишків підключених
   рахунків із провайдером ще немає: підключених рахунків у цьому релізі немає.
 - `LedgerError` (коди: `UNKNOWN_EVENT_TYPE`, `EMPTY_POSTING_SET`, `INVALID_POSTING`, `INVALID_EVENT`, `UNBALANCED`,
   `UNKNOWN_ACCOUNT`, `ENTRY_NOT_FOUND`, `ALREADY_REVERSED`, `REVERSAL_OF_REVERSAL`, `IDEMPOTENCY_KEY_REUSED`,

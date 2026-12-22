@@ -88,6 +88,7 @@ async function space(): Promise<Space> {
 }
 
 interface Row {
+  readonly amount?: string;
   readonly status?: "posted" | "pending";
   readonly source?: "manual" | "imported";
   readonly hidden?: boolean;
@@ -103,7 +104,7 @@ async function row(s: Space, r: Row = {}): Promise<string> {
     `INSERT INTO transactions.transactions
        (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, status, source, hidden,
         merged_into, rolled_back_at, updated_at, split_needs_review, version)
-     VALUES ($1, $2, $3, $4, -12.34, 'EUR', '2026-10-05', $5, $6, $7, $8, $9, coalesce($10, now()), false, 1)`,
+     VALUES ($1, $2, $3, $4, $11, 'EUR', '2026-10-05', $5, $6, $7, $8, $9, coalesce($10, now()), false, 1)`,
     [
       s.id,
       id,
@@ -115,6 +116,7 @@ async function row(s: Space, r: Row = {}): Promise<string> {
       r.mergedInto ?? null,
       r.rolledBack ? new Date() : null,
       r.updatedAt ?? null,
+      r.amount ?? "-12.34",
     ],
   );
   return id;
@@ -187,7 +189,7 @@ describe("ARC-11@accounts FR 23: every source event has a journal entry", () => 
     await row(s, { source: "imported", rolledBack: true });
     await row(s, { updatedAt: new Date(later()) });
     // A transfer has one entry, under its own id, for both rows.
-    const [out, into] = [await row(s), await row(s)];
+    const [out, into] = [await row(s), await row(s, { amount: "12.34" })];
     await post(s, await transfer(s, out, into));
     const before = await contents(s);
 
@@ -201,8 +203,43 @@ describe("ARC-11@accounts FR 23: every source event has a journal entry", () => 
 
   it("ARC-11@accounts FR 23: a transfer without its entry counts once", async () => {
     const s = await space();
-    await transfer(s, await row(s), await row(s));
+    await transfer(s, await row(s), await row(s, { amount: "12.34" }));
     expect((await check({ spaces: [s.id] })).findings["missing-entry"]).toBe(1);
+  });
+
+  it("ARC-11@accounts FR 23: a transfer's fee is an event of its own: without its entry it counts", async () => {
+    const s = await space();
+    const out = await row(s);
+    await post(s, await transfer(s, out, await row(s, { amount: "10" })), "2026-10-05", "10");
+    expect((await check({ spaces: [s.id] })).findings["missing-entry"]).toBe(1);
+    await post(s, out, "2026-10-05", "2.34"); // the fee, under the outflow's own id
+    expect((await check({ spaces: [s.id] })).findings["missing-entry"]).toBe(0);
+  });
+
+  it("ARC-11@accounts FR 23: a row rolled back between the reads of its module and of the journal is no finding", async () => {
+    const s = await space();
+    const id = await row(s, { source: "imported" });
+    const entry = await post(s, id);
+    const real = sources()[1]!;
+    let rolledBack = false;
+    const racing: SourceEvents = {
+      ...real,
+      expected: async (...args) => {
+        const page = await real.expected!(...args);
+        if (!rolledBack) {
+          rolledBack = true;
+          await db.owner.query(
+            "UPDATE transactions.transactions SET rolled_back_at = now() WHERE household_id = $1 AND id = $2",
+            [s.id, id],
+          );
+          await ledger.reverse(s.id, entry.id, randomUUID());
+        }
+        return page;
+      },
+    };
+    const run = await check({ spaces: [s.id], sources: [racing] });
+    expect(run.reported).toEqual([]);
+    expect(run.letters).toEqual([]);
   });
 
   it("ARC-11@accounts FR 23: a hand-off not done an hour after its write is counted, per module", async () => {
