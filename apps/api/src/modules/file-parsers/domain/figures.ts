@@ -142,6 +142,14 @@ export function readFigures(
     const n = numberCell(cell);
     return n ? (readNumber(n, decimal)?.value ?? null) : null;
   };
+  /** A total of amounts: read as the amounts are where the balances proved their own decimal mark (#2278). */
+  const totalIn = (cell: string): string | null => {
+    const n = numberCell(cell);
+    const other = analysis.amountDecimal;
+    return n && other !== undefined && n.body.includes(other) && !n.body.includes(decimal)
+      ? (readNumber(n, other)?.value ?? null)
+      : amountIn(cell);
+  };
   const dateIn = (text: string): string | null => {
     const d = dateCell(text);
     if (!d) return null;
@@ -177,8 +185,9 @@ export function readFigures(
     if (i >= from && row.some((cell, c) => datesRow(cell.trim(), c))) continue;
     const { kind, rest } = labelOf(row[at]!)!;
     const after = [rest, ...row.slice(at + 1)].map((c) => c.trim()).filter((c) => c !== "");
-    const firstAmount = after.map(amountIn).find((v) => v !== null) ?? null;
-    const markCell = after.find((c) => amountIn(c) !== null);
+    const amountOf = kind === "debit-total" || kind === "credit-total" ? totalIn : amountIn;
+    const firstAmount = after.map(amountOf).find((v) => v !== null) ?? null;
+    const markCell = after.find((c) => amountOf(c) !== null);
     let used = false;
     if (kind === "opening" || kind === "closing") {
       if (firstAmount !== null && found[kind] === null) {
@@ -208,8 +217,8 @@ export function readFigures(
       const debit = column("debit");
       const credit = column("credit");
       if (debit > 0 && credit > 0) {
-        const d = abs(amountIn(row[debit - 1] ?? ""));
-        const c = abs(amountIn(row[credit - 1] ?? ""));
+        const d = abs(totalIn(row[debit - 1] ?? ""));
+        const c = abs(totalIn(row[credit - 1] ?? ""));
         if (d !== null && found.debitTotal === null) found.debitTotal = d;
         if (c !== null && found.creditTotal === null) found.creditTotal = c;
         used = d !== null || c !== null;

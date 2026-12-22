@@ -181,6 +181,13 @@ export interface StatementAnalysis {
    * is empty, a time only or «N/A». Absent — the table has no such columns.
    */
   readonly dateParts?: DateParts;
+  /**
+   * #2278: the decimal mark of the amounts and fees of a three-decimal currency, where it differs from `numbers` (the
+   * balances' own) and only it agrees with them.
+   */
+  readonly amountDecimal?: DecimalSeparator;
+  /** #2278: the other mark such amounts may be written with, where nothing settles it: they are asked about. */
+  readonly unprovenDecimal?: DecimalSeparator;
 }
 
 const round2 = (x: number): number => Math.round(Math.min(1, Math.max(0, x)) * 100) / 100;
