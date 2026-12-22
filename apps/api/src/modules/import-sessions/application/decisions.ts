@@ -403,6 +403,8 @@ export async function decide(
   inputs: readonly DecisionInput[],
   tails?: ReadonlyMap<string, AccountIbanTails>,
   currencies?: ReadonlyMap<string, string | null>,
+  /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
+  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -414,7 +416,7 @@ export async function decide(
   const decided = inputs.map((d, i): Decided => ({
     slot: slotOf(d),
     fileId: d.fileId,
-    decision: checkDecision(d, files, i, tails, bound),
+    decision: checkDecision(d, files, i, tails, bound, eventRows),
     decidedBy: actorId,
     decidedAt: at,
   }));

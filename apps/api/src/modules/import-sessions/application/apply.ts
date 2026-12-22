@@ -136,7 +136,7 @@ export type RowIssue = (typeof ROW_ISSUES)[number];
  * What more an issue says (#703 round 1), a field of its own beside the closed `issue` codes: `fee-basis` — «fee», the
  * statement's balances do not tell whether the amount includes the fee (the fee itself reads).
  */
-export const ROW_ISSUE_DETAILS = ["fee-basis"] as const;
+export const ROW_ISSUE_DETAILS = ["fee-basis", "no-date", "no-amount", "no-date-amount"] as const;
 export type RowIssueDetail = (typeof ROW_ISSUE_DETAILS)[number];
 
 /** At most this many rows are named in a refusal. */
@@ -166,11 +166,15 @@ export class ApplyRowsRefused extends Error {
     readonly fileId: string;
     readonly row: number | null;
     readonly issue: RowIssue;
+    readonly detail?: RowIssueDetail;
   }[];
+  /** All the rows that cannot be written; `rows` names at most {@link ROWS_NAMED} of them. */
+  readonly refusedRows: number;
 
   constructor(rows: ApplyRowsRefused["rows"]) {
     super(`Rows cannot be written: ${rows.length}`);
     this.name = "ApplyRowsRefused";
+    this.refusedRows = rows.length;
     this.rows = rows.slice(0, ROWS_NAMED);
   }
 }
@@ -371,6 +375,13 @@ export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | 
   return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
+/** IMP-05 FR 7: the row's amount as it is written — the chosen reading's value with the sign the engine read, flipped on request. */
+export function signedAmount(cell: string, chosen: string | undefined, flipped: boolean): Decimal {
+  const read = new Decimal(cell);
+  const amount = chosen === undefined ? read : new Decimal(chosen).abs().times(read.isNegative() ? -1 : 1);
+  return flipped ? amount.negated() : amount;
+}
+
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
 export function fileRows(
   events: readonly StatementEvent[],
@@ -434,7 +445,8 @@ export function fileRows(
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
     const currency = leg?.currency ?? e.currency ?? review.accountCurrency;
     if (!leg || e.date === null) {
-      issues.push({ row: e.row, issue: "unreadable" });
+      const detail = leg ? "no-date" : e.date === null ? "no-date-amount" : "no-amount";
+      issues.push({ row: e.row, issue: "unreadable", detail });
       continue;
     }
     // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
@@ -460,11 +472,7 @@ export function fileRows(
     }
     let amount: Decimal;
     try {
-      const read = new Decimal(leg.amount);
-      // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
-      const chosen = readings.get(e.row);
-      amount = chosen === undefined ? read : new Decimal(chosen).abs().times(read.isNegative() ? -1 : 1);
-      if (flipped.has(e.row)) amount = amount.negated();
+      amount = signedAmount(leg.amount, readings.get(e.row), flipped.has(e.row));
       // The account's movement: the amount with its fee in it (monobank), or the amount less the fee.
       if (feeCharged !== null && e.feeIncluded === false) amount = amount.minus(feeCharged);
     } catch {
@@ -1042,8 +1050,7 @@ export async function applyBatch(
       sealed.analysis,
       ports,
     );
-    for (const i of merged.issues)
-      issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    for (const i of merged.issues) issues.push({ fileId: file.review.batchFileId, ...i });
     // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
     // with the source «з файлу»; G15 part 1: «зіставити з наявною» takes the space's category, a label whose name the
     // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a

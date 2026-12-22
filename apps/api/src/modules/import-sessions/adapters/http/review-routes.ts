@@ -9,6 +9,7 @@ import {
   BANK_STATUSES,
   duplicatePreviewOf,
   fileReviewOf,
+  leaveOutSummaryOf,
   maskedOriginal,
   maskedTable,
   originalTarget,
@@ -39,6 +40,7 @@ import { importSessionsServices } from "./services.ts";
 const MODULE = "import-sessions";
 const READ = { permission: "household.data.read", feature: "data.import" } as const;
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+const batchParams = z.object({ batchId: z.uuid() });
 const rowCursor = z.object({ r: z.number().int().min(0) });
 const extensible = { "x-extensible-enum": true } as const;
 
@@ -535,7 +537,56 @@ export const getImportTableComparisonRoute = defineRoute({
   },
 });
 
+const leaveOutSchema = z.object({
+  rowCount: z.number().int().meta({ description: "The rows in the state «помилка» in the whole batch" }),
+  files: z.array(
+    z.object({
+      fileId: z.uuid(),
+      rows: z.array(z.number().int()).meta({ description: "The rows in the state «помилка»" }),
+      leftOut: z
+        .array(z.number().int())
+        .meta({ description: "The rows that cannot be written, left out by their own decision" }),
+    }),
+  ),
+  accounts: z.array(
+    z.object({
+      fileId: z.uuid(),
+      accountId: z.uuid().nullable(),
+      name: z.string().nullable(),
+      rows: z.number().int(),
+      sums: z.array(z.object({ currency: z.string(), income: z.string(), expense: z.string() })),
+      unknownAmountRows: z
+        .number()
+        .int()
+        .meta({ description: "Rows with no readable amount: the sum is unknown" }),
+      unknownCurrencyRows: z.number().int(),
+    }),
+  ),
+});
+
+export const getImportErrorRowsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/error-rows",
+  operationId: "getImportErrorRows",
+  summary:
+    "The rows with an error of the whole batch, those already left out, and what leaving them out takes from each account (IMP-01 FR 11)",
+  access: READ,
+  request: { params: batchParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "Row numbers and sums by account", schema: leaveOutSchema },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const open = opener(ctx);
+    const summary = await guarded(() =>
+      inSpace(ctx, (q) => leaveOutSummaryOf(batchesTx(q), open, params.batchId)),
+    );
+    return structuredClone(summary) as unknown as z.input<typeof leaveOutSchema>;
+  },
+});
+
 export const importReviewRoutes = [
+  getImportErrorRowsRoute,
   getImportFileOriginalRoute,
   getImportFileTableRoute,
   getImportFileReviewRoute,
