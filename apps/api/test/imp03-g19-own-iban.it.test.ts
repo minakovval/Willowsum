@@ -34,6 +34,7 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 import { importedTransactionsFor } from "../src/wiring.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -541,7 +542,7 @@ describe("IMP-03@import FR 26: who is shown the evidence and who confirms it", (
       call(space, "POST", "/v1/transfer-proposals/search", undefined, as);
     const scoped = await proposals(space, { role: "editor", scoped: true });
     expect(scoped.statusCode).toBe(404);
-    expect(scoped.body).not.toContain(into);
+    expect(leakText(scoped.body)).not.toContain(into);
     expect((await search({ role: "editor", scoped: true })).statusCode).toBe(403);
     expect((await confirm(space, out, into, { role: "editor", scoped: true })).statusCode).toBe(403);
     for (const role of ["viewer", "advisor"] as const) {
