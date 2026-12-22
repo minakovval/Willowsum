@@ -4376,6 +4376,18 @@ export const uk = {
   "import.draft.continue": "Продовжити імпорт",
   "import.draft.error": "Не вдалося відкрити чернетку. Спробуйте ще раз.",
   "import.draft.disabled": "Є незавершений імпорт — продовжте його з банера.",
+  "import.draft.cancel": "Скасувати імпорт",
+  "import.draft.cancel.title": "Скасувати незавершений імпорт?",
+  "import.draft.cancel.text":
+    "Буде видалено: {files} і все, що ви вже обрали. У транзакції нічого не записано. Відновити видалене не можна.",
+  "import.draft.cancel.keep": "Лишити чернетку",
+  "import.draft.cancel.busy": "Скасовуємо…",
+  "import.draft.cancel.failed": "Помилка: не вдалося скасувати імпорт. Спробуйте ще раз.",
+  "import.draft.applied.title": "Імпорт не скасовано",
+  "import.draft.applied.text":
+    "Його вже застосували в іншому вікні чи на іншому пристрої, тож транзакції записано.",
+  "import.draft.missing.title": "Незавершеного імпорту вже немає",
+  "import.draft.missing.text": "Його видалили в іншому вікні чи на іншому пристрої.",
   "import.draft.restart": "Почати заново",
   "import.draft.delete": "Видалити чернетку",
   "import.draft.deleteFailed": "Не вдалося видалити чернетку. Спробуйте ще раз.",
