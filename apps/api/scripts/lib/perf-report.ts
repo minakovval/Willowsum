@@ -65,7 +65,7 @@ export function normaliseSql(sql: string): string {
   return sql
     .replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, " ")
     .replace(/\$([A-Za-z_]*)\$[\s\S]*?\$\1\$/g, "?")
-    .replace(/(?:\b[EeXxBb])?'(?:[^'\\]|\\.|'')*'/g, "?")
+    .replace(/\b[Ee]'(?:[^'\\]|\\.|'')*'|(?:\b[XxBb])?'(?:[^']|'')*'/g, "?")
     .replace(/(?<![\w$.])\d+(?:\.\d+)?(?![\w])/g, "?")
     .replace(/\s+/g, " ")
     .trim()
@@ -86,7 +86,7 @@ export function summarise(
   const slowestBySql = new Map<string, number>();
   for (const { sql, ms } of samples.flatMap((s) => s.statements))
     slowestBySql.set(sql, Math.max(ms, slowestBySql.get(sql) ?? 0));
-  const p95 = round(percentile(times, 95));
+  const p95 = percentile(times, 95);
   const thresholdMs = thresholds[scenario.kind];
   return {
     ...scenario,
@@ -94,7 +94,7 @@ export function summarise(
     errors,
     errorStatuses: [...new Set(failed.map((s) => s.status))].sort((a, b) => a - b),
     p50: round(percentile(times, 50)),
-    p95,
+    p95: round(p95),
     p99: round(percentile(times, 99)),
     thresholdMs,
     // A fast error answer is not a pass.

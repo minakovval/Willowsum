@@ -38,6 +38,7 @@ describe("NFR-04@accounts FR 4: the arithmetic of the speed report", () => {
   it("NFR-04@accounts FR 4: a p95 above the threshold or one failed request is not a pass", () => {
     expect(summarise(scenario, samples([500, 500]), THRESHOLDS)).toMatchObject({ p95: 500, pass: true });
     expect(summarise(scenario, samples([500, 501]), THRESHOLDS).pass).toBe(false);
+    expect(summarise(scenario, samples([500, 500.04]), THRESHOLDS).pass).toBe(false);
     expect(summarise(scenario, samples([1, 1], 401), THRESHOLDS)).toMatchObject({
       errors: 2,
       errorStatuses: [401],
@@ -66,6 +67,10 @@ describe("NFR-04@accounts FR 4: the arithmetic of the speed report", () => {
     }
     expect(seen.sort()).toEqual(["SELECT * FROM t2 WHERE name = ? AND n > ? AND id = $1", "SELECT ?, ?"]);
     expect(normaliseSql("SELECT 1")).toBe("SELECT ?");
+    // A standard string ends at its quote even after a backslash; only E'…' has backslash escapes.
+    expect(normaliseSql("a ILIKE $1 ESCAPE '\\' AND b = 'secret' AND c = 'x'")).toBe(
+      "a ILIKE $1 ESCAPE ? AND b = ? AND c = ?",
+    );
   });
 
   it("NFR-04@accounts AC2: the report names p95, statement counts, slowest statements, a plan and the change since the previous run", () => {
