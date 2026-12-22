@@ -186,3 +186,103 @@ describe("IMP-08@main-flows FR 21: a false proof is never given (security review
     expect(formKey({ columns: ["date", "balance"], header: ["Дата", "Сума"] })).not.toBe(form);
   });
 });
+
+/**
+ * Every border case of two files against FR 21. A verdict: P — proven; else offered: M — balance-mismatch,
+ * U — balance-unknown, Z — zero-balance, O — overlap; «-» — the case cannot exist.
+ */
+const VERDICTS = {
+  P: { status: "proven", reasons: [] },
+  M: { status: "offered", reasons: ["balance-mismatch"] },
+  U: { status: "offered", reasons: ["balance-unknown"] },
+  Z: { status: "offered", reasons: ["zero-balance"] },
+  O: { status: "offered", reasons: ["overlap"] },
+} as const;
+
+/** What the later opening equals: the earlier closing, the balance before its last day, both or neither. */
+const OPENINGS = ["closing", "before", "both", "neither"] as const;
+/** [balance before the last day, closing, later opening] of each, with a non-zero and with a zero agreement. */
+const BALANCES = {
+  nonzero: {
+    closing: ["300.00", "250.00", "250.00"],
+    before: ["300.00", "250.00", "300.00"],
+    both: ["250.00", "250.00", "250.00"],
+    neither: ["300.00", "250.00", "999.00"],
+  },
+  zero: {
+    closing: ["50.00", "0.00", "0.00"],
+    before: ["0.00", "-50.00", "0.00"],
+    both: ["0.00", "0.00", "0.00"],
+    neither: ["300.00", "250.00", "0.00"],
+  },
+} as const;
+
+/** Later period: the day after the earlier one ends, days later, on its last day, or before it. */
+const STARTS = { adjacent: "2026-02-01", gap: "2026-02-10", shared: "2026-01-31", overlap: "2026-01-30" };
+
+/** Whether each file knows the operations of the border day, and whether the later one has all of the earlier's. */
+type Days =
+  | "repeated"
+  | "other"
+  | "later unknown"
+  | "earlier unknown"
+  | "both unknown"
+  | "empty, later known"
+  | "empty, later unknown";
+
+// Dates, days, verdicts for OPENINGS with a non-zero balance, the same with a zero one.
+const BORDERS: readonly (readonly [keyof typeof STARTS, Days, string, string])[] = [
+  ...(["adjacent", "gap"] as const).flatMap((dates) =>
+    (["repeated", "other", "later unknown", "earlier unknown", "both unknown"] as const).map(
+      // The days play no part when no day is shared.
+      (days) => [dates, days, "PMPM", "ZMZM"] as const,
+    ),
+  ),
+  ["shared", "repeated", "MPPM", "MZZM"],
+  ["shared", "other", "PMPM", "ZMZM"],
+  // FR 21 does not say what unknown operations mean; they are only offered, even where either reading agrees.
+  ["shared", "later unknown", "UMUM", "UMUM"],
+  ["shared", "earlier unknown", "UMUM", "UMUM"],
+  ["shared", "both unknown", "UMUM", "UMUM"],
+  // A last day without operations: the balance before it is the closing one.
+  ["shared", "empty, later known", "--PM", "--ZM"],
+  ["shared", "empty, later unknown", "--UM", "--UM"],
+  ...(["repeated", "other", "later unknown", "earlier unknown", "both unknown"] as const).map(
+    (days) => ["overlap", days, "OOOO", "OOOO"] as const,
+  ),
+];
+
+const CASES = BORDERS.flatMap(([dates, days, nonzero, zero]) =>
+  (["nonzero", "zero"] as const).flatMap((balance) =>
+    OPENINGS.flatMap((opening, i) => {
+      const verdict = (balance === "zero" ? zero : nonzero)[i] as keyof typeof VERDICTS | "-";
+      return verdict === "-" ? [] : [{ dates, days, balance, opening, verdict }];
+    }),
+  ),
+);
+
+describe("IMP-08@main-flows FR 21: every border of two files (#2358)", () => {
+  it.each(CASES)(
+    "IMP-08@main-flows FR 21: $dates dates, days $days, opening equals $opening, $balance balance — $verdict",
+    ({ dates, days, balance, opening, verdict }) => {
+      const [beforeLastDay, closing, laterOpening] = BALANCES[balance][opening];
+      // The day's operations add up to the difference of the balances around it.
+      const day = opening === "both" ? ["-50.00", "50.00"] : ["-50.00"];
+      const last = days.startsWith("empty") ? [] : day;
+      const first = days === "other" ? [...day.slice(1), "-7.00"] : [...last, "-7.00"];
+      const earlier: Figures = {
+        ...jan,
+        closing,
+        beforeLastDay,
+        ...(days === "earlier unknown" || days === "both unknown" ? {} : { lastDayAmounts: last }),
+      };
+      const later: Figures = {
+        ...feb,
+        start: STARTS[dates],
+        opening: laterOpening,
+        ...(days.endsWith("later unknown") || days === "both unknown" ? {} : { firstDayAmounts: first }),
+      };
+      expect(only([review(1, earlier), review(2, later)])).toMatchObject(VERDICTS[verdict]);
+    },
+  );
+});
