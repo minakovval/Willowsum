@@ -179,7 +179,7 @@ describe("BUD-19@poc S-143 «Борги»", () => {
     const open = screen.getByRole("menuitem", { name: "Відкрити рахунок «Автокредит»" });
     expect(open.getAttribute("href")).toBe(`#/money/accounts/${LOAN}/settings`);
     expect(heading().parentElement!.querySelector("a, button")).toBeNull();
-    expect(screen.queryByText(/Активи/)).toBeNull();
+    expect(within(screen.getByRole("main")).queryByText(/Активи/)).toBeNull();
     window.location.hash = open.getAttribute("href")!;
     await waitFor(() => expect(heading().textContent).toBe("Налаштування рахунку"));
     expect(

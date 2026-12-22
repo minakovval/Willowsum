@@ -95,21 +95,23 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     await screen.findByText(PROFILE.email);
   });
 
-  it("GRID-05@poc FR 2: «Налаштування» open from the profile menu; there is no «Ще» section", async () => {
+  it("GRID-05@accounts: «Налаштування» open from «Ще»; the profile menu leads to «Профіль» and to the space settings", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/planning/budget", api.client);
     const main = screen.getByRole("navigation", { name: "Основна навігація" });
-    const header = screen.getByRole("banner");
+    expect(within(main).getByRole("link", { name: "Ще" }).getAttribute("href")).toBe("#/settings");
     act(() =>
-      within(header)
+      within(screen.getByRole("banner"))
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );
-    const item = within(screen.getByRole("menu", { name: "Меню профілю" })).getByRole("menuitem", {
-      name: "Налаштування",
-    });
-    expect(item.getAttribute("href")).toBe("#/settings");
-    expect(within(main).queryByRole("link", { name: "Ще" })).toBeNull();
+    const menu = screen.getByRole("menu", { name: "Меню профілю" });
+    expect(within(menu).getByRole("menuitem", { name: "Профіль" }).getAttribute("href")).toBe(
+      "#/settings/profile",
+    );
+    expect(within(menu).getByRole("menuitem", { name: "Валюта" }).getAttribute("href")).toBe(
+      "#/settings/household",
+    );
   });
 
   it("GRID-05@poc FR 3: the pages of «Налаштування» name no plan and no plan limit — they are not set in the page code", async () => {

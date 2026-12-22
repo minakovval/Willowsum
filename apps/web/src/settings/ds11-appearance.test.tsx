@@ -103,8 +103,18 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
     expect(
       within(menu)
         .getAllByRole("menuitem")
-        .map((i) => i.textContent),
-    ).toEqual(["Налаштування", "Вийти"]);
+        .map((i) => i.querySelector(".ws-menu-label")?.textContent),
+    ).toEqual([
+      "Профіль",
+      "Безпека",
+      "Мова",
+      "Учасники",
+      "Валюта",
+      "Доступ",
+      "Тестовий простір",
+      "Довідка і підтримка",
+      "Вийти",
+    ]);
     expect(within(menu).queryByRole("radio")).toBeNull();
     expect(within(menu).queryByText(/Тема|Світла|Темна|Як у системі/)).toBeNull();
     expect(within(appearance()).getByRole("radiogroup", { name: "Тема" })).toBeTruthy();

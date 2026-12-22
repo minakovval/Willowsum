@@ -28,7 +28,7 @@ describe("sec probes PR359", () => {
     // After it: the space reads and the session keeper's read (ACC-04@poc), all body-less GETs (the start page reads one page of transactions, UX-09@main-flows FR 1).
     for (const c of calls.slice(1)) {
       expect(c).toMatchObject({ method: "GET", body: undefined });
-      expect(["/v1/space", "/v1/session", "/v1/budget", "/v1/transactions"]).toContain(c.path);
+      expect(["/v1/space", "/v1/session", "/v1/profile", "/v1/budget", "/v1/transactions"]).toContain(c.path);
     }
     expect(calls.filter((c) => JSON.stringify(c.body ?? "").includes("pw pw"))).toHaveLength(1);
   });

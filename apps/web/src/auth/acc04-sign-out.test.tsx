@@ -48,13 +48,16 @@ beforeEach(() => {
 });
 
 describe("ACC-04@poc sign-out (#1123)", () => {
-  it("ACC-04@poc AC3: the profile menu has «Вийти» last, after a separator, next to «Налаштування»", async () => {
+  it("ACC-04@poc AC3: the profile menu has «Вийти» last, after a separator, after the other items of the menu", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     const menu = await openProfileMenu();
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Налаштування", "Вийти"]);
-    const last = items[1]!;
+    expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent).slice(-2)).toEqual([
+      "Довідка і підтримка",
+      "Вийти",
+    ]);
+    const last = items.at(-1)!;
     // A button, not a link: the action needs the server, a link would only change the address.
     expect(last.tagName).toBe("BUTTON");
     expect(last.closest("li")?.previousElementSibling?.getAttribute("role")).toBe("separator");
@@ -133,8 +136,9 @@ describe("ACC-04@poc sign-out (#1123)", () => {
       fireEvent.keyDown(profile, { key: "ArrowDown" });
     });
     const menu = screen.getByRole("menu", { name: "Меню профілю" });
-    expect(document.activeElement?.textContent).toBe("Налаштування");
-    fireEvent.keyDown(menu, { key: "ArrowDown" });
+    expect(document.activeElement?.textContent).toBe("Профіль");
+    // Up from the first item wraps to the last.
+    fireEvent.keyDown(menu, { key: "ArrowUp" });
     const item = within(menu).getByRole("menuitem", { name: "Вийти" });
     expect(document.activeElement).toBe(item);
     // A native `<button type="button">` turns Enter and Space into a click in the browser; jsdom does not.

@@ -264,12 +264,21 @@ describe("ACC-08@poc the space in the profile", () => {
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
     act(() => profile().click());
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-    // The menu's PoC items: «Налаштування» and «Вийти» (ACC-04@poc AC3, #1123) — nothing about spaces.
+    // The current space is named under «Простори» (UX-09@ds FR 18); there is nothing to switch to or create.
     expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
-      "Налаштування",
+      "Профіль",
+      "Безпека",
+      "Мова",
+      "Учасники",
+      "Валюта",
+      "Доступ",
+      "Родина Коваль",
+      "Довідка і підтримка",
       "Вийти",
     ]);
-    expect(screen.queryByText(/Створити простір|Перемкнути простір|Простори/)).toBeNull();
+    const current = items.filter((i) => i.getAttribute("aria-current") === "true");
+    expect(current.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual(["Родина Коваль"]);
+    expect(screen.queryByText(/Створити простір|Перемкнути простір/)).toBeNull();
   });
 });
 

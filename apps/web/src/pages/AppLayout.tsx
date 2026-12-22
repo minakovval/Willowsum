@@ -150,7 +150,7 @@ export function AppLayout({
     },
     { ...link("help", t("shell.profile.help"), "info", soonOf("help").path), separator: true },
     // ACC-04@PoC AC3 (#1123): last, in the ordinary tone (canvas PocProfile).
-    { id: "signOut", label: t("shell.signOut"), icon: "sign-out", onSelect: signOut },
+    { id: "signOut", label: t("shell.signOut"), icon: "sign-out", onSelect: signOut, separator: true },
   ];
 
   return (
