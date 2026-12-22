@@ -7,6 +7,7 @@ import {
   REJECTION_CODES,
   type RejectionCode,
 } from "../../domain/index.ts";
+import type { ArchiveMember } from "../inspection/archive.ts";
 import type { Ceilings, Inspection } from "../inspection/inspect.ts";
 
 /**
@@ -21,6 +22,11 @@ import type { Ceilings, Inspection } from "../inspection/inspect.ts";
 export interface Inspector {
   /** The inspection of the file, or a `FileRejectedError`. */
   inspect(bytes: Uint8Array): Promise<Inspection>;
+  /**
+   * IMP-01@import FR 10: the files of a ZIP or GZ archive, unpacked in a worker under the same limits; null when the
+   * bytes are not an archive. `name` names the content of a GZ file. A `FileRejectedError` rejects the whole archive.
+   */
+  expand(bytes: Uint8Array, name: string): Promise<readonly ArchiveMember[] | null>;
 }
 
 export interface IsolationOptions {
@@ -44,23 +50,25 @@ export function isolatedInspector(options: IsolationOptions = {}): Inspector {
   const ceilings = options.ceilings ?? PARSE_CEILINGS;
   const url = options.workerUrl ?? WORKER_URL;
   const turns = turnsOf(options.concurrent ?? PARSE_CEILINGS.concurrent);
+  async function run<T>(bytes: Uint8Array, job: object): Promise<T> {
+    // The turn is taken first: a waiting job holds no copy of the bytes and no worker.
+    const outcome = await turns.run(() => {
+      const copy = new Uint8Array(bytes);
+      return runIsolated<T>(url, { ...job, bytes: copy, ceilings }, [copy.buffer], limits);
+    });
+    if (outcome.ok) return outcome.value;
+    const code: RejectionCode =
+      outcome.failure === "memory"
+        ? "PARSE_MEMORY"
+        : outcome.failure === "timeout"
+          ? "PARSE_TIMEOUT"
+          : outcome.failure === "refused" && CODES.has(outcome.code)
+            ? (outcome.code as RejectionCode)
+            : "CORRUPTED";
+    throw new FileRejectedError(code);
+  }
   return {
-    async inspect(bytes) {
-      // The turn is taken first: a waiting inspection holds no copy of the bytes and no worker.
-      const outcome = await turns.run(() => {
-        const copy = new Uint8Array(bytes);
-        return runIsolated<Inspection>(url, { bytes: copy, ceilings }, [copy.buffer], limits);
-      });
-      if (outcome.ok) return outcome.value;
-      const code: RejectionCode =
-        outcome.failure === "memory"
-          ? "PARSE_MEMORY"
-          : outcome.failure === "timeout"
-            ? "PARSE_TIMEOUT"
-            : outcome.failure === "refused" && CODES.has(outcome.code)
-              ? (outcome.code as RejectionCode)
-              : "CORRUPTED";
-      throw new FileRejectedError(code);
-    },
+    inspect: (bytes) => run<Inspection>(bytes, {}),
+    expand: (bytes, name) => run<readonly ArchiveMember[] | null>(bytes, { expand: name }),
   };
 }

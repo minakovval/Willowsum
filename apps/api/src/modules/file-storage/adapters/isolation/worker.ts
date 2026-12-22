@@ -4,12 +4,19 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { answerFromWorker } from "../../../../platform/process/isolated.ts";
 import { FileRejectedError } from "../../domain/index.ts";
+import { expandArchive } from "../inspection/archive.ts";
 import { inspectFile, type Ceilings } from "../inspection/inspect.ts";
 
-const { bytes, ceilings } = workerData as { bytes: Uint8Array; ceilings: Ceilings };
+const { bytes, ceilings, expand } = workerData as {
+  bytes: Uint8Array;
+  ceilings: Ceilings;
+  /** Set: the job is to unpack an archive; the value names a GZ file's content. */
+  expand?: string;
+};
+const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
 
 await answerFromWorker(
   (message) => parentPort!.postMessage(message),
-  () => inspectFile(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length), ceilings),
+  (): Promise<unknown> => (expand === undefined ? inspectFile(file, ceilings) : expandArchive(file, expand)),
   (error) => (error instanceof FileRejectedError ? error.code : "CORRUPTED"),
 );

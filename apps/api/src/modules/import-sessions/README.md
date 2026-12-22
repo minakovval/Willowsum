@@ -439,6 +439,9 @@ yourChange?, fingerprint, sheet}]` (номер рядка — рядок фай�
 `docs/decisions/log/2026-12-19-imp04-reimport-compare.md`). Тести: `application/imp04-previous-accounts.test.ts`,
 `test/imp04-reimport-accounts.it.test.ts`.
 
+Завантаження приймає також архіви ZIP та GZ (IMP-01@import п. 10, 16; файли архіву — окремі рядки партії з
+власними назвами й причинами відхилення, межа 50 файлів рахує їх; сам архів не зберігається — читає `file-storage.receive`).
+
 ## Залежності
 
 Шар: subject. Модулі: accounts (рахунок файлу: стан, валюти, тип), audit (записи про партії — стани, лічильники, формати й коди
