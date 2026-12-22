@@ -157,3 +157,70 @@ describe("measure-import-corpus questions and the tenth rule", () => {
     expect(result.stderr).toContain("--view is product or answered");
   });
 });
+
+describe("measure-import-corpus second view: the right answer and nothing more", () => {
+  // «1,234» reads as 1.234 or 1234: the engine asks per row (amount); KWD has three decimals, so both readings fit.
+  const amounts =
+    'Date,Description,Amount\n2025-01-05,Coffee,"-1,234"\n2025-01-06,Salary,"2,500"\n2025-01-07,Rent,"-3,750"\n';
+  // Day and month both ≤ 12: the engine reads day first and asks once for the file (date-order).
+  const dates =
+    "Date,Description,Amount\n03/04/2025,Coffee,-3.50\n05/06/2025,Salary,1000.00\n07/08/2025,Rent,-700.00\n";
+  const truth: Record<string, { rows: string[][] }> = {
+    "negative-reading.csv": {
+      rows: [
+        ["2025-01-05", "-1234", "KWD"],
+        ["2025-01-06", "2500", "KWD"],
+        ["2025-01-07", "-3750", "KWD"],
+      ],
+    },
+    "no-reading.csv": {
+      rows: [
+        ["2025-01-05", "-12.34", "KWD"],
+        ["2025-01-06", "25.00", "KWD"],
+        ["2025-01-07", "-37.50", "KWD"],
+      ],
+    },
+    "engine-order.csv": {
+      rows: [
+        ["2025-04-03", "-3.50", "EUR"],
+        ["2025-06-05", "1000.00", "EUR"],
+        ["2025-08-07", "-700.00", "EUR"],
+      ],
+    },
+  };
+  let dir: string;
+  const outcomes: Record<string, Record<string, string>> = {};
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "measure-answers-"));
+    writeFileSync(join(dir, "negative-reading.csv"), amounts);
+    writeFileSync(join(dir, "no-reading.csv"), amounts);
+    writeFileSync(join(dir, "engine-order.csv"), dates);
+    writeFileSync(join(dir, "truth.json"), JSON.stringify(truth));
+    for (const view of ["product", "answered"]) {
+      const result = run("--truth", join(dir, "truth.json"), "--files", dir, "--out", dir, "--view", view);
+      expect(result.status).toBe(0);
+      outcomes[view] = Object.fromEntries(
+        (
+          JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as { file: string; outcome: string }[]
+        ).map((r) => [r.file, r.outcome]),
+      );
+    }
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("puts in the reading of a cell printed with a minus", () => {
+    expect(outcomes.product!["negative-reading.csv"]).toBe("flagged-wrong");
+    expect(outcomes.answered!["negative-reading.csv"]).toBe("asked-right");
+  });
+
+  it("leaves an amount no reading gives wrong, and the asked field warns no more", () => {
+    expect(outcomes.product!["no-reading.csv"]).toBe("flagged-wrong");
+    expect(outcomes.answered!["no-reading.csv"]).toBe("silent-money");
+  });
+
+  it("keeps the engine's date order when it is the right one", () => {
+    expect(outcomes.answered!["engine-order.csv"]).toBe("asked-right");
+  });
+});

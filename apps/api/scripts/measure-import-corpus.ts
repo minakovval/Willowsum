@@ -326,8 +326,9 @@ for (const truth of truths()) {
               ? out
               : [...out, "date"];
       if (asked.has("amount") && out.includes("amount")) {
-        const unsigned = t.amount.startsWith("-") ? t.amount.slice(1) : t.amount;
-        const r = (readings.get(e.row) ?? []).find((x) => same(x.value, unsigned));
+        // A reading keeps the cell's printed sign («-1.234»); the debit column prints none: compare magnitudes.
+        const unsigned = (v: string): string => (v.startsWith("-") ? v.slice(1) : v);
+        const r = (readings.get(e.row) ?? []).find((x) => same(unsigned(x.value), unsigned(t.amount)));
         if (r) {
           drop("amount");
           const engineNegative = (e.legs[0]?.amount ?? "").startsWith("-");
