@@ -202,6 +202,41 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
   });
 
+  const COMPACT = TABLE.map((row) => row.replace(/^(\d\d)\.(\d\d)\.(\d{4})/, "$3$2$1"));
+  it.each([
+    [
+      "balance before amount",
+      ["Date;Description;Balance;Amount:", "30.11.2026;Closing balance;1084.50;1084.50"],
+      TABLE,
+    ],
+    [
+      "one more column before the amount",
+      [
+        "Date:;Description:;Number:;Amount:;Balance:",
+        "01.11.2026;Opening;1;1000.00;1000.00",
+        "30.11.2026;Closing;2;1084.50;1084.50",
+      ],
+      TABLE,
+    ],
+    [
+      "balance before debit and credit",
+      ["Date;Description;Balance;Debit;Credit:", "30.11.2026;Closing balance;1084.50;15.50;100.00"],
+      DEBIT_CREDIT,
+    ],
+    [
+      "no amounts, the table's dates as 20261102",
+      ["Description;Date;Balance:", "Closing balance;30.11.2026;1084.50"],
+      COMPACT,
+    ],
+  ])(
+    "IMP-01@PoC FR 5: a summary with the table's titles in other places stays the preamble: %s",
+    (_, summary, table) => {
+      const out = read(...summary, "", ...table);
+      expect(out.analysis.table.headerRow).toBe(summary.length + 2);
+      expect(out.events.events.map((e) => e.legs[0]?.amount)).toEqual(["-10.00", "-5.50", "100.00"]);
+    },
+  );
+
   it("IMP-01@PoC FR 5: a second table with a header and no rows does not hide the first table", () => {
     const out = read(HEADER, ...POSTED, ...PENDING.slice(0, -1));
     expect(out.analysis.table.headerRow).toBe(1);

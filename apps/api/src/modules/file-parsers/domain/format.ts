@@ -84,19 +84,19 @@ const isText = (cell: string): boolean =>
 /** An amount, a balance or another number, but no date. */
 const isNumber = (cell: string): boolean => dateCell(cell) === null && numberCell(cell) !== null;
 
-/** The titles (normalised, "" for none) of the columns with such a cell in the dated rows under a header. */
-const titlesOver = (
+/** The columns with such a cell in the rows under a header. */
+const columnsOf = (
   header: readonly string[],
   under: readonly (readonly string[])[],
   is: (cell: string) => boolean,
-): string[] =>
-  header.filter((_, c) => under.some((row) => is((row[c] ?? "").trim()))).map(normalizeHeaderCell);
+): number[] => header.map((_, c) => c).filter((c) => under.some((row) => is((row[c] ?? "").trim())));
 
 /**
  * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
- * first table, and no free text or number column of the second missing from the first. A summary of the preamble («From:;
- * To:;Currency;Balance», «Description;Date;Balance:»), however many rows of values it has, repeats titles of the table
- * but lacks its description or its amounts.
+ * first table, and every free text or number column of the second stands under the same title in the same place in the
+ * first. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however many rows of
+ * values it has, lacks the table's description or its amounts, or has them in another order: read under its titles, a
+ * balance would become the amount.
  */
 const sameKind = (
   a: readonly string[],
@@ -104,12 +104,14 @@ const sameKind = (
   b: readonly string[],
   underB: readonly (readonly string[])[],
 ): boolean => {
-  const titles = (row: readonly string[]) => new Set(row.map(normalizeHeaderCell).filter((t) => t !== ""));
-  const [first, second] = [titles(a), titles(b)];
+  const [first, second] = [a.map(normalizeHeaderCell), b.map(normalizeHeaderCell)];
+  const shared = new Set(second.filter((t) => t !== "" && first.includes(t)));
   return (
-    [...second].filter((t) => first.has(t)).length >= 2 &&
-    titlesOver(a, underA, isText).some((t) => second.has(t)) &&
-    titlesOver(b, underB, (cell) => isText(cell) || isNumber(cell)).every((t) => first.has(t))
+    shared.size >= 2 &&
+    columnsOf(a, underA, isText).some((c) => shared.has(first[c]!)) &&
+    columnsOf(b, underB, (cell) => isText(cell) || isNumber(cell)).every(
+      (c) => second[c] !== "" && second[c] === first[c],
+    )
   );
 };
 
@@ -139,7 +141,10 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
       titled.push(i);
       continue;
     }
-    const below = titled.length ? datedRows(i + 1, i + 1 + WIDTH_SAMPLE_ROWS) : [];
+    const end = i + 1 + WIDTH_SAMPLE_ROWS;
+    const dated = titled.length ? datedRows(i + 1, end) : [];
+    // Dates `isDated` does not know («20261114», «14.11.»): the columns are told from every row as wide as the table.
+    const below = dated.length ? dated : rows.slice(i + 1, end).filter((row) => filled(row).length >= needed);
     const first = titled.find((t) => {
       const own = datedRows(t + 1, i);
       const least = filled(rows[t]!)[0]!.endsWith(":") ? 2 : 1;
