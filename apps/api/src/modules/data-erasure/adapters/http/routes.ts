@@ -45,7 +45,14 @@ export const clearSpaceDataRoute = defineRoute({
   summary: "Clear all data of every space the account owns and keep the account (Owner; step-up; no undo)",
   access: { public: PUBLIC, flag: FLAG },
   bodyLimitBytes: 4 * 1024,
-  problems: ["UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "STEP_UP_REQUIRED", "SPACE_SHARED"],
+  problems: [
+    "UNAUTHENTICATED",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "STEP_UP_REQUIRED",
+    "SPACE_SHARED",
+    "DELETION_UNAVAILABLE",
+  ],
   request: {
     body: z.strictObject({
       /** The typed word «ВИДАЛИТИ» (owner decision 2026-12-05); any other text is a 400 before anything is spent. */
@@ -57,7 +64,7 @@ export const clearSpaceDataRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done every space the account owned is gone with its key and files; the next sign-in or return makes one new empty space. 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the account owns no space; 409 SPACE_SHARED when another member shares one of the own spaces — nothing is erased. A repeat while a request is running returns the same request",
+      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done every space the account owned is gone with its key and files; the next sign-in or return makes one new empty space. 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the account owns no space; 409 SPACE_SHARED when another member shares one of the own spaces and 409 DELETION_UNAVAILABLE when the data cannot be deleted now — nothing is erased. A repeat while a request is running returns the same request",
     schema: z.object({ state: z.literal("running"), requestId: z.uuid(), requestedAt: z.iso.datetime() }),
   },
   handler: async ({ body }, ctx) => {
@@ -122,11 +129,11 @@ export const retryClearSpaceDataRoute = defineRoute({
   operationId: "retryClearSpaceData",
   summary: "Put the dead runs of the caller's «clear all data» back in the queue (no new step-up)",
   access: { public: PUBLIC, flag: FLAG },
-  problems: ["UNAUTHENTICATED", "FORBIDDEN", "CLEAR_NOTHING_TO_RETRY"],
+  problems: ["UNAUTHENTICATED", "FORBIDDEN", "CLEAR_NOTHING_TO_RETRY", "DELETION_UNAVAILABLE"],
   response: {
     status: 200,
     description:
-      "The dead runs of the caller's pending requests are queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the requests already hold. 409 CLEAR_NOTHING_TO_RETRY when none is dead; 403 FORBIDDEN when the caller is a member of spaces and owns none",
+      "The dead runs of the caller's pending requests are queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the requests already hold. 409 CLEAR_NOTHING_TO_RETRY when none is dead; 409 DELETION_UNAVAILABLE when the data cannot be deleted now; 403 FORBIDDEN when the caller is a member of spaces and owns none",
     schema: z.object({ state: z.literal("running") }),
   },
   handler: async (_input, ctx) => {

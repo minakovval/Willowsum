@@ -89714,7 +89714,7 @@
         },
         "responses": {
           "200": {
-            "description": "The request is recorded and the clearing runs in the background: the answer is «running». When it is done every space the account owned is gone with its key and files; the next sign-in or return makes one new empty space. 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the account owns no space; 409 SPACE_SHARED when another member shares one of the own spaces — nothing is erased. A repeat while a request is running returns the same request",
+            "description": "The request is recorded and the clearing runs in the background: the answer is «running». When it is done every space the account owned is gone with its key and files; the next sign-in or return makes one new empty space. 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the account owns no space; 409 SPACE_SHARED when another member shares one of the own spaces and 409 DELETION_UNAVAILABLE when the data cannot be deleted now — nothing is erased. A repeat while a request is running returns the same request",
             "content": {
               "application/json": {
                 "schema": {
@@ -89786,7 +89786,7 @@
             }
           },
           "409": {
-            "description": "The space has other members; its data is not cleared (SPACE_SHARED)",
+            "description": "The space has other members; its data is not cleared (SPACE_SHARED); The data cannot be deleted now; contact support (DELETION_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -89852,7 +89852,7 @@
         },
         "responses": {
           "200": {
-            "description": "The dead runs of the caller's pending requests are queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the requests already hold. 409 CLEAR_NOTHING_TO_RETRY when none is dead; 403 FORBIDDEN when the caller is a member of spaces and owns none",
+            "description": "The dead runs of the caller's pending requests are queued again; the answer is «running». It needs no new step-up: it only finishes a deletion that was already confirmed, in the spaces the requests already hold. 409 CLEAR_NOTHING_TO_RETRY when none is dead; 409 DELETION_UNAVAILABLE when the data cannot be deleted now; 403 FORBIDDEN when the caller is a member of spaces and owns none",
             "content": {
               "application/json": {
                 "schema": {
@@ -89912,7 +89912,7 @@
             }
           },
           "409": {
-            "description": "There is no failed clearing to retry (CLEAR_NOTHING_TO_RETRY)",
+            "description": "There is no failed clearing to retry (CLEAR_NOTHING_TO_RETRY); The data cannot be deleted now; contact support (DELETION_UNAVAILABLE)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -114029,6 +114029,7 @@
               "SPACE_SHARED",
               "CLEAR_NOTHING_TO_RETRY",
               "SPACE_CLEARING",
+              "DELETION_UNAVAILABLE",
               "IDEMPOTENCY_KEY_REUSED",
               "IDEMPOTENCY_REQUEST_IN_PROGRESS",
               "VERSION_CONFLICT",

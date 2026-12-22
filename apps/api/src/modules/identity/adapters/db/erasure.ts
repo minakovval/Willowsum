@@ -14,7 +14,7 @@ export interface IdentityErasure {
   accountIdByEmail(email: string): Promise<string | null>;
   /** The account's name (for the name of its fresh space after «clear all data»), or null. */
   displayNameOf(accountId: string): Promise<string | null>;
-  /** Deletes the account and its rows; false if there was none. */
+  /** Deletes the account and its rows; false if there was none. Throws for an account under legal hold. */
   eraseAccount(accountId: string): Promise<boolean>;
 }
 
@@ -44,6 +44,16 @@ export function createIdentityErasure(options: {
         async (q) => ((await q.query(`SELECT 1 FROM accounts WHERE id = $1`, [accountId])).rowCount ?? 0) > 0,
       );
       if (!exists) return false;
+      const held = await options.db.transaction(
+        async (q) =>
+          ((
+            await q.query(`SELECT 1 FROM account_holds WHERE account_id = $1 AND lifted_at IS NULL`, [
+              accountId,
+            ])
+          ).rowCount ?? 0) > 0,
+      );
+      // Before the log entry: nothing is deleted, so nothing is recorded as deleted.
+      if (held) throw new Error("Erasure: the account is under legal hold");
       // Recorded first: a failed write leaves the account for a repeat (at most a second entry, never none).
       await options.audit.recordPlatform({
         actor: { kind: "system" },

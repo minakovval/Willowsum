@@ -81,6 +81,11 @@ export const PROBLEMS = {
   CLEAR_NOTHING_TO_RETRY: { status: 409, title: "There is no failed clearing to retry" },
   /** The space is being cleared («clear all data», NFR-12 / ACC-07 AC10): its data cannot be changed until it is done. */
   SPACE_CLEARING: { status: 409, title: "The space is being cleared; its data cannot be changed" },
+  /**
+   * The data cannot be deleted now (NFR-12@accounts FR 6): nothing was deleted or recorded. The reason is never told;
+   * the user asks support.
+   */
+  DELETION_UNAVAILABLE: { status: 409, title: "The data cannot be deleted now; contact support" },
   IDEMPOTENCY_KEY_REUSED: {
     status: 409,
     title: "This idempotency key was already used for a different request",

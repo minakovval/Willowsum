@@ -574,6 +574,8 @@ function tx(q: ModuleQueryRunner): IdentityTx {
       const { rows } = await q.query<{ id: string }>(
         `WITH batch AS (SELECT id FROM accounts
                          WHERE email_confirmed_at IS NULL AND updated_at <= $1
+                           AND NOT EXISTS (SELECT 1 FROM account_holds h
+                                            WHERE h.account_id = accounts.id AND h.lifted_at IS NULL)
                          ORDER BY updated_at LIMIT $2 FOR UPDATE SKIP LOCKED)
          DELETE FROM accounts a USING batch b
           WHERE a.id = b.id AND a.email_confirmed_at IS NULL AND a.updated_at <= $1

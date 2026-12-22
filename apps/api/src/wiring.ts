@@ -46,6 +46,7 @@ import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/
 import {
   createSpaceDayEnds,
   createSpaceTodays,
+  heldSpaceIds,
   type HouseholdSpaces,
   type SpaceKeys,
 } from "./modules/household/index.ts";
@@ -685,7 +686,11 @@ export function schedulerDailyTasks(deps: {
           db: deps.databases.for("import-sessions"),
           files,
           audit: deps.audit,
-          households: () => deps.spaces.spaceIds(),
+          // A held space keeps its unfinished imports and their originals until the lift (NFR-12@accounts FR 6).
+          households: async () => {
+            const held = new Set(await heldSpaceIds(deps.databases.for("household")));
+            return (await deps.spaces.spaceIds()).filter((id) => !held.has(id));
+          },
           now,
           newId: randomUUID,
         }).run();

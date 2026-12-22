@@ -211,6 +211,7 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
     },
     async check(accountId) {
       const gate = await spaces.gate({ accountId, ownedOnly: true, mode: "check" });
+      if (gate.kind === "held") throw new ErasureError("LEGAL_HOLD");
       if (gate.kind === "shared") throw new ErasureError("SPACE_SHARED");
       if (gate.householdIds.length === 0) throw new ErasureError("SPACE_NOT_FOUND");
     },
@@ -245,6 +246,8 @@ export function createClearData(options: ClearDataOptions): ClearDataService {
         return null;
       }),
     async retry(accountId) {
+      if ((await spaces.gate({ accountId, ownedOnly: true, mode: "check" })).kind === "held")
+        throw new ErasureError("LEGAL_HOLD");
       await retryClearData({ log: options.log, now: options.now ?? Date.now }, accountId, async (request) => {
         let back = 0;
         for (const householdId of request.householdIds)

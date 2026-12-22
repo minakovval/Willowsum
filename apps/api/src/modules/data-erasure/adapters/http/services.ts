@@ -21,7 +21,7 @@ export interface ClearDataService {
   /** Does the account own a space (in any of its spaces, not the named one)? */
   ownsSpace(accountId: string): Promise<boolean>;
   /**
-   * Throws what `start` would refuse (`SPACE_SHARED`, `SPACE_NOT_FOUND`) without recording anything:
+   * Throws what `start` would refuse (`LEGAL_HOLD`, `SPACE_SHARED`, `SPACE_NOT_FOUND`) without recording anything:
    * asked before the step-up is spent.
    */
   check(accountId: string): Promise<void>;
@@ -32,7 +32,7 @@ export interface ClearDataService {
   status(accountId: string): Promise<ClearDataState>;
   /**
    * «Повторити»: puts the dead runs of the account's pending requests back in the queue and records the retry. Throws
-   * `ErasureError` `NOTHING_TO_RETRY` when none is dead. The spaces are the requests' own.
+   * `ErasureError` `NOTHING_TO_RETRY` when none is dead, `LEGAL_HOLD` under a hold. The spaces are the requests' own.
    */
   retry(accountId: string): Promise<void>;
   /** Is a «clear all data» of the space not finished (queued, running or dead)? The API refuses its writes meanwhile (AC10). */
@@ -57,6 +57,7 @@ export function clearDataService(ctx: PublicContext): ClearDataService {
 /** Maps what the use case refuses to the problems of the route. */
 export function erasureProblem(error: unknown): never {
   if (error instanceof ErasureError) {
+    if (error.code === "LEGAL_HOLD") throw new ApiProblem("DELETION_UNAVAILABLE");
     if (error.code === "SPACE_SHARED") throw new ApiProblem("SPACE_SHARED");
     if (error.code === "SPACE_NOT_FOUND") throw new ApiProblem("NOT_FOUND");
     if (error.code === "NOTHING_TO_RETRY") throw new ApiProblem("CLEAR_NOTHING_TO_RETRY");

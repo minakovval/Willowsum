@@ -27,8 +27,12 @@ export interface ErasureDeps {
       readonly only?: readonly string[];
       readonly mode: "check" | "request" | "run";
     }): Promise<
-      { readonly kind: "ok"; readonly householdIds: readonly string[] } | { readonly kind: "shared" }
+      | { readonly kind: "ok"; readonly householdIds: readonly string[] }
+      | { readonly kind: "held" }
+      | { readonly kind: "shared" }
     >;
+    /** Is the space, or a member of it, under legal hold (NFR-12@accounts FR 6)? */
+    held(householdId: string): Promise<boolean>;
     /** Takes back the marks of a request that was not recorded. */
     release(accountId: string): Promise<void>;
     eraseSpace(householdId: string): Promise<{ keyDestroyed: boolean }>;
@@ -55,7 +59,7 @@ export interface ErasureDeps {
   /** The platform log: the request and its completion (ids only). */
   readonly platformAudit: {
     requestRecorded(requestId: string, dueAt: string): Promise<void>;
-    requestCompleted(requestId: string, kind: "run" | "reapply"): Promise<void>;
+    requestCompleted(requestId: string, kind: "run" | "reapply" | "held"): Promise<void>;
     /** A step that deletes rows of a space, recorded before it runs (ids only). */
     spaceStep(
       householdId: string,
@@ -96,7 +100,8 @@ export class ErasureError extends Error {
     | "REQUEST_NOT_FOUND"
     | "SPACE_NOT_FOUND"
     | "NOT_CLEAR_DATA"
-    | "NOTHING_TO_RETRY";
+    | "NOTHING_TO_RETRY"
+    | "LEGAL_HOLD";
   constructor(code: ErasureError["code"]) {
     super(`Erasure: ${code}`);
     this.name = "ErasureError";
@@ -145,82 +150,87 @@ export async function requestErasure(
 /**
  * Erases one space's data and the space itself (the loop of both scopes). `reason` is the platform log's: an
  * erasure request of the owner's script, or the person's own «clear all data» (`user-request`; NFR-12 / ACC-07).
- * Every step is idempotent: a second pass over an erased space finds nothing.
+ * Every step is idempotent: a second pass over an erased space finds nothing. A legal hold is checked again before
+ * every step (NFR-12@accounts FR 6); the last one, the key, is also kept by the database itself.
  */
 export async function eraseSpaceData(
   deps: ErasureDeps,
   householdId: string,
   reason: SpaceStepReason = "erasure-request",
 ): Promise<void> {
+  const step = async (name: Parameters<ErasureDeps["platformAudit"]["spaceStep"]>[1], why = reason) => {
+    if (await deps.spaces.held(householdId)) throw new ErasureError("LEGAL_HOLD");
+    await deps.platformAudit.spaceStep(householdId, name, why);
+  };
   // Each deletion is recorded in the platform log first: a run that stops part-way still shows what went.
   // Bulk actions (DAT-03): the values before and after of the records they changed, before those records go.
-  await deps.platformAudit.spaceStep(householdId, "bulk-actions.records", reason);
+  await step("bulk-actions.records");
   await deps.bulkActions.eraseHousehold(householdId);
   // Transactions (FIN-03), accounts and liabilities (FIN-01), then the journal they posted to.
-  await deps.platformAudit.spaceStep(householdId, "transactions.records", reason);
+  await step("transactions.records");
   await deps.transactions.eraseHousehold(householdId);
   // Confirmed refund pairs (IMP-03): they name transactions by id only; the module publishes and consumes no events.
-  await deps.platformAudit.spaceStep(householdId, "transfer-matching.records", reason);
+  await step("transfer-matching.records");
   await deps.transferMatching.eraseHousehold(householdId);
   // The category tree (BUD-01): after the transactions that will refer to it.
-  await deps.platformAudit.spaceStep(householdId, "categories.records", reason);
+  await step("categories.records");
   await deps.categories.eraseHousehold(householdId);
   // The categories of the transactions (BUD-01 b): after module categories, whose outbox («categories.merged») feeds
   // the categorization queue — a publisher before its consumer, so a worker pass between the steps hands no event
   // into a queue already erased.
-  await deps.platformAudit.spaceStep(householdId, "categorization.records", reason);
+  await step("categorization.records");
   await deps.categorization.eraseHousehold(householdId);
   // The merchants (BUD-14 a): born from the transactions' descriptions, which went above; the module publishes and
   // consumes no events, so its place among the consumers is free — after categorization.
-  await deps.platformAudit.spaceStep(householdId, "merchants.records", reason);
+  await step("merchants.records");
   await deps.merchants.eraseHousehold(householdId);
   // Regular payments (BUD-07): after module categories, whose outbox («categories.merged») feeds the recurring queue —
   // a publisher before its consumer. They name merchants, categories, accounts and transactions by id only.
-  await deps.platformAudit.spaceStep(householdId, "recurring.records", reason);
+  await step("recurring.records");
   await deps.recurring.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "accounts.records", reason);
+  await step("accounts.records");
   await deps.accounts.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "liabilities.records", reason);
+  await step("liabilities.records");
   await deps.liabilities.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "ledger.journal", reason);
+  await step("ledger.journal");
   await deps.ledger.eraseHousehold(householdId);
   // Goals (BUD-05): after the journal, whose outbox («ledger.entry-recorded») feeds the goals queue (AC5) — a
   // publisher before its consumer, so a worker pass between the steps hands no event into a queue already erased.
   // They name accounts and transactions by id only.
-  await deps.platformAudit.spaceStep(householdId, "goals.records", reason);
+  await step("goals.records");
   await deps.goals.eraseHousehold(householdId);
   // Snapshots of summaries (ARC-10@accounts FR 2): after the journal, whose outbox («ledger.entry-recorded») feeds the
   // reports queue — a publisher before its consumer. The states hold the computed values; a recomputation that reads the
   // erased journal finds its row gone and brings nothing back.
-  await deps.platformAudit.spaceStep(householdId, "reports.records", reason);
+  await step("reports.records");
   await deps.reports.eraseHousehold(householdId);
   // The budget (BUD-02): it publishes and consumes no events; it names categories and accounts by id only. Its
   // worker writes only audit entries (swept with the log below), so it needs no second pass.
-  await deps.platformAudit.spaceStep(householdId, "budget.records", reason);
+  await step("budget.records");
   await deps.budget.eraseHousehold(householdId);
   // Debt payoff plans (BUD-19): they name the accounts by id only; the module publishes and consumes no events.
-  await deps.platformAudit.spaceStep(householdId, "debt-payoff.records", reason);
+  await step("debt-payoff.records");
   await deps.debtPayoff.eraseHousehold(householdId);
   // Saved views and list columns (DAT-01@accounts FR 7, FR 9): the users' own names and states of the lists; the module
   // publishes and consumes no events and has no queue.
-  await deps.platformAudit.spaceStep(householdId, "saved-views.records", reason);
+  await step("saved-views.records");
   await deps.savedViews.eraseHousehold(householdId);
   // Parsing recipes (IMP-06): with their sealed account values, before the key goes; the module publishes and consumes
   // no events, and its worker writes only audit entries (swept with the log below).
-  await deps.platformAudit.spaceStep(householdId, "import-recipes.records", reason);
+  await step("import-recipes.records");
   await deps.importRecipes.eraseHousehold(householdId);
   // Import batches (IMP-01, IMP-16 FR 7): the sealed parses and the rows skipped as duplicates, before the key goes. They
   // name transactions and accounts by id only; the module publishes no events, and its worker writes only audit
   // entries (swept with the log below) and, after a rollback, rows into transactions — erased above, so a restore job
   // of an erased space finds nothing and the job rows go here.
-  await deps.platformAudit.spaceStep(householdId, "import-sessions.records", reason);
+  await step("import-sessions.records");
   await deps.importSessions.eraseHousehold(householdId);
   // Stored files (ARC-06 FR 4; #505 item 2): every object under the space's prefix (orphans too) and every row, after
   // the batches that name them and before the key goes. A failing object store throws here, so the run stops before
   // the key step and a second run repeats it. The module publishes and consumes no events and has no queue.
-  await deps.platformAudit.spaceStep(householdId, "file-storage.files", reason);
+  await step("file-storage.files");
   await deps.fileStorage.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "audit.log", reason);
+  await step("audit.log");
   await deps.audit.eraseHousehold(householdId);
   // Last: the key, with the space's record, in one locked transaction.
   await deps.spaces.eraseSpace(householdId);
@@ -228,15 +238,15 @@ export async function eraseSpaceData(
   // provisioning records itself there). With the record gone nothing new arrives; sweep what did.
   // The same for the consumers of the queues (#296 item 11, #306 item 4): a worker pass that read its job before the
   // erasure of its module may write after it — sweep them once more, then the log, which their late writes reach.
-  await deps.platformAudit.spaceStep(householdId, "categorization.records", "erasure-sweep");
+  await step("categorization.records", "erasure-sweep");
   await deps.categorization.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "goals.records", "erasure-sweep");
+  await step("goals.records", "erasure-sweep");
   await deps.goals.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "reports.records", "erasure-sweep");
+  await step("reports.records", "erasure-sweep");
   await deps.reports.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "recurring.records", "erasure-sweep");
+  await step("recurring.records", "erasure-sweep");
   await deps.recurring.eraseHousehold(householdId);
-  await deps.platformAudit.spaceStep(householdId, "audit.log", "erasure-sweep");
+  await step("audit.log", "erasure-sweep");
   await deps.audit.eraseHousehold(householdId);
 }
 
@@ -248,9 +258,10 @@ async function eraseTargets(deps: ErasureDeps, request: RequestState): Promise<v
   for (const householdId of request.householdIds) await eraseSpaceData(deps, householdId, reason);
 }
 
-/** Refuses the whole run while another member stands; marks the spaces so that no member joins them. */
+/** Refuses the whole run while a hold or another member stands; marks the spaces so that no member joins them. */
 async function passGate(deps: ErasureDeps, accountId: string, only: readonly string[]): Promise<void> {
   const gate = await deps.spaces.gate({ accountId, ownedOnly: false, only, mode: "run" });
+  if (gate.kind === "held") throw new ErasureError("LEGAL_HOLD");
   if (gate.kind === "shared") throw new ErasureError("SPACE_SHARED");
 }
 
@@ -263,7 +274,7 @@ export async function runErasure(deps: ErasureDeps, requestId: string): Promise<
   // A request of scope `space` names its space for good: the fresh space made after it is never part of it.
   const current = request.scope === "space" ? [] : await deps.spaces.spacesOf(request.accountId);
   const householdIds = [...new Set([...request.householdIds, ...current.map((s) => s.householdId)])];
-  // Every space is checked before the account goes: one shared space erases nothing.
+  // Every space is checked before the account goes: one held or shared space erases nothing.
   await passGate(deps, request.accountId, householdIds);
   await eraseTargets(deps, { ...request, householdIds });
   const record: ErasureRecord = {
@@ -281,12 +292,19 @@ export async function runErasure(deps: ErasureDeps, requestId: string): Promise<
 
 /**
  * NFR-16 FR 9: after a restore from a copy, every completed erasure is applied again (the copy may predate it).
- * Pending requests stay pending: they still need the owner's run. Returns the number of requests applied again.
+ * Pending requests stay pending: they still need the owner's run. A request under a legal hold is skipped, not failed
+ * (the platform log says so), and applied by a later run after the lift. Returns the number of requests applied again.
  */
 export async function reapplyErasures(deps: ErasureDeps): Promise<number> {
   let applied = 0;
   for (const request of requestStates(await deps.log.records(), deps.now())) {
     if (request.state !== "completed") continue;
+    const { accountId, householdIds } = request;
+    const gate = await deps.spaces.gate({ accountId, ownedOnly: false, only: householdIds, mode: "run" });
+    if (gate.kind === "held") {
+      await deps.platformAudit.requestCompleted(request.requestId, "held");
+      continue;
+    }
     await eraseTargets(deps, request);
     await deps.platformAudit.requestCompleted(request.requestId, "reapply");
     applied += 1;
@@ -302,8 +320,9 @@ export async function erasureStatus(deps: Pick<ErasureDeps, "log" | "now">): Pro
 /**
  * «Clear all data, keep the account» (NFR-12 / ACC-07; owner decision 2026-12-05; ACC-08@accounts FR 10): records one
  * request of scope `space` for every space the account owns, with the 30-day deadline of every request. A space the
- * account is only a member of is never part of it. An own space shared with another member refuses the whole (nothing
- * recorded). A pending request that covers every own space is returned again. An account that owns no space: `SPACE_NOT_FOUND`.
+ * account is only a member of is never part of it. An own space shared with another member, or a legal hold on the
+ * account or on any own space, refuses the whole (nothing recorded). A pending request that covers every own space is
+ * returned again. An account that owns no space: `SPACE_NOT_FOUND`.
  */
 export async function requestClearData(
   deps: Pick<ErasureDeps, "log" | "newId" | "now"> & {
@@ -314,6 +333,7 @@ export async function requestClearData(
 ): Promise<RequestState> {
   const { accountId } = input;
   const gate = await deps.spaces.gate({ accountId, ownedOnly: true, mode: "request" });
+  if (gate.kind === "held") throw new ErasureError("LEGAL_HOLD");
   if (gate.kind === "shared") throw new ErasureError("SPACE_SHARED");
   const now = deps.now();
   const pending = (await clearRequests({ log: deps.log, now: () => now }, accountId)).filter(
@@ -353,7 +373,8 @@ export async function runClearData(deps: ErasureDeps, requestId: string): Promis
   if (!request) throw new ErasureError("REQUEST_NOT_FOUND");
   if (request.scope !== "space") throw new ErasureError("NOT_CLEAR_DATA");
   if (request.state === "completed") return request;
-  // At run time: a member who joined while the request waited in the queue keeps every space (nothing erased). A space already erased by an earlier attempt is no longer the account's and is not counted.
+  // At run time: a member who joined or a hold placed while the request waited in the queue keeps every space (nothing
+  // erased). A space already erased by an earlier attempt is no longer the account's and is not counted.
   await passGate(deps, request.accountId, request.householdIds);
   await eraseTargets(deps, request);
   // The session lives on and the membership goes only at the key step, so a write made during the run may land in a

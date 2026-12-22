@@ -135,8 +135,11 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   кількість учасників; `eraseSpace(householdId)` — останній крок видалення простору: знищення ключа (запис у журналі
   платформи першим) і в тій самій транзакції під замком запису простору — видалення запису й рядків «логін → простір».
   Ключ, виданий щоденною задачею між читанням і замком, теж знищується (повторна перевірка під замком).
-  `gate`, `marked`, `release` — перевірка спільних просторів і позначки очищення
-  (`household.erasing_spaces`, міграція 0009; ACC-08@accounts FR 10). Викликає лише `data-erasure`.
+  `gate`, `held`, `marked`, `release` — перевірка юридичного утримання й спільних просторів і позначки очищення
+  (`household.erasing_spaces`, ACC-08@accounts FR 10, NFR-12@accounts FR 6). Викликає лише `data-erasure`.
+- `insertHold`, `liftHold`, `listHolds`, `lockHoldSubject` — лише скрипт оператора `scripts/legal-hold.ts`;
+  `heldSpaceIds` — простори під утриманням для прибирання незавершених імпортів. Таблиці `legal_holds`, `erasing_spaces`
+  (міграція 0009).
 - `firstSpaceName`, `spaceName` (перевірка нової назви), `SPACE_NAME_MAX`, `SPACE_REPORTING_CURRENCY` (`EUR` — валюта звітності
   кожного простору в PoC; суми у валюті звітності — `createFxReporting` модуля fx-rates із цією валютою), `SPACE_ROLES`, `SPACE_KEY_ERROR_CODES`, `SEAL_MAX_LENGTH`, `SpaceKeyError`, типи
   `SpaceRole`, `SpaceMembership`, `SpaceKeyErrorCode`, `RewrapResult`, `RewrapSource`, `RewrapFromResult`.

@@ -16,12 +16,15 @@ import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { planImport } from "../duplicate-matching/index.ts";
 import { createImportCandidates } from "../transactions/index.ts";
-import { createSpaceErasure, createHouseholdServices } from "../household/index.ts";
+import { createHouseholdServices, createHouseholdSpaces, createSpaceErasure } from "../household/index.ts";
+import { unavailableKeyManagement } from "../../platform/adapters/kms/index.ts";
+import { schedulerDailyTasks } from "../../wiring.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
 import {
   argon2Hasher,
   authenticateSession,
+  createIdentityMaintenance,
   createIdentityServices,
   spendSessionStepUp,
 } from "../identity/index.ts";
@@ -1315,5 +1318,217 @@ describe("ACC-08@accounts FR 10: «clear all data» over several spaces", () => 
     await expect(clearData.start(p.accountId)).rejects.toThrow("the log is unreachable");
     expect(await clearData.clearing(p.householdId)).toBe(false);
     await ownSpace(p.accountId);
+  });
+});
+
+/** A hold as the operator's script writes it. */
+async function hold(kind: "space" | "account", id: string): Promise<void> {
+  await db.owner.query(
+    `INSERT INTO household.legal_holds (subject_kind, subject_id, reason_ref) VALUES ($1, $2, 'CASE-9001')`,
+    [kind, id],
+  );
+  if (kind === "account")
+    await db.owner.query(
+      `INSERT INTO identity.account_holds (account_id, reason_ref) VALUES ($1, 'CASE-9001')`,
+      [id],
+    );
+}
+async function lift(id: string): Promise<void> {
+  await db.owner.query(`UPDATE household.legal_holds SET lifted_at = now() WHERE subject_id = $1`, [id]);
+  await db.owner.query(`UPDATE identity.account_holds SET lifted_at = now() WHERE account_id = $1`, [id]);
+}
+/** The operator's script, over the log records of these accounts only (the file's log holds every test's). */
+const erasureScript = <T>(
+  accountIds: readonly string[],
+  work: (e: ReturnType<typeof createDataErasure>) => Promise<T>,
+) =>
+  withTestErasureDatabases(db, (erasureDatabases) =>
+    work(
+      createDataErasure({
+        databases: db.databases,
+        erasureDatabases,
+        log: {
+          append: (record) => log().append(record),
+          records: async () => (await log().records()).filter((r) => accountIds.includes(r.accountId)),
+        },
+        objects: memoryObjectStorage(),
+        now: () => t,
+      }),
+    ),
+  );
+
+describe("NFR-12@accounts FR 4, FR 6: a legal hold stops every final deletion until it is lifted", () => {
+  for (const kind of ["space", "account"] as const)
+    it(`NFR-12@accounts AC1: a hold on the ${kind} → «clear all data» answers 409 DELETION_UNAVAILABLE without the reason and erases nothing; after the lift it runs`, async () => {
+      const p = await person(`hold-${kind}`);
+      const second = await ownSpace(p.accountId);
+      const subject = kind === "space" ? second : p.accountId;
+      await hold(kind, subject);
+      const before = await rowCount(db, p.householdId);
+      const token = await stepUp(p.cookie);
+      const res = await clear(p.cookie, { stepUpToken: token });
+      expect(res.statusCode).toBe(409);
+      expect(code(res)).toBe("DELETION_UNAVAILABLE");
+      expect(res.body).toContain("contact support");
+      expect(leakText(res.body)).not.toContain("CASE-9001");
+      expect(leakText(res.body)).not.toContain(second);
+      expect(await rowCount(db, p.householdId)).toBe(before);
+      expect(await recordsOf(p.accountId)).toEqual([]);
+      await lift(subject);
+      const again = await clear(p.cookie, { stepUpToken: token });
+      expect(again.statusCode).toBe(200);
+      await runner(requestIdOf(again));
+      expect(await spacesOf(p.accountId)).toEqual([]);
+    });
+
+  it("NFR-12@accounts FR 6: a hold placed after the request stops the queued run and the retry; after the lift the same request finishes", async () => {
+    const p = await person("hold-late");
+    const second = await ownSpace(p.accountId);
+    const requestId = requestIdOf(await clear(p.cookie));
+    await hold("space", second);
+    const before = await rowCount(db, p.householdId);
+    await expect(runner(requestId)).rejects.toMatchObject({ code: "LEGAL_HOLD" });
+    expect(await rowCount(db, p.householdId)).toBe(before);
+    const retry = await send("POST", "/v1/space/clear-data/retry", p.cookie, {});
+    expect(code(retry)).toBe("DELETION_UNAVAILABLE");
+    await lift(second);
+    await runner(requestId);
+    expect(await spacesOf(p.accountId)).toEqual([]);
+  });
+
+  it("NFR-12@accounts FR 6: a hold placed while a run is going stops it before the next step, and the key stays", async () => {
+    const p = await person("hold-midway");
+    const requestId = requestIdOf(await clear(p.cookie));
+    const good = objects;
+    const placing: ObjectStorage = {
+      put: (k, b) => good.put(k, b),
+      get: (k) => good.get(k),
+      delete: (k) => good.delete(k),
+      list: async (prefix) => {
+        await hold("space", p.householdId);
+        return good.list(prefix);
+      },
+    };
+    await expect(runWith(requestId, placing)).rejects.toMatchObject({ code: "LEGAL_HOLD" });
+    const { rows } = await db.owner.query(`SELECT 1 FROM household.space_keys WHERE household_id = $1`, [
+      p.householdId,
+    ]);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("NFR-12@accounts FR 6: the database itself keeps a held space and account, also from an older release, and the module's role cannot touch a hold", async () => {
+    const p = await person("hold-db");
+    await hold("account", p.accountId);
+    const household = db.databases.for("household");
+    await expect(
+      household.transaction((q) =>
+        q.query(`DELETE FROM account_spaces WHERE account_id = $1`, [p.accountId]),
+      ),
+    ).rejects.toThrow("legal hold");
+    const deleted = await db.databases
+      .for("identity")
+      .transaction((q) => q.query(`DELETE FROM accounts WHERE id = $1`, [p.accountId]));
+    expect(deleted.rowCount).toBe(0);
+    for (const [module, table] of [
+      ["household", "legal_holds"],
+      ["identity", "account_holds"],
+    ] as const)
+      await expect(
+        db.databases.for(module).transaction((q) => q.query(`DELETE FROM ${table}`)),
+      ).rejects.toThrow(/permission denied/);
+  });
+
+  it("NFR-12@accounts FR 6: the operator's account erasure refuses a held account and keeps it; a re-application skips it until the lift", async () => {
+    const p = await person("hold-operator");
+    const { requestId } = await erasureScript([p.accountId], (e) => e.request({ accountId: p.accountId }));
+    await hold("account", p.accountId);
+    await expect(erasureScript([p.accountId], (e) => e.run(requestId))).rejects.toMatchObject({
+      code: "LEGAL_HOLD",
+    });
+    expect(await rowCount(db, p.householdId)).toBeGreaterThan(0);
+    const account = () => db.owner.query(`SELECT 1 FROM identity.accounts WHERE id = $1`, [p.accountId]);
+    expect((await account()).rows).toHaveLength(1);
+    await lift(p.accountId);
+    await erasureScript([p.accountId], (e) => e.run(requestId));
+    expect((await account()).rows).toEqual([]);
+
+    // A copy restored with a hold on an erased person: the re-application leaves it, without failing.
+    const q = await person("hold-reapply");
+    const cleared = requestIdOf(await clear(q.cookie));
+    await runner(cleared);
+    const reapply = () => erasureScript([q.accountId], (e) => e.reapply());
+    expect(await reapply()).toBe(1);
+    await hold("account", q.accountId);
+    expect(await reapply()).toBe(0);
+    await lift(q.accountId);
+    expect(await reapply()).toBe(1);
+  });
+
+  it("NFR-12@accounts AC1: the daily deletion of unconfirmed accounts skips a held one and takes it after the lift", async () => {
+    const email = `acc07-hold-daily.${++seq}@example.test`;
+    await send("POST", "/v1/registrations", undefined, {
+      name: "Олена Очищення",
+      email,
+      password: PASSWORD,
+      captchaToken: SYNTHETIC_CAPTCHA_PASS,
+      timeZone: "Europe/Kyiv",
+    });
+    await Promise.all(pending.splice(0));
+    const found = () =>
+      db.owner.query<{ id: string }>(`SELECT id FROM identity.accounts WHERE email_normalized = $1`, [email]);
+    const id = (await found()).rows[0]!.id;
+    await hold("account", id);
+    const daily = createIdentityMaintenance({
+      db: db.databases.for("identity"),
+      audit: createAuditLog(db.databases.for("audit")),
+      spaces: householdSpaces(db),
+      now: () => t + 60 * 24 * 60 * MINUTE,
+    });
+    await daily.dailyCleanup();
+    expect((await found()).rows).toHaveLength(1);
+    await lift(id);
+    await daily.dailyCleanup();
+    expect((await found()).rows).toEqual([]);
+  });
+
+  it("NFR-12@accounts FR 6: the daily deletion of unfinished imports skips a held space", async () => {
+    const p = await person("hold-import");
+    const batch = randomUUID();
+    await db.databases.for("import-sessions").inHousehold(p.householdId, (q) =>
+      q.query(
+        `INSERT INTO batches (household_id, id, state, created_by, version, created_at, last_action_at)
+         VALUES ($1, $2, 'uploaded', $3, 1, $4, $4)`,
+        [p.householdId, batch, p.accountId, new Date(t).toISOString()],
+      ),
+    );
+    const task = schedulerDailyTasks({
+      databases: db.databases,
+      audit: createAuditLog(db.databases.for("audit")),
+      spaces: createHouseholdSpaces(
+        db.databases.for("household"),
+        createAuditLog(db.databases.for("audit")),
+        unavailableKeyManagement({}),
+      ),
+      files: {
+        store: async () => {
+          throw new Error("unused");
+        },
+        remove: async () => {},
+        link: async () => null,
+        open: async () => null,
+      },
+      now: () => t + 60 * 24 * 60 * MINUTE,
+    }).find((d) => d.name === "import-sessions.cleanup")!;
+    const batches = () =>
+      db.owner.query(`SELECT 1 FROM import_sessions.batches WHERE household_id = $1 AND id = $2`, [
+        p.householdId,
+        batch,
+      ]);
+    await hold("space", p.householdId);
+    await task.run();
+    expect((await batches()).rows).toHaveLength(1);
+    await lift(p.householdId);
+    await task.run();
+    expect((await batches()).rows).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@
 - Спільні правила: П-21, ARC-06, NFR-03, NFR-16, NFR-17
 - Сценарії: —
 - Модуль: —
-- Перевіряється: apps/api/src/modules/data-erasure/acc07-clear-data.it.test.ts
+- Перевіряється: apps/api/src/modules/data-erasure/acc07-clear-data.it.test.ts, apps/api/test/nfr12-erasure-script.it.test.ts
 
 **Мета.** Як користувач, я хочу знати, скільки зберігаються мої дані і що відбувається з ними після закриття акаунта, щоб довіряти продукту і реалізовувати свої права на видалення.
 

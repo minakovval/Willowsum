@@ -15,9 +15,11 @@ export async function spacesOfAccount(
   });
 }
 
-/** What an erasure may do with an account's spaces; `shared` means nothing may be erased. */
+/** What an erasure may do with an account's spaces; `held` and `shared` mean nothing may be erased. */
 export type ErasureGate =
-  { readonly kind: "ok"; readonly householdIds: readonly string[] } | { readonly kind: "shared" };
+  | { readonly kind: "ok"; readonly householdIds: readonly string[] }
+  | { readonly kind: "held" }
+  | { readonly kind: "shared" };
 
 export interface ErasureGateInput {
   readonly accountId: string;
@@ -30,9 +32,9 @@ export interface ErasureGateInput {
 }
 
 /**
- * The one check before anything of an account's spaces is erased (ACC-08@accounts FR 10), in one
+ * The one check before anything of an account's spaces is erased (ACC-08@accounts FR 10, NFR-12@accounts FR 6), in one
  * transaction under the account lock (space creation takes it) and each space's membership lock (every new member row
- * takes it): another member in any of them refuses the whole.
+ * takes it): a hold on the account or on any of the spaces, or another member in any of them, refuses the whole.
  */
 export function erasureGate(db: ModuleDatabase, input: ErasureGateInput): Promise<ErasureGate> {
   const { accountId, ownedOnly, only, mode } = input;
@@ -46,6 +48,13 @@ export function erasureGate(db: ModuleDatabase, input: ErasureGateInput): Promis
     );
     const ids = rows.map((r) => r.space_id).filter((id) => only === undefined || only.includes(id));
     for (const id of ids) await lock("household:space-members", id);
+    const held = await q.query(
+      `SELECT 1 FROM legal_holds WHERE lifted_at IS NULL
+          AND ((subject_kind = 'account' AND subject_id = $1) OR (subject_kind = 'space' AND subject_id = ANY($2::uuid[])))
+        LIMIT 1`,
+      [accountId, ids],
+    );
+    if ((held.rowCount ?? 0) > 0) return { kind: "held" };
     const shared = await q.query(
       `SELECT 1 FROM account_spaces WHERE space_id = ANY($1::uuid[]) AND account_id <> $2 LIMIT 1`,
       [ids, accountId],
@@ -59,6 +68,36 @@ export function erasureGate(db: ModuleDatabase, input: ErasureGateInput): Promis
         [ids, accountId, mode === "run"],
       );
     return { kind: "ok", householdIds: ids };
+  });
+}
+
+/** Is the space, a member of it, or `accountId` under an active hold? */
+export async function spaceHeld(
+  db: ModuleDatabase,
+  householdId: string,
+  accountId?: string,
+): Promise<boolean> {
+  return db.transaction(async (q) => {
+    const found = await q.query(
+      `SELECT 1 FROM legal_holds WHERE lifted_at IS NULL AND (
+            (subject_kind = 'space' AND subject_id = $1)
+         OR (subject_kind = 'account' AND (subject_id = $2
+             OR subject_id IN (SELECT account_id FROM account_spaces WHERE space_id = $1)))) LIMIT 1`,
+      [householdId, accountId ?? null],
+    );
+    return (found.rowCount ?? 0) > 0;
+  });
+}
+
+/** The spaces a scheduled deletion skips: held themselves or through a member. */
+export async function heldSpaceIds(db: ModuleDatabase): Promise<string[]> {
+  return db.transaction(async (q) => {
+    const { rows } = await q.query<{ space_id: string }>(
+      `SELECT DISTINCT m.space_id FROM account_spaces m JOIN legal_holds h ON h.lifted_at IS NULL
+          AND ((h.subject_kind = 'space' AND h.subject_id = m.space_id)
+            OR (h.subject_kind = 'account' AND h.subject_id = m.account_id))`,
+    );
+    return rows.map((r) => r.space_id);
   });
 }
 

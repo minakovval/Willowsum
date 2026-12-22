@@ -11,6 +11,7 @@ import {
   householdRoutes,
   markedForErasure,
   releaseErasureMarks,
+  spaceHeld,
   spaceSettingsTx,
   spacesOfAccount,
   type ErasureGate,
@@ -380,14 +381,19 @@ export function createSpaceKeys(
   };
 }
 
+/** A legal hold (NFR-12@accounts FR 6), for the operator's script (scripts/legal-hold.ts) only. */
+export { insertHold, liftHold, listHolds, lockHoldSubject, heldSpaceIds } from "./adapters/index.ts";
+
 /** Erasure of spaces on a person's request (NFR-12@PoC FR 3; ADR-0013): the owner's erasure script only. */
 export interface SpaceErasure {
   /** The spaces of an account, the role in each and how many members each has. */
   spacesOf(
     accountId: string,
   ): Promise<{ readonly householdId: string; readonly role: string; readonly members: number }[]>;
-  /** The check before anything of the account's spaces is erased (ACC-08@accounts FR 10). */
+  /** The check before anything of the account's spaces is erased (ACC-08@accounts FR 10, NFR-12@accounts FR 6). */
   gate(input: ErasureGateInput): Promise<ErasureGate>;
+  /** Is the space, or a member of it, under legal hold? */
+  held(householdId: string): Promise<boolean>;
   /** Is the space marked by a «clear all data» that is not finished? Its writes are refused (ACC-07 AC10). */
   marked(householdId: string): Promise<boolean>;
   /** Takes back the marks of a request that was not recorded. */
@@ -410,6 +416,7 @@ export function createSpaceErasure(
   return {
     spacesOf: (accountId) => spacesOfAccount(db, accountId),
     gate: (input) => erasureGate(db, input),
+    held: (householdId) => spaceHeld(db, householdId),
     marked: (householdId) => markedForErasure(db, householdId),
     release: (accountId) => releaseErasureMarks(db, accountId),
     async eraseSpace(householdId) {

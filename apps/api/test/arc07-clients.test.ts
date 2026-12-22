@@ -204,8 +204,22 @@ describe("NFR-10@poc FR 7: product analytics only with consent, and never with a
   });
 });
 
-describe("NFR-12@poc FR 5: legal hold is not in this release (it comes in PoC v2)", () => {
-  it("NFR-12@poc FR 5: no code, schema or contract mentions a legal hold", () => {
+describe("NFR-12@poc FR 5: legal hold is no part of the PoC; NFR-12@accounts FR 6 adds it, on the server only", () => {
+  // The files of NFR-12@accounts FR 6. The page, the contract and every route stay without the words.
+  const HOLD_FILES = [
+    "apps/api/src/modules/data-erasure/adapters/http/services.ts",
+    "apps/api/src/modules/data-erasure/application/erasure.ts",
+    "apps/api/src/modules/data-erasure/index.ts",
+    "apps/api/src/modules/household/adapters/db/erasure.ts",
+    "apps/api/src/modules/household/adapters/db/holds.ts",
+    "apps/api/src/modules/household/adapters/db/migrations/0010_legal_holds.sql",
+    "apps/api/src/modules/household/index.ts",
+    "apps/api/src/modules/identity/adapters/db/erasure.ts",
+    "apps/api/src/modules/identity/adapters/db/holds.ts",
+    "apps/api/src/modules/identity/adapters/db/migrations/0009_legal_holds.sql",
+  ];
+
+  it("NFR-12@poc FR 5: the page, the contract and the routes mention no legal hold; only the server files of NFR-12@accounts FR 6 do", () => {
     const files = [
       ...sources("apps/api/src"),
       ...sources("apps/web/src"),
@@ -213,7 +227,7 @@ describe("NFR-12@poc FR 5: legal hold is not in this release (it comes in PoC v2
       "packages/api-contract/openapi.json",
     ];
     const hits = files.filter((f) => /legal[\s_-]?hold|litigation[\s_-]?hold/i.test(read(f)));
-    expect(hits).toEqual([]);
+    expect(hits.filter((f) => !HOLD_FILES.includes(f))).toEqual([]);
   });
 
   it("NFR-12@poc FR 5: erasure of a space has no hold that could stop it", () => {
