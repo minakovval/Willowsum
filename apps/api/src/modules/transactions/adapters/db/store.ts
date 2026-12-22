@@ -19,12 +19,19 @@ import {
   type OneSidedState,
 } from "../../domain/index.ts";
 import { publishEvent } from "../../../../platform/queue/index.ts";
-import { transactionCreated, transactionImportMerged, transactionImportUnmerged } from "../../events.ts";
+import {
+  transactionCreated,
+  transactionImportMerged,
+  transactionImportUnmerged,
+  transactionPairingChanged,
+} from "../../events.ts";
 import { enqueueHandOff } from "../queue/job.ts";
 import { keepDeleted, lockDeleted, noteShownCopies, restoreDeleted } from "./deleted.ts";
 import { lockAccounts } from "../../../accounts/index.ts";
 
 /** The transactions schema through the module's own role (migrations/0001_transactions.sql). The row policy binds the space; SQL filters it too. */
+
+const PAIRING_ACTIONS: ReadonlySet<string> = new Set(["not-transfer", "one-sided", "split", "hide", "show"]);
 
 interface Row {
   id: string;
@@ -619,7 +626,16 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       // A side of a transfer is never deleted (the route refuses it), so no transfer points at the row.
       await q.query(`DELETE FROM transactions WHERE household_id = $1 AND id = $2`, [householdId, id]);
     },
-    enqueueHandOff: (householdId, handOff) => enqueueHandOff({ ...q, householdId }, handOff),
+    enqueueHandOff: async (householdId, handOff) => {
+      // #2212: these write nothing to the journal, so no «Проводку записано» tells the readers of the balances.
+      if (PAIRING_ACTIONS.has(handOff.action))
+        await publishEvent(
+          { query: (text, values) => q.query(text, values), householdId },
+          transactionPairingChanged,
+          {},
+        );
+      await enqueueHandOff({ ...q, householdId }, handOff);
+    },
     // DS-03@PoC AC10 (deleted.ts): the copy of a deleted row kept for «Відмінити».
     keepDeleted: (householdId, id, kept) => keepDeleted(q, householdId, id, kept),
     lockDeleted: (householdId, id) => lockDeleted(q, householdId, id),

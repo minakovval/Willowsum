@@ -40,6 +40,12 @@
       "required": ["sourceId", "targetId", "kind", "mergedAt"],
       "additionalProperties": false
     },
+    "categorization.categories-changed@v1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
     "ledger.entry-recorded@v1": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -171,6 +177,18 @@
         }
       },
       "required": ["transactionId", "duplicateId", "actorAccountId", "mergeVersion"],
+      "additionalProperties": false
+    },
+    "transactions.pairing-changed@v1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "transfer-matching.pairs-changed@v1": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {},
       "additionalProperties": false
     }
   }

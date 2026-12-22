@@ -1,6 +1,7 @@
 // Public interface of the transfer-matching module (ARC-01 FR 2). Other modules import only this file.
 import type { Money } from "@willowsum/domain-kernel";
 import { lineKey, namesOwnAccount } from "./domain/index.ts";
+import { pairsChanged } from "./events.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 import {
@@ -23,9 +24,11 @@ import {
 } from "./adapters/index.ts";
 import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 
+export { pairsChanged };
+
 export const transferMatchingModule = defineModule({
   name: "transfer-matching",
-  publishes: [],
+  publishes: [pairsChanged],
   consumes: [],
   routes: transferMatchingRoutes,
 });

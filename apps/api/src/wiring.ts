@@ -766,6 +766,8 @@ export function workerQueues(
       // `categories` publishes «категорію об'єднано» (BUD-01 FR 8); categorization and recurring consume it
       // (below), budget subscribes in the part that brings it.
       { store: postgresJobStore(databases.for("categories")), handlers: [] },
+      // #2212: «пари повернень і холдів змінились»; the module publishes and runs no jobs.
+      { store: postgresJobStore(databases.for("transfer-matching")), handlers: [] },
       // BUD-01 b: the audit entries of a transaction's category and the merges of categories (ADR-0015).
       createCategorizationWorkerQueue(
         databases.for("categorization"),

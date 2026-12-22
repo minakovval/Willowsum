@@ -1,6 +1,7 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import type { HoldTx } from "../../application/index.ts";
 import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
+import { publishPairsChanged } from "./publish.ts";
 
 /**
  * The space's pairing lock: confirming a refund pair and a hold pair take it first, so a transaction is never in both
@@ -36,7 +37,9 @@ export function holdTx(q: HouseholdQueryRunner): HoldTx {
         `INSERT INTO hold_pairs (household_id, hold_id, charge_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
         [householdId, holdId, chargeId],
       );
-      return rowCount === 1;
+      if (rowCount !== 1) return false;
+      await publishPairsChanged(q);
+      return true;
     },
     async dismissed(householdId) {
       return dismissedKeys(q, householdId, "hold");
@@ -60,7 +63,9 @@ export function holdTx(q: HouseholdQueryRunner): HoldTx {
         `DELETE FROM hold_pairs WHERE household_id = $1 AND hold_id = $2 RETURNING charge_id`,
         [householdId, holdId],
       );
-      return rows[0] ? { chargeId: rows[0].charge_id } : null;
+      if (!rows[0]) return null;
+      await publishPairsChanged(q);
+      return { chargeId: rows[0].charge_id };
     },
   };
 }

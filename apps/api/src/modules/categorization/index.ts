@@ -7,6 +7,7 @@ import type { BulkActionHandler, BulkTarget } from "../bulk-actions/index.ts";
 import { categoryMerged, type CategoryDirectory, type CategoryUsage } from "../categories/index.ts";
 import type { AccountDirectory } from "../accounts/index.ts";
 import type { MerchantDirectory } from "../merchants/index.ts";
+import { categoriesChanged } from "./events.ts";
 import { createImportMerchantsFor, type ImportMerchants } from "./application/import-merchants.ts";
 import {
   transactionCreated,
@@ -64,9 +65,11 @@ import {
   type RuleDeps,
 } from "./application/index.ts";
 
+export { categoriesChanged };
+
 export const categorizationModule = defineModule({
   name: "categorization",
-  publishes: [],
+  publishes: [categoriesChanged],
   consumes: [categoryMerged, transactionCreated, transactionImportMerged, transactionImportUnmerged],
   routes: categorizationRoutes,
 });

@@ -4,6 +4,9 @@ import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import { netWorthAccountsChanged } from "../accounts/index.ts";
 import { entryRecorded } from "../ledger/index.ts";
+import { categoriesChanged } from "../categorization/index.ts";
+import { transactionPairingChanged } from "../transactions/index.ts";
+import { pairsChanged } from "../transfer-matching/index.ts";
 import { readSnapshot, snapshotCalculators, valueDate, type SnapshotSources } from "./application/index.ts";
 import type { SnapshotKind } from "./domain/index.ts";
 import {
@@ -18,7 +21,13 @@ import {
 export const reportsModule = defineModule({
   name: "reports",
   publishes: [],
-  consumes: [entryRecorded, netWorthAccountsChanged],
+  consumes: [
+    entryRecorded,
+    netWorthAccountsChanged,
+    categoriesChanged,
+    pairsChanged,
+    transactionPairingChanged,
+  ],
 });
 
 export { createReportsRatesRefresh, createReportsRecovery, reportsSubscriptions };

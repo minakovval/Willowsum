@@ -2,6 +2,7 @@ import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts"
 import type { RefundTx } from "../../application/index.ts";
 import { lockPairing } from "./hold-store.ts";
 import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
+import { publishPairsChanged } from "./publish.ts";
 
 /** `refund_pairs` through the module's own role (migrations/0001_refund_pairs.sql); the row policy binds the space. */
 export function refundTx(q: HouseholdQueryRunner): RefundTx {
@@ -29,7 +30,9 @@ export function refundTx(q: HouseholdQueryRunner): RefundTx {
          ON CONFLICT DO NOTHING`,
         [householdId, refundId, purchaseId],
       );
-      return rowCount === 1;
+      if (rowCount !== 1) return false;
+      await publishPairsChanged(q);
+      return true;
     },
     async dismissed(householdId) {
       return dismissedKeys(q, householdId, "refund");
@@ -68,6 +71,7 @@ export function refundTx(q: HouseholdQueryRunner): RefundTx {
       );
       const r = rows[0];
       if (!r) return null;
+      await publishPairsChanged(q);
       return {
         purchaseId: r.purchase_id,
         carry:
