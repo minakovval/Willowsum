@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-15, П-24, П-25, П-26, NFR-01, NFR-15
 - Сценарії: UC-ACC-25, UC-ACC-27, UC-ACC-29, UC-ACC-30
 - Модуль: identity
-- Перевіряється: apps/api/src/modules/identity/nfr01-breached-password.it.test.ts
+- Перевіряється: apps/api/src/modules/identity/nfr01-breached-password.it.test.ts, apps/api/src/modules/identity/acc05-email-change.it.test.ts
 
 **Мета.** Як користувач, я хочу керувати своїм профілем, адресою email і паролем, щоб зміна email чи пароля не відкривала шлях для захоплення акаунта.
 
