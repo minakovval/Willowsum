@@ -6,8 +6,13 @@
  *   node apps/api/scripts/measure-import-corpus.ts                      → apps/api/import-corpus/REPORT.md + results.json
  *   node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files <dir> --out <dir> [--today YYYY-MM-DD]
  *                                                                       → another set with a truth.json
- *                                                                         ({ "<file>": { rows: [[date, amount, currency, status?]],
+ *                                                                         ({ "<file>": { rows: [[date, amount, currency, status?, booked?]],
  *                                                                            accounts?: n } })
+ *                                                                         booked: the booking date where the file has one
+ *                                                                         that differs; when given, the date is compared
+ *                                                                         with it (stage-0 letter), else with the
+ *                                                                         operation date (IMP-18 FR 4).
+ * Outcome 4 «правильна відмова» is never given yet: no file of these sets should be refused, so a file with no row is 6.
  *
  * The app's context is what an import has before any answer: the account's currency (and whether it holds several) and
  * today's date. No locale, country or template is given, so the engine's own recognition is what is measured.
@@ -77,7 +82,7 @@ const OUTCOME_TEXT: Record<Outcome, string> = {
 const SILENT: readonly Outcome[] = ["silent-money", "silent-text"];
 
 type WrongKind =
-  "date" | "amount" | "sign" | "currency" | "status" | "text" | "account" | "missing" | "extra";
+  "date" | "amount" | "sign" | "currency" | "status" | "pending" | "text" | "account" | "missing" | "extra";
 
 interface Result {
   readonly file: string;
@@ -204,6 +209,7 @@ for (const truth of truths()) {
     sign: 0,
     currency: 0,
     status: 0,
+    pending: 0,
     text: 0,
     account: 0,
     missing: 0,
@@ -229,9 +235,10 @@ for (const truth of truths()) {
       if (f.code !== "balance-not-checked") questions.add(`файл:${f.code}`);
     for (const e of events) for (const f of e.flags) questions.add(`рядок:${f}`);
     if (parsed.checks.signs.unconfirmed.length > 0) questions.add("знак не підтверджено");
-    // IMP-15 FR 7: columns read as several accounts wait for «Підтвердити рахунки» before anything is imported.
-    const wideAccounts = parsed.checks.accounts?.source === "wide";
-    if (wideAccounts) questions.add("питання:підтвердити рахунки");
+    // IMP-15 FR 3, FR 7: a file with an account list (column, sheet, block or wide) waits for a decision on each account
+    // before anything is imported (review.ts readiness, refusal «file-accounts»); a wide one first for «Підтвердити рахунки».
+    const accountsQuestion = parsed.checks.accounts !== undefined;
+    if (accountsQuestion) questions.add("питання:рахунки файлу");
     // A control-sum mismatch waits for the balance choice (IMP-05@main-flows FR 2); the choice changes no row.
     // A file of a foreign account waits for its own question too (IMP-05@main-flows FR 5); answered «мій», it changes no row.
     const balanceAsked = parsed.checks.flags.some(
@@ -321,6 +328,7 @@ for (const truth of truths()) {
         sign: 0,
         currency: 0,
         status: 0,
+        pending: 0,
         text: 0,
         account: 0,
         missing: 0,
@@ -339,8 +347,10 @@ for (const truth of truths()) {
           if ((e.currency ?? e.legs[0]?.currency) !== t.currency) bad.push("currency");
           if (t.description !== undefined && !squash(e.description ?? "").includes(squash(t.description)))
             bad.push("text");
-          // A pending or declined row is read right only with that state: the engine keeps a declined row out of the sums.
-          if ((e.bankStatus ?? undefined) !== t.status) bad.push("status");
+          // A declined row read as done (or the reverse) is an invented or lost operation: the engine keeps a declined row out
+          // of the sums. A lost «pending» state is an optional field of stage 0: it counts toward completeness only.
+          const read = e.bankStatus ?? undefined;
+          if (read !== t.status) bad.push(read === "failed" || t.status === "failed" ? "status" : "pending");
           if (accounts.size > (truth.accounts ?? 1)) bad.push("account");
         }
         for (const k of bad) w[k]++;
@@ -350,21 +360,22 @@ for (const truth of truths()) {
       // count for nothing (a file that flags everything warns about nothing). Fields: date, amount, sign, currency of each
       // read row; an extra row's flags are about the row and are left out.
       let flaggedFields = 0;
-      let flaggedRight = 0;
+      let flaggedNeedless = 0;
       let fields = 0;
       for (const { e, bad } of rowsBad) {
         if (!e || bad.includes("extra")) continue;
         fields += 4;
         for (const f of flagsOn(e)) {
           flaggedFields++;
-          if (!bad.includes(f) && !(f === "sign" && bad.includes("amount"))) flaggedRight++;
+          if (!bad.includes(f) && !(f === "sign" && bad.includes("amount"))) flaggedNeedless++;
         }
       }
-      const flagsCount = !(flaggedFields > fields / 10 && flaggedRight > 0);
+      const flagsCount = !(flaggedFields > fields / 10 && flaggedNeedless > 0);
       let silent = 0;
       let silentMoney = 0;
       for (const { e, bad } of rowsBad) {
-        const open = e && flagsCount ? bad.filter((k) => !covers(e, k)) : bad;
+        const errors = bad.filter((k) => k !== "pending");
+        const open = e && flagsCount ? errors.filter((k) => !covers(e, k)) : errors;
         if (open.length > 0) silent++;
         if (open.some((k) => k !== "text")) silentMoney++;
       }
@@ -385,18 +396,18 @@ for (const truth of truths()) {
       : controls.some((c) => c.status === "verified")
         ? "verified"
         : "not-checked";
-    const isWrong = Object.values(wrong).some((n) => n > 0);
+    const isWrong = Object.entries(wrong).some(([k, n]) => k !== "pending" && n > 0);
     // Stage-0: for a question, put in the right answer and compare again. The balance choice changes no row, so the rows
     // are compared as read. «Підтвердити рахунки» with more accounts than the file holds has a right answer (keep or join
     // the amount columns, skip the rest) the script cannot put in: «не визначено», outside the eight results.
-    const accountsAsked = wideAccounts && new Set(events.map((e) => e.account)).size > (truth.accounts ?? 1);
+    const accountsAsked = accountsQuestion && accounts.size > (truth.accounts ?? 1);
     const outcome: Outcome =
       events.length === 0
         ? "refused"
         : accountsAsked
           ? "undetermined"
           : !isWrong
-            ? wideAccounts || balanceAsked
+            ? accountsQuestion || balanceAsked
               ? "asked-right"
               : flagged
                 ? "flagged-right"
@@ -462,7 +473,7 @@ const rowsAll = results.reduce((a, r) => a + r.expectedRows, 0);
 const sum = (k: keyof Result["wrong"]): number => results.reduce((a, r) => a + r.wrong[k], 0);
 lines.push(
   "",
-  `Рядків: ${rowsAll}. Хибна дата: ${sum("date")}, хибна сума: ${sum("amount")}, хибний знак: ${sum("sign")}, хибна валюта: ${sum("currency")}, хибний стан: ${sum("status")}, пропущено: ${sum("missing")}, зайвих: ${sum("extra")}.`,
+  `Рядків: ${rowsAll}. Хибна дата: ${sum("date")}, хибна сума: ${sum("amount")}, хибний знак: ${sum("sign")}, хибна валюта: ${sum("currency")}, хибний стан: ${sum("status")}, загублено «в обробці» (лише повнота): ${sum("pending")}, пропущено: ${sum("missing")}, зайвих: ${sum("extra")}.`,
 );
 const silentAll = results.reduce((a, r) => a + r.silentRows, 0);
 lines.push(
