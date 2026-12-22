@@ -267,7 +267,7 @@ describe("IMP-17@import FR 5: the question of a broken chain", () => {
     const refused = await readiness(space, batch.batchId);
     expect(refused.statusCode, refused.body).toBe(200);
     expect(refused.json().refusals[0].files[0].flags).toEqual([
-      expect.objectContaining({ code: "checksum-mismatch", difference: "10.00", row: 2 }),
+      expect.objectContaining({ code: "checksum-mismatch", difference: "10.00", row: 3 }),
     ]);
   });
 });

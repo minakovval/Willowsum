@@ -50,7 +50,11 @@
 різницею — точні десяткові у масштабі валюти без округлення. IMP-02@poc п. 7, п. 11: виписка в кількох валютах дає
 ланцюжок залишків окремо для кожної валюти (`balance-chain` з полем `currency`, розрив лише в серії своєї валюти;
 вхідний залишок виписки — лише для її валюти); ланцюжок допускає пів мінімальної одиниці валюти лише на ланці, чия сума
-має більше знаків, ніж валюта, а залишок округлено до знаків валюти. `bounds` — дати й залишки на кінцях для розриву історії;
+має більше знаків, ніж валюта, а залишок округлено до знаків валюти. Питання користувачу (IMP-17@import FR 4, FR 5; `domain/balance-rule.ts`): контролі лишаються точними, а
+позначка `checksum-mismatch` ставиться для залишків лише при розбіжності понад 1 мінімальну одиницю валюти (невідома
+валюта — точне порівняння) і несе `difference` та `row` — перший рядок файлу, на якому ланцюжок рветься; рядки без
+залишку додаються до наступного рядка із залишком (таблицю власних колонок з такими рядками не перевіряють), а якщо
+файл не оголосив кінцевий залишок, `bounds.closing` береться з ланцюжка. `bounds` — дати й залишки на кінцях для розриву історії;
 `historyGap(previous, next)` → `continuous` / `gap` / `overlap` / `unknown` з діапазоном і різницею (попередню виписку
 шукає import-sessions). `account` — докази чужого рахунку: IBAN або маска картки з прив'язки (`maskedMismatch`, лише
 останні 4 символи) і валюта, якої рахунок не тримає. `signs` — підстава знака кожного рядка (`SIGN_BASES`, від сильнішої)
@@ -151,6 +155,9 @@ BUD-01@poc (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   колонок, клітинка до 200 символів, керівні й напрямкові символи — пробіли; номери рядків з 1, як в аркуші; `sheets`, `sheet`,
   `totalRows`, `width`. Текстовий файл — відмова `NOT_A_SHEET`, невідомий аркуш — `UNKNOWN_SHEET`. XLS не читається. Містить клітинки
   файлу: не логувати й не аудитувати.
+- `chainBreaks(events, currency, declaredOpening?)` → `ChainResult | null` (розриви ланцюжка залишків понад
+  `balanceTolerance(currency)` — 1 мінімальну одиницю — в порядку файлу чи зворотному, з рядком і різницею першого);
+  потрібні для звірки кількох рахунків у `import-sessions`.
 - `fingerprintOf(signature)`, `compareSignatures(expected, actual)` → `match` / `changed` (зі схожістю) / `unknown`,
   `signatureSimilarity`; тип `FormatSignature`.
 - `checkPattern(source)` → `{ ok, groups }` або причина відмови (`PatternIssue`); `PATTERN_LIMITS`. Сам збіг — лише у
@@ -211,7 +218,7 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `domain/imp06-format.test.ts`, `application/imp06-read-file.test.ts`, `domain/imp06-alternatives.test.ts`,
 `adapters/isolation/imp06-parse-worker.test.ts`, `sec607-parse-worker-only.test.ts` (читання й збіг — лише у воркері),
 `application/imp02-events.test.ts`, `adapters/isolation/imp02-parse-events.test.ts`, `domain/imp06-followups.test.ts`, `application/imp06-recipe-rules.test.ts`,
-`domain/sec619-header-bound.test.ts`, `application/imp05-checks.test.ts`,
+`domain/sec619-header-bound.test.ts`, `application/imp05-checks.test.ts`, `application/imp17-balance-mismatch.test.ts`,
 `adapters/isolation/imp05-parse-checks.test.ts`, `application/sec632-checks.test.ts`,
 `adapters/isolation/sec624-parse-concurrency.test.ts`, `adapters/isolation/sec639-opener-wipe.test.ts`,
 `application/bud21-history-parse.test.ts`, `adapters/isolation/bud21-history-worker.test.ts` (файл історії),
