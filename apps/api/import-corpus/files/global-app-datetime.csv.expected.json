@@ -1,0 +1,89 @@
+{
+  "file": "global-app-datetime.csv",
+  "country": "LT",
+  "region": "global",
+  "locale": "en",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["дата з часом ISO", "тип операції великими літерами"],
+  "source": "типовий для фінтех-застосунків",
+  "opening": "709.29",
+  "closing": "2103.80",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2820.82",
+      "currency": "EUR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-34.14",
+      "currency": "EUR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-94.83",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-64.11",
+      "currency": "EUR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1280.62",
+      "currency": "EUR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-29.05",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-24.35",
+      "currency": "EUR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "294.95",
+      "currency": "EUR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-191.41",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "17.92",
+      "currency": "EUR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-4.33",
+      "currency": "EUR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-16.34",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

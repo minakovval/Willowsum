@@ -1,0 +1,95 @@
+{
+  "file": "ua-card-cp1251.csv",
+  "country": "UA",
+  "region": "europe",
+  "locale": "uk-UA",
+  "format": "csv",
+  "encoding": "windows-1251",
+  "accountCurrency": "UAH",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "Windows-1251",
+    "крапка з комою",
+    "пробіл між тисячами, кома в дробах",
+    "дата з часом в одній клітинці",
+    "новіші рядки зверху"
+  ],
+  "source": "типовий для українських карткових виписок",
+  "opening": "106634.88",
+  "closing": "162669.12",
+  "rows": [
+    {
+      "date": "2025-12-04",
+      "amount": "-1720.32",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-383.04",
+      "currency": "UAH",
+      "description": "Комісія за обслуговування"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "1056.48",
+      "currency": "UAH",
+      "description": "Повернення коштів Вигаданий маркет"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-6100.80",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "16233.60",
+      "currency": "UAH",
+      "description": "Переказ від Олени К."
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-8308.80",
+      "currency": "UAH",
+      "description": "Зняття готівки Банкомат 0042"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-1863.84",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-59651.04",
+      "currency": "UAH",
+      "description": "Переказ на картку Іван П."
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3502.08",
+      "currency": "UAH",
+      "description": "Комунальні послуги Вигаданий водоканал"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-4586.88",
+      "currency": "UAH",
+      "description": "Аптека «Приклад»"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-684.00",
+      "currency": "UAH",
+      "description": "Кав'ярня «Синтетика»"
+    },
+    {
+      "date": "2025-10-28",
+      "amount": "125544.96",
+      "currency": "UAH",
+      "description": "Зарплата ТОВ «Вигадана Зірка»"
+    }
+  ]
+}

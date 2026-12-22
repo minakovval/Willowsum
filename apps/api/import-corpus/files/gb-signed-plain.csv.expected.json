@@ -1,0 +1,89 @@
+{
+  "file": "gb-signed-plain.csv",
+  "country": "GB",
+  "region": "europe",
+  "locale": "en-GB",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "GBP",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["день перед місяцем (03/11 — 3 листопада)", "порядковий номер першою колонкою"],
+  "source": "типовий для британських банків",
+  "opening": "760.73",
+  "closing": "3108.10",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2741.92",
+      "currency": "GBP",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-8.62",
+      "currency": "GBP",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-67.88",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-75.26",
+      "currency": "GBP",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-276.27",
+      "currency": "GBP",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-31.58",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-146.26",
+      "currency": "GBP",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "371.36",
+      "currency": "GBP",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-152.66",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "33.43",
+      "currency": "GBP",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-6.06",
+      "currency": "GBP",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-34.75",
+      "currency": "GBP",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}
