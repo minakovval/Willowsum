@@ -1,0 +1,89 @@
+{
+  "file": "global-camt053.xml",
+  "country": "CH",
+  "region": "global",
+  "locale": "en",
+  "format": "camt053",
+  "encoding": "utf-8",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["ISO 20022 camt.053", "сума без знака + CdtDbtInd", "сальдо OPBD / CLBD"],
+  "source": "ISO 20022 camt.053.001.08, www.itau.com.br/media/dam/m/f93a4a663581443/original/itau-empresas-manual-camt-053.pdf",
+  "opening": "3442.51",
+  "closing": "5233.77",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "3119.86",
+      "currency": "EUR",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-44.20",
+      "currency": "EUR",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-41.26",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-72.13",
+      "currency": "EUR",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1258.24",
+      "currency": "EUR",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-10.24",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-121.96",
+      "currency": "EUR",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "298.30",
+      "currency": "EUR",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-98.69",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "36.49",
+      "currency": "EUR",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-3.44",
+      "currency": "EUR",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-13.23",
+      "currency": "EUR",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

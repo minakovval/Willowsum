@@ -161,6 +161,7 @@ describe("ACC-08@poc FR 5: the time zone of a new space", () => {
       dataRegion: "eu",
       reportingCurrency: "EUR",
       timeZone: "Europe/Madrid",
+      idleTimeoutMinutes: 15,
     });
   });
 

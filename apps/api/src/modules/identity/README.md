@@ -28,6 +28,9 @@ ACC-05@poc, частина a (сервер): п. 1–5, AC1, AC3, AC5, AC6 — �
 з браузера під час реєстрації, зміна пароля зі step-up поточним паролем; ACC-04@poc п. 6 (зміна пароля в профілі
 завершує всі інші сесії); NFR-01@poc п. 12, 13, AC5–AC8; NFR-15@poc п. 4, AC2, AC5
 ([рішення](../../../../../docs/decisions/log/2026-11-14-acc05-profile-password.md)). UI — рядок 110 плану хвилі 2.
+ACC-04@accounts, сервер (хвиля 18, рядок 1): п. 1, 7, AC1, AC8, AC11, EC2 (ACC-08@accounts AC8; NFR-01@accounts п. 9–11,
+AC5) — «Вийти з усіх інших пристроїв» і тайм-аут бездіяльності 5–60 хв, найсуворіший з просторів акаунта. Екрани — рядки
+32 і 35. З AC10 зроблено лише частину без зміни email і банківських підключень (їх ще немає).
 
 ## Публічний інтерфейс
 
@@ -58,6 +61,11 @@ ACC-05@poc, частина a (сервер): п. 1–5, AC1, AC3, AC5, AC6 — �
     сесію без нового токена; повернення старішого завершує сесію (`token-reuse` → `ended-elsewhere`). Фонові запити
     сесію не продовжують.
   - `DELETE /v1/session` (`signOut`) — вихід браузера (усіх його вкладок).
+  - `DELETE /v1/session/others` (`signOutOtherSessions`; прапорець `identity.profile`) → `{ status:
+    "signed-out-others" }`: усі інші сесії акаунта завершено одразу (`signed-out-elsewhere` → `ended-elsewhere`), ця
+    лишається; переліку сесій немає. Без живої сесії — 401, як `GET /v1/session`.
+  - Строк бездіяльності акаунта — найменший `idleTimeoutMinutes` його просторів (порт `FirstSpace`; типово 15 хв);
+    сервер перевіряє його на кожному запиті, у щоденній задачі та в `endAll`. `refresh` повертає його в `idleTimeoutS`.
   - `POST /v1/password-resets` (`requestPasswordReset`) — email → завжди `{ status: "requested" }`; пошук акаунта,
     посилання (60 хв, одноразове, новіше скасовує попередні; лист не частіше раз на 60 с і 5 на годину) і лист — після
     відповіді.
@@ -126,7 +134,7 @@ expiresInS: 300 }`: одноразове підтвердження цієї с�
 вхід підтвердженого акаунта з простором після перевірки пароля (`invalid-password`, `password-reset-required`; після
 відповіді, автор — система); блокування входу (`sign-in` — п'ятий невірний пароль, `step-up` — п'ятий невірний пароль
 step-up, #209); кожне завершення сесії з причиною (через `journaledStore`: сесії, які завершила транзакція, пишуться
-після її коміту; автор — користувач для `signed-out` і `password-change`, інакше система). Не пишуться: невдалий вхід
+після її коміту; автор — користувач для `signed-out`, `signed-out-elsewhere` і `password-change`, інакше система). Не пишуться: невдалий вхід
 для адреси без акаунта, непідтвердженого акаунта чи акаунта без простору (рішення власника 2026-11-14) і спроби,
 відхилені до перевірки пароля (блокування, CAPTCHA).
 
@@ -158,7 +166,7 @@ step-up, #209); кожне завершення сесії з причиною (
 
 Шар: platform. Модулі: audit (`apps/api/module-rules.json`) — зміни стану акаунта в журнал платформи (автор `system`,
 сутність `identity.account`, поле `state`, без email) і журнал входів у журнал простору (`identity.sign-in`).
-`household` — лише через порт `FirstSpace` (`ensureFirstSpace`, `membershipOf`), який передає `main.ts`; identity його
+`household` — лише через порт `FirstSpace` (`ensureFirstSpace`, `membershipOf`, `idleTimeoutMinutes`), який передає `main.ts`; identity його
 не імпортує.
 
 ## Події
@@ -183,7 +191,7 @@ SHA-256.
 | `email_confirmations`    | Посилання підтвердження: SHA-256 токена, строк (24 год), `used_at`, `revoked_at`                                                                                                                                                                                                                                          |
 | `registrations`          | Токен екрана «Перевірте пошту»: акаунт (немає для `outside`), `kind` (`new` / `existing` / `outside` — адреса поза переліком родини), строк, `closed_at`, `superseded_at` (пізніша реєстрація замінила пароль непідтвердженого акаунта)                                                                                   |
 | `password_resets`        | Посилання скидання пароля: SHA-256 токена, строк (60 хв), `used_at`, `revoked_at`                                                                                                                                                                                                                                         |
-| `sessions`               | SHA-256 поточного токена сесії, `last_seen_at` (остання дія користувача), `expires_at` (12 год), `ended_at`, `end_reason` (`signed-out`, `idle`, `expired`, `password-reset`, `token-reuse`, `not-me`, `password-change`, `step-up-locked`, `restore`)                                                                               |
+| `sessions`               | SHA-256 поточного токена сесії, `last_seen_at` (остання дія користувача), `expires_at` (12 год), `ended_at`, `end_reason` (`signed-out`, `idle`, `expired`, `password-reset`, `token-reuse`, `not-me`, `password-change`, `signed-out-elsewhere`, `step-up-locked`, `restore`)                                                                               |
 | `step_up_confirmations`  | Підтвердження step-up (NFR-01 п. 13): сесія, дія (`clear-data`; `password-change` лишається у схемі, зміну пароля воно не стосується), SHA-256 одноразового токена, строк (5 хв), `used_at`; ідуть разом із сесією                                                                                                                                                                         |
 | `sign_in_devices`        | Історія входів акаунта: SHA-256 ключа кожного пристрою, з якого був успішний вхід (`key_scheme` 2 — `device:<браузер>/<ОС>`; 1 — увесь `User-Agent` з історії до 2026-11-14: вхід з тим самим `User-Agent` розпізнає його і замінює ключем 2, міграція 0007), перший і останній вхід (NFR-15 п. 29); іде разом з акаунтом |
 | `not_me_links`           | Посилання «Це був не я»: SHA-256 токена, пристрій (SHA-256 і браузер та система з фіксованого переліку), час входу, маскована адреса клієнта, строк (7 днів), `used_at`; щоденна задача видаляє використані й прострочені                                                                                                 |

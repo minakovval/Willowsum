@@ -1,0 +1,17 @@
+#!/bin/sh
+# #2177 (F11): PostgreSQL of this server is reachable over TCP only from the server itself and from the application's
+# database network (bridge ws-db, 10.213.0.0/24, made by setup.sh). Everything else to port 5432 is dropped: the proxy
+# container, other Docker networks, the cloud network and the internet, whatever the image's own rules say. PostgreSQL
+# listens only on localhost and 10.213.0.1 and pg_hba.conf allows only that subnet; this is the third lock.
+# Its own chain, rewritten on every run; nothing else is touched. Installed by setup.sh as /opt/willowsum/db-guard and
+# run at boot by willowsum-db-guard.service, after the image's own rules are loaded. Idempotent.
+set -eu
+chain=WILLOWSUM-DB
+iptables -N "$chain" 2>/dev/null || true
+iptables -F "$chain"
+iptables -A "$chain" -i lo -j RETURN
+iptables -A "$chain" -i ws-db -s 10.213.0.0/24 -d 10.213.0.1/32 -j ACCEPT
+iptables -A "$chain" -j DROP
+# First in INPUT: the image of the server ends INPUT with a REJECT, which would also refuse the application.
+iptables -C INPUT -p tcp --dport 5432 -j "$chain" 2>/dev/null || iptables -I INPUT -p tcp --dport 5432 -j "$chain"
+echo "db-guard: port 5432 open only to the server itself and to ws-db"

@@ -1,0 +1,89 @@
+{
+  "file": "nz-preamble.csv",
+  "country": "NZ",
+  "region": "oceania",
+  "locale": "en-NZ",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "NZD",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["сім рядків шапки", "рік першим через косу риску"],
+  "source": "типовий для новозеландських банків",
+  "opening": "2558.35",
+  "closing": "4982.87",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "4588.86",
+      "currency": "NZD",
+      "description": "SALARY NORTHWIND FICTIVE LTD"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-11.02",
+      "currency": "NZD",
+      "description": "POS CORNER CAFE 0423"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-208.46",
+      "currency": "NZD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-155.30",
+      "currency": "NZD",
+      "description": "DIRECT DEBIT CITY WATER SAMPLE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1566.83",
+      "currency": "NZD",
+      "description": "TRANSFER TO J SAMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-61.50",
+      "currency": "NZD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-211.69",
+      "currency": "NZD",
+      "description": "ATM WITHDRAWAL HIGH ST"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "243.37",
+      "currency": "NZD",
+      "description": "RECEIVED FROM K TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-140.80",
+      "currency": "NZD",
+      "description": "CARD SUNNY BOOKS"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "43.81",
+      "currency": "NZD",
+      "description": "REFUND MAPLE GROCER"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-15.78",
+      "currency": "NZD",
+      "description": "MONTHLY ACCOUNT FEE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-80.14",
+      "currency": "NZD",
+      "description": "CARD SUNNY BOOKS"
+    }
+  ]
+}

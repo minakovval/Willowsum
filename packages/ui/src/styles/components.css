@@ -1422,6 +1422,42 @@
   inset-block-end: 100%;
 }
 
+/*
+ * CMP-25@ds (design v2, board DS14) FR 2: a dark `ink` panel without a frame or a shadow, 8 / 10 px, 13 px at 1.4,
+ * with a 10 px arrow of the same colour whose centre lies on the panel's edge, 24 px from the left (the script moves
+ * it when the window edge moves the panel). The chart tooltip (`.ws-chart-tip`) stays the white panel.
+ */
+[data-design="v2"] .ws-tooltip {
+  padding: var(--ws-space-2) calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  border: 0;
+  background: var(--ws-ink);
+  box-shadow: none;
+  color: var(--ws-surface-200);
+  line-height: 1.4;
+}
+
+[data-design="v2"] .ws-tooltip::before {
+  block-size: var(--ws-space-2);
+}
+
+[data-design="v2"] .ws-tooltip::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: var(--ws-tooltip-arrow, var(--ws-space-5));
+  inline-size: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-2) + var(--ws-space-1) / 2);
+  background: var(--ws-ink);
+  transform: rotate(45deg);
+}
+
+[data-design="v2"] .ws-tooltip[data-placement="top"]::after {
+  inset-block-end: calc((var(--ws-space-2) + var(--ws-space-1) / 2) / -2);
+}
+
+[data-design="v2"] .ws-tooltip[data-placement="bottom"]::after {
+  inset-block-start: calc((var(--ws-space-2) + var(--ws-space-1) / 2) / -2);
+}
+
 /* CMP-25@PoC: one line cut off with an ellipsis; focusable (with the DS-14 ring) only while cut off. */
 .ws-truncate {
   display: block;
@@ -1540,6 +1576,53 @@
   inset-block-start: 100%;
   inset-inline-start: 0;
   margin: var(--ws-space-1) 0 0;
+}
+
+/*
+ * CMP-22@ds (design v2, board DS14) FR 1–2: the fill is a gradient from `surface-300` at the edges to
+ * `skeleton-highlight` in the middle; bars 6 px, the 40 px sum block 10 px, the 44 px row tile `radius-lg`; rows
+ * have 14 / 20 px and a `line` between them. The shapes stay unseen for the first 300 ms (the script).
+ */
+.ws-skeleton-shapes[data-pending],
+.ws-skeleton-table[data-pending],
+.ws-skeleton-calendar[data-pending] {
+  visibility: hidden;
+}
+
+/* Reduced motion keeps the static `skeleton` colour of base.css. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-design="v2"] .ws-skeleton {
+    background-color: var(--ws-surface-300);
+    background-image: linear-gradient(
+      90deg,
+      var(--ws-surface-300) 0%,
+      var(--ws-skeleton-highlight) 50%,
+      var(--ws-surface-300) 100%
+    );
+  }
+}
+
+[data-design="v2"] .ws-skeleton-shapes--row .ws-skeleton-row {
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-5) - var(--ws-space-1));
+}
+
+[data-design="v2"] .ws-skeleton-row + .ws-skeleton-row {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+/* A loading list row is padded by the row itself. */
+[data-design="v2"] :is(.ws-list-row-loading, .ws-tx-row-loading) .ws-skeleton-row {
+  padding: 0;
+}
+
+[data-design="v2"] .ws-skeleton--tile {
+  inline-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) - var(--ws-space-1));
+  border-radius: var(--ws-radius-lg);
+}
+
+[data-design="v2"] .ws-skeleton--field {
+  border-radius: calc(var(--ws-radius-md) + var(--ws-space-1) / 2);
 }
 
 /*
@@ -2940,6 +3023,78 @@ a.ws-goal-line:focus-visible {
   cursor: progress;
 }
 
+/*
+ * Design v2 dialog (release ds, row C5b; board DS14 «Діалог», CMP-21 has no ds slice): one white surface with no
+ * separate action bar, 24 px padding, an 18/24 title (the board draws 20; no 20 px type token) and 14 px `ink` text on one left edge, the buttons
+ * at the end at their own width. Corners, shadow, scrim and blur stay as DS-09@ds states them (PR body).
+ */
+[data-design="v2"] .ws-dialog-body {
+  padding: var(--ws-space-5) var(--ws-space-5) var(--ws-space-3);
+}
+
+[data-design="v2"] .ws-dialog-close.ws-icon-button {
+  inset-block-start: calc(var(--ws-space-5) - var(--ws-space-1));
+  inset-inline-end: var(--ws-space-4);
+}
+
+[data-design="v2"] .ws-dialog[data-align] .ws-dialog-head {
+  align-items: flex-start;
+  padding-inline: 0 var(--ws-space-6);
+  text-align: start;
+}
+
+/*
+ * A short confirmation (a title, one or two sentences, one or two buttons) is 440 px wide. A dialog with fields keeps
+ * 560, and so does a question with three buttons: CMP-21 wants «Зберегти зміни?» in one row.
+ */
+[data-design="v2"]
+  .ws-dialog[data-align="center"]:not(
+    [data-size="split"],
+    [data-size="wide"],
+    :has(.ws-dialog-action:nth-child(3))
+  ) {
+  width: min(var(--ws-dialog-width-confirm), calc(100% - 2 * var(--ws-space-4)));
+}
+
+/* DS14 draws no icon tile in a dialog: the title and the colour of the main action carry the meaning. */
+[data-design="v2"] .ws-dialog-icon {
+  display: none;
+}
+
+[data-design="v2"] .ws-dialog-title {
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+}
+
+[data-design="v2"] .ws-dialog-text {
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] .ws-dialog-foot {
+  padding: var(--ws-space-3) var(--ws-space-5) var(--ws-space-5);
+  border-block-start: 0;
+  background: var(--ws-surface-200);
+}
+
+/* A body that scrolls (Dialog gives it a tab stop) shows where it ends above the buttons, also at 200 % zoom. */
+[data-design="v2"] .ws-dialog-body[tabindex="0"] + .ws-dialog-foot {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] .ws-dialog-actions:not([data-layout="column"], [data-bar="form"]) {
+  grid-auto-columns: max-content;
+  justify-content: end;
+}
+
+/* The bar of a form keeps a line above it, as the side panel of the board. */
+[data-design="v2"] .ws-dialog-foot:has(> .ws-dialog-actions[data-bar="form"]) {
+  padding-block-start: var(--ws-space-4);
+  border-block-start: 1px solid var(--ws-line);
+}
+
 /* The bar of a form: «Скасувати» at the start; «Назад», «Далі» and the main action at the end, each its own width. */
 .ws-dialog-actions[data-bar="form"] {
   display: flex;
@@ -3220,6 +3375,47 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
+ * Design v2 steps (release ds, row C5b; boards DS13 «Кроки», DSP02 «Кроки · стани»): a step not passed is named in
+ * `ink-muted`, the current one stands on `surface-300` in 600, the page dashes are 1.5 px `line`; the marker number is
+ * 600. A passed step that opens again keeps `ink` and underlines on hover.
+ */
+[data-design="v2"]
+  .ws-stepper-step:not([data-state="current"], [data-state="error"], [data-state="available"]) {
+  color: var(--ws-ink-muted);
+}
+
+[data-design="v2"] .ws-stepper-step[data-state="done"]:not([aria-disabled="true"]) {
+  color: var(--ws-ink);
+}
+
+[data-design="v2"] button.ws-stepper-step:not([aria-disabled="true"]):hover {
+  background: var(--ws-surface-300);
+}
+
+[data-design="v2"] button.ws-stepper-step:not([aria-disabled="true"]):hover .ws-stepper-label {
+  text-decoration: underline;
+}
+
+[data-design="v2"] .ws-stepper-step[data-state="current"] {
+  background: var(--ws-surface-300);
+  font-weight: var(--ws-text-heading-3-weight);
+}
+
+[data-design="v2"] .ws-stepper-dash {
+  height: calc(var(--ws-space-1) * 3 / 8);
+  background: var(--ws-line);
+}
+
+[data-design="v2"] .ws-stepper[data-size="page"] .ws-stepper-dash {
+  width: var(--ws-space-5);
+}
+
+[data-design="v2"] .ws-step-marker:not([data-state="error"]),
+[data-design="v2"] .ws-stepper-step:not([data-state="error"]) .ws-stepper-mark {
+  font-weight: var(--ws-text-heading-3-weight);
+}
+
+/*
  * SCR-02 «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
  * is pinned over the content). «Назад», the status line (Inter 14/20, `ink-muted`),
  * the reason of an unavailable action, then the quiet and the primary action on the right.
@@ -3257,6 +3453,35 @@ button.ws-stepper-step[aria-disabled="true"] {
   justify-content: flex-end;
   gap: var(--ws-space-2);
   margin-inline-start: auto;
+}
+
+/*
+ * Design v2 wizard bar (release ds, row C5b; board DSP02 «Нижня панель майстра»): 14 × 20 px, «Назад» is quiet `ink`,
+ * the reason of an unavailable action is a small line under the buttons at the end.
+ */
+[data-design="v2"] .ws-wizard-bar {
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) calc(var(--ws-space-4) + var(--ws-space-1));
+}
+
+[data-design="v2"] .ws-wizard-bar > .ws-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+[data-design="v2"] .ws-wizard-bar > .ws-button:hover {
+  background: var(--ws-surface-300);
+}
+
+[data-design="v2"] .ws-wizard-bar > .ws-button:active {
+  background: var(--ws-line);
+}
+
+[data-design="v2"] .ws-wizard-bar-reason {
+  flex-basis: 100%;
+  order: 1;
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  text-align: end;
 }
 
 /*
@@ -3325,6 +3550,42 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
+}
+
+/*
+ * Design v2 decision list (release ds, row C5b; board DSP02 «Список рішень»): square rows between `line` dividers,
+ * the title in 500 (600 on the current row), the count and the quiet action in columns at the end.
+ */
+[data-design="v2"] .ws-decision-heading {
+  font-size: var(--ws-text-action-size);
+  font-weight: var(--ws-text-heading-3-weight);
+}
+
+[data-design="v2"] .ws-decision-rows {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] .ws-decision-row {
+  padding-block: var(--ws-space-3);
+  border-radius: var(--ws-radius-none);
+}
+
+[data-design="v2"] .ws-decision-title {
+  font-weight: var(--ws-text-action-weight);
+}
+
+[data-design="v2"] .ws-decision-row[data-state="current"] .ws-decision-title {
+  font-weight: var(--ws-text-heading-3-weight);
+}
+
+[data-design="v2"] .ws-decision-count {
+  min-width: calc(var(--ws-space-8) * 2);
+  text-align: end;
+}
+
+[data-design="v2"] .ws-decision-row > .ws-button {
+  justify-content: flex-end;
+  min-width: calc(var(--ws-space-8) + var(--ws-space-7));
 }
 
 /*
@@ -4907,6 +5168,64 @@ button.ws-calendar-title:focus-visible,
   outline-offset: var(--ws-focus-ring-offset);
 }
 
+/*
+ * CMP-20@ds (design v2, board DS14) FR 2–4: 25 × space-4 wide, 12 / 14 / 12 / 16 px, `radius-lg`, `surface-200`
+ * body-sm on `ink`, `shadow-toast`, bottom centre of the window; an 18 px state symbol without a circle and the
+ * action in the dark-panel roles, weight 500, no underline. A success or info message stands above an open error
+ * (the stack's order).
+ */
+[data-design="v2"] .ws-toast {
+  inset-inline: var(--ws-space-4);
+  margin-inline: auto;
+  inline-size: calc(var(--ws-space-4) * 25);
+  max-inline-size: calc(100vw - 2 * var(--ws-space-4));
+  padding: var(--ws-space-3) calc(var(--ws-space-3) + var(--ws-space-1) / 2) var(--ws-space-3)
+    var(--ws-space-4);
+  border-radius: var(--ws-radius-lg);
+  color: var(--ws-surface-200);
+  box-shadow: var(--ws-shadow-toast);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] .ws-toast-stack {
+  inset-inline: var(--ws-space-4);
+  align-items: center;
+  pointer-events: none;
+}
+
+[data-design="v2"] .ws-toast-stack > .ws-toast {
+  pointer-events: auto;
+}
+
+[data-design="v2"] .ws-toast-marker {
+  inline-size: auto;
+  block-size: auto;
+  background: transparent;
+  color: var(--ws-surface-200);
+}
+
+[data-design="v2"] .ws-toast[data-tone="success"] .ws-toast-marker {
+  color: var(--ws-inverse-gain);
+}
+
+[data-design="v2"] .ws-toast[data-tone="error"] .ws-toast-marker {
+  color: var(--ws-inverse-loss);
+}
+
+[data-design="v2"] .ws-toast-marker svg {
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-toast-action {
+  color: var(--ws-inverse-link);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  text-decoration: none;
+}
+
 /* The 12 px symbol of the marker (the icon set draws from 16 px). */
 .ws-toast-marker svg {
   inline-size: var(--ws-space-3);
@@ -5013,6 +5332,99 @@ button.ws-calendar-title:focus-visible,
   line-height: var(--ws-text-body-sm-line);
   font-variant-numeric: tabular-nums;
   user-select: all;
+}
+/*
+ * Design v2 states (release ds, row C5b; board DS14 «Порожній стан», «Помилка»; NoAccessState by analogy). An area
+ * state: title 18/24, text up to 320 px, 12 px between the actions. The empty area draws the board's figure — a
+ * 120 × 84 `brand-tint` plate with the icon on a white tile and two bars. The error is named in `ink`; `loss` stays on
+ * its «✕», which on an area is a 56 px tile.
+ */
+[data-design="v2"] .ws-state-tile {
+  background: var(--ws-brand-tint);
+}
+
+[data-design="v2"] .ws-state[data-placement="area"] {
+  gap: var(--ws-space-3);
+}
+
+[data-design="v2"] .ws-state[data-placement="area"] .ws-state-title {
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+}
+
+[data-design="v2"] .ws-state[data-placement="area"] .ws-state-text {
+  max-inline-size: calc(var(--ws-space-8) * 5);
+}
+
+[data-design="v2"] .ws-state[data-placement="area"] .ws-state-actions {
+  justify-content: center;
+  gap: var(--ws-space-3);
+  margin-block-start: var(--ws-space-2);
+}
+
+[data-design="v2"] .ws-state[data-state="empty"][data-placement="area"] .ws-state-tile {
+  position: relative;
+  justify-items: start;
+  inline-size: calc(var(--ws-space-7) * 2 + var(--ws-space-5));
+  block-size: calc(var(--ws-space-8) + var(--ws-space-5) - var(--ws-space-1));
+  margin-block-end: var(--ws-space-2);
+  padding-inline-start: var(--ws-space-4);
+}
+
+[data-design="v2"] .ws-state[data-state="empty"][data-placement="area"] .ws-state-tile > .ws-icon {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--ws-space-7) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-7) + var(--ws-space-1));
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+}
+
+[data-design="v2"] .ws-state[data-state="empty"][data-placement="area"] .ws-state-tile::before,
+[data-design="v2"] .ws-state[data-state="empty"][data-placement="area"] .ws-state-tile::after {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--ws-space-5);
+  inset-inline-end: var(--ws-space-4);
+  inline-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  block-size: var(--ws-space-2);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-surface-200);
+}
+
+[data-design="v2"] .ws-state[data-state="empty"][data-placement="area"] .ws-state-tile::after {
+  inset-block-start: calc(var(--ws-space-5) + var(--ws-space-4));
+  inline-size: calc(var(--ws-space-5) + var(--ws-space-1) / 2);
+}
+
+[data-design="v2"] .ws-state[data-state="no-access"] .ws-state-tile {
+  border-radius: var(--ws-radius-xl);
+}
+
+[data-design="v2"] .ws-state[data-state="error"] .ws-state-title {
+  color: var(--ws-ink);
+}
+
+[data-design="v2"] .ws-state[data-state="error"] .ws-state-title > [aria-hidden="true"] {
+  color: var(--ws-loss);
+}
+
+[data-design="v2"]
+  .ws-state[data-state="error"][data-placement="area"]
+  .ws-state-title
+  > [aria-hidden="true"] {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--ws-space-7) + var(--ws-space-2));
+  block-size: calc(var(--ws-space-7) + var(--ws-space-2));
+  margin-inline: auto;
+  margin-block-end: var(--ws-space-4);
+  border-radius: var(--ws-radius-xl);
+  background: var(--ws-tint-negative);
+}
+
+[data-design="v2"] .ws-state-code {
+  font-size: var(--ws-text-subline-size);
 }
 
 /*
@@ -6066,6 +6478,77 @@ button.ws-calendar-title:focus-visible,
 .ws-banner-close:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);
+}
+
+/*
+ * CMP-19@ds (design v2, board DS14) FR 1–3: a page banner is tinted by its tone, no frame, `radius-lg`,
+ * 14 / 12 / 14 / 16 px; the icon (18 px in a 20 px cell) and the action stand at the middle of the body; «×» is
+ * 32 × 32 px, `radius-md`; an error keeps the place of «×» empty. The inline variant stays as CMP-19@poc.
+ */
+[data-design="v2"] .ws-banner[data-variant="page"] {
+  padding: calc(var(--ws-space-3) + var(--ws-space-1) / 2) var(--ws-space-3)
+    calc(var(--ws-space-3) + var(--ws-space-1) / 2) var(--ws-space-4);
+  border: 0;
+  border-radius: var(--ws-radius-lg);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="info"] {
+  background-color: var(--ws-tint-info);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="success"] {
+  background-color: var(--ws-tint-positive);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="warning"] {
+  background-color: var(--ws-tint-warning);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="error"] {
+  background-color: var(--ws-tint-negative);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-marker {
+  align-self: center;
+  justify-content: center;
+  inline-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  block-size: calc(var(--ws-space-4) + var(--ws-space-1));
+  align-items: center;
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-text {
+  margin-block-start: calc(var(--ws-space-1) / 2);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  color: var(--ws-ink);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-action {
+  align-self: center;
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-close {
+  align-self: center;
+  inline-size: var(--ws-space-6);
+  block-size: var(--ws-space-6);
+  border-radius: var(--ws-radius-md);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"] .ws-banner-close::after {
+  inset: calc((var(--ws-space-6) - var(--ws-touch-target)) / 2);
+}
+
+[data-design="v2"] .ws-banner[data-variant="page"][data-tone="error"] .ws-banner-close {
+  visibility: hidden;
+}
+
+[data-design="v2"]
+  .ws-banner[data-variant="page"][data-tone="error"]:has(.ws-banner-action):not(
+    :has(.ws-banner-close)
+  )::after {
+  content: "";
+  flex: none;
+  inline-size: var(--ws-space-6);
 }
 
 .ws-checkbox-hint {

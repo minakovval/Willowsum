@@ -1,0 +1,89 @@
+{
+  "file": "jo-three-decimals.csv",
+  "country": "JO",
+  "region": "middle-east",
+  "locale": "ar-JO",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "JOD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["три знаки після крапки", "арабські заголовки"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "582.254",
+  "closing": "1571.554",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "2432.726",
+      "currency": "JOD",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-16.559",
+      "currency": "JOD",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-89.161",
+      "currency": "JOD",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-47.088",
+      "currency": "JOD",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1016.831",
+      "currency": "JOD",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-21.754",
+      "currency": "JOD",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-139.035",
+      "currency": "JOD",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "49.881",
+      "currency": "JOD",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-177.138",
+      "currency": "JOD",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "30.966",
+      "currency": "JOD",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-3.159",
+      "currency": "JOD",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-13.548",
+      "currency": "JOD",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

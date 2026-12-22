@@ -3023,6 +3023,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/session/others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign out of every other device («Вийти з усіх інших пристроїв») */
+        delete: operations["signOutOtherSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/session/refresh": {
         parameters: {
             query?: never;
@@ -3088,7 +3105,7 @@ export type paths = {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename the current space or change its time zone (Owner) */
+        /** Rename the current space, change its time zone or session idle timeout (Owner) */
         patch: operations["renameSpace"];
         trace?: never;
     };
@@ -36407,6 +36424,94 @@ export interface operations {
             };
         };
     };
+    signOutOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every session of the account but this one has ended (ACC-04 FR 1); their next request answers 401 SESSION_ENDED, ended-elsewhere. There is no list of sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        status: "signed-out-others";
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign-in is required (UNAUTHENTICATED); The session has ended; sign in again (SESSION_ENDED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the function is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 60 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     refreshSession: {
         parameters: {
             query?: never;
@@ -36416,7 +36521,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The client sends it for user actions only (click, input, navigation; ACC-04 business rules), never for background requests. The 15 min idle deadline moves for every tab of the browser and the session cookie gets a new token (NFR-01 FR 12); the 12 h end never moves. A token replaced less than 30 s ago (another tab's request on its way) extends the session without a new token; one replaced earlier ends the session (401 SESSION_ENDED, ended-elsewhere) */
+            /** @description The client sends it for user actions only (click, input, navigation; ACC-04 business rules), never for background requests. The idle deadline moves for every tab of the browser and the session cookie gets a new token (NFR-01 FR 12); the 12 h end never moves. A token replaced less than 30 s ago (another tab's request on its way) extends the session without a new token; one replaced earlier ends the session (401 SESSION_ENDED, ended-elsewhere) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -36709,6 +36814,7 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         dataRegion: "eu";
+                        idleTimeoutMinutes: number;
                         name: string;
                         /** @enum {string} */
                         reportingCurrency: "EUR";
@@ -36802,6 +36908,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    idleTimeoutMinutes?: number;
                     name?: string;
                     timeZone?: string;
                 };
@@ -36817,6 +36924,7 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         dataRegion: "eu";
+                        idleTimeoutMinutes: number;
                         name: string;
                         /** @enum {string} */
                         reportingCurrency: "EUR";
