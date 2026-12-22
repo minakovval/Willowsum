@@ -121,7 +121,26 @@ export interface FileRejection {
 }
 
 /** The originals in file-storage (kind «виписка»), as this module uses them. */
+/** One stored original. */
+export interface StoredOriginal {
+  readonly id: string;
+  readonly format: string;
+  readonly sizeBytes: number;
+  readonly fileName: string;
+  /** The SHA-256 of the bytes, hex (IMP-04 FR 3: the same file). */
+  readonly sha256: string;
+}
+
 export interface Originals {
+  /**
+   * IMP-01@import FR 10: reads one uploaded file under the request's budget; a ZIP or GZ archive gives its files.
+   * Each is stored by its `store`; `done` follows the last one. `RejectedFile` when the upload, or one file, is not
+   * accepted.
+   */
+  receive(request: Parameters<Originals["store"]>[0]): Promise<{
+    readonly files: readonly { readonly fileName: string; store(): Promise<StoredOriginal> }[];
+    done(): void;
+  }>;
   /** Reads the file under the request's budget and stores it; `RejectedFile` when it is not accepted. */
   store(request: {
     readonly householdId: string;
@@ -132,14 +151,7 @@ export interface Originals {
     readonly declaredBytes?: number;
     readonly budget: OriginalsBudget;
     readonly body: AsyncIterable<Uint8Array> & { destroy?(): void };
-  }): Promise<{
-    readonly id: string;
-    readonly format: string;
-    readonly sizeBytes: number;
-    readonly fileName: string;
-    /** The SHA-256 of the bytes, hex (IMP-04 FR 3: the same file). */
-    readonly sha256: string;
-  }>;
+  }): Promise<StoredOriginal>;
   /** A budget of one upload request: at most `bytes` of files together (the batch's room, ≤ 600 MiB). */
   budget(declaredBytes: number | undefined, bytes: number): OriginalsBudget;
   /** A file name as file-storage keeps it (one line, no path, ≤ 255 characters): a rejected file's too. */
@@ -292,27 +304,20 @@ export async function addFiles(
   const budget = originals.budget(upload.declaredBytes, Math.max(room, 0));
   const outcomes: FileOutcome[] = [];
   const handOffs: BatchHandOff[] = [];
-  for await (const part of upload.files) {
-    let stored: Awaited<ReturnType<Originals["store"]>> | null = null;
+  /** One file of the upload as a row of the batch: stored by `store`, or refused by it. */
+  const keep = async (fileName: string, store: () => Promise<StoredOriginal>): Promise<void> => {
+    let stored: StoredOriginal | null = null;
     let rejection: FileRejection | null = null;
     try {
       const count = await run(async (tx) => used(await tx.files(batchId)).count);
       if (count >= BATCH_LIMITS.files) throw new RejectedFile(batchRejection("BATCH_TOO_MANY_FILES"));
-      stored = await originals.store({
-        householdId: caller.householdId,
-        actorId: caller.actorId,
-        fileName: part.fileName,
-        ...(upload.declaredBytes !== undefined ? { declaredBytes: upload.declaredBytes } : {}),
-        budget,
-        body: part.stream,
-      });
+      stored = await store();
     } catch (error) {
       if (!(error instanceof RejectedFile)) throw error;
       rejection =
         room < BATCH_LIMITS.bytes && error.rejection.code === "REQUEST_TOO_LARGE"
           ? batchRejection("BATCH_TOO_LARGE")
           : error.rejection;
-      part.stream.destroy();
     }
     const kept = stored;
     const outcome = await run(async (tx): Promise<FileOutcome | BatchState | null> => {
@@ -322,7 +327,7 @@ export async function addFiles(
       const now = used(await tx.files(batchId));
       if (now.count >= BATCH_LIMITS.files) {
         rejection = batchRejection("BATCH_TOO_MANY_FILES");
-        return { file: null, fileName: originals.cleanName(part.fileName), rejection };
+        return { file: null, fileName: originals.cleanName(fileName), rejection };
       }
       if (kept && now.bytes + kept.sizeBytes > BATCH_LIMITS.bytes)
         rejection = batchRejection("BATCH_TOO_LARGE");
@@ -331,7 +336,7 @@ export async function addFiles(
         id: deps.newId(),
         batchId,
         position: now.position + 1,
-        fileName: kept?.fileName ?? originals.cleanName(part.fileName),
+        fileName: kept?.fileName ?? originals.cleanName(fileName),
         fileId: accepted?.id ?? null,
         format: accepted?.format ?? null,
         sizeBytes: accepted?.sizeBytes ?? null,
@@ -364,6 +369,34 @@ export async function addFiles(
     if (outcome === null) throw new BatchNotFoundError();
     if (typeof outcome === "string") throw new BatchStateErrorFor(outcome);
     outcomes.push(outcome);
+  };
+  for await (const part of upload.files) {
+    let received: Awaited<ReturnType<Originals["receive"]>>;
+    try {
+      // A full batch takes nothing more: the upload is not read.
+      const count = await run(async (tx) => used(await tx.files(batchId)).count);
+      if (count >= BATCH_LIMITS.files) throw new RejectedFile(batchRejection("BATCH_TOO_MANY_FILES"));
+      received = await originals.receive({
+        householdId: caller.householdId,
+        actorId: caller.actorId,
+        fileName: part.fileName,
+        ...(upload.declaredBytes !== undefined ? { declaredBytes: upload.declaredBytes } : {}),
+        budget,
+        body: part.stream,
+      });
+    } catch (error) {
+      if (!(error instanceof RejectedFile)) throw error;
+      // Refused as a whole: one rejected row under the upload's own name.
+      await keep(part.fileName, () => Promise.reject(error));
+      part.stream.destroy();
+      continue;
+    }
+    try {
+      for (const file of received.files) await keep(file.fileName, () => file.store());
+    } finally {
+      received.done();
+    }
+    part.stream.destroy();
   }
   const final = await run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
