@@ -123,12 +123,20 @@ export function namedFromFile(
   });
 }
 
-/** A choice is complete when «Це мій наявний» has its account and «Додати до іншого…» its row. */
-export const complete = (c: Choice | undefined): boolean =>
-  c !== undefined &&
-  (c.action === "create" || c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
+/**
+ * FR 7: the operations print a currency but the file names none for the account: it is not guessed from them
+ * (owner, 2026-12-22), so «Створити рахунок» cannot be sent for such a row.
+ */
+export const currencyUnknown = (r: AccountRow): boolean => !r.currency && rowCurrencies(r).length > 0;
 
-/** The rows that can be a target of `source`: of the same file, not itself, itself made or existing. */
+/** A choice is complete when «Створити рахунок» can be made, «Це мій наявний» has its account, «Додати до іншого…» its row. */
+export const complete = (c: Choice | undefined, r: AccountRow): boolean =>
+  c !== undefined &&
+  (c.action === "create"
+    ? !currencyUnknown(r)
+    : c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
+
+/** The rows that can be a target of `source`: in every file of it (the server joins within one file), not itself, itself made or existing. */
 export function targetsOf(
   source: AccountRow,
   rows: readonly AccountRow[],
@@ -147,12 +155,12 @@ export function hasTarget(
 }
 
 function isTargetOf(source: AccountRow, choices: ReadonlyMap<string, Choice>): (r: AccountRow) => boolean {
-  const file = source.parts[0]!.fileId;
   const sid = rowId(source);
   return (r) => {
-    if (rowId(r) === sid || !r.parts.some((p) => p.fileId === file)) return false;
+    if (rowId(r) === sid) return false;
+    if (!source.parts.every((q) => r.parts.some((p) => p.fileId === q.fileId))) return false;
     const a = choices.get(rowId(r))?.action;
-    return a === "create" || a === "existing";
+    return (a === "create" && !currencyUnknown(r)) || a === "existing";
   };
 }
 
@@ -227,14 +235,14 @@ export function shownRows(
   return out;
 }
 
-/** FR 8: the accounts that will be made — the rows shown with «Створити рахунок». */
-export const createdCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => s.choice.action === "create").length;
+const made = (s: Shown): boolean => s.choice.action === "create" && !currencyUnknown(s.row);
+
+/** FR 8: the accounts that will be made — the rows shown with «Створити рахунок» that can be made. */
+export const createdCount = (shown: readonly Shown[]): number => shown.filter(made).length;
 
 /** FR 8: the accounts that will be made with no balance for today in any currency (the balance is then incomplete). */
 export const lackingCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => s.choice.action === "create" && Object.keys(s.choice.balances ?? {}).length === 0)
-    .length;
+  shown.filter((s) => made(s) && Object.keys(s.choice.balances ?? {}).length === 0).length;
 
 /** FR 6 (AC30): the bank and the card the file names for its one account, as row data. */
 export interface Facts {
