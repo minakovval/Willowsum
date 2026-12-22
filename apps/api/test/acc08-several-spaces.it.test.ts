@@ -288,7 +288,10 @@ describe("ACC-08@accounts: «Створити простір»", () => {
       `INSERT INTO household.account_spaces (account_id, space_id, role) VALUES ($1, $2, 'viewer')`,
       [other.accountId, me.first],
     );
-    expect((await other.create("Мій другий", { space: me.first })).statusCode).toBe(201);
+    // Where it is only a viewer it has no write route; from its own space it creates its second one.
+    expect((await other.create("Мій другий", { space: me.first })).statusCode).toBe(403);
+    expect((await other.create("Мій другий")).statusCode).toBe(201);
+    expect(await ownedSpaces(me.accountId)).toBe(10);
   });
 
   it("ACC-08@accounts AC7: requests at once cannot both take the last place", async () => {
