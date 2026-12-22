@@ -1251,7 +1251,7 @@
 .imp-cur-examples {
   display: flex;
   flex-direction: column;
-  gap: var(--ws-space-2);
+  gap: var(--ws-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1261,8 +1261,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--ws-space-3);
-  border-block-end: 1px solid var(--ws-line);
-  padding-block-end: var(--ws-space-2);
   overflow-wrap: anywhere;
 }
 
