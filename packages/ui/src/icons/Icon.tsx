@@ -546,11 +546,14 @@ export function IconSvg({
   px,
   stroke,
   absoluteStroke = true,
+  node,
 }: {
   name: IconName;
   px: number;
   stroke?: number;
   absoluteStroke?: boolean;
+  /** Design v2 draws this instead of `name`; v1 still draws `name` (the category chip of CMP-28). */
+  node?: DrawNode | IconName | undefined;
 }) {
   const id = `ws-m-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const sw = stroke === undefined ? iconStroke(px) : absoluteStroke ? grid(stroke, px) : stroke;
@@ -569,7 +572,15 @@ export function IconSvg({
       focusable="false"
       aria-hidden="true"
     >
-      {byDesign(GLYPHS[name]({ id, sw, dot }), sw, (maskId) => glyphV1(name, maskId, v1Sw), v1Sw, id)}
+      {byDesign(
+        node === undefined || typeof node === "string"
+          ? GLYPHS[node ?? name]({ id, sw, dot })
+          : draw(node, dot),
+        sw,
+        (maskId) => glyphV1(name, maskId, v1Sw),
+        v1Sw,
+        id,
+      )}
     </svg>
   );
 }

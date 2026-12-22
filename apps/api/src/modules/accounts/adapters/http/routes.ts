@@ -13,6 +13,10 @@ import {
   removeCurrency,
   accountsPage,
   accountsSummary,
+  creditCards,
+  saveCardStatement,
+  type CardStatementView,
+  type CreditCardView,
   accountView,
   applyHandOff,
   balanceHistory,
@@ -63,6 +67,7 @@ import {
   searchBanks,
   type FieldIssue,
 } from "../../domain/index.ts";
+import { STATEMENT_STATES } from "../../../liabilities/index.ts";
 import { bankRegistry } from "../banks/registry.ts";
 import { accountsListTx, accountsTx } from "../db/store.ts";
 import { accountKinds } from "../queue/hand-off.ts";
@@ -739,6 +744,160 @@ export const listAccountsRoute = defineRoute({
   },
 });
 
+const statementSchema = z.object({
+  statementDate: z.string(),
+  dueDate: z.string(),
+  balance: moneySchema,
+  minimumPayment: moneySchema,
+  /** What was put on the card after the statement date and up to the due date (and today). */
+  paid: moneySchema,
+  /** «Не сплачено», «Сплачено частково», «Сплачено» (FIN-14 FR 3). */
+  state: z.enum(STATEMENT_STATES).meta({ "x-extensible-enum": true }),
+  /** «Покрито»: what was paid is at least the minimum payment. */
+  minimumCovered: z.boolean(),
+});
+
+const presentStatement = (s: CardStatementView): z.input<typeof statementSchema> => ({
+  ...s,
+  balance: money(s.balance),
+  minimumPayment: money(s.minimumPayment),
+  paid: money(s.paid),
+});
+
+const creditCardSchema = z.object({
+  accountId: z.uuid(),
+  name: z.string(),
+  institution: z.object({ name: z.string(), country: z.string() }).nullable(),
+  number: z.object({ last4: z.string(), masked: z.string() }).nullable(),
+  source: z.enum(ACCOUNT_SOURCES).meta({ "x-extensible-enum": true }),
+  status: z.enum(ACCOUNT_STATUSES),
+  hidden: z.boolean(),
+  /** In the card's currency: positive — owed; negative — overpaid. */
+  debt: moneySchema,
+  /** «Переплата» (FIN-14 FR 9); null without one. */
+  overpayment: moneySchema.nullable(),
+  creditLimit: moneySchema.nullable(),
+  /** «Введено вручну» (FR 5); null without a limit. */
+  limitSource: z.enum(["manual"]).meta({ "x-extensible-enum": true }).nullable(),
+  available: moneySchema.nullable(),
+  /** Whole percent in the card's currency (FR 10); 0 when overpaid; null without a limit. */
+  utilisationPercent: z.number().int().nullable(),
+  /** The latest statement typed; null without one. */
+  statement: statementSchema.nullable(),
+});
+
+const presentCard = (c: CreditCardView): z.input<typeof creditCardSchema> => ({
+  ...c,
+  debt: money(c.debt),
+  overpayment: maybeMoney(c.overpayment),
+  creditLimit: maybeMoney(c.creditLimit),
+  available: maybeMoney(c.available),
+  statement: c.statement && presentStatement(c.statement),
+});
+
+export const creditCardsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/accounts/credit-cards",
+  operationId: "getCreditCards",
+  summary: "«Кредитні картки»: each card's limit, utilisation and statement, and the totals (FIN-14)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: {
+    query: z.object({
+      /** Closed cards too; they are never in the totals (FR 11). */
+      includeClosed: z.enum(["true", "false"]).optional(),
+    }),
+  },
+  response: {
+    status: 200,
+    description:
+      "The totals in the profile currency at the dated NBU rate (fx-rates) and the cards in their own currency; amounts unrounded",
+    schema: z.object({
+      /** The profile currency. */
+      currency: z.string(),
+      overall: z.object({
+        /** Owed on the open cards, an overpayment never lowering another card's debt; null — no rate at all. */
+        debt: moneySchema.nullable(),
+        /** The limits and the debt of the cards in the utilisation; null — no card has a limit and a rate. */
+        limit: moneySchema.nullable(),
+        limitedDebt: moneySchema.nullable(),
+        utilisationPercent: z.number().int().nullable(),
+        approximate: z.boolean(),
+        /** FR 6: cards left out of the utilisation. */
+        excluded: z.object({ withoutLimit: z.number().int(), unconverted: z.number().int() }),
+      }),
+      cards: z.array(creditCardSchema),
+    }),
+  },
+  handler: async ({ query }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
+    const view = await ctx.inHousehold((q) =>
+      creditCards(deps, accountsListTx(q), ctx.principal.householdId, {
+        includeClosed: query.includeClosed === "true",
+      }),
+    );
+    return {
+      currency: view.currency,
+      overall: {
+        ...view.overall,
+        debt: maybeMoney(view.overall.debt),
+        limit: maybeMoney(view.overall.limit),
+        limitedDebt: maybeMoney(view.overall.limitedDebt),
+      },
+      cards: view.cards.map(presentCard),
+    };
+  },
+});
+
+const accountParams = z.object({ accountId: z.uuid() });
+
+const statementAmount = z.object({ amount: typedAmount, currency }).strict();
+
+export const saveCardStatementRoute = defineRoute({
+  module: MODULE,
+  method: "PUT",
+  path: "/v1/accounts/{accountId}/card-statement",
+  operationId: "saveCardStatement",
+  summary:
+    "«Виписка» of a credit card as the user reads it from the bank (FIN-14 FR 3); the same statement date again replaces it. Records figures only: the product never pays (FR 7)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  problems: ["ACCOUNT_CLOSED", "ACCOUNT_POSTINGS_PENDING"],
+  request: {
+    params: accountParams,
+    body: z
+      .object({
+        statementDate: isoDate,
+        dueDate: isoDate,
+        balance: statementAmount,
+        minimumPayment: statementAmount,
+      })
+      .strict(),
+  },
+  response: { status: 200, description: "The statement and its state", schema: statementSchema },
+  handler: async ({ params, body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    // Read in its own transaction: the statement is module liabilities' row, written outside this module's.
+    const { account, subaccounts } = await ctx.inHousehold(async (q) => {
+      const tx = accountsTx(q);
+      const found = await tx.account(caller.householdId, params.accountId);
+      return {
+        account: found,
+        subaccounts: found ? await tx.subaccounts(caller.householdId, params.accountId) : [],
+      };
+    });
+    const result = await saveCardStatement(deps, account, subaccounts[0], caller, body);
+    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+    if (result.kind === "closed") throw new ApiProblem("ACCOUNT_CLOSED");
+    if (result.kind === "not-ready") throw new ApiProblem("ACCOUNT_POSTINGS_PENDING");
+    if (result.kind === "invalid") throw invalid(result.issues);
+    return presentStatement(result.statement);
+  },
+});
+
 /** A refusal of managing an account as the API answers it; nothing was written for any of them. */
 function refusal(r: ManageRefusal): ApiProblem {
   switch (r.kind) {
@@ -758,8 +917,6 @@ function refusal(r: ManageRefusal): ApiProblem {
       return new ApiProblem("ACCOUNT_POSTINGS_PENDING");
   }
 }
-
-const accountParams = z.object({ accountId: z.uuid() });
 
 /**
  * FIN-01 EC4: the other modules' pending postings of the account first, before this module's transaction holds a
@@ -1578,6 +1735,8 @@ export const accountsRoutes = [
   searchBanksRoute,
   accountsSummaryRoute,
   listAccountsRoute,
+  creditCardsRoute,
+  saveCardStatementRoute,
   getAccountRoute,
   accountBalanceHistoryRoute,
   accountClosingRoute,

@@ -13,7 +13,7 @@ const ROOT = new URL('../../../', import.meta.url).pathname;
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/pr-checks.yml'), 'utf8');
 const job = (name) => new RegExp(`^ {2}${name}:\\n((?: {4,}.*\\n|\\s*\\n)*)`, 'm').exec(wf)?.[1] ?? '';
 const SHA = 'a'.repeat(40);
-const run = (id, name, conclusion = 'success', status = 'completed') => ({ id, name, status, conclusion, app: { id: 15368 }, started_at: new Date(Date.UTC(2026, 11, 21, 10, 0, id)).toISOString() });
+const run = (id, name, conclusion = 'success', status = 'completed') => ({ id, name, status, conclusion, check_suite: { id: 1 + Math.floor(id / 10) }, app: { id: 15368 }, started_at: new Date(Date.UTC(2026, 11, 21, 10, 0, id)).toISOString() });
 const draftRun = [run(1, 'changes'), run(2, HEAVY_DEFERRED_JOB), run(3, 'api ${{ matrix.part }}', 'skipped'), run(4, 'e2e', 'skipped'), run(5, 'web'), run(6, 'api')];
 const fullRun = [run(11, 'changes'), run(12, HEAVY_DEFERRED_JOB, 'skipped'), run(13, 'api integration 1/5'), run(14, 'e2e'), run(15, 'web'), run(16, 'api')];
 

@@ -234,6 +234,14 @@ export const transactionSchema = z.object({
    * the queue: entered by hand).
    */
   review: z.enum(REVIEW_STATES).nullable().meta({ "x-extensible-enum": true }),
+  /**
+   * FIN-03@accounts FR 44, edge case 3: the amount and date the person had set that the bank's completed row changed
+   * (the transaction shows the bank's) — the conflict in «До розбору», cleared by «Підтвердити»; null — none.
+   */
+  bankConflict: z
+    .strictObject({ amount: moneySchema.nullable(), date: z.string().nullable() })
+    .nullable()
+    .optional(),
   /** One more with each change: the card's «Підтвердити» sends it back (BUD-12 FR 7). */
   version: z.number().int(),
   /** «Дата і час»: when it was recorded (ISO 8601 UTC); the form has a date only. */
@@ -327,6 +335,29 @@ const NO_BANK_FIELDS: BankOut = {
   bankReference: null,
   bankFee: null,
 };
+
+/**
+ * FIN-03@accounts FR 44, edge case 3: the person's amount and date the bank's completed row changed, while the
+ * transaction is in «До розбору»; null — no conflict (or the person has set that value again).
+ */
+function conflictOut(
+  f: BankFields | undefined,
+  review: StoredTransaction["review"],
+  amount: Money,
+  date: string,
+) {
+  if (!f || review !== "queued") return null;
+  const mine =
+    f.editedAmount === null || f.editedAmount === undefined
+      ? null
+      : Money.of(String(f.editedAmount), String(f.editedCurrency));
+  const day = f.editedDate === null || f.editedDate === undefined ? null : dateText(f.editedDate);
+  const conflict = {
+    amount: mine && !mine.equals(amount) ? mine.toJSON() : null,
+    date: day !== null && day !== date ? day : null,
+  };
+  return conflict.amount === null && conflict.date === null ? null : conflict;
+}
 
 /** IMP-02 FR 4: the bank's fields of a transaction as read (`BANK_FIELDS`, by row or by `bankFieldsOf`). */
 function bankOut(f: BankFields | undefined): BankOut {
@@ -430,6 +461,7 @@ function present(
     version: t.version,
     recordedAt: t.createdAt,
     ...bankOut(bank),
+    bankConflict: conflictOut(bank, t.review, t.amount, t.date),
   };
 }
 
@@ -859,6 +891,12 @@ function listItem(
     version: Number(row["version"]),
     recordedAt: recorded instanceof Date ? recorded.toISOString() : String(recorded),
     ...bankOut(row as BankFields),
+    bankConflict: conflictOut(
+      row as BankFields,
+      (row["review"] as StoredTransaction["review"]) ?? null,
+      amount,
+      dateText(row["date"]),
+    ),
     ...extras,
   };
 }

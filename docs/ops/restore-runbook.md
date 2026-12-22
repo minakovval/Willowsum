@@ -1,6 +1,6 @@
 # Ранбук відновлення і квартальна репетиція
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-21
+**Створено:** 2026-12-20 · **Оновлено:** 2026-12-22
 
 Реліз cloud, рядок C7b (NFR-16@cloud FR 7, FR 9–FR 12; CICD-07@cloud FR 3). Виконує **власник**: усі кроки з `sudo` — на
 сервері за SSH-ключем власника, усі кроки з `age` — на комп'ютері власника, де є набір відновлення
@@ -181,7 +181,8 @@
    `"$W/conf/pgbackrest.conf"` — ті самі рядки, що пише `restore-drill` (`[global]`: `repo1-path=/drill/repo`,
    `repo1-cipher-type=aes-256-cbc`, `lock-path=/drill/lock`, `log-path=/drill/log`, `spool-path=/drill/lock`; `[willowsum]`:
    `pg1-path=/drill/pgdata`); `chown -R 999:999 "$W"`.
-4. Контейнер без мережі, лише з цією текою (образ — `WS_DRILL_IMAGE` з `backup.env`, за дайджестом):
+4. Контейнер без мережі, лише з цією текою (образ — `WS_DRILL_IMAGE` з `backup.env`, за дайджестом; якщо його немає на сервері,
+   спершу `sudo /opt/willowsum/drill-image-pull "$WS_DRILL_IMAGE"`: тимчасовий вхід принципала сервера, потім вихід):
    `docker run -d --name willowsum-partial --network none --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp --user 999:999 -v "$W:/drill" --entrypoint sleep "$WS_DRILL_IMAGE" infinity`;
    у ньому відновити на `T` без архівування і запустити базу лише на сокеті теки:
    `docker exec willowsum-partial pgbackrest --config=/drill/conf/pgbackrest.conf --config-include-path=/drill/conf/conf.d --stanza=willowsum --archive-mode=off --type=time "--target=$T" --target-action=promote restore`,
@@ -213,7 +214,7 @@
 | Ключі конвеєра і хмари | до A | `client_secret` застосунку обміну токенів OCI і всі його копії в середовищах GitHub (`production`, `production-deploy`, `restore-drill`, `registry`); customer secret key до відра `willowsum-tofu-state`; ключ-фраза `willowsum-tofu-state-passphrase` (OCI Vault); ключ користувача `willowsum-state-owner`; секрет репозиторію `OWNER_ANSWERS_PR_TOKEN`; токени Cloudflare `willowsum-edge-access` і `willowsum-smoke` | перегенерувати в консолі, оновити в кожному місці, де лежить копія, старі відкликати; ключ-фраза стану — нова версія секрету і перешифрування стану (**перевірити**) |
 | Доступ до сервера | до A | SSH-ключ власника; інстанс-принципал старого сервера | новий сервер — нові ключі хоста і новий принципал; старий сервер вивести з динамічної групи (`infra/start-owner`), щоб він не читав відер і Vault |
 | Ключ `age` набору відновлення | до A | менеджер паролів власника; одержувач `WS_SECRETS_RECIPIENT` | якщо міг потрапити в чужі руки комп'ютер чи менеджер паролів власника: новий ключ ([recovery-kit.md](recovery-kit.md)), новий одержувач і новий пакет секретів; старі пакети лишаються під старим ключем до кінця зберігання |
-| Паролі ролей бази | після A | `WS_DB_PASSWORD_<модуль>`, `WS_DB_PROBE_PASSWORD`, `WS_DB_CONTEXT_PASSWORD`, пароль ролі міграцій у `WS_ERASURE_ADMIN_URL` (`api.env`), `DATABASE_URL` (`migrate.env`) | паролі ролей лежать у самій базі, тож A повертає старі; на сервері впиши нові значення `WS_DB_*PASSWORD*` в `api.env` і запусти `sudo /opt/willowsum/db-logins` (ролі `ws_mod_<модуль>`, `ws_context`, `ws_probe`); роль міграцій окремо: `sudo -u postgres psql -d willowsum -c '\password <роль>'` (пароль вводиться з клавіатури, не в командному рядку), те саме значення — у файл |
+| Паролі ролей бази | після A | `WS_DB_PASSWORD_<модуль>`, `WS_DB_PROBE_PASSWORD`, `WS_DB_CONTEXT_PASSWORD`, пароль ролі міграцій у `WS_ERASURE_ADMIN_URL` (`worker.env`), `DATABASE_URL` (`migrate.env`) | паролі ролей лежать у самій базі, тож A повертає старі; на сервері впиши нові значення `WS_DB_*PASSWORD*` в `api.env` і запусти `sudo /opt/willowsum/db-logins` (ролі `ws_mod_<модуль>`, `ws_context`, `ws_probe`); роль міграцій окремо: `sudo -u postgres psql -d willowsum -c '\password <роль>'` (пароль вводиться з клавіатури, не в командному рядку), те саме значення — в `migrate.env` і, лише якщо він уже є, в `worker.env` ([server-base.md](server-base.md), розділ 5) |
 | Сесії (ключа підпису немає) | після A, до відкриття трафіку | таблиця `identity.sessions` | сесії серверні (ADR-0009): у браузері лише випадковий токен, у базі — його SHA-256, тож ключа, заміна якого завершує сесії, немає. Усі сесії завершує команда з «Завершити всі сесії» (сценарій A) з записом у журнал входів. Запасний шлях (там же, коли): `sudo -u postgres psql -d willowsum -v ON_ERROR_STOP=1 -c "update identity.sessions set ended_at = now(), end_reason = 'signed-out' where ended_at is null"`; у протокол — час і число з відповіді `UPDATE n` |
 | Паролі копій | після A | `/etc/pgbackrest/conf.d/willowsum-cipher.conf` | pgBackRest не міняє пароль наявного репозиторію: нова повна копія в **новому** репозиторії з новим паролем; старий репозиторій і відро лишаються для читання до кінця строку зберігання (34 дні); новий пароль потрапляє в пакет секретів (`systemctl start willowsum-secrets-package.service`) і в менеджер паролів. **Перевірити на першій репетиції** |
 | Головний ключ (KMS) | — | OCI Vault | **не міняти окремо**: лише процедурою перешифрування (FR 10); такої процедури в репозиторії ще немає, окремий рядок плану |

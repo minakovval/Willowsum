@@ -26,6 +26,12 @@ describe("restore drill alert letter", () => {
     );
   });
 
+  it("CICD-07@cloud FR 3: a pull of the drill image that failed has its own step", () => {
+    expect(drillAlertMessage(parseDrill(["drillfail=image"])).text).toContain(
+      "кроці: завантаження образу перевірки з реєстру",
+    );
+  });
+
   it("CICD-07@cloud FR 6: only the closed vocabulary gets in; free text, repeats, unknown steps and no arguments are refused", () => {
     for (const bad of [
       [],

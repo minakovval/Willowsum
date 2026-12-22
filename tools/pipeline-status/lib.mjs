@@ -3,7 +3,7 @@
 // several `gh api` calls each. REST only, through `gh api` and the helpers of tools/pr-rules/lib/merge-ready.mjs.
 // `gh` is injected so the tests feed canned answers; nothing here writes to GitHub.
 import { ghApi, latestVerdict, checkRuns } from '../pr-rules/lib/merge-ready.mjs';
-import { latestDeferredMarker } from '../pr-rules/lib/ci-paths.mjs';
+import { heavyState } from '../pr-rules/lib/ci-paths.mjs';
 import { parseLedger } from '../token-report/lib.mjs';
 
 const OK = new Set(['success', 'skipped', 'neutral']);
@@ -36,7 +36,7 @@ export function ciSummary(runs) {
       superseded += sorted.length - live.length;
     } else red.push(`${name}=${last.conclusion}`);
   }
-  const deferred = latestDeferredMarker(runs)?.conclusion === 'success' ? ', heavy tests deferred' : '';
+  const deferred = heavyState(runs) === 'deferred' ? ', heavy tests deferred' : '';
   if (deferred) green--;
   const tail = superseded ? ` (${superseded} superseded)` : '';
   if (red.length) return { state: 'red', text: `red: ${red.join(', ')}` };

@@ -556,7 +556,7 @@ function SpendingVsBudgetView({
               </g>
             ) : null}
             {days.map((d, k) => {
-              const half = n <= 1 ? plotW / 2 : (plotW - 2 * INSET) / (n - 1) / 2;
+              const half = Math.max(0, n <= 1 ? plotW / 2 : (plotW - 2 * INSET) / (n - 1) / 2);
               return (
                 <rect
                   key={d.date}

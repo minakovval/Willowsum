@@ -148,3 +148,23 @@ test('NFR-16@cloud FR 7 (files, #2179): the runbook puts back only the files the
   assert.doesNotMatch(a, /безпечно завжди/);
   assert.match(read('apps/api/src/modules/file-storage/adapters/db/migrations/0001_files.sql'), /CREATE TABLE files \([^]*object_key text/);
 });
+
+test('#2190: scenario C keeps the erasure connection in the worker’s own file, and server-base section 5 says how to make it', () => {
+  const row = section('C. Відновлення після компрометації: заміна ключів').split('\n').find((l) => l.startsWith('| Паролі ролей бази |'));
+  assert.match(row, /`WS_ERASURE_ADMIN_URL` \(`worker\.env`\)/);
+  assert.doesNotMatch(row, /`WS_ERASURE_ADMIN_URL` \(`api\.env`\)/);
+  assert.match(row, /лише якщо він уже є, в `worker\.env`/, 'the runbook does not ask to create it before #2166');
+  const base = read('docs/ops/server-base.md');
+  const five = base.slice(base.indexOf('\n## 5.'), base.indexOf('\n## Що лишається'));
+  assert.match(five, /`worker\.env` \(`0600`, root; читає лише воркер\)[^\n]*WS_ERASURE_ADMIN_URL=postgres:\/\/ws_migrate:<пароль>@<адреса моста>:5432\/willowsum/);
+});
+
+test('#2190: until the live erasure log exists (#2166) the guide says not to create worker.env', () => {
+  const line = read('docs/ops/server-base.md').split('\n').find((l) => l.startsWith('   - `worker.env`'));
+  assert.match(line, /не створюй, доки не збудовано живий журнал стирань \(#2166\)/);
+});
+
+test('#2190: server-base section 5 says the variable files have no quotes or spaces in names, else the delivery refuses and names the file and the line', () => {
+  const step = read('docs/ops/server-base.md').split('\n').find((l) => l.startsWith('6. У `/opt/willowsum/app/`'));
+  assert.match(step, /без лапок[^]*доставка й ручний відкат відмовлять[^]*файл та номер рядка/);
+});
