@@ -4,7 +4,8 @@
 # (sudoers, setup-backup.sh). There is no staging (Q-068 «а»): the throwaway environment is one container and one folder
 # on this same server, part of production. Steps:
 #   1. an environment left by an earlier run older than 6 hours is destroyed and the owner gets the letter (kind `drill`);
-#   2. the copy repository and the newest info snapshot are downloaded with the server's instance principal (read only);
+#   2. the drill image, when the server does not hold it, is pulled by digest (drill-image-pull: the delivery's login with
+#      the instance principal, then logout); then the copy repository and the newest info snapshot are downloaded with the server's instance principal (read only);
 #   3. one container with NO network (`--network none`), no capabilities, the pinned image, the folder as its only volume,
 #      restores the latest state, starts PostgreSQL on a socket and checks the ledger (restore-drill-inside);
 #   4. the counts of the restored journal are compared with the live ones up to the restored moment (an append-only journal:
@@ -23,6 +24,8 @@ rclone="${WS_RCLONE:-/opt/willowsum/bin/rclone}"
 docker="${WS_DRILL_DOCKER:-docker}"
 alert="${WS_ALERT_SEND:-/opt/willowsum/alert-send}"
 inside="${WS_DRILL_INSIDE:-/opt/willowsum/restore-drill-inside}"
+pull="${WS_DRILL_PULL:-/opt/willowsum/drill-image-pull}"
+pull_wait="${WS_DRILL_PULL_TIMEOUT:-1200}"
 cipher="${WS_DRILL_CIPHER:-/etc/pgbackrest/conf.d/willowsum-cipher.conf}"
 pgrun="${WS_DRILL_PGRUN-runuser -u postgres --}" # empty in tests
 uid="${WS_DRILL_UID:-999}"                         # the postgres user of the image
@@ -62,12 +65,14 @@ left() { [ -e "$1" ] || "$docker" ps -aq --filter "name=willowsum-$(basename "$1
 
 id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 work="$state/drill-$id"
+login="$state/login-$id" # temporary files of the registry login (drill-image-pull)
 step=leftover
 result="failed"
 extra=""
 finish() {
   local rc=$?
   destroy "$work"
+  rm -rf "$login" 2>/dev/null || true
   if left "$work"; then
     printf 'restore-drill: ERROR: the throwaway environment is still there\n' >&2
     rc=1
@@ -87,7 +92,7 @@ finish() {
   if [ "$rc" -ne 0 ]; then
     case "$step$letter" in
       leftover1) ;; # the letter about the old environment is the letter of this failure
-      leftover? | download? | restore? | verify?)
+      leftover? | image? | download? | restore? | verify?)
         timeout -k 5 60 "$alert" "drillfail=$step" || printf 'restore-drill: ERROR: the letter was not sent\n' >&2 ;;
     esac
   fi
@@ -113,9 +118,18 @@ if [ ${#stale[@]} -gt 0 ]; then
   timeout -k 5 60 "$alert" "${stale[@]}" || log "ERROR: the letter was not sent"
 fi
 if [ "$stuck" -ne 0 ]; then extra=" destroyed=no"; die "an earlier throwaway environment cannot be destroyed"; fi
+# A login folder of a run that was killed; only this run holds the lock.
+rm -rf "$state"/login-*
 started="$(now)"
 
-# 2. Download: read only, the server's own instance principal; nothing is written to the buckets.
+# 2. The image, before the copies: a pull that fails costs no download. drill-image-pull removes its own temporary files;
+#    the folder around them is removed here too, for a pull that was killed.
+step=image
+mkdir -m 0700 "$login"
+TMPDIR="$login" timeout -k 30 "$pull_wait" "$pull" "$image" || die "the drill image is not on the server and could not be pulled"
+rm -rf "$login"
+
+# Download: read only, the server's own instance principal; nothing is written to the buckets.
 step=download
 mkdir -m 0700 "$work"
 mkdir "$work/repo" "$work/conf" "$work/conf/conf.d" "$work/sock" "$work/pgdata" "$work/lock" "$work/log"
@@ -146,7 +160,7 @@ cp "$inside" "$work/inside.sh"
 step=restore
 name="willowsum-drill-$id"
 rm -f "$work/result.env"
-timeout -k 30 "$wait_s" "$docker" run --rm --name "$name" --network none --cap-drop ALL \
+timeout -k 30 "$wait_s" "$docker" run --rm --pull never --name "$name" --network none --cap-drop ALL \
   --security-opt no-new-privileges --read-only --tmpfs /tmp --user "$uid:$uid" --pids-limit 512 --memory 2g \
   -e "WS_DRILL_DB=$db" -v "$work:/drill" --entrypoint bash "$image" /drill/inside.sh \
   >"$work/inside.log" 2>&1 || die "the restore or its checks failed (the container's log is destroyed with it)"
