@@ -89,6 +89,14 @@ export const FLAGS = {
     description:
       "Налаштування простору (ACC-08@PoC): назва простору для профілю і перейменування Owner; маршрути /v1/space",
   },
+  "household.spaces": {
+    kind: "release",
+    owner: "product-owner",
+    reviewBy: "2027-03-20",
+    requires: "household.core",
+    description:
+      "Кілька власних просторів (ACC-08@accounts): перелік і «Створити простір»; маршрути /v1/spaces",
+  },
   "identity.sign-in": {
     kind: "release",
     owner: "product-owner",

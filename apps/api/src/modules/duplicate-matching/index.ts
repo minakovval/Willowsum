@@ -27,6 +27,7 @@ export {
   isKnownSheetRow,
   fingerprintForAccount,
   fingerprintRows,
+  operationKey,
   sheetFingerprint,
   type SheetPlanDeps,
   type SheetCandidate,

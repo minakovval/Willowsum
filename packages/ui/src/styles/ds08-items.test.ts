@@ -13,8 +13,14 @@ const read = (name: string) => readFileSync(fileURLToPath(new URL(`./${name}`, i
 const tokensCss = read("tokens.css");
 const base = cssDeclarations(read("base.css"));
 const components = cssDeclarations(read("components.css"));
-const token = (name: string, property: string) =>
-  new RegExp(`--ws-text-${name}-${property}: ([^;]+);`).exec(tokensCss)?.[1];
+/** The PoC table is design v1: the value `[data-design="v1"]` writes, else the one all versions share on `:root`. */
+const token = (name: string, property: string) => {
+  const own = cssDeclarations(tokensCss).filter(
+    (d) => d.property === `--ws-text-${name}-${property}` && d.atRules.length === 0,
+  );
+  return (own.find((d) => d.selector === '[data-design="v1"]') ?? own.find((d) => d.selector === ":root"))
+    ?.value;
+};
 const klass = (name: string) =>
   Object.fromEntries(
     cssDeclarations(tokensCss)
