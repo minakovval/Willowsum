@@ -39,3 +39,8 @@ test('tokens: v2 is the main version, v1 stays as two themes, no family over the
   assert.equal(fams.color.length + fams.chart.length + fams.category.length, tj.color.tokens.length);
   for (const [name, list] of Object.entries(fams)) assert.ok(list.length <= 60, `${name}: ${list.length}`);
 });
+
+test('a section id that would give a path instead of a plain card name is refused', () => {
+  assert.throws(() => cardName('g-../x'));
+  assert.throws(() => cardName('g-a/b'));
+});

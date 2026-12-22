@@ -11,7 +11,7 @@
 // Nothing it writes is committed: the daily task publishes <dir>/project/ to the artifact. Needs `pnpm install`
 // (Vite and React from apps/web) and, for card heights, Playwright's Chromium.
 import { createRequire } from 'node:module';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -53,7 +53,10 @@ export function readSections() {
 }
 
 export function cardName(id) {
-  return id.replace(/^g-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+  const name = id.replace(/^g-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+  // The name becomes a folder under components/: letters and digits only, never a path.
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) throw new Error(`section id ${id} does not give a plain card name`);
+  return name;
 }
 
 export function groupOf(section) {
@@ -357,17 +360,27 @@ function cover() {
 // ---------- heights ----------
 
 async function measure(outDir, sections) {
-  let chromium;
-  try {
-    chromium = createRequire(path.join(WEB, 'package.json'))('playwright').chromium;
-  } catch {
+  // apps/web depends on @playwright/test (pnpm does not hoist the bare `playwright` package);
+  // a global `playwright` is the fallback for machines without the workspace install.
+  let chromium = null;
+  for (const [base, name] of [[path.join(WEB, 'package.json'), '@playwright/test'], [path.join(WEB, 'package.json'), 'playwright'], [import.meta.url, 'playwright']]) {
     try {
-      chromium = createRequire(import.meta.url)('playwright').chromium;
+      chromium = createRequire(base)(name).chromium;
+      if (chromium) break;
     } catch {
-      return null;
+      // try the next one
     }
   }
+  if (!chromium) return null;
   const browser = await chromium.launch();
+  try {
+    return await drawAll(browser, outDir, sections);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function drawAll(browser, outDir, sections) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   const css = readFileSync(path.join(outDir, 'tokens.css'), 'utf8') + readFileSync(path.join(outDir, 'components/bundle.css'), 'utf8');
   const js = readFileSync(path.join(outDir, 'components/bundle.js'), 'utf8');
@@ -391,7 +404,6 @@ async function measure(outDir, sections) {
       if (theme === 'light') heights[s.name] = Math.min(4000, Math.max(120, h + 8));
     }
   }
-  await browser.close();
   if (errors.length) throw new Error(`cards that do not draw:\n${errors.join('\n')}`);
   return heights;
 }
@@ -400,6 +412,10 @@ async function measure(outDir, sections) {
 
 async function produce(outRoot) {
   const out = path.join(outRoot, 'project');
+  // Only a folder this tool made before (it has the index) is replaced; a mistyped --out never loses files.
+  if (existsSync(out) && readdirSync(out).length && !existsSync(path.join(out, 'design-system.json'))) {
+    throw new Error(`${out} is not empty and was not made by ds-live: choose another --out`);
+  }
   rmSync(out, { recursive: true, force: true });
   mkdirSync(path.join(out, 'components/Cover'), { recursive: true });
   mkdirSync(path.join(out, 'api'), { recursive: true });
