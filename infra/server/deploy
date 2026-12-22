@@ -326,7 +326,7 @@ close() {
 # What to do next depends on the erasure log in api.env (#2166): the worker's line comes after it, never before.
 if ! grep -q '^WS_ERASURE_ADMIN_URL=.' "$app/worker.env" 2>/dev/null; then
   if grep -q '^WS_ERASURE_LOG_BUCKET=.' "$app/api.env" 2>/dev/null; then
-    next='the erasure log is set in api.env: create worker.env'
+    next='the erasure log is set in api.env: create worker.env once the release has the live log adapter'
   else
     next='set the erasure log in api.env first, do not add worker.env before'
   fi

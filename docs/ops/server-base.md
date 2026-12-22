@@ -150,7 +150,7 @@ openssl s_client -connect willowsum.mina.yachts:443 -tls1_1 </dev/null 2>&1 | gr
    WS_ERASURE_LOG_BUCKET=willowsum-production-erasure-log
    WS_ERASURE_LOG_REGION=eu-madrid-3
    ```
-   Простір імен — output `object_storage_namespace` коду `infra/start` (те саме значення, що `WS_BACKUP_NAMESPACE` у `/etc/willowsum/backup.env`); назву відра дає output `buckets.erasure_log`. Лише коли ввімкнено копії у Франкфурті (`backup_region_enabled = true` в обох коренях), додай ще `WS_ERASURE_LOG_COPY_BUCKET=willowsum-production-erasure-log-second-region` і `WS_ERASURE_LOG_COPY_REGION=eu-frankfurt-1`; доти цих рядків не пиши.
+   Простір імен — output `object_storage_namespace` коду `infra/start` (те саме значення, що `WS_BACKUP_NAMESPACE` у `/etc/willowsum/backup.env`); назву відра дає output `buckets.erasure_log`. Лише коли ввімкнено копії у Франкфурті (`backup_region_enabled = true` в обох коренях), додай ще `WS_ERASURE_LOG_COPY_BUCKET=willowsum-production-erasure-log-second-region` і `WS_ERASURE_LOG_COPY_REGION=eu-frankfurt-1`; доти цих рядків не пиши. Реліз із живим адаптером (#2262) приймає ці рядки лише в розгорнутому процесі в режимі `live` (`WS_PROVIDER_MODE=live` і `WS_TELEMETRY_ENVIRONMENT=production` в `api.env`); інакше він відхиляє конфігурацію і його процеси не стартують.
 4. Повторно запусти `setup.sh` і `setup-backup.sh` (новий сценарій доставки; `worker.env` потрапить у пакет секретів, і його зміна запускатиме новий пакет) і достав реліз, у якому є живий адаптер журналу.
 5. Лише після цього створи `worker.env` (рядок вище) і запусти доставку ще раз. Перевірка на тестовому просторі: після «Очистити всі дані» в консолі у відрі з'явилися нові об'єкти, а в журналі воркера немає `data_erasure.log_unavailable`.
 

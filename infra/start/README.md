@@ -18,7 +18,7 @@ decision «в» 2026-12-10) and the public address are set by hand or in later r
 | Files bucket (private, KMS-encrypted, versions kept 35 days) | `storage.tf` | ARC-06 FR4 |
 | Copies and the secrets package in **separate Madrid buckets** (private, kept and expired after 34 days so each is gone within the 35-day term, no hidden versions; while the retention rule is in place nobody can delete or change a copy earlier, and only someone who can manage the bucket can remove the rule) | `storage.tf` | CICD-07 FR2, NFR-16, ARC-06 FR5; owner decision Q-065 «а» |
 | Live erasure log (`…-erasure-log`, private, KMS-encrypted, no versions, 34-day retention rule, not locked, no expiry rule; one object per record; needs `owner_iam_applied`; the server only adds, lists and reads) | `storage.tf` | NFR-16 FR 9, NFR-03 FR 10, ADR-0013, #2166 |
-| The same two copy buckets and the erasure-log copy in the **second EU region** (`backup_region`, default Frankfurt; provider alias `oci.backup`) with the same protection, behind `backup_region_enabled`, **off**: nothing is planned until users outside the family | `storage.tf`, `providers.tf` | CICD-07 FR2, NFR-16; owner decision Q-065 «а» |
+| The same two copy buckets and the erasure-log copy in the **second EU region** (`backup_region`, default Frankfurt; provider alias `oci.backup`) with the same protection, behind `backup_region_enabled`, **off**: nothing is planned until users outside the family; the erasure-log copy has no customer key, it is encrypted at rest with an Oracle-managed key | `storage.tf`, `providers.tf` | CICD-07 FR2, NFR-16; owner decision Q-065 «а» |
 | **Not here (C2b):** server identity (dynamic group), the least-privilege policies, the budget and the quota are in the **owner root** [`../start-owner`](../start-owner/README.md), applied by the owner locally; CI never touches it | `../start-owner` | CICD-12, NFR-16, release cloud C1 |
 | State in Object Storage, encrypted on the client (AES-GCM), enforced | `versions.tf` | CICD-12 |
 | The vault, both keys, all buckets, the compartment, the budget and the quota have `prevent_destroy`: a plan can never delete them; removing one takes a deliberate code change first | `kms.tf`, `storage.tf`, `compartment.tf` (the budget and the quota in the owner root) | ARC-06 FR1, CICD-07 FR2 |
@@ -26,7 +26,8 @@ decision «в» 2026-12-10) and the public address are set by hand or in later r
 Region: **eu-madrid-3**, the tenancy's home region (NFR-17), for everything. Losing the whole Madrid region
 (and with it the master key and the copies) is an accepted risk for «Старт» (owner, 2026-11-06; for copies
 in the same region, 2026-12-10, Q-065 «а»). Frankfurt is not subscribed; its copy buckets are declared behind
-`backup_region_enabled = false` and the provider alias makes no call while they are off. Turning it on, before users
+`backup_region_enabled = false` and the provider alias makes no call while they are off. Before turning the switch on,
+decide whether the log copy needs an own key: its records are plain JSON with identifiers and times. Turning it on, before users
 outside the family (CICD-07 FR2 then holds again): the owner subscribes the region, applies `infra/start-owner` with
 its own `backup_region_enabled = true` (the server's add/read statement and the lifecycle service statement), then a
 reviewed PR sets the switch here, and a later server change sends the copies there. Copies in Frankfurt are outside

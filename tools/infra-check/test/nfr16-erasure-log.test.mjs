@@ -68,7 +68,7 @@ test('#2166: the delivery accepts the erasure log lines of api.env', () => {
 
 test('#2166: without worker.env the warning says to create it only once the log is set in api.env, else not to add it yet', () => {
   const set = release({ files: { 'api.env': `${LOG_LINES}\n` } });
-  assert.match(set.stderr, /^WARNING: no WS_ERASURE_ADMIN_URL in \S+: the worker runs no «clear all data»; the erasure log is set in api\.env: create worker\.env /m);
+  assert.match(set.stderr, /^WARNING: no WS_ERASURE_ADMIN_URL in \S+: the worker runs no «clear all data»; the erasure log is set in api\.env: create worker\.env once the release has the live log adapter /m);
   for (const text of ['WS_DB_NAME=willowsum\n', 'WS_ERASURE_LOG_BUCKET=\n']) {
     const unset = release({ files: { 'api.env': text } });
     assert.equal(unset.status, 0, unset.stderr + unset.log);
