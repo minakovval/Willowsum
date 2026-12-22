@@ -25,9 +25,9 @@ test('every colour, shadow and size value comes from the source, nothing else is
     const c = base.colors[name];
     assert.deepEqual(byName(json.color.tokens, name).value, { light: c.light.toLowerCase(), dark: c.dark.toLowerCase() }, name);
   }
-  const colorNames = [...real.COLOR_TOKEN_NAMES, ...real.DERIVED_COLOR_TOKENS.map(([n]) => n)];
+  const colorNames = [...real.COLOR_TOKEN_NAMES, ...Object.keys(base.addedColors ?? {}), ...real.DERIVED_COLOR_TOKENS.map(([n]) => n)];
   assert.deepEqual(json.color.tokens.map((t) => t.name).sort(), [...colorNames].sort());
-  assert.deepEqual(json.shadow.tokens.map((t) => t.name).sort(), Object.keys(real.shadows).sort());
+  assert.deepEqual(json.shadow.tokens.map((t) => t.name).sort(), Object.keys({ ...real.shadows, ...base.addedShadows }).sort());
   assert.deepEqual(byName(json.shadow.tokens, 'shadow-raised').value, real.shadows['shadow-raised']);
   assert.equal(byName(json.spacing.tokens, 'space-4').value, `${real.space['space-4']}px`);
   assert.equal(byName(json.radius.tokens, 'radius-lg').value, `${real.radii['radius-lg']}px`);
@@ -38,7 +38,7 @@ test('every colour, shadow and size value comes from the source, nothing else is
   assert.equal(byName(json.zIndex.tokens, 'layer-top').value, String(real.layers['layer-top']));
   assert.equal(byName(json.duration.tokens, 'duration-reduced').value, `${real.motion['duration-reduced']}ms`);
   assert.equal(byName(json.opacity.tokens, 'chart-area-opacity').value, String(real.CHART_AREA_OPACITY));
-  assert.deepEqual(json.type.families, { ...real.fontFamilies });
+  assert.deepEqual(json.type.families, { ...base.fontFamilies });
   const styles = json.type.groups.flatMap((g) => g.styles.map((s) => ({ family: g.family, ...s })));
   assert.equal(styles.length, Object.keys(real.typeScale).length + Object.keys(real.componentTypeScale).length);
   const amountS = byName(styles, 'amount-s');
@@ -59,8 +59,10 @@ test('design versions: the default version and each version with only its own ov
   const json = buildTokensJson(real, notes);
   assert.equal(json.designs.default, real.DEFAULT_DESIGN);
   assert.deepEqual(json.designs.versions.map((v) => v.id), [...real.DESIGNS]);
+  // The fake gives v2 the values, so it asks for v1 as the default.
   const fake = {
     ...real,
+    DEFAULT_DESIGN: 'v1',
     designOverrides: { v1: {}, v2: { colors: { brand: { light: '#ABCDEF', dark: '#123456' } }, radii: { 'radius-md': 12 } } },
   };
   fake.designTokens = (d) => real.designTokens(d, fake.designOverrides);
@@ -94,7 +96,8 @@ test('design versions: when the default is v2, v1 lists what it changes against 
 });
 
 test('design v2 (C1): the disabled field, asset category colours, radii, Onest and type changes are in its overrides', () => {
-  const json = buildTokensJson(real, notes);
+  // What v2 adds to v1, so v1 is asked for as the default here; the committed file (default v2) is checked above.
+  const json = buildTokensJson({ ...real, DEFAULT_DESIGN: 'v1' }, notes);
   const v2 = json.designs.versions.find((v) => v.id === 'v2').overrides;
   const src = real.designOverrides.v2;
   const hex = (c) => ({ light: c.light.toLowerCase(), dark: c.dark.toLowerCase() });
@@ -123,9 +126,12 @@ test('design v2 (C1): the disabled field, asset category colours, radii, Onest a
   // The wordmark keeps Inter Tight in every version (DS-08@ds item 1): a family of its own, not overridden by v2.
   assert.equal(json.type.families.wordmark, real.fontFamilies.wordmark);
   assert.equal(v2.families.wordmark, undefined);
-  // v2-only tokens are not at the top while v1 is the default.
+  // v2-only tokens are not at the top while v1 is the default, and are at the top of the committed file (default v2).
   assert.equal(byName(json.color.tokens, 'asset-cash'), undefined);
   assert.equal(byName(json.radius.tokens, 'radius-card'), undefined);
+  const top = JSON.parse(committed);
+  assert.equal(real.DEFAULT_DESIGN, 'v2');
+  assert.ok(byName(top.color.tokens, 'asset-cash') && byName(top.radius.tokens, 'radius-card'));
 });
 
 test('design versions: with v2 as the default its own tokens and type metrics are at the top and v1 names them absent', () => {

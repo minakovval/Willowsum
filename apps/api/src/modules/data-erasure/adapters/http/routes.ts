@@ -9,8 +9,9 @@ import { clearDataService, erasureProblem } from "./services.ts";
 
 /**
  * «Очистити всі дані» (NFR-12 / ACC-07; owner decision 2026-12-05): the caller's own space is erased and a fresh one
- * made, the account stays; no undo. The space is the session's (П-5): no route takes a space id, so another person's
- * space can be neither named nor cleared. The routes are public in the sense of identity's profile: they read the
+ * made, the account stays; no undo. The space is the session's (П-5): of the account's own spaces the start clears the
+ * one `Willowsum-Space` names (ACC-08@accounts), membership checked, so another person's space can be neither named nor
+ * cleared; the state and the retry are the account's and do not read the header. The routes are public in the sense of identity's profile: they read the
  * session cookie themselves (a step-up belongs to a session), then check the Owner role of the session's space.
  */
 const MODULE = "data-erasure";
@@ -55,13 +56,13 @@ export const clearSpaceDataRoute = defineRoute({
   response: {
     status: 200,
     description:
-      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done the account has a fresh empty space (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
+      "The request is recorded and the clearing runs in the background: the answer is «running». When it is done that space is gone and an account with no other space has a fresh empty one (a new key, EUR, the same time zone). 403 STEP_UP_REQUIRED when the confirmation is missing, used, older than 5 min or of another session or action; 403 FORBIDDEN when the caller is not the Owner of the space; 409 SPACE_SHARED when another member shares the space. A repeat while a request is running returns the same request",
     schema: z.object({ state: z.literal("running"), requestId: z.uuid(), requestedAt: z.iso.datetime() }),
   },
   handler: async ({ body }, ctx) => {
     const service = clearDataService(ctx);
     const token = sessionToken(ctx);
-    const caller = await service.caller(token);
+    const caller = await service.caller(token, ctx.http.requestedSpace);
     if (!caller) throw new ApiProblem("UNAUTHENTICATED");
     if (!caller.space) throw new ApiProblem("NOT_FOUND");
     const { householdId, role } = caller.space;

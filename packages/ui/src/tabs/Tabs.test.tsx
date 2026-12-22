@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { useState } from "react";
-import { colors, layout } from "../tokens/index.ts";
+import { colors, cssDeclarations, layout } from "../tokens/index.ts";
 import { Tabs, type TabItem } from "./Tabs.tsx";
 
 const stylesheet = (name: string) =>
@@ -12,7 +12,11 @@ const rule = (css: string, selector: string) =>
   css.match(
     new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
   )?.[1] ?? "";
-const light = (name: string) => stylesheet("tokens").match(new RegExp(`--ws-${name}:\\s*([^;]+);`))?.[1];
+/** The light value of a token in design v1 (the @accounts view): its `[data-design="v1"]` root rule, else `:root`. */
+const light = (name: string) => {
+  const all = cssDeclarations(stylesheet("tokens")).filter((d) => d.property === `--ws-${name}`);
+  return (all.find((d) => d.selector.startsWith(':root[data-design="v1"]:not(')) ?? all[0])?.value;
+};
 
 const TABS: TabItem[] = [
   { id: "overview", label: "Огляд" },

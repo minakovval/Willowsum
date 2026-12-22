@@ -1,5 +1,6 @@
 import { currencyInfo, Decimal, isCurrencyAcceptedOn, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 import {
+  operationKey,
   fingerprintRows,
   outcomeCounts,
   PlanTooLargeError,
@@ -518,8 +519,10 @@ export function fileRows(
       continue;
     }
     if (!money.isNegative()) raw.set(e.row, `${e.counterparty ?? ""} ${e.description ?? ""}`);
+    const operation = operationKey(e.operationId);
     rows.push({
       row: e.row,
+      ...(operation === null ? {} : { operationKey: operation }),
       date: e.date,
       amount: money,
       description,
@@ -611,8 +614,10 @@ function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | n
     if (amount.isZero()) return null;
     const description = importedText(maskNumbers(e.description), "description");
     if (description === undefined) return null;
+    const operation = operationKey(e.operationId);
     return {
       row: e.row,
+      ...(operation === null ? {} : { operationKey: operation }),
       date: e.date,
       amount: Money.of(amount, currency),
       description,
@@ -639,6 +644,7 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     rate: r.rate,
     valueDate: r.valueDate,
     reference: r.reference,
+    ...(r.operationKey ? { operationKey: r.operationKey } : {}),
     bankCategory: r.bankCategory,
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
