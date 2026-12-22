@@ -728,7 +728,7 @@ export const TRANSFER_PAIRS = {
     {
       id: uid("a5", 1), pairKind: "transfer", outflow: pairLeg(21, ACC.main, "-300.00", "2026-11-30", "Скарбничка"),
       inflow: pairLeg(22, ACC.savings, "300.00", "2026-11-30", "Щоденна картка"), date: "2026-11-30", kind: "same-currency",
-      fee: null, currencyDifference: null, rate: null, feeCategoryId: null,
+      fee: null, currencyDifference: null, rate: null, feeCategoryId: null, joinedBySystem: false,
     },
   ],
   count: 1,
