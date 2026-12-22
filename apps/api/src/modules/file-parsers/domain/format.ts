@@ -1,4 +1,5 @@
 import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { dateCell, numberCell } from "./values.ts";
 
 /**
  * The format's signature (IMP-06@PoC FR 7): the normalised header, the number of columns and the labels of the
@@ -61,7 +62,65 @@ const width = (row: readonly string[]): number => {
 
 const filled = (row: readonly string[]): string[] => row.map((c) => c.trim()).filter((c) => c !== "");
 
-/** The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:». */
+/** A wide row of words and no values: what a header looks like, whatever its «:». */
+const wordy = (cells: readonly string[], needed: number): boolean =>
+  cells.length >= needed &&
+  !cells.some((c) => VALUE.test(c)) &&
+  cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2;
+
+/** A row as wide as the table, with a date and an amount: an operation, or a dated figure of the preamble. */
+const isDated = (cells: readonly string[], needed: number): boolean =>
+  cells.length >= needed &&
+  cells.some((c) => dateCell(c) !== null) &&
+  cells.some((c) => dateCell(c) === null && numberCell(c) !== null);
+
+/** Free text of an operation (a description, a payee): words that are no date, number or currency code. */
+const isText = (cell: string): boolean =>
+  /\p{L}/u.test(cell) &&
+  dateCell(cell) === null &&
+  numberCell(cell) === null &&
+  !isCurrencyCode(cell.toUpperCase());
+
+/** An amount, a balance or another number, but no date. */
+const isNumber = (cell: string): boolean => dateCell(cell) === null && numberCell(cell) !== null;
+
+/** The columns with such a cell in the rows under a header. */
+const columnsOf = (
+  header: readonly string[],
+  under: readonly (readonly string[])[],
+  is: (cell: string) => boolean,
+): number[] => header.map((_, c) => c).filter((c) => under.some((row) => is((row[c] ?? "").trim())));
+
+/**
+ * Whether two header rows head tables of the same kind: at least two titles in common, one of them over free text in the
+ * first table, and every free text or number column of the second stands under the same title in the same place in the
+ * first. A summary of the preamble («From:;To:;Currency;Balance», «Description;Date;Balance:»), however many rows of
+ * values it has, lacks the table's description or its amounts, or has them in another order: read under its titles, a
+ * balance would become the amount.
+ */
+const sameKind = (
+  a: readonly string[],
+  underA: readonly (readonly string[])[],
+  b: readonly string[],
+  underB: readonly (readonly string[])[],
+): boolean => {
+  const [first, second] = [a.map(normalizeHeaderCell), b.map(normalizeHeaderCell)];
+  const shared = new Set(second.filter((t) => t !== "" && first.includes(t)));
+  return (
+    shared.size >= 2 &&
+    columnsOf(a, underA, isText).some((c) => shared.has(first[c]!)) &&
+    columnsOf(b, underB, (cell) => isText(cell) || isNumber(cell)).every(
+      (c) => second[c] !== "" && second[c] === first[c],
+    )
+  );
+};
+
+/**
+ * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
+ * Operations of a first table do not stay above a second table's header (IMP-01@PoC FR 5, #2293): when a «:» in a title
+ * had ruled the first table's header out, dated rows follow it (two when its first cell is a «key:») and both rows head tables of
+ * the same kind (`sameKind`), the header is the first one. Any other dated line above the header is the preamble's.
+ */
 export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
   const widths = new Map<number, number>();
   for (const row of rows.slice(from, from + WIDTH_SAMPLE_ROWS)) {
@@ -72,11 +131,26 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   let seen = 0;
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
   const needed = Math.max(2, Math.ceil(usual * 0.6));
+  const datedRows = (start: number, end: number) =>
+    rows.slice(start, end).filter((row) => isDated(filled(row), needed));
+  const titled: number[] = [];
   for (let i = from; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
-    if (cells.length < needed) continue;
-    if (cells.some((c) => VALUE.test(c) || c.endsWith(":"))) continue;
-    if (cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2) return i;
+    if (!wordy(cells, needed)) continue;
+    if (cells.some((c) => c.endsWith(":"))) {
+      titled.push(i);
+      continue;
+    }
+    const end = i + 1 + WIDTH_SAMPLE_ROWS;
+    const dated = titled.length ? datedRows(i + 1, end) : [];
+    // Dates `isDated` does not know («20261114», «14.11.»): the columns are told from every row as wide as the table.
+    const below = dated.length ? dated : rows.slice(i + 1, end).filter((row) => filled(row).length >= needed);
+    const first = titled.find((t) => {
+      const own = datedRows(t + 1, i);
+      const least = filled(rows[t]!)[0]!.endsWith(":") ? 2 : 1;
+      return own.length >= least && sameKind(rows[t]!, own, rows[i]!, below);
+    });
+    return first ?? i;
   }
   return null;
 }
