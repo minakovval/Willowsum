@@ -49,6 +49,7 @@ export { MenuButton } from "./shell/MenuButton.tsx";
 export type { MenuItem } from "./shell/MenuButton.tsx";
 export { MoreActions, RowActions } from "./shell/MoreActions.tsx";
 export { useMediaQuery } from "./useMediaQuery.ts";
+export { ACTION_BAR_MIN_WINDOW, ActionBar, useActionBar } from "./actionbar/ActionBar.tsx";
 export { keepNumbersTogether } from "@willowsum/i18n";
 export { FitAmount } from "./amount/FitAmount.tsx";
 export { Delta, changeTier, type DeltaProps } from "./amount/Delta.tsx";

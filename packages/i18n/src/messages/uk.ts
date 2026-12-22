@@ -1098,19 +1098,37 @@ export const uk = {
   "planning.budget.wizard.method.spending.body":
     "Ліміт кожної категорії — середні витрати за {months}, округлені до {unit}. План доходу — середній дохід за ці місяці: {income}. До збереження кожну суму можна змінити.",
   "planning.budget.wizard.method.spending.none":
-    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці, округлені до {unit}. План доходу — середній дохід за ці місяці.",
+    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці з операціями, округлені до {unit}. План доходу — середній дохід за ці місяці.",
   "planning.budget.wizard.method.history.one": "Є {count} повний місяць категоризованих транзакцій.",
   "planning.budget.wizard.method.history.few": "Є {count} повні місяці категоризованих транзакцій.",
   "planning.budget.wizard.method.history.many": "Є {count} повних місяців категоризованих транзакцій.",
   "planning.budget.wizard.method.history.other": "Є {count} повного місяця категоризованих транзакцій.",
   "planning.budget.wizard.method.needHistory.one":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повний місяць",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повний місяць",
   "planning.budget.wizard.method.needHistory.few":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повні місяці",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повні місяці",
   "planning.budget.wizard.method.needHistory.many":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повних місяців",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повних місяців",
   "planning.budget.wizard.method.needHistory.other":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повного місяця",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повного місяця",
+  "planning.budget.wizard.method.uncategorized.one":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.other":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.noTransactions": "Операцій ще немає.",
+  "planning.budget.wizard.method.needHistory.none":
+    "Потрібно щонайменше 3 повні місяці поспіль — повних місяців з операціями ще немає.",
+  "planning.budget.wizard.method.categorize": "Призначити категорії",
+  "planning.budget.wizard.method.import": "Імпортувати виписки",
+  "planning.budget.wizard.base.label": "За які місяці рахувати",
+  "planning.budget.wizard.base.dataEnds": "Дані закінчуються {month} {year}",
+  "planning.budget.wizard.base.older": "Це не останні місяці: {months}",
+  "planning.budget.wizard.base.check": "Перевірте ліміти: витрати могли змінитися.",
+  "planning.budget.wizard.base.error": "Не вдалося порахувати за цей період. Спробуйте ще раз.",
   "planning.budget.wizard.method.zero": "Почати з нуля",
   "planning.budget.wizard.method.zero.body":
     "Типові групи категорій без сум. Ліміти й план доходу ви задасте самі.",
@@ -4297,6 +4315,18 @@ export const uk = {
   "import.draft.continue": "Продовжити імпорт",
   "import.draft.error": "Не вдалося відкрити чернетку. Спробуйте ще раз.",
   "import.draft.disabled": "Є незавершений імпорт — продовжте його з банера.",
+  "import.draft.cancel": "Скасувати імпорт",
+  "import.draft.cancel.title": "Скасувати незавершений імпорт?",
+  "import.draft.cancel.text":
+    "Буде видалено: {files} і все, що ви вже обрали. У транзакції нічого не записано. Відновити видалене не можна.",
+  "import.draft.cancel.keep": "Лишити чернетку",
+  "import.draft.cancel.busy": "Скасовуємо…",
+  "import.draft.cancel.failed": "Помилка: не вдалося скасувати імпорт. Спробуйте ще раз.",
+  "import.draft.applied.title": "Імпорт не скасовано",
+  "import.draft.applied.text":
+    "Його вже застосували в іншому вікні чи на іншому пристрої, тож транзакції записано.",
+  "import.draft.missing.title": "Незавершеного імпорту вже немає",
+  "import.draft.missing.text": "Його видалили в іншому вікні чи на іншому пристрої.",
   "import.draft.restart": "Почати заново",
   "import.draft.delete": "Видалити чернетку",
   "import.draft.deleteFailed": "Не вдалося видалити чернетку. Спробуйте ще раз.",

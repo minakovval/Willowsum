@@ -14,6 +14,7 @@ function reads(rows: { amount: string; oneOff?: boolean; split?: boolean }[]) {
     accounts: { accounts: async () => [] },
     transactions: {
       firstDate: async () => null,
+      lastDate: async () => null,
       inPeriod: async () =>
         rows.map((r, i) => ({
           id: `t${i}`,

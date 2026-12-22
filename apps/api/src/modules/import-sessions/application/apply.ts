@@ -722,6 +722,41 @@ export function currenciesToAdd(
   return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort().slice(0, ADD_CURRENCIES_MAX)]));
 }
 
+/**
+ * The account(s) one file goes to under the person's decisions, as the review and the plan of each part; the apply's and
+ * the restore's (#2347). `madeIn`: the currency of each account the batch makes. Empty — every account of a file with
+ * several is skipped; null — the file has no account. Pure.
+ */
+export function accountParts(
+  review: FileReview,
+  plan: FilePlan,
+  madeIn: ReadonlyMap<string, string>,
+): readonly Pick<ReadyFile, "review" | "plan">[] | null {
+  const to = (accountId: string) => ({
+    ...review,
+    accountId,
+    accountCurrency: madeIn.get(accountId) ?? review.accountCurrency,
+  });
+  const several = plan.accounts;
+  if (several) {
+    // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
+    // of a skipped account are left out); all parts are of this batch and of this one original.
+    const targets = [...new Set(several.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
+    return targets.map((accountId, i) => ({
+      review: to(accountId),
+      plan: {
+        ...plan,
+        accounts: several.filter((a) => a.accountId === accountId),
+        elsewhere: several.filter((a) => a.accountId !== null && a.accountId !== accountId).map((a) => a.key),
+        leader: i === 0,
+      },
+    }));
+  }
+  if (review.accountId !== null) return [{ review: { ...review, accountId: review.accountId }, plan }];
+  // IMP-08@main-flows FR 8: a file that had no account goes where the person decided.
+  return plan.ownAccountId === undefined ? null : [{ review: to(plan.ownAccountId), plan }];
+}
+
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
 
 /** Step A's checks in the transaction (the batch locked); nothing written. */
@@ -750,53 +785,17 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;
     const parse = parses.get(review.batchFileId);
-    if (plan.accounts) {
-      // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
-      // of a skipped account are left out); all parts are of this batch and of this one original.
-      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-      const targets = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
-      if (targets.length === 0) idle.push({ parse });
-      for (const [i, accountId] of targets.entries()) {
-        files.push({
-          review: { ...review, accountId, accountCurrency: madeIn.get(accountId) ?? review.accountCurrency },
-          plan: {
-            ...plan,
-            accounts: plan.accounts.filter((a) => a.accountId === accountId),
-            elsewhere: plan.accounts
-              .filter((a) => a.accountId !== null && a.accountId !== accountId)
-              .map((a) => a.key),
-            leader: i === 0,
-          },
-          parse,
-          sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, accountId),
-        });
-      }
-      continue;
-    }
-    // IMP-08@main-flows FR 8: a file that had no account goes where the person decided.
-    if (review.accountId === null && plan.ownAccountId !== undefined) {
-      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-      files.push({
-        review: {
-          ...review,
-          accountId: plan.ownAccountId,
-          accountCurrency: madeIn.get(plan.ownAccountId) ?? review.accountCurrency,
-        },
-        plan,
-        parse,
-        sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, plan.ownAccountId),
-      });
-      continue;
-    }
+    const parts = accountParts(review, plan, madeIn);
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
-    if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
+    if (parts === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-    files.push({
-      review: { ...review, accountId: review.accountId },
-      plan,
-      parse,
-      sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, review.accountId),
-    });
+    if (parts.length === 0) idle.push({ parse });
+    for (const part of parts)
+      files.push({
+        ...part,
+        parse,
+        sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, part.review.accountId),
+      });
   }
   return {
     batch,
