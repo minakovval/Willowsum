@@ -50,7 +50,8 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 - `importSessionsResealPart(db)` → `ResealPart` (NFR-01@poc п. 3; `platform/modules/reseal.ts`): запечатані розбори файлів (`file_parses.rows_sealed`, призначення `parse:…`; до 8 за транзакцію) простору, запечатані заново новим ключем даних під час заміни ключів (`scripts/kms-rotate-data-keys.ts`); змінюється лише запечатане значення, повтор нічого не запечатує двічі.
 - `importSessionsModule` — маршрути `/v1/import/batches` (створити, список, одна партія), `/v1/import/batches/{batchId}/files`
   (multipart, до 50 файлів; файл, для якого немає місця, — у `refused` без рядка), `POST /v1/import/batches/{batchId}/cancel` («Скасувати»), `DELETE /v1/import/batches/{batchId}`
-  («Видалити» з оригіналами; застосовану — 409, її спершу відкочують; відкочену можна видалити), `/v1/import/batches/{batchId}/files/{fileId}/link` (підписане посилання),
+  («Видалити» з оригіналами; застосовану — 409, її спершу відкочують; відкочену можна видалити), 
+  `DELETE /v1/import/batches/{batchId}/files/{fileId}` («Прибрати файл», IMP-01@main-flows FR 10: один файл незастосованої партії з оригіналом; решта файлів не змінюється, рішення всієї партії скасовуються лише після прочитаного файлу; 404 — чужа чи невідома партія або файл, 409 — партію розбирають, застосовано чи закрито), `/v1/import/batches/{batchId}/files/{fileId}/link` (підписане посилання),
   `/v1/import/originals/{token}` (відкрити оригінал як завантаження). Права: `household.data.read` / `write`; учасник з
   областю доступу партій не бачить (404). Партія чи файл іншого простору — 404.
 - `createImportSessionsServices({ files, audit, clock, newId })` → `ImportSessionsServices` (src/api.ts, main.ts).
@@ -516,7 +517,7 @@ yourChange?, fingerprint, sheet}]` (номер рядка — рядок фай�
 
 ## Тести
 
-`application/imp16-cancel-cleanup.test.ts`, `test/imp16-cancel-import.it.test.ts` (скасування: рахунки, категорії, залишки, IMP-16@main-flows).
+`test/imp01-remove-file.it.test.ts` (прибирання одного файлу, IMP-01@main-flows FR 10), `application/imp16-cancel-cleanup.test.ts`, `test/imp16-cancel-import.it.test.ts` (скасування: рахунки, категорії, залишки, IMP-16@main-flows).
 
 `domain/imp07-row-identity.test.ts`, `application/imp07-reparse.test.ts`, `test/imp07-reparse.it.test.ts` (повторний
 розбір, IMP-07@poc FR 8–12).
