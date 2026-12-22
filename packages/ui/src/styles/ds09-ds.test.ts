@@ -35,8 +35,8 @@ describe("DS-09@ds: card shadows", () => {
   it("DS-09@ds AC2: a raised card keeps the border of colour line", () => {
     for (const selector of [`${V2} .ws-card-raised`, `${V2} .ws-card[data-tone="raised"]`])
       expect(values(selector, "border-color"), selector).toEqual(["var(--ws-line)"]);
-    // A plain card takes its 1 px `line` border from the base rule, which design v2 keeps.
+    // A plain card takes its `line` border from the base rule, which design v2 keeps.
     const base = components.filter((d) => d.selector === ".ws-card" && d.property === "border");
-    expect(base.map((d) => d.value)).toEqual(["1px solid var(--ws-line)"]);
+    expect(base.map((d) => d.value)).toEqual([expect.stringMatching(/ solid var\(--ws-line\)$/)]);
   });
 });

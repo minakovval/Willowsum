@@ -99,17 +99,25 @@ async function measure(page: Page, width: number, total: string) {
   });
 }
 
-for (const [width, base] of [
-  [1280, "50px"],
-  [390, "32px"],
+// The wide card draws `amount-xl`; the narrow one starts the ladder at `amount-l`.
+for (const [width, role] of [
+  [1280, "amount-xl"],
+  [390, "amount-l"],
 ] as const)
-  test(`DS-08@ds AC9: the main amount at ${width} px is weight 300 from ${base}, inside its card, and read in full`, async ({
+  test(`DS-08@ds AC9: the main amount at ${width} px is weight 300 from ${role}, inside its card, and read in full`, async ({
     page,
   }) => {
     const small = await measure(page, width, "1.00");
     await page.unrouteAll();
     const long = await measure(page, width, "412380.55");
-    expect(long.base).toBe(base);
+    const size = await page.evaluate((name) => {
+      const probe = document.body.appendChild(document.createElement("span"));
+      probe.style.fontSize = `var(--ws-text-${name}-size)`;
+      const resolved = getComputedStyle(probe).fontSize;
+      probe.remove();
+      return resolved;
+    }, role);
+    expect(long.base).toBe(size);
     expect(long.weight).toBe("300");
     expect(long.signRatio).toBeCloseTo(0.55, 2);
     expect(long.face).toBe(true);
@@ -120,6 +128,9 @@ for (const [width, base] of [
     expect(long.reader).toBe("412 380,55 €");
   });
 
+/** A width of the gallery's demo box (a fixture, not a design value), see below. */
+const BOX_WIDTH = 314;
+
 /** What every fitted amount of the gallery shows and at which size, once the fonts are in. */
 async function fitted(page: Page, delayMs: number) {
   await page.route(/\.woff2?$/, async (route) => {
@@ -128,12 +139,13 @@ async function fitted(page: Page, delayMs: number) {
   });
   // A box between the two widths of the longest sum: it fits the loaded font at full size, not a wider fallback.
   // CSSOM, not a <style>: the page's CSP refuses an injected style sheet.
-  await page.addInitScript(() => {
+  await page.addInitScript((boxWidth) => {
     new MutationObserver(() => {
       const box = document.querySelector<HTMLElement>(".gallery-fit__case:first-child .gallery-fit__box");
-      if (box && box.style.inlineSize !== "314px") box.style.inlineSize = "314px";
+      const size = `${boxWidth}px`;
+      if (box && box.style.inlineSize !== size) box.style.inlineSize = size;
     }).observe(document, { childList: true, subtree: true });
-  });
+  }, BOX_WIDTH);
   await page.goto("/?design=v1#/gallery/tokens");
   await expect(page.locator("#g-fit")).toBeAttached();
   await page.waitForFunction(() => document.fonts.status === "loaded");
