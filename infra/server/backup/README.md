@@ -204,13 +204,17 @@ The drill reads no application secret and never writes to the live database or t
 `drill-image/Dockerfile` builds PostgreSQL 16 + pgBackRest from a base image pinned by digest (`--build-arg PG_IMAGE=…`; no default); the build fails
 unless the base is PostgreSQL 16 and `pgbackrest version` answers, and the container checks both again before any restore.
 
-**Build by the pipeline (off by default):** `.github/workflows/drill-image.yml`, a manual run on `main`, has no cloud trust, secret, environment or push: it builds the
-arm64 image, keeps it as the artifact `drill-image` (7 days) and prints its digest in the run summary. What the owner does, once, before the first drill:
+**Build and publication by the pipeline (off by default):** `.github/workflows/drill-image.yml`, a manual run on `main` (owner decision 2026-12-21,
+[log](../../../docs/decisions/log/2026-12-21-drill-image-publish.md)). The job `build` has no cloud trust, secret or environment: it builds the arm64 image, keeps it as the
+artifact `drill-image` (7 days) and prints its digest. The job `drill-push` (environment `registry`, the same token exchange as the application image, no new secret) pushes it by
+digest to the API repository `<registry>/<path>/api` under the tag `drill-<run id>-<run attempt>`, which is never a release tag; the run summary shows the line
+`WS_DRILL_IMAGE=…@sha256:…`. What the owner does, once, before the first drill:
 
-1. Repository variables: `WS_DRILL_BASE_IMAGE` = the PostgreSQL 16 image pinned by digest (`postgres:16@sha256:…`, an index digest that has arm64), `DRILL_IMAGE_BUILD_ENABLED` = `true`.
-2. Actions → drill-image → Run workflow (`main`); download the artifact `drill-image` (`drill-image.tar`, an OCI layout) only from a run you started yourself whose page shows the branch `main` and the head of `main` (a run dispatched on another branch uses that branch's copy of the workflow, without its `main` guard).
-3. Publish it to the private registry with the owner's own login: `skopeo copy --preserve-digests oci-archive:drill-image.tar docker://<registry>/<path>/drill:<tag>`; the digest of the registry copy is the one in the run summary.
-4. On the server, in `/etc/willowsum/backup.env`: `WS_DRILL_IMAGE=<registry>/<path>/drill@sha256:<digest>` (the drill refuses a tag); the server must be able to pull it (registry login of the server, as for the application image).
+1. Repository variables: `WS_DRILL_BASE_IMAGE` = the PostgreSQL 16 image pinned by digest (`postgres:16@sha256:…`, an index digest that has arm64), `DRILL_IMAGE_BUILD_ENABLED` = `true`. The push also needs what the application image push uses: the repository variables `OCI_REGISTRY_HOST` and `OCI_REGISTRY_PATH` and the environment `registry`; without `OCI_REGISTRY_HOST` the job is skipped and the image is only built.
+2. Actions → drill-image → Run workflow, branch `main` (a run dispatched on another branch uses that branch's copy of the workflow; the environment `registry` admits `main` only). If only the job `drill-push` failed and a re-run is refused because the tag exists, start a new run.
+3. Copy the line `WS_DRILL_IMAGE=<registry>/<path>/api@sha256:<digest>` from the summary of your run into `/etc/willowsum/backup.env` on the server (the drill refuses a tag).
+4. Make the image present on the server: the server stores no registry credential and `restore-drill` does not log in, so pull it once by that digest with a temporary login of your own and log out:
+   `d=$(mktemp -d); sudo env DOCKER_CONFIG="$d" docker login <registry>`, then `sudo env DOCKER_CONFIG="$d" docker pull <value of WS_DRILL_IMAGE>`, then `sudo env DOCKER_CONFIG="$d" docker logout <registry>; sudo rm -rf "$d"`. Repeat after a new image or if the local images were removed.
 5. Only then the repository variable `OCI_DRILL_ENABLED` = `true`; the first run is by hand (Actions → restore-drill → Run workflow, `main`), the result line is read on the server (`/var/lib/willowsum-restore-drill/last-result`).
 6. Afterwards delete `DRILL_IMAGE_BUILD_ENABLED`, unless the image is to be rebuilt.
 
