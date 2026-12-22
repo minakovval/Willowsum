@@ -490,6 +490,8 @@ describe("IMP-16@main-flows AC1 (dialog and storno): a person's own transaction 
       import_file_id: null,
       import_row: null,
       bank_date: null,
+      bank_amount: null,
+      bank_currency: null,
     };
     const { rows: cols } = await db.owner.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
@@ -587,6 +589,8 @@ describe("IMP-16@main-flows FR 3, AC4: what is used elsewhere stays, with the re
       import_file_id: null,
       import_row: null,
       bank_date: null,
+      bank_amount: null,
+      bank_currency: null,
     };
     const { rows: cols } = await db.owner.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns

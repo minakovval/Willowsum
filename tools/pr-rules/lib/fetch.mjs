@@ -244,6 +244,7 @@ async function mergedPull(gh, p) {
       id: r.id,
       name: r.name,
       app: r.app?.slug,
+      check_suite: { id: r.check_suite?.id }, // the workflow run: heavyState (ci-paths.mjs)
       status: r.status,
       conclusion: r.conclusion,
       started_at: r.started_at,

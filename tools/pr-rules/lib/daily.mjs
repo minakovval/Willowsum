@@ -3,7 +3,7 @@
 // returns findings; `render` turns them into the alert issue. No network, no clock (the input carries `now`).
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
-import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyStillDeferred, jobsToRun, latestDeferredMarker } from './ci-paths.mjs';
+import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, withoutDraftSkips } from './ci-paths.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
 export const SEVERITY = {
@@ -198,7 +198,9 @@ function checkCi(pr, findings) {
     findings.push({ severity: 'violation', rule: 'FR 3', subject, message: 'не вдалося визначити обов’язкові задачі CI' });
     return;
   }
-  const runs = (pr.checkRuns ?? []).filter((r) => !r.app || r.app === 'github-actions');
+  const every = (pr.checkRuns ?? []).filter((r) => !r.app || r.app === 'github-actions');
+  const heavy = heavyState(every.filter((r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at)));
+  const runs = withoutDraftSkips(every, heavy);
   // A job skipped by its path filter (ci-paths.mjs) passes only when the PR's files did not need it.
   const needed = jobsToRun(pr.files ?? [], { truncated: pr.filesTruncated });
   const bad = [];
@@ -232,9 +234,7 @@ function checkCi(pr, findings) {
     for (const [name, r] of latest) if (r.conclusion === 'skipped' && !replaced(name, r)) bad.push(`${name}: skipped`);
   }
   // Heavy tests once per PR (owner 2026-12-21): merged while the last run before the merge had put them off.
-  const before = runs.filter((r) => r.completed_at && at(r.completed_at) <= at(pr.merged_at));
-  const marker = latestDeferredMarker(before);
-  if ((marker && marker.conclusion !== 'skipped') || heavyStillDeferred(before)) bad.push(`${HEAVY_DEFERRED_JOB}: важкі тести відкладено і не запущено до злиття`);
+  if (heavy === 'deferred' || heavy === 'unfinished') bad.push(`${HEAVY_DEFERRED_JOB}: важкі тести відкладено і не запущено до злиття`);
   if (bad.length) {
     findings.push({
       severity: 'violation',

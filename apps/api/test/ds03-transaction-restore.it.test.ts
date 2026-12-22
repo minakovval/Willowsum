@@ -651,3 +651,28 @@ describe("DS-03@poc AC10 (server, 0026_table_transfer.sql): a copy kept before t
     expect(rows).toEqual([{ table_transfer: false }]);
   });
 });
+
+describe("DS-03@poc AC10 (server, 0029_bank_conflict.sql): a copy kept before the columns comes back", () => {
+  it("DS-03@poc AC10: a copy kept before 0029 has no superseded_by_bank — «Відмінити» puts the row back, not superseded", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const t = await add(space, a, "-30.00");
+    expect((await call(space, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE transactions.deleted_transactions
+          SET row_data = row_data - 'superseded_by_bank' - 'edited_amount' - 'edited_date' - 'edited_currency'
+        WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, t.id],
+    );
+    const res = await restore(space, t.id);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query(
+      `SELECT superseded_by_bank, edited_amount, edited_date, edited_currency
+         FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, t.id],
+    );
+    expect(rows).toEqual([
+      { superseded_by_bank: false, edited_amount: null, edited_date: null, edited_currency: null },
+    ]);
+  });
+});
