@@ -1,7 +1,12 @@
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { listProposals } from "../application/proposals.ts";
-import { proposalOf, withOtherAccountIban, type PairCandidate } from "./matching.ts";
+import {
+  identifierCandidateQuery,
+  proposalOf,
+  withOtherAccountIban,
+  type PairCandidate,
+} from "./matching.ts";
 import { oneSidedToFlag } from "./one-sided.ts";
 import { chooseProposals, scored } from "./scoring.ts";
 
@@ -43,7 +48,7 @@ describe("IMP-03@import FR 26: the counterparty's IBAN naming the other account 
     const asked: (readonly string[])[] = [];
     const { proposals } = await listProposals(
       {
-        candidates: { candidatePairs: async () => [toB] },
+        candidates: { candidatePairs: async (_h, q) => (q.identifierBeyondDays ? [] : [toB]) },
         rates: async () => [],
         ibanAccounts: async (_h, ids) => (asked.push(ids), names("out", B)),
       },
@@ -58,7 +63,7 @@ describe("IMP-03@import FR 26: the counterparty's IBAN naming the other account 
     const ibanAccounts = async () => (calls++, new Map<string, ReadonlySet<string>>());
     await listProposals(
       {
-        candidates: { candidatePairs: async () => [toB] },
+        candidates: { candidatePairs: async (_h, q) => (q.identifierBeyondDays ? [] : [toB]) },
         rates: async () => [],
         paired: async () => new Set(["in-b"]),
         ibanAccounts,
@@ -83,7 +88,46 @@ describe("IMP-03@import FR 26: the counterparty's IBAN naming the other account 
       { transactionId: "card-line", evidence: ["card-payment"] },
     ]);
     expect(oneSidedToFlag([line], { ...context, ibanSources: new Set(["card-line"]) })).toEqual([
-      { transactionId: "card-line", evidence: ["card-payment", "own-account-number"], mark: true },
+      { transactionId: "card-line", evidence: ["card-payment", "other-account-iban"], mark: true },
     ]);
+  });
+
+  const onDay = (date: string, amount = "500.00"): PairCandidate => ({
+    outflow: out,
+    inflow: side(`in-${date}-${amount}`, B, amount, date),
+  });
+
+  it("IMP-03@import FR 9, FR 26: with the IBAN a pair 5 days apart is one, 6 days apart none; without it 4 days are none", () => {
+    const iban = (c: PairCandidate) => withOtherAccountIban(c, names("out", B));
+    const p = scored(proposalOf(iban(onDay("2026-10-10")), null)!)!;
+    expect(p.evidence.map((e) => e.code)).toEqual(["exact-amount", "other-account-iban"]);
+    expect(proposalOf(iban(onDay("2026-10-11")), null)).toBeNull();
+    expect(proposalOf(onDay("2026-10-09"), null)).toBeNull();
+  });
+
+  it("IMP-03@import FR 9: a pair 5 days apart takes no side of a pair within 3 days, however it scores", () => {
+    // 3 days and a fee of 2 %: 55 points; 5 days, the exact amount and the IBAN: 70.
+    const near = scored(proposalOf(onDay("2026-10-08", "490.00"), null)!)!;
+    const far = scored(proposalOf(withOtherAccountIban(onDay("2026-10-10"), names("out", B)), null)!)!;
+    expect([near.score, far.score]).toEqual([55, 70]);
+    expect(chooseProposals([far, near]).map((p) => p.inflow.date)).toEqual(["2026-10-08"]);
+  });
+
+  it("IMP-03@import FR 9: the further search is made only with the IBAN port; one cut short leaves `more`", async () => {
+    const asked: (number | undefined)[] = [];
+    const candidates = {
+      candidatePairs: async (_h: string, q: { identifierBeyondDays?: number }) => {
+        asked.push(q.identifierBeyondDays);
+        return q.identifierBeyondDays ? Array.from({ length: 501 }, () => onDay("2026-10-10")) : [];
+      },
+    };
+    await listProposals({ candidates, rates: async () => [] }, "space");
+    expect(asked).toEqual([undefined]);
+    const found = await listProposals(
+      { candidates, rates: async () => [], ibanAccounts: async () => new Map() },
+      "space",
+    );
+    expect(asked).toEqual([undefined, undefined, identifierCandidateQuery.identifierBeyondDays]);
+    expect(found).toMatchObject({ proposals: [], more: true });
   });
 });

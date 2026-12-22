@@ -1,5 +1,5 @@
 import { currencyInfo, Decimal } from "@willowsum/domain-kernel";
-import { pairDays, type PairKind, type TransferProposal } from "./matching.ts";
+import { MATCH_WINDOW_DAYS, pairDays, type PairKind, type TransferProposal } from "./matching.ts";
 
 /**
  * IMP-03@PoC b) (wave 2 row 48): the score of a pair, its confidence and the choice of the proposals one-to-one, pure.
@@ -156,9 +156,13 @@ function differenceShare(p: TransferProposal): Decimal {
   return p.difference.amount.abs().dividedBy(p.converted.amount.abs());
 }
 
-/** FR 7: better first — the higher score, then the kind, fewer days, the smaller difference; then by the ids. */
+/**
+ * FR 7: better first — a pair within 3 days before one only the IBAN's 5 days admit (FR 9), so that it takes no side of
+ * a nearer pair; then the higher score, the kind, fewer days, the smaller difference; then by the ids.
+ */
 export function compareProposals(a: ScoredProposal, b: ScoredProposal): number {
   return (
+    Number(pairDays(a) > MATCH_WINDOW_DAYS) - Number(pairDays(b) > MATCH_WINDOW_DAYS) ||
     b.score - a.score ||
     KIND_ORDER.indexOf(a.pairKind) - KIND_ORDER.indexOf(b.pairKind) ||
     pairDays(a) - pairDays(b) ||

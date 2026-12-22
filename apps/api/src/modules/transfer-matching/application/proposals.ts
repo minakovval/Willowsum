@@ -1,6 +1,10 @@
 import type { ExchangeRate } from "@willowsum/domain-kernel";
 import {
   candidateQuery,
+  identifierCandidateQuery,
+  transferDate,
+  pairDays,
+  MATCH_WINDOW_DAYS,
   proposalOf,
   chooseProposals,
   rateRequestOf,
@@ -33,7 +37,12 @@ export interface ProposalDeps {
   readonly candidates: {
     candidatePairs(
       householdId: string,
-      query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
+      query: {
+        readonly windowDays: number;
+        readonly sameCurrencyMinShare: string;
+        readonly limit: number;
+        readonly identifierBeyondDays?: number;
+      },
     ): Promise<readonly PairCandidate[]>;
   };
   /**
@@ -64,14 +73,25 @@ export async function listProposals(
     ...candidateQuery,
     limit: CANDIDATES_MAX + 1,
   });
+  // FR 9: up to 5 days apart with the IBAN — a search of its own, so that it takes no room of the 3 days' one.
+  const further = deps.ibanAccounts
+    ? await deps.candidates.candidatePairs(householdId, {
+        ...identifierCandidateQuery,
+        limit: CANDIDATES_MAX + 1,
+      })
+    : [];
   const paired = deps.paired ? await deps.paired(householdId) : null;
-  const free = found
-    .slice(0, CANDIDATES_MAX)
-    .filter((c) => !paired?.has(c.outflow.transactionId) && !paired?.has(c.inflow.transactionId));
+  const free = [...found.slice(0, CANDIDATES_MAX), ...further.slice(0, CANDIDATES_MAX)].filter(
+    (c) => !paired?.has(c.outflow.transactionId) && !paired?.has(c.inflow.transactionId),
+  );
   const sideIds = [...new Set(free.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]))];
   const named =
     deps.ibanAccounts && sideIds.length > 0 ? await deps.ibanAccounts(householdId, sideIds) : new Map();
-  const candidates = free.map((c) => withOtherAccountIban(c, named));
+  const candidates = free
+    .map((c) => withOtherAccountIban(c, named))
+    .filter((c) => pairDays(c) <= MATCH_WINDOW_DAYS || c.otherAccountIban);
+  // Newest first across both searches.
+  if (further.length > 0) candidates.sort((a, b) => transferDate(b).localeCompare(transferDate(a)));
   const requests = candidates.map(rateRequestOf);
   const wanted = requests.filter((r) => r !== null);
   // Every rate of the read in one query of the history; none at all when every pair is in one currency.
@@ -87,6 +107,6 @@ export async function listProposals(
   return {
     proposals: chooseProposals(scoredPairs),
     candidates: scoredPairs,
-    more: found.length > CANDIDATES_MAX,
+    more: found.length > CANDIDATES_MAX || further.length > CANDIDATES_MAX,
   };
 }

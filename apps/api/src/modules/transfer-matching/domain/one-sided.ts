@@ -26,6 +26,8 @@ export type OneSidedEvidence =
   | "own-account-words"
   | "card-payment"
   | "own-account-number"
+  /** IMP-03@import FR 26: a card payment whose counterparty's IBAN from the file is of another account of the space. */
+  | "other-account-iban"
   /** IMP-03@main-flows FR 3 (G6 part 3): the user's own table marked the row as a transfer. */
   | "table-transfer";
 
@@ -215,13 +217,15 @@ export function oneSidedEvidence(
   },
 ): readonly OneSidedEvidence[] | null {
   if (t.amount.isZero() || context.proposed.has(t.transactionId)) return null;
-  if (isCardPayment(t, context.cards))
-    return context.ibanSources?.has(t.transactionId) === true ||
-      context.ownSources?.has(lineKey(t)) === true ||
+  if (isCardPayment(t, context.cards)) {
+    // FR 26: the counterparty's IBAN of the file first — the file's line names it too, and it is what is shown.
+    if (context.ibanSources?.has(t.transactionId) === true) return ["card-payment", "other-account-iban"];
+    return context.ownSources?.has(lineKey(t)) === true ||
       (context.numbers &&
         namesOwnAccount(`${t.counterparty ?? ""} ${t.description ?? ""}`, t.accountId, context.numbers))
       ? ["card-payment", "own-account-number"]
       : ["card-payment"];
+  }
   // IMP-03@main-flows FR 3 (G6 part 3): a row the user's table marked as a transfer needs no words — the mark says it.
   if (t.tableTransfer === true)
     return t.date > daysBefore(context.today, ONE_SIDED_AFTER_DAYS) ? null : ["table-transfer"];
@@ -249,7 +253,9 @@ export function oneSidedToFlag(
           {
             transactionId: t.transactionId,
             evidence,
-            ...(evidence.includes("own-account-number") ? { mark: true as const } : {}),
+            ...(evidence.includes("own-account-number") || evidence.includes("other-account-iban")
+              ? { mark: true as const }
+              : {}),
           },
         ]
       : [];

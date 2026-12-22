@@ -370,12 +370,18 @@ const SAME_TAIL = "DE89370400440532015432";
 const DIGITS = IBAN_B.slice(8);
 
 /** A debit of 500,00 naming `reference` on A, +`received` on B the next day — two batches, A's first. */
-async function pairOfBatches(reference: string, iban = IBAN_B, currency = "EUR", received = "500.00") {
+async function pairOfBatches(
+  reference: string,
+  iban = IBAN_B,
+  currency = "EUR",
+  received = "500.00",
+  on = "06.10.2026",
+) {
   const space = await newSpace();
   const a = await account(space);
   const b = await account(space, iban, currency);
   const first = await imported(space, [statement(a, ["05.10.2026", "-500.00", reference])]);
-  await imported(space, [statement(b, ["06.10.2026", received, "Синтетична Особа"], currency)]);
+  await imported(space, [statement(b, [on, received, "Синтетична Особа"], currency)]);
   const [out] = await rows(space.householdId, a);
   const [into] = await rows(space.householdId, b);
   return { space, a, b, out: out!.id, into: into!.id, batchId: first.batchId };
@@ -460,9 +466,38 @@ describe("IMP-03@import FR 26: the counterparty's IBAN from the file proposes a 
     await imported(space, [statement(card, ["15.10.2026", "600.00", IBAN_B], "EUR", "Zahlungseingang")]);
     const [line] = await rows(space.householdId, card);
     expect(await get(space, line!.id)).toMatchObject({
-      oneSidedTransfer: { state: "marked", evidence: ["card-payment", "own-account-number"] },
+      oneSidedTransfer: { state: "marked", evidence: ["card-payment", "other-account-iban"] },
     });
     expect(await budget(space.householdId, [card])).toEqual([]);
+  });
+});
+
+describe("IMP-03@import FR 9: with the IBAN a pair is looked for up to 5 days", () => {
+  const found = async (reference: string, on: string) => {
+    const made = await pairOfBatches(reference, IBAN_B, "EUR", "500.00", on);
+    return { ...made, items: (await proposals(made.space)).json().items as Proposal[] };
+  };
+
+  it("IMP-03@import FR 9, FR 26: the 5th day is proposed, the 6th is not; without the IBAN the 4th is not", async () => {
+    const fifth = await found(IBAN_B, "10.10.2026");
+    expect(fifth.items).toMatchObject([{ outflow: { transactionId: fifth.out } }]);
+    expect(await codes(fifth.space)).toEqual([["exact-amount", "other-account-iban"]]);
+    expect((await confirm(fifth.space, fifth.out, fifth.into)).statusCode).toBe(200);
+    expect((await found(IBAN_B, "11.10.2026")).items).toEqual([]);
+    expect((await found(SAME_TAIL, "09.10.2026")).items).toEqual([]);
+  });
+
+  it("IMP-03@import FR 9: an income 5 days later on the named account leaves the pair a day later with another account", async () => {
+    const space = await newSpace();
+    const a = await account(space);
+    const b = await account(space, IBAN_B);
+    const c = await account(space);
+    await imported(space, [statement(a, ["05.10.2026", "-500.00", IBAN_B])]);
+    await imported(space, [statement(c, ["06.10.2026", "500.00", "Синтетична Особа"])]);
+    await imported(space, [statement(b, ["10.10.2026", "500.00", "Синтетична Особа"])]);
+    const [near] = await rows(space.householdId, c);
+    expect((await proposals(space)).json().items).toMatchObject([{ inflow: { transactionId: near!.id } }]);
+    expect((await proposals(space)).json().count).toBe(1);
   });
 });
 

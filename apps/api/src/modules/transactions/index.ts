@@ -243,7 +243,13 @@ export function createTransactionsErasure(db: ModuleDatabase): TransactionsErasu
 export interface TransferCandidates {
   candidatePairs(
     householdId: string,
-    query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
+    query: {
+      readonly windowDays: number;
+      readonly sameCurrencyMinShare: string;
+      readonly limit: number;
+      /** IMP-03@import FR 9: only pairs more days apart than this, a side of which has a counterparty's IBAN. */
+      readonly identifierBeyondDays?: number;
+    },
   ): Promise<{ readonly outflow: CandidateSide; readonly inflow: CandidateSide }[]>;
   /**
    * IMP-03@PoC FR 24 («Позначити як переказ»): the transaction `transactionId` of the space (null `chosen` — none) and

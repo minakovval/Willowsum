@@ -4841,7 +4841,7 @@ export const en: Messages = {
   "pairs.oneWay.evidence.cardPayment": "card payment",
   "pairs.oneWay.evidence.transferWords": "the description has the word «transfer»",
   "pairs.oneWay.evidence.ownAccountWords": "the description names an own account",
-  "pairs.oneWay.evidence.ownAccountNumber": "the statement has an own account number",
+  "pairs.oneWay.evidence.ownAccountNumber": "the description has an own account number",
   "pairs.oneWay.empty.title": "No one-sided transfers",
   "pairs.oneWay.empty.text":
     "Operations whose other part is on an account outside Willowsum will appear here.",

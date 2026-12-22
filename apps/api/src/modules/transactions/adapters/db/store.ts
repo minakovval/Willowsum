@@ -779,12 +779,18 @@ export interface CandidateSide {
  * IMP-03 FR 2, an exchange: on two wallets of one account in two currencies) within
  * `windowDays`, both posted, shown, not split and in no transfer; in one currency the credit at most the debit and at
  * least `sameCurrencyMinShare` of it (the rule of transfer-matching decides the rest, in two currencies by the rate);
- * never a pair the user called «Не пара» (IMP-03 FR 12). Newest first; at most `limit` pairs.
+ * never a pair the user called «Не пара» (IMP-03 FR 12). Newest first; at most `limit` pairs. With
+ * `identifierBeyondDays` (IMP-03@import FR 9) only the pairs more days apart than it, a side with a counterparty's IBAN.
  */
 export async function transferCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
+  query: {
+    readonly windowDays: number;
+    readonly sameCurrencyMinShare: string;
+    readonly limit: number;
+    readonly identifierBeyondDays?: number;
+  },
 ): Promise<{ readonly outflow: CandidateSide; readonly inflow: CandidateSide }[]> {
   const { rows } = await q.query<{
     o_id: string;
@@ -816,9 +822,19 @@ export async function transferCandidates(
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
         AND NOT EXISTS (SELECT 1 FROM transfer_dismissals d
                          WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)
+        AND ($5::int IS NULL OR (abs(i.occurred_on - o.occurred_on) > $5::int
+             AND EXISTS (SELECT 1 FROM counterparty_identifiers c
+                          WHERE c.household_id = o.household_id AND c.transaction_id IN (o.id, i.id)
+                            AND c.iban_hash IS NOT NULL)))
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id
       LIMIT $4`,
-    [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit],
+    [
+      householdId,
+      query.windowDays,
+      query.sameCurrencyMinShare,
+      query.limit,
+      query.identifierBeyondDays ?? null,
+    ],
   );
   return rows.map((r) => ({
     outflow: {

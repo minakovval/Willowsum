@@ -206,7 +206,8 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
 
 Порт `ibanAccounts` (IMP-03@import FR 26, необов’язковий; `ProposalDeps`, його ж успадковує `CardPaymentDeps`): які операції називають
 повним IBAN контрагента з файлу який рахунок простору (`CounterpartyAccounts.named` модуля transactions). Пара різних рахунків із таким
-збігом має доказ `other-account-iban` (+20 балів); платіж на картку з ним одразу «Це переказ» (`own-account-number`).
+збігом має доказ `other-account-iban` (+20 балів); платіж на картку з ним одразу «Це переказ» (`other-account-iban`). Пара з доказом шукається до 5 днів
+(`IDENTIFIER_WINDOW_DAYS`, FR 9; другий запит `identifierBeyondDays`) і не забирає сторону в пари в межах 3 днів.
 Порту немає — доказу немає. Сам IBAN модуль не бачить.
 
 ## Залежності

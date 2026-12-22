@@ -412,6 +412,7 @@ const ONE_WAY_EVIDENCE: Readonly<Record<string, MessageKey>> = {
   "transfer-words": "pairs.oneWay.evidence.transferWords",
   "own-account-words": "pairs.oneWay.evidence.ownAccountWords",
   "own-account-number": "pairs.oneWay.evidence.ownAccountNumber",
+  "other-account-iban": "pairs.evidence.otherAccountIban",
 };
 
 /** «Односторонні» (FR 14, FR 15, FR 18, FR 22): the flagged and the marked one-sided transfers with «Це переказ» / «Це не переказ». */

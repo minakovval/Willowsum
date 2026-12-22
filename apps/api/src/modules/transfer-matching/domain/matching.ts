@@ -11,6 +11,8 @@ import { convert, Decimal, type ExchangeRate, type Money } from "@willowsum/doma
  */
 
 export const MATCH_WINDOW_DAYS = 3;
+/** IMP-03@import FR 9, FR 26: the window of a pair with the evidence «IBAN іншого рахунку». */
+export const IDENTIFIER_WINDOW_DAYS = 5;
 /**
  * IMP-03@PoC FR 4 (wave 2 row 47): «курс близький до довідкового курсу дня (1 % або 3 %)» — the two bands of the
  * evidence; beyond 3 % a pair in two currencies is no proposal (FIN-03 FR 5).
@@ -31,6 +33,13 @@ const RATE_MAX_SCALE = 18;
 export const candidateQuery = {
   windowDays: MATCH_WINDOW_DAYS,
   sameCurrencyMinShare: new Decimal("1").minus(FEE_MAX_SHARE).toString(),
+} as const;
+
+/** The second search: only the pairs further apart, with a side whose file gave a counterparty's IBAN. */
+export const identifierCandidateQuery = {
+  ...candidateQuery,
+  windowDays: IDENTIFIER_WINDOW_DAYS,
+  identifierBeyondDays: MATCH_WINDOW_DAYS,
 } as const;
 
 export interface TransferSide {
@@ -114,7 +123,7 @@ function isPair(c: PairCandidate): boolean {
     !c.inflow.amount.isZero() &&
     // FIN-03 FR 5: two accounts; IMP-03 FR 2: or two wallets (currencies) of one account — an exchange.
     (c.outflow.accountId !== c.inflow.accountId || c.outflow.amount.currency !== c.inflow.amount.currency) &&
-    pairDays(c) <= MATCH_WINDOW_DAYS
+    pairDays(c) <= (c.otherAccountIban ? IDENTIFIER_WINDOW_DAYS : MATCH_WINDOW_DAYS)
   );
 }
 
