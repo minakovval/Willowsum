@@ -839,9 +839,24 @@ const FOREIGN_WORDS: readonly string[] = [
   "foreign currency amount",
 ];
 
+/**
+ * Whether a header is one of the phrases and nothing more but a currency («Card amount, (UAH)», «Amount in EUR»). One
+ * structural rule instead of a list of balance, fee and limit words in every language: «Account amount balance» and
+ * «Комісія, сума в валюті картки» hold the words of an amount and name something else.
+ */
+function isOnlyPhrase(header: string, phrases: readonly string[], fillers: readonly string[] = []): boolean {
+  const rest = (text: string): string =>
+    normalizeHeaderCell(text)
+      .split(" ")
+      .filter((w) => !fillers.includes(w) && recognizeCurrency(w)?.status !== "code")
+      .join(" ");
+  const own = rest(header);
+  return own !== "" && phrases.some((p) => rest(p) === own);
+}
+
 /** The amount column's header says whose amount it is: the card's by its words, or a currency's by its code. */
 export function isCardAmountHeader(header: string | null): boolean {
-  return !!header && (headerMatch(header, CARD_AMOUNT_WORDS) !== null || headerCurrency(header) !== null);
+  return !!header && (isOnlyPhrase(header, CARD_AMOUNT_WORDS) || headerCurrency(header) !== null);
 }
 
 /**
@@ -857,7 +872,12 @@ function cardAndOperation(
   taken: Map<Role, number>,
 ): boolean {
   const numeric = (f: ColumnFacts) =>
-    !f.part && f.kind.kind === "number" && !!f.header && !notAmountHeader(f.header);
+    !f.part &&
+    f.kind.kind === "number" &&
+    !!f.header &&
+    !notAmountHeader(f.header) &&
+    // «Account amount balance», «Комісія, сума в валюті картки»: the words of an amount, but no amount of the row.
+    (["balance", "fee"] as const).every((r) => roleHeaderWord(f.header!, r) === null);
   const currencies = [...HEADER_WORDS["original-currency"], ...OPERATION_CURRENCY_WORDS];
   const codes = (f: ColumnFacts) => !f.part && (f.kind.kind === "currency" || f.codeLike) && !!f.header;
   let currency = facts.findIndex((f) => codes(f) && headerMatch(f.header!, currencies));
@@ -865,28 +885,40 @@ function cardAndOperation(
   // operation's (monobank).
   if (
     currency < 0 &&
-    facts.some((f) => numeric(f) && headerMatch(f.header!, CARD_AMOUNT_WORDS) !== null) &&
+    facts.some((f) => numeric(f) && isOnlyPhrase(f.header!, CARD_AMOUNT_WORDS)) &&
     facts.some((f) => numeric(f) && headerMatch(f.header!, HEADER_WORDS["original-amount"]) !== null)
   )
     currency = facts.findIndex(
       (f) => codes(f) && ["валюта", "currency"].includes(f.header!.trim().toLowerCase()),
     );
   if (currency < 0) return false;
-  let card = facts.findIndex((f) => numeric(f) && headerMatch(f.header!, CARD_AMOUNT_WORDS) !== null);
+  let card = facts.findIndex((f) => numeric(f) && isOnlyPhrase(f.header!, CARD_AMOUNT_WORDS));
   let words: readonly string[] = [...HEADER_WORDS["original-amount"], ...OPERATION_AMOUNT_WORDS];
   if (card < 0) {
-    card = facts.findIndex((f) => numeric(f) && headerMatch(f.header!, PAYMENT_AMOUNT_WORDS) !== null);
+    card = facts.findIndex((f) => numeric(f) && isOnlyPhrase(f.header!, PAYMENT_AMOUNT_WORDS));
     if (card >= 0) words = [...words, "сумма операции", "сума операції"];
   }
   if (card < 0) {
-    // By its currency code alone, only beside a column that says it is the foreign or original amount.
+    // By its currency code alone, only beside a column that says it is the foreign or original amount, and only when no
+    // other column can hold the row's amount, whatever its header's words («Sum», «Value», «Debit»): the column with the
+    // code is then the bank's conversion («Amount in EUR»; IMP-06 FR 1).
     card = facts.findIndex(
       (f) =>
         numeric(f) &&
         headerCurrency(f.header!) !== null &&
-        headerMatch(f.header!, HEADER_WORDS.amount) !== null &&
+        isOnlyPhrase(f.header!, HEADER_WORDS.amount, ["in"]) &&
         headerMatch(f.header!, FOREIGN_WORDS) === null,
     );
+    const another = facts.some(
+      (f, i) =>
+        i !== card &&
+        numeric(f) &&
+        headerMatch(f.header!, FOREIGN_WORDS) === null &&
+        roleHeaderWord(f.header!, "exchange-rate") === null &&
+        // Money is printed with a sign or with decimals; a card's last digits and a row's number are not.
+        f.cells.some((c) => /^\s*[-−]|[.,]\d{1,2}\s*$/.test(c)),
+    );
+    if (another) card = -1;
     words = FOREIGN_WORDS;
   }
   if (card < 0) return false;

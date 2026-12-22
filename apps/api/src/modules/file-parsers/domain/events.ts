@@ -491,6 +491,17 @@ export function readEvents(
       )
     : null;
 
+  // The operation's amounts are printed without the card's sign («-20.00» beside «20.00»): one alone does not tell
+  // whether money came or went, so a row without a card amount is not read by it. An indicator column tells the sign.
+  const operationUnsigned =
+    cardPair &&
+    sign !== "indicator" &&
+    data.some(({ r }) => {
+      const card = amountOf(at(r, "amount"));
+      const operation = amountOf(at(r, "original-amount"));
+      return !!card && !!operation && card.value.times(operation.value).isNegative();
+    });
+
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
     const cut = (cell: string, trim = true): string | null => {
@@ -505,11 +516,13 @@ export function readEvents(
       return t.slice(0, end);
     };
 
-    const pair = currencies?.get(accounts.get(i) ?? "") ?? null;
+    const told = currencies?.get(accounts.get(i) ?? "") ?? null;
+    // A recipe's fixed currency is the account's: an operation in another one is never read as an amount in it.
+    const pair = told && options.fixedCurrency ? { ...told, code: options.fixedCurrency } : told;
     // A row without a card amount takes the operation's when the operation is in the account's currency, or when that
     // currency is not known: then in the operation's own, and the row never tells the account's.
     const operationCode = pair ? recognizeCurrency(at(r, "original-currency"), hints) : null;
-    const emptyCard = at(r, "amount").trim() === "" && operationCode?.status === "code";
+    const emptyCard = at(r, "amount").trim() === "" && operationCode?.status === "code" && !operationUnsigned;
     const inAccount = emptyCard && operationCode.code === pair?.code;
     const currencyOfOperation =
       emptyCard && pair !== null && pair.code === null && amountOf(at(r, "original-amount")) !== null;
@@ -601,12 +614,12 @@ export function readEvents(
     } else currency = columnMixed || settled ? null : (fileCode ?? accountCode);
     if (!recognized && currency === null) flags.add("currency-missing");
     // An empty currency cell of a table that names currencies: only an amount of the card's column is in the account's
-    // currency by definition. Any other is never written in the currency the account is given.
-    const currencyCell = currencyColumn > 0 ? currencyColumn : column("original-currency");
+    // currency by definition. Any other is never written in the currency the account is given. An empty ORIGINAL currency
+    // is no such cell: it says only that the row is no purchase abroad.
     const currencyAbsent =
       currency === null &&
-      currencyCell > 0 &&
-      recognizeCurrency(r[currencyCell - 1] ?? "", hints) === null &&
+      currencyColumn > 0 &&
+      recognizeCurrency(cell, hints) === null &&
       !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim());
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
@@ -726,7 +739,9 @@ export function readEvents(
       flags: [...flags].sort(),
     };
   });
-  const derived = [...(currencies ?? [])].flatMap(([key, c]) => (c.derived ? [key] : []));
+  const derived = [...(currencies ?? [])].flatMap(([key, c]) =>
+    c.derived && !options.fixedCurrency ? [key] : [],
+  );
   return {
     events,
     // A row in its operation's currency names no wallet of the file: the account's currency is not the operations'.
