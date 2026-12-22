@@ -227,8 +227,8 @@ describe("release ds DoD: the brand colour is written only in the token source",
   });
 
   it("the scan reads past `/*` inside a string", () => {
-    const text = 'a("**/v1/**"); /* #000000 */ const c = "#123456"; // tail\nb("image/*"); d(); /** doc */';
-    expect(strip(text)).toBe('a("**/v1/**");  const c = "#123456"; \nb("image/*"); d(); ');
+    const text = 'a("**/v1/**"); /* note */ const c = "kept"; // tail\nb("image/*"); d(); /** doc */';
+    expect(strip(text)).toBe('a("**/v1/**");  const c = "kept"; \nb("image/*"); d(); ');
   });
 
   it("no screen, gallery or component writes a brand colour (apps/web, packages/ui)", () => {
@@ -252,7 +252,7 @@ describe("release ds DoD: the brand colour is written only in the token source",
     );
     expect(importers).toEqual([]);
     // The exception covers one deliberate colour, not the whole file.
-    expect(brandLiterals(code("apps/web/e2e/ugly-theme.spec.ts"))).toEqual(["#1D4E89"]);
+    expect(brandLiterals(code("apps/web/e2e/ugly-theme.spec.ts"))).toEqual([brandColors.blue]);
   });
 
   it("no screen, gallery or component takes a brand value from the token objects instead of `var(--ws-…)`", () => {
