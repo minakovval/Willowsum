@@ -412,7 +412,10 @@ accountIds, from, to)` — ті самі надходження (`accountId`, `t
   найновіших (індекс `transactions_by_account`).
 - `createTransactionHistory(db)` → `TransactionHistory` для `recurring` (BUD-07 a1), лише читання: `charges(householdId,
 { from, to, limit })` — показані транзакції простору з контрагентом за період (обидві дати включно), не сторони переказу
-  і не злиті, будь-якого стану, від новішої, не більше `limit`; сума зі знаком у валюті транзакції.
+  і не злиті, будь-якого стану, від новішої, не більше `limit`; сума зі знаком у валюті транзакції. Для серій «з історії»:
+  `breaks(householdId, { to, gapDays, limit })` — перерви в операціях кожного рахунку (усі незлиті, також приховані й
+  сторони переказів), `chargesInWindows(householdId, { windows, limit })` — те саме, що `charges`, у періодах окремих
+  рахунків, `hasTransactions(householdId, { from, to })` — чи є показані транзакції, не сторони переказу.
 - `createTransferCandidates(db)` → `TransferCandidates.candidatePairs(householdId, { windowDays, sameCurrencyMinShare,
 limit })` — пари-кандидати для `transfer-matching`: два рахунки або (IMP-03 п. 2, обмін валют) два гаманці одного
   рахунку у двох валютах (лише читання; правило вирішує той модуль). «Позначити як переказ» / «Підтвердити»

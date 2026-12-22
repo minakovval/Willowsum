@@ -2840,7 +2840,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging (BUD-07 FR 1–4) */
+        /** Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging, and older ones whose account's transactions broke off before the next charge was due (BUD-07 FR 1–4) */
         get: operations["listRecurringProposals"];
         put?: never;
         post?: never;
@@ -34911,7 +34911,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The proposals by next date; analysed anew on every read, without the merchants that are payments and the rejected series */
+            /** @description The current proposals by next date, then those found in history by latest charge; analysed anew on every read, without the merchants that are payments and the rejected series */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -34922,6 +34922,7 @@ export interface operations {
                             /** Format: uuid */
                             accountId: string;
                             anchorDate: string;
+                            dataEndsOn: string | null;
                             expectedAmount: {
                                 amount: string;
                                 currency: string;
@@ -34936,12 +34937,15 @@ export interface operations {
                                 name: string;
                             };
                             nextDate: string;
+                            /** @enum {string} */
+                            origin: "current" | "history";
                             transactionIds: string[];
                             /** @enum {string} */
                             type: "expense" | "income";
                             variable: boolean;
                         }[];
                         more: boolean;
+                        noCounterparty: boolean;
                     };
                 };
             };
@@ -45637,6 +45641,7 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
                                 counterparty: string | null;
                                 date: string;
                                 description: string | null;
@@ -45652,6 +45657,7 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
                                 counterparty: string | null;
                                 date: string;
                                 description: string | null;
@@ -45917,7 +45923,10 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
+                                counterparty: string | null;
                                 date: string;
+                                description: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };
@@ -45930,7 +45939,10 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
+                                counterparty: string | null;
                                 date: string;
+                                description: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };

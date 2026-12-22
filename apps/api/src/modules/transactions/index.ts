@@ -24,8 +24,11 @@ import {
   categorizableFacts,
   counterpartiesOf,
   counterpartyCounts,
+  recurringBreaks,
+  recurringHasTransactions,
   recurringHistory,
   recurringMatching,
+  recurringWindowHistory,
   subaccountsInUse,
   subaccountsInLiveUse,
   walletsInLiveUse,
@@ -1473,6 +1476,21 @@ export interface TransactionHistory {
       readonly counterparty: string;
     }[]
   >;
+  /** BUD-07@PoC EC6: the breaks of each account's transactions up to `to`, latest first. */
+  breaks(
+    householdId: string,
+    query: { readonly to: string; readonly gapDays: number; readonly limit: number },
+  ): ReturnType<typeof recurringBreaks>;
+  /** As `charges`, each account within its own days. */
+  chargesInWindows(
+    householdId: string,
+    query: Parameters<typeof recurringWindowHistory>[2],
+  ): ReturnType<typeof recurringWindowHistory>;
+  /** Whether there is any transaction `charges` would read if it had a counterparty. */
+  hasTransactions(
+    householdId: string,
+    query: { readonly from: string; readonly to: string },
+  ): Promise<boolean>;
   /**
    * BUD-07@PoC FR 8 (wave 2 row 26): the same, with or without a counterparty — the charges of a regular payment are
    * matched by its category too.
@@ -1499,6 +1517,12 @@ export function createTransactionHistory(db: ModuleDatabase): TransactionHistory
       db.inHousehold(householdId, (q) => recurringHistory(q, householdId, query)),
     matching: (householdId, query) =>
       db.inHousehold(householdId, (q) => recurringMatching(q, householdId, query)),
+    breaks: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringBreaks(q, householdId, query)),
+    chargesInWindows: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringWindowHistory(q, householdId, query)),
+    hasTransactions: (householdId, query) =>
+      db.inHousehold(householdId, (q) => recurringHasTransactions(q, householdId, query)),
   };
 }
 

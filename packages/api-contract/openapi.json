@@ -84666,7 +84666,7 @@
     "/v1/recurring/proposals": {
       "get": {
         "operationId": "listRecurringProposals",
-        "summary": "Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging (BUD-07 FR 1–4)",
+        "summary": "Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging, and older ones whose account's transactions broke off before the next charge was due (BUD-07 FR 1–4)",
         "tags": [
           "recurring"
         ],
@@ -84679,7 +84679,7 @@
         },
         "responses": {
           "200": {
-            "description": "The proposals by next date; analysed anew on every read, without the merchants that are payments and the rejected series",
+            "description": "The current proposals by next date, then those found in history by latest charge; analysed anew on every read, without the merchants that are payments and the rejected series",
             "content": {
               "application/json": {
                 "schema": {
@@ -84768,6 +84768,20 @@
                               "format": "uuid",
                               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                             }
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "current",
+                              "history"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "dataEndsOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -84781,18 +84795,24 @@
                           "anchorDate",
                           "lastDate",
                           "accountId",
-                          "transactionIds"
+                          "transactionIds",
+                          "origin",
+                          "dataEndsOn"
                         ],
                         "additionalProperties": false
                       }
                     },
                     "more": {
                       "type": "boolean"
+                    },
+                    "noCounterparty": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "items",
-                    "more"
+                    "more",
+                    "noCounterparty"
                   ],
                   "additionalProperties": false
                 }
@@ -112935,6 +112955,18 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -112943,7 +112975,8 @@
                               "amount",
                               "date",
                               "counterparty",
-                              "description"
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },
@@ -112990,6 +113023,18 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -112998,7 +113043,8 @@
                               "amount",
                               "date",
                               "counterparty",
-                              "description"
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },
@@ -113561,13 +113607,40 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "transactionId",
                               "accountId",
                               "amount",
-                              "date"
+                              "date",
+                              "counterparty",
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },
@@ -113602,13 +113675,40 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "categoryId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
                               "transactionId",
                               "accountId",
                               "amount",
-                              "date"
+                              "date",
+                              "counterparty",
+                              "description",
+                              "categoryId"
                             ],
                             "additionalProperties": false
                           },

@@ -2562,7 +2562,20 @@ export const en: Messages = {
   "recurring.count.other": "{count} payments",
   "recurring.add": "Add manually",
   "recurring.empty.title": "No regular payments yet",
-  "recurring.empty.body": "Add a payment manually or confirm the ones found in your transactions.",
+  "recurring.empty.body":
+    "Add a payment manually. The app finds repeating charges by itself once it sees at least three similar ones.",
+  "recurring.empty.body.found": "Add a payment manually or look through the ones found below.",
+  "recurring.empty.body.noCounterparty":
+    "Add a payment manually. Your transactions name no counterparty, so the app cannot find repeating charges.",
+  "recurring.history.title": "Found in history",
+  "recurring.history.hint":
+    "Transactions on the accounts of these payments stop in {month} {year}. Are the payments still active?",
+  "recurring.history.last": "last {date}",
+  "recurring.history.keep": "Still active",
+  "recurring.history.keep.named": "Still active: {name}",
+  "recurring.history.stop": "Not any more",
+  "recurring.history.stop.named": "Not any more: {name}",
+  "recurring.history.showAll": "Show all",
   "recurring.error.title": "Error. Could not load regular payments",
   "recurring.error.retry": "Try again",
   "recurring.error.code": "Code: {code}",
@@ -4873,7 +4886,7 @@ export const en: Messages = {
   "importResult.notParsed.text": "Upload the files and wait for them to be read first.",
   "txDetail.menu.pair": "Mark as transfer",
   "pairs.intro":
-    "Transfers between your accounts and currency exchanges. A pair counts as neither an expense nor an income.",
+    "Transfers, currency exchanges, refunds and holds that belong together. A transfer or exchange is neither an expense nor an income, a refund is not income, and a confirmed hold is hidden.",
   "pairs.parts": "Parts of the «Pairs» tab",
   "pairs.part.proposals": "Proposals",
   "pairs.part.proposalsCount": "Proposals · {count}",
@@ -4912,6 +4925,10 @@ export const en: Messages = {
   "pairs.side.refund": "Refund",
   "pairs.side.hold": "Hold",
   "pairs.side.charge": "Charge",
+  "pairs.side.out": "Money out",
+  "pairs.side.in": "Money in",
+  "pairs.side.open": "Open transaction",
+  "pairs.side.openLabel": "Open transaction: {side}, {account}, {date}, {amount}",
   "pairs.refund.effect":
     "A refund is not income. If it has no category or an income one, it takes the purchase's category.",
   "pairs.hold.effect": "Once confirmed, the hold is hidden. «Unpair» brings it back.",
