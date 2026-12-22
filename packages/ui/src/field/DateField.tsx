@@ -289,6 +289,7 @@ export function DateField(props: DateFieldProps) {
   const typeInto = (raw: string, growing: boolean) => {
     const text = maskDate(raw, growing);
     setEditing(true);
+    setGridFocus(false);
     setDraft(text);
     setIncomplete(false);
     const iso = parseTypedDate(text);
@@ -524,6 +525,7 @@ export function DateField(props: DateFieldProps) {
                   role="group"
                   aria-label={t("date.pickMonth")}
                   className="ws-calendar-months"
+                  onFocus={() => setGridFocus(true)}
                   onKeyDown={onGridKey}
                 >
                   {shortMonths.map((name, i) => {
@@ -546,7 +548,13 @@ export function DateField(props: DateFieldProps) {
                   })}
                 </div>
               ) : (
-                <div ref={grid} role="grid" aria-labelledby={`${base}-month`} onKeyDown={onGridKey}>
+                <div
+                  ref={grid}
+                  role="grid"
+                  aria-labelledby={`${base}-month`}
+                  onFocus={() => setGridFocus(true)}
+                  onKeyDown={onGridKey}
+                >
                   <div role="row" className="ws-calendar-row">
                     {weekdays.map((w) => (
                       <span key={w} role="columnheader" className="ws-calendar-weekday">

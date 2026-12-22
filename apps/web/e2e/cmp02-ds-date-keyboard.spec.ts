@@ -118,4 +118,43 @@ for (const design of ["v1", "v2"] as const) {
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(field).toBeFocused();
   });
+
+  test(`CMP-02@ds FR 7 (${design}): after a press Tab enters the grid; arrows, PageDown and Esc work there`, async ({
+    page,
+  }) => {
+    const section = await dateSection(page, design);
+    const month = monthField(section);
+    await month.click();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+    await expect(monthCell(page, "2027-03")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(monthCell(page, "2027-04")).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect(monthCell(page, "2028-04")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(month).toBeFocused();
+
+    const field = dayField(section);
+    await field.click();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+    await expect(dayCell(page, "2026-11-02")).toBeFocused();
+    await page.keyboard.press("PageDown");
+    await expect(dayCell(page, "2026-12-02")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(field).toBeFocused();
+  });
+
+  test(`CMP-02@ds FR 7 (${design}): a date typed after Shift+Tab from the grid leaves the focus in the field`, async ({
+    page,
+  }) => {
+    const field = dayField(await dateSection(page, design));
+    await field.focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect(dayCell(page, "2026-11-02")).toBeFocused();
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+Tab");
+    await page.keyboard.type("05122026");
+    await expect(dayCell(page, "2026-12-05")).toBeVisible();
+    await expect(field).toBeFocused();
+  });
 }
