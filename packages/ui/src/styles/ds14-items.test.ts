@@ -89,6 +89,8 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
       .map((d) => d.selector);
     expect(sticky).toEqual([".ws-action-bar"]);
     expect(rule(components, "html")["scroll-padding-block-end"]).toBe("var(--ws-action-bar-height, 0px)");
+    // The default every other rule reads without a fallback; the hook's inline value on the root overrides it.
+    expect(rule(components, "html")["--ws-action-bar-height"]).toBe("0px");
     // The page content starts after the navigation (the sidebar or the rail), so the sidebar never overlaps it.
     expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);

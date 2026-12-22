@@ -3566,6 +3566,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 html {
+  /* Zero until a bar is pinned: `useActionBar` sets the height inline on the root. */
+  --ws-action-bar-height: 0px;
   scroll-padding-block-end: var(--ws-action-bar-height, 0px);
 }
 
