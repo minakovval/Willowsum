@@ -407,7 +407,7 @@ export const FEATURES = {
   ],
 };
 export const PERMISSIONS = { role: "owner", scoped: false, permissions: ["household.data.read", "household.data.write", "household.clear-data"] };
-export const PROFILE = { name: "Олена Синтетична", email: "olena@example.test", locale: "uk-UA", timeZone: "Europe/Kyiv" };
+export const PROFILE = { name: "Олена Синтетична", email: "olena@example.test", locale: "uk-UA", timeZone: "Europe/Kyiv", pendingEmail: null };
 export const REVIEW_COUNT = {
   count: 3,
   unreviewed: {
