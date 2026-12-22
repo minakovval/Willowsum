@@ -56,8 +56,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("DS-14@poc FR 4: the pinned action bar", () => {
-  it("DS-14@poc FR 4: the bar is pinned to the bottom edge, in the flow, opaque, with a top line, on the sticky layer", () => {
+describe("DS-14@accounts FR 12: the pinned action bar", () => {
+  it("DS-14@accounts FR 12: the bar is pinned to the bottom edge, in the flow, opaque, with a top line, on the sticky layer", () => {
     const rule = block(".ws-action-bar");
     expect(rule).toContain("position: sticky;");
     expect(rule).toContain("inset-block-end: 0;");
@@ -66,11 +66,11 @@ describe("DS-14@poc FR 4: the pinned action bar", () => {
     expect(rule).toContain("background: var(--ws-surface-100);");
   });
 
-  it("DS-14@poc FR 4: in a window lower than 320 px the bar is not pinned (WCAG 1.4.10)", () => {
+  it("DS-14@accounts FR 12: in a window lower than 320 px the bar is not pinned (WCAG 1.4.10)", () => {
     expect(css).toMatch(/@media \(max-height: 319\.98px\)\s*\{\s*\.ws-action-bar\s*\{\s*position: static;/);
   });
 
-  it("DS-14@poc FR 4: the page scrolls with a bottom offset of the bar's height, so a focused element is not under it", () => {
+  it("DS-14@accounts FR 12: the page scrolls with a bottom offset of the bar's height, so a focused element is not under it", () => {
     expect(block("html")).toContain("scroll-padding-block-end: var(--ws-action-bar-height, 0px);");
     render(<ActionBar>a</ActionBar>);
     expect(height()).toBe("72px");
@@ -115,7 +115,7 @@ describe("DS-14@poc FR 4: the pinned action bar", () => {
     }
   });
 
-  it("DS-14@poc FR 4: a low window adds no scroll offset, while the toast still clears the bar in the flow", () => {
+  it("DS-14@accounts FR 12: a low window adds no scroll offset, while the toast still clears the bar in the flow", () => {
     vi.stubGlobal("innerHeight", 300);
     boxes["a"] = { top: 228, bottom: 300 };
     render(<ActionBar>a</ActionBar>);
@@ -123,7 +123,7 @@ describe("DS-14@poc FR 4: the pinned action bar", () => {
     expect(clearance()).toBe("72px");
   });
 
-  it("DS-14@poc FR 4: two bars at once give the larger values, and the variables go with the last bar", () => {
+  it("DS-14@accounts FR 12: two bars at once give the larger values, and the variables go with the last bar", () => {
     boxes["a"] = { top: 750, bottom: 800 };
     boxes["b"] = { top: 700, bottom: 800 };
     const two = render(
@@ -146,14 +146,14 @@ describe("DS-14@poc FR 4: the pinned action bar", () => {
     expect(observers[0]!.disconnected).toBe(true);
   });
 
-  it("DS-14@poc FR 4: a bar that grows is measured again", () => {
+  it("DS-14@accounts FR 12: a bar that grows is measured again", () => {
     render(<ActionBar>a</ActionBar>);
     boxes["a"] = { top: 678, bottom: 800 };
     act(() => observers[0]!.callback());
     expect(height()).toBe("122px");
   });
 
-  it("DS-14@poc FR 4: without ResizeObserver the bar still works and follows the window", () => {
+  it("DS-14@accounts FR 12: without ResizeObserver the bar still works and follows the window", () => {
     vi.stubGlobal("ResizeObserver", undefined);
     const bar = render(<ActionBar>a</ActionBar>);
     expect(height()).toBe("72px");

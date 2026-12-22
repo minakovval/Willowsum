@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import type { Locator, Page, Route } from "@playwright/test";
 
 /**
- * The pinned action bar (DS-14 FR 4, SCR-02 «Майстер») in a real browser on a long step «Рахунки» of 25 synthetic
+ * The pinned action bar (DS-14@accounts FR 12, SCR-02 «Майстер») in a real browser on a long step «Рахунки» of 25 synthetic
  * accounts, answered in the browser: at 1280 and 390 px the primary action is on screen at once, the last row is
  * clear at the end, a focused element never goes under the bar, a low window does not pin it and a toast stands above
  * it. The screenshots go to `WS_SHOT` (a folder) or `test-results/`.
@@ -74,7 +74,7 @@ for (const [width, height] of [
   test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height } });
 
-    test(`DS-14@poc FR 4: at ${width} px the primary action is on screen at once and the last row is clear at the end`, async ({
+    test(`DS-14@accounts AC10: at ${width} px the primary action is on screen at once and the last row is clear at the end`, async ({
       page,
     }) => {
       await open(page);
@@ -89,7 +89,7 @@ for (const [width, height] of [
       await page.screenshot({ path: shot(`${width}-end`) });
     });
 
-    test(`DS-14@poc FR 4: at ${width} px an element focused by Tab near the bottom edge is not under the bar`, async ({
+    test(`DS-14@accounts AC11: at ${width} px an element focused by Tab near the bottom edge is not under the bar`, async ({
       page,
     }) => {
       await open(page);
@@ -149,7 +149,7 @@ test.describe("a narrow window", () => {
 test.describe("a low window", () => {
   test.use({ viewport: { width: 1280, height: 300 } });
 
-  test("DS-14@poc FR 4: in a window lower than 320 px the bar is not pinned", async ({ page }) => {
+  test("DS-14@accounts FR 12: in a window lower than 320 px the bar is not pinned", async ({ page }) => {
     await open(page);
     await expect(bar(page)).toHaveCSS("position", "static");
     await expect(primary(page)).not.toBeInViewport();

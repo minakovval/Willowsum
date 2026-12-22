@@ -83,7 +83,7 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     expect(literals).toEqual([]);
   });
 
-  it("DS-14@poc FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and the only sticky bar is the action bar, which the page keeps clear with a bottom scroll offset", () => {
+  it("DS-14@poc FR 4, DS-14@accounts FR 12: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and the only sticky bar is the action bar, which the page keeps clear with a bottom scroll offset", () => {
     const sticky = all
       .filter((d) => d.property === "position" && d.value === "sticky")
       .map((d) => d.selector);
