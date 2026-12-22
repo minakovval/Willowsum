@@ -56,6 +56,8 @@ export const IMPORT_WAITERS_MAX = 4;
 
 /** NFR-05@main-flows FR 1: the shape of a table row's fingerprint (the CHECK of 0024_sheet_fingerprint.sql). */
 const SHEET_FINGERPRINT = /^[A-Za-z0-9:_-]{8,200}$/;
+/** IMP-18@import FR 4: the shape of an operation's digest (the CHECK of 0030_operation_key.sql). */
+const OPERATION_KEY = /^[0-9a-f]{64}$/;
 
 /** One row of a statement file to create as a transaction. */
 export interface ImportedRowInput {
@@ -90,6 +92,8 @@ export interface ImportedRowInput {
    * letters, digits, `:`, `_`, `-` (8–200); kept apart from the bank's values. Null or absent — no table source.
    */
   readonly sheetFingerprint?: string | null;
+  /** IMP-18@import FR 4 (0030_operation_key.sql): the SHA-256 (hex) of the bank's operation identifier; null — none. */
+  readonly operationKey?: string | null;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's own category as printed (masked by the caller); null — none. */
   readonly bankCategory?: string | null;
   /** BUD-01 FR 4: the merchant category code, four digits; null — none. */
@@ -332,6 +336,8 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly reference: string | null;
   /** NFR-05@main-flows FR 1: the fingerprint of the table row (0024); null — none. */
   readonly sheetFingerprint: string | null;
+  /** IMP-18@import FR 4: the digest of the bank's operation identifier (0030); null — none. */
+  readonly operationKey: string | null;
   /** IMP-03@main-flows FR 1–3 (0026_table_transfer.sql): the user's table marked the row as a transfer. */
   readonly tableTransfer: boolean;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's category and the merchant category code of the row. */
@@ -650,6 +656,9 @@ export async function writeImport(
       const sheetFingerprint = r.sheetFingerprint ?? null;
       if (sheetFingerprint !== null && !SHEET_FINGERPRINT.test(sheetFingerprint))
         throw new ImportWriteRefused("text", at);
+      const operationKey = r.operationKey ?? null;
+      if (operationKey !== null && !OPERATION_KEY.test(operationKey))
+        throw new ImportWriteRefused("text", at);
       // A table row whose fingerprint another row of the space stands for already (a concurrent import of the same
       // sheet, committed first): not written twice.
       if (sheetFingerprint !== null && r.mergeInto === undefined) {
@@ -830,6 +839,7 @@ export async function writeImport(
         valueDate,
         reference,
         sheetFingerprint: table?.sheetFingerprint ?? replaced?.sheetFingerprint ?? sheetFingerprint,
+        operationKey,
         ...(conflict ? { edited } : {}),
         tableTransfer: r.tableTransfer === true,
         bankCategory: importedBankCategory(r.bankCategory ?? null),

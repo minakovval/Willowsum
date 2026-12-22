@@ -123,3 +123,21 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/*
+ * Release ds, row D1 (design v2): the controls stand on one line (the list of the base has its label above), and the
+ * list is as wide as what it holds. A control without a label is as high as the list, its content in the middle.
+ */
+[data-design="v2"] .cmp-toolbar {
+  align-items: flex-end;
+}
+
+[data-design="v2"] .cmp-base {
+  min-inline-size: 0;
+  inline-size: calc(var(--ws-space-8) * 4);
+}
+
+[data-design="v2"] .cmp-toolbar > :not(.cmp-base) {
+  min-block-size: calc(var(--ws-touch-target) - var(--ws-space-1));
+  align-content: center;
+}

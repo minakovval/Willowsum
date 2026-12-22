@@ -8,6 +8,7 @@ import type { AuditLog } from "../audit/index.ts";
 import { databaseSpacesStore, householdRoutes, spaceSettingsTx, spacesOfAccount } from "./adapters/index.ts";
 import { keyRef, nextDayStart, SPACE_DEFAULT_TIME_ZONE, spaceToday } from "./domain/index.ts";
 import {
+  createSpace,
   destroySpaceKey,
   ensureFirstSpace,
   fieldOpener,
@@ -22,7 +23,9 @@ import {
   sealBytes,
   sealField,
   sealFields,
+  type CreateSpaceResult,
   type DataKeyAbortResult,
+  type ListedSpace,
   type DataKeyRotationOptions,
   type DataKeyRotationResult,
   type FieldOpener,
@@ -88,6 +91,7 @@ export {
   SPACE_NAME_MAX,
   SPACE_REPORTING_CURRENCY,
   SPACE_ROLES,
+  SPACES_OWNED_MAX,
   SpaceKeyError,
   spaceName,
 } from "./domain/index.ts";
@@ -100,6 +104,8 @@ export {
   wipeFieldOpener,
 } from "./application/index.ts";
 export type {
+  CreateSpaceResult,
+  ListedSpace,
   DataKeyAbortResult,
   DataKeyRotationOptions,
   DataKeyRotationResult,
@@ -168,8 +174,21 @@ export interface HouseholdSpaces {
     /** The browser's IANA time zone (ACC-08@PoC AC6); missing or invalid → UTC (AC7). */
     readonly timeZone?: string | null;
   }): Promise<SpaceMembership & { readonly created: boolean }>;
-  /** The space and role an account works in (PoC: its one space), or null. */
-  membershipOf(accountId: string): Promise<SpaceMembership | null>;
+  /**
+   * The space and role an account works in: its earliest space, or `requested` if the account belongs to it; else
+   * null (ACC-08@accounts FR 2, FR 7: the space a request names is taken only after this check).
+   */
+  membershipOf(accountId: string, requested?: string): Promise<SpaceMembership | null>;
+  /** Every space of the account, the earliest first (ACC-08@accounts FR 2). */
+  spacesOf(accountId: string): Promise<ListedSpace[]>;
+  /** A new empty space of the account, its Owner (ACC-08@accounts FR 4): at most 10 owned. */
+  createSpace(owner: {
+    readonly accountId: string;
+    readonly displayName: string;
+    readonly name: string;
+    /** The browser's IANA time zone; missing or invalid → UTC (ACC-08@accounts FR 8). */
+    readonly timeZone?: string | null;
+  }): Promise<CreateSpaceResult>;
   /** The ids of every space with a member, for the scheduler's daily checks over all spaces (FIN-04 FR 9). */
   spaceIds(): Promise<string[]>;
   /** The shortest session idle timeout (minutes) of the account's spaces (ACC-04@accounts FR 7), or null. */
@@ -235,7 +254,9 @@ export function createHouseholdSpaces(
   };
   return {
     ensureFirstSpace: (owner) => ensureFirstSpace(deps, owner),
-    membershipOf: (accountId) => store.membershipOf(accountId),
+    membershipOf: (accountId, requested) => store.membershipOf(accountId, requested),
+    spacesOf: (accountId) => store.spacesOf(accountId),
+    createSpace: (owner) => createSpace(deps, owner),
     spaceIds: () => store.spaceIds(),
     idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
   };
@@ -252,7 +273,7 @@ export function createSpaceDirectory(
   const store = databaseSpacesStore(db);
   return {
     spaceIds: () => store.spaceIds(),
-    membershipOf: (accountId) => store.membershipOf(accountId),
+    membershipOf: (accountId, requested) => store.membershipOf(accountId, requested),
     idleTimeoutMinutes: (accountId) => store.idleTimeoutMinutes(accountId),
   };
 }

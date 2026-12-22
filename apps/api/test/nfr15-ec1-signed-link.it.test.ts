@@ -27,6 +27,7 @@ import { withTestErasureDatabases } from "./erasure-helpers.ts";
 import { fakeFlags } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * NFR-15@poc EC1 (wave 3 row 26) through the real API on a real PostgreSQL, with real sessions: a signed link to a
@@ -175,6 +176,7 @@ beforeAll(async () => {
   const identity = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit,
     webOrigin: WEB,
     spaces,

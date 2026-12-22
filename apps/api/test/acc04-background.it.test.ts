@@ -27,6 +27,7 @@ import {
   type Behaviour,
 } from "./queue-fixture.ts";
 import { migrateRealModules, realModules, createRealModulesDatabase } from "./real-modules.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * ACC-04@poc AC4 and the edge case of a long background operation, on a real PostgreSQL: an operation the user
@@ -100,6 +101,7 @@ beforeAll(async () => {
         identity: createIdentityServices({
           mail,
           captcha: syntheticCaptchaVerifier(),
+          breaches: syntheticBreachedPasswords(),
           audit,
           webOrigin: WEB,
           spaces,

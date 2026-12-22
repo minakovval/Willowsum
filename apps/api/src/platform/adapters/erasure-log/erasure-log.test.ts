@@ -13,7 +13,7 @@ import {
 /**
  * NFR-16@poc FR 9 (ADR-0013): the log of erasure requests lives outside the main database, append-only, so that a
  * restore from a copy can re-apply every erasure made after the copy. The local implementation is a hash-chained
- * JSON-lines file; the live one (object storage in another EU region) is not built and fails closed.
+ * JSON-lines file; the live one (object storage, live.test.ts) fails closed without its settings.
  */
 const dirs: string[] = [];
 const tempDir = () => {
@@ -88,7 +88,7 @@ describe("NFR-16@poc FR 9: the erasure-request log outside the main database", (
     expect(await log.records()).toEqual([]);
   });
 
-  it("NFR-12@poc FR 3: live is not built and fails closed; a deployed process never gets the local file", async () => {
+  it("NFR-12@poc FR 3: live without its settings fails closed; a deployed process never gets the local file", async () => {
     const live = erasureLog("live", { deployed: true }, () => ({ dir: tempDir() }));
     await expect(live.records()).rejects.toMatchObject({ kind: "unavailable" });
     await expect(live.append(requested)).rejects.toMatchObject({ kind: "unavailable" });
