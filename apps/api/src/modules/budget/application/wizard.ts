@@ -120,7 +120,7 @@ export async function wizard(
       ...proposeFromSpending(currency, months.slice(at, at + HISTORY_MONTHS)),
       base,
       outdated: base !== null && base.to !== last,
-      dataTo: newest !== null && periodOf(newest) > last ? periodOf(newest) : bases.dataTo,
+      dataTo: newest === null ? null : periodOf(newest),
       periods: bases.periods,
       unavailable: bases.unavailable,
     },

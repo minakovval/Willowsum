@@ -614,6 +614,25 @@ describe("BUD-02@poc: the base is the last 3 full months with data", () => {
     ]);
   });
 
+  it("BUD-02@poc AC30: the newest operation, all of whose shares are in other months, still ends the data", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    await months(space, acc, ["2025-10", "2025-11", "2025-12"]);
+    const id = await spend(space, acc, "-120.00", "2026-01-28", "Продукти");
+    const split = await call(space, "POST", `/v1/transactions/${id}/split`, {
+      mode: "months",
+      startMonth: "2026-02",
+      months: 12,
+      categoryId: await category(space, "Продукти"),
+    });
+    expect(split.statusCode).toBeLessThan(300);
+    expect((await wizard(space)).fromSpending).toMatchObject({
+      base: base("2025-10", "2025-12"),
+      outdated: true,
+      dataTo: "2026-01",
+    });
+  });
+
   it("BUD-02@poc AC30: a gap inside the history — the last run of 3 months in a row is taken, a newer run of 2 is not", async () => {
     const space = await newSpace();
     const acc = await account(space);

@@ -379,6 +379,26 @@ describe("BUD-02@poc FR 2 security: what the wizard's look-back may start from",
     expect(before).toMatchObject({ incomeIrregular: true, incomePlan: eur("200") });
     await spend(space, usd, "-5.00", "2026-08-05", "Продукти", { currency: "USD" });
     const after = (await wizard(space)).fromSpending;
-    expect(after).toEqual(before);
+    expect(after).toEqual({ ...before, dataTo: "2026-08" });
+  });
+
+  it("a share of another month does not stop the second look-back after an operation without a rate", async () => {
+    const space = await newSpace();
+    const acc = await account(space);
+    const usd = await account(space, "current", "USD");
+    const pay = ["1000.00", "200.00", "1000.00", "1000.00", "1900.00", "1000.00"];
+    for (const [i, salary] of pay.entries()) await history(space, acc, `2024-0${1 + i}`, { salary });
+    const later = await spend(space, acc, "-120.00", "2024-06-10", null);
+    const split = await call(space, "POST", `/v1/transactions/${later}/split`, {
+      mode: "months",
+      startMonth: "2026-07",
+      months: 3,
+      categoryId: await category(space, "Продукти"),
+    });
+    expect(split.statusCode, split.body).toBe(200);
+    const before = (await wizard(space)).fromSpending;
+    expect(before).toMatchObject({ dataTo: "2024-06", incomeIrregular: true, incomePlan: eur("200") });
+    await spend(space, usd, "-5.00", "2026-08-05", "Продукти", { currency: "USD" });
+    expect((await wizard(space)).fromSpending).toEqual({ ...before, dataTo: "2026-08" });
   });
 });
