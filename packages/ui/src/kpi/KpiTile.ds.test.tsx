@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HideAmountsProvider } from "../privacy/HideAmounts.tsx";
 import { cssDeclarations } from "../tokens/index.ts";
 import { KpiTile, KpiTileRow, type KpiRowItem } from "./KpiTile.tsx";
+import { designTokens } from "../tokens/index.ts";
 
 /** CMP-70@ds (release ds, row C4a part 2): the tile in design v2 — the change in two steps, `radius-card`. */
 afterEach(() => {
@@ -101,12 +102,17 @@ describe("CMP-70@ds: the tile", () => {
     expect(norm(screen.getByRole("region", { name: "Витрати" }).textContent)).toContain("845 100");
   });
 
-  it("CMP-70@ds AC5: the value is `amount-l` and the change the size of the change component, 500; no Inter in the tile", () => {
+  it("CMP-70@ds FR2, AC5: the value is `kpi-value` 24 / 30 in 500 and the change the size of the change component, 500; no Inter in the tile", () => {
     const value = props(".ws-kpi-value");
-    expect(value["font-family"]).toBe("var(--ws-text-amount-l-family)");
-    expect(value["font-size"]).toBe("var(--ws-text-amount-l-size)");
-    expect(value["line-height"]).toBe("var(--ws-text-amount-l-line)");
-    expect(value["font-weight"]).toBe("600");
+    expect(value["font-family"]).toBe("var(--ws-text-kpi-value-family)");
+    expect(value["font-size"]).toBe("var(--ws-text-kpi-value-size)");
+    expect(value["line-height"]).toBe("var(--ws-text-kpi-value-line)");
+    expect(value["font-weight"]).toBe("var(--ws-text-kpi-value-weight)");
+    expect(designTokens("v2").typeStyles["kpi-value"]).toMatchObject({
+      size: 24,
+      lineHeight: 30,
+      weight: 500,
+    });
     expect(props(".ws-kpi-change")["font-size"]).toBe("var(--ws-text-body-sm-size)");
     expect(props(`[data-design="v2"] .ws-delta`)["font-weight"]).toBe("var(--ws-text-action-weight)");
     const tile = all.filter((d) => /^(a|button)?\.ws-kpi/.test(d.selector));

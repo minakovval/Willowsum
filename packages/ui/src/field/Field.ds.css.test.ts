@@ -98,16 +98,16 @@ describe("CMP-02@ds Field and AmountField (design v2)", () => {
     expect(px(rule('.ws-field-box[data-size="cell"]')["block-size"]!)).toBe(space["space-6"]);
   });
 
-  it("CMP-02@ds AC7, FR 2: the label is the label style in weight 500, ordinary case, ink; 8 px to the field and from it to the hint; the hint is 13/18 ink-muted", () => {
+  it("CMP-02@ds AC7, FR 2: the label is the caption style in weight 500, ordinary case, ink; 8 px to the field and from it to the hint; the hint is 13/18 ink-muted", () => {
     const label = rule(".ws-field-label");
     expect(label["font-weight"]).toBe("500");
     expect(label["text-transform"]).toBe("none");
     expect(label["color"]).toBe("var(--ws-ink)");
-    expect(label["font-size"]).toBe("var(--ws-text-label-size)");
+    expect(label["font-size"]).toBe("var(--ws-text-caption-size)");
     expect(px(label["margin-block-end"]!)).toBe(space["space-2"]);
     expect(px(rule(".ws-field-hint")["margin-block-start"]!)).toBe(space["space-2"]);
     expect(rule(".ws-field-hint")["color"]).toBe("var(--ws-ink-muted)");
-    expect(v2.typeStyles["label"]!.size).toBe(12);
+    expect(v2.typeStyles["caption"]).toMatchObject({ lineHeight: 18, weight: 400 });
   });
 
   it("CMP-02@ds AC6, FR 2: the placeholder only changes the colour to ink-muted, never the font, size or weight", () => {

@@ -144,40 +144,48 @@ describe("CMP-11@ds card tabs (design v2)", () => {
 });
 
 describe("CMP-11@ds page tabs and the other tab-like controls (design v2)", () => {
-  it("CMP-11@ds AC7, FR 6: a page tab is a pill of radius-pill, 36 px with a 44 px hit area, the selected one surface-300 under brand in 600, the others transparent ink-muted in 500, no divider under the row", () => {
-    const tab = rule(".ws-page-tab");
-    expect(tab["border-radius"]).toBe("var(--ws-radius-pill)");
-    expect(px(tab["min-height"]!)).toBe(space["space-6"] + space["space-1"]);
-    expect(layout["touch-target"]).toBeGreaterThan(px(tab["min-height"]!));
-    expect(tab["color"]).toBe("var(--ws-ink-muted)");
-    expect(tab["font-weight"]).toBe("500");
-    expect(rule('.ws-page-tab[aria-selected="true"]')).toMatchObject({
-      background: "var(--ws-surface-300)",
-      color: "var(--ws-brand)",
+  it("CMP-11@ds AC7, FR 6: the page tabs are underline tabs over a 1 px line, tab-gap apart, page-tab 14.5 px, the selected one ink in 600 with the ink bar, the others ink-muted in 400 without a ground", () => {
+    const row = rule(`${V2} .ws-page-tabs`);
+    expect(row["border-block-end"]).toBe("1px solid var(--ws-line)");
+    expect(px(row["gap"]!)).toBe(layout["tab-gap"]);
+    expect(rule(`${V2} .ws-page-tab`)).toMatchObject({
+      "border-radius": "0",
+      "min-height": "var(--ws-touch-target)",
+      "font-size": "var(--ws-text-page-tab-size)",
+      "font-weight": "var(--ws-text-page-tab-weight)",
+    });
+    expect(v2.typeStyles["page-tab"]).toMatchObject({ size: 14.5, weight: 400 });
+    expect(rule(".ws-page-tab")["color"]).toBe("var(--ws-ink-muted)");
+    expect(rule(`${V2} .ws-page-tab[aria-selected="true"]`)).toEqual({
+      background: "transparent",
+      color: "var(--ws-ink)",
       "font-weight": "600",
     });
-    expect(rule(".ws-page-tabs")["border-bottom"]).toBeUndefined();
-    expect(rule(".ws-page-tab:hover")).toMatchObject({
-      background: "var(--ws-surface-100)",
-      color: "var(--ws-ink)",
+    expect(rule(`${V2} .ws-page-tabs::after`)).toMatchObject({
+      background: "var(--ws-ink)",
+      "block-size": "var(--ws-tab-indicator)",
+      "inline-size": "var(--ws-tab-w, 0)",
     });
     for (const theme of THEMES)
-      expect(ratio("brand", "surface-300", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
+      for (const fg of ["ink", "ink-muted"])
+        expect(ratio(fg, "surface-100", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
-  it("CMP-11@ds AC8, DS-14@ds FR 5: a disabled page tab and a disabled pill tab have disabled-bg under disabled-ink and a not-allowed cursor", () => {
+  it("CMP-11@ds AC8, DS-14@ds FR 5: a disabled page tab has disabled-bg behind its label, and it and a disabled pill tab have disabled-ink and a not-allowed cursor", () => {
     expect(
       rule(`${V2} .ws-page-tab[aria-disabled="true"], ${V2} .ws-page-tab[aria-disabled="true"]:hover`),
-    ).toMatchObject({
-      background: "var(--ws-disabled-bg)",
-      color: "var(--ws-disabled-ink)",
-      cursor: "not-allowed",
-    });
+    ).toEqual({ color: "var(--ws-disabled-ink)", cursor: "not-allowed" });
+    expect(rule(`${V2} .ws-page-tab[aria-disabled="true"]::before`)["background"]).toBe(
+      "var(--ws-disabled-bg)",
+    );
+    expect(rule(`${V2} .ws-page-tab__label`)["position"]).toBe("relative");
     expect(rule(`${V2} .ws-pill-tab:disabled`)["background"]).toBe("var(--ws-disabled-bg)");
     expect(rule(".ws-pill-tab:disabled")).toMatchObject({
       color: "var(--ws-disabled-ink)",
       cursor: "not-allowed",
     });
+    for (const theme of THEMES)
+      expect(ratio("disabled-ink", "disabled-bg", theme)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
   it("DS-14@ds FR 5: a disabled view button (ViewSwitch) has disabled-bg under the icon", () => {
@@ -208,7 +216,9 @@ describe("CMP-11@ds page tabs and the other tab-like controls (design v2)", () =
       "font-weight": "600",
     });
     const pseudo = [
-      ...new Set(all.filter((d) => /\.ws-tabs?(\[[^\]]*\])?::/.test(d.selector)).map((d) => d.selector)),
+      ...new Set(
+        all.filter((d) => /\.ws-(?:page-)?tabs?(\[[^\]]*\])?::/.test(d.selector)).map((d) => d.selector),
+      ),
     ];
     expect(pseudo.length).toBeGreaterThan(0);
     for (const selector of pseudo) expect(selector.startsWith(V2), selector).toBe(true);

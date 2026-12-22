@@ -122,7 +122,7 @@
 .imh-detail dt {
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-caption-size);
-  font-weight: var(--ws-text-caption-weight);
+  font-weight: var(--ws-text-label-weight);
 }
 
 .imh-detail dd {
