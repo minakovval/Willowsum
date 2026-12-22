@@ -13,15 +13,16 @@ import {
 import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
+  couldBeFraction,
   dateCell,
   isCalendarAmbiguous,
   numberCell,
   isCompactDateColumn,
   readDateIn,
   readNumber,
+  takesThreeDecimals,
   type DecimalSeparator,
 } from "./values.ts";
-import { couldBeFraction, takesThreeDecimals } from "./amount-decimal.ts";
 
 /**
  * A cell of up to 64 characters (`VALUE_CELL_CHARS`) is below 1e64 with at most 18 decimals: the kernel's precision

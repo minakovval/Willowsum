@@ -1,11 +1,16 @@
-import { currencyInfo, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { Role, StatementAnalysis } from "./analysis.ts";
 import { readCardDebt } from "./card-debt.ts";
 import { checkControls } from "./checks.ts";
 import { readEvents, type StatementOptions } from "./events.ts";
 import { feesTaken, readFeeBasis, withFeeBasis } from "./fees.ts";
 import { readFigures } from "./figures.ts";
-import { isAmbiguousInteger, numberCell, readNumber, type DecimalSeparator } from "./values.ts";
+import {
+  isAmbiguousInteger,
+  numberCell,
+  readNumber,
+  takesThreeDecimals,
+  type DecimalSeparator,
+} from "./values.ts";
 
 /**
  * IMP-05@PoC FR 7, IMP-02 FR 13 (#2278): «-1,234» is one and a quarter or a thousand where a currency has three
@@ -20,19 +25,6 @@ import { isAmbiguousInteger, numberCell, readNumber, type DecimalSeparator } fro
  */
 
 const AMOUNT_ROLES = ["amount", "debit", "credit", "fee"] as const;
-
-/** A currency an amount «1,234» can be a fraction in: three decimals or more, or not known. */
-export function takesThreeDecimals(currency: string | null): boolean {
-  if (currency === null || !isCurrencyCode(currency)) return true;
-  const info = currencyInfo(currency);
-  return info.kind === "crypto" || info.minorUnits >= 3;
-}
-
-/** A cell that reads as thousands with one mark and as three decimals with `mark`. */
-export function couldBeFraction(cell: string, mark: DecimalSeparator): boolean {
-  const n = numberCell(cell);
-  return n !== null && isAmbiguousInteger(n) && n.body.includes(mark);
-}
 
 export function settleAmountDecimal(
   rows: readonly (readonly string[])[],
