@@ -534,7 +534,7 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(card!.purchases![0]).toMatchObject({ counterparty: "Крамниця Тест", confidence: "medium" });
     const chosen = card!.outflow.transactionId === t.late ? t.early : t.late;
     const res = await call(t.space, "POST", "/v1/refund-pairs", { purchaseId: chosen, refundId: t.refund });
-    expect(res.statusCode, res.body).toBe(200);
+    expect(res.statusCode, res.body).toBe(201);
     expect(await confirmed(t.space)).toMatchObject([{ outflow: { transactionId: chosen } }]);
     expect(await listed(t.space)).toEqual([]);
   });
