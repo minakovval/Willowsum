@@ -89,3 +89,71 @@ describe("measure-import-corpus outcomes", () => {
     expect(outcome("booked-date.csv")).toBe("silent-money");
   });
 });
+
+describe("measure-import-corpus questions and the tenth rule", () => {
+  // Day and month both ≤ 12: nothing settles the order, so the engine asks once for the file (date-order).
+  const ambiguous =
+    "Date,Description,Amount\n03/04/2025,Coffee,-3.50\n05/06/2025,Salary,1000.00\n07/08/2025,Rent,-700.00\n";
+  const other = [
+    ["2025-03-04", "-3.50", "EUR"],
+    ["2025-05-06", "1000.00", "EUR"],
+    ["2025-07-08", "-700.00", "EUR"],
+  ];
+  const mixed = [other[0]!, ["2025-06-05", "1000.00", "EUR"], ["2025-08-07", "-700.00", "EUR"]];
+  const account =
+    "Date,Account,Description,Amount\n2025-01-05,DE89370400440532013000,Coffee,-3.50\n" +
+    "2025-01-06,DE89370400440532013000,Salary,1000.00\n2025-01-07,DE89370400440532013000,Rent,-700.00\n";
+  const truth: Record<string, { rows: string[][] }> = {
+    "account.csv": {
+      rows: [
+        ["2025-01-05", "-3.50", "EUR"],
+        ["2025-01-06", "1000.00", "EUR"],
+        ["2025-01-07", "-700.00", "EUR"],
+      ],
+    },
+    "other-order.csv": { rows: other },
+    "mixed-order.csv": { rows: mixed },
+  };
+  let dir: string;
+  const outcomes: Record<string, Record<string, string>> = {};
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "measure-questions-"));
+    writeFileSync(join(dir, "account.csv"), account);
+    writeFileSync(join(dir, "other-order.csv"), ambiguous);
+    writeFileSync(join(dir, "mixed-order.csv"), ambiguous);
+    writeFileSync(join(dir, "truth.json"), JSON.stringify(truth));
+    for (const view of ["product", "answered"]) {
+      const result = run("--truth", join(dir, "truth.json"), "--files", dir, "--out", dir, "--view", view);
+      expect(result.status).toBe(0);
+      outcomes[view] = Object.fromEntries(
+        (
+          JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as { file: string; outcome: string }[]
+        ).map((r) => [r.file, r.outcome]),
+      );
+    }
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("gives 3 to a right file with one account in a column: the import waits for the account decision", () => {
+    expect(outcomes.product!["account.csv"]).toBe("asked-right");
+  });
+
+  it("lets flags count when every flagged field is wrong (5), and not when flags cover more than a tenth needlessly (8)", () => {
+    expect(outcomes.product!["other-order.csv"]).toBe("flagged-wrong");
+    expect(outcomes.product!["mixed-order.csv"]).toBe("silent-money");
+  });
+
+  it("in the second view puts in the right date order for the whole file", () => {
+    expect(outcomes.answered!["other-order.csv"]).toBe("asked-right");
+    // One order cannot make both readings right: the row left wrong has no warning.
+    expect(outcomes.answered!["mixed-order.csv"]).toBe("silent-money");
+  });
+
+  it("refuses an unknown view", () => {
+    const result = run("--view", "best");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("--view is product or answered");
+  });
+});
