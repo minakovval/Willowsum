@@ -76664,6 +76664,7 @@
                           "data.import",
                           "categorization.history-rules",
                           "import.legacy-currencies",
+                          "fx.frequency",
                           "debts.payoff"
                         ],
                         "x-extensible-enum": true
