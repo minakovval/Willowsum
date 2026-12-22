@@ -25,7 +25,9 @@ const naming = (pattern: RegExp): string[] =>
 describe("IMP-12@import FR 2: a PDF is read only in the isolated worker", () => {
   it("IMP-12@import FR 2: one file imports pdf.js, and only the PDF worker imports that file", () => {
     expect(naming(/["']pdfjs-dist/)).toEqual([`${ADAPTERS}pdf/read-pdf.ts`]);
-    expect(naming(/from ["'][^"']*read-pdf\.ts["']/)).toEqual([`${ADAPTERS}isolation/pdf-worker.ts`]);
+    expect(naming(/(?:from\s*|import\s*\(\s*)["'][^"']*read-pdf\.ts["']/)).toEqual([
+      `${ADAPTERS}isolation/pdf-worker.ts`,
+    ]);
     expect(Object.keys(publicInterface)).not.toContain("readPdf");
   });
 

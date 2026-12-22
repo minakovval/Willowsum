@@ -1,0 +1,34 @@
+diff --git a/legacy/build/pdf.worker.mjs b/legacy/build/pdf.worker.mjs
+index 7b0cb751f79191b4eb706ede7c3bd3dd891e428a..5ee4281a55e3d205b73860128dec79e21b5e4fad 100644
+--- a/legacy/build/pdf.worker.mjs
++++ b/legacy/build/pdf.worker.mjs
+@@ -9515,7 +9515,9 @@ class DecodeStream extends BaseStream {
+ }
+ class StreamsSequenceStream extends DecodeStream {
+   constructor(streams, onError = null) {
+-    streams = streams.filter(s => s instanceof BaseStream && !s.isImageStream);
++    if (!streams.length || !streams.every(s => s instanceof BaseStream && !s.isImageStream)) {
++      throw new FormatError("A part of the page content is not a stream");
++    }
+     let maybeLength = 0;
+     for (const stream of streams) {
+       maybeLength += stream instanceof DecodeStream ? stream._rawMinBufferLength : stream.length;
+@@ -42159,7 +42161,7 @@ class PartialEvaluator {
+         const {
+           category
+         } = glyph;
+-        if (category.isInvisibleFormatMark) {
++        if (category.isInvisibleFormatMark && glyph.unicode !== "\u00AD" && !glyph.width) {
+           continue;
+         }
+         let charSpacing = baseCharSpacing + (i + 1 === ii ? extraSpacing : 0);
+@@ -65632,6 +65634,9 @@ class Page {
+       }
+       return new StreamsSequenceStream(content, this.#onSubStreamError.bind(this));
+     }
++    if (this.pageDict.getRaw("Contents") != null) {
++      throw new FormatError("The page content is not a stream");
++    }
+     return new NullStream();
+   }
+   get xfaData() {

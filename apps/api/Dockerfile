@@ -7,6 +7,8 @@ FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f
 WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The patches the lockfile names: without them `pnpm install --frozen-lockfile` fails.
+COPY apps/api/patches apps/api/patches/
 COPY apps/api/package.json apps/api/
 COPY packages/domain-kernel/package.json packages/domain-kernel/
 # Workspace manifests only: the synthetic-data tool and the API contract package are dev dependencies and

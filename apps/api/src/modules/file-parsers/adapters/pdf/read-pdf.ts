@@ -10,6 +10,7 @@ import {
   PDF_LIMITS,
   pdfPage,
   pdfWarnings,
+  signsKept,
   type PdfPage,
   type PdfRun,
   type PdfText,
@@ -43,11 +44,32 @@ class LocalCharacterMaps {
   }
 }
 
-const DAMAGE = /(?:flate|lzw|brotli) stream|^Warning: loadFont - |^Warning: Font ".*" is not available/is;
+/** What the library says when it goes on without a part of a page's drawing, a font or a character map. */
+const DAMAGE = new RegExp(
+  [
+    "(?:flate|lzw|brotli) stream",
+    "^Warning: loadFont - ",
+    '^Warning: Font ".*" is not available',
+    "^Warning: Invalid stream: ",
+    '^Warning: Filter ".*" is not supported',
+    "^Warning: Invalid cMap data: ",
+    "^Warning: Unterminated (?:hex )?string",
+    "^Warning: getHexString - ",
+    "^Warning: Badly formatted number",
+    '^Warning: Unknown command "',
+    // Text, its state and place, forms and inline images; a skipped path or colour command takes no text away.
+    `^Warning: Skipping command (?:T[cwzLfrsdDm*jJ]|['"]|Do|gs|cm|BT|ET|BI|ID|EI): `,
+    "^Warning: findDefaultInlineStreamEnd",
+    "^Warning: Inline .* image stream: ",
+    // The page falls back to another size, and text outside it is dropped.
+    "^Warning: Empty, or invalid, /MediaBox entry",
+  ].join("|"),
+  "is",
+);
 
 /**
- * pdf.js reads past a damaged compressed stream, and past text whose font it cannot load, and only says so on the
- * console: a statement would silently lose rows.
+ * pdf.js reads past damaged drawing commands, streams and fonts, and only says so on the console: a statement would
+ * silently lose rows. A missing part of a page it drops without a word: `apps/api/patches/pdfjs-dist@…patch` makes it an error.
  * The worker's console is therefore listened to, and never written anywhere.
  */
 function listenForDamage(): () => boolean {
@@ -64,6 +86,51 @@ function endsWhole(bytes: Uint8Array): boolean {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).subarray(-2048).includes("%%EOF");
 }
 
+/** The entries of the dictionary whose `<<` is at `from`, without its strings and nested dictionaries. */
+function ownEntries(raw: string, from: number): { entries: string; end: number } {
+  const token = /<<|>>|\(|%[^\r\n]*|<[^<>]*>/g;
+  token.lastIndex = from;
+  let entries = "";
+  let depth = 0;
+  let last = from;
+  for (let found = token.exec(raw); found; found = token.exec(raw)) {
+    if (depth === 1) entries += `${raw.slice(last, found.index)} `;
+    if (found[0] === "<<") depth++;
+    else if (found[0] === ">>") depth--;
+    else if (found[0] === "(") {
+      let open = 1;
+      let at = token.lastIndex;
+      for (; at < raw.length && open > 0; at++)
+        if (raw[at] === "\\") at++;
+        else if (raw[at] === "(") open++;
+        else if (raw[at] === ")") open--;
+      token.lastIndex = at;
+    }
+    last = token.lastIndex;
+    if (depth === 0) break;
+  }
+  return { entries, end: last };
+}
+
+/**
+ * The object counts the file declares: `/Size` of a trailer and of a cross-reference stream's dictionary (the one with
+ * `/W`), never of another dictionary — an attached file's `/Params` gives its size in bytes under the same name.
+ */
+function declaredSizes(raw: string): number[] {
+  const sizes: number[] = [];
+  // Dictionaries of a true file do not overlap; one crafted never to close them is not read over and over.
+  let budget = 2 * raw.length;
+  for (const found of raw.matchAll(/\b(trailer|obj)(?:\s|%[^\r\n]*[\r\n])*(?=<<)/g)) {
+    const from = found.index + found[0].length;
+    const { entries, end } = ownEntries(raw, from);
+    if ((budget -= end - from) < 0) throw new PdfFaultError("TOO_COMPLEX");
+    if (found[1] === "obj" && !/\/W\s*\[|\/Type\s*\/XRef\b/.test(entries)) continue;
+    const size = /\/Size\s{0,8}(\d{1,15})/.exec(entries);
+    if (size) sizes.push(Number(size[1]));
+  }
+  return sizes;
+}
+
 /** Every object the file can hold: numbers up to the largest one named by its tables, and those with a generation. */
 function objectsOf(bytes: Uint8Array): { count: number; generations: { num: number; gen: number }[] } {
   const raw = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
@@ -73,7 +140,7 @@ function objectsOf(bytes: Uint8Array): { count: number; generations: { num: numb
     if (last > PDF_LIMITS.objects) throw new PdfFaultError("TOO_COMPLEX");
     count = Math.max(count, last);
   };
-  for (const [, size] of raw.matchAll(/\/Size\s{0,8}(\d{1,15})/g)) upTo(Number(size));
+  for (const size of declaredSizes(raw)) upTo(size);
   for (const [, index] of raw.matchAll(/\/Index\s{0,8}\[([\d\s]{1,65536})\]/g)) {
     const numbers = index!.trim().split(/\s+/).map(Number);
     for (let i = 0; i + 1 < numbers.length; i += 2) upTo(numbers[i]! + numbers[i + 1]!);
@@ -164,12 +231,15 @@ export async function readPdf(bytes: Uint8Array): Promise<PdfText> {
     const { items } = await page.getTextContent();
     const runs: PdfRun[] = [];
     for (const item of items) {
-      if (!("str" in item) || item.str.trim() === "") continue;
+      if (!("str" in item)) continue;
+      const text = signsKept(item.str);
+      if (text === null) throw new PdfFaultError("CORRUPTED");
+      if (text.trim() === "") continue;
       characters += item.str.length;
       if (characters > PDF_LIMITS.characters) throw new PdfFaultError("TOO_COMPLEX");
       const at = times(view.transform as Matrix, item.transform as Matrix);
       runs.push({
-        text: item.str,
+        text,
         rtl: item.dir === "rtl",
         x: at[4],
         y: at[5],

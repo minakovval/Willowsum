@@ -5,6 +5,7 @@ import {
   pageVerdict,
   pdfPage,
   pdfWarnings,
+  signsKept,
   wordsOf,
   type PdfRun,
   type PdfWord,
@@ -133,4 +134,27 @@ describe("IMP-12@import FR 8: the page's verdict", () => {
       "visual-order-script",
     ]);
   });
+});
+
+describe("IMP-12@import FR 7: a drawn sign is never lost", () => {
+  it.each([
+    ["\u00AD100,00", "-100,00"],
+    ["100,00\u00AD", "100,00-"],
+    ["\u00AD 100,00", "- 100,00"],
+    ["\u00AD", "-"],
+    ["UAH\u00AD100,00", "UAH-100,00"],
+    ["USD\u00AD 100,00", "USD- 100,00"],
+    ["пере\u00ADказ", "переказ"],
+    ["\u200Fשלום", "שלום"],
+    ["שלום\u200F", "שלום"],
+  ])("IMP-12@import FR 7: %j is read as %j", (drawn, read) => {
+    expect(signsKept(drawn)).toBe(read);
+  });
+
+  it.each(["\u200B100,00", "100,00 \u2063", "$\u2060 5", "\u200B"])(
+    "IMP-12@import FR 7: an unknown format character where a sign can stand (%j) is not guessed",
+    (drawn) => {
+      expect(signsKept(drawn)).toBeNull();
+    },
+  );
 });

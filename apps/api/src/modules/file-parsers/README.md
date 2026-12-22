@@ -214,13 +214,17 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 виконуються і не завантажуються. Стелі `PDF_LIMITS`: 25 МіБ (до воркера), 60 сторінок (до читання тексту), 180 с, 512 МіБ купи
 і 768 МіБ разом із буферами поза купою, 200 000 об'єктів, 4 млн символів, 500 000 слів. Відмова — `PdfReadError` з кодом
 (`FILE_TOO_LARGE`, `TOO_MANY_PAGES`, `TOO_COMPLEX`, `MEMORY`, `TIMEOUT`, `ENCRYPTED`, `CORRUPTED`), частини документа не буває:
-менше оголошених сторінок, ніж є, обрізаний файл, пошкоджений потік і недоступний шрифт — `CORRUPTED`. Результат містить текст
-файлу: не журналювати.
+менше оголошених сторінок, ніж є, обрізаний файл, пошкоджений потік чи команда малювання, відсутня частина сторінки й
+недоступний шрифт — `CORRUPTED`. Мінус, який шрифт відображає в U+00AD, лишається мінусом; перенос між двома літерами
+зникає; інший намальований символ форматування біля числа — `CORRUPTED`. `apps/api/patches/pdfjs-dist@….patch` змінює два місця
+бібліотеки, де текст зникав мовчки: під час оновлення версії патч переносять, інакше тести падають. Результат містить
+текст файлу: не журналювати.
 
 ## Тести
 
 `domain/imp12-pdf-text.test.ts`, `adapters/isolation/imp12-pdf-worker.test.ts` (ворожі файли зібрано в коді:
-`test/fixtures/file-parsers/pdf.ts`), `imp12-pdf-worker-only.test.ts` (pdf.js — лише у воркері).
+`test/fixtures/file-parsers/pdf.ts`), `adapters/isolation/imp12-pdf-lost-signs.test.ts`, `imp12-review-2289.test.ts`,
+`sec2289-pdf-lost-text.test.ts`, `sec2289-pdf-guards.test.ts`, `imp12-pdf-worker-only.test.ts` (pdf.js — лише у воркері).
 `domain/imp06-safe-pattern.test.ts`, `domain/imp06-encoding.test.ts`, `domain/imp06-table.test.ts`,
 `domain/imp06-format.test.ts`, `application/imp06-read-file.test.ts`, `domain/imp06-alternatives.test.ts`,
 `adapters/isolation/imp06-parse-worker.test.ts`, `sec607-parse-worker-only.test.ts` (читання й збіг — лише у воркері),

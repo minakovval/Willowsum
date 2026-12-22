@@ -133,6 +133,26 @@ function baseOf(texts: readonly string[]): "rtl" | "ltr" {
 const GROUP_START = /(?:^|\D)\p{Nd}{1,3}$/u;
 const GROUP_NEXT = /^\p{Nd}{3}(?!\p{Nd})/u;
 
+// A soft hyphen between two letters is where a word may break; anywhere else a font has drawn a sign with it.
+const BREAK_IN_WORD = /(?<=[\p{L}\p{M}])\u00AD(?=\p{L})/gu;
+// Format characters that are not the soft hyphen; the Arabic number signs are visible and stay in the text.
+const MARK = String.raw`(?:(?![\u00AD\p{Script=Arabic}\u06DD\u070F])\p{Cf})`;
+const MARKS = new RegExp(MARK, "gu");
+const HIDDEN_SIGN = new RegExp(
+  String.raw`[\p{Nd}\p{Sc}]\s*${MARK}|${MARK}\s*[\p{Nd}\p{Sc}]|^(?:\s*${MARK})+\s*$`,
+  "u",
+);
+
+/**
+ * The text of a run with every drawn sign kept (FR 7): a minus that the font maps to a soft hyphen is a minus again.
+ * `null` — another format character is drawn where a sign can stand (by a number, or on its own), so what the page
+ * shows is not known and the file is refused.
+ */
+export function signsKept(text: string): string | null {
+  if (HIDDEN_SIGN.test(text)) return null;
+  return text.replace(MARKS, "").replace(BREAK_IN_WORD, "").replaceAll("\u00AD", "-");
+}
+
 /**
  * FR 7: the words of a drawn run with their own boxes. The run's text is already in logical order, so a right-to-left
  * run is laid out from its right end; a word's place inside the run is its share of the run's characters.

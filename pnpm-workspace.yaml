@@ -13,3 +13,7 @@ strictDepBuilds: true
 # pdfjs-dist (IMP-12) reads only the text of a PDF: its optional native canvas (rendering) is not installed.
 ignoredOptionalDependencies:
   - "@napi-rs/canvas"
+# Two places of pdf.js where page text vanished silently (IMP-12@import): a missing part of a page is an error, and a
+# drawn format character (a minus kept as U+00AD) stays in the text. The imp12 and sec2289 tests fail without the patch.
+patchedDependencies:
+  pdfjs-dist@6.5.438: apps/api/patches/pdfjs-dist@6.5.438.patch

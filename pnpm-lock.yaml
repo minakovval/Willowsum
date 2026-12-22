@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  pdfjs-dist@6.5.438:
+    hash: 73fedc04611e470c9571ddb360ab2ef7321f98d2f576d2e0e2394ac66b3ebab7
+    path: apps/api/patches/pdfjs-dist@6.5.438.patch
+
 importers:
 
   .:
@@ -85,7 +90,7 @@ importers:
         version: 5.12.8
       pdfjs-dist:
         specifier: 6.5.438
-        version: 6.5.438
+        version: 6.5.438(patch_hash=73fedc04611e470c9571ddb360ab2ef7321f98d2f576d2e0e2394ac66b3ebab7)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -3504,7 +3509,7 @@ snapshots:
 
   path-parse@1.0.7: {}
 
-  pdfjs-dist@6.5.438: {}
+  pdfjs-dist@6.5.438(patch_hash=73fedc04611e470c9571ddb360ab2ef7321f98d2f576d2e0e2394ac66b3ebab7): {}
 
   pg-cloudflare@1.4.1:
     optional: true
