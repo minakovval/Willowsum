@@ -61,7 +61,7 @@ describe("IMP-03@import FR 24: the limits of a pair made by hand", () => {
     expect(pairLimitIssues(side("2026-10-01"), side("2026-10-02", marked))).toEqual([
       { field: "counterpartId", issue: "one_sided_transfer" },
     ]);
-    // FR 14, AC11: a flagged one is paired, and the flag goes.
+    // FR 3, AC11: a flagged one is paired, and the flag goes.
     expect(pairLimitIssues(side("2026-10-01", { state: "flagged" }), side("2026-10-02"))).toEqual([]);
     expect(pairLimitIssues(side("2026-10-01", { state: "dismissed" }), side("2026-10-02"))).toEqual([]);
     // Both limits at once: every issue is named.

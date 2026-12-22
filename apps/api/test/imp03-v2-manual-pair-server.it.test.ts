@@ -453,7 +453,7 @@ describe("IMP-03@import AC24: only free transactions in the halves of «Поєд
     expect(paired.json().errors).toEqual([{ in: "body", path: "counterpartId", issue: "in_transfer" }]);
     expect((await get(space, markedOut.id)).oneSidedTransfer?.state).toBe("marked");
     expect((await get(space, freeOut.id)).transfer).toBeNull();
-    // FR 14, AC11: a flagged one is free — paired, its flag goes.
+    // FR 3, AC11: a flagged one is free — paired, its flag goes.
     const flaggedIn = await add(space, savings, "55.00", "2026-10-17");
     expect((await pair(space, flagged.id, flaggedIn.id)).statusCode).toBe(200);
     expect((await get(space, flagged.id)).oneSidedTransfer).toBeNull();

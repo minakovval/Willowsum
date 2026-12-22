@@ -4,7 +4,7 @@ import type { ProposalDeps } from "./proposals.ts";
 /**
  * IMP-03@import FR 2, FR 24, AC24 — the two halves of «Поєднати вручну»: «Звідки · списання» lists the free debits,
  * «Куди · надходження» the free credits of the space, read as they are now; nothing is stored. Free: in no transfer, not
- * marked «Це переказ» (a flag of the system stays, FR 14), in no confirmed refund or hold pair (`paired`), posted,
+ * marked «Це переказ» (a flag of the system stays, FR 3), in no confirmed refund or hold pair (`paired`), posted,
  * shown, not split, not merged, not zero — a transaction already paired never appears in a half. «Поєднати в пару» is
  * the transactions module's `POST /v1/transactions/{id}/transfer`, which checks the same again under the rows' locks
  * with the 30 days between the sides (AC19, AC23).
