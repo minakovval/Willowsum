@@ -519,3 +519,24 @@
   min-width: var(--ws-touch-target);
   min-height: var(--ws-touch-target);
 }
+
+/*
+ * Release ds, row D1 (design v2): the headings stand over their values (the last column has one width in the header and
+ * in the rows), the header is that of the v2 tables, and a group's count stands under the merchant's name.
+ */
+[data-design="v2"] :is(.review-group-columns, .review-group-row) {
+  grid-template-columns: var(--ws-touch-target) minmax(0, 1fr) 11rem 10rem 12rem;
+}
+
+[data-design="v2"] .review-group-columns {
+  background: var(--ws-surface-100);
+  color: var(--ws-ink-muted);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: var(--ws-text-label-tracking);
+  text-transform: uppercase;
+}
+
+[data-design="v2"] .review-group-name > .ws-muted {
+  padding-inline-start: calc(var(--ws-space-6) + var(--ws-space-1) + var(--ws-space-2));
+}

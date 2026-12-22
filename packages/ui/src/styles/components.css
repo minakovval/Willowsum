@@ -7616,3 +7616,38 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-disclosure-toggle[data-state="hover"] {
   background: var(--ws-surface-300);
 }
+
+/*
+ * Release ds, row D1 (design v2): the page size list draws the v2 Select's chevron at its inset; the control stays
+ * native, and in forced colours the browser's own arrow stays.
+ */
+@media (forced-colors: none) {
+  [data-design="v2"] .ws-pagination__size {
+    position: relative;
+  }
+
+  [data-design="v2"] .ws-pagination__size > .ws-pagination__select {
+    appearance: none;
+    padding-inline-end: calc(var(--ws-space-6) + var(--ws-space-2));
+  }
+
+  [data-design="v2"] .ws-pagination__size::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--ws-space-3);
+    inline-size: var(--ws-space-4);
+    block-size: var(--ws-space-4);
+    margin-block: auto;
+    background: var(--ws-ink-muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    pointer-events: none;
+  }
+}
+
+/* The note of a form dialog starts beside its icon: a wrapped line does not end up at the far side. */
+[data-design="v2"] .ws-dialog-foot:has(> .ws-dialog-actions[data-bar="form"]) > .ws-dialog-note {
+  justify-content: flex-start;
+  text-align: start;
+}

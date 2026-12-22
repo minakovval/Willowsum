@@ -358,3 +358,8 @@
 [data-design="v2"] :is(.rules-head, .rules-toolbar, .rules-notices:not(:empty)) {
   margin-block-end: var(--ws-space-3);
 }
+
+/* Release ds, row D1 (design v2): the note stands off the table. */
+[data-design="v2"] .rules-note {
+  margin-block-start: var(--ws-space-3);
+}

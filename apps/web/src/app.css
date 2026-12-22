@@ -2538,3 +2538,55 @@ code {
   background: var(--ws-surface-300);
   border-radius: var(--ws-radius-md);
 }
+
+/*
+ * Release ds, row D1 (design v2): the native controls of a regular payment look as the v2 ones. The radios and checkboxes
+ * take the size and colour of the v2 checkbox; the select draws the v2 Select's chevron at its inset. The controls stay
+ * native (focus ring, keyboard); in forced colours the browser's own arrow stays.
+ */
+[data-design="v2"] .rec-form input:is([type="radio"], [type="checkbox"]) {
+  inline-size: var(--ws-checkbox-size, var(--ws-space-4));
+  block-size: var(--ws-checkbox-size, var(--ws-space-4));
+  accent-color: var(--ws-brand);
+}
+
+/* The text fields have the radius of the date fields beside them (DS-09: `radius-control`). */
+[data-design="v2"] .rec-form .auth-input {
+  border-radius: var(--ws-radius-control);
+}
+
+@media (forced-colors: none) {
+  [data-design="v2"] .rec-form .auth-field:has(> select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  [data-design="v2"] .rec-form .auth-field:has(> select) > :is(select, label) {
+    grid-column: 1;
+  }
+
+  [data-design="v2"] .rec-form .auth-field:has(> select) > label {
+    grid-row: 1;
+  }
+
+  [data-design="v2"] .rec-form select.auth-input {
+    grid-row: 2;
+    appearance: none;
+    padding-inline-end: calc(var(--ws-space-6) + var(--ws-space-2));
+  }
+
+  [data-design="v2"] .rec-form .auth-field:has(> select)::after {
+    content: "";
+    grid-area: 2 / 1;
+    align-self: center;
+    justify-self: end;
+    inline-size: var(--ws-space-4);
+    block-size: var(--ws-space-4);
+    margin-inline-end: var(--ws-space-3);
+    background: var(--ws-ink-muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    pointer-events: none;
+  }
+}
