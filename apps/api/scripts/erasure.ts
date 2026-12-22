@@ -3,7 +3,7 @@
  * data-erasure module. An allowlisted production action: run by the owner, with the owner's approval of the action.
  * The erasure roles of audit and ledger log in for this run only (one-time password set through DATABASE_URL, the
  * migration role) and lose their login when it ends. The erasure log lives outside the main database
- * (WS_ERASURE_LOG_DIR locally; in deployed environments the live log, which is not built yet and fails closed).
+ * (WS_ERASURE_LOG_DIR locally; in deployed environments the live log in Object Storage, WS_ERASURE_LOG_*).
  *   node scripts/erasure.ts request --email (address on stdin) | --account <uuid> | run <request uuid> | status | reapply
  */
 import { readFileSync } from "node:fs";
@@ -77,7 +77,12 @@ const objects = s3
   : config.files.dir
     ? directoryObjectStorage(config.files.dir)
     : memoryObjectStorage();
-const log = erasureLog(config.providerMode, { deployed: config.deployed }, () => ({ dir: logDir ?? "" }));
+const log = erasureLog(
+  config.providerMode,
+  { deployed: config.deployed },
+  () => ({ dir: logDir ?? "" }),
+  config.erasure.liveLog,
+);
 
 // The address comes on stdin, never in argv (`ps`, shell history); trimmed.
 const fromStdin = command.kind === "request" && "emailFromStdin" in command.subject;

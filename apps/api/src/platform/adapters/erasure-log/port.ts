@@ -9,7 +9,7 @@ import { defineProviderPort } from "../port.ts";
  */
 export const ERASURE_LOG_PORT = defineProviderPort("erasure-log", {
   // Not safe to repeat blindly: a retry after a timeout could add the record twice.
-  append: { idempotent: false, fields: ["record"], path: "records" },
+  append: { idempotent: false, fields: ["seq", "prev", "record"], path: "records" },
   records: { idempotent: true, fields: [], path: "records" },
 });
 
