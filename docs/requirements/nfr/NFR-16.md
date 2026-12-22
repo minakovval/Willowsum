@@ -29,7 +29,7 @@
 - [cloud] Спільні правила: ARC-06, ARC-08, CICD-12
 - Сценарії: —
 - Модуль: —
-- [cloud] Перевіряється: apps/api/src/platform/adapters/erasure-log/erasure-log.test.ts, apps/api/src/platform/adapters/erasure-log/sec143-erasure-log.test.ts, apps/api/test/nfr12-erasure.it.test.ts, tools/infra-check/test/server-backup.test.mjs, tools/infra-check/test/server-backup-secrets.test.mjs, tools/infra-check/test/server-backup-health.test.mjs, apps/api/scripts/lib/backup-alert.test.ts, tools/infra-check/test/start.test.mjs, tools/pr-rules/test/c6b-recovery-kit-docs.test.mjs, tools/infra-check/test/server-restore-drill.test.mjs, tools/pr-rules/test/c7a-restore-drill-docs.test.mjs, tools/pr-rules/test/c7b-restore-runbook.test.mjs, apps/api/test/nfr16-end-sessions-script.it.test.ts
+- [cloud] Перевіряється: apps/api/src/platform/adapters/erasure-log/erasure-log.test.ts, apps/api/src/platform/adapters/erasure-log/sec143-erasure-log.test.ts, apps/api/test/nfr12-erasure.it.test.ts, tools/infra-check/test/server-backup.test.mjs, tools/infra-check/test/server-backup-secrets.test.mjs, tools/infra-check/test/server-backup-health.test.mjs, apps/api/scripts/lib/backup-alert.test.ts, tools/infra-check/test/start.test.mjs, tools/pr-rules/test/c6b-recovery-kit-docs.test.mjs, tools/infra-check/test/server-restore-drill.test.mjs, tools/infra-check/test/server-restore-drill-inside.test.mjs, tools/pr-rules/test/c7a-restore-drill-docs.test.mjs, tools/pr-rules/test/c7b-restore-runbook.test.mjs, apps/api/test/nfr16-end-sessions-script.it.test.ts
 
 **Мета.** Як власник продукту, я хочу мати відпрацьовану процедуру резервного копіювання і відновлення, щоб після втрати сервера сервіс повернувся з даними не старшими за 15 хв не пізніше ніж за 4 год.
 
