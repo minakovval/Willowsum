@@ -20,6 +20,8 @@ import {
   removeFile,
   spaceUsage,
   storeFile,
+  receiveFiles,
+  type Received,
   findFile,
   uploadBudget,
   uploadMemory,
@@ -67,6 +69,8 @@ export type {
   FileKind,
   LinkKey,
   Stored,
+  Received,
+  ReceivedFile,
   StoredFile,
   StoreRequest,
   ScanVerdict,
@@ -88,6 +92,8 @@ export interface FileStorage {
    * holds as an attachment are not stored again: that file comes back, marked `duplicate`.
    */
   store(request: StoreRequest): Promise<Stored>;
+  /** Like `store`, but a ZIP or GZ archive gives its files, each stored apart (IMP-01@import FR 10, FR 16). */
+  receive(request: StoreRequest): Promise<Received>;
   /** A file of the space, or `FileNotFoundError`. */
   find(householdId: string, fileId: string): Promise<StoredFile>;
   /** A signed link to a file of the space (`ttlMs` ≤ 15 minutes, the default). */
@@ -157,6 +163,7 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
     inspector: isolatedInspector(deps.isolation),
     linkKey: deps.linkKey,
     scanner: deps.scanner,
+    openArchives: { count: 0 },
     newId: randomUUID,
     now: deps.now ?? (() => new Date()),
     ...(deps.spaceBytes === undefined ? {} : { spaceBytes: deps.spaceBytes }),
@@ -165,8 +172,10 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
       removed: (file, actorId) => record(deps.audit, file, actorId, "delete"),
     },
   };
-  return {
+  const storage: FileStorage = {
     store: (request) => storeFile(files, request),
+    // Through `storage.store`, so the one-file path stays the only way a file is stored.
+    receive: (request) => receiveFiles(files, request, (file) => storage.store(file)),
     budget: (declared, limits) => uploadBudget(declared, limits, memory),
     find: (householdId, fileId) => findFile(files, householdId, fileId),
     link: (householdId, fileId, ttlMs) => linkFile(files, householdId, fileId, ttlMs),
@@ -179,6 +188,7 @@ export function createFileStorage(deps: FileStorageDeps): FileStorage {
     remove: (householdId, fileId, actorId) => removeFile(files, householdId, fileId, actorId),
     usage: (householdId) => spaceUsage(files, householdId),
   };
+  return storage;
 }
 
 /** The audit entry of a stored or removed file: kind, format and size only — never its name or content (IMP-01 FR 19). */

@@ -18,7 +18,7 @@ import {
   linkKey,
   type FileStorage,
 } from "../src/modules/file-storage/index.ts";
-import { csv } from "../src/modules/file-storage/synthetic-files.ts";
+import { csv, zip } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
@@ -200,5 +200,20 @@ describe("IMP-19@import: files refused by the virus check", () => {
     }
     const again = await upload(space, batchId, [{ name: "a.csv", bytes: csv() }]);
     expect(again.statusCode, again.body).toBe(201);
+  });
+
+  it("IMP-19@import FR 6 (IMP-01@import FR 10): every file of an archive is checked; the infected one is not stored", async () => {
+    const space = await newSpace();
+    const batchId = await newBatch(space);
+    const archive = zip([
+      { name: "bad.csv", data: infected() },
+      { name: "good.csv", data: csv() },
+    ]);
+    const res = await upload(space, batchId, [{ name: "statements.zip", bytes: archive }]);
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json().files.map((f: { status: string }) => f.status)).toEqual(["rejected", "accepted"]);
+    expect(res.json().files[0].rejection).toMatchObject({ code: "INFECTED" });
+    expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
+    expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 });

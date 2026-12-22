@@ -20,6 +20,7 @@ import {
   setupRealModules,
   type RealModulesDatabase,
 } from "./real-modules.ts";
+import { syntheticBreachedPasswords } from "../src/platform/adapters/password-breach/index.ts";
 
 /**
  * NFR-16@cloud FR 10: the operator's command `src/end-sessions.ts` as a process, with the processes' own configuration
@@ -129,6 +130,7 @@ beforeAll(async () => {
   const services = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
+    breaches: syntheticBreachedPasswords(),
     audit: createAuditLog(db.databases.for("audit")),
     webOrigin: WEB,
     spaces,

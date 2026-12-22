@@ -7,6 +7,8 @@ export {
   findFile,
   linkFile,
   openLink,
+  OPEN_ARCHIVES_MAX,
+  receiveFiles,
   readFile,
   removeFile,
   spaceUsage,
@@ -23,6 +25,8 @@ export type {
   FilesStore,
   FilesTx,
   Stored,
+  Received,
+  ReceivedFile,
   StoredFile,
   StoreRequest,
 } from "./files.ts";

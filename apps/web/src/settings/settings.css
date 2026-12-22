@@ -234,6 +234,45 @@
   grid-column: 1 / -1;
 }
 
+/*
+ * CMP-21@ds FR 1–4 (design v2): these three dialogs take the one template — one surface, space-5 around, a
+ * heading-3 title, body-sm ink text, «✕» space-6, and buttons at their own width at the right, no action bar.
+ */
+[data-design="v2"] .step-up-body {
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-5) var(--ws-space-5) var(--ws-space-3);
+}
+
+[data-design="v2"] .step-up-close {
+  inset-block-start: calc(var(--ws-space-5) - var(--ws-space-1));
+  inset-inline-end: var(--ws-space-4);
+  min-width: var(--ws-space-6);
+  min-height: var(--ws-space-6);
+  border-radius: var(--ws-radius-pill);
+}
+
+[data-design="v2"] .step-up-title {
+  margin-inline-end: var(--ws-space-6);
+  font-size: var(--ws-text-heading-3-size);
+  line-height: var(--ws-text-heading-3-line);
+  font-weight: var(--ws-text-heading-3-weight);
+}
+
+[data-design="v2"] .step-up-text {
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+[data-design="v2"] .step-up-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-5) var(--ws-space-5);
+  border-block-start: 0;
+  background: var(--ws-surface-200);
+}
+
 /* S-303 «Очистити всі дані» block and S-304 dialog (ACC-07@PoC v2). Tokens only. */
 .clear-data {
   display: grid;
