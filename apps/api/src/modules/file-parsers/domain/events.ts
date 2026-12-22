@@ -21,6 +21,7 @@ import {
   readNumber,
   type DecimalSeparator,
 } from "./values.ts";
+import { couldBeFraction, takesThreeDecimals } from "./amount-decimal.ts";
 
 /**
  * A cell of up to 64 characters (`VALUE_CELL_CHARS`) is below 1e64 with at most 18 decimals: the kernel's precision
@@ -359,12 +360,15 @@ export function readEvents(
     .map((r, i) => ({ r, i }))
     .filter(({ r, i }) => i >= from && filled(r) >= 2 && !exclude.has(i));
 
-  const amountOf = (cell: string): Amount | null => {
+  const amountOf = (cell: string, mark: DecimalSeparator = decimal): Amount | null => {
     if (cell.trim() === "") return null;
     const n = numberCell(cell);
-    const read = n ? readNumber(n, decimal) : null;
+    const read = n ? readNumber(n, mark) : null;
     return read ? { value: new Decimal(read.value), scale: scaleOf(read.value) } : null;
   };
+  /** An amount that moved (#2278): its own decimal mark, where the balances proved one for three decimals. */
+  const movedOf = (cell: string, currency: string | null): Amount | null =>
+    amountOf(cell, takesThreeDecimals(currency) ? (analysis.amountDecimal ?? decimal) : decimal);
   const todayYear =
     options.today && /^\d{4}-\d{2}-\d{2}$/.test(options.today) ? Number(options.today.slice(0, 4)) : null;
   const baseYear = options.baseYear ?? todayYear;
@@ -450,41 +454,6 @@ export function readEvents(
       return t.slice(0, end);
     };
 
-    // The amount and its sign (IMP-06 FR 1 «знак»).
-    let main: Amount | null;
-    if (sign === "debit-credit") {
-      const debit = amountOf(at(r, "debit"));
-      const credit = amountOf(at(r, "credit"));
-      if (debit?.value.isNegative() || credit?.value.isNegative()) flags.add("sign-unclear");
-      main =
-        debit || credit
-          ? {
-              value: (credit?.value ?? new Decimal("0"))
-                .abs()
-                .minus((debit?.value ?? new Decimal("0")).abs()),
-              scale: Math.max(debit?.scale ?? 0, credit?.scale ?? 0),
-            }
-          : null;
-    } else {
-      const amount = amountOf(at(r, "amount"));
-      const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
-      const out = outWords.has(word);
-      if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
-        flags.add("sign-unclear");
-      main = amount && {
-        value:
-          sign === "invert"
-            ? amount.value.negated()
-            : sign === "indicator"
-              ? out
-                ? amount.value.abs().negated()
-                : amount.value.abs()
-              : amount.value,
-        scale: amount.scale,
-      };
-    }
-    if (!main) flags.add("amount-unreadable");
-
     // The row's currency (FR 9): the column, the amount's own mark, the header, the account.
     const rowHints: CurrencyHints = options.legacyCurrencies
       ? { ...hints, date: dateIn(r, "date").iso }
@@ -493,7 +462,14 @@ export function readEvents(
     let currencyMark: StatementEvent["currencyMark"] = null;
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
     const mark = amountMark(
-      at(r, sign === "debit-credit" ? (amountOf(at(r, "debit")) ? "debit" : "credit") : "amount"),
+      at(
+        r,
+        sign === "debit-credit"
+          ? amountOf(at(r, "debit"), analysis.amountDecimal) || amountOf(at(r, "debit"))
+            ? "debit"
+            : "credit"
+          : "amount",
+      ),
     );
     const recognized =
       (options.fixedCurrency
@@ -532,6 +508,41 @@ export function readEvents(
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
 
+    // The amount and its sign (IMP-06 FR 1 «знак»).
+    let main: Amount | null;
+    if (sign === "debit-credit") {
+      const debit = movedOf(at(r, "debit"), currency);
+      const credit = movedOf(at(r, "credit"), currency);
+      if (debit?.value.isNegative() || credit?.value.isNegative()) flags.add("sign-unclear");
+      main =
+        debit || credit
+          ? {
+              value: (credit?.value ?? new Decimal("0"))
+                .abs()
+                .minus((debit?.value ?? new Decimal("0")).abs()),
+              scale: Math.max(debit?.scale ?? 0, credit?.scale ?? 0),
+            }
+          : null;
+    } else {
+      const amount = movedOf(at(r, "amount"), currency);
+      const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
+      const out = outWords.has(word);
+      if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
+        flags.add("sign-unclear");
+      main = amount && {
+        value:
+          sign === "invert"
+            ? amount.value.negated()
+            : sign === "indicator"
+              ? out
+                ? amount.value.abs().negated()
+                : amount.value.abs()
+              : amount.value,
+        scale: amount.scale,
+      };
+    }
+    if (!main) flags.add("amount-unreadable");
+
     // FR 11: a fiat amount with more decimals than its currency has.
     const precise = (a: Amount | null, code: string | null) => {
       if (!a || code === null) return;
@@ -542,7 +553,12 @@ export function readEvents(
 
     // «—» and «–» print «no fee» (#694); anything else that does not read is flagged, never taken as no fee.
     const feeCell = at(r, "fee").trim();
-    const feeAmount = FEE_NONE.has(feeCell) ? null : amountOf(feeCell);
+    // #2278: a fee that may be a fraction or a thousand in an unproven file is not taken.
+    const unproven =
+      analysis.unprovenDecimal !== undefined &&
+      takesThreeDecimals(currency) &&
+      couldBeFraction(feeCell, analysis.unprovenDecimal);
+    const feeAmount = FEE_NONE.has(feeCell) || unproven ? null : movedOf(feeCell, currency);
     if (feeAmount === null && feeCell !== "" && !FEE_NONE.has(feeCell)) flags.add("fee-unreadable");
     precise(feeAmount, currency);
     const fee =
