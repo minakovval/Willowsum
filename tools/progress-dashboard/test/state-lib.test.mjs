@@ -1191,3 +1191,165 @@ describe('what the lead’s coordination went to (spend.coord)', () => {
     assert.match(SRC, /if \(!leadDays\.some\(\(r\) => r\.coord\)\)/u);
   });
 });
+
+// PRC-02 (owner, 2026-12-22, docs/decisions/log/2026-12-22-owner-holiday-usage.md): the holiday promotion (use counts
+// half toward the limit) and the off-schedule reset of the weekly limit.
+describe('PRC-02 (owner, 2026-12-22): holiday promotion and off-schedule reset in the limit statistics', () => {
+  const H = 3600e3, D = 24 * H;
+  const t = (s) => Date.parse(s);
+  const P = L.limitPeriods({
+    promotions: [{ from: '2026-12-21T19:00:00Z', to: '2027-01-04T00:00:00Z', factor: 0.5, name: 'Акція', source: 'https://example.test/promo' }],
+    resets: [{ at: '2026-12-21T20:37:00Z', manual: true, approx: true, note: 'поза графіком' }],
+  });
+  const promos = P.promotions;
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg ?? ''} ${a} ≠ ${b}`);
+
+  it('the data file in the repository has the right shape', () => {
+    const real = L.limitPeriods(JSON.parse(read('tools/progress-dashboard/limit-periods.json')));
+    assert.equal(real.promotions[0].from, t('2026-12-21T19:00:00Z'));
+    assert.equal(real.promotions[0].to, t('2027-01-04T00:00:00Z'));
+    assert.equal(real.promotions[0].factor, 0.5);
+    assert.equal(real.resets[0].at, t('2026-12-21T20:37:00Z'));
+    assert.deepEqual([real.resets[0].manual, real.resets[0].approx], [true, true]);
+  });
+  it('a wrong shape is refused', () => {
+    const ok = { from: '2026-12-21T19:00:00Z', to: '2027-01-04T00:00:00Z', factor: 0.5, name: 'n', source: 's' };
+    for (const bad of [null, {}, { promotions: [{ ...ok, to: ok.from }], resets: [] }, { promotions: [{ ...ok, factor: 0 }], resets: [] },
+      { promotions: [{ ...ok, factor: 2 }], resets: [] }, { promotions: [{ ...ok, from: '2026-12-21' }], resets: [] },
+      { promotions: [{ ...ok, name: '' }], resets: [] }, { promotions: [ok, ok], resets: [] }, { promotions: [], resets: [{ at: 'soon', note: 'n' }] }]) {
+      assert.throws(() => L.limitPeriods(bad), /limit-periods\.json/);
+    }
+  });
+  it('time toward the limit: before, across the start, during, across the end, after the promotion', () => {
+    near(L.limitMs(t('2026-12-20T00:00:00Z'), t('2026-12-20T10:00:00Z'), promos), 10 * H, 'before');
+    near(L.limitMs(t('2026-12-21T17:00:00Z'), t('2026-12-21T21:00:00Z'), promos), 3 * H, 'across the start');
+    near(L.limitMs(t('2026-12-25T00:00:00Z'), t('2026-12-25T10:00:00Z'), promos), 5 * H, 'during');
+    near(L.limitMs(t('2027-01-03T22:00:00Z'), t('2027-01-04T02:00:00Z'), promos), 3 * H, 'across the end');
+    near(L.limitMs(t('2027-01-05T00:00:00Z'), t('2027-01-05T10:00:00Z'), promos), 10 * H, 'after');
+  });
+  it('real dollars stay, dollars to the limit are weighted by the hour', () => {
+    const s = [{ start: new Date('2026-12-21T17:00:00Z'), end: new Date('2026-12-21T21:00:00Z'), usd: 80 }];
+    const a = t('2026-12-21T00:00:00Z'), b = t('2026-12-22T00:00:00Z');
+    near(L.usdBetween(s, a, b), 80);
+    near(L.usdBetween(s, a, b, promos), 60);
+  });
+  it('the capacity counts weighted dollars and leaves out a reading whose window starts at the off-schedule reset', () => {
+    const sessions = [{ start: new Date('2026-12-17T02:00:00Z'), end: new Date('2026-12-24T02:00:00Z'), usd: 168 }];
+    const read1 = (at, pct) => ({ at, weeklyUsedPct: pct, resetAt: '2026-12-24T02:00:00Z' });
+    // before the reset: from the scheduled one, 17 Dec 02:00 → 21 Dec 19:00 (113 h at $1) + 1 h at half
+    near(L.limitCapacity(sessions, [read1('2026-12-21T20:00:00Z', 50)], P), 227);
+    assert.equal(L.limitCapacity(sessions, [read1('2026-12-22T06:30:00Z', 30)], P), null);
+    near(L.limitCapacity(sessions, [read1('2026-12-21T20:00:00Z', 50), read1('2026-12-22T06:30:00Z', 30)], P), 227);
+    near(L.limitCapacity(sessions, [read1('2026-12-19T02:00:00Z', 24)], P), 200, 'a week before the promotion is unchanged');
+  });
+  it('the readings really used for the capacity, and how many the off-schedule reset left out', () => {
+    const sessions = [{ start: new Date('2026-12-17T02:00:00Z'), end: new Date('2026-12-24T02:00:00Z'), usd: 168 }];
+    const read1 = (at, pct) => ({ at, weeklyUsedPct: pct, resetAt: '2026-12-24T02:00:00Z' });
+    const r = L.capacityReadings(sessions, [read1('2026-12-21T20:00:00Z', 50), read1('2026-12-22T06:30:00Z', 30), read1('2026-12-22T12:02:00Z', 71), read1('2026-12-19T02:00:00Z', 5)], P);
+    assert.deepEqual([r.values.length, r.skipped], [1, 2]);
+  });
+  it('the latest ended promotion, for the page’s «чому»', () => {
+    assert.equal(L.endedPromo(promos, t('2027-01-03T23:59:00Z')), null);
+    assert.deepEqual(L.endedPromo(promos, t('2027-01-08T00:00:00Z')), { from: '2026-12-21T19:00:00.000Z', to: '2027-01-04T00:00:00.000Z' });
+    assert.match(read('tools/progress-dashboard/state.mjs'), /lastPromoEnd: L\.endedPromo\(promos, \+now\)/u);
+  });
+  it('the window starts at the later of the scheduled and the off-schedule reset', () => {
+    const scheduled = t('2026-12-17T02:00:00Z');
+    assert.deepEqual(L.windowStart(scheduled, t('2026-12-22T06:30:00Z'), P.resets), { start: t('2026-12-21T20:37:00Z'), extra: t('2026-12-21T20:37:00Z') });
+    assert.deepEqual(L.windowStart(scheduled, t('2026-12-21T12:00:00Z'), P.resets), { start: scheduled, extra: null }, 'not yet');
+    assert.deepEqual(L.windowStart(t('2026-12-24T02:00:00Z'), t('2026-12-25T00:00:00Z'), P.resets), { start: t('2026-12-24T02:00:00Z'), extra: null }, 'next week');
+  });
+  it('the pace is in real dollars a day: the reading and the record ÷ days to the limit, the previous week ÷ 7', () => {
+    const start = t('2026-12-21T20:37:00Z');
+    const base = { cap: 1000, pct: 30, readAt: new Date(start + D).toISOString(), lastReset: start, usedRec: 100, recTo: start + D, prevWeekUsd: 700, promos };
+    near(L.limitPace(base).perDay, 600, '$300 to the limit in a day of the promotion is $600 of work');
+    near(L.limitPace({ ...base, readAt: new Date(start - H).toISOString() }).perDay, 200, 'record');
+    near(L.limitPace({ ...base, readAt: new Date(start - H).toISOString(), usedRec: 0 }).perDay, 100, 'previous week, real');
+  });
+  it('a reading from before the off-schedule reset is used neither in the pace nor in the estimate', () => {
+    const start = t('2026-12-21T20:37:00Z'), now = start + D;
+    const readAt = '2026-12-21T10:00:00Z';
+    assert.equal(L.limitPace({ cap: 1000, pct: 95, readAt, lastReset: start, usedRec: 0, recTo: start, prevWeekUsd: 700, promos }).from, 'prevWeek');
+    near(L.usedEstimate({ cap: 1000, pct: 95, readAt, lastReset: start, usedRec: 0, rate: 100 / D, now, recTo: start, promos }), 50);
+  });
+  it('the estimate adds the pace × time toward the limit', () => {
+    const start = t('2026-12-21T20:37:00Z'), now = start + 2 * D;
+    near(L.usedEstimate({ cap: 1000, pct: 30, readAt: new Date(start + D).toISOString(), lastReset: start, usedRec: 0, rate: 100 / D, now, recTo: start, promos }), 350);
+  });
+  it('a reading of 30 % after the off-schedule reset gives an estimate of at least 30 %, not the old week’s 125 %', () => {
+    // the old week spent 1.25 of the capacity before the reset
+    const sessions = [{ start: new Date('2026-12-17T02:00:00Z'), end: new Date('2026-12-21T19:00:00Z'), usd: 2500 }];
+    const now = t('2026-12-22T07:00:00Z'), { start } = L.windowStart(t('2026-12-17T02:00:00Z'), now, P.resets);
+    const usedRec = L.usdBetween(sessions, start, now, promos);
+    const est = L.usedEstimate({ cap: 2000, pct: 30, readAt: '2026-12-22T06:30:00Z', lastReset: start, usedRec, rate: 200 / D, now, recTo: now, promos });
+    assert.ok(est / 2000 >= 0.3 && est / 2000 < 0.32, `${est / 2000}`);
+  });
+  it('after the reading of 71 % the estimate is at least 71 % and grows at the pace', () => {
+    const sessions = [{ start: new Date('2026-12-17T02:00:00Z'), end: new Date('2026-12-21T19:00:00Z'), usd: 2500 }];
+    const { start } = L.windowStart(t('2026-12-17T02:00:00Z'), t('2026-12-22T12:02:00Z'), P.resets);
+    const read = { cap: 2000, pct: 71, readAt: '2026-12-22T12:02:00Z', lastReset: start };
+    const pace = L.limitPace({ ...read, usedRec: 0, recTo: start, prevWeekUsd: 0, promos });
+    assert.equal(pace.from, 'reading');
+    const at = (now) => L.usedEstimate({ ...read, usedRec: L.usdBetween(sessions, start, now, promos), rate: pace.perDay / D, now, recTo: now, promos }) / 2000;
+    near(at(t('2026-12-22T12:02:00Z')), 0.71);
+    const later = at(t('2026-12-22T18:02:00Z'));
+    assert.ok(later > 0.71 && later < 1.25, `${later}`);
+    near(later, 0.71 * (1 + 6 / L.limitMs(start, t('2026-12-22T12:02:00Z'), promos) * H * 0.5));
+  });
+  it('a drop of the percentage in the middle of a week, without a promotion, starts from the new window', () => {
+    const scheduled = t('2026-12-10T02:00:00Z'), now = scheduled + 3 * D;
+    const resets = [{ at: scheduled + 2 * D, note: 'n' }];
+    const { start } = L.windowStart(scheduled, now, resets);
+    const sessions = [{ start: new Date(scheduled), end: new Date(now), usd: 300 }];
+    near(L.usedEstimate({ cap: 1000, pct: 5, readAt: new Date(now).toISOString(), lastReset: start, usedRec: L.usdBetween(sessions, start, now), rate: 0, now, recTo: now }), 100);
+  });
+  it('the end of the limit is solved through the end of the promotion', () => {
+    const now = t('2027-01-03T00:00:00Z'), rate = 100 / D;
+    near(L.exhaustTime({ now, left: 25, rate, promos }), now + 0.5 * D, 'during');
+    near(L.exhaustTime({ now, left: 150, rate, promos }), now + 2 * D, 'across the end: a day at half, then a day in full');
+    near(L.exhaustTime({ now: t('2027-01-05T00:00:00Z'), left: 100, rate, promos }), t('2027-01-06T00:00:00Z'), 'after');
+    near(L.exhaustTime({ now: t('2026-12-20T19:00:00Z'), left: 150, rate, promos }), t('2026-12-22T19:00:00Z'), 'before the start');
+    assert.equal(L.exhaustTime({ now, left: 10, rate: 0, promos }), null);
+  });
+  it('a week under the promotion holds more real dollars; after it the forecast is as usual', () => {
+    const items = [{ key: 'a', sp: 150 }, { key: 'b', sp: 200 }, { key: 'c', sp: 300 }];
+    const nextReset = t('2026-12-24T02:00:00Z');
+    const arg = { cap: 100, left: 50, price: 1, lo: 1, hi: 1, nextReset, now: t('2026-12-22T02:00:00Z') };
+    const fc = L.limitForecast(items, { ...arg, promos });
+    // this week: $50 to the limit = $100 real; the next week holds $200; the week of 31 Dec: 96 h of 168 at half
+    const last = 100 / (1 - 0.5 * (94 / 168)); // 31 Dec 02:00 → 4 Jan 00:00 = 94 h
+    const eta = (n) => new Date(nextReset + n * 7 * D).getTime();
+    assert.equal(fc[0].eta.mid, eta(1), '$150: $100 now, $50 of the next week');
+    assert.equal(fc[1].eta.mid, eta(2), '$350 = 100 + 200 + 50');
+    assert.equal(fc[2].eta.mid, eta(Math.ceil(1 + (650 - 100 - 200 - last) / 100) + 1), 'then normal weeks');
+    const plain = L.limitForecast(items, arg);
+    assert.equal(plain[2].eta.mid, eta(6));
+    assert.ok(fc[2].eta.mid < plain[2].eta.mid);
+  });
+  it('without a promotion and a reset every number is as before', () => {
+    const start = t('2026-12-10T02:00:00Z'), now = start + 2.3 * D;
+    const none = L.NO_PERIODS.promotions;
+    assert.equal(L.limitMs(start, now, none), now - start);
+    const sessions = [{ start: new Date(start - D), end: new Date(now), usd: 977.3 }];
+    assert.equal(L.usdBetween(sessions, start, now, none), L.usdBetween(sessions, start, now));
+    const pace = { cap: 1518, pct: 63, readAt: new Date(now - H).toISOString(), lastReset: start, usedRec: 500, recTo: now, prevWeekUsd: 1500 };
+    assert.equal(L.limitPace(pace).perDay, (1518 * 63) / 100 / ((now - H - start) / D));
+    assert.equal(L.exhaustTime({ now, left: 321.7, rate: 3 / H, promos: none }), now + 321.7 / (3 / H));
+    const fc = L.limitForecast([{ key: 'a', sp: 310 }], { cap: 100, left: 40, price: 1, lo: 1, hi: 1, nextReset: start + 7 * D, now });
+    assert.equal(fc[0].eta.weeks, 3.1);
+    assert.equal(fc[0].eta.mid, start + 7 * D + Math.ceil((310 - 40) / 100) * 7 * D);
+  });
+  it('the promotion box: real and to-the-limit dollars of the window; null when the promotion does not touch it', () => {
+    const sessions = [{ start: new Date('2026-12-22T00:00:00Z'), end: new Date('2026-12-22T04:00:00Z'), usd: 40 }];
+    const arg = { sessions, promos, start: t('2026-12-21T20:37:00Z'), end: t('2026-12-24T02:00:00Z'), now: t('2026-12-22T07:00:00Z'), recTo: t('2026-12-22T07:00:00Z') };
+    const box = L.promoBox(arg);
+    assert.deepEqual([box.active, box.usdReal, box.usdLimit, box.factor, box.to], [true, 40, 20, 0.5, '2027-01-04T00:00:00.000Z']);
+    assert.equal(L.promoBox({ ...arg, start: t('2027-01-07T02:00:00Z'), end: t('2027-01-14T02:00:00Z') }), null);
+    assert.equal(L.promoBox({ ...arg, now: t('2027-01-04T01:00:00Z'), end: t('2027-01-07T02:00:00Z'), start: t('2026-12-31T02:00:00Z') }).active, false);
+  });
+  it('state.mjs reads the periods file and passes it to every limit calculation', () => {
+    const S = read('tools/progress-dashboard/state.mjs');
+    for (const re of [/limitPeriods\(JSON\.parse\(R\('tools\/progress-dashboard\/limit-periods\.json'\)\)\)/, /limitCapacity\(sessions, [^;]*periods\)/,
+      /usedEstimate\(\{[^}]*promos \}\)/, /exhaustTime\(\{[^}]*promos \}\)/, /limitForecast\([^;]*promos \}\)/]) assert.match(S, re);
+  });
+});
