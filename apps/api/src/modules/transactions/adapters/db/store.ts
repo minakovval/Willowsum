@@ -63,6 +63,9 @@ interface Row {
   /** IMP-18@main-flows FR 1 (0024): the table row's fingerprint; `statement_ref` — a statement is a source too. */
   sheet_fingerprint?: string | null;
   superseded_by_bank?: boolean;
+  edited_amount?: string | null;
+  edited_currency?: string | null;
+  edited_date?: string | null;
   statement_ref?: boolean;
 }
 
@@ -108,16 +111,22 @@ interface PartRow {
   currency: string;
 }
 
-// The date as text, so no time zone of the driver touches it.
-const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
+// The date as text, so no time zone of the driver touches it. Spaces collapsed: PostgreSQL keeps the first 1 024 bytes
+// of a statement in `pg_stat_activity`, and the «FOR UPDATE» at the end of a locking read is looked for there.
+const COLUMNS =
+  `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
   bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields,
-  sheet_fingerprint, superseded_by_bank,
+  sheet_fingerprint, superseded_by_bank, edited_amount::text AS edited_amount, edited_currency,
+  edited_date::text AS edited_date,
   (bank_reference IS NOT NULL OR EXISTS (SELECT 1 FROM transactions twin
                                           WHERE twin.household_id = transactions.household_id
                                             AND twin.merged_into = transactions.id
-                                            AND twin.sheet_fingerprint = transactions.sheet_fingerprint)) AS statement_ref`;
+                                            AND twin.sheet_fingerprint = transactions.sheet_fingerprint)) AS statement_ref`.replace(
+    /\s+/g,
+    " ",
+  );
 
 /** The transfers `ids` (FR 7), read with their two sides (the rate's currencies, the date and the fee). */
 export async function transfersOf(
@@ -254,6 +263,15 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
       ? { manualFields: manualFieldList(r.manual_fields) }
       : {}),
     ...(r.superseded_by_bank ? { superseded: true } : {}),
+    ...(r.edited_amount || r.edited_date
+      ? {
+          edited: {
+            amount:
+              r.edited_amount && r.edited_currency ? Money.of(r.edited_amount, r.edited_currency) : null,
+            date: r.edited_date ?? null,
+          },
+        }
+      : {}),
     // IMP-18@main-flows FR 1: the table row's fingerprint, and whether a statement is a source of the row too.
     ...(r.sheet_fingerprint
       ? { sheetFingerprint: r.sheet_fingerprint, statementSource: r.statement_ref === true }
@@ -482,6 +500,13 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         [householdId, id],
       );
       return rows.map((r) => r.id);
+    },
+    async hasMergedInto(householdId, id) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM transactions WHERE household_id = $1 AND merged_into = $2 LIMIT 1`,
+        [householdId, id],
+      );
+      return rows.length > 0;
     },
     async insertDismissal(householdId, firstId, secondId) {
       const { rowCount } = await q.query(

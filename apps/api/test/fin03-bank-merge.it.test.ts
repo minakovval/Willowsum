@@ -29,6 +29,7 @@ import {
 import {
   createDuplicateCandidates,
   createImportedTransactions,
+  createReviewConfirmations,
   type ImportedRowInput,
   createTransactionLookup,
   createTransactionsServices,
@@ -38,6 +39,7 @@ import { createTransferMatchingServices } from "../src/modules/transfer-matching
 import {
   createDuplicateCheck,
   createDuplicateMatchingServices,
+  planImport,
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
@@ -474,6 +476,122 @@ describe("FIN-03@accounts: merging a manual transaction with the bank's one", ()
     expect(await get(space, hand)).toMatchObject({ hidden: true, mergedInto: held });
     expect(await balance(space, a)).toBe("70");
     expect(await liveEntriesOf(space.householdId)).toEqual([held]);
+  });
+
+  it("FIN-03@accounts FR 44, EC3: the import plan links the completed row to an «в обробці» one whose amount the person corrected beyond the tolerance — one operation and the conflict, never a second copy", async () => {
+    const { space, a, hand, held } = await mergedAfterCorrection("-31.00");
+    const fileId = randomUUID();
+    const batchId = randomUUID();
+    const row = {
+      row: 1,
+      date: "2026-10-12",
+      amount: Money.of("-30.00", "EUR"),
+      description: "SYNTH MARKET *0001",
+    };
+    await port().write(
+      space.householdId,
+      { batchId, attemptId: randomUUID(), actorId: space.accountId, accountIds: [a], fileIds: [fileId] },
+      async (context) => {
+        const planned = await planImport({ candidates: context.candidates }, space.householdId, {
+          batchId,
+          accountId: a,
+          sameFileAppliedIn: null,
+          rows: [{ ...row, balance: null, status: "posted" }],
+        });
+        expect(planned).toEqual([expect.objectContaining({ kind: "replace", replaces: held })]);
+        await context.create([
+          {
+            ...row,
+            fileId,
+            accountId: a,
+            counterparty: "SYNTH MARKET",
+            balanceAfter: null,
+            // As the apply step: the amount shown when the plan read it.
+            replaces: { transactionId: held, amount: Money.of("-31.00", "EUR") },
+          },
+        ]);
+        return { imported: 1 };
+      },
+    );
+    await runWorker(space.householdId);
+    expect(await balance(space, a)).toBe("70");
+    expect(await liveEntriesOf(space.householdId)).toHaveLength(1);
+    expect(await queue(space)).toEqual([
+      expect.objectContaining({
+        mergedDuplicates: [hand],
+        bankConflict: { amount: { amount: "-31", currency: "EUR" }, date: null },
+      }),
+    ]);
+  });
+
+  it("FIN-03@accounts FR 44: the conflict survives a second «в обробці» version before the completed row; a confirmed one does not come back", async () => {
+    for (const confirm of [false, true]) {
+      const { space, a, held } = await mergedAfterCorrection("-31.00");
+      const second = (
+        await bankRow(space, a, "-30.90", "2026-10-11", {
+          bankStatus: "processing",
+          replaces: { transactionId: held, amount: Money.of("-31.00", "EUR") },
+        })
+      ).id;
+      const shown = await get(space, second);
+      expect(shown.bankConflict).toMatchObject({ amount: { amount: "-31" } });
+      if (confirm) {
+        const res = await call(space, "POST", `/v1/transactions/${second}/review/confirm`, {
+          version: shown.version,
+        });
+        expect(res.statusCode, res.body).toBe(200);
+      }
+      const done = (await completed(space, a, second, "-30.80", "-30.90")).id;
+      expect((await get(space, done)).bankConflict).toEqual(
+        confirm ? null : { amount: { amount: "-31", currency: "EUR" }, date: null },
+      );
+    }
+  });
+
+  it("FIN-03@accounts FR 11: two manual ones moved to the completed row, in either order — «Роз'єднати» takes off the category one of them gave", async () => {
+    const seen = new Set<boolean>();
+    // The order is the order of the ids: repeated until both were seen.
+    for (let i = 0; i < 20 && seen.size < 2; i++) {
+      const { space, a, hand, food, held } = await mergedProcessing();
+      const res = await call(space, "POST", "/v1/transactions", {
+        accountId: a,
+        amount: { amount: "-30.00", currency: "EUR" },
+        date: "2026-10-10",
+        counterparty: "Синтетичний другий",
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      const second = res.json().id as string;
+      await runWorker(space.householdId);
+      const merged = await call(space, "POST", `/v1/transactions/${held}/merge`, { duplicateId: second });
+      expect(merged.statusCode, merged.body).toBe(200);
+      await runWorker(space.householdId);
+      const done = (await completed(space, a, held, "-30.10", "-30.00")).id;
+      expect(await categoryOf(space, done)).toMatchObject({ categoryId: food });
+      await unmerge(space, done);
+      expect(await categoryOf(space, done), `giver first: ${hand < second}`).toMatchObject({
+        categoryId: null,
+      });
+      seen.add(hand < second);
+    }
+    expect(seen.size).toBe(2);
+  }, 90_000);
+
+  it("FIN-03@accounts FR 44: «Запам'ятати» for the merchant leaves a row with a bank conflict in the queue", async () => {
+    const { space, a, held } = await mergedAfterCorrection("-31.00");
+    const done = (await completed(space, a, held, "-30.50", "-31.00")).id;
+    const plain = (await bankRow(space, a, "-5.00", "2026-10-12")).id;
+    const { rows } = await db.owner.query<{ merchant_key: string }>(
+      `SELECT DISTINCT merchant_key FROM transactions.transactions
+        WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+      [space.householdId, [done, plain]],
+    );
+    const confirmed = await createReviewConfirmations(db.databases.for("transactions")).confirmGroup(
+      space.householdId,
+      rows.map((r) => r.merchant_key),
+      async () => {},
+    );
+    expect(confirmed.map((c) => c.id)).toEqual([plain]);
+    expect(await queue(space)).toEqual([expect.objectContaining({ id: done })]);
   });
 
   it("FIN-03@accounts FR 44: another space gets «не знайдено» for the conflicting record and none of its amounts", async () => {

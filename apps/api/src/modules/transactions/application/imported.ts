@@ -703,9 +703,15 @@ export async function writeImport(
       // FR 44, edge case 3: the amount or date the person set by hand that the bank's completed row changes — a conflict
       // in «До розбору»; the money stays the bank's posting (NFR-05@import FR 7).
       const byPerson = new Set(moving.length > 0 ? (replaced!.manualFields ?? []) : []);
+      // An open conflict of an earlier version goes on: the values are still the person's (a confirmed one has ended).
+      const open = moving.length > 0 && replaced!.review === "queued" ? replaced!.edited : undefined;
+      const mine = {
+        amount: byPerson.has("amount") ? replaced!.amount : (open?.amount ?? null),
+        date: byPerson.has("date") ? replaced!.date : (open?.date ?? null),
+      };
       const edited = {
-        amount: byPerson.has("amount") && !replaced!.amount.equals(r.amount) ? replaced!.amount : null,
-        date: byPerson.has("date") && replaced!.date !== r.date ? replaced!.date : null,
+        amount: mine.amount !== null && !mine.amount.equals(r.amount) ? mine.amount : null,
+        date: mine.date !== r.date ? mine.date : null,
       };
       const conflict = edited.amount !== null || edited.date !== null;
       const split =

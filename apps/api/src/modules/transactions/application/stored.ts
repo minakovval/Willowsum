@@ -84,7 +84,7 @@ export interface StoredTransaction {
    * completed row. Read only when true; a write that leaves it out keeps it.
    */
   readonly superseded?: boolean | undefined;
-  /** FIN-03@accounts FR 44: the person's amount and date the bank's completed row differs from. Written on insert only. */
+  /** FIN-03@accounts FR 44: the person's amount and date the bank's completed row differs from. Written on insert only; an update keeps it. */
   readonly edited?: { readonly amount: Money | null; readonly date: string | null } | undefined;
 }
 

@@ -294,12 +294,22 @@ export async function carryImportMerged(
   const carried = outcome?.kind === "changed";
   if (merge.supersededId) {
     // «Роз'єднати» takes off only what the manual one gave the earlier row and nobody changed since.
+    // Of several manual ones moved together the first writes the category, whichever of them gave it: the giver's own
+    // record takes that write over, so its «Роз'єднати» still takes the category off.
+    const written = carried
+      ? outcome.row.version
+      : kept && before && kept.categoryId === before.categoryId && kept.source === before.source
+        ? kept.version
+        : null;
     const given =
-      carried && earlier?.merged === true && before !== null && earlier.carriedVersion === before?.version;
+      written !== null &&
+      earlier?.merged === true &&
+      before !== null &&
+      earlier.carriedVersion === before.version;
     await tx.saveCarry(householdId, merge.transactionId, merge.duplicateId, {
       merged: true,
       mergeVersion,
-      carriedVersion: given ? outcome.row.version : null,
+      carriedVersion: given ? written : null,
       before: given ? earlier.before : null,
       revertedVersion: null,
     });

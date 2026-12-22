@@ -71,6 +71,8 @@ export interface TransactionsTx {
   removeTransfer(householdId: string, id: string): Promise<void>;
   /** FIN-03 FR 11: the transactions merged into `id` as its duplicates, in the order of their ids. */
   duplicatesOf(householdId: string, id: string): Promise<string[]>;
+  /** FIN-03@accounts FR 44: anything is merged into `id`, the bank's earlier version of it too (`duplicatesOf` leaves it out). */
+  hasMergedInto(householdId: string, id: string): Promise<boolean>;
   /** «Не дубль» (FR 12): the pair stored in the order of its ids; false — it was stored already. */
   insertDismissal(householdId: string, firstId: string, secondId: string): Promise<boolean>;
   /** IMP-04@main-flows AC12: an import stored this pair (in the order of its ids) as doubtful. */
