@@ -3,8 +3,10 @@ import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./api.ts";
 import {
   loadAccountRows,
+  type FileAccountDecision,
   loadCanCreateAccounts,
   loadSpaceCurrency,
+  refusedDecision,
   saveAccountDecisions,
   type AccountRow,
 } from "./accountsApi.ts";
@@ -14,6 +16,7 @@ import {
   defaultChoice,
   namedFromFile,
   maskTail,
+  needsCurrency,
   offeredBalance,
   rowId,
   savedChoice,
@@ -25,6 +28,14 @@ import {
 import { bounded, failureOf, type Failure } from "./useReviewStep.ts";
 
 const MAX_DECISIONS = 200;
+/** How many refused rows one save takes out and tries again without; the rest stay unsaved. */
+const MAX_REFUSALS = 20;
+
+/** A save that failed for no row's sake: «busy» — the file is still being read, «general» — anything else. */
+export type SaveFailure = "busy" | "general";
+
+const saveFailureOf = (o: Failed): SaveFailure =>
+  o.kind === "problem" && o.problem.code === "BATCH_STATE_CONFLICT" ? "busy" : "general";
 
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 
@@ -66,7 +77,12 @@ export function useAccountsStep(batchId: string) {
   const [block, setBlock] = useState<CreateBlock>(null);
   /** Whether the member holds `accounts.create` — the split makes an account (server #1865); only a help, the server checks. */
   const [mayCreate, setMayCreate] = useState(true);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState<SaveFailure | null>(null);
+  /** The rows whose decision the server refused, with the issue's code; cleared when the row's choice is saved. */
+  const [refused, setRefused] = useState<ReadonlyMap<string, string>>(new Map());
+  const refusals = useRef(new Map<string, string>());
+  /** The currency the person chose for a row, kept while its choice is something else than «Створити рахунок». */
+  const chosenCurrency = useRef(new Map<string, string>());
   /** The rows whose last save failed: «Підтвердити рахунки» is not sent over a choice the server does not have (AC9). */
   const unsaved = useRef(new Set<string>());
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
@@ -100,7 +116,7 @@ export function useAccountsStep(batchId: string) {
   /** Saves the choices of the rows; a refusal of «Створити рахунок» (403, 402) is the step's, not an error. */
   const saveNow = useCallback(
     async (all: readonly AccountRow[], changed: ReadonlyMap<string, Choice>): Promise<boolean> => {
-      let pending = changed;
+      const pending = new Map(changed);
       // The space's currency was not read on load: it is read again before an account is made with it, so another
       // try can succeed (IMP-08@main-flows FR 7).
       if (fallbackRef.current === null && [...pending.values()].some((c) => c.action === "create")) {
@@ -111,45 +127,77 @@ export function useAccountsStep(batchId: string) {
           setFallback(currency);
         }
       }
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const decisions = all.flatMap((r) => {
+      let blockedOnce = false;
+      let tries = 0;
+      const forget = (id: string) => {
+        unsaved.current.delete(id);
+        refusals.current.delete(id);
+      };
+      // Publishes what is left unsaved: a failure of no row's sake stays while such a row is left.
+      const publish = (failure: SaveFailure | null) => {
+        setRefused(new Map(refusals.current));
+        const left = [...unsaved.current].some((id) => !refusals.current.has(id));
+        setSaveFailed((old) => (left ? (failure ?? old ?? "general") : null));
+      };
+      for (;;) {
+        const decisions: FileAccountDecision[] = [];
+        const owners: string[] = [];
+        for (const r of all) {
           const c = pending.get(rowId(r));
-          return c ? decisionsOf(r, c, all, fallbackRef.current) : [];
-        });
-        if (decisions.length === 0) return true;
+          if (!c) continue;
+          for (const d of decisionsOf(r, c, all, fallbackRef.current)) {
+            decisions.push(d);
+            owners.push(rowId(r));
+          }
+        }
         // The API takes up to 200 decisions a request: all of them go, in batches.
-        let refused: Failed | null = null;
+        let failed: { out: Failed; from: number; chunk: readonly FileAccountDecision[] } | null = null;
         for (let i = 0; i < decisions.length; i += MAX_DECISIONS) {
           const chunk = decisions.slice(i, i + MAX_DECISIONS);
           const out = await bounded(saveAccountDecisions(api, batchId, chunk));
           if (!alive.current) return false;
           if (!out.ok) {
-            const why = blockOf(out);
-            if (!why || !chunk.some((d) => d.action === "create")) {
-              for (const id of changed.keys()) unsaved.current.add(id);
-              setSaveFailed(true);
-              return false;
-            }
-            refused = out;
+            failed = { out, from: i, chunk };
             break;
           }
         }
-        if (!refused) {
-          for (const id of changed.keys()) unsaved.current.delete(id);
-          setSaveFailed(unsaved.current.size > 0);
-          return true;
+        if (!failed) {
+          const whole = [...changed.keys()].every((id) => !refusals.current.has(id) || pending.has(id));
+          for (const id of pending.keys()) forget(id);
+          publish(null);
+          return whole;
         }
-        const why = blockOf(refused);
-        setBlock(why);
-        // The rows that had «Створити рахунок» have no choice now: the person picks another one.
-        const refusedNext = new Map(current.current);
-        for (const [id, c] of current.current)
-          if (c.action === "create") refusedNext.set(id, { action: "existing" });
-        put(refusedNext);
-        // The other answers of the same request were refused with it (all or none): they are saved without it.
-        pending = new Map([...pending].filter(([, c]) => c.action !== "create"));
+        const why = blockOf(failed.out);
+        if (why && !blockedOnce && failed.chunk.some((d) => d.action === "create")) {
+          blockedOnce = true;
+          setBlock(why);
+          // The rows that had «Створити рахунок» have no choice now: the person picks another one.
+          const refusedNext = new Map(current.current);
+          for (const [id, c] of current.current)
+            if (c.action === "create") refusedNext.set(id, { action: "existing" });
+          put(refusedNext);
+          // The other answers of the same request were refused with it (all or none): they are saved without it.
+          for (const [id, c] of pending)
+            if (c.action === "create") {
+              forget(id);
+              pending.delete(id);
+            }
+          continue;
+        }
+        // IMP-08@main-flows FR 8: all or none — the refused row is marked, taken out, and the rest sent again.
+        const bad = refusedDecision(failed.out, failed.chunk.length);
+        if (bad && tries < MAX_REFUSALS) {
+          tries += 1;
+          const id = owners[failed.from + bad.index]!;
+          refusals.current.set(id, bad.issue);
+          unsaved.current.add(id);
+          pending.delete(id);
+          continue;
+        }
+        for (const id of pending.keys()) unsaved.current.add(id);
+        publish(saveFailureOf(failed.out));
+        return false;
       }
-      return false;
     },
     [api, batchId, put],
   );
@@ -226,7 +274,8 @@ export function useAccountsStep(batchId: string) {
         } else if (!row.awaitsConfirmation) {
           const d = defaultChoice(row, a.data);
           initial.set(rowId(row), d);
-          fresh.set(rowId(row), d);
+          // A choice that still needs an answer (the account, its currency) is not sent: it would refuse the others.
+          if (complete(d, row)) fresh.set(rowId(row), d);
         }
       }
       // FR 8 (owner, 2026-12-17): without `accounts.create` no row is offered «Створити рахунок»; its rows wait for a choice.
@@ -249,6 +298,9 @@ export function useAccountsStep(batchId: string) {
       put(initial);
       // The rows are read again: what the server has is on screen, no choice is left unsaved.
       unsaved.current.clear();
+      refusals.current.clear();
+      setRefused(new Map());
+      setSaveFailed(null);
       setView({ kind: "ready" });
       await save(sorted, fresh);
     })();
@@ -270,12 +322,19 @@ export function useAccountsStep(batchId: string) {
         choice.action === "create" && choice.balances === undefined
           ? (old?.balances ?? (row ? offeredBalance(row) : undefined))
           : undefined;
-      next.set(id, given ? { ...choice, balances: given } : choice);
+      if (old?.currency) chosenCurrency.current.set(id, old.currency);
+      const currency =
+        choice.action === "create" ? (choice.currency ?? chosenCurrency.current.get(id)) : undefined;
+      next.set(id, {
+        ...choice,
+        ...(given ? { balances: given } : {}),
+        ...(currency ? { currency } : {}),
+      });
       put(next);
       choice = next.get(id)!;
       setUndo(remember ?? null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
-      if (complete(choice)) void save(rows, new Map([[id, choice]]));
+      if (row && complete(choice, row)) void save(rows, new Map([[id, choice]]));
     },
     [rows, save],
   );
@@ -289,6 +348,7 @@ export function useAccountsStep(batchId: string) {
     const next = new Map(current.current);
     next.set(id, {
       action: "create",
+      ...(old.currency ? { currency: old.currency } : {}),
       ...(Object.keys(balances).length > 0 ? { balances } : {}),
     });
     current.current = next;
@@ -320,13 +380,31 @@ export function useAccountsStep(batchId: string) {
   const commitBalance = useCallback(
     (id: string) => {
       const c = current.current.get(id);
-      if (c?.action === "create") void save(rows, new Map([[id, c]]));
+      const row = rows.find((x) => rowId(x) === id);
+      if (row && c?.action === "create" && complete(c, row)) void save(rows, new Map([[id, c]]));
     },
     [rows, save],
   );
 
+  /** FR 7: «Валюта рахунку» of a row whose file does not name it; saved at once with the row's balances. */
+  const setCurrency = useCallback(
+    (id: string, currency: string) => {
+      const old = current.current.get(id);
+      if (old?.action !== "create") return;
+      const choice: Choice = { ...old, currency };
+      const next = new Map(current.current);
+      next.set(id, choice);
+      put(next);
+      void save(rows, new Map([[id, choice]]));
+    },
+    [rows, put, save],
+  );
+
   const shown = useMemo(() => shownRows(rows, choices, fallback), [rows, choices, fallback]);
-  const unresolved = shown.filter((s) => !complete(choices.get(s.id)) || s.row.awaitsConfirmation).length;
+  const open = shown.filter((s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation);
+  const unresolved = open.length;
+  /** Every row left open waits only for its account's currency: «Далі» says so. */
+  const currencyOnly = open.length > 0 && open.every((s) => needsCurrency(choices.get(s.id), s.row));
   const waiting = useMemo(
     () => [...new Set(rows.filter((r) => r.awaitsConfirmation).flatMap((r) => r.parts.map((p) => p.fileId)))],
     [rows],
@@ -343,7 +421,7 @@ export function useAccountsStep(batchId: string) {
     );
     if (!alive.current) return;
     if (out.ok) setRound((n) => n + 1);
-    else setSaveFailed(true);
+    else setSaveFailed(saveFailureOf(out));
   }, [api, batchId, saved, waiting]);
 
   /** «Далі» is on its way: a second press does nothing. */
@@ -362,7 +440,8 @@ export function useAccountsStep(batchId: string) {
       if (unsaved.current.size > 0) {
         const again = [...unsaved.current].flatMap((id): [string, Choice][] => {
           const c = current.current.get(id);
-          return c && complete(c) ? [[id, c]] : [];
+          const row = rows.find((x) => rowId(x) === id);
+          return c && row && complete(c, row) ? [[id, c]] : [];
         });
         void save(rows, new Map(again));
       }
@@ -371,7 +450,7 @@ export function useAccountsStep(batchId: string) {
       if (!alive.current || unsaved.current.size > 0) return;
       if (
         shownRows(rows, current.current, fallbackRef.current).every((s) =>
-          complete(current.current.get(s.id)),
+          complete(current.current.get(s.id), s.row),
         )
       )
         go();
@@ -406,12 +485,15 @@ export function useAccountsStep(batchId: string) {
     choices,
     block,
     saveFailed,
+    refused,
     undo,
     unresolved,
+    currencyOnly,
     waiting,
     facts,
     choose,
     setBalance,
+    setCurrency,
     toggleCurrency,
     commitBalance,
     confirm,

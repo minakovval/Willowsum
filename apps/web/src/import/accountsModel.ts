@@ -20,6 +20,8 @@ export interface Choice {
    * account as wallets («+ додати ще валюту»); codes only, nothing is changed before «Застосувати».
    */
   readonly addCurrencies?: readonly string[];
+  /** FR 7: with «Створити рахунок», the account's currency the person chose; never guessed from the operations. */
+  readonly currency?: string;
 }
 
 /** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
@@ -76,7 +78,11 @@ export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Ch
   }
   if (r.decision === "create") {
     const balances = balancesOf(r.balances ?? []);
-    return { action: "create", ...(balances ? { balances } : {}) };
+    return {
+      action: "create",
+      ...(r.currency ? { currency: r.currency } : {}),
+      ...(balances ? { balances } : {}),
+    };
   }
   return { action: r.decision };
 }
@@ -123,10 +129,23 @@ export function namedFromFile(
   });
 }
 
-/** A choice is complete when «Це мій наявний» has its account and «Додати до іншого…» its row. */
-export const complete = (c: Choice | undefined): boolean =>
+/**
+ * FR 7: whether the row asks «Валюта рахунку» — its operations are in several currencies, or the file prints one for them
+ * and names none for the account. The currency of the operations is not the account's (owner, 2026-12-22).
+ */
+export const asksCurrency = (r: AccountRow): boolean =>
+  rowCurrencies(r).length > 1 || (r.currency === null && rowCurrencies(r).length === 1);
+
+/** A «create» that has no currency yet, neither the server's nor the person's: it is not sent. */
+export const needsCurrency = (c: Choice | undefined, r: AccountRow): boolean =>
+  c?.action === "create" && !c.currency && !r.currency && rowCurrencies(r).length > 0;
+
+/** A choice is complete when «Створити рахунок» has its currency, «Це мій наявний» its account, «Додати до іншого…» its row. */
+export const complete = (c: Choice | undefined, r: AccountRow): boolean =>
   c !== undefined &&
-  (c.action === "create" || c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
+  (c.action === "create"
+    ? !needsCurrency(c, r)
+    : c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
 
 /** The rows that can be a target of `source`: of the same file, not itself, itself made or existing. */
 export function targetsOf(
@@ -271,7 +290,7 @@ export function decisionsOf(
     if (c.action === "create") {
       const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
       // IMP-08@main-flows FR 7: a file that names no currency (sheets, columns) makes its account in the space's currency.
-      const currency = r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
+      const currency = c.currency ?? r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
       return {
         ...base,
         ...(r.name ? { name: r.name } : {}),

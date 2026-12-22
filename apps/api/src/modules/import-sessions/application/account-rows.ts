@@ -118,7 +118,8 @@ export function accountRows(
         parts: [{ fileId: f.batchFileId, key: null }],
         name: decided?.action === "create" ? (decided.name ?? null) : (f.checks.detected?.mask ?? null),
         source: "statement",
-        currency: f.checks.currency,
+        // FR 7: the currency the person decided the account is made in, so a reload does not ask again.
+        currency: (decided?.action === "create" ? decided.currency : null) ?? f.checks.currency,
         currencies: f.checks.currencies ?? (f.checks.currency ? [f.checks.currency] : []),
         period:
           f.checks.bounds.start && f.checks.bounds.end
@@ -167,7 +168,7 @@ export function accountRows(
         name: own?.name ?? a.name,
         // The wide format's columns read as «колонка» like an account column (AC7).
         source: a.source === "wide" ? "column" : a.source,
-        currency: a.currency,
+        currency: (own?.action === "create" ? own.currency : null) ?? a.currency,
         currencies: a.currency ? [a.currency] : [],
         period: a.period,
         rowCount: a.rowCount,

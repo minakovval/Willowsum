@@ -16,6 +16,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import {
+  asksCurrency,
   createdCount,
   hasTarget,
   lackingCount,
@@ -38,6 +39,17 @@ const SOURCE = {
   block: "importAccounts.source.block",
   statement: "importAccounts.source.statement",
 } as const satisfies Record<string, MessageKey>;
+
+/** The server's refusal codes of a row, in plain words; any other code gets the general reason. */
+const REASONS = {
+  ACCOUNT_CURRENCY_REQUIRED: "importAccounts.refused.currency",
+  ACCOUNT_NAME_REQUIRED: "importAccounts.refused.name",
+  UNKNOWN_ACCOUNT: "importAccounts.refused.unknownAccount",
+  ACCOUNT_IBAN_MISMATCH: "importAccounts.refused.iban",
+  ADD_CURRENCY_INVALID: "importAccounts.refused.addCurrency",
+} as const satisfies Record<string, MessageKey>;
+const reasonKey = (issue: string): MessageKey =>
+  (REASONS as Record<string, MessageKey>)[issue] ?? "importAccounts.refused.other";
 
 const ACTIONS: readonly Action[] = ["create", "existing", "merge", "skip"];
 const ACTION_LABEL = {
@@ -122,7 +134,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const made = createdCount(shown);
   const lacking = lackingCount(shown);
   const blocked = step.waiting.length > 0 || step.unresolved > 0;
-  const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
+  const reason =
+    step.waiting.length > 0
+      ? t("importAccounts.next.confirm")
+      : step.currencyOnly
+        ? t("importAccounts.next.currency")
+        : t("importAccounts.next.choose");
+  const refusedRows = shown.flatMap((s) => {
+    const issue = step.refused.get(s.id);
+    return issue === undefined
+      ? []
+      : [{ id: s.id, name: s.row.name ?? t("importAccounts.unnamed"), reason: t(reasonKey(issue)) }];
+  });
 
   const tableRows: TableRow[] = shown.map((s: Shown) => {
     const r = s.row;
@@ -252,6 +275,33 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
+            {choice.action === "create" && asksCurrency(r) ? (
+              <>
+                <span className="imp-note" aria-hidden="true">
+                  {t("importAccounts.currency.title")}
+                </span>
+                <Select
+                  size="cell"
+                  labelHidden
+                  label={t("importAccounts.currency.label", { name })}
+                  value={choice.currency ?? r.currency ?? ""}
+                  placeholder={t("importAccounts.currency.placeholder")}
+                  options={[...new Set([...rowCurrencies(r), ...(r.currency ? [r.currency] : [])])].map(
+                    (code) => ({ value: code, label: code }),
+                  )}
+                  onChange={(code) => step.setCurrency(id, code)}
+                />
+                {r.currency === null ? (
+                  <span className="imp-note">
+                    {t(
+                      rowCurrencies(r).length > 1
+                        ? "importAccounts.currency.why.several"
+                        : "importAccounts.currency.why.one",
+                    )}
+                  </span>
+                ) : null}
+              </>
+            ) : null}
             {choice.action === "create"
               ? s.currencies.map((cur) => (
                   <AmountField
@@ -307,6 +357,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 ))}
               </fieldset>
             ) : null}
+            {step.refused.has(id) ? (
+              <span className="imp-note imp-acc-refused">
+                {t("importAccounts.refused.row", { reason: t(reasonKey(step.refused.get(id)!)) })}
+              </span>
+            ) : null}
           </span>
         ),
       },
@@ -339,7 +394,32 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
-      {step.saveFailed ? <Banner tone="error" inline title={t("importAccounts.saveFailed")} /> : null}
+      {refusedRows.length > 0 ? (
+        <Banner
+          tone="error"
+          inline
+          title={t("importAccounts.refused.title")}
+          text={t(step.saveFailed ? "importAccounts.refused.fix" : "importAccounts.refused.saved")}
+        >
+          <ul className="imp-acc-refusals">
+            {refusedRows.map((x) => (
+              <li key={x.id}>
+                {x.name}: {x.reason}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      ) : null}
+      {step.saveFailed === "busy" ? (
+        <Banner tone="error" inline title={t("importAccounts.saveBusy")} />
+      ) : step.saveFailed ? (
+        <Banner
+          tone="error"
+          inline
+          title={t("importAccounts.saveFailed")}
+          text={t("importAccounts.saveFailed.text")}
+        />
+      ) : null}
       {step.waiting.length > 0 ? (
         <Banner
           tone="info"
