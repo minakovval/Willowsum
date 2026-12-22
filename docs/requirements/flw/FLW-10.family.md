@@ -4,7 +4,7 @@
 **Реліз:** family · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: FLW-10@accounts
+- Розширює: FLW-10@import
 - Залежить від: DAT-04@family, FIN-01@family, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, UX-09@accounts
 - Дизайн: S-025, S-046, S-162, S-163, S-164, S-165, S-166, S-167, S-168, S-169
 - Спільні правила: П-10, П-12, NFR-12, SCR-02

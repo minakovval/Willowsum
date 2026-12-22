@@ -29,6 +29,7 @@ export function ListRowDemo() {
         t("gallery.listRow.account"),
         <ListRow
           leading={leading("accounts")}
+          leadingTone={4}
           title={t("gallery.listRow.accountName")}
           meta={t("gallery.listRow.accountMeta")}
           badge={{ label: t("gallery.listRow.active"), tone: "positive" }}
@@ -42,12 +43,37 @@ export function ListRowDemo() {
         t("gallery.listRow.debt"),
         <ListRow
           leading={leading("mortgage")}
+          leadingTone={1}
           title={t("gallery.listRow.mortgage")}
           meta={t("gallery.listRow.mortgageMeta")}
           amount={{ value: "-180000.00", currency: "EUR" }}
           delta={{ percent: "-0.8" }}
           onOpen={open("debt")}
         />,
+      )}
+      {row(
+        "note",
+        t("gallery.listRow.note"),
+        <>
+          <ListRow
+            leading={leading("accounts")}
+            leadingTone={2}
+            title={t("gallery.listRow.accountName")}
+            meta={t("gallery.listRow.accountMeta")}
+            amount={{ value: "11400.00", currency: "EUR" }}
+            amountNote={t("gallery.listRow.noteToday")}
+            onOpen={open("note")}
+          />
+          <ListRow
+            leading={leading("card")}
+            leadingTone={5}
+            title={t("gallery.listRow.card")}
+            meta={t("gallery.listRow.cardMeta")}
+            amount={{ value: "-640.00", currency: "EUR" }}
+            amountNote={t("gallery.listRow.noteToday")}
+            onOpen={open("note")}
+          />
+        </>,
       )}
       {row(
         "selected",
