@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { COLOR_TOKEN_NAMES, THEMES, type ThemeName } from "./color.ts";
+import { brandColors, COLOR_TOKEN_NAMES, THEMES, type ThemeName } from "./color.ts";
 import { buildTokensCss, CSS_PREFIX, DERIVED_COLOR_TOKENS } from "./css.ts";
 import { designOverrides, DESIGNS, designTokens, type DesignName, type DesignSource } from "./design.ts";
 
@@ -126,9 +126,9 @@ const BRAND: readonly Rgb[] = DESIGNS.flatMap((d) =>
 );
 
 /** The brand colours written in `text` as hex (also URL-encoded), `rgb()` or `hsl()`, with any alpha. */
-function brandLiterals(text: string): string[] {
+function brandLiterals(text: string, palette: readonly Rgb[] = BRAND): string[] {
   const near = (c: Rgb, tolerance: number) =>
-    BRAND.some((b) => b.every((v, i) => Math.abs(v - c[i]!) <= tolerance));
+    palette.some((b) => b.every((v, i) => Math.abs(v - c[i]!) <= tolerance));
   const found: string[] = [];
   for (const m of text.matchAll(/(?:#|%23)([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/gi))
     if (near(fromHex(m[1]!), 0)) found.push(m[0]);
@@ -227,9 +227,11 @@ describe("release ds DoD: the brand colour is written only in the token source",
     expect(offenders(sources)).toEqual([]);
   });
 
-  it("each exception still writes one, and no screen or component imports the brand files", () => {
+  it("each exception still writes a brand colour, and no screen or component imports the brand files", () => {
+    // Against the named brand colours too: these files keep theirs when the `brand` token alone changes.
+    const named = [...BRAND, ...Object.values(brandColors).map((hex) => fromHex(hex.slice(1)))];
     for (const f of Object.keys(EXCEPTIONS))
-      expect(brandLiterals(code(f)).length, `${f}: ${EXCEPTIONS[f]}`).toBeGreaterThan(0);
+      expect(brandLiterals(code(f), named).length, `${f}: ${EXCEPTIONS[f]}`).toBeGreaterThan(0);
     const importers = files.filter(
       (f) => !isTest(f) && /\.tsx?$/.test(f) && code(f).includes("brand/assets"),
     );
