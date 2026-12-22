@@ -646,6 +646,7 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     ["UNKNOWN_ACCOUNT", "вибраного рахунку вже немає серед ваших — виберіть інший"],
     ["ACCOUNT_IBAN_MISMATCH", "IBAN у файлі інший, ніж у вибраного рахунку"],
     ["ADD_CURRENCY_INVALID", "вибрану валюту не можна додати до цього рахунку"],
+    ["ACCOUNT_BALANCE_INVALID", "залишок на сьогодні записано неправильно — перевірте суму"],
     ["NOT_IN_CHECKS", "це рішення не підходить до файлу — виберіть інше"],
   ])("IMP-08@main-flows FR 8, AC43: the refusal %s is said in plain words", async (issue, words) => {
     const { client } = api(THREE, refuses({ a0: issue }));
@@ -671,5 +672,26 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(title);
     expect(alert.textContent).not.toMatch(/BATCH_|INTERNAL/);
+  });
+
+  it("IMP-08@main-flows FR 8, AC43: a new choice lost to the network is not explained by the old refusal", async () => {
+    let down = false;
+    const h = refuses({ a1: "ACCOUNT_NAME_REQUIRED" });
+    const key = `POST /v1/import/batches/${BATCH}/decisions`;
+    const { client } = api(THREE, { [key]: (c) => (down ? problem(500, "INTERNAL_ERROR") : h[key]!(c)) });
+    renderAt(at, client);
+    await screen.findByText(/Решту рішень збережено/);
+    down = true;
+    fireEvent.change(action("Друга"), { target: { value: "skip" } });
+    await screen.findByText(/не вдалося зберегти рішення/);
+    expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 8, AC43: with a row that cannot be created yet, «the other decisions are saved» is not claimed", async () => {
+    const { client } = api([...TWO, row("a2", "Третя", 2)], refuses({ a2: "ACCOUNT_NAME_REQUIRED" }));
+    renderAt(at, client);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Третя");
+    expect(alert.textContent).not.toContain("Решту рішень збережено");
   });
 });

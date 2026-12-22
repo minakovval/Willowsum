@@ -4181,6 +4181,7 @@ export const uk = {
   "importAccounts.refused.unknownAccount": "вибраного рахунку вже немає серед ваших — виберіть інший",
   "importAccounts.refused.iban": "IBAN у файлі інший, ніж у вибраного рахунку",
   "importAccounts.refused.addCurrency": "вибрану валюту не можна додати до цього рахунку",
+  "importAccounts.refused.balance": "залишок на сьогодні записано неправильно — перевірте суму",
   "importAccounts.refused.other": "це рішення не підходить до файлу — виберіть інше",
   "importAccounts.saveBusy": "Файл ще читається. Спробуйте ще раз за мить.",
   "importAccounts.saveFailed.text":
