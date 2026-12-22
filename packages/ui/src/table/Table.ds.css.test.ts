@@ -56,7 +56,7 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
   it("CMP-26@ds FR2, AC6: design v2 draws the heading in `table-head` 13 / 600, sentence case, `table-head-ink` on `table-head-bg`, 12 × 16 px over a 1 px line; the card column name stays `label` capitals", () => {
     const th = rule('[data-design="v2"] .ws-dtable th');
     expect(th).toEqual({
-      padding: "var(--ws-space-3) var(--ws-space-4)",
+      "padding-block": "var(--ws-space-3)",
       "border-block-end": HAIRLINE,
       background: "var(--ws-table-head-bg)",
       color: "var(--ws-table-head-ink)",
@@ -93,6 +93,29 @@ describe("CMP-26@ds FR 2 / AC6: the row", () => {
   it("CMP-26@ds AC7, FR2: `flat` rows stay 44 px with 12 px sides", () => {
     expect(rule(".ws-dtable-wrap--flat .ws-dtable td")["block-size"]).toBe("calc(var(--ws-space-1) * 11)");
     expect(rule(".ws-dtable-wrap--flat .ws-dtable td")["padding-inline"]).toBe("var(--ws-space-3)");
+  });
+});
+
+describe("CMP-26@ds FR 2: a heading stands over its column (design v2)", () => {
+  /** The side padding a rule gives: `padding-inline`, or the second value of the `padding` shorthand. */
+  const inline = (selector: string): string | undefined => {
+    const r = rule(selector);
+    return r["padding-inline"] ?? r["padding"]?.split(/ (?=var|calc|0)/)[1];
+  };
+
+  it("CMP-26@ds FR2, AC6: the heading and the cells of a column have the same side padding: 16 px in the data table, 12 px in `flat` and in the plain table", () => {
+    for (const v2Heading of ['[data-design="v2"] .ws-dtable th', '[data-design="v2"] .ws-table th']) {
+      expect(rule(v2Heading)["padding"]).toBeUndefined();
+      expect(rule(v2Heading)["padding-inline"]).toBeUndefined();
+    }
+    for (const [th, td, side] of [
+      [".ws-dtable th", ".ws-dtable td", "var(--ws-space-4)"],
+      [".ws-dtable-wrap--flat .ws-dtable th", ".ws-dtable-wrap--flat .ws-dtable td", "var(--ws-space-3)"],
+      [".ws-table th", ".ws-table td", "var(--ws-space-3)"],
+    ] as const) {
+      expect(inline(th), th).toBe(side);
+      expect(inline(td), td).toBe(side);
+    }
   });
 });
 

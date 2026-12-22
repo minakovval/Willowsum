@@ -1344,10 +1344,12 @@
 /*
  * CMP-26@ds FR 2 (design v2, board DS11): column headings are `table-head` 13 / 600 in sentence case, `table-head-ink`
  * on `table-head-bg`, 12 × 16 px, over a 1 px line.
+ * The side padding is the one of the table's cells (each base rule gives `th` and `td` the same), so a heading stands
+ * over its column: only the block padding is set here.
  */
 [data-design="v2"] .ws-dtable th,
 [data-design="v2"] .ws-table th {
-  padding: var(--ws-space-3) var(--ws-space-4);
+  padding-block: var(--ws-space-3);
   border-block-end: 1px solid var(--ws-line);
   background: var(--ws-table-head-bg);
   color: var(--ws-table-head-ink);
