@@ -524,6 +524,16 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
   }
   const listed = async (space: Space) => (await proposals(space)) as Listed[];
 
+  it("IMP-03@poc FR 28: the search counts every open proposal, a refund's too, as «Пари · N» does", async () => {
+    const t = await twoPurchases();
+    await add(t.space, t.current, "-500.00", "2026-10-10", "Payment one");
+    await add(t.space, t.savings, "500.00", "2026-10-11", "Credit one");
+    const counted = await search(t.space);
+    const list = (await call(t.space, "GET", "/v1/transfer-proposals")).json() as { count: number };
+    expect(list.count).toBe(2);
+    expect(counted.count).toBe(2);
+  });
+
   it("IMP-03@poc AC35 FR 31: one card with both purchases, by date; the chosen one is paired and the other is not proposed", async () => {
     const t = await twoPurchases();
     expect(await search(t.space)).toMatchObject({ joined: 0 });

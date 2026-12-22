@@ -275,6 +275,60 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposa
   };
 }
 
+/**
+ * The open proposals of every kind, as the tab lists them — what «Пари · N» counts, after a read and after «Шукати пари
+ * знову» alike (IMP-03 FR 28).
+ */
+async function openProposals(ctx: Parameters<typeof transferMatchingServices>[0]) {
+  const { deps } = transferMatchingServices(ctx);
+  const { proposals, candidates, more } = await listProposals(deps, ctx.principal.householdId);
+  // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
+  // no side of a transfer proposal.
+  const { refunds } = transferMatchingServices(ctx);
+  const found = refunds
+    ? await ctx.inHousehold((q) => listRefundProposals(refunds, refundTx(q), ctx.principal.householdId))
+    : null;
+  const transfers = found
+    ? proposals.filter(
+        (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
+      )
+    : proposals;
+  // IMP-03@PoC FR 11: the hold pairs too; open proposals are one-to-one across the kinds (FR 12), so a hold pair that
+  // shares a transaction with a transfer or a refund proposal is left out (those kinds win).
+  const { holds } = transferMatchingServices(ctx);
+  const heldFound = holds
+    ? await ctx.inHousehold((q) => listHoldProposals(holds, holdTx(q), ctx.principal.householdId))
+    : null;
+  // IMP-03@PoC FR 30, FR 31, with «Очевидна пара»: a partial or ambiguous proposal is never «висока», and a refund
+  // that several purchases fit is one proposal with their list.
+  const { obvious } = transferMatchingServices(ctx);
+  const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
+  const choices = new Map(
+    (capped && found ? found.proposals : []).flatMap((p) => {
+      const fitting = fittingPurchases(p, found!.proposals, found!.candidates);
+      return fitting.length ? [[p.inflow.transactionId, fitting] as const] : [];
+    }),
+  );
+  const others = [...transfers, ...(found?.proposals ?? [])];
+  const taken = new Set([
+    ...others.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+    ...[...choices.values()].flat().map((c) => c.outflow.transactionId),
+  ]);
+  const held = (heldFound?.proposals ?? []).filter(
+    (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
+  );
+  const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    candidates,
+    found,
+    heldFound,
+    capped,
+    choices,
+    items,
+    more: more || (found?.more ?? false) || (heldFound?.more ?? false),
+  };
+}
+
 export const listTransferProposalsRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -297,44 +351,7 @@ export const listTransferProposalsRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = transferMatchingServices(ctx);
-    const { proposals, candidates, more } = await listProposals(deps, ctx.principal.householdId);
-    // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
-    // no side of a transfer proposal.
-    const { refunds } = transferMatchingServices(ctx);
-    const found = refunds
-      ? await ctx.inHousehold((q) => listRefundProposals(refunds, refundTx(q), ctx.principal.householdId))
-      : null;
-    const transfers = found
-      ? proposals.filter(
-          (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
-        )
-      : proposals;
-    // IMP-03@PoC FR 11: the hold pairs too; open proposals are one-to-one across the kinds (FR 12), so a hold pair that
-    // shares a transaction with a transfer or a refund proposal is left out (those kinds win).
-    const { holds } = transferMatchingServices(ctx);
-    const heldFound = holds
-      ? await ctx.inHousehold((q) => listHoldProposals(holds, holdTx(q), ctx.principal.householdId))
-      : null;
-    // IMP-03@PoC FR 30, FR 31, with «Очевидна пара»: a partial or ambiguous proposal is never «висока», and a refund
-    // that several purchases fit is one proposal with their list.
-    const { obvious } = transferMatchingServices(ctx);
-    const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
-    const choices = new Map(
-      (capped && found ? found.proposals : []).flatMap((p) => {
-        const fitting = fittingPurchases(p, found!.proposals, found!.candidates);
-        return fitting.length ? [[p.inflow.transactionId, fitting] as const] : [];
-      }),
-    );
-    const others = [...transfers, ...(found?.proposals ?? [])];
-    const taken = new Set([
-      ...others.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
-      ...[...choices.values()].flat().map((c) => c.outflow.transactionId),
-    ]);
-    const held = (heldFound?.proposals ?? []).filter(
-      (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
-    );
-    const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
+    const { candidates, found, heldFound, capped, choices, items, more } = await openProposals(ctx);
     const scored = capped
       ? [
           ...candidates.map((c) => linkOf(c.outflow, c.inflow, c.score)),
@@ -384,7 +401,7 @@ export const listTransferProposalsRoute = defineRoute({
         };
       }),
       count: items.length,
-      more: more || (found?.more ?? false) || (heldFound?.more ?? false),
+      more,
     };
   },
 });
@@ -672,7 +689,15 @@ export const searchTransferPairsRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const { deps, oneSided } = oneSidedWiring(ctx);
     const { obvious } = transferMatchingServices(ctx);
-    return searchPairsAgain(deps, oneSided, ctx.principal.householdId, ctx.principal.userId, obvious);
+    const searched = await searchPairsAgain(
+      deps,
+      oneSided,
+      ctx.principal.householdId,
+      ctx.principal.userId,
+      obvious,
+    );
+    const open = await openProposals(ctx);
+    return { ...searched, count: open.items.length, more: open.more };
   },
 });
 
