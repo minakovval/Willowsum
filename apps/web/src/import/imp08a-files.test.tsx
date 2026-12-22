@@ -352,7 +352,7 @@ describe("IMP-08@poc AC1 — uploading and the result of each file", () => {
     pick([sized("velyke.csv", 80 * 1024 * 1024)]);
     const card = await waitFor(() => stateOf("velyke.csv").getByText("Розбираємо…").closest("li")!);
     expect(within(card).getByRole("status").textContent).toContain("Розбір файлу velyke.csv");
-    expect(within(card).queryByRole("progressbar")).toBeNull();
+    expect(within(card).getByRole("progressbar", { name: "Розбір файлу velyke.csv" })).toBeTruthy();
     expect(disabled(nextButton())).toBe(true);
     await waitFor(() => expect(stateOf("velyke.csv").getByText("Готовий")).toBeTruthy());
     expect(disabled(nextButton())).toBe(false);

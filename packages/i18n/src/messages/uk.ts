@@ -4328,7 +4328,6 @@ export const uk = {
   "import.state.error": "Помилка",
   "import.progress.uploading": "Завантаження файлу {name}",
   "import.progress.parsing": "Розбір файлу {name}",
-  "import.progress.total": "Розібрано файлів",
   "import.account.detected": "визначено автоматично",
   "import.account.preset": "підставлено з картки рахунку",
   "import.account.mark.creditCard": "кредитна картка",

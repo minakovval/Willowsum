@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -7,7 +9,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { POLLING } from "./useImportStep.ts";
 
 /**
- * The step «Файли» (IMP-01@main-flows FR 7, FR 11, AC7, AC8): the look of a file read again, the total bar, and the
+ * The step «Файли» (IMP-01@main-flows FR 7, FR 11, AC7, AC8): the look of a file read again, the bar in its row, and the
  * confirmation of «Почати заново» and «Видалити чернетку»; on a fake API as imp01-one-file-retry.test.tsx has it.
  * Synthetic files only.
  */
@@ -203,7 +205,6 @@ function draft(
 
 const open = (server: ReturnType<typeof api>) => renderAt(`#/import/${BATCH}`, server.client);
 const rowOf = (name: string) => screen.getByText(name, { selector: ".imp-name" }).closest("li")!;
-const totalBar = () => screen.queryByRole("progressbar", { name: "Розібрано файлів" });
 const steps = () => screen.getByRole("list", { name: "Кроки імпорту" }).textContent;
 const plain = (el: Element) => el.textContent!.replace(/\s+/g, " ");
 const off = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
@@ -215,7 +216,19 @@ const inDialog = (name: string) => within(dialog()!).getByRole("button", { name 
 describe("IMP-01@main-flows FR 11, AC7: a file read again", () => {
   const hold = (retried: boolean) => [parsed(F1), parsed(F2), retried ? pending(F3) : failed(F3)];
 
-  it("IMP-01@main-flows FR 11, AC7: its row says the state in words beside a ring, with one status that names the file and no bar", async () => {
+  /** The bar of a row in work: moving, of no known length, named by the file. */
+  const barOf = (row: HTMLElement, name: string) => {
+    const bar = within(row).getByRole("progressbar", { name });
+    expect(bar.hasAttribute("aria-valuenow")).toBe(false);
+    expect(bar.className).toContain("imp-bar");
+    expect(row.querySelector(".ws-spinner")).toBeNull();
+    expect(row.textContent).not.toContain("%");
+    const status = within(row).getAllByRole("status");
+    expect(status).toHaveLength(1);
+    expect(status[0]!.textContent).toContain(name);
+  };
+
+  it("IMP-01@main-flows FR 11, AC7: its row has a moving bar with no value and the state in words, and there is no bar above the list", async () => {
     open(draft(hold));
     await screen.findByRole("button", { name: "Спробувати ще раз" });
     press("Спробувати ще раз");
@@ -224,13 +237,34 @@ describe("IMP-01@main-flows FR 11, AC7: a file read again", () => {
       expect(within(found).getByText("Розбираємо…")).toBeTruthy();
       return found;
     });
-    const status = within(row).getAllByRole("status");
-    expect(status).toHaveLength(1);
-    expect(status[0]!.textContent).toContain("Розбір файлу c.csv");
-    expect(row.querySelector(".imp-busy .ws-spinner")?.getAttribute("aria-hidden")).toBe("true");
-    expect(within(row).queryByRole("progressbar")).toBeNull();
-    expect(row.querySelector(".ws-progress-track")).toBeNull();
-    expect(row.textContent).not.toContain("%");
+    barOf(row, "Розбір файлу c.csv");
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  });
+
+  it("IMP-01@main-flows FR 11, AC7: a file being uploaded has the same bar with the words of the upload", async () => {
+    let answer: (r: Reply) => void = () => undefined;
+    const server = draft(() => [parsed(F1)], {
+      "POST /v1/import/batches/{b}/files": () => new Promise<Reply>((r) => (answer = r)),
+    });
+    open(server);
+    await screen.findByText("a.csv");
+    pick([csv("d.csv")]);
+    const row = await waitFor(() => rowOf("d.csv"));
+    expect(within(row).getByText("Завантажуємо…")).toBeTruthy();
+    barOf(row, "Завантаження файлу d.csv");
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+    answer("network");
+    await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
+  });
+
+  it("IMP-01@main-flows FR 11, AC7: the bar is a `link` segment on a `surface-300` pill that moves only without reduced motion", () => {
+    const css = readFileSync(resolve(import.meta.dirname, "import.css"), "utf8");
+    expect(css).toMatch(/\.imp-bar \{[^}]*--ws-radius-pill[^}]*--ws-surface-300/);
+    expect(css).toMatch(/\.imp-bar-fill \{[^}]*--ws-link/);
+    expect(/\.imp-bar-fill \{[^}]*\}/.exec(css)![0]).not.toContain("animation");
+    expect(css).toMatch(
+      /prefers-reduced-motion: no-preference\) \{\s*\.imp-bar-fill \{\s*animation: imp-bar-move var\(--ws-duration-skeleton\) var\(--ws-easing-in-out\) infinite;/,
+    );
   });
 
   it("IMP-01@main-flows FR 11, AC7: only that row changes; the other rows, their nodes and the steps of the header stay", async () => {
@@ -251,50 +285,6 @@ describe("IMP-01@main-flows FR 11, AC7: a file read again", () => {
     expect(rowOf("b.csv")).toBe(before[1]!.node);
     expect(steps()).toBe(header);
     expect(off(next())).toBe(true);
-  });
-
-  it("IMP-01@main-flows FR 11, AC7: the total bar counts the files whose parse has ended and goes when none is pending", async () => {
-    let done = false;
-    const server = draft((retried) => [
-      parsed(F1),
-      failed(F2),
-      !retried ? failed(F3) : done ? parsed(F3) : pending(F3),
-    ]);
-    open(server);
-    await screen.findAllByRole("button", { name: "Спробувати ще раз" });
-    expect(totalBar()).toBeNull();
-    fireEvent.click(within(rowOf("c.csv")).getByRole("button", { name: "Спробувати ще раз" }));
-    const bar = await waitFor(() => totalBar()!);
-    expect(bar.getAttribute("aria-valuenow")).toBe("2");
-    expect(bar.getAttribute("aria-valuemax")).toBe("3");
-    expect(plain(bar.closest(".ws-progress")!)).toContain("2 з 3 · лишилось 1");
-    done = true;
-    await waitFor(() => expect(totalBar()).toBeNull());
-    expect(off(next())).toBe(false);
-  });
-
-  it("IMP-01@main-flows FR 11, AC7: an upload counts as not done; a file refused at upload is not counted", async () => {
-    let answer: (r: Reply) => void = () => undefined;
-    const server = draft(() => [parsed(F1)], {
-      "POST /v1/import/batches/{b}/files": () => new Promise<Reply>((r) => (answer = r)),
-    });
-    open(server);
-    await screen.findByText("a.csv");
-    pick([csv("d.csv"), csv("big.csv", 200 * 1000)]);
-    const bar = await waitFor(() => totalBar()!);
-    expect(bar.getAttribute("aria-valuenow")).toBe("1");
-    expect(bar.getAttribute("aria-valuemax")).toBe("2");
-    answer("network");
-    await waitFor(() => expect(totalBar()).toBeNull());
-  });
-
-  it("IMP-01@main-flows FR 11: one file alone has no total bar", async () => {
-    const server = draft((retried) => [retried ? pending(F1) : failed(F1)]);
-    open(server);
-    await screen.findByRole("button", { name: "Спробувати ще раз" });
-    press("Спробувати ще раз");
-    await waitFor(() => expect(within(rowOf("a.csv")).getByText("Розбираємо…")).toBeTruthy());
-    expect(totalBar()).toBeNull();
   });
 });
 

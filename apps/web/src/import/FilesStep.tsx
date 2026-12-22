@@ -7,7 +7,6 @@ import {
   EmptyState,
   ErrorState,
   Icon,
-  Progress,
   Skeleton,
   Stepper,
   WizardBar,
@@ -208,9 +207,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     setDragging(false);
     take(e.dataTransfer.files);
   };
-  // The files the server can take: not refused at upload and not lost on the way.
-  const takeable = rows.filter((r) => r.phase !== "rejected" && r.phase !== "network");
-  const pending = takeable.filter(isBusy).length;
   // IMP-01@main-flows FR 7: «Почати заново» closes the draft without writing anything (the batch is «скасовано») and
   // opens an empty step; «Видалити чернетку» removes the unapplied batch with its originals and leaves the wizard.
   // Both ask first.
@@ -332,14 +328,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
             ))}
           </span>
         </section>
-      ) : null}
-
-      {pending > 0 && takeable.length > 1 ? (
-        <Progress
-          label={t("import.progress.total")}
-          value={takeable.length - pending}
-          max={takeable.length}
-        />
       ) : null}
 
       {rows.length > 0 ? (
@@ -545,16 +533,27 @@ function FileLine(p: LineProps) {
         <span className="imp-file-head">
           <b className="imp-name">{row.name}</b>
           {busy ? (
-            // A wait of unknown length: a ring and the state in words, no bar and no percent (FR 11).
-            <span className="imp-busy" role="status">
-              <span className="ws-spinner ws-button-spinner" aria-hidden="true" />
-              <span aria-hidden="true">
-                {t(row.phase === "uploading" ? "import.state.uploading" : "import.state.parsing")}
+            // A wait of unknown length: a moving bar with no value and no percent, and the state in words (FR 11).
+            <span className="imp-busy">
+              <span
+                className="imp-bar"
+                role="progressbar"
+                aria-label={t(
+                  row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing",
+                  { name: row.name },
+                )}
+              >
+                <span className="imp-bar-fill" />
               </span>
-              <span className="ws-visually-hidden">
-                {t(row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing", {
-                  name: row.name,
-                })}
+              <span role="status">
+                <span aria-hidden="true">
+                  {t(row.phase === "uploading" ? "import.state.uploading" : "import.state.parsing")}
+                </span>
+                <span className="ws-visually-hidden">
+                  {t(row.phase === "uploading" ? "import.progress.uploading" : "import.progress.parsing", {
+                    name: row.name,
+                  })}
+                </span>
               </span>
             </span>
           ) : (

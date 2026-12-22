@@ -4357,7 +4357,6 @@ export const en: Messages = {
   "import.state.error": "Error",
   "import.progress.uploading": "Uploading {name}",
   "import.progress.parsing": "Parsing {name}",
-  "import.progress.total": "Files read",
   "import.account.detected": "detected automatically",
   "import.account.preset": "taken from the account card",
   "import.account.mark.creditCard": "credit card",
