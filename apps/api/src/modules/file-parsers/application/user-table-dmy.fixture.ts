@@ -50,8 +50,8 @@ export const USER_TABLE_DMY_LINES: readonly string[] = [
 ];
 
 export const USER_TABLE_DMY_ROWS = USER_TABLE_DMY_LINES.length - 1;
-/** The rows that carry an amount and a currency of the operation. */
-export const USER_TABLE_DMY_VALID = 38;
+/** The rows read: a card amount, or an operation in the currency known for the account. */
+export const USER_TABLE_DMY_VALID = 21;
 
 export const userTableDmyBytes = (): Uint8Array =>
   new TextEncoder().encode("\uFEFF" + USER_TABLE_DMY_LINES.join("\r\n") + "\r\n");

@@ -20,13 +20,14 @@ const parse = (extra?: readonly string[]) => parseStatement(bytes(extra), {}, { 
 const shown = (h: string | null) => h;
 
 describe("IMP-06@main-flows FR 1: the roles of the columns as the reading gives them", () => {
-  it("IMP-06@main-flows FR 1: Day, Month and Year are named as parts of the date, the amount, the currency of the operation and the source account have their roles, «SUM in EUR» is left out", () => {
+  it("IMP-06@main-flows FR 1: Day, Month and Year are named as parts of the date, the card's amount, the operation's amount and currency and the source account have their roles, «SUM in EUR» is left out", () => {
     const cols = readingColumns(parse().analysis, shown);
     const by = (h: string) => cols.find((c) => c.header === h)!;
     expect([by("Day").part, by("Month").part, by("Year").part]).toEqual(["day", "month", "year"]);
     expect(by("Day").role).toBe("ignore");
-    expect(by("Operation amount").role).toBe("amount");
-    expect(by("Валюта операції").role).toBe("currency");
+    expect(by("Сума в валюті картки").role).toBe("amount");
+    expect(by("Operation amount").role).toBe("original-amount");
+    expect(by("Валюта операції").role).toBe("original-currency");
     expect(by("Source").role).toBe("account");
     expect(by("SUM in EUR")).toMatchObject({ role: "ignore", part: null });
     expect(cols).toHaveLength(21);
@@ -56,7 +57,7 @@ describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
     expect(out.count).toBe(USER_TABLE_DMY_ROWS - USER_TABLE_DMY_VALID);
     const { rows } = p.checks.card!;
     expect(out.count).toBe(rows.inTable - rows.parsed);
-    expect(out.examples).toHaveLength(out.count);
+    expect(out.examples).toHaveLength(Math.min(out.count, 5));
     expect(out.examples.every((e) => e.reason === "no-amount")).toBe(true);
     expect(out.examples.map((e) => e.row)).toEqual([...out.examples.map((e) => e.row)].sort((a, b) => a - b));
   });
@@ -80,7 +81,12 @@ describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
   });
 
   it("IMP-08@main-flows FR 3: a file that is read whole has no unread rows", () => {
-    const lines = USER_TABLE_DMY_LINES.filter((l) => !l.includes("Bank adjustment"));
+    const unread = new Set(
+      parse()
+        .events.events.filter((e) => e.legs.length === 0)
+        .map((e) => e.reference),
+    );
+    const lines = USER_TABLE_DMY_LINES.filter((l) => !unread.has(l.split(",")[0]!));
     const text = new TextEncoder().encode("\uFEFF" + lines.join("\r\n") + "\r\n");
     const p = parseStatement(text, {}, { rules: {} });
     expect(unreadRows(p.analysis, p.events.events)).toEqual({ count: 0, examples: [] });

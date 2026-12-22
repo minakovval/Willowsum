@@ -431,7 +431,8 @@ export function fileRows(
       continue;
     }
     const leg = e.legs.length === 1 ? e.legs[0]! : null;
-    const currency = leg?.currency ?? e.currency ?? review.accountCurrency;
+    // A row whose currency must not be assumed stays without one: the person sees it (`currency`).
+    const currency = leg?.currency ?? e.currency ?? (e.currencyAbsent ? null : review.accountCurrency);
     if (!leg || e.date === null) {
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
@@ -601,7 +602,7 @@ function withSheetFingerprints(
  */
 function failedRow(e: StatementEvent, flip: boolean, accountCurrency: string | null): IncomingRow | null {
   const leg = e.legs.length === 1 ? e.legs[0]! : null;
-  const currency = leg?.currency ?? e.currency ?? accountCurrency;
+  const currency = leg?.currency ?? e.currency ?? (e.currencyAbsent ? null : accountCurrency);
   if (!leg || e.date === null || currency === null || !isCurrencyCode(currency)) return null;
   try {
     let amount = new Decimal(leg.amount);

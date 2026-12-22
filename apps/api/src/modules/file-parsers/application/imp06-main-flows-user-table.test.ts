@@ -15,7 +15,7 @@ const role = (p: ReturnType<typeof parse>, header: string) =>
   p.analysis.columns.find((c) => c.header === header)?.role.chosen.value;
 
 describe("IMP-06@main-flows FR 1: the roles of a table with the date in three columns", () => {
-  it("IMP-06@main-flows FR 1: every row with an operation amount is read with its date and its leg — rows with a time only or «N/A» in the date column take the date from the day, month and year", () => {
+  it("IMP-06@main-flows FR 1: every row with a card amount, or an operation in its account's currency, is read with its date and its leg — rows with a time only or «N/A» in the date column take the date from the day, month and year", () => {
     const { events } = parse().events;
     expect(events).toHaveLength(USER_TABLE_DMY_ROWS);
     const read = events.filter((e) => e.date !== null && e.legs.length > 0);
@@ -39,17 +39,26 @@ describe("IMP-06@main-flows FR 1: the roles of a table with the date in three co
     expect(p.events.events.some((e) => e.flags.includes("date-unreadable"))).toBe(false);
   });
 
-  it("IMP-06@main-flows FR 1: the amount and its currency are the operation's own (the column that is filled in more rows); the sum converted to one currency is not an amount", () => {
+  it("IMP-06@main-flows FR 1: the card's amount is the amount and the operation's the original one; no account takes its currency from the operations; the sum converted to one currency is not an amount", () => {
     const p = parse();
-    expect(role(p, "Operation amount")).toBe("amount");
-    expect(role(p, "Валюта операції")).toBe("currency");
+    expect(role(p, "Сума в валюті картки")).toBe("amount");
+    expect(role(p, "Operation amount")).toBe("original-amount");
+    expect(role(p, "Валюта операції")).toBe("original-currency");
     expect(role(p, "SUM in EUR")).toBe("ignore");
-    expect(p.events.currencies).toEqual(["AED", "EUR", "UAH", "USD"]);
+    expect(p.events.currencies).toEqual(["UAH"]);
+    // «Ira Testbank Black» has one equal row in USD, the cards without a card amount have none: unknown, asked.
+    expect(p.checks.accounts!.accounts.map((a) => [a.name, a.currency])).toEqual([
+      ["Ira Testbank", "UAH"],
+      ["Ira Testbank Black", null],
+      ["Ira Testbank EUR", null],
+      ["Cash", null],
+    ]);
     const by = (ref: string) => p.events.events.find((e) => e.reference === ref)!;
     expect(by("TX-0001").legs).toEqual([{ amount: "-480.00", currency: "UAH" }]);
-    expect(by("TX-0007").legs).toEqual([{ amount: "-20.00", currency: "USD" }]);
-    expect(by("TX-0008").legs).toEqual([{ amount: "-340.00", currency: "AED" }]);
-    expect(by("TX-0004").legs).toEqual([{ amount: "2400.00", currency: "EUR" }]);
+    expect(by("TX-0007").legs).toEqual([{ amount: "-20.00", currency: null }]);
+    expect(by("TX-0007").original).toEqual({ amount: "-20.00", currency: "USD" });
+    expect(by("TX-0008").legs).toEqual([]);
+    expect(by("TX-0008").original).toEqual({ amount: "-340.00", currency: "AED" });
   });
 
   it("IMP-06@main-flows FR 1: the transaction number is the reference, the merchant's text is the description — kinds and categories in columns of few repeated words are no part of it", () => {
@@ -62,10 +71,12 @@ describe("IMP-06@main-flows FR 1: the roles of a table with the date in three co
     expect(p.events.events.some((e) => (e.description ?? "").includes("Ira Testbank"))).toBe(false);
   });
 
-  it("BUD-21@PoC FR 29: «—» and «N/A» are empty values — a row whose operation amount is «—» is flagged unreadable, not read as a number or a fee", () => {
+  it("BUD-21@PoC FR 29: «—» and «N/A» are empty values — a row whose amounts are «—» is flagged unreadable, not read as a number or a fee", () => {
     const { events } = parse().events;
     const flagged = events.filter((e) => e.flags.includes("amount-unreadable"));
-    expect(flagged.map((e) => e.reference)).toEqual(["TX-0039", "TX-0040"]);
+    // The two rows with no amount at all, and the 17 without a card amount on an account of unknown currency.
+    expect(flagged).toHaveLength(USER_TABLE_DMY_ROWS - USER_TABLE_DMY_VALID);
+    expect(flagged.map((e) => e.reference)).toEqual(expect.arrayContaining(["TX-0039", "TX-0040"]));
     expect(flagged.every((e) => e.legs.length === 0 && e.fee === null)).toBe(true);
   });
 });
@@ -95,10 +106,9 @@ describe("IMP-15@main-flows FR 1, FR 2: the column «Source» names the account 
 });
 
 describe("IMP-08@main-flows FR 3: the card's share of the rows read", () => {
-  it("IMP-08@main-flows FR 3: the table is read in 38 of 40 rows — more than nine in ten, so it is not held back for the rules", () => {
+  it("IMP-08@main-flows FR 3: the share counts the rows without a card amount on an account of unknown currency as unread", () => {
     const { rows } = parse().checks.card!;
     expect(rows).toEqual({ parsed: USER_TABLE_DMY_VALID, inTable: USER_TABLE_DMY_ROWS });
-    expect(rows.parsed / rows.inTable).toBeGreaterThanOrEqual(0.9);
   });
 
   it("IMP-08@main-flows FR 3: a table whose date and amount cannot be read in most rows shows a low share (the web step then asks for «Правила розбору»)", () => {

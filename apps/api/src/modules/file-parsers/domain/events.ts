@@ -1,10 +1,12 @@
 import type { Institution } from "./detect.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
-import { IN_VALUES, OUT_VALUES, type Role, type StatementAnalysis } from "./analysis.ts";
+import { accountCurrencies } from "./account-currency.ts";
+import { IN_VALUES, isCardAmountHeader, OUT_VALUES, type Role, type StatementAnalysis } from "./analysis.ts";
 import { partsDate } from "./date-parts.ts";
 import {
   amountMark,
+  headerCurrency,
   headerUnknownCurrency,
   ibanCountry,
   recognizeCurrency,
@@ -160,6 +162,11 @@ export interface StatementEvent {
   readonly bankStatus?: "processing" | "failed" | null;
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
+  /**
+   * The row's currency cell is empty, its amount is not the card column's and nothing else names its currency: the
+   * apply never gives it the account's one. Absent — it is not so.
+   */
+  readonly currencyAbsent?: true;
   readonly flags: readonly EventFlag[];
   /**
    * IMP-15@main-flows FR 1 (G2 part 2): the key (`a0`, `a1`…, `FileAccount.key`) of the account the row belongs to in a
@@ -215,6 +222,11 @@ export interface StatementEvents {
   readonly events: readonly StatementEvent[];
   /** The currencies of the settled rows, sorted: the wallets the batch fills (FR 1, FR 2). */
   readonly currencies: readonly string[];
+  /**
+   * The accounts (`a0`…; "" — the file's one account) whose currency was told by the equal card and operation amounts:
+   * an assumption the person sees and can change. Absent — none.
+   */
+  readonly derivedCurrencies?: readonly string[];
   /** The country an ambiguous symbol was read by, and where it came from. Never the IBAN itself. */
   readonly country: { readonly code: string; readonly from: "options" | "file" } | null;
 }
@@ -274,6 +286,8 @@ export function readEvents(
   options: StatementOptions = {},
   /** 0-based rows that are not operations: the statement's own figures («Разом», «Кінцевий залишок»; IMP-05 FR 1). */
   exclude: ReadonlySet<number> = new Set(),
+  /** The account key of each row in a file with several (`readFileAccounts().byRow`, by the row's 0-based index). */
+  accounts: ReadonlyMap<number, string> = new Map(),
 ): StatementEvents {
   const column = (role: Role): number =>
     analysis.columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
@@ -436,6 +450,35 @@ export function readEvents(
       ? account.currencies[0]!
       : null;
 
+  // A card amount beside the operation's amount and currency: the account's currency is told for each account apart.
+  const cardPair =
+    column("amount") > 0 &&
+    column("original-amount") > 0 &&
+    column("original-currency") > 0 &&
+    isCardAmountHeader(headerCells[column("amount") - 1] ?? null);
+  const currencies = cardPair
+    ? accountCurrencies(
+        data.map(({ r, i }) => {
+          const card = amountOf(at(r, "amount"));
+          const operation = amountOf(at(r, "original-amount"));
+          const code = (cell: string): string | null => {
+            const rec = recognizeCurrency(cell, hints);
+            return rec?.status === "code" ? rec.code : null;
+          };
+          const equal =
+            !!card && !!operation && !card.value.isZero() && card.value.abs().eq(operation.value.abs());
+          return {
+            account: accounts.get(i) ?? "",
+            card: card !== null,
+            equalIn: equal ? code(at(r, "original-currency")) : null,
+            printed: currencyColumn > 0 ? code(r[currencyColumn - 1] ?? "") : null,
+          };
+        }),
+        headerCurrency((headerCells[column("amount") - 1] ?? "").trim()),
+        accountCode,
+      )
+    : null;
+
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
     const cut = (cell: string, trim = true): string | null => {
@@ -449,6 +492,16 @@ export function readEvents(
         : EVENT_LIMITS.textChars;
       return t.slice(0, end);
     };
+
+    const pair = currencies?.get(accounts.get(i) ?? "") ?? null;
+    // A row without a card amount takes the operation's only when the operation is in the account's currency.
+    const operationCode = pair ? recognizeCurrency(at(r, "original-currency"), hints) : null;
+    const fromOperation =
+      pair !== null &&
+      at(r, "amount").trim() === "" &&
+      pair.code !== null &&
+      operationCode?.status === "code" &&
+      operationCode.code === pair.code;
 
     // The amount and its sign (IMP-06 FR 1 «знак»).
     let main: Amount | null;
@@ -466,7 +519,7 @@ export function readEvents(
             }
           : null;
     } else {
-      const amount = amountOf(at(r, "amount"));
+      const amount = amountOf(at(r, fromOperation ? "original-amount" : "amount"));
       const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
       const out = outWords.has(word);
       if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
@@ -492,29 +545,33 @@ export function readEvents(
     let currency: string | null = null;
     let currencyMark: StatementEvent["currencyMark"] = null;
     const cell = currencyColumn > 0 ? (r[currencyColumn - 1] ?? "") : "";
-    const mark = amountMark(
-      at(r, sign === "debit-credit" ? (amountOf(at(r, "debit")) ? "debit" : "credit") : "amount"),
-    );
-    const recognized =
-      (options.fixedCurrency
-        ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
-        : null) ??
-      recognizeCurrency(cell, rowHints) ??
-      // The column's code is judged again only with the flag (its date decides a withdrawn code); without it the code
-      // already is a current one and stays as it is (#1257 item 4).
-      (columnCode !== null
-        ? options.legacyCurrencies
-          ? recognizeCurrency(columnCode, rowHints)
-          : { status: "code" as const, code: columnCode, via: "iso" as const }
-        : null) ??
-      (mark ? recognizeCurrency(mark, rowHints) : null) ??
-      // #1257 item 3: with the flag an amount header's code («Сума (RUR)») is read like a cell's code.
-      (headerMark !== null
-        ? ((options.legacyCurrencies ? recognizeCurrency(headerMark, rowHints) : null) ?? {
-            status: "unknown" as const,
-            mark: headerMark,
-          })
-        : null);
+    const used = sign === "debit-credit" ? (amountOf(at(r, "debit")) ? "debit" : "credit") : "amount";
+    const mark = amountMark(at(r, used));
+    // With a card amount beside the operation's, the row is in its account's currency — its own cell only where the
+    // card currency column names every such row.
+    const settled = pair && !(pair.printedByRow && recognizeCurrency(cell, rowHints)) ? pair : null;
+    const recognized = options.fixedCurrency
+      ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
+      : settled
+        ? settled.code === null
+          ? null
+          : { status: "code" as const, code: settled.code, via: "iso" as const }
+        : (recognizeCurrency(cell, rowHints) ??
+          // The column's code is judged again only with the flag (its date decides a withdrawn code); without it the code
+          // already is a current one and stays as it is (#1257 item 4).
+          (columnCode !== null
+            ? options.legacyCurrencies
+              ? recognizeCurrency(columnCode, rowHints)
+              : { status: "code" as const, code: columnCode, via: "iso" as const }
+            : null) ??
+          (mark ? recognizeCurrency(mark, rowHints) : null) ??
+          // #1257 item 3: with the flag an amount header's code («Сума (RUR)») is read like a cell's code.
+          (headerMark !== null
+            ? ((options.legacyCurrencies ? recognizeCurrency(headerMark, rowHints) : null) ?? {
+                status: "unknown" as const,
+                mark: headerMark,
+              })
+            : null));
     if (recognized?.status === "code") {
       currency = recognized.code;
       if (recognized.withdrawn) {
@@ -527,8 +584,16 @@ export function readEvents(
     } else if (recognized?.status === "unknown") {
       flags.add("currency-unknown");
       currencyMark = { text: recognized.mark, candidates: [] };
-    } else currency = columnMixed ? null : (fileCode ?? accountCode);
+    } else currency = columnMixed || settled ? null : (fileCode ?? accountCode);
     if (!recognized && currency === null) flags.add("currency-missing");
+    // An empty currency cell of a table that names currencies: only an amount of the card's column is in the account's
+    // currency by definition. Any other is never written in the currency the account is given.
+    const currencyCell = currencyColumn > 0 ? currencyColumn : column("original-currency");
+    const currencyAbsent =
+      currency === null &&
+      currencyCell > 0 &&
+      recognizeCurrency(r[currencyCell - 1] ?? "", hints) === null &&
+      !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim());
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
 
@@ -569,18 +634,13 @@ export function readEvents(
       };
     }
     precise(originalAmount, originalCode);
+    // The operation's amount is the row's own here: no separate original one.
+    const original = fromOperation ? null : originalAmount;
     const rate = amountOf(at(r, "exchange-rate"));
 
     // FR 12: original × rate against the settled amount, 0.5 % or one minor unit of the settled currency. With a fee the
     // settled amount may include it (monobank: card amount = original × rate + fee, #698): either reading agrees.
-    if (
-      main &&
-      originalAmount &&
-      rate &&
-      currency !== null &&
-      originalCode !== null &&
-      originalCode !== currency
-    ) {
+    if (main && original && rate && currency !== null && originalCode !== null && originalCode !== currency) {
       const unit = new Decimal("10").pow(-currencyInfo(currency).minorUnits);
       const settledAmounts = [main.value.abs()];
       // The operation before the fee: the account's movement plus the fee charged (−21 840 + 840 = −21 000).
@@ -593,10 +653,8 @@ export function readEvents(
             .lte(Decimal.max(settled.times(EVENT_LIMITS.rateTolerance), unit)),
         );
       const r0 = rate.value.abs();
-      if (!within(originalAmount.value.abs().times(r0)))
-        flags.add(
-          !r0.isZero() && within(originalAmount.value.abs().div(r0)) ? "rate-inverted" : "rate-mismatch",
-        );
+      if (!within(original.value.abs().times(r0)))
+        flags.add(!r0.isZero() && within(original.value.abs().div(r0)) ? "rate-inverted" : "rate-mismatch");
     }
 
     // IMP-06@main-flows FR 1: a row whose own date cell is empty, a time only or «N/A» takes the date its day, month and
@@ -636,7 +694,7 @@ export function readEvents(
       legs: main ? [{ amount: text(main), currency }] : [],
       fee,
       balance: balance ? text(balance) : null,
-      original: originalAmount ? { amount: text(originalAmount), currency: originalCode } : null,
+      original: original ? { amount: text(original), currency: originalCode } : null,
       rate: rate ? text({ value: rate.value.abs(), scale: rate.scale }) : null,
       // As printed (FR 4): one cell untouched, several joined; cut only past the bound.
       description: cut(joined, false),
@@ -648,13 +706,16 @@ export function readEvents(
       ...userCells(r, (cell) => cut(cell)),
       // Left out when there is none: a parse's answer is bounded in characters (#627).
       ...(bankStatus ? { bankStatus } : {}),
+      ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
       currencyMark,
       flags: [...flags].sort(),
     };
   });
+  const derived = [...(currencies ?? [])].flatMap(([key, c]) => (c.derived ? [key] : []));
   return {
     events,
     currencies: [...new Set(events.flatMap((e) => (e.currency === null ? [] : [e.currency])))].sort(),
+    ...(derived.length > 0 ? { derivedCurrencies: derived.sort() } : {}),
     country,
   };
 }

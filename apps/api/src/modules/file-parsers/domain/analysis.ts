@@ -781,6 +781,127 @@ function fullerAmount(
   taken.set("amount", best);
 }
 
+/** Headers that say an amount is the one posted to the card or the account. */
+const CARD_AMOUNT_WORDS: readonly string[] = [
+  "сума в валюті картки",
+  "сума у валюті картки",
+  "сума в валюті рахунку",
+  "сума у валюті рахунку",
+  "card amount",
+  "amount in card currency",
+  "amount in account currency",
+  "account amount",
+  "billing amount",
+  "card currency amount",
+];
+/** «Сумма платежа» beside «Сумма операции»: the payment side is the account's, «Валюта платежа» its currency. */
+const PAYMENT_AMOUNT_WORDS: readonly string[] = ["сумма платежа", "сума платежу"];
+const PAYMENT_CURRENCY_WORDS: readonly string[] = [
+  "валюта платежа",
+  "валюта платежу",
+  "billing ccy",
+  "billing currency",
+];
+/** Headers of the operation's amount beside the card's, besides the dictionary's «original-amount». */
+const OPERATION_AMOUNT_WORDS: readonly string[] = [
+  "operation amount",
+  "transaction amount",
+  "txn amount",
+  "amount foreign currency",
+  "foreign amount",
+  "foreign currency amount",
+];
+const OPERATION_CURRENCY_WORDS: readonly string[] = [
+  "валюта операции",
+  "operation currency",
+  "txn ccy",
+  "txn currency",
+  "type foreign currency",
+  "foreign currency type",
+  "foreign currency",
+];
+const FOREIGN_WORDS: readonly string[] = [
+  ...HEADER_WORDS["original-amount"],
+  "amount foreign currency",
+  "foreign amount",
+  "foreign currency amount",
+];
+
+/** The amount column's header says whose amount it is: the card's by its words, or a currency's by its code. */
+export function isCardAmountHeader(header: string | null): boolean {
+  return !!header && (headerMatch(header, CARD_AMOUNT_WORDS) !== null || headerCurrency(header) !== null);
+}
+
+/**
+ * IMP-02@main-flows FR 1, IMP-06@main-flows FR 1: a table with the amount posted to the card (or the account) beside
+ * the operation's amount and the operation's currency. The card's is the amount however empty it is; the operation's
+ * are the original ones, never the row's amount and currency. The card's amount is told by its header's words, or —
+ * beside a foreign amount — by the currency its header names («Amount (EUR)»). Returns whether it assigned the three.
+ */
+function cardAndOperation(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+): boolean {
+  const numeric = (f: ColumnFacts) =>
+    !f.part && f.kind.kind === "number" && !!f.header && !notAmountHeader(f.header);
+  const currencies = [...HEADER_WORDS["original-currency"], ...OPERATION_CURRENCY_WORDS];
+  const codes = (f: ColumnFacts) => !f.part && (f.kind.kind === "currency" || f.codeLike) && !!f.header;
+  let currency = facts.findIndex((f) => codes(f) && headerMatch(f.header!, currencies));
+  // A bare «Валюта» is the operation's beside a column that says it is the card's amount and one that says it is the
+  // operation's (monobank).
+  if (
+    currency < 0 &&
+    facts.some((f) => numeric(f) && headerMatch(f.header!, CARD_AMOUNT_WORDS) !== null) &&
+    facts.some((f) => numeric(f) && headerMatch(f.header!, HEADER_WORDS["original-amount"]) !== null)
+  )
+    currency = facts.findIndex(
+      (f) => codes(f) && ["валюта", "currency"].includes(f.header!.trim().toLowerCase()),
+    );
+  if (currency < 0) return false;
+  let card = facts.findIndex((f) => numeric(f) && headerMatch(f.header!, CARD_AMOUNT_WORDS) !== null);
+  let words: readonly string[] = [...HEADER_WORDS["original-amount"], ...OPERATION_AMOUNT_WORDS];
+  if (card < 0) {
+    card = facts.findIndex((f) => numeric(f) && headerMatch(f.header!, PAYMENT_AMOUNT_WORDS) !== null);
+    if (card >= 0) words = [...words, "сумма операции", "сума операції"];
+  }
+  if (card < 0) {
+    // By its currency code alone, only beside a column that says it is the foreign or original amount.
+    card = facts.findIndex(
+      (f) =>
+        numeric(f) &&
+        headerCurrency(f.header!) !== null &&
+        headerMatch(f.header!, HEADER_WORDS.amount) !== null &&
+        headerMatch(f.header!, FOREIGN_WORDS) === null,
+    );
+    words = FOREIGN_WORDS;
+  }
+  if (card < 0) return false;
+  const operation = facts.findIndex(
+    (f, i) => i !== card && numeric(f) && headerMatch(f.header!, words) !== null,
+  );
+  if (operation < 0) return false;
+  const roles: (readonly [number, Role])[] = [
+    [card, "amount"],
+    [operation, "original-amount"],
+    [currency, "original-currency"],
+  ];
+  // The account's own currency column beside the operation's («Валюта платежа», «Billing CCY»).
+  const own = facts.findIndex((f) => codes(f) && headerMatch(f.header!, PAYMENT_CURRENCY_WORDS) !== null);
+  if (own >= 0 && own !== currency) roles.push([own, "currency"]);
+  for (const [column, role] of roles) {
+    const holder = taken.get(role);
+    if (holder !== undefined && holder !== column) assigned.set(holder, "ignore");
+    const before = assigned.get(column);
+    if (before && before !== role && taken.get(before) === column) taken.delete(before);
+    setScore(scored[column]!, role, before ?? role);
+    assigned.set(column, role);
+    taken.set(role, column);
+  }
+  return true;
+}
+
 /**
  * IMP-06@main-flows FR 1: the currency of the rows is the currency column filled where the amount is. A column of the
  * card's currency printed for some rows beside the operation's currency printed for all of them: the second is the
@@ -912,6 +1033,7 @@ function contentPair(
 function decideColumns(
   facts: readonly ColumnFacts[],
   readCell: (role: Role, cell: string, compact?: boolean) => string | null,
+  history: boolean,
 ): ColumnAnalysis[] {
   const scored = facts.map((f) => roleScores(f));
   pairWords(facts, scored);
@@ -933,8 +1055,10 @@ function decideColumns(
     if (SINGLE.has(role)) taken.set(role, i);
   }
   const paired = contentPair(facts, scored, assigned, taken, readCell);
-  fullerAmount(facts, scored, assigned, taken);
-  currencyOfRows(facts, scored, assigned, taken);
+  if (history || !cardAndOperation(facts, scored, assigned, taken)) {
+    fullerAmount(facts, scored, assigned, taken);
+    currencyOfRows(facts, scored, assigned, taken);
+  }
   const posted = postedCurrency(facts, assigned, taken);
   if (posted) {
     // The bare currency column is the original operation's: its score is the one it had as the row's currency.
@@ -1125,6 +1249,11 @@ export interface AnalysisContext {
   readonly locale?: string;
   /** The currency the caller names for the file (a recipe's fixed currency, the account's): a hint of FR 11. */
   readonly currencyHint?: string;
+  /**
+   * The history reading (BUD-21) asks which columns can be the amount itself: the card's and the operation's amounts
+   * are not told apart for it (`cardAndOperation` is for a statement's rows).
+   */
+  readonly history?: boolean;
 }
 
 /**
@@ -1223,7 +1352,7 @@ export function analyzeTable(
     if (role === "currency" || role === "original-currency") return currencyOf(cell);
     return clip(cell);
   };
-  const columns = decideColumns(facts, readCell);
+  const columns = decideColumns(facts, readCell, context.history === true);
   const render = (cell: NumberCell, negate: boolean): string | null => {
     const value = readNumber({ ...cell, negative: false }, decimal)?.value;
     if (value === undefined) return null;
