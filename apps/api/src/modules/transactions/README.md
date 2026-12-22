@@ -642,3 +642,9 @@ IMP-04@main-flows FR 3 (сценарій 5 `main-flows`): `createSheetFingerprin
 Позначка переказу з таблиці (G6 ч. 3; міграція `0026_table_transfer.sql`, лише додавання): `transactions.table_transfer boolean NOT NULL DEFAULT false`;
 `ImportedRowInput.tableTransfer` її ставить, `fromTable` виводить рядок таблиці (з категорією, без неї, з позначкою переказу) із «До розбору».
 `TransferCandidates.tableTransferSides(householdId, batchId, limit)` дає вільні позначені рядки партії; `pairingSingles` повертає `tableTransfer`.
+
+## Масові дії «Пар» (IMP-03@poc п. 32)
+
+`transactions.mark-transfer` («Це переказ») і `transactions.not-a-transfer` («Це не переказ») над сутністю
+`one-sided-transfers` та записи пар переказів для `transfer-matching` (`createTransferPairing`) —
+`adapters/bulk/pairing.ts`. Задача hand-off з `grouped` не пише власного запису аудиту.

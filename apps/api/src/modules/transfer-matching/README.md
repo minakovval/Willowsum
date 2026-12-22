@@ -228,9 +228,21 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
 - Пропозиції всіх трьох читань (маршрут, `countFor`, `pendingSides`) — уже з оцінкою від 55 і один-до-одного (IMP-03 п. 3,
   п. 12).
 
+## Масові дії «Пар» (IMP-03@poc п. 32–34)
+
+- Дії `proposals.confirm` і `proposals.not-pair` (сутність `transfer-proposals`, `adapters/bulk/pairs.ts`) виконує
+  наявний `bulk-actions`; фабрика `createPairBulkActions`. Ідентифікатор елемента — друга транзакція пропозиції
+  (`inflow.transactionId`; для холду — списання): відкриті пропозиції один-до-одного, тож рушій не змінювався.
+- «Підтвердити всі» — вибір `filter` з умовою `unambiguous.eq:true` (понад 500 — `LIMIT_REACHED`, нічого не
+  змінюється); `GET /v1/transfer-proposals` повертає `unambiguous`.
+- Неоднозначна пара на «Підтвердити» пропускається (`pair.ambiguous`). Відміна «Не пара» прибирає відхилення і
+  записує роз'єднання, тож система не з'єднує ці пари сама.
+- `POST /v1/pair-totals/selection` — сума вибраних пропозицій або односторонніх за правилами загальної суми.
+- Записи не пишуть власних записів аудиту: груповий запис дії (DAT-03 п. 11).
+
 ## Залежності
 
-Шар: subject. Модулі: categorization, fx-rates, transactions (`apps/api/module-rules.json`).
+Шар: subject. Модулі: bulk-actions, categorization, fx-rates, transactions (`apps/api/module-rules.json`).
 
 ## Події
 
