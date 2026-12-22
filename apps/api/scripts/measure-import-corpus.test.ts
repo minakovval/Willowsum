@@ -353,3 +353,238 @@ describe("measure-import-corpus a right row the product does not write", () => {
     }
   });
 });
+
+/** Writes the files and their truth into a new folder, measures them in one view, returns the report and the outcomes. */
+function measure(files: Record<string, string>, truth: Record<string, unknown[][]>, view = "product") {
+  const dir = mkdtempSync(join(tmpdir(), "measure-rows-"));
+  try {
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+    writeFileSync(
+      join(dir, "truth.json"),
+      JSON.stringify(Object.fromEntries(Object.entries(truth).map(([file, rows]) => [file, { rows }]))),
+    );
+    const result = run(
+      "--truth",
+      join(dir, "truth.json"),
+      "--files",
+      dir,
+      "--out",
+      dir,
+      "--today",
+      "2025-12-31",
+      "--view",
+      view,
+    );
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    const results = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as {
+      file: string;
+      outcome: string;
+      wrong: Record<string, number>;
+    }[];
+    return {
+      wrongSigns: Object.fromEntries(results.map((r) => [r.file, r.wrong.sign])),
+      report: readFileSync(join(dir, "REPORT.md"), "utf8"),
+      outcomes: Object.fromEntries(results.map((r) => [r.file, r.outcome])),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("measure-import-corpus second view: a sign and a currency", () => {
+  it("puts in the sign of a row the engine does not confirm", () => {
+    const files = { "sign.csv": "Date,Description,Amount\n2025-01-05,Coffee,3.50\n2025-01-06,Fuel,70.00\n" };
+    const truth = {
+      "sign.csv": [
+        ["2025-01-05", "-3.50", "EUR"],
+        ["2025-01-06", "-70.00", "EUR"],
+      ],
+    };
+    expect(measure(files, truth).outcomes["sign.csv"]).toBe("flagged-wrong");
+    expect(measure(files, truth, "answered").outcomes["sign.csv"]).toBe("asked-right");
+  });
+
+  it("puts in the currency of a row that has none", () => {
+    const files = {
+      "currency.csv": "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-06,Salary,70.00\n",
+    };
+    const truth = {
+      "currency.csv": [
+        ["2025-01-05", "-3.50", "EUR"],
+        ["2025-01-06", "70.00", "USD"],
+      ],
+    };
+    expect(measure(files, truth).outcomes["currency.csv"]).toBe("flagged-wrong");
+    expect(measure(files, truth, "answered").outcomes["currency.csv"]).toBe("asked-right");
+  });
+});
+
+describe("measure-import-corpus the tenth rule at its edge", () => {
+  it("lets flags on exactly a tenth of the fields count (5, not 8)", () => {
+    // Five rows are 20 fields; the two years of the Buddhist era put a flag on two dates, one of them needless.
+    const files = {
+      "edge.csv":
+        "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-06,Salary,20.00\n2025-01-07,Rent,-70.00\n" +
+        "2568-01-08,Fuel,-7.00\n2568-01-09,Tea,-8.00\n",
+    };
+    const truth = {
+      "edge.csv": [
+        ["2025-01-05", "-3.50", "EUR"],
+        ["2025-01-06", "20.00", "EUR"],
+        ["2025-01-07", "-70.00", "EUR"],
+        ["2025-01-08", "-7.00", "EUR"],
+        ["2025-01-10", "-8.00", "EUR"],
+      ],
+    };
+    expect(measure(files, truth).outcomes["edge.csv"]).toBe("flagged-wrong");
+  });
+});
+
+describe("measure-import-corpus second view: the sign of a card is one answer for the file", () => {
+  const card =
+    "Card: **** **** **** 1234\nDate,Description,Amount\n2025-01-05,Coffee,3.50\n2025-01-06,Books,20.00\n2025-01-07,Fuel,70.00\n";
+  const rows = (...signs: string[]) => [
+    ["2025-01-05", `${signs[0]}3.50`, "EUR"],
+    ["2025-01-06", `${signs[1]}20.00`, "EUR"],
+    ["2025-01-07", `${signs[2]}70.00`, "EUR"],
+  ];
+
+  it("flips every row when that mends more rows than it spoils", () => {
+    const files = { "all.csv": card, "most.csv": card, "few.csv": card };
+    const truth = {
+      "all.csv": rows("-", "-", "-"),
+      "most.csv": rows("-", "-", ""),
+      "few.csv": rows("-", "", ""),
+    };
+    const { outcomes, wrongSigns } = measure(files, truth, "answered");
+    expect(wrongSigns).toEqual({ "all.csv": 0, "most.csv": 1, "few.csv": 1 });
+    expect(outcomes["all.csv"]).toBe("asked-right");
+    // The row that was right is now wrong, and nothing warns about it.
+    expect(outcomes["most.csv"]).toBe("silent-money");
+    // Flipping would spoil more than it mends: the file stays as read, the wrong row with no warning.
+    expect(outcomes["few.csv"]).toBe("silent-money");
+  });
+});
+
+describe("measure-import-corpus a pending row with no date that the product leaves out", () => {
+  const csv = "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-07,Rent,-700.00\n";
+  const two = [
+    ["2025-01-05", "-3.50", "EUR"],
+    ["2025-01-07", "-700.00", "EUR"],
+  ];
+
+  it("counts toward completeness, and the report names the files and operations", () => {
+    const truth = {
+      "pending.csv": [...two, [null, "-8.99", "EUR", "processing"], [null, "-37.80", "EUR", "processing"]],
+    };
+    const { outcomes, report } = measure({ "pending.csv": csv }, truth);
+    expect(outcomes["pending.csv"]).toBe("clean");
+    expect(report).toContain("Пропущені рядки «в обробці» без дати (лише повнота): файлів 1, операцій 2.");
+  });
+
+  it("still gives 8 to a done row left out, and to a pending one that has a date", () => {
+    const files = { "done.csv": csv, "dated.csv": csv };
+    const truth = {
+      "done.csv": [...two, ["2025-01-08", "-8.99", "EUR"]],
+      "dated.csv": [...two, ["2025-01-08", "-8.99", "EUR", "processing"]],
+    };
+    const { outcomes } = measure(files, truth);
+    expect(outcomes["done.csv"]).toBe("silent-money");
+    expect(outcomes["dated.csv"]).toBe("silent-money");
+  });
+});
+
+describe("measure-import-corpus an operation the truth calls broken", () => {
+  const row = ["2025-01-05", "-3.50", "EUR"];
+  const csv = (second: string) => `Date,Description,Amount\n2025-01-05,Coffee,-3.50\n${second}\n`;
+  const broken = (date: string | null, amount: string | null, field: string) => [
+    date,
+    amount,
+    "EUR",
+    "",
+    "",
+    { broken: field },
+  ];
+
+  it("is right when the product shows the row as unread", () => {
+    const { outcomes } = measure(
+      { "shown.csv": csv("not a date,Salary,-75.00") },
+      { "shown.csv": [row, broken(null, "-75.00", "date")] },
+    );
+    expect(outcomes["shown.csv"]).toBe("clean");
+  });
+
+  it("gives 8 when the product writes the row, flagged or not, or says nothing about it", () => {
+    const files = {
+      "written.csv": csv("2025-01-06,Salary,-75.00"),
+      "flagged.csv": csv("2568-01-06,Salary,-75.00"),
+      "absent.csv": "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n",
+    };
+    const truth = {
+      "written.csv": [row, broken("2025-01-06", null, "amount")],
+      "flagged.csv": [row, broken(null, "-75.00", "date")],
+      "absent.csv": [row, broken("2025-01-06", null, "amount")],
+    };
+    const { outcomes } = measure(files, truth);
+    expect(outcomes).toEqual({
+      "written.csv": "silent-money",
+      "flagged.csv": "silent-money",
+      "absent.csv": "silent-money",
+    });
+  });
+});
+
+describe("measure-import-corpus the fee lines of the report", () => {
+  const op = (date: string, amount: string, fee: string | null, feeInAmount: boolean | null) => [
+    date,
+    amount,
+    "EUR",
+    "",
+    "",
+    { fee, feeInAmount },
+  ];
+  const rows = (inAmount: boolean) => [
+    op("2025-01-05", "-3.50", "-0.50", inAmount),
+    op("2025-01-06", "20.00", "0", null),
+    op("2025-01-07", "-70.00", "-1.00", inAmount),
+  ];
+  const withFee =
+    "Date,Description,Amount,Fee\n2025-01-05,Coffee,-3.50,0.50\n2025-01-06,Salary,20.00,0\n2025-01-07,Rent,-70.00,1.00\n";
+  const noFee =
+    "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-06,Salary,20.00\n2025-01-07,Rent,-70.00\n";
+
+  it("counts the files with a fee outside the amount and those where the product does not show it", () => {
+    const { report, outcomes } = measure(
+      { "shown.csv": withFee, "hidden.csv": noFee },
+      { "shown.csv": rows(false), "hidden.csv": rows(false) },
+    );
+    expect(report).toContain("Комісія поза сумою (довідково): файлів 2, з них продукт її не показує в 1.");
+    expect(report).toContain("feeInAmount = true), а продукт відняв би її від суми: 0.");
+    // The lines inform: the outcome is the one of the rows.
+    expect(outcomes["hidden.csv"]).toBe("clean");
+  });
+
+  it("counts the operations whose fee is in the amount and the product would take off again (#2270)", () => {
+    const { report } = measure({ "twice.csv": withFee }, { "twice.csv": rows(true) });
+    expect(report).toContain("Комісія поза сумою (довідково): файлів 0, з них продукт її не показує в 0.");
+    expect(report).toContain("feeInAmount = true), а продукт відняв би її від суми: 2.");
+  });
+
+  it("refuses a feeInAmount that is not true, false or null", () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-fee-"));
+    try {
+      writeFileSync(join(dir, "a.csv"), noFee);
+      writeFileSync(
+        join(dir, "truth.json"),
+        JSON.stringify({
+          "a.csv": { rows: [["2025-01-05", "-3.50", "EUR", "", "", { feeInAmount: "no" }]] },
+        }),
+      );
+      const result = run("--truth", join(dir, "truth.json"), "--files", dir, "--out", dir);
+      expect(result.stderr).toContain("feeInAmount");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
