@@ -1,4 +1,5 @@
 import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { dateCell, numberCell } from "./values.ts";
 
 /**
  * The format's signature (IMP-06@PoC FR 7): the normalised header, the number of columns and the labels of the
@@ -61,7 +62,30 @@ const width = (row: readonly string[]): number => {
 
 const filled = (row: readonly string[]): string[] => row.map((c) => c.trim()).filter((c) => c !== "");
 
-/** The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:». */
+const isKey = (cell: string | undefined): boolean => cell !== undefined && cell.endsWith(":");
+
+/** A wide row of words and no values: what a header looks like, whatever its «:». */
+const wordy = (cells: readonly string[], needed: number): boolean =>
+  cells.length >= needed &&
+  !cells.some((c) => VALUE.test(c)) &&
+  cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2;
+
+/** A row of a table, not of a preamble: as wide as the table, with a date and an amount. */
+const isOperation = (cells: readonly string[], needed: number): boolean =>
+  cells.length >= needed &&
+  cells.some((c) => dateCell(c) !== null) &&
+  cells.some((c) => dateCell(c) === null && numberCell(c) !== null);
+
+/** The date is the first thing of the row (after a row number): «Saldo iniziale;01.11.26;1000.00» is no such row. */
+const startsWithDate = (cells: readonly string[]): boolean =>
+  dateCell(cells[/^\d{1,6}$/.test(cells[0]!) ? 1 : 0] ?? "") !== null;
+
+/**
+ * The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:».
+ * Rows of operations never stay above it (IMP-01@PoC FR 5, #2293: a second table's header would hide the first table):
+ * then the header is the first table's — the nearest row above them that only a «:» in a later column's title had
+ * ruled out — or there is none, and every row is data, read or shown as unread.
+ */
 export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {
   const widths = new Map<number, number>();
   for (const row of rows.slice(from, from + WIDTH_SAMPLE_ROWS)) {
@@ -72,11 +96,14 @@ export function findHeaderRow(rows: readonly (readonly string[])[], from: number
   let seen = 0;
   for (const [w, n] of widths) if (n > seen || (n === seen && w > usual)) [usual, seen] = [w, n];
   const needed = Math.max(2, Math.ceil(usual * 0.6));
+  let titled: number | null = null;
+  let operations = false;
   for (let i = from; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
-    if (cells.length < needed) continue;
-    if (cells.some((c) => VALUE.test(c) || c.endsWith(":"))) continue;
-    if (cells.filter((c) => /\p{L}/u.test(c)).length * 3 >= cells.length * 2) return i;
+    if (wordy(cells, needed) && !cells.some(isKey)) return operations ? titled : i;
+    if (operations) continue;
+    if (isOperation(cells, needed) && (titled !== null || startsWithDate(cells))) operations = true;
+    else if (wordy(cells, needed) && !isKey(cells[0])) titled = i;
   }
   return null;
 }
