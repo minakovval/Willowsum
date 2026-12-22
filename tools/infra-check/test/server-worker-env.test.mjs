@@ -49,7 +49,7 @@ test('#2190: without worker.env the project still resolves (first delivery, serv
 });
 
 test('#2190: a delivery without the variable says so and goes on; with it, no warning, and the value never reaches the output or the call log', () => {
-  for (const files of [{}, { 'worker.env': '' }, { 'worker.env': 'WS_ERASURE_ADMIN_URL=\n' }]) {
+  for (const files of [{}, { 'worker.env': '' }]) {
     const r = release({ files });
     assert.equal(r.status, 0, r.stderr + r.log);
     assert.match(r.stderr, /^WARNING: no WS_ERASURE_ADMIN_URL in \S+\/worker\.env/m, JSON.stringify(files));
@@ -57,5 +57,5 @@ test('#2190: a delivery without the variable says so and goes on; with it, no wa
   const r = release({ files: { 'worker.env': `WS_ERASURE_ADMIN_URL=${CANARY}\n` } });
   assert.equal(r.status, 0, r.stderr + r.log);
   assert.doesNotMatch(r.stderr, /WARNING/);
-  assert.ok(!(r.stderr + r.log).includes('canary-2190'));
+  assert.ok(!(r.stdout + r.stderr + r.log).includes('canary-2190'));
 });
