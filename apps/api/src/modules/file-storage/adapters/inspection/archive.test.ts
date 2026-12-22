@@ -113,6 +113,19 @@ describe("archives (IMP-01@import FR 10, FR 16)", () => {
     expect(await codeOf(expand(nest(ARCHIVE_LIMITS.depth + 1)))).toBe("ARCHIVE_TOO_LARGE");
   });
 
+  it("IMP-01@import FR 16: a GZ inside a ZIP counts as one file, so 200 pass and 201 are refused", async () => {
+    const packed = (count: number) =>
+      zip(
+        Array.from({ length: count }, (_, i) => ({
+          name: `f${i}.csv.gz`,
+          data: gzipSync("a,b\n"),
+          method: 0 as const,
+        })),
+      );
+    expect(await names(packed(200))).toHaveLength(200);
+    expect(await codeOf(expand(packed(201)))).toBe("ARCHIVE_TOO_LARGE");
+  });
+
   it("IMP-01@import FR 16: a path with «..» or an absolute path refuses the archive", async () => {
     for (const name of ["../up.csv", "a/../../up.csv", "/etc/up.csv", "C:\\up.csv", "a\\..\\up.csv"])
       expect(await codeOf(expand(zip([{ name, data: csv() }]))), name).toBe("UNSUPPORTED_FORMAT");

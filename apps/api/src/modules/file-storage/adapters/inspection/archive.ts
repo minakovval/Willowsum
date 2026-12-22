@@ -85,7 +85,8 @@ export async function expandArchive(bytes: Buffer, name: string): Promise<Archiv
       const cap = Math.min(ARCHIVE_LIMITS.ratio * data.length, ARCHIVE_LIMITS.unpackedBytes - unpacked);
       const inner = await gunzip(data, cap);
       spend(inner.length);
-      count();
+      // Inside an archive this file is already counted, as the GZ entry that holds it.
+      if (depth === 1) count();
       await take(inner, ownName.replace(/\.gz$/i, ""), depth);
       return;
     }
