@@ -17,6 +17,8 @@ export interface ConfirmedExtraSide {
 
 export interface ConfirmedExtraPair {
   readonly pairKind: "refund" | "hold";
+  /** IMP-03@PoC FR 29: the system joined the pair (hold pairs never are). */
+  readonly joinedBySystem: boolean;
   /** What «Роз'єднати» takes: the refund's id (`DELETE /v1/refund-pairs/{id}`) or the hold's (`/v1/hold-pairs/{id}`). */
   readonly id: string;
   /** The purchase or the hold. */
@@ -46,7 +48,7 @@ export async function listConfirmedRefundAndHoldPairs(
     for (const p of pairs) {
       const out = sides.find((s) => s.transactionId === p.purchaseId);
       const into = sides.find((s) => s.transactionId === p.refundId);
-      if (out && into) items.push(extra("refund", p.refundId, out, into));
+      if (out && into) items.push(extra("refund", p.refundId, out, into, p.joinedBySystem));
     }
   }
   if (deps.holds) {
@@ -70,6 +72,7 @@ function extra(
   id: string,
   outflow: ConfirmedExtraSide,
   inflow: ConfirmedExtraSide,
+  joinedBySystem = false,
 ): ConfirmedExtraPair {
   const side = (s: ConfirmedExtraSide): ConfirmedExtraSide => ({
     transactionId: s.transactionId,
@@ -81,6 +84,7 @@ function extra(
   });
   return {
     pairKind,
+    joinedBySystem,
     id,
     outflow: side(outflow),
     inflow: side(inflow),

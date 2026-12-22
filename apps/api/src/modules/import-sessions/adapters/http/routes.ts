@@ -1937,6 +1937,8 @@ export const getImportBatchResultRoute = defineRoute({
           cardPaymentTransfers: z.number().int(),
           /** «N пар переказів», «Пари · N»: proposals with a side of this batch; `more` — the read was capped. */
           transferProposals: z.object({ count: z.number().int(), more: z.boolean() }),
+          /** IMP-03 FR 17: how many pairs the system joined by itself after this batch's import. */
+          joinedPairs: z.number().int().optional(),
           /** «N без категорії» (the queue «До розбору»): shown, not split, no side of a transfer. */
           uncategorized: z.number().int(),
           /**
@@ -1984,6 +1986,9 @@ export const getImportBatchResultRoute = defineRoute({
             transactions: (query) => services.transactions.page(householdId, query),
             categoriesOf: (ids) => services.categories.categoriesOf(householdId, ids),
             proposals: (batchId) => services.proposals.countFor(householdId, batchId),
+            ...(services.proposals.joinedFor
+              ? { joined: (batchId: string) => services.proposals.joinedFor!(householdId, batchId) }
+              : {}),
           },
           batch.id,
         )
@@ -1995,6 +2000,7 @@ export const getImportBatchResultRoute = defineRoute({
       followUp: followUp && {
         cardPaymentTransfers: followUp.cardPaymentTransfers,
         transferProposals: { ...followUp.transferProposals },
+        ...(followUp.joinedPairs !== undefined ? { joinedPairs: followUp.joinedPairs } : {}),
         uncategorized: followUp.uncategorized,
         pairingFailed: Boolean(application.pairingFailedAt),
       },
