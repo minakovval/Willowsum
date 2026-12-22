@@ -1098,19 +1098,37 @@ export const uk = {
   "planning.budget.wizard.method.spending.body":
     "Ліміт кожної категорії — середні витрати за {months}, округлені до {unit}. План доходу — середній дохід за ці місяці: {income}. До збереження кожну суму можна змінити.",
   "planning.budget.wizard.method.spending.none":
-    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці, округлені до {unit}. План доходу — середній дохід за ці місяці.",
+    "Ліміт кожної категорії — середні витрати за останні 3 повні місяці з операціями, округлені до {unit}. План доходу — середній дохід за ці місяці.",
   "planning.budget.wizard.method.history.one": "Є {count} повний місяць категоризованих транзакцій.",
   "planning.budget.wizard.method.history.few": "Є {count} повні місяці категоризованих транзакцій.",
   "planning.budget.wizard.method.history.many": "Є {count} повних місяців категоризованих транзакцій.",
   "planning.budget.wizard.method.history.other": "Є {count} повного місяця категоризованих транзакцій.",
   "planning.budget.wizard.method.needHistory.one":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повний місяць",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повний місяць",
   "planning.budget.wizard.method.needHistory.few":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повні місяці",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повні місяці",
   "planning.budget.wizard.method.needHistory.many":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повних місяців",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повних місяців",
   "planning.budget.wizard.method.needHistory.other":
-    "Потрібно щонайменше 3 місяці категоризованих транзакцій · зараз є {count} повного місяця",
+    "Потрібно щонайменше 3 місяці категоризованих транзакцій поспіль · зараз є {count} повного місяця",
+  "planning.budget.wizard.method.uncategorized.one":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.few":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.many":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.uncategorized.other":
+    "Операції є, але {count} з них без категорії. Потрібні 3 повні місяці поспіль із категоризованими операціями.",
+  "planning.budget.wizard.method.noTransactions": "Операцій ще немає.",
+  "planning.budget.wizard.method.needHistory.none":
+    "Потрібно щонайменше 3 повні місяці поспіль — повних місяців з операціями ще немає.",
+  "planning.budget.wizard.method.categorize": "Призначити категорії",
+  "planning.budget.wizard.method.import": "Імпортувати виписки",
+  "planning.budget.wizard.base.label": "За які місяці рахувати",
+  "planning.budget.wizard.base.dataEnds": "Дані закінчуються {month} {year}",
+  "planning.budget.wizard.base.older": "Це не останні місяці: {months}",
+  "planning.budget.wizard.base.check": "Перевірте ліміти: витрати могли змінитися.",
+  "planning.budget.wizard.base.error": "Не вдалося порахувати за цей період. Спробуйте ще раз.",
   "planning.budget.wizard.method.zero": "Почати з нуля",
   "planning.budget.wizard.method.zero.body":
     "Типові групи категорій без сум. Ліміти й план доходу ви задасте самі.",
@@ -4183,6 +4201,22 @@ export const uk = {
   "importAccounts.empty": "У файлах немає рахунків.",
   "importAccounts.error.rows": "Не вдалося завантажити рахунки з файлів.",
   "importAccounts.saveFailed": "Помилка: не вдалося зберегти рішення. Спробуйте ще раз.",
+  "importAccounts.currency.unknown":
+    "Валюту цього рахунку не розпізнано, тому створити його поки не можна. Виберіть наявний рахунок або пропустіть.",
+  "importAccounts.refused.title": "Не всі рішення збережено",
+  "importAccounts.refused.saved": "Решту рішень збережено. Змініть рішення в цих рядках:",
+  "importAccounts.refused.fix": "Змініть рішення в цих рядках:",
+  "importAccounts.refused.row": "Не збережено: {reason}",
+  "importAccounts.refused.currency": "валюту рахунку не розпізнано — виберіть наявний рахунок або пропустіть",
+  "importAccounts.refused.name": "немає назви для нового рахунку",
+  "importAccounts.refused.unknownAccount": "вибраного рахунку вже немає серед ваших — виберіть інший",
+  "importAccounts.refused.iban": "IBAN у файлі інший, ніж у вибраного рахунку",
+  "importAccounts.refused.addCurrency": "вибрану валюту не можна додати до цього рахунку",
+  "importAccounts.refused.balance": "залишок на сьогодні записано неправильно — перевірте суму",
+  "importAccounts.refused.other": "це рішення не підходить до файлу — виберіть інше",
+  "importAccounts.saveBusy": "Файл ще читається. Спробуйте ще раз за мить.",
+  "importAccounts.saveFailed.text":
+    "Перевірте з’єднання з інтернетом і натисніть «Далі» або змініть рішення ще раз.",
   "importAccounts.blocked.forbidden.title": "Створити рахунок тут не можна",
   "importAccounts.blocked.forbidden.text":
     "Створення рахунків вимкнено для цього простору. Оберіть наявний рахунок або пропустіть цей.",

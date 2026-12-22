@@ -16,7 +16,9 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import {
+  complete,
   createdCount,
+  currencyUnknown,
   hasTarget,
   lackingCount,
   missingCurrencies,
@@ -38,6 +40,18 @@ const SOURCE = {
   block: "importAccounts.source.block",
   statement: "importAccounts.source.statement",
 } as const satisfies Record<string, MessageKey>;
+
+/** The server's refusal codes of a row, in plain words; any other code gets the general reason. */
+const REASONS = {
+  ACCOUNT_CURRENCY_REQUIRED: "importAccounts.refused.currency",
+  ACCOUNT_NAME_REQUIRED: "importAccounts.refused.name",
+  UNKNOWN_ACCOUNT: "importAccounts.refused.unknownAccount",
+  ACCOUNT_IBAN_MISMATCH: "importAccounts.refused.iban",
+  ADD_CURRENCY_INVALID: "importAccounts.refused.addCurrency",
+  ACCOUNT_BALANCE_INVALID: "importAccounts.refused.balance",
+} as const satisfies Record<string, MessageKey>;
+const reasonKey = (issue: string): MessageKey =>
+  (REASONS as Record<string, MessageKey>)[issue] ?? "importAccounts.refused.other";
 
 const ACTIONS: readonly Action[] = ["create", "existing", "merge", "skip"];
 const ACTION_LABEL = {
@@ -123,6 +137,15 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const lacking = lackingCount(shown);
   const blocked = step.waiting.length > 0 || step.unresolved > 0;
   const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
+  // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
+  // has not been sent, so an older refusal is not its reason.
+  const refusedRows = step.rows.flatMap((r) => {
+    const id = rowId(r);
+    const issue = step.refused.get(id);
+    return issue === undefined || !complete(choices.get(id), r)
+      ? []
+      : [{ id, name: r.name ?? t("importAccounts.unnamed"), reason: t(reasonKey(issue)) }];
+  });
 
   const tableRows: TableRow[] = shown.map((s: Shown) => {
     const r = s.row;
@@ -131,6 +154,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
     const name = r.name ?? t("importAccounts.unnamed");
+    const noCurrency = choice.action === "create" && currencyUnknown(r);
+    const creating = choice.action === "create" && !noCurrency;
     // AC30: the bank and the card of the statement's one account are data of the row.
     const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
     // IMP-02@main-flows FR 3, AC3: «Це мій наявний» with a one-currency account the file has more currencies than.
@@ -144,7 +169,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       fact?.bank ?? "",
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
       // FR 8: where the offered balance comes from, while it is the one in the field.
-      choice.action === "create" &&
+      creating &&
       r.suggestedBalance &&
       choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
         ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
@@ -252,7 +277,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
-            {choice.action === "create"
+            {noCurrency ? <span className="imp-note">{t("importAccounts.currency.unknown")}</span> : null}
+            {creating
               ? s.currencies.map((cur) => (
                   <AmountField
                     key={cur}
@@ -284,9 +310,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                     {t("importAccounts.wallets.each")}
                   </label>
                 </fieldset>
-                <span className="imp-note">
-                  {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
-                </span>
+                {creating ? (
+                  <span className="imp-note">
+                    {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+                  </span>
+                ) : null}
               </>
             ) : null}
             {taken && lacks.length > 0 ? (
@@ -306,6 +334,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                   </label>
                 ))}
               </fieldset>
+            ) : null}
+            {step.refused.has(id) && complete(choice, r) ? (
+              <span className="imp-note imp-acc-refused">
+                {t("importAccounts.refused.row", { reason: t(reasonKey(step.refused.get(id)!)) })}
+              </span>
             ) : null}
           </span>
         ),
@@ -339,7 +372,36 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           )}
         />
       ) : null}
-      {step.saveFailed ? <Banner tone="error" inline title={t("importAccounts.saveFailed")} /> : null}
+      {refusedRows.length > 0 ? (
+        <Banner
+          tone="error"
+          inline
+          title={t("importAccounts.refused.title")}
+          text={t(
+            step.saveFailed || step.unresolved > 0
+              ? "importAccounts.refused.fix"
+              : "importAccounts.refused.saved",
+          )}
+        >
+          <ul className="imp-acc-refusals">
+            {refusedRows.map((x) => (
+              <li key={x.id}>
+                {x.name}: {x.reason}
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      ) : null}
+      {step.saveFailed === "busy" ? (
+        <Banner tone="error" inline title={t("importAccounts.saveBusy")} />
+      ) : step.saveFailed ? (
+        <Banner
+          tone="error"
+          inline
+          title={t("importAccounts.saveFailed")}
+          text={t("importAccounts.saveFailed.text")}
+        />
+      ) : null}
       {step.waiting.length > 0 ? (
         <Banner
           tone="info"

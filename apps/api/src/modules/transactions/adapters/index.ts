@@ -43,6 +43,7 @@ export {
   accountsPaidIn,
   paymentsToAccounts,
   budgetFirstDate,
+  budgetLastDate,
   transfersDatedIn,
   budgetRows,
   duplicateCandidates,

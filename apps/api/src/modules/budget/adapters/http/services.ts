@@ -93,6 +93,8 @@ export function budgetReads(options: {
     window: (householdId, accountIds, from, to, currency) =>
       counted(householdId, accountIds, from, to, currency),
     historyStart: (householdId, accountIds) => options.transactions.firstDate(householdId, accountIds),
+    historyEnd: (householdId, accountIds, until) =>
+      options.transactions.lastDate(householdId, accountIds, until),
   };
 
   /**
@@ -133,6 +135,7 @@ export function budgetReads(options: {
       period: string;
       oneOff: boolean;
       asIncome?: boolean;
+      noOperation?: boolean;
     }[] = [];
     const inDates = (date: string) => date >= from && date <= to;
     for (const r of rows) {
@@ -143,6 +146,7 @@ export function budgetReads(options: {
           date: r.date,
           period: periodOf(r.date),
           oneOff: r.oneOff === true,
+          ...(r.derived === true ? { noOperation: true } : {}),
         });
       else
         for (const p of r.parts)
@@ -157,6 +161,9 @@ export function budgetReads(options: {
               period: periodOf(p.month ?? r.date),
               oneOff: r.oneOff === true,
               ...(p.asIncome === true ? { asIncome: true } : {}),
+              ...(r.derived === true || (p.month !== null && periodOf(p.month) !== periodOf(r.date))
+                ? { noOperation: true }
+                : {}),
             });
     }
     // FIN-01@PoC FR 26, BUD-02@PoC FR 10 (lead decision 2026-11-30): a loan payment's interest is spending in «Відсотки
@@ -173,6 +180,7 @@ export function budgetReads(options: {
             date: l.date,
             period: periodOf(l.date),
             oneOff: false,
+            noOperation: true,
           });
     }
     // #586: the cap before any conversion or sum — an amount over it is left out, as one without a rate.
@@ -213,7 +221,7 @@ export function budgetReads(options: {
         }
       }
     }
-    const amounts: (CountedAmount & { period: string; oneOff: boolean })[] = [];
+    const amounts: (CountedAmount & { period: string; oneOff: boolean; noOperation?: boolean })[] = [];
     let leftOut = counted.length - inRange.length + unavailable;
     let absolute = new Decimal("0");
     items.forEach((item, i) => {
@@ -231,6 +239,7 @@ export function budgetReads(options: {
         period: inRange[i]!.period,
         oneOff: inRange[i]!.oneOff,
         ...(inRange[i]!.asIncome === true ? { asIncome: true } : {}),
+        ...(inRange[i]!.noOperation === true ? { noOperation: true } : {}),
       });
     });
     // The figures sum these by category and in total: past the bound, no figure beats a wrong one or a 500.
