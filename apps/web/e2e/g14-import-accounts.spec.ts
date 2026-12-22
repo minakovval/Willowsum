@@ -221,7 +221,10 @@ test("IMP-08@main-flows AC26: the row gained «Категорії» — «!» in
   );
   await page.goto(`/#/import/${BATCH}/accounts`);
   await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Категорії/ })).toHaveCount(0);
+  // CMP-14@main-flows: the row is always the same five; a step with nothing to choose says so and does not open.
+  const notNeeded = page.getByRole("button", { name: "Крок 3: Категорії — не потрібен" });
+  await expect(notNeeded).toBeDisabled();
+  await expect(notNeeded).toHaveAttribute("data-state", "unavailable");
   applicable = true;
   await page.reload();
   const marked = page.getByRole("button", { name: /Категорії — є нове/ });
