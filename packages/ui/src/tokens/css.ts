@@ -171,20 +171,24 @@ function designBaseDeclarations(tokens: DesignTokens, diff: DesignDifferences): 
  * The per-theme tokens of a version whose value in that theme differs between versions (an added token a version
  * lacks is `initial`). Values derived from colour tokens (chart fills, heat map) need no repeat: every element these
  * rules match also matches a theme block above, which derives them on that element from its own colours.
+ * `differsIn` are the themes whose differences pick the tokens; the values are always those of `theme`.
  */
 function designThemeDeclarations(
   theme: ThemeName,
   tokens: DesignTokens,
   diff: DesignDifferences,
   all: readonly DesignTokens[],
+  differsIn: readonly ThemeName[] = [theme],
 ): string[] {
-  const value = (t: DesignTokens, c: string) => colorValue(t, c, theme) ?? "initial";
-  const inTheme = (names: readonly string[], v: (t: DesignTokens, n: string) => string) =>
-    names.filter((n) => new Set(all.map((t) => v(t, n))).size > 1).map((n) => decl(n, v(tokens, n)));
+  type Value = (t: DesignTokens, n: string, th: ThemeName) => string;
+  const inTheme = (names: readonly string[], v: Value) =>
+    names
+      .filter((n) => differsIn.some((th) => new Set(all.map((t) => v(t, n, th))).size > 1))
+      .map((n) => decl(n, v(tokens, n, theme)));
   return [
-    ...inTheme([...diff.colors, ...diff.addedColors], value),
-    ...inTheme(diff.shadows, (t, n) => t.shadows[n as keyof DesignTokens["shadows"]][theme]),
-    ...inTheme(diff.addedShadows, (t, n) => t.addedShadows[n]?.[theme] ?? "initial"),
+    ...inTheme([...diff.colors, ...diff.addedColors], (t, n, th) => colorValue(t, n, th) ?? "initial"),
+    ...inTheme(diff.shadows, (t, n, th) => t.shadows[n as keyof DesignTokens["shadows"]][th]),
+    ...inTheme(diff.addedShadows, (t, n, th) => t.addedShadows[n]?.[th] ?? "initial"),
   ];
 }
 
@@ -213,6 +217,10 @@ function designBlocks(source: DesignSource): { base: string[]; themes: string[];
   const own = (lines: string[]) => lines.filter((l) => !l.endsWith(": initial;"));
   const light = (t: DesignTokens) => own(frameLight(t));
   const dark = (t: DesignTokens) => own(frameDark(t));
+  // The light root rule also matches the system theme, so under a dark system every token it may set is set back
+  // to the dark value, the ones that differ between versions in the light theme only included (DS-14@ds FR 5).
+  const systemDark = (t: DesignTokens) =>
+    own(designThemeDeclarations("dark", t, diff, all, ["light", "dark"]));
   // A version whose values in a theme equal every other version's writes no rule for that theme.
   const rule = (selector: string, lines: string[]): string => (lines.length ? block(selector, lines) : "");
   const themes = [
@@ -223,7 +231,7 @@ function designBlocks(source: DesignSource): { base: string[]; themes: string[];
     ]),
     "/* B2: design version on the root element with the system theme. */",
     `@media (prefers-color-scheme: dark) {\n${sets
-      .map(({ a, t }) => indent(rule(`:root${a}:not([data-theme="light"])`, dark(t))))
+      .map(({ a, t }) => indent(rule(`:root${a}:not([data-theme="light"])`, systemDark(t))))
       .filter(Boolean)
       .join("\n")}\n}`,
     "/* B2: an element with its own design version and theme (gallery frame). */",

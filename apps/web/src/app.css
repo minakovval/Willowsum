@@ -261,6 +261,30 @@ button.app-quiet-link {
   font-size: var(--ws-text-label-size);
 }
 
+[data-design="v2"] .debts-saving {
+  margin-block-end: var(--ws-space-4);
+}
+
+[data-design="v2"] .debts-table {
+  padding-block-start: var(--ws-space-5);
+}
+
+[data-design="v2"] .debts-table > :is(h2, p) {
+  padding-inline: var(--ws-space-5);
+}
+
+[data-design="v2"] .debts-table > p {
+  margin-block-end: var(--ws-space-3);
+}
+
+[data-design="v2"] .debts-table .ws-table :is(th, td):first-child {
+  padding-inline-start: var(--ws-space-5);
+}
+
+[data-design="v2"] .debts-table .ws-table :is(th, td):last-child {
+  padding-inline-end: var(--ws-space-5);
+}
+
 /* Gallery (DS-22). */
 .gallery {
   display: block;
@@ -2190,6 +2214,18 @@ code {
   min-block-size: calc(var(--ws-space-8) * 9);
 }
 
+/* Release ds, row D1 (design v2): «Сторінку не знайдено» keeps the gap of the page state «Немає доступу». */
+[data-design="v2"] .not-found-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-4);
+}
+
+[data-design="v2"] .not-found-page > :is(h1, p) {
+  margin-block: 0;
+}
+
 /* DS-23@PoC gallery: the status dictionary by family, the usage scale, deviations and form steps. */
 .gallery-status {
   display: grid;
@@ -2465,4 +2501,55 @@ code {
   font-weight: 600;
   background: var(--ws-surface-300);
   border-radius: var(--ws-radius-md);
+}
+
+/*
+ * Release ds, row D1 (design v2): the native controls of a regular payment look as the v2 ones. The radios and checkboxes
+ * take the size and colour of the v2 checkbox; the select draws the v2 Select's chevron at its inset. The controls stay
+ * native (focus ring, keyboard); in forced colours the browser's own arrow stays.
+ */
+[data-design="v2"] .rec-form input:is([type="radio"], [type="checkbox"]) {
+  inline-size: var(--ws-checkbox-size, var(--ws-space-4));
+  block-size: var(--ws-checkbox-size, var(--ws-space-4));
+  accent-color: var(--ws-brand);
+}
+
+/* The text fields have the radius of the date fields beside them (DS-09: `radius-control`). */
+[data-design="v2"] .rec-form .auth-input {
+  border-radius: var(--ws-radius-control, var(--ws-radius-md));
+}
+
+@media (forced-colors: none) {
+  [data-design="v2"] .rec-form .auth-field:has(> select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  [data-design="v2"] .rec-form .auth-field:has(> select) > :is(select, label) {
+    grid-column: 1;
+  }
+
+  [data-design="v2"] .rec-form .auth-field:has(> select) > label {
+    grid-row: 1;
+  }
+
+  [data-design="v2"] .rec-form select.auth-input {
+    grid-row: 2;
+    appearance: none;
+    padding-inline-end: calc(var(--ws-space-6) + var(--ws-space-2));
+  }
+
+  [data-design="v2"] .rec-form .auth-field:has(> select)::after {
+    content: "";
+    grid-area: 2 / 1;
+    align-self: center;
+    justify-self: end;
+    inline-size: var(--ws-space-4);
+    block-size: var(--ws-space-4);
+    margin-inline-end: var(--ws-space-3);
+    background: var(--ws-ink-muted);
+    clip-path: polygon(22% 40.5%, 28% 34.5%, 50% 56.5%, 72% 34.5%, 78% 40.5%, 50% 68.5%);
+    pointer-events: none;
+  }
 }

@@ -27,7 +27,7 @@ die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID:-}" = "24.04" ] || die "tested on Ubuntu 24.04 only (found: ${PRETTY_NAME:-unknown})"
 for f in pgbackrest.conf postgresql-archive.conf backup-upload backup.env.example \
   willowsum-backup-full.service willowsum-backup-full.timer willowsum-backup-upload.service willowsum-backup-upload.timer \
-  files-sync files-restore secrets-package restore-drill restore-drill-inside backup-health alert-send willowsum-backup-health.service willowsum-backup-health.timer willowsum-backup-files.service willowsum-backup-files.timer \
+  files-sync files-restore secrets-package restore-drill restore-drill-inside drill-image-pull backup-health alert-send willowsum-backup-health.service willowsum-backup-health.timer willowsum-backup-files.service willowsum-backup-files.timer \
   willowsum-secrets-package.service willowsum-secrets-package.timer willowsum-secrets-package.path; do
   [ -f "$here/$f" ] || die "missing $here/$f: copy the whole infra/server/backup folder"
 done
@@ -90,7 +90,7 @@ done
 for p in backup-health alert-send; do # C6c: the age check and the letter
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
-for p in restore-drill restore-drill-inside; do
+for p in restore-drill restore-drill-inside drill-image-pull; do
   cmp -s "$here/$p" "/opt/willowsum/$p" 2>/dev/null || install -o root -g root -m 0755 "$here/$p" "/opt/willowsum/$p"
 done
 
