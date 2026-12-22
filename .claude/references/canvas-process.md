@@ -23,8 +23,12 @@ by hand as the rule says.
    | Owner decisions | `docs/decisions/log/` | requirements and boards link to them |
    | Design principles in words | the «дизайн-система» Claude Docs document | principles and links to `/gallery/` only, no per-component description of looks |
 
-2. The design-system artifact with its 77 cards is frozen and marked «архів» (`docs/design/ARTIFACTS.md`); use `/gallery/`
-   and the screenshot sheets instead.
+2. The old design-system artifact with its 77 cards is frozen and marked «архів» (`docs/design/ARTIFACTS.md`). The live
+   design system «Willowsum — дизайн-система v2» (owner 2026-12-22,
+   [log](../../docs/decisions/log/2026-12-22-owner-live-design-system.md)) is generated from the code by
+   `tools/ds-live/index.mjs` (tokens, one card per `/gallery/` section, v1 as themes until v1 is removed) and republished
+   every day; nobody edits it by hand, and CI (`ds-live`) builds it in every PR that changes what it reads. Design from
+   it, `/gallery/` and the screenshot sheets.
 3. The «Тексти» rule of `docs/design/ARTIFACTS.md` applies to a proposal; once its screen is built, that file's rule 1
    is replaced by this section.
 3а. **What wins when design sources disagree about how a screen looks** (owner 2026-12-22,
