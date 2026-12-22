@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
-import { defineRoute } from "../../../../platform/http/route.ts";
+import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
+import { BULK_ITEMS_MAX } from "../../../bulk-actions/index.ts";
 import {
   confirmHold,
   confirmRefund,
@@ -23,6 +24,7 @@ import {
   type ConfirmedPair,
   type CountedOperation,
   type OneSidedSide,
+  type ReportingTotals,
 } from "../../application/index.ts";
 import { confidenceOf, fittingPurchases, isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
 import type {
@@ -200,6 +202,46 @@ const linkOfProposal = (p: ChosenProposal | RefundProposal | HoldProposal) =>
     ? linkOf(p.hold, p.charge, p.score)
     : linkOf(p.outflow, p.inflow, p.score, p.kind === "refund");
 
+/**
+ * IMP-03@PoC FR 32, FR 33: each open proposal as a bulk action takes it. `id` — its second transaction (the credit; a
+ * refund; a hold's charge): open proposals are one-to-one, so it names one. `partnerIds` — the other side, or every
+ * purchase that fits a refund. `ambiguous` — «Підтвердити» skips it: another candidate within 5 points, or a refund with
+ * several purchases, whatever the confidence shown.
+ */
+export function proposalViews(open: Awaited<ReturnType<typeof openProposals>>) {
+  const scored = [
+    ...open.candidates.map((c) => linkOf(c.outflow, c.inflow, c.score)),
+    ...(open.found?.candidates ?? []).map((c) => linkOf(c.outflow, c.inflow, c.score, true)),
+    ...(open.heldFound?.candidates ?? []).map((c) => linkOf(c.hold, c.charge, c.score)),
+  ];
+  return open.items.map((p) => {
+    const first = p.kind === "hold" ? p.hold : p.outflow;
+    const second = p.kind === "hold" ? p.charge : p.inflow;
+    const fitting =
+      p.kind === "refund" && open.found
+        ? fittingPurchases(p, open.found.proposals, open.found.candidates)
+        : [];
+    return {
+      id: second.transactionId,
+      kind: p.kind === "hold" || p.kind === "refund" ? p.kind : ("transfer" as const),
+      partnerIds: fitting.length ? fitting.map((c) => c.outflow.transactionId) : [first.transactionId],
+      ambiguous:
+        fitting.length > 0 || p.ambiguousWith.length > 0 || isAmbiguousPair(linkOfProposal(p), scored),
+      counted: countedOfProposal(p),
+    };
+  });
+}
+
+/** How many open proposals «Підтвердити всі» would take; all are read when the loaded ones hold none. */
+async function unambiguousCount(
+  ctx: ProposalsContext,
+  open: Awaited<ReturnType<typeof openProposals>>,
+): Promise<number> {
+  const loaded = proposalViews(open).filter((v) => !v.ambiguous).length;
+  if (loaded > 0 || !open.more) return loaded;
+  return proposalViews(await openProposals(ctx, TOTAL_MAX)).filter((v) => !v.ambiguous).length;
+}
+
 /** FR 30: the amounts of one currency are not equal — a fee, a part refunded, another amount charged. */
 function isPartial(p: ChosenProposal | RefundProposal | HoldProposal): boolean {
   if (p.kind === "hold") return !p.hold.amount.equals(p.charge.amount);
@@ -283,7 +325,14 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposa
  * The open proposals of every kind, as the tab lists them — what «Пари · N» counts, after a read and after «Шукати пари
  * знову» alike (IMP-03 FR 28).
  */
-async function openProposals(ctx: Parameters<typeof transferMatchingServices>[0], max?: number) {
+/** What a read of the open proposals needs of a request (the bulk actions pass the same, adapters/bulk/pairs.ts). */
+export interface ProposalsContext {
+  readonly principal: { readonly householdId: string };
+  readonly services: ProtectedContext["services"];
+  readonly inHousehold: ProtectedContext["inHousehold"];
+}
+
+export async function openProposals(ctx: ProposalsContext, max?: number) {
   const { deps } = transferMatchingServices(ctx);
   const { proposals, candidates, more } = await listProposals(deps, ctx.principal.householdId, max);
   // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
@@ -349,13 +398,16 @@ export const listTransferProposalsRoute = defineRoute({
       items: z.array(proposalSchema),
       /** N of «Пари · N». */
       count: z.number().int(),
+      /** Above 0 — there are proposals «Підтвердити всі» takes (IMP-03 FR 33). */
+      unambiguous: z.number().int(),
       /** The search looked at its most candidate pairs; older ones come once these are decided. */
       more: z.boolean(),
     }),
   },
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { candidates, found, heldFound, capped, choices, items, more } = await openProposals(ctx);
+    const open = await openProposals(ctx);
+    const { candidates, found, heldFound, capped, choices, items, more } = open;
     const scored = capped
       ? [
           ...candidates.map((c) => linkOf(c.outflow, c.inflow, c.score)),
@@ -405,6 +457,7 @@ export const listTransferProposalsRoute = defineRoute({
         };
       }),
       count: items.length,
+      unambiguous: await unambiguousCount(ctx, open),
       more,
     };
   },
@@ -1004,17 +1057,20 @@ type Part = "proposals" | "one-sided" | "confirmed";
 
 /** The operations each sum of a part takes, within the caller's space. */
 async function countedOf(
-  ctx: Parameters<typeof transferMatchingServices>[0],
+  ctx: ProtectedContext,
   part: Part,
+  /** FR 34, AC50: the sum of a selection — the ticked proposals' ids or one-sided transactions; absent — all. */
+  only?: ReadonlySet<string>,
 ): Promise<readonly (readonly ["all" | "out" | "in", readonly CountedOperation[]])[]> {
   if (part === "proposals") {
-    const { items } = await openProposals(ctx, TOTAL_MAX);
-    return [["all", items.map(countedOfProposal)]];
+    const views = proposalViews(await openProposals(ctx, TOTAL_MAX));
+    return [["all", views.filter((v) => only?.has(v.id) ?? true).map((v) => v.counted)]];
   }
   const { oneSided } = oneSidedWiring(ctx);
   const householdId = ctx.principal.householdId;
   if (part === "one-sided") {
-    const { items } = await oneSided.oneSided(householdId, TOTAL_MAX);
+    const all = await oneSided.oneSided(householdId, TOTAL_MAX);
+    const items = all.items.filter((t) => only?.has(t.transactionId) ?? true);
     return [
       ["out", items.filter((t) => t.amount.isNegative())],
       ["in", items.filter((t) => !t.amount.isNegative())],
@@ -1041,6 +1097,42 @@ async function countedOf(
   ];
 }
 
+const summarySchema = z.object({
+  currency: z.string(),
+  entries: z.array(
+    z.object({
+      direction: z.enum(["all", "out", "in"]),
+      /** Null — no operation has a rate. */
+      amount: moneySchema.nullable(),
+      /** Some amount was converted at the rate of another date than the operation's. */
+      approximate: z.boolean(),
+      /** Operations left out of `amount`: their currency has no rate. */
+      withoutRateCount: z.number().int(),
+      /** Operations of this sum, the ones left out among them. */
+      count: z.number().int(),
+    }),
+  ),
+});
+
+async function summaryOf(totals: ReportingTotals, counted: Awaited<ReturnType<typeof countedOf>>) {
+  const entries = await Promise.all(
+    counted.map(async ([direction, operations]) => ({
+      direction,
+      ...(await sumOfOperations(totals, operations)),
+    })),
+  );
+  return {
+    currency: entries[0]!.currency,
+    entries: entries.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
+      direction,
+      amount: amount?.toJSON() ?? null,
+      approximate,
+      withoutRateCount,
+      count,
+    })),
+  };
+}
+
 export const getPairSummaryRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -1054,44 +1146,37 @@ export const getPairSummaryRoute = defineRoute({
     status: 200,
     description:
       "One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded",
-    schema: z.object({
-      currency: z.string(),
-      entries: z.array(
-        z.object({
-          direction: z.enum(["all", "out", "in"]),
-          /** Null — no operation has a rate. */
-          amount: moneySchema.nullable(),
-          /** Some amount was converted at the rate of another date than the operation's. */
-          approximate: z.boolean(),
-          /** Operations left out of `amount`: their currency has no rate. */
-          withoutRateCount: z.number().int(),
-          /** Operations of this sum, the ones left out among them. */
-          count: z.number().int(),
-        }),
-      ),
-    }),
+    schema: summarySchema,
   },
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { totals } = transferMatchingServices(ctx);
     if (totals === null) throw new ApiProblem("INTERNAL");
-    const counted = await countedOf(ctx, query.part);
-    const entries = await Promise.all(
-      counted.map(async ([direction, operations]) => ({
-        direction,
-        ...(await sumOfOperations(totals, operations)),
-      })),
-    );
-    return {
-      currency: entries[0]!.currency,
-      entries: entries.map(({ direction, amount, approximate, withoutRateCount, count }) => ({
-        direction,
-        amount: amount?.toJSON() ?? null,
-        approximate,
-        withoutRateCount,
-        count,
-      })),
-    };
+    return summaryOf(totals, await countedOf(ctx, query.part));
+  },
+});
+
+export const sumPairSelectionRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/pair-totals/selection",
+  operationId: "sumPairSelection",
+  summary:
+    "The sum of the ticked elements of «Пропозиції» or «Односторонні» by the rules of the part's total (IMP-03 FR 34, AC50). `ids`: a proposal's second transaction (`inflow.transactionId`), a one-sided transfer's `transactionId`; an unknown id adds nothing. Reads only",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: {
+    body: z.strictObject({
+      part: z.enum(["proposals", "one-sided"]),
+      ids: z.array(z.uuid()).min(1).max(BULK_ITEMS_MAX),
+    }),
+  },
+  response: { status: 200, description: "As GET /v1/pair-totals", schema: summarySchema },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const { totals } = transferMatchingServices(ctx);
+    if (totals === null) throw new ApiProblem("INTERNAL");
+    const only = new Set(body.ids.map((id) => id.toLowerCase()));
+    return summaryOf(totals, await countedOf(ctx, body.part, only));
   },
 });
 
@@ -1107,6 +1192,7 @@ export const transferMatchingRoutes = [
   listOneSidedTransfersRoute,
   listConfirmedTransfersRoute,
   getPairSummaryRoute,
+  sumPairSelectionRoute,
   searchTransferPairsRoute,
   listManualPairSidesRoute,
 ];

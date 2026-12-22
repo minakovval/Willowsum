@@ -1668,3 +1668,14 @@ export { createTagBulkActions as createTransactionTagBulkActions } from "./adapt
  * `transactions.confirm-category` for module bulk-actions (`db`: the transactions module's own database).
  */
 export { createReviewBulkActions as createTransactionReviewBulkActions } from "./adapters/bulk/review.ts";
+/**
+ * IMP-03@PoC FR 32, FR 33 (src/wiring.ts `bulkActionsServicesFor`): the bulk actions of «Односторонні» and the transfer
+ * writes behind those of «Пропозиції» (module transfer-matching). `db`: the transactions module's own database.
+ */
+export {
+  createOneSidedBulkActions,
+  createTransferPairing,
+  type TransferPairing,
+  type TransferPairingFacts,
+  type TransferPairingPorts,
+} from "./adapters/bulk/pairing.ts";

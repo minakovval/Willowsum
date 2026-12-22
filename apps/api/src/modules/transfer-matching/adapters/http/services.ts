@@ -93,7 +93,7 @@ export function createTransferMatchingServices(
 }
 
 /** The services of a transfer-matching route; without them (never in the API process) the route answers 500. */
-export function transferMatchingServices(ctx: ProtectedContext): TransferMatchingServices {
+export function transferMatchingServices(ctx: Pick<ProtectedContext, "services">): TransferMatchingServices {
   const services = ctx.services as Partial<TransferMatchingServices> | undefined;
   if (!services || services[BRAND] !== true) throw new ApiProblem("INTERNAL");
   return services as TransferMatchingServices;

@@ -112,6 +112,8 @@ import {
   createTransactionRuleTags,
   createTransactionReviewBulkActions,
   createTransactionTagBulkActions,
+  createOneSidedBulkActions,
+  createTransferPairing,
   createTransactionsHandOffRecovery,
   createTransactionsSourceEvents,
   createTransactionsWorkerQueue,
@@ -131,7 +133,13 @@ import {
 import type { ReadinessCheck } from "./platform/process/server.ts";
 import { logEvent } from "./platform/telemetry/signals.ts";
 import { systemClock } from "./platform/adapters/index.ts";
-import { createPairRelease, type PairRelease } from "./modules/transfer-matching/index.ts";
+import {
+  createPairBulkActions,
+  createPairRelease,
+  createRefundPairLookup,
+  createTransferMatchingServices,
+  type PairRelease,
+} from "./modules/transfer-matching/index.ts";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -205,6 +213,62 @@ export function rollbackPairRelease(
 }
 
 /**
+ * IMP-03@PoC FR 32, FR 33: the bulk actions of «Пари» — on proposals (module transfer-matching) and on one-sided
+ * transfers (module transactions), behind `transactions.transfers`. The pair writes record no audit entry of their own:
+ * the bulk action's one group entry holds them (DAT-03 FR 11).
+ */
+function pairBulkActions(
+  audit: Pick<AuditLog, "record">,
+  databases: Pick<ModuleDatabases, "for">,
+  clock: { now(): number },
+  flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> },
+) {
+  const enabled = (householdId: string) =>
+    flags ? flags.isEnabled(householdId, "transactions.transfers") : Promise.resolve(false);
+  const silent: Pick<AuditLog, "record"> = { record: () => Promise.resolve(undefined as never) };
+  const accounts = createAccountDirectory(databases.for("accounts"));
+  const ledger = createLedger(databases.for("ledger"));
+  const sides = createTransferCandidates(databases.for("transactions"));
+  const rates = (requests: Parameters<ReturnType<typeof createFxRates>["rates"]>[0]) =>
+    createFxRates({ db: databases.for("fx-rates"), now: () => clock.now() }).rates(requests);
+  const ports = {
+    accounts,
+    ledger,
+    audit,
+    newId: randomUUID,
+    rates,
+    inRefundPair: createRefundPairLookup(databases.for("transfer-matching")).inPair,
+  };
+  const oneSided = createOneSidedBulkActions({ db: databases.for("transactions"), ports, enabled });
+  const proposals = createPairBulkActions({
+    db: databases.for("transfer-matching"),
+    enabled,
+    pairing: createTransferPairing(databases.for("transactions"), ports),
+    services: createTransferMatchingServices({
+      candidates: sides,
+      rates,
+      refunds: {
+        audit: silent,
+        sides,
+        categories: createRefundCategories(
+          databases.for("categorization"),
+          createCategoryDirectory({ db: databases.for("categories"), audit, newId: randomUUID }),
+        ),
+      },
+      holds: {
+        audit: silent,
+        sides,
+        settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit: silent }),
+      },
+    }),
+  });
+  return {
+    targets: [...oneSided.targets, ...proposals.targets],
+    actions: [...oneSided.actions, ...proposals.actions],
+  };
+}
+
+/**
  * The bulk actions of the selection panels (DAT-03@PoC FR 2), the same for the API (main.ts) and the worker: each
  * entity's target and each action come from the module that owns the fields, through its public interface.
  * «Змінити категорію» — categorization (BUD-01 b, wave 2 row 20; #272 item 1) on the target «transactions» (module
@@ -234,9 +298,10 @@ export function bulkActionsServicesFor(
     db: databases.for("transactions"),
     ...(flags ? { flags } : {}),
   });
+  const pairs = pairBulkActions(audit, databases, clock, flags);
   return createBulkActionsServices({
-    targets: [...categories.targets, ...tags.targets, ...review.targets],
-    actions: [...categories.actions, ...tags.actions, ...review.actions],
+    targets: [...categories.targets, ...tags.targets, ...review.targets, ...pairs.targets],
+    actions: [...categories.actions, ...tags.actions, ...review.actions, ...pairs.actions],
     audit,
     clock,
     newId: randomUUID,
