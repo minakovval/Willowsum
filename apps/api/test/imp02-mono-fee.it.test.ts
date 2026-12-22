@@ -365,3 +365,129 @@ describe("IMP-02@poc FR 5: a monobank statement with commissions is applied whol
     expect(await listed(other)).toEqual([]);
   });
 });
+
+/** #2270 point 1: the amounts are net of their fees. Opening 10 000,00; synthetic rows only. */
+const netSales = (header: string, balances: boolean, total: boolean) =>
+  Buffer.from(
+    [
+      `Date,Description,${header},Fee${balances ? ",Balance" : ""}`,
+      `2026-05-14,Synthetic sale 1,1900.00,100.00${balances ? ",11900.00" : ""}`,
+      `2026-05-15,Synthetic sale 2,3800.00,200.00${balances ? ",15700.00" : ""}`,
+      `2026-05-19,Synthetic payout,-5000.00,0.00${balances ? ",10700.00" : ""}`,
+      ...(total ? [",Total,700.00,300.00,"] : []),
+    ].join("\n") + "\n",
+    "utf8",
+  );
+
+/** The two sales and the payout are in the books with the amounts of the file and each fee as its own leg. */
+async function expectNetSales(space: Space & { readonly ledgerAccountId: string }) {
+  const items = await listed(space);
+  expect(items).toHaveLength(3);
+  const by = (text: string) => items.find((t) => t["bankDescription"] === text)!;
+  expect(by("Synthetic sale 1")).toMatchObject({
+    amount: { amount: "1900", currency: "ARS" },
+    bankFee: { amount: "100", currency: "ARS" },
+  });
+  expect(by("Synthetic sale 2")).toMatchObject({
+    amount: { amount: "3800", currency: "ARS" },
+    bankFee: { amount: "200", currency: "ARS" },
+  });
+  // The journal: the operation before the fee and the fee charged, so the account moves by the file's amount.
+  expect(legs(await entryOf(space, String(by("Synthetic sale 1")["id"])))).toEqual([
+    ["main", "2000"],
+    ["fee", "100"],
+  ]);
+  expect(legs(await entryOf(space, String(by("Synthetic sale 2")["id"])))).toEqual([
+    ["main", "4000"],
+    ["fee", "200"],
+  ]);
+  const balance = await ledger.balanceAt(space.householdId, space.ledgerAccountId, "2026-12-31");
+  expect(balance.equals(Money.of("700", "ARS"))).toBe(true);
+}
+
+describe("IMP-02@poc FR 5: a net amount is written as it is, its fee not taken off again (#2270)", () => {
+  it("IMP-02@poc AC11: a «Net Amount» file without balances writes 1900 and 3800 with fees 100 and 200", async () => {
+    const space = await newSpace("ARS");
+    await applied(space, "net-sales.csv", netSales("Net Amount", false, false));
+    await expectNetSales(space);
+  });
+
+  it("IMP-02@poc AC11: a «Net Amount» file with balances and a total row writes the same once the total row is excluded", async () => {
+    const space = await newSpace("ARS");
+    const { batchId, fileId } = await parsed(space, "net-total.csv", netSales("Net Amount", true, true));
+    expect((await apply(space, batchId)).statusCode).not.toBe(200);
+    expect(await listed(space)).toEqual([]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+      decisions: [{ kind: "row", fileId, row: 5, action: "exclude" }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    await handedOff();
+    await expectNetSales(space);
+  });
+
+  it("IMP-02@poc FR 5: balances that could not be checked under an ordinary header — the fee rows are shown as «fee-basis» and nothing is written until the person excludes them", async () => {
+    const space = await newSpace("ARS");
+    const { batchId, fileId } = await parsed(space, "gross-or-net.csv", netSales("Amount", true, true));
+    const review = await call(space, "GET", `/v1/import/batches/${batchId}/files/${fileId}/review/rows`);
+    expect(review.statusCode, review.body).toBe(200);
+    const rows = review.json().items as Record<string, unknown>[];
+    expect(rows.slice(0, 3)).toMatchObject([
+      { row: 2, state: "error", issue: "fee", issueDetail: "fee-basis" },
+      { row: 3, state: "error", issue: "fee", issueDetail: "fee-basis" },
+      { row: 4, state: "ok" },
+    ]);
+    const decide = (row: number, action: string) =>
+      call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+        decisions: [{ kind: "row", fileId, row, action }],
+      });
+    expect((await decide(5, "exclude")).statusCode).toBe(200);
+    // «Прийняти» does not say where the fee sits: the row stays refused.
+    await decide(2, "accept");
+    expect((await apply(space, batchId)).statusCode).not.toBe(200);
+    await handedOff();
+    expect(await listed(space)).toEqual([]);
+    for (const row of [2, 3]) expect((await decide(row, "exclude")).statusCode).toBe(200);
+    const res = await apply(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    await handedOff();
+    expect((await listed(space)).map((t) => t["amount"])).toEqual([{ amount: "-5000", currency: "ARS" }]);
+  });
+
+  it("IMP-02@poc FR 5: a pair «Net Credit», «Debit» without balances — the fee rows are shown as «fee-basis» and apply writes no doubled fee", async () => {
+    const space = await newSpace("ARS");
+    const bytes = Buffer.from(
+      [
+        "Date,Description,Net Credit,Debit,Fee",
+        "2026-05-14,Synthetic sale 1,1900.00,,100.00",
+        "2026-05-15,Synthetic sale 2,3800.00,,200.00",
+        "2026-05-19,Synthetic payout,,5000.00,0.00",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+    const { batchId, fileId } = await parsed(space, "half-net-pair.csv", bytes);
+    const review = await call(space, "GET", `/v1/import/batches/${batchId}/files/${fileId}/review/rows`);
+    expect(review.statusCode, review.body).toBe(200);
+    expect(review.json().items).toMatchObject([
+      { row: 2, state: "error", issue: "fee", issueDetail: "fee-basis" },
+      { row: 3, state: "error", issue: "fee", issueDetail: "fee-basis" },
+      { row: 4, state: "ok" },
+    ]);
+    expect((await apply(space, batchId)).statusCode).not.toBe(200);
+    await handedOff();
+    expect(await listed(space)).toEqual([]);
+    const balance = await ledger.balanceAt(space.householdId, space.ledgerAccountId, "2026-12-31");
+    expect(balance.equals(Money.of("0", "ARS"))).toBe(true);
+    for (const row of [2, 3]) {
+      const decided = await call(space, "POST", `/v1/import/batches/${batchId}/decisions`, {
+        decisions: [{ kind: "row", fileId, row, action: "exclude" }],
+      });
+      expect(decided.statusCode, decided.body).toBe(200);
+    }
+    const res = await apply(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    await handedOff();
+    expect((await listed(space)).map((t) => t["amount"])).toEqual([{ amount: "-5000", currency: "ARS" }]);
+  });
+});
