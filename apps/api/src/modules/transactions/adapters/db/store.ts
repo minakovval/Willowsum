@@ -3,7 +3,12 @@ import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
-import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
+import {
+  manualFieldList,
+  type StoredTransaction,
+  type TransactionHandOff,
+  type TransactionsTx,
+} from "../../application/index.ts";
 import {
   REVIEW_STATES,
   TRANSACTION_STATUSES,
@@ -32,6 +37,26 @@ import { lockAccounts } from "../../../accounts/index.ts";
 /** The transactions schema through the module's own role (migrations/0001_transactions.sql). The row policy binds the space; SQL filters it too. */
 
 const PAIRING_ACTIONS: ReadonlySet<string> = new Set(["not-transfer", "one-sided", "split", "hide", "show"]);
+
+/**
+ * A change that writes nothing to the journal but may move the accrued loan interest: a pairing action, or any change of
+ * a row that is «Очікує» (a loan's operations are read with it, the journal holds only posted ones).
+ */
+async function journalSilent(
+  q: ModuleQueryRunner,
+  householdId: string,
+  handOff: TransactionHandOff,
+): Promise<boolean> {
+  if (PAIRING_ACTIONS.has(handOff.action)) return true;
+  // A create and a delete carry the status; another change does only when it changed.
+  const status = handOff.audit.find((c) => c.field === "status");
+  if (status) return status.before === "pending" || status.after === "pending";
+  const { rows } = await q.query(
+    `SELECT 1 FROM transactions WHERE household_id = $1 AND id = $2 AND status = 'pending'`,
+    [householdId, handOff.transactionId],
+  );
+  return rows.length > 0;
+}
 
 interface Row {
   id: string;
@@ -628,7 +653,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
     },
     enqueueHandOff: async (householdId, handOff) => {
       // #2212: these write nothing to the journal, so no «Проводку записано» tells the readers of the balances.
-      if (PAIRING_ACTIONS.has(handOff.action))
+      if (await journalSilent(q, householdId, handOff))
         await publishEvent(
           { query: (text, values) => q.query(text, values), householdId },
           transactionPairingChanged,

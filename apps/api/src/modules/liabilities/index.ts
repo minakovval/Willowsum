@@ -5,6 +5,7 @@ import { defineModule } from "../../platform/modules/define.ts";
 import type { AuditLog } from "../audit/index.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
+import { liabilityTermsChanged } from "./events.ts";
 import {
   eraseHouseholdLiabilities,
   HAND_OFF_JOB,
@@ -38,9 +39,11 @@ import {
   type TermsPeriod,
 } from "./domain/index.ts";
 
+export { liabilityTermsChanged };
+
 export const liabilitiesModule = defineModule({
   name: "liabilities",
-  publishes: [],
+  publishes: [liabilityTermsChanged],
   consumes: [],
 });
 

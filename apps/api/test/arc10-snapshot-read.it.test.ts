@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
+import type { HouseholdQueryRunner } from "../src/platform/db/module-db.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
@@ -15,6 +16,7 @@ import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createBudgetAccounts } from "../src/modules/budget/index.ts";
 import { createLoanInterest, type CashflowPorts } from "../src/modules/cashflow/index.ts";
 import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { publishCategoriesChanged } from "../src/modules/categorization/adapters/db/publish.ts";
 import {
   createCategorizationServices,
   createTransactionCategories,
@@ -36,6 +38,7 @@ import {
 import { holdTx } from "../src/modules/transfer-matching/adapters/db/hold-store.ts";
 import { refundTx } from "../src/modules/transfer-matching/adapters/db/refund-store.ts";
 import {
+  createRefundPairLookup,
   createTransferMatchingServices,
   createTransferProposalSides,
 } from "../src/modules/transfer-matching/index.ts";
@@ -72,7 +75,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "PATCH",
   url: string,
   body?: unknown,
   principal: { role?: string; scoped?: boolean } = {},
@@ -89,7 +92,7 @@ function call(
   });
 }
 
-async function ok(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown) {
+async function ok(space: Space, method: "GET" | "POST" | "PUT" | "PATCH", url: string, body?: unknown) {
   const res = await call(space, method, url, body);
   expect(res.statusCode, res.body).toBeLessThan(300);
   return res.json();
@@ -204,6 +207,7 @@ beforeAll(async () => {
     transactions: createBudgetTransactions(db.databases.for("transactions")),
     categorization: createTransactionCategories(db.databases.for("categorization")),
     transfers: createTransferProposalSides({
+      paired: createRefundPairLookup(db.databases.for("transfer-matching")).pairedIds,
       candidates: createTransferCandidates(db.databases.for("transactions")),
       rates: (requests) => rates.rates(requests),
     }),
@@ -355,6 +359,121 @@ describe("ARC-10@accounts FR 2, #2212: a change of the accrued loan interest wit
     await recompute(space);
     expect(await expectSnapshotEqualsSummary(space)).not.toBe(before);
   });
+
+  it("ARC-10@accounts FR 2 (#2212): only the annual rate of a loan changed — the snapshot equals /v1/accounts/summary", async () => {
+    const space = await newSpace();
+    await account(space, "current", "50000.00");
+    const credit = await account(space, "loan", "12000.00");
+    // The new rate applies from today, so the payment is today's.
+    await ok(space, "POST", "/v1/transactions", {
+      accountId: credit,
+      amount: { amount: "650.00", currency: "EUR" },
+      date: TODAY,
+      counterparty: "Синтетичний контрагент",
+    });
+    await work(space);
+    await recompute(space);
+    const before = await expectSnapshotEqualsSummary(space);
+
+    await ok(space, "PATCH", `/v1/accounts/${credit}/details`, { annualRate: "18" });
+    await work(space);
+    expect(await stale(space)).toEqual([true, true]);
+    await recompute(space);
+    expect(await expectSnapshotEqualsSummary(space)).not.toBe(before);
+  });
+
+  it("ARC-10@accounts FR 2 (#2212): a payment «Очікує» on a loan entered, then deleted — the snapshot equals /v1/accounts/summary", async () => {
+    const space = await newSpace();
+    const credit = await account(space, "loan", "12000.00");
+    await recompute(space);
+    const before = await expectSnapshotEqualsSummary(space);
+
+    const pending = await ok(space, "POST", "/v1/transactions", {
+      accountId: credit,
+      amount: { amount: "650.00", currency: "EUR" },
+      date: "2026-11-05",
+      counterparty: "Синтетичний контрагент",
+      status: "pending",
+    });
+    await work(space);
+    expect(await stale(space)).toEqual([true, true]);
+    await recompute(space);
+    await expectSnapshotEqualsSummary(space);
+
+    const removed = await app.inject({
+      method: "DELETE",
+      url: `/v1/transactions/${pending.id as string}`,
+      headers: {
+        origin: WEB,
+        ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      },
+    });
+    expect(removed.statusCode, removed.body).toBeLessThan(300);
+    await work(space);
+    expect(await stale(space)).toEqual([true, true]);
+    await recompute(space);
+    expect(await expectSnapshotEqualsSummary(space)).toBe(before);
+  });
+
+  it("ARC-10@accounts FR 2 (#2212): many category changes of one transaction leave one event, the next transaction its own", async () => {
+    const { householdId } = await newSpace();
+    const categories = db.databases.for("categorization");
+    const count = async () =>
+      (
+        await db.owner.query(
+          "SELECT count(*)::int AS n FROM categorization.outbox_events WHERE household_id = $1",
+          [householdId],
+        )
+      ).rows[0].n as number;
+    const twice = () =>
+      categories.inHousehold(householdId, async (q) => {
+        await publishCategoriesChanged(q);
+        await publishCategoriesChanged(q);
+      });
+    await twice();
+    expect(await count()).toBe(1);
+    await twice();
+    expect(await count()).toBe(2);
+  });
+
+  it.each([
+    [
+      "refund",
+      (q: HouseholdQueryRunner, h: string, a: string, b: string): Promise<unknown> =>
+        refundTx(q).insert(h, a, b),
+      (q: HouseholdQueryRunner, h: string, a: string): Promise<unknown> => refundTx(q).take(h, a),
+    ],
+    [
+      "hold",
+      (q: HouseholdQueryRunner, h: string, a: string, b: string): Promise<unknown> =>
+        holdTx(q).insert(h, a, b),
+      (q: HouseholdQueryRunner, h: string, a: string): Promise<unknown> => holdTx(q).take(h, a),
+    ],
+  ])(
+    "ARC-10@accounts FR 2 (#2212): a %s pair takes a side of a proposed transfer to the loan, then is undone — the snapshot equals /v1/accounts/summary",
+    async (_kind, pair, unpair) => {
+      const space = await newSpace();
+      const h = space.householdId;
+      const { current } = await loanWithPayment(space);
+      const outflow = await tx(space, current, "-650.00");
+      const counterpart = await tx(space, current, "650.00");
+      const pairs = db.databases.for("transfer-matching");
+      await recompute(space);
+      const before = await expectSnapshotEqualsSummary(space);
+
+      await pairs.inHousehold(h, (q) => pair(q, h, outflow, counterpart));
+      await work(space);
+      expect(await stale(space)).toEqual([true, true]);
+      await recompute(space);
+      expect(await expectSnapshotEqualsSummary(space)).not.toBe(before);
+
+      await pairs.inHousehold(h, (q) => unpair(q, h, outflow));
+      await work(space);
+      expect(await stale(space)).toEqual([true, true]);
+      await recompute(space);
+      expect(await expectSnapshotEqualsSummary(space)).toBe(before);
+    },
+  );
 
   it("ARC-10@accounts FR 2 (#2212): a refund or hold pair confirmed or undone marks the snapshots; a rolled-back one does not", async () => {
     const space = await newSpace();

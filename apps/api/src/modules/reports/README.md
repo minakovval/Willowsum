@@ -11,7 +11,7 @@
 Домен каталогу ARC-01: Сервіс. Реліз, з якого модуль у каталозі: MVP.
 Модуль створено в PoC, бо його називає зріз PoC (див. «Вимоги»); рядок каталогу — питання власнику в PR каркасів (хвиля 2, рядок 1).
 
-Каркас без функцій (ARC-01@poc, хвиля 2, рядок 1): публічний інтерфейс лише описує модуль; таблиць, маршрутів і подій ще немає.
+Каркас (ARC-01@poc, хвиля 2, рядок 1) не мав функцій; знімки підсумків, їх таблиця, черга і маршрути читання — нижче (C11). Подій модуль не публікує.
 
 ## Вимоги
 
@@ -25,7 +25,7 @@ C11, частина 2в (до ARC-10@accounts п. 2): значення знім�
 
 HTTP-читання (ARC-10@accounts п. 2, #2167): `GET /v1/net-worth` і `GET /v1/net-worth/history` (`adapters/http/routes.ts`; право `household.data.read`, ключ функції і прапорець `accounts.snapshots`, потрібен `accounts.manual`). Учасник з областю доступу отримує 404: знімок рахує всі рахунки, а «Рахунки» закриті політикою видимості за замовчуванням. Знімок, якого простір ще не мав, позначається на обчислення першим читанням. Порт маршрутів — `ReportsServices.today` (`src/api.ts`, `src/main.ts`).
 
-Нараховані відсотки кредитів міняються і без проводки (#2212), тому знімки застарівають також від `categorization.categories-changed`, `transfer-matching.pairs-changed` і `transactions.pairing-changed`.
+Нараховані відсотки кредитів міняються і без проводки (#2212), тому знімки застарівають також від `categorization.categories-changed`, `transfer-matching.pairs-changed`, `transactions.pairing-changed` (дії з парами і будь-яка зміна рядка «Очікує») і `liabilities.terms-changed` (умови кредиту, напр. річна ставка).
 
 ## Публічний інтерфейс
 
@@ -33,7 +33,7 @@ HTTP-читання (ARC-10@accounts п. 2, #2167): `GET /v1/net-worth` і `GET 
 
 ## Залежності
 
-Шар: process. Модулі: accounts (подія `accounts.net-worth-changed`), ledger (подія `ledger.entry-recorded`), categorization, transfer-matching, transactions (їхні події вище) (`apps/api/module-rules.json`).
+Шар: process. Модулі: accounts (подія `accounts.net-worth-changed`), ledger (подія `ledger.entry-recorded`), categorization, transfer-matching, transactions, liabilities (їхні події вище) (`apps/api/module-rules.json`).
 
 ## Події
 
@@ -48,6 +48,7 @@ HTTP-читання (ARC-10@accounts п. 2, #2167): `GET /v1/net-worth` і `GET 
 | `categorization.categories-changed` | 1 | те саме |
 | `transfer-matching.pairs-changed` | 1 | те саме |
 | `transactions.pairing-changed` | 1 | те саме |
+| `liabilities.terms-changed` | 1 | те саме |
 
 ## Власні таблиці
 

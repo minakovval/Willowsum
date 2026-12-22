@@ -13,6 +13,7 @@ import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import { netWorthAccountsChanged } from "../../../accounts/index.ts";
 import { categoriesChanged } from "../../../categorization/index.ts";
 import { entryRecorded } from "../../../ledger/index.ts";
+import { liabilityTermsChanged } from "../../../liabilities/index.ts";
 import { transactionPairingChanged } from "../../../transactions/index.ts";
 import { pairsChanged } from "../../../transfer-matching/index.ts";
 import {
@@ -68,6 +69,12 @@ export const PAIRING_CHANGED_JOB = defineJob({
   schema: transactionPairingChanged.schema,
 });
 
+/** The terms of a liability changed (liabilities): a loan's rate moves its accrued interest (#2212). */
+export const TERMS_CHANGED_JOB = defineJob({
+  name: "reports.terms-changed",
+  schema: liabilityTermsChanged.schema,
+});
+
 /**
  * The space's day ended: the values computed for it are yesterday's (ARC-03 FR 7). Queued by the pass for the moment
  * «today» of the space passes the date it computed; one per date and moment.
@@ -81,6 +88,7 @@ const MARK_JOBS = [
   CATEGORIES_CHANGED_JOB,
   PAIRS_CHANGED_JOB,
   PAIRING_CHANGED_JOB,
+  TERMS_CHANGED_JOB,
   DAY_TURN_JOB,
 ] as const;
 
@@ -91,6 +99,7 @@ export const reportsSubscriptions: readonly EventSubscription[] = [
   { event: categoriesChanged, consumer: "reports", job: CATEGORIES_CHANGED_JOB },
   { event: pairsChanged, consumer: "reports", job: PAIRS_CHANGED_JOB },
   { event: transactionPairingChanged, consumer: "reports", job: PAIRING_CHANGED_JOB },
+  { event: liabilityTermsChanged, consumer: "reports", job: TERMS_CHANGED_JOB },
 ];
 
 /**

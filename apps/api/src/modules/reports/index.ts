@@ -5,6 +5,7 @@ import type { WorkerQueue } from "../../platform/queue/index.ts";
 import { netWorthAccountsChanged } from "../accounts/index.ts";
 import { entryRecorded } from "../ledger/index.ts";
 import { categoriesChanged } from "../categorization/index.ts";
+import { liabilityTermsChanged } from "../liabilities/index.ts";
 import { transactionPairingChanged } from "../transactions/index.ts";
 import { pairsChanged } from "../transfer-matching/index.ts";
 import { readSnapshotOn, snapshotCalculators, type SnapshotSources } from "./application/index.ts";
@@ -29,6 +30,7 @@ export const reportsModule = defineModule({
     categoriesChanged,
     pairsChanged,
     transactionPairingChanged,
+    liabilityTermsChanged,
   ],
 });
 

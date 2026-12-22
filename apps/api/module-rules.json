@@ -174,7 +174,14 @@
     },
     "reports": {
       "layer": "process",
-      "dependsOn": ["accounts", "categorization", "ledger", "transactions", "transfer-matching"]
+      "dependsOn": [
+        "accounts",
+        "categorization",
+        "ledger",
+        "liabilities",
+        "transactions",
+        "transfer-matching"
+      ]
     },
     "saved-views": {
       "layer": "platform",
