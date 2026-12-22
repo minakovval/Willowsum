@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { useI18n, type MessageKey } from "@willowsum/i18n";
+import { useI18n, type MessageKey, formatMoney } from "@willowsum/i18n";
 import {
   PageTabs,
   Amount,
+  ChangedValue,
   breakpoints,
   CHART_FILL_STEPS,
   COLOR_TOKEN_NAMES,
@@ -443,6 +444,24 @@ function CurrentWidth() {
 }
 
 /** The page header: the one h1 and the document title. */
+/** ChangedValue: the inline pair, then the two sides as they stand on lines of their own. */
+function ChangedValueDemo() {
+  const { locale } = useI18n();
+  const before = formatMoney(locale, "-42.50", "UAH");
+  const after = formatMoney(locale, "-45.00", "UAH");
+  return (
+    <>
+      <p>
+        <ChangedValue before={before} after={after} />
+      </p>
+      <p>
+        <ChangedValue side="before">{before}</ChangedValue> ·{" "}
+        <ChangedValue side="after">{after}</ChangedValue>
+      </p>
+    </>
+  );
+}
+
 export function GalleryHeader() {
   const { t } = useI18n();
   useDocumentTitle(t("gallery.title"));
@@ -734,6 +753,10 @@ export function GalleryTokensPage() {
           <p className="ws-muted">{t("gallery.tabs.panel")}</p>
         </PageTabs>
         <TabsDemo />
+      </Section>
+
+      <Section id="g-changed" component="CMP-26" title={t("gallery.changedValue.title")}>
+        <ChangedValueDemo />
       </Section>
 
       <Section id="g-select" component="CMP-03" title={t("gallery.select.title")}>

@@ -1002,6 +1002,25 @@
   background: var(--ws-tint-warning);
 }
 
+/* ChangedValue: the old value muted, the new one on the tint; `<del>` and `<ins>` without their strike and underline. */
+.ws-changed-before,
+.ws-changed-after {
+  text-decoration: none;
+}
+
+.ws-changed-before {
+  color: var(--ws-ink-muted);
+}
+
+.ws-changed-after {
+  padding-inline: var(--ws-space-1);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-brand-tint);
+  color: var(--ws-ink);
+  font-weight: 600;
+  box-decoration-break: clone;
+}
+
 .ws-dtable-row[data-tone="info"],
 .ws-dtable-detail[data-tone="info"],
 .ws-dtable-detail[data-tone="info"] td[colspan] {

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { ComponentProps } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -16,6 +17,7 @@ import {
   type Reply,
 } from "../auth/testing.tsx";
 import { ReviewStep } from "../import/ReviewStep.tsx";
+import { PreviewView } from "./ReparseDialog.tsx";
 import { POLLING } from "../import/useImportStep.ts";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
@@ -451,6 +453,49 @@ describe("IMP-07@poc FR 10, AC4 — the decisions carried over", () => {
     expect(rows[2]).toContain("Відрізняються лише приховані цифри номера");
     expect(rows[0]).not.toContain("приховані цифри");
   });
+
+  it.each([
+    ["uk", "Було:", "Стало:"],
+    ["en", "Before:", "After:"],
+  ] as const)(
+    "IMP-07@poc FR 8: in %s, only the fields that differ are marked, on both sides",
+    (locale, was, now) => {
+      const data = previewBody({
+        changes: [
+          { change: "changed", before: side(4), after: side(4, { amount: "-38.50" }) },
+          { change: "changed", before: side(5), after: side(5) },
+          {
+            change: "changed",
+            before: side(6, { description: "Переказ …1111" }),
+            after: side(6, { description: "Переказ …1111" }),
+          },
+          { change: "added", before: null, after: side(7) },
+          { change: "removed", before: side(8), after: null },
+        ],
+      }) as unknown as ComponentProps<typeof PreviewView>["data"];
+      const { container } = render(
+        <I18nProvider initialLocale={locale}>
+          <PreviewView data={data} />
+        </I18nProvider>,
+      );
+      const rows = [...container.querySelectorAll(".rep-change")];
+      const marked = (i: number, tag: "del" | "ins") =>
+        [...rows[i]!.querySelectorAll(tag)].map((x) => plain(x.textContent));
+      expect(marked(0, "del")).toEqual([expect.stringContaining("38")]);
+      expect(marked(0, "ins")).toEqual([expect.stringMatching(/38[.,]50/)]);
+      expect([...marked(1, "del"), ...marked(1, "ins")]).toEqual([]);
+      expect(marked(2, "del")).toEqual(["Переказ …1111"]);
+      expect(marked(2, "ins")).toEqual(["Переказ …1111"]);
+      expect([...rows[3]!.querySelectorAll("del, ins"), ...rows[4]!.querySelectorAll("del, ins")]).toEqual(
+        [],
+      );
+      // The line already says which side it is: no hidden word repeats it, and the separators are not marked.
+      expect(rows[0]!.textContent).toContain(was);
+      expect(rows[0]!.textContent).toContain(now);
+      expect(rows[0]!.querySelector(".ws-visually-hidden")).toBeNull();
+      expect(container.querySelector("del, ins")!.textContent).not.toContain("·");
+    },
+  );
 
   it("IMP-07@poc FR 8: the dialog's own words have no «партія», «рецепт» or «прочитання»", async () => {
     const dialog = await openDialog(

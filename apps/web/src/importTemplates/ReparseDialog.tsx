@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   formatDate,
   formatMoney,
@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Dialog, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
+import { ChangedValue, Dialog, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import {
   loadTemplates,
@@ -54,11 +54,13 @@ export function reparseError(t: Translate, f: Failed): { text: string; code: str
   return { text, code: f.supportId };
 }
 
+type Field = "date" | "amount" | "description" | "counterparty" | "account" | "state";
+
 /**
- * One side of a row change as a line. The row's account is named only when the two sides differ in it, and a
- * description the other side had is said to be missing: without that the two lines look alike.
+ * The fields of one side of a row change as its line shows them. The row's account is named only when the two sides
+ * differ in it, and a description the other side had is said to be missing: without that the two lines look alike.
  */
-const sideText = (t: Translate, locale: Locale, s: Side, other: Side | null): string => {
+const sideFields = (t: Translate, locale: Locale, s: Side, other: Side | null) => {
   let amount = s.amount ?? "";
   if (s.amount !== null && s.currency)
     try {
@@ -85,8 +87,53 @@ const sideText = (t: Translate, locale: Locale, s: Side, other: Side | null): st
         : t("reparse.account", { name: s.account })
       : null;
   const description = !s.description && other?.description ? t("reparse.noDescription") : s.description;
-  return [date, amount, description, s.counterparty, account, state].filter((x) => x).join(" · ");
+  return (
+    [
+      ["date", date],
+      ["amount", amount],
+      ["description", description],
+      ["counterparty", s.counterparty],
+      ["account", account],
+      ["state", state],
+    ] as [Field, string | null][]
+  ).filter((f): f is [Field, string] => !!f[1]);
 };
+
+/** A number shown by its last digits only. */
+const MASKED = /…[\p{L}\p{N}]{4}/u;
+
+/**
+ * «Було» or «Стало»: the line of one side, the fields that differ from the other side marked. Two lines alike differ
+ * behind the mask of a number (`hidden`): the masked description or counterparty is marked then. A row of one side only
+ * has nothing to differ from.
+ */
+function SideLine({ side, s, other }: { side: "before" | "after"; s: Side; other: Side | null }) {
+  const { t, locale } = useI18n();
+  const fields = sideFields(t, locale, s, other);
+  const others = other ? new Map(sideFields(t, locale, other, s)) : null;
+  const hidden =
+    others !== null && others.size === fields.length && fields.every(([k, v]) => others.get(k) === v);
+  const differs = ([k, v]: [Field, string]) =>
+    hidden
+      ? (k === "description" || k === "counterparty") && MASKED.test(v)
+      : others !== null && others.get(k) !== v;
+  return (
+    <span>
+      {t(side === "before" ? "reparse.col.before" : "reparse.col.after")}:{" "}
+      {fields.map((f, i) => (
+        <Fragment key={f[0]}>
+          {i > 0 ? " · " : null}
+          {differs(f) ? <ChangedValue side={side}>{f[1]}</ChangedValue> : f[1]}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** Do the two sides print the same line? */
+const alike = (t: Translate, locale: Locale, before: Side, after: Side): boolean =>
+  JSON.stringify(sideFields(t, locale, before, after)) ===
+  JSON.stringify(sideFields(t, locale, after, before));
 
 /**
  * IMP-07@PoC FR 8–12, AC3–AC6 (wave 2 rows 50 and 143): «Перечитати файл іншим шаблоном» on the step «Перевірка розпізнавання».
@@ -347,20 +394,10 @@ export function PreviewView({ data }: { data: ReparsePreview }) {
                 <b>
                   {t("reparse.row", { row: String(n) })} · {t(`reparse.kind.${c.change}` as MessageKey)}
                 </b>
-                {c.before ? (
-                  <span>
-                    {t("reparse.col.before")}: {sideText(t, locale, c.before, c.after)}
-                  </span>
-                ) : null}
-                {c.after ? (
-                  <span>
-                    {t("reparse.col.after")}: {sideText(t, locale, c.after, c.before)}
-                  </span>
-                ) : null}
+                {c.before ? <SideLine side="before" s={c.before} other={c.after} /> : null}
+                {c.after ? <SideLine side="after" s={c.after} other={c.before} /> : null}
                 {/* Two lines alike: what differs is behind the mask of a number. */}
-                {c.before &&
-                c.after &&
-                sideText(t, locale, c.before, c.after) === sideText(t, locale, c.after, c.before) ? (
+                {c.before && c.after && alike(t, locale, c.before, c.after) ? (
                   <span>{t("reparse.hiddenDiffers")}</span>
                 ) : null}
               </li>
