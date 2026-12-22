@@ -9,6 +9,7 @@ import {
   readCardDebt,
   readFigures,
   reviewStatement,
+  settleAmountDecimal,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
@@ -144,7 +145,7 @@ export function parseStatement(
   const own = withLabelColumns(named, table, headerRow);
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
   const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
-  const analysis = ruled?.analysis ?? own;
+  const read0 = ruled?.analysis ?? own;
   const options2: StatementOptions = ruled
     ? {
         ...statement,
@@ -154,6 +155,10 @@ export function parseStatement(
           : {}),
       }
     : statement;
+  // #2278: in a three-decimal currency the balances settle how the amounts write decimals; a recipe's mark stands.
+  const analysis = rules?.numbers
+    ? read0
+    : settleAmountDecimal(rows, headerRow, firstRow, read0, options2, statement.account?.kind, labelled);
   const { figures: printed, exclude } = readFigures(rows, headerRow, firstRow, analysis, above);
   const zero = rules?.filters?.skipZeroAmounts
     ? zeroAmountRows(
