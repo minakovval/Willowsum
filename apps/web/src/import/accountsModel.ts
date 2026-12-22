@@ -20,8 +20,6 @@ export interface Choice {
    * account as wallets («+ додати ще валюту»); codes only, nothing is changed before «Застосувати».
    */
   readonly addCurrencies?: readonly string[];
-  /** FR 7: with «Створити рахунок», the account's currency the person chose; never guessed from the operations. */
-  readonly currency?: string;
 }
 
 /** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
@@ -78,11 +76,7 @@ export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Ch
   }
   if (r.decision === "create") {
     const balances = balancesOf(r.balances ?? []);
-    return {
-      action: "create",
-      ...(r.currency ? { currency: r.currency } : {}),
-      ...(balances ? { balances } : {}),
-    };
+    return { action: "create", ...(balances ? { balances } : {}) };
   }
   return { action: r.decision };
 }
@@ -130,21 +124,16 @@ export function namedFromFile(
 }
 
 /**
- * FR 7: whether the row asks «Валюта рахунку» — its operations are in several currencies, or the file prints one for them
- * and names none for the account. The currency of the operations is not the account's (owner, 2026-12-22).
+ * FR 7: the operations print a currency but the file names none for the account: it is not guessed from them
+ * (owner, 2026-12-22), so «Створити рахунок» cannot be sent for such a row.
  */
-export const asksCurrency = (r: AccountRow): boolean =>
-  rowCurrencies(r).length > 1 || (r.currency === null && rowCurrencies(r).length === 1);
+export const currencyUnknown = (r: AccountRow): boolean => !r.currency && rowCurrencies(r).length > 0;
 
-/** A «create» that has no currency yet, neither the server's nor the person's: it is not sent. */
-export const needsCurrency = (c: Choice | undefined, r: AccountRow): boolean =>
-  c?.action === "create" && !c.currency && !r.currency && rowCurrencies(r).length > 0;
-
-/** A choice is complete when «Створити рахунок» has its currency, «Це мій наявний» its account, «Додати до іншого…» its row. */
+/** A choice is complete when «Створити рахунок» can be made, «Це мій наявний» has its account, «Додати до іншого…» its row. */
 export const complete = (c: Choice | undefined, r: AccountRow): boolean =>
   c !== undefined &&
   (c.action === "create"
-    ? !needsCurrency(c, r)
+    ? !currencyUnknown(r)
     : c.action === "skip" || (c.action === "existing" ? !!c.accountId : !!c.into));
 
 /** The rows that can be a target of `source`: of the same file, not itself, itself made or existing. */
@@ -171,7 +160,7 @@ function isTargetOf(source: AccountRow, choices: ReadonlyMap<string, Choice>): (
   return (r) => {
     if (rowId(r) === sid || !r.parts.some((p) => p.fileId === file)) return false;
     const a = choices.get(rowId(r))?.action;
-    return a === "create" || a === "existing";
+    return (a === "create" && !currencyUnknown(r)) || a === "existing";
   };
 }
 
@@ -246,14 +235,14 @@ export function shownRows(
   return out;
 }
 
-/** FR 8: the accounts that will be made — the rows shown with «Створити рахунок». */
-export const createdCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => s.choice.action === "create").length;
+const made = (s: Shown): boolean => s.choice.action === "create" && !currencyUnknown(s.row);
+
+/** FR 8: the accounts that will be made — the rows shown with «Створити рахунок» that can be made. */
+export const createdCount = (shown: readonly Shown[]): number => shown.filter(made).length;
 
 /** FR 8: the accounts that will be made with no balance for today in any currency (the balance is then incomplete). */
 export const lackingCount = (shown: readonly Shown[]): number =>
-  shown.filter((s) => s.choice.action === "create" && Object.keys(s.choice.balances ?? {}).length === 0)
-    .length;
+  shown.filter((s) => made(s) && Object.keys(s.choice.balances ?? {}).length === 0).length;
 
 /** FR 6 (AC30): the bank and the card the file names for its one account, as row data. */
 export interface Facts {
@@ -290,7 +279,7 @@ export function decisionsOf(
     if (c.action === "create") {
       const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
       // IMP-08@main-flows FR 7: a file that names no currency (sheets, columns) makes its account in the space's currency.
-      const currency = c.currency ?? r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
+      const currency = r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
       return {
         ...base,
         ...(r.name ? { name: r.name } : {}),

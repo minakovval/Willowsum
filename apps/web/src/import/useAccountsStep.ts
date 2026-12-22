@@ -16,7 +16,6 @@ import {
   defaultChoice,
   namedFromFile,
   maskTail,
-  needsCurrency,
   offeredBalance,
   rowId,
   savedChoice,
@@ -81,8 +80,6 @@ export function useAccountsStep(batchId: string) {
   /** The rows whose decision the server refused, with the issue's code; cleared when the row's choice is saved. */
   const [refused, setRefused] = useState<ReadonlyMap<string, string>>(new Map());
   const refusals = useRef(new Map<string, string>());
-  /** The currency the person chose for a row, kept while its choice is something else than «Створити рахунок». */
-  const chosenCurrency = useRef(new Map<string, string>());
   /** The rows whose last save failed: «Підтвердити рахунки» is not sent over a choice the server does not have (AC9). */
   const unsaved = useRef(new Set<string>());
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
@@ -322,14 +319,7 @@ export function useAccountsStep(batchId: string) {
         choice.action === "create" && choice.balances === undefined
           ? (old?.balances ?? (row ? offeredBalance(row) : undefined))
           : undefined;
-      if (old?.currency) chosenCurrency.current.set(id, old.currency);
-      const currency =
-        choice.action === "create" ? (choice.currency ?? chosenCurrency.current.get(id)) : undefined;
-      next.set(id, {
-        ...choice,
-        ...(given ? { balances: given } : {}),
-        ...(currency ? { currency } : {}),
-      });
+      next.set(id, { ...choice, ...(given ? { balances: given } : {}) });
       put(next);
       choice = next.get(id)!;
       setUndo(remember ?? null);
@@ -348,7 +338,6 @@ export function useAccountsStep(batchId: string) {
     const next = new Map(current.current);
     next.set(id, {
       action: "create",
-      ...(old.currency ? { currency: old.currency } : {}),
       ...(Object.keys(balances).length > 0 ? { balances } : {}),
     });
     current.current = next;
@@ -386,25 +375,10 @@ export function useAccountsStep(batchId: string) {
     [rows, save],
   );
 
-  /** FR 7: «Валюта рахунку» of a row whose file does not name it; saved at once with the row's balances. */
-  const setCurrency = useCallback(
-    (id: string, currency: string) => {
-      const old = current.current.get(id);
-      if (old?.action !== "create") return;
-      const choice: Choice = { ...old, currency };
-      const next = new Map(current.current);
-      next.set(id, choice);
-      put(next);
-      void save(rows, new Map([[id, choice]]));
-    },
-    [rows, put, save],
-  );
-
   const shown = useMemo(() => shownRows(rows, choices, fallback), [rows, choices, fallback]);
-  const open = shown.filter((s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation);
-  const unresolved = open.length;
-  /** Every row left open waits only for its account's currency: «Далі» says so. */
-  const currencyOnly = open.length > 0 && open.every((s) => needsCurrency(choices.get(s.id), s.row));
+  const unresolved = shown.filter(
+    (s) => !complete(choices.get(s.id), s.row) || s.row.awaitsConfirmation,
+  ).length;
   const waiting = useMemo(
     () => [...new Set(rows.filter((r) => r.awaitsConfirmation).flatMap((r) => r.parts.map((p) => p.fileId)))],
     [rows],
@@ -488,12 +462,10 @@ export function useAccountsStep(batchId: string) {
     refused,
     undo,
     unresolved,
-    currencyOnly,
     waiting,
     facts,
     choose,
     setBalance,
-    setCurrency,
     toggleCurrency,
     commitBalance,
     confirm,

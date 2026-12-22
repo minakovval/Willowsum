@@ -4197,18 +4197,14 @@ export const en: Messages = {
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",
   "importAccounts.saveFailed": "Error: could not save the choice. Try again.",
-  "importAccounts.currency.title": "Account currency",
-  "importAccounts.currency.label": "Currency of account {name}",
-  "importAccounts.currency.placeholder": "Choose a currency",
-  "importAccounts.currency.why.several":
-    "The operations are in several currencies, and the file does not say which one the account is in.",
-  "importAccounts.currency.why.one": "The file names the currency of the operations, not of the account.",
-  "importAccounts.next.currency": "Choose the account currency in every row that asks for it",
+  "importAccounts.currency.unknown":
+    "The currency of this account was not recognised, so it cannot be created yet. Choose an existing account or skip it.",
   "importAccounts.refused.title": "Not every choice was saved",
   "importAccounts.refused.saved": "The other choices are saved. Change the choice in these rows:",
   "importAccounts.refused.fix": "Change the choice in these rows:",
   "importAccounts.refused.row": "Not saved: {reason}",
-  "importAccounts.refused.currency": "the account currency is not chosen",
+  "importAccounts.refused.currency":
+    "the account's currency was not recognised — choose an existing account or skip it",
   "importAccounts.refused.name": "there is no name for the new account",
   "importAccounts.refused.unknownAccount": "the chosen account is no longer among yours — choose another one",
   "importAccounts.refused.iban": "the IBAN in the file differs from the IBAN of the chosen account",
