@@ -17,7 +17,7 @@ const ALLOWED_IMAGES = {
   'axllent/mailpit': 'MIT',
   'chrislusf/seaweedfs': 'Apache-2.0',
 };
-// Not on that list, one named exception (Q-115, its recommendation: ClamAV on the owner's own server): a separate
+// Not on that list, one named exception (Q-115, owner 2026-12-22: ClamAV on our own server): a separate
 // daemon the app talks to over TCP, never a library of our code and never shipped by us.
 const SEPARATE_DAEMONS = { 'clamav/clamav-debian': 'GPL-2.0' };
 

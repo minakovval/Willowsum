@@ -3,7 +3,7 @@ import type { ScanVerdict, VirusScanner } from "../../application/index.ts";
 import { FILE_LIMITS } from "../../domain/index.ts";
 
 /**
- * ClamAV on the owner's own server (Q-115: its recommendation stands until the owner answers), over clamd's INSTREAM
+ * ClamAV on our own server (Q-115, owner 2026-12-22), over clamd's INSTREAM
  * command: the bytes go to the daemon in length-prefixed chunks and nothing is written to a shared disk. The daemon
  * listens on a Unix socket or a loopback/private TCP port — the content is not encrypted on the way. Its
  * `StreamMaxLength`, `MaxFileSize` and `MaxScanSize` must be at least the largest file, and `AlertExceedsMax yes`:
