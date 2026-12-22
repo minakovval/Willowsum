@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T01:48:39.705Z",
-  "sha": "7fa9e6ca5191f949ffc2ff68c4bfcb2ec92e1323",
+  "generatedAt": "2026-12-22T01:56:52.534Z",
+  "sha": "bb72b9cd6fdd0c28656883326fa55282cee0aea9",
   "releases": [
     {
       "release": "PoC",
@@ -148,11 +148,11 @@
       "release": "ds",
       "slices": 36,
       "FR": {
-        "covered": 228,
+        "covered": 241,
         "total": 326
       },
       "AC": {
-        "covered": 249,
+        "covered": 261,
         "total": 349
       },
       "EC": {
@@ -160,7 +160,7 @@
         "total": 29
       },
       "items": {
-        "covered": 500,
+        "covered": 525,
         "total": 704
       }
     },
@@ -228,11 +228,11 @@
       "release": "web-mobile",
       "slices": 56,
       "FR": {
-        "covered": 188,
+        "covered": 200,
         "total": 377
       },
       "AC": {
-        "covered": 338,
+        "covered": 350,
         "total": 561
       },
       "EC": {
@@ -240,7 +240,7 @@
         "total": 43
       },
       "items": {
-        "covered": 545,
+        "covered": 569,
         "total": 981
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3327,
-    "mentions": 17433
+    "covered": 3370,
+    "mentions": 17504
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2014,20 +2014,47 @@
     "CMP-18:d297017b6fb8ab08",
     "CMP-19:2437bad93aa84e80",
     "CMP-19:27c422e6274a95f5",
+    "CMP-19:40a347e5ad77f6b6",
+    "CMP-19:6701ca0872499705",
+    "CMP-19:675293a62046ed1b",
+    "CMP-19:7cbd8064285165ad",
+    "CMP-19:8943092d49b165d0",
     "CMP-19:8fcc764f37bab87e",
     "CMP-19:9a614cd47bd1c561",
+    "CMP-19:9b81eb2f5b5b5317",
+    "CMP-19:9d8fe4812444facf",
+    "CMP-19:d9dd3b41e5cacf51",
+    "CMP-19:db4a161545be77b6",
+    "CMP-19:ee4b824d4867ef08",
+    "CMP-19:f0524ca3d2c4b985",
     "CMP-19:f36937015badcc0d",
+    "CMP-19:f9da8245213bce70",
     "CMP-20:086522b868372cf1",
+    "CMP-20:08cca6d06d466974",
+    "CMP-20:28af8ac90daa0d18",
+    "CMP-20:30a364d95f2e7708",
+    "CMP-20:3158a768877d39da",
+    "CMP-20:32728840d8cde3e7",
+    "CMP-20:36b43dfde770bfb1",
+    "CMP-20:40a620e70dea2991",
     "CMP-20:471439e9aa3e41b3",
     "CMP-20:5052becdf82b6924",
+    "CMP-20:53335692418202bd",
+    "CMP-20:551678d113c9e710",
     "CMP-20:57a686eb3e15d0a8",
     "CMP-20:5c72a2b649793533",
     "CMP-20:6321d4456eb53536",
     "CMP-20:7a73da1711f65d0c",
     "CMP-20:7b62e0ccff65ac3b",
+    "CMP-20:860c9b30aae18427",
     "CMP-20:9b1bb53048b3e9ae",
     "CMP-20:9c5fc3ed167eb049",
+    "CMP-20:aa46ee7266ea5a85",
+    "CMP-20:b7bf820d195c232e",
+    "CMP-20:d0b406c0d61689ea",
+    "CMP-20:d45ea0009d948758",
     "CMP-20:fb3fc969e428ae64",
+    "CMP-20:ff9cc8d9e9552356",
     "CMP-21:002b43dd9a32541b",
     "CMP-21:0aa3792aa9b79efa",
     "CMP-21:1f291359add5293a",
@@ -2056,11 +2083,20 @@
     "CMP-21:f865ea37af1481f2",
     "CMP-21:fe6b91bfbad492fd",
     "CMP-22:04fdce1e4b5ddf8f",
+    "CMP-22:065af06c95142c00",
+    "CMP-22:0d0b66a8e8d0a21c",
     "CMP-22:481102676f0e9410",
     "CMP-22:4c1d5d7ffbac78d9",
+    "CMP-22:658089d5e4e88214",
     "CMP-22:75f15187999bc1e7",
+    "CMP-22:761684ae60973fcc",
     "CMP-22:87e4e7abcf3eedf8",
+    "CMP-22:b1883f456fbff0a0",
+    "CMP-22:d39ca3f508c1d11a",
+    "CMP-22:deafbfc9c302962d",
+    "CMP-22:e4dff153b2b92d48",
     "CMP-22:ecef5287b47e008b",
+    "CMP-22:f9e0061b716b0f40",
     "CMP-23:23e9bf0443cc2839",
     "CMP-23:76a6e604165288e1",
     "CMP-23:8384665661021ff5",
@@ -2075,8 +2111,14 @@
     "CMP-24:e637a19a96484370",
     "CMP-24:f4b69dfecff8e94b",
     "CMP-25:086fdedbf1f7cde4",
+    "CMP-25:1d29af75558318c9",
+    "CMP-25:211bac12091f4c1a",
+    "CMP-25:659e673e8f85e4fc",
+    "CMP-25:9bea72bed77dc54e",
+    "CMP-25:abf7c1163c85aee8",
     "CMP-25:b35a50f8e55106b2",
     "CMP-25:cc18824640de3fb4",
+    "CMP-25:e41aa709e06668c7",
     "CMP-25:e420badbc39edc0f",
     "CMP-26:06a8b34c00f47eb4",
     "CMP-26:07d0369303d55fb8",
@@ -2660,6 +2702,7 @@
     "DS-09:08910d59efbd81d9",
     "DS-09:14a37ded0afe1fdc",
     "DS-09:1cd8499ee30ef42a",
+    "DS-09:2ec4eea054612d56",
     "DS-09:5192af262724dd3d",
     "DS-09:522e48833d4a5614",
     "DS-09:5326e7cc53484601",
