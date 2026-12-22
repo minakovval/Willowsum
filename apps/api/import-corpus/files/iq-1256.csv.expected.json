@@ -1,0 +1,89 @@
+{
+  "file": "iq-1256.csv",
+  "country": "IQ",
+  "region": "middle-east",
+  "locale": "ar-IQ",
+  "format": "csv",
+  "encoding": "windows-1256",
+  "accountCurrency": "IQD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Windows-1256", "динар має три знаки за ISO 4217 при сумах у тисячі динарів"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "4794526.500",
+  "closing": "7757152.000",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "3866410.500",
+      "currency": "IQD",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-11962.500",
+      "currency": "IQD",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-98426.000",
+      "currency": "IQD",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-71311.000",
+      "currency": "IQD",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-1041230.500",
+      "currency": "IQD",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-13485.000",
+      "currency": "IQD",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-148480.000",
+      "currency": "IQD",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "710224.500",
+      "currency": "IQD",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-261391.500",
+      "currency": "IQD",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "43239.000",
+      "currency": "IQD",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-5510.000",
+      "currency": "IQD",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-5452.000",
+      "currency": "IQD",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

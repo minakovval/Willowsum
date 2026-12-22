@@ -1,0 +1,89 @@
+{
+  "file": "dz-french-arabic.csv",
+  "country": "DZ",
+  "region": "africa",
+  "locale": "fr-DZ",
+  "format": "csv",
+  "encoding": "utf-8-bom",
+  "accountCurrency": "DZD",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["французько-арабські заголовки", "«1 234,56»"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "196708.50",
+  "closing": "416376.00",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "379404.00",
+      "currency": "DZD",
+      "description": "VIR SALAIRE SOCIÉTÉ FICTIVE"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1800.00",
+      "currency": "DZD",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2584.50",
+      "currency": "DZD",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-12220.50",
+      "currency": "DZD",
+      "description": "PRLV EAU DE LA VILLE FICTIVE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-153843.00",
+      "currency": "DZD",
+      "description": "VIR À M. DUPONT EXEMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-6724.50",
+      "currency": "DZD",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-15102.00",
+      "currency": "DZD",
+      "description": "RETRAIT DAB ÉTOILE"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "47749.50",
+      "currency": "DZD",
+      "description": "VIR REÇU DE MME MARTIN TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-16330.50",
+      "currency": "DZD",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "2739.00",
+      "currency": "DZD",
+      "description": "REMBOURSEMENT BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-619.50",
+      "currency": "DZD",
+      "description": "FRAIS DE TENUE DE COMPTE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1000.50",
+      "currency": "DZD",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    }
+  ]
+}

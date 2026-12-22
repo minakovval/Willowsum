@@ -1,0 +1,89 @@
+{
+  "file": "py-guaranies.csv",
+  "country": "PY",
+  "region": "americas",
+  "locale": "es-PY",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "PYG",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["гуарані без дробів: «Gs. 125.000» — сто двадцять п'ять тисяч", "крапка між тисячами"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "30970800",
+  "closing": "38053700",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "16614100",
+      "currency": "PYG",
+      "description": "NÓMINA EMPRESA FICTICIA S.L."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-119000",
+      "currency": "PYG",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-660100",
+      "currency": "PYG",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-495500",
+      "currency": "PYG",
+      "description": "RECIBO AGUA MUNICIPAL FICTICIA"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-7927600",
+      "currency": "PYG",
+      "description": "TRANSFERENCIA A JOSÉ PRUEBA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-137700",
+      "currency": "PYG",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-1097900",
+      "currency": "PYG",
+      "description": "RETIRADA CAJERO 0193"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "2914100",
+      "currency": "PYG",
+      "description": "TRANSFERENCIA DE MARÍA MUESTRA"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-2067400",
+      "currency": "PYG",
+      "description": "COMPRA TARJETA PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "216500",
+      "currency": "PYG",
+      "description": "DEVOLUCIÓN PANADERÍA EJEMPLO"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-10200",
+      "currency": "PYG",
+      "description": "COMISIÓN MANTENIMIENTO"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-146400",
+      "currency": "PYG",
+      "description": "PAGO CAFÉ ÑANDÚ"
+    }
+  ]
+}
