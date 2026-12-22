@@ -60,9 +60,7 @@ describe("design v2 windows and states (CMP-21, CMP-23, CMP-24, CMP-14)", () => 
     expect(rule(`${V2} .ws-dialog-title`)["font-size"]).toBe("var(--ws-text-heading-3-size)");
     expect(rule(`${V2} .ws-dialog-text`).color).toBe("var(--ws-ink)");
     expect(rule(`${V2} .ws-dialog[data-align] .ws-dialog-head`)["text-align"]).toBe("start");
-    expect(
-      rule(`${V2} .ws-dialog-actions:not([data-layout="column"], [data-bar="form"])`)["justify-content"],
-    ).toBe("end");
+    expect(rule(`${V2} .ws-dialog-actions:not([data-layout="column"])`)["justify-content"]).toBe("flex-end");
     expect(rule(".ws-dialog-title")["font-size"]).toBe("var(--ws-text-heading-2-size)");
     expect(rule('.ws-dialog[data-align="center"] .ws-dialog-head')["text-align"]).toBe("center");
   });
