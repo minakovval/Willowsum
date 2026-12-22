@@ -1575,6 +1575,9 @@ describe("NFR-12@accounts FR 4, FR 6: a legal hold stops every final deletion un
           store: async () => {
             throw new Error("unused");
           },
+          receive: async () => {
+            throw new Error("unused");
+          },
           remove: async () => {},
           link: async () => {
             throw new Error("unused");
