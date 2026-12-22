@@ -224,3 +224,132 @@ describe("measure-import-corpus second view: the right answer and nothing more",
     expect(outcomes.answered!["engine-order.csv"]).toBe("asked-right");
   });
 });
+
+describe("measure-import-corpus unread rows and rows paired by amount", () => {
+  const rows = [
+    ["2025-01-05", "-3.50", "EUR"],
+    ["2025-01-06", "1000.00", "EUR"],
+    ["2025-01-07", "-700.00", "EUR"],
+  ];
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "measure-unread-"));
+    // The second row has no date: the product does not write it and names it in the error file. Its amount is wrong too,
+    // and the date flag is not about the amount: the row's own warning covers it.
+    writeFileSync(
+      join(dir, "unread.csv"),
+      "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n,Salary,1200.00\n2025-01-07,Rent,-700.00\n",
+    );
+    // An extra row on top and a wrong date: the salary is paired with its own row by the amount, not with the refund.
+    writeFileSync(
+      join(dir, "shifted.csv"),
+      "Date,Description,Amount\n2025-01-04,Refund,50.00\n2025-01-05,Coffee,-3.50\n2025-01-09,Salary,1000.00\n2025-01-07,Rent,-700.00\n",
+    );
+    writeFileSync(
+      join(dir, "truth.json"),
+      JSON.stringify({ "unread.csv": { rows }, "shifted.csv": { rows } }),
+    );
+    const result = run(
+      "--truth",
+      join(dir, "truth.json"),
+      "--files",
+      dir,
+      "--out",
+      dir,
+      "--today",
+      "2025-12-31",
+    );
+    expect(result.status).toBe(0);
+  });
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const result = (file: string) =>
+    (
+      JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as {
+        file: string;
+        outcome: string;
+        wrong: Record<string, number>;
+        questions: string[];
+      }[]
+    ).find((r) => r.file === file);
+
+  it("counts every wrong field of a row the product shows as unread as warned (5)", () => {
+    expect(result("unread.csv")?.wrong.amount).toBe(1);
+    expect(result("unread.csv")?.questions).toContain("рядок:не прочитано");
+    expect(result("unread.csv")?.outcome).toBe("flagged-wrong");
+  });
+
+  it("pairs a row with a wrong date by its amount", () => {
+    expect(result("shifted.csv")?.wrong).toMatchObject({ date: 1, amount: 0, extra: 1 });
+    expect(result("shifted.csv")?.outcome).toBe("silent-money");
+  });
+});
+
+describe("measure-import-corpus an unread row when the flags count for nothing", () => {
+  // The corpus file id-debit-kredit.csv: more than a tenth of its fields carry a flag and not every flagged field is wrong,
+  // so the flags count for nothing; the rows the product shows as unread stay covered all the same.
+  const corpus = fileURLToPath(new URL("../import-corpus/files/", import.meta.url));
+  it("keeps an unread row covered whole under the tenth rule (5, not 8)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-unread-tenth-"));
+    try {
+      const file = "id-debit-kredit.csv";
+      writeFileSync(join(dir, file), readFileSync(join(corpus, file)));
+      const expected = JSON.parse(readFileSync(join(corpus, `${file}.expected.json`), "utf8")) as {
+        rows: { date: string; amount: string; currency: string }[];
+      };
+      const rows = expected.rows.map((r) => [r.date, r.amount, r.currency]);
+      writeFileSync(join(dir, "truth.json"), JSON.stringify({ [file]: { rows } }));
+      const result = run(
+        "--truth",
+        join(dir, "truth.json"),
+        "--files",
+        dir,
+        "--out",
+        dir,
+        "--today",
+        "2025-12-31",
+      );
+      expect(result.status).toBe(0);
+      const [r] = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as {
+        outcome: string;
+        silentRows: number;
+        questions: string[];
+      }[];
+      expect(r?.questions).toContain("рядок:не прочитано");
+      expect(r?.silentRows).toBe(0);
+      expect(r?.outcome).toBe("flagged-wrong");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("measure-import-corpus a right row the product does not write", () => {
+  it("makes the file an error with a warning (5), not «правильно із зайвою позначкою» (2)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "measure-unread-right-"));
+    try {
+      // Read right, but the product takes HRK only before 2023-01-01: no row is written, each is in the error file.
+      writeFileSync(
+        join(dir, "hrk.csv"),
+        "Date,Description,Amount\n2025-01-05,Coffee,-3.50\n2025-01-06,Salary,1000.00\n",
+      );
+      const rows = [
+        ["2025-01-05", "-3.50", "HRK"],
+        ["2025-01-06", "1000.00", "HRK"],
+      ];
+      writeFileSync(join(dir, "truth.json"), JSON.stringify({ "hrk.csv": { rows } }));
+      expect(
+        run("--truth", join(dir, "truth.json"), "--files", dir, "--out", dir, "--today", "2025-12-31").status,
+      ).toBe(0);
+      const [r] = JSON.parse(readFileSync(join(dir, "results.json"), "utf8")) as {
+        outcome: string;
+        questions: string[];
+      }[];
+      expect(r?.questions).toContain("рядок:не прочитано");
+      expect(r?.outcome).toBe("flagged-wrong");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
