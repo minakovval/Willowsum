@@ -357,6 +357,20 @@
   background: var(--ws-surface-100);
 }
 
+/* FIN-01@accounts FR 24: «Підключити банк» cannot be chosen — muted, no hover, no arrow; its reason stays readable. */
+.accounts-way--disabled {
+  width: 100%;
+  background: var(--ws-surface-200);
+  color: var(--ws-ink-muted);
+  font: inherit;
+  text-align: start;
+  cursor: not-allowed;
+}
+
+.accounts-way--disabled:hover {
+  background: var(--ws-surface-200);
+}
+
 .accounts-way:focus-visible {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: var(--ws-focus-ring-offset);

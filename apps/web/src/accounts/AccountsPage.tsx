@@ -9,9 +9,10 @@ import {
   FilterRow,
   Icon,
   ListPanelTemplate,
+  PageTabs,
   SkeletonShapes,
 } from "@willowsum/ui";
-import { ACCOUNTS, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
+import { ACCOUNTS, childPath, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -20,7 +21,7 @@ import { WithSpaceToday } from "../space/today.tsx";
 import { AddAccountDialog } from "./AddAccountDialog.tsx";
 import { NewAccountDialog } from "./NewAccountDialog.tsx";
 import { KINDS, type AccountKind } from "./newAccount.ts";
-import { AccountGroup } from "./AccountGroup.tsx";
+import { AccountGroup, isConnected } from "./AccountGroup.tsx";
 import { useAccounts, useAccountsSummary, useFavourite, type Account, type AccountsSummary } from "./api.ts";
 import {
   FILTER_FIELDS,
@@ -34,11 +35,20 @@ import { MoneyTogether, RateBanner, Sources } from "./Summary.tsx";
 import "./accounts.css";
 
 /**
- * S-050 «Рахунки» (FIN-01@PoC c), GRID-02@PoC FR 1; canvas PocMoneyAccounts, PocMoneyAccountsStale): the header with
- * «Імпортувати виписку» and «Додати рахунок» and no tabs, «Гроші разом» 8 + «Джерела даних» 4, the list toolbar,
- * then the groups «Готівкові» and «Кредитні» on the full 12 columns. No brokerage accounts in «Гроші».
+ * S-050 «Рахунки» (FIN-01@accounts, GRID-02@accounts FR 1; canvas v2 V2-S050): the header with «Додати дані з файлів»
+ * and «Додати рахунок», the tabs «Рахунки» · «Підключення» (FR 21), «Гроші разом» 8 + «Джерела даних» 4, the list
+ * toolbar, then the groups «Готівкові» and «Кредитні» on the full 12 columns. No brokerage accounts in «Гроші». The
+ * content of the tab «Підключення» is not built yet (wave 18 row 36).
  */
-export function AccountsPage({ creating = false, today }: { creating?: boolean; today?: string }) {
+export function AccountsPage({
+  creating = false,
+  today,
+  tab = "list",
+}: {
+  creating?: boolean;
+  today?: string;
+  tab?: "list" | "connections";
+}) {
   const t = useT();
   const title = t(ACCOUNTS.label);
   useDocumentTitle(title);
@@ -65,58 +75,81 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
         {none ? null : (
           <div className="accounts-head-actions">
             <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
-            <AddButton primary onClick={add} />
+            <AddButton onClick={add} />
           </div>
         )}
       </div>
       {off ? (
         <EmptyState icon={ACCOUNTS.icon} />
-      ) : accounts.state.kind === "loading" ? (
-        <AccountsLoading />
-      ) : accounts.state.kind === "error" ? (
-        <AccountsError supportId={accounts.state.supportId} retry={accounts.retry} />
-      ) : none ? (
-        <div className="accounts-grid">
-          {/* FR 22: closed accounts stay reachable through «Показати закриті» even when no account is active. */}
-          <Toolbar
-            showClosed={showClosed}
-            onShowClosed={setShowClosed}
-            filters={filters}
-            onFilters={setFilters}
-            query={query}
-            onQuery={setQuery}
-            accounts={[]}
-          />
-          <AccountsEmpty onAdd={add} />
-        </div>
-      ) : accounts.state.kind === "ready" ? (
-        <div className="accounts-grid">
-          {summary.state.kind === "ready" && summary.state.data.moneyTogether.staleRateCount > 0 ? (
-            <RateBanner summary={summary.state.data} />
+      ) : (
+        <PageTabs
+          label={title}
+          panelId="accounts"
+          selected={tab}
+          tabs={[
+            { id: "list", label: title, href: hrefFor(ACCOUNTS.path) },
+            {
+              id: "connections",
+              label: t("accounts.tab.connections"),
+              href: hrefFor(childPath("accountConnections")),
+            },
+          ]}
+        >
+          {tab === "connections" ? (
+            <EmptyState icon={ACCOUNTS.icon} />
+          ) : accounts.state.kind === "loading" ? (
+            <AccountsLoading />
+          ) : accounts.state.kind === "error" ? (
+            <AccountsError supportId={accounts.state.supportId} retry={accounts.retry} />
+          ) : none ? (
+            <div className="accounts-grid">
+              {/* FR 22: closed accounts stay reachable through «Показати закриті» even when no account is active. */}
+              <Toolbar
+                showClosed={showClosed}
+                onShowClosed={setShowClosed}
+                filters={filters}
+                onFilters={setFilters}
+                query={query}
+                onQuery={setQuery}
+                accounts={[]}
+              />
+              <AccountsEmpty onAdd={add} />
+            </div>
+          ) : accounts.state.kind === "ready" ? (
+            <div className="accounts-grid">
+              {summary.state.kind === "ready" && summary.state.data.moneyTogether.staleRateCount > 0 ? (
+                <RateBanner summary={summary.state.data} />
+              ) : null}
+              <MoneyTogether state={summary.state} retry={summary.retry} />
+              <Sources
+                state={summary.state}
+                connected={
+                  accounts.state.data.filter((a) => a.status === "active" && isConnected(a.source)).length
+                }
+              />
+              <Toolbar
+                showClosed={showClosed}
+                onShowClosed={setShowClosed}
+                filters={filters}
+                onFilters={setFilters}
+                query={query}
+                onQuery={setQuery}
+                accounts={accounts.state.data}
+              />
+              <Groups
+                accounts={accounts.state.data}
+                filters={filters}
+                query={query}
+                sort={sort}
+                onSort={() => setSort((d) => (d === "asc" ? "desc" : "asc"))}
+                showClosed={showClosed}
+                summary={summary.state.kind === "ready" ? summary.state.data : null}
+                favourite={favourite}
+              />
+            </div>
           ) : null}
-          <MoneyTogether state={summary.state} retry={summary.retry} />
-          <Sources state={summary.state} />
-          <Toolbar
-            showClosed={showClosed}
-            onShowClosed={setShowClosed}
-            filters={filters}
-            onFilters={setFilters}
-            query={query}
-            onQuery={setQuery}
-            accounts={accounts.state.data}
-          />
-          <Groups
-            accounts={accounts.state.data}
-            filters={filters}
-            query={query}
-            sort={sort}
-            onSort={() => setSort((d) => (d === "asc" ? "desc" : "asc"))}
-            showClosed={showClosed}
-            summary={summary.state.kind === "ready" ? summary.state.data : null}
-            favourite={favourite}
-          />
-        </div>
-      ) : null}
+        </PageTabs>
+      )}
       <AddAccountDialog open={adding} onClose={() => setAdding(false)} />
       {creating ? (
         <WithSpaceToday today={today}>
@@ -414,7 +447,7 @@ function AccountsError({ supportId, retry }: { supportId: string | undefined; re
   );
 }
 
-/** Empty: «Рахунків ще немає» with «Додати дані з файлів» and «Додати рахунок вручну» (GRID-02@main-flows AC1, EC1). */
+/** Empty: «Додайте перший рахунок» with «Додати дані з файлів» and «Додати рахунок вручну» (GRID-02@accounts EC 1). */
 function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
   return (
@@ -438,13 +471,14 @@ function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-function AddButton({ primary = false, onClick }: { primary?: boolean; onClick: () => void }) {
+/** FIN-01@accounts FR 23, CMP-01: the page's main action is `tonal`. */
+function AddButton({ onClick }: { onClick: () => void }) {
   const t = useT();
   return (
     <Button
       // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
       icon="plus"
-      variant={primary ? "primary" : "secondary"}
+      variant="tonal"
       label={t("accounts.add")}
       onClick={onClick}
     />

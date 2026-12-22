@@ -138,6 +138,7 @@ export function suggestionsOriginOf(hash: string): string | null {
 export type ChildId =
   | "importHistory"
   | "importTemplates"
+  | "accountConnections"
   | "review"
   | "pairs"
   | "rules"
@@ -198,6 +199,13 @@ export const CHILDREN: readonly ChildDef[] = [
     parent: TRANSACTIONS,
     path: `${TRANSACTIONS.path}/new`,
     title: "page.newTransaction",
+  },
+  // FIN-01@accounts FR 21: the tab «Підключення» of the page «Рахунки» (its content is wave 18 row 36).
+  {
+    id: "accountConnections",
+    parent: ACCOUNTS,
+    path: `${ACCOUNTS.path}/connections`,
+    title: "accounts.tab.connections",
   },
   { id: "newAccount", parent: ACCOUNTS, path: `${ACCOUNTS.path}/new`, title: "page.newAccount" },
   { id: "newGoal", parent: GOALS, path: `${GOALS.path}/new`, title: "page.newGoal" },

@@ -149,13 +149,13 @@ const names = () =>
   [...document.querySelectorAll(".accounts-name .accounts-name-text")].map((n) => plain(n.textContent));
 
 describe("FIN-01@poc FR 23: header and list toolbar of «Рахунки»", () => {
-  it("FIN-01@poc FR 23: the header has «Імпортувати виписку» and the primary «Додати рахунок» and no «…»; the toolbar above the table has the search and «Фільтри» (with «Показати закриті» in its panel), no button «Параметри», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {
+  it("FIN-01@accounts FR 23, FIN-01@poc FR 23: the header has «Імпортувати виписку» and the main action «Додати рахунок» and no «…»; the toolbar above the table has the search and «Фільтри» (with «Показати закриті» in its panel), no button «Параметри», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {
     open();
     await screen.findByText("Євро");
     const head = document.querySelector(".accounts-head")!;
     expect(within(head as HTMLElement).getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
     const add = within(head as HTMLElement).getByRole("button", { name: "Додати рахунок" });
-    expect(add.className).toContain("ws-button-primary");
+    expect(add.className).toContain("ws-button-tonal");
     expect(within(head as HTMLElement).getAllByRole("button")).toHaveLength(1);
     expect(plain(filtersButton().textContent)).toBe("Фільтри");
     // CMP-60@poc AC1, AC3: the row has the search and «Фільтри» and nothing else; «Показати закриті» is in the panel.

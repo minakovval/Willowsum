@@ -2,6 +2,8 @@ import { useState } from "react";
 import { formatNumber, useI18n } from "@willowsum/i18n";
 import { Banner, Button, Skeleton } from "@willowsum/ui";
 import type { AccountsSummary, Loaded } from "./api.ts";
+import { childPath } from "../routing/routes.ts";
+import { hrefFor } from "../routing/useHashPath.ts";
 import { counted, money, rateDate } from "./format.ts";
 
 type Breakdown = AccountsSummary["moneyTogether"]["breakdown"][number];
@@ -105,8 +107,12 @@ function LegendItem({ item, index, profile }: { item: Breakdown; index: number; 
   );
 }
 
-/** FIN-01@PoC FR 21: «Джерела даних» — «Імпорт виписок» and «Вручну» with the number of active accounts in each. */
-export function Sources({ state }: { state: Loaded<AccountsSummary> }) {
+/**
+ * FIN-01@accounts FR 21: «Джерела даних» — «Підключені банки», «Імпорт виписок» and «Вручну» with the number of active
+ * accounts in each, and «Керувати підключеннями» to the tab «Підключення». The summary does not count connected
+ * accounts yet, so `connected` is counted from the list.
+ */
+export function Sources({ state, connected }: { state: Loaded<AccountsSummary>; connected: number }) {
   const { t, locale } = useI18n();
   const titleId = "accounts-sources";
   if (state.kind === "off") return null;
@@ -126,10 +132,14 @@ export function Sources({ state }: { state: Loaded<AccountsSummary> }) {
               t,
               locale,
               "accounts.activeCount",
-              state.data.sources.import + state.data.sources.manual,
+              connected + state.data.sources.import + state.data.sources.manual,
             )}
           </p>
           <dl className="accounts-sources-list">
+            <div>
+              <dt>{t("accounts.sources.connected")}</dt>
+              <dd>{counted(t, locale, "accounts.sources.count", connected)}</dd>
+            </div>
             <div>
               <dt>{t("accounts.sources.import")}</dt>
               <dd>{counted(t, locale, "accounts.sources.count", state.data.sources.import)}</dd>
@@ -141,6 +151,12 @@ export function Sources({ state }: { state: Loaded<AccountsSummary> }) {
           </dl>
         </>
       )}
+      <Button
+        label={t("accounts.sources.manage")}
+        variant="quiet"
+        size="sm"
+        href={hrefFor(childPath("accountConnections"))}
+      />
     </section>
   );
 }

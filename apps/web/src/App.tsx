@@ -117,6 +117,8 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       if (tab) return <DebtsScreen tab={tab} />;
       // FIN-12@PoC c), GRID-02@PoC FR 2: S-053 «Картка рахунку».
       if (route.child.id === "account") return <AccountCardPage />;
+      // FIN-01@accounts FR 21: the tab «Підключення» of «Рахунки».
+      if (route.child.id === "accountConnections") return <AccountsPage tab="connections" />;
       // FIN-01@PoC c2): S-052 «Новий рахунок» over S-050 «Рахунки».
       if (route.child.id === "newAccount") return <AccountsPage creating />;
       // BUD-02@PoC f): S-128 «Рахунки бюджету» and S-288 «Загальне».

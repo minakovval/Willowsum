@@ -12,7 +12,7 @@ interface Way {
   recommended: boolean;
 }
 
-/** FIN-01@PoC FR 24, AC16: the order is fixed — import first («Рекомендовано»), then by hand. No «Підключити банк». */
+/** FIN-01@accounts FR 24, AC 16: the order is fixed — import first («Рекомендовано»), then by hand, then the bank. */
 const WAYS: readonly Way[] = [
   {
     id: "import",
@@ -33,9 +33,9 @@ const WAYS: readonly Way[] = [
 ];
 
 /**
- * S-051 «Додати рахунок · вибір способу» (FIN-01@PoC FR 24, AC16; canvas PocMoneyAddAcc, PocMoneyAddAccTexts): a
- * dialog with two ways as links — «Імпортувати виписку» opens the import wizard, «Додати вручну» the form «Новий
- * рахунок» (S-052) — and «Скасувати».
+ * S-051 «Додати рахунок · вибір способу» (FIN-01@accounts FR 24, AC 16; canvas v2 V2-S051): two ways as links —
+ * «Додати дані з файлів» opens the import wizard, «Додати вручну» the form «Новий рахунок» (S-052) — then «Підключити
+ * банк», disabled with a visible reason (no handler: a press does nothing), and «Скасувати».
  */
 export function AddAccountDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
@@ -66,6 +66,28 @@ export function AddAccountDialog({ open, onClose }: { open: boolean; onClose: ()
             </a>
           </li>
         ))}
+        <li>
+          {/* Focusable, so a keyboard user reaches the reason; `aria-disabled`, not `disabled`. */}
+          <button
+            type="button"
+            className="accounts-way accounts-way--disabled"
+            aria-disabled="true"
+            aria-labelledby="accounts-way-connect"
+            aria-describedby="accounts-way-connect-text"
+          >
+            <span className="accounts-way-icon" aria-hidden="true">
+              <Icon name="accounts" size={20} />
+            </span>
+            <span className="accounts-stack">
+              <span className="accounts-way-title">
+                <strong id="accounts-way-connect">{t("accounts.addWay.connect")}</strong>
+              </span>
+              <span id="accounts-way-connect-text" className="accounts-small">
+                {t("accounts.addWay.connect.text")}
+              </span>
+            </span>
+          </button>
+        </li>
       </ul>
     </Dialog>
   );

@@ -23,7 +23,11 @@ const KIND: Readonly<Record<string, MessageKey>> = {
 const SOURCE: Readonly<Record<string, MessageKey>> = {
   manual: "accounts.source.manual",
   import: "accounts.source.import",
+  connection: "accounts.source.connection",
 };
+
+/** A source the API may add later (`x-extensible-enum`): an account of a bank connection (FIN-01@accounts FR 14). */
+export const isConnected = (source: string): boolean => source === "connection";
 
 /**
  * FIN-01@PoC FR 13, FR 14, FR 16, FR 19, FR 22 (canvas PocMoneyAccounts): one group of the list — «Готівкові» with the
