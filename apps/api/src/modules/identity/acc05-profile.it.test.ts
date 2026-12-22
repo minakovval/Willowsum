@@ -191,7 +191,9 @@ beforeAll(async () => {
         entitlements: "all-enabled",
         flags: {
           ...fakeFlags(),
-          isEnabledForAll: async (flag: string) => flag !== "identity.profile" || profileFlagOn,
+          // ACC-05@poc: the email change (ACC-05@accounts) is switched off here, as in a release without it.
+          isEnabledForAll: async (flag: string) =>
+            flag !== "identity.email-change" && (flag !== "identity.profile" || profileFlagOn),
         },
         identity: services,
         spaces,
@@ -221,6 +223,7 @@ describe("ACC-05@poc FR 1: the profile shows the name and the email (read only);
       email,
       locale: "uk-UA",
       timeZone: "Europe/Kyiv",
+      pendingEmail: null,
     });
   });
 

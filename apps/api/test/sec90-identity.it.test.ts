@@ -407,6 +407,7 @@ describe("sec90 DB isolation (ARC-03, ADR-0009)", () => {
     const tables = rows.map((r) => r.tablename as string);
     expect(tables).toEqual([
       "accounts",
+      "email_changes",
       "email_confirmations",
       "not_me_links",
       "password_resets",
