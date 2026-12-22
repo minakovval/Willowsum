@@ -530,16 +530,23 @@ export function usdBetween(sessions, a, b, promos = []) {
 // What one weekly limit holds, in dollars at API prices: the spend from the week's reset to a snapshot ÷ its share.
 // Snapshots taken under 10 % into the week are too noisy and are skipped; the median of the rest is used. A snapshot
 // whose window starts at an off-schedule reset is skipped too: the time of that reset is not known exactly.
-export function limitCapacity(sessions, snaps, { promotions = [], resets = [] } = NO_PERIODS) {
-  const caps = snaps.filter((s) => s.weeklyUsedPct >= 10).map((s) => {
+export function limitCapacity(sessions, snaps, periods = NO_PERIODS) {
+  const caps = capacityReadings(sessions, snaps, periods).values.sort((x, y) => x - y);
+  return caps.length ? caps[Math.floor(caps.length / 2)] : null;
+}
+// The capacity each usable reading gives, and how many readings were left out because their window starts at an
+// off-schedule reset: the page counts only the readings really used.
+export function capacityReadings(sessions, snaps, { promotions = [], resets = [] } = NO_PERIODS) {
+  let skipped = 0;
+  const values = snaps.filter((s) => s.weeklyUsedPct >= 10).map((s) => {
     // `resetAt` may be a reset before the reading (the dashboard copies the file's last one): the week is the one the reading falls in.
     let reset = Date.parse(s.resetAt);
     while (reset - 7 * DAY >= Date.parse(s.at)) reset -= 7 * DAY;
     while (reset < Date.parse(s.at)) reset += 7 * DAY;
-    if (windowStart(reset - 7 * DAY, Date.parse(s.at), resets).extra !== null) return 0;
+    if (windowStart(reset - 7 * DAY, Date.parse(s.at), resets).extra !== null) { skipped += 1; return 0; }
     return usdBetween(sessions, reset - 7 * DAY, Date.parse(s.at), promotions) / (s.weeklyUsedPct / 100);
-  }).filter((x) => x > 0).sort((x, y) => x - y);
-  return caps.length ? caps[Math.floor(caps.length / 2)] : null;
+  }).filter((x) => x > 0);
+  return { values, skipped };
 }
 // Price of one estimated SP from the actual SP of every merged PR (owner, 2026-12-12: SP for all PRs, not the few with an estimate):
 // the median weekly price of one actual SP over finished weeks (the first, start-up week left out) × how much larger actual SP come out than estimates.

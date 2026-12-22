@@ -1242,6 +1242,12 @@ describe('PRC-02 (owner, 2026-12-22): holiday promotion and off-schedule reset i
     near(L.limitCapacity(sessions, [read1('2026-12-21T20:00:00Z', 50), read1('2026-12-22T06:30:00Z', 30)], P), 227);
     near(L.limitCapacity(sessions, [read1('2026-12-19T02:00:00Z', 24)], P), 200, 'a week before the promotion is unchanged');
   });
+  it('the readings really used for the capacity, and how many the off-schedule reset left out', () => {
+    const sessions = [{ start: new Date('2026-12-17T02:00:00Z'), end: new Date('2026-12-24T02:00:00Z'), usd: 168 }];
+    const read1 = (at, pct) => ({ at, weeklyUsedPct: pct, resetAt: '2026-12-24T02:00:00Z' });
+    const r = L.capacityReadings(sessions, [read1('2026-12-21T20:00:00Z', 50), read1('2026-12-22T06:30:00Z', 30), read1('2026-12-22T12:02:00Z', 71), read1('2026-12-19T02:00:00Z', 5)], P);
+    assert.deepEqual([r.values.length, r.skipped], [1, 2]);
+  });
   it('the window starts at the later of the scheduled and the off-schedule reset', () => {
     const scheduled = t('2026-12-17T02:00:00Z');
     assert.deepEqual(L.windowStart(scheduled, t('2026-12-22T06:30:00Z'), P.resets), { start: t('2026-12-21T20:37:00Z'), extra: t('2026-12-21T20:37:00Z') });

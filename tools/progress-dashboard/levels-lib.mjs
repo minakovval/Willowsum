@@ -659,12 +659,13 @@ export function brokenBlock({ now, state, journal, tth }) {
 }
 
 // The row on a holiday promotion while it runs (owner, 2026-12-22): real spend of the window and what of it counts.
-export function promoPart(promo) {
+export function promoPart(promo, recordedUntil) {
   if (!promo?.active || !finite(promo.usdReal) || !finite(promo.usdLimit)) return null;
   const to = ts(promo.to);
   if (to === null) return null;
-  const until = new Date(to).toLocaleString('uk-UA', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' о ', ' ');
-  return `акція до ${until} (Мадрид): з початку вікна ліміту витрачено $${Math.round(promo.usdReal)}, у ліміт пішло $${Math.round(promo.usdLimit)}`;
+  const madrid = (t) => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' о ', ' ');
+  const rec = ts(recordedUntil);
+  return `акція до ${madrid(to)} (Мадрид): витрачено $${Math.round(promo.usdReal)}, у ліміт $${Math.round(promo.usdLimit)} — за записаними сесіями${rec === null ? '' : ` (до ${madrid(rec)})`}`; // at most 120 characters (assertPublic)
 }
 
 // Д-12: will the weekly limit last. `weekSnapshots` of the limit box = the readings since the last reset.
@@ -682,7 +683,7 @@ export function limitBlock({ now, state, tth }) {
   const pct = Math.round((l.usedEst / l.cap) * 100);
   return todayBlock(id, title, q, href, { value: pct, unit: '%', state: flags.length ? flags.join('; ') : NORM,
     parts: [`прогноз: ${exhaust === null ? 'ліміт не вичерпається' : willRunOut ? `вичерпається ${dateOf(exhaust)} до скидання ${dateOf(reset)}` : `вичерпається ${dateOf(exhaust)}, після скидання`}`,
-      `знімків: ${snaps === null ? NO_DATA : `${snaps} за ${days ?? '?'} дн тижня`}`, ...[promoPart(l.promo)].filter(Boolean)] });
+      `знімків: ${snaps === null ? NO_DATA : `${snaps} за ${days ?? '?'} дн тижня`}`, ...[promoPart(l.promo, l.recordedUntil)].filter(Boolean)] });
 }
 
 // Д-13: will the current release be in time. The change per day is the move of the forecast date between the two newest history points.

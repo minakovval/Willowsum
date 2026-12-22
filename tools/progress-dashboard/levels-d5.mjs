@@ -145,7 +145,7 @@ export function releaseBlocks({ now, pth, state }) {
 export function limitBlocks({ now, th, pth, state, snapshots }) {
   const Q = 'Ліміт і прогноз', lim = state?.limit, out = [];
   out.push(lim && ok(lim.pctEst)
-    ? limited(block('d29-limit', 'Витрачено від тижневого ліміту (оцінка)', Q, { value: r1(lim.pctEst * 100), unit: '%', parts: [`вичерпається: ${dayOrNull(lim.exhaustAt) ?? NO_DATA}`, `скидання: ${dayOrNull(lim.nextReset) ?? NO_DATA}`, ...[promoPart(lim.promo)].filter(Boolean)] }), pth.limitShareMax * 100, lim.pctEst > pth.limitShareMax)
+    ? limited(block('d29-limit', 'Витрачено від тижневого ліміту (оцінка)', Q, { value: r1(lim.pctEst * 100), unit: '%', parts: [`вичерпається: ${dayOrNull(lim.exhaustAt) ?? NO_DATA}`, `скидання: ${dayOrNull(lim.nextReset) ?? NO_DATA}`, ...[promoPart(lim.promo, lim.recordedUntil)].filter(Boolean)] }), pth.limitShareMax * 100, lim.pctEst > pth.limitShareMax)
     : { ...noData('d29-limit', 'Витрачено від тижневого ліміту (оцінка)', Q, { unit: '%' }), threshold: pth.limitShareMax * 100, over: false });
   // accuracy: the forecast date of each release on the last history point at least `periodDays` old against the newest point
   const hist = (Array.isArray(state?.fcHistory) ? state.fcHistory : []).filter((h) => h && dayOrNull(h.date) && h.rel && typeof h.rel === 'object').sort((a, b) => a.date.localeCompare(b.date));
