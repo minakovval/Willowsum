@@ -194,11 +194,7 @@ export function reviewRows(
   });
 }
 
-/**
- * The apply takes no row of an account without a decision, so `fileRows` says nothing of it — yet the row is not «гаразд»
- * for that: it is judged by its own date, amount and currency (a row without a currency of its own is not refused for
- * it — the account brings one). Rows of a skipped account are in the plan, as they were.
- */
+/** `fileRows` takes no row of an account without a decision: each is judged by its own fields (its account lends a currency). */
 function undecidedIssues(
   events: readonly StatementEvent[],
   plan: FilePlan,
@@ -210,7 +206,9 @@ function undecidedIssues(
     .filter((a) => !decided.has(a.key))
     .flatMap((a) => {
       const own = events.filter((e) => e.account === a.key);
-      const bare = new Set(own.filter((e) => !(e.legs[0]?.currency ?? e.currency)).map((e) => e.row));
+      const bare = new Set(
+        own.filter((e) => !(e.legs[0]?.currency ?? e.currency ?? e.currencyAbsent)).map((e) => e.row),
+      );
       const part = { ...plan, accounts: [{ key: a.key, accountId: null }] };
       const accountCurrency = a.currency ?? review.accountCurrency;
       return fileRows(own, part, { ...review, accountCurrency }).issues.filter(

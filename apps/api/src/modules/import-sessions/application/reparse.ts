@@ -21,7 +21,7 @@ import {
   type IdentityRow,
 } from "../domain/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
-import { movementOf, type RowIssue, type RowIssueDetail } from "./apply.ts";
+import { lentCurrency, movementOf, type RowIssue, type RowIssueDetail } from "./apply.ts";
 import { matchAccounts, type AccountMatch } from "./reparse-accounts.ts";
 import {
   BatchNotFoundError,
@@ -376,8 +376,8 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
 /**
  * The rows as the apply would take them under the reading's decisions, and the account each goes to (null — left out;
  * undefined — not chosen yet): a flipped sign, a chosen reading and a fee not in the amount are in the amount, a row
- * without a currency takes its account's, a row of a skipped account, of no account in a file that lists them, or one
- * the bank marked «Невдала» is left out.
+ * without a currency takes its account's unless it is asked, a row of a skipped account, of no account in a file that
+ * lists them, or one the bank marked «Невдала» is left out.
  */
 function appliedSides(r: Reading) {
   const sides = sidesOf(r);
@@ -407,7 +407,7 @@ function appliedSides(r: Reading) {
     sides.set(e.row, {
       ...side,
       amount,
-      currency: leg?.currency ?? e.currency ?? own ?? r.review.accountCurrency,
+      currency: leg?.currency ?? e.currency ?? lentCurrency(e, own ?? r.review.accountCurrency),
       state: to === null || e.bankStatus === "failed" ? "excluded" : side.state,
     });
   }

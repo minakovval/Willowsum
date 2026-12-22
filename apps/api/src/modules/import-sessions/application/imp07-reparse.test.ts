@@ -610,6 +610,21 @@ describe("IMP-07@poc FR 8: whatever the apply would do otherwise is listed", () 
     ]);
   });
 
+  it("IMP-02@main-flows FR 1: a row whose currency must be asked is not shown in the account's, decided or not", () => {
+    const row = { account: "a1", currency: null, legs: [{ amount: "-2.00", currency: null }] };
+    const [before, after] = [[event(2, row)], [event(2, { ...row, currencyAbsent: true })]];
+    const accounts = accountsReview([["Моно", "USD"]]);
+    const key = accounts.checks.accounts!.accounts[0]!.key;
+    const at = (events: StatementEvent[]) => events.map((e) => ({ ...e, account: key }));
+    for (const decisions of [[], [chosen(key)]])
+      expect(sides(diffOf(at(before), accounts, at(after), accounts, decisions))).toMatchObject([
+        [
+          { state: "ok", currency: "USD" },
+          { state: "error", issue: "currency", currency: null },
+        ],
+      ]);
+  });
+
   it("IMP-07@poc FR 8: a list of accounts gone from a bound file — the rows that now go to its account are listed", () => {
     const listed = { ...accountsReview([["Моно", "EUR"]]), accountId: review([]).accountId };
     const events = [event(2, { account: "a0" })];

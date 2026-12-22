@@ -39,17 +39,27 @@ describe("IMP-06@main-flows FR 1: the roles of a table with the date in three co
     expect(p.events.events.some((e) => e.flags.includes("date-unreadable"))).toBe(false);
   });
 
-  it("IMP-06@main-flows FR 1: the amount and its currency are the operation's own (the column that is filled in more rows); the sum converted to one currency is not an amount", () => {
+  it("IMP-06@main-flows FR 1: the card's amount is the amount and the operation's the original one; no account takes its currency from the operations; the sum converted to one currency is not an amount", () => {
     const p = parse();
-    expect(role(p, "Operation amount")).toBe("amount");
-    expect(role(p, "Валюта операції")).toBe("currency");
+    expect(role(p, "Сума в валюті картки")).toBe("amount");
+    expect(role(p, "Operation amount")).toBe("original-amount");
+    expect(role(p, "Валюта операції")).toBe("original-currency");
     expect(role(p, "SUM in EUR")).toBe("ignore");
-    expect(p.events.currencies).toEqual(["AED", "EUR", "UAH", "USD"]);
+    expect(p.events.currencies).toEqual(["UAH"]);
+    // «Ira Testbank Black» has one equal row in USD, the cards without a card amount have none: unknown, asked.
+    expect(p.checks.accounts!.accounts.map((a) => [a.name, a.currency])).toEqual([
+      ["Ira Testbank", "UAH"],
+      ["Ira Testbank Black", null],
+      ["Ira Testbank EUR", null],
+      ["Cash", null],
+    ]);
     const by = (ref: string) => p.events.events.find((e) => e.reference === ref)!;
     expect(by("TX-0001").legs).toEqual([{ amount: "-480.00", currency: "UAH" }]);
-    expect(by("TX-0007").legs).toEqual([{ amount: "-20.00", currency: "USD" }]);
+    expect(by("TX-0007").legs).toEqual([{ amount: "-20.00", currency: null }]);
+    expect(by("TX-0007").original).toEqual({ amount: "-20.00", currency: "USD" });
+    // No card amount on an account of unknown currency: read in the operation's currency, which names no account's.
     expect(by("TX-0008").legs).toEqual([{ amount: "-340.00", currency: "AED" }]);
-    expect(by("TX-0004").legs).toEqual([{ amount: "2400.00", currency: "EUR" }]);
+    expect(by("TX-0008").original).toBeNull();
   });
 
   it("IMP-06@main-flows FR 1: the transaction number is the reference, the merchant's text is the description — kinds and categories in columns of few repeated words are no part of it", () => {
