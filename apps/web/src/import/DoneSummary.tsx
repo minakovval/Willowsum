@@ -121,14 +121,19 @@ export function DoneSummary({
           },
     ];
     const toConfirm = pairs?.toConfirm ?? 0;
+    // IMP-03@PoC FR 17: the server gives the figure only while the system joins pairs itself.
+    const joined = data?.followUp.joinedPairs ?? 0;
+    const joinedNote = joined > 0 ? t("importDone.tile.pairs.joined", { count: num(joined) }) : null;
+    const pairsName = pairs?.more
+      ? t("importDone.tile.pairs.more", { count: num(toConfirm) })
+      : `${t("importDone.tile.pairs")}: ${num(toConfirm)}`;
     out.push({
       id: "pairs",
       label: t("importDone.tile.pairs"),
       icon: "transactions",
       value: `${num(toConfirm)}${pairs?.more ? "+" : ""}`,
-      name: pairs?.more
-        ? t("importDone.tile.pairs.more", { count: num(toConfirm) })
-        : `${t("importDone.tile.pairs")}: ${num(toConfirm)}`,
+      name: joinedNote ? `${pairsName}, ${joinedNote}` : pairsName,
+      ...(joinedNote ? { note: joinedNote, emptyText: joinedNote } : {}),
       // FR 14: a tile with 0 is not pressable; this one is a link to the tab «Пари» when there is something to confirm.
       ...(toConfirm === 0 ? { state: "empty" as const } : { href: hrefFor(`${TRANSACTIONS.path}/pairs`) }),
       ...(done.loading && !data ? { state: "loading" as const } : {}),

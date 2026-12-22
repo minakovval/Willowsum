@@ -78,6 +78,20 @@ export function confirmPair(api: ApiClient, p: Proposal): Promise<Outcome<unknow
   return markPair(api, out, inn);
 }
 
+/** A purchase a refund proposal offers when several fit one refund (IMP-03 FR 31). */
+export type Purchase = NonNullable<Proposal["purchases"]>[number];
+
+/** «Не пара» of a refund with a list of purchases (IMP-03 FR 31): the refund with each of them, one after another. */
+export async function dismissPurchases(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
+  let last: Outcome<unknown> = await dismissProposal(api, p);
+  for (const purchase of p.purchases ?? []) {
+    if (!last.ok) break;
+    if (purchase.transactionId !== p.outflow.transactionId)
+      last = await dismissProposal(api, { ...p, outflow: purchase });
+  }
+  return last;
+}
+
 /** «Не пара» by `pairKind`: never proposed again (IMP-03 FR 12). */
 export function dismissProposal(api: ApiClient, p: Proposal): Promise<Outcome<unknown>> {
   const out = p.outflow.transactionId;

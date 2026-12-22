@@ -3,7 +3,6 @@ import {
   REFUND_WINDOW_DAYS,
   scoredRefund,
   isRefundPair,
-  type RefundCandidate,
   type RefundProposal,
   type RefundSide,
 } from "../domain/index.ts";
@@ -164,7 +163,7 @@ export async function listRefundProposals(
 ): Promise<{
   readonly proposals: readonly RefundProposal[];
   /** Every scored candidate, the proposals among them: what makes a proposal ambiguous (FR 30). */
-  readonly candidates: readonly (RefundCandidate & { readonly score: number })[];
+  readonly candidates: readonly NonNullable<ReturnType<typeof scoredRefund>>[];
   readonly more: boolean;
   /** The transactions of confirmed refund pairs: no side of a transfer proposal either. */
   readonly paired: ReadonlySet<string>;
