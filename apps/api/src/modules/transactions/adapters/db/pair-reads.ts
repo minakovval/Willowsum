@@ -38,6 +38,8 @@ export interface ConfirmedPair {
   readonly difference: { readonly amount: Money; readonly side: "outflow" | "inflow" } | null;
   /** FR 21: the category chosen for it; null — «Комісії банку». */
   readonly feeCategoryId: string | null;
+  /** IMP-03@PoC FR 29: the system joined the pair itself (the mark on «Підтверджені»). */
+  readonly joinedBySystem: boolean;
 }
 
 export interface OneSidedSide extends PairListSide {
@@ -156,6 +158,52 @@ export async function pairingTexts(
   return rows.map((r) => ({ transactionId: r.id, counterparty: r.counterparty, description: r.description }));
 }
 
+/** IMP-03@PoC FR 25–27: a transaction as the obvious-pair rule reads it. An id outside the space is absent. */
+export interface ObviousFacts {
+  readonly transactionId: string;
+  readonly accountId: string;
+  readonly amount: Money;
+  readonly date: string;
+  readonly counterparty: string | null;
+  /** The description as typed or imported with the bank's own one. */
+  readonly description: string | null;
+  /** Posted, shown, not split, not merged, in no transfer, not rolled back, not marked «Це переказ». */
+  readonly free: boolean;
+  /** The person said «Це не переказ». */
+  readonly notTransfer: boolean;
+}
+
+export async function obviousFacts(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<readonly ObviousFacts[]> {
+  if (ids.length === 0) return [];
+  const { rows } = await q.query<SideRow & { free: boolean; not_transfer: boolean }>(
+    `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
+            NULLIF(concat_ws(' ', description, bank_description), '') AS description,
+            (${FREE} AND one_sided IS DISTINCT FROM 'marked') AS free,
+            (one_sided IS NOT DISTINCT FROM 'dismissed') AS not_transfer
+       FROM transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, [...ids]],
+  );
+  return rows.map((r) => ({ ...sideOf(r), free: r.free, notTransfer: r.not_transfer }));
+}
+
+/** IMP-03@PoC FR 17: how many transfers the system joined in the search of the import batch `batchId`. */
+export async function joinedTransferCount(
+  q: ModuleQueryRunner,
+  householdId: string,
+  batchId: string,
+): Promise<number> {
+  const { rows } = await q.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM transfers WHERE household_id = $1 AND joined_batch_id = $2`,
+    [householdId, batchId],
+  );
+  return rows[0]!.n;
+}
+
 /**
  * FR 18, FR 22 «Односторонні»: the flagged and the marked («Це переказ») one-sided transfers that are still free, newest
  * first, at most `limit`, and how many there are in all.
@@ -193,11 +241,12 @@ export async function confirmedPairs(
     rate_date: string | null;
     rate_source: string | null;
     fee_category_id: string | null;
+    joined_by_system: boolean;
     rows_in_all: number;
     o: SideRow;
     i: SideRow;
   }>(
-    `SELECT f.id, f.rate::text AS rate, f.rate_date::text AS rate_date, f.rate_source, f.fee_category_id,
+    `SELECT f.id, f.rate::text AS rate, f.rate_date::text AS rate_date, f.rate_source, f.fee_category_id, f.joined_by_system,
             count(*) OVER ()::int AS rows_in_all,
             json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
                               'occurred_on', o.occurred_on::text, 'counterparty', o.counterparty,
@@ -235,6 +284,7 @@ export async function confirmedPairs(
         rate,
         difference: transferDifference(outflow, inflow, rate),
         feeCategoryId: r.fee_category_id,
+        joinedBySystem: r.joined_by_system,
       };
     }),
     count: rows[0]?.rows_in_all ?? 0,
