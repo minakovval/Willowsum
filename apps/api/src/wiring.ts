@@ -11,10 +11,12 @@ import {
 } from "./modules/data-erasure/index.ts";
 import type { ErasureLog } from "./platform/adapters/erasure-log/index.ts";
 import type pg from "pg";
+import type { ModuleDatabase } from "./platform/db/module-db.ts";
 import {
   bankDirectory,
   createAccountCandidates,
   createAccountDirectory,
+  createAccountList,
   createWalletProvisioner,
   createAccountsHandOffRecovery,
   createAccountsSourceEvents,
@@ -924,5 +926,28 @@ export function workerQueues(
       ...recurringSubscriptions,
       ...reportsSubscriptions,
     ],
+  };
+}
+
+/**
+ * Which of these accounts of the space are credit cards (accounts' kind), for transfer-matching's `cards` port.
+ * NFR-04@accounts FR 1: one read of the space's accounts, whatever their number; only an id that list leaves out (an
+ * account merged into another, or removed with its import) is asked on its own, as every id was before.
+ */
+export function createCardAccounts(
+  accountsDb: ModuleDatabase,
+): (householdId: string, accountIds: readonly string[]) => Promise<ReadonlySet<string>> {
+  return async (householdId, accountIds) => {
+    const cards = new Set<string>();
+    if (accountIds.length === 0) return cards;
+    const kinds = new Map(
+      (await createAccountList(accountsDb).accounts(householdId)).map((a) => [a.accountId, a.kind]),
+    );
+    const directory = createAccountDirectory(accountsDb);
+    for (const id of accountIds) {
+      const kind = kinds.get(id) ?? (await directory.postingAccount(householdId, id))?.kind;
+      if (kind === "credit-card") cards.add(id);
+    }
+    return cards;
   };
 }

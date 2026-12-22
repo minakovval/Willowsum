@@ -193,6 +193,7 @@ import {
   workerHouseholds,
   markReportsRatesChanged,
   workerQueues,
+  createCardAccounts,
 } from "./wiring.ts";
 
 const rules = JSON.parse(
@@ -439,13 +440,7 @@ const oneSidedTransfers: OneSidedDeps = {
     createTransferCandidates(databases.for("transactions")).oneSided(householdId, limit),
   confirmed: (householdId, limit) =>
     createTransferCandidates(databases.for("transactions")).confirmed(householdId, limit),
-  cards: async (householdId, accountIds) => {
-    const directory = createAccountDirectory(databases.for("accounts"));
-    const cards = new Set<string>();
-    for (const id of accountIds)
-      if ((await directory.postingAccount(householdId, id))?.kind === "credit-card") cards.add(id);
-    return cards;
-  },
+  cards: createCardAccounts(databases.for("accounts")),
   ownNumbers: (householdId) =>
     createAccountNumbers(
       databases.for("accounts"),
@@ -475,13 +470,7 @@ const cardPaymentTransfers = createCardPaymentTransfers({
     createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
   rates: (requests) =>
     createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
-  cards: async (householdId, accountIds) => {
-    const directory = createAccountDirectory(databases.for("accounts"));
-    const cards = new Set<string>();
-    for (const id of accountIds)
-      if ((await directory.postingAccount(householdId, id))?.kind === "credit-card") cards.add(id);
-    return cards;
-  },
+  cards: createCardAccounts(databases.for("accounts")),
   enabled: (householdId) => flags.isEnabled(householdId, "transactions.transfers"),
   mark: (householdId, actorAccountId, outflowId, inflowId) =>
     createTransferMarking(databases.for("transactions"), {

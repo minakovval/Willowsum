@@ -1,6 +1,7 @@
 import type { ExchangeRate, Money } from "@willowsum/domain-kernel";
 import {
   oneSidedToFlag,
+  readsAsCardPayment,
   type OwnAccountNumber,
   type SingleTransaction,
   type TransferSide,
@@ -101,11 +102,9 @@ export async function flagOneSidedTransfers(
       const { candidates } = await listProposals(deps, householdId);
       proposed = new Set(candidates.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]));
     }
-    const positiveAccounts = [
-      ...new Set(singles.filter((s) => !s.amount.isNegative()).map((s) => s.accountId)),
-    ];
-    const cards =
-      positiveAccounts.length === 0 ? new Set<string>() : await oneSided.cards(householdId, positiveAccounts);
+    // NFR-04: only a line that reads as a card's repayment needs its account's kind (domain `isCardPayment`).
+    const repaid = [...new Set(singles.filter(readsAsCardPayment).map((s) => s.accountId))];
+    const cards = repaid.length === 0 ? new Set<string>() : await oneSided.cards(householdId, repaid);
     if (cards.size > 0 && oneSided.ownNumbers && !numbersRead)
       numbersRead = await oneSided.ownNumbers(householdId);
     const numbers = cards.size > 0 ? numbersRead : undefined;

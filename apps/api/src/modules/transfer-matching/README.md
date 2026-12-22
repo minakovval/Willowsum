@@ -169,6 +169,8 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
   людина зняла позначку, пізніша поява чогось іншого не позначає знову (`domain/card-payments.ts`). З `oneSided`
   (IMP-03 п. 1, 14, 15) — після цього позначає односторонні перекази серед вільних транзакцій простору; збій цього кроку
   пишеться WARN `transfer_matching.one_sided_deferred` і позначок не скасовує.
+  `oneSided.cards` питають лише про рахунки зарахувань, що читаються як погашення картки; `main.ts` дає обом `cards`
+  `createCardAccounts` (`src/wiring.ts`) — одне читання рахунків простору замість читання на рахунок (NFR-04@accounts).
   `CardPaymentTransfers.pairAfterImport(householdId, actorAccountId, { importBatchId, ownSources? })` (IMP-03 п. 16,
   AC12) — те саме для партії імпорту, але збій будь-якого кроку відхиляє виклик (зроблені позначки лишаються, повтор
   ідемпотентний): import-sessions записує збій на партії й пропонує «Шукати пари знову».

@@ -765,19 +765,27 @@ export interface CandidateSide {
   readonly importBatchId: string | null;
 }
 
+/** NFR-04: how many days before the newest transaction each look of `transferCandidates` goes before the whole space. */
+const PAIR_SEARCH_DAYS = [7, 28, 112];
+
 /**
  * The candidate pairs of a space for module transfer-matching (FIN-03 FR 5): a debit and a credit on two accounts (or,
  * IMP-03 FR 2, an exchange: on two wallets of one account in two currencies) within
  * `windowDays`, both posted, shown, not split and in no transfer; in one currency the credit at most the debit and at
  * least `sameCurrencyMinShare` of it (the rule of transfer-matching decides the rest, in two currencies by the rate);
  * never a pair the user called «Не пара» (IMP-03 FR 12). Newest first; at most `limit` pairs.
+ *
+ * NFR-04@accounts FR 1, FR 2: the pairs are not found among all outflows and all inflows at once. The order is by the
+ * earlier side's date, newest first, so every pair with both sides on or after a date comes before every other pair: the
+ * search looks only at the newest days and, while it has fewer than `limit` pairs, further back (`PAIR_SEARCH_DAYS`,
+ * then the whole space). The result is the one of the whole search; the statements do not grow with the accounts.
  */
 export async function transferCandidates(
   q: ModuleQueryRunner,
   householdId: string,
   query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
 ): Promise<{ readonly outflow: CandidateSide; readonly inflow: CandidateSide }[]> {
-  const { rows } = await q.query<{
+  type Row = {
     o_id: string;
     o_account: string;
     o_amount: string;
@@ -790,14 +798,25 @@ export async function transferCandidates(
     i_date: string;
     o_batch: string | null;
     i_batch: string | null;
-  }>(
-    `SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
+  };
+  const newest = (
+    await q.query<{ newest: string | null }>(
+      `SELECT max(occurred_on)::text AS newest FROM transactions WHERE household_id = $1`,
+      [householdId],
+    )
+  ).rows[0]!.newest;
+  if (newest === null) return [];
+  const since = async (from: string, days: number): Promise<Row[]> =>
+    (
+      await q.query<Row>(
+        `SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
             o.occurred_on::text AS o_date, i.id AS i_id, i.account_id AS i_account, i.amount::text AS i_amount,
             i.currency AS i_currency, i.occurred_on::text AS i_date, o.import_batch_id AS o_batch,
             i.import_batch_id AS i_batch
        FROM transactions o
        JOIN transactions i ON i.household_id = o.household_id
       WHERE o.household_id = $1 AND o.amount < 0 AND i.amount > 0
+        AND o.occurred_on >= $5::date - $6::int AND i.occurred_on >= $5::date - $6::int
         AND (i.account_id <> o.account_id OR i.currency <> o.currency)
         AND o.status = 'posted' AND i.status = 'posted' AND NOT o.hidden AND NOT i.hidden
         AND o.split_mode IS NULL AND i.split_mode IS NULL AND o.transfer_id IS NULL AND i.transfer_id IS NULL
@@ -809,8 +828,15 @@ export async function transferCandidates(
                          WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id
       LIMIT $4`,
-    [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit],
-  );
+        [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit, from, days],
+      )
+    ).rows;
+  let rows: Row[] = [];
+  for (const days of PAIR_SEARCH_DAYS) {
+    rows = await since(newest, days);
+    if (rows.length >= query.limit) break;
+  }
+  if (rows.length < query.limit) rows = await since("-infinity", 0);
   return rows.map((r) => ({
     outflow: {
       transactionId: r.o_id,
