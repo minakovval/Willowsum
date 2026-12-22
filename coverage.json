@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T07:21:24.584Z",
-  "sha": "801c181e62a409f688b040afba103e27221043f2",
+  "generatedAt": "2026-12-22T07:29:37.343Z",
+  "sha": "03df0091a7783aafa17e19c7b36ec13889452615",
   "releases": [
     {
       "release": "PoC",
@@ -88,7 +88,7 @@
       "release": "accounts",
       "slices": 65,
       "FR": {
-        "covered": 527,
+        "covered": 530,
         "total": 642
       },
       "AC": {
@@ -100,7 +100,7 @@
         "total": 79
       },
       "items": {
-        "covered": 999,
+        "covered": 1002,
         "total": 1237
       }
     },
@@ -368,7 +368,7 @@
       "release": "beta",
       "slices": 45,
       "FR": {
-        "covered": 151,
+        "covered": 153,
         "total": 449
       },
       "AC": {
@@ -380,7 +380,7 @@
         "total": 90
       },
       "items": {
-        "covered": 274,
+        "covered": 276,
         "total": 875
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3430,
-    "mentions": 17754
+    "covered": 3433,
+    "mentions": 17784
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1041,6 +1041,7 @@
     "ARC-02:ec60e45257770dee",
     "ARC-03:0064eb903dca0f27",
     "ARC-03:362a1299bee8d161",
+    "ARC-03:43dc9a1c03925fcf",
     "ARC-03:a5addc300bd7c846",
     "ARC-03:adf928d81150f255",
     "ARC-03:cfbc7b89e149eb38",
@@ -1084,6 +1085,7 @@
     "ARC-11:364d79934be6538d",
     "ARC-11:400e964bff5768ee",
     "ARC-11:4511cd063cb93a08",
+    "ARC-11:50921ce5d9363407",
     "ARC-11:537413de99bb7294",
     "ARC-11:688108a917bbfd46",
     "ARC-11:6886d18fd344b259",
@@ -1096,6 +1098,7 @@
     "ARC-11:bf6a36237f97c261",
     "ARC-11:c629999cfad94221",
     "ARC-11:cefa7ffa94ee4144",
+    "ARC-11:dab90513ea44c384",
     "ARC-11:f64cc7248e8559eb",
     "ARC-11:f87f07b2ee75f28c",
     "ARC-11:fa1d240b6b0dde53",
@@ -8184,7 +8187,7 @@
     "slice": "accounts",
     "slices": 65,
     "FR": {
-      "covered": 527,
+      "covered": 530,
       "total": 642
     },
     "AC": {
@@ -8196,7 +8199,7 @@
       "total": 79
     },
     "items": {
-      "covered": 999,
+      "covered": 1002,
       "total": 1237
     },
     "features": [
@@ -8382,7 +8385,7 @@
         "sectionName": "Архітектура",
         "block": "platform",
         "FR": {
-          "covered": 6,
+          "covered": 7,
           "total": 7
         },
         "AC": {
@@ -8394,11 +8397,11 @@
           "total": 0
         },
         "items": {
-          "covered": 6,
+          "covered": 7,
           "total": 7
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "ARC-04",
@@ -8457,7 +8460,7 @@
         "sectionName": "Архітектура",
         "block": "money",
         "FR": {
-          "covered": 23,
+          "covered": 25,
           "total": 25
         },
         "AC": {
@@ -8469,11 +8472,11 @@
           "total": 0
         },
         "items": {
-          "covered": 23,
+          "covered": 25,
           "total": 25
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
+        "status": "готово"
       },
       {
         "id": "CHT-00",
