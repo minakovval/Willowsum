@@ -25,7 +25,9 @@ import { useImportStep } from "./useImportStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { useAccountsPassed } from "./useStepOutcomes.ts";
 
-const ACCEPT = ".csv,.tsv,.xlsx,.xls,.zip,.gz";
+const ACCEPT = ".csv,.tsv,.xlsx,.xls,.xlsm,.ods,.zip,.gz";
+/** IMP-01@import FR 17: a book with macros, of which only the values are read. */
+const MACRO_FORMATS: ReadonlySet<string> = new Set(["xlsm", "odsm"]);
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",
@@ -458,6 +460,9 @@ function FileLine(p: LineProps) {
             {line}
           </span>
         ))}
+        {row.format !== null && MACRO_FORMATS.has(row.format) ? (
+          <span className="imp-meta ws-muted">{t("import.card.macrosOff")}</span>
+        ) : null}
         {row.phase === "needs-rules" ? (
           <span className="imp-meta imp-note imp-note-warn" role="status">
             {t("import.card.readTooLittle")}

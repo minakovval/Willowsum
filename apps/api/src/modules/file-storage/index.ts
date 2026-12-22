@@ -73,7 +73,8 @@ export type {
 
 /**
  * Stored files of spaces (ARC-06@PoC FR 4, NFR-01@PoC FR 4, NFR-15@PoC FR 18, FR 31): the type by content (CSV, TSV,
- * XLSX and XLS without macros only), the ZIP limits and the ceilings checked in a separate worker before anything is
+ * XLSX, XLSM
+ * for its values, XLS without macros, ODS), the ZIP limits and the ceilings checked in a separate worker before anything is
  * stored, sizes on the request stream, encryption with the space's key, the 100 GiB limit of a space, and downloads
  * only through signed links of at most 15 minutes.
  */

@@ -21394,7 +21394,7 @@ export interface operations {
                         fileList: {
                             createdAt: string;
                             fileName: string;
-                            format: ("csv" | "tsv" | "xlsx" | "xls") | null;
+                            format: ("csv" | "tsv" | "xlsx" | "xls" | "xlsm" | "ods" | "odsm") | null;
                             /** Format: uuid */
                             id: string;
                             position: number;
@@ -22796,7 +22796,7 @@ export interface operations {
                         files: {
                             createdAt: string;
                             fileName: string;
-                            format: ("csv" | "tsv" | "xlsx" | "xls") | null;
+                            format: ("csv" | "tsv" | "xlsx" | "xls" | "xlsm" | "ods" | "odsm") | null;
                             /** Format: uuid */
                             id: string;
                             position: number;

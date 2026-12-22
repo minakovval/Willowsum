@@ -68,7 +68,7 @@ export interface FilesDeps {
   readonly objects: FileObjects;
   readonly crypto: FileCrypto;
   readonly inspector: {
-    inspect(bytes: Uint8Array): Promise<FileInspection>;
+    inspect(bytes: Uint8Array, history?: boolean): Promise<FileInspection>;
     expand(
       bytes: Uint8Array,
       name: string,
@@ -226,7 +226,7 @@ async function storeBytes(
 ): Promise<StoredFile> {
   const limit = deps.spaceBytes ?? FILE_LIMITS.spaceBytes;
   const { householdId } = request;
-  const inspection = await deps.inspector.inspect(bytes);
+  const inspection = await deps.inspector.inspect(bytes, request.kind === "history-file");
   const id = deps.newId();
   const file: StoredFile = {
     id,

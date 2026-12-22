@@ -382,6 +382,37 @@ describe("IMP-08@poc AC1 — uploading and the result of each file", () => {
   });
 });
 
+describe("IMP-01@import FR 17 — macro books", () => {
+  it("IMP-01@import AC7, FR 17: an .xlsm and a macro ODS say macros are off; a CSV does not; the picker takes the new types", async () => {
+    const { client } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: {
+          ...batch("parsed", 3),
+          fileList: [
+            file(F1, "a.xlsm", { format: "xlsm" }),
+            file(F2, "b.ods", { format: "odsm" }),
+            file(F3, "c.csv"),
+          ],
+        },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([parsed(F1), parsed(F2), parsed(F3)]),
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    const note = "Макроси вимкнено, читаємо лише дані";
+    expect(await screen.findAllByText(note)).toHaveLength(2);
+    expect(stateOf("a.xlsm").getByText(note)).toBeTruthy();
+    expect(stateOf("b.ods").getByText(note)).toBeTruthy();
+    expect(stateOf("c.csv").queryByText(note)).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.accept).toBe(
+      ".csv,.tsv,.xlsx,.xls,.xlsm,.ods,.zip,.gz",
+    );
+  });
+});
+
 describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => {
   const files = [file(F1, "accounts.xlsx"), file(F2, "privat.csv"), file(F3, "later.csv")];
   const table = parsed(F1, {
@@ -1061,13 +1092,10 @@ describe("IMP-08@poc FR 16 — states of the step", () => {
     renderAt("#/import", client);
     expect(
       await screen.findByText(
-        "CSV, TSV, XLSX, XLS · архіви ZIP і GZ · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
+        "CSV, TSV, XLSX, XLSM, ODS · архіви ZIP і GZ · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Обрати файли" })).toBeTruthy();
-    expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.accept).toBe(
-      ".csv,.tsv,.xlsx,.xls,.zip,.gz",
-    );
     expect(screen.queryByRole("list", { name: "Файли імпорту" })).toBeNull();
   });
 });

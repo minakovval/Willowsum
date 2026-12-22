@@ -9,8 +9,9 @@
 Сховище файлів просторів: перевірка типу за вмістом до збереження, межі ZIP-пакета під час розпакування, розміри на
 потоці запиту, розбір в окремому воркері з межею пам'яті й часу, шифрування ключем простору, S3-сумісне сховище,
 технічна межа 100 ГіБ на простір і віддача лише через підписані посилання ≤ 15 хв як завантаження з `nosniff`.
-Антивірусу немає (ARC-06@poc п. 4). Приймаються CSV (і TSV), XLSX без макросів і XLS без VBA чи макросів, а також
-архіви ZIP і GZ з цими файлами (IMP-01@import п. 8, 10, 16). Файли історії (`history-file`) лишаються без архівів. Архів перевіряється й розпаковується в окремому
+Антивірусу немає (ARC-06@poc п. 4). Приймаються CSV (і TSV), XLSX, XLSM (лише значення, макроси не запускаються), ODS
+(з макросами — формат `odsm`), XLS без VBA чи макросів, а також архіви ZIP і GZ з цими файлами (IMP-01@import п. 3, 8, 10, 16, 17).
+Файли історії (`history-file`) лишаються без макросів, ODS і архівів. Архів перевіряється й розпаковується в окремому
 воркері під стелями `ARCHIVE_LIMITS` (глибина ≤ 3, ≤ 200 файлів, ≤ 200 МіБ після розпакування, стиснення ≤ 200:1, без «..»
 й абсолютних шляхів); сам архів не зберігається, одночасно процес тримає не більше 2 розпакованих архівів (429).
 
@@ -103,7 +104,7 @@ household (`SpaceKeys.sealBytes` / `openBytes` — шифрування ключ
 
 ## Тести
 
-`adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/inspection/archive.test.ts` (архіви, формати без читача), `adapters/isolation/run.test.ts` (воркер, пам'ять,
+`adapters/inspection/inspect.test.ts` (тип за вмістом, ZIP, XLS, стелі), `adapters/inspection/archive.test.ts` (архіви, XLSM, ODS), `adapters/isolation/run.test.ts` (воркер, пам'ять,
 час), `adapters/isolation/inspect-concurrency.test.ts` (перевірок одночасно), `application/upload-budget.test.ts`, `application/upload-memory.test.ts`, `application/upload-memory-store.test.ts`, `application/signed-link.test.ts`, `domain/rejection.test.ts`,
 `file-storage.it.test.ts` (PostgreSQL, тестове сховище), `file-storage.s3.test.ts` (локальне S3-сумісне сховище, `pnpm test:s3`,
 CI-частина `checks`). Видалення простору — `test/nfr12-file-erasure.it.test.ts`, `adapters/db/erasure.test.ts` (запобіжники кроку), `test/nfr12-erasure-script-deployed.test.ts` (скрипт без сховища). Синтетичні файли — `synthetic-files.ts`, `synthetic-cases.ts`.

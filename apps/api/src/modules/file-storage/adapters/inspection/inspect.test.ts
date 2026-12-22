@@ -81,20 +81,27 @@ describe("type by content (ARC-06@poc FR 4, NFR-15@poc FR 18, IMP-01@poc FR 3)",
     );
   });
 
-  it("IMP-01@poc FR 14: XLSM, XLTM and XLAM books, also named .xlsx, and any vbaProject.bin are refused", async () => {
-    expect(await rejectionOf(xlsx({ main: XLSM_MAIN, vbaProject: true }))).toBe("UNSUPPORTED_FORMAT");
+  it("IMP-01@import FR 17: a book with macros is accepted as XLSM, values only; XLTM and XLAM are refused", async () => {
+    // Changed by IMP-01@import FR 17: IMP-01@poc FR 14 refused every book with macros.
+    await expect(inspectFile(xlsx({ main: XLSM_MAIN, vbaProject: true }))).resolves.toMatchObject({
+      format: "xlsm",
+      rows: 3,
+      cells: 9,
+    });
     expect(await rejectionOf(xlsx({ main: "application/vnd.ms-excel.template.macroEnabled.main+xml" }))).toBe(
       "UNSUPPORTED_FORMAT",
     );
     expect(await rejectionOf(xlsx({ main: "application/vnd.ms-excel.addin.macroEnabled.main+xml" }))).toBe(
       "UNSUPPORTED_FORMAT",
     );
-    // A book that says it is a plain workbook but carries a VBA project.
-    expect(
-      await rejectionOf(
-        xlsx({ extraParts: [{ name: "xl/vbaProject.bin", data: Buffer.from("synthetic") }] }),
-      ),
-    ).toBe("UNSUPPORTED_FORMAT");
+    // A book that says it is a plain workbook but carries a VBA project: the type follows the content.
+    await expect(
+      inspectFile(xlsx({ extraParts: [{ name: "xl/vbaProject.bin", data: Buffer.from("synthetic") }] })),
+    ).resolves.toMatchObject({ format: "xlsm" });
+    // A VBA project anywhere else is not a macro book of Excel.
+    expect(await rejectionOf(xlsx({ extraParts: [{ name: "xl/media/vbaProject.bin", data: "x" }] }))).toBe(
+      "UNSUPPORTED_FORMAT",
+    );
   });
 
   it("IMP-01@poc FR 14: external links, DDE, embedded objects and XML with DOCTYPE or ENTITY are refused before any cell is read", async () => {

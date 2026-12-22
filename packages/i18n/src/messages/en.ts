@@ -4271,6 +4271,7 @@ export const en: Messages = {
   "import.drop.more":
     "More files? Drop them here or anywhere on the screen · several at once · CSV, XLSX, XLS",
   "import.drop.chooseMore": "Add more files",
+  "import.card.macrosOff": "Macros are off, only the data is read",
   "import.card.statement": "Bank statement",
   "import.card.table": "Your table with a breakdown",
   "import.card.card": "card ··{tail}",
@@ -4316,7 +4317,7 @@ export const en: Messages = {
     "The account is detected from each file automatically — by card number, IBAN or bank name. If we are not sure, we will ask you to choose.",
   "import.drop.title": "Drop statement files here or choose them",
   "import.drop.formats":
-    "CSV, TSV, XLSX, XLS · ZIP and GZ archives · up to 100 MB and 100,000 rows per file · up to 50 files",
+    "CSV, TSV, XLSX, XLSM, ODS · ZIP and GZ archives · up to 100 MB and 100,000 rows per file · up to 50 files",
   "import.drop.choose": "Choose files",
   "import.drop.release": "Release the files to upload them",
   "import.drop.label": "Statement files",

@@ -41,8 +41,8 @@ export function rejectedFiles(): RejectedCase[] {
     { label: "HTML", bytes: html(), fileName: "a.csv", code: "UNSUPPORTED_FORMAT" },
     { label: "executable", bytes: executable(), fileName: "a.xls", code: "UNSUPPORTED_FORMAT" },
     {
-      label: "XLSM named .xlsx",
-      bytes: xlsx({ main: XLSM_MAIN, vbaProject: true }),
+      label: "XLTM named .xlsx",
+      bytes: xlsx({ main: "application/vnd.ms-excel.template.macroEnabled.main+xml", vbaProject: true }),
       fileName: "a.xlsx",
       code: "UNSUPPORTED_FORMAT",
     },
@@ -104,5 +104,7 @@ export function acceptedFiles(): { format: string; bytes: Buffer; fileName: stri
     { format: "tsv", bytes: csv(STATEMENT_ROWS, "\t"), fileName: "statement.tsv" },
     { format: "xlsx", bytes: xlsx(), fileName: "statement.xlsx" },
     { format: "xls", bytes: xls(), fileName: "statement.xls" },
+    // IMP-01@import FR 17: a book with macros is accepted, its values only.
+    { format: "xlsm", bytes: xlsx({ main: XLSM_MAIN, vbaProject: true }), fileName: "statement.xlsm" },
   ];
 }

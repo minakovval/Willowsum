@@ -7,9 +7,10 @@ import { FileRejectedError } from "../../domain/index.ts";
 import { expandArchive } from "../inspection/archive.ts";
 import { inspectFile, type Ceilings } from "../inspection/inspect.ts";
 
-const { bytes, ceilings, expand } = workerData as {
+const { bytes, ceilings, history, expand } = workerData as {
   bytes: Uint8Array;
   ceilings: Ceilings;
+  history?: boolean;
   /** Set: the job is to unpack an archive; the value names a GZ file's content. */
   expand?: string;
 };
@@ -17,6 +18,7 @@ const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
 
 await answerFromWorker(
   (message) => parentPort!.postMessage(message),
-  (): Promise<unknown> => (expand === undefined ? inspectFile(file, ceilings) : expandArchive(file, expand)),
+  (): Promise<unknown> =>
+    expand === undefined ? inspectFile(file, ceilings, history) : expandArchive(file, expand),
   (error) => (error instanceof FileRejectedError ? error.code : "CORRUPTED"),
 );

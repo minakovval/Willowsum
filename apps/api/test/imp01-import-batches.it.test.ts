@@ -222,7 +222,7 @@ describe("IMP-01@poc: batches, uploads and originals", () => {
     expect((await call(space, "GET", `/v1/import/originals/${link.json().token}`)).statusCode).toBe(404);
   });
 
-  it("IMP-01@poc AC12: an XLS with macros and an XLSM named .xlsx are rejected «Формат не підтримується» and not stored; the CSV is accepted", async () => {
+  it("IMP-01@poc AC12: an XLS with macros is rejected «Формат не підтримується» and not stored; (IMP-01@import FR 17) an XLSM named .xlsx and the CSV are accepted", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [
@@ -232,13 +232,12 @@ describe("IMP-01@poc: batches, uploads and originals", () => {
     ]);
     expect(res.statusCode, res.body).toBe(201);
     const [a, b, c] = res.json().files;
-    for (const f of [a, b]) {
-      expect(f).toMatchObject({ status: "rejected", rejectionCode: "UNSUPPORTED_FORMAT", format: null });
-      expect(f.rejection.message.uk).toBe("Формат не підтримується");
-    }
+    expect(a).toMatchObject({ status: "rejected", rejectionCode: "UNSUPPORTED_FORMAT", format: null });
+    expect(a.rejection.message.uk).toBe("Формат не підтримується");
+    expect(b).toMatchObject({ status: "accepted", format: "xlsm", rejection: null });
     expect(c).toMatchObject({ status: "accepted", format: "csv", rejection: null });
-    expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
-    expect(objectsOf(space.householdId)).toHaveLength(1);
+    expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(2);
+    expect(objectsOf(space.householdId)).toHaveLength(2);
   });
 
   it("IMP-01@poc FR 6, EC1, AC2, IMP-19@main-flows AC3: every file rejected — the first reason with its code, the batch «не вдалося розібрати»; the row ceiling's text advises splitting, no plan", async () => {

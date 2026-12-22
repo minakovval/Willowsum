@@ -21,7 +21,7 @@ import {
 } from "./rulesApi.ts";
 
 /** IMP-09 FR 2, EC1: only XLSX and XLS have the server's window; CSV and TSV are read from the original in the browser. */
-const SPREADSHEET = new Set(["xlsx", "xls"]);
+const SPREADSHEET = new Set(["xlsx", "xls", "xlsm", "ods", "odsm"]);
 /** A text file's table is read whole in the browser, to the most rows a file has (IMP-01 FR 13). */
 const MAX_TEXT_ROWS = 20_000;
 /** A change of a rule shows its effect after this pause, so typing a number does not send a request per key. */

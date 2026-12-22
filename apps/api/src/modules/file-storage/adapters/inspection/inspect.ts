@@ -10,7 +10,9 @@ import { isZip, unpackZip } from "./zip.ts";
  * Excel 5/95 are refused before any cell is read; the ceilings of rows, cells and XLS sheets are counted in the same
  * pass. Runs inside the parsing worker (isolation), never in the API's own thread.
  */
-export const FILE_FORMATS = ["csv", "tsv", "xlsx", "xls"] as const;
+export const FILE_FORMATS = ["csv", "tsv", "xlsx", "xls", "xlsm", "ods", "odsm"] as const;
+/** What a history file may be (BUD-21@PoC FR 3): no books with macros and no OpenDocument. */
+const HISTORY_FORMATS: ReadonlySet<string> = new Set(["csv", "tsv", "xlsx", "xls"]);
 export type FileFormat = (typeof FILE_FORMATS)[number];
 
 /** The type a stored file is served with, by its content (ARC-06 FR 4). */
@@ -19,6 +21,9 @@ export const CONTENT_TYPES: { readonly [F in FileFormat]: string } = {
   tsv: "text/tab-separated-values",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   xls: "application/vnd.ms-excel",
+  xlsm: "application/vnd.ms-excel.sheet.macroEnabled.12",
+  ods: "application/vnd.oasis.opendocument.spreadsheet",
+  odsm: "application/vnd.oasis.opendocument.spreadsheet",
 };
 
 export interface Inspection {
@@ -37,26 +42,90 @@ export interface Ceilings {
   readonly xlsSheets: number;
 }
 
-export async function inspectFile(bytes: Buffer, ceilings: Ceilings = PARSE_CEILINGS): Promise<Inspection> {
+export async function inspectFile(
+  bytes: Buffer,
+  ceilings: Ceilings = PARSE_CEILINGS,
+  history = false,
+): Promise<Inspection> {
   if (bytes.length === 0) return reject("NO_TRANSACTIONS");
   const counted = isZip(bytes)
-    ? await inspectXlsx(bytes, ceilings)
+    ? await inspectPackage(bytes, ceilings)
     : isCfb(bytes)
       ? inspectXls(bytes, ceilings)
       : inspectText(bytes, ceilings);
+  if (history && !HISTORY_FORMATS.has(counted.format)) reject("UNSUPPORTED_FORMAT");
   if (counted.rows > ceilings.rows) reject("TOO_MANY_ROWS");
   if (counted.cells > ceilings.cells) reject("TOO_MANY_CELLS");
   if (counted.rows === 0) reject("NO_TRANSACTIONS");
   return { ...counted, contentType: CONTENT_TYPES[counted.format] };
 }
 
+// ---------------------------------------------------------------- ODS
+
+const ODS_MIME = "application/vnd.oasis.opendocument.spreadsheet";
+/** A macro module of the document (the library lists a plain document may carry are not one). */
+const ODS_MACRO_RE = /^(Basic\/[^/]+\/(?!script-l[bc]\.xml$)[^/]+|Scripts\/.+[^/])$/i;
+/** A link to another file or a DDE source: an external reference, refused like a workbook's. */
+const ODS_LINK_RE =
+  /<(table:table-source|table:cell-range-source|table:dde-link|office:dde-source)\b|table:formula\s*=\s*(?:"[^"]*|'[^']*)(?:file:|https?:|ftp:|DDE\()/i;
+
+/** Cells with content, and rows holding any, of every sheet (repeats counted). */
+function countOds(xml: string, ceilings: Ceilings): { rows: number; cells: number; sheets: number } {
+  const repeat = (tag: string, name: string) => Number(new RegExp(`${name}="(\\d+)"`).exec(tag)?.[1] ?? 1);
+  let rows = 0;
+  let cells = 0;
+  for (const row of xml.matchAll(/<table:table-row\b([^>]*?)(?<!\/)>([\s\S]*?)<\/table:table-row>/g)) {
+    let inRow = 0;
+    for (const c of row[2]!.matchAll(
+      /<table:(?:covered-)?table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/g,
+    ))
+      if (/office:(?:[a-z]+-)?value=/.test(c[1]!) || /<text:p\b(?:[^>]*[^/>])?>/.test(c[2] ?? ""))
+        inRow += repeat(c[1]!, "table:number-columns-repeated");
+    if (inRow === 0) continue;
+    const times = repeat(row[1]!, "table:number-rows-repeated");
+    rows += times;
+    cells += inRow * times;
+    if (rows > ceilings.rows) reject("TOO_MANY_ROWS");
+    if (cells > ceilings.cells) reject("TOO_MANY_CELLS");
+  }
+  return { rows, cells, sheets: count(xml, /<table:table(?=[\s>])/g) };
+}
+
+/** A ZIP that is one document: OpenDocument by its `mimetype`, else an Office package. */
+async function inspectPackage(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Inspection, "contentType">> {
+  const unpacked = await unpackZip(bytes, () => true);
+  const mime = unpacked.parts.get("mimetype")?.toString("utf8").trim();
+  return mime === ODS_MIME ? inspectOds(unpacked, ceilings) : inspectXlsx(unpacked, ceilings);
+}
+
+function inspectOds(
+  { entries, parts, heads }: Unpacked,
+  ceilings: Ceilings,
+): Omit<Inspection, "contentType"> {
+  const manifest = parts.get("META-INF/manifest.xml");
+  const content = parts.get("content.xml");
+  if (!manifest || !content) return reject("UNSUPPORTED_FORMAT");
+  if (/encryption-data/.test(xmlText(manifest))) reject("ENCRYPTED");
+  // A compound file inside the document is an embedded (executable) object.
+  for (const head of heads.values()) if (head.equals(CFB_MAGIC)) reject("UNSUPPORTED_FORMAT");
+  refuseDtd(parts);
+  if (ODS_LINK_RE.test(xmlText(content))) reject("UNSUPPORTED_FORMAT");
+  const counted = countOds(xmlText(content), ceilings);
+  return { format: entries.some((e) => ODS_MACRO_RE.test(e.name)) ? "odsm" : "ods", ...counted };
+}
+
 // ---------------------------------------------------------------- XLSX
 
 const MAIN_SHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
+/** IMP-01@import FR 17: a book with macros; its values are read, its VBA project never. */
+const MACRO_MAIN_SHEET = "application/vnd.ms-excel.sheet.macroEnabled.main+xml";
+const VBA_TYPE_RE = /^application\/vnd\.ms-office\.vbaProject(Signature)?$/;
+const VBA_PART_RE = /^xl\/vbaProject(Signature)?\.bin$/i;
 const WORKSHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
 const XML_PART_RE = /\.(xml|rels|vml)$/i;
 const SHEET_RE = /^xl\/worksheets\/[^/]+\.xml$/i;
-const FORBIDDEN_PART_RE = /(^|\/)vbaproject\.bin$|^xl\/(externallinks|embeddings|activex)\//i;
+const VBA_NAME_RE = /(^|\/)vbaproject\.bin$/i;
+const FORBIDDEN_PART_RE = /^xl\/(externallinks|embeddings|activex)\//i;
 const DTD_RE = /<!(DOCTYPE|ENTITY)/i;
 // A part is what its content type says, whatever it is called, and XML allows either quote around a value.
 const CONTENT_TYPE_ATTR_RE = /ContentType\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
@@ -104,25 +173,39 @@ function count(text: string, re: RegExp): number {
   return n;
 }
 
-async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Inspection, "contentType">> {
-  const { entries, parts, heads } = await unpackZip(bytes, () => true);
-  if (entries.some((e) => FORBIDDEN_PART_RE.test(e.name))) reject("UNSUPPORTED_FORMAT");
-  // A compound file inside the package is a VBA project or an embedded object, whatever its name and declared type.
-  for (const head of heads.values()) if (head.equals(CFB_MAGIC)) reject("UNSUPPORTED_FORMAT");
-  const contentTypes = parts.get("[Content_Types].xml");
-  if (!contentTypes) return reject("UNSUPPORTED_FORMAT");
-  // Every element that is XML by its name or by its content is checked, so a part under another name is not skipped.
+/** Every element that is XML by its name or by its content: a DOCTYPE or ENTITY is refused. */
+function refuseDtd(parts: ReadonlyMap<string, Buffer>): void {
   for (const [name, part] of parts)
     if (
       (XML_PART_RE.test(name) || name === "[Content_Types].xml" || looksXml(part)) &&
       DTD_RE.test(xmlText(part))
     )
       reject("UNSUPPORTED_FORMAT");
+}
+
+type Unpacked = Awaited<ReturnType<typeof unpackZip>>;
+
+function inspectXlsx(
+  { entries, parts, heads }: Unpacked,
+  ceilings: Ceilings,
+): Omit<Inspection, "contentType"> {
+  if (entries.some((e) => FORBIDDEN_PART_RE.test(e.name))) reject("UNSUPPORTED_FORMAT");
+  if (entries.some((e) => VBA_NAME_RE.test(e.name) && !VBA_PART_RE.test(e.name)))
+    reject("UNSUPPORTED_FORMAT");
+  // A compound file inside the package is an embedded object, whatever its name and declared type — except the VBA
+  // project of a book with macros, at its own place, which is never read.
+  for (const [name, head] of heads)
+    if (head.equals(CFB_MAGIC) && !VBA_PART_RE.test(name)) reject("UNSUPPORTED_FORMAT");
+  const contentTypes = parts.get("[Content_Types].xml");
+  if (!contentTypes) return reject("UNSUPPORTED_FORMAT");
+  refuseDtd(parts);
   const types = xmlText(contentTypes).replace(XML_COMMENT_RE, "");
   // No writer spells a content type with character references; one that does is hiding it.
   if (types.includes("&#")) reject("UNSUPPORTED_FORMAT");
   const declared = [...types.matchAll(CONTENT_TYPE_ATTR_RE)].map((m) => m[1] ?? m[2]!);
-  if (declared.some((t) => FORBIDDEN_TYPE_RE.test(t))) reject("UNSUPPORTED_FORMAT");
+  const macros = declared.includes(MACRO_MAIN_SHEET) || entries.some((e) => VBA_PART_RE.test(e.name));
+  if (declared.some((t) => FORBIDDEN_TYPE_RE.test(t) && t !== MACRO_MAIN_SHEET && !VBA_TYPE_RE.test(t)))
+    reject("UNSUPPORTED_FORMAT");
   let mainPart: string | undefined;
   let sheetParts = 0;
   for (const m of types.matchAll(OVERRIDE_RE)) {
@@ -131,7 +214,7 @@ async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Insp
     const type = typed?.[1] ?? typed?.[2];
     const named = PART_NAME_ATTR_RE.exec(m[0]);
     const partName = named?.[1] ?? named?.[2];
-    if (type === MAIN_SHEET) mainPart = partName;
+    if (type === MAIN_SHEET || type === MACRO_MAIN_SHEET) mainPart = partName;
     if (type === WORKSHEET && partName !== undefined && SHEET_RE.test(partName) && parts.has(partName))
       sheetParts++;
   }
@@ -152,7 +235,7 @@ async function inspectXlsx(bytes: Buffer, ceilings: Ceilings): Promise<Omit<Insp
     if (rows > ceilings.rows) reject("TOO_MANY_ROWS");
     if (cells > ceilings.cells) reject("TOO_MANY_CELLS");
   }
-  return { format: "xlsx", rows, cells, sheets };
+  return { format: macros ? "xlsm" : "xlsx", rows, cells, sheets };
 }
 
 // ---------------------------------------------------------------- XLS

@@ -211,15 +211,125 @@ function sheetsOf(read: (name: string) => string | undefined): { name: string; p
   return found;
 }
 
+// ---------------------------------------------------------------- ODS
+
+const ODS_MIME = "application/vnd.oasis.opendocument.spreadsheet";
+
+/** IMP-01@import FR 10: an OpenDocument spreadsheet is read like a book; null — the package is not one. */
+function odsContent(pkg: ReadonlyMap<string, PackagePart>): string | null {
+  if (pkg.get("mimetype")?.text(200).trim() !== ODS_MIME) return null;
+  const content = pkg.get("content.xml");
+  if (!content) throw new ExcelReadError("content part");
+  return content.text();
+}
+
+const odsSheets = (content: string): { name: string; xml: string }[] =>
+  [...content.matchAll(/<table:table(?=[\s>])([^>]*)>([\s\S]*?)<\/table:table>/g)].map((m) => ({
+    name: attr(m[1]!, "table:name") ?? "",
+    xml: m[2]!,
+  }));
+
+/** The text of a cell's paragraphs; notes are not the cell's value. */
+const odsText = (inner: string): string =>
+  [
+    ...inner
+      .replace(/<office:annotation\b[\s\S]*?<\/office:annotation>/g, "")
+      .matchAll(/<text:p\b[^>]*?(?:\/>|>([\s\S]*?)<\/text:p>)/g),
+  ]
+    .map((p) =>
+      unescape(
+        (p[1] ?? "")
+          .replace(/<text:s\b([^>]*?)\/>/g, (_, a: string) =>
+            " ".repeat(Math.min(Number(attr(a, "text:c") ?? 1), 1000)),
+          )
+          .replace(/<text:(tab|line-break)\s*\/>/g, " ")
+          .replace(/<[^>]*>/g, ""),
+      ),
+    )
+    .join("\n");
+
+/** The cached value of a cell; a formula is never evaluated. */
+function odsValue(attrs: string, inner: string): string {
+  const type = attr(attrs, "office:value-type");
+  const value = attr(attrs, "office:value");
+  if ((type === "float" || type === "currency" || type === "percentage") && value !== null)
+    return numberText(value);
+  const date = attr(attrs, "office:date-value");
+  if (type === "date" && date !== null) return date.replace("T00:00:00", "").replace("T", " ");
+  if (type === "boolean") return attr(attrs, "office:boolean-value") === "true" ? "TRUE" : "FALSE";
+  return odsText(inner);
+}
+
+/** The rows of one sheet; repeated empty rows and cells are kept only when content follows them. */
+function odsRows(content: string, sheet?: string): string[][] {
+  const all = odsSheets(content);
+  const chosen = sheet === undefined ? all[0] : all.find((s) => s.name === sheet);
+  if (!chosen) throw new ExcelReadError(sheet === undefined ? "no first sheet" : "unknown sheet");
+  const rows: string[][] = [];
+  let skipped = 0;
+  let records = 0;
+  let cellCount = 0;
+  let textBytes = 0;
+  const repeat = (attrs: string, name: string) => {
+    const n = Number(attr(attrs, name) ?? 1);
+    if (!Number.isInteger(n) || n < 1) throw new ExcelReadError("repeat");
+    return n;
+  };
+  for (const row of chosen.xml.matchAll(
+    /<table:table-row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-row>)/g,
+  )) {
+    const cells: string[] = [];
+    let blanks = 0;
+    for (const c of (row[2] ?? "").matchAll(
+      /<table:(?:covered-)?table-cell\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:(?:covered-)?table-cell>)/g,
+    )) {
+      const value = odsValue(c[1]!, c[2] ?? "");
+      const times = repeat(c[1]!, "table:number-columns-repeated");
+      if (value === "") {
+        blanks += times;
+        continue;
+      }
+      if (value.length > TABLE_LIMITS.maxCellChars)
+        throw new TableLimitError("cell-length", TABLE_LIMITS.maxCellChars);
+      if (cells.length + blanks + times > TABLE_LIMITS.maxColumns)
+        throw new TableLimitError("columns", TABLE_LIMITS.maxColumns);
+      textBytes += (Buffer.byteLength(value, "utf8") + 1) * times;
+      for (; blanks > 0; blanks--) cells.push("");
+      for (let i = 0; i < times; i++) cells.push(value);
+    }
+    const times = repeat(row[1]!, "table:number-rows-repeated");
+    if (cells.length === 0) {
+      skipped += times;
+      continue;
+    }
+    if (rows.length + skipped + times > TABLE_LIMITS.maxLines)
+      throw new TableLimitError("rows", TABLE_LIMITS.maxRows);
+    records += times;
+    if (records > TABLE_LIMITS.maxRows) throw new TableLimitError("rows", TABLE_LIMITS.maxRows);
+    cellCount += cells.length * times;
+    if (cellCount > TABLE_LIMITS.maxCells) throw new TableLimitError("cells", TABLE_LIMITS.maxCells);
+    // The text of a repeated row counts each time (its first copy is counted above, cell by cell).
+    textBytes += cells.reduce((n, v) => n + Buffer.byteLength(v, "utf8") + 1, 0) * (times - 1);
+    if (textBytes > READ_LIMITS.fileBytes) throw new FileTooLargeError();
+    for (; skipped > 0; skipped--) rows.push([]);
+    for (let i = 0; i < times; i++) rows.push([...cells]);
+  }
+  return rows;
+}
+
 /** The names of the sheets of the workbook, in order (IMP-09@PoC FR 2: the choice of a sheet). */
 export function excelSheetNames(bytes: Uint8Array): string[] {
   const pkg = parts(bytes);
+  const ods = odsContent(pkg);
+  if (ods !== null) return odsSheets(ods).map((s) => s.name);
   return sheetsOf((name) => pkg.get(name.replace(/^\//, ""))?.text()).map((s) => s.name);
 }
 
 /** The sheet `sheet` of the workbook (default: the first), as the rows of its cells (text). */
 export function excelRows(bytes: Uint8Array, sheet?: string): string[][] {
   const pkg = parts(bytes);
+  const ods = odsContent(pkg);
+  if (ods !== null) return odsRows(ods, sheet);
   const read = (name: string) => pkg.get(name.replace(/^\//, ""))?.text();
   const workbook = read("xl/workbook.xml");
   const all = sheetsOf(read);

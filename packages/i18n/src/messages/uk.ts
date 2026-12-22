@@ -4243,6 +4243,7 @@ export const uk = {
   "import.drop.more":
     "Ще файли? Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX, XLS",
   "import.drop.chooseMore": "Додати ще файли",
+  "import.card.macrosOff": "Макроси вимкнено, читаємо лише дані",
   "import.card.statement": "Виписка банку",
   "import.card.table": "Ваша таблиця з розбором",
   "import.card.card": "картка ··{tail}",
@@ -4288,7 +4289,7 @@ export const uk = {
     "Рахунок визначається з кожного файлу автоматично — за номером картки, IBAN або назвою банку. Якщо ми не впевнені, попросимо обрати.",
   "import.drop.title": "Перетягніть файли виписок сюди або оберіть їх",
   "import.drop.formats":
-    "CSV, TSV, XLSX, XLS · архіви ZIP і GZ · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
+    "CSV, TSV, XLSX, XLSM, ODS · архіви ZIP і GZ · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
   "import.drop.choose": "Обрати файли",
   "import.drop.release": "Відпустіть файли, щоб завантажити",
   "import.drop.label": "Файли виписок",

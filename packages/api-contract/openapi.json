@@ -47329,7 +47329,10 @@
                                   "csv",
                                   "tsv",
                                   "xlsx",
-                                  "xls"
+                                  "xls",
+                                  "xlsm",
+                                  "ods",
+                                  "odsm"
                                 ]
                               },
                               {
@@ -50621,7 +50624,10 @@
                                   "csv",
                                   "tsv",
                                   "xlsx",
-                                  "xls"
+                                  "xls",
+                                  "xlsm",
+                                  "ods",
+                                  "odsm"
                                 ]
                               },
                               {

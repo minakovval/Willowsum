@@ -11,14 +11,15 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
-import { csv, xlsx, zip } from "../src/modules/file-storage/synthetic-files.ts";
+import { csv, XLSM_MAIN, xlsx, zip } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { ods } from "./synthetic-ods.ts";
 
 /**
- * IMP-01@import FR 10, FR 16 (wave 19 row 17): archives through the real API on a real
+ * IMP-01@import FR 10, FR 16, FR 17 (wave 19 row 17): archives, macro books and ODS through the real API on a real
  * PostgreSQL. Every file and name is synthetic; the clock is the test's.
  */
 const WEB = "http://localhost:5173";
@@ -138,7 +139,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-01@import: archives in one upload", () => {
+describe("IMP-01@import: archives, macro books and ODS in one upload", () => {
   const formats = (body: { files: { format: string; status: string }[] }) =>
     body.files.map((f) => [f.format, f.status]);
   const stored = async (householdId: string) =>
@@ -182,6 +183,32 @@ describe("IMP-01@import: archives in one upload", () => {
     expect(rows[0]!.count).toBeGreaterThanOrEqual(3);
     const logged = JSON.stringify(telemetry.memory.logRecords().map((r) => [r.body, r.attributes]));
     expect(logged).not.toMatch(/january|february|year\.zip|card\.xlsx/);
+  });
+
+  it("IMP-01@import AC7, FR 17: .xlsm and CSV are both accepted and stored by content, ODS too; each opens only as a download", async () => {
+    const space = await newSpace();
+    const batchId = await newBatch(space);
+    const res = await upload(space, batchId, [
+      { name: "macros.xlsm", bytes: xlsx({ main: XLSM_MAIN, vbaProject: true }) },
+      { name: "plain.csv", bytes: csv() },
+      { name: "open.ods", bytes: ods() },
+      { name: "scripted.ods", bytes: ods({ extraParts: [{ name: "Basic/S/M.xml", data: "<x/>" }] }) },
+    ]);
+    expect(res.statusCode, res.body).toBe(201);
+    expect(formats(res.json())).toEqual([
+      ["xlsm", "accepted"],
+      ["csv", "accepted"],
+      ["ods", "accepted"],
+      ["odsm", "accepted"],
+    ]);
+    expect(await stored(space.householdId)).toEqual(["csv", "ods", "odsm", "xlsm"]);
+    // No antivirus yet: XLSM and ODS originals are served as attachments, never shown by the browser.
+    for (const file of res.json().files as { id: string }[]) {
+      const link = await call(space, "POST", `/v1/import/batches/${batchId}/files/${file.id}/link`);
+      const open = await call(space, "GET", `/v1/import/originals/${link.json().token}`);
+      expect(open.headers["content-disposition"]).toMatch(/^attachment;/);
+      expect(open.headers["x-content-type-options"]).toBe("nosniff");
+    }
   });
 
   it("IMP-01@import AC8, FR 16, FR 18: an archive past a ceiling is «Архів занадто великий», the other file is accepted", async () => {

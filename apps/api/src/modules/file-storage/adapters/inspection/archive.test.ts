@@ -2,10 +2,11 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { UNPACK_TIMEOUT_MS } from "../../../../../../../tools/test-guards/budgets.mjs";
 import { ARCHIVE_LIMITS, FileRejectedError, type RejectionCode } from "../../domain/index.ts";
-import { csv, xlsx, zip, type ZipPart } from "../../synthetic-files.ts";
+import { cfb, csv, xlsx, XLSM_MAIN, zip, type ZipPart } from "../../synthetic-files.ts";
 import { isolatedInspector } from "../isolation/run.ts";
 import { expandArchive } from "./archive.ts";
 import { inspectFile } from "./inspect.ts";
+import { ods, odsRow } from "../../../../../test/synthetic-ods.ts";
 
 const MiB = 1024 * 1024;
 
@@ -61,8 +62,9 @@ describe("archives (IMP-01@import FR 10, FR 16)", () => {
     ).toEqual(["bank/april.csv"]);
   });
 
-  it("IMP-01@import FR 10: a book and a text file are not archives", async () => {
+  it("IMP-01@import FR 10: a book (XLSX, ODS) and a text file are not archives", async () => {
     expect(await expand(xlsx())).toBeNull();
+    expect(await expand(ods())).toBeNull();
     expect(await expand(csv())).toBeNull();
   });
 
@@ -136,7 +138,47 @@ describe("archives (IMP-01@import FR 10, FR 16)", () => {
   });
 });
 
-describe("formats without a reader (IMP-01@import FR 3, FR 18)", () => {
+describe("ODS and macro books (IMP-01@import FR 3, FR 17)", () => {
+  const sheet = (rows: string) => `<table:table table:name="S">${rows}</table:table>`;
+
+  it("IMP-01@import FR 10: ODS is accepted by content; with macros it is marked", async () => {
+    await expect(inspectFile(ods())).resolves.toMatchObject({ format: "ods", rows: 3, cells: 9 });
+    await expect(
+      inspectFile(ods({ extraParts: [{ name: "Basic/Standard/Module1.xml", data: "<x/>" }] })),
+    ).resolves.toMatchObject({ format: "odsm" });
+  });
+
+  it("IMP-01@import FR 17: ODS with XML DOCTYPE or ENTITY, external links, DDE or encryption is refused", async () => {
+    const entity = '<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]>';
+    expect(await codeOf(inspectFile(ods({ tables: entity + sheet(odsRow(["a", "b"])) })))).toBe(
+      "UNSUPPORTED_FORMAT",
+    );
+    expect(await codeOf(inspectFile(ods({ manifest: entity })))).toBe("UNSUPPORTED_FORMAT");
+    expect(
+      await codeOf(
+        inspectFile(ods({ tables: sheet('<table:table-source xlink:href="http://example.test/x.ods"/>') })),
+      ),
+    ).toBe("UNSUPPORTED_FORMAT");
+    expect(
+      await codeOf(inspectFile(ods({ tables: '<office:dde-source office:dde-application="x"/>' }))),
+    ).toBe("UNSUPPORTED_FORMAT");
+    expect(
+      await codeOf(
+        inspectFile(ods({ manifest: "<manifest:manifest><manifest:encryption-data/></manifest:manifest>" })),
+      ),
+    ).toBe("ENCRYPTED");
+    expect(
+      await codeOf(inspectFile(ods({ extraParts: [{ name: "Object 1", data: cfb([{ name: "x" }]) }] }))),
+    ).toBe("UNSUPPORTED_FORMAT");
+  });
+
+  it("IMP-01@import FR 17: a macro book is read for values only, history files still refuse it", async () => {
+    const book = xlsx({ main: XLSM_MAIN, vbaProject: true });
+    await expect(inspectFile(book)).resolves.toMatchObject({ format: "xlsm" });
+    expect(await codeOf(inspectFile(book, undefined, true))).toBe("UNSUPPORTED_FORMAT");
+    expect(await codeOf(inspectFile(ods(), undefined, true))).toBe("UNSUPPORTED_FORMAT");
+  });
+
   it("IMP-01@import FR 3, FR 18: JSON, QIF, MT940 and OFX are not read as CSV", async () => {
     for (const body of [
       '{"a":1,\n"b":2}\n',

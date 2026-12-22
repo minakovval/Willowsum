@@ -137,7 +137,7 @@ const fileSchema = z.object({
   position: z.number().int(),
   fileName: z.string(),
   status: z.enum(["accepted", "rejected"]),
-  format: z.enum(["csv", "tsv", "xlsx", "xls"]).nullable(),
+  format: z.enum(["csv", "tsv", "xlsx", "xls", "xlsm", "ods", "odsm"]).nullable(),
   sizeBytes: z.number().int().nullable(),
   rejectionCode: z.string().nullable(),
   createdAt: z.string(),

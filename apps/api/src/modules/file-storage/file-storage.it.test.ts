@@ -100,7 +100,7 @@ afterAll(async () => {
 });
 
 describe("only allowed types reach the storage (ARC-06@poc FR 4, NFR-15@poc FR 18)", () => {
-  it("ARC-06@poc FR 4, criterion «Файл недозволеного типу у сховищі»: every refused kind leaves no object and no row; CSV, TSV, XLSX and XLS are stored", async () => {
+  it("ARC-06@poc FR 4, criterion «Файл недозволеного типу у сховищі»: every refused kind leaves no object and no row; CSV, TSV, XLSX, XLS and (IMP-01@import FR 17) XLSM are stored", async () => {
     const householdId = await newSpace();
     for (const { label, bytes, fileName, declared, code } of rejectedFiles()) {
       const budget = declared === undefined ? uploadBudget(bytes.length) : undefined;
@@ -117,16 +117,16 @@ describe("only allowed types reach the storage (ARC-06@poc FR 4, NFR-15@poc FR 1
       const stored = await store(householdId, bytes, fileName);
       expect(stored.format).toBe(format);
     }
-    expect(objectsOf(householdId)).toHaveLength(4);
-    expect(await rows(householdId)).toBe(4);
+    expect(objectsOf(householdId)).toHaveLength(5);
+    expect(await rows(householdId)).toBe(5);
   }, 120_000);
 
-  it("NFR-15@poc AC6: a .csv that is a ZIP or an executable, an .xlsx that is XLSM and an XLS with macros are «Формат не підтримується»; the CSV, XLSX and XLS of the same request are accepted", async () => {
+  it("NFR-15@poc AC6: a .csv that is a ZIP or an executable, an XLS with macros are «Формат не підтримується»; the CSV, XLSX, XLS and (IMP-01@import FR 17) XLSM of the same request are accepted", async () => {
     const householdId = await newSpace();
     const request = [
       { name: "archive.csv", bytes: zip([{ name: "a.csv", data: csv() }]), ok: false },
       { name: "program.csv", bytes: executable(), ok: false },
-      { name: "book.xlsx", bytes: xlsx({ main: XLSM_MAIN, vbaProject: true }), ok: false },
+      { name: "book.xlsx", bytes: xlsx({ main: XLSM_MAIN, vbaProject: true }), ok: true },
       {
         name: "macros.xls",
         bytes: xls({ extra: [{ name: "_VBA_PROJECT_CUR" }, { name: "VBA" }] }),
@@ -155,8 +155,8 @@ describe("only allowed types reach the storage (ARC-06@poc FR 4, NFR-15@poc FR 1
           message: "Формат не підтримується",
         });
     }
-    expect(objectsOf(householdId)).toHaveLength(3);
-    expect(await rows(householdId)).toBe(3);
+    expect(objectsOf(householdId)).toHaveLength(4);
+    expect(await rows(householdId)).toBe(4);
   });
 });
 

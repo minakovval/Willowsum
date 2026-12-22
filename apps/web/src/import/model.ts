@@ -15,6 +15,8 @@ export interface FileRow {
   readonly fileId: string | null;
   readonly name: string;
   readonly sizeBytes: number | null;
+  /** The server\'s type of the stored file, by content; null — not stored. */
+  readonly format: string | null;
   readonly rowCount: number | null;
   readonly phase: Phase;
   readonly accountId: string | null;
@@ -67,6 +69,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
     fileId: null,
     name: l.name,
     sizeBytes: l.size,
+    format: null,
     rowCount: null,
     phase: l.phase,
     accountId: null,
@@ -83,6 +86,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
       fileId: f.id,
       name: f.fileName,
       sizeBytes: f.sizeBytes,
+      format: f.format,
       rowCount: null,
       accountId: null,
       recipeFormat: null,

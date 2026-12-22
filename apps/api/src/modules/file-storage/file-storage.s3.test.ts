@@ -121,8 +121,8 @@ describe("S3-compatible storage (ARC-06@poc FR 4)", () => {
       const object = await objects.get(stored.objectKey);
       expect(object!.includes(bytes.subarray(0, 16))).toBe(false);
     }
-    expect(await objects.list(`spaces/${householdId}/`)).toHaveLength(4);
-    expect(await rows(householdId)).toBe(4);
+    expect(await objects.list(`spaces/${householdId}/`)).toHaveLength(5);
+    expect(await rows(householdId)).toBe(5);
   });
 
   it("ARC-06@poc FR 4, criterion «Віддача файлу»: a signed link serves the original as a download with its content type and nosniff", async () => {

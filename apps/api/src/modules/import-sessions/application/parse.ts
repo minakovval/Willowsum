@@ -479,7 +479,7 @@ export const SEALED_HISTORY_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
 /** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file reads an XLSX book the same way). */
-const STATEMENT_FORMATS: ReadonlySet<string> = new Set([...DELIMITED, "xlsx"]);
+const STATEMENT_FORMATS: ReadonlySet<string> = new Set([...DELIMITED, "xlsx", "xlsm", "ods", "odsm"]);
 
 /** IMP-01 FR 4: the formats the statement parse reads (an accepted XLS is refused with its own reason). */
 export const readsAsStatement = (format: string | null | undefined): boolean =>

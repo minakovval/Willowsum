@@ -172,6 +172,9 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `isTradeJournal` (`detect.ts`): журнал ордерів і таблиці угод — подія `not-cash-movement`, `confidence` 0,45. `analyzeTable` має 4-й
 аргумент `AnalysisContext` (`locale`, `currencyHint`).
 
+IMP-01@import п. 10, 17: ODS читається як книга Excel (ті самі стелі таблиці; повторені порожні рядки й клітинки не
+розгортаються; береться збережене значення клітинки, формули не обчислюються); XLSM — як XLSX.
+
 ## Залежності
 
 Шар: subject. Модулі: household — відкривач запечатаного поля у воркері (`apps/api/module-rules.json`).

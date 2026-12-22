@@ -21,7 +21,7 @@ import type { Ceilings, Inspection } from "../inspection/inspect.ts";
  */
 export interface Inspector {
   /** The inspection of the file, or a `FileRejectedError`. */
-  inspect(bytes: Uint8Array): Promise<Inspection>;
+  inspect(bytes: Uint8Array, history?: boolean): Promise<Inspection>;
   /**
    * IMP-01@import FR 10: the files of a ZIP or GZ archive, unpacked in a worker under the same limits; null when the
    * bytes are not an archive. `name` names the content of a GZ file. A `FileRejectedError` rejects the whole archive.
@@ -68,7 +68,7 @@ export function isolatedInspector(options: IsolationOptions = {}): Inspector {
     throw new FileRejectedError(code);
   }
   return {
-    inspect: (bytes) => run<Inspection>(bytes, {}),
+    inspect: (bytes, history = false) => run<Inspection>(bytes, { history }),
     expand: (bytes, name) => run<readonly ArchiveMember[] | null>(bytes, { expand: name }),
   };
 }
