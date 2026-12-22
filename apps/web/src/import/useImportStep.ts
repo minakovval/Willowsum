@@ -9,6 +9,7 @@ import {
   loadParse,
   MAX_FILE_BYTES,
   problemRejection,
+  removeFile,
   startParse,
   uploadFiles,
   type AccountItem,
@@ -338,6 +339,68 @@ export function useImportStep(
 
   const rows: FileRow[] = useMemo(() => rowsOf({ files, parse, locals }), [files, parse, locals]);
 
+  /** The held batch is closed: the next upload makes a new one. */
+  const forget = useCallback(() => {
+    batchId.current = null;
+    polling.current++;
+    setBatch({ kind: "none" });
+    setFiles([]);
+    setParse(new Map());
+    setRefreshFailed(false);
+  }, []);
+
+  /**
+   * IMP-01@main-flows FR 10: «Прибрати файл». A row the server does not know goes from the screen only. A file of the
+   * batch goes on the server; its row is taken out and the other rows stay as they are (no new read, no new poll).
+   * `emptied`: the batch is closed and the step is empty again.
+   */
+  const removeRow = useCallback(
+    async (row: FileRow): Promise<"removed" | "emptied" | "failed"> => {
+      const id = batchId.current;
+      if (row.fileId === null) {
+        dismiss(row.key);
+        // Every file of an upload was refused: the server's batch takes no more files, so it closes with its last row.
+        if (!id || rows.length > 1) return "removed";
+        const b = await loadBatch(api, id);
+        if (!alive.current || batchId.current !== id) return "removed";
+        if (!b.ok || b.data.state !== "failed") return "removed";
+        await cancelBatch(api, id);
+        if (!alive.current || batchId.current !== id) return "removed";
+        forget();
+        return "emptied";
+      }
+      if (!id) return "failed";
+      const fileId = row.fileId;
+      const takeOut = () => {
+        setFiles((all) => all.filter((f) => f.id !== fileId));
+        setParse((old) => new Map([...old].filter(([key]) => key !== fileId)));
+      };
+      const o = await removeFile(api, id, fileId);
+      if (!alive.current || batchId.current !== id) return "removed";
+      let state: string;
+      if (o.ok) state = o.data.state;
+      else {
+        if (o.kind !== "problem" || o.problem.code !== "NOT_FOUND") return "failed";
+        // Already gone (another tab): what is left of the batch is read again, or the batch itself is gone.
+        const b = await loadBatch(api, id);
+        if (!alive.current || batchId.current !== id) return "removed";
+        if (b.ok) setFiles(b.data.fileList);
+        state = b.ok
+          ? b.data.state
+          : b.kind === "problem" && b.problem.code === "NOT_FOUND"
+            ? "cancelled"
+            : "";
+      }
+      if (state === "cancelled") {
+        forget();
+        return "emptied";
+      }
+      takeOut();
+      return "removed";
+    },
+    [api, dismiss, forget, rows.length],
+  );
+
   return {
     accounts,
     reloadAccounts,
@@ -354,6 +417,7 @@ export function useImportStep(
     answerFailed,
     cancel,
     remove,
+    removeRow,
   };
 }
 
