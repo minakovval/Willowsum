@@ -297,6 +297,9 @@ export async function recordCardStatement(
   if (changes.length === 0)
     return { result: { kind: "unchanged", statement: input.statement }, handOff: null };
   await tx.saveStatement(householdId, input.accountId, input.statement);
+  // A replaced statement keeps its date: name it, so the entry says which statement changed.
+  const date = input.statement.statementDate;
+  if (before) changes.unshift({ field: "statement.statementDate", before: date, after: date });
   const handOff: LiabilityHandOff = {
     liabilityId: card.id,
     actorAccountId: input.actorAccountId,
