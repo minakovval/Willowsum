@@ -774,22 +774,25 @@ export async function writeImport(
         // NFR-05@import FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
         // bank's amount is the one the person corrected; another amount — «потребує перегляду», which for a row without a
         // split is its return into «До розбору» (a split has its own mark above).
-        review: conflict
-          ? "queued"
-          : manual
-            ? manual.review
-            : processing
-              ? processing.review
-              : reversed
-                ? null
-                : replaced !== null &&
-                    replaced.review === "confirmed" &&
-                    changedByHand &&
-                    replaced.amount.equals(r.amount)
-                  ? "confirmed"
-                  : reviewOnCreate({
-                      importedFromStatement: r.fileCategoryId === undefined && r.fromTable !== true,
-                    }),
+        // BUD-13@import FR 12: a split whose amount the bank changed returns into «До розбору», whatever the state the
+        // replaced row had.
+        review:
+          conflict || (split !== null && !replaced!.amount.equals(r.amount))
+            ? "queued"
+            : manual
+              ? manual.review
+              : processing
+                ? processing.review
+                : reversed
+                  ? null
+                  : replaced !== null &&
+                      replaced.review === "confirmed" &&
+                      changedByHand &&
+                      replaced.amount.equals(r.amount)
+                    ? "confirmed"
+                    : reviewOnCreate({
+                        importedFromStatement: r.fileCategoryId === undefined && r.fromTable !== true,
+                      }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
