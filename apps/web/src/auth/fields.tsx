@@ -23,11 +23,24 @@ interface FieldFrameProps {
   readonly hintId: string;
   readonly error: string | null;
   readonly errorId: string;
+  /** The error is an alert: read out at once, also while the focus is already in the field (CMP-21@ds AC12). */
+  readonly announce?: boolean | undefined;
   readonly children: ReactNode;
   readonly after?: ReactNode;
 }
 
-function FieldFrame({ id, label, required, hint, hintId, error, errorId, children, after }: FieldFrameProps) {
+function FieldFrame({
+  id,
+  label,
+  required,
+  hint,
+  hintId,
+  error,
+  errorId,
+  announce,
+  children,
+  after,
+}: FieldFrameProps) {
   const t = useT();
   return (
     <div className="auth-field">
@@ -44,7 +57,7 @@ function FieldFrame({ id, label, required, hint, hintId, error, errorId, childre
       </label>
       {children}
       {error ? (
-        <span className="auth-field-error" id={errorId}>
+        <span className="auth-field-error" id={errorId} role={announce ? "alert" : undefined}>
           <Icon name="warning" size={16} />
           <span>
             <b>{t("auth.error.word")}</b> {error}
@@ -146,6 +159,7 @@ interface PasswordFieldProps {
   /** Any change hides the password again (AC19: after the form is sent). */
   readonly hideSignal: number;
   readonly after?: ReactNode;
+  readonly announceError?: boolean | undefined;
 }
 
 /**
@@ -170,6 +184,7 @@ export function PasswordField({
   name,
   hideSignal,
   after,
+  announceError,
 }: PasswordFieldProps) {
   const t = useT();
   const id = useId();
@@ -197,6 +212,7 @@ export function PasswordField({
     <FieldFrame
       id={id}
       label={label}
+      announce={announceError}
       required={required}
       hint={hint}
       hintId={hintId}
