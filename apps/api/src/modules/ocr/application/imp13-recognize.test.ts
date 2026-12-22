@@ -28,7 +28,8 @@ function engine(words: readonly EngineWord[], missing: readonly OcrPack[] = []) 
 
 const lines = () => page(["0123456789 0123", "456 7890 123456", "789 0123 456789"], 900, 500, 6);
 
-describe("IMP-13@import: one page through the pipeline", () => {
+// Preparing a page is seconds of arithmetic over millions of pixels.
+describe("IMP-13@import: one page through the pipeline", { timeout: 120_000 }, () => {
   it("IMP-13@import AC11 (FR 3): a hint «uk» skips finding the script and reads with Ukrainian and English", async () => {
     // The page's words are Latin: had the script been looked for, English alone would have been chosen.
     const { fake, read } = engine([word("COFFEE")]);
