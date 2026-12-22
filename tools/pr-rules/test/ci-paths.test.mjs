@@ -54,14 +54,16 @@ const jobBlock = (text, job) => new RegExp(`^ {2}${job}:\\n((?: {4,}.*\\n|\\s*\\
 
 test('pr-checks.yml: heavy jobs depend on `changes` and run unless it says false; the others always run', () => {
   const wf = read('.github/workflows/pr-checks.yml');
-  assert.match(wf, /^concurrency:\n {2}group: pr-checks-\$\{\{ github\.event\.pull_request\.number \}\}\n {2}cancel-in-progress: true$/m);
+  assert.match(wf, /^concurrency:\n {2}group: pr-checks-\$\{\{ github\.event\.pull_request\.number \}\}\n(?: {2}#.*\n)* {2}cancel-in-progress: \$\{\{ github\.event\.action != 'ready_for_review' \}\}$/m);
   for (const job of PATH_FILTERED_JOBS) {
     const block = jobBlock(wf, job);
     assert.match(block, /^ {4}needs: (changes|\[changes(, [\w-]+)+\])$/m, job);
     // !cancelled(): when `changes` fails its outputs are empty, and the job runs (fail closed).
-    assert.match(block, new RegExp(`^ {4}if: \\$\\{\\{ !cancelled\\(\\) && needs\\.changes\\.outputs\\.${job.replace('-', '_')} != 'false' \\}\\}$`, 'm'), job);
+    // `e2e` also waits on a draft PR (owner 2026-12-21, heavy-tests-once.test.mjs).
+    const draft = job === 'e2e' ? " && needs\\.changes\\.outputs\\.deferred != 'true'" : '';
+    assert.match(block, new RegExp(`^ {4}if: \\$\\{\\{ !cancelled\\(\\) && needs\\.changes\\.outputs\\.${job.replace('-', '_')} != 'false'${draft} \\}\\}$`, 'm'), job);
   }
-  // The parts of `api` (checks and the five integration shards) follow the same filter as `api` itself.
+  // The parts of `api` (checks and the integration shards) follow the same filter as `api` itself.
   const parts = jobBlock(wf, 'api-parts');
   assert.match(parts, /^ {4}needs: changes$/m);
   assert.match(parts, /^ {4}if: \$\{\{ !cancelled\(\) && needs\.changes\.outputs\.api != 'false' \}\}$/m);
