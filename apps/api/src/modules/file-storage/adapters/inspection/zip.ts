@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { createInflateRaw, crc32 } from "node:zlib";
 import { FILE_LIMITS, reject, type RejectionCode } from "../../domain/index.ts";
 
@@ -81,7 +82,10 @@ export function readZipDirectory(buf: Buffer, bounds: ZipBounds = BOOK_BOUNDS): 
     const next = at + CENTRAL_BYTES + nameLength + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
     if (next > offset + size) reject("CORRUPTED");
     entries.push({
-      name: buf.toString("utf8", at + CENTRAL_BYTES, at + CENTRAL_BYTES + nameLength),
+      name: entryName(
+        buf.subarray(at + CENTRAL_BYTES, at + CENTRAL_BYTES + nameLength),
+        buf.readUInt16LE(at + 8),
+      ),
       flags: buf.readUInt16LE(at + 8),
       method: buf.readUInt16LE(at + 10),
       crc: buf.readUInt32LE(at + 16),
@@ -99,6 +103,12 @@ export function readZipDirectory(buf: Buffer, bounds: ZipBounds = BOOK_BOUNDS): 
     if (end > limit) reject("CORRUPTED");
   });
   return entries;
+}
+
+/** A name without the UTF-8 flag that is not UTF-8 is in a DOS code page (Windows «Compressed folder»): CP866. */
+function entryName(raw: Buffer, flags: number): string {
+  if (flags & 0x0800 || isUtf8(raw)) return raw.toString("utf8");
+  return new TextDecoder("ibm866").decode(raw);
 }
 
 function dataStart(buf: Buffer, entry: ZipEntry, directoryOffset: number): number {

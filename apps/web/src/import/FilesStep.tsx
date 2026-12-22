@@ -25,7 +25,7 @@ import { useImportStep } from "./useImportStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { useAccountsPassed } from "./useStepOutcomes.ts";
 
-const ACCEPT = ".csv,.tsv,.xlsx,.xls,.zip,.gz";
+const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",

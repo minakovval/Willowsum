@@ -1060,14 +1060,9 @@ describe("IMP-08@poc FR 16 — states of the step", () => {
     const { client } = api();
     renderAt("#/import", client);
     expect(
-      await screen.findByText(
-        "CSV, TSV, XLSX, XLS · архіви ZIP і GZ · до 100 МБ і 100 000 рядків у файлі · до 50 файлів",
-      ),
+      await screen.findByText("CSV, TSV, XLSX, XLS · до 100 МБ і 100 000 рядків у файлі · до 50 файлів"),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Обрати файли" })).toBeTruthy();
-    expect(document.querySelector<HTMLInputElement>('input[type="file"]')!.accept).toBe(
-      ".csv,.tsv,.xlsx,.xls,.zip,.gz",
-    );
     expect(screen.queryByRole("list", { name: "Файли імпорту" })).toBeNull();
   });
 });

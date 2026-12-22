@@ -136,6 +136,43 @@ describe("archives (IMP-01@import FR 10, FR 16)", () => {
   });
 });
 
+describe("archives as people make them (IMP-01@import FR 10, FR 12, FR 16)", () => {
+  it("IMP-01@import FR 12: a damaged book in an archive does not refuse the other files", async () => {
+    const cut = Buffer.from(xlsx().subarray(0, xlsx().length - 30));
+    const members = await expand(
+      zip([
+        { name: "a.csv", data: csv() },
+        { name: "b.xlsx", data: cut },
+      ]),
+    );
+    expect(members?.map((m) => m.name)).toEqual(["a.csv", "b.xlsx"]);
+    expect(await codeOf(inspectFile(Buffer.from(members![1]!.bytes)))).toBe("CORRUPTED");
+  });
+
+  it("IMP-01@import AC6: names in the DOS code page (no UTF-8 flag) are read, not «damaged»", async () => {
+    const bytes = zip([
+      { name: "AAAA.csv", data: csv() },
+      { name: "BBBB.csv", data: csv() },
+    ]);
+    // «июль» and «июнь» in CP866, the UTF-8 flag cleared in the directory.
+    const put = (from: string, to: number[]) => {
+      for (let i = bytes.indexOf(from); i >= 0; i = bytes.indexOf(from, i + 1))
+        Buffer.from(to).copy(bytes, i);
+    };
+    put("AAAA", [0xa8, 0xee, 0xab, 0xec]);
+    put("BBBB", [0xa8, 0xee, 0xad, 0xec]);
+    const record = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+    for (let i = bytes.indexOf(record); i >= 0; i = bytes.indexOf(record, i + 1))
+      bytes.writeUInt16LE(0, i + 8);
+    expect(await names(bytes)).toEqual(["июль.csv", "июнь.csv"]);
+  });
+
+  it("IMP-01@import FR 16: system files of macOS do not count towards the 200 files", async () => {
+    const parts = many(150).flatMap((p) => [p, { ...p, name: `__MACOSX/._${p.name}` }]);
+    expect(await names(zip(parts))).toHaveLength(150);
+  });
+});
+
 describe("formats without a reader (IMP-01@import FR 3, FR 18)", () => {
   it("IMP-01@import FR 3, FR 18: JSON, QIF, MT940 and OFX are not read as CSV", async () => {
     for (const body of [

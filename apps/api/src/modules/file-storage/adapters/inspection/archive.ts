@@ -1,5 +1,5 @@
 import { createGunzip } from "node:zlib";
-import { ARCHIVE_LIMITS, FileRejectedError, reject } from "../../domain/index.ts";
+import { ARCHIVE_LIMITS, FILE_LIMITS, FileRejectedError, reject } from "../../domain/index.ts";
 import { isZip, readZipDirectory, unpackZip, type ZipBounds } from "./zip.ts";
 
 /**
@@ -25,6 +25,18 @@ const ANY_ENTRIES: ZipBounds = {
 function isBook(buf: Buffer): boolean {
   const names = new Set(readZipDirectory(buf, ANY_ENTRIES).map((e) => e.name));
   return names.has("[Content_Types].xml") || (names.has("mimetype") && names.has("META-INF/manifest.xml"));
+}
+
+/** Inside an archive: a damaged package is a file of its own, refused apart by its inspection (FR 12). */
+function isInnerArchive(data: Buffer): boolean {
+  if (isGzip(data)) return true;
+  if (!isZip(data)) return false;
+  try {
+    return !isBook(data);
+  } catch (error) {
+    if (error instanceof FileRejectedError) return false;
+    throw error;
+  }
 }
 
 /** Folders and the files an operating system adds by itself are not files of the user's. */
@@ -78,14 +90,18 @@ export async function expandArchive(bytes: Buffer, name: string): Promise<Archiv
       return;
     }
     const bounds: ZipBounds = {
-      entries: ARCHIVE_LIMITS.entries,
+      // All records, folders and system files too; the user's files are counted below.
+      entries: FILE_LIMITS.zipEntries,
       unpacked: ARCHIVE_LIMITS.unpackedBytes - unpacked,
       ratio: ARCHIVE_LIMITS.ratio,
       over: "ARCHIVE_TOO_LARGE",
       encrypted: "ENCRYPTED",
     };
     // Paths are refused before anything is unpacked.
-    if (readZipDirectory(data, bounds).some((e) => unsafePath(e.name))) reject("UNSUPPORTED_FORMAT");
+    const listed = readZipDirectory(data, bounds);
+    if (listed.some((e) => unsafePath(e.name))) reject("UNSUPPORTED_FORMAT");
+    if (files + listed.filter((e) => !isJunk(e.name)).length > ARCHIVE_LIMITS.entries)
+      reject("ARCHIVE_TOO_LARGE");
     const { entries, parts } = await unpackZip(data, () => true, bounds);
     for (const entry of entries) {
       const part = parts.get(entry.name)!;
@@ -97,7 +113,7 @@ export async function expandArchive(bytes: Buffer, name: string): Promise<Archiv
   };
   /** One unpacked file: opened in turn when it is an archive itself, else a file of the upload. */
   const take = async (data: Buffer, ownName: string, depth: number): Promise<void> => {
-    if (isGzip(data) || (isZip(data) && !isBook(data))) await open(data, ownName, depth + 1);
+    if (isInnerArchive(data)) await open(data, ownName, depth + 1);
     // A copy of its own: the bytes may be a view of the whole archive, which the worker's answer would clone.
     else members.push({ name: ownName, bytes: new Uint8Array(data) });
   };

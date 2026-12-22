@@ -4315,8 +4315,7 @@ export const en: Messages = {
   "import.intro":
     "The account is detected from each file automatically — by card number, IBAN or bank name. If we are not sure, we will ask you to choose.",
   "import.drop.title": "Drop statement files here or choose them",
-  "import.drop.formats":
-    "CSV, TSV, XLSX, XLS · ZIP and GZ archives · up to 100 MB and 100,000 rows per file · up to 50 files",
+  "import.drop.formats": "CSV, TSV, XLSX, XLS · up to 100 MB and 100,000 rows per file · up to 50 files",
   "import.drop.choose": "Choose files",
   "import.drop.release": "Release the files to upload them",
   "import.drop.label": "Statement files",
