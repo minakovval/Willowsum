@@ -8,6 +8,11 @@ import { decideIncoming, MATCH_WINDOW_DAYS, type ExistingTransaction } from "./m
  *
  * In order, for one account:
  * 1. FR 3 — the same file (by content) as one of an applied batch: every row «дубль — уже імпортовано», nothing created.
+ * 1a. IMP-18@import FR 4 — the bank's operation identifier, when the format has a stable one (`operationKey`): the pair
+ *    «account + identifier». A row whose identifier a transaction of the account holds, with the same amount and
+ *    currency, is its duplicate whatever its date or description; with another amount it is written and stored as a
+ *    doubtful pair with it (nothing is dropped on the identifier alone). Two sides with different identifiers are two
+ *    operations: the key of step 2 never pairs them. A side without an identifier is judged by the key.
  * 2. FR 1, FR 4 — the duplicate key: account, primary date, amount, currency, normalized description, and the balance
  *    after the operation when both sides have one — its value first, then (a credit card only) its size: either basis
  *    of a card's balance (#654, #655). If the account has k transactions with a key and the file n rows,
@@ -82,6 +87,11 @@ export interface IncomingRow {
    * Absent or null — a statement row.
    */
   readonly sheetFingerprint?: string | null;
+  /**
+   * IMP-18@import FR 4: the stable identifier of the operation the format gives, as a fixed-length digest
+   * (`operationKey` of the application layer). Absent or null — the format has none: the row is judged by the key.
+   */
+  readonly operationKey?: string | null;
   /** The balance after the operation as printed; null — the file has none. */
   readonly balance: Money | null;
   readonly status: "posted" | "pending";
@@ -132,6 +142,8 @@ export interface KnownTransaction {
   readonly sheetFingerprint?: string | null;
   /** An imported one with a statement source; false with a fingerprint — a table row no statement is merged into. */
   readonly statementSource?: boolean;
+  /** IMP-18@import FR 4: the digest of the bank's identifier the transaction was imported with; absent — none. */
+  readonly operationKey?: string | null;
   /** IMP-18@main-flows FR 3: when the transaction was recorded (ISO instant); absent — unknown. */
   readonly createdAt?: string;
 }
@@ -331,18 +343,42 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       reverts.push({ row: r.row, occurrence: 1, kind: "revert", reverts: match.transactionId });
     }
   }
+  // FR 1, FR 4: each existing transaction is the duplicate of at most one row.
+  const duplicateOf = new Map<number, string>();
+  // IMP-18@import FR 4: the identifier first, so the key of another row never takes the transaction it names.
+  const byOperation = new Map<string, KnownTransaction[]>();
+  for (const t of existing) if (t.operationKey) push(byOperation, t.operationKey, t);
+  // The rows whose identifier a transaction holds with another amount: written, the pair kept for a decision.
+  const otherAmount = new Map<number, string>();
+  for (const r of ordered) {
+    if (!r.operationKey) continue;
+    const held = (byOperation.get(r.operationKey) ?? []).filter((t) => !used.has(t.transactionId));
+    // A «в обробці» one is replaced by a posted row (FR 6), never its duplicate.
+    const match = held.find((t) => r.amount.equals(bankAmount(t)) && (pendingLike(r) || !pendingLike(t)));
+    if (match) {
+      used.add(match.transactionId);
+      duplicateOf.set(r.row, match.transactionId);
+      continue;
+    }
+    const differs = held.find((t) => !r.amount.equals(bankAmount(t)) && !pendingLike(t));
+    if (differs) otherAmount.set(r.row, differs.transactionId);
+  }
   // FR 1: by key, status and balance («*» — any balance), each in the order of (date, id), read from its head.
   const ANY = "*";
   const NONE = "-";
   const listKey = (key: string, status: string, balance: string) => JSON.stringify([key, status, balance]);
   const byKey = new Map<string, KnownTransaction[]>();
   const heads = new Map<string, number>();
+  // IMP-18@import FR 4: a row with an identifier is compared by the key only with transactions without one (`bare`).
+  const bare = (k: string) => `bare:${k}`;
   for (const t of existing) {
     const k = duplicateKey(input.accountId, t);
-    push(byKey, listKey(k, classOf(t), ANY), t);
-    push(byKey, listKey(k, classOf(t), t.balanceAfter ? balanceText(t.balanceAfter) : NONE), t);
-    if (t.balanceAfter && input.creditCard)
-      push(byKey, listKey(k, classOf(t), balanceSize(t.balanceAfter)), t);
+    for (const key of t.operationKey ? [k] : [k, bare(k)]) {
+      push(byKey, listKey(key, classOf(t), ANY), t);
+      push(byKey, listKey(key, classOf(t), t.balanceAfter ? balanceText(t.balanceAfter) : NONE), t);
+      if (t.balanceAfter && input.creditCard)
+        push(byKey, listKey(key, classOf(t), balanceSize(t.balanceAfter)), t);
+    }
   }
   /** The first transaction of a list not taken yet. */
   const head = (k: string): KnownTransaction | undefined => {
@@ -354,9 +390,8 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     return list[i];
   };
 
-  // FR 1, FR 4: each existing transaction is the duplicate of at most one row; an exact balance match first. A
+  // FR 1, FR 4: an exact balance match first. A
   // pending transaction is a key match only for a pending row (FR 6 otherwise).
-  const duplicateOf = new Map<number, string>();
   // #696: then, for the rows still without a match, the same passes with the legacy description's key.
   const legacyKey = (r: IncomingRow) =>
     r.legacyDescription === undefined ||
@@ -385,7 +420,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
               ? ANY
               : NONE;
       const match = (pendingLike(r) ? ["posted", "pending"] : ["posted"])
-        .map((status) => head(listKey(rowKey, status, balance)))
+        .map((status) => head(listKey(r.operationKey ? bare(rowKey) : rowKey, status, balance)))
         .filter((t): t is KnownTransaction => t !== undefined)
         .sort(byDateThenId)[0];
       if (!match) continue;
@@ -446,6 +481,8 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     !t.transfer &&
     !t.merged &&
     !matched.has(t.transactionId);
+  const sameOperation = (r: IncomingRow, t: KnownTransaction) =>
+    !!r.operationKey && r.operationKey === t.operationKey;
   const outcomes: RowOutcome[] = [];
   // FR 5: the rows that would merge with each manual transaction (their outcome's index and the gap in days).
   const mergeRows = new Map<string, { index: number; days: number }[]>();
@@ -476,7 +513,14 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
           gap: bankAmount(t).amount.minus(r.amount.amount).abs(),
           days: Math.abs(dayNumber(t.date) - dayNumber(r.date)),
         }))
-        .sort((a, b) => a.gap.comparedTo(b.gap) || a.days - b.days || byDateThenId(a.t, b.t));
+        // IMP-18@import FR 4: the pending one with the row's identifier before any other.
+        .sort(
+          (a, b) =>
+            Number(sameOperation(r, b.t)) - Number(sameOperation(r, a.t)) ||
+            a.gap.comparedTo(b.gap) ||
+            a.days - b.days ||
+            byDateThenId(a.t, b.t),
+        );
       const best = pending[0];
       if (best) {
         used.add(best.t.transactionId);
@@ -532,6 +576,15 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
         const { row, occurrence } = outcomes[e.index]!;
         outcomes[e.index] = { row, occurrence, kind: "possible-duplicate", candidates: [transactionId] };
       }
+  }
+  // IMP-18@import FR 4: the same identifier with another amount — the pair waits for a decision (IMP-04@import FR 7).
+  for (const [i, o] of outcomes.entries()) {
+    const other = otherAmount.get(o.row);
+    if (
+      other !== undefined &&
+      (o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate")
+    )
+      outcomes[i] = { ...o, doubtful: [{ with: other, reason: "amount" }] };
   }
   return reverts.length === 0 ? outcomes : [...outcomes, ...reverts].sort((a, b) => a.row - b.row);
 }

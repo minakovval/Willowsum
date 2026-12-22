@@ -134,6 +134,11 @@ export interface StatementEvent {
    * the description is that cell; absent in a parse sealed before it was kept.
    */
   readonly legacyDescription?: string | null;
+  /**
+   * IMP-18@import FR 4: the stable identifier of the operation, of a format that has one (FITID, the bank's reference of
+   * CAMT and MT940, the identifier in JSON). No reader of this release gives it; a CSV «reference» column is not one.
+   */
+  readonly operationId?: string | null;
   readonly counterparty: string | null;
   readonly reference: string | null;
   /** BUD-01 FR 4: the bank's own category of the row as printed (cut like the texts); null — none. */
