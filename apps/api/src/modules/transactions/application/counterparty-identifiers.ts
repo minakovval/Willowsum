@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { AUDIT_MASK } from "../../audit/index.ts";
-import { counterpartyCode, identifierTail, normalIban } from "../domain/index.ts";
+import { counterpartyCode, identifierTail, normalIban, sameIdentifier } from "../domain/index.ts";
 import type { CounterpartyIdentifiersInput } from "../domain/index.ts";
 import type { TransactionAuditValue } from "./hand-off.ts";
 
@@ -35,6 +35,11 @@ export interface IdentifiersTx {
   /** Keeps the secret unless the space has one already; the one it has now. */
   keepHashSecret(householdId: string, sealed: string): Promise<string>;
   insertIdentifiers(householdId: string, transactionId: string, ids: StoredIdentifiers): Promise<void>;
+  /** The IBAN hashes of those of `transactionIds` that have one; a transaction of another space is in none. */
+  ibanHashes(
+    householdId: string,
+    transactionIds: readonly string[],
+  ): Promise<readonly { readonly transactionId: string; readonly hash: Buffer }[]>;
   /**
    * The counterparties of the space's transactions with one of these hashes, each pair once: shown ones only, none of the
    * batch `exceptBatchId`.
@@ -152,4 +157,41 @@ export function identifiersAudit(ids: StoredIdentifiers | null): TransactionAudi
       after: AUDIT_MASK,
       sensitive: true,
     }));
+}
+
+/** An account of the space with its number as module accounts opens it (`full`; null — none kept). */
+export interface OwnAccountIban {
+  readonly accountId: string;
+  readonly full: string | null;
+}
+
+/**
+ * IMP-03@import FR 26, AC30, AC31: of the transactions `transactionIds`, which name in the counterparty's IBAN of their
+ * file which of the space's accounts — a full IBAN equal to the account's, compared by the space's keyed hash
+ * (`sameIdentifier`); 4 last characters are never compared. Only the accounts `accounts` gives are looked for, and it is
+ * called (each number is opened then) only when a transaction asked about has an IBAN. No IBAN leaves this function: the
+ * answer is the transaction's id with the accounts' ids; one with none is absent.
+ */
+export async function accountsNamedByIban(
+  keys: Pick<IdentifierKeys, "open">,
+  tx: IdentifiersTx,
+  householdId: string,
+  transactionIds: readonly string[],
+  accounts: () => Promise<readonly OwnAccountIban[]>,
+): Promise<ReadonlyMap<string, ReadonlySet<string>>> {
+  const named = new Map<string, ReadonlySet<string>>();
+  if (transactionIds.length === 0) return named;
+  const rows = await tx.ibanHashes(householdId, transactionIds);
+  const sealed = rows.length === 0 ? null : await tx.hashSecret(householdId);
+  if (sealed === null) return named;
+  const secret = await keys.open(householdId, HASH_SECRET_FIELD, sealed);
+  const own = (await accounts()).flatMap((a) => {
+    const iban = normalIban(a.full);
+    return iban === null ? [] : [{ accountId: a.accountId, hash: identifierHash(secret, "iban", iban) }];
+  });
+  for (const row of rows) {
+    const found = own.filter((a) => sameIdentifier(a.hash, row.hash)).map((a) => a.accountId);
+    if (found.length > 0) named.set(row.transactionId, new Set(found));
+  }
+  return named;
 }

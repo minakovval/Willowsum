@@ -1,5 +1,6 @@
 import type { ExchangeRate, Money } from "@willowsum/domain-kernel";
 import {
+  isCardPayment,
   oneSidedToFlag,
   type OwnAccountNumber,
   type SingleTransaction,
@@ -79,6 +80,29 @@ export interface OneSidedDeps {
 }
 
 /**
+ * IMP-03@import FR 26: the card payments among `singles` whose counterparty IBAN is the full IBAN of another account of
+ * the space — their source is an own account.
+ */
+async function cardPaymentsFromOwnIban(
+  deps: ProposalDeps,
+  householdId: string,
+  singles: readonly SingleTransaction[],
+  cards: ReadonlySet<string>,
+): Promise<ReadonlySet<string>> {
+  const lines = singles.filter((s) => isCardPayment(s, cards));
+  if (!deps.ibanAccounts || lines.length === 0) return new Set();
+  const named = await deps.ibanAccounts(
+    householdId,
+    lines.map((s) => s.transactionId),
+  );
+  return new Set(
+    lines
+      .filter((s) => [...(named.get(s.transactionId) ?? [])].some((id) => id !== s.accountId))
+      .map((s) => s.transactionId),
+  );
+}
+
+/**
  * FR 14, FR 15: flags the free transactions that are one-sided transfers now — never a side of a pair the read scored
  * (an open proposal or its alternative: its pair may wait for «Підтвердити»). How many were flagged.
  */
@@ -109,12 +133,14 @@ export async function flagOneSidedTransfers(
     if (cards.size > 0 && oneSided.ownNumbers && !numbersRead)
       numbersRead = await oneSided.ownNumbers(householdId);
     const numbers = cards.size > 0 ? numbersRead : undefined;
+    const ibanSources = await cardPaymentsFromOwnIban(deps, householdId, singles, cards);
     const items = oneSidedToFlag(singles, {
       today,
       cards,
       proposed,
       ...(numbers ? { numbers } : {}),
       ...(ownSources && ownSources.size > 0 ? { ownSources } : {}),
+      ...(ibanSources.size > 0 ? { ibanSources } : {}),
     });
     if (items.length > 0) flagged += await oneSided.flag(householdId, actorAccountId, items);
     if (singles.length < SINGLES_PAGE) break;

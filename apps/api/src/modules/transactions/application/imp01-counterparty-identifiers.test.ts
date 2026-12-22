@@ -6,6 +6,7 @@ const none: IdentifiersTx = {
   hashSecret: async () => null,
   keepHashSecret: async (_householdId, sealed) => sealed,
   insertIdentifiers: async () => undefined,
+  ibanHashes: async () => [],
   counterpartiesOf: async () => [],
 };
 

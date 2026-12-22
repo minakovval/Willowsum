@@ -98,6 +98,7 @@ const proposalSchema = z.object({
           "same-day",
           "days-apart",
           "same-wallet-group",
+          "other-account-iban",
           "same-merchant",
           "partial-refund",
           "refund-30-days",

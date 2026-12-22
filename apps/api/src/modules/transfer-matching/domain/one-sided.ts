@@ -207,11 +207,17 @@ export function oneSidedEvidence(
      * books keep the text masked, so only the apply can tell (before the mask).
      */
     readonly ownSources?: ReadonlySet<string>;
+    /**
+     * IMP-03@import FR 26: the card payments whose counterparty IBAN from the file is the full IBAN of another account
+     * of the space — the source is known, as by a full number in the text.
+     */
+    readonly ibanSources?: ReadonlySet<string>;
   },
 ): readonly OneSidedEvidence[] | null {
   if (t.amount.isZero() || context.proposed.has(t.transactionId)) return null;
   if (isCardPayment(t, context.cards))
-    return context.ownSources?.has(lineKey(t)) === true ||
+    return context.ibanSources?.has(t.transactionId) === true ||
+      context.ownSources?.has(lineKey(t)) === true ||
       (context.numbers &&
         namesOwnAccount(`${t.counterparty ?? ""} ${t.description ?? ""}`, t.accountId, context.numbers))
       ? ["card-payment", "own-account-number"]

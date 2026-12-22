@@ -35,6 +35,7 @@ const EVIDENCE: Readonly<Record<Proposal["evidence"][number]["code"], MessageKey
   "same-day": "pairs.evidence.sameDay",
   "days-apart": "pairs.evidence.daysApart",
   "same-wallet-group": "pairs.evidence.sameWallet",
+  "other-account-iban": "pairs.evidence.otherAccountIban",
   "same-merchant": "pairs.evidence.sameMerchant",
   "partial-refund": "pairs.evidence.partialRefund",
   "refund-30-days": "pairs.evidence.refundWithin30Days",

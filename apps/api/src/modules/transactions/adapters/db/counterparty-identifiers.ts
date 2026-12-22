@@ -39,6 +39,14 @@ export function identifiersTx(q: ModuleQueryRunner): IdentifiersTx {
         ],
       );
     },
+    async ibanHashes(householdId, transactionIds) {
+      const { rows } = await q.query<{ transaction_id: string; iban_hash: Buffer }>(
+        `SELECT transaction_id, iban_hash FROM counterparty_identifiers
+          WHERE household_id = $1 AND transaction_id = ANY($2::uuid[]) AND iban_hash IS NOT NULL`,
+        [householdId, transactionIds],
+      );
+      return rows.map((r) => ({ transactionId: r.transaction_id, hash: r.iban_hash }));
+    },
     async counterpartiesOf(householdId, exceptBatchId, { ibans, codes }) {
       const { rows } = await q.query<{ kind: "iban" | "code"; hash: Buffer; counterparty: string }>(
         `SELECT DISTINCT k.kind, k.hash, t.counterparty

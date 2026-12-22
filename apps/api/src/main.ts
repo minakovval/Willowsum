@@ -134,6 +134,7 @@ import {
   createTransactionWalletUsage,
   createTransactionsServices,
   createTransferCandidates,
+  createCounterpartyAccounts,
   createTransferMarking,
   createHoldSettlement,
   createOneSidedFlagging,
@@ -458,11 +459,21 @@ const oneSidedTransfers: OneSidedDeps = {
   today: (householdId) => spaceTodays.today(householdId),
 };
 
+// IMP-03@import FR 26: which transactions name an own account by the counterparty's full IBAN — the hashes of
+// transactions against the space's account numbers (accounts), for every read of the transfer proposals.
+const counterpartyAccounts = createCounterpartyAccounts(
+  databases.for("transactions"),
+  createSpaceKeys(databases.for("household"), audit, kms),
+);
+const ibanAccounts = (householdId: string, transactionIds: readonly string[]) =>
+  counterpartyAccounts.named(householdId, transactionIds, () => oneSidedTransfers.ownNumbers!(householdId));
+
 // IMP-03 FR 12: the transactions of confirmed refund pairs are no side of a transfer (proposals, counterparts, the mark).
 const refundPairLookup = createRefundPairLookup(databases.for("transfer-matching"));
 
 const cardPaymentTransfers = createCardPaymentTransfers({
   paired: refundPairLookup.pairedIds,
+  ibanAccounts,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
   // IMP-03@main-flows FR 1, FR 2 (G6 part 3): the sides the user's table marked as transfers.
@@ -548,6 +559,7 @@ const cashflowPorts: CashflowPorts = {
   categorization: createTransactionCategories(databases.for("categorization")),
   transfers: createTransferProposalSides({
     paired: refundPairLookup.pairedIds,
+    ibanAccounts,
     candidates: createTransferCandidates(databases.for("transactions")),
     rates: (requests) =>
       createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(requests),
@@ -794,6 +806,7 @@ const server = buildServer({
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
               paired: refundPairLookup.pairedIds,
+              ibanAccounts,
               oneSided: oneSidedTransfers,
               // IMP-03 FR 10 (refund part): the refund reads of transactions and the refund's category (categorization).
               refunds: {
@@ -1046,6 +1059,7 @@ const server = buildServer({
                       categories: createTransactionCategories(databases.for("categorization")),
                       proposals: createImportBatchProposals({
                         paired: refundPairLookup.pairedIds,
+                        ibanAccounts,
                         candidates: createTransferCandidates(databases.for("transactions")),
                         rates: (requests) =>
                           createFxRates({

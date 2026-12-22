@@ -4841,7 +4841,7 @@ export const en: Messages = {
   "pairs.oneWay.evidence.cardPayment": "card payment",
   "pairs.oneWay.evidence.transferWords": "the description has the word «transfer»",
   "pairs.oneWay.evidence.ownAccountWords": "the description names an own account",
-  "pairs.oneWay.evidence.ownAccountNumber": "the description has an own account number",
+  "pairs.oneWay.evidence.ownAccountNumber": "the statement has an own account number",
   "pairs.oneWay.empty.title": "No one-sided transfers",
   "pairs.oneWay.empty.text":
     "Operations whose other part is on an account outside Willowsum will appear here.",
@@ -4887,6 +4887,7 @@ export const en: Messages = {
   "pairs.evidence.sameDay": "same day",
   "pairs.evidence.daysApart": "days between the transactions: {days}",
   "pairs.evidence.sameWallet": "same group of wallets",
+  "pairs.evidence.otherAccountIban": "IBAN of your other account",
   "pairs.evidence.sameMerchant": "same merchant",
   "pairs.evidence.partialRefund": "part of the purchase amount",
   "pairs.evidence.refundWithin30Days": "refund within 30 days of the purchase",

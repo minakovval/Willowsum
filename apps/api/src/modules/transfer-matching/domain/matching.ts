@@ -46,6 +46,8 @@ export interface TransferSide {
 export interface PairCandidate {
   readonly outflow: TransferSide;
   readonly inflow: TransferSide;
+  /** IMP-03@import FR 26: a side's counterparty IBAN from the file is the full IBAN of the other side's account. */
+  readonly otherAccountIban?: true;
 }
 
 /**
@@ -146,4 +148,18 @@ export function proposalOf(c: PairCandidate, rate: ExchangeRate | null): Transfe
     .dividedBy(debit.amount)
     .toDecimalPlaces(RATE_MAX_SCALE, Decimal.ROUND_HALF_EVEN);
   return { ...c, date, pairKind, kind: "cross-currency", rate, converted, difference, bankRate, rateBand };
+}
+
+/**
+ * IMP-03@import FR 26, AC30: the candidate with the evidence «IBAN іншого рахунку» when a side names the other side's
+ * account by its full IBAN (`named`: a transaction's id → the accounts its counterparty's IBAN is of). The own account
+ * of a side is no «other» one.
+ */
+export function withOtherAccountIban<C extends PairCandidate>(
+  c: C,
+  named: ReadonlyMap<string, ReadonlySet<string>>,
+): C {
+  if (c.outflow.accountId === c.inflow.accountId) return c;
+  const names = (a: TransferSide, b: TransferSide) => named.get(a.transactionId)?.has(b.accountId) === true;
+  return names(c.outflow, c.inflow) || names(c.inflow, c.outflow) ? { ...c, otherAccountIban: true } : c;
 }

@@ -105,6 +105,7 @@ import { refundCandidates, refundSides, type RefundSideRow } from "./adapters/db
 import { holdCandidates, holdSides, type HoldSideRow } from "./adapters/db/hold-reads.ts";
 import { setHoldHidden } from "./application/holds.ts";
 import { transferDifference } from "./domain/index.ts";
+import { identifiersTx } from "./adapters/db/counterparty-identifiers.ts";
 import {
   transactionCreated,
   transactionImportMerged,
@@ -135,6 +136,9 @@ import {
   type RollbackCategory,
   type RollbackPreview,
   type TransferDeps,
+  accountsNamedByIban,
+  type IdentifierKeys,
+  type OwnAccountIban,
 } from "./application/index.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 
@@ -1608,3 +1612,28 @@ export { createTagBulkActions as createTransactionTagBulkActions } from "./adapt
  * `transactions.confirm-category` for module bulk-actions (`db`: the transactions module's own database).
  */
 export { createReviewBulkActions as createTransactionReviewBulkActions } from "./adapters/bulk/review.ts";
+
+/**
+ * IMP-03@import FR 26 for module transfer-matching: of the transactions of the space, which name which of its accounts
+ * by the full IBAN of the counterparty in their file — ids only, no IBAN. `accounts`: the space's accounts with their
+ * numbers (module accounts), read only when one of the transactions has an IBAN. `db` is the transactions database.
+ */
+export interface CounterpartyAccounts {
+  named(
+    householdId: string,
+    transactionIds: readonly string[],
+    accounts: () => Promise<readonly OwnAccountIban[]>,
+  ): Promise<ReadonlyMap<string, ReadonlySet<string>>>;
+}
+
+export function createCounterpartyAccounts(
+  db: ModuleDatabase,
+  keys: Pick<IdentifierKeys, "open">,
+): CounterpartyAccounts {
+  return {
+    named: (householdId, transactionIds, accounts) =>
+      db.inHousehold(householdId, (q) =>
+        accountsNamedByIban(keys, identifiersTx(q), householdId, transactionIds, accounts),
+      ),
+  };
+}

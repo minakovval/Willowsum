@@ -34,6 +34,8 @@ export type EvidenceCode =
   | "same-day"
   | "days-apart"
   | "same-wallet-group"
+  // IMP-03@import FR 26: the counterparty's full IBAN in the file is the other side's account.
+  | "other-account-iban"
   // IMP-03@PoC FR 4, FR 5, FR 10 (the refund part): a purchase and its refund (domain/refunds.ts).
   | "same-merchant"
   | "partial-refund"
@@ -73,6 +75,8 @@ export const EVIDENCE_POINTS = {
   /** By the days between the sides: 1, 2, 3; beyond 3 none. */
   "days-apart": [35, 25, 20] as readonly number[],
   "same-wallet-group": 5,
+  /** Lead's decision: above the 5 points of «неоднозначно з…», so the named account wins over its likes. */
+  "other-account-iban": 20,
 } as const;
 
 /** A fee at most this share of the debit scores as `amount-less-fee` with its higher points. */
@@ -121,6 +125,8 @@ export function evidenceOf(p: TransferProposal): Evidence[] {
   }
   if (p.pairKind === "exchange")
     evidence.push({ code: "same-wallet-group", points: EVIDENCE_POINTS["same-wallet-group"] });
+  if (p.otherAccountIban)
+    evidence.push({ code: "other-account-iban", points: EVIDENCE_POINTS["other-account-iban"] });
   return evidence;
 }
 

@@ -4,6 +4,7 @@ import {
   proposalOf,
   chooseProposals,
   rateRequestOf,
+  withOtherAccountIban,
   scored,
   type ChosenProposal,
   type PairCandidate,
@@ -35,6 +36,15 @@ export interface ProposalDeps {
       query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
     ): Promise<readonly PairCandidate[]>;
   };
+  /**
+   * IMP-03@import FR 26: of the transactions of the space, which name which of its accounts by the full IBAN of the
+   * counterparty in their file (the transactions module's `CounterpartyAccounts.named` over module accounts' numbers).
+   * Absent — no IBAN evidence.
+   */
+  readonly ibanAccounts?: (
+    householdId: string,
+    transactionIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, ReadonlySet<string>>>;
   /** fx-rates' `rates`: the rate of each date or the nearest earlier one; null when there is none. */
   readonly rates: (
     requests: readonly { readonly from: string; readonly to: string; readonly date: string }[],
@@ -55,9 +65,13 @@ export async function listProposals(
     limit: CANDIDATES_MAX + 1,
   });
   const paired = deps.paired ? await deps.paired(householdId) : null;
-  const candidates = found
+  const free = found
     .slice(0, CANDIDATES_MAX)
     .filter((c) => !paired?.has(c.outflow.transactionId) && !paired?.has(c.inflow.transactionId));
+  const sideIds = [...new Set(free.flatMap((c) => [c.outflow.transactionId, c.inflow.transactionId]))];
+  const named =
+    deps.ibanAccounts && sideIds.length > 0 ? await deps.ibanAccounts(householdId, sideIds) : new Map();
+  const candidates = free.map((c) => withOtherAccountIban(c, named));
   const requests = candidates.map(rateRequestOf);
   const wanted = requests.filter((r) => r !== null);
   // Every rate of the read in one query of the history; none at all when every pair is in one currency.
