@@ -4779,7 +4779,6 @@ export const uk = {
   "importResult.newPairs.decide": "Вирішити пари",
   "importResult.toReview": "Назад до перевірки",
   "importResult.toFiles": "До файлів",
-  "importResult.notReady": "Партію ще не можна застосувати: дайте відповіді на питання на кроці перевірки.",
   "importResult.tooLarge":
     "У партії забагато транзакцій для одного застосування. Розділіть файли на кілька імпортів.",
   "importResult.unsupported": "Цю партію поки не можна застосувати: їй потрібен крок, якого ще немає.",

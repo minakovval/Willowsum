@@ -4811,7 +4811,6 @@ export const en: Messages = {
   "importResult.newPairs.decide": "Decide the pairs",
   "importResult.toReview": "Back to the review",
   "importResult.toFiles": "To the files",
-  "importResult.notReady": "The batch cannot be applied yet: answer the questions on the review step.",
   "importResult.tooLarge":
     "The batch has too many transactions to apply at once. Split the files into several imports.",
   "importResult.unsupported": "This batch cannot be applied yet: it needs a step that does not exist yet.",
