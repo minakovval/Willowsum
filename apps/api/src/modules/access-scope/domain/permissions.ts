@@ -27,6 +27,10 @@ export const PERMISSIONS = {
    * (`household.data.write`) недостатньо — потрібне і це право. Варіант від агента, потребує погодження: Editor його не має.
    */
   "accounts.create": OWNER_ADMIN,
+  /**
+   * Чутливі документи (IMP-01@import FR 1): обмежені партії імпорту та їх оригінали видно й створити лише з цим правом.
+   */
+  "documents.sensitive": OWNER_ADMIN,
   /** Вибуття активу. */
   "assets.dispose": OWNER_ADMIN_EDITOR,
   /** Видалення активу в кошик. */

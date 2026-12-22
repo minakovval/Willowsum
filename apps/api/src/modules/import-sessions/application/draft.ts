@@ -26,7 +26,9 @@ export interface DraftView {
 /** The viewer's own draft; another user's is not shown, not even as an absence of room (null). */
 async function ownDraft(tx: BatchesTx, viewerId: string): Promise<Batch | null> {
   const draft = await tx.draft();
-  return draft && draft.createdBy === viewerId ? draft : null;
+  if (!draft || draft.createdBy !== viewerId) return null;
+  // IMP-01@import FR 1: a restricted draft of someone who no longer sees restricted batches is not read either.
+  return tx.findBatch(draft.id);
 }
 
 export async function viewDraft(

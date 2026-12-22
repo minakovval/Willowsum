@@ -1,4 +1,4 @@
-import { inSpace } from "./space.ts";
+import { inSpace, seesSensitive } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
@@ -157,6 +157,8 @@ export const batchSchema = z.object({
    * not applied, still applying, or rolled back. Past it the client shows no «Відкотити».
    */
   rollbackUntil: z.string().nullable(),
+  /** IMP-01@import FR 1: «обмежена» — the batch and its originals are seen only by Owner and Admin. */
+  restricted: z.boolean(),
   /** Accepted and rejected files of the batch. */
   files: z.object({ accepted: z.number().int(), rejected: z.number().int() }),
 });
@@ -186,6 +188,7 @@ export function presentBatch(b: Batch, files: readonly BatchFile[]): z.input<typ
     createdAt: b.createdAt.toISOString(),
     lastActionAt: b.lastActionAt.toISOString(),
     applying: b.applying ?? false,
+    restricted: b.restricted ?? false,
     rollbackUntil:
       b.state === "applied" && !b.applying && b.appliedAt ? rollbackUntil(b.appliedAt).toISOString() : null,
     files: { accepted, rejected: files.length - accepted },
@@ -348,14 +351,25 @@ export const createImportBatchRoute = defineRoute({
   create: true,
   problems: ["IMPORT_DRAFT_EXISTS"],
   bodyLimitBytes: 4 * 1024,
-  request: { body: z.object({ name: z.string().trim().min(1).max(120).nullable().optional() }).strict() },
+  request: {
+    body: z
+      .object({
+        name: z.string().trim().min(1).max(120).nullable().optional(),
+        /** IMP-01@import FR 1: «обмежена»; only Owner and Admin may set it (403 for an Editor). */
+        restricted: z.boolean().optional(),
+      })
+      .strict(),
+  },
   response: { status: 201, description: "The new batch", schema: batchSchema },
   handler: async ({ body }, ctx) => {
     owner(ctx);
     const { deps, audit } = importSessionsServices(ctx);
     const { householdId, userId } = ctx.principal;
+    const restricted = body.restricted ?? false;
+    // An Editor would not see the batch they made: only who sees restricted batches may restrict one.
+    if (restricted && !seesSensitive(ctx.principal)) throw new ApiProblem("FORBIDDEN");
     const { result, handOffs } = await guarded(() =>
-      routeTx(ctx)((tx) => createBatch(deps, tx, userId, householdId, body.name ?? null)),
+      routeTx(ctx)((tx) => createBatch(deps, tx, userId, householdId, body.name ?? null, restricted)),
     );
     await handOffNow(audit, householdId, handOffs);
     return presentBatch(result, []);

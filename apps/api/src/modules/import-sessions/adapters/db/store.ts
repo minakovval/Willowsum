@@ -32,6 +32,9 @@ import type { CreatedCategoriesTx } from "../../application/created-categories.t
 import type { AddedWalletsTx } from "../../application/added-wallets.ts";
 import type { CreatedAccountsTx } from "../../application/created-accounts.ts";
 import { applicationsTx } from "./applications.ts";
+import { visibleRestricted, type ViewerQueryRunner } from "./viewer.ts";
+
+export { asViewer, type ViewerQueryRunner } from "./viewer.ts";
 
 interface BatchRow {
   household_id: string;
@@ -45,6 +48,7 @@ interface BatchRow {
   last_action_at: Date;
   applying: boolean;
   applied_at: Date | null;
+  restricted: boolean;
 }
 
 interface FileRow {
@@ -60,7 +64,7 @@ interface FileRow {
   created_at: Date;
 }
 
-const BATCH = `household_id, id, kind, name, state, created_by, version, created_at, last_action_at,
+const BATCH = `household_id, id, kind, name, state, created_by, version, created_at, last_action_at, restricted,
   EXISTS (SELECT 1 FROM batch_applications a
            WHERE a.household_id = batches.household_id AND a.batch_id = batches.id AND a.in_progress) AS applying,
   (SELECT a.applied_at FROM batch_applications a
@@ -80,6 +84,7 @@ const batch = (r: BatchRow): Batch => ({
   lastActionAt: r.last_action_at,
   applying: r.applying,
   appliedAt: r.applied_at,
+  restricted: r.restricted,
 });
 
 const file = (r: FileRow): BatchFile => ({
@@ -186,18 +191,6 @@ const fileParse = (r: ParseRow): FileParse => ({
  */
 export type BatchScope = BatchKind | "any";
 
-/**
- * A query runner of a route: the caller's id rides along so that module code can keep a draft to its author. Jobs and
- * module-to-module calls have none and see every batch of the space.
- */
-export interface ViewerQueryRunner extends HouseholdQueryRunner {
-  readonly viewerId?: string;
-}
-
-export function asViewer(q: HouseholdQueryRunner, viewerId: string): ViewerQueryRunner {
-  return { householdId: q.householdId, query: (text, values) => q.query(text, values), viewerId };
-}
-
 /** Placeholder $4 is the viewer's id (null: no viewer). */
 const SEES = `($4::uuid IS NULL OR kind <> 'statement' OR state IN ('applied', 'rolled-back') OR created_by = $4::uuid)`;
 
@@ -206,6 +199,7 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
   const h = q.householdId;
   // IMP-01@main-flows FR 9: a viewer (a route's caller) never sees another user's unapplied statement batch — the draft.
   const viewer = q.viewerId ?? null;
+  const open = visibleRestricted(q);
   // $k: the scope's kind, null — any.
   const k = scope === "any" ? null : scope;
   const one = async (sql: string, values: unknown[]) => {
@@ -215,8 +209,9 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
   return {
     async insertBatch(b) {
       await q.query(
-        `INSERT INTO batches (household_id, id, kind, name, state, created_by, version, created_at, last_action_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        `INSERT INTO batches
+           (household_id, id, kind, name, state, created_by, version, created_at, last_action_at, restricted)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           h,
           b.id,
@@ -227,6 +222,7 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
           b.version,
           b.createdAt,
           b.lastActionAt,
+          b.restricted ?? false,
         ],
       );
     },
@@ -234,20 +230,20 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
     lockBatch: (id) =>
       one(
         `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND id = $2 AND deleting_at IS NULL
-           AND ($3::text IS NULL OR kind = $3) AND ${SEES} FOR UPDATE`,
+           AND ($3::text IS NULL OR kind = $3) AND ${SEES}${open} FOR UPDATE`,
         [h, id, k, viewer],
       ),
     findBatch: (id) =>
       one(
         `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND id = $2 AND deleting_at IS NULL
-           AND ($3::text IS NULL OR kind = $3) AND ${SEES}`,
+           AND ($3::text IS NULL OR kind = $3) AND ${SEES}${open}`,
         [h, id, k, viewer],
       ),
     async listBatches(limit, after) {
       const { rows } = await q.query<BatchRow>(
         `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND deleting_at IS NULL
            AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
-           AND ($5::text IS NULL OR kind = $5) AND ${SEES.replaceAll("$4", "$6")}
+           AND ($5::text IS NULL OR kind = $5) AND ${SEES.replaceAll("$4", "$6")}${open}
          ORDER BY created_at DESC, id DESC LIMIT $4`,
         [h, after?.createdAt ?? null, after?.id ?? null, limit, k, viewer],
       );
@@ -681,7 +677,7 @@ export function applyTx(
       const { rows } = await q.query<{ batch_id: string }>(
         `SELECT f.batch_id FROM batch_files f JOIN batches b ON b.household_id = f.household_id AND b.id = f.batch_id
           WHERE f.id = $1 AND b.deleting_at IS NULL
-            AND b.id IN (SELECT id FROM batches WHERE ${SEES.replaceAll("$4", "$2")})`,
+            AND b.id IN (SELECT id FROM batches WHERE ${SEES.replaceAll("$4", "$2")}${visibleRestricted(q)})`,
         [batchFileId, q.viewerId ?? null],
       );
       return rows[0]?.batch_id ?? null;

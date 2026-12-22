@@ -493,7 +493,7 @@ describe("IMP-01@main-flows FR 9: opening the draft", () => {
 });
 
 describe("IMP-01@main-flows FR 9, FR 7: deletion after 30 days and the books before «Застосувати»", () => {
-  it("IMP-01@main-flows FR 9, FR 7: a draft not opened for 30 days is deleted with its originals; an opened one stays; the author has none then", async () => {
+  it("IMP-01@import AC18, IMP-01@main-flows FR 9, FR 7: the daily task: a draft not opened for 30 days is deleted with its originals; an opened one stays; the author has none then", async () => {
     const space = await newSpace();
     const id = await newBatch(space);
     await upload(space, id, [{ name: "privat.csv", bytes: STATEMENT }]);
@@ -696,5 +696,97 @@ describe("IMP-08@main-flows AC22: the step belongs to one draft of its own user 
     expect((await callAs(space, "DELETE", `/v1/import/batches/${id}`)).statusCode).toBe(200);
     await newBatch(space);
     expect((await draftOf(space)) as unknown as { step: string }).toMatchObject({ step: "files" });
+  });
+});
+
+describe("IMP-01@import FR 1: «обмежена» batches and who creates batches", () => {
+  /** An applied batch with one original: history, so only the restriction can hide it from another member. */
+  async function applied(space: Space, restricted: boolean): Promise<string> {
+    const res = await call(space, "POST", "/v1/import/batches", { restricted });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json().restricted).toBe(restricted);
+    const id = res.json().id as string;
+    await upload(space, id, [{ name: "privat.csv", bytes: STATEMENT }]);
+    await db.owner.query(`UPDATE import_sessions.batches SET state = 'applied' WHERE id = $1`, [id]);
+    await db.owner.query(
+      `INSERT INTO import_sessions.batch_applications
+         (household_id, batch_id, result, applied_by, applied_at, in_progress, from_state, attempt_id)
+       VALUES ($1, $2, '{"counts":{}}', $3, $4, false, 'parsed', $5)`,
+      [space.householdId, id, space.accountId, new Date(clock.now()), randomUUID()],
+    );
+    return id;
+  }
+  const listed = async (who_: Space & { role?: string }, url: string) => {
+    const res = await callAs(who_, "GET", url);
+    expect(res.statusCode, res.body).toBe(200);
+    return (res.json().items as { id?: string; batch?: { id: string } }[]).map((i) => i.batch?.id ?? i.id);
+  };
+
+  it("IMP-01@import AC13, FR 1: an Editor and a Viewer see neither a restricted batch in the list and the history nor its originals; Owner and Admin do", async () => {
+    const space = await newSpace();
+    const hidden = await applied(space, true);
+    const fileId = (await callAs(space, "GET", `/v1/import/batches/${hidden}`)).json().fileList[0].id;
+    const link = `/v1/import/batches/${hidden}/files/${fileId}/link`;
+    for (const role of ["editor", "viewer"] as const) {
+      const who_ = member(space, role);
+      expect(await listed(who_, "/v1/import/batches")).not.toContain(hidden);
+      expect(await listed(who_, "/v1/import/history")).not.toContain(hidden);
+      expect((await callAs(who_, "GET", `/v1/import/batches/${hidden}`)).statusCode).toBe(404);
+      expect((await callAs(who_, "POST", link)).statusCode).toBe(404);
+    }
+    // Writing steps of an Editor do not reach it either.
+    const editor = member(space);
+    expect((await callAs(editor, "DELETE", `/v1/import/batches/${hidden}`)).statusCode).toBe(404);
+    for (const who_ of [space, member(space, "admin")]) {
+      expect(await listed(who_, "/v1/import/batches")).toContain(hidden);
+      expect(await listed(who_, "/v1/import/history")).toContain(hidden);
+      expect((await callAs(who_, "POST", link)).statusCode).toBe(200);
+    }
+  });
+
+  it("IMP-01@import FR 1: a batch without the mark stays visible to an Editor", async () => {
+    const space = await newSpace();
+    const open = await applied(space, false);
+    expect(await listed(member(space), "/v1/import/batches")).toContain(open);
+    expect(await listed(member(space), "/v1/import/history")).toContain(open);
+  });
+
+  it("IMP-01@import FR 1: an Editor cannot make a restricted batch; an Admin can, and the audit entry tells the mark", async () => {
+    const space = await newSpace();
+    const refused = await callAs(member(space), "POST", "/v1/import/batches", { restricted: true });
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(await n("import_sessions.batches WHERE household_id = $1", space.householdId)).toBe(0);
+    const admin = member(space, "admin");
+    const made = await callAs(admin, "POST", "/v1/import/batches", { restricted: true });
+    expect(made.statusCode, made.body).toBe(201);
+    expect(
+      await n(
+        `audit.entries WHERE household_id = $1 AND entity_id = $2 AND changes::text LIKE '%restricted%'`,
+        space.householdId,
+        made.json().id,
+      ),
+    ).toBe(1);
+    // The same person, now an Editor: their restricted draft is not read any more.
+    expect(await draftOf(admin)).not.toBeNull();
+    expect(await draftOf({ ...admin, role: "editor" })).toBeNull();
+    const opened = await callAs({ ...admin, role: "editor" }, "POST", "/v1/import/draft/open", {});
+    expect(opened.statusCode, opened.body).toBe(404);
+  });
+
+  it("IMP-01@import AC20: a Viewer cannot create a batch and reads the list of batches", async () => {
+    const space = await newSpace();
+    const open = await applied(space, false);
+    const viewer = member(space, "viewer");
+    expect((await callAs(viewer, "POST", "/v1/import/batches", {})).statusCode).toBe(403);
+    expect(await listed(viewer, "/v1/import/batches")).toEqual([open]);
+  });
+
+  it("IMP-01@import AC14: a statement is accepted and its original kept with no plan limit answer (the product has no documents storage quota to count it in)", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    const res = await upload(space, id, [{ name: "privat.csv", bytes: STATEMENT }]);
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    expect(res.body).not.toContain("PLAN_LIMIT_REACHED");
+    expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 });

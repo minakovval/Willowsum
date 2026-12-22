@@ -1,6 +1,6 @@
-import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
 import { enqueueRestore } from "../queue/job.ts";
 import { statementsTx } from "./statements.ts";
+import { visibleRestricted, type ViewerQueryRunner } from "./viewer.ts";
 import type {
   ApplicationResult,
   ApplicationTx,
@@ -40,7 +40,7 @@ const COLUMNS =
 const OF_ATTEMPT = "coalesce(attempt_id, batch_id) = $3";
 
 /** The stored results of applied batches and the same file of an applied batch (IMP-04@PoC FR 3, FR 7). */
-export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
+export function applicationsTx(q: ViewerQueryRunner): ApplicationTx &
   RollbackTx &
   Pick<PairingTx, "recordPairing"> & {
     find(batchId: string): Promise<StoredApplication | null>;
@@ -88,7 +88,7 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
           .join(", ")}
            FROM batch_applications a
            JOIN batches b ON b.household_id = a.household_id AND b.id = a.batch_id
-          WHERE a.household_id = $1 AND NOT a.in_progress AND b.kind = 'statement' AND b.deleting_at IS NULL
+          WHERE a.household_id = $1 AND NOT a.in_progress AND b.kind = 'statement' AND b.deleting_at IS NULL${visibleRestricted(q, "b.restricted")}
             AND ($2::timestamptz IS NULL OR (a.applied_at, a.batch_id) < ($2::timestamptz, $3::uuid))
           ORDER BY a.applied_at DESC, a.batch_id DESC LIMIT $4`,
         [h, after?.appliedAt ?? null, after?.batchId ?? null, limit],

@@ -37,6 +37,8 @@ export interface Batch {
   readonly applying?: boolean;
   /** When its apply finished (IMP-16 FR 1: the rollback's 7 days count from it); null — not applied. */
   readonly appliedAt?: Date | null;
+  /** IMP-01@import FR 1: seen, with its originals, only by those who see sensitive documents. Absent — not. */
+  readonly restricted?: boolean;
 }
 
 export interface BatchFile {
@@ -220,6 +222,7 @@ export async function createBatch(
   actorId: string,
   householdId: string,
   name: string | null,
+  restricted = false,
 ): Promise<Handed<Batch>> {
   const at = deps.now();
   // FR 9: one draft per space; two simultaneous creations meet at this lock.
@@ -235,6 +238,7 @@ export async function createBatch(
     version: 1,
     createdAt: at,
     lastActionAt: at,
+    restricted,
   };
   await tx.insertBatch(batch);
   const h = await handOff(tx, deps, {
@@ -245,6 +249,7 @@ export async function createBatch(
     changes: [
       stateChange("uploaded", "uploaded"),
       { field: "named", before: null, after: String(name !== null) },
+      ...(restricted ? [{ field: "restricted", before: null, after: "true" }] : []),
     ],
   });
   return { result: batch, handOffs: [h] };
