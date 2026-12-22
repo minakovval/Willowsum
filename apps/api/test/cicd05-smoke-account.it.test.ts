@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runSmoke } from "../src/platform/smoke.ts";
-import { ownerQuery, startE2eApi, type E2eApi } from "./e2e-support.ts";
+import { startE2eApiInRun } from "./e2e-in-run.ts";
+import { ownerQuery, type E2eApi } from "./e2e-support.ts";
 import { apiDir } from "./real-modules.ts";
 
 /**
@@ -65,7 +66,7 @@ async function snapshot(): Promise<unknown> {
 }
 
 beforeAll(async () => {
-  api = await startE2eApi("http://localhost:5173", {
+  api = await startE2eApiInRun("http://localhost:5173", {
     prepare: async ({ DATABASE_URL, ...roleEnv }) => {
       databaseUrl = DATABASE_URL!;
       env = roleEnv;
