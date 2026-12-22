@@ -199,7 +199,7 @@ actorAccountId, fresh)` (BUD-01@poc п. 7, AC4) — одразу після по
   `pairKind` (`transfer`, `exchange`, `refund`, `hold`); `id` — те, що бере «Роз'єднати» (`DELETE /v1/refund-pairs/{id}`,
   `/v1/hold-pairs/{id}`); `fee`, `currencyDifference`, `rate`, `feeCategoryId` для них null; `count` — усі пари.
 - Сторони пар у `GET /v1/transfer-proposals` і `GET /v1/transfer-pairs` несуть `counterparty`, `description` (з текстом
-  банку імпортованої операції) і `categoryId` (IMP-03 п. 25). Читає порт `createTransferMatchingServices({ …, sideFacts? })`
+  банку імпортованої операції) і `categoryId` (IMP-03@PoC п. 35). Читає порт `createTransferMatchingServices({ …, sideFacts? })`
   — `SideFacts`: `texts` (`pairingTexts` модуля transactions) і `categories` (`categoriesOf` модуля categorization), по
   одному пакетному читанню на відповідь; тексти не логуються. Без порту — лише тексти самих списків пар, без категорії.
 - `createTransferMatchingErasure(db).eraseHousehold(householdId)` — стирання підтверджених пар повернення і холду та їхніх «Не пара» (NFR-12@poc FR 3).

@@ -1147,7 +1147,7 @@ describe("IMP-03@poc FR 8, FR 12, FR 18: a refused action says why", () => {
   });
 });
 
-describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () => {
+describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () => {
   const CATEGORY = "00000000-0000-4000-8000-0000000000c1";
   const categories: Reply = {
     status: 200,
@@ -1177,7 +1177,7 @@ describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () 
   );
   const open = (card: HTMLElement) => within(card).getAllByRole("link", { name: /^Відкрити операцію/ });
 
-  it("IMP-03@poc FR 25: a side shows the counterparty, a differing description and the category, and nothing for no category", async () => {
+  it("IMP-03@poc FR 35: a side shows the counterparty, a differing description and the category, and nothing for no category", async () => {
     pairsPage([SHOP], { "GET /v1/categories": categories });
     const c = await card(/Повернення/);
     const [out, inn] = [...c.querySelectorAll<HTMLElement>(".pairs-side")];
@@ -1190,14 +1190,14 @@ describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () 
     expect(inn!.textContent).not.toContain("Продукти");
   });
 
-  it("IMP-03@poc FR 25: without a counterparty the description stands for it; without both the side says so", async () => {
+  it("IMP-03@poc FR 35: without a counterparty the description stands for it; without both the side says so", async () => {
     pairsPage([withTexts(proposal(), texts(null, "переказ на ощадний", null), texts(null, null, null))]);
     const c = await card(/Переказ/);
     expect(within(c).getByText("переказ на ощадний")).toBeTruthy();
     expect(within(c).getByText("Без контрагента")).toBeTruthy();
   });
 
-  it("IMP-03@poc FR 25: every side of every kind has a link to its operation, named apart", async () => {
+  it("IMP-03@poc FR 35: every side of every kind has a link to its operation, named apart", async () => {
     const hold = { ...SHOP, pairKind: "hold", kind: "hold" };
     for (const p of [proposal(), EXCHANGE, SHOP, hold]) {
       pairsPage([p]);
@@ -1214,7 +1214,7 @@ describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () 
     }
   });
 
-  it("IMP-03@poc FR 25: «Підтверджені» says the same of its sides, and Back returns to that part", async () => {
+  it("IMP-03@poc FR 35: «Підтверджені» says the same of its sides, and Back returns to that part", async () => {
     const pair = confirmed();
     pairsPage([], {
       "GET /v1/categories": categories,
@@ -1232,7 +1232,7 @@ describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () 
     );
   });
 
-  it("IMP-03@poc FR 25: the line under the tab holds for all four kinds", async () => {
+  it("IMP-03@poc FR 35: the line under the tab holds for all four kinds", async () => {
     pairsPage([proposal()]);
     expect(await screen.findByText(/повернення й холди/)).toBeTruthy();
   });

@@ -834,7 +834,7 @@ const server = buildServer({
                   audit,
                 }),
               },
-              // IMP-03 FR 25: which operation each side is — its texts and its category.
+              // IMP-03 FR 35: which operation each side is — its texts and its category.
               sideFacts: {
                 texts: (householdId, ids) =>
                   createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),

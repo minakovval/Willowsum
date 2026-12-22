@@ -12,7 +12,7 @@ import type {
 type PairingDeps = CounterpartDeps & ManualSideDeps;
 
 /**
- * IMP-03 FR 25: what says which operation a side of a pair is — its texts (the description with the bank's text of
+ * IMP-03 FR 35: what says which operation a side of a pair is — its texts (the description with the bank's text of
  * an imported row) and its category. One batch read each per list; the texts are never logged.
  */
 export interface SideFacts {
@@ -55,7 +55,7 @@ export interface TransferMatchingServices {
    * show of the hold; null when not wired — the proposals list has no hold pairs and the routes answer 500.
    */
   readonly holds: HoldDeps | null;
-  /** IMP-03 FR 25: null when not wired — the sides carry only the pair lists' own texts and no category. */
+  /** IMP-03 FR 35: null when not wired — the sides carry only the pair lists' own texts and no category. */
   readonly sideFacts: SideFacts | null;
 }
 

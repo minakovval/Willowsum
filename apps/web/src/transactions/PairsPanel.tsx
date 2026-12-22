@@ -305,7 +305,7 @@ const same = (a: string, b: string) =>
   a.replace(/\s+/g, " ").trim().toLocaleLowerCase() === b.replace(/\s+/g, " ").trim().toLocaleLowerCase();
 
 /**
- * One operation of a pair. With `details` (the cards of «Пропозиції» and «Підтверджені», IMP-03 FR 25) it says which
+ * One operation of a pair. With `details` (the cards of «Пропозиції» and «Підтверджені», IMP-03 FR 35) it says which
  * operation it is — the counterparty, a description that differs, the category — and links to it; `name` tells the link of
  * one side from the other's. Without it (one-sided transfers, doubtful pairs) one line of text, as before.
  */

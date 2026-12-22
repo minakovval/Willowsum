@@ -50,7 +50,7 @@ const sideSchema = z.object({
 });
 
 const pairSideSchema = sideSchema.extend({
-  /** IMP-03 FR 25: which operation this is — its counterparty (the merchant); null — none. */
+  /** IMP-03 FR 35: which operation this is — its counterparty (the merchant); null — none. */
   counterparty: z.string().nullable(),
   /** Its description as typed or imported, the bank's text of an imported row with it; null — none. */
   description: z.string().nullable(),
@@ -131,7 +131,7 @@ const proposalSchema = z.object({
 });
 
 type Texts = { readonly counterparty: string | null; readonly description: string | null };
-/** What a side of a pair says of its operation (IMP-03 FR 25). */
+/** What a side of a pair says of its operation (IMP-03 FR 35). */
 type Facts = Texts & { readonly categoryId: string | null };
 
 /**

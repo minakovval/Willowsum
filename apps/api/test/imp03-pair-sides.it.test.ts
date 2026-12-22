@@ -30,7 +30,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@poc FR 25: each side of a proposed and of a confirmed pair carries the operation's counterparty, its
+ * IMP-03@poc FR 35: each side of a proposed and of a confirmed pair carries the operation's counterparty, its
  * description (with the bank's text of an imported row) and its category, through the real API on a real PostgreSQL. Every
  * name and amount is synthetic; the clock is fixed.
  */
@@ -281,8 +281,8 @@ const expected = (s: Awaited<ReturnType<typeof seed>>) => ({
   },
 });
 
-describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () => {
-  it("IMP-03@poc FR 25: every kind of proposal carries counterparty, description and category of both sides; a scoped member gets 403 as before", async () => {
+describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () => {
+  it("IMP-03@poc FR 35: every kind of proposal carries counterparty, description and category of both sides; a scoped member gets 403 as before", async () => {
     const s = await seed();
     const items = await list(s.space, "/v1/transfer-proposals");
     const want = expected(s);
@@ -295,7 +295,7 @@ describe("IMP-03@poc FR 25: each side of a pair says which operation it is", () 
     );
   });
 
-  it("IMP-03@poc FR 25: «Підтверджені» carries the same for every confirmed kind", async () => {
+  it("IMP-03@poc FR 35: «Підтверджені» carries the same for every confirmed kind", async () => {
     const s = await seed();
     const confirms = [
       call(s.space, "POST", "/v1/refund-pairs", { purchaseId: s.purchase.id, refundId: s.refund.id }),

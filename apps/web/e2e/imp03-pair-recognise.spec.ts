@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { World, eur, worldToday } from "./world.ts";
 
 /**
- * IMP-03@poc FR 25, S-059 «Пари»: each side of a pair says which operation it is and opens it, Back returns to the
+ * IMP-03@poc FR 35, S-059 «Пари»: each side of a pair says which operation it is and opens it, Back returns to the
  * tab, and the import banner above the tab keeps a gap from the text under it. The stack is real; only the import batch of
  * the banner is answered in the browser. Screenshots (scale 2, 1280 px and a phone) go to `WS_SHOT_DIR`; the page must not
  * scroll sideways. Synthetic names and amounts only.
@@ -11,7 +11,7 @@ const LONG =
   "Переказ власних коштів між рахунками за призначенням платежу без ПДВ REF-SYNTHETIC-000000000000000000001";
 const BATCH = "b4000000-0000-4000-8000-0000000000b4";
 
-test("IMP-03@poc FR 25: a pair's sides are recognisable, open their operation and Back returns", async ({
+test("IMP-03@poc FR 35: a pair's sides are recognisable, open their operation and Back returns", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
