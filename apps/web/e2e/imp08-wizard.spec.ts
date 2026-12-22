@@ -177,10 +177,10 @@ test("IMP-08@poc AC9: upload, review and apply are done with the keyboard alone,
     await expect(existing).not.toHaveValue("", { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    // The row with the wrong date: «Пропустити ці рядки» (a radio, chosen with Space), then «Застосувати», each reached by Tab.
+    // The row with the wrong date: «Пропустити ці рядки» (a button), then «Застосувати», each reached by Tab.
     await questionsLoaded(page);
-    await tabTo(page, page.getByRole("radio", { name: "Пропустити ці рядки" }));
-    await page.keyboard.press("Space");
+    await tabTo(page, page.getByRole("button", { name: "Пропустити ці рядки" }));
+    await page.keyboard.press("Enter");
     // The confirmation, reached and pressed by keyboard too.
     const confirm = page.getByRole("dialog").getByRole("button", { name: "Пропустити" });
     await tabTo(page, confirm);

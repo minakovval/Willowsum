@@ -215,20 +215,29 @@ describe("IMP-01@poc FR 11: rows with an error are left out in one action", () =
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("IMP-01@poc FR 11: on «Перевірка» the button over the questions needs two files with such rows; bringing back stays", async () => {
-    const { calls } = setup({ errors: 2, leftOut: 1, props: { minFiles: 2 } });
-    expect(await button(UNDO)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: LEAVE })).toBeNull();
-    expect(calls.every((c) => c.method === "GET")).toBe(true);
+  it("IMP-01@poc FR 11: on «Перевірка» the button over the questions needs two files; bringing back is asked from a card", async () => {
+    const user = userEvent.setup();
+    const ref = createRef<LeaveOutHandle>();
+    const counted = vi.fn();
+    const { posts } = setup({ errors: 2, leftOut: 3, props: { inCards: true, ref, onCounted: counted } });
+    await waitFor(() => expect(counted).toHaveBeenLastCalledWith(new Map([[F1, 3]])));
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => ref.current!.restore(F1));
+    const dialog = await screen.findByRole("dialog");
+    expect(plain(dialog.textContent ?? "")).toContain("Повернеться: 3 рядки");
+    expect(posts()).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Повернути" }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(screen.queryByText(/Повернуто/, { selector: "p[role=status]" })).toBeNull();
     cleanup();
-    setup({ errors: 2, second: 4, props: { minFiles: 2 } });
+    setup({ errors: 2, second: 4, props: { inCards: true } });
     expect(await button(/Пропустити всі рядки з помилкою \(6\s+рядків\)/)).toBeTruthy();
   });
 
   it("IMP-01@poc FR 11: a request for one file confirms and writes that file's rows only", async () => {
     const user = userEvent.setup();
     const ref = createRef<LeaveOutHandle>();
-    const { posts } = setup({ errors: 2, second: 4, props: { minFiles: 2, ref } });
+    const { posts } = setup({ errors: 2, second: 4, props: { inCards: true, ref } });
     await button(/Пропустити всі рядки/);
     act(() => ref.current!.skip(F2));
     const dialog = await screen.findByRole("dialog");

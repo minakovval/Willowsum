@@ -19,6 +19,7 @@ type Action = "exclude" | "include";
 export interface LeaveOutHandle {
   /** Asks to confirm the skip of one file's rows: the choice inside its question. */
   readonly skip: (fileId: string) => void;
+  readonly restore: (fileId: string) => void;
 }
 
 /** The API takes at most this many decisions in one request (`DECISIONS_PER_REQUEST`). */
@@ -44,7 +45,8 @@ export function LeaveOutErrors({
   onChanged,
   onDone,
   ref,
-  minFiles = 1,
+  inCards = false,
+  onCounted,
 }: {
   batchId: string;
   fileNames: ReadonlyMap<string, string>;
@@ -54,8 +56,13 @@ export function LeaveOutErrors({
   /** Told what was saved in full. */
   onDone?: (action: Action) => void;
   ref?: Ref<LeaveOutHandle>;
-  /** The button for all rows stands only when at least this many files have such rows. */
-  minFiles?: number;
+  /**
+   * The questions say what was skipped and offer the way back: only the button for all rows stands here, and only when
+   * two files or more have such rows.
+   */
+  inCards?: boolean;
+  /** How many skipped rows with an error each file has. */
+  onCounted?: (leftOut: ReadonlyMap<string, number>) => void;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -64,13 +71,14 @@ export function LeaveOutErrors({
   const [sending, setSending] = useState(false);
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState<{ done: number; all: number } | null>(null);
-  const [done, setDone] = useState<{ action: Action; rows: number } | null>(null);
+  const [done, setDone] = useState<{ action: Action; rows: number; fileId: string | undefined } | null>(null);
   const [own, setOwn] = useState(0);
   const alive = useRef(true);
   // The pressed button leaves with the rows it counted: the focus goes to what says the outcome.
   const said = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (done) said.current?.focus();
+    // In the questions it is the heading of the file's card.
+    if (done) (said.current ?? document.getElementById(`errors:${done.fileId}-h`))?.focus();
   }, [done]);
   useEffect(() => {
     alive.current = true;
@@ -122,7 +130,16 @@ export function LeaveOutErrors({
     [api, read],
   );
 
-  useImperativeHandle(ref, () => ({ skip: (fileId) => void ask("exclude", fileId) }), [ask]);
+  useImperativeHandle(
+    ref,
+    () => ({ skip: (id) => void ask("exclude", id), restore: (id) => void ask("include", id) }),
+    [ask],
+  );
+
+  useEffect(() => {
+    if (summary && summary !== "failed")
+      onCounted?.(new Map(summary.files.map((f) => [f.fileId, f.leftOut.length])));
+  }, [summary, onCounted]);
 
   const send = async ({ action, summary: s }: Asked) => {
     const decisions = s.files.flatMap((f) =>
@@ -147,7 +164,7 @@ export function LeaveOutErrors({
     if (sent < decisions.length) setFailed({ done: sent, all: decisions.length });
     else {
       setAsked(null);
-      setDone({ action, rows: sent });
+      setDone({ action, rows: sent, fileId: s.files[0]?.fileId });
       onDone?.(action);
     }
     setOwn((n) => n + 1);
@@ -171,22 +188,23 @@ export function LeaveOutErrors({
   const errors = summary.rowCount;
   const leftOut = summary.files.reduce((n, f) => n + f.leftOut.length, 0);
   if (errors === 0 && leftOut === 0 && done === null) return null;
+  const all = errors > 0 && summary.files.filter((f) => f.rows.length > 0).length >= (inCards ? 2 : 1);
 
   return (
     <div className="imp-leave-out">
-      {done ? (
+      {done && !inCards ? (
         <p role="status" ref={said} tabIndex={-1}>
           {t(`importReview.leaveOut.done.${done.action}`, { rows: rowsText(t, locale, done.rows) })}
         </p>
       ) : null}
-      {errors > 0 && summary.files.filter((f) => f.rows.length > 0).length >= minFiles ? (
+      {all ? (
         <Button
           label={t("importReview.leaveOut.button", { rows: rowsText(t, locale, errors) })}
           loading={opening}
           onClick={() => void ask("exclude")}
         />
       ) : null}
-      {leftOut > 0 ? (
+      {leftOut > 0 && !inCards ? (
         <Button
           label={t("importReview.leaveOut.undo", { rows: rowsText(t, locale, leftOut) })}
           variant="quiet"

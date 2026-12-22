@@ -51,7 +51,7 @@ test("FLW-10@poc AC2: rows with errors are shown at the review step and the erro
     await expect(page.getByText("Завантажити файл помилок")).toHaveCount(0);
     // The row with the wrong date is a question: it is skipped, the file's balance mark is confirmed.
     await expect(page.getByText(/Наприклад, рядок \d+/)).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Пропустити ці рядки" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Пропустити ці рядки" })).toBeVisible();
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });

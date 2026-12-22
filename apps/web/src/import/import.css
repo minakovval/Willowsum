@@ -1173,3 +1173,7 @@
 .imp-leave-out-accounts span {
   display: block;
 }
+
+.imp-leave-out:empty {
+  display: none;
+}
