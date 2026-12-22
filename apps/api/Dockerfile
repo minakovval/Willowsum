@@ -36,7 +36,7 @@ COPY apps/api/scripts/smoke-account.ts apps/api/scripts/flags.ts apps/api/script
 COPY apps/api/scripts/lib/flags-cli.ts apps/api/scripts/lib/
 # The letter about a stale copy (NFR-16@cloud FR 5): /opt/willowsum/alert-send runs `docker compose run alert` with it.
 COPY apps/api/scripts/backup-alert.ts apps/api/scripts/
-COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/log-alert.ts apps/api/scripts/lib/log-scan.ts apps/api/scripts/lib/
+COPY apps/api/scripts/lib/backup-alert.ts apps/api/scripts/lib/drill-alert.ts apps/api/scripts/lib/log-alert.ts apps/api/scripts/lib/log-scan.ts apps/api/scripts/lib/
 # The letter about a failed delivery step (CICD-09@cloud FR 1): infra/server/alert-hook runs it through alert-send.
 COPY apps/api/scripts/ops-alert.ts apps/api/scripts/
 COPY apps/api/scripts/lib/ops-alert.ts apps/api/scripts/lib/
