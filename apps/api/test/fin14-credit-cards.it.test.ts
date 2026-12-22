@@ -16,9 +16,17 @@ import { createAccountDirectory, createAccountsServices } from "../src/modules/a
 import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 import {
+  createOneSidedFlagging,
   createTransactionCardRepayments,
   createTransactionsServices,
+  createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
+import { createRefundCategories } from "../src/modules/categorization/index.ts";
+import {
+  createRefundPairLookup,
+  createTransferMatchingServices,
+} from "../src/modules/transfer-matching/index.ts";
+import { isCardPayment } from "../src/modules/transfer-matching/domain/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { exchangeRate, Money } from "@willowsum/domain-kernel";
 
@@ -184,9 +192,14 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   ledger = createLedger(db.databases.for("ledger"));
   liabilities = createLiabilities(db.databases.for("liabilities"), audit);
+  const refundPairs = createRefundPairLookup(db.databases.for("transfer-matching"));
   const services = createAccountsServices({
     walletUsage: [],
-    cardRepayments: [createTransactionCardRepayments(db.databases.for("transactions"))],
+    cardRepayments: [
+      createTransactionCardRepayments(db.databases.for("transactions"), {
+        refundPaired: refundPairs.pairedIds,
+      }),
+    ],
     pendingPostings: [],
     ledger,
     liabilities,
@@ -198,6 +211,12 @@ beforeAll(async () => {
     newId: randomUUID,
   });
   const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
+  const candidates = createTransferCandidates(db.databases.for("transactions"));
+  const categories = createCategoryDirectory({
+    db: db.databases.for("categories"),
+    audit,
+    newId: randomUUID,
+  });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -214,14 +233,20 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
-          categories: createCategoryDirectory({
-            db: db.databases.for("categories"),
-            audit,
-            newId: randomUUID,
-          }),
+          categories,
           flags: fakeFlags(),
           rates: (requests) => fx.rates(requests),
           duplicates: createDuplicateCheck(),
+        }),
+        transferMatching: createTransferMatchingServices({
+          candidates,
+          rates: (requests) => fx.rates(requests),
+          paired: refundPairs.pairedIds,
+          refunds: {
+            audit,
+            sides: candidates,
+            categories: createRefundCategories(db.databases.for("categorization"), categories),
+          },
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -891,10 +916,61 @@ describe("FIN-14@accounts FR 3: only money the user paid covers the minimum", ()
     expect((await one(space, id)).statement!.payments).toEqual(eur("0"));
   });
 
+  it("SEC #2276, FIN-14@accounts FR 3: a marked credit on another account or another card of the space is no payment of this card", async () => {
+    const { space, account, id } = await statementCard();
+    const other = await card(space, "Інша картка", "500.00", "1000.00");
+    await decide(space, await add(space, account, "60.00"), true);
+    await decide(space, await add(space, other, "70.00"), true);
+    expect(await figures(space, id)).toEqual(["unpaid", "0", "0", false]);
+  });
+
+  it("SEC #2276, FIN-14@accounts FR 3: a flagged credit the user confirmed as a refund of a purchase is no payment; unpaired, it is one again", async () => {
+    const { space, id } = await statementCard();
+    const row = async (amount: string, date: string) => {
+      const res = await call(space, "POST", "/v1/transactions", {
+        accountId: id,
+        amount: eur(amount),
+        date,
+        counterparty: "Синтетичний магазин",
+        description: "Online payment 0001",
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return (res.json() as { id: string }).id;
+    };
+    const purchase = await row("-50.00", "2026-09-10");
+    const refund = await row("50.00", "2026-09-20");
+    // The merchant's text reads as a repayment, so the product itself flags the refund (IMP-03 FR 15).
+    const side = {
+      transactionId: refund,
+      accountId: id,
+      amount: Money.of("50", "EUR"),
+      date: "2026-09-20",
+      counterparty: "Синтетичний магазин",
+      description: "Online payment 0001",
+    };
+    expect(isCardPayment(side as Parameters<typeof isCardPayment>[0], new Set([id]))).toBe(true);
+    await createOneSidedFlagging(db.databases.for("transactions"), {
+      accounts: createAccountDirectory(db.databases.for("accounts")),
+      ledger,
+      audit,
+    }).flag(space.householdId, space.accountId, [{ transactionId: refund, evidence: ["card-payment"] }]);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "50", true]);
+
+    const made = await call(space, "POST", "/v1/refund-pairs", { purchaseId: purchase, refundId: refund });
+    expect(made.statusCode, made.body).toBe(201);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "0", false]);
+    // «Це переказ» on a row that is still a confirmed refund does not make it a payment either.
+    await decide(space, refund, true);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "0", false]);
+
+    expect((await call(space, "DELETE", `/v1/refund-pairs/${refund}`)).statusCode).toBeLessThan(300);
+    expect(await figures(space, id)).toEqual(["partly-paid", "50", "50", true]);
+  });
+
   it("FIN-14@accounts FR 3: main.ts wires the transactions' one-sided payments into accounts", () => {
     const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
     expect(main).toMatch(
-      /cardRepayments:\s*\[\s*createTransactionCardRepayments\(databases\.for\("transactions"\)\)\s*\]/,
+      /cardRepayments:\s*\[\s*createTransactionCardRepayments\(databases\.for\("transactions"\),\s*\{\s*refundPaired:\s*refundPairLookup\.pairedIds,?\s*\}\),?\s*\]/,
     );
   });
 });

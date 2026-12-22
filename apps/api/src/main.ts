@@ -633,7 +633,11 @@ const accountsServices = createAccountsServices({
   newId: randomUUID,
   walletUsage: [createTransactionWalletUsage(databases.for("transactions"))],
   // FIN-14 FR 3: the one-sided payments of a card, besides the journal's transfers.
-  cardRepayments: [createTransactionCardRepayments(databases.for("transactions"))],
+  cardRepayments: [
+    createTransactionCardRepayments(databases.for("transactions"), {
+      refundPaired: refundPairLookup.pairedIds,
+    }),
+  ],
   // FIN-01 EC4: a closing first finishes the account's transactions still in the transactions queue.
   pendingPostings: [
     createTransactionPendingPostings(databases.for("transactions"), {

@@ -1527,15 +1527,24 @@ export function createTransactionWalletUsage(db: ModuleDatabase): WalletUsage {
 
 /**
  * FIN-14@accounts FR 3: the one-sided transfers that pay a card, for module accounts' statement. Read only. `db` is the
- * transactions module's own database (`ModuleDatabases.for("transactions")`).
+ * transactions module's own database (`ModuleDatabases.for("transactions")`); `refundPaired` — module transfer-matching's
+ * `RefundPairLookup.pairedIds`: a credit the user confirmed as a refund pays nothing, whatever flag it still has.
  */
-export function createTransactionCardRepayments(db: ModuleDatabase): CardRepayments {
+export function createTransactionCardRepayments(
+  db: ModuleDatabase,
+  options: { readonly refundPaired: (householdId: string) => Promise<ReadonlySet<string>> },
+): CardRepayments {
   return {
     module: "transactions",
-    oneSided: (householdId, subaccountId, currency, period) =>
-      db.inHousehold(householdId, async (q) =>
-        Money.of(await oneSidedCardPayments(q, householdId, subaccountId, currency, period), currency),
-      ),
+    async oneSided(householdId, subaccountId, currency, period) {
+      const refunds = await options.refundPaired(householdId);
+      return db.inHousehold(householdId, async (q) =>
+        Money.of(
+          await oneSidedCardPayments(q, householdId, subaccountId, currency, period, refunds),
+          currency,
+        ),
+      );
+    },
   };
 }
 
