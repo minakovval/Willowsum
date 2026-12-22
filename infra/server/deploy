@@ -23,7 +23,8 @@
 # to the release journal (time, action, tag, digest, previous, restore point, smoke, seconds, result — the result last,
 # it may hold spaces).
 # Files: /opt/willowsum/app/release.conf (one line WS_API_REPOSITORY=<region key>.ocir.io/<path>/api, written by the
-# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/migrate.env (the migration role's
+# owner once), /opt/willowsum/app/api.env (configuration), /opt/willowsum/app/worker.env (optional, the worker alone:
+# WS_ERASURE_ADMIN_URL), /opt/willowsum/app/migrate.env (the migration role's
 # connection), /opt/willowsum/app/smoke.env (the smoke account of the test space), /opt/willowsum/app/current (the live
 # release), /opt/willowsum/app/previous (the one before it), /opt/willowsum/app/releases.log and the proxy route
 # /opt/willowsum/proxy/upstream/active.caddy, which alone names the live slot (a or b).
@@ -289,6 +290,11 @@ close() {
   compose stop worker scheduler >/dev/null 2>&1 || true
   stop_slot "$new_slot"
 }
+
+# #2190: the worker's own file is optional (compose.app.yaml), so its absence does not stop a delivery, but it is said.
+# Only the name is tested: the value (a database password) is never printed.
+grep -q '^WS_ERASURE_ADMIN_URL=.' "$app/worker.env" 2>/dev/null \
+  || printf 'WARNING: no WS_ERASURE_ADMIN_URL in %s/worker.env: the worker runs no «clear all data» (docs/ops/server-base.md, section 5)\n' "$app" >&2
 
 [ "$action" = release ] || rollback_target
 say "$action $tag ($digest)"

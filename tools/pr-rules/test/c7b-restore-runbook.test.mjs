@@ -148,3 +148,12 @@ test('NFR-16@cloud FR 7 (files, #2179): the runbook puts back only the files the
   assert.doesNotMatch(a, /безпечно завжди/);
   assert.match(read('apps/api/src/modules/file-storage/adapters/db/migrations/0001_files.sql'), /CREATE TABLE files \([^]*object_key text/);
 });
+
+test('#2190: scenario C keeps the erasure connection in the worker’s own file, and server-base section 5 says how to make it', () => {
+  const row = section('C. Відновлення після компрометації: заміна ключів').split('\n').find((l) => l.startsWith('| Паролі ролей бази |'));
+  assert.match(row, /`WS_ERASURE_ADMIN_URL` \(`worker\.env`\)/);
+  assert.doesNotMatch(row, /`WS_ERASURE_ADMIN_URL` \(`api\.env`\)/);
+  const base = read('docs/ops/server-base.md');
+  const five = base.slice(base.indexOf('\n## 5.'), base.indexOf('\n## Що лишається'));
+  assert.match(five, /`worker\.env` \(`0600`, root; читає лише воркер\)[^\n]*WS_ERASURE_ADMIN_URL=postgres:\/\/ws_migrate:<пароль>@10\.213\.0\.1:5432\/willowsum/);
+});
