@@ -84,7 +84,7 @@ function openWith(dialog: (close: () => void) => Omit<DialogProps, "open" | "onC
 }
 
 describe("CMP-21@poc Dialog — opening and focus", () => {
-  it("CMP-21@poc AC1: «Видалити рахунок» opens the dialog with focus on «Скасувати», not on «Видалити рахунок»", () => {
+  it("CMP-21@ds AC3, CMP-21@poc AC1: «Видалити рахунок» opens the dialog with focus on «Скасувати», not on «Видалити рахунок»", () => {
     openWith((close) => deleteAccount(close));
     const dialog = screen.getByRole("alertdialog", { name: "Видалити рахунок «Monobank»?" });
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Скасувати" }));
@@ -131,7 +131,7 @@ describe("CMP-21@poc Dialog — opening and focus", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Деталі" }));
   });
 
-  it("CMP-21@poc AC2: Tab and Shift+Tab many times keep focus inside the dialog", () => {
+  it("CMP-21@ds AC4, CMP-21@poc AC2: Tab and Shift+Tab many times keep focus inside the dialog", () => {
     openWith((close) => deleteAccount(close));
     const dialog = dialogEl()!;
     for (let i = 0; i < 9; i += 1) {
@@ -190,7 +190,7 @@ describe("CMP-21@poc Dialog — opening and focus", () => {
 });
 
 describe("CMP-21@poc Dialog — closing", () => {
-  it("CMP-21@poc AC3: Esc closes the dialog and focus returns to the button that opened it", () => {
+  it("CMP-21@ds AC5, CMP-21@poc AC3: Esc closes the dialog and focus returns to the button that opened it", () => {
     const opener = openWith((close) => deleteAccount(close));
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(dialogEl()).toBeNull();
@@ -228,7 +228,7 @@ describe("CMP-21@poc Dialog — closing", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("CMP-21@poc AC3: a dialog that requires a decision has no «✕» and ignores the backdrop; Esc still closes", () => {
+  it("CMP-21@ds AC6, CMP-21@poc AC3: a dialog that requires a decision has no «✕» and ignores the backdrop; Esc still closes", () => {
     const onClose = vi.fn();
     render(
       <Dialog
@@ -255,7 +255,7 @@ describe("CMP-21@poc Dialog — closing", () => {
 });
 
 describe("CMP-21@poc Dialog — no stacking", () => {
-  it("CMP-21@poc AC5: a second dialog does not open over the first; it appears once the first closes", () => {
+  it("CMP-21@ds AC8, CMP-21@poc AC5: a second dialog does not open over the first; it appears once the first closes", () => {
     function Two() {
       const [first, setFirst] = useState(true);
       return (
@@ -329,7 +329,7 @@ describe("CMP-21@poc Dialog — states", () => {
     expect(dialogEl()).not.toBeNull();
   });
 
-  it("CMP-21@poc AC6: a server error keeps the dialog open with a message that starts with «Помилка»", () => {
+  it("CMP-21@ds AC9, CMP-21@poc AC6: a server error keeps the dialog open with a message that starts with «Помилка»", () => {
     render(<Failing />);
     act(() => screen.getByRole("button", { name: "Видалити" }).click());
     act(() => screen.getByRole("button", { name: "server-fails", hidden: true }).click());
@@ -461,7 +461,7 @@ describe("CMP-21@poc Dialog — alignment and sizes", () => {
     expect(within(dialog).queryByRole("button", { name: "Скасувати" })).toBeNull();
   });
 
-  it("CMP-21@poc AC8: leaving a form with changes asks «Зберегти зміни?» with its text and exactly three buttons, no «Скасувати»; each button runs its own action", () => {
+  it("CMP-21@ds AC10, CMP-21@poc AC8: leaving a form with changes asks «Зберегти зміни?» with its text and exactly three buttons, no «Скасувати»; each button runs its own action", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(496);
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return { width: this.classList.contains("ws-dialog-action-label") ? 100 : 0 } as DOMRect;

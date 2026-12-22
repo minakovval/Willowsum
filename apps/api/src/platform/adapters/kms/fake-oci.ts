@@ -16,7 +16,8 @@ import { join } from "node:path";
 
 /**
  * A fake Oracle cloud for tests (no network, nothing real): the instance metadata service, the token service and
- * the vault's crypto and management endpoints on one local port, under `/imds`, `/auth`, `/crypto`, `/mgmt`. It
+ * the vault's crypto and management endpoints and Object Storage (`/os/<region>`: create with `if-none-match`, get,
+ * list) on one local port, under `/imds`, `/auth`, `/crypto`, `/mgmt`, `/os`. It
  * checks every signature the way the cloud does (the token request against the instance certificate's key, the
  * vault requests against the session key it registered), so a request signed wrongly is refused. The instance
  * certificate is made at run time with `openssl` into a temporary folder that is removed on close: no key is
@@ -28,8 +29,17 @@ const TENANCY = "tenancy-synthetic-test";
 export interface FakeOci {
   readonly base: string;
   readonly keyId: string;
-  /** What was received, in order: `imds`, `auth` or `kms` with the method, path and whether the signature held. */
+  /** What was received, in order: `imds`, `auth`, `kms` or `os` with the method, path and whether the signature held. */
   readonly requests: { area: string; method: string; path: string; signed: boolean }[];
+  /** Object Storage: the objects by «region/namespace/bucket», then by name (tests read and tamper with them). */
+  readonly buckets: Map<string, Map<string, { body: string; etag: string }>>;
+  /** Behaviour switches of Object Storage; `failWith` answers a status for a request it matches. */
+  readonly storage: {
+    pageSize: number;
+    failWith: ((request: { method: string; bucket: string; name: string }) => number | undefined) | undefined;
+    /** Runs before a create is applied (to lose a race on purpose). */
+    beforePut: ((bucket: string, name: string) => void) | undefined;
+  };
   /** The raw bodies and headers of the vault requests (to look for secrets in what is stored or logged). */
   readonly kmsBodies: string[];
   readonly secretStrings: () => string[];
@@ -129,6 +139,9 @@ export async function startFakeOci(): Promise<FakeOci> {
   const retired = new Set<string>();
   const sessions = new Map<string, KeyObject>();
   const requests: FakeOci["requests"] = [];
+  const buckets: FakeOci["buckets"] = new Map();
+  const storage: FakeOci["storage"] = { pageSize: 1000, failWith: undefined, beforePut: undefined };
+  let etags = 0;
   const kmsBodies: string[] = [];
   let federated = 0;
   const addVersion = () => {
@@ -147,7 +160,7 @@ export async function startFakeOci(): Promise<FakeOci> {
   ): boolean {
     const auth = parseAuthorization(req.headers["authorization"]);
     if (!auth || !expectedKeyId(auth.keyId)) return false;
-    const post = req.method === "POST";
+    const post = req.method === "POST" || req.method === "PUT";
     const wanted = [
       "(request-target)",
       "host",
@@ -240,9 +253,53 @@ export async function startFakeOci(): Promise<FakeOci> {
         if (behaviour.kmsStatus !== 200) return send(res, behaviour.kmsStatus);
         return kms(url, body, res);
       }
+      if (url.startsWith("/os/")) {
+        const auth = parseAuthorization(req.headers["authorization"]);
+        const session = auth ? sessions.get(auth.keyId) : undefined;
+        const signed = session !== undefined && verify(req, body, session, (id) => sessions.has(id));
+        requests.push({ area: "os", method: req.method!, path: url, signed });
+        if (!signed) return send(res, 401);
+        return objectStorage(req, url, body, res);
+      }
       send(res, 404);
     })().catch(() => send(res, 500));
   });
+
+  function objectStorage(req: IncomingMessage, url: string, body: string, res: ServerResponse) {
+    const parsed = new URL(url, "http://fake.invalid");
+    const m = /^\/os\/([^/]+)\/n\/([^/]+)\/b\/([^/]+)\/o(?:\/([^/]+))?$/.exec(parsed.pathname);
+    if (!m) return send(res, 404);
+    const key = `${m[1]}/${m[2]}/${m[3]}`;
+    const name = m[4] === undefined ? "" : decodeURIComponent(m[4]);
+    const forced = storage.failWith?.({ method: req.method!, bucket: m[3]!, name });
+    if (forced !== undefined) return send(res, forced, { message: `synthetic refusal of ${name}` });
+    const objects = buckets.get(key) ?? new Map<string, { body: string; etag: string }>();
+    buckets.set(key, objects);
+    if (req.method === "PUT" && name !== "") {
+      storage.beforePut?.(m[3]!, name);
+      // The server may only create: an overwrite without the condition would be refused by the policy.
+      if (req.headers["if-none-match"] !== "*") return send(res, 403);
+      if (objects.has(name)) return send(res, 412, { code: "IfNoneMatchFailed" });
+      objects.set(name, { body, etag: `etag-${++etags}` });
+      return send(res, 200);
+    }
+    if (req.method === "GET" && name !== "") {
+      const object = objects.get(name);
+      return object ? send(res, 200, object.body) : send(res, 404);
+    }
+    if (req.method === "GET") {
+      const prefix = parsed.searchParams.get("prefix") ?? "";
+      const start = parsed.searchParams.get("start") ?? "";
+      const names = [...objects.keys()].filter((n) => n.startsWith(prefix) && n >= start).sort();
+      const page = names.slice(0, storage.pageSize);
+      const next = names[storage.pageSize];
+      return send(res, 200, {
+        objects: page.map((n) => ({ name: n, etag: objects.get(n)!.etag })),
+        ...(next !== undefined ? { nextStartWith: next } : {}),
+      });
+    }
+    return send(res, 405);
+  }
 
   function kms(url: string, body: string, res: ServerResponse) {
     if (url === `/mgmt/20180608/keys/${FAKE_KEY_ID}`)
@@ -300,6 +357,8 @@ export async function startFakeOci(): Promise<FakeOci> {
     base: `http://127.0.0.1:${port}`,
     keyId: FAKE_KEY_ID,
     requests,
+    buckets,
+    storage,
     kmsBodies,
     secretStrings: () => [
       leaf.key,

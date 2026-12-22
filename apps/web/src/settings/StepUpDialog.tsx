@@ -126,6 +126,7 @@ export function StepUpDialog({
               value={password}
               onChange={setPassword}
               error={fieldError}
+              announceError
               required
               autoComplete="current-password"
               name="current-password"

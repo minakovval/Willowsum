@@ -1,4 +1,5 @@
 import type { CaptchaVerifier } from "../../../../platform/adapters/captcha/index.ts";
+import type { BreachedPasswords } from "../../../../platform/adapters/password-breach/index.ts";
 import type { MailMessage, MailSender } from "../../../../platform/adapters/mail/index.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { HouseholdFreeDatabase, PublicContext } from "../../../../platform/http/route.ts";
@@ -41,6 +42,7 @@ export interface IdentityServices {
   readonly [BRAND]: true;
   readonly mail: MailSender;
   readonly captcha: CaptchaVerifier;
+  readonly breaches: BreachedPasswords;
   /** The platform log (account states) and the space's log (the sign-in journal, ACC-04). */
   readonly audit: Pick<AuditLog, "recordPlatform" | "record">;
   readonly webOrigin: string;
@@ -61,6 +63,8 @@ export interface IdentityServices {
 export interface IdentityServicesOptions {
   readonly mail: MailSender;
   readonly captcha: CaptchaVerifier;
+  /** The breached-password base (NFR-01 FR 6). Required: a deployment cannot run without the check. */
+  readonly breaches: BreachedPasswords;
   readonly audit: Pick<AuditLog, "recordPlatform" | "record">;
   readonly webOrigin: string;
   readonly spaces: FirstSpace;
@@ -83,6 +87,7 @@ export function createIdentityServices(options: IdentityServicesOptions): Identi
     [BRAND]: true as const,
     mail: options.mail,
     captcha: options.captcha,
+    breaches: options.breaches,
     audit: options.audit,
     webOrigin: options.webOrigin,
     spaces: options.spaces,
@@ -241,6 +246,7 @@ function depsFor(
     hasher: services.hasher,
     secrets: services.secrets,
     captcha: services.captcha,
+    breaches: services.breaches,
     webOrigin: services.webOrigin,
     spaces: services.spaces,
     signUpAllowed: services.signUpAllowed,
