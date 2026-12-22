@@ -567,6 +567,10 @@ IMP-04@main-flows (G5, частина 2): злиття з таблицею за�
 
 IMP-04@main-flows FR 3 (сценарій 5 `main-flows`): `createSheetFingerprintAccounts(db)` → `SheetFingerprintAccounts.accountsOf(householdId, fingerprints)` — на який рахунок лягли не відкочені транзакції простору з цими відбитками рядків таблиці (`sheet_fingerprint`), `Map<відбиток, accountId>`; до `SHEET_ACCOUNTS_MAX` = 5000 відбитків за раз (решта не шукається). Читає `adapters/db/sheet-accounts.ts` в межах простору (RLS); індексу на `sheet_fingerprint` немає (0024), запит обходить транзакції простору. Викликає воркер розбору import-sessions.
 
+`createCounterpartyAccounts(db, keys).named(householdId, transactionIds, accounts)` (IMP-03@import FR 26) → які з рахунків
+`accounts()` названо повним IBAN контрагента кожної операції: порівняння за ключованим хешем простору, 4 останні символи не
+порівнюються. `accounts()` викликається, лише коли в якоїсь операції є IBAN. Відповідь — тільки id, без номерів.
+
 ## Розгортання і прапорці
 
 Прапорці `transactions.states`, `transactions.transfers` і `transactions.duplicates` тримати вимкненими, доки всі процеси
