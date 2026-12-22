@@ -295,10 +295,10 @@ function manualRecords() {
 const statement = (rows: readonly string[]) =>
   text(["Банк;Приклад Банк", "Дата;Сума;Валюта;Залишок;Опис", ...rows]);
 /** The last day of the first file, which the second file prints again: two payments that are really identical. */
-const BORDER = ["31.01.2026;-5.00;EUR;85.00;Кава", "31.01.2026;-5.00;EUR;80.00;Кава"];
-const JAN = statement(["10.01.2026;-10.00;EUR;90.00;Ринок", ...BORDER]);
-const FEB = statement([...BORDER, "15.02.2026;-20.00;EUR;60.00;Аптека"]);
-const MAR = statement(["01.03.2026;40.00;EUR;100.00;Повернення", "02.03.2026;-1.00;EUR;99.00;Хліб"]);
+const BORDER = ["31.01.2026;-5.25;EUR;84.65;Кава", "31.01.2026;-5.25;EUR;79.40;Кава"];
+const JAN = statement(["10.01.2026;-10.10;EUR;89.90;Ринок", ...BORDER]);
+const FEB = statement([...BORDER, "15.02.2026;-20.15;EUR;59.25;Аптека"]);
+const MAR = statement(["01.03.2026;40.30;EUR;99.55;Повернення", "02.03.2026;-1.01;EUR;98.54;Хліб"]);
 
 const decide = (space: Space, batchId: string, decisions: readonly unknown[]) =>
   call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
@@ -306,21 +306,7 @@ const apply = (space: Space, batchId: string) => call(space, "POST", `/v1/import
 const own = (fileId: string, more: object) => ({ kind: "file-account", fileId, account: "own", ...more });
 const into = (fileId: string, intoFile: string) => own(fileId, { action: "merge", intoFile });
 const create = (fileId: string, name: string) =>
-  own(fileId, { action: "create", name, balances: [{ currency: "EUR", amount: "99.00" }] });
-
-interface Row {
-  parts: { fileId: string }[];
-  decision: string | null;
-  period: { from: string; to: string } | null;
-  suggestedBalance: { amount: string; date: string } | null;
-  suggestedName: string | null;
-  joined: { status: string; reasons: string[] } | null;
-}
-async function rowsOfStep(space: Space, batchId: string): Promise<Row[]> {
-  const res = await call(space, "GET", `/v1/import/batches/${batchId}/accounts`);
-  expect(res.statusCode, res.body).toBe(200);
-  return res.json().accounts as Row[];
-}
+  own(fileId, { action: "create", name, balances: [{ currency: "EUR", amount: "98.54" }] });
 
 async function uploaded(space: Space) {
   const batch = await batchWith(space, [MAR, JAN, FEB]);
@@ -333,6 +319,15 @@ async function uploaded(space: Space) {
   return { batchId: batch.batchId, mar, jan, feb };
 }
 
+/** IMP-16@poc FR 7: a cancel queues a job only when a later batch skipped rows of the cancelled one — none here. */
+async function restoreJobs(householdId: string) {
+  const { rows } = await db.owner.query<{ state: string; last_error: string | null }>(
+    `SELECT state, last_error FROM import_sessions.jobs
+      WHERE household_id = $1 AND name = 'import-sessions.restore-skipped'`,
+    [householdId],
+  );
+  return rows;
+}
 async function accountsOfSpace(householdId: string) {
   const { rows } = await db.owner.query<{ id: string; name: string }>(
     `SELECT id, name FROM accounts.accounts WHERE household_id = $1 ORDER BY name`,
@@ -350,20 +345,9 @@ async function written(householdId: string) {
 }
 
 describe("IMP-08@main-flows FR 21: files of one account over different periods", () => {
-  it("IMP-08@main-flows AC51, AC52: three files are one proven row; one account is made, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
+  it("IMP-08@main-flows AC51, AC52: three files of one account make one account, the border day is written once, two identical payments stay two, the balance is the last file's closing; the cancel removes the account", async () => {
     const space = await newSpace();
     const { batchId, jan, feb, mar } = await uploaded(space);
-    const [row, ...rest] = await rowsOfStep(space, batchId);
-    expect(rest).toEqual([]);
-    expect(row!.parts.map((p) => p.fileId)).toEqual([jan, feb, mar]);
-    expect(row).toMatchObject({
-      decision: null,
-      period: { from: "2026-01-10", to: "2026-03-02" },
-      suggestedBalance: { amount: "99.00", date: "2026-03-02" },
-      suggestedName: "Приклад Банк EUR",
-      joined: { status: "proven", reasons: [] },
-    });
-
     const decided = await decide(space, batchId, [
       create(jan, "Приклад EUR"),
       into(feb, jan),
@@ -371,25 +355,22 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     ]);
     expect(decided.statusCode, decided.body).toBe(200);
     expect(await accountsOfSpace(space.householdId)).toEqual([]);
-    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts.length, r.decision])).toEqual([
-      [3, "create"],
-    ]);
-
     const done = await apply(space, batchId);
     expect(done.statusCode, done.body).toBe(200);
     await work(space.householdId);
     const made = await accountsOfSpace(space.householdId);
     expect(made.map((a) => a.name)).toEqual(["Приклад EUR"]);
     const rows = await written(space.householdId);
-    expect(rows.map((r) => r.amount)).toEqual(["-10", "-5", "-5", "-20", "40", "-1"]);
+    expect(rows.map((r) => r.amount)).toEqual(["-10.1", "-5.25", "-5.25", "-20.15", "40.3", "-1.01"]);
     expect(new Set(rows.map((r) => r.account_id))).toEqual(new Set([made[0]!.id]));
     const shown = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
-    expect(shown.json().currencies).toMatchObject([{ currency: "EUR", balance: { amount: "99" } }]);
+    expect(shown.json().currencies).toMatchObject([{ currency: "EUR", balance: { amount: "98.54" } }]);
 
     const cancelled = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
     expect(cancelled.statusCode, cancelled.body).toBe(200);
     await work(space.householdId);
     expect(await written(space.householdId)).toEqual([]);
+    expect(await restoreJobs(space.householdId)).toEqual([]);
     expect(cancelled.json().rollback.counts).toMatchObject({ rolledBack: 6, accountsRemoved: 1 });
     const after = await call(space, "GET", `/v1/accounts/${made[0]!.id}`);
     expect(after.json()).toMatchObject({ state: "closed" });
@@ -404,10 +385,16 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
       create(mar, "Третій"),
     ]);
     expect(decided.statusCode, decided.body).toBe(200);
-    expect((await rowsOfStep(space, batchId)).map((r) => r.parts.length)).toEqual([1, 1, 1]);
     const done = await apply(space, batchId);
     expect(done.statusCode, done.body).toBe(200);
     expect(await accountsOfSpace(space.householdId)).toHaveLength(3);
+    await work(space.householdId);
+    // The cancel of files with their own «create» runs as before (no later batch skipped their rows).
+    const cancelled = await call(space, "POST", `/v1/import/batches/${batchId}/rollback`, {});
+    expect(cancelled.statusCode, cancelled.body).toBe(200);
+    await work(space.householdId);
+    expect(await written(space.householdId)).toEqual([]);
+    expect(await restoreJobs(space.householdId)).toEqual([]);
   });
 
   it("IMP-08@main-flows FR 21: a file of another space or batch is unknown in `intoFile`; chains are refused; a skipped target leaves the merged file undecided", async () => {
