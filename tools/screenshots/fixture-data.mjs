@@ -723,6 +723,7 @@ export const TRANSFER_PROPOSALS = {
     },
   ],
   count: 1,
+  unambiguous: 1,
   more: false,
 };
 export const TRANSFER_PAIRS = {
