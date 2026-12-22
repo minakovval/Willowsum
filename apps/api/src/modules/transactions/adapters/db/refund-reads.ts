@@ -50,6 +50,17 @@ const sideOf = (r: Row): RefundSideRow => ({
   free: r.free,
 });
 
+/**
+ * The candidates with one of the transactions `ids` on a side: `first` (the earlier side of the SQL) is read only from
+ * `before` days ahead of the earliest of them to `after` days past the latest, so the read stays around them.
+ */
+export const aroundSides = (first: string, second: string, ids: string, before: string, after: string) => {
+  const day = (of: "min" | "max") =>
+    `(SELECT ${of}(occurred_on) FROM transactions WHERE household_id = $1 AND id = ANY(${ids}::uuid[]))`;
+  return `AND (${first}.id = ANY(${ids}::uuid[]) OR ${second}.id = ANY(${ids}::uuid[]))
+        AND ${first}.occurred_on BETWEEN ${day("min")} - ${before} AND ${day("max")} + ${after}`;
+};
+
 /** The merchant as compared: without case and extra spaces. */
 const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty, '\\s+', ' ', 'g')))`;
 
@@ -60,7 +71,7 @@ const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty
 export async function refundCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly limit: number },
+  query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
 ): Promise<{ readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]> {
   const { rows } = await q.query<{ o: Row; i: Row }>(
     `SELECT json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
@@ -79,9 +90,10 @@ export async function refundCandidates(
         AND o.split_mode IS NULL AND i.split_mode IS NULL AND o.merged_into IS NULL AND i.merged_into IS NULL
         AND o.transfer_id IS NULL AND i.transfer_id IS NULL AND o.rolled_back_at IS NULL AND i.rolled_back_at IS NULL
         AND o.one_sided IS DISTINCT FROM 'marked' AND i.one_sided IS DISTINCT FROM 'marked'
+        ${query.ids ? aroundSides("o", "i", "$4", "$2::int", "0") : ""}
       ORDER BY i.occurred_on DESC, o.id, i.id
       LIMIT $3`,
-    [householdId, query.windowDays, query.limit],
+    [householdId, query.windowDays, query.limit, ...(query.ids ? [query.ids] : [])],
   );
   return rows.map((r) => ({ outflow: sideOf(r.o), inflow: sideOf(r.i) }));
 }

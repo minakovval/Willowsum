@@ -19,6 +19,7 @@ import { HOLD_CANDIDATES_MAX, type HoldDeps } from "./holds.ts";
 import { CANDIDATES_MAX, type ProposalDeps } from "./proposals.ts";
 import {
   confirmRefund,
+  heldSides,
   ManualCategoryKept,
   pairKey,
   REFUND_CANDIDATES_MAX,
@@ -102,18 +103,29 @@ function stillObvious(rows: readonly ObviousFactsRow[], pair: Pair): boolean {
   return isObviousPair(pair.kind, outflow, inflow);
 }
 
-/** The obvious pairs of the space as it is now; none when a read of any kind was cut short (FR 26). */
-async function findObvious(deps: ObviousDeps, householdId: string): Promise<readonly Pair[]> {
+/**
+ * The obvious pairs of the space as it is now; none when a read of any kind was cut short (FR 26). `only` — two sides of
+ * a pair: the candidates that touch them alone, which is all their uniqueness reads.
+ */
+async function findObvious(
+  deps: ObviousDeps,
+  householdId: string,
+  only?: readonly string[],
+): Promise<readonly Pair[]> {
+  const around = only ? { ids: only } : {};
   const transfers = await deps.candidates.candidatePairs(householdId, {
     ...candidateQuery,
+    ...around,
     limit: CANDIDATES_MAX + 1,
     includeRefused: true,
   });
   const refunds = await deps.refunds.sides.refundCandidates(householdId, {
+    ...around,
     windowDays: REFUND_WINDOW_DAYS,
     limit: REFUND_CANDIDATES_MAX + 1,
   });
   const holds = await deps.holds.sides.holdCandidates(householdId, {
+    ...around,
     windowDays: HOLD_WINDOW_DAYS,
     maxShare: HOLD_MAX_DIFFERENCE.toString(),
     limit: HOLD_CANDIDATES_MAX + 1,
@@ -186,6 +198,17 @@ async function findObvious(deps: ObviousDeps, householdId: string): Promise<read
 }
 
 /**
+ * FR 26 right before the join: neither side got another candidate since the search. A candidate committed after this
+ * read and before the pair's write is not seen: nothing locks a transaction that is yet to be written.
+ */
+async function stillUnique(deps: ObviousDeps, householdId: string, pair: Pair): Promise<boolean> {
+  const found = await findObvious(deps, householdId, [pair.outflowId, pair.inflowId]);
+  return found.some(
+    (p) => p.kind === pair.kind && p.outflowId === pair.outflowId && p.inflowId === pair.inflowId,
+  );
+}
+
+/**
  * The system's «Підтвердити» of a refund pair, with both transactions held so neither changes meanwhile. The sides are
  * the rows `holding` read: another transactions read here would take a second connection of that pool while holding one,
  * and several spaces joining at once would wait for each other. A category set by hand (FR 27) is refused by `carry`,
@@ -200,10 +223,7 @@ async function joinRefund(
   const { outflowId: purchaseId, inflowId: refundId } = pair;
   return deps.marking.holding(householdId, [purchaseId, refundId], async (facts) => {
     if (!stillObvious(facts, pair)) return false;
-    const held: RefundDeps = {
-      ...deps.refunds,
-      sides: { ...deps.refunds.sides, refundSides: () => Promise.resolve(facts) },
-    };
+    const held = heldSides(deps.refunds, facts);
     try {
       return await deps.inRefunds(householdId, async (tx) => {
         await tx.lock(householdId);
@@ -237,6 +257,7 @@ export async function joinObviousPairs(
   let joined = 0;
   // One at a time, each in its own transactions: a pair another request took first is refused, not counted.
   for (const pair of await findObvious(deps, householdId)) {
+    if (!(await stillUnique(deps, householdId, pair))) continue;
     const done =
       pair.kind === "transfer"
         ? await deps.marking.join(householdId, pair.outflowId, pair.inflowId, {

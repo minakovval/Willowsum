@@ -6,6 +6,7 @@ import {
   confirmRefund,
   dismissHold,
   dismissRefund,
+  holdingSides,
   listConfirmedRefundAndHoldPairs,
   listHoldProposals,
   unpairHold,
@@ -606,7 +607,9 @@ export const confirmRefundPairRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const deps = refundWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
-    const result = await ctx.inHousehold((q) => confirmRefund(deps, refundTx(q), caller, body));
+    const result = await holdingSides(deps, caller.householdId, body, (held) =>
+      ctx.inHousehold((q) => confirmRefund(held, refundTx(q), caller, body)),
+    );
     if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (result.kind === "invalid")
       throw new ApiProblem("VALIDATION_FAILED", {
@@ -737,15 +740,17 @@ export const dismissRefundPairRoute = defineRoute({
     const deps = refundWiring(ctx);
     const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
     // A refusal is thrown inside the transaction so nothing stays stored.
-    return ctx.inHousehold(async (q) => {
-      const r = await dismissRefund(deps, refundTx(q), caller, body);
-      if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
-      if (r.kind === "invalid")
-        throw new ApiProblem("VALIDATION_FAILED", {
-          errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
-        });
-      return { purchaseId: r.purchaseId, refundId: r.refundId };
-    });
+    return holdingSides(deps, caller.householdId, body, (held) =>
+      ctx.inHousehold(async (q) => {
+        const r = await dismissRefund(held, refundTx(q), caller, body);
+        if (r.kind === "not-found") throw new ApiProblem("NOT_FOUND");
+        if (r.kind === "invalid")
+          throw new ApiProblem("VALIDATION_FAILED", {
+            errors: [{ in: "body" as const, path: "refundId", issue: r.issue }],
+          });
+        return { purchaseId: r.purchaseId, refundId: r.refundId };
+      }),
+    );
   },
 });
 

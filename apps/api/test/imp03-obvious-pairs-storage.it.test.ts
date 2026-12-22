@@ -345,6 +345,29 @@ describe("IMP-03@PoC: the system's join", () => {
     }
   });
 
+  it("IMP-03@PoC FR 26: `allows` and `holding` see an edit that committed while they waited for the lock", async () => {
+    const s = await newSpace();
+    const p = await pairOf(s);
+    for (const how of ["join", "holding"] as const) {
+      const seen: (string | null)[] = [];
+      const take = async (rows: readonly { transactionId: string; description: string | null }[]) => {
+        seen.push(rows.find((r) => r.transactionId === p.o)!.description);
+        return false;
+      };
+      let running: Promise<unknown> | undefined;
+      await db.databases.for("transactions").inHousehold(s.householdId, async (q) => {
+        await q.query(`UPDATE transactions SET description = $2 WHERE id = $1`, [p.o, `Змінено ${how}`]);
+        running =
+          how === "join"
+            ? marking.join(s.householdId, p.o, p.i, { batchId: null, allows: take })
+            : marking.holding(s.householdId, [p.o, p.i], take);
+        await new Promise((r) => setTimeout(r, 300));
+      });
+      await running;
+      expect(seen).toEqual([`Змінено ${how}`]);
+    }
+  });
+
   it("IMP-03@PoC FR 28: `holding` makes an edit of either row wait", async () => {
     const s = await newSpace();
     const p = await pairOf(s);

@@ -4,6 +4,7 @@ import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
 import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
+import { aroundSides } from "./refund-reads.ts";
 import { obviousFacts } from "./pair-reads.ts";
 import {
   REVIEW_STATES,
@@ -796,6 +797,8 @@ export interface CandidateSide {
  * never a pair the user called «Не пара» (IMP-03 FR 12). Newest first; at most `limit` pairs.
  * `includeRefused` (FR 26, the obvious-pair rule): the «Не пара» pairs too, each with `refused` — also true for a pair a
  * person took apart: a refused candidate still counts against uniqueness and is never joined by the system.
+ * `ids` (FR 26, the check before a join): only the pairs with one of these transactions on a side, read from the days
+ * around them.
  */
 export async function transferCandidates(
   q: ModuleQueryRunner,
@@ -805,6 +808,7 @@ export async function transferCandidates(
     readonly sameCurrencyMinShare: string;
     readonly limit: number;
     readonly includeRefused?: boolean;
+    readonly ids?: readonly string[];
   },
 ): Promise<
   { readonly outflow: CandidateSide; readonly inflow: CandidateSide; readonly refused?: boolean }[]
@@ -844,9 +848,17 @@ export async function transferCandidates(
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
         AND ($5 OR NOT EXISTS (SELECT 1 FROM transfer_dismissals d
                                 WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id))
+        ${query.ids ? aroundSides("o", "i", "$6", "$2::int", "$2::int") : ""}
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id
       LIMIT $4`,
-    [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit, query.includeRefused === true],
+    [
+      householdId,
+      query.windowDays,
+      query.sameCurrencyMinShare,
+      query.limit,
+      query.includeRefused === true,
+      ...(query.ids ? [query.ids] : []),
+    ],
   );
   return rows.map((r) => ({
     ...(query.includeRefused ? { refused: r.refused } : {}),

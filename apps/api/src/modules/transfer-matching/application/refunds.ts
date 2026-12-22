@@ -33,9 +33,18 @@ export interface RefundSideFacts extends RefundSide {
 export interface RefundSidesPort {
   refundCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number },
+    query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
   ): Promise<readonly { readonly outflow: RefundSideFacts; readonly inflow: RefundSideFacts }[]>;
   refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideFacts[]>;
+  /**
+   * `work` while the two transactions' rows are locked (module transactions' `TransferMarking.holding`): `rows` — as
+   * read under those locks, an absent one absent.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly [string, string],
+    work: (rows: readonly RefundSideFacts[]) => Promise<T>,
+  ): Promise<T>;
 }
 
 /** The categorization module's `RefundCategories`. */
@@ -186,6 +195,31 @@ export async function listRefundProposals(
     more: found.length > REFUND_CANDIDATES_MAX,
     paired,
   };
+}
+
+/**
+ * `deps` for work done while `holding`: the sides are the rows it read, so no second transactions connection is taken
+ * while one is held (several spaces on a small pool would wait for each other).
+ */
+export const heldSides = (deps: RefundDeps, rows: readonly RefundSideFacts[]): RefundDeps => ({
+  ...deps,
+  sides: { ...deps.sides, refundSides: () => Promise.resolve(rows) },
+});
+
+/**
+ * A person's «Підтвердити» and «Не пара»: `work` opens its transfer-matching transaction only after the two transactions
+ * are locked — the one order the system's join takes too, so neither waits for the other's connection, and `free` is read
+ * under the locks: a transfer mark of either side commits before (and is seen) or after (and sees the pair).
+ */
+export function holdingSides<T>(
+  deps: RefundDeps,
+  householdId: string,
+  pair: { readonly purchaseId: string; readonly refundId: string },
+  work: (held: RefundDeps) => Promise<T>,
+): Promise<T> {
+  return deps.sides.holding(householdId, [pair.purchaseId, pair.refundId], (rows) =>
+    work(heldSides(deps, rows)),
+  );
 }
 
 export type RefundIssue = "not_free" | "not_a_refund_pair" | "already_paired";

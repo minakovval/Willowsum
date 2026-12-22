@@ -1,5 +1,6 @@
 import { Money } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
+import { aroundSides } from "./refund-reads.ts";
 
 /**
  * IMP-03@PoC FR 5, FR 11 (the hold part) — what module transfer-matching reads to propose and to check «холд → списання»
@@ -73,7 +74,12 @@ const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty
 export async function holdCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly maxShare: string; readonly limit: number },
+  query: {
+    readonly windowDays: number;
+    readonly maxShare: string;
+    readonly limit: number;
+    readonly ids?: readonly string[];
+  },
 ): Promise<{ readonly hold: HoldSideRow; readonly charge: HoldSideRow }[]> {
   const { rows } = await q.query<{ h: Row; c: Row }>(
     `SELECT ${SIDE("h")} AS h, ${SIDE("c")} AS c
@@ -85,9 +91,10 @@ export async function holdCandidates(
         AND h.counterparty IS NOT NULL AND ${KEY("c")} = ${KEY("h")} AND ${KEY("h")} <> ''
         AND c.occurred_on BETWEEN h.occurred_on AND h.occurred_on + $2::int
         AND ${FREE("h")} AND ${FREE("c")}
+        ${query.ids ? aroundSides("h", "c", "$5", "$2::int", "0") : ""}
       ORDER BY c.occurred_on DESC, h.id, c.id
       LIMIT $3`,
-    [householdId, query.windowDays, query.limit, query.maxShare],
+    [householdId, query.windowDays, query.limit, query.maxShare, ...(query.ids ? [query.ids] : [])],
   );
   return rows.map((r) => ({ hold: sideOf(r.h), charge: sideOf(r.c) }));
 }
