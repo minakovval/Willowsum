@@ -741,9 +741,12 @@ async function measureReading(truth: Truth, bytes: Uint8Array): Promise<Result> 
 }
 
 const inspector = isolatedInspector();
+// A broken check worker answers CORRUPTED for every file: a plain CSV it must take stops the script here instead.
+await inspector.inspect(new TextEncoder().encode("a,b\n1,2\n"));
 for (const truth of allTruths) {
   const bytes = new Uint8Array(readFileSync(join(filesDir, truth.file)));
-  // Only a rejection is the product's refusal; any other error of the check stops the script.
+  // Only a rejection is the product's refusal; any other error stops the script. A check worker that fails on one file
+  // is a rejection too (CORRUPTED), as in the product; one that does not work at all is caught by the check above.
   let format: string | null = null;
   let rejected: string | undefined;
   try {
@@ -844,7 +847,7 @@ if (refused.length > 0) {
     .sort()
     .map((code) => `${code}: ${refused.filter((r) => r.refusedBefore === code).length}`);
   lines.push(
-    `Продукт відмовляє до читання (вище це «6 не прочитано»): файлів ${refused.length} (${byCode.join(", ")}).`,
+    `Продукт відмовляє до читання (вище це «6 не прочитано»): файлів ${refused.length} (${byCode.join(", ")}). Їхніх рядків: ${refused.reduce((a, r) => a + r.expectedRows, 0)}, у лічильники помилок вище вони не входять.`,
   );
   const readAnyway = refused.filter((r) => r.readingOutcome !== undefined);
   if (readAnyway.length > 0) {

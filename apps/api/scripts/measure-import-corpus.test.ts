@@ -744,7 +744,7 @@ describe("measure-import-corpus a file the product refuses before reading", () =
     expect(report).toContain("| 8 тиха помилка в грошах чи фактах | 0 |");
     expect(report).toContain("хибна сума: 0,");
     expect(report).toContain(
-      "Продукт відмовляє до читання (вище це «6 не прочитано»): файлів 2 (FORMAT_NOT_PARSED: 1, UNSUPPORTED_FORMAT: 1).",
+      "Продукт відмовляє до читання (вище це «6 не прочитано»): файлів 2 (FORMAT_NOT_PARSED: 1, UNSUPPORTED_FORMAT: 1). Їхніх рядків: 4, у лічильники помилок вище вони не входять.",
     );
     expect(report).toContain(
       "Якби продукт прийняв відмовлені під час завантаження (файлів 1), читання дало б: 8 тиха помилка в грошах чи фактах: 1.",
