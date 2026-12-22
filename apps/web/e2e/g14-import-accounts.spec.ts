@@ -340,3 +340,97 @@ test("IMP-08@main-flows FR 7, AC43: a row whose account currency was not recogni
   await page.getByRole("combobox", { name: /Що зробити з рахунком Скарбничка/ }).selectOption("skip");
   await expect(next).not.toHaveAttribute("aria-disabled", "true");
 });
+
+test.describe("the currency line of a row, light theme, device scale 2", () => {
+  test.use({ deviceScaleFactor: 2, colorScheme: "light" });
+
+  test("IMP-08@main-flows FR 7: every variant of the currency line wraps a long column name (screenshot at 1280 px)", async ({
+    page,
+  }) => {
+    const EUR_ONLY = "00000000-0000-4000-8000-0000000000a4";
+    const TWO = "00000000-0000-4000-8000-0000000000a5";
+    const COLUMN = "Валюта операції за випискою БезЖодногоПропускуІБезПробілівУНазвіКолонки";
+    const read = (
+      key: string,
+      name: string,
+      currency: string | null,
+      currencyBasis: string,
+      currencyBasisColumn: string | null = null,
+      over: Record<string, unknown> = {},
+    ) => ({
+      ...row(key, name, 40),
+      currency,
+      currencies: [currency ?? "EUR"],
+      multiCurrency: false,
+      currencyBasis,
+      currencyBasisColumn,
+      ...over,
+    });
+    const account = (id: string, name: string, codes: string[]) => ({
+      id,
+      kind: "current",
+      name,
+      status: "active",
+      number: null,
+      currencies: codes.map((currency) => ({ currency })),
+    });
+    await answer(
+      page,
+      false,
+      [
+        read("c1", "За заголовком " + LONG, "EUR", "header", COLUMN),
+        read("c2", "Кілька валют", null, "column", COLUMN, {
+          multiCurrency: true,
+          currencies: ["UAH", "EUR"],
+        }),
+        read("c3", "Не визначено", null, "unknown"),
+        read("c4", "Рівні суми", "UAH", "equal-amounts"),
+        read("c5", "Вказана вами", "UAH", "chosen"),
+        read("c6", "За колонкою без назви", "UAH", "column"),
+        read("c7", "За заголовком без назви", "UAH", "header"),
+        read("c8", "Як наявний", "UAH", "account"),
+        read("c9", "Мій наявний в євро", "EUR", "header", COLUMN, {
+          currencies: ["EUR", "PLN"],
+          decision: "existing",
+          accountId: EUR_ONLY,
+        }),
+        read("c10", "Мій наявний у двох валютах", "UAH", "column", COLUMN, {
+          decision: "existing",
+          accountId: TWO,
+        }),
+      ],
+      [account(EUR_ONLY, "Євро " + LONG, ["EUR"]), account(TWO, "Дві валюти", ["UAH", "EUR"])],
+    );
+    await page.goto(`/#/import/${BATCH}/accounts`);
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+    for (const words of [
+      `Припущення за заголовком колонки «${COLUMN}»`,
+      `За колонкою «${COLUMN}»`,
+      "UAH, EUR · кілька валют",
+      "Валюту рахунку не визначено",
+      "Файл не називає валюту рахунку",
+      "Вкажіть валюту, щоб створити рахунок.",
+      "Припущення: суми в рядках збігаються",
+      "Вказали ви",
+      "За колонкою файлу",
+      "Припущення за заголовком колонки",
+      "Валюта наявного рахунку",
+      "Валюта наявного рахунку, замінити її не можна",
+    ])
+      await expect(page.getByText(words, { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "+ додати ще валюту PLN" })).toBeVisible();
+    expect(await noSideways(page)).toBe(0);
+    // No line of the account's cell is wider than the cell: the long column name wraps.
+    const overflow = await page
+      .locator(".imp-acc-currency .imp-note")
+      .evaluateAll((lines) =>
+        Math.max(
+          ...lines.map(
+            (l) => l.getBoundingClientRect().right - l.closest("td")!.getBoundingClientRect().right,
+          ),
+        ),
+      );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: shot("accounts-currency-line"), fullPage: true });
+  });
+});
