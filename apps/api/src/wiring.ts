@@ -260,6 +260,14 @@ function pairBulkActions(
         sides,
         settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit: silent }),
       },
+      // FR 30, FR 31: the bulk selection sees the proposals as the screen lists them — with «Очевидна пара», a hold pair
+      // that shares a purchase of a refund's list is not one of them. The bulk actions never join.
+      obvious: {
+        enabled: (householdId) =>
+          flags ? flags.isEnabled(householdId, "transactions.obvious-pairs") : Promise.resolve(false),
+        join: () => Promise.resolve(0),
+        joinedCount: () => Promise.resolve(0),
+      },
     }),
   });
   return {
