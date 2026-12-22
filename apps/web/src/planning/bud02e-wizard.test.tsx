@@ -149,7 +149,7 @@ const ALLOCATION = {
   spendable: { period: "2026-11", amount: eur("2902.34"), missing: [] },
 };
 
-function mount(over: Record<string, Reply> = {}) {
+function mount(over: Parameters<typeof fakeApi>[0] = {}) {
   const api = fakeApi({
     "GET /v1/budget": { status: 200, body: { budget: null } },
     "GET /v1/budget/wizard": { status: 200, body: wizard() },
