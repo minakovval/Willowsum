@@ -16,7 +16,7 @@ import { randomUUID } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { planImport } from "../duplicate-matching/index.ts";
 import { createImportCandidates } from "../transactions/index.ts";
-import { createHouseholdServices } from "../household/index.ts";
+import { createSpaceErasure, createHouseholdServices } from "../household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "../../../test/real-modules.ts";
 import { createAuditLog } from "../audit/index.ts";
 import {
@@ -1271,6 +1271,28 @@ describe("ACC-08@accounts FR 10: «clear all data» over several spaces", () => 
     expect((await status(p.cookie)).failed).toBe(false);
     await runner(older);
     expect((await status(p.cookie)).state).toBe("completed");
+  });
+
+  it("ACC-08@accounts FR 10: the check waits for a space being created at that moment and takes it with the rest", async () => {
+    const p = await person("ac13-lock");
+    const spaces = createSpaceErasure(
+      db.databases.for("household"),
+      createAuditLog(db.databases.for("audit")),
+    );
+    let answered = false;
+    const gate = await db.databases.for("household").transaction(async (q) => {
+      // What a creation holds until it commits (application/spaces.ts `lockAccount`).
+      await q.query(`SELECT pg_advisory_xact_lock(hashtext('household:first-space'), hashtext($1))`, [
+        p.accountId,
+      ]);
+      const waiting = spaces
+        .gate({ accountId: p.accountId, ownedOnly: true, mode: "request" })
+        .finally(() => (answered = true));
+      await new Promise((done) => setTimeout(done, 400));
+      expect(answered).toBe(false);
+      return { waiting };
+    });
+    expect(await gate.waiting).toMatchObject({ kind: "ok", householdIds: [p.householdId] });
   });
 
   it("ACC-08@accounts FR 10: a request the log could not record leaves no space marked", async () => {
