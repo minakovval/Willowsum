@@ -315,7 +315,7 @@ requirement is kept in the README of that module.
 | DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | poc 3, family 2 |
 | SUP | [sup/](sup/README.md) | Support and help centre | 1 | admin 1 |
 | RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | capital-1 1, reports-2 1 |
-| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, main-flows 1, import 3 |
+| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, beta 1, import 2, main-flows 1 |
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
 | PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | mobile-apps 2 |
 | GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | poc 5, admin 1, family 1, capital-1 1 |
