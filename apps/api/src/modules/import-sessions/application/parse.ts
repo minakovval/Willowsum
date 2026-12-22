@@ -300,8 +300,8 @@ export async function requestParse(
 
 /**
  * IMP-01@main-flows FR 11: before files are read again, the decisions their new rows make stale go — each file's, and the
- * batch's when the file had been read. Its `own` account decision stays for `recordChecks` to keep or drop, and so do its
- * checks, which give that decision its currency until the new ones are recorded.
+ * batch's when the file had been read — with its checks. An `own` account decision stays for `recordChecks` to keep or
+ * drop; then its checks stay too, as they give that decision its currency until the new ones are recorded.
  */
 async function dropStaleDecisions(
   tx: ParseBatchesTx,
@@ -316,6 +316,7 @@ async function dropStaleDecisions(
       slots: [`file-account:${fileId}:${OWN_ACCOUNT}`],
     });
     await tx.dropDecisions(batchId, fileId);
+    if (own.length === 0) await tx.dropFileReview(batchId, fileId);
     for (const d of own) await tx.upsertDecision(batchId, d);
   }
 }

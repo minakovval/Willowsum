@@ -383,6 +383,8 @@ describe("IMP-01@main-flows FR 11, AC6: one file is read again, the others stay"
     const queued = (await parsesOf(batch.batchId)).get(target)!;
     expect(queued).toMatchObject({ state: "pending", account_id: space.eur, recipe_id: recipeId });
     expect(queued.parse_id).not.toBe(old.parse_id);
+    // The earlier read's checks go with the request: nothing old is shown for a file being read.
+    expect((await keptOf(batch.batchId, [target])).checks).toEqual([]);
 
     await work(space.householdId);
     expect(await stateOf(batch.batchId)).toBe("parsed");
