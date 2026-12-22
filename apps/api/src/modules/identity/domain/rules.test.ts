@@ -18,6 +18,7 @@ import {
   ROTATION_GRACE_MS,
   sessionAlive,
   SESSION_IDLE_MS,
+  sessionIdleMs,
   sessionLapse,
   shownEndReason,
   tokenStanding,
@@ -91,12 +92,14 @@ describe("NFR-01 FR 9: a session ends after 15 min idle or 12 h in all", () => {
 describe("ACC-04@poc FR 1: fixed 15 min idle timeout and 12 h absolute end, the reason told to the browser", () => {
   it("lapse: none within both bounds; idle at exactly 15 min; expired at 12 h (it wins over idle)", () => {
     const s = { expiresAt: T + 12 * 60 * MIN, lastSeenAt: T };
-    expect(sessionLapse(s, T + SESSION_IDLE_MS - 1)).toBeNull();
-    expect(sessionLapse(s, T + SESSION_IDLE_MS)).toBe("idle");
-    expect(sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - 20 * MIN }, T + 12 * 60 * MIN)).toBe(
-      "expired",
-    );
-    expect(sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - MIN }, T + 12 * 60 * MIN - 1)).toBeNull();
+    expect(sessionLapse(s, T + SESSION_IDLE_MS - 1, SESSION_IDLE_MS)).toBeNull();
+    expect(sessionLapse(s, T + SESSION_IDLE_MS, SESSION_IDLE_MS)).toBe("idle");
+    expect(
+      sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - 20 * MIN }, T + 12 * 60 * MIN, SESSION_IDLE_MS),
+    ).toBe("expired");
+    expect(
+      sessionLapse({ ...s, lastSeenAt: T + 12 * 60 * MIN - MIN }, T + 12 * 60 * MIN - 1, SESSION_IDLE_MS),
+    ).toBeNull();
   });
 
   it("idle → «через бездіяльність»; a reset or a reused token → «з іншого пристрою»; the rest → plain sign-in", () => {
@@ -189,5 +192,19 @@ describe("ACC-01 FR 10, AC16, AC17: the reset letters", () => {
     expect(confirmationLetter("Olena", confirmationLink(origin, token), "en").text).toContain(
       "If you did not sign up, do nothing",
     );
+  });
+});
+
+describe("ACC-04@accounts: the idle limit of a session", () => {
+  it("NFR-01@accounts FR 9: no space gives 15 min; the space's minutes are kept within 5–60", () => {
+    expect(sessionIdleMs(null)).toBe(15 * MIN);
+    expect([4, 5, 30, 60, 61].map((m) => sessionIdleMs(m) / MIN)).toEqual([5, 5, 30, 60, 60]);
+  });
+
+  it("NFR-01@accounts FR 10: a session lapses at the given limit, not before", () => {
+    const session = { lastSeenAt: T, expiresAt: T + 12 * 60 * MIN };
+    expect(sessionLapse(session, T + 30 * MIN - 1, sessionIdleMs(30))).toBeNull();
+    expect(sessionLapse(session, T + 30 * MIN, sessionIdleMs(30))).toBe("idle");
+    expect(shownEndReason("signed-out-elsewhere")).toBe("ended-elsewhere");
   });
 });
