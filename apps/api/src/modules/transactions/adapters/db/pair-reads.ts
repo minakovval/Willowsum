@@ -1,6 +1,7 @@
 import { exchangeRate, Money, type ExchangeRate } from "@willowsum/domain-kernel";
 import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
 import { transferDate, transferDifference, type OneSidedState } from "../../domain/index.ts";
+import type { ObviousFacts } from "../../application/transactions.ts";
 
 /**
  * IMP-03@PoC FR 14, FR 18, FR 20, FR 22 — what «Пари → Односторонні» and «Пари → Підтверджені» read, and the free single
@@ -158,21 +159,7 @@ export async function pairingTexts(
   return rows.map((r) => ({ transactionId: r.id, counterparty: r.counterparty, description: r.description }));
 }
 
-/** IMP-03@PoC FR 25–27: a transaction as the obvious-pair rule reads it. An id outside the space is absent. */
-export interface ObviousFacts {
-  readonly transactionId: string;
-  readonly accountId: string;
-  readonly amount: Money;
-  readonly date: string;
-  readonly counterparty: string | null;
-  /** The description as typed or imported with the bank's own one. */
-  readonly description: string | null;
-  /** Posted, shown, not split, not merged, in no transfer, not rolled back, not marked «Це переказ». */
-  readonly free: boolean;
-  /** The person said «Це не переказ». */
-  readonly notTransfer: boolean;
-}
-
+/** IMP-03@PoC FR 25–27: the facts of `ids`, as they are in this transaction. */
 export async function obviousFacts(
   q: ModuleQueryRunner,
   householdId: string,

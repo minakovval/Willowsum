@@ -66,7 +66,7 @@
 - [лише accounts] Спільні правила: П-5, П-6, П-10, П-12, П-13, П-17, П-18, П-24, П-25, П-26, CMP-02, CMP-03, CMP-14, CMP-21, CMP-26, CMP-28, CMP-32, CMP-60, CMP-63, CMP-73
 - [лише accounts] Сценарії: UC-FIN-24, UC-FIN-33, UC-FIN-34, UC-FIN-35, UC-FIN-36, UC-FIN-37, UC-FIN-38, UC-FIN-39, UC-FIN-41, UC-FIN-42, UC-FIN-44, UC-FIN-43
 - [лише family] Розширює: FIN-03@accounts
-- [лише family] Залежить від: AST-01@family, AST-11@family, CMP-73@poc, DAT-01@family, DAT-03@family, FIN-01@family, FIN-04@family, SUP-01@accounts
+- [лише family] Залежить від: AST-01@family, AST-11@family, CMP-73@accounts, DAT-01@family, DAT-03@family, FIN-01@family, FIN-04@family, SUP-01@accounts
 - [billing] Розширює: FIN-03@family
 - [billing] Залежить від: AST-01@family, AST-06@capital-2, AST-11@family, CMP-73@web-mobile, DAT-01@family, DAT-03@billing, FIN-01@billing, FIN-04@capital-1, FIN-13@family, SUP-01@billing
 - [family] Дизайн: S-025, S-046, S-047, S-048, S-285
