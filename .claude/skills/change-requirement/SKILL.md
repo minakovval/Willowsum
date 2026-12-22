@@ -90,7 +90,7 @@ report are not committed; to read one, generate it with
 Scratchpad files only under a prefix unique to the PR and role (`pr153-req/`); before PATCHing a PR body from a file,
 check that it names this PR.
 
-1. Title `<ID>: <what>`, or `PRC-02: <what>` for a batch over many requirements. Draft until CI is green. Body:
+1. Title `<ID>: <what>`, or `PRC-02: <what>` for a batch over many requirements. Draft until the reviews are Ready. Body:
    `.github/pull_request_template.md`, with `Вид роботи: зміна обсягу` and `SP: N (P10 a · P50 b · P90 c рядків)`, your
    estimate before the work.
 2. «Owner decision»: the decisions this PR implements, with quote and source (§5).

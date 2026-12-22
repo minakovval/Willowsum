@@ -4,6 +4,8 @@
 // required CI jobs; the image tag is the first 7 characters of the commit hash (the same 7 characters the owner types
 // to confirm a release, CICD-05 FR1, and the only argument the server-side deploy script accepts, ADR-0016).
 
+import { HEAVY_DEFERRED_JOB, heavyStillDeferred } from '../pr-rules/lib/ci-paths.mjs';
+
 export const FULL_SHA = /^[0-9a-f]{40}$/;
 export const TAG = /^[0-9a-f]{7}$/;
 /** The jobs every PR must pass (AGENTS.md step 6). A job its path filter skipped counts as passed. */
@@ -52,6 +54,8 @@ export function checkGreen(runs, required = REQUIRED_JOBS, app = 'github-actions
     }
     for (const r of mine) if (!['success', 'skipped'].includes(r.conclusion)) problems.push(`${r.name}: ${r.conclusion ?? 'not finished'}`);
   }
+  // Heavy tests put off on the draft (owner 2026-12-21) and never run on this head: its green `api` proves nothing.
+  if (heavyStillDeferred((runs ?? []).filter((r) => (r.app?.slug ?? app) === app))) problems.push(`${HEAVY_DEFERRED_JOB}: api integration and e2e have not run`);
   return { ok: problems.length === 0, problems };
 }
 

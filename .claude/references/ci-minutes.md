@@ -1,6 +1,6 @@
 # CI minutes and path filters
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-21
 
 Read when you add or change a workflow, or a job was skipped by its path filter.
 
@@ -23,6 +23,20 @@ labelled `main-check`, naming the range tested (last green SHA..tested SHA). The
 **Evaluator scenarios** (`.github/workflows/evaluator.yml`): `pnpm evaluator` nightly on `main` (03:17 UTC; a failure
 turns the run red) and on a PR that changes `docs/requirements/**` (informational, `continue-on-error`). Who reacts to
 a red run: [evaluator nightly](evaluator-nightly.md).
+
+**The limit that bites is jobs, not minutes**: the repository is public, so minutes are free, but GitHub runs at most 20
+jobs of the account at once; the rest wait (2026-12-19..21: never more than 20 at a time, in a busy hour a job waited
+110 s at the median and 379 s at p90; a full PR starts 12–14 jobs). Sharing a runner did not help (#2175, 2026-12-21):
+three integration shards on one runner slowed each test 1.6–1.8 times, and with two shards BUD-14 AC19 (up to 25 s of its
+30 s limit with the runner to itself) still ran out of time; `e2e` in two parallel lanes took as long as in one.
+
+**Heavy tests once** (owner, 2026-12-21): the integration shards and `e2e` run once per PR, before the merge. On a draft
+PR they are put off and the job `heavy-tests-deferred` runs instead: its success means «the heavy tests of this head have
+not run», not a pass. The gate `api` is then green without them. «Ready for review» starts a full run (after the draft's
+run, if that is still going); every later push
+to a PR that is not a draft runs everything again. So keep the PR a draft until its reviews are Ready; mark it ready
+earlier only when the change itself needs a heavy test on CI. `merge-ready.mjs`, `automerge.mjs`, `tools/lead` and the
+daily check never count a deferred head as green. The test PR of `batch.mjs` is a draft that runs them.
 
 **The job `api` in parts**: the matrix job `api-parts` runs six parallel parts, each with its own PostgreSQL 17
 service — `api checks` (module boundaries, contract, flags, schema, migrations, old code + new schema, the image) and

@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-19
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-21
 
 The single rule set for every agent and human changing this repository; rarely needed parts are in
 `.claude/references/`, each linked with «read when …». A task that conflicts with these rules: stop and ask the owner.
@@ -102,8 +102,8 @@ events: never import another module's internals or touch its schema. Shared code
      `size-exception` from the owner's account, or from the lead with a PR-body line
      `Рішення власника (YYYY-MM-DD): … size-exception …` quoting the owner verbatim; else split it.
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
-   a job its path filter skips counts as passed; [CI minutes](.claude/references/ci-minutes.md), read when you change a
-   workflow). Never skip, disable or weaken a test to get green.
+   a job its path filter skips counts as passed, heavy tests deferred on a draft do not;
+   [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
 7. The lead merges (squash) only with green CI and both verdicts Ready **on the exact head SHA**; any later commit needs
    a re-review, except a sync the merge checklist lets the lead confirm. PRs that change requirements, AGENTS.md or
    skills (label `owner-decision`) need a body line `Рішення власника (YYYY-MM-DD): …` and the decision log. Only what
