@@ -4,8 +4,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
 "/* Generated from packages/ui/src/tokens/*.ts by \`pnpm --filter @willowsum/ui build\`. Do not edit. */
 
 :root {
-  --ws-font-display: "Inter Tight", system-ui, sans-serif;
-  --ws-font-sans: "Inter", system-ui, sans-serif;
+  --ws-font-display: "Onest", system-ui, sans-serif;
+  --ws-font-sans: "Onest", system-ui, sans-serif;
   --ws-font-wordmark: "Inter Tight", system-ui, sans-serif;
   --ws-text-display-xl-family: var(--ws-font-display);
   --ws-text-display-xl-size: 3.5rem;
@@ -43,14 +43,14 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-text-body-sm-weight: 400;
   --ws-text-body-sm-tracking: 0em;
   --ws-text-label-family: var(--ws-font-sans);
-  --ws-text-label-size: 0.8125rem;
+  --ws-text-label-size: 0.75rem;
   --ws-text-label-line: 1rem;
   --ws-text-label-weight: 500;
   --ws-text-label-tracking: 0.08em;
   --ws-text-action-family: var(--ws-font-sans);
   --ws-text-action-size: 0.9375rem;
   --ws-text-action-line: 1.25rem;
-  --ws-text-action-weight: 600;
+  --ws-text-action-weight: 500;
   --ws-text-action-tracking: 0em;
   --ws-text-amount-xl-family: var(--ws-font-display);
   --ws-text-amount-xl-size: 2rem;
@@ -70,7 +70,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-text-amount-s-family: var(--ws-font-sans);
   --ws-text-amount-s-size: 0.875rem;
   --ws-text-amount-s-line: 1.25rem;
-  --ws-text-amount-s-weight: 600;
+  --ws-text-amount-s-weight: 400;
   --ws-text-amount-s-tracking: 0em;
   --ws-text-chart-axis-family: var(--ws-font-sans);
   --ws-text-chart-axis-size: 0.75rem;
@@ -151,9 +151,9 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-duration-spinner-reduced: 2400ms;
   --ws-duration-skeleton: 1600ms;
   --ws-duration-skeleton-slow: 3000ms;
-  --ws-duration-skeleton-delay: 0ms;
+  --ws-duration-skeleton-delay: 300ms;
   --ws-duration-progress-announce: 5000ms;
-  --ws-duration-toast: 8000ms;
+  --ws-duration-toast: 5000ms;
   --ws-duration-toast-undo: 10000ms;
   --ws-duration-reveal-hold: 350ms;
   --ws-duration-reveal-visible: 3000ms;
@@ -308,8 +308,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-loss: #B23A3A;
   --ws-gain-soft: #387F5A;
   --ws-loss-soft: #C34A48;
-  --ws-disabled-bg: #E7E1D3;
-  --ws-disabled-ink: #8A8F99;
+  --ws-disabled-bg: #EEEFF2;
+  --ws-disabled-ink: #566174;
   --ws-overlay: rgba(11, 37, 69, 0.45);
   --ws-surface-inset: #FAFAF8;
   --ws-tint-info: #EEF2F7;
@@ -398,7 +398,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-gain-soft: #3EAC79;
   --ws-loss-soft: #DD7F7F;
   --ws-disabled-bg: #1B3F6E;
-  --ws-disabled-ink: #6F86A6;
+  --ws-disabled-ink: #9DB2C8;
   --ws-overlay: rgba(0, 0, 0, 0.6);
   --ws-surface-inset: #0F2B50;
   --ws-tint-info: #1B3F6E;
@@ -408,12 +408,12 @@ exports[`design tokens > generated CSS snapshot 1`] = `
   --ws-tint-positive: #173F36;
   --ws-tint-negative: #4A2532;
   --ws-skeleton: #1B3F6E;
-  --ws-chart-cat-1: #5872D2;
+  --ws-chart-cat-1: #5973D2;
   --ws-chart-cat-2: #0E9161;
   --ws-chart-cat-3: #9C7305;
   --ws-chart-cat-4: #097FCD;
-  --ws-chart-cat-5: #C35047;
-  --ws-chart-cat-6: #9B5BB6;
+  --ws-chart-cat-5: #C7544A;
+  --ws-chart-cat-6: #9F5FBA;
   --ws-chart-cat-7: #0F899B;
   --ws-chart-cat-8: #678800;
   --ws-chart-group-income-1: #BA4E84;
@@ -488,7 +488,7 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-gain-soft: #3EAC79;
     --ws-loss-soft: #DD7F7F;
     --ws-disabled-bg: #1B3F6E;
-    --ws-disabled-ink: #6F86A6;
+    --ws-disabled-ink: #9DB2C8;
     --ws-overlay: rgba(0, 0, 0, 0.6);
     --ws-surface-inset: #0F2B50;
     --ws-tint-info: #1B3F6E;
@@ -498,12 +498,12 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-tint-positive: #173F36;
     --ws-tint-negative: #4A2532;
     --ws-skeleton: #1B3F6E;
-    --ws-chart-cat-1: #5872D2;
+    --ws-chart-cat-1: #5973D2;
     --ws-chart-cat-2: #0E9161;
     --ws-chart-cat-3: #9C7305;
     --ws-chart-cat-4: #097FCD;
-    --ws-chart-cat-5: #C35047;
-    --ws-chart-cat-6: #9B5BB6;
+    --ws-chart-cat-5: #C7544A;
+    --ws-chart-cat-6: #9F5FBA;
     --ws-chart-cat-7: #0F899B;
     --ws-chart-cat-8: #678800;
     --ws-chart-group-income-1: #BA4E84;
@@ -817,8 +817,8 @@ exports[`design tokens > generated CSS snapshot 1`] = `
     --ws-loss: #B23A3A;
     --ws-gain-soft: #387F5A;
     --ws-loss-soft: #C34A48;
-    --ws-disabled-bg: #E7E1D3;
-    --ws-disabled-ink: #8A8F99;
+    --ws-disabled-bg: #EEEFF2;
+    --ws-disabled-ink: #566174;
     --ws-overlay: rgba(11, 37, 69, 0.45);
     --ws-surface-inset: #FAFAF8;
     --ws-tint-info: #EEF2F7;
