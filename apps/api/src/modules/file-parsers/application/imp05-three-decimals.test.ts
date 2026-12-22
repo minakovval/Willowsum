@@ -227,6 +227,20 @@ describe("IMP-05@poc FR 7, IMP-02@import FR 13: three decimals proved by the bal
     expect(p.events.events[0]!.flags).toContain("fee-unreadable");
   });
 
+  it("IMP-05@poc FR 7, AC6: a fee of «0,000» is no fee under either reading — its row stays writable in an unproven file", () => {
+    const lines = [
+      "Date;Description;Amount;Fee;Exchange rate",
+      "2026-11-13;Synthetic 0;-1,234;0,000;3.3750",
+      "2026-11-14;Synthetic 1;-2,500;0,000;3.3750",
+    ];
+    const p = parse(lines, TND);
+    expect(questions(p)).toHaveLength(2);
+    expect(p.events.events.map((e) => [e.fee, e.flags.includes("fee-unreadable")])).toEqual([
+      [null, false],
+      [null, false],
+    ]);
+  });
+
   it("IMP-05@poc FR 7: comma in amounts and balances, and comma with no balance, read as before", () => {
     const comma = parse([
       "Currency;TND",
@@ -242,5 +256,120 @@ describe("IMP-05@poc FR 7, IMP-02@import FR 13: three decimals proved by the bal
     );
     expect(amounts(bare)).toEqual(["-1.234", "-2.500"]);
     expect(questions(bare)).toHaveLength(2);
+  });
+
+  const MIXED: StatementOptions = {
+    account: { currencies: ["TND", "KWD", "EUR"], multiCurrency: true, kind: "current" },
+  };
+  it("IMP-05@poc FR 7: beside three-decimal rows a two-decimal currency keeps its thousands (#2278)", () => {
+    const p = parse(
+      [
+        "Date;Description;Amount;Currency;Balance",
+        "2026-11-13;Synthetic 0;-1,234;TND;5598.766",
+        "2026-11-14;Synthetic 1;-203,343;TND;5395.423",
+        "2026-11-13;Synthetic 2;-1,200;EUR;8000.00",
+        "2026-11-14;Synthetic 3;-2,000;EUR;6000.00",
+      ],
+      MIXED,
+    );
+    expect(amounts(p)).toEqual(["-1.234", "-203.343", "-1200", "-2000"]);
+    expect(questions(p)).toEqual([]);
+  });
+
+  it("IMP-05@poc FR 7: one currency's balances agree with the second reading, another's with neither — asked, not read (#2278)", () => {
+    const p = parse(
+      [
+        "Date;Description;Amount;Currency;Balance",
+        "2026-11-13;Synthetic 0;-1,234;TND;5598.766",
+        "2026-11-14;Synthetic 1;-203,343;TND;5395.423",
+        "2026-11-13;Synthetic 2;-1,200;KWD;8000.000",
+        "2026-11-14;Synthetic 3;-2,000;KWD;7000.000",
+      ],
+      MIXED,
+    );
+    expect(p.analysis.amountDecimal).toBeUndefined();
+    expect(questions(p)).toHaveLength(4);
+  });
+
+  it("IMP-05@poc FR 7: balances that agree with both readings — the one amount no link reaches is asked about (#2278)", () => {
+    const p = parse(
+      [HEADER, "2026-11-13;Synthetic 0;2,729;12,390.544", "2026-11-14;Synthetic 1;-828;11,562.544"],
+      TND,
+    );
+    expect(amounts(p)).toEqual(["2729", "-828"]);
+    expect(questions(p).map((q) => (q.kind === "amount" ? [q.row, q.readings] : null))).toEqual([
+      [2, both("2729", "2.729")],
+    ]);
+  });
+
+  it("IMP-05@poc FR 7: amounts that prove their own mark are not asked about where the balances break (#2278)", () => {
+    for (const proof of ["1,203,343", "-1.500"]) {
+      const p = parse(
+        [HEADER, "2026-11-13;Synthetic 0;-1,234;5598.766", `2026-11-14;Synthetic 1;${proof};1000.000`],
+        TND,
+      );
+      expect(amounts(p)[0]).toBe("-1234");
+      expect(questions(p)).toEqual([]);
+    }
+  });
+
+  it("IMP-02@poc FR 5: in an unproven file the fee of a two-decimal currency is still taken (#2278)", () => {
+    const p = parse(
+      [
+        "Date;Description;Amount;Fee;Currency;Exchange rate",
+        "2026-11-13;Synthetic 0;-1,234;1,500;TND;3.3750",
+        "2026-11-14;Synthetic 1;-2,500;1,500;EUR;3.3750",
+      ],
+      MIXED,
+    );
+    expect(p.events.events.map((e) => e.fee?.amount ?? null)).toEqual([null, "1500"]);
+  });
+
+  it("IMP-05@poc FR 7: a crypto amount is read by the balances as a three-decimal currency is (#2278)", () => {
+    const p = parse(
+      [HEADER, "2026-11-13;Synthetic 0;-1,234;58.766", "2026-11-14;Synthetic 1;-2,343;56.423"],
+      { account: { currencies: ["BTC"], multiCurrency: false, kind: "current" } },
+    );
+    expect(amounts(p)).toEqual(["-1.234", "-2.343"]);
+  });
+
+  it("IMP-05@poc FR 7: a single operation, whose balance is only derived, is asked about, not divided (#2278)", () => {
+    const p = parse([HEADER, "2026-11-13;Synthetic 0;-1,234;5598.766"], TND);
+    expect(amounts(p)).toEqual(["-1234"]);
+    expect(questions(p)).toHaveLength(1);
+  });
+
+  it("IMP-05@poc FR 1: declared totals are read with the amounts' own mark (#2278)", () => {
+    const p = parse([HEADER, ...ROWS.slice(0, 2), "Total debits;;-204,577;"], TND);
+    expect(amounts(p)).toEqual(["-1.234", "-203.343"]);
+    expect(p.checks.controls.find((c) => c.kind === "debit-total")).toMatchObject({ status: "verified" });
+  });
+
+  it("IMP-05@poc FR 1: a declared total with both marks keeps the file's own decimal mark (#2278)", () => {
+    const p = parse(
+      [
+        HEADER,
+        "2026-11-13;Synthetic 0;-901,234;5598.766",
+        "2026-11-14;Synthetic 1;-303,343;5295.423",
+        "Total debits;;-1,204.577;",
+      ],
+      TND,
+    );
+    expect(amounts(p)).toEqual(["-901.234", "-303.343"]);
+    expect(status(p, "debit-total")).toBe("verified");
+  });
+
+  it("IMP-05@poc FR 7: a debit printed with two decimals beside three-decimal ones is still a debit (#2278)", () => {
+    const p = parse(
+      [
+        "Date;Description;Debit;Credit;Balance",
+        "2026-11-13;Synthetic 0;1,234;;5598.766",
+        "2026-11-14;Synthetic 1;203,343;;5395.423",
+        "2026-11-15;Synthetic 2;1,50;;5393.923",
+        "2026-11-16;Synthetic 3;;2,500;5396.423",
+      ],
+      TND,
+    );
+    expect(amounts(p)).toEqual(["-1.234", "-203.343", "-1.50", "2.500"]);
   });
 });

@@ -345,10 +345,10 @@ export function takesThreeDecimals(currency: string | null): boolean {
   return info.kind === "crypto" || info.minorUnits >= 3;
 }
 
-/** A cell that reads as thousands with one mark and as three decimals with `mark`. */
+/** A cell that reads as thousands with one mark and as three decimals with `mark`; «0,000» is zero with either. */
 export function couldBeFraction(cell: string, mark: DecimalSeparator): boolean {
   const n = numberCell(cell);
-  return n !== null && isAmbiguousInteger(n) && n.body.includes(mark);
+  return n !== null && isAmbiguousInteger(n) && n.body.includes(mark) && /[1-9]/.test(n.body);
 }
 
 /** The recipe-facing label of a number format, e.g. «1 234,56». */
