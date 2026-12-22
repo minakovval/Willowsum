@@ -92,6 +92,8 @@ export interface StatementChecks {
    * them. Absent in checks recorded before it (the step then has the one `currency`).
    */
   readonly currencies?: readonly string[];
+  /** The file's one account: its currency was told by the equal card and operation amounts, an assumption. */
+  readonly currencyDerived?: true;
   readonly figures: DeclaredFigures;
   readonly controls: readonly ControlCheck[];
   readonly bounds: StatementBounds;
