@@ -83,6 +83,11 @@ const WIZARD = {
   fromSpending: {
     available: true,
     historyMonths: 7,
+    base: { from: "2026-08", to: "2026-10" },
+    outdated: false,
+    dataTo: "2026-10",
+    periods: [{ from: "2026-08", to: "2026-10" }],
+    unavailable: null,
     incomePlan: eur("5600.00"),
     incomeIrregular: false,
     categories: [{ categoryId: id(1), average: eur("405.00"), limit: eur("410.00") }],

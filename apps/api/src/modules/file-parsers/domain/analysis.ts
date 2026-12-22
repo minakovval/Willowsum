@@ -4,6 +4,7 @@ import { normalizeHeaderCell } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
+  columnDateTest,
   dateCell,
   dateFormatLabel,
   isAmbiguousInteger,
@@ -596,6 +597,10 @@ export function roleHeaderWord(
   return headerMatch(header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? [])]);
 }
 
+/** Whether a header names a date or a value date. */
+export const isDateHeader = (header: string): boolean =>
+  roleHeaderWord(header, "date") !== null || roleHeaderWord(header, "value-date") !== null;
+
 /** BUD-21@PoC FR 28: a header that names a cashback or a code (MCC): never an amount. */
 export function notAmountHeader(header: string): boolean {
   const words = normalizeHeaderCell(header).split(" ");
@@ -616,7 +621,10 @@ const TIME_ONLY = /^\d{1,2}:\d{2}(?::\d{2})?$/;
 /** A short cell without a digit: «pending», «в обробці», «N/A». */
 const WORDS_ONLY = /^\P{Nd}{1,40}$/u;
 
-function kindOf(cells: readonly string[]): { kind: Kind; count: number; of: number } {
+function kindOf(
+  cells: readonly string[],
+  header: string | null = null,
+): { kind: Kind; count: number; of: number } {
   const values = cells.map((c) => c.trim()).filter((c) => c !== "");
   if (values.length === 0) return { kind: "empty", count: 0, of: 0 };
   const share = (test: (c: string) => boolean, of: readonly string[] = values) => of.filter(test).length;
@@ -624,13 +632,14 @@ function kindOf(cells: readonly string[]): { kind: Kind; count: number; of: numb
   // times are no evidence against it, when at least half of its cells are dates. The same for words («pending»): their
   // rows have no date.
   const dated = values.filter((c) => !TIME_ONLY.test(c) && !WORDS_ONLY.test(c));
+  const isDate = columnDateTest(cells, { dateHeader: header !== null && isDateHeader(header) });
   if (dated.length > 0 && dated.length < values.length) {
-    const n = share((c) => dateCell(c) !== null, dated);
+    const n = share(isDate, dated);
     if (n * 5 >= dated.length * 4 && n * 2 >= values.length)
       return { kind: "date", count: n, of: values.length };
   }
   for (const [kind, test] of [
-    ["date", (c: string) => dateCell(c) !== null],
+    ["date", isDate],
     ["currency", isCurrencyCell],
     ["number", (c: string) => numberCell(c) !== null],
   ] as const) {
@@ -1385,7 +1394,7 @@ export function analyzeTable(
     const compact =
       isCompactDateColumn(cells) &&
       (name === null || headerMatch(name, [...HEADER_WORDS.date, ...HEADER_WORDS["value-date"]]) !== null);
-    return { cells, name, compact, printed: kindOf(cells), part };
+    return { cells, name, compact, printed: kindOf(cells, name), part };
   });
   // A column without a header is weaker evidence: its 8 digits are dates only where nothing else dates the rows.
   const dated =
