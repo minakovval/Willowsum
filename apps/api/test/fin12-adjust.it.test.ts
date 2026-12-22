@@ -435,15 +435,10 @@ describe("FIN-12@accounts FR 17: the next imported statement recounts the tempor
 
   it("FIN-12@accounts AC18: a statement ending at 5 130,00 € without new transactions changes it to −70,00 € dated the statement's end — a reversal and a new posting, one adjustment", async () => {
     const { space, account } = await withAdjustment();
-    await imports(space, account, statement([COFFEE], "5150.00"));
-    await updateBalance(space, account, "5140.00");
-    await imports(
-      space,
-      account,
-      statement([COFFEE, { ...marker("31.10.2026"), amount: "0.00" }], "5080.00"),
-    );
+    await imports(space, account, statement([{ ...marker("31.10.2026"), amount: "0.00" }], "5130.00"));
     expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-70", date: "2026-10-31" }]);
-    expect(await shown(space, account)).toBe("5080");
+    expect(await shown(space, account)).toBe("5130");
+    expect((await journal(space)).map((e) => e.reversal).sort()).toEqual([false, false, true]);
   });
 
   it("FIN-12@accounts FR 17: a statement without a closing balance, and one in another currency, leave the adjustment as it is", async () => {
@@ -491,19 +486,17 @@ describe("FIN-12@accounts FR 17: the next imported statement recounts the tempor
     expect(await shown(space, account)).toBe("5130");
   });
 
-  it("FIN-12@accounts FR 17: an older statement, or the same one again, after the person updated the balance keeps the person's figure", async () => {
+  it("FIN-12@accounts FR 17: the same statement again after the person updated the balance keeps the person's figure", async () => {
     const { space, account } = await withAdjustment();
     const october = statement([marker("31.10.2026")], "5130.00");
     await imports(space, account, october);
     await updateBalance(space, account, "5000.00");
     const kept = await adjustmentsOf(space, account);
     await imports(space, account, october);
-    await imports(space, account, statement([marker("20.09.2026")], "5200.00"));
-    // The older file's own transaction is in the balance; the adjustment is the person's.
     expect(await adjustmentsOf(space, account)).toEqual(kept);
+    expect(await shown(space, account)).toBe("5000");
     expect((await stepStates(space)).map((s) => [s.end, s.state, s.refusal])).toEqual(
       expect.arrayContaining([
-        ["2026-09-20", "refused", "superseded"],
         ["2026-10-31", "refused", "superseded"],
         ["2026-10-31", "done", null],
       ]),
@@ -530,5 +523,136 @@ describe("FIN-12@accounts FR 17: the next imported statement recounts the tempor
     await drain(space, 2);
     expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-70.02", date: "2026-10-31" }]);
     expect(await shown(space, account)).toBe("5130");
+  });
+
+  it("FIN-12@accounts FR 17, AC17: an older statement that brings the transaction the person's adjustment stood for removes it, also when a newer statement was imported before", async () => {
+    const space = await newSpace();
+    const account = await importedAccount(space, "5199.99");
+    await imports(space, account, statement([marker("31.10.2026")], "5200.00"));
+    await updateBalance(space, account, "5150.00");
+    await imports(space, account, statement([{ ...COFFEE, date: "20.09.2026" }], "5149.99"));
+    expect(await adjustmentsOf(space, account)).toEqual([]);
+    expect(await shown(space, account)).toBe("5150");
+  });
+
+  it("FIN-12@accounts FR 17: statements imported from the newest back keep the newest closing balance, and their rollbacks in any order give the adjustment back", async () => {
+    for (const order of [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 0, 2],
+    ]) {
+      const { space, account } = await withAdjustment();
+      const books: Line = { date: "20.08.2026", amount: "-30.00", description: "Книги" };
+      const batches = [
+        await imports(space, account, statement([marker("31.10.2026")], "5130.00")),
+        await imports(space, account, statement([{ ...COFFEE, date: "20.09.2026" }], "5150.00")),
+        await imports(space, account, statement([books], "5200.00")),
+      ];
+      expect(await adjustmentsOf(space, account)).toEqual([{ amount: "9.99", date: "2026-10-31" }]);
+      expect(await shown(space, account)).toBe("5130");
+      for (const i of order) await rollback(space, batches[i]!);
+      expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-50", date: "2026-11-20" }]);
+      expect(await shown(space, account)).toBe("5150");
+    }
+  });
+
+  it("FIN-12@accounts FR 17: the newer batch rolled back — the older statement that stays is recounted, not the closing balance rolled back", async () => {
+    const { space, account } = await withAdjustment();
+    const october = await imports(space, account, statement([marker("31.10.2026")], "5130.00"));
+    await imports(space, account, statement([{ ...COFFEE, date: "20.09.2026" }], "5150.00"));
+    await rollback(space, october);
+    expect(await adjustmentsOf(space, account)).toEqual([]);
+    expect(await shown(space, account)).toBe("5150");
+  });
+
+  it("FIN-12@accounts FR 17: a newer statement of the batch the account refuses (its end in the future) does not stop the older one", async () => {
+    const { space, account } = await withAdjustment();
+    await imports(
+      space,
+      account,
+      statement([COFFEE], "5150.00"),
+      statement([marker("30.11.2026")], "5150.01"),
+    );
+    expect(await adjustmentsOf(space, account)).toEqual([]);
+    expect((await stepStates(space)).map((s) => [s.end, s.state, s.refusal])).toEqual([
+      ["2026-10-15", "done", null],
+      ["2026-11-30", "refused", "bad-date"],
+    ]);
+  });
+
+  it("FIN-12@accounts FR 17: an older statement that waited for a newer one is recounted when the newer batch is rolled back", async () => {
+    const { space, account } = await withAdjustment();
+    const newer = await apply(space, account, statement([marker("31.10.2026")], "5100.00"));
+    await db.owner.query(
+      `UPDATE import_sessions.jobs SET run_after = now() + interval '1 hour'
+        WHERE household_id = $1 AND payload->>'batchId' = $2 AND payload->>'direction' = 'apply'`,
+      [space.householdId, newer],
+    );
+    await imports(space, account, statement([{ ...COFFEE, date: "20.09.2026" }], "5130.00"));
+    await db.owner.query(`UPDATE import_sessions.jobs SET run_after = now() WHERE household_id = $1`, [
+      space.householdId,
+    ]);
+    await drain(space);
+    await rollback(space, newer);
+    // 5 130,00 at 20.09 − (5 200,00 − 50,00)
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-20", date: "2026-09-20" }]);
+    expect(await shown(space, account)).toBe("5130");
+  });
+
+  it("FIN-12@accounts FR 17: the batch that removed the adjustment rolled back — the older statements imported after it are recounted, and all rolled back give the original", async () => {
+    const { space, account } = await withAdjustment();
+    const october = await imports(space, account, statement([marker("31.10.2026")], "5200.01"));
+    expect(await adjustmentsOf(space, account)).toEqual([]);
+    const september = await imports(
+      space,
+      account,
+      statement([{ ...COFFEE, date: "20.09.2026" }], "5130.00"),
+    );
+    const books: Line = { date: "20.08.2026", amount: "-30.00", description: "Книги" };
+    const august = await imports(space, account, statement([books], "5175.00"));
+    await rollback(space, october);
+    // 5 130,00 at 20.09 − (5 200,00 − 50,00 − 30,00)
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "10", date: "2026-09-20" }]);
+    expect(await shown(space, account)).toBe("5130");
+    await rollback(space, september);
+    await rollback(space, august);
+    expect(await adjustmentsOf(space, account)).toEqual([{ amount: "-50", date: "2026-11-20" }]);
+    expect(await shown(space, account)).toBe("5150");
+  });
+
+  it("FIN-12@accounts FR 17: of two statements with the same end, the one applied later is the newest", async () => {
+    const { space, account } = await withAdjustment();
+    const first = await imports(space, account, statement([marker("31.10.2026")], "5100.00"));
+    const second = await imports(space, account, statement([marker("31.10.2026")], "5140.00"));
+    // The later application goes to the lesser batch id, so that an order by id alone picks the other one.
+    const later = first < second ? first : second;
+    await db.owner.query(
+      `UPDATE import_sessions.batch_applications
+          SET applied_at = CASE WHEN batch_id = $2 THEN $3::timestamptz ELSE $4::timestamptz END
+        WHERE household_id = $1`,
+      [space.householdId, later, "2026-11-20T09:30:00Z", "2026-11-20T09:00:00Z"],
+    );
+    await imports(space, account, statement([marker("20.09.2026")], "5000.00"));
+    expect(await shown(space, account)).toBe(later === first ? "5100" : "5140");
+  });
+
+  it("FIN-12@accounts FR 17: a retried step of the same file does not overrule the figure the person entered after its «before» was kept", async () => {
+    const { space, account } = await withAdjustment();
+    const october = statement([marker("31.10.2026")], "5130.00");
+    await imports(space, account, october);
+    const again = await apply(space, account, october);
+    // As after a run that kept «before» and failed.
+    await db.owner.query(
+      `UPDATE import_sessions.statement_steps s
+          SET before_recorded = true, before_delta = d.after_delta, before_date = d.after_date
+         FROM import_sessions.statement_steps d
+        WHERE s.household_id = $1 AND s.batch_id = $2 AND d.household_id = $1 AND d.state = 'done'`,
+      [space.householdId, again],
+    );
+    await updateBalance(space, account, "5000.00");
+    const kept = await adjustmentsOf(space, account);
+    await drain(space);
+    expect(await adjustmentsOf(space, account)).toEqual(kept);
+    expect(await shown(space, account)).toBe("5000");
   });
 });

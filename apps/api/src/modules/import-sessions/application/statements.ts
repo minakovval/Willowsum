@@ -10,14 +10,18 @@ import type { BatchHandOff } from "./batches.ts";
  * malformed amount) is recorded on the step and in the batch's audit trail, never dropped. The step is idempotent: a
  * finished step is not run again, and the account's recount is the same figures again (one adjustment).
  *
- * A statement that is not newer than one already counted for the account (FIN-12 FR 17: an older statement imported
- * after a newer one, the same statement again, the older of two in one batch) does not overrule it (`counted`): the
- * newer figures are recounted while the adjustment is still the one they left, so transactions the older file added are
- * taken into it; otherwise the adjustment stays as it is and the step is refused as «superseded».
+ * Which statement counts (FIN-12 FR 17), without the user's answer: a statement not newer than one already counted for
+ * the account (`counted`: a later end; the same batch and end; the same statement again) does not overrule it. While the
+ * adjustment in effect is one a statement left (`left`), the newest figures are recounted, so transactions the older file
+ * added are taken into it. Once the person changed it, the same statement again (or the older of one batch) is refused as
+ * «superseded», and an older statement of another batch counts with its own closing balance (AC17). A newer «keep» is
+ * the person's answer: the older one is refused. A newer statement still to run is waited for: the account may refuse it.
  *
  * A batch's rollback queues the same job the other way round (`direction: "rollback"`): the adjustment is given back as
  * it was before the step — reversed when the batch created it, its previous amount and date when it changed or removed
- * it — unless the person changed it since; the audit trail says which.
+ * it — unless the person changed it since; the audit trail says which. When a statement of another batch was counted on
+ * top of it, that one takes over what was «before», and the newest statement left is recounted, after the rows skipped as
+ * duplicates of the rolled-back batch are written back.
  */
 
 /** One applied file's closing balance (IMP-17 FR 3, FR 4); the amount is a decimal string in the currency's units. */
@@ -56,7 +60,8 @@ export interface CountedStatement {
   readonly choice: "update" | "keep" | null;
   /** False — its own job is still to run. */
   readonly done: boolean;
-  readonly after: StepAdjustment | null;
+  /** Of the same batch, or the same end: it speaks for this step's whole statement. */
+  readonly covers: boolean;
 }
 
 /** The payload of `import-sessions.statement-balance`: ids only, never a value of the file. */
@@ -79,6 +84,19 @@ export interface StatementStepTx {
    * the same batch and end (the greater file id), or a done one with the same end and closing balance; null — none.
    */
   counted(step: StatementStep): Promise<CountedStatement | null>;
+  /** Whether a done step of the account and currency left this adjustment (and so not the person). */
+  left(step: StatementStep, adjustment: StepAdjustment): Promise<boolean>;
+  /**
+   * A done step of another batch that started from what this one left takes over its «before»; then the newest done
+   * statement of the other batches — null when no step started from this one (`inherit` when this one left none).
+   */
+  handBefore(step: StatementStep): Promise<Pick<StatementBalance, "end" | "closing"> | null>;
+  /** After a step that removed the adjustment: the later steps that found none stand on the recount's outcome. */
+  inherit(step: StatementStep, now: StepAdjustment | null): Promise<void>;
+  /** The rows later batches skipped as duplicates of the rolled-back batch are still to be written (restore.ts). */
+  restoring(batchId: string): Promise<boolean>;
+  /** Every done step's record of the adjustment `from` becomes `to` (a recount after a rollback). */
+  relink(step: StatementStep, from: StepAdjustment, to: StepAdjustment | null): Promise<void>;
   /** Records the adjustment before the step, once (a second call changes nothing). */
   recordBefore(batchId: string, batchFileId: string, before: StepAdjustment | null): Promise<void>;
   /** Ends the step in `state`, with the adjustment it left (a done step). */
@@ -216,7 +234,13 @@ export async function runStatementStep(
   const { batchId, batchFileId } = job;
   // «Before» is read and kept in a transaction of its own, before the account is touched: a retry after the recount
   // committed still knows what the adjustment was.
-  const seen = await ports.own((own) => own.step(batchId, batchFileId));
+  const seen = await ports.own(async (own) => {
+    const found = await own.step(batchId, batchFileId);
+    // Before «before» is kept: what the newer statement leaves is what this one starts from.
+    if (found?.state === "pending" && found.choice === null && (await own.counted(found))?.done === false)
+      throw new StatementStepRefused("postings-pending");
+    return found;
+  });
   if (seen?.state === "pending" && !seen.beforeRecorded) {
     const found = await ports.accounts.adjustment(householdId, seen.accountId, seen.currency);
     if (found.kind === "postings-pending") throw new StatementStepRefused("postings-pending");
@@ -241,9 +265,14 @@ export async function runStatementStep(
   let figures: StatementBalance = step;
   const counted = step.choice === null && step.beforeRecorded ? await tx.counted(step) : null;
   if (counted) {
-    if (!counted.done || counted.choice === "keep" || !same(counted.after, step.before, step.currency))
-      return refuse("superseded");
-    figures = { ...step, end: counted.end, closing: counted.closing };
+    // The newer one is still to run: wait for its outcome (the account may refuse it, e.g. an end in the future).
+    if (!counted.done) throw new StatementStepRefused("postings-pending");
+    if (counted.choice === "keep") return refuse("superseded");
+    // The adjustment in effect now, not the recorded «before»: a retry must not overrule a later figure of the person.
+    const live = await adjustmentNow(ports, householdId, step);
+    if (live && (await tx.left(step, live)))
+      figures = { ...step, end: counted.end, closing: counted.closing };
+    else if ((live || step.before) && counted.covers) return refuse("superseded");
   }
   let failure: unknown = null;
   await reconcileStatementBalances(
@@ -266,6 +295,74 @@ export async function runStatementStep(
   await tx.finishStep(batchId, batchFileId, { state: "done", after: after.adjustment });
 }
 
+/** The adjustment in effect; null — none, or no such account. */
+async function adjustmentNow(ports: StatementPorts, householdId: string, step: StatementStep) {
+  const found = await ports.accounts.adjustment(householdId, step.accountId, step.currency);
+  if (found.kind === "postings-pending") throw new StatementStepRefused("postings-pending");
+  return found.kind === "found" ? found.adjustment : null;
+}
+
+/**
+ * The rollback of a step another batch's statement was counted on top of: the newest statement left is recounted, so the
+ * adjustment no longer rests on the closing balance rolled back. False — nothing rests on it, or the person's figure.
+ */
+async function recountRest(
+  ports: StatementPorts,
+  tx: StatementStepTx,
+  householdId: string,
+  step: StatementStep,
+  actorId: string,
+): Promise<boolean> {
+  if (step.choice === "keep" || (!step.before && !step.after)) return false;
+  const newest = await tx.handBefore(step);
+  if (!newest) return false;
+  const live = await adjustmentNow(ports, householdId, step);
+  // As the statements left it; after a step that removed it — still none, or given back by an earlier run of this job.
+  const untouched = step.after
+    ? live !== null && (await tx.left(step, live))
+    : live === null || same(live, step.before, step.currency);
+  if (!untouched) return false;
+  // The rows this batch's rollback gives back to later batches come first: the recount needs them in the balance.
+  if (await tx.restoring(step.batchId)) throw new StatementStepRefused("postings-pending");
+  // A recount cannot create an adjustment: the one this step removed is given back first.
+  if (!step.after && !live) {
+    const given = await giveBack(ports, householdId, step, actorId);
+    if (given.kind === "postings-pending") throw new StatementStepRefused("postings-pending");
+    if (given.kind !== "restored") return false;
+  }
+  let failure: unknown = null;
+  await reconcileStatementBalances(
+    ports.accounts,
+    householdId,
+    actorId,
+    [{ accountId: step.accountId, currency: step.currency, choice: null, ...newest }],
+    (e) => (failure = e),
+  );
+  if (failure instanceof StatementStepRefused && failure.refusal !== "postings-pending") {
+    if (step.after) return false;
+  } else if (failure) throw failure;
+  const now = await adjustmentNow(ports, householdId, step);
+  if (step.after) await tx.relink(step, live!, now);
+  else await tx.inherit(step, now);
+  await tx.finishStep(step.batchId, step.batchFileId, { state: "reverted" });
+  if (!same(live, now, step.currency))
+    await tx.enqueueHandOff(audit(ports, step, actorId, "statement.adjustment", money(live), money(now)));
+  return true;
+}
+
+/** The account's side of a step's rollback: the adjustment as it was before the step, unless changed since. */
+function giveBack(ports: StatementPorts, householdId: string, step: StatementStep, actorId: string) {
+  return ports.accounts.rollback(householdId, {
+    accountId: step.accountId,
+    currency: step.currency,
+    statementEnd: step.end,
+    closing: step.closing,
+    before: step.before,
+    after: step.after,
+    actorId,
+  });
+}
+
 async function runRollback(
   ports: StatementPorts,
   tx: StatementStepTx,
@@ -278,15 +375,8 @@ async function runRollback(
   // Not run yet: it never will (the apply job finds it cancelled).
   if (step.state === "pending") return tx.finishStep(batchId, batchFileId, { state: "cancelled" });
   if (step.state !== "done") return;
-  const result = await ports.accounts.rollback(householdId, {
-    accountId: step.accountId,
-    currency: step.currency,
-    statementEnd: step.end,
-    closing: step.closing,
-    before: step.before,
-    after: step.after,
-    actorId: job.actorAccountId,
-  });
+  if (await recountRest(ports, tx, householdId, step, job.actorAccountId)) return;
+  const result = await giveBack(ports, householdId, step, job.actorAccountId);
   if (result.kind === "postings-pending") throw new StatementStepRefused("postings-pending");
   if (result.kind === "restored" || result.kind === "none") {
     await tx.finishStep(batchId, batchFileId, { state: "reverted" });

@@ -6,7 +6,7 @@ import type {
   StatementStepTx,
   StepAdjustment,
 } from "../../application/index.ts";
-import { enqueueStatement } from "../queue/job.ts";
+import { enqueueStatement, RESTORE_JOB } from "../queue/job.ts";
 
 interface Row {
   batch_id: string;
@@ -49,6 +49,15 @@ const step = (r: Row): StatementStep => ({
   after: adjustment(r.after_delta, r.after_date),
 });
 
+const APPLIED = (s: string) =>
+  `(SELECT a.applied_at FROM batch_applications a WHERE a.household_id = ${s}.household_id AND a.batch_id = ${s}.batch_id)`;
+/** Which statement of an account is the newest: the later end, of the same end the one applied later. */
+const NEWEST = `statement_end DESC, ${APPLIED("s")} DESC NULLS LAST, batch_id DESC, batch_file_id DESC`;
+const OTHERS = `household_id = $1 AND account_id = $2 AND currency = $3 AND state = 'done' AND batch_id <> $4`;
+/** Done steps of batches applied since this one that found no adjustment and left none (it had removed it). */
+const UNADJUSTED = `${OTHERS} AND choice IS DISTINCT FROM 'keep' AND before_delta IS NULL AND after_delta IS NULL
+  AND ${APPLIED("s")} >= (SELECT applied_at FROM batch_applications WHERE household_id = $1 AND batch_id = $4)`;
+
 /** IMP-17 FR 3, FR 4: the balance steps of applied batches (migration 0019) and their jobs, in the caller's transaction. */
 export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
   recordStatements(batchId: string, actorId: string, statements: readonly StatementBalance[]): Promise<void>;
@@ -73,18 +82,17 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
         closing: string;
         choice: "update" | "keep" | null;
         done: boolean;
-        after_delta: string | null;
-        after_date: string | null;
+        covers: boolean;
       }>(
         `SELECT statement_end::text AS statement_end, closing, choice, state = 'done' AS done,
-                after_delta, after_date::text AS after_date
-           FROM statement_steps
+                (batch_id = $4 OR statement_end = $6::date) AS covers
+           FROM statement_steps s
           WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state IN ('pending', 'done')
             AND (batch_id, batch_file_id) <> ($4::uuid, $5::uuid)
             AND (statement_end > $6::date
               OR (statement_end = $6::date AND batch_id = $4 AND batch_file_id > $5)
               OR (statement_end = $6::date AND state = 'done' AND closing::numeric = $7::numeric))
-          ORDER BY statement_end DESC, state = 'done' DESC, batch_id DESC, batch_file_id DESC
+          ORDER BY statement_end DESC, state = 'done' DESC, ${NEWEST}
           LIMIT 1`,
         [h, of.accountId, of.currency, of.batchId, of.batchFileId, of.end, of.closing],
       );
@@ -95,9 +103,87 @@ export function statementsTx(q: HouseholdQueryRunner): StatementStepTx & {
             closing: r.closing,
             choice: r.choice,
             done: r.done,
-            after: adjustment(r.after_delta, r.after_date),
+            covers: r.covers,
           }
         : null;
+    },
+    async left(of, a) {
+      // A statement's adjustment is dated a statement's end; one it did not touch is the person's.
+      const { rowCount } = await q.query(
+        `SELECT 1 FROM statement_steps
+          WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state = 'done'
+            AND choice IS DISTINCT FROM 'keep' AND after_delta::numeric = $4::numeric AND after_date = $5::date
+          LIMIT 1`,
+        [h, of.accountId, of.currency, a.amount, a.date],
+      );
+      return (rowCount ?? 0) > 0;
+    },
+    async handBefore(of) {
+      const ids = [h, of.accountId, of.currency, of.batchId];
+      if (of.after) {
+        // A step that changed nothing stands first: the later ones keep starting from what it left.
+        const { rowCount } = await q.query(
+          `UPDATE statement_steps SET before_delta = $7, before_date = $8::date
+            WHERE household_id = $1 AND (batch_id, batch_file_id) = (
+              SELECT batch_id, batch_file_id FROM statement_steps
+               WHERE ${OTHERS} AND before_delta::numeric = $5::numeric AND before_date = $6::date
+               ORDER BY (after_delta::numeric = $5::numeric AND after_date = $6::date) IS TRUE DESC, batch_id, batch_file_id
+               LIMIT 1)`,
+          [...ids, of.after.amount, of.after.date, of.before?.amount ?? null, of.before?.date ?? null],
+        );
+        if (!rowCount) return null;
+      } else {
+        const found = await q.query(`SELECT 1 FROM statement_steps s WHERE ${UNADJUSTED} LIMIT 1`, ids);
+        if (!found.rows.length) return null;
+      }
+      const { rows } = await q.query<{ end: string; closing: string }>(
+        `SELECT statement_end::text AS end, closing FROM statement_steps s
+          WHERE ${OTHERS} AND choice IS DISTINCT FROM 'keep'
+          ORDER BY ${NEWEST} LIMIT 1`,
+        ids,
+      );
+      return rows[0] ?? null;
+    },
+    async inherit(of, now) {
+      // The first of them takes over this step's «before», the others stand on what the recount left.
+      await q.query(
+        `WITH found AS (
+           SELECT batch_id, batch_file_id, row_number() OVER (ORDER BY ${NEWEST}) AS n
+             FROM statement_steps s WHERE ${UNADJUSTED})
+         UPDATE statement_steps t
+            SET before_delta = CASE WHEN f.n = 1 THEN $5 ELSE $7 END,
+                before_date = CASE WHEN f.n = 1 THEN $6::date ELSE $8::date END,
+                after_delta = $7, after_date = $8::date
+           FROM found f
+          WHERE t.household_id = $1 AND t.batch_id = f.batch_id AND t.batch_file_id = f.batch_file_id`,
+        [
+          h,
+          of.accountId,
+          of.currency,
+          of.batchId,
+          of.before?.amount ?? null,
+          of.before?.date ?? null,
+          now?.amount ?? null,
+          now?.date ?? null,
+        ],
+      );
+    },
+    async restoring(batchId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM jobs WHERE household_id = $1 AND name = $2 AND dedupe_key = $3
+            AND state IN ('queued', 'running')`,
+        [h, RESTORE_JOB.name, `restore:${batchId}`],
+      );
+      return rows.length > 0;
+    },
+    async relink(of, from, to) {
+      for (const side of ["before", "after"] as const)
+        await q.query(
+          `UPDATE statement_steps SET ${side}_delta = $6, ${side}_date = $7::date
+            WHERE household_id = $1 AND account_id = $2 AND currency = $3 AND state = 'done'
+              AND ${side}_delta::numeric = $4::numeric AND ${side}_date = $5::date`,
+          [h, of.accountId, of.currency, from.amount, from.date, to?.amount ?? null, to?.date ?? null],
+        );
     },
     async recordBefore(batchId, batchFileId, before) {
       await q.query(
