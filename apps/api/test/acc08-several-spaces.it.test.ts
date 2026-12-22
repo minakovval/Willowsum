@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
 import { createCategoriesServices } from "../src/modules/categories/index.ts";
-import { createHouseholdServices } from "../src/modules/household/index.ts";
+import { createHouseholdServices, createHouseholdSpaces } from "../src/modules/household/index.ts";
 import { createIdentityErasure, createIdentityServices } from "../src/modules/identity/index.ts";
 import { fakeFlags } from "./http.ts";
 import { leakText } from "./leak-text.ts";
@@ -272,6 +273,26 @@ describe("ACC-08@accounts: «Створити простір»", () => {
     expect(await ownedSpaces(me.accountId)).toBe(2);
   });
 
+  it("ACC-08@accounts FR 4: a failed audit write leaves no space behind, so a retry makes one, not two (П-10)", async () => {
+    const me = await signedIn("fr4-audit");
+    let failing = true;
+    const spaces = createHouseholdSpaces(
+      db.databases.for("household"),
+      {
+        record: (householdId, entry) =>
+          failing ? Promise.reject(new Error("synthetic audit failure")) : audit.record(householdId, entry),
+      },
+      localKeyManagement(),
+    );
+    const owner = { accountId: me.accountId, displayName: NAME, name: "Повторна" };
+    await expect(spaces.createSpace(owner)).rejects.toThrow("synthetic audit failure");
+    expect(await ownedSpaces(me.accountId)).toBe(1);
+    failing = false;
+    const again = await spaces.createSpace(owner);
+    expect(again.kind).toBe("created");
+    expect(await ownedSpaces(me.accountId)).toBe(2);
+  });
+
   it("ACC-08@accounts AC7: an eleventh own space is LIMIT_REACHED and nothing is created", async () => {
     const me = await signedIn("ac7");
     for (let n = 2; n <= 10; n++) await me.created(`Простір ${n}`);
@@ -291,6 +312,8 @@ describe("ACC-08@accounts: «Створити простір»", () => {
     // Where it is only a viewer it has no write route; from its own space it creates its second one.
     expect((await other.create("Мій другий", { space: me.first })).statusCode).toBe(403);
     expect((await other.create("Мій другий")).statusCode).toBe(201);
+    for (let n = 3; n <= 10; n++) await other.created(`Простір ${n}`);
+    expect(await ownedSpaces(other.accountId)).toBe(10);
     expect(await ownedSpaces(me.accountId)).toBe(10);
   });
 

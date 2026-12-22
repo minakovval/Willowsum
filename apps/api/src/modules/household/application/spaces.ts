@@ -217,9 +217,11 @@ export async function createSpace(
     await tx.lockAccount(owner.accountId);
     if ((await tx.ownedSpaceCount(owner.accountId)) >= SPACES_OWNED_MAX) return false;
     await insertOwnedSpace(tx, owner.accountId, prepared);
+    // Before the change commits, as a rename: a failed audit write leaves no space without its entries, and a retry
+    // with the same Idempotency-Key (abandoned on the error) does not make a second one.
+    await auditCreated(deps, owner.accountId, prepared);
     return true;
   });
   if (!created) return { kind: "limit" };
-  await auditCreated(deps, owner.accountId, prepared);
   return { kind: "created", householdId: prepared.householdId, space: prepared.space };
 }

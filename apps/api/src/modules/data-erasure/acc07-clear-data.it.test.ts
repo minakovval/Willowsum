@@ -540,6 +540,13 @@ describe("ACC-08@accounts: with several spaces the clear works on the space the 
   it("ACC-08@accounts FR 3: naming the second space clears that one and leaves the first as it was", async () => {
     const p = await person("ac08-second");
     const second = await secondSpace(p.accountId);
+    // A stored answer of POST /v1/spaces: it goes with the space (household 0008, ON DELETE CASCADE).
+    await db.owner.query(
+      `INSERT INTO household.idempotency_keys (household_id, key, request_hash, expires_at)
+       VALUES ($1, 'synthetic-key', repeat('0', 64), now() + interval '1 day')`,
+      [second],
+    );
+    expect((await leftOf(second)).map(([table]) => table)).toContain("household.idempotency_keys");
     const before = await rowCount(db, p.householdId);
     const res = await clearIn(p.cookie, await stepUp(p.cookie), second);
     expect(res.statusCode).toBe(200);
