@@ -47,7 +47,7 @@ function DebtsTable({ debts }: { debts: readonly Debt[] }) {
     [debts, t, locale],
   );
   return (
-    <div className="debts-list">
+    <div className="debts-list ws-list-card">
       <DataList
         label={t(DEBTS.label)}
         fields={fields}

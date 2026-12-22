@@ -788,7 +788,7 @@
 }
 
 /* The values of «Ліміт» stand left of the slot of ✓ ✕ (FR 7), so the header and the total leave the same room. Only from the wide width: narrower, the added room made the page scroll sideways. */
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   [data-design="v2"]
     .bud-table:has(.bud-limit-cell)
     :is(

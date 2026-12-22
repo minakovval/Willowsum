@@ -7662,3 +7662,39 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-disclosure-toggle[data-state="hover"] {
   background: var(--ws-surface-300);
 }
+
+/* Release ds, row D1 (design v2 only): `ws-list-card` around a DataList: its rows stand in one card («Борги»). */
+[data-design="v2"] .ws-list-card .ws-datalist__cards {
+  grid-template-columns: minmax(0, 1fr); /* a long row stays inside the card: its second line is cut */
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-card, var(--ws-radius-md));
+  background: var(--ws-surface-200);
+}
+
+/* The rows follow the card's corners (no `overflow: hidden`: it would clip the focus ring). */
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:first-child .ws-list-row,
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:first-child .ws-row-open::after {
+  border-start-start-radius: var(--ws-radius-card, var(--ws-radius-md));
+}
+
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:last-child .ws-list-row,
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li:last-child .ws-row-open::after {
+  border-end-start-radius: var(--ws-radius-card, var(--ws-radius-md));
+}
+
+[data-design="v2"] .ws-list-card .ws-list-row-template__actions {
+  padding-inline-end: var(--ws-space-3);
+}
+
+/* The line between two rows runs across the whole card, the «›» slot too; the pager stands off the card. */
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li + li {
+  border-block-start: 1px solid var(--ws-line);
+}
+
+[data-design="v2"] .ws-list-card .ws-datalist__cards > li + li .ws-list-row {
+  border-block-start: 0;
+}
+
+[data-design="v2"] .ws-list-card .ws-pagination {
+  margin-block-start: var(--ws-space-3);
+}

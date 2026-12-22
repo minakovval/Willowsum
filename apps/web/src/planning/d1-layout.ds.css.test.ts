@@ -55,8 +55,8 @@ describe("row D1: planning screens in design v2", () => {
       ["first", "border-start-start-radius"],
       ["last", "border-end-start-radius"],
     ]) {
-      const li = `${V2} .debts-list .ws-datalist__cards > li:${child}-child`;
-      expect(rule(app, `${li} .ws-list-row, ${li} .ws-row-open::after`)).toContain(corner);
+      const li = `${V2} .ws-list-card .ws-datalist__cards > li:${child}-child`;
+      expect(rule(ui, `${li} .ws-list-row, ${li} .ws-row-open::after`)).toContain(corner);
     }
   });
 
@@ -74,14 +74,14 @@ describe("row D1: planning screens in design v2", () => {
   });
 
   it("the cards of «Борги» stand in one card of the page width", () => {
-    const list = rule(app, `${V2} .debts-list .ws-datalist__cards`);
+    const list = rule(ui, `${V2} .ws-list-card .ws-datalist__cards`);
     expect(list).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(list).toContain("solid var(--ws-line)");
     expect(list).toContain("border-radius: var(--ws-radius-card");
     expect(list).toContain("background: var(--ws-surface-200)");
-    expect(rule(app, `${V2} .debts-list .ws-datalist__cards > li + li`)).toContain("solid var(--ws-line)");
-    expect(rule(app, `${V2} .debts-list .ws-pagination`)).toContain("margin-block-start: var(--ws-space-3)");
-    expect(file("../debts/DebtsList.tsx")).toContain('className="debts-list"');
+    expect(rule(ui, `${V2} .ws-list-card .ws-datalist__cards > li + li`)).toContain("solid var(--ws-line)");
+    expect(rule(ui, `${V2} .ws-list-card .ws-pagination`)).toContain("margin-block-start: var(--ws-space-3)");
+    expect(file("../debts/DebtsList.tsx")).toContain('className="debts-list ws-list-card"');
   });
 
   it("the sentence under the strategies stands off the table card", () => {
