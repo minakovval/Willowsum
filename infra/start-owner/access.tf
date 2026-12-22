@@ -33,6 +33,9 @@ resource "oci_identity_policy" "server" {
     # Off-site copies: the server may add and read copies, never delete or overwrite history, so a
     # compromised server cannot destroy the backups. Expiry is done by the lifecycle policy.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups}', target.bucket.name = '${local.bucket_secrets_backup}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+    # The erasure log (NFR-16@cloud FR 9, ADR-0013; #2166): add, list and read; never delete or overwrite, so a
+    # compromised server cannot take an erasure back out of the log.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_erasure_log}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
     # Delivery (ADR-0016, C5c part 2): /opt/willowsum/deploy pulls the API image with the server's own identity, so
     # no registry credential is stored on the server. Read only, the one API repository: no push, no delete.
     "Allow ${local.server_group} to read repos in ${local.compartment} where all {target.repo.name = '${local.registry_repository}', any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ'}}",
@@ -43,6 +46,8 @@ resource "oci_identity_policy" "server" {
     # The copy buckets in the second EU region (CICD-07 FR2; off until users outside the family, Q-065 «а»): the same
     # add and read only as in Madrid, never delete or overwrite.
     "Allow ${local.server_group} to manage objects in ${local.compartment} where all {any {target.bucket.name = '${local.bucket_backups_second_region}', target.bucket.name = '${local.bucket_secrets_backup_second_region}'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
+    # The copy of the erasure log there (NFR-03@cloud FR 10), the same add and read only.
+    "Allow ${local.server_group} to manage objects in ${local.compartment} where all {target.bucket.name = '${local.bucket_erasure_log_second_region}', any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_INSPECT', request.permission = 'OBJECT_READ'}}",
   ] : [])
 }
 
