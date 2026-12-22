@@ -68,7 +68,27 @@ export function groupOf(section) {
 
 // ---------- bundle ----------
 
-async function buildBundle(sections, outDir) {
+/**
+ * The bundle inlines every font as base64 (bundle.css has a 2 MB limit), and each @fontsource face lists woff2 and
+ * woff: the woff copy is never used by a browser that draws the canvas, so only this build leaves it out.
+ */
+const woff2Only = {
+  postcssPlugin: 'ds-live-woff2-only',
+  AtRule: {
+    'font-face': (rule) => {
+      if (!rule.source?.input?.file?.includes('@fontsource')) return;
+      rule.walkDecls('src', (decl) => {
+        const sources = decl.value.split(/,(?=\s*(?:url|local)\()/);
+        if (!sources.some((s) => /format\(\s*['"]woff2['"]\s*\)/.test(s))) return;
+        const kept = sources.filter((s) => !/format\(\s*['"]woff['"]\s*\)/.test(s)).join(',');
+        // Set only on a change: a new value calls this visitor again.
+        if (kept !== decl.value) decl.value = kept;
+      });
+    },
+  },
+};
+
+export async function buildBundle(sections, outDir) {
   const req = createRequire(path.join(WEB, 'package.json'));
   const vite = await import(req.resolve('vite'));
   const react = (await import(req.resolve('@vitejs/plugin-react'))).default;
@@ -81,6 +101,7 @@ async function buildBundle(sections, outDir) {
     logLevel: 'warn',
     mode: 'production',
     define: { 'process.env.NODE_ENV': '"production"' },
+    css: { postcss: { plugins: [woff2Only] } },
     plugins: [
       react(),
       {

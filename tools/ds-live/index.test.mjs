@@ -1,12 +1,13 @@
 // Створено: 2026-12-22 · Оновлено: 2026-12-22
 // The live design system (owner 2026-12-22, docs/decisions/log/2026-12-22-owner-live-design-system.md): the parts of
-// tools/ds-live/index.mjs that need no browser and no bundle. The full build runs in .github/workflows/ds-live.yml.
+// tools/ds-live/index.mjs that need no browser, and the fonts of the bundle. The full build runs in .github/workflows/ds-live.yml.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildCanvasTokens, cardName, groupOf, readSections, splitColorFamily } from './index.mjs';
+import { buildBundle, buildCanvasTokens, cardName, groupOf, readSections, splitColorFamily } from './index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -43,4 +44,23 @@ test('tokens: v2 is the main version, v1 stays as two themes, no family over the
 test('a section id that would give a path instead of a plain card name is refused', () => {
   assert.throws(() => cardName('g-../x'));
   assert.throws(() => cardName('g-a/b'));
+});
+
+test('the bundle embeds each @fontsource face once, as woff2 (the woff copy would break the 2 MB limit)', async () => {
+  const out = mkdtempSync(path.join(tmpdir(), 'ds-live-test-'));
+  try {
+    mkdirSync(path.join(out, 'components'));
+    await buildBundle(readSections(), out);
+    const css = readFileSync(path.join(out, 'components/bundle.css'), 'utf8');
+    assert.doesNotMatch(css, /data:(?:application\/)?font\/woff[;,]|format\(["']woff["']\)/);
+    const faces = css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+    assert.ok(faces.length > 0);
+    for (const face of faces) assert.match(face, /format\(["']woff2["']\)/, face.slice(0, 120));
+    assert.ok(
+      faces.some((f) => /font-family:\s*["']?Onest["']?[;}]/.test(f) && /font-weight:\s*300/.test(f)),
+      'Onest 300',
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });

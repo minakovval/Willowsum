@@ -1,0 +1,158 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+
+/**
+ * DS-08@ds AC9 in a real browser, design v2: the main amount of «Рахунки» in a wide card (1280 px) and in a narrow one
+ * (390 px, where the desktop side panel leaves the card under 16rem). Synthetic data, answered in the browser.
+ */
+const eur = (amount: string) => ({ amount, currency: "EUR" });
+const none = { total: eur("0.00"), approximate: false, unavailableCount: 0 };
+const json = (body: unknown) => ({
+  status: 200,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+
+const account = (total: string) => ({
+  id: "b0000000-0000-4000-8000-000000000001",
+  name: "Поточний",
+  kind: "current",
+  group: "cash",
+  institution: null,
+  number: null,
+  status: "active",
+  closedOn: null,
+  source: "manual",
+  updatedOn: "2026-11-01",
+  favourite: false,
+  inProfileCurrency: { total: eur(total), approximate: false, unavailableCount: 0 },
+  currencies: [],
+  creditCard: null,
+  loan: null,
+});
+
+async function answer(page: Page, total: string) {
+  await page.route("**/v1/space", (route) =>
+    route.fulfill(json({ name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" })),
+  );
+  // One account: without any, the page shows its empty state instead of the sums.
+  await page.route("**/v1/accounts?**", (route) =>
+    route.fulfill(json({ items: [account(total)], nextCursor: null })),
+  );
+  await page.route("**/v1/accounts/summary**", (route) =>
+    route.fulfill(
+      json({
+        currency: "EUR",
+        cash: { ...none, total: eur(total) },
+        moneyTogether: {
+          total: eur(total),
+          approximate: false,
+          unavailableCount: 0,
+          staleRateCount: 0,
+          rate: null,
+          breakdown: [],
+        },
+        credit: { cardDebt: none, loanDebt: { ...none, total: null } },
+        sources: { import: 0, manual: 1 },
+        netWorth: none,
+        hidden: { cash: 0, credit: 0 },
+      }),
+    ),
+  );
+}
+
+async function measure(page: Page, width: number, total: string) {
+  await page.setViewportSize({ width, height: 900 });
+  await answer(page, total);
+  await page.goto("/?design=v2#/money/accounts");
+  await page.reload();
+  const amount = page.locator(".accounts-total .ws-amount-fit");
+  await expect(amount).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  return page.evaluate(async () => {
+    // Two frames: the fit is measured in a layout effect and by a ResizeObserver.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const box = document.querySelector<HTMLElement>(".accounts-total")!;
+    const card = box.closest<HTMLElement>(".ws-card")!;
+    const fit = box.querySelector<HTMLElement>(".ws-amount-fit")!;
+    const shown = fit.querySelector<HTMLElement>(".ws-amount:not(.ws-amount-fit__probe)")!;
+    const sign = shown.querySelector<HTMLElement>(".ws-amount-currency")!;
+    const read = box.cloneNode(true) as HTMLElement;
+    read.querySelectorAll('[aria-hidden="true"]').forEach((el) => el.remove());
+    const style = getComputedStyle(card);
+    return {
+      base: getComputedStyle(fit).fontSize,
+      weight: getComputedStyle(shown).fontWeight,
+      signRatio:
+        Number(getComputedStyle(sign).fontSize.replace("px", "")) /
+        Number(getComputedStyle(shown).fontSize.replace("px", "")),
+      face: document.fonts.check(`300 ${getComputedStyle(fit).fontSize} "Onest"`, "0123456789"),
+      cardWidth: card.getBoundingClientRect().width,
+      pageWidth: document.documentElement.scrollWidth,
+      // How far the drawn amount sticks out of the card's content box.
+      outside:
+        shown.getBoundingClientRect().right -
+        (card.getBoundingClientRect().right - Number(style.paddingRight.replace("px", ""))),
+      cut: box.scrollWidth - box.clientWidth,
+      reader: read.textContent!.replace(/\s/g, " ").trim(),
+    };
+  });
+}
+
+for (const [width, base] of [
+  [1280, "50px"],
+  [390, "32px"],
+] as const)
+  test(`DS-08@ds AC9: the main amount at ${width} px is weight 300 from ${base}, inside its card, and read in full`, async ({
+    page,
+  }) => {
+    const small = await measure(page, width, "1.00");
+    await page.unrouteAll();
+    const long = await measure(page, width, "412380.55");
+    expect(long.base).toBe(base);
+    expect(long.weight).toBe("300");
+    expect(long.signRatio).toBeCloseTo(0.55, 2);
+    expect(long.face).toBe(true);
+    expect(long.outside).toBeLessThanOrEqual(0.5);
+    expect(long.cut).toBeLessThanOrEqual(0);
+    expect(long.cardWidth).toBe(small.cardWidth);
+    expect(long.pageWidth).toBe(small.pageWidth);
+    expect(long.reader).toBe("412 380,55 €");
+  });
+
+/** What every fitted amount of the gallery shows and at which size, once the fonts are in. */
+async function fitted(page: Page, delayMs: number) {
+  await page.route(/\.woff2?$/, async (route) => {
+    await new Promise((done) => setTimeout(done, delayMs));
+    await route.continue();
+  });
+  // A box between the two widths of the longest sum: it fits the loaded font at full size, not a wider fallback.
+  // CSSOM, not a <style>: the page's CSP refuses an injected style sheet.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const box = document.querySelector<HTMLElement>(".gallery-fit__case:first-child .gallery-fit__box");
+      if (box && box.style.inlineSize !== "314px") box.style.inlineSize = "314px";
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/?design=v1#/gallery/tokens");
+  await expect(page.locator("#g-fit")).toBeAttached();
+  await page.waitForFunction(() => document.fonts.status === "loaded");
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return [...document.querySelectorAll(".gallery-fit__box .ws-amount-fit")].map((fit) => {
+      const shown = fit.querySelector<HTMLElement>(".ws-amount:not(.ws-amount-fit__probe)")!;
+      return `${shown.textContent} @ ${shown.style.fontSize}`;
+    });
+  });
+}
+
+test("DS-05@poc FR 3: an amount measured before its web font arrived is fitted again when it does", async ({
+  page,
+  context,
+}) => {
+  const slow = await fitted(page, 2000);
+  const fast = await fitted(await context.newPage(), 0);
+  expect(slow.length).toBeGreaterThan(0);
+  expect(slow).toEqual(fast);
+});
