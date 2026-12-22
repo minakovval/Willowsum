@@ -20,6 +20,17 @@ export const FILE_LIMITS = Object.freeze({
   spaceBytes: 100 * 1024 * MiB,
 });
 
+/**
+ * IMP-01@import FR 16: an archive (ZIP or GZ, not a book) — nesting levels, file entries of all levels, bytes unpacked
+ * over all levels, and compression of one entry. Each file of it then passes the ceilings of a single file.
+ */
+export const ARCHIVE_LIMITS = Object.freeze({
+  depth: 3,
+  entries: 200,
+  unpackedBytes: 200 * MiB,
+  ratio: 200,
+});
+
 /** IMP-01@PoC FR 13, IMP-19@main-flows FR 2: the ceilings of one statement file, checked while it is inspected at upload in its own worker and again when it is parsed. */
 export const PARSE_CEILINGS = Object.freeze({
   /** Records of the file, all sheets together; every non-empty record counts, a header too. */

@@ -25,7 +25,7 @@ import { useImportStep } from "./useImportStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { useAccountsPassed } from "./useStepOutcomes.ts";
 
-const ACCEPT = ".csv,.tsv,.xlsx,.xls";
+const ACCEPT = ".csv,.tsv,.xlsx,.xls,.zip,.gz";
 const NEXT_REASON = {
   none: "import.next.none",
   busy: "import.next.busy",
@@ -42,6 +42,7 @@ const KNOWN_CODES: ReadonlySet<string> = new Set([
   "FILE_TOO_LARGE",
   "REQUEST_TOO_LARGE",
   "ARCHIVE_LIMIT",
+  "ARCHIVE_TOO_LARGE",
   "TOO_MANY_ROWS",
   "TOO_MANY_CELLS",
   "TOO_MANY_SHEETS",

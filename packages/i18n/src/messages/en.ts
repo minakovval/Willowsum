@@ -4315,7 +4315,8 @@ export const en: Messages = {
   "import.intro":
     "The account is detected from each file automatically — by card number, IBAN or bank name. If we are not sure, we will ask you to choose.",
   "import.drop.title": "Drop statement files here or choose them",
-  "import.drop.formats": "CSV, TSV, XLSX, XLS · up to 100 MB and 100,000 rows per file · up to 50 files",
+  "import.drop.formats":
+    "CSV, TSV, XLSX, XLS · ZIP and GZ archives · up to 100 MB and 100,000 rows per file · up to 50 files",
   "import.drop.choose": "Choose files",
   "import.drop.release": "Release the files to upload them",
   "import.drop.label": "Statement files",
@@ -4394,6 +4395,8 @@ export const en: Messages = {
     "The file is larger than 100 MB. Split the file, for example by period, and upload the parts.",
   "import.refused.REQUEST_TOO_LARGE":
     "The files of one upload are larger than 600 MB together. Split the file, for example by period, and upload the parts.",
+  "import.refused.ARCHIVE_TOO_LARGE":
+    "The archive is too large: over 200 MB unpacked, over 200 files, deeper than 3 levels or compressed over 200:1. Split the file, for example by period, and upload the parts.",
   "import.refused.ARCHIVE_LIMIT":
     "The book is larger than 200 MB unpacked, has over 1,000 parts or is compressed over 100:1. Split the file, for example by period, and upload the parts.",
   "import.refused.TOO_MANY_ROWS":
