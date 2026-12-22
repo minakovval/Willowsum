@@ -4219,6 +4219,23 @@ export const en: Messages = {
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",
   "importAccounts.saveFailed": "Error: could not save the choice. Try again.",
+  "importAccounts.currency.unknown":
+    "The currency of this account was not recognised, so it cannot be created yet. Choose an existing account or skip it.",
+  "importAccounts.refused.title": "Not every choice was saved",
+  "importAccounts.refused.saved": "The other choices are saved. Change the choice in these rows:",
+  "importAccounts.refused.fix": "Change the choice in these rows:",
+  "importAccounts.refused.row": "Not saved: {reason}",
+  "importAccounts.refused.currency":
+    "the account's currency was not recognised — choose an existing account or skip it",
+  "importAccounts.refused.name": "there is no name for the new account",
+  "importAccounts.refused.unknownAccount": "the chosen account is no longer among yours — choose another one",
+  "importAccounts.refused.iban": "the IBAN in the file differs from the IBAN of the chosen account",
+  "importAccounts.refused.addCurrency": "the chosen currency cannot be added to this account",
+  "importAccounts.refused.balance": "today's balance is not valid — check the amount",
+  "importAccounts.refused.other": "this choice does not fit the file — choose another one",
+  "importAccounts.saveBusy": "The file is still being read. Try again in a moment.",
+  "importAccounts.saveFailed.text":
+    "Check your internet connection and press “Next” or change the choice again.",
   "importAccounts.blocked.forbidden.title": "You cannot create an account here",
   "importAccounts.blocked.forbidden.text":
     "Creating accounts is switched off for this space. Choose an existing account or skip this one.",
