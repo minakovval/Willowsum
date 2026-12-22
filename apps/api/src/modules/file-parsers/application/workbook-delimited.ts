@@ -1,5 +1,6 @@
 import { findHeaderRow, planFromSummaries, summarizeSheet, type StatementEvent } from "../domain/index.ts";
-import { dateCell } from "../domain/values.ts";
+import { dayOf, monthOf, yearOf } from "../domain/date-parts.ts";
+import { dateCell, numberCell } from "../domain/values.ts";
 import { SHEET_NOTES_MAX_SHEETS } from "./sheet-notes.ts";
 import { excelRows, excelSheetNames, rowsAsDelimited } from "./xlsx.ts";
 
@@ -14,9 +15,27 @@ const isPeriodLine = (row: readonly string[]): boolean =>
   row.some((c) => dateCell(c) !== null) && !row.some((c) => dateCell(c) === null && /\p{N}/u.test(c));
 
 /**
+ * A row with a date (also «20261001», or a day, a month and a year in three cells) and a number in another cell. Every
+ * operation a reading can find is such a row, under any recipe (footer, filters, header row, locale), so the choice of
+ * the sheet needs no recipe and is the same for every reader.
+ */
+function mayBeOperation(row: readonly string[]): boolean {
+  const dated = row.map((c) => dateCell(c, { compact: true }) !== null);
+  const numbers = row.filter((c, i) => !dated[i] && numberCell(c) !== null);
+  if (dated.includes(true)) return numbers.length > 0;
+  const days = numbers.filter((c) => dayOf(c) !== null).length;
+  return (
+    numbers.length >= 4 &&
+    days >= 2 &&
+    numbers.some((c) => monthOf(c) !== null) &&
+    numbers.some((c) => yearOf(c) !== null)
+  );
+}
+
+/**
  * IMP-15@main-flows FR 8 (#2294): the rows of the workbook's only table when it is not on the first sheet (a summary or
  * an empty sheet comes first) — the sheet `sheetNotes` calls skipped is then really the one not read. Null — read the
- * first sheet as before: the table is there, or the statement's own reading of it (`eventsOf`, with the same file options) finds an
+ * first sheet as before: the table is there, or the statement's own reading of it (`eventsOf`, without options) finds an
  * operation: a dated event with an amount, or with an amount it cannot read (not a period line).
  */
 function onlyTableSheet(
@@ -27,6 +46,7 @@ function onlyTableSheet(
   const first = read[0]!;
   const sheet = read.find((s) => s.name === table);
   if (!sheet || sheet === first || !eventsOf) return null;
+  if (first.rows.some(mayBeOperation)) return null;
   const operation = eventsOf(rowsAsDelimited(first.rows)).some(
     (e) => e.date !== null && (e.legs[0]?.amount != null || !isPeriodLine(first.rows[e.row - 1] ?? [])),
   );

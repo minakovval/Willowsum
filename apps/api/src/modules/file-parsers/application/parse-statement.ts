@@ -92,7 +92,7 @@ function withUserCells(
  * reader of a statement file — the parse, the original page, the history parse — reads the same sheet.
  */
 export function readStatementFile(bytes: Uint8Array, options: ReadOptions = {}): FileReading {
-  return readDelimitedFile(bytes, options, (sheet) => parseStatement(sheet, options).events.events);
+  return readDelimitedFile(bytes, options, (sheet) => parseStatement(sheet).events.events);
 }
 
 export function parseStatement(

@@ -2,7 +2,9 @@ import type { XlsxCell } from "../../../../../../tools/synthetic/src/family/xlsx
 import { workbook } from "../../../../../../tools/synthetic/src/main-flows/workbook.ts";
 import { describe, expect, it } from "vitest";
 import { parseStatement } from "./parse-statement.ts";
+import type { StatementOptions } from "../domain/index.ts";
 import { originalPage } from "./original-rows.ts";
+import { parseHistory } from "./parse-history.ts";
 
 /** IMP-15@main-flows FR 8 (defect #2294): the only table of a workbook is read from the sheet it is on. Invented rows. */
 const T = (value: string): XlsxCell => ({ kind: "text", value });
@@ -180,5 +182,48 @@ describe("IMP-15@main-flows FR 8: the only table is read from its sheet (#2294)"
     const rows = [[T("Opening balance"), N("100")], header, ...compactRows];
     const page = originalPage(new Uint8Array(workbook([{ name: "First", rows }, operations])), {}, 1);
     expect(page.rows[2]!.cells).toContain("SAMPLE ONE");
+  });
+
+  // A recipe can leave out the rows that hide the dates from a reading without it: the choice does not depend on it.
+  it.each<[string, XlsxCell[], StatementOptions]>([
+    [
+      "footer row",
+      [T("End of statement"), T("Sample Bank"), T("page 1")],
+      { rules: { file: { footerRows: 1 } } },
+    ],
+    [
+      "ignored row",
+      [T("pending"), T("SAMPLE THREE"), N("-9.10")],
+      { rules: { filters: { ignoreRows: ["pending"] } } },
+    ],
+  ])(
+    "IMP-15@main-flows FR 8: compact dates with a recipe's %s — the first sheet, for every reader",
+    (_, extra, options) => {
+      const rows = [
+        [T("Date"), T("Description"), T("Amount")],
+        [T("20261001"), T("SAMPLE ONE"), N("-1.25")],
+        [T("20261014"), T("SAMPLE TWO"), N("-2.35")],
+        extra,
+      ];
+      const bytes = new Uint8Array(workbook([{ name: "First", rows }, operations]));
+      expect(amounts(parseStatement(bytes, {}, options))).toEqual([
+        ["2026-10-01", "-1.25"],
+        ["2026-10-14", "-2.35"],
+      ]);
+      expect(originalPage(bytes, {}, 1).rows[1]!.cells).toContain("SAMPLE ONE");
+      expect(parseHistory(bytes).rows[0]!.texts).toContain("SAMPLE ONE");
+    },
+  );
+
+  it("IMP-15@main-flows FR 8: reading with and without a recipe's header row takes the same sheet", () => {
+    const rows = [
+      [T("Client"), T("Sample Person"), T("Branch")],
+      [T("Date"), T("Description"), T("Amount")],
+      [T("20261001"), T("SAMPLE ONE"), N("-1.25")],
+      [T("20261014"), T("SAMPLE TWO"), N("-2.35")],
+    ];
+    const bytes = new Uint8Array(workbook([{ name: "First", rows }, operations]));
+    for (const options of [{}, { headerRow: 1 }])
+      expect(originalPage(bytes, options, 1).rows[2]!.cells).toContain("SAMPLE ONE");
   });
 });
