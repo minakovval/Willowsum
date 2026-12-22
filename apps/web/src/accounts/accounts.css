@@ -463,3 +463,12 @@
 .accounts-group.accounts-skeleton {
   padding: var(--ws-space-3) var(--ws-space-4);
 }
+
+/* DS-08@ds: the main amount draws its currency sign at 0.55 em in design v2 only (CMP-07@ds FR 2). */
+p.accounts-total .ws-amount-fit .ws-amount-currency {
+  font-size: inherit;
+}
+
+[data-design="v2"] p.accounts-total .ws-amount-fit .ws-amount-currency {
+  font-size: 0.55em;
+}

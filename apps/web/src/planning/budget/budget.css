@@ -841,3 +841,14 @@
 [data-design="v2"] .bud-head:has(.bud-settings-title > span):has(+ .ws-page-tabs) {
   margin-block-end: var(--ws-space-2);
 }
+
+/* CMP-26@ds FR 2 (design v2): column headings are `table-head` 13 / 600 in sentence case on `table-head-bg`. */
+[data-design="v2"] .bud-table thead th {
+  background: var(--ws-table-head-bg);
+  color: var(--ws-table-head-ink);
+  font-size: var(--ws-text-table-head-size);
+  line-height: var(--ws-text-table-head-line);
+  font-weight: var(--ws-text-table-head-weight);
+  letter-spacing: var(--ws-text-table-head-tracking);
+  text-transform: none;
+}
