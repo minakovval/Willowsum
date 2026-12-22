@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FIN-03@accounts
-- Залежить від: AST-01@family, AST-11@family, CMP-73@poc, DAT-01@family, DAT-03@family, FIN-01@family, FIN-04@family, SUP-01@accounts
+- Залежить від: AST-01@family, AST-11@family, CMP-73@accounts, DAT-01@family, DAT-03@family, FIN-01@family, FIN-04@family, SUP-01@accounts
 - Дизайн: S-025, S-046, S-047, S-048, S-285
 - Спільні правила: П-5, П-6, П-10, П-12, П-13, П-17, П-18, CMP-02, CMP-03, CMP-14, CMP-21, CMP-26, CMP-28, CMP-32, CMP-60, CMP-63, NFR-01
 - Сценарії: UC-FIN-24, UC-FIN-33, UC-FIN-34, UC-FIN-35, UC-FIN-36, UC-FIN-37, UC-FIN-38, UC-FIN-39, UC-FIN-41, UC-FIN-42, UC-FIN-44, UC-FIN-40, UC-FIN-43
