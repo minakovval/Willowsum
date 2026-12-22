@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T06:49:20.624Z",
-  "sha": "d2b49c17cc1b066448a22cd6ac1d8decf0900cf9",
+  "generatedAt": "2026-12-22T07:17:58.450Z",
+  "sha": "9f72d17d499bb3242a508d64a6b3d2e3c8abd76e",
   "releases": [
     {
       "release": "PoC",
@@ -88,19 +88,19 @@
       "release": "accounts",
       "slices": 65,
       "FR": {
-        "covered": 521,
+        "covered": 527,
         "total": 642
       },
       "AC": {
-        "covered": 400,
+        "covered": 405,
         "total": 516
       },
       "EC": {
-        "covered": 64,
+        "covered": 67,
         "total": 79
       },
       "items": {
-        "covered": 985,
+        "covered": 999,
         "total": 1237
       }
     },
@@ -188,19 +188,19 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 369,
+        "covered": 375,
         "total": 1223
       },
       "AC": {
-        "covered": 348,
+        "covered": 353,
         "total": 1234
       },
       "EC": {
-        "covered": 102,
+        "covered": 105,
         "total": 333
       },
       "items": {
-        "covered": 819,
+        "covered": 833,
         "total": 2790
       }
     },
@@ -408,19 +408,19 @@
       "release": "billing",
       "slices": 101,
       "FR": {
-        "covered": 160,
+        "covered": 164,
         "total": 1073
       },
       "AC": {
-        "covered": 177,
+        "covered": 181,
         "total": 1027
       },
       "EC": {
-        "covered": 50,
+        "covered": 53,
         "total": 284
       },
       "items": {
-        "covered": 387,
+        "covered": 398,
         "total": 2384
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3417,
-    "mentions": 17720
+    "covered": 3430,
+    "mentions": 17754
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3147,9 +3147,22 @@
     "FIN-12:eebc28cacec76e33",
     "FIN-12:f66239f9bbddf06a",
     "FIN-12:fbdd7f3c73cca16a",
+    "FIN-14:16d31f0aaf724557",
+    "FIN-14:3f171b9e590b7dcb",
+    "FIN-14:42b6f22851edf35c",
+    "FIN-14:44d6964fd3ef4840",
     "FIN-14:57d93f13fde5ba87",
+    "FIN-14:5c0a72f479726fcc",
+    "FIN-14:66bd1250949abbe0",
+    "FIN-14:7fe4eef06ac00ed2",
+    "FIN-14:80b9b19e9e4e01eb",
+    "FIN-14:8afbe0dfc03820b1",
     "FIN-14:9dbf66b346d38f3d",
+    "FIN-14:b2e73436d924180b",
+    "FIN-14:b5de47c3e68d69af",
+    "FIN-14:e69f4a08f88ca516",
     "FIN-14:ff6572022ea47745",
+    "FIN-14:ff81e745af842cf5",
     "FLW-01:098d06d00359bf74",
     "FLW-01:10b42738ec56fdcb",
     "FLW-01:295f90de1df6ed54",
@@ -8171,19 +8184,19 @@
     "slice": "accounts",
     "slices": 65,
     "FR": {
-      "covered": 521,
+      "covered": 527,
       "total": 642
     },
     "AC": {
-      "covered": 400,
+      "covered": 405,
       "total": 516
     },
     "EC": {
-      "covered": 64,
+      "covered": 67,
       "total": 79
     },
     "items": {
-      "covered": 985,
+      "covered": 999,
       "total": 1237
     },
     "features": [
@@ -9269,19 +9282,19 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 3,
+          "covered": 9,
           "total": 11
         },
         "AC": {
-          "covered": 0,
+          "covered": 5,
           "total": 7
         },
         "EC": {
-          "covered": 0,
+          "covered": 3,
           "total": 3
         },
         "items": {
-          "covered": 3,
+          "covered": 17,
           "total": 21
         },
         "fingerprintErrors": 0,
