@@ -155,19 +155,15 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
 }
 
 /**
- * IMP-03@PoC FR 31: the purchases one refund proposal offers — every scored candidate of its refund, but the purchase
- * another proposal took (FR 12). By date, then id; fewer than two — there is nothing to choose.
+ * IMP-03@PoC FR 31: the purchases one refund proposal offers — every scored candidate of its refund, also one that
+ * another card offers (the exception of FR 12): once a card is confirmed with it, the other card no longer lists it.
+ * By date, then id; fewer than two — there is nothing to choose.
  */
 export function fittingPurchases<C extends Scored>(
   proposal: RefundProposal,
-  proposals: readonly RefundProposal[],
   candidates: readonly C[],
 ): readonly C[] {
-  const elsewhere = new Set(proposals.filter((p) => p !== proposal).map((p) => p.outflow.transactionId));
-  const fitting = candidates.filter(
-    (c) =>
-      c.inflow.transactionId === proposal.inflow.transactionId && !elsewhere.has(c.outflow.transactionId),
-  );
+  const fitting = candidates.filter((c) => c.inflow.transactionId === proposal.inflow.transactionId);
   if (fitting.length < 2) return [];
   return fitting.sort(
     (a, b) =>
