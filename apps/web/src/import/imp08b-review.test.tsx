@@ -386,6 +386,10 @@ function api(server: Server | Record<string, Server>, o: Options = {}) {
       },
     }),
     [`GET /v1/import/batches/${BATCH}/readiness`]: () => servers[F1]!.readiness(),
+    [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+      status: 200,
+      body: { rowCount: 0, files: [], accounts: [] },
+    }),
     [`POST /v1/import/batches/${BATCH}/decisions`]: (c) =>
       servers[F1]!.decide(c.body as { decisions: Record<string, unknown>[] }),
   };

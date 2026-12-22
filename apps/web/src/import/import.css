@@ -1152,3 +1152,24 @@
 .imp-accounts .ws-dtable td {
   padding-block: var(--ws-space-2);
 }
+
+/* IMP-01 FR 11: «виключити всі рядки з помилкою» — the buttons, and the accounts in its confirmation. */
+.imp-leave-out {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+}
+
+.imp-leave-out p {
+  margin: 0;
+}
+
+.imp-leave-out-accounts {
+  margin: 0;
+  padding-inline-start: var(--ws-space-4);
+}
+
+.imp-leave-out-accounts span {
+  display: block;
+}

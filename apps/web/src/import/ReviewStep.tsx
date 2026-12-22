@@ -42,6 +42,7 @@ import {
   type Tab,
 } from "./reviewModel.ts";
 import { rowsText } from "./model.ts";
+import { LeaveOutErrors } from "./leaveOut.tsx";
 import { useReviewStep, type Failure } from "./useReviewStep.ts";
 import { stepHref, useWizardRow } from "./useStepRow.ts";
 import { armApply } from "./applyIntent.ts";
@@ -84,6 +85,9 @@ const ISSUE = {
   fee: "importReview.issue.fee",
   account: "importReview.issue.account",
   text: "importReview.issue.text",
+  "no-date": "importReview.issue.no-date",
+  "no-amount": "importReview.issue.no-amount",
+  "no-date-amount": "importReview.issue.no-date-amount",
 } as const satisfies Record<string, MessageKey>;
 const EVIDENCE = new Set([
   "decimal-separator",
@@ -288,6 +292,13 @@ export function ReviewStep({ batchId }: { batchId: string }) {
       />
 
       <Banners file={file} banners={banners} deciding={step.deciding} answer={step.answer} />
+
+      <LeaveOutErrors
+        batchId={batchId}
+        fileNames={new Map(base.files.map((f) => [f.fileId, f.name]))}
+        round={step.round}
+        onChanged={step.changed}
+      />
 
       {step.decisionFailure ? (
         <BannerMessage
@@ -1011,8 +1022,8 @@ function RowDetail({ view, step }: { view: RowView; step: Step }) {
             // #703: «fee» whose fee reads but whose place in the amount the balances do not tell.
             row.issueDetail === "fee-basis"
               ? "importReview.issue.fee-basis"
-              : row.issue in ISSUE
-                ? ISSUE[row.issue as keyof typeof ISSUE]
+              : (row.issueDetail ?? row.issue) in ISSUE
+                ? ISSUE[(row.issueDetail ?? row.issue) as keyof typeof ISSUE]
                 : "importReview.issue.other",
           )}
         </p>

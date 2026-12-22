@@ -310,6 +310,18 @@ export function useReviewStep(batchId: string) {
     setRound((n) => n + 1);
   }, []);
 
+  /** Decisions were saved: the rows, the review and the readiness are read again. */
+  const changed = useCallback(async () => {
+    stream.current = { gen: stream.current.gen + 1, index: 0, cursor: null, done: false };
+    setRound((n) => n + 1);
+    try {
+      const r = await bounded(loadReadiness(api, batchId));
+      if (alive.current && r.ok) setBase((b) => (b.kind === "ready" ? { ...b, readiness: r.data } : b));
+    } catch {
+      // The readiness stays as it was; the next answer or a reload reads it again.
+    }
+  }, [api, batchId]);
+
   /**
    * An answer of the person; afterwards everything that depends on it is read again. «Зберігаємо відповідь…» lasts as
    * long as the answer itself (#698): never past an error, a throw or a request with no answer in time.
@@ -332,17 +344,9 @@ export function useReviewStep(batchId: string) {
       } finally {
         if (alive.current) setDeciding(false);
       }
-      if (!saved) return;
-      stream.current = { gen: stream.current.gen + 1, index: 0, cursor: null, done: false };
-      setRound((n) => n + 1);
-      try {
-        const r = await bounded(loadReadiness(api, batchId));
-        if (alive.current && r.ok) setBase((b) => (b.kind === "ready" ? { ...b, readiness: r.data } : b));
-      } catch {
-        // The readiness stays as it was; the next answer or a reload reads it again.
-      }
+      if (saved) await changed();
     },
-    [api, batchId],
+    [api, batchId, changed],
   );
 
   // A new round (after a decision) reads the rows again, as many as were loaded.
@@ -397,6 +401,8 @@ export function useReviewStep(batchId: string) {
     retryList,
     answer,
     reparsed,
+    round,
+    changed,
     deciding,
     decisionFailure,
   };

@@ -123,6 +123,10 @@ function api(over: Handlers = {}, state = "needs-review") {
     [`GET /v1/import/batches/${BATCH}/created-categories`]: () => ({ status: 200, body: { categories: [] } }),
     "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
     "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
+    [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+      status: 200,
+      body: { rowCount: 0, files: [], accounts: [] },
+    }),
     ...over,
   });
 }
@@ -660,6 +664,34 @@ describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or no
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await resultShown()).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
+  });
+
+  it("IMP-01@poc FR 11: a refusal of more rows than it names counts them all, says the first 20 and offers to leave them out", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => ({
+      path: `${F1}:${i + 2}`,
+      issue: ["no-date", "no-amount", "no-date-amount"][i % 3]!,
+    }));
+    const reply = refused(rows);
+    const { client } = api({
+      [`POST /v1/import/batches/${BATCH}/apply`]: () => ({
+        ...(reply as { status: number }),
+        body: { ...((reply as { body: unknown }).body as Record<string, unknown>), refusedRows: 23 },
+      }),
+      [`GET /v1/import/batches/${BATCH}/error-rows`]: () => ({
+        status: 200,
+        body: { rowCount: 23, files: [{ fileId: F1, rows: [2], leftOut: [] }], accounts: [] },
+      }),
+    });
+    renderAt(at, client);
+    expect(
+      await screen.findByRole("button", { name: /Виключити всі рядки з помилкою \(23\s+рядки\)/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Рядки з проблемами · 23" })).toBeTruthy();
+    const text = plain(document.body.textContent ?? "");
+    expect(text).toContain("Показано перші 20.");
+    expect(text).toContain("Не вдалося прочитати дату.");
+    expect(text).toContain("Не вдалося прочитати суму.");
+    expect(text).toContain("Не вдалося прочитати ні дату, ні суму.");
   });
 
   it("IMP-08@poc FR 16: a long list of refused rows is shown 50 at a time", async () => {

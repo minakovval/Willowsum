@@ -4,6 +4,7 @@ import { Banner, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from 
 import type { IconName } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
+import { LeaveOutErrors } from "./leaveOut.tsx";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
@@ -25,6 +26,9 @@ const ISSUE = {
   fee: "importReview.issue.fee",
   account: "importReview.issue.account",
   text: "importReview.issue.text",
+  "no-date": "importReview.issue.no-date",
+  "no-amount": "importReview.issue.no-amount",
+  "no-date-amount": "importReview.issue.no-date-amount",
 } as const satisfies Record<string, MessageKey>;
 
 /** The text of each reason the server does not apply the batch; `accounts` is settled on «Рахунки», the rest on «Перевірка». */
@@ -226,7 +230,9 @@ function Refused({
 }) {
   const { t, locale } = useI18n();
   const [shown, setShown] = useState(PAGE);
-  const total = view.rows.length;
+  // IMP-01 FR 11: the refusal names at most 20 rows; the heading counts all of them.
+  const total = view.refusedRows;
+  const listed = view.rows.length;
   const code = codeOf(view.failure);
   return (
     <>
@@ -252,17 +258,20 @@ function Refused({
           </ul>
           <div className="imp-result-more">
             <p className="imp-summary">
-              {t("importReview.shown", {
-                shown: formatNumber(locale, String(Math.min(shown, total))),
-                total: formatNumber(locale, String(total)),
-              })}
+              {total > listed
+                ? t("importResult.refused.first", { shown: formatNumber(locale, String(listed)) })
+                : t("importReview.shown", {
+                    shown: formatNumber(locale, String(Math.min(shown, listed))),
+                    total: formatNumber(locale, String(listed)),
+                  })}
             </p>
-            {shown < total ? (
+            {shown < listed ? (
               <Button label={t("importReview.more")} onClick={() => setShown((n) => n + PAGE)} />
             ) : null}
           </div>
         </section>
       ) : null}
+      <LeaveOutErrors batchId={batchId} fileNames={view.names} round={0} />
       <footer className="imp-footer">
         <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
         <span className="imp-spacer" />
