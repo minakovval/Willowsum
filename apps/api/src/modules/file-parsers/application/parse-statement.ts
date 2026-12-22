@@ -1,5 +1,6 @@
 import {
   analyzeTable,
+  checkControls,
   detectAccount,
   feesTaken,
   hasCardMask,
@@ -175,19 +176,25 @@ export function parseStatement(
     withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
     new Set([...labelled, ...exclude, ...zero]),
   );
-  // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken.
-  const extracted = withoutZeroTailFees(rows, analysis, events0);
   const extract = rules?.extract
-    ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
+    ? applyExtract(events0.events, rows, rules.extract, EVENT_LIMITS.textChars)
     : null;
-  const read = extract ? { ...extracted, events: extract.events } : extracted;
+  const read = extract ? { ...events0, events: extract.events } : events0;
   // IMP-05 FR 6 (Рішення власника (2026-11-20), п. 6): a credit card's positive balance is debt; the reading is
   // inverted only when the balance chain confirms it.
   const card = readCardDebt(read, printed, statement.account?.kind);
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
-  const feeReading = readFeeBasis(card.events, figures, analysis);
-  const read2 = withFeeBasis(card.events, feeReading);
+  const printedBasis = readFeeBasis(card.events, figures, analysis);
+  const { chainRows } = checkControls(
+    figures,
+    printedBasis?.basis === "excluded" ? feesTaken(card.events) : card.events,
+  );
+  // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,
+  // counted with the fees, prove the reading.
+  const taken = withoutZeroTailFees(rows, analysis, card.events, chainRows);
+  const feeReading = readFeeBasis(taken, figures, analysis);
+  const read2 = withFeeBasis(taken, feeReading);
   // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
   // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
   const multi = readFileAccounts(

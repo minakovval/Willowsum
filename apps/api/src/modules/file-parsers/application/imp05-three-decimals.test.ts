@@ -466,4 +466,51 @@ describe("IMP-05@poc FR 7, AC6, AC7: amounts printed with a trailing third decim
     const proven = parse([head, "2026-04-16;SAMPLE CAFE;-156.965;1.500;EUR"]);
     expect(proven.events.events[0]!.fee?.amount).toBe("1500");
   });
+
+  it("IMP-05@poc FR 7, IMP-02@poc FR 5: a chain that proves thousands keeps the fee and asks about no row, the first one too", () => {
+    for (const [second, third] of [
+      ["976800", "974800"], // the fee is taken off the balance beside the amount
+      ["978300", "976300"], // the amount already includes it
+    ]) {
+      const p = parse([
+        "Date;Description;Amount;Fee;Balance;Currency",
+        "2026-04-16;SAMPLE CAFE;-13.300;;986700;EUR",
+        `2026-04-17;SAMPLE SHOP;-8.400;1.500;${second};EUR`,
+        `2026-04-18;SAMPLE HOTEL;-2.000;;${third};EUR`,
+      ]);
+      expect(status(p, "balance-chain")).toBe("verified");
+      expect(p.events.events[1]!.fee?.amount).toBe("1500");
+      expect(p.events.events[1]!.flags).not.toContain("fee-unreadable");
+      expect(questions(p)).toEqual([]);
+    }
+  });
+
+  it("IMP-05@poc FR 7: a zero balance holds under both readings and settles nothing", () => {
+    const p = parse([
+      "Date;Description;Amount;Balance;Currency",
+      "2026-04-16;SAMPLE CAFE;-13.300;8.400;EUR",
+      "2026-04-17;SAMPLE SHOP;-8.400;0;EUR",
+    ]);
+    expect(asked(p)).toEqual([both("-13.30", "-13300"), both("-8.40", "-8400")]);
+  });
+
+  it("IMP-05@poc FR 7: «156,965» EUR proves thousands, the engine reads «13,300» as 13,30 — asked, not silent", () => {
+    const p = issue("EUR", '"-13,300"', '"-156,965"');
+    expect(asked(p)).toEqual([
+      [
+        { decimal: ",", value: "-13.30" },
+        { decimal: ".", value: "-13300" },
+      ],
+    ]);
+  });
+
+  it("IMP-05@poc FR 7, IMP-02@poc FR 5: beside a TND row, an EUR row asked about is not written with a fee of 500", () => {
+    const p = parse([
+      "Date;Description;Amount;Fee;Currency",
+      "2026-04-16;SAMPLE CAFE;-13.300;0.500;EUR",
+      "2026-04-17;SAMPLE SHOP;-8.400;;TND",
+    ]);
+    expect(asked(p)[0]).toEqual(both("-13.30", "-13300"));
+    expect(p.events.events[0]!.flags).toContain("fee-unreadable");
+  });
 });

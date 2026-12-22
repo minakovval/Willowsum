@@ -104,37 +104,57 @@ function shortUnits(currency: string | null): number | null {
   return units > 0 && units < 3 ? units : null;
 }
 
+/** A zero is the same number under every mark, so its form proves nothing. */
+const isZeroCell = (n: NumberCell): boolean => !/[1-9]/.test(n.body);
+
 const markOf = (n: NumberCell): DecimalSeparator => (n.body.includes(".") ? "." : ",");
 
 /**
  * #2318: some banks print three decimals where the last is always zero — «13.300» is 13,30 EUR. Both readings of such a
  * cell, the fraction in the currency's decimals; null where it is no such cell. Only in a file whose decimal mark is
- * assumed and whose every amount, debit and credit cell prints three digits after the mark. One amount of the same
- * currency and mark that can only be a thousand («156.965») proves the mark for the file.
+ * assumed. A zero, a cell that is no number and another currency's amount prove nothing. What proves the mark for a
+ * currency:
+ * - an amount that can only be a thousand («156.965»), where the engine reads it so (it reads «13,300» as a fraction:
+ *   that is asked);
+ * - an amount that prints no three digits after a mark («950»);
+ * - a row the balance chain confirms whose own balance is not zero and printed otherwise («986700»): the chain then
+ *   holds under this reading and not under the other. Balances of the same form («986.700») and a zero hold under both.
  */
 function zeroTails(
   rows: readonly (readonly string[])[],
   analysis: StatementAnalysis,
   statement: StatementEvents,
   sources: Sources,
+  chainRows: ReadonlySet<number>,
 ): (n: NumberCell, currency: string | null) => AmountReading[] | null {
   if (!numbersAssumed(analysis)) return () => null;
+  const chosen = analysis.numbers?.chosen.value.decimalSeparator;
+  // The wide format (`sources`) has no balance per event.
+  const balance = sources ? 0 : columnOf(analysis, "balance");
+  const settles = (row: number): boolean => {
+    const n = balance > 0 ? numberCell(rows[row - 1]?.[balance - 1] ?? "") : null;
+    return chainRows.has(row) && n !== null && !isZeroCell(n) && !THREE_AFTER_MARK.test(n.body);
+  };
   const proven = new Set<string>();
   for (const e of statement.events) {
     const units = shortUnits(e.currency);
     for (const cell of amountCells(rows, analysis, e.row, sources)) {
-      if (cell.trim() === "") continue;
       const n = numberCell(cell);
-      if (!n || !THREE_AFTER_MARK.test(n.body)) return () => null;
+      if (!n || isZeroCell(n)) continue;
+      if (!THREE_AFTER_MARK.test(n.body)) {
+        proven.add(`${e.currency} .`).add(`${e.currency} ,`);
+        continue;
+      }
       if (units === null || !isAmbiguousInteger(n)) continue;
       const fraction = readNumber(n, markOf(n))?.value;
-      if (fraction !== undefined && withoutZeroTail(fraction, units) === null)
-        proven.add(`${e.currency} ${markOf(n)}`);
+      const thousand =
+        fraction !== undefined && withoutZeroTail(fraction, units) === null && chosen !== markOf(n);
+      if (thousand || settles(e.row)) proven.add(`${e.currency} ${markOf(n)}`);
     }
   }
   return (n, currency) => {
     const units = shortUnits(currency);
-    if (units === null || !isAmbiguousInteger(n) || !/[1-9]/.test(n.body)) return null;
+    if (units === null || !isAmbiguousInteger(n) || isZeroCell(n)) return null;
     if (proven.has(`${currency} ${markOf(n)}`)) return null;
     const readings = (["," as const, "." as const] as const).map((decimal) => {
       const value = readNumber(n, decimal)?.value;
@@ -146,24 +166,30 @@ function zeroTails(
 }
 
 /**
- * #2318, as #2278: a fee that may be 0,50 or 500 is not taken — no question covers a fee. A file with rows of a
- * three-decimal currency keeps the fee rule of #2278 (`settleAmountDecimal`).
+ * #2318, as #2278: a fee that may be 0,50 or 500 is not taken — no question covers a fee. Where the file proves the mark
+ * (see `zeroTails`), the fee is taken as read. In a file with rows of a three-decimal currency the fee stays as read
+ * (#2278), but the row is flagged and so never written with it.
  */
 export function withoutZeroTailFees(
   rows: readonly (readonly string[])[],
   analysis: StatementAnalysis,
   statement: StatementEvents,
+  chainRows: ReadonlySet<number>,
 ): StatementEvents {
   const fee = columnOf(analysis, "fee");
-  if (fee === 0 || statement.events.some((e) => e.currency !== null && takesThreeDecimals(e.currency)))
-    return statement;
-  const readings = zeroTails(rows, analysis, statement, null);
+  if (fee === 0) return statement;
+  const threeDecimals = statement.events.some((e) => e.currency !== null && takesThreeDecimals(e.currency));
+  const readings = zeroTails(rows, analysis, statement, null, chainRows);
   return {
     ...statement,
     events: statement.events.map((e) => {
       const n = numberCell(rows[e.row - 1]?.[fee - 1] ?? "");
       if (!n || !readings(n, e.currency)) return e;
-      return { ...e, fee: null, flags: [...new Set([...e.flags, "fee-unreadable" as const])].sort() };
+      return {
+        ...e,
+        fee: threeDecimals ? e.fee : null,
+        flags: [...new Set([...e.flags, "fee-unreadable" as const])].sort(),
+      };
     }),
   };
 }
@@ -179,19 +205,13 @@ export function clarifications(
   const column = (role: Role): number => columnOf(analysis, role);
   const out: Clarification[] = [];
   if (numbersAssumed(analysis)) {
-    const zeroTail = zeroTails(rows, analysis, statement, sources);
-    // #2318: a chain over balances printed the same way («986.700») holds under both readings and settles nothing.
-    const balance = column("balance");
-    const balancesSettle = statement.events.some((e) => {
-      const n = balance > 0 ? numberCell(rows[e.row - 1]?.[balance - 1] ?? "") : null;
-      return n !== null && !THREE_AFTER_MARK.test(n.body);
-    });
+    const zeroTail = zeroTails(rows, analysis, statement, sources, chainRows);
     for (const e of statement.events) {
       for (const cell of amountCells(rows, analysis, e.row, sources)) {
         const n = numberCell(cell);
         if (!n || !isAmbiguousInteger(n)) continue;
         const tailed = zeroTail(n, e.currency);
-        if (chainRows.has(e.row) && (tailed === null || balancesSettle)) continue;
+        if (chainRows.has(e.row) && tailed === null) continue;
         const readings =
           tailed ??
           (["," as const, "." as const] as const)
