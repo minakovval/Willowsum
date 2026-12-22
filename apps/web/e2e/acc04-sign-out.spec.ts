@@ -132,6 +132,9 @@ test("ACC-04@poc FR 1: a reload while the session refresh is in flight does not 
     expect(proxy.held.status).toBe(200);
     await page.reload();
     await expect(h1(page)).toHaveText("Цілі");
+    // The new page's own requests carry the old cookie: all answered before the clock is moved below, or one still on
+    // its way would be judged as sent more than 30 s late.
+    await page.waitForLoadState("networkidle");
     proxy.release();
     await expect.soft.poll(token, "the browser took the rotated token").not.toBe(before);
 
