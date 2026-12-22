@@ -149,6 +149,7 @@ export function HistoryTab() {
                 openErrorFile,
                 canRoll:
                   r.batch.state === "applied" &&
+                  r.batch.cancelAllowed !== false &&
                   r.batch.rollbackUntil !== null &&
                   Date.parse(r.batch.rollbackUntil) > now,
                 startRollback: (id: string) => {
@@ -397,7 +398,7 @@ function rowOf(
               </span>
             </dd>
           </div>
-        ) : r.batch.state === "applied" ? (
+        ) : r.batch.state === "applied" && r.batch.cancelAllowed !== false ? (
           <div className="imh-detail-files imh-rollback">
             <dt className="ws-visually-hidden">{t("importHistory.details.rollback")}</dt>
             <dd>
