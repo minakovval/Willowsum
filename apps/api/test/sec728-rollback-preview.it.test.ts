@@ -324,7 +324,7 @@ const as = (
   space: Space,
   method: "GET" | "POST",
   url: string,
-  principal: { role?: string; scoped?: boolean } = {},
+  principal: { role?: string; scoped?: boolean; userId?: string } = {},
   body?: unknown,
 ) =>
   app.inject({
@@ -423,7 +423,7 @@ describe("IMP-16@poc FR 4: the rollback dialog's counts (security review #728)",
     expect((await as(space, "GET", `/v1/import/batches/${theirs}/rollback`)).statusCode).toBe(404);
   });
 
-  it("IMP-16@poc FR 1: reading the counts gives nobody the rollback — Admin, Editor, Viewer and a scoped member are refused, nothing changes; the read writes no audit entry and no journal entry", async () => {
+  it("IMP-16@poc FR 1: reading the counts gives nobody the rollback — an Editor who is not the author, a Viewer and a scoped member are refused, nothing changes; the read writes no audit entry and no journal entry", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "liutyi.csv", purchases(3));
@@ -433,7 +433,15 @@ describe("IMP-16@poc FR 4: the rollback dialog's counts (security review #728)",
       expect((await as(space, "GET", `/v1/import/batches/${batchId}/rollback`, { role })).statusCode).toBe(
         200,
       );
-      const res = await as(space, "POST", `/v1/import/batches/${batchId}/rollback`, { role }, {});
+      // IMP-16@import FR 1: an Admin now cancels (imp04-rollback); the Editor here is not the batch's author.
+      if (role === "admin") continue;
+      const res = await as(
+        space,
+        "POST",
+        `/v1/import/batches/${batchId}/rollback`,
+        { role, userId: randomUUID() },
+        {},
+      );
       expect(res.statusCode, role).toBe(403);
       expect(leakText(res.body)).not.toContain('"counts"');
     }
