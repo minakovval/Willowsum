@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-24, П-26, NFR-01, NFR-15
 - Сценарії: UC-ACC-23, UC-ACC-24, UC-ACC-25
 - Модуль: identity
-- Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/src/modules/household/space-settings.it.test.ts, apps/api/src/modules/household/domain/spaces.test.ts, apps/api/src/modules/identity/domain/rules.test.ts
+- Перевіряється: apps/api/test/acc04-accounts-sessions.it.test.ts, apps/api/src/modules/household/space-settings.it.test.ts, apps/api/src/modules/household/domain/spaces.test.ts, apps/api/src/modules/identity/domain/rules.test.ts, apps/api/src/modules/household/acc04-form-drafts.it.test.ts, apps/api/test/acc04-form-drafts-session.it.test.ts, apps/api/src/modules/household/domain/form-drafts.test.ts
 
 **Мета.** Як користувач, я хочу, щоб забуті сесії завершувалися самі, я міг вийти з усіх інших пристроїв і одразу зупинити підозрілий вхід, а також не втрачати незбережені зміни через тайм-аут, щоб доступ до моїх даних був під контролем.
 

@@ -52,6 +52,18 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   членство перевіряється на кожному запиті, без заголовка — найраніший простір акаунта; чужий, неіснуючий чи
   невалідний id — однаково 404 `NOT_FOUND`. Сервер «поточного простору» не запам'ятовує, тож вкладка зі старим
   станом не пише в інший простір. Тайм-аут сесії лишається найсуворішим з усіх просторів.
+- Чернетки незбережених форм (ACC-04@accounts п. 3, серверна частина; прапорець `household.form-drafts`, ключ функції
+  `household.core`, дозвіл `household.data.write` на всі чотири маршрути, акаунт — лише з сесії, простір — перевірений для
+  цього запиту, як у решти маршрутів):
+  `GET /v1/form-drafts` (`listFormDrafts`, ключі й час, без вмісту) і `GET`/`PUT`/`DELETE /v1/form-drafts/{formKey}`
+  (`getFormDraft`, `saveFormDraft`, `deleteFormDraft`). Ключ форми — лише зі списку `domain/form-drafts.ts` (нова форма
+  додає свій; форм входу й безпеки в ньому немає), вміст — JSON-об'єкт до 32 КБ і 32 рівнів, зберігається зашифрованим
+  ключем простору (таблиця `form_drafts`), в аудит і логи не пишеться. Одна чернетка на (простір, акаунт, форма),
+  останній запис перемагає; не більше 20 на акаунт у просторі (найстаріша замінюється); строк — 7 днів. Чужа чи відсутня —
+  404. Видаляється разом із простором (каскад).
+- `createFormDraftCleanup(db, now)` → `(householdId)` → кількість видалених прострочених чернеток; щоденна задача
+  `household.form-drafts` (`src/wiring.ts`).
+- `householdResealPart(db)` → `ResealPart` чернеток для заміни ключа даних простору (NFR-01@poc п. 3).
 - `spaceToday(timeZone, instant)` → `YYYY-MM-DD` — «сьогодні» простору в його поясі (AC8); `spaceTimeZone(name)` → назва або null.
 - `createSpaceTodays(db, now)` → `SpaceTodays` — `today(space)` (ARC-03 FR 7, П-27): `today(householdId)` → `YYYY-MM-DD`,
   «сьогодні» простору в його поясі за годинником `now`; виклик прив'язаний до цього простору. Споживачі — transactions
@@ -60,7 +72,7 @@ ACC-08@poc AC1 (особа-власник Person у `household.persons`; ріш�
   `date` (перерахунок значень «на сьогодні» після зміни доби, reports).
 - `defaultZoneTodays(now)` → `SpaceTodays` для обв'язок без бази household (лише тести модулів): «сьогодні» в поясі
   простору за замовчуванням (`SPACE_DEFAULT_TIME_ZONE`, UTC), щоб жоден модуль не тримав власного поясу.
-- `createHouseholdServices({ audit, spaces, displayName })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`); без `spaces` і `displayName` маршрути `/v1/spaces` відповідають 500.
+- `createHouseholdServices({ audit, spaces, displayName, keys, now })` → `HouseholdServices` — порти маршрутів модуля (`src/api.ts` → `ctx.services`); без `spaces` і `displayName` маршрути `/v1/spaces` відповідають 500, без `keys` — маршрути чернеток.
 - `createHouseholdSpaces(db, audit, kms)` → `HouseholdSpaces` (`kms` — порт `key-management`, `platform/adapters/kms`):
   - `ensureFirstSpace({ accountId, displayName, timeZone? })` → `{ householdId, role, created }` — простір «Родина <Прізвище>»
     (останнє слово імені; одне слово → «Родина <Ім'я>»; до 60 символів) у регіоні `eu` з акаунтом як Owner і особою-власником (`persons`, `is_owner`, ім'я Owner; запис `household.person`/`create` з маскованим іменем), лише якщо в
