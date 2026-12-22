@@ -200,6 +200,7 @@ describe("IMP-02@poc FR 5: a net amount named in one word (#2310)", () => {
     "NETVALUEUSD",
     "VALORNETOEUR",
     "Amount NETCREDITAMOUNT",
+    "TOTALAMOUNTNET",
   ])("IMP-02@poc FR 5: «%s» without balances — the fee is not taken off a second time", (header) => {
     const p = parse(sales(header, false));
     expect(basis(p)).toEqual([true, true]);
@@ -215,6 +216,18 @@ describe("IMP-02@poc FR 5: a net amount named in one word (#2310)", () => {
     "IMPORTEVENTANETTO",
     "NETSALESAMOUNT (ARS)",
     "NETSALESAMOUNT_UAH",
+    "Netsales amount",
+    "NETSalesAmount",
+    "NetsalesAmount",
+    "NETSALES_AMOUNT",
+    "NETSALESAMOUNT (грн)",
+    "Amount NETSALESAMOUNT",
+    "SUMANETA",
+    "IMPORTENETA",
+    "VENTANETA",
+    "Cantidad neta",
+    "SOMMANETTA",
+    "VALEURNETTE",
   ])("IMP-02@poc FR 5: «%s» may be net or not — without balances the fee rows are flagged", (header) => {
     const p = parse(sales(header, false));
     expect(flagged(p)).toEqual([true, true]);
@@ -233,9 +246,67 @@ describe("IMP-02@poc FR 5: a net amount named in one word (#2310)", () => {
     "MAGNETAMOUNT",
     "Network payment amount",
     "Internet payment amount",
-    "Netsales amount",
+    "Netflix payment amount",
+    "Internet amount",
+    "Planeta amount",
   ])("IMP-02@poc FR 5: «%s» is an ordinary header — the amount excludes the fee, as before", (header) => {
     const p = parse(sales(header, false));
+    expect(basis(p)).toEqual([false, false]);
+    expect(flagged(p)).toEqual([false, false]);
+  });
+
+  it.each([
+    "TOTALNETAMOUNT",
+    "TRANSACTIONNETAMOUNT",
+    "GESAMTNETTOBETRAG",
+    "SALDONETOUSD",
+    "MONTONETODEBITO",
+    "AMOUNTNETOFFEES",
+    "SALESNET",
+    "PAYOUTNETUSD",
+  ])("IMP-02@poc FR 5: «%s» has the net inside the word — never a silent second fee", (header) => {
+    const p = parse(sales(header, false));
+    expect(flagged(p)).toEqual([true, true]);
+    expect(basis(p)).toEqual([undefined, undefined]);
+    expect(amounts(p)).toEqual(PRINTED);
+  });
+
+  it.each([
+    "INTERNETORDERAMOUNT",
+    "INTERNETAMOUNTUSD",
+    "ETHERNETAMOUNT",
+    "CABINETAMOUNT",
+    "PLANETAMOUNT",
+    "Internet",
+    "Netzentgelt",
+    "NETELLERAMOUNT",
+  ])("IMP-02@poc FR 5: «%s» only holds the letters «net» — no flag, as before", (header) => {
+    const p = parse(sales(header, false));
+    expect(basis(p)).toEqual([false, false]);
+    expect(flagged(p)).toEqual([false, false]);
+  });
+
+  it.each(["SALDONETAEUR", "SUBNETTO", "NETWORKNETAMOUNT", "NETZNETTOBETRAG"])(
+    "IMP-02@poc FR 5: «%s» looks net behind a currency code, an ordinary word or another word — flagged",
+    (header) => {
+      expect(flagged(parse(sales(header, false)))).toEqual([true, true]);
+    },
+  );
+
+  it.each([
+    "MAGNETO",
+    "MAGNETOUSD",
+    "KABINET",
+    "Moneta",
+    "MONETAUSD",
+    "PLANETAUSD",
+    "INTRANET",
+    "EXTRANET",
+    "SUBNET",
+    "Nettoyage",
+    "Netzbetrag",
+  ])("IMP-02@poc FR 5: «%s» is an ordinary word — no flag", (header) => {
+    const p = parse(sales(`${header} Amount`, false));
     expect(basis(p)).toEqual([false, false]);
     expect(flagged(p)).toEqual([false, false]);
   });

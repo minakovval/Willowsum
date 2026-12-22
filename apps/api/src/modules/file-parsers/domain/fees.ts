@@ -16,10 +16,9 @@ import type { DeclaredFigures } from "./figures.ts";
  * where both readings verify (no break; the fee rows on no link) may the amount header still tell.
  * Where the balances do not decide because there is nothing to check them by, the amount header tells — `included` for
  * «Сума в валюті картки» and for a header that says «net» (#2270, `saysNet`). A debit and credit pair where only one
- * side says «net» leaves the basis unknown; so does a name written as one word that may or may not say net
- * (#2310). Else: balances in the file that could not
- * be checked (a total row, a row without its balance) leave the basis unknown (#2270); a file without balances is read
- * as `excluded` (2026-11-19).
+ * side says «net» leaves the basis unknown; so does a name with a word that may or may not say net (#2310). Else:
+ * balances in the file that could not be checked (a total row, a row without its balance) leave the basis unknown
+ * (#2270); a file without balances is read as `excluded` (2026-11-19).
  * Null — no row has a fee. Pure.
  */
 export type FeeBasis = "included" | "excluded";
@@ -40,10 +39,23 @@ const AMOUNT_WORDS =
  * `NETCREDITAMOUNT` — built from a closed list of amount words, so «Network» is not one. A currency code may end it.
  */
 const NET_COMPOUND = new RegExp(`^(?:net(?:t?o)?${AMOUNT_WORDS}+|${AMOUNT_WORDS}+net(?:t?o)?)([a-z]{3})?$`);
-/** A word that looks net: it starts with «net», «neto», «netto» or ends with «neto», «netto». */
-const LOOKS_NET = /^net|net(?:o|to)$/;
-/** Ordinary words that start with «net». */
-const NOT_NET = /^(?:network|netbank|netflix|netherlands|netting)/;
+/**
+ * A word that looks net: it starts with «net» or ends with «neto», «netto», «neta», «netta», «nette»; or it ends with
+ * «net», or has «neto», «netto» or «net» before an amount word inside (`TOTALNETAMOUNT`, `GESAMTNETTOBETRAG`) — these
+ * last ones not after the letters of «Internet», «magnet», «cabinet» and the like.
+ */
+const LOOKS_NET = new RegExp(
+  `^net|net(?:o|to|a|ta|te)$|(?<!inter|intra|extra|ether|mag|pla|cabi|kabi|sub)net(?:t?o|${AMOUNT_WORDS}|$)`,
+);
+/** Ordinary words that look net: a word starting with one of these, or one of the whole words. */
+const ORDINARY =
+  /^(?:network|netbank|netflix|netherlands|netting|netz|neteller|nettoyage|(?:planeta|moneta|magneto)$)/;
+
+/** Whether a word, or what follows an ordinary word it starts with (`NETZNETTOBETRAG`), looks net. */
+function looksNet(word: string): boolean {
+  const ordinary = ORDINARY.exec(word);
+  return LOOKS_NET.test(ordinary ? word.slice(ordinary[0].length) : word);
+}
 
 const isCurrencyWord = (word: string) => isCurrencyCode(word.toUpperCase());
 
@@ -54,8 +66,8 @@ function isNetCompound(word: string): boolean {
 
 /**
  * Whether a header says the amount is net: «Net Amount», `NET_CREDIT_AMOUNT`, `NetAmount`, `IMPORTENETO`, «Чиста сума»
- * — not «Network». Null — cannot tell (#2310): the name is one word (a currency code aside) that looks net and is
- * neither a known net name nor an ordinary word.
+ * — not «Network». Null — cannot tell (#2310): a word of the name, as written or without a currency code at its end
+ * (`SALDONETOUSD`), looks net, and the name is not a known net one.
  */
 function saysNet(header: string): boolean | null {
   const words = header
@@ -68,10 +80,8 @@ function saysNet(header: string): boolean | null {
     (words.includes("чиста") && words.includes("сума"))
   )
     return true;
-  const [name, ...rest] = words.filter((w) => !isCurrencyWord(w));
-  return name !== undefined && rest.length === 0 && LOOKS_NET.test(name) && !NOT_NET.test(name)
-    ? null
-    : false;
+  const bare = (w: string) => (isCurrencyWord(w.slice(-3)) ? w.slice(0, -3) : w);
+  return words.some((w) => looksNet(w) || looksNet(bare(w))) ? null : false;
 }
 
 /**
