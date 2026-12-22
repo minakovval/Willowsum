@@ -53822,6 +53822,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -53874,6 +53880,7 @@
                                   "currency",
                                   "description",
                                   "counterparty",
+                                  "account",
                                   "state",
                                   "issue",
                                   "issueDetail"
@@ -53925,6 +53932,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -53977,6 +53990,7 @@
                                   "currency",
                                   "description",
                                   "counterparty",
+                                  "account",
                                   "state",
                                   "issue",
                                   "issueDetail"
@@ -54373,6 +54387,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54425,6 +54445,7 @@
                                   "currency",
                                   "description",
                                   "counterparty",
+                                  "account",
                                   "state",
                                   "issue",
                                   "issueDetail"
@@ -54476,6 +54497,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54528,6 +54555,7 @@
                                   "currency",
                                   "description",
                                   "counterparty",
+                                  "account",
                                   "state",
                                   "issue",
                                   "issueDetail"

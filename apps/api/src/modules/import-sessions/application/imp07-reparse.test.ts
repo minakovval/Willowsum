@@ -118,6 +118,7 @@ describe("IMP-07@poc FR 8: the preview's counts and row changes", () => {
         currency: "EUR",
         description: "Синтетична покупка 2",
         counterparty: null,
+        account: null,
         state: "ok",
         issue: null,
         issueDetail: null,
@@ -129,6 +130,7 @@ describe("IMP-07@poc FR 8: the preview's counts and row changes", () => {
         currency: "EUR",
         description: "Синтетична покупка 2",
         counterparty: "ТОВ «Вигадка»",
+        account: null,
         state: "ok",
         issue: null,
         issueDetail: null,
@@ -146,7 +148,13 @@ describe("IMP-07@poc FR 8: the preview's counts and row changes", () => {
       { events: fresh, analysis, review: review(rowsOf(fresh)) },
       new Map([[FILE, review(rowsOf(fresh))]]),
     );
-    expect([diff.added, diff.removed, diff.changes.length, diff.more]).toEqual([300, 300, 200, true]);
+    expect([diff.changed, diff.added, diff.removed, diff.changes.length, diff.more]).toEqual([
+      300,
+      0,
+      0,
+      200,
+      true,
+    ]);
   });
 
   it("IMP-07@poc FR 8: a decision whose row is not in the new reading is «під загрозою»; a row's IBAN in a text keeps its last 4 characters", () => {
@@ -161,6 +169,33 @@ describe("IMP-07@poc FR 8: the preview's counts and row changes", () => {
     expect([diff.decisionsCarried, diff.decisionsAtRisk]).toEqual([1, 1]);
     expect(JSON.stringify(diff.changes)).not.toContain(iban);
     expect(diff.changes[0]!.before!.description).toBe("Платіж …4821");
+  });
+});
+
+describe("IMP-07@poc FR 8: one row of the file is one change", () => {
+  const diffOf = (old: StatementEvent[], fresh: StatementEvent[], decisions: Decided[] = []) =>
+    reparseDiff(
+      { events: old, analysis, review: review(rowsOf(old)), decisions },
+      { events: fresh, analysis, review: review(rowsOf(fresh)) },
+      new Map([[FILE, review(rowsOf(fresh))]]),
+    );
+
+  it("IMP-07@poc FR 8: a row read differently is «Змінено», not «Додано» and «Видалено»; its decision is still named as lost", () => {
+    const diff = diffOf([event(2), event(3)], [event(2), event(3, { description: null })], [excluded(3)]);
+    expect([diff.changed, diff.added, diff.removed]).toEqual([1, 0, 0]);
+    expect(diff.changes.map((c) => [c.change, c.before?.row, c.after?.row])).toEqual([["changed", 3, 3]]);
+    expect([diff.carried.length, diff.decisionsCarried, diff.decisionsAtRisk]).toEqual([0, 0, 1]);
+    expect(diff.decisionsLost).toEqual([{ kind: "row", count: 1, accounts: [] }]);
+  });
+
+  it("IMP-07@poc FR 8: a row on one side only stays «Додано» or «Видалено»; a row with several operations is left as it was", () => {
+    const one = diffOf([event(2), event(3)], [event(2), event(4, { description: "Інше" })]);
+    expect([one.changed, one.added, one.removed]).toEqual([0, 1, 1]);
+    const several = diffOf(
+      [event(2)],
+      [event(2, { description: "Перша" }), event(2, { description: "Друга" })],
+    );
+    expect([several.changed, several.added, several.removed]).toEqual([0, 2, 1]);
   });
 });
 

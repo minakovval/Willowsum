@@ -24199,6 +24199,7 @@ export interface operations {
                         changed: number;
                         changes: {
                             after: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
@@ -24211,6 +24212,7 @@ export interface operations {
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
                             } | null;
                             before: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
@@ -24375,6 +24377,7 @@ export interface operations {
                         changed: number;
                         changes: {
                             after: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
@@ -24387,6 +24390,7 @@ export interface operations {
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
                             } | null;
                             before: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;

@@ -80,6 +80,7 @@ const side = (row: number) => ({
   currency: "UAH",
   description: `SILPO ${row}`,
   counterparty: null,
+  account: null,
   state: "ok",
 });
 const checkBody = (over: Record<string, unknown> = {}) => ({
@@ -544,11 +545,11 @@ describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
     });
   });
 
-  it("IMP-09@poc EC3: a change of rows with decisions shows them as «Рішень під загрозою»", async () => {
+  it("IMP-09@poc EC3: a change of rows with decisions says how many are to be chosen again", async () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
-    await within(dialog).findByText(/Рішень під загрозою: 4/);
+    await within(dialog).findByText("Доведеться вибрати заново: 4");
   });
 
   it("IMP-09@poc FR 7 states: the check is loading, then fails with a retry, and Esc closes it without applying", async () => {

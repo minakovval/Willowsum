@@ -54,7 +54,11 @@ export function reparseError(t: Translate, f: Failed): { text: string; code: str
   return { text, code: f.supportId };
 }
 
-const sideText = (t: Translate, locale: Locale, s: Side): string => {
+/**
+ * One side of a row change as a line. The row's account is named only when the two sides differ in it, and a
+ * description the other side had is said to be missing: without that the two lines look alike.
+ */
+const sideText = (t: Translate, locale: Locale, s: Side, other: Side | null): string => {
   let amount = s.amount ?? "";
   if (s.amount !== null && s.currency)
     try {
@@ -74,13 +78,20 @@ const sideText = (t: Translate, locale: Locale, s: Side): string => {
     state = `${state}: ${t(
       `importReview.issue.${s.issueDetail === "fee-basis" ? "fee-basis" : s.issue}` as MessageKey,
     )}`;
-  return [date, amount, s.description, s.counterparty, state].filter((x) => x).join(" · ");
+  const account =
+    other && other.account !== s.account
+      ? s.account === null
+        ? t("reparse.account.none")
+        : t("reparse.account", { name: s.account })
+      : null;
+  const description = !s.description && other?.description ? t("reparse.noDescription") : s.description;
+  return [date, amount, description, s.counterparty, account, state].filter((x) => x).join(" · ");
 };
 
 /**
  * IMP-07@PoC FR 8–12, AC3–AC6 (wave 2 rows 50 and 143): «Перечитати файл іншим шаблоном» on the step «Перевірка розпізнавання».
  * The person picks a template; the preview (nothing is written) shows the rows before and after, the changed, added and removed
- * rows, the decisions carried and at risk and up to 200 row changes; «Перечитати» needs the confirmation, and a second one,
+ * rows, the decisions carried and to be made again and up to 200 row changes; «Перечитати» needs the confirmation, and a second one,
  * «Я переглянув зміну формату», when the template's format is not the file's. The numbers are the server's.
  */
 export function ReparseDialog({
@@ -338,13 +349,19 @@ export function PreviewView({ data }: { data: ReparsePreview }) {
                 </b>
                 {c.before ? (
                   <span>
-                    {t("reparse.col.before")}: {sideText(t, locale, c.before)}
+                    {t("reparse.col.before")}: {sideText(t, locale, c.before, c.after)}
                   </span>
                 ) : null}
                 {c.after ? (
                   <span>
-                    {t("reparse.col.after")}: {sideText(t, locale, c.after)}
+                    {t("reparse.col.after")}: {sideText(t, locale, c.after, c.before)}
                   </span>
+                ) : null}
+                {/* Two lines alike: what differs is behind the mask of a number. */}
+                {c.before &&
+                c.after &&
+                sideText(t, locale, c.before, c.after) === sideText(t, locale, c.after, c.before) ? (
+                  <span>{t("reparse.hiddenDiffers")}</span>
                 ) : null}
               </li>
             );

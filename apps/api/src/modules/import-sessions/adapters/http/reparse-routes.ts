@@ -74,6 +74,8 @@ const sideSchema = z
     currency: z.string().nullable(),
     description: z.string().nullable(),
     counterparty: z.string().nullable(),
+    /** The name of the row's account in a file with several; null — no list of accounts, or in none. */
+    account: z.string().nullable(),
     state: z.enum(REVIEW_ROW_STATES).meta(extensible),
     /** Why the row is «помилка» (the codes of «Перевірка»); null — it is not. */
     issue: z.enum(ROW_ISSUES).meta(extensible).nullable(),

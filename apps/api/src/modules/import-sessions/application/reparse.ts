@@ -14,6 +14,7 @@ import {
   PARSE_FILES_PER_HOUR,
   maskNumbers,
   matchRows,
+  type RowMatch,
   move,
   type BatchState,
   type IdentityRow,
@@ -92,6 +93,8 @@ export interface ReparseRowSide {
   readonly description: string | null;
   readonly counterparty: string | null;
   readonly state: ReviewRowState;
+  /** IMP-15: the name (masked) of the row's account in a file with several; null — no list of accounts, or in none. */
+  readonly account: string | null;
   /** Why the row cannot be written («помилка»), as «Перевірка» says it; null — it can. */
   readonly issue: RowIssue | null;
   readonly issueDetail: RowIssueDetail | null;
@@ -316,6 +319,7 @@ interface Reading {
 function sidesOf(r: Reading): Map<number, ReparseRowSide> {
   const plan = readiness([r.review], r.decisions).files[0]!;
   const rows = new Map(reviewRows(r.events, r.analysis, r.review, r.decisions, plan).map((x) => [x.row, x]));
+  const names = new Map(r.review.checks.accounts?.accounts.map((a) => [a.key, a.name]));
   return new Map(
     r.events.map((e) => [
       e.row,
@@ -326,12 +330,29 @@ function sidesOf(r: Reading): Map<number, ReparseRowSide> {
         currency: e.currency,
         description: masked(e.description),
         counterparty: masked(e.counterparty),
+        account: e.account === undefined ? null : masked(names.get(e.account) ?? null),
         state: rows.get(e.row)?.state ?? "ok",
         issue: rows.get(e.row)?.issue ?? null,
         issueDetail: rows.get(e.row)?.issueDetail ?? null,
       },
     ]),
   );
+}
+
+/**
+ * The rows of the file that one reading «removes» and the other «adds» under the same number — the person sees one row
+ * that changed. Only a row that gives one operation in each reading. For the preview alone: decisions follow `matchRows`.
+ */
+function rereadRows(
+  before: Reading["events"],
+  after: Reading["events"],
+  match: RowMatch,
+): ReadonlySet<number> {
+  const times = (events: Reading["events"]) =>
+    events.reduce((n, e) => n.set(e.row, (n.get(e.row) ?? 0) + 1), new Map<number, number>());
+  const [was, is] = [times(before), times(after)];
+  const removed = new Set(match.removed);
+  return new Set(match.added.filter((row) => removed.has(row) && was.get(row) === 1 && is.get(row) === 1));
 }
 
 const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
@@ -361,20 +382,24 @@ export function reparseDiff(
     const [b, a] = [old.get(p.before)!, now.get(p.after)!];
     if (!same(b, a)) changes.push({ change: "changed", before: b, after: a });
   }
+  const reread = rereadRows(before.events, after.events, match);
+  for (const row of reread) changes.push({ change: "changed", before: old.get(row)!, after: now.get(row)! });
   const changed = changes.length;
-  const errorsFixed = match.pairs.filter(
+  const added = match.added.filter((row) => !reread.has(row));
+  const removed = match.removed.filter((row) => !reread.has(row));
+  const errorsFixed = [...match.pairs, ...[...reread].map((row) => ({ before: row, after: row }))].filter(
     (p) => old.get(p.before)!.state === "error" && !["error", "excluded"].includes(now.get(p.after)!.state),
   ).length;
-  for (const row of match.added) changes.push({ change: "added", before: null, after: now.get(row)! });
-  for (const row of match.removed) changes.push({ change: "removed", before: old.get(row)!, after: null });
+  for (const row of added) changes.push({ change: "added", before: null, after: now.get(row)! });
+  for (const row of removed) changes.push({ change: "removed", before: old.get(row)!, after: null });
   const at = (c: ReparseChange) => (c.after ?? c.before)!.row;
   changes.sort((x, y) => at(x) - at(y) || (x.after ? 0 : 1) - (y.after ? 0 : 1));
   return {
     rowsBefore: before.events.length,
     rowsAfter: after.events.length,
     changed,
-    added: match.added.length,
-    removed: match.removed.length,
+    added: added.length,
+    removed: removed.length,
     decisionsCarried: carried.length,
     decisionsAtRisk: lost.reduce((n, l) => n + l.count, 0),
     decisionsLost: lost,

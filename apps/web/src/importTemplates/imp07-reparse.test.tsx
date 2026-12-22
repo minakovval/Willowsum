@@ -65,6 +65,7 @@ const side = (row: number, over: Record<string, unknown> = {}) => ({
   currency: "EUR",
   description: `SILPO ${row}`,
   counterparty: null,
+  account: null,
   state: "ok",
   ...over,
 });
@@ -386,7 +387,7 @@ describe("IMP-07@poc FR 10, AC4 — the decisions carried over", () => {
     await preview(dialog);
     expect(within(dialog).getByText("Ваших виборів збережеться: 3")).toBeTruthy();
     const list = within(dialog).getByRole("list", {
-      name: "Рішень під загрозою: 1. Після цього доведеться вибрати заново:",
+      name: "Доведеться вибрати заново: 1",
     });
     expect(
       within(list)
@@ -409,10 +410,8 @@ describe("IMP-07@poc FR 10, AC4 — the decisions carried over", () => {
       api({ preview: { status: 200, body: previewBody({ decisionsLost: [], decisionsAtRisk: 0 }) } }).client,
     );
     await preview(dialog);
-    expect(
-      within(dialog).getByText("Рішень під загрозою: 0. Нічого вибирати заново не доведеться."),
-    ).toBeTruthy();
-    expect(within(dialog).queryByText(/Після цього доведеться вибрати/)).toBeNull();
+    expect(within(dialog).getByText("Нічого вибирати заново не доведеться.")).toBeTruthy();
+    expect(within(dialog).queryByText(/Доведеться вибрати заново/)).toBeNull();
   });
 
   it("IMP-07@poc FR 8: the preview counts the rows with an error and says why a changed row was one", async () => {
@@ -429,6 +428,28 @@ describe("IMP-07@poc FR 10, AC4 — the decisions carried over", () => {
     expect(within(dialog).getByText("Рядків з помилкою залишиться: 2")).toBeTruthy();
     const row = within(within(dialog).getByRole("list", { name: "Зміни по рядках" })).getByRole("listitem");
     expect(row.textContent).toMatch(/Помилка: \S/);
+  });
+
+  it("IMP-07@poc FR 8: a changed row says what differs — the account, a lost description, hidden digits", async () => {
+    const changes = [
+      {
+        change: "changed",
+        before: side(4, { account: "Картка для покупок" }),
+        after: side(4, { account: "SILPO 4", description: null }),
+      },
+      { change: "changed", before: side(5, { account: "Готівка" }), after: side(5) },
+      { change: "changed", before: side(6), after: side(6) },
+    ];
+    const dialog = await openDialog(api({ preview: { status: 200, body: previewBody({ changes }) } }).client);
+    await preview(dialog);
+    const rows = within(within(dialog).getByRole("list", { name: "Зміни по рядках" }))
+      .getAllByRole("listitem")
+      .map((x) => plain(x.textContent));
+    expect(rows[0]).toContain("SILPO 4 · Рахунок: Картка для покупок · Гаразд");
+    expect(rows[0]).toContain("без опису · Рахунок: SILPO 4 · Гаразд");
+    expect(rows[1]).toContain("рахунок не вказано");
+    expect(rows[2]).toContain("Відрізняються лише приховані цифри номера");
+    expect(rows[0]).not.toContain("приховані цифри");
   });
 
   it("IMP-07@poc FR 8: the dialog's own words have no «партія», «рецепт» or «прочитання»", async () => {
