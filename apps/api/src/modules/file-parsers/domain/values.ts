@@ -78,7 +78,7 @@ const DAY_MONTH = new RegExp(
 );
 /** «Mar 1, 2026»; a two-digit year only after a comma («Oct 14, 26»: «May 5 10» is text). */
 const MONTH_DAY = new RegExp(
-  `^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(?=\\d{4})|,\\s*)(\\d{4}|\\d{2})${CLOCK}$`,
+  `^(\\p{L}+)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(?=\\d{4})|,\\s*(?=\\d{2}(?!\\d)))(\\d{4}|\\d{2})${CLOCK}$`,
   "iu",
 );
 /** «20260301»: a date only where the whole column is one (`isCompactDateColumn`). */

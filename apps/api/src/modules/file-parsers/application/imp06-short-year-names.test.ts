@@ -34,6 +34,8 @@ describe("IMP-06@PoC FR 10: a month name with a two-digit year", () => {
   it("IMP-06@PoC FR 10: month-first without the comma stays text", () => {
     expect(dateCell("May 5 10")).toBeNull();
     expect(dateCell("Oct 14 26")).toBeNull();
+    // A four-digit year reads as before: the comma without a space was never a date.
+    expect(dateCell("Oct 14,2026")).toBeNull();
   });
 
   it("IMP-06@PoC FR 10: an impossible date reads as nothing", () => {
