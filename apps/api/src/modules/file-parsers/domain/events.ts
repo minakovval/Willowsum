@@ -167,6 +167,11 @@ export interface StatementEvent {
    * apply never gives it the account's one. Absent — it is not so.
    */
   readonly currencyAbsent?: true;
+  /**
+   * The row prints no card amount and the account's currency is not known: its amount and currency are the
+   * operation's. Such a row never tells the account's currency.
+   */
+  readonly currencyOfOperation?: true;
   readonly flags: readonly EventFlag[];
   /**
    * IMP-15@main-flows FR 1 (G2 part 2): the key (`a0`, `a1`…, `FileAccount.key`) of the account the row belongs to in a
@@ -494,14 +499,14 @@ export function readEvents(
     };
 
     const pair = currencies?.get(accounts.get(i) ?? "") ?? null;
-    // A row without a card amount takes the operation's only when the operation is in the account's currency.
+    // A row without a card amount takes the operation's when the operation is in the account's currency, or when that
+    // currency is not known: then in the operation's own, and the row never tells the account's.
     const operationCode = pair ? recognizeCurrency(at(r, "original-currency"), hints) : null;
-    const fromOperation =
-      pair !== null &&
-      at(r, "amount").trim() === "" &&
-      pair.code !== null &&
-      operationCode?.status === "code" &&
-      operationCode.code === pair.code;
+    const emptyCard = at(r, "amount").trim() === "" && operationCode?.status === "code";
+    const inAccount = emptyCard && operationCode.code === pair?.code;
+    const currencyOfOperation =
+      emptyCard && pair !== null && pair.code === null && amountOf(at(r, "original-amount")) !== null;
+    const fromOperation = inAccount || currencyOfOperation;
 
     // The amount and its sign (IMP-06 FR 1 «знак»).
     let main: Amount | null;
@@ -552,26 +557,28 @@ export function readEvents(
     const settled = pair && !(pair.printedByRow && recognizeCurrency(cell, rowHints)) ? pair : null;
     const recognized = options.fixedCurrency
       ? { status: "code" as const, code: options.fixedCurrency, via: "iso" as const }
-      : settled
-        ? settled.code === null
-          ? null
-          : { status: "code" as const, code: settled.code, via: "iso" as const }
-        : (recognizeCurrency(cell, rowHints) ??
-          // The column's code is judged again only with the flag (its date decides a withdrawn code); without it the code
-          // already is a current one and stays as it is (#1257 item 4).
-          (columnCode !== null
-            ? options.legacyCurrencies
-              ? recognizeCurrency(columnCode, rowHints)
-              : { status: "code" as const, code: columnCode, via: "iso" as const }
-            : null) ??
-          (mark ? recognizeCurrency(mark, rowHints) : null) ??
-          // #1257 item 3: with the flag an amount header's code («Сума (RUR)») is read like a cell's code.
-          (headerMark !== null
-            ? ((options.legacyCurrencies ? recognizeCurrency(headerMark, rowHints) : null) ?? {
-                status: "unknown" as const,
-                mark: headerMark,
-              })
-            : null));
+      : currencyOfOperation
+        ? operationCode
+        : settled
+          ? settled.code === null
+            ? null
+            : { status: "code" as const, code: settled.code, via: "iso" as const }
+          : (recognizeCurrency(cell, rowHints) ??
+            // The column's code is judged again only with the flag (its date decides a withdrawn code); without it the code
+            // already is a current one and stays as it is (#1257 item 4).
+            (columnCode !== null
+              ? options.legacyCurrencies
+                ? recognizeCurrency(columnCode, rowHints)
+                : { status: "code" as const, code: columnCode, via: "iso" as const }
+              : null) ??
+            (mark ? recognizeCurrency(mark, rowHints) : null) ??
+            // #1257 item 3: with the flag an amount header's code («Сума (RUR)») is read like a cell's code.
+            (headerMark !== null
+              ? ((options.legacyCurrencies ? recognizeCurrency(headerMark, rowHints) : null) ?? {
+                  status: "unknown" as const,
+                  mark: headerMark,
+                })
+              : null));
     if (recognized?.status === "code") {
       currency = recognized.code;
       if (recognized.withdrawn) {
@@ -707,6 +714,7 @@ export function readEvents(
       // Left out when there is none: a parse's answer is bounded in characters (#627).
       ...(bankStatus ? { bankStatus } : {}),
       ...(currencyAbsent ? { currencyAbsent: true as const } : {}),
+      ...(currencyOfOperation ? { currencyOfOperation: true as const } : {}),
       currencyMark,
       flags: [...flags].sort(),
     };
@@ -714,7 +722,10 @@ export function readEvents(
   const derived = [...(currencies ?? [])].flatMap(([key, c]) => (c.derived ? [key] : []));
   return {
     events,
-    currencies: [...new Set(events.flatMap((e) => (e.currency === null ? [] : [e.currency])))].sort(),
+    // A row in its operation's currency names no wallet of the file: the account's currency is not the operations'.
+    currencies: [
+      ...new Set(events.flatMap((e) => (e.currency === null || e.currencyOfOperation ? [] : [e.currency]))),
+    ].sort(),
     ...(derived.length > 0 ? { derivedCurrencies: derived.sort() } : {}),
     country,
   };

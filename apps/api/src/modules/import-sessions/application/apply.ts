@@ -438,7 +438,18 @@ export function fileRows(
       continue;
     }
     // Owner decision 2026-12-04 («1а»): an HRK row only with a date before 2023-01-01.
-    if (currency === null || !isCurrencyCode(currency) || !isCurrencyAcceptedOn(currency, e.date)) {
+    // A row in its operation's currency, the account's not being known, is written only into an account of that
+    // currency: it never makes a wallet of another one.
+    const foreign =
+      e.currencyOfOperation === true &&
+      review.accountCurrency !== null &&
+      currency !== review.accountCurrency;
+    if (
+      foreign ||
+      currency === null ||
+      !isCurrencyCode(currency) ||
+      !isCurrencyAcceptedOn(currency, e.date)
+    ) {
       issues.push({ row: e.row, issue: "currency" });
       continue;
     }

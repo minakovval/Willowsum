@@ -15,7 +15,7 @@ const role = (p: ReturnType<typeof parse>, header: string) =>
   p.analysis.columns.find((c) => c.header === header)?.role.chosen.value;
 
 describe("IMP-06@main-flows FR 1: the roles of a table with the date in three columns", () => {
-  it("IMP-06@main-flows FR 1: every row with a card amount, or an operation in its account's currency, is read with its date and its leg — rows with a time only or «N/A» in the date column take the date from the day, month and year", () => {
+  it("IMP-06@main-flows FR 1: every row with an operation amount is read with its date and its leg — rows with a time only or «N/A» in the date column take the date from the day, month and year", () => {
     const { events } = parse().events;
     expect(events).toHaveLength(USER_TABLE_DMY_ROWS);
     const read = events.filter((e) => e.date !== null && e.legs.length > 0);
@@ -57,8 +57,9 @@ describe("IMP-06@main-flows FR 1: the roles of a table with the date in three co
     expect(by("TX-0001").legs).toEqual([{ amount: "-480.00", currency: "UAH" }]);
     expect(by("TX-0007").legs).toEqual([{ amount: "-20.00", currency: null }]);
     expect(by("TX-0007").original).toEqual({ amount: "-20.00", currency: "USD" });
-    expect(by("TX-0008").legs).toEqual([]);
-    expect(by("TX-0008").original).toEqual({ amount: "-340.00", currency: "AED" });
+    // No card amount on an account of unknown currency: read in the operation's currency, which names no account's.
+    expect(by("TX-0008").legs).toEqual([{ amount: "-340.00", currency: "AED" }]);
+    expect(by("TX-0008").original).toBeNull();
   });
 
   it("IMP-06@main-flows FR 1: the transaction number is the reference, the merchant's text is the description — kinds and categories in columns of few repeated words are no part of it", () => {
@@ -71,12 +72,10 @@ describe("IMP-06@main-flows FR 1: the roles of a table with the date in three co
     expect(p.events.events.some((e) => (e.description ?? "").includes("Ira Testbank"))).toBe(false);
   });
 
-  it("BUD-21@PoC FR 29: «—» and «N/A» are empty values — a row whose amounts are «—» is flagged unreadable, not read as a number or a fee", () => {
+  it("BUD-21@PoC FR 29: «—» and «N/A» are empty values — a row whose operation amount is «—» is flagged unreadable, not read as a number or a fee", () => {
     const { events } = parse().events;
     const flagged = events.filter((e) => e.flags.includes("amount-unreadable"));
-    // The two rows with no amount at all, and the 17 without a card amount on an account of unknown currency.
-    expect(flagged).toHaveLength(USER_TABLE_DMY_ROWS - USER_TABLE_DMY_VALID);
-    expect(flagged.map((e) => e.reference)).toEqual(expect.arrayContaining(["TX-0039", "TX-0040"]));
+    expect(flagged.map((e) => e.reference)).toEqual(["TX-0039", "TX-0040"]);
     expect(flagged.every((e) => e.legs.length === 0 && e.fee === null)).toBe(true);
   });
 });
@@ -106,9 +105,10 @@ describe("IMP-15@main-flows FR 1, FR 2: the column «Source» names the account 
 });
 
 describe("IMP-08@main-flows FR 3: the card's share of the rows read", () => {
-  it("IMP-08@main-flows FR 3: the share counts the rows without a card amount on an account of unknown currency as unread", () => {
+  it("IMP-08@main-flows FR 3: the table is read in 38 of 40 rows — more than nine in ten, so it is not held back for the rules", () => {
     const { rows } = parse().checks.card!;
     expect(rows).toEqual({ parsed: USER_TABLE_DMY_VALID, inTable: USER_TABLE_DMY_ROWS });
+    expect(rows.parsed / rows.inTable).toBeGreaterThanOrEqual(0.9);
   });
 
   it("IMP-08@main-flows FR 3: a table whose date and amount cannot be read in most rows shows a low share (the web step then asks for «Правила розбору»)", () => {

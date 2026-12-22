@@ -56,12 +56,13 @@ describe("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: the card's amount is t
       ["-5.00", "EUR", "-5.00", "EUR"],
       ["-6.00", "EUR", "-6.00", "EUR"],
       ["-10.00", "EUR", "-450.00", "UAH"],
-      [null, null, "-3.00", "GBP"],
-      [null, null, "-7.00", "GBP"],
+      // No card amount and no currency of the account: the operation's amount in its own currency.
+      ["-3.00", "GBP", null, null],
+      ["-7.00", "GBP", null, null],
       [null, "UAH", "-90.00", "CHF"],
     ]);
     expect(p.events.events[9]!.flags).toContain("rate-inverted");
-    expect(p.events.events[10]!.flags).toContain("amount-unreadable");
+    expect(p.events.events[10]!.currencyOfOperation).toBe(true);
     expect(p.events.events[12]!.flags).toContain("amount-unreadable");
   });
 
@@ -120,8 +121,17 @@ describe("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: the card's amount is t
       "04.03.2026,d,—,-13.00,EUR",
       "05.03.2026,e,—,-14.00,EUR",
     ]);
-    expect(view(p)[0]).toEqual(["-430.00", null, "-10.00", "EUR"]);
-    expect(unread(p)).toEqual([1, 2, 3, 4]);
+    expect(view(p)).toEqual([
+      ["-430.00", null, "-10.00", "EUR"],
+      ["-11.00", "EUR", null, null],
+      ["-12.00", "EUR", null, null],
+      ["-13.00", "EUR", null, null],
+      ["-14.00", "EUR", null, null],
+    ]);
+    // Four operations in euros do not make the account a euro one, and fill no wallet.
+    expect(p.events.currencies).toEqual([]);
+    expect(p.checks.currency).toBeNull();
+    expect(p.checks.detected?.currency).toBeUndefined();
   });
 });
 
@@ -285,5 +295,25 @@ describe("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: two amount and currenc
       ["-128.80", "AED", "-35.00", "USD"],
     ]);
     expect(p.events.events.flatMap((e) => e.flags)).toEqual([]);
+  });
+});
+
+describe("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: rows without a card amount on an account of unknown currency", () => {
+  it("IMP-06@main-flows FR 1, IMP-02@main-flows FR 1: an account whose operations are all in one currency stays unknown", () => {
+    const p = parse([
+      "Дата,Опис,Source,Сума в валюті картки,Operation amount,Валюта операції",
+      "01.03.2026,a,Card One,—,-11.00,EUR",
+      "02.03.2026,b,Card One,—,-12.00,EUR",
+      "03.03.2026,c,Card One,—,-13.00,EUR",
+      "04.03.2026,d,Card Two,-5.00,-5.00,UAH",
+      "05.03.2026,e,Card Two,-6.00,-6.00,UAH",
+      "06.03.2026,f,Card Two,-7.00,-7.00,UAH",
+    ]);
+    expect(unread(p)).toEqual([]);
+    expect(p.checks.accounts!.accounts.map((a) => [a.name, a.currency])).toEqual([
+      ["Card One", null],
+      ["Card Two", "UAH"],
+    ]);
+    expect(p.events.currencies).toEqual(["UAH"]);
   });
 });

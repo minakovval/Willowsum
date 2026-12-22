@@ -12,10 +12,11 @@ const bytes = (extra: readonly string[] = []) =>
   new TextEncoder().encode("\uFEFF" + [...USER_TABLE_DMY_LINES, ...extra].join("\r\n") + "\r\n");
 // A row with no date anywhere, a row whose date is no date and whose day/month/year are empty (the column is filled in
 // more than half of the rows, so it stays the date), both with an amount of the operation.
+// On the account whose currency is told: rows with equal amounts elsewhere would tell another account's.
 const NO_DATE =
-  "TX-0041,,,,,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Cash,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
+  "TX-0041,,,,,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Ira Testbank,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
 const BAD_DATE =
-  "TX-0042,,,,sometime,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Cash,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
+  "TX-0042,,,,sometime,Card payment,Demo Shop,Expence,Food,Groceries,-2.00,Ira Testbank,5411,-90.00,42.80,-90.00,—,—,—,UAH,UAH";
 const parse = (extra?: readonly string[]) => parseStatement(bytes(extra), {}, { rules: {} });
 const shown = (h: string | null) => h;
 
@@ -57,7 +58,7 @@ describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
     expect(out.count).toBe(USER_TABLE_DMY_ROWS - USER_TABLE_DMY_VALID);
     const { rows } = p.checks.card!;
     expect(out.count).toBe(rows.inTable - rows.parsed);
-    expect(out.examples).toHaveLength(Math.min(out.count, 5));
+    expect(out.examples).toHaveLength(out.count);
     expect(out.examples.every((e) => e.reason === "no-amount")).toBe(true);
     expect(out.examples.map((e) => e.row)).toEqual([...out.examples.map((e) => e.row)].sort((a, b) => a - b));
   });
@@ -81,12 +82,7 @@ describe("IMP-08@main-flows FR 3: the rows that are not read", () => {
   });
 
   it("IMP-08@main-flows FR 3: a file that is read whole has no unread rows", () => {
-    const unread = new Set(
-      parse()
-        .events.events.filter((e) => e.legs.length === 0)
-        .map((e) => e.reference),
-    );
-    const lines = USER_TABLE_DMY_LINES.filter((l) => !unread.has(l.split(",")[0]!));
+    const lines = USER_TABLE_DMY_LINES.filter((l) => !l.includes("Bank adjustment"));
     const text = new TextEncoder().encode("\uFEFF" + lines.join("\r\n") + "\r\n");
     const p = parseStatement(text, {}, { rules: {} });
     expect(unreadRows(p.analysis, p.events.events)).toEqual({ count: 0, examples: [] });

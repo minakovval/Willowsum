@@ -97,14 +97,14 @@ const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wi
  */
 export function withRowCurrencies(
   summary: FileAccounts,
-  events: readonly Pick<StatementEvent, "account" | "currency">[],
+  events: readonly Pick<StatementEvent, "account" | "currency" | "currencyOfOperation">[],
   derived: readonly string[] = [],
 ): FileAccounts {
   const seen = new Map<string, Set<string | null>>();
   for (const e of events)
     if (e.account !== undefined) {
       const set = seen.get(e.account) ?? new Set();
-      set.add(e.currency);
+      set.add(e.currencyOfOperation ? null : e.currency);
       seen.set(e.account, set);
     }
   const one = (key: string): string | null => {
