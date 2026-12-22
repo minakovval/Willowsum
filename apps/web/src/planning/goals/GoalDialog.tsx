@@ -356,7 +356,10 @@ function GoalForm({
     const hintId = "goal-cushion-hint";
     const average = p.average.average!;
     return (
-      <div className="goal-cushion">
+      <div
+        className="goal-cushion"
+        data-long-hint={p.average.outdated && p.average.approximate ? true : undefined}
+      >
         <div className="goal-cushion-row">
           <div className="goal-cushion-months">
             <label className="ws-field-label" htmlFor="goal-cushion-months">

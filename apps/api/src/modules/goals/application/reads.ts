@@ -31,10 +31,12 @@ export async function cushionAverage(
   today: string,
 ): Promise<CushionAverage> {
   const previous = cushionWindow(today).to;
-  const window = cushionWindow(today, await reads.lastOperationDate(householdId, previous));
+  const lastDate = await reads.lastOperationDate(householdId, previous);
+  const window = cushionWindow(today, lastDate);
   const e = await reads.expenses(householdId, window, currency);
   const { average, months } =
-    e.total === null
+    // Without an operation before this month there is no average, even with a share «На кілька місяців» in the window.
+    lastDate === null || e.total === null
       ? { average: null, months: 0 }
       : averageMonthlyExpenses(e.total, e.firstDate, addDays(window.to, 1));
   return {
