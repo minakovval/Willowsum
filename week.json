@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "level": "week",
-  "builtAt": "2026-12-22T21:11:00.943Z",
+  "builtAt": "2026-12-22T21:58:36.263Z",
   "blocks": [
     {
       "id": "d21-product",
@@ -1107,7 +1107,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 2,
+      "value": 50,
       "unit": "хв",
       "threshold": 120,
       "over": false,
@@ -1119,7 +1119,7 @@
       "question": "Наскільки можна вірити цифрам?",
       "owner": "розробка",
       "href": "#week",
-      "value": 549,
+      "value": 597,
       "unit": "хв",
       "threshold": 1560,
       "over": false,
