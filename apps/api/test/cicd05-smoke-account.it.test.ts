@@ -159,6 +159,8 @@ describe("CICD-05@cloud FR 4: the smoke account on a new database", () => {
     ];
     expect(runs.map((r) => r.code)).toEqual([0, 0, 1, 1, 1, 1]);
     expect(runs.at(-1)!.output).toContain("smoke account failed:");
+    // The class and SQLSTATE only: PostgreSQL's own message names the database or the role.
+    expect(runs.at(-1)!.output).not.toContain("no_such_database");
     for (const run of runs) {
       expect(run.output.toLowerCase()).not.toContain("example.invalid");
       expect(run.output).not.toContain(PASSWORD);

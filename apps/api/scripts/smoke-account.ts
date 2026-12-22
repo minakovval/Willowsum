@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { createAccountsServices, createFileAccountCreation } from "../src/modules/accounts/index.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createFxReporting } from "../src/modules/fx-rates/index.ts";
-import { createHouseholdSpaces, createSpaceKeys, createSpaceTodays } from "../src/modules/household/index.ts";
+import { createHouseholdSpaces, createSpaceTodays } from "../src/modules/household/index.ts";
 import { createSmokeAccounts } from "../src/modules/identity/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
@@ -47,6 +47,8 @@ function walletId(householdId: string): string {
   const h = createHash("sha256").update(`smoke-wallet:${householdId}`).digest("hex");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
+
+const noKeys = () => Promise.reject(new Error("smoke account: nothing to seal or open"));
 
 let databases: ModuleDatabases | undefined;
 try {
@@ -92,7 +94,8 @@ try {
       createAccountsServices({
         ledger: createLedger(databases.for("ledger")),
         liabilities: createLiabilities(databases.for("liabilities"), audit),
-        keys: createSpaceKeys(databases.for("household"), audit, kms),
+        // The account has no number, so nothing is sealed: the command gets no `SpaceKeys` (ARC-01@poc FR 2).
+        keys: { seal: noKeys, open: noKeys },
         fx: createFxReporting({ db: databases.for("fx-rates"), now }),
         audit,
         clock: { now },
