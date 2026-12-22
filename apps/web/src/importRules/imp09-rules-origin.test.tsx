@@ -101,6 +101,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe.each(["files", "review"] as const)("IMP-09@poc FR 1: rules opened from «%s»", (from) => {
+  it("CMP-14@main-flows «Кроки · стани»: the row over the rules is in the page size", async () => {
+    open(rulesHash(from));
+    await screen.findByRole("button", { name: "Скасувати" });
+    expect(screen.getByRole("list", { name: "Кроки імпорту" }).getAttribute("data-size")).toBe("page");
+  });
+
   it("IMP-08@main-flows FR 6: cancel returns there", async () => {
     open(rulesHash(from));
     fireEvent.click(await screen.findByRole("button", { name: "Скасувати" }));
