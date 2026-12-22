@@ -694,4 +694,49 @@ describe("IMP-08@main-flows G14: an account currency that was not recognised and
     expect(alert.textContent).toContain("Третя");
     expect(alert.textContent).not.toContain("Решту рішень збережено");
   });
+
+  it("IMP-08@main-flows FR 8: a refused «Додати до іншого…» is named though its row is folded into the target", async () => {
+    const key = `POST /v1/import/batches/${BATCH}/decisions`;
+    const { client } = api(THREE, {
+      [key]: (c) => {
+        const list = (c.body as { decisions: { action: string }[] }).decisions;
+        const i = list.findIndex((d) => d.action === "merge");
+        return i < 0 ? { status: 200, body: { version: 4 } } : refusal(i, "NOT_IN_CHECKS");
+      },
+    });
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    fireEvent.change(action("Перша"), { target: { value: "merge" } });
+    fireEvent.change(rowOf("Перша").getAllByRole("combobox")[1]!, { target: { value: `${F1}|a1` } });
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Перша: це рішення не підходить до файлу",
+    );
+  });
+
+  it("IMP-08@main-flows FR 6: a row of several files is not offered a target that is not in all of them", async () => {
+    const both = {
+      ...row("a0", "Перша", 9, { decision: "existing", accountId: ACC1 }),
+      parts: [
+        { fileId: F1, key: "a0" },
+        { fileId: F2, key: "a0" },
+      ],
+    };
+    const { client } = api([both, row("a1", "Друга", 8)], {}, [account(ACC1, "Основна", "1111")]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const merge = within(action("Перша")).getByRole("option", { name: "Додати до іншого…" });
+    expect((merge as HTMLOptionElement).disabled).toBe(true);
+  });
+
+  it("IMP-08@main-flows FR 8: while another choice is being completed, the old refusal is not its reason", async () => {
+    const { client } = api(THREE, refuses({ a1: "ACCOUNT_NAME_REQUIRED" }), [
+      account(ACC1, "Основна", "1111"),
+    ]);
+    renderAt(at, client);
+    await screen.findByRole("alert");
+    fireEvent.change(action("Друга"), { target: { value: "existing" } });
+    expect(body().queryByText(/немає назви для нового рахунку/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(nextClosed()).toBe(true);
+  });
 });

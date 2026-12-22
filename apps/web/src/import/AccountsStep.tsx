@@ -19,6 +19,7 @@ import type { AccountItem } from "./api.ts";
 import { CURRENCY_OF_ACCOUNT, readingOf } from "./accountCurrencyApi.ts";
 import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
+  complete,
   createdCount,
   currencyUnknown,
   hasTarget,
@@ -149,11 +150,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       : askable
         ? t("importAccounts.next.currency", { names: step.needCurrency.join(", ") })
         : t("importAccounts.next.choose");
-  const refusedRows = shown.flatMap((s) => {
-    const issue = step.refused.get(s.id);
-    return issue === undefined
+  // Every row, not only the shown: a refused «Додати до іншого…» is folded into its target. A choice still being completed
+  // has not been sent, so an older refusal is not its reason.
+  const refusedRows = step.rows.flatMap((r) => {
+    const id = rowId(r);
+    const issue = step.refused.get(id);
+    return issue === undefined || !complete(choices.get(id), r)
       ? []
-      : [{ id: s.id, name: s.row.name ?? t("importAccounts.unnamed"), reason: t(reasonKey(issue)) }];
+      : [{ id, name: r.name ?? t("importAccounts.unnamed"), reason: t(reasonKey(issue)) }];
   });
 
   /** FR 7: the fact of a row's currency; «Це мій наявний» with a chosen account takes the account's. */
@@ -372,7 +376,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 ))}
               </fieldset>
             ) : null}
-            {step.refused.has(id) ? (
+            {step.refused.has(id) && complete(choice, r) ? (
               <span className="imp-note imp-acc-refused">
                 {t("importAccounts.refused.row", { reason: t(reasonKey(step.refused.get(id)!)) })}
               </span>
