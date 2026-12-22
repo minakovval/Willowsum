@@ -1,7 +1,7 @@
 import type { Money } from "@willowsum/domain-kernel";
 import { normalized, OWN_ACCOUNT_WORDS, TRANSFER_WORDS } from "./one-sided.ts";
 import { merchantKey } from "./refunds.ts";
-import type { Confidence } from "./scoring.ts";
+import { AMBIGUITY_POINTS, type Confidence } from "./scoring.ts";
 
 /**
  * IMP-03@PoC FR 25–27 «Очевидна пара», FR 30, pure: which proposals the system joins itself. Fail closed: whatever is not
@@ -92,4 +92,25 @@ export function shownConfidence(
   pair: { readonly partial: boolean; readonly ambiguous: boolean },
 ): Confidence {
   return confidence === "high" && (pair.partial || pair.ambiguous) ? "medium" : confidence;
+}
+
+/** A scored candidate of any kind, as the confidence reads it: its two transactions and its score. */
+export interface ScoredLink {
+  readonly firstId: string;
+  readonly secondId: string;
+  readonly score: number;
+  readonly refund: boolean;
+}
+
+/**
+ * FR 30: whether a proposal is ambiguous — another candidate of any kind shares a side and is within `AMBIGUITY_POINTS`
+ * of it, or the refund also fits another purchase.
+ */
+export function isAmbiguousPair(pair: ScoredLink, candidates: readonly ScoredLink[]): boolean {
+  return candidates.some((other) => {
+    if (other.firstId === pair.firstId && other.secondId === pair.secondId) return false;
+    if (pair.refund && other.refund && other.secondId === pair.secondId) return true;
+    const shares = [other.firstId, other.secondId].some((id) => id === pair.firstId || id === pair.secondId);
+    return shares && other.score >= pair.score - AMBIGUITY_POINTS;
+  });
 }

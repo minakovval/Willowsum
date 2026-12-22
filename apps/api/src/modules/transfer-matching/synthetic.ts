@@ -42,4 +42,12 @@ export const synthetic = [
         };
     },
   }),
+  defineSyntheticTable({
+    table: "transfer_matching.pair_unpairs",
+    perHousehold: 2,
+    *rows({ household, rng, count }) {
+      for (let i = 0; i < count; i++)
+        yield { household_id: household.id, purchase_id: rng.uuid(), refund_id: rng.uuid() };
+    },
+  }),
 ];
