@@ -16,12 +16,13 @@ const at = (min) => `2026-12-22T01:${String(min).padStart(2, '0')}:00Z`;
 const check = (name, conclusion, suite, min = 5) => ({ id: suite * 100, name, status: conclusion ? 'completed' : 'in_progress', conclusion, started_at: at(min), app: APP, check_suite: { id: suite } });
 const flow = (suite, path, event = 'pull_request', min = 5) => ({ check_suite_id: suite, path, created_at: at(min), head_sha: HEAD, event, head_branch: 'feature', head_repository: { id: 1, owner: OWNER } });
 const WEB = check('web', 'success', 1);
+const REQS = check('requirements', 'success', 1);
 const GATE_RED = check('merge-gate', 'failure', 2);
 const FLOWS = [flow(1, CHECKS), flow(2, GATE)];
 const READY_ON = (id, commit) => ({ id, commit_id: commit, body: 'Verdict: Ready', submitted_at: at(id), state: 'COMMENTED', user: OWNER });
 
 /** A PR synced after a Ready verdict on OLD; a posted review joins the list, as on GitHub. */
-function world({ runs = [WEB, GATE_RED], flows = FLOWS, pr = {}, files = [{ filename: 'apps/web/a.ts', additions: 1, deletions: 0 }], reviews = [READY_ON(1, OLD)], onPost } = {}) {
+function world({ runs = [REQS, WEB, GATE_RED], flows = FLOWS, pr = {}, files = [{ filename: 'apps/web/a.ts', additions: 1, deletions: 0 }], reviews = [READY_ON(1, OLD)], onPost } = {}) {
   const w = { runs, flows, reviews: [...reviews], posted: [] };
   w.gh = async (args) => {
     if (args[0] === '-X') {
@@ -56,20 +57,20 @@ const quiet = { sleep: async () => {}, err: () => {} };
 test('sync-confirm: a red, pending or cancelled merge-gate does not stop the verdict, and the review says it was left out', async () => {
   for (const gate of [GATE_RED, check('merge-gate', null, 2), check('merge-gate', 'cancelled', 2)]) {
     for (const options of [ci, { acceptCancelled: true }]) {
-      const w = world({ runs: [WEB, gate] });
+      const w = world({ runs: [REQS, WEB, gate] });
       const r = await confirm(w, options);
       assert.equal(r.posted, 1, r.lines.join('\n'));
-      assert.match(w.posted[0], /1 check runs success\/skipped .*merge-gate not counted/);
+      assert.match(w.posted[0], /2 check runs success\/skipped .*merge-gate not counted/);
     }
   }
 });
 
 test('sync-confirm: any other red or pending check, deferred heavy tests or no other check still post nothing', async () => {
   const cases = [
-    [[WEB, GATE_RED, check('api', 'failure', 1)], /not green.*api=failure/],
-    [[WEB, GATE_RED, check('secrets', 'failure', 1)], /not green.*secrets=failure/],
-    [[WEB, GATE_RED, check('e2e', null, 1)], /not completed.*e2e/],
-    [[WEB, GATE_RED, check('heavy-tests-deferred', 'success', 1)], /heavy tests deferred/],
+    [[REQS, WEB, GATE_RED, check('api', 'failure', 1)], /not green.*api=failure/],
+    [[REQS, WEB, GATE_RED, check('secrets', 'failure', 1)], /not green.*secrets=failure/],
+    [[REQS, WEB, GATE_RED, check('e2e', null, 1)], /not completed.*e2e/],
+    [[REQS, WEB, GATE_RED, check('heavy-tests-deferred', 'success', 1)], /heavy tests deferred/],
     [[GATE_RED], /no check runs yet/],
   ];
   for (const [runs, text] of cases) {
@@ -89,8 +90,32 @@ test('sync-confirm: only merge-gate of merge-gate.yml is left out; a namesake of
     assert.match(r.lines[0], /not green.*merge-gate=failure/);
   }
   // Another check of the merge-gate workflow is not the gate.
-  const other = world({ runs: [WEB, check('other', 'failure', 2)] });
+  const other = world({ runs: [REQS, WEB, check('other', 'failure', 2)] });
   assert.equal((await confirm(other)).posted, 0);
+});
+
+test('sync-confirm: right after a sync, before requirements and web are there, nothing is posted', async () => {
+  const quick = check('sensitive-label', 'success', 1);
+  for (const [runs, text] of [
+    [[quick, GATE_RED], /no requirements, web check .*not finished/],
+    [[quick, REQS, GATE_RED], /no web check/],
+    [[quick, WEB, GATE_RED], /no requirements check/],
+  ]) {
+    const w = world({ runs });
+    const r = await confirm(w);
+    assert.equal(r.posted, 0, String(text));
+    assert.match(r.lines[0], text);
+  }
+});
+
+test('sync-confirm keeps the CI options of its caller: automerge replaces no old failure, the CLI no cancelled twin', async () => {
+  const oldFailure = { runs: [REQS, WEB, check('web', 'failure', 4, 3), GATE_RED], flows: [...FLOWS, flow(4, CHECKS, 'pull_request', 3)] };
+  assert.equal((await confirm(world(oldFailure), { acceptSuperseded: true })).posted, 1);
+  assert.equal((await confirm(world(oldFailure), { acceptCancelled: true })).posted, 0);
+  // A cancelled run with a later success, but no workflow run that orders them by event.
+  const twin = { runs: [REQS, WEB, check('web', 'cancelled', 4, 3), GATE_RED] };
+  assert.equal((await confirm(world(twin), { acceptCancelled: true })).posted, 1);
+  assert.equal((await confirm(world(twin), { acceptSuperseded: true })).posted, 0);
 });
 
 test('the merge stays blocked while merge-gate is red, and opens once its review run is green', async () => {
@@ -115,7 +140,7 @@ test('after the confirmation the size, the owner line and the round limit still 
   ];
   for (const [over, text] of cases) {
     // The other checks and merge-gate itself are green after the review: only the condition under test is left.
-    const w = world({ ...over, onPost: (x) => { x.runs = [WEB, check('merge-gate', 'success', 3, 51)]; x.flows = [flow(1, CHECKS), flow(3, GATE, 'pull_request_review', 51)]; } });
+    const w = world({ ...over, onPost: (x) => { x.runs = [REQS, WEB, check('merge-gate', 'success', 3, 51)]; x.flows = [flow(1, CHECKS), flow(3, GATE, 'pull_request_review', 51)]; } });
     const lines = [];
     const code = await main(['7', '--sync-confirm'], { gh: w.gh, git, syncOptions: { fetch: false }, out: (s) => lines.push(s), ...quiet });
     assert.equal(w.posted.length, 1, lines.join('\n'));

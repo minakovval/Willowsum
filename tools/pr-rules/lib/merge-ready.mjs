@@ -110,10 +110,14 @@ const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
 export const SECURITY_JOBS = new Set(['secrets', 'security']);
 const MERGE_GATE = { name: 'merge-gate', path: '.github/workflows/merge-gate.yml' };
 
+const NEEDED_BEFORE_VERDICT = ['requirements', 'web'];
+
 /**
  * CI for `syncConfirm` only: every check on `sha` except `merge-gate` of `merge-gate.yml`. After a sync that check is
  * red until a verdict names the new head, the very verdict `syncConfirm` posts, so counting it is a deadlock. It is
  * matched by its workflow file (runs unreadable → nothing left out). The merge still needs it green: `evaluate` counts it.
+ * With the gate left out, `requirements` and `web` must be among the counted checks (as `ml.sh` waits for them): right
+ * after a sync one quick check may be the only finished one, and before this exception the red gate stopped that case.
  */
 async function ciBeforeVerdict(gh, sha, ciOptions) {
   const runs = await checkRuns(gh, sha);
@@ -121,7 +125,10 @@ async function ciBeforeVerdict(gh, sha, ciOptions) {
   try { workflows = await workflowRuns(gh, sha); } catch { workflows = new Map(); }
   const rest = runs.filter((r) => !(r.name === MERGE_GATE.name && workflows.get(r.check_suite?.id)?.path === MERGE_GATE.path));
   const v = ciVerdict(rest, sha, { ...ciOptions, workflows });
-  return rest.length < runs.length ? { ...v, text: `${v.text}; merge-gate not counted (it waits for this verdict)` } : v;
+  if (rest.length === runs.length) return v;
+  const missing = NEEDED_BEFORE_VERDICT.filter((name) => !rest.some((r) => r.name === name));
+  if (v.ok && missing.length) return { done: false, ok: false, text: `CI: no ${missing.join(', ')} check on ${short(sha)} yet (not finished)` };
+  return { ...v, text: `${v.text}; merge-gate not counted (it waits for this verdict)` };
 }
 
 /**
