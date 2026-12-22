@@ -1,6 +1,6 @@
 # Project roles
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-21
 
 Read when the pipeline is coordinated by a project, not by one lead session. Rules, reviews and quality gates are the
 same as in [SKILL.md](../SKILL.md); only who coordinates changes. Exactly one owner of repo work at any time: the lead
@@ -29,7 +29,7 @@ until the boundary, then the project; a rollback is the reverse.
   numbered message (owner, 2026-12-20, [log](../../../../docs/decisions/log/2026-12-20-owner-lead-leftovers.md)).
 - **Weekly review**: on Sonnet; its «Питання власнику» come as ready cards (question, 2–4 options, advice), and the
   coordinator posts them in the same day ([weekly review](../../../references/weekly-review.md)).
-- **Subscription**: a thread subscribes to its own PR only while it waits for the merge, never to others. Every wake rewrites the cache after a pause, so a thread acts on the whole CI result, not on each check; two or more Ready PRs are merged as a group (`tools/lead/batch.mjs`).
+- **Subscription**: a thread subscribes to its own PR only while it waits for the merge, never to others. Every wake rewrites the cache after a pause, so a thread acts on the whole CI result, not on each check; it marks its PR ready only when the reviews are Ready, which starts the heavy tests; two or more Ready PRs are merged as a group (`tools/lead/batch.mjs`).
 - **Process work** (owner, 2026-12-20): the coordinator owns it; until 2026-12-27 no new audit or rule threads, and process PRs stay within the 15 % daily budget of [token economy](token-economy.md).
 - **Slots**: each thread container runs one thread alone, so it uses slot `k=1` (ports: [own ports](../../../references/own-ports.md)).
 - **Language**: the owner-language Stop hook (`tools/lead-hooks/owner-language.mjs`) also checks the coordinator and the
