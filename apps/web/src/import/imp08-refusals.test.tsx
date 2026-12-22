@@ -330,4 +330,50 @@ describe("IMP-08@main-flows FR 12: rows «Перевірка» cannot check are 
     fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
     await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 9, action: "exclude" }]));
   });
+
+  it("IMP-08@main-flows FR 12, FR 13: rows with no currency that go to an existing account, also added to it, are asked about, the apply refuses them; those of a created account are not", async () => {
+    const decided = (account: string, action: string) => ({
+      kind: "file-account",
+      fileId: F1,
+      account,
+      action,
+    });
+    const sent = open(
+      [
+        { ...decided("a0", "existing"), accountId: ACCOUNT },
+        { ...decided("a1", "create"), currency: "EUR" },
+        { ...decided("a2", "merge"), into: "a0" },
+        { ...decided("a3", "merge"), into: "a1" },
+      ],
+      {
+        pages: [
+          [{ ...NO_CURRENCY, account: "a1" }],
+          [
+            { ...NO_CURRENCY, row: 3, account: "a0" },
+            { ...NO_CURRENCY, row: 4, account: "a1" },
+            { ...NO_CURRENCY, row: 5, account: "a2" },
+            { ...NO_CURRENCY, row: 6, account: "a3" },
+          ],
+        ],
+      },
+    );
+    expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+    expect(canApply()).toBe(false);
+    fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+    const skip = (row: number) => ({ kind: "row", fileId: F1, row, action: "exclude" });
+    await waitFor(() => expect(sent).toEqual([skip(3), skip(5)]));
+  });
+
+  it.each(["fee-unreadable", "fee-basis-unknown"])(
+    "IMP-08@main-flows FR 12, FR 13: a row with no currency and a fee the apply refuses (%s) is asked about",
+    async (flag) => {
+      const sent = open([], {
+        pages: [[NO_CURRENCY], [{ ...NO_CURRENCY, row: 5, flags: ["currency-missing", flag] }]],
+      });
+      expect(await screen.findByText("1 питання перед записом")).toBeTruthy();
+      expect(canApply()).toBe(false);
+      fireEvent.click(screen.getByRole("radio", { name: /Пропустити ці рядки/ }));
+      await waitFor(() => expect(sent).toEqual([{ kind: "row", fileId: F1, row: 5, action: "exclude" }]));
+    },
+  );
 });

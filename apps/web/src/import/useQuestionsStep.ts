@@ -38,8 +38,19 @@ export type QuestionsView =
       /** IMP-04@main-flows FR 3: the accepted, read files that may be a table imported before; each is compared. */
       readonly compared: readonly string[];
       /** The files with no account of their own: see `errorRows`. */
-      readonly unbound: ReadonlySet<string>;
+      readonly unbound: Unbound;
     };
+
+/** By file with no account of its own: the keys (`a0`…) of its accounts whose rows go to an existing account. */
+type Unbound = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** The keys of the file's accounts decided «Це мій наявний», and of those added to such an account. */
+function toExisting(decisions: readonly DecisionInput[], fileId: string): ReadonlySet<string> {
+  const of = decisions.flatMap((x) => (x.kind === "file-account" && x.fileId === fileId ? [x] : []));
+  const chosen = new Set(of.flatMap((x) => (x.action === "existing" ? [x.account] : [])));
+  const added = of.filter((x) => x.action === "merge" && x.into !== undefined && chosen.has(x.into));
+  return new Set([...chosen, ...added.map((x) => x.account)]);
+}
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** The pages of the file's rows read to find one row's values: the first error row is near the start in practice. */
@@ -88,15 +99,17 @@ async function rowWithDate(
 }
 
 /**
- * All rows of the file the review calls errors. `unbound` — a file with no account of its own: its review cannot take a
- * row's currency from the «Рахунки» decision and calls such rows errors, but the apply writes them. They are left out:
- * nobody is asked about them and «Пропустити ці рядки» never drops them.
+ * All rows of the file the review calls errors. `existing` — of a file with no account of its own, else undefined: its
+ * review cannot take a row's currency from the «Рахунки» decision and calls such rows errors, but the apply writes them
+ * in the currency of the account it creates. They are left out: nobody is asked about them and «Пропустити ці рядки»
+ * never drops them. The apply refuses, and so the step asks about, the rows of an existing account (it gives them no
+ * currency) and the rows whose fee does not read: the review names only the currency of these.
  */
 async function errorRows(
   api: ReturnType<typeof useAuthApi>,
   batchId: string,
   fileId: string,
-  unbound: boolean,
+  existing: ReadonlySet<string> | undefined,
 ): Promise<readonly ReviewRow[] | Failed> {
   const rows: ReviewRow[] = [];
   let cursor: string | null = null;
@@ -108,10 +121,15 @@ async function errorRows(
     rows.push(...o.data.items);
     cursor = o.data.nextCursor;
   } while (cursor);
-  return unbound
-    ? rows.filter((x) => !(x.issue === "currency" && x.flags.includes("currency-missing")))
-    : rows;
+  if (!existing) return rows;
+  const written = (x: ReviewRow) =>
+    x.issue === "currency" &&
+    x.flags.includes("currency-missing") &&
+    !x.flags.some((f) => FEE_FLAGS.has(f)) &&
+    !(x.account !== null && existing.has(x.account));
+  return rows.filter((x) => !written(x));
 }
+const FEE_FLAGS: ReadonlySet<string> = new Set(["fee-unreadable", "fee-basis-unknown"]);
 const isRows = (x: readonly ReviewRow[] | Failed): x is readonly ReviewRow[] => Array.isArray(x);
 
 /**
@@ -183,8 +201,10 @@ export function useQuestionsStep(batchId: string) {
               : [],
           ),
         );
-        const unbound = new Set(
-          p.data.files.filter((x) => x.accountId === null && !own.has(x.fileId)).map((x) => x.fileId),
+        const unbound: Unbound = new Map(
+          p.data.files
+            .filter((x) => x.accountId === null && !own.has(x.fileId))
+            .map((x) => [x.fileId, toExisting(d.data, x.fileId)]),
         );
         const entries = await Promise.all(
           listed.map(async (f): Promise<readonly [string, FileData] | Failed> => {
@@ -202,7 +222,8 @@ export function useQuestionsStep(batchId: string) {
             };
             if (!dups.ok) return dups;
             // Only an unbound file needs all its error rows: the count without those the apply writes.
-            const all = unbound.has(f.fileId) ? await errorRows(api, batchId, f.fileId, true) : null;
+            const existing = unbound.get(f.fileId);
+            const all = existing ? await errorRows(api, batchId, f.fileId, existing) : null;
             if (all && !isRows(all)) return all;
             const errorItems = all ?? (errors.ok ? errors.data.items : null);
             const { counts } = review.data;
@@ -283,7 +304,8 @@ export function useQuestionsStep(batchId: string) {
   /** «Пропустити ці рядки»: one exclusion per row with an error the question counts, all pages. */
   const skipErrors = useCallback(
     async (fileId: string) => {
-      const rows = await errorRows(api, batchId, fileId, view.kind === "ready" && view.unbound.has(fileId));
+      const existing = view.kind === "ready" ? view.unbound.get(fileId) : undefined;
+      const rows = await errorRows(api, batchId, fileId, existing);
       if (!isRows(rows)) {
         setDecisionFailure(failureOf(rows));
         return false;
