@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T09:49:13.612Z",
-  "sha": "5ff2adeb038258cdc3bb1aaead934fce9349b226",
+  "generatedAt": "2026-12-22T09:54:38.082Z",
+  "sha": "ed4982cc81cab66ac62b4148cbe716c3b8b5d63a",
   "releases": [
     {
       "release": "PoC",
@@ -88,11 +88,11 @@
       "release": "accounts",
       "slices": 65,
       "FR": {
-        "covered": 534,
+        "covered": 535,
         "total": 642
       },
       "AC": {
-        "covered": 408,
+        "covered": 411,
         "total": 516
       },
       "EC": {
@@ -100,7 +100,7 @@
         "total": 79
       },
       "items": {
-        "covered": 1009,
+        "covered": 1013,
         "total": 1237
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3480,
-    "mentions": 17939
+    "covered": 3484,
+    "mentions": 17981
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3148,6 +3148,7 @@
     "FIN-12:035f9cdfeff0c6d7",
     "FIN-12:078715fb93c4ac59",
     "FIN-12:0c7f0c9b26e97a57",
+    "FIN-12:0cff44e63061bb90",
     "FIN-12:1669d823e5c7d9de",
     "FIN-12:1a470be0c325105d",
     "FIN-12:1aff7838d584fcf2",
@@ -3162,13 +3163,16 @@
     "FIN-12:5e1415cca58198e3",
     "FIN-12:61c66616c81b007e",
     "FIN-12:6533bdead797269a",
+    "FIN-12:6543fcdaf2a6295a",
     "FIN-12:677cc94726db9952",
     "FIN-12:67ac2662a4841c4b",
     "FIN-12:6c14eda50fbaaef9",
+    "FIN-12:6c4f25217d3eec44",
     "FIN-12:6cddcdba77327092",
     "FIN-12:6ee90950f2258cc9",
     "FIN-12:73c446855618595f",
     "FIN-12:84a6ad330ba5fea3",
+    "FIN-12:87208b14b03889a6",
     "FIN-12:8a412c794d43b33d",
     "FIN-12:8c3e62ca79f49e96",
     "FIN-12:95483fb38085f4d4",
@@ -8234,11 +8238,11 @@
     "slice": "accounts",
     "slices": 65,
     "FR": {
-      "covered": 534,
+      "covered": 535,
       "total": 642
     },
     "AC": {
-      "covered": 408,
+      "covered": 411,
       "total": 516
     },
     "EC": {
@@ -8246,7 +8250,7 @@
       "total": 79
     },
     "items": {
-      "covered": 1009,
+      "covered": 1013,
       "total": 1237
     },
     "features": [
@@ -9307,11 +9311,11 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 15,
+          "covered": 16,
           "total": 18
         },
         "AC": {
-          "covered": 20,
+          "covered": 23,
           "total": 26
         },
         "EC": {
@@ -9319,7 +9323,7 @@
           "total": 2
         },
         "items": {
-          "covered": 37,
+          "covered": 41,
           "total": 46
         },
         "fingerprintErrors": 0,
