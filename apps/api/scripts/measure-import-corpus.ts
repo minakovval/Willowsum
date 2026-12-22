@@ -6,7 +6,13 @@
  *   node apps/api/scripts/measure-import-corpus.ts                      → apps/api/import-corpus/REPORT.md + results.json
  *   node apps/api/scripts/measure-import-corpus.ts --truth <dir>/truth.json --files <dir> --out <dir> [--today YYYY-MM-DD]
  *                                                                       → another set with a truth.json
- *                                                                         ({ "<file>": { rows: [[date, amount, currency]] } })
+ *                                                                         ({ "<file>": { rows: [[date, amount, currency, status?, booked?]],
+ *                                                                            accounts?: n } })
+ *                                                                         booked: the booking date where the file has one
+ *                                                                         that differs; when given, the date is compared
+ *                                                                         with it (stage-0 letter), else with the
+ *                                                                         operation date (IMP-18 FR 4).
+ * Outcome 4 «правильна відмова» is never given yet: no file of these sets should be refused, so a file with no row is 6.
  *
  * The app's context is what an import has before any answer: the account's currency (and whether it holds several) and
  * today's date. No locale, country or template is given, so the engine's own recognition is what is measured.
@@ -24,6 +30,13 @@ interface TruthRow {
   readonly currency: string;
   /** The description as written; absent in a truth.json of another set (the text is then not compared). */
   readonly description?: string;
+  /** The bank's state of the row when it is not a done operation: pending («processing») or declined («failed»). */
+  readonly status?: "processing" | "failed";
+  /**
+   * The booking date when the file also prints another date (`date` is then the operation date). The stage-0 protocol
+   * requires the booking date; the operation date is extra and its absence counts in completeness, not as a wrong date.
+   */
+  readonly booked?: string;
 }
 
 interface Truth {
@@ -35,24 +48,41 @@ interface Truth {
   readonly accountCurrency: string;
   readonly multiCurrency: boolean;
   readonly heldOut?: boolean;
+  /** Accounts the file really holds (several cards in one export); 1 when absent. */
+  readonly accounts?: number;
   readonly nuances: readonly string[];
   readonly rows: readonly TruthRow[];
 }
 
+// The eight results of a file in the stage-0 protocol (file-recognition programme, «Вісім результатів файлу»), and one
+// more outside them. A question stops the import until it is answered: «Підтвердити рахунки» of a wide file and the
+// balance choice of a control-sum mismatch (IMP-05@main-flows FR 5, FR 6). Everything else the engine says — a
+// clarification with its chosen reading, an unconfirmed sign, a row or batch flag — is a flag: it does not stop the import.
 type Outcome =
-  "clean" | "asked-right" | "flagged-wrong" | "asked-wrong" | "silent-money" | "silent-text" | "refused";
+  | "clean"
+  | "flagged-right"
+  | "asked-right"
+  | "refused-right"
+  | "flagged-wrong"
+  | "refused"
+  | "silent-text"
+  | "silent-money"
+  | "undetermined";
 const OUTCOME_TEXT: Record<Outcome, string> = {
-  clean: "без питань, правильно",
-  "asked-right": "з питаннями, правильно",
-  "flagged-wrong": "помилка, кожен хибний рядок позначено",
-  "asked-wrong": "помилка, файл питає до імпорту",
-  "silent-money": "тиха помилка в грошах чи фактах",
-  "silent-text": "тиха помилка лише в тексті",
-  refused: "не прочитано (0 рядків або збій)",
+  clean: "1 правильно без запитань",
+  "flagged-right": "2 правильно із зайвою позначкою",
+  "asked-right": "3 правильно після запитань",
+  "refused-right": "4 правильна відмова",
+  "flagged-wrong": "5 помилка з попередженням",
+  refused: "6 не прочитано",
+  "silent-text": "7 тиха помилка в тексті",
+  "silent-money": "8 тиха помилка в грошах чи фактах",
+  undetermined: "не визначено: питання, відповідь на яке скрипт не підставляє",
 };
 const SILENT: readonly Outcome[] = ["silent-money", "silent-text"];
 
-type WrongKind = "date" | "amount" | "sign" | "currency" | "text" | "account" | "missing" | "extra";
+type WrongKind =
+  "date" | "amount" | "sign" | "currency" | "status" | "pending" | "text" | "account" | "missing" | "extra";
 
 interface Result {
   readonly file: string;
@@ -89,16 +119,27 @@ const filesDir = option("--files") ?? join(corpus, "files");
 const outDir = option("--out") ?? corpus;
 const today = option("--today") ?? "2025-12-31";
 
+/** The row's state as the truth names it: none for a done operation («» in a truth.json row too), else one of two. */
+function statusOf(value: string | undefined, file: string): Pick<TruthRow, "status"> {
+  if (value === undefined || value === "") return {};
+  if (value === "processing" || value === "failed") return { status: value };
+  throw new Error(`truth: unknown row status «${value}» in ${file}`);
+}
+
 function truths(): Truth[] {
   if (!truthFile) {
     return readdirSync(filesDir)
       .filter((f) => f.endsWith(".expected.json"))
       .sort()
-      .map((f) => JSON.parse(readFileSync(join(filesDir, f), "utf8")) as Truth);
+      .map((f) => {
+        const truth = JSON.parse(readFileSync(join(filesDir, f), "utf8")) as Truth;
+        for (const r of truth.rows) statusOf(r.status, truth.file);
+        return truth;
+      });
   }
   const raw = JSON.parse(readFileSync(truthFile, "utf8")) as Record<
     string,
-    { rows?: readonly (readonly string[])[] }
+    { rows?: readonly (readonly string[])[]; accounts?: number }
   >;
   return Object.entries(raw)
     .filter(([, t]) => Array.isArray(t.rows))
@@ -107,11 +148,15 @@ function truths(): Truth[] {
       const inside = relative(filesDir, resolve(filesDir, file));
       if (isAbsolute(file) || inside === ".." || inside.startsWith(`..${sep}`))
         throw new Error(`truth.json names a file outside --files: ${file}`);
-      const rows = t.rows!.map(([date, amount, currency]) => ({
-        date: date!,
-        amount: amount!,
-        currency: currency!,
-      }));
+      const rows = t.rows!.map(([date, amount, currency, status, booked]) => {
+        return {
+          date: date!,
+          amount: amount!,
+          currency: currency!,
+          ...statusOf(status, file),
+          ...(booked ? { booked } : {}),
+        };
+      });
       const currencies = [...new Set(rows.map((r) => r.currency))];
       const country = /^\d+-([a-z]{2})-/.exec(file)?.[1]?.toUpperCase() ?? "—";
       return {
@@ -122,11 +167,15 @@ function truths(): Truth[] {
         encoding: "—",
         accountCurrency: currencies[0] ?? "EUR",
         multiCurrency: currencies.length > 1,
+        ...(Number.isInteger(t.accounts) && t.accounts! > 1 ? { accounts: t.accounts } : {}),
         nuances: [],
         rows,
       };
     });
 }
+
+/** The date the engine must give: the booking date where the file prints it apart from the operation date. */
+const dateOf = (t: TruthRow): string => t.booked ?? t.date;
 
 const same = (a: string | null | undefined, b: string): boolean => {
   if (a === null || a === undefined) return false;
@@ -154,7 +203,18 @@ for (const truth of truths()) {
     heldOut: truth.heldOut === true,
     expectedRows: truth.rows.length,
   };
-  const wrong = { date: 0, amount: 0, sign: 0, currency: 0, text: 0, account: 0, missing: 0, extra: 0 };
+  const wrong = {
+    date: 0,
+    amount: 0,
+    sign: 0,
+    currency: 0,
+    status: 0,
+    pending: 0,
+    text: 0,
+    account: 0,
+    missing: 0,
+    extra: 0,
+  };
   try {
     const parsed = await parser.parse(
       bytes,
@@ -168,39 +228,50 @@ for (const truth of truths()) {
       },
     );
     const events = parsed.events.events;
+    // What the engine says about the file, for the report: flags and the questions that stop the import.
     const questions = new Set<string>();
     for (const c of parsed.checks.clarifications) questions.add(`уточнення:${c.kind}`);
     for (const f of parsed.checks.flags)
       if (f.code !== "balance-not-checked") questions.add(`файл:${f.code}`);
     for (const e of events) for (const f of e.flags) questions.add(`рядок:${f}`);
     if (parsed.checks.signs.unconfirmed.length > 0) questions.add("знак не підтверджено");
-    // The file warns when it asks something before import: a clarification or a batch flag. A wrong row is «unwarned» when
-    // one of its wrong fields has no flag of its own about that field (agreed with the research thread, 2026-12-21: «опис
-    // порожній» does not cover a wrong amount; a missing row has no flag; an extra row is covered by any flag). A silent
-    // error (the research's «quiet wrong») is a file with an unwarned wrong row and no file-level question: that row is
-    // applied unless the person happens to look at it.
-    const fileWarns =
-      parsed.checks.clarifications.length > 0 ||
-      parsed.checks.flags.some((f) => f.code !== "balance-not-checked");
+    // IMP-15 FR 3, FR 7: a file with an account list (column, sheet, block or wide) waits for a decision on each account
+    // before anything is imported (review.ts readiness, refusal «file-accounts»); a wide one first for «Підтвердити рахунки».
+    const accountsQuestion = parsed.checks.accounts !== undefined;
+    if (accountsQuestion) questions.add("питання:рахунки файлу");
+    // A control-sum mismatch waits for the balance choice (IMP-05@main-flows FR 2); the choice changes no row.
+    // A file of a foreign account waits for its own question too (IMP-05@main-flows FR 5); answered «мій», it changes no row.
+    const balanceAsked = parsed.checks.flags.some(
+      (f) => f.code === "checksum-mismatch" || f.code === "foreign-account",
+    );
+    const flagged = questions.size > 0;
+    // A field is covered only by a flag about that very field (stage-0: «позначка саме на хибному полі»): «опис порожній»
+    // does not cover a wrong amount, a question about the date not a wrong sum. A missing row is covered only by a warning
+    // that names the unread row, which the engine has none of. An extra row is covered by any flag on it.
     const unconfirmed = new Set(parsed.checks.signs.unconfirmed);
-    const covers = (e: (typeof events)[number], field: WrongKind): boolean => {
+    const dateOrderAsked = parsed.checks.clarifications.some((c) => c.kind === "date-order");
+    const amountAsked = new Set(
+      parsed.checks.clarifications.flatMap((c) => (c.kind === "amount" ? [c.row] : [])),
+    );
+    const cardSign = parsed.checks.flags.some((f) => f.code === "card-sign");
+    type FlagField = "date" | "amount" | "sign" | "currency";
+    const flagsOn = (e: (typeof events)[number]): Set<FlagField> => {
       const has = (re: RegExp): boolean => e.flags.some((f) => re.test(f));
-      switch (field) {
-        case "date":
-          return has(/^(date|calendar)-/);
-        case "amount":
-          return has(/^(amount|precision|fee)-/);
-        case "sign":
-          return unconfirmed.has(e.row) || has(/^(amount-unreadable|sign-)/);
-        case "currency":
-          return has(/^currency-/);
-        case "extra":
-          return e.flags.length > 0 || unconfirmed.has(e.row);
-        default:
-          return false;
-      }
+      const on = new Set<FlagField>();
+      if (dateOrderAsked || has(/^(date|calendar)-/)) on.add("date");
+      if (amountAsked.has(e.row) || has(/^(amount|precision|fee)-/)) on.add("amount");
+      if (cardSign || unconfirmed.has(e.row) || has(/^(amount-unreadable|sign-)/)) on.add("sign");
+      if (has(/^currency-/)) on.add("currency");
+      return on;
     };
-    // One account in the truth: rows spread over several accounts of the file are wrong.
+    const covers = (e: (typeof events)[number], field: WrongKind): boolean => {
+      if (field === "extra") return e.flags.length > 0 || unconfirmed.has(e.row) || flagsOn(e).size > 0;
+      return (
+        (field === "date" || field === "amount" || field === "sign" || field === "currency") &&
+        flagsOn(e).has(field)
+      );
+    };
+    // Rows spread over more accounts than the file really holds (one, unless the truth says more) are wrong.
     const accounts = new Set(events.map((e) => e.account).filter((a) => a !== undefined));
     // Quotes and dashes a legacy code page lacks are written as their ASCII look-alikes (corpus/encode.ts).
     const squash = (t: string): string =>
@@ -213,38 +284,109 @@ for (const truth of truths()) {
         .replace(/\s+/g, " ")
         .trim()
         .toLowerCase();
-    // The truth may list rows oldest first while the file is newest first: compare in both orders, keep the closer one.
-    const tally = (rows: readonly TruthRow[]) => {
-      const w = { date: 0, amount: 0, sign: 0, currency: 0, text: 0, account: 0, missing: 0, extra: 0 };
-      let silent = 0;
-      let silentMoney = 0;
-      for (let i = 0; i < Math.max(events.length, rows.length); i++) {
-        const e = events[i];
-        const t = rows[i];
+    type Event = (typeof events)[number];
+    type Pair = readonly [Event | undefined, TruthRow | undefined];
+    const byIndex = (rows: readonly TruthRow[]): Pair[] =>
+      Array.from({ length: Math.max(events.length, rows.length) }, (_, i) => [events[i], rows[i]] as const);
+    // One extra or missing row near the top shifts every later row when rows are paired by position. So also pair each
+    // truth row with the first unused event of the same date and amount, then of the same date, and what is left over by
+    // position.
+    const byMatch = (rows: readonly TruthRow[]): Pair[] => {
+      const used = new Set<number>();
+      const pairs: Pair[] = [];
+      const leftRows: TruthRow[] = [];
+      for (const t of rows) {
+        const j = events.findIndex(
+          (e, i) => !used.has(i) && e.date === dateOf(t) && same(e.legs[0]?.amount, t.amount),
+        );
+        if (j < 0) leftRows.push(t);
+        else {
+          used.add(j);
+          pairs.push([events[j], t]);
+        }
+      }
+      // Of what is left, a row and an event of the same date are paired first (the amount is what is wrong there).
+      const rest: TruthRow[] = [];
+      for (const t of leftRows) {
+        const j = events.findIndex((e, i) => !used.has(i) && e.date === dateOf(t));
+        if (j < 0) rest.push(t);
+        else {
+          used.add(j);
+          pairs.push([events[j], t]);
+        }
+      }
+      const leftEvents = events.filter((_, i) => !used.has(i));
+      for (let i = 0; i < Math.max(leftEvents.length, rest.length); i++) pairs.push([leftEvents[i], rest[i]]);
+      return pairs;
+    };
+    // The truth may list rows oldest first while the file is newest first: compare in both orders and by matching rows,
+    // keep the closest.
+    const tally = (pairs: readonly Pair[]) => {
+      const w = {
+        date: 0,
+        amount: 0,
+        sign: 0,
+        currency: 0,
+        status: 0,
+        pending: 0,
+        text: 0,
+        account: 0,
+        missing: 0,
+        extra: 0,
+      };
+      const rowsBad: { readonly e: Event | undefined; readonly bad: readonly WrongKind[] }[] = [];
+      for (const [e, t] of pairs) {
         const bad: WrongKind[] = [];
         if (!e) bad.push("missing");
         else if (!t) bad.push("extra");
         else {
-          if (e.date !== t.date) bad.push("date");
+          if (e.date !== dateOf(t)) bad.push("date");
           const amount = e.legs[0]?.amount;
           if (negated(amount, t.amount)) bad.push("sign");
           else if (!same(amount, t.amount)) bad.push("amount");
           if ((e.currency ?? e.legs[0]?.currency) !== t.currency) bad.push("currency");
           if (t.description !== undefined && !squash(e.description ?? "").includes(squash(t.description)))
             bad.push("text");
-          if (accounts.size > 1) bad.push("account");
+          // A declined row read as done (or the reverse) is an invented or lost operation: the engine keeps a declined row out
+          // of the sums. A lost «pending» state is an optional field of stage 0: it counts toward completeness only.
+          const read = e.bankStatus ?? undefined;
+          if (read !== t.status) bad.push(read === "failed" || t.status === "failed" ? "status" : "pending");
+          if (accounts.size > (truth.accounts ?? 1)) bad.push("account");
         }
         for (const k of bad) w[k]++;
-        const open = e ? bad.filter((k) => !covers(e, k)) : bad;
+        rowsBad.push({ e, bad });
+      }
+      // Stage-0: when more than a tenth of the fields carry a flag and not every flagged field is really wrong, the flags
+      // count for nothing (a file that flags everything warns about nothing). Fields: date, amount, sign, currency of each
+      // read row; an extra row's flags are about the row and are left out.
+      let flaggedFields = 0;
+      let flaggedNeedless = 0;
+      let fields = 0;
+      for (const { e, bad } of rowsBad) {
+        if (!e || bad.includes("extra")) continue;
+        fields += 4;
+        for (const f of flagsOn(e)) {
+          flaggedFields++;
+          if (!bad.includes(f) && !(f === "sign" && bad.includes("amount"))) flaggedNeedless++;
+        }
+      }
+      const flagsCount = !(flaggedFields > fields / 10 && flaggedNeedless > 0);
+      let silent = 0;
+      let silentMoney = 0;
+      for (const { e, bad } of rowsBad) {
+        const errors = bad.filter((k) => k !== "pending");
+        const open = e && flagsCount ? errors.filter((k) => !covers(e, k)) : errors;
         if (open.length > 0) silent++;
         if (open.some((k) => k !== "text")) silentMoney++;
       }
-      return { w, silent, silentMoney };
+      return { w, silent, silentMoney, flagsCount };
     };
     const sum = (w: typeof wrong): number => Object.values(w).reduce((a, b) => a + b, 0);
-    const forward = tally(truth.rows);
-    const backward = tally([...truth.rows].reverse());
-    const best = sum(backward.w) < sum(forward.w) ? backward : forward;
+    const best = [
+      tally(byIndex(truth.rows)),
+      tally(byIndex([...truth.rows].reverse())),
+      tally(byMatch(truth.rows)),
+    ].reduce((a, b) => (sum(b.w) < sum(a.w) ? b : a));
     Object.assign(wrong, best.w);
     const silentRows = best.silent;
     const silentKind: Outcome = best.silentMoney > 0 ? "silent-money" : "silent-text";
@@ -254,16 +396,22 @@ for (const truth of truths()) {
       : controls.some((c) => c.status === "verified")
         ? "verified"
         : "not-checked";
-    const isWrong = Object.values(wrong).some((n) => n > 0);
+    const isWrong = Object.entries(wrong).some(([k, n]) => k !== "pending" && n > 0);
+    // Stage-0: for a question, put in the right answer and compare again. The balance choice changes no row, so the rows
+    // are compared as read. «Підтвердити рахунки» with more accounts than the file holds has a right answer (keep or join
+    // the amount columns, skip the rest) the script cannot put in: «не визначено», outside the eight results.
+    const accountsAsked = accountsQuestion && accounts.size > (truth.accounts ?? 1);
     const outcome: Outcome =
       events.length === 0
         ? "refused"
-        : !isWrong
-          ? questions.size
-            ? "asked-right"
-            : "clean"
-          : fileWarns
-            ? "asked-wrong"
+        : accountsAsked
+          ? "undetermined"
+          : !isWrong
+            ? accountsQuestion || balanceAsked
+              ? "asked-right"
+              : flagged
+                ? "flagged-right"
+                : "clean"
             : silentRows === 0
               ? "flagged-wrong"
               : silentKind;
@@ -325,7 +473,7 @@ const rowsAll = results.reduce((a, r) => a + r.expectedRows, 0);
 const sum = (k: keyof Result["wrong"]): number => results.reduce((a, r) => a + r.wrong[k], 0);
 lines.push(
   "",
-  `Рядків: ${rowsAll}. Хибна дата: ${sum("date")}, хибна сума: ${sum("amount")}, хибний знак: ${sum("sign")}, хибна валюта: ${sum("currency")}, пропущено: ${sum("missing")}, зайвих: ${sum("extra")}.`,
+  `Рядків: ${rowsAll}. Хибна дата: ${sum("date")}, хибна сума: ${sum("amount")}, хибний знак: ${sum("sign")}, хибна валюта: ${sum("currency")}, хибний стан: ${sum("status")}, загублено «в обробці» (лише повнота): ${sum("pending")}, пропущено: ${sum("missing")}, зайвих: ${sum("extra")}.`,
 );
 const silentAll = results.reduce((a, r) => a + r.silentRows, 0);
 lines.push(

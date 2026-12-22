@@ -73,6 +73,8 @@ export interface SpacesStore {
   membershipOf(accountId: string): Promise<SpaceMembership | null>;
   /** The ids of every space with a member (read outside any space, like the membership). */
   spaceIds(): Promise<string[]>;
+  /** The shortest session idle timeout (minutes) of the spaces the account belongs to, or null without one. */
+  idleTimeoutMinutes(accountId: string): Promise<number | null>;
 }
 
 /** Writes the space's audit entries (the household's own log, П-10). */

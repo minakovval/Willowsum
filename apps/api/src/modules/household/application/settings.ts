@@ -1,4 +1,4 @@
-import { spaceName, spaceTimeZone } from "../domain/index.ts";
+import { spaceIdleMinutes, spaceName, spaceTimeZone } from "../domain/index.ts";
 
 /**
  * The space's settings (ACC-08@PoC FR 2, FR 5): its name for the profile, and renaming by its Owner. The caller's
@@ -12,6 +12,8 @@ export interface SpaceSettings {
   readonly reportingCurrency: string;
   /** ACC-08@PoC FR 5: the space's IANA time zone; «сьогодні» of the space is counted in it. */
   readonly timeZone: string;
+  /** ACC-04@accounts FR 7: minutes without a user action after which a web session of the space's user ends. */
+  readonly idleTimeoutMinutes: number;
 }
 
 /** One transaction of the household schema, bound to the caller's space. */
@@ -21,6 +23,7 @@ export interface SpaceSettingsTx {
   settings(householdId: string): Promise<SpaceSettings | null>;
   setName(householdId: string, name: string): Promise<void>;
   setTimeZone(householdId: string, timeZone: string): Promise<void>;
+  setIdleTimeout(householdId: string, minutes: number): Promise<void>;
 }
 
 /** The household's own audit log (П-10): who renamed the space, from what to what. */
@@ -28,6 +31,13 @@ export interface SpaceRenameAudit {
   spaceRenamed(householdId: string, accountId: string, before: string, after: string): Promise<void>;
   /** ACC-08@PoC AC8: the old and the new time zone. */
   spaceTimeZoneChanged(householdId: string, accountId: string, before: string, after: string): Promise<void>;
+  /** ACC-04@accounts FR 7: the old and the new idle timeout in minutes. */
+  spaceIdleTimeoutChanged(
+    householdId: string,
+    accountId: string,
+    before: number,
+    after: number,
+  ): Promise<void>;
 }
 
 export type RenameResult =
@@ -78,4 +88,30 @@ export async function changeSpaceTimeZone(
   await tx.setTimeZone(caller.householdId, timeZone);
   await audit.spaceTimeZoneChanged(caller.householdId, caller.accountId, current.timeZone, timeZone);
   return { kind: "renamed", settings: { ...current, timeZone } };
+}
+
+/**
+ * Changes the session idle timeout of the caller's space (ACC-04@accounts FR 7, AC8): whole minutes within 5–60, else
+ * nothing changes. It applies at the next check of every session of the space's users (EC2). The entry with the old and
+ * the new value is written before the change commits; the same value again changes nothing and writes no entry.
+ */
+export async function changeSpaceIdleTimeout(
+  tx: SpaceSettingsTx,
+  audit: SpaceRenameAudit,
+  caller: { readonly householdId: string; readonly accountId: string },
+  requested: number,
+): Promise<RenameResult> {
+  const minutes = spaceIdleMinutes(requested);
+  if (minutes === null) return { kind: "invalid" };
+  const current = await tx.lockSettings(caller.householdId);
+  if (!current) return { kind: "not-found" };
+  if (current.idleTimeoutMinutes === minutes) return { kind: "renamed", settings: current };
+  await tx.setIdleTimeout(caller.householdId, minutes);
+  await audit.spaceIdleTimeoutChanged(
+    caller.householdId,
+    caller.accountId,
+    current.idleTimeoutMinutes,
+    minutes,
+  );
+  return { kind: "renamed", settings: { ...current, idleTimeoutMinutes: minutes } };
 }

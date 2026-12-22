@@ -189,6 +189,28 @@ export function databaseSpacesStore(db: Pick<ModuleDatabase, "inHousehold" | "tr
     inSpace: (householdId, work) => db.inHousehold(householdId, (q) => work(tx(q))),
     // The directory is read outside any space: the session has to find its space before one is bound.
     membershipOf: (accountId) => db.transaction((q) => membership(q, accountId)),
+    async idleTimeoutMinutes(accountId) {
+      // The directory first, then each space's own record under its row policy.
+      const spaceIds = await db.transaction(async (q) => {
+        const { rows } = await q.query<{ space_id: string }>(
+          `SELECT space_id FROM account_spaces WHERE account_id = $1`,
+          [accountId],
+        );
+        return rows.map((r) => r.space_id);
+      });
+      let shortest: number | null = null;
+      for (const spaceId of spaceIds) {
+        const minutes = await db.inHousehold(spaceId, async (q) => {
+          const { rows } = await q.query<{ session_idle_minutes: number }>(
+            `SELECT session_idle_minutes FROM households WHERE household_id = $1`,
+            [spaceId],
+          );
+          return rows[0]?.session_idle_minutes ?? null;
+        });
+        if (minutes !== null && (shortest === null || minutes < shortest)) shortest = minutes;
+      }
+      return shortest;
+    },
     spaceIds: () =>
       db.transaction(async (q) => {
         const { rows } = await q.query<{ space_id: string }>(
@@ -207,8 +229,9 @@ export function spaceSettingsTx(q: ModuleQueryRunner): SpaceSettingsTx {
       data_region: string;
       reporting_currency: string;
       time_zone: string;
+      session_idle_minutes: number;
     }>(
-      `SELECT name, data_region, reporting_currency, time_zone FROM households WHERE household_id = $1${lock ? " FOR UPDATE" : ""}`,
+      `SELECT name, data_region, reporting_currency, time_zone, session_idle_minutes FROM households WHERE household_id = $1${lock ? " FOR UPDATE" : ""}`,
       [householdId],
     );
     const row = rows[0];
@@ -218,6 +241,7 @@ export function spaceSettingsTx(q: ModuleQueryRunner): SpaceSettingsTx {
           dataRegion: row.data_region,
           reportingCurrency: row.reporting_currency,
           timeZone: row.time_zone,
+          idleTimeoutMinutes: row.session_idle_minutes,
         }
       : null;
   };
@@ -229,6 +253,12 @@ export function spaceSettingsTx(q: ModuleQueryRunner): SpaceSettingsTx {
         householdId,
         name,
       ]);
+    },
+    async setIdleTimeout(householdId, minutes) {
+      await q.query(
+        `UPDATE households SET session_idle_minutes = $2, updated_at = now() WHERE household_id = $1`,
+        [householdId, minutes],
+      );
     },
     async setTimeZone(householdId, timeZone) {
       await q.query(`UPDATE households SET time_zone = $2, updated_at = now() WHERE household_id = $1`, [
