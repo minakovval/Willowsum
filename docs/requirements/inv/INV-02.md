@@ -38,7 +38,7 @@
 - [capital-3] Сценарії: UC-INV-06, UC-INV-07, UC-INV-08, UC-INV-09
 - Модуль: fx-rates, market-data, staff-admin
 - [лише admin] Перевіряється: —
-- [лише accounts] Перевіряється: apps/api/src/modules/fx-rates/domain/inv02.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/inv02-queue.test.ts, apps/api/src/modules/fx-rates/inv02.it.test.ts, apps/api/src/modules/plan-catalog/inv02.test.ts
+- [лише accounts] Перевіряється: apps/api/src/modules/fx-rates/domain/inv02.test.ts, apps/api/src/modules/fx-rates/adapters/feeds/inv02-queue.test.ts, apps/api/src/modules/fx-rates/inv02.it.test.ts, apps/api/src/modules/plan-catalog/inv02.test.ts, apps/api/src/modules/fx-rates/domain/inv02-market.test.ts, apps/api/src/modules/fx-rates/inv02-market.it.test.ts, apps/api/src/platform/config/config-inv02.test.ts
 - [capital-3] Перевіряється: —
 
 [admin–accounts] **Мета.** Як користувач, я хочу, щоб суми в іншій валюті конвертувались за офіційними курсами, а інвестиції оцінювались за щоденними цінами закриття з указаним джерелом і датою, щоб net worth був достовірним без платних даних.
