@@ -116,8 +116,64 @@ export const PARSE_REFUSALS = {
       en: "The file has more than 200 accounts, too many for one import. Split the file and upload the parts.",
     },
   },
+  // IMP-12@import FR 13, IMP-01@import FR 16: a PDF's own ceilings (file-parsers' `PDF_LIMITS`), never a cut document.
+  PDF_FILE_TOO_LARGE: {
+    status: 422,
+    ceiling: { name: "pdfFileBytes", limit: 25 * 1024 * 1024 },
+    message: {
+      uk: "Файл більший за 25 МБ. Розділіть PDF, наприклад за періодом, і завантажте частини.",
+      en: "The file is larger than 25 MB. Split the PDF, for example by period, and upload the parts.",
+    },
+  },
+  PDF_TOO_MANY_PAGES: {
+    status: 422,
+    ceiling: { name: "pdfPages", limit: 60 },
+    message: {
+      uk: "Забагато сторінок (до 60). Розділіть PDF, наприклад за періодом, і завантажте частини.",
+      en: "Too many pages (up to 60). Split the PDF, for example by period, and upload the parts.",
+    },
+  },
+  PDF_TIMEOUT: {
+    status: 422,
+    ceiling: { name: "pdfSeconds", limit: 180 },
+    message: {
+      uk: "Обробка триває занадто довго (понад 180 с). Розділіть PDF, наприклад за періодом, і завантажте частини.",
+      en: "Processing takes too long (over 180 s). Split the PDF, for example by period, and upload the parts.",
+    },
+  },
+  PDF_MEMORY: {
+    status: 422,
+    ceiling: { name: "pdfMemoryMb", limit: 768 },
+    message: {
+      uk: "Обробка PDF потребує понад 768 МБ пам'яті. Розділіть PDF, наприклад за періодом, і завантажте частини.",
+      en: "Processing the PDF needs over 768 MB of memory. Split the PDF, for example by period, and upload the parts.",
+    },
+  },
+  PDF_TOO_COMPLEX: {
+    status: 422,
+    message: {
+      uk: "PDF занадто складний: у ньому забагато тексту або об'єктів. Розділіть його, наприклад за періодом, і завантажте частини.",
+      en: "The PDF is too complex: it has too much text or too many objects. Split it, for example by period, and upload the parts.",
+    },
+  },
 } as const;
 export type ParseRefusalCode = keyof typeof PARSE_REFUSALS;
+
+/** What the reader of a PDF passes on beside its text (IMP-12@import FR 2, FR 7, FR 8), in plain words. */
+export const PDF_WARNING_TEXTS = {
+  "active-content-ignored": {
+    uk: "Активний вміст проігноровано: у PDF є скрипти, дії або вкладені файли, їх не виконано.",
+    en: "Active content ignored: the PDF has scripts, actions or attached files, none of them was run.",
+  },
+  "mixed-pages": {
+    uk: "Змішані сторінки: частина сторінок PDF не має придатного тексту, їх потрібно розпізнати як скани.",
+    en: "Mixed pages: some pages of the PDF have no usable text and need scan recognition.",
+  },
+  "visual-order-script": {
+    uk: "Літери в описах можуть стояти в іншому порядку, ніж їх читають. На дати й суми це не впливає.",
+    en: "Letters in descriptions may stand in a different order than they are read. Dates and amounts are not affected.",
+  },
+} as const;
 
 /** Accounts one file may have (IMP-15@main-flows FR 4): more is refused as `TOO_MANY_ACCOUNTS`. */
 export const MAX_FILE_ACCOUNTS = 200;

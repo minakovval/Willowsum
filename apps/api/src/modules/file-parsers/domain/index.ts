@@ -191,3 +191,5 @@ export type {
   SheetSkipReason,
   WideEntry,
 } from "./multi-account.ts";
+export { pageVerdict, PDF_LIMITS, logicalOrder, pdfPage, pdfWarnings, wordsOf } from "./pdf.ts";
+export type { PdfPage, PdfRun, PdfText, PdfWarning, PdfWord } from "./pdf.ts";

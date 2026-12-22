@@ -205,8 +205,22 @@ IMP-06@import FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 підсумку немає. Широкий формат лише перелічується, рядки не позначаються. Роль колонки `account` (рецепт, `ParseRules.columns`)
 називає колонку рахунку; без неї шукає рушій. Публічне: `ACCOUNT_SOURCES`, `accountDisplayName`, типи `FileAccount`, `FileAccounts`.
 
+Текстовий шар PDF (IMP-12@import FR 2, FR 7, FR 8, FR 12, FR 13; IMP-01@import FR 16): `isolatedPdfReader().readPdf(bytes)` →
+`PdfText`: сторінки (`PdfPage`: розмір, вирок `text` / `scan` з причиною `empty` / `garbage`) зі словами (`PdfWord`: текст, рамка в пунктах
+від лівого верхнього кута показаної сторінки, кут) у логічному порядку й попередження `active-content-ignored`,
+`mixed-pages`, `visual-order-script`. Таблиць, колонок і грошей тут немає: це наступна частина, і до неї завантаження PDF закрите
+(file-storage відповідає `UNSUPPORTED_FORMAT`), а `readPdf` ніхто не викликає. Бібліотека pdf.js (`pdfjs-dist`) — лише в
+`adapters/pdf/read-pdf.ts`, лише у воркері `adapters/isolation/pdf-worker.ts`; скрипти, вкладення, дії й посилання файлу не
+виконуються і не завантажуються. Стелі `PDF_LIMITS`: 25 МіБ (до воркера), 60 сторінок (до читання тексту), 180 с, 512 МіБ купи
+і 768 МіБ разом із буферами поза купою, 200 000 об'єктів, 4 млн символів, 500 000 слів. Відмова — `PdfReadError` з кодом
+(`FILE_TOO_LARGE`, `TOO_MANY_PAGES`, `TOO_COMPLEX`, `MEMORY`, `TIMEOUT`, `ENCRYPTED`, `CORRUPTED`), частини документа не буває:
+менше оголошених сторінок, ніж є, обрізаний файл, пошкоджений потік і недоступний шрифт — `CORRUPTED`. Результат містить текст
+файлу: не журналювати.
+
 ## Тести
 
+`domain/imp12-pdf-text.test.ts`, `adapters/isolation/imp12-pdf-worker.test.ts` (ворожі файли зібрано в коді:
+`test/fixtures/file-parsers/pdf.ts`), `imp12-pdf-worker-only.test.ts` (pdf.js — лише у воркері).
 `domain/imp06-safe-pattern.test.ts`, `domain/imp06-encoding.test.ts`, `domain/imp06-table.test.ts`,
 `domain/imp06-format.test.ts`, `application/imp06-read-file.test.ts`, `domain/imp06-alternatives.test.ts`,
 `adapters/isolation/imp06-parse-worker.test.ts`, `sec607-parse-worker-only.test.ts` (читання й збіг — лише у воркері),

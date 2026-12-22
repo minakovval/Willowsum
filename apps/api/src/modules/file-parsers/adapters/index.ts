@@ -15,3 +15,5 @@ export type {
   StatementParserOptions,
   StatementParseRefusal,
 } from "./isolation/run.ts";
+export { isolatedPdfReader, PdfReadError } from "./isolation/pdf-run.ts";
+export type { PdfReader, PdfReaderOptions, PdfRefusal } from "./isolation/pdf-run.ts";
