@@ -33,6 +33,8 @@ let audit: AuditLog;
 let t = Date.UTC(2026, 11, 3, 9, 17, 22, 700);
 const mail = syntheticMailSender();
 const pending: Promise<void>[] = [];
+/** How long hashing a new password takes on the test's clock. */
+let hashTakesMs = 0;
 
 let ipCounter = 0;
 const nextIp = () => `192.0.2.${(++ipCounter % 250) + 1}`;
@@ -188,6 +190,7 @@ beforeAll(async () => {
   db = await setupRealModules(4);
   const spaces = householdSpaces(db);
   audit = createAuditLog(db.databases.for("audit"));
+  const hasher = argon2Hasher();
   const services = createIdentityServices({
     mail,
     captcha: syntheticCaptchaVerifier(),
@@ -195,7 +198,13 @@ beforeAll(async () => {
     webOrigin: WEB,
     spaces,
     now: () => t,
-    hasher: argon2Hasher(),
+    hasher: {
+      ...hasher,
+      hash: async (password) => {
+        t += hashTakesMs;
+        return hasher.hash(password);
+      },
+    },
     deliver: (task) => {
       pending.push(task());
     },
@@ -344,6 +353,22 @@ describe("ACC-04@accounts: the idle timeout the space's Owner chose", () => {
     expect((await setTimeoutMinutes(owner.browser, 10)).statusCode).toBe(200);
     expectEnded(await other.session(), "idle");
     expect((await owner.browser.background()).statusCode).toBe(200);
+  });
+
+  it("ACC-04@accounts FR 7: a password change that crosses 5 idle minutes while it hashes keeps a 15 min session", async () => {
+    const { browser, email } = await signedIn("fr7-hash");
+    t += 5 * MINUTE - 100;
+    hashTakesMs = 300;
+    try {
+      const res = await browser.send("POST", "/v1/profile/password", {
+        currentPassword: PASSWORD,
+        password: "another synthetic passphrase",
+      });
+      expect(res.statusCode).toBe(200);
+    } finally {
+      hashTakesMs = 0;
+    }
+    expect((await sessionRows(email))[0]!.end_reason).toBeNull();
   });
 
   it("ACC-04@accounts FR 7: the daily task ends a lapsed session by its own space's limit, not the default 15 min", async () => {

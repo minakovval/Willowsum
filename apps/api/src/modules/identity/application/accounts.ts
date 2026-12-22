@@ -513,6 +513,7 @@ export type SessionCheck =
  * NFR-01 FR 10), read at each check, so a shorter limit applies at the next one (EC2). Read before the session's
  * transaction: the setting is another module's, so it is not asked for while identity holds a connection. A session
  * used less than the shortest limit ago cannot be idle under any setting, so nothing is asked for it unless `exact`.
+ * That holds only at `now`: a caller that checks the session again at a later time asks for the `exact` limit.
  */
 export async function idleLimitOf(
   deps: IdentityDeps,

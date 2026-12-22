@@ -169,7 +169,7 @@ export async function confirmStepUp(
   input: { readonly action: StepUpAction; readonly password: string },
 ): Promise<StepUpResult> {
   // The guard and the account are locked before the session, as a reset and «Це був не я» lock them: first find them.
-  const idleMs = await idleLimitOf(deps, token, deps.now());
+  const idleMs = await idleLimitOf(deps, token, deps.now(), true);
   const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
   const key = deps.secrets.digest(normalizeEmail(first.account.email));
@@ -233,7 +233,7 @@ export async function changePassword(
   token: string,
   input: { readonly currentPassword: string; readonly password: string },
 ): Promise<ChangePasswordResult> {
-  const idleMs = await idleLimitOf(deps, token, deps.now());
+  const idleMs = await idleLimitOf(deps, token, deps.now(), true);
   const first = await deps.store.transaction((tx) => checkSession(deps, tx, token, deps.now(), idleMs));
   if (first.kind !== "alive") return first;
   const key = deps.secrets.digest(normalizeEmail(first.account.email));
@@ -300,7 +300,7 @@ export async function spendStepUpToken(
   input: { readonly action: StepUpAction; readonly stepUpToken: string },
 ): Promise<SpendStepUpResult> {
   const digest = deps.secrets.digest(input.stepUpToken);
-  const idleMs = await idleLimitOf(deps, token, deps.now());
+  const idleMs = await idleLimitOf(deps, token, deps.now(), true);
   return deps.store.transaction(async (tx): Promise<SpendStepUpResult> => {
     const now = deps.now();
     const check = await checkSession(deps, tx, token, now, idleMs, true);
