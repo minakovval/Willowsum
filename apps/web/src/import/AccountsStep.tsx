@@ -12,9 +12,12 @@ import {
   WizardBar,
   type TableRow,
 } from "@willowsum/ui";
+import { useState } from "react";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
+import { readingOf } from "./accountCurrencyApi.ts";
+import { accountFact, CurrencyDialog, CurrencyLine, type CurrencyFact } from "./AccountCurrency.tsx";
 import {
   createdCount,
   currencyUnknown,
@@ -82,6 +85,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const step = useAccountsStep(batchId);
   const { view, shown, existing, choices, block } = step;
   const wallets = useWalletMoves(step.refreshExisting);
+  /** The row whose account currency is being changed (FR 7). */
+  const [editing, setEditing] = useState<string | null>(null);
 
   const { row, steps: rowSteps } = useWizardRow(t, batchId, "accounts");
   const head = (
@@ -134,13 +139,38 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const made = createdCount(shown);
   const lacking = lackingCount(shown);
   const blocked = step.waiting.length > 0 || step.unresolved > 0;
-  const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
+  // FR 7: the reason names the accounts waiting for a currency and the button that gives it.
+  const askable = step.needCurrency.length > 0 && step.rows.some((r) => readingOf(r) !== null);
+  const reason =
+    step.waiting.length > 0
+      ? t("importAccounts.next.confirm")
+      : askable
+        ? t("importAccounts.next.currency", { names: step.needCurrency.join(", ") })
+        : t("importAccounts.next.choose");
   const refusedRows = shown.flatMap((s) => {
     const issue = step.refused.get(s.id);
     return issue === undefined
       ? []
       : [{ id: s.id, name: s.row.name ?? t("importAccounts.unnamed"), reason: t(reasonKey(issue)) }];
   });
+
+  /** FR 7: the fact of a row's currency; «Це мій наявний» with a chosen account takes the account's. */
+  const currencyFact = (s: Shown): CurrencyFact | null => {
+    const reading = readingOf(s.row);
+    if (!reading) return null;
+    const choice = choices.get(s.id) ?? s.choice;
+    const taken = choice.action === "existing" ? existing.find((a) => a.id === choice.accountId) : undefined;
+    const own = taken ? accountFact(taken) : null;
+    return (
+      own ?? {
+        reading,
+        codes: [...new Set([...(reading.currency ? [reading.currency] : []), ...rowCurrencies(s.row)])],
+        ofAccount: false,
+      }
+    );
+  };
+  const edited = shown.find((s) => s.id === editing);
+  const editedFact = edited ? currencyFact(edited) : null;
 
   const tableRows: TableRow[] = shown.map((s: Shown) => {
     const r = s.row;
@@ -151,6 +181,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const name = r.name ?? t("importAccounts.unnamed");
     const noCurrency = choice.action === "create" && currencyUnknown(r);
     const creating = choice.action === "create" && !noCurrency;
+    const currency = currencyFact(s);
     // AC30: the bank and the card of the statement's one account are data of the row.
     const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
     // IMP-02@main-flows FR 3, AC3: «Це мій наявний» with a one-currency account the file has more currencies than.
@@ -160,7 +191,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       ? missingCurrencies([...new Set([...rowCurrencies(r), ...s.currencies])], accountCodes)
       : [];
     const sourceLine = [
-      `${t(SOURCE[r.source])}${s.currencies.length > 0 ? ` · ${s.currencies.join(", ")}` : ""}`,
+      // With the fact of the account's currency in the row, the codes of the operations are not repeated here.
+      `${t(SOURCE[r.source])}${!currency && s.currencies.length > 0 ? ` · ${s.currencies.join(", ")}` : ""}`,
       fact?.bank ?? "",
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
       // FR 8: where the offered balance comes from, while it is the one in the field.
@@ -184,6 +216,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           <span className="imp-acc-name">
             <strong>{name}</strong>
             <span className="imp-note">{sourceLine}</span>
+            {currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null}
           </span>
         ),
         count: (
@@ -272,7 +305,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
-            {noCurrency ? <span className="imp-note">{t("importAccounts.currency.unknown")}</span> : null}
+            {noCurrency ? (
+              <span className="imp-note">
+                {t(currency ? "importAccounts.cur.needed" : "importAccounts.currency.unknown")}
+              </span>
+            ) : null}
             {creating
               ? s.currencies.map((cur) => (
                   <AmountField
@@ -290,7 +327,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                   />
                 ))
               : null}
-            {creating && s.currencies.length > 1 ? (
+            {choice.action === "create" && s.currencies.length > 1 ? (
               <>
                 <fieldset className="imp-acc-wallets">
                   <legend className="ws-visually-hidden">
@@ -305,9 +342,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                     {t("importAccounts.wallets.each")}
                   </label>
                 </fieldset>
-                <span className="imp-note">
-                  {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
-                </span>
+                {creating ? (
+                  <span className="imp-note">
+                    {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+                  </span>
+                ) : null}
               </>
             ) : null}
             {taken && lacks.length > 0 ? (
@@ -435,6 +474,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       />
       <p className="imp-note">{t("importAccounts.transfers")}</p>
 
+      {edited && editedFact ? (
+        <CurrencyDialog
+          name={edited.row.name ?? t("importAccounts.unnamed")}
+          fact={editedFact}
+          rowCount={edited.row.rowCount}
+          fileCurrencies={rowCurrencies(edited.row)}
+          spaceCurrency={step.spaceCurrency}
+          onPreview={(choice) => step.previewCurrency(edited.id, choice)}
+          onApply={(choice) => step.applyCurrency(edited.id, choice)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
       <WizardBar
         onBack={back}
         status={

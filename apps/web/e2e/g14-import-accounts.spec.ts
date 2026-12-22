@@ -318,3 +318,142 @@ test("IMP-08@main-flows AC43, AC44: two statements in several currencies are ask
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("accounts-currency"), fullPage: true });
 });
+
+/** IMP-08@main-flows FR 7: the currency of each account, with the server's answers made here (the server is its own PR). */
+test.describe("account currency", () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  const reading = (
+    currency: string | null,
+    multiCurrency: boolean,
+    currencyBasis: string,
+    currencyBasisColumn: string | null = null,
+  ) => ({ currency, multiCurrency, currencyBasis, currencyBasisColumn });
+  const travel = (r: ReturnType<typeof reading>) => ({
+    ...row("t1", "Картка для подорожей", 240),
+    ...r,
+    currencies: ["EUR", "PLN"],
+  });
+  const family = {
+    ...row("t2", "Родинна картка", 130),
+    ...reading(null, true, "column", "Валюта рахунку"),
+    currencies: ["UAH", "EUR"],
+  };
+  const savings = {
+    ...row("t3", "Заощадження", 24),
+    ...reading(null, false, "unknown"),
+    currencies: ["EUR"],
+  };
+  const wrong = reading("EUR", false, "header", "Валюта операції");
+  const chosen = reading("UAH", false, "chosen");
+  const money = (amount: string, currency = "UAH") => ({ amount, currency });
+  const effect = (balanceCheck: "matches" | "differs") => ({
+    previous: wrong,
+    next: chosen,
+    rowsChanged: 12,
+    rowsToAsk: 2,
+    balanceCheck,
+    examples: [
+      {
+        date: "2025-10-04",
+        description: "Квитки на потяг",
+        before: money("-48.00", "EUR"),
+        after: money("-2236.80"),
+        purchase: money("-48.00", "EUR"),
+      },
+      {
+        date: "2025-10-11",
+        description: "Кавʼярня біля вокзалу у місті з довгою назвою",
+        before: money("-27.00", "PLN"),
+        after: money("-305.10"),
+        purchase: money("-27.00", "PLN"),
+      },
+      {
+        date: "2025-10-19",
+        description: "Повернення за готель",
+        before: money("96.00", "EUR"),
+        after: null,
+        purchase: null,
+      },
+    ],
+  });
+
+  async function open(page: Page, balanceCheck: "matches" | "differs") {
+    const saved: unknown[] = [];
+    await answer(page, false);
+    await page.route("**/v1/import/batches/*/accounts", (route) =>
+      route.fulfill({
+        json: { accounts: [travel(saved.length > 0 ? chosen : wrong), family, savings] },
+      }),
+    );
+    await page.route("**/v1/import/batches/*/account-currency/preview", (route) =>
+      route.fulfill({ json: effect(balanceCheck) }),
+    );
+    await page.route("**/v1/import/batches/*/decisions", (route) => {
+      const body = route.request().postDataJSON() as { decisions: { kind: string }[] };
+      saved.push(...body.decisions.filter((d) => d.kind === "account-currency"));
+      return route.fulfill({ json: { version: 4 } });
+    });
+    await page.goto(`/#/import/${BATCH}/accounts`);
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+    return saved;
+  }
+
+  const chooseUah = async (page: Page) => {
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /В одній валюті/ }).click();
+    await dialog.getByRole("button", { name: /^Валюта рахунку/ }).click();
+    await page.getByRole("option", { name: /· UAH ·/ }).click();
+    await expect(dialog.getByText("Зміниться транзакцій: 12 з 240")).toBeVisible();
+  };
+
+  test("IMP-08@main-flows AC44: every account row says its currency and the ground, with «Змінити» or «Вказати»", async ({
+    page,
+  }) => {
+    await open(page, "matches");
+    await expect(page.getByText("Валюта рахунку: EUR, одна валюта")).toBeVisible();
+    await expect(page.getByText("Припущення за заголовком колонки «Валюта операції»")).toBeVisible();
+    await expect(page.getByText("Кілька валют: UAH, EUR")).toBeVisible();
+    await expect(page.getByText("Валюту рахунку не визначено")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Змінити валюту рахунку/ })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Вказати валюту рахунку Заощадження" })).toBeVisible();
+    expect(await noSideways(page)).toBe(0);
+    await page.screenshot({ path: shot("currency-rows"), fullPage: true });
+  });
+
+  test("IMP-08@main-flows AC46, AC47: the dialog shows what changes, why and the balance; «Застосувати» saves and the row says «Вказали ви»", async ({
+    page,
+  }) => {
+    const saved = await open(page, "matches");
+    const change = page.getByRole("button", { name: "Змінити валюту рахунку Картка для подорожей" });
+    await change.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.screenshot({ path: shot("currency-dialog-open") });
+    await dialog.screenshot({ path: shot("currency-dialog-open-crop") });
+    await chooseUah(page);
+    await expect(dialog.getByText("Залишок із файлу сходиться з новим прочитанням.")).toBeVisible();
+    expect(saved).toHaveLength(0);
+    await page.screenshot({ path: shot("currency-preview") });
+    await dialog.screenshot({ path: shot("currency-preview-crop") });
+    await dialog.getByRole("button", { name: "Застосувати" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Валюта рахунку: UAH, одна валюта")).toBeVisible();
+    await expect(page.getByText("Вказали ви")).toBeVisible();
+    await expect(change).toBeFocused();
+    expect(saved).toHaveLength(1);
+    await page.screenshot({ path: shot("currency-applied"), fullPage: true });
+  });
+
+  test("IMP-08@main-flows AC46: a balance that does not agree is a warning in the dialog", async ({
+    page,
+  }) => {
+    await open(page, "differs");
+    await page.getByRole("button", { name: "Змінити валюту рахунку Картка для подорожей" }).click();
+    await chooseUah(page);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/не сходиться з новим прочитанням/)).toBeVisible();
+    await page.screenshot({ path: shot("currency-differs") });
+    await dialog.screenshot({ path: shot("currency-differs-crop") });
+  });
+});
