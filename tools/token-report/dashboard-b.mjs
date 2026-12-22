@@ -100,11 +100,25 @@ export function tokenShares(records, weeks) {
   return { weeks: shares, unplaced: { tokens: unplaced.tokens, days: [...unplaced.days].sort() }, leadShare: leadDays.size ? ratio(leadAll, total) : null, leadDays: [...leadDays].sort() };
 }
 
-/** «Tokens per 1 % of the limit» per week: project tokens ÷ used % of the week's last snapshot; null at 0 %. */
-export function limitRate(snapshots) {
+// Why a limit week's rate cannot be compared with others (owner, 2026-12-22): a holiday promotion makes a token take less of
+// the limit, and after an off-schedule reset the percentage counts only part of the week. null: comparable.
+function notComparable(resetAt, { promotions = [], resets = [] }) {
+  const end = Date.parse(resetAt), start = end - 7 * 864e5;
+  return [promotions.some((p) => p.from < end && p.to > start) ? "акція" : null,
+    resets.some((r) => r.at > start && r.at < end) ? "позачергове скидання" : null].filter(Boolean).join(", ") || null;
+}
+
+/**
+ * «Tokens per 1 % of the limit» per week: project tokens ÷ used % of the week's last snapshot; null at 0 %, and null with
+ * `skip` (the reason) for a week a promotion or an off-schedule reset touches (`periods` of limit-periods.json).
+ */
+export function limitRate(snapshots, periods = {}) {
   const byWeek = new Map();
   for (const s of [...(snapshots ?? [])].sort((a, b) => a.date.localeCompare(b.date) || Date.parse(a.at) - Date.parse(b.at))) byWeek.set(s.resetAt.slice(0, 10), s);
-  return [...byWeek.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, s]) => s).map((s) => ({ resetAt: s.resetAt, date: s.date, usedPct: s.weeklyUsedPct, tokens: s.projectTokens, perPct: s.weeklyUsedPct > 0 ? s.projectTokens / s.weeklyUsedPct : null }));
+  return [...byWeek.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, s]) => s).map((s) => {
+    const skip = notComparable(s.resetAt, periods);
+    return { resetAt: s.resetAt, date: s.date, usedPct: s.weeklyUsedPct, tokens: s.projectTokens, perPct: !skip && s.weeklyUsedPct > 0 ? s.projectTokens / s.weeklyUsedPct : null, ...(skip ? { skip } : {}) };
+  });
 }
 
 const coveredAt = (history, iso) => {
@@ -239,7 +253,7 @@ export function renderDashboardB(data) {
   if (!data.rate || data.rate.length === 0) L.push("Немає даних: знімків тижневого ліміту (`--limits`) немає — курс не обчислено.", "");
   else {
     L.push("| Скидання | Останній знімок | Використано, % | Токени проєкту, тис. | Тис. токенів за 1 % |", "| --- | --- | ---: | ---: | ---: |");
-    for (const r of data.rate) L.push(`| ${r.resetAt} | ${r.date} | ${num(r.usedPct, 1)} | ${num(r.tokens / 1e3, 1)} | ${r.perPct === null ? "— (0 %)" : num(r.perPct / 1e3, 1)} |`);
+    for (const r of data.rate) L.push(`| ${r.resetAt} | ${r.date} | ${num(r.usedPct, 1)} | ${num(r.tokens / 1e3, 1)} | ${r.skip ? `не порівнювати (${r.skip})` : r.perPct === null ? "— (0 %)" : num(r.perPct / 1e3, 1)} |`);
     L.push("", "Токени проєкту ÷ використаний % усього ліміту (в ліміт входять і інші проєкти): курс наближений.", "");
   }
   L.push("## Калібрування прогнозів", "");

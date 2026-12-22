@@ -658,6 +658,17 @@ export function brokenBlock({ now, state, journal, tth }) {
       `застряглі PR: ${stuck ? stuck.length : NO_DATA}`] });
 }
 
+// The row on a holiday promotion while it runs (owner, 2026-12-22): real spend of the window and what of it counts.
+export function promoPart(promo, recordedUntil) {
+  if (!promo?.active || !finite(promo.usdReal) || !finite(promo.usdLimit)) return null;
+  const to = ts(promo.to);
+  if (to === null) return null;
+  const madrid = (t) => new Date(t).toLocaleString('uk-UA', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).replace(' о ', ' ');
+  const rec = ts(recordedUntil);
+  // the public files refuse a text longer than MAX_TEXT (assertPublic): keep this row short
+  return `акція до ${madrid(to)} (Мадрид): витрачено $${Math.round(promo.usdReal)}, у ліміт $${Math.round(promo.usdLimit)} — за записаними сесіями${rec === null ? '' : ` (до ${madrid(rec)})`}`;
+}
+
 // Д-12: will the weekly limit last. `weekSnapshots` of the limit box = the readings since the last reset.
 export function limitBlock({ now, state, tth }) {
   const [id, title, q, href] = ['d12-limit', 'Чи вистачить ліміту?', 'Чи вистачить ліміту?', 'owner.html#limit'];
@@ -665,14 +676,15 @@ export function limitBlock({ now, state, tth }) {
   if (!l || !finite(l.cap) || !(l.cap > 0) || !finite(l.usedEst)) return todayNoData(id, title, q, href);
   const reset = ts(l.nextReset), exhaust = ts(l.exhaustAt);
   const willRunOut = exhaust !== null && reset !== null && exhaust < reset;
-  const days = reset === null ? null : Math.min(tth.weekDays, Math.max(1, Math.ceil((+now - (reset - tth.weekDays * DAYMS)) / DAYMS)));
+  const start = reset === null ? null : Math.max(reset - tth.weekDays * DAYMS, ts(l.lastExtraReset) ?? -Infinity);
+  const days = start === null ? null : Math.min(tth.weekDays, Math.max(1, Math.ceil((+now - start) / DAYMS)));
   const snaps = finite(l.weekSnapshots) ? l.weekSnapshots : null;
   const few = snaps !== null && days !== null && snaps < days;
   const flags = [willRunOut ? 'прогноз вище ліміту' : null, few ? 'знімків менше, ніж днів' : null].filter(Boolean);
   const pct = Math.round((l.usedEst / l.cap) * 100);
   return todayBlock(id, title, q, href, { value: pct, unit: '%', state: flags.length ? flags.join('; ') : NORM,
     parts: [`прогноз: ${exhaust === null ? 'ліміт не вичерпається' : willRunOut ? `вичерпається ${dateOf(exhaust)} до скидання ${dateOf(reset)}` : `вичерпається ${dateOf(exhaust)}, після скидання`}`,
-      `знімків: ${snaps === null ? NO_DATA : `${snaps} за ${days ?? '?'} дн тижня`}`] });
+      `знімків: ${snaps === null ? NO_DATA : `${snaps} за ${days ?? '?'} дн тижня`}`, ...[promoPart(l.promo, l.recordedUntil)].filter(Boolean)] });
 }
 
 // Д-13: will the current release be in time. The change per day is the move of the forecast date between the two newest history points.
