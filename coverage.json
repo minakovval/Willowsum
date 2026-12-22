@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-22T20:41:06.705Z",
-  "sha": "c21139ef40e65b773b6f254ce385c8d8c2bd06d7",
+  "generatedAt": "2026-12-22T21:09:40.682Z",
+  "sha": "ca5cf10f9d6561f5757e67ca2e8e8925f3307663",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1158,
+        "covered": 1164,
         "total": 1188
       },
       "AC": {
-        "covered": 1163,
+        "covered": 1182,
         "total": 1208
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 217
       },
       "items": {
-        "covered": 2537,
+        "covered": 2562,
         "total": 2613
       }
     },
@@ -108,11 +108,11 @@
       "release": "import",
       "slices": 27,
       "FR": {
-        "covered": 221,
+        "covered": 227,
         "total": 340
       },
       "AC": {
-        "covered": 243,
+        "covered": 262,
         "total": 406
       },
       "EC": {
@@ -120,7 +120,7 @@
         "total": 57
       },
       "items": {
-        "covered": 500,
+        "covered": 525,
         "total": 803
       }
     },
@@ -188,11 +188,11 @@
       "release": "family",
       "slices": 104,
       "FR": {
-        "covered": 379,
+        "covered": 385,
         "total": 1235
       },
       "AC": {
-        "covered": 358,
+        "covered": 377,
         "total": 1278
       },
       "EC": {
@@ -200,7 +200,7 @@
         "total": 337
       },
       "items": {
-        "covered": 846,
+        "covered": 871,
         "total": 2850
       }
     },
@@ -888,8 +888,8 @@
     }
   ],
   "distinct": {
-    "covered": 3523,
-    "mentions": 18600
+    "covered": 3548,
+    "mentions": 18668
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -3629,28 +3629,38 @@
     "IMP-03:12f894a62303927f",
     "IMP-03:130aedce3493caca",
     "IMP-03:1440caff992d8f11",
+    "IMP-03:1e2e58a957f34060",
+    "IMP-03:244289c072d20083",
     "IMP-03:250b7460eecf7f8d",
     "IMP-03:2acb529433842690",
     "IMP-03:308dfe0e75513b88",
     "IMP-03:3196c6542f894736",
     "IMP-03:36892ef6d069fc43",
+    "IMP-03:3b976eca458afe67",
     "IMP-03:3e4cac3fa7a1f053",
     "IMP-03:3fa15a1c7635409a",
     "IMP-03:4298e3d30b8c6c30",
     "IMP-03:43c3d3dace71c193",
     "IMP-03:450303cae4314f7d",
     "IMP-03:4737d7b2485390cf",
+    "IMP-03:518f2ec2d77ba27e",
     "IMP-03:52f14b99a76c6616",
+    "IMP-03:532ecc0a4fb53f3b",
     "IMP-03:59b0881de66d1d09",
     "IMP-03:5d47e2f07bb223b6",
     "IMP-03:5f6a40d0d94488d2",
     "IMP-03:63bc287a9f059b9a",
+    "IMP-03:6454579595b873fb",
     "IMP-03:667ae86514047227",
+    "IMP-03:66879449dcf00eed",
+    "IMP-03:6687a887fc61d37a",
     "IMP-03:6a96001806111a90",
     "IMP-03:6c758fdff6b9eea2",
     "IMP-03:70e1f211fe1fd1cd",
     "IMP-03:7258af581d8d7a51",
     "IMP-03:886f1a0f70f2a63b",
+    "IMP-03:88d5f9327b68de3a",
+    "IMP-03:89b7a8d574b20324",
     "IMP-03:8b91f1fccdebac86",
     "IMP-03:8fc2010636783db4",
     "IMP-03:93e7443334a27f29",
@@ -3658,7 +3668,10 @@
     "IMP-03:97bbeb38986a61c9",
     "IMP-03:9d451c0290928223",
     "IMP-03:9ebf9821c25769f4",
+    "IMP-03:9f2dfa1c1e769950",
+    "IMP-03:a243f6090319ac27",
     "IMP-03:ac74a17954640f3d",
+    "IMP-03:ae4ebad8e45a9f45",
     "IMP-03:b13ae9ba6e6b62de",
     "IMP-03:b3e3ec273df5baf7",
     "IMP-03:b40f9540ad9b77c5",
@@ -3668,23 +3681,35 @@
     "IMP-03:bf31bc317d6e3518",
     "IMP-03:c02529724921ee53",
     "IMP-03:c141db41dc27293c",
+    "IMP-03:c323485c40b8df0f",
     "IMP-03:c54547a87d9791ea",
     "IMP-03:c581c1d0e8380e65",
+    "IMP-03:c7b9faaeeee9eb8f",
     "IMP-03:cde4631e8b892aca",
     "IMP-03:cfa6ee0180a261e1",
     "IMP-03:d0b5ff45e1384f45",
+    "IMP-03:d215d03c8b70bf6e",
+    "IMP-03:d255d31e645fa847",
     "IMP-03:d2ca633a552d3ef9",
     "IMP-03:d402f5f102f772d1",
     "IMP-03:d95835513923dbe1",
+    "IMP-03:dbda7571ec46e251",
     "IMP-03:dc6de6c483542775",
+    "IMP-03:dd13b4977b5867fc",
+    "IMP-03:de11a6e3286476e8",
+    "IMP-03:e1e17840b4526098",
     "IMP-03:e2587e03d6084635",
     "IMP-03:e3e0457867e4d5cf",
+    "IMP-03:ea8a8e32de9725b9",
     "IMP-03:eb308839cacd5a9c",
     "IMP-03:ed0895c44d9f645b",
     "IMP-03:f0dff0f68d097c4b",
     "IMP-03:f1698c13ca88f19a",
     "IMP-03:f1c7ad0c734943bc",
+    "IMP-03:f4eaac982020df6e",
     "IMP-03:f66dde2d8b7ed661",
+    "IMP-03:f8d29a7a5d73f4a4",
+    "IMP-03:fa9127293727a997",
     "IMP-04:07214309910f928c",
     "IMP-04:0f1f1936251d1d44",
     "IMP-04:11067e5db645b39f",
@@ -7402,11 +7427,11 @@
       "sectionName": "Імпорт",
       "block": "import",
       "FR": {
-        "covered": 25,
+        "covered": 31,
         "total": 35
       },
       "AC": {
-        "covered": 22,
+        "covered": 41,
         "total": 62
       },
       "EC": {
@@ -7414,7 +7439,7 @@
         "total": 4
       },
       "items": {
-        "covered": 51,
+        "covered": 76,
         "total": 101
       },
       "fingerprintErrors": 0,
