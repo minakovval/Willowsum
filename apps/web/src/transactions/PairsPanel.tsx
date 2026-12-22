@@ -76,6 +76,16 @@ const CONFIDENCE: Readonly<Record<Proposal["confidence"], MessageKey>> = {
   medium: "pairs.confidence.medium",
   low: "pairs.confidence.low",
 };
+/** IMP-03 п. 3: from this score the word is «висока» unless the server holds it lower. */
+const HIGH_SCORE = 80;
+/**
+ * The word without the score: a list card, and a word the server held below what its score says (FR 30) — «Середня · 100»
+ * would contradict itself. «Висока» is never held below.
+ */
+const CONFIDENCE_WORD: Readonly<Partial<Record<Proposal["confidence"], MessageKey>>> = {
+  medium: "pairs.confidence.medium.word",
+  low: "pairs.confidence.low.word",
+};
 
 export function PairsPanel({ onCount }: { onCount: (count: number) => void }) {
   const { t } = useI18n();
@@ -231,6 +241,9 @@ function ProposalCard({
         )
       : p.evidence);
   const confidence = chosen?.confidence ?? p.confidence;
+  const score = chosen?.score ?? p.score;
+  const word = purchases || score >= HIGH_SCORE ? CONFIDENCE_WORD[confidence] : undefined;
+  const badge = word ? t(word) : t(CONFIDENCE[confidence], { score });
   const run = async (kind: "confirm" | "dismiss") => {
     if (busy) return;
     setBusy(kind);
@@ -254,23 +267,13 @@ function ProposalCard({
     <article className="ws-card pairs-card" aria-label={`${kind}: ${out.currency} → ${inn.currency}`}>
       <header className="pairs-head">
         <h3 className="ws-text-heading-3">{kind}</h3>
-        <Badge
-          label={t(CONFIDENCE[confidence], { score: chosen?.score ?? p.score })}
-          tone={confidence === "high" ? "positive" : "attention"}
-        />
+        <Badge label={badge} tone={confidence === "high" ? "positive" : "attention"} />
         {!purchases && p.ambiguousWith.length > 0 ? (
           <Badge label={t("pairs.ambiguous", { count: p.ambiguousWith.length })} tone="neutral" />
         ) : null}
       </header>
       {purchases ? (
         <>
-          <PurchaseChoice
-            purchases={purchases}
-            names={names}
-            categories={categories}
-            chosenId={chosenId}
-            onChoose={setChosenId}
-          />
           <div className="pairs-sides pairs-sides-single">
             <Side
               side={p.inflow}
@@ -279,6 +282,13 @@ function ProposalCard({
               details={{ categories, name: "pairs.side.refund" }}
             />
           </div>
+          <PurchaseChoice
+            purchases={purchases}
+            names={names}
+            categories={categories}
+            chosenId={chosenId}
+            onChoose={setChosenId}
+          />
         </>
       ) : (
         <div className="pairs-sides">

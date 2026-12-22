@@ -161,13 +161,41 @@ describe("IMP-03@poc FR 29: «Підтверджені» marks what the system j
 });
 
 describe("IMP-03@poc FR 30: the confidence word is the server's", () => {
-  it("IMP-03@poc AC26 FR 30: «середня» with a high score stays «середня»", async () => {
+  const card = async (score: number, confidence: string) => {
     const one: Record<string, unknown> = { ...REFUND_LIST };
     delete one.purchases;
-    page([{ ...one, score: 95, confidence: "medium" }], []);
+    page([{ ...one, score, confidence }], []);
+    return plain((await screen.findByRole("article")).textContent);
+  };
+
+  it.each([
+    [95, "medium", "Середня упевненість"],
+    [80, "low", "Низька упевненість"],
+  ])(
+    "IMP-03@poc AC26 FR 30: a word the server capped (%i) stands without the score",
+    async (score, c, word) => {
+      const text = await card(score, c);
+      expect(text).toContain(word);
+      expect(text).not.toContain(`${word} · `);
+      expect(text).not.toContain("Висока");
+    },
+  );
+
+  it.each([
+    [79, "medium", "Середня упевненість · 79"],
+    [95, "high", "Висока упевненість · 95"],
+  ])("IMP-03@poc FR 30: a word that agrees with its score (%i) keeps it", async (score, c, label) => {
+    expect(await card(score, c)).toContain(label);
+  });
+
+  it("IMP-03@poc FR 30, FR 31: a list card shows the word alone, before and after the choice", async () => {
+    const purchases = REFUND_LIST.purchases.map((p) => ({ ...p, score: 70 }));
+    page([{ ...REFUND_LIST, score: 70, purchases }], []);
     const c = await screen.findByRole("article");
-    expect(plain(c.textContent)).toContain("Середня упевненість · 95");
-    expect(plain(c.textContent)).not.toContain("Висока");
+    expect(plain(c.textContent)).toContain("Середня упевненість");
+    expect(plain(c.textContent)).not.toContain("Середня упевненість · ");
+    fireEvent.click(within(c).getAllByRole("radio")[0]!);
+    expect(plain(c.textContent)).not.toContain("Середня упевненість · ");
   });
 });
 
@@ -218,6 +246,14 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit", () => {
     // Only what holds for every purchase is said before the choice.
     expect(within(c).getByText("той самий продавець")).toBeTruthy();
     expect(within(c).queryByText("однакова сума")).toBeNull();
+  });
+
+  it("IMP-03@poc FR 31: the refund stands first, then the list of purchases", async () => {
+    page([REFUND_LIST], []);
+    const c = await refundCard();
+    const group = within(c).getByRole("group", { name: /Покупка/ });
+    const amount = within(c).getByText((text) => plain(text) === "+80,00 €");
+    expect(amount.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("IMP-03@poc AC35 FR 31: the chosen purchase is the one confirmed, with its evidence shown", async () => {
