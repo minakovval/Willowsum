@@ -18,6 +18,7 @@ printf '%s\\n' "$*" >>"$T/log"
 case "$*" in
   *" run "*restore-point.ts*) [ -z "$FAIL_RP" ] || exit 1; echo "restore point made" ;;
   *" run "*migrate.ts*) [ -z "$FAIL_MIGRATE" ] || exit 1 ;;
+  *" run "*smoke-account.ts*) [ -z "$FAIL_SMOKE_ACCOUNT" ] || exit 1 ;;
   *" run "*smoke.ts*) [ -z "$FAIL_SMOKE" ] || exit 1 ;;
   *" ps -q "*) echo "cid-\${@: -1}" ;;
   "inspect -f {{.State.Health.Status}} cid-api-"*) v="HEALTH_\${4#cid-api-}"; echo "\${!v:-healthy}" ;;

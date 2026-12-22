@@ -297,6 +297,8 @@ export interface ImportMerge {
   readonly duplicateId: string;
   /** The manual one's row version the merge wrote (`transactions.import-merged`). */
   readonly mergeVersion: number;
+  /** FIN-03@accounts FR 44: the bank's earlier row the manual one was merged into, replaced now by `transactionId`. */
+  readonly supersededId?: string;
 }
 
 export interface ImportedRow extends NewStoredTransaction {
@@ -665,7 +667,8 @@ export async function writeImport(
                 // FR 6; IMP-01 FR 16: a «в обробці» one is posted (owner, 2026-12-05) and replaced the same way.
                 (found.status === "pending" || found.bankStatus === "processing") &&
                 found.amount.equals(r.replaces!.amount)) &&
-          (await tx.duplicatesOf(householdId, found.id)).length === 0;
+          // FIN-03@accounts FR 44: a replaced one may be merged already; its duplicates move to the completed row.
+          (r.replaces !== undefined || (await tx.duplicatesOf(householdId, found.id)).length === 0);
         if (fits) other = found;
         else {
           unlinked.push({ fileId: r.fileId, row: r.row });
@@ -692,6 +695,25 @@ export async function writeImport(
       // IMP-01 FR 16, NFR-05: a «в обробці» one replaced by its completed row was in the lists already — the person's
       // text, note, tags and «Одноразова витрата» go on to the posted row (the amount and date are the bank's).
       const processing = replaced?.bankStatus === "processing" ? replaced : null;
+      // FIN-03@accounts FR 44: what was merged into the replaced one (by «Об'єднати» or an import), locked to move on.
+      const moving = replaced ? await tx.duplicatesOf(householdId, replaced.id) : [];
+      await lockLinks(moving);
+      // Another writer holds one: the whole write is tried again, never a second copy of the operation.
+      if (moving.some((id) => busy.has(id.toLowerCase()))) throw new ImportBusy();
+      // FR 44, edge case 3: the amount or date the person set by hand that the bank's completed row changes — a conflict
+      // in «До розбору»; the money stays the bank's posting (NFR-05@import FR 7).
+      const byPerson = new Set(moving.length > 0 ? (replaced!.manualFields ?? []) : []);
+      // An open conflict of an earlier version goes on: the values are still the person's (a confirmed one has ended).
+      const open = moving.length > 0 && replaced!.review === "queued" ? replaced!.edited : undefined;
+      const mine = {
+        amount: byPerson.has("amount") ? replaced!.amount : (open?.amount ?? null),
+        date: byPerson.has("date") ? replaced!.date : (open?.date ?? null),
+      };
+      const edited = {
+        amount: mine.amount !== null && !mine.amount.equals(r.amount) ? mine.amount : null,
+        date: mine.date !== r.date ? mine.date : null,
+      };
+      const conflict = edited.amount !== null || edited.date !== null;
       const split =
         replaced?.split != null
           ? {
@@ -752,20 +774,22 @@ export async function writeImport(
         // NFR-05@import FR 7 (owner, 2026-12-05): a pending row a person reviewed and changed keeps its confirmation when the
         // bank's amount is the one the person corrected; another amount — «потребує перегляду», which for a row without a
         // split is its return into «До розбору» (a split has its own mark above).
-        review: manual
-          ? manual.review
-          : processing
-            ? processing.review
-            : reversed
-              ? null
-              : replaced !== null &&
-                  replaced.review === "confirmed" &&
-                  changedByHand &&
-                  replaced.amount.equals(r.amount)
-                ? "confirmed"
-                : reviewOnCreate({
-                    importedFromStatement: r.fileCategoryId === undefined && r.fromTable !== true,
-                  }),
+        review: conflict
+          ? "queued"
+          : manual
+            ? manual.review
+            : processing
+              ? processing.review
+              : reversed
+                ? null
+                : replaced !== null &&
+                    replaced.review === "confirmed" &&
+                    changedByHand &&
+                    replaced.amount.equals(r.amount)
+                  ? "confirmed"
+                  : reviewOnCreate({
+                      importedFromStatement: r.fileCategoryId === undefined && r.fromTable !== true,
+                    }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
@@ -776,7 +800,8 @@ export async function writeImport(
         rate,
         valueDate,
         reference,
-        sheetFingerprint: table?.sheetFingerprint ?? sheetFingerprint,
+        sheetFingerprint: table?.sheetFingerprint ?? replaced?.sheetFingerprint ?? sheetFingerprint,
+        ...(conflict ? { edited } : {}),
         tableTransfer: r.tableTransfer === true,
         bankCategory: importedBankCategory(r.bankCategory ?? null),
         mcc: importedMcc(r.mcc ?? null),
@@ -859,10 +884,11 @@ export async function writeImport(
           hidden: true,
           mergedInto: row.id,
           version: posted.version + 1,
+          ...(moving.length > 0 ? { superseded: true } : {}),
         });
         await handOff("merge", posted, after);
         // NFR-05: the person's category of the replaced one goes on to the completed row (as a manual one's, FR 5).
-        if (processing) {
+        if (processing && moving.length === 0) {
           await tx.publishImportMerged(householdId, {
             transactionId: row.id,
             duplicateId: posted.id,
@@ -871,6 +897,26 @@ export async function writeImport(
           });
           merges.push({ transactionId: row.id, duplicateId: posted.id, mergeVersion: after.version });
         }
+      }
+      // FIN-03@accounts FR 44: the records merged into the replaced one are now merged into the completed row, which so
+      // stays «Об'єднано» with «Роз'єднати»; their category (and the replaced one's) goes on with them.
+      for (const id of moving) {
+        const duplicate = await tx.find(householdId, id);
+        if (!duplicate || duplicate.mergedInto !== replaced!.id) continue;
+        const after = await tx.update(householdId, {
+          ...duplicate,
+          mergedInto: row.id,
+          version: duplicate.version + 1,
+        });
+        await handOff("merge", duplicate, after);
+        const carried = {
+          transactionId: row.id,
+          duplicateId: id,
+          mergeVersion: after.version,
+          supersededId: replaced!.id,
+        };
+        await tx.publishImportMerged(householdId, { ...carried, actorAccountId: input.actorId });
+        merges.push(carried);
       }
       // The record of a reversal is never «Нова транзакція» (no category rules on it).
       if (!reversed) await tx.publishCreated(householdId, row.id, r.fileCategoryId);
@@ -882,6 +928,7 @@ export async function writeImport(
           hidden: true,
           mergedInto: row.id,
           version: other.version + 1,
+          ...(moving.length > 0 ? { superseded: true } : {}),
         });
         await handOff("merge", other, after);
       }

@@ -2662,6 +2662,8 @@ export const en: Messages = {
   "gallery.listRow.debt": "Liability",
   "gallery.listRow.mortgage": "Mortgage",
   "gallery.listRow.mortgageMeta": "PrivatBank",
+  "gallery.listRow.note": "Second line under the amount",
+  "gallery.listRow.noteToday": "updated today",
   "gallery.listRow.selected": "Selected (bulk actions)",
   "gallery.listRow.card": "Credit ··9021",
   "gallery.listRow.cardMeta": "Credit card · 24.9 % a year",

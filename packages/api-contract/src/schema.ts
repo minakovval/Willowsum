@@ -38915,6 +38915,13 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            bankConflict?: {
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
+                                date: string | null;
+                            } | null;
                             bankDescription: string | null;
                             bankFee: {
                                 amount: string;
@@ -39192,6 +39199,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -39393,6 +39407,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -39715,6 +39736,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -39923,6 +39951,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -40365,6 +40400,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -40805,6 +40847,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -41006,6 +41055,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -41216,6 +41272,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -41425,6 +41488,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -41633,6 +41703,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -41840,6 +41917,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -42155,6 +42239,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -42363,6 +42454,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -42573,6 +42671,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -42774,6 +42879,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -42997,6 +43109,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -43198,6 +43317,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -43410,6 +43536,13 @@ export interface operations {
                             amount: string;
                             currency: string;
                         } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
+                        } | null;
                         bankDescription: string | null;
                         bankFee: {
                             amount: string;
@@ -43611,6 +43744,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -43958,6 +44098,13 @@ export interface operations {
                         balanceAfter: {
                             amount: string;
                             currency: string;
+                        } | null;
+                        bankConflict?: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            date: string | null;
                         } | null;
                         bankDescription: string | null;
                         bankFee: {
@@ -44526,6 +44673,13 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             } | null;
+                            bankConflict?: {
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
+                                date: string | null;
+                            } | null;
                             bankDescription: string | null;
                             bankFee: {
                                 amount: string;
@@ -44623,6 +44777,13 @@ export interface operations {
                             balanceAfter: {
                                 amount: string;
                                 currency: string;
+                            } | null;
+                            bankConflict?: {
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
+                                date: string | null;
                             } | null;
                             bankDescription: string | null;
                             bankFee: {

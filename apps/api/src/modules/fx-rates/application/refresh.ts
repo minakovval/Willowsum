@@ -11,15 +11,22 @@ import type { FxClock, FxRateFeed, FxRateStore, FxRefreshEvent, FxStaleAlert } f
 /** The first attempt waits a minute after the start, and only when the last success is 24 h old or more (FR 2). */
 export const FIRST_ATTEMPT_DELAY_MS = 60 * 1000;
 
-export interface FxRefreshDeps {
-  readonly feed: FxRateFeed;
-  readonly store: FxRateStore;
+/** The retry loop of a daily update: what it runs, and when that last succeeded. */
+export interface DailyRefreshDeps {
+  /** One update; resolves with the number of values stored. */
+  readonly work: () => Promise<number>;
+  readonly store: Pick<FxRateStore, "lastSuccessAt" | "claimStaleAlert" | "releaseStaleAlert">;
   readonly clock: FxClock;
   readonly report: (event: FxRefreshEvent) => void;
   /** The alert letter to the product owner; without it (no recipient configured) only the log event remains. */
   readonly alert?: FxStaleAlert;
   /** Wraps each attempt (the scheduler traces it as a scheduled task). */
   readonly run?: <T>(work: () => Promise<T>) => Promise<T>;
+}
+
+export interface FxRefreshDeps extends Omit<DailyRefreshDeps, "work" | "store"> {
+  readonly feed: FxRateFeed;
+  readonly store: FxRateStore;
 }
 
 /**
@@ -42,7 +49,7 @@ const classOf = (error: unknown): string =>
   error instanceof Error ? error.constructor.name || error.name : typeof error;
 
 async function sendAlertOnce(
-  deps: FxRefreshDeps,
+  deps: DailyRefreshDeps,
   alert: FxStaleAlert,
   lastSuccessAt: number | null,
   failures: number,
@@ -84,6 +91,14 @@ export function startFxRefresh(
   deps: FxRefreshDeps,
   options: { readonly firstDelayMs?: number } = {},
 ): FxRefreshLoop {
+  return startDailyRefresh({ ...deps, work: () => refreshRates(deps) }, options);
+}
+
+/** The loop itself, shared with the market price feed (INV-02@accounts). */
+export function startDailyRefresh(
+  deps: DailyRefreshDeps,
+  options: { readonly firstDelayMs?: number } = {},
+): FxRefreshLoop {
   const startedAt = deps.clock.now();
   const run = deps.run ?? (<T>(work: () => Promise<T>) => work());
   let failures = 0;
@@ -103,7 +118,7 @@ export function startFxRefresh(
 
   const once = async (): Promise<FxAttemptOutcome> => {
     try {
-      const currencies = await run(() => refreshRates(deps));
+      const currencies = await run(() => deps.work());
       failures = 0;
       staleAt = undefined;
       deps.report({ kind: "updated", currencies });

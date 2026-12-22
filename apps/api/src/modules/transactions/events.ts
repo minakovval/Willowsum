@@ -41,6 +41,11 @@ export const transactionImportMerged = defineEvent({
      * Absent in an event written before it (additive): such a carry applies only if nothing of the pair was seen yet.
      */
     mergeVersion: z.number().int().min(1).optional(),
+    /**
+     * FIN-03@accounts FR 44: set when the duplicate moves from the bank's earlier row (`supersededId`) to its completed
+     * one (`transactionId`): the category and what «Роз'єднати» takes off come from the earlier row. Additive.
+     */
+    supersededId: z.uuid().optional(),
   }),
 });
 

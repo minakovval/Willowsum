@@ -1,6 +1,6 @@
 # Database copies on the server
 
-**Створено:** 2026-12-20 · **Оновлено:** 2026-12-20
+**Створено:** 2026-12-20 · **Оновлено:** 2026-12-21
 
 Release cloud C6a, part 1 (CICD-07@cloud FR 2, NFR-16@cloud FR 1, FR 2, ARC-06 FR 5). Nothing here runs by itself: the
 owner runs `setup-backup.sh` on the server, and only with the switch on.
@@ -74,13 +74,51 @@ outside the family (CICD-07 FR 2, Q-065 «а»).
 
 | What | How | Where |
 | --- | --- | --- |
-| Document and export files | `willowsum-backup-files.timer`, every 5 min: `files-sync` copies bucket to bucket: only objects new or changed (`rclone lsf --format pst`) under `spaces/` of the files bucket `WS_FILES_BUCKET` go to `files/<UTC time>-<pid>/spaces/<path>` of the copy bucket; never overwrites or deletes | copy bucket |
+| Document and export files | `willowsum-backup-files.timer`, every 5 min: `files-sync` copies bucket to bucket, from `spaces/` of the files bucket `WS_FILES_BUCKET` to `files/<UTC time>-<pid>/spaces/<path>` of the copy bucket: new or changed objects (`rclone lsf --format pst`) and, again, those whose last copy is 20–24 days old; a deleted file gets one last copy inside the copy bucket («Copies of files stay alive», below); never overwrites or deletes | copy bucket |
 | Secrets package | `willowsum-secrets-package.timer` daily 02:45 UTC and the `.path` unit after a change of `backup.env` or the copy passphrase: `/etc/willowsum` and `/etc/pgbackrest/conf.d` as a tar, encrypted by `age` with the owner's public key in `/etc/willowsum/secrets-recipient.pub`, sent as `secrets-package/<UTC time>-<pid>.tar.age`; only when the content or the day changed | secrets bucket `WS_SECRETS_BUCKET` |
 
 The private key is never on the server: the script refuses a recipient file that holds one. The owner makes the key on their
 own computer and keeps it in the password manager and on sealed paper (OW7); the template of the recovery kit is
 [docs/ops/recovery-kit.md](../../../docs/ops/recovery-kit.md). Without `secrets-recipient.pub` only the secrets timers wait
-(setup says so); the rest runs. Restore of files: for each path take the newest `files/` object by `timeCreated`. The newest object also brings back a file that was deleted later (no tombstones: the copy never learns of deletions); objects of erased spaces stay unreadable because their keys are destroyed. The C7 drill must account for it.
+(setup says so); the rest runs.
+
+### Copies of files stay alive
+
+The copy bucket removes a copy 34 days after it was sent, so `files-sync` sends an unchanged file again while it exists:
+when its last copy is 20 to 24 days old (the day by a hash of the path, so that not everything goes on one day). Failed
+sends for up to 10 days leave every file with a copy. A run sends every new or changed file and at most 500 resends, or a 96th
+of all files if more (oldest first), so the queue of resends cannot fall behind. The time of a send is written to
+`upload/files-sent.list` only after it succeeded; a line without it (the older format) counts as no copy.
+`files-last-success` is written only when every existing file has a copy younger than 27 days, so the `files` letter also
+means «a file may soon be left without a copy» (a week ahead).
+
+**Deleted files.** A deleted file is not listed, so it is never sent again from the files bucket. The run that first misses
+it makes one last copy, inside the copy bucket from its newest copy there (queued in `upload/files-gone.list`), so the
+document stays restorable for about 34 days after the deletion and is then gone (ARC-06 FR 5: 35 days). The worst case is 35
+days and up to an hour: up to an hour before the last copy, 34 days, up to a day for the lifecycle. The last copy is made
+only while the last listing that held the file (`upload/files-last-listing`) is at most an hour old. Without it the file
+keeps only the copies it already had, 10 to 34 days: after a stop of the runs or a lost state; when the files bucket lists
+empty (never read as «everything was deleted», so the last file of the bucket gets none unless another appears within the
+hour); when the copying fails for an hour (the run fails, no success stamp) or more files were deleted than the cap lets
+through in an hour. Last copies come after the sends and have the same cap per run.
+
+**Space (Always Free).** Each existing file has 1.4–1.7 copies in the bucket on average and 2 at most (the older one lives
+on for 10–14 days after the resend): with the original, about 2.6 GB of Object Storage per GB of documents, plus the files
+bucket's old versions, the database copies and the last copies of deleted files (34 days; if 5 % of the documents are
+deleted in a month, about 0.05 GB more per GB). Check the free Object Storage limit and the usage in the console; the
+budget alarm (1 EUR) is the backstop.
+
+**Перевірити на першому запуску:** that a bucket-to-bucket copy gives the new object its own creation time, so the
+34 days count from the resend and not from the source object.
+
+### Restore of files
+
+`files-restore <keys file> [--before YYYYMMDDTHHMMSSZ]` (installed in `/opt/willowsum`, run by root) copies back into the
+files bucket only the keys in the file (those the restored database references) that are missing there. Several folders
+hold the same key; it takes the newest by the folder's time, or with `--before` the newest sent up to it, else the first
+after it. It never restores a whole folder, so a deleted or erased document that the database does not name does not come
+back. The steps, the stop condition and the window for a moment in the past are in the runbook, «Повернути файли». The
+folder names are set by the server: after a suspected compromise check the copies' `timeCreated` in the console.
 
 ## Age of the copies and the alarm (C6c; NFR-16@cloud FR 5, CICD-07@cloud FR 2, FR 6)
 
@@ -91,7 +129,7 @@ behind the same switch). Four ages, each stale past its limit or when it cannot 
 | --- | --- | --- |
 | `wal` | the last WAL segment PostgreSQL archived (`pg_stat_archiver`); the check first writes one tiny WAL record, so `archive_timeout` closes a segment on an idle database too | 15 min |
 | `upload` | the last successful send to the copy bucket (`upload/last-success`): the newest WAL off the machine | 15 min |
-| `files` | the last file copy (`upload/files-last-success`, written by `files-sync`) | 15 min |
+| `files` | the last run of `files-sync` after which every existing file had a copy younger than 27 days (`upload/files-last-success`) | 15 min |
 | `base` | the last pgBackRest base backup (daily 02:15 UTC) | 26 h (author's choice: the daily copy plus a day's slack for a late run) |
 
 A stale copy sends one letter to the owner through the app's mail adapter: `/opt/willowsum/alert-send` runs the one-off
