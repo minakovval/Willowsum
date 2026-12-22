@@ -436,3 +436,151 @@ describe("IMP-07@poc FR 8, FR 10: a re-reading keeps the account choices and the
     expect(res.json()).toMatchObject({ changed: 0, errorsAfter: 1 });
   });
 });
+
+/**
+ * Reviewer tests (security review): a re-reading never moves money to another account without a word — a row that
+ * changes its account is «Змінено», and a file bound by its own choice is bound no longer once that choice is lost.
+ */
+describe("IMP-07@poc FR 8, FR 10 (security): where the rows go after a re-reading", () => {
+  const readWith = async (space: Space, batchId: string, fileId: string, recipe: object) => {
+    const url = `/v1/import/batches/${batchId}/files/${fileId}/reparse`;
+    const seen = await call(space, "POST", `${url}/preview`, { recipe });
+    expect(seen.statusCode, seen.body).toBe(200);
+    const done = await call(space, "POST", url, { recipe, confirmed: true });
+    expect(done.statusCode, done.body).toBe(200);
+    // What the preview said is what the re-reading did.
+    expect(done.json()).toMatchObject(seen.json());
+    return seen.json();
+  };
+
+  it("IMP-07@poc FR 8: another column names the accounts — both choices stay, and the preview names each row that goes to another account", async () => {
+    const space = await newSpace();
+    const cash = await extraAccount(space);
+    const bytes = text([
+      "Дата;Рахунок;Опис;Сума;Валюта;Зарахувати",
+      "13.03.2026;Моно;Кава;-45.00;EUR;Моно",
+      "14.03.2026;Готівка;Ринок;-120.50;EUR;Готівка",
+      "15.03.2026;Готівка;Хліб;-30.00;EUR;Моно",
+      "16.03.2026;Моно;Аптека;-80.00;EUR;",
+    ]);
+    const batch = await parsedBatch(space, [{ name: "dvi-kolonky.csv", bytes }], false);
+    const file = batch.fileIds[0]!;
+    const decided = await decide(space, batch.batchId, [
+      choose(file, "a0", space.eur),
+      choose(file, "a1", cash),
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const byColumn = (account: number, other: number) => ({
+      ...SAME_RULES,
+      columns: [
+        { column: account, role: "account" },
+        { column: other, role: "ignore" },
+      ],
+    });
+    // The unused column is read as nothing in both readings, so only the account of a row differs.
+    await readWith(space, batch.batchId, file, byColumn(2, 6));
+    const seen = await readWith(space, batch.batchId, file, byColumn(6, 2));
+    expect(seen).toMatchObject({ decisionsCarried: 2, changed: 2, added: 0, removed: 0 });
+    expect(
+      seen.changes.map(
+        (c: { before: { row: number; account: string }; after: { account: string | null } }) => [
+          c.before.row,
+          c.before.account,
+          c.after.account,
+        ],
+      ),
+    ).toEqual([
+      [4, "Готівка", "Моно"],
+      [5, "Моно", null],
+    ]);
+  });
+
+  const OWN = text(["Дата;Опис;Сума", "13.03.2026;Кава;-45.00", "14.03.2026;Хліб;-30.00"]);
+  const boundToCard = async (held: readonly string[]) => {
+    const space = await newSpace();
+    const card = await extraAccount(space);
+    const key = `${space.householdId}/${card}`;
+    accountsOf.set(key, {
+      ...accountsOf.get(key)!,
+      kind: "credit-card",
+      subaccounts: held.map((currency) => ({
+        subaccountId: randomUUID(),
+        currency,
+        ledgerAccountId: randomUUID(),
+      })),
+    });
+    const batch = await parsedBatch(space, [{ name: "kartka.csv", bytes: OWN }], false);
+    const file = batch.fileIds[0]!;
+    const res = await decide(space, batch.batchId, [choose(file, "own", card)]);
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    return { space, card, batchId: batch.batchId, file };
+  };
+  const inCurrency = (code: string) => ({ ...SAME_RULES, currency: { mode: "fixed", code } });
+
+  it("IMP-07@poc FR 10: the card chosen for the file is to be chosen again in another currency — nothing is written until it is, and another account is taken", async () => {
+    const { space, card, batchId, file } = await boundToCard(["EUR", "USD"]);
+    const seen = await readWith(space, batchId, file, inCurrency("USD"));
+    expect(seen.decisionsLost).toEqual([{ kind: "file-account", count: 1, accounts: [] }]);
+    const refused = await apply(space, batchId);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(await imported(space.householdId)).toEqual([]);
+    const dollars = await extraAccount(space);
+    const key = `${space.householdId}/${dollars}`;
+    accountsOf.set(key, {
+      ...accountsOf.get(key)!,
+      subaccounts: [{ subaccountId: randomUUID(), currency: "USD", ledgerAccountId: randomUUID() }],
+    });
+    const again = await decide(space, batchId, [choose(file, "own", dollars)]);
+    expect(again.statusCode, again.body).toBe(200);
+    await work(space.householdId);
+    const done = await apply(space, batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(await imported(space.householdId, card)).toEqual([]);
+    expect(await imported(space.householdId, dollars)).toHaveLength(2);
+  });
+
+  it("IMP-07@poc FR 10: the account chosen for a file without accounts is stored no longer once the preview says it is to be chosen again", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "bez-rakhunku.csv", bytes: OWN }], false);
+    const file = batch.fileIds[0]!;
+    const res = await decide(space, batch.batchId, [choose(file, "own", space.eur)]);
+    expect(res.statusCode, res.body).toBe(200);
+    const seen = await readWith(space, batch.batchId, file, inCurrency("USD"));
+    expect(seen).toMatchObject({ decisionsCarried: 0, decisionsAtRisk: 1 });
+    const left = await call(space, "GET", `/v1/import/batches/${batch.batchId}/decisions`);
+    expect(left.json().decisions).toEqual([]);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(409);
+  });
+
+  it("IMP-07@poc FR 10: read into accounts and back to one, the file does not return to the card whose choice was lost", async () => {
+    const { space, batchId, file } = await boundToCard(["EUR"]);
+    await readWith(space, batchId, file, {
+      ...SAME_RULES,
+      columns: [{ column: 2, role: "account" }],
+    });
+    await readWith(space, batchId, file, { ...SAME_RULES, columns: [{ column: 2, role: "description" }] });
+    const refused = await apply(space, batchId);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(await imported(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-07@poc FR 10: the currency of a lost choice does not stay with the file", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "bez-valiuty.csv", bytes: OWN }], false);
+    const file = batch.fileIds[0]!;
+    await readWith(space, batch.batchId, file, inCurrency("USD"));
+    const dollars = await extraAccount(space);
+    const key = `${space.householdId}/${dollars}`;
+    accountsOf.set(key, {
+      ...accountsOf.get(key)!,
+      subaccounts: [{ subaccountId: randomUUID(), currency: "USD", ledgerAccountId: randomUUID() }],
+    });
+    const res = await decide(space, batch.batchId, [choose(file, "own", dollars)]);
+    expect(res.statusCode, res.body).toBe(200);
+    const seen = await readWith(space, batch.batchId, file, SAME_RULES);
+    expect(seen).toMatchObject({ decisionsAtRisk: 1, errorsAfter: 2 });
+    const rows = await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${file}/review/rows`);
+    expect((rows.json().items as { state: string }[]).map((r) => r.state)).toEqual(["error", "error"]);
+  });
+});

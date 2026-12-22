@@ -349,7 +349,7 @@ describe("IMP-09@poc FR 7, AC4, EC3: the check of an edited recipe on the whole 
     expect(await snapshot(b.batchId)).toEqual(before);
   });
 
-  it("IMP-09@poc EC3: a check that changes rows with decisions shows them as «рішення під загрозою»", async () => {
+  it("IMP-09@poc EC3: a check that changes rows with decisions shows them as to be chosen again", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await exclude(space, b, [5, 31])).statusCode).toBe(200);

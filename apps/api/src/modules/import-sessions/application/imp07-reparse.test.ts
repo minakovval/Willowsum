@@ -409,10 +409,211 @@ describe("IMP-07@poc FR 10: account choices are carried only to the same account
     ]);
   });
 
+  it("IMP-07@poc FR 10: an account of the same name in another currency is another account", () => {
+    const usd = accountsReview([
+      ["Моно", "USD"],
+      ["Готівка", "UAH"],
+    ]);
+    expect(carry(two, usd, choices)).toEqual({
+      carried: [["a1", cash, "a1"]],
+      lost: [{ kind: "file-account", count: 1, accounts: [{ name: "Моно", currency: "EUR" }] }],
+    });
+  });
+
+  it("IMP-07@poc FR 10: the confirmation of a wide file is not carried when the new reading has one account more", () => {
+    const confirm: Decided = {
+      slot: `file-accounts-confirm:${FILE}`,
+      fileId: FILE,
+      decision: { kind: "file-accounts-confirm", fileId: FILE },
+      decidedBy: FILE,
+      decidedAt: AT,
+    };
+    const one = accountsReview([["Моно", "EUR"]], "wide");
+    const more = accountsReview(
+      [
+        ["Моно", "EUR"],
+        ["Готівка", "UAH"],
+      ],
+      "wide",
+    );
+    expect(carry(one, more, [confirm])).toEqual({
+      carried: [],
+      lost: [{ kind: "file-accounts-confirm", count: 1, accounts: [] }],
+    });
+  });
+
+  it("IMP-07@poc FR 10: the file's one account is carried only while the file's currency is the same", () => {
+    const unbound = (currency: string): FileReview => {
+      const base = review([]);
+      return { ...base, accountId: null, checks: { ...base.checks, currency } as StatementChecks };
+    };
+    const own = chosen("a0", { account: "own" });
+    const stored: Decided = { ...own, slot: `file-account:${FILE}:own` };
+    expect(carry(unbound("EUR"), unbound("EUR"), [stored]).lost).toEqual([]);
+    expect(carry(unbound("EUR"), unbound("USD"), [stored])).toEqual({
+      carried: [],
+      lost: [{ kind: "file-account", count: 1, accounts: [] }],
+    });
+  });
+
+  it("IMP-07@poc FR 8: a row now in another account, or in none, is «Змінено» though nothing else of it differs", () => {
+    const old = [
+      event(2, { account: "a0" }),
+      event(3, { account: "a1" }),
+      event(4, { account: "a0" }),
+      event(5, { account: "a0" }),
+    ];
+    const fresh = [
+      event(2, { account: "a0" }),
+      event(3, { account: "a0" }),
+      event(4, { account: "a1" }),
+      event(5),
+    ];
+    const diff = reparseDiff(
+      { events: old, analysis, review: two, decisions: choices },
+      { events: fresh, analysis, review: two },
+      new Map([[FILE, two]]),
+    );
+    expect([diff.changed, diff.added, diff.removed]).toEqual([3, 0, 0]);
+    expect(diff.changes.map((c) => [c.before!.row, c.before!.account, c.after!.account])).toEqual([
+      [3, "Готівка", "Моно"],
+      [4, "Моно", "Готівка"],
+      [5, "Моно", null],
+    ]);
+  });
+
   it("IMP-07@poc FR 10: an added currency the new reading no longer has drops that choice", () => {
     const added = chosen("a0", { addCurrencies: ["USD"] });
     expect(carry(two, two, [added]).lost).toEqual([
       { kind: "file-account", count: 1, accounts: [{ name: "Моно", currency: "EUR" }] },
     ]);
+  });
+});
+
+describe("IMP-07@poc FR 8: the numbers of a wide file's rows", () => {
+  const diffOf = (
+    old: readonly StatementEvent[],
+    was: FileReview,
+    fresh: readonly StatementEvent[],
+    is: FileReview,
+  ) =>
+    reparseDiff(
+      { events: old, analysis, review: was, decisions: [] },
+      { events: fresh, analysis, review: is },
+      new Map([[FILE, is]]),
+    );
+  const wide = (n: number) =>
+    accountsReview(
+      ["Моно", "Готівка", "Сейф"].slice(0, n).map((name) => [name, "EUR"] as const),
+      "wide",
+    );
+
+  it("IMP-07@poc FR 8: a wide file read with another number of account columns — one number is another line there, never one change", () => {
+    const old = [event(5, { account: "a0", description: "Кава" })];
+    const fresh = [event(5, { account: "a1", description: "Хліб" })];
+    const other = diffOf(old, wide(2), fresh, wide(3));
+    expect([other.changed, other.added, other.removed]).toEqual([0, 1, 1]);
+    const alike = diffOf(old, wide(2), fresh, wide(2));
+    expect([alike.changed, alike.added, alike.removed]).toEqual([1, 0, 0]);
+  });
+
+  it("IMP-07@poc FR 8: a list of accounts that only one reading has does not make every row «Змінено»", () => {
+    const diff = diffOf(
+      [event(2)],
+      review([2]),
+      [event(2, { account: "a0" })],
+      accountsReview([
+        ["Моно", "EUR"],
+        ["Готівка", "EUR"],
+      ]),
+    );
+    expect(diff.changed).toBe(0);
+  });
+});
+
+describe("IMP-07@poc FR 8: whatever the apply would do otherwise is listed", () => {
+  const diffOf = (
+    old: readonly StatementEvent[],
+    was: FileReview,
+    fresh: readonly StatementEvent[],
+    is: FileReview,
+    decisions: readonly Decided[] = [],
+  ) =>
+    reparseDiff(
+      { events: old, analysis, review: was, decisions },
+      { events: fresh, analysis, review: is },
+      new Map([[FILE, is]]),
+    );
+  const sides = (diff: ReturnType<typeof diffOf>) => diff.changes.map((c) => [c.before, c.after]);
+  const unsure = (): FileReview => {
+    const base = review([2]);
+    const signs = { ...base.checks.signs, unconfirmed: [2] };
+    return { ...base, checks: { ...base.checks, signs } as StatementChecks };
+  };
+
+  it("IMP-07@poc FR 8: a row that stays «помилка» for another reason is listed", () => {
+    const diff = diffOf(
+      [event(2, { flags: ["fee-unreadable"] })],
+      review([2]),
+      [event(2, { flags: ["fee-basis-unknown"] })],
+      review([2]),
+    );
+    expect(sides(diff)).toMatchObject([
+      [
+        { state: "error", issueDetail: null },
+        { state: "error", issueDetail: "fee-basis" },
+      ],
+    ]);
+  });
+
+  it("IMP-07@poc FR 8: a flipped sign that no longer applies changes the amount and is listed", () => {
+    const flip: Decided = {
+      slot: `group:${FILE}:review`,
+      fileId: FILE,
+      decision: { kind: "group", fileId: FILE, group: "review", action: "flip-sign" },
+      decidedBy: FILE,
+      decidedAt: AT,
+    };
+    const diff = diffOf([event(2)], unsure(), [event(2)], review([2]), [flip]);
+    expect(sides(diff)).toMatchObject([[{ amount: "2" }, { amount: "-2.00" }]]);
+    expect(diffOf([event(2)], unsure(), [event(2)], unsure(), [flip]).changed).toBe(0);
+  });
+
+  it("IMP-07@poc FR 8: a fee the new reading takes off the amount is listed", () => {
+    const charged = event(2, { fee: { amount: "1.00", currency: "EUR" }, feeIncluded: false });
+    const diff = diffOf([event(2)], review([2]), [charged], review([2]));
+    expect(sides(diff)).toMatchObject([[{ amount: "-2.00" }, { amount: "-3" }]]);
+  });
+
+  it("IMP-07@poc FR 8: a row the bank now marks «Невдала» is not imported, and is listed", () => {
+    const diff = diffOf([event(2)], review([2]), [event(2, { bankStatus: "failed" })], review([2]));
+    expect(sides(diff)).toMatchObject([[{ state: "ok" }, { state: "excluded" }]]);
+  });
+
+  it("IMP-07@poc FR 8: a skipped account whose choice is lost — its row is no longer left out, and is listed", () => {
+    const was = accountsReview([
+      ["Моно", "EUR"],
+      ["Готівка", "UAH"],
+    ]);
+    const is = accountsReview([
+      ["Моно", "EUR"],
+      ["Готівка", "USD"],
+    ]);
+    const events = [event(2, { account: "a1", currency: null, legs: [{ amount: "-2.00", currency: null }] })];
+    const skip = chosen("a1", { action: "skip", accountId: undefined });
+    const diff = diffOf(events, was, events, is, [skip]);
+    expect(sides(diff)).toMatchObject([
+      [
+        { state: "excluded", currency: "UAH" },
+        { state: "ok", currency: "USD" },
+      ],
+    ]);
+  });
+
+  it("IMP-07@poc FR 8: a list of accounts gone from a bound file — the rows that now go to its account are listed", () => {
+    const listed = { ...accountsReview([["Моно", "EUR"]]), accountId: review([]).accountId };
+    const events = [event(2, { account: "a0" })];
+    const diff = diffOf(events, listed, [event(2)], review([2]), [chosen("a0")]);
+    expect(sides(diff)).toMatchObject([[{ account: "Моно" }, { account: null }]]);
   });
 });
