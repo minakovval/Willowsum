@@ -14,7 +14,7 @@ const DIR = path.join(REPO_ROOT, 'infra/server/backup');
 const read = (name) => fs.readFileSync(path.join(DIR, name), 'utf8');
 const code = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 const DRILL = path.join(DIR, 'restore-drill');
-const IMAGE = `example.invalid/pg16-pgbackrest@sha256:${'a'.repeat(64)}`;
+const IMAGE = `xx.ocir.io/ns/willowsum/api@sha256:${'a'.repeat(64)}`;
 const NOW = 1_800_000_000;
 
 const RCLONE = `#!/usr/bin/env bash
@@ -58,6 +58,7 @@ function sandbox({ enabled = '1', image = IMAGE } = {}) {
   w('bin/docker', DOCKER, 0o755);
   w('bin/psql', PSQL, 0o755);
   w('alert-send', ALERT, 0o755);
+  w('release.conf', 'WS_API_REPOSITORY=xx.ocir.io/ns/willowsum/api\n');
   w('inside', '#!/usr/bin/env bash\n', 0o755);
   w('cipher.conf', '[global]\nrepo1-cipher-pass=synthetic-passphrase\n');
   w(
@@ -75,6 +76,8 @@ function sandbox({ enabled = '1', image = IMAGE } = {}) {
         WS_ALERT_SEND: path.join(root, 'alert-send'),
         WS_DRILL_INSIDE: path.join(root, 'inside'),
         WS_DRILL_CIPHER: path.join(root, 'cipher.conf'),
+        WS_APP_DIR: root,
+        WS_DRILL_PULL: path.join(REPO_ROOT, 'infra/server/backup/drill-image-pull'),
         WS_DRILL_PGRUN: '',
         WS_DRILL_NOW: String(NOW),
         FAKE_LOG: path.join(root, 'log'),
