@@ -17,10 +17,10 @@ const SIGNED_OUT: Reply = { status: 200, body: { status: "signed-out" } };
 const signOuts = (calls: readonly Call[]) =>
   calls.filter((c) => c.method === "DELETE" && c.path === "/v1/session").length;
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
-const sidebar = () => screen.getByRole("navigation", { name: "Основна навігація" });
+const header = () => document.querySelector<HTMLElement>(".ws-header")!;
 
-/** The shell is re-rendered as the page loads: the sidebar is looked up anew on every try. */
-const spaceShown = (name: string) => waitFor(() => within(sidebar()).getByText(name));
+/** The shell is re-rendered as the page loads: the header is looked up anew on every try. */
+const spaceShown = (name: string) => waitFor(() => within(header()).getByText(name));
 
 /**
  * Opens the profile menu once the page is ready: the planning pages show their frame until the space is known and then
@@ -29,7 +29,7 @@ const spaceShown = (name: string) => waitFor(() => within(sidebar()).getByText(n
 async function openProfileMenu(space: string = TEST_SPACE.name) {
   await spaceShown(space);
   act(() =>
-    within(sidebar())
+    within(header())
       .getByRole("button", { name: /Меню профілю/ })
       .click(),
   );
@@ -120,14 +120,14 @@ describe("ACC-04@poc sign-out (#1123)", () => {
       window.location.hash = "#/planning/budget";
     });
     await spaceShown("Інший простір");
-    expect(within(sidebar()).queryByText("Родина Коваленків")).toBeNull();
+    expect(within(header()).queryByText("Родина Коваленків")).toBeNull();
   });
 
   it("ACC-04@poc AC3: «Вийти» works from the keyboard — arrows reach it in the profile menu, Enter (a native button) presses it", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/planning/budget", client);
     await spaceShown(TEST_SPACE.name);
-    const profile = within(sidebar()).getByRole("button", { name: /Меню профілю/ });
+    const profile = within(header()).getByRole("button", { name: /Меню профілю/ });
     profile.focus();
     act(() => {
       fireEvent.keyDown(profile, { key: "ArrowDown" });

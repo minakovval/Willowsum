@@ -189,6 +189,9 @@ describe("DS-01@poc AC20: the details of a transaction as a side panel of the li
     expect(css).toMatch(/\.txd-panel \{[^}]*overflow-y: auto;/);
     expect(css).toMatch(/\.txd-panel \{[^}]*position: fixed;/);
     expect(css).toMatch(/\.txd-panel \{[^}]*inset-block: 0;/);
+    // Above the sticky top menu, whose actions move left of the panel.
+    expect(css).toMatch(/\.txd-panel \{[^}]*z-index: var\(--ws-layer-drawer\);/);
+    expect(css).toMatch(/\.ws-shell:has\(\.txd-panel\) \.ws-header \{\s*padding-inline-end: calc\(28rem/);
     expect(css).toMatch(/\.tx-split\[data-panel\] \{\s*grid-template-columns: minmax\(0, 1fr\) 28rem;/);
   });
 

@@ -81,16 +81,14 @@ test.describe("DS-01@poc FR 10: text only at 200 %, 1280 px window", () => {
         .toBe(`${2 * 16}px`);
       expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1);
 
-      // The heading and the sidebar navigation are on the screen.
+      // The heading and the top navigation are on the screen.
       await expect(h1(page)).toBeInViewport({ ratio: 0.1 });
-      const nav = page.locator(".ws-nav-sidebar");
-      await expect(nav).toBeVisible();
-      // UX-09@poc: the sections are group labels (text, not links); every page below them is a link.
+      const nav = page.getByRole("navigation", { name: "Основна навігація" });
       for (const label of ["Гроші", "Планування"])
-        await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
-      // Every item of the sidebar (the pages of every section) is shown, none dropped.
-      const items = nav.getByRole("link");
-      expect(await items.count()).toBeGreaterThanOrEqual(2);
+        await expect(nav.getByRole("link", { name: label, exact: true })).toBeVisible();
+      // Every link of the header and of the row of the current section is shown, none dropped.
+      const items = page.locator(".ws-header, .ws-subnav").getByRole("link");
+      expect(await items.count()).toBeGreaterThanOrEqual(3);
       for (const item of await items.all()) await expect(item).toBeVisible();
       const box = (await h1(page).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);

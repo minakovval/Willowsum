@@ -4,25 +4,30 @@ import { answerSpace, expect, h1, test } from "./fixtures.ts";
 
 /** NFR-07@poc: the desktop layout at a window 1280 px wide (П-25), in Chromium and WebKit. */
 test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
-  test("NFR-07@poc AC1, FR 2: the 212 px sidebar with labels is on the left", async ({ page }) => {
+  test("NFR-07@accounts AC1, FR 2: the sections are in the header and the pages of the current one in the row under it; no side panel", async ({
+    page,
+  }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/#\/planning\/budget$/);
     await expect(h1(page)).toHaveText("Бюджет");
     expect(page.viewportSize()?.width).toBe(1280);
 
-    const nav = page.locator(".ws-nav-sidebar");
-    await expect(nav).toBeVisible();
-    const box = (await nav.boundingBox())!;
-    expect(box.x).toBe(0);
-    expect(box.width).toBe(212);
-    // Labelled items: the group labels (UX-09@poc) are text, the pages show their text, not just icons.
+    const header = page.getByRole("banner");
+    const box = (await header.boundingBox())!;
+    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 1280, tokens["shell-header-height"]]);
+    const sections = header.getByRole("navigation", { name: "Основна навігація" });
     for (const label of ["Гроші", "Планування"])
-      await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
+      await expect(sections.getByRole("link", { name: label, exact: true })).toBeVisible();
+    const row = page.getByRole("navigation", { name: "Планування", exact: true });
     for (const label of ["Бюджет", "Цілі", "Регулярні платежі", "Борги"])
-      await expect(nav.getByRole("link", { name: label, exact: true }).first()).toBeVisible();
-    // The main area starts to the right of the sidebar.
+      await expect(row.getByRole("link", { name: label, exact: true })).toBeVisible();
+    const rowBox = (await row.boundingBox())!;
+    expect(rowBox.y).toBe(box.height);
+    await expect(page.locator(".ws-nav-sidebar")).toHaveCount(0);
+    // The main area starts under the row, from the left edge of the window.
     const main = (await page.getByRole("main").boundingBox())!;
-    expect(main.x).toBeGreaterThanOrEqual(212);
+    expect(main.x).toBe(0);
+    expect(main.y).toBeGreaterThanOrEqual(rowBox.y + rowBox.height);
   });
 
   test("NFR-07@poc FR 3: grid gutters 24 px, content at most 1200 px wide, no horizontal scroll", async ({

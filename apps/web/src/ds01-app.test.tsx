@@ -21,7 +21,6 @@ const walk = (dir: string): string[] =>
     const full = join(dir, n);
     return statSync(full).isDirectory() ? walk(full) : [full];
   });
-const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
 const h1 = () => screen.getByRole("heading", { level: 1 }).textContent;
 const go = (hash: string) =>
   act(() => {
@@ -90,7 +89,7 @@ describe("DS-01@poc FR 8: no stubs", () => {
   it("DS-01@poc FR 8: every link of the navigation opens a real page; there is no «Скоро буде» anywhere in the catalogues", () => {
     window.location.hash = "#/planning/budget";
     render(<App />);
-    const hrefs = [...nav().querySelectorAll<HTMLAnchorElement>("a[href^='#/']")].map((a) =>
+    const hrefs = [...document.querySelectorAll<HTMLAnchorElement>("a.ws-nav-item")].map((a) =>
       a.getAttribute("href")!.slice(1),
     );
     expect(hrefs.length).toBeGreaterThan(3);
@@ -114,7 +113,11 @@ describe("DS-01@poc FR 19: an action is named directly", () => {
     render(<App />);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     const items = within(screen.getByRole("menu", { name: "Додати" })).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent?.replace(/[A-Z]$/, ""))).toEqual(["Транзакція", "Рахунок", "Ціль"]);
+    expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
+      "Транзакція",
+      "Рахунок",
+      "Ціль",
+    ]);
   });
 });
 

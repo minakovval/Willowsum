@@ -44,12 +44,12 @@ const rule = (decls: Declaration[], selector: string, property: string) =>
   )?.value;
 
 describe("GRID-00@poc FR 1, AC1: one layout from 1280 px; nothing scrolls sideways; targets are 44 px", () => {
-  it("GRID-00@poc FR 1: the shell takes its form from the window — the sidebar from 1280 px — and its stylesheet has no width queries of its own", () => {
+  it("GRID-00@ds FR 1, FR 10: one form from 1280 px — the header with the sections and the row of pages — and the shell's stylesheet has no width queries of its own", () => {
     expect(breakpoints.sidebar).toBe(1280);
-    expect(navFormOf(1280)).toBe("sidebar");
-    expect(navFormOf(1440)).toBe("sidebar");
-    expect(layout["sidebar-width"]).toBe(212);
-    // One form from 1280 px (PoC): no rule of the shell changes with the window width.
+    expect(navFormOf(1280)).toBe("top");
+    expect(navFormOf(1440)).toBe("top");
+    expect(layout["shell-header-height"]).toBe(68);
+    expect(layout["shell-row-height"]).toBe(48);
     expect(sheet("shell").filter((d) => d.atRules.some((r) => /width/.test(r)))).toEqual([]);
   });
 
@@ -61,7 +61,7 @@ describe("GRID-00@poc FR 1, AC1: one layout from 1280 px; nothing scrolls sidewa
       `${touch}px`,
     );
     // Only the tabs may scroll sideways (FR 9, checked in grid00-css.test.ts); nowhere does the page or the main area.
-    for (const sel of ["html", "body", ".ws-shell", ".ws-shell-body", ".ws-main", ".ws-main-inner"]) {
+    for (const sel of ["html", "body", ".ws-shell", ".ws-main", ".ws-main-inner"]) {
       for (const prop of ["overflow", "overflow-x"]) {
         // Every rule of the selector, in every sheet and media query, not only the first one found.
         const values = all(shipped)
@@ -77,11 +77,14 @@ describe("GRID-00@poc FR 1, AC1: one layout from 1280 px; nothing scrolls sidewa
     expect(rule(components, ".ws-icon-button::after", "width")).toBe("var(--ws-touch-target)");
     expect(rule(components, ".ws-icon-button::after", "height")).toBe("var(--ws-touch-target)");
     expect(rule(base, ".ws-skip", "min-height")).toBe("var(--ws-touch-target)");
-    expect(rule(shell, ".ws-nav-item", "min-height")).toBe("var(--ws-touch-target)");
+    // The 32 px pills of the row and «+ Додати» keep the 44 px hit area (GRID-00@ds FR 14).
+    expect(rule(shell, ".ws-nav-subitem::after", "inset-block")).toContain("var(--ws-touch-target)");
+    expect(rule(shell, ".ws-nav-add::after", "inset-block")).toContain("var(--ws-touch-target)");
+    expect(rule(shell, ".ws-nav-profile", "min-height")).toBe("var(--ws-touch-target)");
   });
 });
 
-describe("GRID-00@poc FR 11: skip links and a header that does not cover the focus", () => {
+describe("GRID-00@poc FR 11 / GRID-00@ds FR 11: skip links and a header that does not cover the focus", () => {
   it("GRID-00@poc FR 11: a skip link is off the screen until it has the focus, then shown on the top layer, 44 px tall", () => {
     const base = sheet("base");
     expect(rule(base, ".ws-skip", "transform")).toBe("translateY(-200%)");
@@ -91,14 +94,17 @@ describe("GRID-00@poc FR 11: skip links and a header that does not cover the foc
     expect(rule(base, ".ws-skip", "min-height")).toBe("var(--ws-touch-target)");
   });
 
-  it("GRID-00@poc FR 11: nothing in the shell sticks to the top of the page over the content — only the navigation and the skip links are fixed", () => {
+  it("GRID-00@ds FR 11: only the header sticks to the top, and the page scrolls with a padding of its height, so the focus is not covered", () => {
     const stuck = [...sheet("shell"), ...sheet("base")].filter(
       (d) => d.property === "position" && /^(sticky|fixed)$/.test(d.value),
     );
-    expect(stuck.map((d) => d.selector.trim()).sort()).toEqual([".ws-nav", ".ws-skip"]);
-    // The navigation is at the side, so it cannot hide what the content scrolls to the top.
-    expect(rule(sheet("shell"), ".ws-nav-sidebar", "inset-inline-start")).toBe("0");
-    expect(rule(sheet("shell"), ".ws-shell-body", "margin-inline-start")).toBe("var(--ws-nav-width)");
+    expect(stuck.map((d) => d.selector.trim()).sort()).toEqual([".ws-header", ".ws-skip"]);
+    expect(rule(sheet("shell"), ":root:has(.ws-header)", "scroll-padding-top")).toBe(
+      "var(--ws-shell-sticky-top)",
+    );
+    expect(rule(sheet("shell"), ":root:has(.ws-header)", "--ws-shell-sticky-top")).toBe(
+      "var(--ws-shell-header-height)",
+    );
   });
 });
 

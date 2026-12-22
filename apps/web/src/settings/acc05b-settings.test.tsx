@@ -99,8 +99,9 @@ describe("GRID-05@poc S-186 «Налаштування»", () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/planning/budget", api.client);
     const main = screen.getByRole("navigation", { name: "Основна навігація" });
+    const header = screen.getByRole("banner");
     act(() =>
-      within(main)
+      within(header)
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );

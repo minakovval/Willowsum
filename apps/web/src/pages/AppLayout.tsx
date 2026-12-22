@@ -5,6 +5,7 @@ import { useSignOut } from "../auth/signOut.ts";
 import {
   BUDGET,
   childPath,
+  rootOf,
   SECTIONS,
   SETTINGS_PATH,
   START_PATH,
@@ -19,8 +20,8 @@ import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 import { useReviewCount } from "../transactions/reviewCount.ts";
 
 /**
- * The PoC user shell (UX-09@PoC, CMP-69@PoC): L1 «Гроші» and «Планування» with the L2 pages of the
- * current one, «+ Додати» (Транзакція, Рахунок, Ціль), the profile menu with «Налаштування» and «Вийти» (ACC-04@PoC
+ * The user shell (UX-09@ds, CMP-69@ds): L1 «Гроші» and «Планування» in the header with the L2 pages of the
+ * current one under it, «+ Додати» (Транзакція, Рахунок, Ціль), the profile menu with «Налаштування» and «Вийти» (ACC-04@PoC
  * AC3, canvas PocProfile) and the keyboard shortcuts (DS-01@PoC FR 11: «?» the list, «N» «+ Додати», «G» then a page). «+ Додати → Транзакція» (S-025, FIN-03@PoC FR 1) opens «Нова транзакція» (S-048) over the page. No «Приховати суми», search or notifications.
  */
 export function AppLayout({
@@ -51,15 +52,15 @@ export function AppLayout({
   // BUD-12@PoC FR 2, AC9: the number of «До розбору» on «Транзакції» of «Гроші»; none when the queue is empty.
   const review = useReviewCount(sectionId === "money");
 
-  // CMP-69@PoC (П-4): a section is a group label; every page is always listed. The current page pressed
-  // again returns to its root and scrolls up (UX-09 item 6).
+  // CMP-69@ds: a section is a link to its first page; the pages of the current one are the row under the header.
+  // The current page pressed again returns to its root and scrolls up (UX-09 item 6).
   const sections: NavSection[] = SECTIONS.map((s) => ({
     id: s.id,
     label: t(s.label),
+    href: hrefFor(rootOf(s).path),
     pages: s.pages.map((p) => ({
       id: p.id,
       label: t(p.label),
-      icon: p.icon,
       href: hrefFor(p.path),
       onClick: p.id === pageId && path === p.path ? () => window.scrollTo(0, 0) : undefined,
       ...(p.id === TRANSACTIONS.id && review
@@ -72,6 +73,7 @@ export function AppLayout({
     {
       id: "transaction",
       label: t("shell.add.transaction"),
+      subtitle: t("shell.add.transaction.subtitle"),
       icon: "transactions",
       onSelect: () => setAdding(true),
       shortcut: { code: "KeyT", label: "T" },
@@ -79,10 +81,17 @@ export function AppLayout({
     {
       id: "account",
       label: t("shell.add.account"),
+      subtitle: t("shell.add.account.subtitle"),
       icon: "accounts",
       href: hrefFor(childPath("newAccount")),
     },
-    { id: "goal", label: t("shell.add.goal"), icon: "goals", href: hrefFor(childPath("newGoal")) },
+    {
+      id: "goal",
+      label: t("shell.add.goal"),
+      subtitle: t("shell.add.goal.subtitle"),
+      icon: "goals",
+      href: hrefFor(childPath("newGoal")),
+    },
   ];
 
   return (
@@ -94,7 +103,7 @@ export function AppLayout({
         href: hrefFor(START_PATH),
         label: t("shell.brandLink", { brand: t("brand.name"), page: t(BUDGET.label) }),
       }}
-      add={{ label: t("shell.add"), items: addItems }}
+      add={{ label: t("shell.add"), kicker: t("shell.add.kicker"), items: addItems }}
       profile={{
         name: t("shell.profile.name"),
         space: spaceName ?? t("shell.profile.space"),

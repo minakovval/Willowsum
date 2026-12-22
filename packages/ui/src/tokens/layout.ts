@@ -41,23 +41,35 @@ export const widthClassOf = (width: number): WidthClass =>
         ? "medium"
         : "narrow";
 
-export type NavForm = "bottom" | "rail" | "sidebar";
+export type NavForm = "bottom" | "rail" | "top";
 
-/** DS-10 acceptance 1 / CMP-69: bottom bar < 600, rail 600–1279, sidebar ≥ 1280. */
+/** DS-10 acceptance 1 / CMP-69: bottom bar < 600, rail 600–1279, top menu ≥ 1280. */
 export const navFormOf = (width: number): NavForm =>
-  width >= breakpoints.sidebar ? "sidebar" : width >= breakpoints.medium ? "rail" : "bottom";
+  width >= breakpoints.sidebar ? "top" : width >= breakpoints.medium ? "rail" : "bottom";
 
 export const layout = {
   "content-max": 1200,
   "rail-width": 64,
-  "sidebar-width": 212,
+  /** DS-09@ds FR 8: the shell with the top menu (CMP-69@ds), values of the owner's canvas. */
+  "shell-header-height": 68,
+  "shell-row-height": 48,
+  "shell-inset": 40,
+  "shell-row-inset": 34,
+  "shell-main-top": 26,
+  "shell-header-gap": 36,
+  "shell-nav-gap": 30,
+  "shell-mark": 26,
+  "shell-name": 20,
+  "shell-avatar": 36,
+  "shell-pill-height": 32,
+  "shell-menu-width": 300,
+  "shell-menu-pad": 6,
+  "shell-menu-tile": 30,
   /** CMP-69: bottom bar height without the safe area. */
   "bottom-bar-height": 56,
   /** CMP-69: compact top row. */
   "top-bar-height": 56,
   "rail-item": 56,
-  "sidebar-item-height": 40,
-  "sidebar-header-height": 64,
   /** DS-10 item 9, DS-14 item 7. */
   "touch-target": 44,
   /**

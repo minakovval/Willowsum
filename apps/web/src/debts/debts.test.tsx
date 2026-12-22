@@ -112,8 +112,8 @@ beforeEach(() => {
 describe("BUD-19@poc S-143 «Борги»", () => {
   it("BUD-19@poc FR 11: «Борги» of «Планування» has the tabs «Борги · План погашення · Стратегія · Прогрес»", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
-    const nav = screen.getByRole("navigation", { name: "Основна навігація" });
-    expect(within(nav).getByRole("link", { name: "Борги" })).toBeTruthy();
+    const row = screen.getByRole("navigation", { name: "Планування" });
+    expect(within(row).getByRole("link", { name: "Борги" })).toBeTruthy();
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["Борги", "План погашення", "Стратегія", "Прогрес"]);
     expect(screen.getByRole("tab", { name: "Борги" }).getAttribute("aria-selected")).toBe("true");

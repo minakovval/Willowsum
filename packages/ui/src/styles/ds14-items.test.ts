@@ -83,22 +83,19 @@ describe("DS-14@poc interaction states (stylesheets)", () => {
     expect(literals).toEqual([]);
   });
 
-  it("DS-14@poc FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and there is no sticky bar", () => {
-    expect(all.filter((d) => d.property === "position" && d.value === "sticky")).toEqual([]);
-    // The page content starts after the navigation (the sidebar or the rail), so the sidebar never overlaps it.
-    expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
+  it("DS-14@ds FR 4: nothing pinned to the page covers a focused element — the header is the only sticky part of the shell and the page scrolls with a padding of its height", () => {
+    expect(
+      all.filter((d) => d.property === "position" && d.value === "sticky").map((d) => d.selector),
+    ).toEqual([".ws-header"]);
+    const root = rule(shell, ":root:has(.ws-header)");
+    expect(root["--ws-shell-sticky-top"]).toBe("var(--ws-shell-header-height)");
+    expect(root["scroll-padding-top"]).toBe("var(--ws-shell-sticky-top)");
+    expect(rule(shell, ".ws-header")["height"]).toBe("var(--ws-shell-header-height)");
     const fixed = all.filter((d) => d.property === "position" && d.value === "fixed").map((d) => d.selector);
-    // The skip link, the tooltip, the toast, the navigation and the calendar layer of a date field (П-6: over the page or
-    // the dialog, never in its scroll body): each is transient or beside the content; the calendar holds the focus itself.
+    // The skip link, the tooltip, the toast and the calendar layer of a date field (П-6: over the page or the dialog,
+    // never in its scroll body): each is transient; the calendar holds the focus itself.
     expect(new Set(fixed)).toEqual(
-      new Set([
-        ".ws-skip",
-        ".ws-tooltip",
-        ".ws-toast",
-        ".ws-toast-stack",
-        ".ws-nav",
-        ".ws-dropdown-panel.ws-calendar",
-      ]),
+      new Set([".ws-skip", ".ws-tooltip", ".ws-toast", ".ws-toast-stack", ".ws-dropdown-panel.ws-calendar"]),
     );
   });
 

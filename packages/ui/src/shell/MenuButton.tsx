@@ -13,6 +13,8 @@ import { useTooltip } from "../tooltip/Tooltip.tsx";
 export interface MenuItem {
   id: string;
   label: string;
+  /** One line under the label (CMP-69@ds «Меню «+ Додати»»); it describes the item, it is not part of its name. */
+  subtitle?: string;
   icon: IconName;
   /** A link (the app routes on the URL hash). */
   href?: string;
@@ -51,6 +53,8 @@ export function MenuButton({
   title,
   tooltip,
   note,
+  kicker,
+  menuClassName,
   children,
 }: {
   menuLabel: string;
@@ -70,6 +74,9 @@ export function MenuButton({
    * транзакціями… не можна видалити…»). It describes the menu (`aria-describedby`); it is not an item.
    */
   note?: string | undefined;
+  /** A small caption above the items («Створити»); the menu keeps its own accessible name. */
+  kicker?: string | undefined;
+  menuClassName?: string | undefined;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -178,14 +185,41 @@ export function MenuButton({
           role="menu"
           aria-label={menuLabel}
           aria-describedby={note ? `${id}-note` : undefined}
-          className={`ws-menu ws-menu-${placement}${align === "end" ? " ws-menu-end" : ""}`}
+          className={`ws-menu ws-menu-${placement}${align === "end" ? " ws-menu-end" : ""}${
+            menuClassName ? ` ${menuClassName}` : ""
+          }`}
           onKeyDown={onMenuKeyDown}
         >
+          {kicker ? (
+            <li role="none" className="ws-menu-kicker" aria-hidden="true">
+              {kicker}
+            </li>
+          ) : null}
           {items.map((item) => {
+            const named = item.subtitle
+              ? { "aria-labelledby": `${id}-${item.id}-label`, "aria-describedby": `${id}-${item.id}-sub` }
+              : {};
             const content = (
               <>
-                <Icon name={item.icon} size={16} />
-                <span className="ws-menu-label">{item.label}</span>
+                {item.subtitle ? (
+                  <span className="ws-menu-tile">
+                    <Icon name={item.icon} size={16} />
+                  </span>
+                ) : (
+                  <Icon name={item.icon} size={16} />
+                )}
+                {item.subtitle ? (
+                  <span className="ws-menu-text">
+                    <span id={`${id}-${item.id}-label`} className="ws-menu-label">
+                      {item.label}
+                    </span>
+                    <span id={`${id}-${item.id}-sub`} className="ws-menu-subtitle">
+                      {item.subtitle}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="ws-menu-label">{item.label}</span>
+                )}
                 {item.checked || item.selected ? <Icon name="check" size={16} /> : null}
                 {item.shortcut ? (
                   <kbd className="ws-menu-shortcut" aria-hidden="true">
@@ -210,6 +244,7 @@ export function MenuButton({
               <li key={item.id} role="none">
                 {item.href !== undefined ? (
                   <a
+                    {...named}
                     role={role}
                     aria-checked={ariaChecked}
                     className="ws-menu-item"
@@ -222,6 +257,7 @@ export function MenuButton({
                   </a>
                 ) : (
                   <button
+                    {...named}
                     type="button"
                     role={role}
                     aria-checked={ariaChecked}

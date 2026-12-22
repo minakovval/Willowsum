@@ -429,11 +429,17 @@
   position: fixed;
   inset-block: 0;
   inset-inline-end: 0;
+  z-index: var(--ws-layer-drawer);
   inline-size: 28rem;
   max-inline-size: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--ws-surface-200);
+}
+
+/* The panel covers the top menu at the right: the header's actions move to its left, so none is hidden under it. */
+.ws-shell:has(.txd-panel) .ws-header {
+  padding-inline-end: calc(28rem + var(--ws-space-4));
 }
 
 .txd-panel:focus-visible {

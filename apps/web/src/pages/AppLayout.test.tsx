@@ -25,21 +25,22 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("UX-09@poc section navigation", () => {
-  it("UX-09@poc FR 6: a section is a group label, not a link; the current page pressed again returns to its root and scrolls up", () => {
+describe("UX-09@ds section navigation", () => {
+  it("UX-09@ds FR 6: a section is a link to its first page, the row lists the current section's pages only; the current page pressed again returns to its root and scrolls up", () => {
     window.location.hash = "#/planning/budget";
     layout("planning", "budget");
-    expect(within(nav()).queryByRole("link", { name: "Гроші" })).toBeNull();
-    expect(within(nav()).queryByRole("link", { name: "Планування" })).toBeNull();
-    // The pages of both sections are listed; another section's page opens its own root.
-    expect(within(nav()).getByRole("link", { name: "Рахунки" }).getAttribute("href")).toBe(
-      "#/money/accounts",
+    expect(within(nav()).getByRole("link", { name: "Гроші" }).getAttribute("href")).toBe(
+      "#/money/transactions",
     );
-    expect(within(nav()).getByRole("link", { name: "Бюджет" }).getAttribute("href")).toBe(
-      "#/planning/budget",
-    );
+    const planning = within(nav()).getByRole("link", { name: "Планування" });
+    expect(planning.getAttribute("href")).toBe("#/planning/budget");
+    expect(planning.getAttribute("aria-current")).toBe("true");
+    const row = screen.getByRole("navigation", { name: "Планування" });
+    expect(within(row).queryByRole("link", { name: "Рахунки" })).toBeNull();
+    const budget = within(row).getByRole("link", { name: "Бюджет" });
+    expect(budget.getAttribute("href")).toBe("#/planning/budget");
     expect(window.scrollTo).not.toHaveBeenCalled();
-    fireEvent.click(within(nav()).getByRole("link", { name: "Бюджет" }));
+    fireEvent.click(budget);
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 

@@ -48,7 +48,7 @@ const nameField = async () => {
 const dialog = () => screen.getByRole("dialog", { name: "Змінити назву простору" });
 const save = () => within(dialog()).getByRole("button", { name: "Змінити назву" });
 const profile = () =>
-  within(screen.getByRole("navigation", { name: "Основна навігація" })).getByRole("button", {
+  within(screen.getByRole("banner")).getByRole("button", {
     name: /Меню профілю/,
   });
 
@@ -254,7 +254,7 @@ describe("ACC-08@poc S-200 «Простір»", () => {
 });
 
 describe("ACC-08@poc the space in the profile", () => {
-  it("ACC-08@poc FR 2: the profile at the bottom of the sidebar shows the space's name", async () => {
+  it("ACC-08@poc FR 2: the profile in the shell shows the space's name", async () => {
     renderAt("#/planning/budget", api().client);
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
   });

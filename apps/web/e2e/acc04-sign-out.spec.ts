@@ -16,8 +16,8 @@ test("ACC-04@poc AC3: «Вийти» from the profile menu ends the session on t
   await expect(h1(page)).toHaveText("Email підтверджено");
   await signIn(page, who.email, who.password);
   await expect(page).toHaveURL(/#\/money\/transactions$/);
-  const nav = page.getByRole("navigation", { name: "Основна навігація" });
-  await expect(nav.getByText("Родина Синтетична")).toBeVisible();
+  const header = page.getByRole("banner");
+  await expect(header.getByText("Родина Синтетична")).toBeVisible();
 
   // A second tab of the same browser on another page.
   const other = await context.newPage();
@@ -25,7 +25,7 @@ test("ACC-04@poc AC3: «Вийти» from the profile menu ends the session on t
   await expect(h1(other)).toHaveText("Цілі");
 
   // Keyboard only: focus the profile, ArrowDown opens the menu on «Налаштування», ArrowDown reaches «Вийти».
-  const profile = nav.getByRole("button", { name: /Меню профілю/ });
+  const profile = header.getByRole("button", { name: /Меню профілю/ });
   await profile.focus();
   await page.keyboard.press("ArrowDown");
   const menu = page.getByRole("menu", { name: "Меню профілю" });

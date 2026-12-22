@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 const SPACE = { name: "Родина Коваль", dataRegion: "eu", reportingCurrency: "EUR" };
-const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
+const header = () => document.querySelector<HTMLElement>(".ws-header")!;
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
@@ -37,7 +37,7 @@ describe("sec probes PR359", () => {
     const evil = { ...SPACE, name: '<img src=x onerror="window.__x=1">' };
     const { client } = fakeApi({ "GET /v1/space": { status: 200, body: evil } });
     renderAt("#/settings/household", client);
-    await waitFor(() => expect(within(nav()).getByText(evil.name)).toBeTruthy());
+    await waitFor(() => expect(within(header()).getByText(evil.name)).toBeTruthy());
     expect(document.querySelector("img[src=x]")).toBeNull();
     expect(document.title).not.toContain("<img");
   });
@@ -69,7 +69,7 @@ describe("sec probes PR359", () => {
       "GET /v1/space": () => ({ status: 200, body: { ...SPACE, name: `Space ${who}` } }),
     });
     renderAt("#/planning/budget", client);
-    await waitFor(() => expect(within(nav()).getByText("Space A")).toBeTruthy());
+    await waitFor(() => expect(within(header()).getByText("Space A")).toBeTruthy());
     window.location.hash = "#/login";
     await screen.findByRole("button", { name: /^Увійти/ });
     fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), { target: { value: "b@example.com" } });
@@ -79,7 +79,7 @@ describe("sec probes PR359", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Увійти/ }));
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
     await new Promise((r) => setTimeout(r, 50));
-    expect(within(nav()).queryByText("Space A")).toBeNull();
+    expect(within(header()).queryByText("Space A")).toBeNull();
   });
 
   it("a late GET of user A's session cannot fill the store after B signed in", async () => {
@@ -106,10 +106,10 @@ describe("sec probes PR359", () => {
       target: { value: "pw pw pw pw" },
     });
     fireEvent.click(screen.getByRole("button", { name: /^Увійти/ }));
-    await waitFor(() => expect(within(nav()).getByText("Space B")).toBeTruthy());
+    await waitFor(() => expect(within(header()).getByText("Space B")).toBeTruthy());
     releaseA();
     await new Promise((r) => setTimeout(r, 50));
-    expect(within(nav()).queryByText("Space A")).toBeNull();
-    expect(within(nav()).getByText("Space B")).toBeTruthy();
+    expect(within(header()).queryByText("Space A")).toBeNull();
+    expect(within(header()).getByText("Space B")).toBeTruthy();
   });
 });

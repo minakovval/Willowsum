@@ -139,11 +139,9 @@ describe("GRID-04@poc page grids of «Планування»", () => {
   it("GRID-04@poc FR 6, AC2, AC5: «Бюджет» is the root of «Планування»; «Борги» is in the menu, «Звіти» is not", () => {
     renderAt("#/planning", fakeApi({}).client);
     expect(window.location.hash).toBe("#/planning/budget");
-    const sections = [...document.querySelectorAll(".ws-nav-section > .ws-nav-group")].map(
-      (e) => e.textContent,
-    );
+    const sections = [...document.querySelectorAll(".ws-nav-top-item")].map((e) => e.textContent);
     expect(sections).toEqual(["Гроші", "Планування"]);
-    expect(navLabels()).toEqual(["Транзакції", "Рахунки", "Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
+    expect(navLabels()).toEqual(["Бюджет", "Цілі", "Регулярні платежі", "Борги"]);
     expect(navLabels()).not.toContain("Звіти");
   });
 

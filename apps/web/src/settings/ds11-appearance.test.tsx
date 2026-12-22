@@ -93,9 +93,9 @@ describe("ACC-05@ds «Вигляд» on «Профіль»", () => {
 
   it("DS-11@ds FR 12, AC6: the profile menu has no theme switch; «Вигляд» on «Профіль» has it", async () => {
     await openProfile();
-    const sidebar = screen.getByRole("navigation", { name: "Основна навігація" });
+    const header = screen.getByRole("banner");
     act(() =>
-      within(sidebar)
+      within(header)
         .getByRole("button", { name: /Меню профілю/ })
         .click(),
     );
