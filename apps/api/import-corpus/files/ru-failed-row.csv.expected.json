@@ -1,0 +1,28 @@
+{
+  "file": "ru-failed-row.csv",
+  "country": "RU",
+  "region": "europe",
+  "locale": "ru-RU",
+  "encoding": "utf-8",
+  "accountCurrency": "RUB",
+  "nuances": ["колонка «Статус» з відхиленою операцією (FAILED)", "усі клітинки в лапках"],
+  "source": "відтворення форми реального файлу: Т-Банк, CSV операцій",
+  "rows": [
+    {
+      "date": "2025-09-02",
+      "amount": "7250.00",
+      "currency": "RUB",
+      "description": "Демо Д."
+    },
+    {
+      "date": "2024-04-21",
+      "amount": "-2340.00",
+      "currency": "RUB",
+      "description": "Ozon.demo",
+      "status": "failed"
+    }
+  ],
+  "format": "csv",
+  "heldOut": false,
+  "multiCurrency": false
+}

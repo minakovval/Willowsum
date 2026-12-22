@@ -1,0 +1,46 @@
+{
+  "file": "ua-cards-xlsx.xlsx",
+  "country": "UA",
+  "region": "europe",
+  "locale": "uk-UA",
+  "encoding": "utf-8",
+  "accountCurrency": "UAH",
+  "accounts": 2,
+  "nuances": ["XLSX з об'єднаним рядком назви", "дві картки й рядок без картки", "сума у валюті картки"],
+  "source": "відтворення форми реального файлу: ПриватБанк, XLSX виписки по картках",
+  "rows": [
+    {
+      "date": "2026-11-29",
+      "amount": "-215.80",
+      "currency": "UAH",
+      "description": "Demo Cloud"
+    },
+    {
+      "date": "2026-11-27",
+      "amount": "-987.35",
+      "currency": "UAH",
+      "description": "Маркет Приклад"
+    },
+    {
+      "date": "2026-11-25",
+      "amount": "1800.00",
+      "currency": "UAH",
+      "description": "Переказ з власної картки"
+    },
+    {
+      "date": "2026-11-24",
+      "amount": "-64.20",
+      "currency": "UAH",
+      "description": "Аптека Зразок"
+    },
+    {
+      "date": "2026-11-23",
+      "amount": "-3.00",
+      "currency": "UAH",
+      "description": "Списання відсотків за використання кредиту"
+    }
+  ],
+  "format": "xlsx",
+  "heldOut": false,
+  "multiCurrency": false
+}
