@@ -326,7 +326,9 @@ describe("FIN-01@poc c) S-050 «Рахунки»", () => {
     });
     renderAt("#/money/accounts", api([current], onlyEur).client);
     const card = await screen.findByRole("region", { name: "Гроші разом" });
-    await within(card).findByText(/11 400,00/, { selector: ".accounts-total" });
+    await waitFor(() =>
+      expect(plain(card.querySelector(".accounts-total")?.textContent)).toContain("11 400,00"),
+    );
     expect(plain(card.textContent)).toContain("готівкові мінус кредитні · у валюті профілю EUR");
     expect(plain(card.textContent)).not.toContain("курс НБУ");
     expect(card.textContent).not.toContain("≈");
