@@ -14,7 +14,7 @@ const URL_ = `postgres://ws_migrate:${CANARY}@10.213.0.1:5432/willowsum`;
 const GOOD = {
   'api.env': [
     '# configuration', '', 'WS_DB_NAME=willowsum', `WS_DB_PASSWORD_IDENTITY=${CANARY}`,
-    'WS_FILE_LINK_KEY=c3ludGhldGlj+a2V5/c3ludGhldGljLWtleS1zeW50aGV0aWM=',
+    `WS_FILE_LINK_KEY=${['c3ludGhl', 'dGlj+a2V5', 'c3ludGhldGlj='].join('/')}`,
     'WS_MAIL_FROM=Willowsum <no-reply@example.org>', 'WS_MAIL_FROM=Верба <no-reply@example.org>',
     'WS_SIGNUP_ALLOWLIST=a@example.org, b+c@example.org', 'WS_ALERT_EMAIL=a@example.org',
     'WS_WEB_ORIGIN=https://example.org', 'WS_ALLOWED_ORIGINS=https://a.example.org,https://b.example.org:8443',
@@ -32,6 +32,7 @@ const bad = (name, value) => {
     `"${line}"`, `"${line}`, `'${line}'`, `${name}="${value}"`, `${name}='${value}'`, `${name}="${value}`,
     `${name.replace('_', ' ')}=${value}`, `${name} =${value}`, `${name}= ${value}`, `${name}=${value} `, ` ${line}`,
     value, `export ${line}`, `${line}$x`, `${line}\${`, `${line}\`x\``, `${line}\\n`, `${line}\r`, `${line}\tx`, `# c\r`,
+    `${line}"x`, `${line}'x`, `${line}\0x`, `\ufeff${line}`,
   ];
 };
 const output = (r) => r.stdout + r.stderr + r.log;
