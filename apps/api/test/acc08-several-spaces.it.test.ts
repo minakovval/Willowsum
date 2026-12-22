@@ -253,7 +253,7 @@ describe("ACC-08@accounts: «Створити простір»", () => {
 
   it("ACC-08@accounts FR 4: the same Idempotency-Key creates one space; without a session 401; flag off 404", async () => {
     const me = await signedIn("fr4-key");
-    const key = "3f1f0d2e-5a57-4a0b-9c1e-6d8f2b7c4a11";
+    const key = randomUUID();
     const one = await me.create("Одна", { key });
     const two = await me.create("Одна", { key });
     expect([one.statusCode, two.statusCode]).toEqual([201, 201]);
