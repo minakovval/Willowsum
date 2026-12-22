@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   asDesignV1,
+  brandColors,
   colors,
   cssDeclarations,
   layers,
@@ -63,8 +64,8 @@ function px(value: string): number {
   if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error(`cannot resolve ${value}`);
   return Function(`return (${expr})`)() as number;
 }
-/** «R, G, B» of the light `brand` (navy): scrim, overlay and the shadows are navy at some opacity. */
-const navy = [1, 3, 5].map((i) => parseInt(colors.brand.light.slice(i, i + 2), 16)).join(", ");
+/** «R, G, B» of the named colour navy: scrim, overlay and the shadows are navy at some opacity. */
+const navy = [1, 3, 5].map((i) => parseInt(brandColors.navy.slice(i, i + 2), 16)).join(", ");
 const navyAlphas = (value: string) => [...value.matchAll(/rgba\(([^)]*), [\d.]+\)/g)].map((m) => m[1]);
 const radius = (selector: string) => px(find(selector, "border-radius") ?? "");
 const z = (selector: string) => px(find(selector, "z-index") ?? "");

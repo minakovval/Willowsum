@@ -66,6 +66,8 @@ describe("DS-06 reference ratios", () => {
     expect(r(colors.accent.dark, colors["surface-100"].dark)).toBeCloseTo(7.0, 1);
     expect(r(colors["ink-muted"].dark, colors["surface-100"].dark)).toBeCloseTo(7.1, 1);
     expect(r(colors["ink-muted"].dark, colors["surface-300"].dark)).toBeCloseTo(4.9, 1);
+    // CMP-01@ds AC11: the dark `tonal` button, brand on brand-tint.
+    expect(r(colors.brand.dark, colors["brand-tint"].dark)).toBeCloseTo(8.0, 1);
   });
 
   it("light ink-muted #566174 gives 6.04:1 on surface-100 and 5.53:1 on surface-300 (DS-06)", () => {
