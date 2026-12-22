@@ -64,7 +64,6 @@ interface Row {
   sheet_fingerprint?: string | null;
   superseded_by_bank?: boolean;
   statement_ref?: boolean;
-  superseded_by_bank?: boolean;
 }
 
 interface TransferRow {
