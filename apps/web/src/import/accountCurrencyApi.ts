@@ -8,7 +8,7 @@ import type { DecisionInput } from "./reviewApi.ts";
  * and the choice itself. The server part is a separate PR and is not in the contract yet: every field name, address and
  * code of it is in this file only, so that renaming is one edit.
  */
-export type CurrencyBasis = "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
+type CurrencyBasis = "chosen" | "column" | "header" | "equal-amounts" | "account" | "unknown";
 
 export interface CurrencyReading {
   readonly currency: string | null;

@@ -134,7 +134,7 @@ export const currencyUnknown = (r: AccountRow): boolean => {
 };
 
 /** FR 7: the one currency of an account the server read as such; null — several, none, or the server does not say. */
-export const onlyCurrency = (r: AccountRow): string | null => {
+const onlyCurrency = (r: AccountRow): string | null => {
   const reading = readingOf(r);
   return reading && !reading.multiCurrency ? reading.currency : null;
 };
