@@ -79,6 +79,13 @@ export interface StoredTransaction {
    * same fingerprint merged into it). Read with the fingerprint only; false — the row is from the table alone.
    */
   readonly statementSource?: boolean | undefined;
+  /**
+   * FIN-03@accounts FR 44 (0029_bank_conflict.sql): the bank's earlier version of a merged transaction, replaced by its
+   * completed row. Read only when true; a write that leaves it out keeps it.
+   */
+  readonly superseded?: boolean | undefined;
+  /** FIN-03@accounts FR 44: the person's amount and date the bank's completed row differs from. Written on insert only. */
+  readonly edited?: { readonly amount: Money | null; readonly date: string | null } | undefined;
 }
 
 /** IMP-04@main-flows FR 6: an imported transaction from the user's table alone — a statement row is merged into it. */

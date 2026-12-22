@@ -62,7 +62,9 @@ interface Row {
   manual_fields?: string[];
   /** IMP-18@main-flows FR 1 (0024): the table row's fingerprint; `statement_ref` — a statement is a source too. */
   sheet_fingerprint?: string | null;
+  superseded_by_bank?: boolean;
   statement_ref?: boolean;
+  superseded_by_bank?: boolean;
 }
 
 interface TransferRow {
@@ -112,7 +114,7 @@ const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
   bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields,
-  sheet_fingerprint,
+  sheet_fingerprint, superseded_by_bank,
   (bank_reference IS NOT NULL OR EXISTS (SELECT 1 FROM transactions twin
                                           WHERE twin.household_id = transactions.household_id
                                             AND twin.merged_into = transactions.id
@@ -252,6 +254,7 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
     ...(r.manual_fields && r.manual_fields.length > 0
       ? { manualFields: manualFieldList(r.manual_fields) }
       : {}),
+    ...(r.superseded_by_bank ? { superseded: true } : {}),
     // IMP-18@main-flows FR 1: the table row's fingerprint, and whether a statement is a source of the row too.
     ...(r.sheet_fingerprint
       ? { sheetFingerprint: r.sheet_fingerprint, statementSource: r.statement_ref === true }
@@ -406,6 +409,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 -- BUD-12 FR 14 (0023_merchant.sql): a changed counterparty is a merchant to determine again.
                 merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
                 merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
+                superseded_by_bank = coalesce($28::boolean, superseded_by_bank),
                 updated_at = now()
           WHERE household_id = $1 AND id = $2 RETURNING ${COLUMNS}`,
         [
@@ -440,6 +444,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           // IMP-18@main-flows FR 1: a write that names the fingerprint sets (or clears) it; one that leaves it out keeps it.
           t.sheetFingerprint !== undefined,
           t.sheetFingerprint ?? null,
+          t.superseded ?? null,
         ],
       );
       return row!;
@@ -473,7 +478,8 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
     },
     async duplicatesOf(householdId, id) {
       const { rows } = await q.query<{ id: string }>(
-        `SELECT id FROM transactions WHERE household_id = $1 AND merged_into = $2 ORDER BY id`,
+        `SELECT id FROM transactions
+          WHERE household_id = $1 AND merged_into = $2 AND NOT superseded_by_bank ORDER BY id`,
         [householdId, id],
       );
       return rows.map((r) => r.id);
@@ -627,6 +633,9 @@ export const BANK_FIELDS = {
   bankReference: "bank_reference",
   bankFee: "bank_fee",
   bankFeeCurrency: "bank_fee_currency",
+  // FIN-03@accounts FR 44: the person's values the bank's completed row differs from.
+  editedAmount: "edited_amount",
+  editedDate: "edited_date",
 } as const;
 export type BankFields = { readonly [K in keyof typeof BANK_FIELDS]: unknown } & {
   readonly currency: unknown;
@@ -915,7 +924,8 @@ export async function mergedOf(
   const byKept = new Map<string, string[]>();
   if (ids.length === 0) return byKept;
   const { rows } = await q.query<{ id: string; merged_into: string }>(
-    `SELECT id, merged_into FROM transactions WHERE household_id = $1 AND merged_into = ANY($2::uuid[]) ORDER BY id`,
+    `SELECT id, merged_into FROM transactions
+      WHERE household_id = $1 AND merged_into = ANY($2::uuid[]) AND NOT superseded_by_bank ORDER BY id`,
     [householdId, ids],
   );
   for (const r of rows) byKept.set(r.merged_into, [...(byKept.get(r.merged_into) ?? []), r.id]);

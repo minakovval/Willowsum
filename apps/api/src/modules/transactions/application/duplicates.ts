@@ -148,7 +148,8 @@ export async function unmergeDuplicate(
     let kept = locked.get(keptId);
     const duplicates = named
       .map((d) => locked.get(d))
-      .filter((d): d is StoredTransaction => d?.mergedInto === keptId);
+      // FIN-03@accounts FR 44: the bank's earlier version of the one that stays is never given back.
+      .filter((d): d is StoredTransaction => d?.mergedInto === keptId && !d.superseded);
     if (!kept || duplicates.length === 0) {
       const now = locked.get(id) ?? (await tx.find(householdId, id));
       return now ? { kind: "ok", transaction: now, handOffs: [] } : { kind: "not-found" };

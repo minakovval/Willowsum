@@ -161,8 +161,9 @@ export const mergedTwin = (
 ): StoredTransaction | null =>
   merged.find(
     (m) =>
-      m.source === "manual" ||
-      (m.sheetFingerprint != null && row !== undefined && m.sheetFingerprint === row.sheetFingerprint),
+      !m.superseded &&
+      (m.source === "manual" ||
+        (m.sheetFingerprint != null && row !== undefined && m.sheetFingerprint === row.sheetFingerprint)),
   ) ?? null;
 
 const otherSide = (link: { outflowId: string; inflowId: string }, id: string) =>
@@ -283,6 +284,7 @@ export async function rollbackImport(
     const target = current.mergedInto !== null ? byId.get(current.mergedInto.toLowerCase()) : undefined;
     if (
       target &&
+      !current.superseded &&
       !batchIds.has(target.id.toLowerCase()) &&
       target.sheetFingerprint === current.sheetFingerprint
     ) {
@@ -297,13 +299,25 @@ export async function rollbackImport(
       { field: "rolledBack", before: null, after: input.batchId, sensitive: false },
     ]);
     rolledBack += 1;
-    for (const m of into(row.id)) {
-      if (batchIds.has(m.id.toLowerCase()) || m.rolledBack) continue;
+    // FIN-03@accounts FR 44: the bank's earlier version comes back and takes back what was merged into it.
+    const back = into(row.id).filter((m) => !batchIds.has(m.id.toLowerCase()) && !m.rolledBack);
+    const earlierRow = back.find((m) => m.superseded);
+    for (const m of back) {
+      if (earlierRow && !m.superseded) {
+        const moved = await tx.update(householdId, {
+          ...m,
+          mergedInto: earlierRow.id,
+          version: m.version + 1,
+        });
+        await handOff("merge", m, moved);
+        continue;
+      }
       const shown = await tx.update(householdId, {
         ...m,
         hidden: false,
         mergedInto: null,
         version: m.version + 1,
+        ...(m.superseded ? { superseded: false } : {}),
       });
       await handOff("unmerge", m, shown);
       restored += 1;
