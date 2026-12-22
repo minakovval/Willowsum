@@ -131,6 +131,14 @@ describe("IMP-08@poc FR 4, AC15 (UI of the pane): the original as a grid at 100 
   });
 });
 
+describe("DS-14@accounts FR 12: the opened original beside the questions", () => {
+  it("DS-14@accounts FR 12: a tall original ends above the pinned action bar, not under it", () => {
+    expect(css).toMatch(
+      /\.imp-q-original \{[^}]*max-height: calc\(100vh - var\(--ws-space-4\) - var\(--ws-action-bar-height\)\);/,
+    );
+  });
+});
+
 describe("IMP-08@poc AC2 (UI of the pane): the row open on the right is marked in the original, and the other way", () => {
   it("IMP-08@poc AC2: the selected row is marked with a bar and aria-current, not by colour alone; its page is the one shown", async () => {
     mount({}, { selected: 3 });
