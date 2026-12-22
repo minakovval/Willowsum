@@ -305,7 +305,7 @@ async function openProposals(ctx: Parameters<typeof transferMatchingServices>[0]
   const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
   const choices = new Map(
     (capped && found ? found.proposals : []).flatMap((p) => {
-      const fitting = fittingPurchases(p, found!.proposals, found!.candidates);
+      const fitting = fittingPurchases(p, found!.candidates);
       return fitting.length ? [[p.inflow.transactionId, fitting] as const] : [];
     }),
   );

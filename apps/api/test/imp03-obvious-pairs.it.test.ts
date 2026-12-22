@@ -592,6 +592,28 @@ describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposa
     expect(await listed(t.space)).toEqual([]);
   });
 
+  it("IMP-03@poc FR 31, FR 12: two refunds that the same two purchases fit — each card lists both, whichever the other card took", async () => {
+    const t = await twoPurchases();
+    const second = await add(t.space, t.current, "80.00", "2026-10-13");
+    const cards = await listed(t.space);
+    expect(cards.map((card) => card.inflow.transactionId).sort()).toEqual([t.refund, second].sort());
+    for (const card of cards) expect(card.purchases?.map((p) => p.transactionId)).toEqual([t.early, t.late]);
+    // The purchase the other card took is confirmed here; the other refund keeps the one left, with nothing to choose.
+    const [one, other] = cards as [Listed, Listed];
+    const res = await call(t.space, "POST", "/v1/refund-pairs", {
+      purchaseId: other.outflow.transactionId,
+      refundId: one.inflow.transactionId,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const left = await listed(t.space);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({
+      inflow: { transactionId: other.inflow.transactionId },
+      outflow: { transactionId: one.outflow.transactionId },
+    });
+    expect(left[0]!.purchases).toBeUndefined();
+  });
+
   it("IMP-03@poc AC34 FR 31: a dearer purchase is in the list too, with its own evidence", async () => {
     const t = await twoPurchases("-80.00", "-120.00");
     const [card] = await listed(t.space);
