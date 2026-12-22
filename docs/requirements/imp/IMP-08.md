@@ -34,7 +34,7 @@
 - [лише poc] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
 - [лише poc] Модуль: import-sessions
 - [family] Розширює: IMP-08@import
-- [family] Залежить від: IMP-01@import, IMP-03@family, IMP-04@family, IMP-05@import, IMP-06@family, IMP-07@import, UX-09@accounts
+- [family] Залежить від: IMP-01@import, IMP-03@family, IMP-04@family, IMP-05@import, IMP-06@family, IMP-07@import, UX-09@ds
 - [family] Дизайн: S-162, S-025, S-163, S-170, S-171, S-174
 - [family] Спільні правила: П-13, П-15, П-16, NFR-08, NFR-09
 - [family] Сценарії: UC-IMP-01, UC-IMP-03, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
