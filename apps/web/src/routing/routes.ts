@@ -28,23 +28,28 @@ export interface SectionDef {
  * UX-09@ds FR 22: every item of the menu whose page is not built yet, each with its own address. `sectionId` is the
  * section whose row names it; `null` for the items of «+ Додати» and of the profile menu.
  */
-export interface SoonDef {
-  id: SoonId;
+export interface UnbuiltDef {
+  id: UnbuiltId;
   sectionId: SectionId | null;
   path: string;
   title: MessageKey;
   body: MessageKey;
 }
 
-const soon = (id: SoonId, sectionId: SectionId | null, path: string, title: MessageKey): SoonDef => ({
+const unbuiltDef = (
+  id: UnbuiltId,
+  sectionId: SectionId | null,
+  path: string,
+  title: MessageKey,
+): UnbuiltDef => ({
   id,
   sectionId,
   path,
   title,
-  body: `soon.${id}`,
+  body: `unbuilt.${id}`,
 });
 
-export type SoonId =
+export type UnbuiltId =
   | "home"
   | "assets"
   | "liabilities"
@@ -66,30 +71,30 @@ export type SoonId =
   | "members"
   | "access";
 
-export const SOON_PAGES: readonly SoonDef[] = [
-  soon("home", "home", "/home/overview", "shell.nav.home"),
-  soon("assets", "assets", "/assets/overview", "shell.nav.assets"),
-  soon("liabilities", "assets", "/assets/liabilities", "shell.nav.liabilities"),
-  soon("portfolio", "assets", "/assets/portfolio", "shell.nav.portfolio"),
-  soon("locations", "assets", "/assets/locations", "shell.nav.locations"),
-  soon("documents", "assets", "/assets/documents", "shell.nav.documents"),
-  soon("insurance", "assets", "/assets/insurance", "shell.nav.insurance"),
-  soon("afford", "planning", "/planning/afford", "shell.nav.afford"),
-  soon("forecast", "planning", "/planning/forecast", "shell.nav.forecast"),
-  soon("reports", "planning", "/planning/reports", "shell.nav.reports"),
-  soon("vault", "more", "/more/vault", "shell.nav.vault"),
-  soon("help", "more", "/more/help", "shell.nav.help"),
-  soon("receipt", null, "/new/receipt", "shell.add.receipt"),
-  soon("asset", null, "/new/asset", "shell.add.asset"),
-  soon("liability", null, "/new/liability", "shell.add.liability"),
-  soon("document", null, "/new/document", "shell.add.document"),
-  soon("vaultDocument", null, "/new/vault-document", "shell.add.vaultDocument"),
-  soon("language", null, "/profile/language", "shell.profile.language"),
-  soon("members", null, "/profile/members", "shell.profile.members"),
-  soon("access", null, "/profile/access", "shell.profile.access"),
+export const UNBUILT_PAGES: readonly UnbuiltDef[] = [
+  unbuiltDef("home", "home", "/home/overview", "shell.nav.home"),
+  unbuiltDef("assets", "assets", "/assets/overview", "shell.nav.assets"),
+  unbuiltDef("liabilities", "assets", "/assets/liabilities", "shell.nav.liabilities"),
+  unbuiltDef("portfolio", "assets", "/assets/portfolio", "shell.nav.portfolio"),
+  unbuiltDef("locations", "assets", "/assets/locations", "shell.nav.locations"),
+  unbuiltDef("documents", "assets", "/assets/documents", "shell.nav.documents"),
+  unbuiltDef("insurance", "assets", "/assets/insurance", "shell.nav.insurance"),
+  unbuiltDef("afford", "planning", "/planning/afford", "shell.nav.afford"),
+  unbuiltDef("forecast", "planning", "/planning/forecast", "shell.nav.forecast"),
+  unbuiltDef("reports", "planning", "/planning/reports", "shell.nav.reports"),
+  unbuiltDef("vault", "more", "/more/vault", "shell.nav.vault"),
+  unbuiltDef("help", "more", "/more/help", "shell.nav.help"),
+  unbuiltDef("receipt", null, "/new/receipt", "shell.add.receipt"),
+  unbuiltDef("asset", null, "/new/asset", "shell.add.asset"),
+  unbuiltDef("liability", null, "/new/liability", "shell.add.liability"),
+  unbuiltDef("document", null, "/new/document", "shell.add.document"),
+  unbuiltDef("vaultDocument", null, "/new/vault-document", "shell.add.vaultDocument"),
+  unbuiltDef("language", null, "/profile/language", "shell.profile.language"),
+  unbuiltDef("members", null, "/profile/members", "shell.profile.members"),
+  unbuiltDef("access", null, "/profile/access", "shell.profile.access"),
 ];
 
-export const soonOf = (id: SoonId): SoonDef => SOON_PAGES.find((p) => p.id === id)!;
+export const unbuiltOf = (id: UnbuiltId): UnbuiltDef => UNBUILT_PAGES.find((p) => p.id === id)!;
 
 const page = (sectionId: SectionId, id: string, icon: IconName, label: MessageKey): PageDef => ({
   id,
@@ -99,8 +104,8 @@ const page = (sectionId: SectionId, id: string, icon: IconName, label: MessageKe
   icon,
 });
 
-const soonPage = (id: SoonId, icon: IconName): PageDef => {
-  const p = soonOf(id);
+const unbuiltPage = (id: UnbuiltId, icon: IconName): PageDef => {
+  const p = unbuiltOf(id);
   return { id, sectionId: p.sectionId!, path: p.path, label: p.title, icon };
 };
 
@@ -115,10 +120,10 @@ const linkPage = (id: string, icon: IconName, label: MessageKey, path: string, a
 
 /**
  * UX-09@ds FR 1–2, CMP-69@ds: the sections of the header and their pages, in the order of the owner's canvas. A page
- * not built yet is listed all the same (`SOON_PAGES`).
+ * not built yet is listed all the same (`UNBUILT_PAGES`).
  */
 export const SECTIONS: readonly SectionDef[] = [
-  { id: "home", path: "/home", label: "shell.nav.home", icon: "home", pages: [soonPage("home", "home")] },
+  { id: "home", path: "/home", label: "shell.nav.home", icon: "home", pages: [unbuiltPage("home", "home")] },
   {
     id: "money",
     path: "/money",
@@ -135,12 +140,12 @@ export const SECTIONS: readonly SectionDef[] = [
     label: "shell.nav.assets",
     icon: "assets",
     pages: [
-      soonPage("assets", "assets"),
-      soonPage("liabilities", "debts"),
-      soonPage("portfolio", "investments"),
-      soonPage("locations", "locations"),
-      soonPage("documents", "documents"),
-      soonPage("insurance", "insurance"),
+      unbuiltPage("assets", "assets"),
+      unbuiltPage("liabilities", "debts"),
+      unbuiltPage("portfolio", "investments"),
+      unbuiltPage("locations", "locations"),
+      unbuiltPage("documents", "documents"),
+      unbuiltPage("insurance", "insurance"),
     ],
   },
   {
@@ -152,10 +157,10 @@ export const SECTIONS: readonly SectionDef[] = [
       page("planning", "budget", "budget", "shell.nav.budget"),
       page("planning", "goals", "goals", "shell.nav.goals"),
       page("planning", "recurring", "recurring", "shell.nav.recurring"),
-      soonPage("afford", "afford"),
+      unbuiltPage("afford", "afford"),
       page("planning", "debts", "debts", "shell.nav.debts"),
-      soonPage("forecast", "trend"),
-      soonPage("reports", "reports"),
+      unbuiltPage("forecast", "trend"),
+      unbuiltPage("reports", "reports"),
     ],
   },
   {
@@ -166,11 +171,11 @@ export const SECTIONS: readonly SectionDef[] = [
     // «Налаштування» opens the section until «Сейф» is built.
     root: "settings",
     pages: [
-      soonPage("vault", "vault"),
+      unbuiltPage("vault", "vault"),
       linkPage("settings", "settings", "shell.settings", "/settings"),
       linkPage("import", "upload", "shell.nav.import", "/money/transactions/import", true),
       linkPage("rules", "filter", "shell.nav.rules", "/money/transactions/rules", true),
-      soonPage("help", "info"),
+      unbuiltPage("help", "info"),
     ],
   },
 ];
@@ -433,7 +438,7 @@ export const NO_ACCESS_PATH = "/no-access";
 export type Route =
   | { kind: "page"; section: SectionDef; page: PageDef }
   | { kind: "child"; section: SectionDef; child: ChildDef }
-  | { kind: "soon"; soon: SoonDef }
+  | { kind: "unbuilt"; unbuilt: UnbuiltDef }
   | { kind: "settings" }
   | { kind: "profile" }
   | { kind: "spaceSettings" }
@@ -494,8 +499,8 @@ export function resolveRoute(path: string): Route {
     };
   const auth = AUTH_PATHS[path];
   if (auth) return { kind: "auth", screen: auth };
-  const unbuilt = SOON_PAGES.find((p) => p.path === path);
-  if (unbuilt) return { kind: "soon", soon: unbuilt };
+  const unbuilt = UNBUILT_PAGES.find((p) => p.path === path);
+  if (unbuilt) return { kind: "unbuilt", unbuilt };
   for (const section of SECTIONS) {
     const p = section.pages.find((x) => x.path === path && !x.alias);
     if (p) return { kind: "page", section, page: p };

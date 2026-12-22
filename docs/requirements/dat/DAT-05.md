@@ -50,7 +50,7 @@
 - [лише family] Модуль: feature-flags, support, access-scope, onboarding, dashboard
 - [billing-2] Модуль: feature-flags, support, access-scope, onboarding, dashboard, plan-catalog
 - [лише poc] Перевіряється: apps/api/test/not-found.it.test.ts, apps/api/test/api-flags.test.ts, apps/api/test/telemetry-http.test.ts, apps/api/test/no-coming-soon.test.ts, apps/api/src/modules/feature-flags/feature-flags.it.test.ts, apps/api/test/security-cicd06.test.ts, apps/api/test/security-cicd06-r2.test.ts, packages/ui/src/states/States.test.tsx, apps/web/src/pages/noAccess.test.tsx, apps/web/src/gallery.test.tsx
-- [accounts] Перевіряється: —
+- [accounts] Перевіряється: apps/web/src/unbuilt-scope.test.ts
 
 **Мета.** Як користувач, я хочу завжди розуміти, що відбувається на екрані — немає даних, дані завантажуються чи сталася помилка — і що мені робити далі, щоб не стикатися з порожніми екранами та заглушками.
 

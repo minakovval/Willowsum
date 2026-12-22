@@ -9,12 +9,12 @@ import {
   PROFILE_PATH,
   rootOf,
   SECTIONS,
-  soonOf,
+  unbuiltOf,
   SPACE_SETTINGS_PATH,
   START_PATH,
   TRANSACTIONS,
   type SectionId,
-  type SoonId,
+  type UnbuiltId,
 } from "../routing/routes.ts";
 import { useShortcuts } from "../routing/shortcuts.ts";
 import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
@@ -84,12 +84,12 @@ export function AppLayout({
   }));
 
   // UX-09@ds FR 13, FR 22: the eight items of the canvas in its three groups; the unbuilt ones say so and open their page.
-  const unbuilt = (id: SoonId, icon: MenuItem["icon"]): MenuItem => ({
+  const unbuilt = (id: UnbuiltId, icon: MenuItem["icon"]): MenuItem => ({
     id,
-    label: t(soonOf(id).title),
-    subtitle: t("shell.add.soon"),
+    label: t(unbuiltOf(id).title),
+    subtitle: t("shell.add.unbuilt"),
     icon,
-    href: hrefFor(soonOf(id).path),
+    href: hrefFor(unbuiltOf(id).path),
   });
   const addItems: MenuItem[] = [
     {
@@ -131,25 +131,25 @@ export function AppLayout({
     icon,
     href: hrefFor(to),
   });
-  const soonLink = (id: SoonId, icon: MenuItem["icon"]): MenuItem =>
-    link(id, t(soonOf(id).title), icon, soonOf(id).path);
+  const unbuiltLink = (id: UnbuiltId, icon: MenuItem["icon"]): MenuItem =>
+    link(id, t(unbuiltOf(id).title), icon, unbuiltOf(id).path);
   const profileItems: MenuItem[] = [
     {
       ...link("profile", t("shell.profile.profile"), "person", PROFILE_PATH),
       group: t("shell.profile.personal"),
     },
     link("security", t("shell.profile.security"), "shield", PROFILE_PATH),
-    soonLink("language", "globe"),
-    { ...soonLink("members", "household"), group: t("shell.profile.spaceGroup", { space }) },
+    unbuiltLink("language", "globe"),
+    { ...unbuiltLink("members", "household"), group: t("shell.profile.spaceGroup", { space }) },
     link("currency", t("shell.profile.currency"), "money", SPACE_SETTINGS_PATH),
-    soonLink("access", "key"),
+    unbuiltLink("access", "key"),
     {
       ...link("space", space, "home", SPACE_SETTINGS_PATH),
       avatar: space,
       current: true,
       group: t("shell.profile.spaces"),
     },
-    { ...link("help", t("shell.profile.help"), "info", soonOf("help").path), separator: true },
+    { ...link("help", t("shell.profile.help"), "info", unbuiltOf("help").path), separator: true },
     // ACC-04@PoC AC3 (#1123): last, in the ordinary tone (canvas PocProfile).
     { id: "signOut", label: t("shell.signOut"), icon: "sign-out", onSelect: signOut, separator: true },
   ];

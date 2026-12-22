@@ -76,7 +76,7 @@ export function HeaderTools({ searchHref }: { searchHref: string }) {
               <kbd aria-hidden="true">/</kbd>
             </div>
             <div className="ws-header-panel ws-search-panel">
-              <p id="ws-search-note">{t("shell.search.soon")}</p>
+              <p id="ws-search-note">{t("shell.search.unbuilt")}</p>
               <a href={searchHref} onClick={() => setOpen(null)}>
                 {t("shell.search.transactions")}
               </a>
@@ -88,7 +88,7 @@ export function HeaderTools({ searchHref }: { searchHref: string }) {
         {button("hide", "eye", t("shell.hide"))}
         {open === "hide" ? (
           <div className="ws-header-panel ws-hide-panel" role="status">
-            <p>{t("shell.hide.soon")}</p>
+            <p>{t("shell.hide.unbuilt")}</p>
           </div>
         ) : null}
       </div>
@@ -110,7 +110,7 @@ export function HeaderTools({ searchHref }: { searchHref: string }) {
             </div>
             <div className="ws-bell-empty">
               <Icon name="notifications" size={24} tone="muted" />
-              <p>{t("shell.notifications.soon")}</p>
+              <p>{t("shell.notifications.unbuilt")}</p>
             </div>
           </section>
         ) : null}

@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { App } from "./App.tsx";
 import { fakeApi, renderAt } from "./auth/testing.tsx";
-import { CHILDREN, resolveRoute, SECTIONS, SOON_PAGES } from "./routing/routes.ts";
+import { CHILDREN, resolveRoute, SECTIONS, UNBUILT_PAGES } from "./routing/routes.ts";
 import { resetNavigationSession } from "./routing/session.ts";
 
 /**
@@ -117,7 +117,7 @@ describe("UX-09@ds navigation", () => {
   });
 
   it("UX-09@ds AC20, FR 22: every unbuilt item has its own address with its name as title and tab name, a sentence about it and «Відкрити бюджет»; it is the current item of the menu", () => {
-    for (const item of SOON_PAGES) {
+    for (const item of UNBUILT_PAGES) {
       window.location.hash = `#${item.path}`;
       const { unmount } = render(<App />);
       const title = h1()!;

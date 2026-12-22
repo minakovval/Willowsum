@@ -25,7 +25,7 @@ import { NewRecurringPaymentPage } from "./recurring/NewRecurringPaymentPage.tsx
 import { RecurringPage } from "./recurring/RecurringPage.tsx";
 import { ProfilePage } from "./settings/ProfilePage.tsx";
 import { SettingsPage } from "./settings/SettingsPage.tsx";
-import { SoonPage } from "./pages/SoonPage.tsx";
+import { UnbuiltPage } from "./pages/UnbuiltPage.tsx";
 import { SpaceSettingsPage } from "./space/SpaceSettingsPage.tsx";
 import { TransactionDetailPage } from "./transactions/TransactionDetailPage.tsx";
 import { TransactionHistoryPage } from "./transactions/TransactionHistoryPage.tsx";
@@ -158,9 +158,9 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
         return <TransactionsPage tab={route.child.id} />;
       return <ChildPage section={route.section} child={route.child} />;
     }
-    case "soon":
+    case "unbuilt":
       // The key gives each item its own page: focus and title follow a move between two of them.
-      return <SoonPage key={route.soon.id} page={route.soon} />;
+      return <UnbuiltPage key={route.unbuilt.id} page={route.unbuilt} />;
     case "settings":
       return <SettingsPage />;
     case "profile":

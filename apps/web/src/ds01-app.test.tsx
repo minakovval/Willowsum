@@ -94,7 +94,7 @@ describe("DS-01@poc FR 8: no stubs", () => {
     );
     expect(hrefs.length).toBeGreaterThan(3);
     for (const href of hrefs)
-      expect(["page", "child", "settings", "soon"], href).toContain(resolveRoute(href).kind);
+      expect(["page", "child", "settings", "unbuilt"], href).toContain(resolveRoute(href).kind);
     expect(SECTIONS.length).toBeGreaterThan(0);
     expect(CHILDREN.length).toBeGreaterThan(0);
     for (const [locale, messages] of Object.entries(CATALOGUES)) {

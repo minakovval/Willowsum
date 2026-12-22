@@ -8,7 +8,7 @@ import {
   PROFILE_PATH,
   SECTIONS,
   SETTINGS_PATH,
-  SOON_PAGES,
+  UNBUILT_PAGES,
   SPACE_SETTINGS_PATH,
 } from "../src/routing/routes.ts";
 import { findContrastProblems, type ContrastProblem } from "./contrast.ts";
@@ -25,7 +25,7 @@ const NOT_FOUND = "/no-such-page";
 const routes: readonly string[] = [
   ...new Set([
     "/",
-    ...SOON_PAGES.map((p) => p.path),
+    ...UNBUILT_PAGES.map((p) => p.path),
     ...SECTIONS.flatMap((s) => s.pages.map((p) => p.path)),
     ...CHILDREN.map((c) => c.path),
     SETTINGS_PATH,
