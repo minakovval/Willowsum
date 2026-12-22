@@ -4,11 +4,43 @@ import { mountApi } from "../src/api.ts";
 import { syntheticCaptchaVerifier, SYNTHETIC_CAPTCHA_PASS } from "../src/platform/adapters/captcha/index.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { syntheticMailSender } from "../src/platform/adapters/mail/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { buildServer } from "../src/platform/process/server.ts";
+import {
+  createAccountDirectory,
+  createAccountList,
+  createAccountsServices,
+  createCreditAccounts,
+} from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices } from "../src/modules/categories/index.ts";
-import { createHouseholdServices, createHouseholdSpaces } from "../src/modules/household/index.ts";
+import { createBudgetAccounts } from "../src/modules/budget/index.ts";
+import { createCashflowServices } from "../src/modules/cashflow/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  createCategorizationServices,
+  createTransactionCategories,
+} from "../src/modules/categorization/index.ts";
+import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { createGoalFlows, createGoalSpends } from "../src/modules/goals/index.ts";
+import {
+  createHouseholdServices,
+  createHouseholdSpaces,
+  createSpaceKeys,
+} from "../src/modules/household/index.ts";
 import { createIdentityErasure, createIdentityServices } from "../src/modules/identity/index.ts";
+import { createLedger } from "../src/modules/ledger/index.ts";
+import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import {
+  createBudgetTransactions,
+  createCashflowMovements,
+  createTransactionLookup,
+  createTransactionsServices,
+  createTransferCandidates,
+} from "../src/modules/transactions/index.ts";
+import {
+  createTransferMatchingServices,
+  createTransferProposalSides,
+} from "../src/modules/transfer-matching/index.ts";
 import { fakeFlags } from "./http.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -165,6 +197,14 @@ beforeAll(async () => {
     },
   });
   const flags = fakeFlags();
+  // The report of AC3 (cashflow) and what it reads; the clock is the test's own.
+  const clock = { now: () => Date.parse("2026-11-19T10:00:00Z") };
+  const ledger = createLedger(db.databases.for("ledger"));
+  const accounts = createAccountDirectory(db.databases.for("accounts"));
+  const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
+  const lookup = createTransactionLookup(db.databases.for("transactions"));
+  const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
+  const rates = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -188,6 +228,56 @@ beforeAll(async () => {
           clock: { now: () => Date.now() },
           newId: randomUUID,
           usage: [],
+        }),
+        accounts: createAccountsServices({
+          walletUsage: [],
+          pendingPostings: [],
+          ledger,
+          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+          fx,
+          audit,
+          clock,
+          newId: randomUUID,
+        }),
+        transactions: createTransactionsServices({
+          accounts,
+          ledger,
+          totals: createListTotals({ rates: officialDatedRates(rates), now: clock.now }),
+          audit,
+          clock,
+          newId: randomUUID,
+          categories: directory,
+          flags: fakeFlags(),
+          rates: (requests) => rates.rates(requests),
+        }),
+        categorization: createCategorizationServices({ transactions: lookup, categories: directory, audit }),
+        transferMatching: createTransferMatchingServices({
+          candidates: createTransferCandidates(db.databases.for("transactions")),
+          rates: (requests) => rates.rates(requests),
+        }),
+        cashflow: createCashflowServices({
+          categories: directory,
+          budgetAccounts: createBudgetAccounts(
+            db.databases.for("budget"),
+            createAccountList(db.databases.for("accounts")),
+          ),
+          transactions: createBudgetTransactions(db.databases.for("transactions")),
+          categorization: createTransactionCategories(db.databases.for("categorization")),
+          transfers: createTransferProposalSides({
+            candidates: createTransferCandidates(db.databases.for("transactions")),
+            rates: (requests) => rates.rates(requests),
+          }),
+          fx,
+          movements: createCashflowMovements(db.databases.for("transactions")),
+          goals: {
+            ...createGoalFlows(db.databases.for("goals")),
+            ...createGoalSpends(db.databases.for("goals")),
+          },
+          credit: createCreditAccounts(db.databases.for("accounts")),
+          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+          ledger,
+          clock,
         }),
         allowedOrigins: new Set([WEB]),
       }),
@@ -367,6 +457,44 @@ describe("ACC-08@accounts: switching and isolation between two spaces of one own
     expect(unnamed.statusCode).toBe(404);
     expect((await me.send("GET", `/v1/categories/${inSecond}`, { space: second })).statusCode).toBe(200);
     expect((await me.send("GET", `/v1/categories/${inFirst}`, { space: second })).statusCode).toBe(404);
+  });
+
+  it("ACC-08@accounts AC3: a report in space A counts only A's transactions, though B has the same month", async () => {
+    const me = await signedIn("ac3-report");
+    const second = await me.created("Друга");
+    const spend = async (space: string, amount: string) => {
+      const account = await me.send("POST", "/v1/accounts", {
+        space,
+        body: {
+          kind: "current",
+          name: "Однаковий рахунок",
+          balance: { amount: "5000.00", currency: "EUR" },
+          balanceDate: "2026-01-01",
+        },
+      });
+      expect(account.statusCode, account.body).toBe(201);
+      const tx = await me.send("POST", "/v1/transactions", {
+        space,
+        body: {
+          accountId: account.json<{ id: string }>().id,
+          amount: { amount, currency: "EUR" },
+          date: "2026-09-10",
+          counterparty: "Однаковий продавець",
+        },
+      });
+      expect(tx.statusCode, tx.body).toBe(201);
+    };
+    await spend(me.first, "-100.00");
+    await spend(second, "-250.00");
+
+    const expenses = async (space?: string) => {
+      const res = await me.send("GET", "/v1/cashflow?type=month&period=2026-09", { space });
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json<{ months: { expenses: unknown }[] }>().months[0]!.expenses;
+    };
+    expect(await expenses(me.first)).toEqual({ amount: "100", currency: "EUR" });
+    expect(await expenses(second)).toEqual({ amount: "250", currency: "EUR" });
+    expect(await expenses()).toEqual({ amount: "100", currency: "EUR" });
   });
 
   it("ACC-08@accounts FR 7: a space the account does not belong to is answered as one that does not exist", async () => {
