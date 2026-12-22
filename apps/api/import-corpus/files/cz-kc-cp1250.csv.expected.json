@@ -1,0 +1,89 @@
+{
+  "file": "cz-kc-cp1250.csv",
+  "country": "CZ",
+  "region": "europe",
+  "locale": "cs-CZ",
+  "format": "csv",
+  "encoding": "windows-1250",
+  "accountCurrency": "CZK",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": ["Windows-1250", "«Kč» у клітинці", "пробіл між тисячами"],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "45884.58",
+  "closing": "104713.74",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "62491.17",
+      "currency": "CZK",
+      "description": "MZDA FIKTIVNÍ S.R.O."
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-378.28",
+      "currency": "CZK",
+      "description": "PLATBA KARTOU PEKÁRNA UKÁZKA"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1037.08",
+      "currency": "CZK",
+      "description": "PLATBA KARTOU PEKÁRNA UKÁZKA"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1144.64",
+      "currency": "CZK",
+      "description": "INKASO VODÁRNA FIKTIVNÍ"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-5638.92",
+      "currency": "CZK",
+      "description": "PŘEVOD JIŘÍ ZKOUŠKA"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-362.11",
+      "currency": "CZK",
+      "description": "PLATBA KARTOU PEKÁRNA UKÁZKA"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2696.22",
+      "currency": "CZK",
+      "description": "VÝBĚR Z BANKOMATU"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "8821.71",
+      "currency": "CZK",
+      "description": "PŘÍCHOZÍ PLATBA RŮŽENA VZOR"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-750.19",
+      "currency": "CZK",
+      "description": "PLATBA KARTOU PEKÁRNA UKÁZKA"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "738.92",
+      "currency": "CZK",
+      "description": "VRÁCENÍ PEKÁRNA UKÁZKA"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-113.19",
+      "currency": "CZK",
+      "description": "POPLATEK ZA VEDENÍ ÚČTU"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1102.01",
+      "currency": "CZK",
+      "description": "PLATBA KARTOU PEKÁRNA UKÁZKA"
+    }
+  ]
+}

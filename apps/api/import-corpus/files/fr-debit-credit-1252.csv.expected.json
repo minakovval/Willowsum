@@ -1,0 +1,93 @@
+{
+  "file": "fr-debit-credit-1252.csv",
+  "country": "FR",
+  "region": "europe",
+  "locale": "fr-FR",
+  "format": "csv",
+  "encoding": "windows-1252",
+  "accountCurrency": "EUR",
+  "multiCurrency": false,
+  "heldOut": false,
+  "nuances": [
+    "нерозривний пробіл між тисячами",
+    "Débit/Crédit окремими колонками",
+    "сальдо в шапці й під таблицею"
+  ],
+  "source": "CLDR (числа й дати локалі), cldr.unicode.org/translation/number-currency-formats/number-and-currency-patterns",
+  "opening": "3441.36",
+  "closing": "4790.23",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "1916.25",
+      "currency": "EUR",
+      "description": "VIR SALAIRE SOCIÉTÉ FICTIVE"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-11.44",
+      "currency": "EUR",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-96.10",
+      "currency": "EUR",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-75.47",
+      "currency": "EUR",
+      "description": "PRLV EAU DE LA VILLE FICTIVE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-724.77",
+      "currency": "EUR",
+      "description": "VIR À M. DUPONT EXEMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-13.99",
+      "currency": "EUR",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-107.31",
+      "currency": "EUR",
+      "description": "RETRAIT DAB ÉTOILE"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "582.38",
+      "currency": "EUR",
+      "description": "VIR REÇU DE MME MARTIN TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-92.40",
+      "currency": "EUR",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "14.76",
+      "currency": "EUR",
+      "description": "REMBOURSEMENT BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-7.13",
+      "currency": "EUR",
+      "description": "FRAIS DE TENUE DE COMPTE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-35.91",
+      "currency": "EUR",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    }
+  ]
+}
