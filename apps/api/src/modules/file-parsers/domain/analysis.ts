@@ -1012,11 +1012,30 @@ export const IN_VALUES: ReadonlySet<string> = new Set([
   "in",
 ]);
 
+/** A direction-mark column: exactly two distinct words, one of an outflow and one of an inflow. */
+export function isDirectionColumn(cells: readonly string[]): boolean {
+  const seen = new Set(cells.map((c) => c.trim().toLowerCase()).filter((c) => c !== ""));
+  return (
+    seen.size === 2 && [...seen].some((v) => OUT_VALUES.has(v)) && [...seen].some((v) => IN_VALUES.has(v))
+  );
+}
+
+/**
+ * IMP-05@PoC FR 5: a credit card's balance that is zero or positive is debt (Рішення власника (2026-11-20), п. 6), so
+ * its chain as printed does not tell the printed signs.
+ */
+const isDebtBalance = (balance: readonly (string | null)[]): boolean => {
+  const values = balance.flatMap((b) => (b !== null && /[1-9]/.test(b) ? [b] : []));
+  return values.length > 0 && !values.some((b) => b.startsWith("-"));
+};
+
 function decideSign(
   columns: readonly ColumnAnalysis[],
   facts: readonly ColumnFacts[],
   read: (cell: string) => NumberCell | null,
   render: (cell: NumberCell, negate: boolean) => string | null,
+  data: readonly (readonly string[])[],
+  creditCard: boolean,
 ): Decision<SignMode> | null {
   const byRole = (role: Role) => columns.findIndex((c) => c.role.chosen.value === role);
   const debit = byRole("debit");
@@ -1042,41 +1061,74 @@ function decideSign(
   const shown = [...negatives.slice(0, 1), ...values].filter((c, i, all) => all.indexOf(c) === i);
   const show = (negate: boolean) =>
     shown.slice(0, ANALYSIS_LIMITS.examples).map((c) => ({ cell: clip(c), reads: render(read(c)!, negate) }));
-  if (negatives.length > 0)
-    return decide(
-      [hypothesis("as-printed", 0.9, show(false)), hypothesis("invert", 0.1, show(true))],
-      [
-        {
-          code: "negative-amounts",
-          column: facts[amount]!.column,
-          count: negatives.length,
-          of: values.length,
-          example: negatives[0]!.trim(),
-        },
-      ],
-    );
-  const indicator = facts.find((f, i) => {
-    if (i === amount || f.kind.kind !== "text") return false;
-    const seen = new Set(f.cells.map((c) => c.trim().toLowerCase()).filter((c) => c !== ""));
-    return (
-      seen.size === 2 && [...seen].some((v) => OUT_VALUES.has(v)) && [...seen].some((v) => IN_VALUES.has(v))
-    );
-  });
-  if (indicator) {
-    const rowsOf = facts[amount]!.cells;
-    const examples = rowsOf
-      .map((c, row) => ({ c, mark: indicator.cells[row]!.trim() }))
+  const indicator = facts.findIndex(
+    (f, i) => i !== amount && f.kind.kind === "text" && isDirectionColumn(f.cells),
+  );
+  // The reading by the words: the outflow word is negative, whatever sign is printed.
+  const byWords = () =>
+    facts[amount]!.cells.map((c, row) => ({ c, mark: facts[indicator]!.cells[row]!.trim() }))
       .filter(({ c }) => read(c))
       .slice(0, ANALYSIS_LIMITS.examples)
       .map(({ c, mark }) => ({
         cell: clip(`${mark} ${c}`),
-        reads: render(read(c)!, OUT_VALUES.has(mark.toLowerCase())),
+        reads: render(read(c)!, OUT_VALUES.has(mark.toLowerCase()) !== read(c)!.negative),
       }));
-    return decide(
-      [hypothesis("indicator", 0.8, examples), hypothesis("as-printed", 0.2, show(false))],
-      [{ code: "indicator-column", column: indicator.column }],
-    );
+  const wordsDecision = () =>
+    [hypothesis("indicator", 0.8, byWords()), hypothesis("as-printed", 0.2, show(false))] as const;
+  if (negatives.length > 0) {
+    const printed = (evidence: readonly Evidence[]) =>
+      decide([hypothesis("as-printed", 0.9, show(false)), hypothesis("invert", 0.1, show(true))], evidence);
+    const negativeAmounts: Evidence = {
+      code: "negative-amounts",
+      column: facts[amount]!.column,
+      count: negatives.length,
+      of: values.length,
+      example: negatives[0]!.trim(),
+    };
+    if (indicator < 0) return printed([negativeAmounts]);
+    // FR 5: the balance chain outranks the words — a chain that holds as printed leaves the file as printed.
+    const balance = byRole("balance");
+    if (balance >= 0) {
+      const signed = (cell: string): string | null => {
+        const n = read(blankPlaceholder(cell));
+        return n ? render(n, false) : null;
+      };
+      const sampled = data.slice(0, ANALYSIS_LIMITS.sampleRows);
+      const balances = sampled.map((r) => signed(r[balance] ?? ""));
+      const amounts = sampled.map((r) => signed(r[amount] ?? ""));
+      const share = chainShare(
+        balances,
+        amounts.map((a) => (a?.startsWith("-") ? a : null)),
+        amounts.map((a) => (a?.startsWith("-") ? null : a)),
+        // Exact sums: two links that add up are no chance.
+        2,
+      );
+      if (share >= PAIR_LIMITS.minLinkShare && !(creditCard && isDebtBalance(balances)))
+        return printed([negativeAmounts]);
+    }
+    // Rows with an amount and a known word: how many print the sign the word denies.
+    const compare = (rows: readonly (readonly string[])[]) => {
+      let agree = 0;
+      let against = 0;
+      for (const r of rows) {
+        const n = read(blankPlaceholder(r[amount] ?? ""));
+        const word = (r[indicator] ?? "").trim().toLowerCase();
+        const out = OUT_VALUES.has(word);
+        if (!n || !/[1-9]/.test(render(n, false) ?? "") || (!out && !IN_VALUES.has(word))) continue;
+        if (out === n.negative) agree++;
+        else against++;
+      }
+      return { agree, against };
+    };
+    const sample = compare(data.slice(0, ANALYSIS_LIMITS.sampleRows));
+    const words: Evidence = { code: "indicator-column", column: facts[indicator]!.column };
+    // Four fifths of the rows against the printed sign: the words tell the direction.
+    if (sample.against > 0 && sample.against * 5 >= (sample.against + sample.agree) * 4)
+      return decide(wordsDecision(), [negativeAmounts, words]);
+    return printed(compare(data).against > 0 ? [negativeAmounts, words] : [negativeAmounts]);
   }
+  if (indicator >= 0)
+    return decide(wordsDecision(), [{ code: "indicator-column", column: facts[indicator]!.column }]);
   return decide(
     [hypothesis("as-printed", 0.5, show(false)), hypothesis("invert", 0.4, show(true))],
     [{ code: "no-negative-amounts", column: facts[amount]!.column, count: values.length }],
@@ -1125,6 +1177,8 @@ export interface AnalysisContext {
   readonly locale?: string;
   /** The currency the caller names for the file (a recipe's fixed currency, the account's): a hint of FR 11. */
   readonly currencyHint?: string;
+  /** The account is a credit card: its zero or positive balance is debt (FR 6). */
+  readonly creditCard?: boolean;
 }
 
 /**
@@ -1230,7 +1284,7 @@ export function analyzeTable(
     const negative = cell.negative !== negate;
     return negative && !/^0(?:\.0*)?$/.test(value) ? `-${value}` : value;
   };
-  const sign = decideSign(columns, facts, numberCell, render);
+  const sign = decideSign(columns, facts, numberCell, render, data, context.creditCard ?? false);
   return {
     table: {
       headerRow: headerRow === null ? null : headerRow + 1,

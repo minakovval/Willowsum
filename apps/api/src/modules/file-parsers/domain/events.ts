@@ -340,6 +340,9 @@ export function readEvents(
   const order = analysis.dates?.chosen.value.order ?? null;
   const sign = analysis.sign?.chosen.value ?? "as-printed";
   const indicator = analysis.sign?.evidence.find((e) => e.code === "indicator-column")?.column ?? 0;
+  // IMP-05@PoC FR 5: «negative-amounts» beside the words — the file prints signs the words deny.
+  const printsSigns = analysis.sign?.evidence.some((e) => e.code === "negative-amounts") ?? false;
+  const userSign = analysis.sign?.evidence.some((e) => e.code === "user-choice") ?? false;
   const outWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.out) : OUT_VALUES;
   const inWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.in) : IN_VALUES;
   const from = headerRow === null ? firstRow : headerRow + 1;
@@ -469,8 +472,14 @@ export function readEvents(
       const amount = amountOf(at(r, "amount"));
       const word = indicator > 0 ? (r[indicator - 1] ?? "").trim().toLowerCase() : "";
       const out = outWords.has(word);
-      if (sign === "indicator" && amount && ((!out && !inWords.has(word)) || amount.value.isNegative()))
-        flags.add("sign-unclear");
+      const known = out || inWords.has(word);
+      // The printed sign says what the word says; a zero has no sign.
+      const agrees = known && !!amount && !amount.value.isZero() && out === amount.value.isNegative();
+      if (sign === "indicator" && amount) {
+        if (!known || (printsSigns ? agrees : amount.value.isNegative())) flags.add("sign-unclear");
+      } else if (sign === "as-printed" && indicator > 0 && !userSign) {
+        if (known && amount && !amount.value.isZero() && !agrees) flags.add("sign-unclear");
+      }
       main = amount && {
         value:
           sign === "invert"

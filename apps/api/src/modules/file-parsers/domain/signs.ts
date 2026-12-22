@@ -67,6 +67,8 @@ export interface SignContext {
    * картки» whatever the majority.
    */
   readonly debtUnconfirmed?: boolean;
+  /** Rows (from 1) whose direction word says what the printed sign says. */
+  readonly wordRows?: ReadonlySet<number>;
 }
 
 export function reviewSigns(
@@ -78,6 +80,13 @@ export function reviewSigns(
   const bothSigns = analysis.sign?.evidence.some((e) => e.code === "negative-amounts") ?? false;
   const debt = context.debtUnconfirmed ?? false;
   const fallback: SignBasis = context.profile ? "profile" : context.card ? "card" : "majority";
+  const amounts = statement.events.flatMap((e) =>
+    e.legs.length > 0 ? [new Decimal(e.legs[0]!.amount)] : [],
+  );
+  const positive = amounts.filter((a) => a.isPositive() && !a.isZero()).length;
+  const negative = amounts.filter((a) => a.isNegative()).length;
+  // FR 6: a credit card that prints most rows positive — the printed signs alone confirm none (a purchase is negative).
+  const printedUnbacked = context.creditCard && positive > negative;
   const rows = statement.events
     .filter((e) => e.legs.length > 0)
     .map((e): RowSign => {
@@ -93,16 +102,11 @@ export function reviewSigns(
                 ? "direction-word"
                 : mode === "debit-credit"
                   ? "debit-credit"
-                  : mode === "as-printed" && bothSigns
+                  : mode === "as-printed" && bothSigns && (!printedUnbacked || context.wordRows?.has(e.row))
                     ? "printed-both-signs"
                     : fallback;
       return { row: e.row, basis, confidence: SIGN_CONFIDENCE[basis], confirmed: !WEAK.has(basis) };
     });
-  const amounts = statement.events.flatMap((e) =>
-    e.legs.length > 0 ? [new Decimal(e.legs[0]!.amount)] : [],
-  );
-  const positive = amounts.filter((a) => a.isPositive() && !a.isZero()).length;
-  const negative = amounts.filter((a) => a.isNegative()).length;
   const card =
     debt || (context.creditCard && rows.length > 0 && rows.every((r) => !r.confirmed) && positive > negative)
       ? { positive, negative }

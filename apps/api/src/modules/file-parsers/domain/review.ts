@@ -1,7 +1,7 @@
 import type { UserAnalysisColumn } from "./history.ts";
 import type { DetectedAccount } from "./detect.ts";
 import type { AccountBindingKind, AccountMatch } from "./account.ts";
-import type { StatementAnalysis } from "./analysis.ts";
+import { isDirectionColumn, IN_VALUES, OUT_VALUES, type StatementAnalysis } from "./analysis.ts";
 import type { FileAccounts } from "./file-accounts.ts";
 import type { CardDebt } from "./card-debt.ts";
 import { checkControls, type ControlCheck, type StatementBounds } from "./checks.ts";
@@ -165,6 +165,25 @@ export interface ReviewInput {
 /** A cell a spreadsheet would run: «=…», «@…», or a function after a sign («+SUM(», «-cmd|»). Never run here. */
 const FORMULA = /^(?:[=@]\S|[+-][A-Za-z_][\w.]*[(|])/;
 
+/** Rows whose word of a direction column says what the printed sign of the amount says (IMP-05@PoC FR 5). */
+function wordRows({ rows, analysis, events, sources }: ReviewInput): ReadonlySet<number> {
+  const agreeing = new Set<number>();
+  const amount = analysis.columns.find((c) => c.role.chosen.value === "amount")?.column;
+  if (amount === undefined || sources) return agreeing;
+  for (const { column } of analysis.columns) {
+    if (column === amount) continue;
+    const cells = events.events.map((e) => (rows[e.row - 1]?.[column - 1] ?? "").trim().toLowerCase());
+    if (!isDirectionColumn(cells)) continue;
+    events.events.forEach((e, i) => {
+      const [out, inflow] = [OUT_VALUES.has(cells[i]!), IN_VALUES.has(cells[i]!)];
+      const leg = e.legs[0]?.amount;
+      if (leg !== undefined && (out || inflow) && out === leg.startsWith("-")) agreeing.add(e.row);
+    });
+    break;
+  }
+  return agreeing;
+}
+
 export function accountEvidence(
   match: AccountMatch | null,
   masked: ReviewInput["masked"],
@@ -203,6 +222,7 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     card,
     creditCard: kind === undefined ? card : kind === "credit-card",
     debtUnconfirmed: input.cardDebt?.status === "unconfirmed",
+    wordRows: wordRows(input),
   });
   // EC3: the file's currencies are the rows' and the one printed with the statement's own figures — rows without a
   // currency take the account's, so only the figures show that the file is another currency's.

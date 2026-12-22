@@ -105,6 +105,7 @@ export function chainShare(
   balance: readonly (string | null)[],
   outflow: readonly (string | null)[],
   inflow: readonly (string | null)[],
+  minLinks: number = PAIR_LIMITS.minLinks,
 ): number {
   const moved = (i: number): Decimal =>
     new Decimal(inflow[i] ?? "0").abs().minus(new Decimal(outflow[i] ?? "0").abs());
@@ -119,5 +120,5 @@ export function chainShare(
     if (new Decimal(before).plus(moved(i)).equals(after)) forward++;
     if (new Decimal(after).plus(moved(i - 1)).equals(before)) backward++;
   }
-  return links < PAIR_LIMITS.minLinks ? 0 : Math.max(forward, backward) / links;
+  return links < minLinks ? 0 : Math.max(forward, backward) / links;
 }

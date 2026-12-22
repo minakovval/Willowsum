@@ -100,6 +100,7 @@ export function parseStatement(
   const context = {
     ...(statement.locale !== undefined ? { locale: statement.locale } : {}),
     ...(hinted !== undefined ? { currencyHint: hinted } : {}),
+    ...(statement.account?.kind === "credit-card" ? { creditCard: true } : {}),
   };
   const rules =
     statement.rules && headerRow !== null
