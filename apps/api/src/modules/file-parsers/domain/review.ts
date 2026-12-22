@@ -1,7 +1,13 @@
 import type { UserAnalysisColumn } from "./history.ts";
 import type { DetectedAccount } from "./detect.ts";
 import type { AccountBindingKind, AccountMatch } from "./account.ts";
-import { isDirectionColumn, IN_VALUES, OUT_VALUES, type StatementAnalysis } from "./analysis.ts";
+import {
+  isDirectionColumn,
+  namesInstrument,
+  IN_VALUES,
+  OUT_VALUES,
+  type StatementAnalysis,
+} from "./analysis.ts";
 import type { FileAccounts } from "./file-accounts.ts";
 import type { CardDebt } from "./card-debt.ts";
 import { checkControls, type ControlCheck, type StatementBounds } from "./checks.ts";
@@ -170,8 +176,8 @@ function wordRows({ rows, analysis, events, sources }: ReviewInput): ReadonlySet
   const agreeing = new Set<number>();
   const amount = analysis.columns.find((c) => c.role.chosen.value === "amount")?.column;
   if (amount === undefined || sources) return agreeing;
-  for (const { column } of analysis.columns) {
-    if (column === amount) continue;
+  for (const { column, header } of analysis.columns) {
+    if (column === amount || namesInstrument(header)) continue;
     const cells = events.events.map((e) => (rows[e.row - 1]?.[column - 1] ?? "").trim().toLowerCase());
     if (!isDirectionColumn(cells)) continue;
     events.events.forEach((e, i) => {

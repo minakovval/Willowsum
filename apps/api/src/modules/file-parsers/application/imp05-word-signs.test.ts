@@ -83,6 +83,22 @@ describe("IMP-05@poc FR 5: direction words that contradict the printed signs (#2
     });
   }
 
+  for (const kind of KINDS) {
+    it(`IMP-05@poc FR 5: ${kind}: a payment-method column (Credit and Debit purchases both negative) never flips the signs`, () => {
+      const purchases = Array.from({ length: 9 }, (_, i) => ["Credit", `-${10 + i}.50`] as const);
+      const p = parse(file(...purchases, ["Debit", "-7.10"]), account(kind));
+      expect(amounts(p)).toEqual([...purchases.map(([, a]) => a), "-7.10"]);
+      expect(p.checks.signs.unconfirmed).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    });
+
+    it(`IMP-05@poc FR 5: ${kind}: a column with a word on a few rows only never flips the rows without one`, () => {
+      const plain = Array.from({ length: 12 }, (_, i) => ["", `-${10 + i}.50`] as const);
+      const p = parse(file(...plain, ["Debit", "5.00"], ["Credit", "-6.00"], ["", "900.00"]), account(kind));
+      expect(amounts(p)).toEqual([...plain.map(([, a]) => a), "5.00", "-6.00", "900.00"]);
+      expect(p.checks.signs.unconfirmed).toEqual([14, 15]);
+    });
+  }
+
   it("IMP-05@poc FR 5: words that agree with the printed signs leave the reading as it was", () => {
     const p = parse(file(["Debit", "-10.00"], ["Credit", "12.00"]), account("current"));
     expect(amounts(p)).toEqual(["-10.00", "12.00"]);
@@ -131,6 +147,22 @@ describe("IMP-05@poc FR 5: direction words that contradict the printed signs (#2
     expect(bases(p)).toEqual(["printed-both-signs", "balance-chain", "balance-chain"]);
     expect(p.analysis.sign!.evidence.map((e) => e.code)).toEqual(["negative-amounts"]);
     expect(unclear(p)).toEqual([]);
+  });
+
+  it("IMP-05@poc FR 5: a verified chain outranks the words also when a day is printed out of order", () => {
+    const p = parse(
+      [
+        "Date,Type,Amount,Balance",
+        "2026-10-01,Debit,10.00,115.00",
+        "2026-10-01,Debit,5.00,105.00",
+        "2026-10-01,Credit,-3.00,112.00",
+        "2026-10-02,Debit,1.00,113.00",
+        "2026-10-03,Credit,-2.00,111.00",
+      ],
+      account("current"),
+    );
+    expect(amounts(p)).toEqual(["10.00", "5.00", "-3.00", "1.00", "-2.00"]);
+    expect(codes(p)).not.toContain("checksum-mismatch");
   });
 
   it("IMP-05@poc FR 5: newest row first is a chain too", () => {

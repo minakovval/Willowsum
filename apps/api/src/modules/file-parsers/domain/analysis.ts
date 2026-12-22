@@ -1,7 +1,7 @@
 import { headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell } from "./format.ts";
-import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
+import { ACCOUNT_HEADER_WORDS, chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
   dateCell,
@@ -1020,6 +1020,43 @@ export function isDirectionColumn(cells: readonly string[]): boolean {
   );
 }
 
+const METHOD_WORDS: ReadonlySet<string> = new Set(["method", "спосіб", "метод"]);
+
+/**
+ * A header that names the card, the account or the payment method («Card type»): its «Credit» and «Debit» are the kind of
+ * the card, not the direction of the row, so they never outrank a printed sign (IMP-05@PoC FR 5).
+ */
+export const namesInstrument = (header: string | null): boolean =>
+  header !== null &&
+  normalizeHeaderCell(header)
+    .split(" ")
+    .some((w) => ACCOUNT_HEADER_WORDS.has(w) || METHOD_WORDS.has(w));
+
+/**
+ * IMP-05@PoC FR 5: whether the words of a direction column outrank the printed signs, by the sampled rows with a non-zero
+ * amount. All must hold: the header names no card, account or payment method; the words are not one-letter marks (C and D
+ * do not tell a direction from a name); each of the two words is mostly against the printed sign; the rows against it are
+ * four fifths of all the rows, those without a known word included.
+ */
+function wordsOutrankPrinted(
+  header: string | null,
+  rows: readonly (readonly [word: string, printed: NumberCell])[],
+): boolean {
+  if (namesInstrument(header) || rows.every(([word]) => /^\p{L}?$/u.test(word))) return false;
+  const out = { agree: 0, against: 0 };
+  const inflow = { agree: 0, against: 0 };
+  for (const [word, printed] of rows) {
+    const isOut = OUT_VALUES.has(word);
+    if (!isOut && !IN_VALUES.has(word)) continue;
+    (isOut ? out : inflow)[isOut === printed.negative ? "agree" : "against"]++;
+  }
+  return (
+    out.against > out.agree &&
+    inflow.against > inflow.agree &&
+    (out.against + inflow.against) * 5 >= rows.length * 4
+  );
+}
+
 /**
  * IMP-05@PoC FR 5: a credit card's balance that is zero or positive is debt (Рішення власника (2026-11-20), п. 6), so
  * its chain as printed does not tell the printed signs.
@@ -1093,7 +1130,10 @@ function decideSign(
         const n = read(blankPlaceholder(cell));
         return n ? render(n, false) : null;
       };
-      const sampled = data.slice(0, ANALYSIS_LIMITS.sampleRows);
+      // A row of zero keeps the balance whatever the signs mean: it is no link.
+      const sampled = data
+        .slice(0, ANALYSIS_LIMITS.sampleRows)
+        .filter((r) => /[1-9]/.test(signed(r[amount] ?? "") ?? "1"));
       const balances = sampled.map((r) => signed(r[balance] ?? ""));
       const amounts = sampled.map((r) => signed(r[amount] ?? ""));
       const share = chainShare(
@@ -1106,26 +1146,21 @@ function decideSign(
       if (share >= PAIR_LIMITS.minLinkShare && !(creditCard && isDebtBalance(balances)))
         return printed([negativeAmounts]);
     }
-    // Rows with an amount and a known word: how many print the sign the word denies.
-    const compare = (rows: readonly (readonly string[])[]) => {
-      let agree = 0;
-      let against = 0;
-      for (const r of rows) {
+    // The rows with a non-zero amount: their direction word (lower case) and the amount as printed.
+    const amountRows = (rows: readonly (readonly string[])[]) =>
+      rows.flatMap((r) => {
         const n = read(blankPlaceholder(r[amount] ?? ""));
-        const word = (r[indicator] ?? "").trim().toLowerCase();
-        const out = OUT_VALUES.has(word);
-        if (!n || !/[1-9]/.test(render(n, false) ?? "") || (!out && !IN_VALUES.has(word))) continue;
-        if (out === n.negative) agree++;
-        else against++;
-      }
-      return { agree, against };
-    };
-    const sample = compare(data.slice(0, ANALYSIS_LIMITS.sampleRows));
+        if (!n || !/[1-9]/.test(render(n, false) ?? "")) return [];
+        return [[(r[indicator] ?? "").trim().toLowerCase(), n] as const];
+      });
     const words: Evidence = { code: "indicator-column", column: facts[indicator]!.column };
-    // Four fifths of the rows against the printed sign: the words tell the direction.
-    if (sample.against > 0 && sample.against * 5 >= (sample.against + sample.agree) * 4)
+    if (wordsOutrankPrinted(facts[indicator]!.header, amountRows(data.slice(0, ANALYSIS_LIMITS.sampleRows))))
       return decide(wordsDecision(), [negativeAmounts, words]);
-    return printed(compare(data).against > 0 ? [negativeAmounts, words] : [negativeAmounts]);
+    // The printed signs stay; a row of the whole file that its word denies is not confirmed.
+    const denied = amountRows(data).some(
+      ([word, n]) => (OUT_VALUES.has(word) && !n.negative) || (IN_VALUES.has(word) && n.negative),
+    );
+    return printed(denied ? [negativeAmounts, words] : [negativeAmounts]);
   }
   if (indicator >= 0)
     return decide(wordsDecision(), [{ code: "indicator-column", column: facts[indicator]!.column }]);

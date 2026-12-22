@@ -1,5 +1,6 @@
 import {
   analyzeTable,
+  checkControls,
   detectAccount,
   feesTaken,
   hasCardMask,
@@ -142,7 +143,7 @@ export function parseStatement(
   const own = withLabelColumns(named, table, headerRow);
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
   const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
-  const analysis = ruled?.analysis ?? own;
+  let analysis = ruled?.analysis ?? own;
   const options2: StatementOptions = ruled
     ? {
         ...statement,
@@ -161,15 +162,42 @@ export function parseStatement(
         new Set([...labelled, ...exclude]),
       )
     : new Set<number>();
-  const extracted = readEvents(
-    rows,
-    headerRow,
-    firstRow,
-    analysis,
-    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
-    withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
-    new Set([...labelled, ...exclude, ...zero]),
-  );
+  // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
+  const eventsOf = (a: StatementAnalysis) =>
+    readEvents(
+      rows,
+      headerRow,
+      firstRow,
+      a,
+      withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
+      new Set([...labelled, ...exclude, ...zero]),
+    );
+  let extracted = eventsOf(analysis);
+  // IMP-05 FR 5: the balance chain outranks the words. Where the words deny the printed signs, the checks' own chain (it
+  // also knows a day printed out of order) decides: verified as printed, the file is read as printed. A credit card's
+  // positive balance is debt (FR 6): its chain as printed does not tell the signs.
+  const bySign = analysis.sign;
+  const printedSign = bySign?.alternatives.find((h) => h.value === "as-printed");
+  const denied =
+    bySign?.chosen.value === "indicator" && bySign.evidence.some((e) => e.code === "negative-amounts");
+  if (denied && printedSign && (rules?.sign === undefined || rules.sign.mode === "auto")) {
+    const asPrinted: StatementAnalysis = {
+      ...analysis,
+      sign: {
+        ...bySign,
+        chosen: printedSign,
+        alternatives: [bySign.chosen],
+        evidence: bySign.evidence.filter((e) => e.code !== "indicator-column"),
+      },
+    };
+    const read = eventsOf(asPrinted);
+    const chain = checkControls(printed, read).checks.find((c) => c.kind === "balance-chain");
+    if (chain?.status === "verified" && readCardDebt(read, printed, statement.account?.kind).debt === null) {
+      analysis = asPrinted;
+      extracted = read;
+    }
+  }
+
   const extract = rules?.extract
     ? applyExtract(extracted.events, rows, rules.extract, EVENT_LIMITS.textChars)
     : null;
