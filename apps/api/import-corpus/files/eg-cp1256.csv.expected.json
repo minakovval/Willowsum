@@ -1,0 +1,89 @@
+{
+  "file": "eg-cp1256.csv",
+  "country": "EG",
+  "region": "middle-east",
+  "locale": "ar-EG",
+  "format": "csv",
+  "encoding": "windows-1256",
+  "accountCurrency": "EGP",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["Windows-1256 (арабська)"],
+  "source": "типовий",
+  "opening": "214756.38",
+  "closing": "327339.90",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "152366.94",
+      "currency": "EGP",
+      "description": "راتب شركة المثال الوهمية"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-1076.22",
+      "currency": "EGP",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-3814.02",
+      "currency": "EGP",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-1809.54",
+      "currency": "EGP",
+      "description": "فاتورة مياه وهمية"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-30208.68",
+      "currency": "EGP",
+      "description": "حوالة إلى أحمد التجريبي"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-1705.86",
+      "currency": "EGP",
+      "description": "نقاط بيع مقهى النموذج"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-2761.56",
+      "currency": "EGP",
+      "description": "سحب نقدي صراف آلي"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "14222.52",
+      "currency": "EGP",
+      "description": "حوالة واردة من سارة النموذج"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-10991.70",
+      "currency": "EGP",
+      "description": "شراء بالبطاقة مخبز التجربة"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "590.22",
+      "currency": "EGP",
+      "description": "استرداد مخبز التجربة"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-462.24",
+      "currency": "EGP",
+      "description": "رسوم إدارة الحساب"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-1766.34",
+      "currency": "EGP",
+      "description": "نقاط بيع مقهى النموذج"
+    }
+  ]
+}

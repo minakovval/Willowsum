@@ -1,0 +1,89 @@
+{
+  "file": "jp-no-year.csv",
+  "country": "JP",
+  "region": "asia",
+  "locale": "ja-JP",
+  "format": "csv",
+  "encoding": "shift_jis",
+  "accountCurrency": "JPY",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["дата без року «11月03日»", "рік треба вивести з періоду"],
+  "source": "rlan.github.io/beancount-multitool/institutions/ja_bank.html",
+  "opening": "488019",
+  "closing": "691627",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "325594",
+      "currency": "JPY",
+      "description": "給与　ミライサンプル（カ"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-2461",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-2747",
+      "currency": "JPY",
+      "description": "デビット　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-6538",
+      "currency": "JPY",
+      "description": "口座振替　サンプル電力"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-146009",
+      "currency": "JPY",
+      "description": "振込　タナカ　タロウ"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-4856",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-14778",
+      "currency": "JPY",
+      "description": "ＡＴＭ引出"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "61393",
+      "currency": "JPY",
+      "description": "振込入金　スズキ　ハナコ"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-7852",
+      "currency": "JPY",
+      "description": "デビット　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "2840",
+      "currency": "JPY",
+      "description": "返金　ヤマトストアテスト"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-375",
+      "currency": "JPY",
+      "description": "振込手数料"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-603",
+      "currency": "JPY",
+      "description": "カード　サクラコーヒー"
+    }
+  ]
+}

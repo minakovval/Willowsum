@@ -1,0 +1,89 @@
+{
+  "file": "tn-three-decimals.csv",
+  "country": "TN",
+  "region": "africa",
+  "locale": "fr-TN",
+  "format": "csv",
+  "encoding": "utf-8",
+  "accountCurrency": "TND",
+  "multiCurrency": false,
+  "heldOut": true,
+  "nuances": ["три знаки після коми «12,500»"],
+  "source": "ISO 4217 (знаки після коми), www.iso.org/iso-4217-currency-codes.html",
+  "opening": "14833.758",
+  "closing": "20020.798",
+  "rows": [
+    {
+      "date": "2025-10-28",
+      "amount": "8425.846",
+      "currency": "TND",
+      "description": "VIR SALAIRE SOCIÉTÉ FICTIVE"
+    },
+    {
+      "date": "2025-10-30",
+      "amount": "-82.654",
+      "currency": "TND",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-318.410",
+      "currency": "TND",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-03",
+      "amount": "-246.602",
+      "currency": "TND",
+      "description": "PRLV EAU DE LA VILLE FICTIVE"
+    },
+    {
+      "date": "2025-11-07",
+      "amount": "-2523.616",
+      "currency": "TND",
+      "description": "VIR À M. DUPONT EXEMPLE"
+    },
+    {
+      "date": "2025-11-12",
+      "amount": "-58.922",
+      "currency": "TND",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    },
+    {
+      "date": "2025-11-14",
+      "amount": "-648.006",
+      "currency": "TND",
+      "description": "RETRAIT DAB ÉTOILE"
+    },
+    {
+      "date": "2025-11-18",
+      "amount": "1046.112",
+      "currency": "TND",
+      "description": "VIR REÇU DE MME MARTIN TEST"
+    },
+    {
+      "date": "2025-11-21",
+      "amount": "-420.988",
+      "currency": "TND",
+      "description": "CB BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-25",
+      "amount": "61.098",
+      "currency": "TND",
+      "description": "REMBOURSEMENT BOULANGERIE EXEMPLE"
+    },
+    {
+      "date": "2025-11-30",
+      "amount": "-12.750",
+      "currency": "TND",
+      "description": "FRAIS DE TENUE DE COMPTE"
+    },
+    {
+      "date": "2025-12-04",
+      "amount": "-34.068",
+      "currency": "TND",
+      "description": "CB CAFÉ DE LA GARE FICTIF"
+    }
+  ]
+}
