@@ -109,7 +109,7 @@ export function jobsToRun(files, { truncated = false } = {}) {
  * config, infra, evaluator, the ARC-01 catalogue, an unknown or new folder) run them. Fail closed as everywhere.
  */
 const API_INTEGRATION_NOT_READ =
-  /^(?!.*(^|\/)package\.json$)(apps\/web\/(src\/(?!auth\/captcha\/config\.ts$)|e2e\/|public\/)|packages\/(ui|i18n)\/|tools\/(build-version|codemods|daily-summary|design|evaluator|followups|housekeeping|infra-check|lead-hooks|observability|owner-answers|pipeline-status|plan-status|pr-cycle|progress-dashboard|req-check|screenshots|security-scan|token-report|ui-guards|wave-notes|worktree-clean)\/)/;
+  /^(?!.*(^|\/)package\.json$)(apps\/web\/(src\/(?!auth\/captcha\/config\.ts$)|e2e\/|public\/)|packages\/(ui|i18n)\/|tools\/(build-version|codemods|design|evaluator|followups|housekeeping|infra-check|lead-hooks|observability|owner-answers|pipeline-status|plan-status|pr-cycle|progress-dashboard|req-check|screenshots|security-scan|token-report|ui-guards|wave-notes|worktree-clean)\/)/;
 
 /**
  * Whether the PR needs the integration shards of `api` (output `api_integration` of the `changes` job). Never true

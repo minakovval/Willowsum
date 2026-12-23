@@ -880,20 +880,22 @@ export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', '
   'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch', 'main', 'chat'];
 export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount', 'req', 'own'];
 // Д-10 (owner «ок», 2026-12-20, docs/decisions/log/2026-12-20-owner-lead-leftovers.md): decision cards in project threads
-// that wait for the owner. The daily task writes a block into its #1669 comment:
-//   <!-- owner-waits --> … one line per card «- <thread title> · з YYYY-MM-DD» … <!-- /owner-waits -->
-// Only the count and the oldest date are read, never the titles; a block older than 2 days is no data (null).
-export const OWNER_WAITS = '<!-- owner-waits -->';
-export function chatWaits(comments, now) {
-  const ok = (c) => c && typeof c.body === 'string' && c.body.includes(OWNER_WAITS) && ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(c.author_association)
-    && Number.isFinite(Date.parse(c.updated_at ?? c.created_at));
-  const at = (c) => Date.parse(c.updated_at ?? c.created_at);
-  const last = (Array.isArray(comments) ? comments : []).filter(ok).sort((a, b) => at(a) - at(b)).at(-1);
-  if (!last || +now - at(last) > 2 * DAY) return null;
-  const block = last.body.slice(last.body.indexOf(OWNER_WAITS) + OWNER_WAITS.length).split('<!-- /owner-waits -->')[0];
-  const dates = [...block.matchAll(/^\s*-\s.*·\s*з\s*(\d{4}-\d{2}-\d{2})\s*$/gmu)].map((m) => Date.parse(`${m[1]}T00:00:00Z`)).filter(Number.isFinite);
+// that wait for the owner. The block is in the body of the state journal, issue #179 (owner, 2026-12-23):
+//   <!-- owner-waits YYYY-MM-DD --> … one line per card «- <thread title> · з YYYY-MM-DD» … <!-- /owner-waits -->
+// The date of the opening marker is when the list was last checked. Only the count and the oldest date are read, never
+// the titles. No data (null): no block or no closing marker, or a marker date that is not a real date, more than 2 days
+// before `now`, or more than a day after it.
+const utcDay = (d) => {
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().startsWith(d) ? t : null;
+};
+export function chatWaits(body, now) {
+  const m = typeof body === 'string' ? /<!-- owner-waits (\d{4}-\d{2}-\d{2}) -->([\s\S]*?)<!-- \/owner-waits -->/.exec(body) : null;
+  const at = m ? utcDay(m[1]) : null;
+  if (at === null || +now - at > 2 * DAY || at - +now > DAY) return null;
+  const dates = [...m[2].matchAll(/^\s*-\s.*·\s*з\s*(\d{4}-\d{2}-\d{2})\s*$/gmu)].map((x) => utcDay(x[1])).filter((t) => t !== null);
   const days = dates.map((d) => Math.max(0, Math.floor((+now - d) / DAY)));
-  return { n: dates.length, maxDays: days.reduce((m, x) => Math.max(m, x), 0), at: new Date(at(last)).toISOString() };
+  return { n: dates.length, maxDays: days.reduce((max, x) => Math.max(max, x), 0), at: new Date(at).toISOString() };
 }
 
 export function publicState(s) {
@@ -983,7 +985,7 @@ export function journalSessions(records, afterDay, cost, until) {
 // `split`, owner 2026-12-15 — before, all of it was one category «інші сесії»); a record without `usd`
 // (model not in the price table) is a session without a sum, so its day is a gap.
 // usd: the record's own sum; without one (a local session with an unpriced model) the tokens priced by `price`
-// (`costOf` of token-report, null for an unknown model), as tools/daily-summary prices them; else a gap.
+// (`costOf` of token-report, null for an unknown model); else a gap.
 const recordUsd = (r, price) => {
   if (typeof r.usd === 'number' && Number.isFinite(r.usd)) return r.usd;
   const cs = Array.isArray(r.tokens) && r.tokens.length && price ? r.tokens.map((t) => price(t)) : [null];
