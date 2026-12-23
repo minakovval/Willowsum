@@ -128,7 +128,6 @@ export interface ReparseDiff {
    * reading has nothing left to decide there (Рішення ведучого 2026-11-29).
    */
   readonly decisionsAtRisk: number;
-  /** The same decisions by kind. */
   readonly decisionsLost: readonly LostDecisions[];
   /** Rows of both readings that were «помилка» and are read now. */
   readonly errorsFixed: number;
@@ -376,10 +375,8 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
   (a.state !== "error" || (a.issue === b.issue && a.issueDetail === b.issueDetail));
 
 /**
- * The rows as the apply would take them under the reading's decisions, and the account each goes to (null — left out;
- * undefined — not chosen yet): a flipped sign, a chosen reading and a fee not in the amount are in the amount, a row
- * without a currency takes its account's unless it is asked, a row of a skipped account, of no account in a file that
- * lists them, or one the bank marked «Невдала» is left out.
+ * The rows as the apply would take them (sign, chosen reading, fee, the account's currency; a row of a skipped account,
+ * of no listed account or «Невдала» is left out), and the account each goes to: null — left out, undefined — not chosen.
  */
 function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
   const sides = sidesOf(r, madeIn);
@@ -616,10 +613,7 @@ const boundByDecision = (accountId: string | null, fileId: string, decisions: re
       d.accountId?.toLowerCase() === accountId.toLowerCase(),
   );
 
-/**
- * The file's own choice of an account still holds in the new reading: by the very rule it is carried with
- * (`carryDecisions`), so a file is never bound, nor keeps a currency, by a choice the person is told to make again.
- */
+/** The file's own choice of an account still holds in the new reading, by the very rule it is carried with. */
 function keepsOwn(review: FileReview, checks: StatementChecks, decisions: readonly Decided[]): boolean {
   if (!matchAccounts(review.checks, checks).own) return false;
   const slot = `file-account:${review.batchFileId}:${OWN_ACCOUNT}`;
@@ -628,10 +622,7 @@ function keepsOwn(review: FileReview, checks: StatementChecks, decisions: readon
   return carryDecisions(own, review, new Map(), new Map([[review.batchFileId, after]])).lost.length === 0;
 }
 
-/**
- * The new reading with its checks and the account it is for. A file bound by its own decision that the new reading does
- * not keep is read for no account: otherwise its rows would go to the old account unasked and another be refused.
- */
+/** The new reading with its checks and account: none for a file bound by its own decision that the reading does not keep. */
 async function readFor(
   ctx: ReparseContext,
   cur: Current,
@@ -719,9 +710,7 @@ export interface ReparseRowsWindow {
 }
 
 /** A row of the live preview: its side of the reading and, IMP-09@main-flows AC1, the account its row belongs to. */
-export type ReparseRowShown = Omit<ReparseRowSide, "issue" | "issueDetail"> & {
-  readonly account: string | null;
-};
+export type ReparseRowShown = Omit<ReparseRowSide, "issue" | "issueDetail">;
 
 export interface ReparseRows {
   /** Rows the recipe reads in the whole file, and how many of them are in each state. */

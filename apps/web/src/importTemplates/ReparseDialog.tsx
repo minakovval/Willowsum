@@ -56,10 +56,7 @@ export function reparseError(t: Translate, f: Failed): { text: string; code: str
 
 type Field = "date" | "amount" | "description" | "counterparty" | "account" | "state";
 
-/**
- * The fields of one side of a row change as its line shows them. The row's account is named only when the two sides
- * differ in it, and a description the other side had is said to be missing: without that the two lines look alike.
- */
+/** The fields of one side as its line shows them: an account only when it differs, a lost description said to be missing. */
 const sideFields = (t: Translate, locale: Locale, s: Side, other: Side | null) => {
   let amount = s.amount ?? "";
   if (s.amount !== null && s.currency)
@@ -104,8 +101,7 @@ const MASKED = /…[\p{L}\p{N}]{4}/u;
 
 /**
  * «Було» or «Стало»: the line of one side, the fields that differ from the other side marked. Two lines alike differ
- * behind the mask of a number (`hidden`): the masked description or counterparty is marked then. A row of one side only
- * has nothing to differ from.
+ * behind the mask of a number (`hidden`): the masked description or counterparty is marked then.
  */
 function SideLine({ side, s, other }: { side: "before" | "after"; s: Side; other: Side | null }) {
   const { t, locale } = useI18n();

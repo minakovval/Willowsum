@@ -21,6 +21,7 @@ const side = {
   currency: "UAH",
   description: "SILPO",
   counterparty: null,
+  account: null,
   state: "ok",
 };
 const check = {
@@ -31,6 +32,9 @@ const check = {
   removed: 0,
   decisionsCarried: 0,
   decisionsAtRisk: 0,
+  decisionsLost: [],
+  errorsFixed: 0,
+  errorsAfter: 0,
   formatChanged: false,
   recipeFormat: "match",
   more: false,
@@ -86,7 +90,7 @@ const applyInEditor = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Перевірити на всьому файлі" }));
   const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
   await within(dialog).findByText("Змінено: 1");
-  const apply = within(dialog).getByRole("button", { name: "Застосувати до партії" });
+  const apply = within(dialog).getByRole("button", { name: "Прочитати за новими правилами" });
   const confirm = within(dialog).queryByRole("checkbox");
   if (confirm) fireEvent.click(confirm);
   fireEvent.click(apply);

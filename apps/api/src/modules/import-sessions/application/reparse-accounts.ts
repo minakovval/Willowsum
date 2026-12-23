@@ -3,8 +3,7 @@ import type { FileAccounts, StatementChecks } from "../../file-parsers/index.ts"
 /**
  * IMP-07@PoC FR 10 with IMP-15: which account of the old reading of a file is which of the new one. An account's key
  * (`a0`…) is only its place in the file, so it says nothing across readings: an account is told by how it was found,
- * its name or number as shown, and its currency. Only an exact one-to-one match counts — a choice carried to another
- * account would write money to the wrong one.
+ * its name or number as shown, and its currency. Only an exact one-to-one match counts: else money goes to a wrong account.
  */
 export interface AccountMatch {
   /** Old key → new key, for the accounts matched one to one. */

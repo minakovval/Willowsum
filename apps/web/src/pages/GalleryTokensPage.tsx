@@ -443,25 +443,20 @@ function CurrentWidth() {
   return <p aria-live="polite">{t("gallery.currentWidth", { cls: t(WIDTH_LABEL[cls]) })}</p>;
 }
 
-/** The page header: the one h1 and the document title. */
 /** ChangedValue: the inline pair, then the two sides as they stand on lines of their own. */
 function ChangedValueDemo() {
   const { locale } = useI18n();
   const before = formatMoney(locale, "-42.50", "UAH");
   const after = formatMoney(locale, "-45.00", "UAH");
   return (
-    <>
-      <p>
-        <ChangedValue before={before} after={after} />
-      </p>
-      <p>
-        <ChangedValue side="before">{before}</ChangedValue> ·{" "}
-        <ChangedValue side="after">{after}</ChangedValue>
-      </p>
-    </>
+    <p>
+      <ChangedValue before={before} after={after} /> · <ChangedValue side="before">{before}</ChangedValue> ·{" "}
+      <ChangedValue side="after">{after}</ChangedValue>
+    </p>
   );
 }
 
+/** The page header: the one h1 and the document title. */
 export function GalleryHeader() {
   const { t } = useI18n();
   useDocumentTitle(t("gallery.title"));

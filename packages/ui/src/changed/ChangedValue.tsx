@@ -8,9 +8,8 @@ export type ChangedValueProps =
   | { before: ReactNode; after: ReactNode; side?: never; children?: never };
 
 /**
- * A value that differs from the one it replaces: the old one muted, the new one in weight 600 on `brand-tint`; never
- * struck through, never green or red (those mean income and loss). `<del>` and `<ins>` carry the meaning; inline, where
- * no label names the sides, hidden words «було» and «стало» do.
+ * A value that differs from the one it replaces: the old one muted, the new one on `brand-tint`; never struck through,
+ * green or red (income and loss). `<del>` and `<ins>` carry the meaning; inline, also hidden words «було» and «стало».
  */
 export function ChangedValue(props: ChangedValueProps) {
   const { t } = useI18n();
