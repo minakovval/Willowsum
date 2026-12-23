@@ -1,4 +1,5 @@
 import type { Institution } from "./detect.ts";
+import { repeatsHeader } from "./format.ts";
 import { currencyInfo, Decimal as KernelDecimal, isCurrencyCode } from "@willowsum/domain-kernel";
 import type { ParseRules } from "./rules.ts";
 import { accountCurrencies } from "./account-currency.ts";
@@ -396,6 +397,10 @@ export function readEvents(
     .map((r, i) => ({ r, i }))
     .filter(({ r, i }) => i >= from && filled(r) >= 2 && !exclude.has(i));
 
+  // A header repeated below is an event with nothing read, but no value of a column (`repeatsHeader`).
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const valued = header === null ? data : data.filter(({ r }) => !repeatsHeader(r, header));
+
   const amountOf = (cell: string, mark: DecimalSeparator = decimal): Amount | null => {
     if (cell.trim() === "") return null;
     const n = numberCell(cell);
@@ -413,7 +418,7 @@ export function readEvents(
   const compactColumns = new Set(
     (["date", "value-date"] as const)
       .map(column)
-      .filter((c) => c > 0 && isCompactDateColumn(data.map(({ r }) => r[c - 1] ?? ""))),
+      .filter((c) => c > 0 && isCompactDateColumn(valued.map(({ r }) => r[c - 1] ?? ""))),
   );
   const dateRead = (
     cell: string,
@@ -449,7 +454,7 @@ export function readEvents(
   const columnCodes = new Set<string>();
   let columnOther = false;
   if (currencyColumn > 0)
-    for (const { r } of data) {
+    for (const { r } of valued) {
       const rec = recognizeCurrency(r[currencyColumn - 1] ?? "", hints);
       if (rec?.status === "code") columnCodes.add(rec.code);
       else if (rec) columnOther = true;
@@ -492,7 +497,8 @@ export function readEvents(
           .find((m) => m !== null) ?? null);
   const currencies = cardPair
     ? accountCurrencies(
-        data.map(({ r, i }) => {
+        // A header repeated below prints no currency: its title is no mark of the card currency column.
+        valued.map(({ r, i }) => {
           const card = amountOf(at(r, "amount"));
           const operation = amountOf(at(r, "original-amount"));
           const codeOf = (rec: ReturnType<typeof recognizeCurrency>): string | null =>
