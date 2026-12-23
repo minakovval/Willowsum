@@ -2576,6 +2576,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/pair-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** «Загальна сума» of a part of «Пари» in the reporting currency, over all its open elements: a transfer or an exchange counts the sent amount, a refund the refunded one, a hold the charge; an operation counts once (IMP-03 FR 34) */
+        get: operations["getPairSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/password-resets": {
         parameters: {
             query?: never;
@@ -3908,7 +3925,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** «Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; the system never marks them itself */
+        /** «Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; this read marks nothing — the search confirms the obvious ones itself (behind its flag, IMP-03 FR 8, FR 25, FR 28), and a confirmed pair is not listed here */
         get: operations["listTransferProposals"];
         put?: never;
         post?: never;
@@ -24364,21 +24381,27 @@ export interface operations {
                         changed: number;
                         changes: {
                             after: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
                             } | null;
                             before: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24388,6 +24411,17 @@ export interface operations {
                         }[];
                         decisionsAtRisk: number;
                         decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
                         formatChanged: boolean;
                         more: boolean;
                         /** @enum {string} */
@@ -24525,21 +24559,27 @@ export interface operations {
                         changed: number;
                         changes: {
                             after: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
                             } | null;
                             before: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24549,6 +24589,17 @@ export interface operations {
                         }[];
                         decisionsAtRisk: number;
                         decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
                         formatChanged: boolean;
                         more: boolean;
                         /** @enum {string} */
@@ -32655,6 +32706,115 @@ export interface operations {
                             state: "flagged" | "marked";
                             /** Format: uuid */
                             transactionId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPairSummary: {
+        parameters: {
+            query: {
+                part: "proposals" | "one-sided" | "confirmed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        directions: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            approximate: boolean;
+                            count: number;
+                            /** @enum {string} */
+                            direction: "all" | "out" | "in";
+                            withoutRateCount: number;
                         }[];
                     };
                 };

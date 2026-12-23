@@ -869,6 +869,11 @@ const server = buildServer({
                 createFxRates({ db: databases.for("fx-rates"), now: () => systemClock.now() }).rates(
                   requests,
                 ),
+              // IMP-03 FR 34: «Загальна сума» in the reporting currency (VAL-04), one read of the rates a sum.
+              totals: (amounts) =>
+                createFxReporting({ db: databases.for("fx-rates"), now: () => systemClock.now() }).total(
+                  amounts,
+                ),
             }),
             // DAT-03: bulk actions of the selection panels, with the same targets and actions as the worker's.
             bulkActions: bulkActionsServicesFor(audit, databases, systemClock, flags),

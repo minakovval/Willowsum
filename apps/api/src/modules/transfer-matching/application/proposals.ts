@@ -44,6 +44,8 @@ export interface ProposalDeps {
 export async function listProposals(
   deps: ProposalDeps,
   householdId: string,
+  /** The most candidate pairs to look at; a total looks at them all (IMP-03 FR 34). */
+  max: number = CANDIDATES_MAX,
 ): Promise<{
   readonly proposals: readonly ChosenProposal[];
   /** Every scored candidate of the read (the proposals among them), for the card payments' unambiguity (BUD-01 FR 7). */
@@ -52,11 +54,11 @@ export async function listProposals(
 }> {
   const found = await deps.candidates.candidatePairs(householdId, {
     ...candidateQuery,
-    limit: CANDIDATES_MAX + 1,
+    limit: max + 1,
   });
   const paired = deps.paired ? await deps.paired(householdId) : null;
   const candidates = found
-    .slice(0, CANDIDATES_MAX)
+    .slice(0, max)
     .filter((c) => !paired?.has(c.outflow.transactionId) && !paired?.has(c.inflow.transactionId));
   const requests = candidates.map(rateRequestOf);
   const wanted = requests.filter((r) => r !== null);
@@ -73,6 +75,6 @@ export async function listProposals(
   return {
     proposals: chooseProposals(scoredPairs),
     candidates: scoredPairs,
-    more: found.length > CANDIDATES_MAX,
+    more: found.length > max,
   };
 }

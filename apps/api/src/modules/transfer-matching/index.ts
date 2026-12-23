@@ -100,8 +100,11 @@ export function createTransferProposalSides(deps: ProposalDeps): TransferProposa
  */
 export interface ImportBatchProposals {
   countFor(householdId: string, batchId: string): Promise<{ readonly count: number; readonly more: boolean }>;
-  /** IMP-03@PoC FR 17: how many pairs the system joined after the batch's import; absent — not wired. */
-  joinedFor?(householdId: string, batchId: string): Promise<number>;
+  /**
+   * IMP-03@PoC FR 17: how many pairs the system joined after the batch's import; absent — not wired; undefined — the
+   * space has «Очевидна пара» off (nothing is read).
+   */
+  joinedFor?(householdId: string, batchId: string): Promise<number | undefined>;
 }
 
 /** `deps` as for `createTransferMatchingServices`. */
@@ -111,7 +114,10 @@ export function createImportBatchProposals(
   const { obvious } = deps;
   return {
     ...(obvious
-      ? { joinedFor: (householdId: string, batchId: string) => obvious.joinedCount(householdId, batchId) }
+      ? {
+          joinedFor: async (householdId: string, batchId: string) =>
+            (await obvious.enabled(householdId)) ? obvious.joinedCount(householdId, batchId) : undefined,
+        }
       : {}),
     async countFor(householdId, batchId) {
       const { proposals, more } = await listProposals(deps, householdId);

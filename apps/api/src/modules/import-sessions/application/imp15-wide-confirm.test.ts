@@ -143,9 +143,11 @@ describe("IMP-15@main-flows FR 7: the accounts of the wide format are confirmed 
 
   it("IMP-15@main-flows FR 7: the confirmation is not carried to another reading of the file (the columns may differ there)", () => {
     const d = decided([existing("a0", MINE), confirm]);
-    const { carried, dropped } = carryDecisions(d, FILE, new Map(), new Map([[FILE, wide()]]));
-    expect(carried).toEqual([]);
-    expect(dropped).toBe(2);
+    const other = wide();
+    (other.checks.accounts!.accounts[1] as { name: string }).name = "Сейф";
+    const { carried, lost } = carryDecisions(d, wide(), new Map(), new Map([[FILE, other]]));
+    expect(carried.map((x) => x.decision.kind)).toEqual(["file-account"]);
+    expect(lost.map((x) => [x.kind, x.count])).toEqual([["file-accounts-confirm", 1]]);
   });
 
   it("IMP-15@main-flows FR 7: a «merge» of a column follows its target once confirmed", () => {

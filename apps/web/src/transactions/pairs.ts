@@ -20,6 +20,39 @@ export type Counterparts =
   paths["/v1/transactions/{transactionId}/transfer-candidates"]["get"]["responses"]["200"]["content"]["application/json"];
 export type Counterpart = Counterparts["items"][number];
 
+export type PairTotals = paths["/v1/pair-totals"]["get"]["responses"]["200"]["content"]["application/json"];
+export type TotalPart = paths["/v1/pair-totals"]["get"]["parameters"]["query"]["part"];
+
+/**
+ * «Загальна сума» (IMP-03 FR 34) of a part, worked out by the server over all its elements. Read again whenever `list` —
+ * the state of the part's own list — is new (an action, «Шукати пари знову»); the sum shown stays while it is read.
+ */
+export function usePairTotal(
+  part: TotalPart,
+  list: Loaded<unknown>,
+): { state: Loaded<PairTotals>; reload: () => void } {
+  const api = useAuthApi();
+  const [read, setRead] = useState<{ part: TotalPart; state: Loaded<PairTotals> } | null>(null);
+  const [version, setVersion] = useState(0);
+  const listed = list.kind === "loading" ? null : list;
+  useEffect(() => {
+    if (listed === null) return;
+    let live = true;
+    void (async () => {
+      const o = await outcome(api.GET("/v1/pair-totals", { params: { query: { part } } }));
+      if (live) setRead({ part, state: o.ok ? { kind: "ready", data: o.data } : failed(o) });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, part, listed, version]);
+  const reload = useCallback(() => {
+    setRead(null);
+    setVersion((v) => v + 1);
+  }, []);
+  return { state: read?.part === part ? read.state : { kind: "loading" }, reload };
+}
+
 export interface PairsData {
   readonly proposals: Proposals;
   /** Account label («Поточний ··4417») by id; a failed read leaves the id without a name. */

@@ -153,6 +153,8 @@ export { Button, ButtonRow, primaryButtonViolations } from "./button/Button.tsx"
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./button/Button.tsx";
 export { Badge } from "./badge/Badge.tsx";
 export type { BadgeTone } from "./badge/Badge.tsx";
+export { ChangedValue } from "./changed/ChangedValue.tsx";
+export type { ChangedValueProps } from "./changed/ChangedValue.tsx";
 export { ListRow } from "./list/ListRow.tsx";
 export type { ListRowProps } from "./list/ListRow.tsx";
 export {

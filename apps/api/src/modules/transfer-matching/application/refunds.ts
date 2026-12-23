@@ -32,9 +32,18 @@ export interface RefundSideFacts extends RefundSide {
 export interface RefundSidesPort {
   refundCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number },
+    query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
   ): Promise<readonly { readonly outflow: RefundSideFacts; readonly inflow: RefundSideFacts }[]>;
   refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideFacts[]>;
+  /**
+   * `work` while the two transactions' rows are locked (module transactions' `TransferMarking.holding`): `rows` — as
+   * read under those locks, an absent one absent.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly [string, string],
+    work: (rows: readonly RefundSideFacts[]) => Promise<T>,
+  ): Promise<T>;
 }
 
 /** The categorization module's `RefundCategories`. */
@@ -160,6 +169,8 @@ export async function listRefundProposals(
   deps: RefundDeps,
   tx: RefundTx,
   householdId: string,
+  /** The most candidate pairs to look at; a total looks at them all (IMP-03 FR 34). */
+  max: number = REFUND_CANDIDATES_MAX,
 ): Promise<{
   readonly proposals: readonly RefundProposal[];
   /** Every scored candidate, the proposals among them: what makes a proposal ambiguous (FR 30). */
@@ -170,21 +181,46 @@ export async function listRefundProposals(
 }> {
   const found = await deps.sides.refundCandidates(householdId, {
     windowDays: REFUND_WINDOW_DAYS,
-    limit: REFUND_CANDIDATES_MAX + 1,
+    limit: max + 1,
   });
   const paired = await tx.pairedIds(householdId);
   const dismissed = await tx.dismissed(householdId);
   const scored = found
-    .slice(0, REFUND_CANDIDATES_MAX)
+    .slice(0, max)
     .filter((c) => !paired.has(c.outflow.transactionId) && !paired.has(c.inflow.transactionId))
     .filter((c) => !dismissed.has(pairKey(c.outflow.transactionId, c.inflow.transactionId)))
     .flatMap((c) => scoredRefund(c) ?? []);
   return {
     proposals: chooseRefunds(scored),
     candidates: scored,
-    more: found.length > REFUND_CANDIDATES_MAX,
+    more: found.length > max,
     paired,
   };
+}
+
+/**
+ * `deps` for work done while `holding`: the sides are the rows it read, so no second transactions connection is taken
+ * while one is held (several spaces on a small pool would wait for each other).
+ */
+export const heldSides = (deps: RefundDeps, rows: readonly RefundSideFacts[]): RefundDeps => ({
+  ...deps,
+  sides: { ...deps.sides, refundSides: () => Promise.resolve(rows) },
+});
+
+/**
+ * A person's «Підтвердити» and «Не пара»: `work` opens its transfer-matching transaction only after the two transactions
+ * are locked — the one order the system's join takes too, so neither waits for the other's connection, and `free` is read
+ * under the locks: a transfer mark of either side commits before (and is seen) or after (and sees the pair).
+ */
+export function holdingSides<T>(
+  deps: RefundDeps,
+  householdId: string,
+  pair: { readonly purchaseId: string; readonly refundId: string },
+  work: (held: RefundDeps) => Promise<T>,
+): Promise<T> {
+  return deps.sides.holding(householdId, [pair.purchaseId, pair.refundId], (rows) =>
+    work(heldSides(deps, rows)),
+  );
 }
 
 export type RefundIssue = "not_free" | "not_a_refund_pair" | "already_paired";
@@ -302,13 +338,15 @@ export async function dismissRefund(
   const outflow = sides.find((s) => s.transactionId === pair.purchaseId);
   const inflow = sides.find((s) => s.transactionId === pair.refundId);
   if (!outflow || !inflow) return { kind: "not-found" };
+  // Before the pairing lock: a hold's confirmation and its undoing hold that lock and wait for the hold's row, which this
+  // request has locked (`holdingSides`). A hold is not free, so it is refused here and nobody waits for the other.
+  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
+  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
   // Waits for a system join of the space in flight, so «Не пара» never lands next to the pair it rejects.
   await tx.lock(householdId);
   const paired = await tx.pairedIds(householdId);
   if (paired.has(pair.purchaseId) || paired.has(pair.refundId))
     return { kind: "invalid", issue: "already_paired" };
-  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
-  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
   if (!(await tx.dismiss(householdId, pair.purchaseId, pair.refundId))) return { kind: "ok", ...pair };
   await deps.audit.record(householdId, {
     actor: { kind: "user", id: caller.accountId },
