@@ -46,8 +46,9 @@ export interface SignReview {
   /** The group «потребує перегляду»: rows with an unconfirmed sign, from 1. */
   readonly unconfirmed: readonly number[];
   /**
-   * FR 6 «знак картки»: a credit card, no confirmed sign, most rows positive — or a credit card's positive printed
-   * balance the chain does not confirm (Рішення власника (2026-11-20), п. 6); null otherwise.
+   * FR 6 «знак картки»: a credit card, most rows positive, and no confirmed sign (or, where the printed signs are all it
+   * has, most positive rows unconfirmed) — or a credit card's positive printed balance the chain does not confirm
+   * (Рішення власника (2026-11-20), п. 6); null otherwise.
    */
   readonly card: { readonly positive: number; readonly negative: number } | null;
 }
@@ -67,6 +68,10 @@ export interface SignContext {
    * картки» whatever the majority.
    */
   readonly debtUnconfirmed?: boolean;
+  /** A recipe chose the sign (IMP-06 FR 1 «знак»): the engine does not question it. */
+  readonly signChosen?: boolean;
+  /** Rows (from 1) whose direction word says what the printed sign says. */
+  readonly wordRows?: ReadonlySet<number>;
 }
 
 export function reviewSigns(
@@ -78,9 +83,19 @@ export function reviewSigns(
   const bothSigns = analysis.sign?.evidence.some((e) => e.code === "negative-amounts") ?? false;
   const debt = context.debtUnconfirmed ?? false;
   const fallback: SignBasis = context.profile ? "profile" : context.card ? "card" : "majority";
+  const amounts = statement.events.flatMap((e) =>
+    e.legs.length > 0 ? [new Decimal(e.legs[0]!.amount)] : [],
+  );
+  const positive = amounts.filter((a) => a.isPositive() && !a.isZero()).length;
+  const negative = amounts.filter((a) => a.isNegative()).length;
+  // FR 6: a credit card that prints most rows positive — the printed signs alone confirm none (a purchase is negative).
+  const unbacked = mode === "as-printed" && !context.signChosen && context.creditCard && positive > negative;
   const rows = statement.events
     .filter((e) => e.legs.length > 0)
     .map((e): RowSign => {
+      // A zero has no sign to question; a row its word agrees with is backed by the word.
+      const printed =
+        !unbacked || context.wordRows?.has(e.row) === true || new Decimal(e.legs[0]!.amount).isZero();
       const unclear = e.flags.includes("sign-unclear");
       const basis: SignBasis =
         !debt && context.chainRows.has(e.row)
@@ -93,18 +108,18 @@ export function reviewSigns(
                 ? "direction-word"
                 : mode === "debit-credit"
                   ? "debit-credit"
-                  : mode === "as-printed" && bothSigns
+                  : mode === "as-printed" && bothSigns && printed
                     ? "printed-both-signs"
                     : fallback;
       return { row: e.row, basis, confidence: SIGN_CONFIDENCE[basis], confirmed: !WEAK.has(basis) };
     });
-  const amounts = statement.events.flatMap((e) =>
-    e.legs.length > 0 ? [new Decimal(e.legs[0]!.amount)] : [],
-  );
-  const positive = amounts.filter((a) => a.isPositive() && !a.isZero()).length;
-  const negative = amounts.filter((a) => a.isNegative()).length;
+  // «Знак картки»: no row confirmed, or — where the printed signs back none — most positive rows left unconfirmed.
+  const doubted = rows.filter((r, i) => !r.confirmed && amounts[i]!.greaterThan(0)).length;
   const card =
-    debt || (context.creditCard && rows.length > 0 && rows.every((r) => !r.confirmed) && positive > negative)
+    debt ||
+    (context.creditCard &&
+      positive > negative &&
+      (rows.every((r) => !r.confirmed) || (unbacked && doubted * 2 > positive)))
       ? { positive, negative }
       : null;
   return { rows, unconfirmed: rows.filter((r) => !r.confirmed).map((r) => r.row), card };

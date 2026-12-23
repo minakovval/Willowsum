@@ -1,5 +1,6 @@
 import {
   analyzeTable,
+  checkControls,
   detectAccount,
   feesTaken,
   hasCardMask,
@@ -10,6 +11,7 @@ import {
   readFigures,
   reviewStatement,
   settleAmountDecimal,
+  withoutZeroTailFees,
   type StatementChecks,
   type AccountBindingKind,
   type AccountMatch,
@@ -37,6 +39,7 @@ import {
   type RecipeReport,
   type RuleGroup,
   type RuleWarning,
+  wordSigns,
 } from "../domain/index.ts";
 import { fileCard } from "./file-card.ts";
 import { sheetNotes } from "./sheet-notes.ts";
@@ -207,8 +210,16 @@ export function parseStatement(
   const card = readCardDebt(read, printed, statement.account?.kind);
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
-  const feeReading = readFeeBasis(card.events, figures, analysis);
-  const read2 = withFeeBasis(card.events, feeReading);
+  const printedBasis = readFeeBasis(card.events, figures, analysis);
+  const { chainRows } = checkControls(
+    figures,
+    printedBasis?.basis === "excluded" ? feesTaken(card.events) : card.events,
+  );
+  // #2318: a fee that may be a fraction or a thousand, as the amounts beside it, is not taken — unless the balances,
+  // counted with the fees, prove the reading.
+  const taken = withoutZeroTailFees(rows, analysis, card.events, chainRows);
+  const feeReading = readFeeBasis(taken, figures, analysis);
+  const read2 = withFeeBasis(taken, feeReading);
   const events =
     multi.wide !== null
       ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
@@ -226,6 +237,30 @@ export function parseStatement(
               return account === undefined ? e : { ...e, account };
             }),
           };
+  // IMP-05 FR 5: a printed sign its direction word denies is «знак не підтверджено», unless the balance chain proves it.
+  // Amounts stay as printed. Not where a recipe chose the sign, nor where the engine reads it from elsewhere.
+  const signChosen = rules?.sign !== undefined && rules.sign.mode !== "auto";
+  const printedBoth =
+    analysis.sign?.chosen.value === "as-printed" &&
+    analysis.sign.evidence.some((e) => e.code === "negative-amounts");
+  const words = printedBoth && !signChosen && multi.wide === null ? wordSigns(kept, analysis, events) : null;
+  const moved = (e: typeof events) => (feeReading?.basis === "excluded" ? feesTaken(e) : e);
+  // A card's debt the chain does not confirm: that chain proves no sign (FR 6).
+  const proven =
+    words && words.denied.size > 0 && debt?.status !== "unconfirmed"
+      ? checkControls(figures, moved(events)).chainRows
+      : new Set<number>();
+  const marked =
+    words === null || words.denied.size === 0
+      ? events
+      : {
+          ...events,
+          events: events.events.map((e) =>
+            words.denied.has(e.row) && !proven.has(e.row) && !e.flags.includes("sign-unclear")
+              ? { ...e, flags: [...e.flags, "sign-unclear" as const] }
+              : e,
+          ),
+        };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
@@ -233,8 +268,10 @@ export function parseStatement(
     rows,
     firstRow,
     analysis,
-    events: feeReading?.basis === "excluded" ? feesTaken(events) : events,
+    events: moved(marked),
     figures,
+    signChosen,
+    ...(words ? { wordRows: words.agreeing } : {}),
     ...(statement.account ? { account: statement.account } : {}),
     match: account,
     masked: binding ? maskedMismatch(preamble, binding.by, binding.value) : null,
@@ -252,7 +289,7 @@ export function parseStatement(
   return {
     reading,
     analysis,
-    events,
+    events: marked,
     account,
     checks: {
       ...checks,
