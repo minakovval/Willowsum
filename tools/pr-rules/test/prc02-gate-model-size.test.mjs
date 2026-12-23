@@ -103,7 +103,7 @@ test('size: the limit is 800 counted as added plus deleted, over it needs the la
   assert.equal(sizeLine([F('apps/web/a.ts', 500, 300), F('docs/b.md', 0)], []).ok, true);
   const over = sizeLine([F('apps/web/a.ts', 500, 301), F('docs/b.md', 0)], []);
   assert.equal(over.ok, false);
-  assert.match(over.text, /^size: 801 lines \(\+500 −301\) in 2 module\(s\).* over the AGENTS\.md step 5 limit of 800 in more than one module without the label size-exception/);
+  assert.match(over.text, /^size: 801 lines \(\+500 −301\) in 2 module\(s\).* over the AGENTS\.md step 1 limit of 800 in more than one module without the label size-exception/);
 });
 
 test('size: one module over 800 lines is ok without the label', () => {

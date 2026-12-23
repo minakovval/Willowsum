@@ -8,14 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
-import { STOP_LINE, prose, verdictOf } from './daily.mjs';
+import { STOP_LINE, prose, unreadVerdict, verdictOf } from './daily.mjs';
 import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred } from './ci-paths.mjs';
 import { isLightPr } from './light.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
 /**
- * AGENTS.md step 5 (process review 56, proposal 13; weekly review 57, proposal 14): added plus deleted lines above
+ * AGENTS.md step 1 (process review 56, proposal 13; weekly review 57, proposal 14): added plus deleted lines above
  * this need the label below, and the label counts only when the repo owner put it (issue events).
  */
 export const SIZE_LIMIT = 800;
@@ -302,12 +302,12 @@ export function needsSizeException(files) {
 }
 
 /**
- * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR files list and labels. The label is required only
+ * The size limit of AGENTS.md step 1: `{ ok, text }` from the PR files list and labels. The label is required only
  * for more than one module and more than `SIZE_LIMIT` lines (added plus deleted, without tests and the generated
  * contract). The label is no exception by itself: `exception` = `{ owner, actor, viaApp, body }` (the label's last actor,
  * whether it was put via a GitHub app, and the PR body) or `{ error }` (events unread). Counts when the actor is the
  * owner and either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions
- * `size-exception` (AGENTS.md step 5). An unreadable or truncated list fails closed unless both `size-exception` and `gate-exception` count (`gateException`, same shape).
+ * `size-exception` (AGENTS.md step 1). An unreadable or truncated list fails closed unless both `size-exception` and `gate-exception` count (`gateException`, same shape).
  */
 export function sizeLine(files, labels, exception = {}, gateException = {}) {
   const s = sizeOfFiles(files);
@@ -321,7 +321,7 @@ export function sizeLine(files, labels, exception = {}, gateException = {}) {
   const head = `size: ${s.n} lines (+${s.a} −${s.d}) in ${s.modules.size} module(s), tests and generated contract not counted`;
   if (s.n <= SIZE_LIMIT) return { ok: true, text: `${head}, limit ${SIZE_LIMIT}` };
   if (s.modules.size <= 1) return { ok: true, text: `${head}, over ${SIZE_LIMIT} but one module` };
-  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 5 limit of ${SIZE_LIMIT} in more than one module without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
+  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 1 limit of ${SIZE_LIMIT} in more than one module without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
   const t = labelTrust(SIZE_EXCEPTION_LABEL, exception);
   return { ok: t.ok, text: `${head} over ${SIZE_LIMIT}${t.ok ? ',' : ':'} ${t.text}` };
 }
@@ -428,11 +428,12 @@ export async function prContext(gh, n) {
 
 /**
  * Whether the PR is light (lib/light.mjs). Not light when the files list is short of the PR's own `changed_files` or
- * that count is missing, or when no repo owner is known (then no review can be read as a verdict).
+ * that count is missing, when no repo owner is known (then no review can be read as a verdict), or when a review holds a
+ * verdict that cannot be read (`unreadVerdict`).
  */
-export function lightContext({ pr, labels, prFileObjs, owner }) {
+export function lightContext({ pr, labels, prFileObjs, owner, reviews }) {
   const truncated = !Number.isInteger(pr.changed_files) || prFileObjs.length >= 3000 || prFileObjs.length < pr.changed_files;
-  return Boolean(owner) && isLightPr({ labels, files: prFileObjs, truncated });
+  return Boolean(owner) && !unreadVerdict(reviews) && isLightPr({ labels, files: prFileObjs, truncated });
 }
 
 /** The `owner-decision` label's condition: the PR body has a «Рішення власника (YYYY-MM-DD): …» line. */
@@ -484,7 +485,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
 
   const ci = await ciOn(gh, head, ciOptions);
   add(ci.ok, ci.text);
-  const v = verdictLine(reviews, 'review', head, lightContext({ pr, labels, prFileObjs, owner }));
+  const v = verdictLine(reviews, 'review', head, lightContext({ pr, labels, prFileObjs, owner, reviews }));
   add(v.ok, v.text);
   if (sensitive) {
     const s = verdictLine(reviews, 'security', head);

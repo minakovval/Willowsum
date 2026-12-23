@@ -51,6 +51,11 @@ export const SENSITIVE_PATHS = {
     'apps/api/src/platform/http/cookies.ts',
     'apps/api/src/platform/http/origin.ts',
     'apps/api/src/platform/http/rate-limit.ts',
+    // No light PR for these (CICD-01 FR 4): ending sessions, sign-in protections, the keys of Cloudflare Access.
+    'apps/api/src/end-sessions.ts',
+    'apps/api/src/platform/adapters/password-breach/**',
+    'apps/api/src/platform/adapters/captcha/**',
+    'apps/api/src/platform/adapters/access-keys.ts',
   ],
   permissions: [
     'apps/api/src/modules/access-scope/**',
@@ -66,10 +71,16 @@ export const SENSITIVE_PATHS = {
     'apps/api/src/platform/process/**', // security headers
     'apps/api/src/platform/config/**', // secrets and security switches
     'apps/api/module-rules.json',
+    'apps/api/src/platform/modules/**', // module roles and isolation
+    'apps/api/src/modules/audit/**', // every data change writes an audit entry
+    'apps/api/src/platform/telemetry/**', // no personal data in logs (redaction)
+    '!apps/api/src/modules/audit/**/migrations/**', // `schema`
+    '!apps/api/src/platform/telemetry/**/*.test.ts',
   ],
   encryption: [
     'apps/api/src/modules/vault-items/**',
     'apps/api/src/modules/file-storage/**',
+    'apps/api/src/platform/adapters/object-storage/**',
     // `crypt` covers encrypt, decrypt, crypto and vault-crypto (the `crypto` money module too: harmless).
     '**/*crypt*',
     '**/*cipher*',
@@ -83,10 +94,11 @@ export const SENSITIVE_PATHS = {
     ...MONEY_MODULES.map((m) => `apps/api/src/modules/${m}/**`),
   ],
   // Import (owner, 2026-12-23): the full process, as money.
-  import: ['import-sessions', 'import-recipes', 'file-parsers'].map((m) => `apps/api/src/modules/${m}/**`),
+  import: [...['import-sessions', 'import-recipes', 'file-parsers'].map((m) => `apps/api/src/modules/${m}/**`), 'apps/api/import-library/templates/**'],
   schema: [
     '**/migrations/**',
     'apps/api/src/platform/db/**',
+    'apps/api/src/platform/adapters/erasure-log/**',
     'apps/api/src/modules/data-erasure/**', // irreversible deletion of data across tables (owner, 2026-12-23)
     'apps/api/src/platform/queue/**', // job queue and outbox tables, claim and retry (ARC-04; owner, 2026-11-16)
     'apps/api/src/platform/events/**', // module events: catalogue, outbox contract (ARC-04; owner, 2026-11-16, item 5а)
@@ -147,6 +159,12 @@ export const SENSITIVE_PATHS = {
     '**/vitest*.config.*',
     // Claude Code settings: hooks run commands in every agent session.
     '.claude/settings*.json',
+    'tools/lead/**', // merges PRs
+    'tools/housekeeping/**', // deletes branches
+    'tools/pr-cycle/**', // the reviewer's brief
+    'tools/release-build/**', // verifies and names the production image
+    'tools/ci-gates/**',
+    '!tools/ci-gates/coverage-baseline.json',
     'tools/lead-hooks/**', // the scripts those hooks run (owner, 2026-11-15, #178)
     // Git hooks (core.hooksPath .githooks, set by `prepare`): run commands on every commit in every worktree.
     '.githooks/**',
@@ -434,14 +452,20 @@ export const REVIEWED_DOC_PATHS = [
   ...['01', '02', '03', '04', '30', '32', '48', '50', '56', '57', '58'].map((n) => `docs/requirements/flw/flw-${n}*`),
 ];
 const reviewedDocPath = matcher(REVIEWED_DOC_PATHS);
+/** Reviewed too, but no owner decision is asked: accepted ADRs on isolation, protection, merging, sign-in, keys, erasure, delivery; agents' access. */
+export const REVIEWED_NOTE_PATHS = [...['0002', '0007', '0008', '0009', '0012', '0013', '0016', '0017'].map((n) => `docs/adr/${n}-*`), 'docs/ops/agent-access.md'];
+const reviewedNotePath = matcher(REVIEWED_NOTE_PATHS);
 
 /** The changed names that need a review although they are documents (both names of a rename). */
-export const reviewedDocFiles = (files) => ownerDecisionFiles(files).filter((n) => reviewedDocPath(n.toLowerCase()));
+export const reviewedDocFiles = (files) => [
+  ...ownerDecisionFiles(files).filter((n) => reviewedDocPath(n.toLowerCase())),
+  ...new Set(changedPaths(files).filter((n) => reviewedNotePath(n.toLowerCase()))),
+];
 
-/** A document: Markdown, or an image or JSON Lines log among docs, design and rules; test data is not one. */
+/** A document: Markdown, a requirement's text fingerprints, or an image or JSON Lines log among docs, design and rules; test data is not one. */
 const isDocumentName = (n) =>
   !/(^|\/)(test|tests|__tests__|fixtures|e2e)\//i.test(n) &&
-  (/\.md$/i.test(n) || /^(docs|design|\.claude)\/.*\.(png|jpe?g|gif|svg|webp)$/i.test(n) || /^docs\/.*\.jsonl$/i.test(n));
+  (/\.md$/i.test(n) || isFingerprintFile(n) || /^(docs|design|\.claude)\/.*\.(png|jpe?g|gif|svg|webp)$/i.test(n) || /^docs\/.*\.jsonl$/i.test(n));
 
 /** Every changed file (both names) is a document. Unknown, truncated or empty list: false. */
 export function isDocumentsOnly(files, { truncated = false } = {}) {

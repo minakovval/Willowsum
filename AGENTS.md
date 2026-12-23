@@ -30,7 +30,9 @@ capability), [requirement format](.claude/references/requirements-format.md) (re
 
 1. The task names a requirement ID; no ID → do not start. **One PR per topic**: 300–800 lines of code with tests is the
    guide. Put small fixes of one topic together; split what is bigger. More than 800 lines in more than one module
-   (tests and the generated contract not counted) needs the label `size-exception` and the owner's words in the body.
+   (tests and the generated contract not counted) needs the label `size-exception` and a body line
+   `Рішення власника (YYYY-MM-DD): … size-exception …`.
+   No code for a later release until the owner approved its design and started development.
 2. Read the requirement slice, what its «Зв'язки» names, the module card and that module's code. Nothing wider.
 3. Tests first (`implement-requirement`): one automated test per acceptance criterion and edge case.
 4. The PR title starts with the ID (`BUD-03: safe-to-spend widget`). Every agent commit ends with exactly two lines:

@@ -21,7 +21,7 @@ export async function evaluateGate(n, { gh, eventHead } = {}) {
 
   add(true, `head ${head}${sensitive ? ' (sensitive)' : ''}`);
   if (eventHead && eventHead !== head) add(false, `stale run: the event names ${short(eventHead)}, the PR head is ${short(head)} (the run for the new head decides)`);
-  const v = verdictLine(reviews, 'review', head, lightContext({ pr, labels, prFileObjs, owner }));
+  const v = verdictLine(reviews, 'review', head, lightContext({ pr, labels, prFileObjs, owner, reviews }));
   add(v.ok, v.text);
   if (sensitive) {
     const s = verdictLine(reviews, 'security', head);

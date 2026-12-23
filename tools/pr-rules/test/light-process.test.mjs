@@ -111,6 +111,13 @@ for (const [name, o] of [
   ['a reviewed requirement without the label', { files: ['docs/requirements/acc/ACC-10.md'], body: 'Рішення власника (2026-12-23): «так»' }],
   ['a truncated files list', { changed: 2 }],
   ['no changed_files count', { changed: null }],
+  ...[
+    'apps/api/src/end-sessions.ts', 'apps/api/src/platform/adapters/password-breach/http.ts', 'apps/api/src/platform/adapters/captcha/http.ts',
+    'apps/api/src/platform/adapters/access-keys.ts', 'apps/api/src/platform/modules/rules.ts', 'apps/api/src/modules/audit/index.ts',
+    'apps/api/src/platform/telemetry/redaction.ts', 'apps/api/src/platform/adapters/object-storage/s3.ts', 'apps/api/src/platform/adapters/erasure-log/live.ts',
+    'apps/api/import-library/templates/monobank.card.csv.json', 'tools/lead/mg.sh', 'tools/housekeeping/index.mjs', 'tools/pr-cycle/review-brief.mjs', 'tools/release-build/index.mjs',
+    'tools/ci-gates/coverage.mjs', 'docs/adr/0008-branch-pr-rules.md', 'docs/ops/agent-access.md',
+  ].map((n) => [`a protection or merge tool: ${n}`, { files: [n] }]),
   ['no known repo owner', { owner: null }],
 ]) {
   test(`full rule still applies: ${name}`, async () => {
@@ -118,6 +125,23 @@ for (const [name, o] of [
       assert.equal(await gate({ ...o, reviews }), 'notready');
       assert.equal(await ready({ ...o, reviews }), false);
     }
+  });
+}
+
+for (const [name, body, state = 'COMMENTED'] of [
+  ['an unknown value', 'Verdict: Blocked'],
+  ['a conditional Ready', 'Verdict: Ready once B1 is fixed'],
+  ['an unknown security value', 'Security verdict: Changes are requested'],
+  ['GitHub «Request changes» without a verdict line', 'fix it', 'CHANGES_REQUESTED'],
+]) {
+  test(`light PR: a verdict that cannot be read is not «no review»: ${name}`, async () => {
+    const reviews = [{ ...review(1, HEAD, body), state }];
+    assert.equal(await gate({ reviews }), 'notready');
+    assert.equal(await ready({ reviews }), false);
+    assert.match(daily({ reviews }), /злито без рецензії/);
+    const fixed = [...reviews, review(2, HEAD, 'Verdict: Ready')];
+    assert.equal(await gate({ reviews: fixed }), 'ready');
+    assert.equal(daily({ reviews: fixed }), '');
   });
 }
 

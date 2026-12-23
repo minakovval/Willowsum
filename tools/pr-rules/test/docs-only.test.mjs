@@ -46,11 +46,11 @@ test('owner-decision: a label no file explains (set by hand) keeps the full rule
 });
 
 test('what counts as a document', () => {
-  for (const names of [['docs/a.md'], ['AGENTS.md', 'docs/requirements/arc/ARC-01.md'], ['design/canvas/a.png', 'docs/a.svg', 'docs/process/change-log.jsonl'], ['apps/api/README.md', '.github/pull_request_template.md']]) {
+  for (const names of [['docs/a.md'], ['AGENTS.md', 'docs/requirements/arc/ARC-01.md'], ['design/canvas/a.png', 'docs/a.svg', 'docs/process/change-log.jsonl'], ['apps/api/README.md', '.github/pull_request_template.md'], ['docs/requirements/bud/BUD-03.md', 'docs/requirements/bud/BUD-03.fingerprints.json']]) {
     assert.equal(isDocumentsOnly(files(...names)), true, names.join());
   }
   for (const n of [
-    'apps/web/src/App.tsx', 'apps/web/public/logo.png', 'docs/process/directions.json', 'docs/requirements/bud/BUD-03.fingerprints.json',
+    'apps/web/src/App.tsx', 'apps/web/public/logo.png', 'docs/process/directions.json', 'docs/BUD-03.fingerprints.json',
     'apps/api/test/fixtures/a.md', 'design/canvas/x.json', 'tools/x/a.jsonl', 'docs/build.mjs',
   ]) {
     assert.equal(isDocumentsOnly(files('docs/a.md', n)), false, n);
@@ -79,6 +79,14 @@ test('documents-only PR: requirements and rules still record the owner decision'
     assert.deepEqual(check([n], OWNER), []);
   }
   assert.match(check(['docs/a.md'], 'x', { labels: ['owner-decision'] }).join('\n'), /Рішення власника/);
+});
+
+test('documents-only PR: updated text fingerprints still need the reason why tests and code match', () => {
+  const names = ['docs/requirements/bud/BUD-03.md', 'docs/requirements/bud/BUD-03.fingerprints.json'];
+  const problems = check(names, OWNER);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /Why the tests and code still match/);
+  assert.deepEqual(check(names, `${OWNER}\n\n## Why the tests and code still match\n\nOnly a repeat was cut; FR 2 keeps its values.\n`), []);
 });
 
 test('documents-only PR: a line that is present is still validated', () => {
