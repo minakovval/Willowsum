@@ -1,8 +1,10 @@
 # Confirmation rounds («6. Confirmation rounds», full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-16
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when you confirm a fix commit, a ready fix you gave or a `sync-branch` merge.
+
+A light PR needs one only after «Changes requested» ([merge rules](../../../references/merge-rules.md), «Light PR»).
 
 Owner, 2026-11-13. A short round N covers only the diff since the last head you reviewed (`<old>`), after a
 fix commit, a ready fix you gave, or a `sync-branch` merge (`<new>` = the PR head now).

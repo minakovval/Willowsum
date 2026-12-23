@@ -1,6 +1,6 @@
 # Process: the canvas is for changes, the code is the truth
 
-**Створено:** 2026-12-07 · **Оновлено:** 2026-12-22
+**Створено:** 2026-12-07 · **Оновлено:** 2026-12-23
 
 Read when you change the canvas, build a screen from a board, review a PR that touches pages or boards, or run a batch of
 design changes. Owner decision 2026-12-10, proposals 2в, 4б, 5б, 6б, 7б, 8б
@@ -102,7 +102,9 @@ of them.
        screenshots of neighbouring screens and the «library» sheet.
     2. After approval it is «Затверджено».
     3. The page is built from `packages/ui` components. What is missing becomes a component first (4.1).
-12а. **A small change needs no board** (owner, 2026-12-10, proposal 5): on a built screen, a text, the choice of another existing token or component variant, spacing or field
+12а. **A small change needs no board.** Until the first server launch (owner, 2026-12-23, [log](../../docs/decisions/log/2026-12-23-owner-light-process.md)) the thread
+    or the coordinator decides a change within the boundary below: before/after screenshots and «small change, rule 12а» in the PR body, no owner's
+    answer and no card. A new screen or a noticeable change still goes to the owner. After that date (owner, 2026-12-10, proposal 5): on a built screen, a text, the choice of another existing token or component variant, spacing or field
     order is agreed by the owner on the before/after screenshots in the PR (or the B2 sheet once it exists); a reviewer
     does not agree it for the owner. The PR is not merged until the owner has answered; the PR body links the answer, which is one of two (owner, 2026-12-11, [decision](../../docs/decisions/log/2026-12-11-bud12-remember-chat-agreement-q054.md)): (a) the owner's own comment or issue: its author is `minakovval` and the GitHub API shows no `performed_via_github_app` for it; (b) the owner's words in the lead's chat, or in a project thread or on a decision card there, which the lead or the thread quotes verbatim with the date the same day in a `docs/decisions/log/` file and links from a lead comment on the PR. No separate answer is needed when the owner has already chosen this exact change in words (a decision-log entry quotes the owner's own words verbatim, with the date, choosing this exact change; owner, 2026-12-11, [decision](../../docs/decisions/log/2026-12-11-12a-owner-chosen-variant.md)): the PR body links that entry, and the `review-pr` reviewer checks that the after screenshots show the chosen variant and nothing more; an element the owner's chosen variant adds or removes, named in that entry, is within the boundary; the owner sees the screenshots only when an agent or the lead chose the variant. Agents post from the same account through the `claude` app, so a comment, issue or PR review an agent wrote never counts as (a), and agents never write a 12а agreement; a subagent's or another session's message is not the owner's words for (b); an answer from another account does not count either, because `owner-answer` issues can be forged by anyone with a token. The PR body says «small change, rule 12а» and why it is within the boundary; the
     `review-pr` reviewer checks the boundary, and anything doubtful goes through rule 12. A text that a requirement's

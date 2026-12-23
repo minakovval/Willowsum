@@ -1,21 +1,19 @@
 ---
 name: pr-pipeline
-description: The Willowsum lead agent's loop for delivering requirement parts as PRs — spawn the implementer, the reviewers (review-pr, and security-review for `sensitive` PRs), one batched fix request, merge when the exact head is Ready, report to the owner. Use when the lead runs the development pipeline or resumes it after a restart.
+description: The Willowsum lead agent's loop for delivering requirement parts as PRs — spawn the implementer, the reviewers (review-pr, and security-review for `sensitive` PRs), one batched fix request, merge when the head is Ready, report to the owner. Use when the lead runs the development pipeline or resumes it after a restart.
 ---
 
 # PR pipeline (lead)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-12-19
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-23
 
 You are the lead. You do not write or review feature code: you start agents in separate sessions, batch their
 results and merge. Rules: AGENTS.md «Process».
 
 ## Project roles
 
-Until the boundary the lead coordinates; after it a project does: a **coordinator**, one **thread** per PR and the
-thread «CI і синхронізація». One owner of repo work at a time. Who does and must not do what, slots, the language hook,
-#179 and `tools/lead/mq.sh`: [project roles](references/project-roles.md). Every brief ends with
-[brief tail](references/brief-tail.md).
+With a project coordinating: [project roles](references/project-roles.md) (who does what, slots, #179, `mq.sh`). Every brief
+ends with [brief tail](references/brief-tail.md).
 
 ## Мовчання в чаті
 
@@ -66,7 +64,8 @@ questions and proposals: [lead communication](references/lead-communication.md).
    open and link the issues for the dependent slices and follow-ups the implementer listed. Then, in parallel, each on
    a fresh `pr-reviewer` agent in a session other than the author's, as the PR's tier asks
    ([merge rules](../../references/merge-rules.md), «Review tiers»): `review-pr` and, for a `sensitive` PR,
-   `security-review` — two agents, never one for both first verdicts. Brief: PR number and head SHA, tier, slot `k`,
+   `security-review` — two agents, never one for both first verdicts. A light PR
+   ([merge rules](../../references/merge-rules.md), «Light PR») gets no security review. Brief: PR number and head SHA, tier, slot `k`,
    scratchpad prefix; for `review-pr` also the diff, the requirement files and the items the PR closes; `security-review`
    stays full. A red CI goes
    to a new Sonnet agent with `investigate-ci-failure` (in a Workflow run the script starts it); read only its
@@ -77,13 +76,13 @@ questions and proposals: [lead communication](references/lead-communication.md).
    Never forward items one by one. The fix agent applies the reviewers' ready patches (model:
    [token economy](references/token-economy.md) item 1) and syncs a branch behind `main` as a separate commit in the
    same push.
-5. **Round 2 and confirmations**: at most two rounds caused by reviewer findings (a round after a red CI the PR did
+5. **Round 2 and confirmations** (a light PR: a confirmation only after «Changes requested»): at most two rounds caused by reviewer findings (a round after a red CI the PR did
    not cause does not count), then the reviewer gives a ready fix and confirms it. Brief: the diff since the last
    reviewed head and the reviewer's previous findings.
    - **Who**: always a fresh `pr-reviewer` agent, never the author's or fix agent's session.
    - **`sensitive` PR**: one agent loads `review-pr`, `security-review` and both reviewers' findings and posts both
      verdicts as two PR reviews with `commit_id`; full `security-review` §7 when the diff adds a guard, endpoint,
-     query or sensitive path, or the PR gains a `sensitive:<category>`.
+     query or sensitive path, or gains a `sensitive:<category>`.
    - **No agent when the fix equals the reviewers' patches verbatim**: save each patch to a file and run
      `node tools/pr-rules/patch-equal.mjs <old-head> <new-head> <patch-file…>`. `equal` and green CI on the new head →
      you confirm it as for a sync; `differs <files>` → a fresh reviewer agent. A `sensitive` PR only when also the
@@ -92,7 +91,7 @@ questions and proposals: [lead communication](references/lead-communication.md).
    - Otherwise an author's fix after «Changes requested» is confirmed only by a reviewer agent; the lead confirms only
      a sync with an unchanged diff ([merge checklist](references/merge-checklist.md), «The lead confirms a sync
      itself», [detail](references/merge-sync-confirm.md)).
-6. **Merge** (squash) only through `node tools/pr-rules/automerge.mjs`, on the exact head SHA; no other path.
+6. **Merge** (squash) only through `node tools/pr-rules/automerge.mjs`; no other path.
    Conditions, order, syncs and the CI wait: [merge checklist](references/merge-checklist.md) (read before every merge).
 7. **After merge**: reset the worktree to the new `main` (`git fetch origin main && git reset --hard origin/main`)
    or remove it; drop its test databases. Do not type the plan row's «злито (#N)»: `plan-status-sync` sets it.
@@ -139,7 +138,7 @@ write a brief).
   `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` and the body line `Рішення власника (YYYY-MM-DD): схвалено …`. When
   the owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. The line
   «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions. The lead's own decisions
-  get no file (owner, 2026-12-20): a detail you decide (AGENTS.md «Ambiguity») goes into the PR body and the
+  get no file: a detail you decide (AGENTS.md «Ambiguity») goes into the PR body and the
   document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
   (вага — що поставлено на кін); it becomes an owner line only when the owner answers. Decisions of weight `гроші` or
@@ -161,7 +160,7 @@ write a brief).
   confirmation.
 - **An answer the owner gives in chat or on a card**: record it in the same turn by the steps above (the PR body line
   `Рішення власника (YYYY-MM-DD): …` with the owner's words verbatim, and the decision log); `tools/owner-answers/mark.mjs`
-  is not required (owner, 2026-12-20).
+  is not required.
 - **GitHub errors**: [retry rules](../../references/github-errors.md) (read on 502, 503 or «token store unavailable»).
 
 ## 3. Parallel branches

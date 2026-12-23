@@ -1,6 +1,6 @@
 # Project roles
 
-**Створено:** 2026-12-19 · **Оновлено:** 2026-12-21
+**Створено:** 2026-12-19 · **Оновлено:** 2026-12-23
 
 Read when the pipeline is coordinated by a project, not by one lead session. Rules, reviews and quality gates are the
 same as in [SKILL.md](../SKILL.md); only who coordinates changes. Exactly one owner of repo work at any time: the lead
@@ -10,7 +10,7 @@ until the boundary, then the project; a rollback is the reverse.
 | --- | --- | --- |
 | Lead (until the boundary) | the whole pipeline of SKILL.md; hands over in #179 | work after the boundary |
 | Coordinator | keeps the queue (at most 7 PR threads at once), talks to the owner by cards, writes the daily summary, starts the threads; on every wake checks «2 hours with nothing merged while PRs wait» and acts on it; on 2026-12-26 09:00 Madrid brings the owner a card with the week's summary to decide migration stage 5 (keep the project mode or not) | write code; touch the repo while the lead still owns it |
-| PR thread (one task or one release card, branch `claude/project-thread-<task>`) | author → reviews → one fix → confirmation → merge (`tools/lead/mq.sh`) → report; the next PR of the same card | grow its context past the handover point below |
+| PR thread (one task or one release card, branch `claude/project-thread-<task>`) | author → reviews → one fix → confirmation (a light PR: only after «Changes requested») → merge (`tools/lead/mq.sh`) → report; the next PR of the same card | grow its context past the handover point below |
 | «CI і синхронізація» thread | red CI outside PRs, branch syncs, clean-up | have a PR of its own |
 | Daily scheduled task (05:23 Madrid, a new thread per run, Sonnet) | acts only on the lines of «Правила: що потребує дії» in the #1669 daily summary (the script checks the rules, [daily summary](../../../../docs/ops/daily-summary.md)), a «Що зроблено:» comment on every open `main-check` issue; cost accounting in #180, rewrites #179 (also «PR у роботі» when line S1 names merged or closed PRs), lists the O1 lead decisions weighted «гроші»/«дані» to the owner, writes the `<!-- owner-waits -->` block (one line «- thread title · з YYYY-MM-DD» per decision card waiting for the owner) into its #1669 comment for the dashboard, «Що потребує уваги» in #1669 with one line «Ціна злиття»: the day's cost per merged product PR and the share of process PRs; one PR a day moving the «Облік токенів PR» comments of merged PRs into `docs/metrics/token-report.jsonl` and the #180 body, merged with `mq.sh` | other PRs, set labels |
 
