@@ -46,6 +46,31 @@ describe("IMP-02@PoC FR 3 (#2341): a purchase-named amount beside a tax or a com
     },
   );
 
+  it.each([
+    ["Total", "844.50", "452.50", "413.50"],
+    ["Account total", "844.50", "452.50", "413.50"],
+    ["Paid", "-155.50", "-392.00", "-39.00"],
+    ["Payment", "-155.50", "-392.00", "-39.00"],
+    ["Cargo", "155.50", "392.00", "39.00"],
+    ["Debit", "155.50", "392.00", "39.00"],
+  ])(
+    "IMP-02@PoC FR 3: a lone «%s» is no account's side: the purchase-named amount is written once",
+    async (other, a, b, c) => {
+      const out = await run("EUR", [
+        `Date,Description,Orig amount,Orig currency,${other}`,
+        `2026-10-05,Hotel Tilleul,-155.50,EUR,${a}`,
+        `2026-10-14,Fonda Girasoles,-392.00,EUR,${b}`,
+        `2026-10-17,Fonda Girasoles,-39.00,EUR,${c}`,
+      ]);
+      expect(out.written).toEqual([
+        [2, "-155.50", "EUR"],
+        [3, "-392.00", "EUR"],
+        [4, "-39.00", "EUR"],
+      ]);
+      expect(out.issues).toEqual([]);
+    },
+  );
+
   it("IMP-02@PoC FR 3: a «Fee Amount» stays the fee, never the amount", async () => {
     const { parsed } = await run("EUR", [
       "Date,Description,Orig amount,Orig currency,Fee Amount",

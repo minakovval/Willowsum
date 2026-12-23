@@ -679,26 +679,31 @@ function codeColumn(facts: ColumnFacts): string | null {
 }
 
 /** A header that is a side's name and nothing else («Cargo», «Debit amount»), never «Cargo comisión». */
-const sideOnly = (header: string): boolean =>
-  [header, debited.withoutSumWords(header)].some((h) =>
-    (["debit", "credit"] as const).some(
-      (r) => headerMatch(h, [...HEADER_WORDS[r], ...PAIR_WORDS[r]])?.score === 0.7,
-    ),
+const sideOnly = (header: string, side: "debit" | "credit"): boolean =>
+  [header, debited.withoutSumWords(header)].some(
+    (h) => headerMatch(h, [...HEADER_WORDS[side], ...PAIR_WORDS[side]])?.score === 0.7,
   );
 
 /**
  * #2341: a purchase's header words count only beside a column of the account's side; a lone «Kwota transakcji» is the
- * amount.
+ * amount. That side is a column the engine reads as the amount by its name, or a debit and a credit column together: a
+ * bare «Total» may be a running balance, and beside a lone «Cargo» or «Paid» the purchase would leave no amount.
  */
 function hasAccountSide(facts: readonly ColumnFacts[]): boolean {
   const purchase = [...HEADER_WORDS["original-amount"], ...debited.PURCHASE_AMOUNT_WORDS];
-  return facts.some(
-    (f) =>
-      !f.part &&
-      f.kind.kind === "number" &&
-      !!f.header &&
-      headerMatch(f.header, purchase) === null &&
-      (debited.isAccountSum(f.header) || sideOnly(f.header)),
+  const named = facts.flatMap((f) =>
+    !f.part && f.kind.kind === "number" && f.header && headerMatch(f.header, purchase) === null
+      ? [f.header]
+      : [],
+  );
+  const amount = [
+    ...HEADER_WORDS.amount,
+    ...(MORE_HEADER_WORDS.amount ?? []),
+    ...debited.ACCOUNT_AMOUNT_WORDS,
+  ];
+  return (
+    named.some((h) => debited.isAccountSum(h) && headerMatch(h, amount) !== null) ||
+    (["debit", "credit"] as const).every((side) => named.some((h) => sideOnly(h, side)))
   );
 }
 
