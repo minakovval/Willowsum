@@ -750,7 +750,30 @@ function foreignCurrenciesAdded(f: FileReview, at: ReadonlyMap<string, StoredDec
   return foreign.length > 0 && foreign.every((c) => added.has(c));
 }
 
-/** The account a file with none bound goes to by the person's decision on its `own` account; null — no decision yet. */
+/**
+ * IMP-08@main-flows FR 13, IMP-15@main-flows FR 3: «Пропустити» on the only account of a file (no list of accounts) —
+ * the whole file is left out, whether it has an account bound or not. It asks nothing and none of its rows are written.
+ */
+export function ownSkipped(f: FileReview, at: ReadonlyMap<string, StoredDecision>): boolean {
+  const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
+  return !f.checks.accounts && d?.kind === "file-account" && d.action === "skip";
+}
+
+/** The plan of a skipped file: its one account goes nowhere, so no part of it is applied. */
+const skippedPlan = (fileId: string): FilePlan => ({
+  fileId,
+  balance: null,
+  excluded: [],
+  flipped: [],
+  forced: [],
+  readings: [],
+  dateOrder: null,
+  system: { reading: 0, "date-order": 0, sign: 0, flag: 0 },
+  openFlags: [],
+  accounts: [{ key: OWN_ACCOUNT, accountId: null }],
+});
+
+/** The account a file with none bound goes to by the person's decision on its `own` account; null — no decision yet (or «Пропустити»: {@link ownSkipped}). */
 export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecision>): string | null {
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
   if (d?.kind !== "file-account") return null;
@@ -775,6 +798,11 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
   for (const f of files) {
     const id = f.batchFileId;
     const { checks } = f;
+    // Before anything is asked of the file: a skipped one holds nothing up, also when it is bound to an account.
+    if (ownSkipped(f, at)) {
+      plans.push(skippedPlan(id));
+      continue;
+    }
     const { group, disposition, amountRows } = dispositionsAt(f, at);
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.

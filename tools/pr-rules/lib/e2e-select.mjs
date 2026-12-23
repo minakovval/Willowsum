@@ -1,7 +1,7 @@
-// Which e2e specs a PR must run (NFR-07@PoC; owner decision 2026-12-12, option «б» of
-// docs/decisions/log/2026-12-12-e2e-in-ui-prs.md): the specs that the PR's changed interface files can affect. The `changes`
+// Which e2e specs a PR must run (NFR-07@PoC; owner decisions 2026-12-12 and 2026-12-23): all of them for server or money
+// code of a full-process category, else those that the changed sign-in, money entry and import screens can affect. The `changes`
 // job (index.mjs) writes the list to its `e2e_specs` output; the `e2e` job passes it to Playwright. `main` still runs every
-// spec hourly (e2e-main.yml), the backstop for what this selection cannot see.
+// spec every 3 hours (e2e-main.yml), the backstop for what this selection cannot see.
 //
 // How, with no per-file upkeep:
 // - The screens are listed once in apps/web/e2e/screens.json: per area (a section of the app) its route prefixes and the
@@ -11,15 +11,15 @@
 //   in the helpers it imports from the e2e folder, plus the closure of the `apps/web/src` files it imports directly.
 // - A changed `apps/web/src` file selects the specs of every area whose static import closure contains it.
 // Fail safe — all specs — for: a changed file in the shell, one in no screen's closure (or no longer in the tree: deleted,
-// renamed), workspace `packages/` code (the screens import ui, i18n, api-contract and domain-kernel; security review #1586), `apps/web` outside src and e2e, the harness
+// renamed) among those screens, an unknown workspace package, `apps/web` outside src and e2e, the harness
 // (any e2e file that is not a spec, EVERYTHING of ci-paths.mjs), a truncated or empty file list, an unreadable or
 // invalid screens.json, a spec name that is not a plain file name. A spec whose route cannot be told (a computed
 // `goto`, a route no area claims, no route at all) is «wide»: it runs on every selection, never silently skipped.
 // Known limit: a spec that reaches another area only by clicking, with no literal naming it, is not selected for that
-// area's change; the hourly run on main catches it.
+// area's change; the run on main catches it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { E2E_HARNESS, EVERYTHING, isDocsOnly } from './ci-paths.mjs';
+import { E2E_HARNESS, EVERYTHING, e2eAllFor, e2eWebScreen, isDocsOnly } from './ci-paths.mjs';
 
 const ALL = Object.freeze({ run: true, all: true, specs: [] });
 const NONE = Object.freeze({ run: false, all: false, specs: [] });
@@ -108,7 +108,7 @@ function footprint(tree, areas, spec) {
 export function selectE2e(files, { root = process.cwd(), truncated = false } = {}) {
   if (truncated || !files?.length) return ALL;
   const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).filter((n) => !isDocsOnly(n));
-  if (names.some((n) => EVERYTHING.test(n))) return ALL;
+  if (names.some((n) => EVERYTHING.test(n) || e2eAllFor(n))) return ALL;
   const tree = Tree(root);
   const chosen = new Set();
   const web = [];
@@ -117,9 +117,10 @@ export function selectE2e(files, { root = process.cwd(), truncated = false } = {
       if (!SPEC.test(n)) return ALL; // helpers, config, screens.json, e2e-support, the web manifest
       if (tree.has(n)) chosen.add(path.posix.basename(n)); // a deleted spec runs nothing
     } else if (n.startsWith('apps/web/src/')) {
-      if (!TEST_FILE.test(n)) web.push(n);
+      if (e2eWebScreen(n)) web.push(n); // other screens wait for main (owner, 2026-12-23)
     } else if (n.startsWith('packages/')) {
-      if (!TEST_FILE.test(n) && !/\.md$/.test(n)) return ALL;
+      // domain-kernel is `e2eAllFor` above; ui, i18n and api-contract wait for main; an unknown package runs all
+      if (!/^packages\/(ui|i18n|api-contract|domain-kernel)\//.test(n) && !TEST_FILE.test(n) && !/\.md$/.test(n)) return ALL;
     } else if (n.startsWith('apps/web/')) {
       if (!/\.md$|^apps\/web\/vitest\.config\.ts$/.test(n)) return ALL;
     }

@@ -1519,7 +1519,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** «Подушка безпеки»: the space's average monthly expenses over the last 6 full months, without transfers (FR 10, AC 3) */
+        /** «Подушка безпеки»: the space's average monthly expenses over the latest 6 full months with data, without transfers (FR 10, AC 3) */
         get: operations["getGoalEmergencyAverage"];
         put?: never;
         post?: never;
@@ -1748,6 +1748,23 @@ export type paths = {
         /** Uploads files to a batch (FR 3, FR 6, FR 7, FR 13): each is checked by content and stored as the original, or rejected on its own; all rejected — the first reason */
         post: operations["uploadImportFiles"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/import/batches/{batchId}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** «Прибрати файл» (IMP-01@main-flows FR 10): one file leaves the batch before apply, with its original; the other files keep what they have */
+        delete: operations["removeImportFile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2559,6 +2576,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/pair-totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** «Загальна сума» of a part of «Пари» in the reporting currency, over all its open elements: a transfer or an exchange counts the sent amount, a refund the refunded one, a hold the charge; an operation counts once (IMP-03 FR 34) */
+        get: operations["getPairSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/password-resets": {
         parameters: {
             query?: never;
@@ -2840,7 +2874,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging (BUD-07 FR 1–4) */
+        /** Proposals of regular payments: series of one merchant's charges at a frequency with a fixed (± 10 %) or variable amount, from the last 430 days, still charging, and older ones whose account's transactions broke off before the next charge was due (BUD-07 FR 1–4) */
         get: operations["listRecurringProposals"];
         put?: never;
         post?: never;
@@ -3891,7 +3925,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** «Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; the system never marks them itself */
+        /** «Пари · N»: pairs of a debit and a credit on two own accounts (or two wallets of one account in two currencies — an exchange) within 3 days that look like one transfer, scored 0–100 (at least 55) and one-to-one; this read marks nothing — the search confirms the obvious ones itself (behind its flag, IMP-03 FR 8, FR 25, FR 28), and a confirmed pair is not listed here */
         get: operations["listTransferProposals"];
         put?: never;
         post?: never;
@@ -3910,7 +3944,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** «Шукати пари знову»: the pairs are searched for again over every free transaction, and the one-sided transfers flagged; nothing is confirmed (IMP-03 FR 8, FR 14, FR 23) */
+        /** «Шукати пари знову»: the pairs are searched for again over every free transaction, the obvious ones confirmed by the system (behind its flag) and the one-sided transfers flagged (IMP-03 FR 8, FR 14, FR 23, FR 28) */
         post: operations["searchTransferPairs"];
         delete?: never;
         options?: never;
@@ -11853,7 +11887,10 @@ export interface operations {
     };
     getBudgetWizard: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description FR 2: the last month (YYYY-MM) of the chosen base, one of `periods`; else 400 `to: not_available`. Without it — the newest */
+                to?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11869,6 +11906,10 @@ export interface operations {
                     "application/json": {
                         fromSpending: {
                             available: boolean;
+                            base: {
+                                from: string;
+                                to: string;
+                            } | null;
                             categories: {
                                 average: {
                                     amount: string;
@@ -11881,6 +11922,7 @@ export interface operations {
                                     currency: string;
                                 } | null;
                             }[];
+                            dataTo: string | null;
                             historyMonths: number;
                             incomeIrregular: boolean;
                             incomePlan: {
@@ -11901,6 +11943,16 @@ export interface operations {
                                     currency: string;
                                 };
                             }[];
+                            outdated: boolean;
+                            periods: {
+                                from: string;
+                                to: string;
+                            }[];
+                            unavailable: {
+                                count: number;
+                                /** @enum {string} */
+                                reason: "no-transactions" | "uncategorized" | "too-few-months";
+                            } | null;
                         };
                         midPeriod: boolean;
                         starts: {
@@ -20955,6 +21007,7 @@ export interface operations {
                         currency: string;
                         from: string;
                         months: number;
+                        outdated: boolean;
                         to: string;
                         unavailableCount: number;
                     };
@@ -23322,6 +23375,128 @@ export interface operations {
             };
         };
     };
+    removeImportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch without the file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        applying: boolean;
+                        cancelAllowed?: boolean;
+                        createdAt: string;
+                        files: {
+                            accepted: number;
+                            rejected: number;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        lastActionAt: string;
+                        name: string | null;
+                        rollbackUntil: string | null;
+                        /** @enum {string} */
+                        state: "uploaded" | "processing" | "parsed" | "needs-review" | "failed" | "applied" | "rolled-back" | "cancelled";
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getImportFileCategories: {
         parameters: {
             query?: never;
@@ -24206,21 +24381,27 @@ export interface operations {
                         changed: number;
                         changes: {
                             after: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
                             } | null;
                             before: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24230,6 +24411,17 @@ export interface operations {
                         }[];
                         decisionsAtRisk: number;
                         decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
                         formatChanged: boolean;
                         more: boolean;
                         /** @enum {string} */
@@ -24367,21 +24559,27 @@ export interface operations {
                         changed: number;
                         changes: {
                             after: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
                             } | null;
                             before: {
+                                account: string | null;
                                 amount: string | null;
                                 counterparty: string | null;
                                 currency: string | null;
                                 date: string | null;
                                 description: string | null;
+                                issue: ("unreadable" | "currency" | "too-precise" | "fee" | "account" | "text") | null;
+                                issueDetail: "fee-basis" | null;
                                 row: number;
                                 /** @enum {string} */
                                 state: "ok" | "needs-review" | "needs-clarification" | "error" | "excluded";
@@ -24391,6 +24589,17 @@ export interface operations {
                         }[];
                         decisionsAtRisk: number;
                         decisionsCarried: number;
+                        decisionsLost: {
+                            accounts: {
+                                currency: string | null;
+                                name: string;
+                            }[];
+                            count: number;
+                            /** @enum {string} */
+                            kind: "file-account" | "file-accounts-confirm" | "account" | "balance" | "row" | "reading" | "date-order" | "group" | "flag" | "file-category" | "file-categories";
+                        }[];
+                        errorsAfter: number;
+                        errorsFixed: number;
                         formatChanged: boolean;
                         more: boolean;
                         /** @enum {string} */
@@ -26297,6 +26506,7 @@ export interface operations {
                         };
                         followUp: {
                             cardPaymentTransfers: number;
+                            joinedPairs?: number;
                             pairingFailed: boolean;
                             transferProposals: {
                                 count: number;
@@ -31589,7 +31799,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
+                        features: ("accounts.manual" | "data-erasure.clear-data" | "household.core" | "household.space-settings" | "household.spaces" | "identity.sign-in" | "identity.profile" | "transactions.manual" | "transactions.states" | "transactions.transfers" | "transactions.obvious-pairs" | "transactions.duplicates" | "transactions.attributes" | "transactions.one-off" | "transactions.review" | "transactions.history" | "categories.tree" | "data.bulk_actions" | "data.saved_views" | "transactions.merchants" | "merchants.review-groups" | "categorization.rules" | "categorization.import-categories" | "categorization.suggestions" | "recurring.payments" | "goals.savings" | "budget.period" | "budget.trend" | "budget.plan" | "budget.compare" | "budget.spendable" | "budget.summary" | "budget.cashflow" | "data.import" | "categorization.history-rules" | "import.legacy-currencies" | "fx.frequency" | "debts.payoff")[];
                     };
                 };
             };
@@ -32496,6 +32706,115 @@ export interface operations {
                             state: "flagged" | "marked";
                             /** Format: uuid */
                             transactionId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPairSummary: {
+        parameters: {
+            query: {
+                part: "proposals" | "one-sided" | "confirmed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currency: string;
+                        directions: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            approximate: boolean;
+                            count: number;
+                            /** @enum {string} */
+                            direction: "all" | "out" | "in";
+                            withoutRateCount: number;
                         }[];
                     };
                 };
@@ -34892,7 +35211,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The proposals by next date; analysed anew on every read, without the merchants that are payments and the rejected series */
+            /** @description The current proposals by next date, then those found in history by latest charge; analysed anew on every read, without the merchants that are payments and the rejected series */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -34903,6 +35222,7 @@ export interface operations {
                             /** Format: uuid */
                             accountId: string;
                             anchorDate: string;
+                            dataEndsOn: string | null;
                             expectedAmount: {
                                 amount: string;
                                 currency: string;
@@ -34917,12 +35237,15 @@ export interface operations {
                                 name: string;
                             };
                             nextDate: string;
+                            /** @enum {string} */
+                            origin: "current" | "history";
                             transactionIds: string[];
                             /** @enum {string} */
                             type: "expense" | "income";
                             variable: boolean;
                         }[];
                         more: boolean;
+                        noCounterparty: boolean;
                     };
                 };
             };
@@ -45618,12 +45941,14 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
                                 counterparty: string | null;
                                 date: string;
                                 description: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };
+                            joinedBySystem: boolean;
                             /** @enum {string} */
                             kind: "same-currency" | "cross-currency" | "refund" | "hold";
                             outflow: {
@@ -45633,6 +45958,7 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
                                 counterparty: string | null;
                                 date: string;
                                 description: string | null;
@@ -45898,7 +46224,10 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
+                                counterparty: string | null;
                                 date: string;
+                                description: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };
@@ -45911,12 +46240,38 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                categoryId: string | null;
+                                counterparty: string | null;
                                 date: string;
+                                description: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };
                             /** @enum {string} */
                             pairKind: "transfer" | "exchange" | "refund" | "hold";
+                            purchases?: {
+                                /** Format: uuid */
+                                accountId: string;
+                                amount: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                categoryId: string | null;
+                                /** @enum {string} */
+                                confidence: "high" | "medium" | "low";
+                                counterparty: string | null;
+                                date: string;
+                                description: string | null;
+                                evidence: {
+                                    /** @enum {string} */
+                                    code: "exact-amount" | "amount-less-fee" | "rate-within-1" | "rate-within-3" | "same-day" | "days-apart" | "same-wallet-group" | "same-merchant" | "partial-refund" | "refund-30-days" | "refund-after-30-days" | "hold-amount-close" | "hold-amount-differs" | "hold-within-3-days" | "hold-within-10-days" | "hold-marker";
+                                    days: number | null;
+                                    points: number;
+                                }[];
+                                score: number;
+                                /** Format: uuid */
+                                transactionId: string;
+                            }[];
                             rate: {
                                 date: string;
                                 rate: string;
@@ -46027,6 +46382,7 @@ export interface operations {
                     "application/json": {
                         count: number;
                         flagged: number;
+                        joined?: number;
                         more: boolean;
                     };
                 };

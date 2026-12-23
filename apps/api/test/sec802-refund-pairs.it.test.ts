@@ -403,26 +403,23 @@ describe("SEC-802 round 2: the refund-pair guard of the transfer readers and the
     expect(res.statusCode, res.body).toBe(200);
   });
 
-  // Cross-module check without a shared lock: both can pass (follow-up; expected to fail until a shared lock exists).
-  it.fails(
-    "SEC-802 FR 12 race: a refund confirm and a transfer mark of the same credit at once leave at most one of them",
-    async () => {
-      const space = await newSpace();
-      const card = await account(space);
-      const savings = await account(space, "Ощадний");
-      for (let i = 0; i < 5; i++) {
-        const p = await add(space, card, "-80.00", "2026-10-01");
-        const r = await add(space, card, "80.00", "2026-10-05");
-        const out = await add(space, savings, "-80.00", "2026-10-05", "Власний рахунок");
-        const [a, b] = await Promise.all([
-          confirm(space, p.id, r.id),
-          call(space, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: r.id }),
-        ]);
-        const ok = [a.statusCode === 201, b.statusCode === 200].filter(Boolean).length;
-        expect(ok, `${a.body} | ${b.body}`).toBeLessThanOrEqual(1);
-      }
-    },
-  );
+  // Both take the transactions' row locks first: the confirm reads `free` and the mark reads the pairs under them.
+  it("SEC-802 FR 12 race: a refund confirm and a transfer mark of the same credit at once leave at most one of them", async () => {
+    const space = await newSpace();
+    const card = await account(space);
+    const savings = await account(space, "Ощадний");
+    for (let i = 0; i < 5; i++) {
+      const p = await add(space, card, "-80.00", "2026-10-01");
+      const r = await add(space, card, "80.00", "2026-10-05");
+      const out = await add(space, savings, "-80.00", "2026-10-05", "Власний рахунок");
+      const [a, b] = await Promise.all([
+        confirm(space, p.id, r.id),
+        call(space, "POST", `/v1/transactions/${out.id}/transfer`, { counterpartId: r.id }),
+      ]);
+      const ok = [a.statusCode === 201, b.statusCode === 200].filter(Boolean).length;
+      expect(ok, `${a.body} | ${b.body}`).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 describe("SEC-802 round 2: every proposal reader skips refund pairs (ProposalDeps.paired)", () => {

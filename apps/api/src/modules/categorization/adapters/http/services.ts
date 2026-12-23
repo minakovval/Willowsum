@@ -139,8 +139,9 @@ export function categorizationAudit(audit: Pick<AuditLog, "record">): CategoryAu
   return {
     async record(householdId, handOff, key) {
       await audit.record(householdId, {
-        actor: { kind: "user", id: handOff.actorAccountId },
-        channel: "web",
+        actor:
+          handOff.actorAccountId === null ? { kind: "system" } : { kind: "user", id: handOff.actorAccountId },
+        channel: handOff.actorAccountId === null ? "system" : "web",
         entity: { type: "categorization.transaction-category", id: handOff.transactionId },
         action: "update",
         changes: [

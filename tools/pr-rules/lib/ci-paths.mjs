@@ -5,6 +5,7 @@
 // - the daily check of main (daily.mjs) accepts a `skipped` required job only when this function, given the
 //   merged PR's files, says the job was not needed. Anything else that is not `success` is still a violation.
 // Fail closed: an unknown path, a truncated file list or an empty one runs every job.
+import { categoriesOf } from './paths.mjs';
 
 /** Jobs that may be skipped by paths. `requirements`, `secrets`, `security`, `traceability` and `changes` always run. */
 export const PATH_FILTERED_JOBS = ['web', 'api', 'local-env', 'infra', 'e2e'];
@@ -33,19 +34,32 @@ const NARROW = {
 };
 
 /**
- * `e2e` (NFR-07@PoC; owner 2026-12-07) does not run for app code: it runs on `main`, hourly and only when app code
- * changed (owner 2026-12-10; .github/workflows/e2e-main.yml, `e2eMainNeeded` below). A PR runs it only when it changes the specs or their harness (this regex), or
- * the pipeline and toolchain (EVERYTHING above, fail closed). Since the owner's decision of 2026-12-12 (option «б») a PR also
- * runs the specs that its changed interface files affect: that selection needs the checkout, so it is lib/e2e-select.mjs and
- * the `changes` job takes the union (`jobsToRun(...).e2e || selectE2e(...).run`). This function stays the lower bound the
- * daily check of main uses for «skipped is acceptable».
+ * `e2e` (NFR-07@PoC; owner 2026-12-07) runs on `main`, every 3 hours and only when app code changed (owner 2026-12-10 and
+ * 2026-12-23; .github/workflows/e2e-main.yml, `e2eMainNeeded` below). A PR runs it when it changes the specs or their
+ * harness (this regex), the pipeline and toolchain (EVERYTHING above, fail closed), or what `e2eAllFor` / `e2eWebScreen`
+ * below name. Which specs run needs the checkout (lib/e2e-select.mjs); the `changes` job takes the union
+ * (`jobsToRun(...).e2e || selectE2e(...).run`). This function is what the daily check of main uses for «skipped is
+ * acceptable».
  */
 // specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
 // web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
 export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
 
 /**
- * «e2e on main» (owner 2026-12-10, option «г»; .github/workflows/e2e-main.yml) runs hourly, and only when app code
+ * Light process until the first server launch (owner, 2026-12-23): a PR also runs the e2e for server or money code of a
+ * full-process category (every spec) and for the sign-in, money entry and import screens (the affected specs,
+ * lib/e2e-select.mjs). Every other screen and packages/ui, i18n, api-contract wait for `main`.
+ */
+const E2E_SERVER_CATEGORIES = ['auth', 'permissions', 'encryption', 'money', 'import', 'schema'];
+const E2E_WEB = /^apps\/web\/src\/((auth|import|importHistory|importRules|importTemplates|transactions|accounts|settings)\/|pages\/ImportWizardPage\.tsx$)/;
+const NOT_CODE = /(^|\/)test\/|\.test\.(ts|tsx|mjs)$|\.md$/i;
+/** Server or domain code whose change runs every spec. */
+export const e2eAllFor = (name) => /^(apps\/api|packages\/domain-kernel)\//.test(name) && !NOT_CODE.test(name) && categoriesOf(name).some((c) => E2E_SERVER_CATEGORIES.includes(c));
+/** A screen file whose change runs the specs it affects. */
+export const e2eWebScreen = (name) => E2E_WEB.test(name) && !NOT_CODE.test(name);
+
+/**
+ * «e2e on main» (owner 2026-12-10, option «г»; .github/workflows/e2e-main.yml) runs every 3 hours, and only when app code
  * changed since its last successful run. Fail closed the other way round from the PR filter: it runs on every path
  * except the ones the specs provably do not read — documents (isDocsOnly), infrastructure, the repository tools
  * (tools/pr-rules is in EVERYTHING and still runs it) and the root lint, format and ignore files. Anything else
@@ -76,7 +90,7 @@ export function jobsToRun(files, { truncated = false } = {}) {
     api: code.length > 0,
     'local-env': code.some((n) => NARROW['local-env'].test(n)),
     infra: code.some((n) => NARROW.infra.test(n)),
-    e2e: code.some((n) => E2E_HARNESS.test(n)),
+    e2e: code.some((n) => E2E_HARNESS.test(n) || e2eAllFor(n) || e2eWebScreen(n)),
   };
 }
 

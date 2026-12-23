@@ -25,6 +25,7 @@ export {
   checkPayment,
   FRESH_GRACE_DAYS,
   isFresh,
+  isPaymentCurrencyAccepted,
   isRejected,
   NAME_MAX,
   parsePositiveAmount,
@@ -36,6 +37,7 @@ export {
   type PaymentType,
   type RejectedSeries,
 } from "./payments.ts";
+export { GAP_DAYS, historyWindows, interruption, type AccountBreak, type HistoryWindow } from "./history.ts";
 export {
   canSettle,
   canSkip,

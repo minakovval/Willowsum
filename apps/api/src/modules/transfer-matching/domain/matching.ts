@@ -7,7 +7,7 @@ import { convert, Decimal, type ExchangeRate, type Money } from "@willowsum/doma
  * at the official rate of the transfer's date (NBU; any other pair a cross rate through the hryvnia — module fx-rates).
  * FIN-03@accounts FR 5 (wave 5 row 17): «за курсом дати (ECB, для UAH — НБУ)» — the source is fx-rates' rule
  * (VAL-05@accounts FR 3); the search asks for the pair itself and measures the 3 % at the rate it is given.
- * A pair found is only a proposal (FR 6): the system never marks a transfer by itself.
+ * A pair found here is only a proposal (FR 6); the system joins by itself only an obvious pair (IMP-03 FR 26, `obvious.ts`).
  */
 
 export const MATCH_WINDOW_DAYS = 3;

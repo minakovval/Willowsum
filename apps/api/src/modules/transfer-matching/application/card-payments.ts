@@ -1,4 +1,5 @@
 import { cardPaymentsOf, isCardPayment } from "../domain/index.ts";
+import type { ObviousPairs } from "./auto-join.ts";
 import type { OneSidedDeps } from "./one-sided.ts";
 import type { TableTransferDeps } from "./table-transfers.ts";
 import { listProposals, type ProposalDeps } from "./proposals.ts";
@@ -49,6 +50,8 @@ export interface CardPaymentDeps extends ProposalDeps {
    * (the transactions module's `TransferCandidates.tableTransferSides`); left out — none.
    */
   readonly tableSides?: TableTransferDeps["tableSides"];
+  /** IMP-03@PoC FR 28: «Очевидна пара», joined after an import (index.ts `createCardPaymentTransfers`); left out — none. */
+  readonly obvious?: ObviousPairs;
 }
 
 /** Which sides are new: the ids given, or the sides an import batch wrote. */

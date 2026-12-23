@@ -8,6 +8,7 @@ import {
   type Evidence,
 } from "./scoring.ts";
 import { type TransferSide } from "./matching.ts";
+import { rivalsOf } from "./rivals.ts";
 
 /**
  * IMP-03@PoC FR 5, FR 10, AC8 (the refund part; holds are a later part): a «повернення» — a credit that gives back a
@@ -133,6 +134,7 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
     taken.add(p.inflow.transactionId);
     chosen.add(p);
   }
+  const rivals = rivalsOf(ranked, (c) => [c.outflow.transactionId, c.inflow.transactionId]);
   return candidates
     .filter((p) => chosen.has(p))
     .map((p) => ({
@@ -142,7 +144,7 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
       kind: "refund" as const,
       shortfall: p.outflow.amount.plus(p.inflow.amount).negated(),
       confidence: confidenceOf(p.score),
-      ambiguousWith: ranked
+      ambiguousWith: rivals(p)
         .filter((q) => q !== p && Math.abs(p.score - q.score) <= AMBIGUITY_POINTS)
         .flatMap((q) =>
           q.outflow.transactionId === p.outflow.transactionId
@@ -152,4 +154,22 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
               : [],
         ),
     }));
+}
+
+/**
+ * IMP-03@PoC FR 31: the purchases one refund proposal offers — every scored candidate of its refund, also one that
+ * another card offers (the exception of FR 12): once a card is confirmed with it, the other card no longer lists it.
+ * By date, then id; fewer than two — there is nothing to choose.
+ */
+export function fittingPurchases<C extends Scored>(
+  proposal: RefundProposal,
+  candidates: readonly C[],
+): readonly C[] {
+  const fitting = candidates.filter((c) => c.inflow.transactionId === proposal.inflow.transactionId);
+  if (fitting.length < 2) return [];
+  return fitting.sort(
+    (a, b) =>
+      a.outflow.date.localeCompare(b.outflow.date) ||
+      a.outflow.transactionId.localeCompare(b.outflow.transactionId),
+  );
 }

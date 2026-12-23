@@ -3,7 +3,7 @@ name: e2e on main
 # Owner decision 2026-12-07 (docs/decisions/log/2026-12-07-scripts-over-agents.md): the 75 e2e specs do not run on
 # every PR; in a PR only when it changes the specs or their harness (job `e2e` of pr-checks.yml,
 # tools/pr-rules/lib/ci-paths.mjs). Owner decision 2026-12-10, option «г» (docs/decisions/log/2026-12-10-e2e-main-hourly.md):
-# on `main` they run at most once an hour (schedule, minute 23), and only when app code changed since the last
+# on `main` they run at most once every 3 hours (schedule, minute 23; owner 2026-12-23), and only when app code changed since the last
 # run whose `e2e` job ran (any verdict; an unchanged red main is not tested again): the job `decide` finds that run's head SHA and lists the files changed since (`node
 # tools/pr-rules/index.mjs e2e-main`, lib/e2e-main.mjs, paths classified by ci-paths.mjs `e2eMainNeeded`). No previous
 # e2e run, a diff that cannot be listed, or a manual start (workflow_dispatch) always runs them. A run that
@@ -14,11 +14,11 @@ name: e2e on main
 # Least privilege (security review #1327, as PRC-02 `publish`): `decide` and `e2e` run repository code (the script; the
 # dependency install, the build, the specs) with read-only tokens (`actions: read` for `decide` only); only `alert`, which
 # runs no repository code, holds `issues: write`.
-# A run does not cancel the one in progress (the hourly runs do not overlap in practice); one concurrency group.
+# A run does not cancel the one in progress (the scheduled runs do not overlap in practice); one concurrency group.
 
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 */3 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -55,9 +55,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # 30 = a normal run (14–21 min measured 2026-12-21, 487 tests, of it about 4 min install) + margin for a slow runner; 22 cancelled a run without a failed test.
+    # 40 = temporary, slow runners: on 2026-12-23 all 540 tests passed in 29.2 min and the limit of 30 cancelled the run (normal: 15–21 min).
     # A browser cache miss (only after a Playwright version change) adds up to 6 min of browser download; this limit still caps it.
-    timeout-minutes: 30
+    timeout-minutes: 40
     services:
       postgres:
         # Same pinned image as the local environment (infra/local/compose.yaml).

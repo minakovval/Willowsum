@@ -47,6 +47,8 @@ export interface RecurringData {
   readonly proposals: readonly Proposal[];
   /** The analysis window held more transactions than were read (the oldest were not). */
   readonly more: boolean;
+  /** FR 5: there are transactions, none with a counterparty — the search has nothing to group. */
+  readonly noCounterparty: boolean;
   readonly accounts: ReadonlyMap<string, AccountLabel>;
   readonly categories: ReadonlyMap<string, CategoryLabel>;
   /** FR 8–12: the status of each payment by its id; empty when the statuses failed (the list still shows). */
@@ -153,6 +155,7 @@ export async function loadRecurring(api: ApiClient): Promise<Load<RecurringData>
       payments: payments.data.items,
       proposals: proposals.data.items,
       more: proposals.data.more,
+      noCounterparty: proposals.data.noCounterparty,
       accounts,
       categories,
       statuses,

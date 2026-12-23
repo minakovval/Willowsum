@@ -12,7 +12,8 @@ import type { CategorySource } from "../domain/index.ts";
  */
 export interface CategoryHandOff {
   readonly transactionId: string;
-  readonly actorAccountId: string;
+  /** Null — the system (IMP-03 FR 28: the refund of a pair it joined). */
+  readonly actorAccountId: string | null;
   /** The row's version after the change: the key of its job and of its audit entry. */
   readonly version: number;
   readonly before: { readonly categoryId: string | null; readonly source: CategorySource };
