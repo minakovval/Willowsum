@@ -170,6 +170,28 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
     expect(screen.getByRole("link", { name: "Усі рахунки" }).getAttribute("href")).toBe("#/money/accounts");
   });
 
+  it.each([
+    [5, 2],
+    [0, 3],
+    [0, 1],
+  ])(
+    "IMP-03@poc FR 17, AC58: with %i pairs to confirm the pairs tile also says the system joined %i",
+    async (count, joined) => {
+      renderAt(
+        at,
+        api({}, followUp({ transferProposals: { count, more: false }, joinedPairs: joined })).client,
+      );
+      await shown();
+      expect(await screen.findByText(`Система поєднала: ${joined}`)).toBeTruthy();
+    },
+  );
+
+  it("IMP-03@poc FR 17: nothing joined by the system — the tile does not speak of it", async () => {
+    renderAt(at, api({}, followUp({ joinedPairs: 0 })).client);
+    await shown();
+    expect(screen.queryByText(/Система поєднала/)).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 14, AC12: a tile with 0 is not pressable — no pairs to confirm and no account made", async () => {
     const { client } = api(
       {

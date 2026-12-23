@@ -20,7 +20,7 @@ import {
   type ConfirmedPair,
   type OneSidedSide,
 } from "../../application/index.ts";
-import { isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
+import { confidenceOf, fittingPurchases, isAmbiguousPair, shownConfidence } from "../../domain/index.ts";
 import type {
   ChosenProposal,
   Counterpart,
@@ -57,6 +57,41 @@ const pairSideSchema = sideSchema.extend({
   description: z.string().nullable(),
   /** Its category; null — none. */
   categoryId: z.uuid().nullable(),
+});
+
+const evidenceSchema = z.array(
+  z.object({
+    code: z
+      .enum([
+        "exact-amount",
+        "amount-less-fee",
+        "rate-within-1",
+        "rate-within-3",
+        "same-day",
+        "days-apart",
+        "same-wallet-group",
+        "same-merchant",
+        "partial-refund",
+        "refund-30-days",
+        "refund-after-30-days",
+        "hold-amount-close",
+        "hold-amount-differs",
+        "hold-within-3-days",
+        "hold-within-10-days",
+        "hold-marker",
+      ])
+      .meta({ "x-extensible-enum": true }),
+    points: z.number().int(),
+    /** `days-apart`: the days between the sides; else null. */
+    days: z.number().int().nullable(),
+  }),
+);
+
+/** IMP-03@PoC FR 31: a purchase a refund proposal offers, with its own score, word and «чому ці операції». */
+const purchaseSchema = pairSideSchema.extend({
+  score: z.number().int().min(0).max(100),
+  confidence: z.enum(["high", "medium", "low"]),
+  evidence: evidenceSchema,
 });
 
 const proposalSchema = z.object({
@@ -97,33 +132,12 @@ const proposalSchema = z.object({
   /** IMP-03@PoC FR 3: high from 80, medium from 65, else low. */
   confidence: z.enum(["high", "medium", "low"]),
   /** IMP-03@PoC FR 4, FR 17: «чому ці операції» — the evidence and its points. */
-  evidence: z.array(
-    z.object({
-      code: z
-        .enum([
-          "exact-amount",
-          "amount-less-fee",
-          "rate-within-1",
-          "rate-within-3",
-          "same-day",
-          "days-apart",
-          "same-wallet-group",
-          "same-merchant",
-          "partial-refund",
-          "refund-30-days",
-          "refund-after-30-days",
-          "hold-amount-close",
-          "hold-amount-differs",
-          "hold-within-3-days",
-          "hold-within-10-days",
-          "hold-marker",
-        ])
-        .meta({ "x-extensible-enum": true }),
-      points: z.number().int(),
-      /** `days-apart`: the days between the sides; else null. */
-      days: z.number().int().nullable(),
-    }),
-  ),
+  evidence: evidenceSchema,
+  /**
+   * IMP-03@PoC FR 31: a refund that several purchases fit — all of them by date, `outflow` among them; the person chooses
+   * one. Absent: one purchase, or «Очевидна пара» is off.
+   */
+  purchases: z.array(purchaseSchema).optional(),
   /**
    * IMP-03@PoC FR 7: «неоднозначно з…» — other candidates within 5 points that share a side with this pair (the
    * transaction that would take the other side, and that pair's score), best first; empty when none.
@@ -192,10 +206,13 @@ function isPartial(p: ChosenProposal | RefundProposal | HoldProposal): boolean {
   );
 }
 
-type BareProposal = Omit<z.input<typeof proposalSchema>, "outflow" | "inflow"> & {
+type BareProposal = Omit<z.input<typeof proposalSchema>, "outflow" | "inflow" | "purchases"> & {
   outflow: z.input<typeof sideSchema>;
   inflow: z.input<typeof sideSchema>;
 };
+
+const evidence = (list: ChosenProposal["evidence"]) =>
+  list.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null }));
 
 function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposal {
   if (p.kind === "hold")
@@ -214,7 +231,7 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposa
       rateBand: null,
       score: p.score,
       confidence: p.confidence,
-      evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+      evidence: evidence(p.evidence),
       ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
     };
   if (p.kind === "refund")
@@ -233,7 +250,7 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposa
       rateBand: null,
       score: p.score,
       confidence: p.confidence,
-      evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+      evidence: evidence(p.evidence),
       ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
     };
   const cross = p.kind === "cross-currency" ? p : null;
@@ -253,8 +270,62 @@ function present(p: ChosenProposal | RefundProposal | HoldProposal): BareProposa
     rateBand: cross?.rateBand ?? null,
     score: p.score,
     confidence: p.confidence,
-    evidence: p.evidence.map((e) => ({ code: e.code, points: e.points, days: e.days ?? null })),
+    evidence: evidence(p.evidence),
     ambiguousWith: p.ambiguousWith.map((a) => ({ transactionId: a.transactionId, score: a.score })),
+  };
+}
+
+/**
+ * The open proposals of every kind, as the tab lists them — what «Пари · N» counts, after a read and after «Шукати пари
+ * знову» alike (IMP-03 FR 28).
+ */
+async function openProposals(ctx: Parameters<typeof transferMatchingServices>[0]) {
+  const { deps } = transferMatchingServices(ctx);
+  const { proposals, candidates, more } = await listProposals(deps, ctx.principal.householdId);
+  // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
+  // no side of a transfer proposal.
+  const { refunds } = transferMatchingServices(ctx);
+  const found = refunds
+    ? await ctx.inHousehold((q) => listRefundProposals(refunds, refundTx(q), ctx.principal.householdId))
+    : null;
+  const transfers = found
+    ? proposals.filter(
+        (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
+      )
+    : proposals;
+  // IMP-03@PoC FR 11: the hold pairs too; open proposals are one-to-one across the kinds (FR 12), so a hold pair that
+  // shares a transaction with a transfer or a refund proposal is left out (those kinds win).
+  const { holds } = transferMatchingServices(ctx);
+  const heldFound = holds
+    ? await ctx.inHousehold((q) => listHoldProposals(holds, holdTx(q), ctx.principal.householdId))
+    : null;
+  // IMP-03@PoC FR 30, FR 31, with «Очевидна пара»: a partial or ambiguous proposal is never «висока», and a refund
+  // that several purchases fit is one proposal with their list.
+  const { obvious } = transferMatchingServices(ctx);
+  const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
+  const choices = new Map(
+    (capped && found ? found.proposals : []).flatMap((p) => {
+      const fitting = fittingPurchases(p, found!.candidates);
+      return fitting.length ? [[p.inflow.transactionId, fitting] as const] : [];
+    }),
+  );
+  const others = [...transfers, ...(found?.proposals ?? [])];
+  const taken = new Set([
+    ...others.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+    ...[...choices.values()].flat().map((c) => c.outflow.transactionId),
+  ]);
+  const held = (heldFound?.proposals ?? []).filter(
+    (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
+  );
+  const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    candidates,
+    found,
+    heldFound,
+    capped,
+    choices,
+    items,
+    more: more || (found?.more ?? false) || (heldFound?.more ?? false),
   };
 }
 
@@ -280,34 +351,7 @@ export const listTransferProposalsRoute = defineRoute({
   },
   handler: async (_input, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = transferMatchingServices(ctx);
-    const { proposals, candidates, more } = await listProposals(deps, ctx.principal.householdId);
-    // IMP-03@PoC FR 10: the refund pairs are in the same list, newest first; a transaction of a confirmed refund pair is
-    // no side of a transfer proposal.
-    const { refunds } = transferMatchingServices(ctx);
-    const found = refunds
-      ? await ctx.inHousehold((q) => listRefundProposals(refunds, refundTx(q), ctx.principal.householdId))
-      : null;
-    const transfers = found
-      ? proposals.filter(
-          (p) => !found.paired.has(p.outflow.transactionId) && !found.paired.has(p.inflow.transactionId),
-        )
-      : proposals;
-    // IMP-03@PoC FR 11: the hold pairs too; open proposals are one-to-one across the kinds (FR 12), so a hold pair that
-    // shares a transaction with a transfer or a refund proposal is left out (those kinds win).
-    const { holds } = transferMatchingServices(ctx);
-    const heldFound = holds
-      ? await ctx.inHousehold((q) => listHoldProposals(holds, holdTx(q), ctx.principal.householdId))
-      : null;
-    const others = [...transfers, ...(found?.proposals ?? [])];
-    const taken = new Set(others.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]));
-    const held = (heldFound?.proposals ?? []).filter(
-      (p) => !taken.has(p.hold.transactionId) && !taken.has(p.charge.transactionId),
-    );
-    const items = [...others, ...held].sort((a, b) => b.date.localeCompare(a.date));
-    // IMP-03@PoC FR 30, with «Очевидна пара»: a partial or ambiguous proposal is never «висока».
-    const { obvious } = transferMatchingServices(ctx);
-    const capped = obvious !== null && (await obvious.enabled(ctx.principal.householdId));
+    const { candidates, found, heldFound, capped, choices, items, more } = await openProposals(ctx);
     const scored = capped
       ? [
           ...candidates.map((c) => linkOf(c.outflow, c.inflow, c.score)),
@@ -326,19 +370,38 @@ export const listTransferProposalsRoute = defineRoute({
           }
         : present(p),
     );
+    const purchasesOf = (p: BareProposal) =>
+      p.pairKind === "refund" ? choices.get(p.inflow.transactionId) : undefined;
     const facts = await sideFacts(
       transferMatchingServices(ctx).sideFacts,
       ctx.principal.householdId,
-      bare.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]),
+      bare.flatMap((p) => [
+        p.outflow.transactionId,
+        p.inflow.transactionId,
+        ...(purchasesOf(p) ?? []).map((c) => c.outflow.transactionId),
+      ]),
     );
     return {
-      items: bare.map((p) => ({
-        ...p,
-        outflow: { ...p.outflow, ...facts(p.outflow.transactionId) },
-        inflow: { ...p.inflow, ...facts(p.inflow.transactionId) },
-      })),
+      items: bare.map((p) => {
+        const purchases = purchasesOf(p)?.map((c) => ({
+          ...side(c.outflow),
+          ...facts(c.outflow.transactionId),
+          score: c.score,
+          confidence: shownConfidence(confidenceOf(c.score), {
+            partial: !c.outflow.amount.plus(c.inflow.amount).isZero(),
+            ambiguous: true,
+          }),
+          evidence: evidence(c.evidence),
+        }));
+        return {
+          ...p,
+          outflow: { ...p.outflow, ...facts(p.outflow.transactionId) },
+          inflow: { ...p.inflow, ...facts(p.inflow.transactionId) },
+          ...(purchases ? { purchases } : {}),
+        };
+      }),
       count: items.length,
-      more: more || (found?.more ?? false) || (heldFound?.more ?? false),
+      more,
     };
   },
 });
@@ -626,7 +689,15 @@ export const searchTransferPairsRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("FORBIDDEN");
     const { deps, oneSided } = oneSidedWiring(ctx);
     const { obvious } = transferMatchingServices(ctx);
-    return searchPairsAgain(deps, oneSided, ctx.principal.householdId, ctx.principal.userId, obvious);
+    const searched = await searchPairsAgain(
+      deps,
+      oneSided,
+      ctx.principal.householdId,
+      ctx.principal.userId,
+      obvious,
+    );
+    const open = await openProposals(ctx);
+    return { ...searched, count: open.items.length, more: open.more };
   },
 });
 
