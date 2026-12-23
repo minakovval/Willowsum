@@ -20,6 +20,7 @@ import {
   recognizeCurrency,
   type CurrencyHints,
 } from "./currency.ts";
+import { namedCurrency } from "./debited.ts";
 import type { CalendarName } from "./calendars.ts";
 import { isTradeJournal } from "./detect.ts";
 import {
@@ -236,6 +237,8 @@ export interface StatementOptions {
   readonly signValues?: { readonly out: readonly string[]; readonly in: readonly string[] };
   /** IMP-06 FR 1 `currency.mode` «fixed» (or a code found in a row): the currency of every row. */
   readonly fixedCurrency?: string;
+  /** BUD-21@PoC AC41: a history file's rows take their currency column's code, whatever the amount's header names. */
+  readonly history?: boolean;
   /** IMP-02@import FR 9, FR 10 (feature flag `import.legacy-currencies`): local currency names, withdrawn codes marked. */
   readonly legacyCurrencies?: boolean;
   /** IMP-06 FR 4–6: the recipe's rules over the engine's decisions (applied in `parseStatement`; `readEvents` ignores them). */
@@ -650,7 +653,24 @@ export function readEvents(
                   mark: headerMark,
                 })
               : null));
-    if (recognized?.status === "code") {
+    // #2336: a sum of a column that names one currency is never written silently in the column's other one.
+    const namedByHeader = namedCurrency((headerCells[column(used) - 1] ?? "").trim());
+    const contradicts =
+      !options.fixedCurrency &&
+      !options.history &&
+      !cardPair &&
+      currencyColumn > 0 &&
+      namedByHeader !== null &&
+      (mark === null || recognizeCurrency(mark, rowHints) === null) &&
+      recognized?.status === "code" &&
+      (recognizeCurrency(cell, rowHints) !== null || columnCode !== null) &&
+      recognized.code !== namedByHeader &&
+      // One code on every row that the account does not take is marked already (`currency-not-in-account`, IMP-02 FR 3).
+      (columnMixed || !account || account.multiCurrency || account.currencies.includes(recognized.code));
+    if (contradicts) {
+      flags.add("currency-ambiguous");
+      currencyMark = { text: recognized.code, candidates: [namedByHeader, recognized.code] };
+    } else if (recognized?.status === "code") {
       currency = recognized.code;
       if (recognized.withdrawn) {
         flags.add("currency-withdrawn");

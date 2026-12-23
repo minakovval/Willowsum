@@ -1,4 +1,5 @@
 import { amountMark, headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
+import * as debited from "./debited.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell, repeatsHeader } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
@@ -490,7 +491,8 @@ const HEADER_WORDS: Readonly<Record<Exclude<Role, "ignore">, readonly string[]>>
  * other «Сума …» columns (the commission, the cashback, the operation's amount). The commission is «Сума комісій».
  */
 const MORE_HEADER_WORDS: Readonly<Partial<Record<Exclude<Role, "ignore">, readonly string[]>>> = {
-  amount: ["сума в валюті картки", "сума у валюті картки"],
+  amount: ["сума в валюті картки", "сума у валюті картки", ...debited.ACCOUNT_AMOUNT_WORDS],
+  currency: debited.ACCOUNT_CURRENCY_WORDS,
   fee: ["сума комісій", "комісій"],
   // IMP-02 FR 4 (S-047, #696): a Spanish export's reference («Referencia»), never a figure.
   reference: ["referencia"],
@@ -677,7 +679,25 @@ function codeColumn(facts: ColumnFacts): string | null {
   return values.every((c) => /^\d{1,4}$/.test(c)) ? word : null;
 }
 
-function roleScores(facts: ColumnFacts): Map<Role, { score: number; word?: string }> {
+/**
+ * #2341: a purchase's header words count only beside a column of the account's side; a lone «Kwota transakcji» is the
+ * amount.
+ */
+function hasAccountSide(facts: readonly ColumnFacts[]): boolean {
+  const purchase = [...HEADER_WORDS["original-amount"], ...debited.PURCHASE_AMOUNT_WORDS];
+  return facts.some(
+    (f) =>
+      !f.part &&
+      f.kind.kind === "number" &&
+      !!f.header &&
+      headerMatch(f.header, purchase) === null &&
+      (["amount", "debit", "credit"] as const).some(
+        (r) => roleHeaderWord(f.header!, r) !== null || (r !== "amount" && namesSide(f.header!, r)),
+      ),
+  );
+}
+
+function roleScores(facts: ColumnFacts, purchase: boolean): Map<Role, { score: number; word?: string }> {
   const scores = new Map<Role, { score: number; word?: string }>();
   // The day, the month and the year are never an amount, a fee or a text of the row: the date reads from them.
   if (facts.part) {
@@ -697,8 +717,15 @@ function roleScores(facts: ColumnFacts): Map<Role, { score: number; word?: strin
       continue;
     }
     if (code && MONEY_ROLES.has(role)) continue;
+    const bought = !purchase
+      ? []
+      : role === "original-amount"
+        ? debited.PURCHASE_AMOUNT_WORDS
+        : role === "original-currency"
+          ? debited.PURCHASE_CURRENCY_WORDS
+          : [];
     const header = facts.header
-      ? headerMatch(facts.header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? [])])
+      ? headerMatch(facts.header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? []), ...bought])
       : null;
     const score = header
       ? fits
@@ -821,6 +848,7 @@ const CARD_AMOUNT_WORDS: readonly string[] = [
   "account amount",
   "billing amount",
   "card currency amount",
+  ...debited.ACCOUNT_AMOUNT_WORDS,
 ];
 /** «Сумма платежа» beside «Сумма операции»: the payment side is the account's, «Валюта платежа» its currency. */
 const PAYMENT_AMOUNT_WORDS: readonly string[] = ["сумма платежа", "сума платежу"];
@@ -835,6 +863,7 @@ const PAYMENT_CURRENCY_WORDS: readonly string[] = [
   "card ccy",
   "account currency",
   "account ccy",
+  ...debited.ACCOUNT_CURRENCY_WORDS,
 ];
 /** Headers of the operation's amount beside the card's, besides the dictionary's «original-amount». */
 const OPERATION_AMOUNT_WORDS: readonly string[] = [
@@ -844,6 +873,7 @@ const OPERATION_AMOUNT_WORDS: readonly string[] = [
   "amount foreign currency",
   "foreign amount",
   "foreign currency amount",
+  ...debited.PURCHASE_AMOUNT_WORDS,
 ];
 const OPERATION_CURRENCY_WORDS: readonly string[] = [
   "валюта операции",
@@ -853,6 +883,8 @@ const OPERATION_CURRENCY_WORDS: readonly string[] = [
   "type foreign currency",
   "foreign currency type",
   "foreign currency",
+  ...debited.PURCHASE_CURRENCY_WORDS,
+  ...debited.OPERATION_PURCHASE_CURRENCY_WORDS,
 ];
 const FOREIGN_WORDS: readonly string[] = [
   ...HEADER_WORDS["original-amount"],
@@ -884,6 +916,12 @@ export function isCardAmountHeader(header: string | null): boolean {
 /** «Сумма платежа»: the card's amount only beside the operation's amount and currency (`cardAndOperation`). */
 export const isPaymentAmountHeader = (header: string | null): boolean =>
   !!header && isOnlyPhrase(header, PAYMENT_AMOUNT_WORDS);
+
+/** Money by its look: a sign in any place («(150)», «150-»), a currency mark or decimals. */
+const isMoneyCell = (c: string): boolean =>
+  /[.,]\d{1,2}\s*$/.test(c) ||
+  numberCell(c)?.negative === true ||
+  (c.trim() !== "" && amountMark(c) !== null);
 
 /**
  * IMP-02@main-flows FR 1, IMP-06@main-flows FR 1: a table with the amount posted to the card (or the account) beside
@@ -922,7 +960,8 @@ function cardAndOperation(
   let words: readonly string[] = [...HEADER_WORDS["original-amount"], ...OPERATION_AMOUNT_WORDS];
   if (card < 0) card = facts.findIndex((f) => numeric(f) && isOnlyPhrase(f.header!, PAYMENT_AMOUNT_WORDS));
   // Beside a column that says it is the card's, «Сума операції» is the operation's.
-  if (card >= 0) words = [...words, "сумма операции", "сума операції"];
+  if (card >= 0)
+    words = [...words, "сумма операции", "сума операції", ...debited.OPERATION_PURCHASE_AMOUNT_WORDS];
   if (card < 0) {
     // By its currency code alone, only beside a column that says it is the foreign or original amount, and only when no
     // other column can hold the row's amount, whatever its header's words («Sum», «Value», «Debit»): the column with the
@@ -943,12 +982,7 @@ function cardAndOperation(
         // A header that says so («Amount», «Debit»), or money by its cells: a sign in any place («(150)», «150-»), a
         // currency mark or decimals; a card's last digits and a row's number have none of them.
         ((["amount", "debit", "credit"] as const).some((r) => roleHeaderWord(f.header!, r) !== null) ||
-          f.cells.some(
-            (c) =>
-              /[.,]\d{1,2}\s*$/.test(c) ||
-              numberCell(c)?.negative === true ||
-              (c.trim() !== "" && amountMark(c) !== null),
-          )),
+          f.cells.some(isMoneyCell)),
     );
     if (another) card = -1;
     words = FOREIGN_WORDS;
@@ -1033,6 +1067,47 @@ function currencyOfRows(
   setScore(scored[best]!, "currency", "original-currency");
   assigned.set(best, "currency");
   taken.set("currency", best);
+}
+
+/**
+ * #2336: the chosen amount is a conversion into the currency its header names (`debited.paidColumn`): the paid column is
+ * the amount, the converted one is ignored.
+ */
+function notConverted(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+  readCell: (role: Role, cell: string) => string | null,
+): void {
+  const [amount, currency] = [taken.get("amount"), taken.get("currency")];
+  if (amount === undefined || currency === undefined || taken.has("original-amount")) return;
+  const canBeAmount = (j: number): boolean => {
+    const f = facts[j]!;
+    return (
+      !f.part &&
+      f.kind.kind === "number" &&
+      !!f.header &&
+      !notAmountHeader(f.header) &&
+      (["balance", "fee", "exchange-rate", "mcc", "reference", "debit", "credit", "date"] as const).every(
+        (r) => roleHeaderWord(f.header!, r) === null,
+      ) &&
+      f.cells.some(isMoneyCell)
+    );
+  };
+  const paid = debited.paidColumn(facts, amount, currency, canBeAmount, (c) => readCell("amount", c));
+  if (paid === null) return;
+  const before = assigned.get(paid);
+  if (before && taken.get(before) === paid) taken.delete(before);
+  // The word that named the converted column goes with the role: without one the table is taken for the wide format.
+  const from = scored[amount]!.get("amount")!;
+  scored[paid]!.set("amount", {
+    ...from,
+    score: Math.max(from.score, scored[paid]!.get("amount")?.score ?? 0),
+  });
+  assigned.set(amount, "ignore");
+  assigned.set(paid, "amount");
+  taken.set("amount", paid);
 }
 
 /** The words of a pair score the columns of their side, when the table has both sides. */
@@ -1130,7 +1205,8 @@ function decideColumns(
   readCell: (role: Role, cell: string, compact?: boolean) => string | null,
   history: boolean,
 ): ColumnAnalysis[] {
-  const scored = facts.map((f) => roleScores(f));
+  const purchase = hasAccountSide(facts);
+  const scored = facts.map((f) => roleScores(f, purchase));
   pairWords(facts, scored);
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));
@@ -1154,6 +1230,7 @@ function decideColumns(
   if (!cardBeside) {
     fullerAmount(facts, scored, assigned, taken);
     currencyOfRows(facts, scored, assigned, taken);
+    if (!history) notConverted(facts, scored, assigned, taken, readCell);
   }
   const posted = postedCurrency(facts, assigned, taken);
   // The card's amount header names its currency: that is why the other currency column is the operation's.
