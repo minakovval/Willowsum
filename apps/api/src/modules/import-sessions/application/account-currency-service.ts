@@ -10,9 +10,11 @@ import {
   existingAccountOf,
   reviewUnderChoice,
   sameAsAccount,
-  targetKeyOf,
+  decisionAt,
+  targetKey,
   type CurrencyChoice,
   type CurrencyReading,
+  NOT_READ,
 } from "./account-currency.ts";
 import type { AccountRow } from "./account-rows.ts";
 import { lentCurrency } from "./apply.ts";
@@ -35,10 +37,9 @@ export async function currencySources(
   batchId: string,
   fileIds: readonly string[],
 ): Promise<ReadonlyMap<string, SealedParse>> {
-  const wanted = new Set(fileIds);
   const out = new Map<string, SealedParse>();
   for (const p of await tx.parses(batchId, "all")) {
-    if (!wanted.has(p.batchFileId) || p.state !== "parsed" || !p.rowsSealed) continue;
+    if (!fileIds.includes(p.batchFileId) || p.state !== "parsed" || !p.rowsSealed) continue;
     const plain = await open(parsePurpose(p.batchFileId, p.parseId), p.rowsSealed);
     out.set(p.batchFileId, JSON.parse(new TextDecoder().decode(plain)) as SealedParse);
   }
@@ -70,29 +71,6 @@ export function currencyFieldsOf(
     : reading;
 }
 
-export interface MoneyText {
-  readonly amount: string;
-  readonly currency: string;
-}
-
-export interface CurrencyExample {
-  readonly date: string;
-  readonly description: string;
-  readonly before: MoneyText;
-  /** null: the row has no amount in the account's currency and becomes a question. */
-  readonly after: MoneyText | null;
-  readonly purchase: MoneyText | null;
-}
-
-export interface CurrencyPreview {
-  readonly previous: CurrencyReading;
-  readonly next: CurrencyReading;
-  readonly rowsChanged: number;
-  readonly rowsToAsk: number;
-  readonly examples: readonly CurrencyExample[];
-  readonly balanceCheck: "matches" | "differs" | "unknown";
-}
-
 export const CURRENCY_PREVIEW_EXAMPLES = 3;
 const DESCRIPTION_CHARS = 200;
 
@@ -102,9 +80,12 @@ function described(raw: string | null): string {
   return text.length > DESCRIPTION_CHARS ? `${text.slice(0, DESCRIPTION_CHARS)}…` : text;
 }
 
-const money = (amount: string, currency: string): MoneyText => ({ amount, currency });
-
-export type CurrencyChoiceRequest = Extract<DecisionInput, { kind: "account-currency" }>;
+const money = (amount: string, currency: string) => ({ amount, currency });
+type Money = ReturnType<typeof money>;
+/** `after` null: the row has no amount in the account's currency and becomes a question. */
+type CurrencyExample = Record<"date" | "description", string> &
+  Record<"before", Money> &
+  Record<"after" | "purchase", Money | null>;
 
 /** What the choice would change; the space account's wallets come from `walletsOf` (it wins: another is refused). */
 export async function previewAccountCurrency(
@@ -112,8 +93,8 @@ export async function previewAccountCurrency(
   open: Open,
   walletsOf: (accountId: string) => Promise<readonly string[] | undefined>,
   batchId: string,
-  input: CurrencyChoiceRequest,
-): Promise<CurrencyPreview> {
+  input: Extract<DecisionInput, { kind: "account-currency" }>,
+) {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   if (batch.state !== "parsed" && batch.state !== "needs-review") throw new BatchStateErrorFor(batch.state);
@@ -126,11 +107,8 @@ export async function previewAccountCurrency(
   if (chosen.kind !== "account-currency") throw new Error("a currency choice expected");
   const decisions = await tx.decisions(batchId);
   const key = chosen.account;
-  const accountId = existingAccountOf(
-    decisions.map((d) => d.decision),
-    review,
-    key,
-  );
+  const all = decisions.map((d) => d.decision);
+  const accountId = existingAccountOf(all, review, key);
   const held = accountId === null ? undefined : await walletsOf(accountId);
   if (held && !sameAsAccount(chosen, held)) throw new DecisionRefused("ACCOUNT_CURRENCY_MISMATCH", 0);
 
@@ -154,8 +132,9 @@ export async function previewAccountCurrency(
   let rowsToAsk = 0;
   const examples: CurrencyExample[] = [];
   const mine: StatementEvent[] = [];
+  const at = decisionAt(next);
   raw.forEach((e, i) => {
-    if (targetKeyOf(next, input.fileId, accountKeyOf(e)) !== key) return;
+    if (targetKey(at, input.fileId, accountKeyOf(e)) !== key) return;
     mine.push(will.events[i]!);
     const before = currencyIn(was, i);
     const after = currencyIn(will, i);
@@ -172,19 +151,14 @@ export async function previewAccountCurrency(
       purchase: e.original?.currency ? money(e.original.amount, e.original.currency) : null,
     });
   });
-  const nothing: CurrencyReading = {
-    currency: null,
-    multiCurrency: false,
-    currencyBasis: "unknown",
-    currencyBasisColumn: null,
-  };
   const balance = accountBalanceOf(key, mine).status;
+  const earlier = choiceAt(decisions, input.fileId, key);
   return {
-    previous: currencyReadingOf(sealed, key, choiceAt(decisions, input.fileId, key), held ?? null) ?? nothing,
+    previous: currencyReadingOf(sealed, key, earlier, held ?? null) ?? NOT_READ,
     next: currencyReadingOf(sealed, key, chosen, held ?? null)!,
     rowsChanged,
     rowsToAsk,
     examples,
     balanceCheck: balance === "verified" ? "matches" : balance === "mismatch" ? "differs" : "unknown",
-  };
+  } as const;
 }

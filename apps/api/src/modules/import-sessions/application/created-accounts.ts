@@ -25,9 +25,9 @@ export interface AccountToCreate {
    * IMP-08@main-flows FR 8 (G3 part 2): the other currencies the account's rows hold (sorted); the account is then
    * multi-currency, one wallet each. Filled by the apply from the rows it is about to write; empty — one currency.
    */
+  readonly otherCurrencies: readonly string[];
   /** IMP-08@main-flows FR 7: the person said the account is in several currencies. */
   readonly several?: true;
-  readonly otherCurrencies: readonly string[];
 }
 
 /** The last 4 characters of a masked number («…4417», «••4417»); null — it does not end in 4 of them. */

@@ -1234,9 +1234,9 @@ async function walletsOfTargets(
         ...(inputs as Decided["decision"][]),
       ];
       return inputs.flatMap((d) => {
-        const review =
-          d.kind === "account-currency" ? reviews.find((r) => r.batchFileId === d.fileId) : undefined;
-        return review && d.kind === "account-currency" ? [existingAccountOf(all, review, d.account)] : [];
+        if (d.kind !== "account-currency") return [];
+        const review = reviews.find((r) => r.batchFileId === d.fileId);
+        return review ? [existingAccountOf(all, review, d.account)] : [];
       });
     }),
   );

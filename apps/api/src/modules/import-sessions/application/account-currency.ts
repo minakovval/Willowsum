@@ -33,10 +33,11 @@ export interface CurrencyReading {
 /** The key of the row's account in its file: the accounts' `a0`…, `own` for a file with one account. */
 export const accountKeyOf = (e: Pick<StatementEvent, "account">): string => e.account ?? OWN_ACCOUNT;
 
-const decisionAt = (decisions: readonly Decided[]) => new Map(decisions.map((d) => [d.slot, d.decision]));
+export const decisionAt = (decisions: readonly Decided[]) =>
+  new Map(decisions.map((d) => [d.slot, d.decision]));
 
 /** The account the key's rows go to: «Додати до іншого…» takes the target's decisions. */
-function targetKey(at: ReturnType<typeof decisionAt>, fileId: string, key: string): string {
+export function targetKey(at: ReturnType<typeof decisionAt>, fileId: string, key: string): string {
   const d = at.get(`file-account:${fileId}:${key}`);
   return d?.kind === "file-account" && d.action === "merge" && d.into !== undefined ? d.into : key;
 }
@@ -61,10 +62,8 @@ export function severalOf(decisions: readonly (DecisionInput | Decided["decision
 }
 
 /** The choice is the existing account's own currency (several wallets — «у кількох валютах»). */
-export const sameAsAccount = (
-  choice: { readonly currency: string | null; readonly multiCurrency: boolean },
-  held: readonly string[],
-): boolean => (held.length > 1 ? choice.multiCurrency : !choice.multiCurrency && choice.currency === held[0]);
+export const sameAsAccount = (choice: CurrencyChoice, held: readonly string[]): boolean =>
+  held.length > 1 ? choice.multiCurrency : !choice.multiCurrency && choice.currency === held[0];
 
 /**
  * The space account the key's rows go to — the person's decision («Це мій наявний», the request's before the stored one),
@@ -99,17 +98,12 @@ export function reviewUnderChoice<R extends FileReview>(review: R, decisions: re
     : { ...review, accountCurrency: choice.currency };
 }
 
-/** The account the rows of `key` go to under the decisions («Додати до іншого…»). */
-export const targetKeyOf = (decisions: readonly Decided[], fileId: string, key: string): string =>
-  targetKey(decisionAt(decisions), fileId, key);
-
 const without = (e: StatementEvent, ...keys: readonly string[]): StatementEvent =>
   Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) as unknown as StatementEvent;
 
 const asQuestion = (e: StatementEvent): StatementEvent => {
-  const rest = without(e, "currencyNamed", "currencyOfOperation");
   return {
-    ...rest,
+    ...without(e, "currencyNamed", "currencyOfOperation"),
     currency: null,
     legs: e.legs.map((l) => ({ ...l, currency: null })),
     fee: e.fee && { ...e.fee, currency: null },
@@ -119,9 +113,8 @@ const asQuestion = (e: StatementEvent): StatementEvent => {
 };
 
 const inCurrency = (e: StatementEvent, code: string): StatementEvent => {
-  const rest = without(e, "currencyNamed", "currencyOfOperation", "currencyAbsent");
   return {
-    ...rest,
+    ...without(e, "currencyNamed", "currencyOfOperation", "currencyAbsent"),
     currency: code,
     legs: e.legs.map((l) => ({ ...l, currency: code })),
     fee: e.fee && { ...e.fee, currency: code },
@@ -181,8 +174,7 @@ function oneReadingKeys(events: readonly StatementEvent[]): ReadonlySet<string> 
 
 /**
  * The rows of a file in the currency of their account under the batch's decisions: the person's choice, else the
- * currency of the account «Створити рахунок» makes (a file with several accounts and no currency column). `made` — that
- * currency by key. Take the stored rows only, once.
+ * currency of the account «Створити рахунок» makes (several accounts, no currency column). Stored rows only, once.
  */
 export function eventsInAccountCurrency(
   events: readonly StatementEvent[],
@@ -192,8 +184,7 @@ export function eventsInAccountCurrency(
 ): readonly StatementEvent[] {
   const at = decisionAt(decisions);
   let column: ReturnType<typeof amountColumnOf> | undefined;
-  const fileId = review.batchFileId;
-  const one = oneReadingKeys(events);
+  const [fileId, one] = [review.batchFileId, oneReadingKeys(events)];
   return events.map((e) => {
     const key = targetKey(at, fileId, accountKeyOf(e));
     if (goesToExisting(at, review, key)) return e;
@@ -218,34 +209,31 @@ export function eventsInAccountCurrency(
   });
 }
 
+const reading = (
+  currency: string | null,
+  multiCurrency: boolean,
+  currencyBasis: CurrencyBasis,
+  currencyBasisColumn: string | null = null,
+): CurrencyReading => ({ currency, multiCurrency, currencyBasis, currencyBasisColumn });
+export const NOT_READ = reading(null, false, "unknown");
+
 /**
  * How the currency of the key's rows is read with no choice (`choice` — with one). `wallets` — the currencies of the
  * existing account the rows go to. null — the file's operations have no currency at all: nothing is offered.
  */
 export function currencyReadingOf(
-  sealed: {
-    readonly analysis: StatementAnalysis;
-    readonly events: StatementEvents;
-  },
+  sealed: { readonly analysis: StatementAnalysis; readonly events: StatementEvents },
   key: string,
   choice: CurrencyChoice | null,
   wallets: readonly string[] | null,
 ): CurrencyReading | null {
-  const reading = (
-    currency: string | null,
-    multiCurrency: boolean,
-    currencyBasis: CurrencyBasis,
-    currencyBasisColumn: string | null = null,
-  ): CurrencyReading => ({ currency, multiCurrency, currencyBasis, currencyBasisColumn });
   if (wallets)
     return wallets.length > 1
       ? reading(null, true, "account")
       : reading(wallets[0] ?? null, false, "account");
   if (choice) return reading(choice.currency, choice.multiCurrency, "chosen");
   const own = sealed.events.events.filter((e) => accountKeyOf(e) === key);
-  const codes = new Set(
-    own.flatMap((e) => (e.currency === null || e.currencyOfOperation ? [] : [e.currency])),
-  );
+  const codes = new Set(own.flatMap((e) => (e.currencyOfOperation ? [] : (e.currency ?? []))));
   const column = columnOf(sealed.analysis, "currency");
   const header = columnOf(sealed.analysis, "amount");
   const [basis, name] = column
@@ -262,5 +250,5 @@ export function currencyReadingOf(
     column !== undefined ||
     columnOf(sealed.analysis, "original-currency") !== undefined ||
     own.some((e) => e.original?.currency);
-  return named ? reading(null, false, "unknown") : null;
+  return named ? NOT_READ : null;
 }

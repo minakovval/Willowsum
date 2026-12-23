@@ -377,11 +377,9 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 
 Валюта рахунку, обрана людиною (IMP-08@main-flows FR 7, AC43–AC50): рішення `account-currency` (`fileId`, `account` — ключ рахунку
 файлу або `own`, `currency` — код чи `null`, `multiCurrency`; слот `account-currency:<файл>:<ключ>`). Власна валюта наявного рахунку
-головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Рішення не переписує рядки й не читає файл повторно: одна
-чиста функція `eventsInAccountCurrency` (`application/account-currency.ts`) застосовує вибір під час читання для перегляду,
-застосування, файлу помилок, відновлення й порівняння повторного розбору. Суму не вгадують: коли з файлу не видно, що вона в обраній
-валюті, рядок стає питанням. `POST /v1/import/batches/{batchId}/account-currency/preview` показує наслідки (до 3 прикладів) і нічого
-не зберігає; рядки `GET …/accounts` несуть `multiCurrency`, `currencyBasis`, `currencyBasisColumn`.
+головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Збережені рядки не змінюються: `eventsInAccountCurrency`
+застосовує вибір щоразу, коли їх читають. Коли з файлу не видно, що сума в обраній валюті, рядок стає питанням.
+`POST /v1/import/batches/{batchId}/account-currency/preview` показує наслідки (до 3 прикладів) і нічого не зберігає.
 
 Категорії, створені в партії, і картка, перевидана під новим номером (IMP-08@main-flows FR 7, FR 9, FR 10; IMP-16@main-flows FR 3; G3 частина 3):
 рішення `file-category` (`create` — «Створити категорію» з `name` (типово значення), `groupId` наявної групи простору **або** `newGroup {name, type}`; `skip`;

@@ -456,16 +456,8 @@ export function checkDecision(
       const found = file!.checks.accounts;
       const listed = found ? found.accounts.some((a) => a.key === d.account) : d.account === OWN_ACCOUNT;
       if (!listed) return refuse();
-      if (d.multiCurrency)
-        return { kind: d.kind, fileId: d.fileId, account: d.account, currency: null, multiCurrency: true };
-      if (d.currency === null || !isCurrencyCode(d.currency)) return refuse("ACCOUNT_CURRENCY_REQUIRED");
-      return {
-        kind: d.kind,
-        fileId: d.fileId,
-        account: d.account,
-        currency: d.currency,
-        multiCurrency: false,
-      };
+      if (d.multiCurrency) return { ...d, currency: null };
+      return d.currency !== null && isCurrencyCode(d.currency) ? d : refuse("ACCOUNT_CURRENCY_REQUIRED");
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();
