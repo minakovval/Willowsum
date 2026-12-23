@@ -63,22 +63,24 @@ export async function refundCandidates(
   query: { readonly windowDays: number; readonly limit: number },
 ): Promise<{ readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]> {
   const { rows } = await q.query<{ o: Row; i: Row }>(
-    `SELECT json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
+    // The space is read once, then joined: see `transferCandidates` (store.ts).
+    `WITH free AS MATERIALIZED (
+       SELECT id, account_id, amount, currency, occurred_on, import_batch_id, counterparty,
+              ${KEY("t")} AS merchant
+         FROM transactions t
+        WHERE household_id = $1 AND counterparty IS NOT NULL AND ${FREE}
+     ),
+     o AS MATERIALIZED (SELECT * FROM free WHERE amount < 0 AND merchant <> ''),
+     i AS MATERIALIZED (SELECT * FROM free WHERE amount > 0)
+     SELECT json_build_object('id', o.id, 'account_id', o.account_id, 'amount', o.amount::text, 'currency', o.currency,
                               'occurred_on', o.occurred_on::text, 'import_batch_id', o.import_batch_id,
                               'counterparty', o.counterparty, 'free', true) AS o,
             json_build_object('id', i.id, 'account_id', i.account_id, 'amount', i.amount::text, 'currency', i.currency,
                               'occurred_on', i.occurred_on::text, 'import_batch_id', i.import_batch_id,
                               'counterparty', i.counterparty, 'free', true) AS i
-       FROM transactions o
-       JOIN transactions i ON i.household_id = o.household_id AND i.account_id = o.account_id
-                          AND i.currency = o.currency
-      WHERE o.household_id = $1 AND o.amount < 0 AND i.amount > 0 AND i.amount <= -o.amount
-        AND o.counterparty IS NOT NULL AND ${KEY("i")} = ${KEY("o")} AND ${KEY("o")} <> ''
-        AND i.occurred_on BETWEEN o.occurred_on AND o.occurred_on + $2::int
-        AND o.status = 'posted' AND i.status = 'posted' AND NOT o.hidden AND NOT i.hidden
-        AND o.split_mode IS NULL AND i.split_mode IS NULL AND o.merged_into IS NULL AND i.merged_into IS NULL
-        AND o.transfer_id IS NULL AND i.transfer_id IS NULL AND o.rolled_back_at IS NULL AND i.rolled_back_at IS NULL
-        AND o.one_sided IS DISTINCT FROM 'marked' AND i.one_sided IS DISTINCT FROM 'marked'
+       FROM o
+       JOIN i ON i.account_id = o.account_id AND i.currency = o.currency AND i.merchant = o.merchant
+      WHERE i.amount <= -o.amount AND i.occurred_on BETWEEN o.occurred_on AND o.occurred_on + $2::int
       ORDER BY i.occurred_on DESC, o.id, i.id
       LIMIT $3`,
     [householdId, query.windowDays, query.limit],

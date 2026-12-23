@@ -8,7 +8,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { isolatedStatementParser, PARSE_ENGINE_VERSION } from "../src/modules/file-parsers/index.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
@@ -824,7 +824,7 @@ describe("IMP-04@poc AC10: the apply's audit entry", () => {
     );
     expect(entries.flatMap((r) => r.changes)).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ field: "engine", after: "3" }),
+        expect.objectContaining({ field: "engine", after: PARSE_ENGINE_VERSION }),
         expect.objectContaining({ field: "rows.merge", after: "1" }),
         expect.objectContaining({ field: "rows.replace", after: "0" }),
         expect.objectContaining({ field: "rows.import", after: "1" }),

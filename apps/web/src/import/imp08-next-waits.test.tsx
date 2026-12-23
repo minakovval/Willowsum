@@ -28,8 +28,9 @@ const batch = {
   lastActionAt: "2026-11-02T10:00:00Z",
   applying: false,
   rollbackUntil: null,
-  files: { accepted: 0, rejected: 0 },
-  fileList: [],
+  files: { accepted: 1, rejected: 0 },
+  // A read file: «Перевірка» of a batch with none says so instead (IMP-08@main-flows FR 13).
+  fileList: [{ id: F1, fileName: "rozbir.csv", status: "accepted" }],
 };
 const row = {
   parts: [{ fileId: F1, key: null }],
@@ -89,9 +90,34 @@ function server(saves: readonly (Reply | Promise<Reply>)[]) {
       status: 200,
       body: {
         batch: { id: BATCH, state: "parsed" },
-        progress: { pending: 0, parsed: 0, failed: 0 },
-        files: [],
+        progress: { pending: 0, parsed: 1, failed: 0 },
+        files: [{ fileId: F1, state: "parsed", accountId: ACC1, rowCount: 12 }],
       },
+    }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({
+      status: 200,
+      body: {
+        counts: { rows: 12, states: { ok: 12 }, changed: 0, signUnconfirmed: 0 },
+        signGroup: { rows: 0, action: null },
+        analysis: {
+          table: { headerRow: 1, dataRows: 12, evidence: [] },
+          columns: [],
+          dates: null,
+          numbers: null,
+          sign: null,
+          currency: { mode: "file", code: "UAH", evidence: [] },
+        },
+        encoding: null,
+        delimiter: null,
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/duplicates`]: () => ({
+      status: 200,
+      body: { items: [], nextCursor: null, accountId: ACC1 },
+    }),
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: () => ({
+      status: 200,
+      body: { items: [], nextCursor: null },
     }),
     [`GET /v1/import/batches/${BATCH}/readiness`]: () =>
       open > 0

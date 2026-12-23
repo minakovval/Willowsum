@@ -34,7 +34,7 @@ import {
 import { useCategoriesStep, type Choice, type Section } from "./useCategoriesStep.ts";
 import { armApply } from "./applyIntent.ts";
 import { useReviewQuiet } from "./useStepOutcomes.ts";
-import { neighbour, stepHref, stepperState, stepRow, useWizardRow, type WizardStep } from "./useStepRow.ts";
+import { neighbour, stepHref, useWizardRow, type WizardStep } from "./useStepRow.ts";
 import "./import.css";
 
 const FILTER_LABEL = {
@@ -171,14 +171,13 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
     if (ready) heading.current?.focus();
   }, [ready]);
 
-  const row = stepRow(t, true);
   const here: WizardStep = "categories";
   // IMP-08@main-flows AC 26: opening this step clears the «!» of the row.
-  useWizardRow(t, batchId, here);
+  const { row, steps } = useWizardRow(t, batchId, here);
   const head = (
     <Stepper
       size="page"
-      steps={stepperState(row, here)}
+      steps={steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];

@@ -9,7 +9,7 @@ import { FilesStep } from "../import/FilesStep.tsx";
 import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
 import { QuestionsStep } from "../import/QuestionsStep.tsx";
-import { type ImportStep, importPath, TRANSACTIONS } from "../routing/routes.ts";
+import { type ImportStep, importPath, rulesOriginOf, TRANSACTIONS } from "../routing/routes.ts";
 import { pageBeforeWizard } from "../routing/session.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -44,6 +44,9 @@ export function ImportWizardPage({
     // «Готово» is after the apply: the batch is no draft any more, so only the steps before it are kept.
     if (step !== "rules" && step !== "result") void saveDraftStep(api, batchId, step);
   }, [api, batchId, step]);
+  // IMP-09@PoC FR 1: «Правила розбору» return to the step they were opened from (`?from=` of the address).
+  const rulesOrigin = rulesOriginOf(window.location.hash);
+  const leaveRules = () => window.location.assign(hrefFor(importPath(batchId!, rulesOrigin)));
   const leave = useCallback(() => {
     // IMP-08@main-flows FR 2: the page the wizard was opened from, not the previous step (#1727).
     window.location.replace(hrefFor(pageBeforeWizard() ?? TRANSACTIONS.path));
@@ -84,8 +87,9 @@ export function ImportWizardPage({
           batchId={batchId}
           fileId={fileId}
           templateId={templateId ?? null}
-          onBack={() => window.location.assign(hrefFor(importPath(batchId, "review")))}
-          onApplied={() => window.location.assign(hrefFor(importPath(batchId, "review")))}
+          origin={rulesOrigin}
+          onBack={leaveRules}
+          onApplied={leaveRules}
           onUnsaved={onUnsaved}
           onLeave={leave}
         />

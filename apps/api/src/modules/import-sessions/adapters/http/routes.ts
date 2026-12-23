@@ -77,7 +77,9 @@ import {
   ParseRequestRefused,
   parseRefusal,
   parseViewOf,
+  removeImportFile,
   requestParse,
+  type ParseBatchesTx,
   rereadForKind,
   ownBoundFiles,
   rowsOf,
@@ -553,6 +555,37 @@ export const deleteImportBatchRoute = defineRoute({
 });
 
 const fileParams = z.object({ batchId: z.uuid(), fileId: z.uuid() });
+
+export const removeImportFileRoute = defineRoute({
+  module: MODULE,
+  method: "DELETE",
+  path: "/v1/import/batches/{batchId}/files/{fileId}",
+  operationId: "removeImportFile",
+  summary:
+    "«Прибрати файл» (IMP-01@main-flows FR 10): one file leaves the batch before apply, with its original; the other files keep what they have",
+  access: WRITE,
+  request: { params: fileParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: { status: 200, description: "The batch without the file", schema: batchSchema },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { deps, originals, audit } = importSessionsServices(ctx);
+    const { householdId, userId } = ctx.principal;
+    const run = routeTx(ctx);
+    const { result, handOffs } = await guarded(() =>
+      removeImportFile(
+        deps,
+        <T>(work: (tx: ParseBatchesTx) => Promise<T>) => inSpace(ctx, (q) => work(batchesTx(q))),
+        originals,
+        { actorId: userId, householdId },
+        params.batchId,
+        params.fileId,
+      ),
+    );
+    await handOffNow(audit, householdId, handOffs);
+    return presentBatch(result, await run((tx) => tx.files(result.id)), ctx.principal);
+  },
+});
 
 export const linkImportOriginalRoute = defineRoute({
   module: MODULE,
@@ -1950,6 +1983,8 @@ export const getImportBatchResultRoute = defineRoute({
           cardPaymentTransfers: z.number().int(),
           /** «N пар переказів», «Пари · N»: proposals with a side of this batch; `more` — the read was capped. */
           transferProposals: z.object({ count: z.number().int(), more: z.boolean() }),
+          /** IMP-03 FR 17: how many pairs the system joined by itself after this batch's import. */
+          joinedPairs: z.number().int().optional(),
           /** «N без категорії» (the queue «До розбору»): shown, not split, no side of a transfer. */
           uncategorized: z.number().int(),
           /**
@@ -1997,6 +2032,9 @@ export const getImportBatchResultRoute = defineRoute({
             transactions: (query) => services.transactions.page(householdId, query),
             categoriesOf: (ids) => services.categories.categoriesOf(householdId, ids),
             proposals: (batchId) => services.proposals.countFor(householdId, batchId),
+            ...(services.proposals.joinedFor
+              ? { joined: (batchId: string) => services.proposals.joinedFor!(householdId, batchId) }
+              : {}),
           },
           batch.id,
         )
@@ -2008,6 +2046,7 @@ export const getImportBatchResultRoute = defineRoute({
       followUp: followUp && {
         cardPaymentTransfers: followUp.cardPaymentTransfers,
         transferProposals: { ...followUp.transferProposals },
+        ...(followUp.joinedPairs !== undefined ? { joinedPairs: followUp.joinedPairs } : {}),
         uncategorized: followUp.uncategorized,
         pairingFailed: Boolean(application.pairingFailedAt),
       },
@@ -2282,6 +2321,7 @@ export const importSessionsRoutes = [
   uploadImportFilesRoute,
   cancelImportBatchRoute,
   deleteImportBatchRoute,
+  removeImportFileRoute,
   linkImportOriginalRoute,
   openImportOriginalRoute,
   decideImportBatchRoute,

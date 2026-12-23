@@ -530,9 +530,12 @@ export function createCategorizationErasure(db: ModuleDatabase): CategorizationE
 export interface RefundCategories {
   carry(
     householdId: string,
-    actorAccountId: string,
+    /** Null — the system joins the pair (IMP-03 FR 28): `"manual"` when either category was set by hand (FR 27). */
+    actorAccountId: string | null,
     pair: { readonly purchaseId: string; readonly refundId: string },
-  ): Promise<RefundCategoryCarry | null>;
+  ): Promise<RefundCategoryCarry | "manual" | null>;
+  /** Which of the transactions have a category set by hand or by the user's file. */
+  manualAmong(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   restore(
     householdId: string,
     actorAccountId: string,
@@ -547,6 +550,11 @@ export function createRefundCategories(db: ModuleDatabase, categories: CategoryD
       db.inHousehold(householdId, (q) =>
         carryRefundCategory(categorizationTx(q), categories, { householdId, actorAccountId, ...pair }),
       ),
+    manualAmong: (householdId, ids) =>
+      db.inHousehold(householdId, async (q) => {
+        const found = await categorizationTx(q).manualAmong(householdId, ids);
+        return new Set(found.map((c) => c.transactionId));
+      }),
     restore: (householdId, actorAccountId, refundId, carry) =>
       db.inHousehold(householdId, (q) =>
         restoreRefundCategory(categorizationTx(q), { householdId, actorAccountId, refundId, carry }),

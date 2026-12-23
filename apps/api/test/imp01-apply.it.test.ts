@@ -346,7 +346,7 @@ describe("IMP-01@poc FR 11: «Застосувати» writes the batch's rows o
     expect(rows.flatMap((r) => r.changes)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ field: "state", before: "parsed", after: "applied" }),
-        expect.objectContaining({ field: "engine", after: "3" }),
+        expect.objectContaining({ field: "engine", after: PARSE_ENGINE_VERSION }),
         expect.objectContaining({ field: "rows.import", after: "2" }),
         expect.objectContaining({ field: "rows.duplicate", after: "0" }),
       ]),
@@ -1155,5 +1155,29 @@ describe("IMP-05@poc FR 7, IMP-02@import FR 13: three decimals from upload to th
     expect(res.statusCode, res.body).toBe(200);
     expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(["-1.234", "-2.5"]);
     expect(await posted(space)).toEqual(["-1.234", "-2.5"]);
+  });
+
+  it("IMP-05@poc FR 7, AC6, AC7: «-13.300» EUR answered 13,30 passes the decision and is written as 13,30 (#2318)", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "tail.csv",
+        bytes: text([
+          "Date;Merchant;Amount;Currency",
+          "2026-04-16;SAMPLE CAFE;-13.300;EUR",
+          "2026-05-08;SAMPLE SHOP;-8.400;EUR",
+          "2026-05-06;SAMPLE HOTEL;-156.960;EUR",
+        ]),
+      },
+    ]);
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [{ kind: "reading", fileId: batch.fileIds[0], row: 2, value: "-13.30", applyToFile: true }],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await imported(space.householdId)).map((r) => r.amount).sort()).toEqual(
+      ["-13.3", "-156.96", "-8.4"].sort(),
+    );
   });
 });
