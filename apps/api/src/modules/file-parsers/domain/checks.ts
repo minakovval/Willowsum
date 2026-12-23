@@ -42,6 +42,14 @@ export interface StatementBounds {
   readonly opening: string | null;
   readonly closing: string | null;
   readonly currency: string | null;
+  /**
+   * IMP-08@main-flows FR 21: the balance before the operations of the last day (`end`) — what a next statement which
+   * repeats that day opens with. Absent — not known (also in checks recorded before it was kept).
+   */
+  readonly beforeLastDay?: string;
+  /** The amounts of the operations of the first day (`start`) and of the last one (`end`): a repeated day is told by them. */
+  readonly firstDayAmounts?: readonly string[];
+  readonly lastDayAmounts?: readonly string[];
 }
 
 export interface ControlResult {
@@ -293,6 +301,8 @@ function chainOf(links: readonly Link[], declaredOpening: Decimal | null) {
   };
 }
 
+const DAY_AMOUNTS_MAX = 200;
+
 export function checkControls(figures: DeclaredFigures, statement: StatementEvents): ControlResult {
   const events = statement.events;
   const currencies = statement.currencies;
@@ -430,12 +440,36 @@ export function checkControls(figures: DeclaredFigures, statement: StatementEven
     status("balance-equation") === "verified" &&
     (declaredOpening !== null || declaredClosing !== null) &&
     !sum.isZero();
+  const end = period?.to ?? span?.to ?? null;
+  // Only of a statement that adds up: one currency, every operation read and dated, no balance control failed.
+  const lastDayKnown =
+    closing !== null &&
+    end !== null &&
+    rowsSum !== null &&
+    ops.every((e) => e.date !== null) &&
+    !checks.some((c) => c.status === "mismatch" && /balance/.test(c.kind));
+  const beforeLastDay = lastDayKnown
+    ? ops.reduce((a, e) => (e.date! >= end ? a.minus(e.legs[0]!.amount) : a), closing)
+    : null;
+  const start = period?.from ?? span?.from ?? null;
+  // Kept only up to DAY_AMOUNTS_MAX operations a day: the worker's answer is bounded; more — not known.
+  const amountsOf = (on: readonly StatementEvent[]) => {
+    return beforeLastDay === null || on.length > DAY_AMOUNTS_MAX
+      ? undefined
+      : on.map((e) => fmt(new Decimal(e.legs[0]!.amount)));
+  };
+  const firstDayAmounts = amountsOf(ops.filter((e) => e.date === start));
+  // The same operations `beforeLastDay` takes off the closing balance: of `end` and after it.
+  const lastDayAmounts = amountsOf(ops.filter((e) => end !== null && e.date !== null && e.date >= end));
   return {
     currency,
     checks,
     bounds: {
-      start: period?.from ?? span?.from ?? null,
-      end: period?.to ?? span?.to ?? null,
+      start,
+      end,
+      ...(beforeLastDay === null ? {} : { beforeLastDay: fmt(beforeLastDay) }),
+      ...(firstDayAmounts ? { firstDayAmounts } : {}),
+      ...(lastDayAmounts ? { lastDayAmounts } : {}),
       opening: opening && fmt(opening),
       closing: closing && fmt(closing),
       currency,

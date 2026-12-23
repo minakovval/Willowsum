@@ -584,7 +584,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       // Under the space's lock of duplicates (lockDuplicates, taken first by the caller): the other copy, hidden or
       // changed meanwhile, is seen once that one has committed. With each side's source (FR 17, FR 18).
       const { rows } = await q.query<DuplicateRow & { a_source: Source; b_source: Source }>(
-        `${DUPLICATE_PAIRS} AND $3::uuid IN (a.id, b.id) ORDER BY a.occurred_on, a.id, b.id LIMIT 100`,
+        `${duplicatePairs(LIKE_ONE)} AND $3::uuid IN (a.id, b.id) ORDER BY a.occurred_on, a.id, b.id LIMIT 100`,
         [householdId, windowDays, id],
       );
       return rows.map((r) => {
@@ -1085,25 +1085,109 @@ type Source = StoredTransaction["source"];
 /**
  * Two shown transactions on one account with the same amount and currency within `windowDays`, neither a side of a
  * transfer, the pair not «Не дубль» (FIN-03 FR 12); a merged duplicate is hidden, so never one. `a` is the earlier
- * (then the smaller id). The rule of duplicate-matching decides the rest.
+ * (then the smaller id). The rule of duplicate-matching decides the rest. `$1` is the space, `$2` the window; `only`: a
+ * further condition on the operations read.
+ * The space is read once and nothing is joined: without statistics of a space (a first large import before autovacuum)
+ * the planner takes a join of its operations with themselves for one row and compares each operation with every other.
+ * So each operation takes those of its account, currency and amount that follow it within the window.
  */
-const DUPLICATE_PAIRS = `
+const duplicatePairs = (only = "") => `
+  WITH near AS MATERIALIZED (
+    SELECT id, account_id, amount, currency, occurred_on, import_batch_id, source,
+           array_agg(id) OVER w AS ids, array_agg(occurred_on) OVER w AS dates,
+           array_agg(import_batch_id) OVER w AS batches, array_agg(source) OVER w AS sources
+      FROM transactions
+     WHERE household_id = $1 AND NOT hidden AND transfer_id IS NULL ${only}
+    WINDOW w AS (PARTITION BY account_id, currency, amount ORDER BY occurred_on
+                 RANGE BETWEEN CURRENT ROW AND make_interval(days => $2::int) FOLLOWING)
+  )
   SELECT a.id AS a_id, a.occurred_on::text AS a_date, b.id AS b_id, b.occurred_on::text AS b_date,
          a.account_id, a.amount::text AS amount, a.currency, a.source AS a_source, b.source AS b_source
-    FROM transactions a
-    JOIN transactions b ON b.household_id = a.household_id AND b.account_id = a.account_id
-                       AND b.currency = a.currency AND b.amount = a.amount AND b.id <> a.id
-                       AND (b.occurred_on, b.id) > (a.occurred_on, a.id)
-                       AND b.occurred_on <= a.occurred_on + $2::int
-   WHERE a.household_id = $1 AND NOT a.hidden AND NOT b.hidden AND a.transfer_id IS NULL AND b.transfer_id IS NULL
+    FROM near a
+   CROSS JOIN LATERAL unnest(a.ids, a.dates, a.batches, a.sources) AS b (id, occurred_on, import_batch_id, source)
+   WHERE (b.occurred_on, b.id) > (a.occurred_on, a.id)
      AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals d
-                      WHERE d.household_id = a.household_id
-                        AND d.first_id = least(a.id, b.id) AND d.second_id = greatest(a.id, b.id))`;
+                      WHERE d.household_id = $1 AND d.first_id = least(a.id, b.id) AND d.second_id = greatest(a.id, b.id))`;
+
+/** The pairs of one operation are among those of its account, currency and amount: only they are read for `$3`. */
+const LIKE_ONE = `AND (account_id, currency, amount) =
+           (SELECT account_id, currency, amount FROM transactions WHERE household_id = $1 AND id = $3::uuid)`;
 
 /** IMP-04@main-flows AC12: why a stored pair is doubtful; `amountDifference` — the second's amount minus the first's. */
 export interface StoredDoubt {
   readonly reason: "date" | "amount" | "ambiguous" | "refund" | "transfer";
   readonly amountDifference?: Money;
+}
+
+type StoredRow = DuplicateRow & {
+  reason: StoredDoubt["reason"];
+  difference: string | null;
+  b_amount: string;
+};
+
+/**
+ * The stored doubtful pairs that are still open, newest first, at most `limit`. The pairs and their operations are two
+ * reads joined here: in one statement the planner, without statistics of a space, reads the space again for each pair.
+ */
+async function storedDoubtful(
+  q: ModuleQueryRunner,
+  householdId: string,
+  limit: number,
+  importBatchId?: string,
+): Promise<StoredRow[]> {
+  const { rows: pairs } = await q.query<{
+    first_id: string;
+    second_id: string;
+    reason: StoredDoubt["reason"];
+    difference: string | null;
+  }>(
+    `SELECT d.first_id, d.second_id, d.reason, d.amount_difference::text AS difference
+       FROM doubtful_pairs d
+      WHERE d.household_id = $1 AND ($2::uuid IS NULL OR d.import_batch_id = $2::uuid)
+        AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals x
+                         WHERE x.household_id = d.household_id AND x.first_id = d.first_id AND x.second_id = d.second_id)`,
+    [householdId, importBatchId ?? null],
+  );
+  if (pairs.length === 0) return [];
+  const { rows: sides } = await q.query<{
+    id: string;
+    date: string;
+    account_id: string;
+    amount: string;
+    currency: string;
+  }>(
+    `SELECT id, occurred_on::text AS date, account_id, amount::text AS amount, currency
+       FROM transactions
+      WHERE household_id = $1 AND id = ANY($2::uuid[])
+        AND NOT hidden AND merged_into IS NULL AND rolled_back_at IS NULL`,
+    [householdId, [...new Set(pairs.flatMap((p) => [p.first_id, p.second_id]))]],
+  );
+  const shown = new Map(sides.map((side) => [side.id, side]));
+  const open = pairs.flatMap((p): StoredRow[] => {
+    const first = shown.get(p.first_id);
+    const second = shown.get(p.second_id);
+    if (!first || !second) return [];
+    return [
+      {
+        a_id: p.first_id,
+        a_date: first.date,
+        b_id: p.second_id,
+        b_date: second.date,
+        account_id: first.account_id,
+        amount: first.amount,
+        currency: first.currency,
+        reason: p.reason,
+        difference: p.difference,
+        b_amount: second.amount,
+      },
+    ];
+  });
+  // Dates and uuids as text sort as the database sorts them.
+  const newer = (r: StoredRow) => (r.a_date > r.b_date ? r.a_date : r.b_date);
+  const before = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+  return open
+    .sort((x, y) => before(newer(y), newer(x)) || before(x.a_id, y.a_id) || before(x.b_id, y.b_id))
+    .slice(0, limit);
 }
 
 /**
@@ -1121,29 +1205,13 @@ export async function duplicateCandidates(
   // FIN-03@main-flows FR 5 (G5): with a batch, the pairs one of whose sides the import batch wrote — the same records
   // «До розбору» shows, so a decision there closes the import's item (nothing is stored twice).
   const { rows } = await q.query<DuplicateRow>(
-    `${DUPLICATE_PAIRS} AND ($4::uuid IS NULL OR a.import_batch_id = $4::uuid OR b.import_batch_id = $4::uuid)
+    `${duplicatePairs()} AND ($4::uuid IS NULL OR a.import_batch_id = $4::uuid OR b.import_batch_id = $4::uuid)
      ORDER BY b.occurred_on DESC, a.occurred_on DESC, a.id, b.id LIMIT $3`,
     [householdId, query.windowDays, query.limit, query.importBatchId ?? null],
   );
-  const stored = await q.query<
-    DuplicateRow & { reason: StoredDoubt["reason"]; difference: string | null; b_amount: string }
-  >(
-    `SELECT d.first_id AS a_id, f.occurred_on::text AS a_date, d.second_id AS b_id, s.occurred_on::text AS b_date,
-            f.account_id, f.amount::text AS amount, f.currency, d.reason, d.amount_difference::text AS difference,
-            s.amount::text AS b_amount
-       FROM doubtful_pairs d
-       JOIN transactions f ON f.household_id = d.household_id AND f.id = d.first_id
-       JOIN transactions s ON s.household_id = d.household_id AND s.id = d.second_id
-      WHERE d.household_id = $1 AND NOT f.hidden AND NOT s.hidden AND f.merged_into IS NULL AND s.merged_into IS NULL
-        AND f.rolled_back_at IS NULL AND s.rolled_back_at IS NULL
-        AND ($3::uuid IS NULL OR d.import_batch_id = $3::uuid)
-        AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals x
-                         WHERE x.household_id = d.household_id AND x.first_id = d.first_id AND x.second_id = d.second_id)
-      ORDER BY greatest(f.occurred_on, s.occurred_on) DESC, d.first_id, d.second_id LIMIT $2`,
-    [householdId, query.limit, query.importBatchId ?? null],
-  );
+  const stored = await storedDoubtful(q, householdId, query.limit, query.importBatchId);
   const found = rows.map(duplicateSides);
-  const doubtful = stored.rows.map((r) => {
+  const doubtful = stored.map((r) => {
     const a = Money.of(r.amount, r.currency);
     const b = Money.of(r.b_amount, r.currency);
     const side = (transactionId: string, date: string, amount: Money) => ({

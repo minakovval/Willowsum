@@ -97,7 +97,8 @@ describe("IMP-08@poc FR 2 (server part): the statement's own account facts for �
       "01.03.2026;-1,00;EUR;Кава",
       "02.03.2026;-2,00;USD;Чай",
     ]);
-    expect(p.checks.detected).toEqual({});
+    // IMP-08@main-flows FR 21: the numbers are kept only to compare files, masked.
+    expect(p.checks.detected).toEqual({ numbers: ["…1111", "…2222"] });
   });
 
   it("IMP-08@poc FR 2: a bank, a card or an IBAN printed only in the transaction rows is not the statement's own", () => {

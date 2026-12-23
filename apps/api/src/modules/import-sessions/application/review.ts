@@ -72,6 +72,11 @@ export type DecisionInput =
       readonly accountId?: string;
       readonly into?: string;
       /**
+       * IMP-08@main-flows FR 21, only a file's own account with `merge`: another file of the batch whose own account this
+       * file's operations go to (files of one account over different periods). Never chained.
+       */
+      readonly intoFile?: string;
+      /**
        * FR 7 (the wide format's column): the account's name as the person renamed it; IMP-08@main-flows FR 8 (G3) with
        * `create`: the name the account is made under (a file's own: required).
        */
