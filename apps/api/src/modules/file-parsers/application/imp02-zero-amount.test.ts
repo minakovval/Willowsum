@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
@@ -112,6 +113,14 @@ describe("IMP-02@PoC FR 4: a column that is zero is not the amount", () => {
   });
 });
 
+describe("BUD-21@PoC FR 28: a history file keeps its reading", () => {
+  it("BUD-21@PoC FR 28: the columns of a history file are not swapped", () => {
+    const text = table("Intl.Amount,Amount(in Rs)", (_, s) => `0,${s}`).join("\n") + "\n";
+    const p = parseHistory(new TextEncoder().encode(text));
+    expect(p.columns[2]!.role.chosen.value).toBe("amount");
+  });
+});
+
 describe("IMP-05@PoC FR 1: a balance chain over zero amounts proves nothing", () => {
   const rows = (opening: string[] = [], balances = ["500.00", "500.00", "500.00"]) => [
     ...opening,
@@ -119,7 +128,7 @@ describe("IMP-05@PoC FR 1: a balance chain over zero amounts proves nothing", ()
     ...balances.map((b, i) => `2${4 + i}/08/2026,SAMPLE ${i},0.00,${b}`),
   ];
   const chainRows = (p: ReturnType<typeof parse>) =>
-    p.signs?.filter((s) => s.basis === "balance-chain") ?? [];
+    p.checks.signs.rows.filter((s) => s.basis === "balance-chain");
 
   it("IMP-05@PoC FR 1: the chain and the equation are not checked, no row is confirmed", () => {
     const p = parse(rows());
