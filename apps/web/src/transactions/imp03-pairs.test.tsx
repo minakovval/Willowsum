@@ -109,6 +109,8 @@ function pairsPage(items: Proposal[], extra: Record<string, Reply | ((...a: neve
     "GET /v1/transaction-review": { status: 200, body: { count: 0 } },
     "GET /v1/accounts": { status: 200, body: ACCOUNTS },
     "GET /v1/categories": { status: 200, body: { groups: [] } },
+    // No elements — no line; the tests of the total (FR 34) answer it themselves.
+    "GET /v1/pair-totals": { status: 200, body: { currency: "EUR", directions: [] } },
     ...(extra as Record<string, Reply>),
   });
   renderAt("#/money/transactions/pairs", api.client);
@@ -1237,5 +1239,144 @@ describe("IMP-03@poc FR 35: each side of a pair says which operation it is", () 
   it("IMP-03@poc FR 35: the line under the tab holds for all four kinds", async () => {
     pairsPage([proposal()]);
     expect(await screen.findByText(/повернення й холди/)).toBeTruthy();
+  });
+});
+
+describe("IMP-03@poc FR 34: the total of the open part, one line under the switch", () => {
+  const sum = (amount: string | null, over: Record<string, unknown> = {}) => ({
+    direction: "all",
+    amount: amount === null ? null : eur(amount),
+    approximate: false,
+    withoutRateCount: 0,
+    count: 1,
+    ...over,
+  });
+  const total = (...directions: unknown[]): Reply => ({ status: 200, body: { currency: "EUR", directions } });
+  /** The server's answer by the part asked for; `value` is read at each call. */
+  const totals = (value: (part: string) => Reply) =>
+    ((_: unknown, url: URL) => value(url.searchParams.get("part")!)) as never;
+  const line = () => document.querySelector<HTMLElement>(".pairs-total");
+  const lineText = () => plain(line()?.textContent);
+
+  it("IMP-03@poc AC45, AC48 / FR 34: each part shows its own total and follows the switch", async () => {
+    pairsPage([proposal()], {
+      "GET /v1/pair-totals": totals((part) =>
+        part === "proposals" ? total(sum("626.00")) : total(sum("580.00")),
+      ),
+      "GET /v1/transfer-pairs": pairList(CONFIRMED_ALL),
+    });
+    await waitFor(() => expect(lineText()).toContain("Загальна сума626,00 €"));
+    expect(within(line()!).getByLabelText("626,00 євро")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /^Підтверджені/ }));
+    await waitFor(() => expect(lineText()).toContain("580,00 €"));
+    expect(lineText()).not.toContain("626,00");
+  });
+
+  it("IMP-03@poc AC47 / FR 34: «Односторонні» shows money out and money in as two labelled sums", async () => {
+    await openOneSided([oneSided()], {
+      "GET /v1/pair-totals": totals(() =>
+        total(sum("400.00", { direction: "out" }), sum("250.00", { direction: "in" })),
+      ),
+    });
+    await waitFor(() => expect(lineText()).toContain("Списання400,00 €"));
+    expect(lineText()).toContain("Надходження250,00 €");
+    expect(lineText()).not.toContain("Загальна сума");
+  });
+
+  it("IMP-03@poc AC49 / FR 34: says «приблизно» and how many operations have no rate", async () => {
+    pairsPage([proposal()], {
+      "GET /v1/pair-totals": total(sum("100.00", { approximate: true, withoutRateCount: 1, count: 2 })),
+    });
+    await waitFor(() => expect(lineText()).toContain("100,00 €приблизно1 без курсу"));
+  });
+
+  it("IMP-03@poc AC49 / FR 34: with no operation converted there is a dash, not a zero", async () => {
+    pairsPage([proposal()], { "GET /v1/pair-totals": total(sum(null, { withoutRateCount: 1 })) });
+    await waitFor(() => expect(lineText()).toBe("Загальна сума—1 без курсу"));
+  });
+
+  it("IMP-03@poc FR 34: an empty part has no line", async () => {
+    const api = pairsPage([], { "GET /v1/pair-totals": total(sum("0.00", { count: 0 })) });
+    await screen.findByRole("heading", { name: "Пропозицій немає" });
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/pair-totals")).toBe(true));
+    await waitFor(() => expect(line()).toBeNull());
+  });
+
+  it.each(["Підтвердити", "Не пара"])("IMP-03@poc FR 34: «%s» reads the total again", async (action) => {
+    let left = [proposal(), FEE_PAIR];
+    const acted = (() => {
+      left = [FEE_PAIR];
+      return { status: 200, body: {} };
+    }) as never;
+    pairsPage([], {
+      "GET /v1/transfer-proposals": (() => proposals(left)) as never,
+      "GET /v1/pair-totals": totals(() => total(sum(left.length === 2 ? "700.00" : "500.00"))),
+      [`POST /v1/transactions/${OUT}/transfer`]: acted,
+      [`POST /v1/transactions/${OUT}/not-transfer`]: acted,
+    });
+    await waitFor(() => expect(lineText()).toContain("700,00 €"));
+    fireEvent.click(screen.getAllByRole("button", { name: action })[0]!);
+    await waitFor(() => expect(lineText()).toContain("500,00 €"));
+  });
+
+  it("IMP-03@poc FR 34: «Роз'єднати» reads the total again", async () => {
+    let paired = true;
+    pairsPage([], {
+      "GET /v1/transfer-pairs": (() => pairList(paired ? [CONFIRMED_ALL[2]] : [])) as never,
+      "GET /v1/pair-totals": totals(() => total(sum(paired ? "46.00" : "0.00", { count: paired ? 1 : 0 }))),
+      [`DELETE /v1/hold-pairs/${HOLD}`]: (() => {
+        paired = false;
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /^Підтверджені/ }));
+    await screen.findByRole("article");
+    await waitFor(() => expect(lineText()).toContain("46,00 €"));
+    fireEvent.click(screen.getByRole("button", { name: "Роз'єднати" }));
+    await waitFor(() => expect(line()).toBeNull());
+  });
+
+  it("IMP-03@poc FR 34: «Шукати пари знову» reads the total again", async () => {
+    let searched = false;
+    pairsPage([proposal()], {
+      "GET /v1/pair-totals": totals(() => total(sum(searched ? "300.00" : "200.00"))),
+      "POST /v1/transfer-proposals/search": (() => {
+        searched = true;
+        return { status: 200, body: { count: 1, more: false, flagged: 0 } };
+      }) as never,
+    });
+    await waitFor(() => expect(lineText()).toContain("200,00 €"));
+    fireEvent.click(screen.getByRole("button", { name: "Шукати пари знову" }));
+    await waitFor(() => expect(lineText()).toContain("300,00 €"));
+  });
+
+  it("IMP-03@poc FR 34: «Це не переказ» on «Односторонні» reads the total again", async () => {
+    let left = [oneSided()];
+    await openOneSided([], {
+      "GET /v1/one-sided-transfers": (() => oneSidedList(left)) as never,
+      "GET /v1/pair-totals": totals(() =>
+        total(sum(left.length ? "400.00" : "150.00", { direction: "out" })),
+      ),
+      [`PUT /v1/transactions/${ONE}/one-sided-transfer`]: (() => {
+        left = [];
+        return { status: 200, body: {} };
+      }) as never,
+    });
+    await waitFor(() => expect(lineText()).toContain("400,00 €"));
+    fireEvent.click(screen.getByRole("button", { name: "Це не переказ" }));
+    await waitFor(() => expect(lineText()).toContain("150,00 €"));
+  });
+
+  it("IMP-03@poc FR 34: a failed total says so with the code, keeps the list and can be read again", async () => {
+    let fail = true;
+    pairsPage([proposal()], {
+      "GET /v1/pair-totals": totals(() => (fail ? problem(500, "INTERNAL") : total(sum("200.00")))),
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(`Не вдалося порахувати суму Код: ${SUPPORT_ID}`);
+    expect(screen.getByRole("article")).toBeTruthy();
+    fail = false;
+    fireEvent.click(within(line()!).getByRole("button", { name: "Спробувати ще раз" }));
+    await waitFor(() => expect(lineText()).toContain("200,00 €"));
   });
 });

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
-import { importPath, type RulesOrigin } from "../routing/routes.ts";
-import { hrefFor } from "../routing/useHashPath.ts";
+import { stepHref, useWizardRow } from "../import/useStepRow.ts";
+import { type RulesOrigin } from "../routing/routes.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
 import { ColumnReading, UnreadBlock } from "./ColumnReading.tsx";
 import { CheckDialog } from "./CheckDialog.tsx";
@@ -26,19 +26,21 @@ import "../import/import.css";
 import "../importTemplates/importTemplates.css";
 import "./importRules.css";
 
-/** The steps of the wizard above the editor (canvas PocMoneyImportRules): «Перевірка» is the current one. */
-function Steps({ batchId }: { batchId: string }) {
+/** The steps of the wizard above the editor: the real row, the step the editor was opened from as the current one. */
+function Steps({ batchId, origin }: { batchId: string; origin: RulesOrigin }) {
   const { t } = useI18n();
+  const { row, steps } = useWizardRow(t, batchId, origin);
   return (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "current" },
-        { label: t("import.step.result"), state: "unavailable" },
-      ]}
+      size="page"
+      steps={steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+        const r = row[i];
+        // As on «Файли»: a later «Категорії» marked «!» (IMP-08@main-flows AC 26) opens from the row too.
+        const marked = r?.id === "categories" && steps[i]?.state === "error";
+        if (r && (marked || i < row.findIndex((x) => x.id === origin)))
+          window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
@@ -87,7 +89,7 @@ export function RulesEditor({
   if (state.kind === "loading")
     return (
       <div className="imr" aria-busy="true">
-        <Steps batchId={batchId} />
+        <Steps batchId={batchId} origin={origin} />
         <div role="status" aria-label={t("importRules.loading")}>
           <Skeleton variant="row" lines={8} />
         </div>
@@ -96,7 +98,7 @@ export function RulesEditor({
   if (state.kind === "error")
     return (
       <div className="imr">
-        <Steps batchId={batchId} />
+        <Steps batchId={batchId} origin={origin} />
         <ErrorState
           placement="block"
           text={failedText(t)(state.failed)}
@@ -112,6 +114,7 @@ export function RulesEditor({
     );
   return (
     <Loaded
+      origin={origin}
       ctx={state.data}
       batchId={batchId}
       fileId={fileId}
@@ -125,6 +128,7 @@ export function RulesEditor({
 
 function Loaded({
   ctx,
+  origin,
   batchId,
   fileId,
   onBack,
@@ -133,6 +137,7 @@ function Loaded({
   onLeave,
 }: {
   ctx: FileContext;
+  origin: RulesOrigin;
   batchId: string;
   fileId: string;
   onBack: () => void;
@@ -202,7 +207,7 @@ function Loaded({
         if (e.key === "Escape" && selected !== null && dialog === null) setSelected(null);
       }}
     >
-      <Steps batchId={batchId} />
+      <Steps batchId={batchId} origin={origin} />
       <header className="imr-head">
         <h1 className="imr-title">{t("importRules.title")}</h1>
         <p className="imr-lead ws-muted">{t("importRules.lead")}</p>
