@@ -135,7 +135,7 @@ export const currenciesMade = (reviews: readonly FileReview[], decisions: readon
  * the currency of the account it goes to (`accountParts`). The rows of a skipped account go nowhere, so none of them is
  * refused. A file with no account decided yet is judged alone.
  */
-function refusedRows(
+export function refusedRows(
   events: readonly StatementEvent[],
   review: FileReview,
   plan: FilePlan,

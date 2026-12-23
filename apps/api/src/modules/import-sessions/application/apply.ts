@@ -137,7 +137,7 @@ export type RowIssue = (typeof ROW_ISSUES)[number];
  * What more an issue says (#703 round 1), a field of its own beside the closed `issue` codes: `fee-basis` — «fee», the
  * statement's balances do not tell whether the amount includes the fee (the fee itself reads).
  */
-export const ROW_ISSUE_DETAILS = ["fee-basis"] as const;
+export const ROW_ISSUE_DETAILS = ["fee-basis", "no-date", "no-amount", "no-date-amount"] as const;
 export type RowIssueDetail = (typeof ROW_ISSUE_DETAILS)[number];
 
 /** At most this many rows are named in a refusal. */
@@ -167,11 +167,15 @@ export class ApplyRowsRefused extends Error {
     readonly fileId: string;
     readonly row: number | null;
     readonly issue: RowIssue;
+    readonly detail?: RowIssueDetail;
   }[];
+  /** All the rows that cannot be written; `rows` names at most {@link ROWS_NAMED} of them. */
+  readonly refusedRows: number;
 
   constructor(rows: ApplyRowsRefused["rows"]) {
     super(`Rows cannot be written: ${rows.length}`);
     this.name = "ApplyRowsRefused";
+    this.refusedRows = rows.length;
     this.rows = rows.slice(0, ROWS_NAMED);
   }
 }
@@ -480,7 +484,8 @@ export function fileRows(
     // A row whose currency must not be assumed stays without one: the person sees it (`currency`).
     const currency = leg?.currency ?? e.currency ?? lentCurrency(e, review.accountCurrency);
     if (!leg || e.date === null) {
-      issues.push({ row: e.row, issue: "unreadable" });
+      const detail = leg ? "no-date" : e.date === null ? "no-date-amount" : "no-amount";
+      issues.push({ row: e.row, issue: "unreadable", detail });
       continue;
     }
     if (currency === null || !isCurrencyWritable(e, e.date, currency, review.accountCurrency)) {
@@ -1089,8 +1094,7 @@ export async function applyBatch(
       sealed.analysis,
       ports,
     );
-    for (const i of merged.issues)
-      issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    for (const i of merged.issues) issues.push({ fileId: file.review.batchFileId, ...i });
     // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
     // with the source «з файлу»; G15 part 1: «зіставити з наявною» takes the space's category, a label whose name the
     // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a

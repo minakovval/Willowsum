@@ -246,6 +246,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   бачить його рядки, перегляд — ні). Ті самі правила, що в готовності: `dispositionsOf`, `closesQuestion`. Права
   `household.data.read`; партія чи файл іншого простору — 404; не розібраний файл — 409. `createImportSessionsServices({ …,
 preview? })` — `preview.candidates` (`createImportCandidates` модуля transactions); без нього перегляд дублів — 500.
+- IMP-01@PoC FR 11: `GET /v1/import/batches/{batchId}/error-rows` (`getImportErrorRows`, `application/leave-out.ts`) — рядки стану `error` і вже виключені з них по файлах, з рахунками, сумами надходжень і витрат по валютах та кількістю рядків, де суму чи валюту не прочитано. Виключення й повернення — рядкові рішення `POST …/decisions` (не більше 200 за запит). Відмова застосування `IMPORT_ROWS_REFUSED` називає не більше 20 рядків і віддає `refusedRows` — скільки їх усього.
 - Крок «Результат» (IMP-08@poc FR 11, FR 12, AC7; рядок 138, серверна частина; лише читання): `GET
 /v1/import/batches/{batchId}/result` (`getImportBatchResult`) — партія, збережений результат застосування (ті самі
   `result.counts` і `appliedAt`, що у відповіді «Застосувати»; крок відкривається знову за адресою) і `followUp` — що лишилося

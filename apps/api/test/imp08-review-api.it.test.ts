@@ -537,3 +537,103 @@ describe("IMP-19@main-flows AC1: «Перевірка» of a large file lists on
     expect(summary.json().counts.rows).toBe(20_500);
   }, 120_000);
 });
+
+/**
+ * 25 invented rows: 2 good ones, 12 without an amount, 8 with an amount and no date, 3 with more decimals
+ * than EUR has — 23 rows that cannot be written, more than the 20 a refusal names.
+ */
+const MANY_ERRORS = text([
+  "Дата;Сума;Опис",
+  "01.04.2026;-10.00;Кава",
+  ...Array.from({ length: 12 }, (_, i) => `02.04.2026;;Без суми ${i}`),
+  ...Array.from({ length: 8 }, (_, i) => `;-2.50;Без дати ${i}`),
+  ...Array.from({ length: 3 }, () => "03.04.2026;-1.5555;Зайві знаки"),
+  "04.04.2026;-3.00;Хліб",
+]);
+
+describe("IMP-01@poc FR 11: rows with an error are left out in one action", () => {
+  const errorsUrl = (batchId: string) => `/v1/import/batches/${batchId}/error-rows`;
+  const issuesOf = async (space: Space, b: { batchId: string; fileId: string }) =>
+    (await rows(space, b, "?filter=error&limit=100")).map((r) => [
+      r.issue,
+      (r as Row & { issueDetail: string | null }).issueDetail,
+    ]);
+
+  it("IMP-01@poc FR 11: the summary counts the rows, their sums by currency and the amounts not read; the refusal names 20 of the true total and what each row misses", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, MANY_ERRORS, space.eur);
+    const res = await call(space, "GET", errorsUrl(b.batchId));
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rowCount).toBe(23);
+    expect(res.json().files).toEqual([{ fileId: b.fileId, rows: expect.any(Array), leftOut: [] }]);
+    expect(res.json().files[0].rows).toHaveLength(23);
+    expect(res.json().accounts).toEqual([
+      {
+        fileId: b.fileId,
+        accountId: space.eur,
+        name: null,
+        rows: 23,
+        sums: [{ currency: "EUR", income: "0", expense: "-24.6665" }],
+        unknownAmountRows: 12,
+        unknownCurrencyRows: 0,
+      },
+    ]);
+    const issues = await issuesOf(space, b);
+    expect(issues.filter(([, d]) => d === "no-amount")).toHaveLength(12);
+    expect(issues.filter(([, d]) => d === "no-date")).toHaveLength(8);
+
+    const refused = await call(space, "POST", `/v1/import/batches/${b.batchId}/apply`, {});
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(refused.json()).toMatchObject({ code: "IMPORT_ROWS_REFUSED", refusedRows: 23 });
+    expect(refused.json().errors).toHaveLength(20);
+    expect(refused.json().errors[0]).toMatchObject({ issue: "no-amount" });
+  });
+
+  it("IMP-01@poc FR 11: every row of the summary is excluded by the existing decisions, also one with no amount; the same list brings them back", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, MANY_ERRORS, space.eur);
+    const list = async () => (await call(space, "GET", errorsUrl(b.batchId))).json();
+    const all: number[] = (await list()).files[0].rows;
+    const out = await decide(
+      space,
+      b.batchId,
+      all.map((row) => ({ kind: "row", fileId: b.fileId, row, action: "exclude" })),
+    );
+    expect(out.statusCode, out.body).toBe(200);
+    expect(await list()).toMatchObject({ rowCount: 0, files: [{ rows: [], leftOut: all }], accounts: [] });
+    expect((await rows(space, b, "?filter=excluded&limit=100")).map((r) => r.row)).toEqual(all);
+
+    const back = await decide(
+      space,
+      b.batchId,
+      all.map((row) => ({ kind: "row", fileId: b.fileId, row, action: "include" })),
+    );
+    expect(back.statusCode, back.body).toBe(200);
+    expect(await list()).toMatchObject({ rowCount: 23, files: [{ leftOut: [] }] });
+
+    await decide(
+      space,
+      b.batchId,
+      all.map((row) => ({ kind: "row", fileId: b.fileId, row, action: "exclude" })),
+    );
+    const applied = await call(space, "POST", `/v1/import/batches/${b.batchId}/apply`, {});
+    expect(applied.statusCode, applied.body).toBe(200);
+    expect(applied.json().result.counts).toMatchObject({ import: 2, excluded: 23 });
+  });
+
+  it("IMP-01@poc FR 11: a row the file does not have takes no decision; another space and a scoped member get «not found»", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, MANY_ERRORS, space.eur);
+    for (const decision of [
+      { kind: "row", fileId: b.fileId, row: 999, action: "exclude" },
+      { kind: "row", fileId: b.fileId, row: 3, action: "flip-sign" },
+    ]) {
+      const res = await decide(space, b.batchId, [decision]);
+      expect(res.statusCode, res.body).toBe(422);
+      expect(res.json()).toMatchObject({ code: "IMPORT_DECISION_INVALID" });
+    }
+    const other = await newSpace();
+    expect((await call(other, "GET", errorsUrl(b.batchId))).statusCode).toBe(404);
+    expect((await call(space, "GET", errorsUrl(b.batchId), undefined, true)).statusCode).toBe(404);
+  });
+});

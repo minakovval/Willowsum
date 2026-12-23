@@ -429,6 +429,8 @@ export async function decide(
   tails?: ReadonlyMap<string, AccountIbanTails>,
   currencies?: ReadonlyMap<string, string | null>,
   wallets?: ReadonlyMap<string, readonly string[]>,
+  /** The rows of each file's parse (`eventRowsOf`), for the decisions that name a row the checks do not list. */
+  eventRows?: ReadonlyMap<string, ReadonlySet<number>>,
 ): Promise<Handed<Decided[]>> {
   const batch = await tx.lockBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
@@ -442,7 +444,7 @@ export async function decide(
     : [];
   const several = severalOf([...stored.map((d) => d.decision), ...inputs]);
   const decided = inputs.map((d, i): Decided => {
-    const decision = checkDecision(d, files, i, tails, bound, several);
+    const decision = checkDecision(d, files, i, tails, bound, several, eventRows);
     if (decision.kind === "account-currency") {
       // IMP-08@main-flows FR 7: an existing account's own currency wins — another choice is refused, nothing stored.
       const all = [...stored.map((s) => s.decision), ...(inputs as readonly Decided["decision"][])];
