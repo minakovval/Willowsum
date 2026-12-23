@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { jobsToRun } from '../lib/ci-paths.mjs';
 import { evaluate as dailyEvaluate } from '../lib/daily.mjs';
 import { selectE2e } from '../lib/e2e-select.mjs';
+import { isLightPr } from '../lib/light.mjs';
 import { evaluateGate } from '../lib/merge-gate.mjs';
-import { MODEL_CHECKED_CATEGORIES, evaluate, syncConfirm } from '../lib/merge-ready.mjs';
+import { MODEL_CHECKED_CATEGORIES, earlierCommits, evaluate, syncConfirm } from '../lib/merge-ready.mjs';
 import { categoriesOf } from '../lib/paths.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -73,6 +74,33 @@ test('«Changes requested», then a newer Ready on an earlier commit: accepted',
   assert.equal(await gate({ reviews: [review(1, OLD, 'Verdict: Changes requested'), review(2, OLD, 'Verdict: Ready')] }), 'ready');
 });
 
+const CR = 'Verdict: Changes requested';
+for (const [name, reviews, commits, accepted] of [
+  ['CR on B, then a later-submitted Ready on A', [review(1, HEAD, CR), review(2, OLD, 'Verdict: Ready')], [OLD, HEAD], false],
+  ['CR on a commit that is not in the PR, then Ready on A', [review(1, FOREIGN, CR), review(2, OLD, 'Verdict: Ready')], [OLD, HEAD], false],
+  ['CR on A, then Ready on A, head B', [review(1, OLD, CR), review(2, OLD, 'Verdict: Ready')], [OLD, HEAD], true],
+  ['CR on A, Ready on B, head C', [review(1, OLD, CR), review(2, FOREIGN, 'Verdict: Ready')], [OLD, FOREIGN, HEAD], true],
+]) {
+  test(`${name}: ${accepted ? 'accepted' : 'refused'} by merge-gate, merge-ready and the daily check`, async () => {
+    assert.equal(await gate({ reviews, commits }), accepted ? 'ready' : 'notready');
+    assert.equal(await ready({ reviews, commits }), accepted);
+    assert.equal(!/коміти після рецензії/.test(daily({ reviews, commits })), accepted);
+  });
+}
+
+test('isLightPr: a screen is light; a truncated file list or a sensitive base map is not', () => {
+  const files = [{ filename: 'apps/web/src/App.tsx' }];
+  assert.equal(isLightPr({ files }), true);
+  assert.equal(isLightPr({ files, truncated: true }), false);
+  assert.equal(isLightPr({ files, baseMap: { sensitive: true, categories: ['money'], files: {} } }), false);
+});
+
+test('earlierCommits refuses when changed_files exceeds the listed files', async () => {
+  const context = (changed_files) => ({ pr: { commits: 2, changed_files }, head: HEAD, labels: [], prFileObjs: [{ filename: 'apps/web/src/App.tsx' }], reviews: [review(1, OLD, 'Verdict: Ready')] });
+  assert.deepEqual(await earlierCommits(world(), 7, context(1)), [OLD, HEAD]);
+  assert.equal(await earlierCommits(world(), 7, context(2)), null);
+});
+
 test('light PR after a sync needs no confirmation: nothing posted', async () => {
   const git = () => assert.fail('no git call');
   const r = await syncConfirm(7, { gh: world(), git, fetch: false });
@@ -86,7 +114,7 @@ const daily = (over) => {
   const pr = {
     number: 7, merged_at: '2026-12-23T23:00:00Z', head_sha: HEAD, labels: over.labels ?? [], body: '',
     files: files.map((filename) => ({ filename, patch: '+x' })),
-    reviews: [{ id: 1, user: 'owner', state: 'COMMENTED', commit_id: OLD, submitted_at: '2026-12-23T11:00:00Z', body: 'Verdict: Ready' }, ...(over.security ? [{ id: 2, user: 'owner', state: 'COMMENTED', commit_id: HEAD, submitted_at: '2026-12-23T11:00:00Z', body: 'Security verdict: Ready' }] : [])],
+    reviews: over.reviews?.map((r) => ({ ...r, user: 'owner' })) ?? [{ id: 1, user: 'owner', state: 'COMMENTED', commit_id: OLD, submitted_at: '2026-12-23T11:00:00Z', body: 'Verdict: Ready' }, ...(over.security ? [{ id: 2, user: 'owner', state: 'COMMENTED', commit_id: HEAD, submitted_at: '2026-12-23T11:00:00Z', body: 'Security verdict: Ready' }] : [])],
     commits: 'commits' in over ? over.commits : [OLD, HEAD],
     requiredJobs: ['e2e'], checkRuns: [run('e2e', over.e2e ?? 'success', 1)],
   };

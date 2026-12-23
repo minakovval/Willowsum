@@ -5,7 +5,7 @@ description: Plan the next Willowsum delivery wave — take the PoC slices that 
 
 # Plan the next delivery wave (lead)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-18
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 A wave: AGENTS.md «Terms»; `wave-N`, numbered on from wave 3, independent of releases. Every release has at least one
 wave file (`plan-release`); a PR body names its row as «Рядок плану: wave-N.md …». A wave takes rows of the current
@@ -52,7 +52,7 @@ do not change requirements (`change-requirement`) or write code. Planning runs o
 
 ## 3. Group into PRs
 
-- One PR = one requirement ID or a small group in one module (AGENTS.md «Process», step 1), small enough for one review
+- One PR = one requirement ID or a small group (AGENTS.md «Process», step 1), small enough for one review
   round (step 5); a component with its states is one PR (`screen-from-canvas`). Split larger slices by criteria
   (backend / UI, or AC groups) into parts a), b), c).
 - Mark **Ч** a PR that touches auth, permissions, encryption, money, schema, pipeline or infrastructure

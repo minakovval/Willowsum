@@ -199,12 +199,19 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
 
 /** The latest review (by submitted_at) with a verdict line of `kind`: `{ verdict, commit, id }` or null. */
 export function latestVerdict(reviews, kind) {
-  const given = reviews
+  return verdicts(reviews, kind).at(-1) ?? null;
+}
+
+/** The commits of every «Changes requested» (or «Not ready») review of `kind`. */
+const changesOn = (reviews, kind) => verdicts(reviews, kind).filter((v) => v.verdict !== 'Ready').map((v) => v.commit);
+
+/** The reviews with a verdict line of `kind`, oldest first. */
+function verdicts(reviews, kind) {
+  return reviews
     .filter((r) => r.state !== 'DISMISSED' && r.state !== 'PENDING' && r.submitted_at)
     .map((r) => ({ verdict: verdictOf(r.body ?? '', kind), commit: r.commit_id, id: r.id, at: Date.parse(r.submitted_at) }))
     .filter((v) => v.verdict)
     .sort((a, b) => a.at - b.at || a.id - b.id);
-  return given.at(-1) ?? null;
 }
 
 /** `commits`: the PR's commit SHAs for a light PR (`earlierCommits`), else null: Ready must name the head. */
@@ -213,7 +220,7 @@ export function verdictLine(reviews, kind, head, commits = null) {
   const v = latestVerdict(reviews, kind);
   if (!v) return { ok: false, text: `${name}: none on the PR` };
   if (v.verdict !== 'Ready') return { ok: false, text: `${name}: latest is «${v.verdict}» (review ${v.id} on ${short(v.commit)})` };
-  if (!readyStands(v.commit, head, commits)) return { ok: false, text: `${name}: latest Ready is on ${short(v.commit)}, head is ${short(head)}` };
+  if (!readyStands(v.commit, head, commits, changesOn(reviews, kind))) return { ok: false, text: `${name}: latest Ready is on ${short(v.commit)}, head is ${short(head)}` };
   if (v.commit !== head) return { ok: true, text: `${name}: Ready on ${short(v.commit)}, an earlier commit of this light PR (head ${short(head)}, review ${v.id})` };
   return { ok: true, text: `${name}: Ready on ${short(head)} (review ${v.id})` };
 }
@@ -536,7 +543,7 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   if (sensitive && sv.commit !== rv.commit) return say(`the two verdicts name different heads (${short(rv.commit)}, ${short(sv.commit)}); nothing posted`);
   const old = rv.commit;
   if (old === head) return say(`verdicts already on the head ${short(head)}; nothing posted`);
-  if (!sensitive && readyStands(old, head, await earlierCommits(gh, n, context))) return say(`light PR: «Verdict: Ready» on ${short(old)} counts on head ${short(head)}, no confirmation needed; nothing posted`);
+  if (!sensitive && readyStands(old, head, await earlierCommits(gh, n, context), changesOn(reviews, 'review'))) return say(`light PR: «Verdict: Ready» on ${short(old)} counts on head ${short(head)}, no confirmation needed; nothing posted`);
   if (fetch) {
     git(['fetch', '-q', 'origin', 'main']);
     git(['fetch', '-q', 'origin', `pull/${n}/head`]);

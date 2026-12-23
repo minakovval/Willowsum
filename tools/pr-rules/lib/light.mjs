@@ -23,6 +23,11 @@ export function commitShas(list, count) {
 
 /**
  * Whether a Ready given on `commit` counts for `head`: the same commit, or (a light PR: `commits` not null) an earlier
- * commit that is still one of the PR's own commits (a rewritten history drops it).
+ * commit that is still one of the PR's own commits (a rewritten history drops it). `changesOn`: the commits of the
+ * «Changes requested» reviews of the same kind; one on a later commit, or on a commit not in the list, refuses.
  */
-export const readyStands = (commit, head, commits) => commit === head || (Array.isArray(commits) && commits.includes(head) && commits.includes(commit));
+export function readyStands(commit, head, commits, changesOn = []) {
+  if (commit === head) return true;
+  if (!Array.isArray(commits) || !commits.includes(head) || !commits.includes(commit)) return false;
+  return changesOn.every((c) => commits.includes(c) && commits.indexOf(c) <= commits.indexOf(commit));
+}
