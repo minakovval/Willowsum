@@ -44,10 +44,11 @@ const FREE = (a: string) => `NOT ${a}.hidden AND ${a}.split_mode IS NULL AND ${a
 
 const SIDE = (
   a: string,
+  free = FREE(a),
 ) => `json_build_object('id', ${a}.id, 'account_id', ${a}.account_id, 'amount', ${a}.amount::text,
   'currency', ${a}.currency, 'occurred_on', ${a}.occurred_on::text, 'import_batch_id', ${a}.import_batch_id,
   'counterparty', ${a}.counterparty, 'description', ${a}.description, 'text', coalesce(${a}.counterparty, '') || ' ' || coalesce(${a}.description, ''),
-  'pending', ${a}.status = 'pending', 'free', ${FREE(a)})`;
+  'pending', ${a}.status = 'pending', 'free', ${free})`;
 
 const sideOf = (r: Row): HoldSideRow => ({
   transactionId: r.id,
@@ -76,15 +77,21 @@ export async function holdCandidates(
   query: { readonly windowDays: number; readonly maxShare: string; readonly limit: number },
 ): Promise<{ readonly hold: HoldSideRow; readonly charge: HoldSideRow }[]> {
   const { rows } = await q.query<{ h: Row; c: Row }>(
-    `SELECT ${SIDE("h")} AS h, ${SIDE("c")} AS c
-       FROM transactions h
-       JOIN transactions c ON c.household_id = h.household_id AND c.account_id = h.account_id
-                          AND c.currency = h.currency
-      WHERE h.household_id = $1 AND h.status = 'pending' AND c.status = 'posted' AND h.amount < 0 AND c.amount < 0
-        AND abs(c.amount - h.amount) <= abs(h.amount) * $4::numeric
-        AND h.counterparty IS NOT NULL AND ${KEY("c")} = ${KEY("h")} AND ${KEY("h")} <> ''
+    // The space is read once, then joined: see `transferCandidates` (store.ts).
+    `WITH free AS MATERIALIZED (
+       SELECT id, account_id, amount, currency, occurred_on, import_batch_id, counterparty, description, status,
+              ${KEY("t")} AS merchant
+         FROM transactions t
+        WHERE household_id = $1 AND status IN ('pending', 'posted') AND amount < 0 AND counterparty IS NOT NULL
+          AND ${FREE("t")}
+     ),
+     h AS MATERIALIZED (SELECT * FROM free WHERE status = 'pending' AND merchant <> ''),
+     c AS MATERIALIZED (SELECT * FROM free WHERE status = 'posted')
+     SELECT ${SIDE("h", "true")} AS h, ${SIDE("c", "true")} AS c
+       FROM h
+       JOIN c ON c.account_id = h.account_id AND c.currency = h.currency AND c.merchant = h.merchant
+      WHERE abs(c.amount - h.amount) <= abs(h.amount) * $4::numeric
         AND c.occurred_on BETWEEN h.occurred_on AND h.occurred_on + $2::int
-        AND ${FREE("h")} AND ${FREE("c")}
       ORDER BY c.occurred_on DESC, h.id, c.id
       LIMIT $3`,
     [householdId, query.windowDays, query.limit, query.maxShare],

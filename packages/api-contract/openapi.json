@@ -54053,6 +54053,74 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "decisionsLost": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "file-account",
+                              "file-accounts-confirm",
+                              "account",
+                              "balance",
+                              "row",
+                              "reading",
+                              "date-order",
+                              "group",
+                              "flag",
+                              "file-category",
+                              "file-categories"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "count",
+                          "accounts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "errorsFixed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "errorsAfter": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "changes": {
                       "type": "array",
                       "items": {
@@ -54107,6 +54175,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54117,6 +54191,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -54126,7 +54233,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54175,6 +54285,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54185,6 +54301,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -54194,7 +54343,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54240,6 +54392,9 @@
                     "removed",
                     "decisionsCarried",
                     "decisionsAtRisk",
+                    "decisionsLost",
+                    "errorsFixed",
+                    "errorsAfter",
                     "changes",
                     "more",
                     "formatChanged",
@@ -54463,6 +54618,74 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "decisionsLost": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "file-account",
+                              "file-accounts-confirm",
+                              "account",
+                              "balance",
+                              "row",
+                              "reading",
+                              "date-order",
+                              "group",
+                              "flag",
+                              "file-category",
+                              "file-categories"
+                            ],
+                            "x-extensible-enum": true
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "currency": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "currency"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "count",
+                          "accounts"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "errorsFixed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "errorsAfter": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "changes": {
                       "type": "array",
                       "items": {
@@ -54517,6 +54740,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54527,6 +54756,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -54536,7 +54798,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54585,6 +54850,12 @@
                                       "null"
                                     ]
                                   },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
                                   "state": {
                                     "type": "string",
                                     "enum": [
@@ -54595,6 +54866,39 @@
                                       "excluded"
                                     ],
                                     "x-extensible-enum": true
+                                  },
+                                  "issue": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "unreadable",
+                                          "currency",
+                                          "too-precise",
+                                          "fee",
+                                          "account",
+                                          "text"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "issueDetail": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "fee-basis"
+                                        ],
+                                        "x-extensible-enum": true
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
                                 },
                                 "required": [
@@ -54604,7 +54908,10 @@
                                   "currency",
                                   "description",
                                   "counterparty",
-                                  "state"
+                                  "account",
+                                  "state",
+                                  "issue",
+                                  "issueDetail"
                                 ],
                                 "additionalProperties": false
                               },
@@ -54646,6 +54953,9 @@
                     "removed",
                     "decisionsCarried",
                     "decisionsAtRisk",
+                    "decisionsLost",
+                    "errorsFixed",
+                    "errorsAfter",
                     "changes",
                     "more",
                     "formatChanged",
@@ -79398,6 +79708,208 @@
                   "required": [
                     "items",
                     "count"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pair-totals": {
+      "get": {
+        "operationId": "getPairSummary",
+        "summary": "«Загальна сума» of a part of «Пари» in the reporting currency, over all its open elements: a transfer or an exchange counts the sent amount, a refund the refunded one, a hold the charge; an operation counts once (IMP-03 FR 34)",
+        "tags": [
+          "transfer-matching"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.read",
+          "feature": "transactions.transfers",
+          "flags": [
+            "transactions.transfers"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "part",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "proposals",
+                "one-sided",
+                "confirmed"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One sum `all`; for `one-sided` two: `out` (money out) and `in` (money in). Amounts are unsigned and unrounded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "directions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "direction": {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "out",
+                              "in"
+                            ]
+                          },
+                          "amount": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "string"
+                                  },
+                                  "currency": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "approximate": {
+                            "type": "boolean"
+                          },
+                          "withoutRateCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "direction",
+                          "amount",
+                          "approximate",
+                          "withoutRateCount",
+                          "count"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "currency",
+                    "directions"
                   ],
                   "additionalProperties": false
                 }

@@ -85,6 +85,21 @@ test("CMP-19@poc AC4: «Формат змінився.» in the rule editor is a
       totalRows: 5,
       rows,
     },
+    // The live preview, asked 300 ms after the editor opens: an empty answer would break the page under the checks below.
+    [`/v1/import/batches/${BATCH}/files/${F1}/reparse/rows`]: {
+      from: 1,
+      more: false,
+      rowCount: 4,
+      rows: [],
+      states: { ok: 4, "needs-review": 0, "needs-clarification": 0, error: 0, excluded: 0 },
+      columns: ["Дата", "Опис", "Сума"].map((header, i) => ({
+        column: i + 1,
+        header,
+        role: ["date", "description", "amount"][i],
+        part: null,
+      })),
+      unread: { count: 0, examples: [] },
+    },
   };
   await page.route("**/v1/**", (route) => {
     const body = answers[new URL(route.request().url()).pathname];
@@ -99,6 +114,8 @@ test("CMP-19@poc AC4: «Формат змінився.» in the rule editor is a
   await expect(banner).toBeVisible();
   await expect(banner).toHaveAttribute("role", "status");
   await expect(banner).toHaveAttribute("data-tone", "warning");
+  // The page is whole once the preview has answered.
+  await expect(page.getByRole("heading", { name: "Як система прочитала колонки" })).toBeVisible();
   const box = (await banner.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(1280);
   expect(

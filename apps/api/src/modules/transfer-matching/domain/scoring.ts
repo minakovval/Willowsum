@@ -1,5 +1,6 @@
 import { currencyInfo, Decimal } from "@willowsum/domain-kernel";
 import { pairDays, type PairKind, type TransferProposal } from "./matching.ts";
+import { rivalsOf } from "./rivals.ts";
 
 /**
  * IMP-03@PoC b) (wave 2 row 48): the score of a pair, its confidence and the choice of the proposals one-to-one, pure.
@@ -177,10 +178,11 @@ export function chooseProposals(candidates: readonly ScoredProposal[]): ChosenPr
     taken.add(p.inflow.transactionId);
     chosen.add(p);
   }
+  const rivals = rivalsOf(ranked, (c) => [c.outflow.transactionId, c.inflow.transactionId]);
   return candidates
     .filter((p) => chosen.has(p))
     .map((p) => {
-      const ambiguousWith = ranked
+      const ambiguousWith = rivals(p)
         .filter((q) => q !== p && Math.abs(p.score - q.score) <= AMBIGUITY_POINTS)
         .flatMap((q) => {
           if (q.outflow.transactionId === p.outflow.transactionId)

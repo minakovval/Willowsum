@@ -363,11 +363,19 @@ describe("IMP-15@main-flows FR 4: the ceiling of accounts per file", () => {
 });
 
 describe("IMP-15@main-flows FR 3: a re-parse", () => {
-  it("IMP-15@main-flows FR 3: decisions on accounts are not carried to a new reading (keys are by order there)", () => {
-    const files = [review()];
-    const d = decided(files, [existing("a0", MINE)]);
-    const { carried, dropped } = carryDecisions(d, FILE, new Map(), new Map([[FILE, files[0]!]]));
-    expect(carried).toEqual([]);
-    expect(dropped).toBe(1);
+  it("IMP-15@main-flows FR 3: keys are by order there, so a choice follows its account's name, not its key", () => {
+    const before = review();
+    const reordered = review();
+    const found = reordered.checks.accounts!.accounts;
+    (reordered.checks.accounts as { accounts: unknown }).accounts = [
+      { ...found[1]!, key: "a0" },
+      { ...found[0]!, key: "a1" },
+    ];
+    const d = decided([before], [existing("a0", MINE), existing("a2", CASH)]);
+    const { carried, lost } = carryDecisions(d, before, new Map(), new Map([[FILE, reordered]]));
+    expect(carried.map((x) => x.decision)).toMatchObject([{ account: "a1", accountId: MINE }]);
+    expect(lost).toEqual([
+      { kind: "file-account", count: 1, accounts: [{ name: "Депозит", currency: "UAH" }] },
+    ]);
   });
 });
