@@ -563,6 +563,11 @@ export function readEvents(
     (signs.some((s) => !!s.card && !!s.operation && s.card.value.times(s.operation.value).lt(0)) ||
       (signs.some((s) => s.card?.value.isNegative()) && !signs.some((s) => s.operation?.value.isNegative())));
 
+  // Read once: the header is the same for every row.
+  const nameOf = (role: "amount" | "debit" | "credit") =>
+    namedCurrency((headerCells[column(role) - 1] ?? "").trim());
+  const namedBy = { amount: nameOf("amount"), debit: nameOf("debit"), credit: nameOf("credit") };
+
   const events = data.map(({ r, i }): StatementEvent => {
     const flags = new Set<EventFlag>();
     const cut = (cell: string, trim = true): string | null => {
@@ -655,7 +660,7 @@ export function readEvents(
                 })
               : null));
     // #2336: a sum of a column that names one currency is never written silently in the column's other one.
-    const namedByHeader = namedCurrency((headerCells[column(used) - 1] ?? "").trim());
+    const namedByHeader = namedBy[used];
     const contradicts =
       !options.fixedCurrency &&
       !options.history &&

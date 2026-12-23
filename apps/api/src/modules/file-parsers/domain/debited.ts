@@ -36,7 +36,7 @@ export const ACCOUNT_CURRENCY_WORDS: readonly string[] = [
 ];
 
 /** A name that says the column is a sum or a payment. */
-const PAID_WORDS: ReadonlySet<string> = new Set([
+const PAID_WORDS: readonly string[] = [
   "amount",
   "paid",
   "sum",
@@ -47,17 +47,51 @@ const PAID_WORDS: ReadonlySet<string> = new Set([
   "сплачено",
   "importe",
   "kwota",
-]);
+];
+/** Words that may stand beside them in the name of the paid sum. Any other («Tax Amount») names another sum. */
+const PAID_QUALIFIERS: readonly string[] = ["local", "transaction", "currency", "charged", "in", "of", "the"];
+/** The same for the account's side. */
+const ACCOUNT_QUALIFIERS: readonly string[] = [
+  ...PAID_QUALIFIERS,
+  ...["account", "card", "billing", "billed", "settled", "settlement", "posted", "booked", "debited"],
+  ...["en", "la", "de", "del", "cuenta", "tarjeta", "cargado", "moneda", "divisa"],
+  ...["na", "w", "walucie", "rachunku", "karty", "ksiegowania"],
+  ...["в", "у", "на", "валюті", "валюте", "рахунку", "счета"],
+  ...["картки", "карты", "списання", "платежу", "платежа"],
+];
+
+const has = (list: readonly string[], word: string): boolean =>
+  list.some((x) => normalizeHeaderCell(x) === word);
+/** Whether a header is a sum's name and nothing else: a tax, a commission or a tip is never one. */
+const sumNamed = (header: string, qualifiers: readonly string[]): boolean => {
+  const words = normalizeHeaderCell(header).split(" ");
+  return (
+    words.some((w) => has(PAID_WORDS, w)) && words.every((w) => has(PAID_WORDS, w) || has(qualifiers, w))
+  );
+};
+/** A header without the words of a sum and of the account: «Debit amount» → «debit». */
+export const withoutSumWords = (header: string): string =>
+  normalizeHeaderCell(header)
+    .split(" ")
+    .filter((w) => !has(PAID_WORDS, w) && !has(ACCOUNT_QUALIFIERS, w))
+    .join(" ");
+/** The amount charged to the account («Amount», «Kwota na rachunku»), never «Importe comisión». */
+export const isAccountSum = (header: string): boolean => sumNamed(header, ACCOUNT_QUALIFIERS);
 
 const code = (cell: string): string | null => {
   const r = recognizeCurrency(cell);
   return r?.status === "code" ? r.code : null;
 };
 
-/** The currency a column's name says its sums are in: as `headerCurrency`, or a code that leads it («USD Amount»). */
+/**
+ * The currency a column's name says its sums are in: as `headerCurrency`, or a code that leads it before a sum's word
+ * («USD Amount»; «TOP up amount» and «ALL amounts» name none).
+ */
 export function namedCurrency(header: string): string | null {
-  const lead = /^\s*([A-Z]{3})\s+(?=.*\p{Ll})/u.exec(header)?.[1];
-  return headerCurrency(header) ?? (lead ? code(lead) : null);
+  // Linear tests: a lookahead behind `\s+` is quadratic in the header's blanks.
+  const lead = /\p{Ll}/u.test(header) ? /^\s*([A-Z]{3})\s+(\p{L}+)/u.exec(header) : null;
+  const beforeSum = !!lead && has(PAID_WORDS, normalizeHeaderCell(lead[2]!));
+  return headerCurrency(header) ?? (beforeSum ? code(lead[1]!) : null);
 }
 
 export interface ConvertedColumn {
@@ -68,8 +102,9 @@ export interface ConvertedColumn {
 /**
  * The column that is the paid amount when the chosen one (`chosen`, its header naming one currency) is converted: the
  * currency column prints other codes, and exactly one other column can be the amount. It must equal the converted one in
- * size on every row in the header's currency (at least one such row), or — with no such row — be named as a sum or a
- * payment. Null — nothing is proven, and the rows in another currency are asked about (`events.ts`).
+ * size on every row in the header's currency (a zero proves nothing), or — with no such row — be named only as a sum or
+ * a payment. A column that is empty where the converted one is not, or that lost its minus, is never taken. Null —
+ * nothing is proven, and the rows in another currency are asked about (`events.ts`).
  */
 export function paidColumn(
   facts: readonly ConvertedColumn[],
@@ -89,17 +124,18 @@ export function paidColumn(
   });
   if (candidates.length !== 1) return null;
   const paid = candidates[0]!;
-  let equal = 0;
-  let different = 0;
-  codes.forEach((c, row) => {
-    if (c !== own) return;
-    const a = read(facts[chosen]!.cells[row] ?? "");
-    const b = read(facts[paid]!.cells[row] ?? "");
-    if (a === null || b === null) return;
-    if (new Decimal(a).abs().eq(new Decimal(b).abs())) equal++;
-    else different++;
-  });
-  if (equal + different > 0) return different === 0 ? paid : null;
-  const words = normalizeHeaderCell(facts[paid]!.header!).split(" ");
-  return words.some((w) => PAID_WORDS.has(w)) ? paid : null;
+  const sum = (column: number, row: number) => {
+    const value = read(facts[column]!.cells[row] ?? "");
+    return value === null ? null : new Decimal(value);
+  };
+  const sums = codes.map((c, row) => ({ own: c === own, a: sum(chosen, row), b: sum(paid, row) }));
+  // The rows the converted column reads would lose their amount.
+  if (sums.some(({ a, b }) => a !== null && b === null)) return null;
+  // «8.34» beside «-6.16»: the paid column does not tell an expense from an income.
+  const signed = sums.some(({ a }) => a?.lt(0));
+  if (signed && sums.some(({ a, b }) => a && b && !a.isZero() && !b.isZero() && a.lt(0) !== b.lt(0)))
+    return null;
+  const proof = sums.filter((r) => r.own && r.a && r.b && !(r.a.isZero() && r.b.isZero()));
+  if (proof.length > 0) return proof.every(({ a, b }) => a!.abs().eq(b!.abs())) ? paid : null;
+  return sumNamed(facts[paid]!.header!, PAID_QUALIFIERS) ? paid : null;
 }

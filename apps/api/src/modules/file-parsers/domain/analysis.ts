@@ -491,8 +491,7 @@ const HEADER_WORDS: Readonly<Record<Exclude<Role, "ignore">, readonly string[]>>
  * other «Сума …» columns (the commission, the cashback, the operation's amount). The commission is «Сума комісій».
  */
 const MORE_HEADER_WORDS: Readonly<Partial<Record<Exclude<Role, "ignore">, readonly string[]>>> = {
-  amount: ["сума в валюті картки", "сума у валюті картки", ...debited.ACCOUNT_AMOUNT_WORDS],
-  currency: debited.ACCOUNT_CURRENCY_WORDS,
+  amount: ["сума в валюті картки", "сума у валюті картки"],
   fee: ["сума комісій", "комісій"],
   // IMP-02 FR 4 (S-047, #696): a Spanish export's reference («Referencia»), never a figure.
   reference: ["referencia"],
@@ -679,6 +678,14 @@ function codeColumn(facts: ColumnFacts): string | null {
   return values.every((c) => /^\d{1,4}$/.test(c)) ? word : null;
 }
 
+/** A header that is a side's name and nothing else («Cargo», «Debit amount»), never «Cargo comisión». */
+const sideOnly = (header: string): boolean =>
+  [header, debited.withoutSumWords(header)].some((h) =>
+    (["debit", "credit"] as const).some(
+      (r) => headerMatch(h, [...HEADER_WORDS[r], ...PAIR_WORDS[r]])?.score === 0.7,
+    ),
+  );
+
 /**
  * #2341: a purchase's header words count only beside a column of the account's side; a lone «Kwota transakcji» is the
  * amount.
@@ -691,13 +698,24 @@ function hasAccountSide(facts: readonly ColumnFacts[]): boolean {
       f.kind.kind === "number" &&
       !!f.header &&
       headerMatch(f.header, purchase) === null &&
-      (["amount", "debit", "credit"] as const).some(
-        (r) => roleHeaderWord(f.header!, r) !== null || (r !== "amount" && namesSide(f.header!, r)),
-      ),
+      (debited.isAccountSum(f.header) || sideOnly(f.header)),
   );
 }
 
-function roleScores(facts: ColumnFacts, purchase: boolean): Map<Role, { score: number; word?: string }> {
+/** The header words of the charge and of the purchase beside it (#2341), of a statement only. */
+function debitedWords(role: Role, purchase: boolean): readonly string[] {
+  if (role === "amount") return debited.ACCOUNT_AMOUNT_WORDS;
+  if (role === "currency") return debited.ACCOUNT_CURRENCY_WORDS;
+  if (purchase && role === "original-amount") return debited.PURCHASE_AMOUNT_WORDS;
+  if (purchase && role === "original-currency") return debited.PURCHASE_CURRENCY_WORDS;
+  return [];
+}
+
+function roleScores(
+  facts: ColumnFacts,
+  purchase: boolean,
+  history: boolean,
+): Map<Role, { score: number; word?: string }> {
   const scores = new Map<Role, { score: number; word?: string }>();
   // The day, the month and the year are never an amount, a fee or a text of the row: the date reads from them.
   if (facts.part) {
@@ -717,15 +735,9 @@ function roleScores(facts: ColumnFacts, purchase: boolean): Map<Role, { score: n
       continue;
     }
     if (code && MONEY_ROLES.has(role)) continue;
-    const bought = !purchase
-      ? []
-      : role === "original-amount"
-        ? debited.PURCHASE_AMOUNT_WORDS
-        : role === "original-currency"
-          ? debited.PURCHASE_CURRENCY_WORDS
-          : [];
+    const words = history ? [] : debitedWords(role, purchase);
     const header = facts.header
-      ? headerMatch(facts.header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? []), ...bought])
+      ? headerMatch(facts.header, [...HEADER_WORDS[role], ...(MORE_HEADER_WORDS[role] ?? []), ...words])
       : null;
     const score = header
       ? fits
@@ -1205,8 +1217,9 @@ function decideColumns(
   readCell: (role: Role, cell: string, compact?: boolean) => string | null,
   history: boolean,
 ): ColumnAnalysis[] {
+  // A history file keeps its reading (BUD-21): its amount is chosen apart, and the currency must stay that amount's.
   const purchase = hasAccountSide(facts);
-  const scored = facts.map((f) => roleScores(f, purchase));
+  const scored = facts.map((f) => roleScores(f, purchase, history));
   pairWords(facts, scored);
   // Greedy: the strongest (column, role) pairs first; a single role goes to one column only.
   const pairs = scored.flatMap((scores, i) => [...scores].map(([role, s]) => ({ i, role, score: s.score })));

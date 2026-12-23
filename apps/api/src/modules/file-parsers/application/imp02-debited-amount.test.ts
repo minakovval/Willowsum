@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
@@ -191,6 +192,27 @@ describe("IMP-02@PoC FR 3, FR 10: a sum of a column that names one currency is n
       ]),
     ],
     [
+      "the paid amounts lost their minus",
+      two("Amount Paid", "Amount (USD)", [
+        ["2026-10-05,Shop A", "8.34", "CAD", "-6.16"],
+        ["2026-10-06,Shop B", "80.01", "MXN", "-4.41"],
+        ["2026-10-07,Refund C", "9.35", "CAD", "6.91"],
+        ["2026-10-08,Shop D", "15.60", "USD", "-15.60"],
+      ]),
+    ],
+    [
+      "the paid column is empty where the converted one is not",
+      two("Local Amount", "Amount (USD)", [...spent.slice(0, 3), ["2026-10-08,Shop D", "", "USD", "-15.60"]]),
+    ],
+    ["a tax", two("Tax Amount", "Amount (USD)", spent.slice(0, 3))],
+    ["a tip", two("Tip amount", "Amount (USD)", spent.slice(0, 3))],
+    ["a discount", two("Discount amount", "Amount (USD)", spent.slice(0, 3))],
+    ["a running total", two("Running total", "Amount (USD)", spent.slice(0, 3))],
+    [
+      "a zero row proves nothing",
+      two("Tax", "Amount (USD)", [...spent.slice(0, 3), ["2026-10-08,Shop D", "0.00", "USD", "0.00"]]),
+    ],
+    [
       "only the converted column",
       parse([
         "Date,Description,Currency,Amount (USD)",
@@ -201,6 +223,18 @@ describe("IMP-02@PoC FR 3, FR 10: a sum of a column that names one currency is n
   ])("IMP-02@PoC FR 10: %s — the currency is asked", (_name, p) => {
     asked(p, 0, ["USD", "CAD"]);
     asked(p, 1, ["USD", "MXN"]);
+  });
+
+  it.each([
+    ["8.34", "80.01", "15.60"],
+    ["-8.34", "-80.01", ""],
+  ])("IMP-02@PoC FR 10: a row main reads right keeps its sum and sign (%s, %s, «%s»)", (a, b, own) => {
+    const p = two("Amount Paid", "Amount (USD)", [
+      ["2026-10-05,Shop A", a, "CAD", "-6.16"],
+      ["2026-10-06,Shop B", b, "MXN", "-4.41"],
+      ["2026-10-08,Shop D", own, "USD", "-15.60"],
+    ]);
+    expect(money(p)[2]).toEqual(["-15.60", "USD"]);
   });
 
   it("IMP-02@PoC FR 10: a row in the header's currency has no mark", () => {
@@ -227,6 +261,28 @@ describe("IMP-02@PoC FR 3, FR 10: a sum of a column that names one currency is n
     expect(money(p)).toEqual([
       ["-8.34", "CAD"],
       ["-5.00", "CAD"],
+    ]);
+  });
+});
+
+describe("BUD-21@PoC: the words of a charge and a purchase change nothing in a history file", () => {
+  it.each([
+    "Orig amount,Orig currency,Amount,Payment currency",
+    "Importe origen,Divisa origen,Importe en la cuenta,Divisa de la cuenta",
+    "Kwota transakcji,Waluta transakcji,Kwota na rachunku,Waluta rachunku",
+  ])("BUD-21@PoC FR 28: %s — an amount keeps its own currency", (names) => {
+    const p = parseHistory(
+      new TextEncoder().encode(
+        [
+          `Date,Category,Account,${names}`,
+          "2026-10-05,Food,Card,-8.34,CAD,-6.16,USD",
+          "2026-10-06,Food,Card,-80.01,MXN,-4.41,USD",
+        ].join("\n"),
+      ),
+    );
+    expect(p.rows.map((r) => [r.amount, r.currency])).toEqual([
+      ["-8.34", "CAD"],
+      ["-80.01", "MXN"],
     ]);
   });
 });
