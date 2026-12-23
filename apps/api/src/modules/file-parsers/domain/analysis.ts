@@ -1,6 +1,6 @@
 import { amountMark, headerCurrency, isCodeLike, isCurrencyCell, recognizeCurrency } from "./currency.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
-import { normalizeHeaderCell } from "./format.ts";
+import { normalizeHeaderCell, repeatsHeader } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
@@ -1374,8 +1374,10 @@ export function analyzeTable(
 ): StatementAnalysis {
   const from = headerRow === null ? firstRow : headerRow + 1;
   const data = rows.slice(from).filter((r) => filled(r) >= 2);
-  const sample = data.slice(0, ANALYSIS_LIMITS.sampleRows);
   const header = headerRow === null ? null : rows[headerRow]!;
+  // The rows the columns' facts are told from: a header repeated below holds no values (`dataRows` still counts it).
+  const valued = header === null ? data : data.filter((r) => !repeatsHeader(r, header));
+  const sample = valued.slice(0, ANALYSIS_LIMITS.sampleRows);
   const width = Math.max(header?.length ?? 0, ...sample.map((r) => r.length), 0);
   const tableEvidence: Evidence[] =
     headerRow === null
@@ -1386,8 +1388,8 @@ export function analyzeTable(
   tableEvidence.push({ code: "data-rows", count: data.length });
   // IMP-06@main-flows FR 1: the date in three columns, by the headers' words or by the cells (a mixed-language table).
   const dateParts = detectDateParts(
-    data,
-    data.map((_, i) => i),
+    valued,
+    valued.map((_, i) => i),
     Array.from({ length: width }, (_, i) => header?.[i]?.trim() || null),
   );
   const partOf = (column: number): ColumnFacts["part"] =>

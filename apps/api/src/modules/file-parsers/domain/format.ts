@@ -1,4 +1,5 @@
 import { isCurrencyCode } from "@willowsum/domain-kernel";
+import { dateCell, numberCell } from "./values.ts";
 
 /**
  * The format's signature (IMP-06@PoC FR 7): the normalised header, the number of columns and the labels of the
@@ -60,6 +61,33 @@ const width = (row: readonly string[]): number => {
 };
 
 const filled = (row: readonly string[]): string[] => row.map((c) => c.trim()).filter((c) => c !== "");
+
+/** A title as two tables compare it: unlike the signature's, with its currency and digits («Amount (USD)»). */
+const titleOf = (cell: string): string =>
+  cell
+    .normalize("NFKC")
+    .replace(/[\s:]+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/**
+ * A row under the header that only repeats its titles (the header of a second table): no date or number, and at least two
+ * cells, half of the filled ones or more, say the title of their own column. It stays a row of the table, read as no
+ * operation, but its words are no values of a column: every fact about what a column holds is told without it
+ * (IMP-01@PoC FR 5).
+ */
+export function repeatsHeader(row: readonly string[], header: readonly string[]): boolean {
+  let words = 0;
+  let same = 0;
+  for (let c = 0; c < row.length; c++) {
+    const cell = row[c]!.trim();
+    if (cell === "") continue;
+    if (dateCell(cell) !== null || numberCell(cell) !== null) return false;
+    words += 1;
+    if (titleOf(cell) === titleOf(header[c] ?? "")) same += 1;
+  }
+  return same >= 2 && same * 2 >= words;
+}
 
 /** The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:». */
 export function findHeaderRow(rows: readonly (readonly string[])[], from: number): number | null {

@@ -13,7 +13,7 @@
  */
 import { isDateHeader, namesSide } from "./analysis.ts";
 import { headerCurrency, isCurrencyCell } from "./currency.ts";
-import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
+import { findHeaderRow, normalizeHeaderCell, repeatsHeader } from "./format.ts";
 import { ACCOUNT_HEADER_WORDS } from "./pairs.ts";
 import { TABLE_LIMITS } from "./table.ts";
 import {
@@ -196,7 +196,9 @@ export function findAccountColumn(
 ): AccountColumn | null {
   if (headerRow === null) return null;
   const header = rows[headerRow] ?? [];
-  const data = rows.slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows);
+  const data = rows
+    .slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows)
+    .filter((r) => !repeatsHeader(r, header));
   let best: AccountColumn | null = null;
   const short = shortDateColumns(data, header);
   for (let c = 0; c < Math.min(header.length, TABLE_LIMITS.maxColumns); c++) {
@@ -238,7 +240,7 @@ export function splitByAccountColumn(
   const unassigned: number[] = [];
   for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i]!;
-    if (row.every((c) => c.trim() === "")) continue;
+    if (row.every((c) => c.trim() === "") || repeatsHeader(row, rows[headerRow]!)) continue;
     const t = cellAt(row, column);
     if (t === "") {
       unassigned.push(i);
