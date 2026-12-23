@@ -1428,3 +1428,23 @@ describe("IMP-15@main-flows FR 7 — the file's row of the wide format (#1622)",
     await waitFor(() => expect(numbers()).toEqual(["11"]));
   }, 30_000);
 });
+
+describe("DS-14@accounts FR 12 — the step's buttons stand in the pinned action bar", () => {
+  const bar = () => screen.getByRole("group", { name: "Дії майстра" });
+
+  it.each([
+    ["ready", () => new Server([row(1)]), false],
+    ["blocked", longServer, true],
+  ] as const)(
+    "DS-14@accounts AC10, SCR-02 «Майстер»: %s — «Назад» and «Застосувати» are in the pinned bar",
+    async (_, server, blocked) => {
+      const { client } = api(server());
+      renderAt(at(), client);
+      await screen.findByRole("heading", { name: "Як ми прочитали" });
+      await waitFor(() => expect(isDisabled(applyButton())).toBe(blocked));
+      expect(bar().parentElement!.classList.contains("ws-action-bar")).toBe(true);
+      expect(bar().contains(applyButton())).toBe(true);
+      expect(bar().contains(screen.getByRole("link", { name: "Назад" }))).toBe(true);
+    },
+  );
+});

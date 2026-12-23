@@ -161,15 +161,6 @@
   gap: var(--ws-space-2);
 }
 
-.imp-footer {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ws-space-3);
-  padding-block-start: var(--ws-space-4);
-  border-block-start: 1px solid var(--ws-line);
-}
-
 .imp-spacer {
   flex: 1;
 }
@@ -1017,12 +1008,6 @@
 .imp-done-extra .imp-result-tile-n {
   font-family: inherit;
   font-size: inherit;
-}
-
-.imp-done-status {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .imp-cancel-blocks {

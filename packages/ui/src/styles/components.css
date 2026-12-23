@@ -1122,6 +1122,26 @@
   border-radius: var(--ws-radius-card, var(--ws-radius-lg));
 }
 
+/* The same card under the rules editor, which is a page of the wizard with its own wrapper (`.imr`). */
+[data-design="v2"] .imr .ws-wizard-bar {
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-card, var(--ws-radius-lg));
+}
+
+/*
+ * Narrow window, rules editor: its two actions do not fit one row beside «Скасувати», so they wrap one by one and the
+ * bar stays at two rows instead of three. DOM order and tab order do not change.
+ */
+@media (max-width: 40rem) {
+  .imr .ws-wizard-bar-actions {
+    display: contents;
+  }
+
+  .imr .ws-wizard-bar-actions > :last-child {
+    margin-inline-start: auto;
+  }
+}
+
 /*
  * E2 finding (DS-06@ds AC2, CMP-03@ds AC 13 for the same native control): the browser draws a disabled page-size list at
  * 0.7 opacity, which turns `disabled-ink` into 2.96 : 1 on `disabled-bg`; the value is read, so it keeps the full colour.
