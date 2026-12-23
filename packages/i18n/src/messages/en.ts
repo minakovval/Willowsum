@@ -415,6 +415,8 @@ export const en: Messages = {
   "stepper.form": "Form steps",
   "stepper.step": "Step {number}: {step}",
   "stepper.step.current": "Step {number}: {step} — current",
+  "stepper.step.notNeeded": "Step {number}: {step} — not needed",
+  "stepper.note.notNeeded": "not needed",
   "stepper.step.done": "Step {number}: {step} — completed",
   "stepper.step.unavailable": "Step {number}: {step} — not available yet",
   "stepper.step.error": "Step {number}: {step} — has an error",

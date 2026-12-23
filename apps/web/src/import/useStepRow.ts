@@ -4,10 +4,11 @@ import { buildStepRow, diffStepRow, finishBlocked, type StepperStep } from "@wil
 import { useAuthApi } from "../auth/api.ts";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { loadBatch } from "./api.ts";
+import { loadBatch, loadParse, loadReadiness } from "./api.ts";
 import { loadAccountRows } from "./accountsApi.ts";
 import { rowId } from "./accountsModel.ts";
 import { loadFileCategories } from "./categoriesApi.ts";
+import { blockerOf, type Refusal } from "./readiness.ts";
 
 export type WizardStep = "files" | "accounts" | "categories" | "review" | "result";
 
@@ -19,43 +20,107 @@ const LABEL: Record<WizardStep, MessageKey> = {
   result: "import.step.result",
 };
 
+export interface RowStep {
+  readonly id: WizardStep;
+  readonly label: string;
+  /** Nothing to choose here: «Далі» and «Назад» go past it. */
+  readonly skipped: boolean;
+  /** `skipped` is known from the server, so the row may say «не потрібен». */
+  readonly notNeeded: boolean;
+}
+
 /**
- * CMP-14@main-flows «Крок, якого може не бути»: the row of the wizard's steps. «Категорії» (IMP-08@main-flows FR 5, FR 9)
- * is in it only for a file with the user's category column.
+ * CMP-14@main-flows «Крок, якого може не бути»: the row of the wizard's steps is always the same five. «Категорії»
+ * (IMP-08@main-flows FR 5, FR 9) has something to choose only for a file with the user's category column; `null` — not
+ * known yet (the files are still being read, or their lists cannot be read).
  */
-export function stepRow(
-  t: (key: MessageKey) => string,
-  categories: boolean,
-): { id: WizardStep; label: string }[] {
+export function stepRow(t: (key: MessageKey) => string, categories: boolean | null): RowStep[] {
   return buildStepRow(
     (["files", "accounts", "categories", "review", "result"] as const).map((id) => ({
       id,
       label: t(LABEL[id]),
-      exists: id !== "categories" || categories,
+      exists: id !== "categories" || categories === true,
     })),
-  );
+  ).map(({ id, label, skipped }) => ({ id, label, skipped, notNeeded: skipped && categories === false }));
 }
 
-/** The step before and after `id` in the row (`null` — none). */
+/** The nearest step before or after `id` that has something to do (`null` — none). */
 export const neighbour = (
-  row: readonly { id: WizardStep }[],
+  row: readonly { id: WizardStep; skipped?: boolean }[],
   id: WizardStep,
   by: -1 | 1,
-): WizardStep | null => row[row.findIndex((r) => r.id === id) + by]?.id ?? null;
+): WizardStep | null => {
+  for (let i = row.findIndex((r) => r.id === id) + by; row[i]; i += by)
+    if (!row[i]!.skipped) return row[i]!.id;
+  return null;
+};
 
 /** The address of a step of the batch. */
 export const stepHref = (batchId: string, id: WizardStep): string => hrefFor(importPath(batchId, id));
 
-/** The steps of the row as the stepper shows them: the earlier ones done and open, this one current, the later ones closed. */
+/**
+ * The steps of the row as the stepper shows them. An earlier step carries the done mark only when the server's readiness
+ * says nothing of it is left (`unfinished`; `null` — not known, so no mark), never by its place alone; it stays open.
+ */
 export function stepperState(
-  row: readonly { id: WizardStep; label: string }[],
+  row: readonly RowStep[],
   current: WizardStep,
-): { label: string; state: "done" | "current" | "unavailable" }[] {
+  unfinished: ReadonlySet<WizardStep> | null,
+): StepperStep[] {
   const at = row.findIndex((r) => r.id === current);
-  return row.map((r, i) => ({
-    label: r.label,
-    state: i < at ? "done" : i === at ? "current" : "unavailable",
-  }));
+  return row.map((r, i) => {
+    const note = r.notNeeded ? { notNeeded: true } : {};
+    const state =
+      i === at
+        ? "current"
+        : i > at || r.notNeeded
+          ? "unavailable"
+          : unfinished === null || r.skipped || unfinished.has(r.id)
+            ? "available"
+            : "done";
+    return { label: r.label, state, ...note };
+  });
+}
+
+/** The step where a refusal of the server's readiness is settled. */
+const owner = (refusals: readonly Refusal[]): WizardStep[] =>
+  refusals.map((r) => (blockerOf([r])?.blocker === "accounts" ? "accounts" : "review"));
+
+/**
+ * What of the batch is still unfinished, by step; asked from the second step on. An applied import (rolled back too) has
+ * nothing left; an answer that cannot be read is `null`.
+ */
+function useUnfinished(batchId: string | null, current: WizardStep): ReadonlySet<WizardStep> | null {
+  const api = useAuthApi();
+  const [known, setKnown] = useState<{ at: string; steps: ReadonlySet<WizardStep> | null } | null>(null);
+  const at = batchId && current !== "files" ? `${batchId}/${current}` : null;
+  useEffect(() => {
+    if (!at || !batchId) return;
+    let live = true;
+    void (async () => {
+      const [batch, parse, readiness] = await Promise.all([
+        loadBatch(api, batchId),
+        loadParse(api, batchId),
+        loadReadiness(api, batchId),
+      ]);
+      const state = batch.ok ? batch.data.state : null;
+      let steps: Set<WizardStep> | null = null;
+      if (state === "applied" || state === "rolled-back") steps = new Set();
+      else if (readiness.ok && parse.ok) {
+        steps = new Set(readiness.data.ready ? [] : owner(readiness.data.refusals));
+        // The rows of an undecided account cannot be checked yet, so «Перевірка» is not finished either.
+        if (steps.has("accounts")) steps.add("review");
+        // With no file read, no step is finished, whatever the readiness lists.
+        if (!parse.data.files.some((f) => f.state === "parsed"))
+          steps = new Set(["files", "accounts", "categories", "review"]);
+      }
+      if (live) setKnown({ at, steps });
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, batchId, at]);
+  return known && known.at === at ? known.steps : null;
 }
 
 /**
@@ -66,9 +131,9 @@ export function stepperState(
 function useCategoriesKnown(
   batchId: string | null,
   fileIds?: readonly string[],
-): { has: boolean; settled: boolean } {
+): { has: boolean; settled: boolean; read: boolean } {
   const api = useAuthApi();
-  const [known, setKnown] = useState({ has: false, settled: false });
+  const [known, setKnown] = useState({ has: false, settled: false, read: false });
   const key = fileIds ? fileIds.join(",") : null;
   useEffect(() => {
     if (!batchId) return;
@@ -80,7 +145,12 @@ function useCategoriesKnown(
         ids = b.ok ? b.data.fileList.filter((f) => f.status === "accepted").map((f) => f.id) : [];
       }
       const lists = await Promise.all(ids.map((id) => loadFileCategories(api, batchId, id)));
-      if (live) setKnown({ has: lists.some((o) => o.ok && o.data.applicable), settled: ids.length > 0 });
+      if (live)
+        setKnown({
+          has: lists.some((o) => o.ok && o.data.applicable),
+          settled: ids.length > 0,
+          read: lists.every((o) => o.ok),
+        });
     })();
     return () => {
       live = false;
@@ -155,11 +225,16 @@ export function useWizardRow(
   batchId: string | null,
   current: WizardStep,
   fileIds?: readonly string[],
-): { row: { id: WizardStep; label: string }[]; steps: StepperStep[]; blocked: boolean } {
-  const { has, settled } = useCategoriesKnown(batchId, fileIds);
+): { row: RowStep[]; steps: StepperStep[]; blocked: boolean } {
+  const { has, settled, read } = useCategoriesKnown(batchId, fileIds);
+  const unfinished = useUnfinished(batchId, current);
   const accountIds = useAccountRowIds(batchId);
-  const row = useMemo(() => stepRow(t, has), [t, has]);
-  const key = row.map((r) => r.id).join(",");
+  const categories = has ? true : settled && read ? false : null;
+  const row = useMemo(() => stepRow(t, categories), [t, categories]);
+  const key = row
+    .filter((r) => !r.skipped)
+    .map((r) => r.id)
+    .join(",");
   // The first pass over «Файли» builds the row (files are still being added): it is remembered from the later steps, and
   // on «Файли» only once it is remembered, that is after a return.
   const before = batchId && settled ? readRow(batchId) : null;
@@ -196,7 +271,7 @@ export function useWizardRow(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [batchId, next, key, seenKey]);
   const hasNew = (id: WizardStep) => (id === "categories" ? fresh : id === "accounts" && freshAccounts);
-  const steps = stepperState(row, current).map<StepperStep>((s, i) =>
+  const steps = stepperState(row, current, unfinished).map<StepperStep>((s, i) =>
     row[i] && hasNew(row[i].id) && s.state !== "current"
       ? { label: s.label, state: "error", reason: "new" }
       : s,

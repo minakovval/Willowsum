@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Banner, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
-import type { IconName } from "@willowsum/ui";
+import type { IconName, StepperStep } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
@@ -13,7 +13,7 @@ import { useDone } from "./useDone.ts";
 import { useErrorFiles, type ErrorFiles as ErrorFilesState } from "./useErrorFiles.ts";
 import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
 import { blockerOf, type Blocker, type Refusal } from "./readiness.ts";
-import { stepHref } from "./useStepRow.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
@@ -44,6 +44,13 @@ const DEFINITIVE = new Set([
 ]);
 
 /**
+ * CMP-14@main-flows «Поведінка»: after the apply the earlier steps are shown passed and are not pressed. The server has
+ * written the batch, so this does not wait for the row's own reads: a readiness asked during the apply answers 409.
+ */
+const passed = (s: StepperStep): StepperStep =>
+  s.state === "current" || s.notNeeded ? s : { label: s.label, state: "done", locked: true };
+
+/**
  * IMP-08@PoC c) (wave 2, row 138): S-174 «Результат» — canvas PocMoneyImport3 and its «Тексти» board PocMoneyImport3Texts.
  * Opening `/import/<batch>/result` (where «Застосувати» of the review leads) applies the reviewed batch and shows the outcome:
  * the counts of created, replaced and skipped rows, what is left to do after it — the pairs of transfers («Пари · N»), the
@@ -55,16 +62,15 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const step = useResultStep(batchId);
   const { view } = step;
 
+  const { row, steps } = useWizardRow(t, batchId, "result");
   const head = (
     <Stepper
-      steps={[
-        { label: t("import.step.files"), state: "done" },
-        { label: t("import.step.review"), state: "done" },
-        { label: t("import.step.result"), state: "current" },
-      ]}
+      size="page"
+      steps={view.kind === "done" ? steps.map(passed) : steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        window.location.assign(hrefFor(importPath(batchId, i === 0 ? "files" : "review")));
+        const r = row[i];
+        if (r && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
