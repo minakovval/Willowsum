@@ -837,18 +837,26 @@ export async function transferCandidates(
     i_batch: string | null;
     refused?: boolean;
   }>(
-    `SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
+    // The candidate searches of pairs (this one, refund-reads.ts, hold-reads.ts) join the space's operations with
+    // themselves. Without statistics of a space (a first large import before autovacuum) the planner takes such a join
+    // for one row and reads the whole space again for each debit. So the space is read once, with every one-sided
+    // condition (a further condition on the operations belongs there), and the sides are joined from that copy.
+    `WITH free AS MATERIALIZED (
+       SELECT id, household_id, account_id, amount, currency, occurred_on, import_batch_id
+         FROM transactions
+        WHERE household_id = $1 AND status = 'posted' AND NOT hidden AND split_mode IS NULL AND transfer_id IS NULL
+          -- IMP-03 FR 22: a one-sided transfer marked «Це переказ» is in no pair.
+          AND one_sided IS DISTINCT FROM 'marked'
+     ),
+     o AS MATERIALIZED (SELECT * FROM free WHERE amount < 0),
+     i AS MATERIALIZED (SELECT * FROM free WHERE amount > 0)
+     SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
             o.occurred_on::text AS o_date, i.id AS i_id, i.account_id AS i_account, i.amount::text AS i_amount,
             i.currency AS i_currency, i.occurred_on::text AS i_date, o.import_batch_id AS o_batch,
             i.import_batch_id AS i_batch${query.includeRefused ? `, ${REFUSED_PAIR} AS refused` : ""}
-       FROM transactions o
-       JOIN transactions i ON i.household_id = o.household_id
-      WHERE o.household_id = $1 AND o.amount < 0 AND i.amount > 0
-        AND (i.account_id <> o.account_id OR i.currency <> o.currency)
-        AND o.status = 'posted' AND i.status = 'posted' AND NOT o.hidden AND NOT i.hidden
-        AND o.split_mode IS NULL AND i.split_mode IS NULL AND o.transfer_id IS NULL AND i.transfer_id IS NULL
-        -- IMP-03 FR 22: a one-sided transfer marked «Це переказ» is in no pair.
-        AND o.one_sided IS DISTINCT FROM 'marked' AND i.one_sided IS DISTINCT FROM 'marked'
+       FROM o
+       JOIN i ON i.household_id = o.household_id
+      WHERE (i.account_id <> o.account_id OR i.currency <> o.currency)
         AND i.occurred_on BETWEEN o.occurred_on - $2::int AND o.occurred_on + $2::int
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
         ${query.includeRefused ? "" : `AND NOT ${DISMISSED_PAIR}`}
