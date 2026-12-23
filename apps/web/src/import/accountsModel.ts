@@ -35,7 +35,7 @@ export const offeredBalance = (r: AccountRow): Choice["balances"] =>
 
 /**
  * FR 7, FR 8: the choice of a row read again with another currency — the old offer that the person left as it was gives
- * way to the file's closing balance as it is read now; a typed or a cleared balance stays.
+ * way to the file's closing balance as it is read now, and so does a cleared one; a typed balance stays.
  */
 export function reoffered(c: Choice, before: AccountRow, now: AccountRow): Choice {
   const old = before.suggestedBalance;
