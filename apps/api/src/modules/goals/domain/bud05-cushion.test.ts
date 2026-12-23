@@ -84,3 +84,16 @@ describe("BUD-05@poc FR 10: spending as the budget counts it", () => {
     });
   });
 });
+
+describe("BUD-05@poc FR 10: the window ends with the month of the last operation (#2306)", () => {
+  it("BUD-05@poc AC16: ends 1, 3 and 12 months back, over a year boundary", () => {
+    expect(cushionWindow("2026-11-15", "2026-10-02")).toEqual(cushionWindow("2026-11-15"));
+    expect(cushionWindow("2026-11-15", "2026-08-31")).toEqual({ from: "2026-03-01", to: "2026-08-31" });
+    expect(cushionWindow("2026-11-15", "2025-11-01")).toEqual({ from: "2025-06-01", to: "2025-11-30" });
+    expect(cushionWindow("2027-03-01", "2026-12-31")).toEqual({ from: "2026-07-01", to: "2026-12-31" });
+  });
+
+  it("BUD-05@poc FR 10: without an operation before the current month the window is as before", () => {
+    expect(cushionWindow("2026-11-15", null)).toEqual({ from: "2026-05-01", to: "2026-10-31" });
+  });
+});

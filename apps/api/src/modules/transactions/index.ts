@@ -82,6 +82,7 @@ import {
 } from "./adapters/index.ts";
 import {
   countedInWindow,
+  countedLastDate,
   spendCandidates,
   type CountedTransaction,
   type SpendCandidate,
@@ -98,6 +99,8 @@ import {
   manualPairSides,
   oneSidedTransfers,
   pairingSingles,
+  joinedTransferCount,
+  obviousFacts,
   pairingTexts,
   tableTransferSides,
   type ConfirmedPair,
@@ -120,6 +123,7 @@ import {
   applyHandOff,
   SOURCE_MODULE,
   flagOneSided,
+  lockBoth,
   markTransfer,
   moveAccountTransactions,
   ROLLBACK_RECOVERY_LISTED,
@@ -133,6 +137,7 @@ import {
   type HandOffDeps,
   type ImportCounts,
   type TransactionHandOff,
+  type SystemJoin,
   type ImportPlanContext,
   type ImportWriteInput,
   type ImportWriteResult,
@@ -141,6 +146,7 @@ import {
   type RollbackCategory,
   type RollbackPreview,
   type TransferDeps,
+  type ObviousFacts,
 } from "./application/index.ts";
 import { logEvent } from "../../platform/telemetry/signals.ts";
 
@@ -249,8 +255,16 @@ export function createTransactionsErasure(db: ModuleDatabase): TransactionsErasu
 export interface TransferCandidates {
   candidatePairs(
     householdId: string,
-    query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
-  ): Promise<{ readonly outflow: CandidateSide; readonly inflow: CandidateSide }[]>;
+    query: {
+      readonly windowDays: number;
+      readonly sameCurrencyMinShare: string;
+      readonly limit: number;
+      /** IMP-03@PoC FR 26: also the pairs a person rejected or unpaired, marked `refused`. */
+      readonly includeRefused?: boolean;
+    },
+  ): Promise<
+    { readonly outflow: CandidateSide; readonly inflow: CandidateSide; readonly refused?: boolean }[]
+  >;
   /**
    * IMP-03@PoC FR 24 («Позначити як переказ»): the transaction `transactionId` of the space (null `chosen` — none) and
    * the free transactions of the opposite direction on another account (or another currency of its account) within
@@ -300,6 +314,10 @@ export interface TransferCandidates {
    * newest first, at most `limit`. Read only.
    */
   manualSides(householdId: string, query: ManualSidesQuery): Promise<readonly PairListSide[]>;
+  /** IMP-03@PoC FR 25–27: the facts the obvious-pair rule reads of the transactions `ids`. Read only. */
+  obviousFacts(householdId: string, ids: readonly string[]): Promise<readonly ObviousFacts[]>;
+  /** IMP-03@PoC FR 17: how many transfers the system joined in the search of the import batch. Read only. */
+  joinedCount(householdId: string, batchId: string): Promise<number>;
   /** IMP-03@PoC FR 18, FR 22 «Односторонні»: the flagged and marked one-sided transfers still free; newest first. */
   oneSided(
     householdId: string,
@@ -337,6 +355,9 @@ export interface TransferCandidates {
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
 export function createTransferCandidates(db: ModuleDatabase): TransferCandidates {
   return {
+    obviousFacts: (householdId, ids) => db.inHousehold(householdId, (q) => obviousFacts(q, householdId, ids)),
+    joinedCount: (householdId, batchId) =>
+      db.inHousehold(householdId, (q) => joinedTransferCount(q, householdId, batchId)),
     candidatePairs: (householdId, query) =>
       db.inHousehold(householdId, (q) => transferCandidates(q, householdId, query)),
     counterpartsOf: (householdId, transactionId, query) =>
@@ -426,6 +447,8 @@ export type {
   SingleSide,
 };
 
+export type { ObviousFacts, SystemJoin };
+
 /**
  * BUD-01@PoC FR 7, AC4 (#722 D): «Позначити як переказ» of a pair for module transfer-matching's card payments — the
  * same mark as the route's (application markTransfer: both rows locked, the accounts' money locks, the journal's
@@ -436,6 +459,21 @@ export type {
  */
 export interface TransferMarking {
   mark(householdId: string, actorAccountId: string, outflowId: string, inflowId: string): Promise<boolean>;
+  /**
+   * IMP-03@PoC FR 28: the same mark by the system (audit actor — the system, the pair marked as joined by it). False —
+   * refused, or `join.allows` no longer holds under the rows' locks: nothing changed.
+   */
+  join(householdId: string, outflowId: string, inflowId: string, join: SystemJoin): Promise<boolean>;
+  /**
+   * `work` while the two transactions' rows are locked: no transfer mark, «Це не переказ», split, hiding or edit of
+   * either commits meanwhile (for a refund pair the system joins, whose tables are other modules'). `facts` — the rows as
+   * read under those locks. `work` runs even when a row is not there: an absent one is absent from `facts`.
+   */
+  holding<T>(
+    householdId: string,
+    ids: readonly [string, string],
+    work: (facts: readonly ObviousFacts[]) => Promise<T>,
+  ): Promise<T>;
 }
 
 export function createTransferMarking(
@@ -446,6 +484,8 @@ export function createTransferMarking(
     readonly audit: Pick<AuditLog, "record">;
     readonly newId: () => string;
     readonly rates: TransferDeps["rates"];
+    /** IMP-03@PoC FR 12, FR 26: a side of a confirmed refund pair is refused, as by the route. */
+    readonly inRefundPair: NonNullable<TransferDeps["inRefundPair"]>;
   },
 ): TransferMarking {
   const deps: TransferDeps = {
@@ -454,38 +494,57 @@ export function createTransferMarking(
     audit: transactionAudit(ports.audit),
     newId: ports.newId,
     rates: ports.rates,
+    inRefundPair: ports.inRefundPair,
     // Not read by the mark: no date is typed, no status set, nothing hidden.
     today: () => Promise.reject(new Error("the transfer mark reads no date")),
     statesEnabled: () => Promise.resolve(false),
     duplicates: null,
   };
+  async function run(
+    householdId: string,
+    actorAccountId: string | null,
+    outflowId: string,
+    inflowId: string,
+    system: SystemJoin | null,
+  ): Promise<boolean> {
+    const result = await markTransfer(
+      deps,
+      (work) => db.inHousehold(householdId, (q) => work(transactionsTx(q))),
+      // A system join writes no person as its actor (markTransfer ignores the caller's account then).
+      { householdId, accountId: actorAccountId ?? "" },
+      outflowId,
+      inflowId,
+      null,
+      system,
+    );
+    if (result.kind !== "ok") return false;
+    try {
+      for (const h of result.handOffs)
+        await applyHandOff(
+          deps,
+          transactionRows((work) => db.inHousehold(householdId, work)),
+          householdId,
+          h,
+        );
+    } catch (error) {
+      // The jobs are queued: the worker finishes them (class only, never a value).
+      logEvent("transactions.hand_off_deferred", "warn", {
+        "ws.module": "transactions",
+        "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+      });
+    }
+    return true;
+  }
   return {
-    async mark(householdId, actorAccountId, outflowId, inflowId) {
-      const result = await markTransfer(
-        deps,
-        (work) => db.inHousehold(householdId, (q) => work(transactionsTx(q))),
-        { householdId, accountId: actorAccountId },
-        outflowId,
-        inflowId,
-      );
-      if (result.kind !== "ok") return false;
-      try {
-        for (const h of result.handOffs)
-          await applyHandOff(
-            deps,
-            transactionRows((work) => db.inHousehold(householdId, work)),
-            householdId,
-            h,
-          );
-      } catch (error) {
-        // The jobs are queued: the worker finishes them (class only, never a value).
-        logEvent("transactions.hand_off_deferred", "warn", {
-          "ws.module": "transactions",
-          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
-        });
-      }
-      return true;
-    },
+    mark: (householdId, actorAccountId, outflowId, inflowId) =>
+      run(householdId, actorAccountId, outflowId, inflowId, null),
+    join: (householdId, outflowId, inflowId, join) => run(householdId, null, outflowId, inflowId, join),
+    holding: (householdId, [first, second], work) =>
+      db.inHousehold(householdId, async (q) => {
+        const tx = transactionsTx(q);
+        await lockBoth(tx, householdId, first, second);
+        return work(await tx.obviousFacts(householdId, [first, second]));
+      }),
   };
 }
 
@@ -1210,6 +1269,8 @@ export interface GoalTransactions {
    * «Одноразова витрата» (BUD-06@PoC FR 8; false while `transactions.one-off` is off).
    */
   countedInWindow(householdId: string, from: string, to: string): Promise<readonly CountedTransaction[]>;
+  /** FR 10: the date of the last such transaction up to `until` (inclusive), by its own date; null — none. */
+  countedLastDate(householdId: string, until: string): Promise<string | null>;
   /**
    * FR 8 «Витратити» (#559): a page of the outgoing «Проведена» shown transactions in `currency` (no merged duplicate,
    * no side of a transfer) on `accountId` (null — any account of the space), not in `excluded`, matching `search`;
@@ -1239,6 +1300,8 @@ export function createGoalTransactions(db: ModuleDatabase, options: OneOffSwitch
       const oneOffs = await oneOffOn(options, householdId);
       return db.inHousehold(householdId, (q) => countedInWindow(q, householdId, from, to, oneOffs));
     },
+    countedLastDate: (householdId, until) =>
+      db.inHousehold(householdId, (q) => countedLastDate(q, householdId, until)),
     spendCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => spendCandidates(q, householdId, query)),
   };

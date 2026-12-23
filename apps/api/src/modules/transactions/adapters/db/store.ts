@@ -4,6 +4,7 @@ import { filterValue } from "../../../../platform/http/list-query.ts";
 import { defineList, type AmountGroup } from "../../../../platform/lists/list-engine.ts";
 import { z } from "zod";
 import { manualFieldList, type StoredTransaction, type TransactionsTx } from "../../application/index.ts";
+import { obviousFacts } from "./pair-reads.ts";
 import {
   REVIEW_STATES,
   TRANSACTION_STATUSES,
@@ -489,6 +490,28 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         ],
       );
     },
+    obviousFacts: (householdId, ids) => obviousFacts(q, householdId, ids),
+    async markJoinedBySystem(householdId, id, batchId) {
+      await q.query(
+        `UPDATE transfers SET joined_by_system = true, joined_batch_id = $3 WHERE household_id = $1 AND id = $2`,
+        [householdId, id, batchId],
+      );
+    },
+    async isPairRefused(householdId, outflowId, inflowId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM transfer_dismissals WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3
+         UNION ALL SELECT 1 FROM transfer_unpairs WHERE household_id = $1 AND outflow_id = $2 AND inflow_id = $3`,
+        [householdId, outflowId, inflowId],
+      );
+      return rows.length > 0;
+    },
+    async insertTransferUnpair(householdId, outflowId, inflowId) {
+      await q.query(
+        `INSERT INTO transfer_unpairs (household_id, outflow_id, inflow_id) VALUES ($1, $2, $3)
+         ON CONFLICT DO NOTHING`,
+        [householdId, outflowId, inflowId],
+      );
+    },
     async setTransferFeeCategory(householdId, id, categoryId) {
       await q.query(`UPDATE transfers SET fee_category_id = $3 WHERE household_id = $1 AND id = $2`, [
         householdId,
@@ -766,17 +789,39 @@ export interface CandidateSide {
 }
 
 /**
+ * «Не пара» of the pair (o, i). Every new transaction asks for the candidates, so the plain read keeps a bare NOT EXISTS
+ * (an anti-join) and no `refused` column: under an OR, or selected, it is a subplan costed per pair. The query is then
+ * slower, and on a young table the estimate can pass jit_above_cost: PostgreSQL compiles the query on some of the
+ * creates, about 0.4 s each, while the others wait for a connection (FLW-41's load test: 503).
+ */
+const DISMISSED_PAIR = `EXISTS (SELECT 1 FROM transfer_dismissals d
+                     WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)`;
+/** «Не пара», or a person took the pair apart (IMP-03@PoC FR 26). */
+const REFUSED_PAIR = `(${DISMISSED_PAIR}
+              OR EXISTS (SELECT 1 FROM transfer_unpairs u
+                          WHERE u.household_id = o.household_id AND u.outflow_id = o.id AND u.inflow_id = i.id))`;
+
+/**
  * The candidate pairs of a space for module transfer-matching (FIN-03 FR 5): a debit and a credit on two accounts (or,
  * IMP-03 FR 2, an exchange: on two wallets of one account in two currencies) within
  * `windowDays`, both posted, shown, not split and in no transfer; in one currency the credit at most the debit and at
  * least `sameCurrencyMinShare` of it (the rule of transfer-matching decides the rest, in two currencies by the rate);
  * never a pair the user called «Не пара» (IMP-03 FR 12). Newest first; at most `limit` pairs.
+ * `includeRefused` (FR 26, the obvious-pair rule): the «Не пара» pairs too, each with `refused` — also true for a pair a
+ * person took apart: a refused candidate still counts against uniqueness and is never joined by the system.
  */
 export async function transferCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly sameCurrencyMinShare: string; readonly limit: number },
-): Promise<{ readonly outflow: CandidateSide; readonly inflow: CandidateSide }[]> {
+  query: {
+    readonly windowDays: number;
+    readonly sameCurrencyMinShare: string;
+    readonly limit: number;
+    readonly includeRefused?: boolean;
+  },
+): Promise<
+  { readonly outflow: CandidateSide; readonly inflow: CandidateSide; readonly refused?: boolean }[]
+> {
   const { rows } = await q.query<{
     o_id: string;
     o_account: string;
@@ -790,11 +835,12 @@ export async function transferCandidates(
     i_date: string;
     o_batch: string | null;
     i_batch: string | null;
+    refused?: boolean;
   }>(
     `SELECT o.id AS o_id, o.account_id AS o_account, o.amount::text AS o_amount, o.currency AS o_currency,
             o.occurred_on::text AS o_date, i.id AS i_id, i.account_id AS i_account, i.amount::text AS i_amount,
             i.currency AS i_currency, i.occurred_on::text AS i_date, o.import_batch_id AS o_batch,
-            i.import_batch_id AS i_batch
+            i.import_batch_id AS i_batch${query.includeRefused ? `, ${REFUSED_PAIR} AS refused` : ""}
        FROM transactions o
        JOIN transactions i ON i.household_id = o.household_id
       WHERE o.household_id = $1 AND o.amount < 0 AND i.amount > 0
@@ -805,13 +851,13 @@ export async function transferCandidates(
         AND o.one_sided IS DISTINCT FROM 'marked' AND i.one_sided IS DISTINCT FROM 'marked'
         AND i.occurred_on BETWEEN o.occurred_on - $2::int AND o.occurred_on + $2::int
         AND (i.currency <> o.currency OR (i.amount <= -o.amount AND i.amount >= -o.amount * $3::numeric))
-        AND NOT EXISTS (SELECT 1 FROM transfer_dismissals d
-                         WHERE d.household_id = o.household_id AND d.outflow_id = o.id AND d.inflow_id = i.id)
+        ${query.includeRefused ? "" : `AND NOT ${DISMISSED_PAIR}`}
       ORDER BY least(o.occurred_on, i.occurred_on) DESC, o.id, i.id
       LIMIT $4`,
     [householdId, query.windowDays, query.sameCurrencyMinShare, query.limit],
   );
   return rows.map((r) => ({
+    ...(query.includeRefused ? { refused: r.refused === true } : {}),
     outflow: {
       transactionId: r.o_id,
       accountId: r.o_account,
