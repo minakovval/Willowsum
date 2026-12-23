@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Banner, Button, ErrorState, Skeleton, Stepper } from "@willowsum/ui";
+import { Banner, Button, ErrorState, Skeleton, Stepper, WizardBarFrame } from "@willowsum/ui";
 import { stepHref, useWizardRow } from "../import/useStepRow.ts";
 import { type RulesOrigin } from "../routing/routes.ts";
 import { failureText } from "../importTemplates/TemplatesPage.tsx";
@@ -278,19 +278,20 @@ function Loaded({
 
       <LivePreview state={live.state} onRetry={live.retry} />
 
-      <footer className="imp-footer imr-footer">
+      <WizardBarFrame>
         <Button label={t("importRules.cancel")} variant="secondary" onClick={onBack} />
-        <span className="imp-spacer" />
-        <Button label={t("importRules.save.open")} variant="secondary" onClick={() => setDialog("save")} />
-        <Button
-          label={t("importRules.check.open")}
-          variant="primary"
-          onClick={() => {
-            setProblems([]);
-            setDialog("check");
-          }}
-        />
-      </footer>
+        <div className="ws-wizard-bar-actions">
+          <Button label={t("importRules.save.open")} variant="secondary" onClick={() => setDialog("save")} />
+          <Button
+            label={t("importRules.check.open")}
+            variant="primary"
+            onClick={() => {
+              setProblems([]);
+              setDialog("check");
+            }}
+          />
+        </div>
+      </WizardBarFrame>
 
       {dialog === "check" ? (
         <CheckDialog

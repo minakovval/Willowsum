@@ -203,3 +203,62 @@ for (const width of [1280, 768]) {
     await expect(region.getByRole("columnheader", { name: /Опис операції/ })).toBeVisible();
   });
 }
+
+/**
+ * DS-14@accounts FR 12, SCR-02 «Майстер»: the buttons of «Правила розбору» stand in the pinned action bar on a long
+ * page (the table of this file, the panels and the preview), at 1280 × 800.
+ */
+test("DS-14@accounts AC10: «Правила розбору» shows its buttons at once, and at the end the last row is clear", async ({
+  page,
+}) => {
+  await answer(page);
+  await page.goto(`/?design=v2#/import/${BATCH}/rules/${F1}`);
+  await expect(page.getByRole("columnheader", { name: /Опис операції/ })).toBeVisible();
+  const bar = page.locator(".ws-action-bar");
+  await expect(page.getByRole("button", { name: "Перевірити на всьому файлі" })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: shot("bar-top") });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const last = (await bar.locator("xpath=preceding-sibling::*[1]").boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+  await page.screenshot({ path: shot("bar-end") });
+});
+
+test("DS-14@accounts AC11: on «Правила розбору» an element focused by Tab is not under the bar", async ({
+  page,
+}) => {
+  await answer(page);
+  await page.goto(`/?design=v2#/import/${BATCH}/rules/${F1}`);
+  await expect(page.getByRole("columnheader", { name: /Опис операції/ })).toBeVisible();
+  const bar = page.locator(".ws-action-bar");
+  // From the table's own scroll box on: the fields of the panels below it, up to the bar's own buttons.
+  await page.getByRole("region", { name: "Таблиця файлу" }).focus();
+  let inside = false;
+  for (let i = 0; i < 40 && !inside; i += 1) {
+    await page.keyboard.press("Tab");
+    const focused = page.locator(":focus");
+    inside = await focused.evaluate((e) => e.closest(".ws-action-bar") !== null);
+    if (inside) break;
+    const box = (await focused.boundingBox())!;
+    expect(box.y + box.height, `Tab ${i + 1}`).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+  }
+  expect(inside, "Tab reaches the bar").toBe(true);
+});
+
+test("SCR-02 «Майстер»: at 390 px the bar of «Правила розбору» is two rows, «Скасувати» beside the first action", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await answer(page);
+  await page.goto(`/?design=v2#/import/${BATCH}/rules/${F1}`);
+  await expect(page.getByRole("columnheader", { name: /Опис операції/ })).toBeVisible();
+  const bar = page.locator(".ws-action-bar");
+  const box = async (name: string) => (await bar.getByText(name, { exact: true }).boundingBox())!;
+  const [cancel, save, check] = [
+    await box("Скасувати"),
+    await box("Зберегти як шаблон"),
+    await box("Перевірити на всьому файлі"),
+  ];
+  expect(Math.abs(cancel.y + cancel.height / 2 - (save.y + save.height / 2))).toBeLessThanOrEqual(2);
+  expect(check.y).toBeGreaterThan(save.y);
+  expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(130);
+});

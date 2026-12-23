@@ -172,3 +172,20 @@ describe("IMP-08@main-flows FR 6, FR 12: the whole path of a multi-account file"
     expect(window.location.hash).toBe(hashOf("review"));
   });
 });
+
+describe("DS-14@accounts FR 12 — the buttons of the rules editor stand in the pinned action bar", () => {
+  it.each(["files", "review"] as const)(
+    "DS-14@accounts AC10, SCR-02 «Майстер»: opened from «%s» — «Скасувати», «Зберегти як шаблон», «Перевірити на всьому файлі»",
+    async (from) => {
+      open(rulesHash(from));
+      await screen.findByRole("button", { name: "Скасувати" });
+      const group = screen.getByRole("group", { name: "Дії майстра" });
+      expect(group.parentElement!.classList.contains("ws-action-bar")).toBe(true);
+      expect([...group.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+        "Скасувати",
+        "Зберегти як шаблон",
+        "Перевірити на всьому файлі",
+      ]);
+    },
+  );
+});

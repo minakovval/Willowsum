@@ -19,6 +19,7 @@ import {
   Select,
   Skeleton,
   Stepper,
+  WizardBarFrame,
   type BadgeTone,
 } from "@willowsum/ui";
 import { importPath, rulesPath } from "../routing/routes.ts";
@@ -330,23 +331,24 @@ export function ReviewStep({ batchId }: { batchId: string }) {
         />
       </div>
 
-      <footer className="imp-footer">
+      <WizardBarFrame>
         <Button label={t("importReview.back")} href={hrefFor(importPath(batchId))} />
-        <span className="imp-spacer" />
-        {blocked === null ? (
-          <Button
-            label={t("importReview.apply")}
-            variant="primary"
-            href={hrefFor(importPath(batchId, "result"))}
-            onClick={(e) => {
-              // A modified or middle click opens the result in another tab or window: that is not a click here.
-              if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) armApply(batchId);
-            }}
-          />
-        ) : (
-          <Button label={t("importReview.apply")} variant="primary" disabled disabledReason={blocked} />
-        )}
-      </footer>
+        <div className="ws-wizard-bar-actions">
+          {blocked === null ? (
+            <Button
+              label={t("importReview.apply")}
+              variant="primary"
+              href={hrefFor(importPath(batchId, "result"))}
+              onClick={(e) => {
+                // A modified or middle click opens the result in another tab or window: that is not a click here.
+                if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) armApply(batchId);
+              }}
+            />
+          ) : (
+            <Button label={t("importReview.apply")} variant="primary" disabled disabledReason={blocked} />
+          )}
+        </div>
+      </WizardBarFrame>
     </div>
   );
 }

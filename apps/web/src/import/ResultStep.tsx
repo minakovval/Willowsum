@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
-import { Banner, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
+import {
+  Banner,
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Skeleton,
+  Stepper,
+  WizardBarFrame,
+} from "@willowsum/ui";
 import type { IconName, StepperStep } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -109,11 +118,12 @@ export function ResultStep({ batchId }: { batchId: string }) {
         <>
           {title(t("importResult.ready.title"))}
           <p className="imp-intro">{t("importResult.ready.text")}</p>
-          <footer className="imp-footer">
+          <WizardBarFrame>
             <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
-            <span className="imp-spacer" />
-            <Button label={t("importReview.apply")} variant="primary" onClick={step.apply} />
-          </footer>
+            <div className="ws-wizard-bar-actions">
+              <Button label={t("importReview.apply")} variant="primary" onClick={step.apply} />
+            </div>
+          </WizardBarFrame>
         </>,
       );
     case "missing":
@@ -152,9 +162,9 @@ export function ResultStep({ batchId }: { batchId: string }) {
             <p className="imp-intro">{t("importResult.error.safe")}</p>
           ) : null}
           {view.where === "apply" && view.failure.code === "ACCOUNT_CLOSED" ? (
-            <div className="imp-footer">
+            <WizardBarFrame>
               <Button label={t("importResult.toFiles")} href={hrefFor(importPath(batchId))} />
-            </div>
+            </WizardBarFrame>
           ) : null}
         </>,
       );
@@ -270,11 +280,12 @@ function Refused({
           </div>
         </section>
       ) : null}
-      <footer className="imp-footer">
+      <WizardBarFrame>
         <Button label={t("importResult.toReview")} href={hrefFor(importPath(batchId, "review"))} />
-        <span className="imp-spacer" />
-        <Button label={t("importResult.retry")} variant="primary" onClick={onRetry} />
-      </footer>
+        <div className="ws-wizard-bar-actions">
+          <Button label={t("importResult.retry")} variant="primary" onClick={onRetry} />
+        </div>
+      </WizardBarFrame>
     </>
   );
 }
@@ -326,14 +337,15 @@ function NewPairs({ batchId, view }: { batchId: string; view: Extract<ResultView
           </div>
         ) : null}
       </section>
-      <footer className="imp-footer">
-        <span className="imp-spacer" />
-        <Button
-          label={t("importResult.newPairs.decide")}
-          variant="primary"
-          href={hrefFor(importPath(batchId, "review"))}
-        />
-      </footer>
+      <WizardBarFrame>
+        <div className="ws-wizard-bar-actions">
+          <Button
+            label={t("importResult.newPairs.decide")}
+            variant="primary"
+            href={hrefFor(importPath(batchId, "review"))}
+          />
+        </div>
+      </WizardBarFrame>
     </>
   );
 }
@@ -479,40 +491,41 @@ function Done({
         </>
       )}
 
-      <footer className="imp-footer">
-        {gone ? null : <p className="imp-note imp-done-status">{t("importDone.status")}</p>}
-        <span className="imp-spacer" />
-        <Button label={t("importResult.again")} href={hrefFor("/import")} />
-        <Button
-          label={t("importResult.toTransactions")}
-          variant={left.length > 0 && !gone ? "secondary" : "primary"}
-          href={hrefFor(TRANSACTIONS.path)}
-        />
-        {left[0] && !gone ? (
+      <WizardBarFrame>
+        {gone ? null : <p className="ws-wizard-bar-status">{t("importDone.status")}</p>}
+        <div className="ws-wizard-bar-actions">
+          <Button label={t("importResult.again")} href={hrefFor("/import")} />
           <Button
-            label={t("importDone.next", {
-              // The titles of «Без категорії» and «Рядки, які не імпортовано» carry their own count: the short form avoids «… · 9 · 9».
-              item: t(
-                left[0] === "uncategorized"
-                  ? "importDone.item.uncategorized.short"
-                  : left[0] === "errors"
-                    ? "importDone.item.errors.short"
-                    : ITEM_TITLE_KEY[left[0]],
-                {
-                  count: num(done.counts[left[0]]),
-                },
-              ).toLocaleLowerCase(locale),
-              count: num(done.counts[left[0]]),
-            })}
-            variant="primary"
-            onClick={() =>
-              left[0] === "errors"
-                ? downloadErrors(errorFiles)
-                : window.location.assign(hrefFor(nextPath(left[0]!, batchId)))
-            }
+            label={t("importResult.toTransactions")}
+            variant={left.length > 0 && !gone ? "secondary" : "primary"}
+            href={hrefFor(TRANSACTIONS.path)}
           />
-        ) : null}
-      </footer>
+          {left[0] && !gone ? (
+            <Button
+              label={t("importDone.next", {
+                // The titles of «Без категорії» and «Рядки, які не імпортовано» carry their own count: the short form avoids «… · 9 · 9».
+                item: t(
+                  left[0] === "uncategorized"
+                    ? "importDone.item.uncategorized.short"
+                    : left[0] === "errors"
+                      ? "importDone.item.errors.short"
+                      : ITEM_TITLE_KEY[left[0]],
+                  {
+                    count: num(done.counts[left[0]]),
+                  },
+                ).toLocaleLowerCase(locale),
+                count: num(done.counts[left[0]]),
+              })}
+              variant="primary"
+              onClick={() =>
+                left[0] === "errors"
+                  ? downloadErrors(errorFiles)
+                  : window.location.assign(hrefFor(nextPath(left[0]!, batchId)))
+              }
+            />
+          ) : null}
+        </div>
+      </WizardBarFrame>
     </>
   );
 }
