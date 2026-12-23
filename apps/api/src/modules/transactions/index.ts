@@ -261,6 +261,8 @@ export interface TransferCandidates {
       readonly limit: number;
       /** IMP-03@PoC FR 26: also the pairs a person rejected or unpaired, marked `refused`. */
       readonly includeRefused?: boolean;
+      /** IMP-03@PoC FR 26: only the pairs with one of these transactions on a side. */
+      readonly ids?: readonly string[];
     },
   ): Promise<
     { readonly outflow: CandidateSide; readonly inflow: CandidateSide; readonly refused?: boolean }[]
@@ -335,10 +337,12 @@ export interface TransferCandidates {
    */
   refundCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number },
+    query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
   ): Promise<readonly { readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]>;
   /** IMP-03@PoC FR 10: the transactions `ids` of the space as the refund rule reads them (an unknown id is absent). */
   refundSides(householdId: string, ids: readonly string[]): Promise<readonly RefundSideRow[]>;
+  /** `TransferMarking.holding`, for a person's «Підтвердити» and «Не пара» of a refund pair: the same locks first. */
+  holding: TransferMarking["holding"];
   /**
    * IMP-03@PoC FR 5, FR 11 (hold part): the pairs «холд — списання» — a free pending debit (the hold) and a free posted
    * debit of one account and currency with the same merchant, from the hold's day to `windowDays` after it, the charge
@@ -346,7 +350,12 @@ export interface TransferCandidates {
    */
   holdCandidates(
     householdId: string,
-    query: { readonly windowDays: number; readonly maxShare: string; readonly limit: number },
+    query: {
+      readonly windowDays: number;
+      readonly maxShare: string;
+      readonly limit: number;
+      readonly ids?: readonly string[];
+    },
   ): Promise<readonly { readonly hold: HoldSideRow; readonly charge: HoldSideRow }[]>;
   /** IMP-03@PoC FR 11: the transactions `ids` of the space as the hold rule reads them (an unknown id is absent). */
   holdSides(householdId: string, ids: readonly string[]): Promise<readonly HoldSideRow[]>;
@@ -376,6 +385,7 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
     refundCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => refundCandidates(q, householdId, query)),
     refundSides: (householdId, ids) => db.inHousehold(householdId, (q) => refundSides(q, householdId, ids)),
+    holding: holdingRows(db),
     holdCandidates: (householdId, query) =>
       db.inHousehold(householdId, (q) => holdCandidates(q, householdId, query)),
     holdSides: (householdId, ids) => db.inHousehold(householdId, (q) => holdSides(q, householdId, ids)),
@@ -476,6 +486,16 @@ export interface TransferMarking {
   ): Promise<T>;
 }
 
+/** `TransferMarking.holding` over `db`. */
+const holdingRows =
+  (db: ModuleDatabase): TransferMarking["holding"] =>
+  (householdId, [first, second], work) =>
+    db.inHousehold(householdId, async (q) => {
+      const tx = transactionsTx(q);
+      await lockBoth(tx, householdId, first, second);
+      return work(await tx.obviousFacts(householdId, [first, second]));
+    });
+
 export function createTransferMarking(
   db: ModuleDatabase,
   ports: {
@@ -539,12 +559,7 @@ export function createTransferMarking(
     mark: (householdId, actorAccountId, outflowId, inflowId) =>
       run(householdId, actorAccountId, outflowId, inflowId, null),
     join: (householdId, outflowId, inflowId, join) => run(householdId, null, outflowId, inflowId, join),
-    holding: (householdId, [first, second], work) =>
-      db.inHousehold(householdId, async (q) => {
-        const tx = transactionsTx(q);
-        await lockBoth(tx, householdId, first, second);
-        return work(await tx.obviousFacts(householdId, [first, second]));
-      }),
+    holding: holdingRows(db),
   };
 }
 

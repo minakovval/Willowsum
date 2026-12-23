@@ -50,6 +50,19 @@ const sideOf = (r: Row): RefundSideRow => ({
   free: r.free,
 });
 
+/**
+ * The candidates with one of the transactions `ids` on a side (IMP-03 FR 26, the check before a join). `daysAround` goes
+ * to the step that reads the space: both sides of such a pair are within `window` days of one of `ids`. `withOneOf`
+ * goes to the join.
+ */
+export const daysAround = (ids: string, window: string) => {
+  const day = (of: "min" | "max") =>
+    `(SELECT ${of}(occurred_on) FROM transactions WHERE household_id = $1 AND id = ANY(${ids}::uuid[]))`;
+  return `AND occurred_on BETWEEN ${day("min")} - ${window} AND ${day("max")} + ${window}`;
+};
+export const withOneOf = (first: string, second: string, ids: string) =>
+  `AND (${first}.id = ANY(${ids}::uuid[]) OR ${second}.id = ANY(${ids}::uuid[]))`;
+
 /** The merchant as compared: without case and extra spaces. */
 const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty, '\\s+', ' ', 'g')))`;
 
@@ -60,7 +73,7 @@ const KEY = (alias: string) => `lower(btrim(regexp_replace(${alias}.counterparty
 export async function refundCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly limit: number },
+  query: { readonly windowDays: number; readonly limit: number; readonly ids?: readonly string[] },
 ): Promise<{ readonly outflow: RefundSideRow; readonly inflow: RefundSideRow }[]> {
   const { rows } = await q.query<{ o: Row; i: Row }>(
     // The space is read once, then joined: see `transferCandidates` (store.ts).
@@ -69,6 +82,7 @@ export async function refundCandidates(
               ${KEY("t")} AS merchant
          FROM transactions t
         WHERE household_id = $1 AND counterparty IS NOT NULL AND ${FREE}
+          ${query.ids ? daysAround("$4", "$2::int") : ""}
      ),
      o AS MATERIALIZED (SELECT * FROM free WHERE amount < 0 AND merchant <> ''),
      i AS MATERIALIZED (SELECT * FROM free WHERE amount > 0)
@@ -81,9 +95,10 @@ export async function refundCandidates(
        FROM o
        JOIN i ON i.account_id = o.account_id AND i.currency = o.currency AND i.merchant = o.merchant
       WHERE i.amount <= -o.amount AND i.occurred_on BETWEEN o.occurred_on AND o.occurred_on + $2::int
+        ${query.ids ? withOneOf("o", "i", "$4") : ""}
       ORDER BY i.occurred_on DESC, o.id, i.id
       LIMIT $3`,
-    [householdId, query.windowDays, query.limit],
+    [householdId, query.windowDays, query.limit, ...(query.ids ? [query.ids] : [])],
   );
   return rows.map((r) => ({ outflow: sideOf(r.o), inflow: sideOf(r.i) }));
 }
