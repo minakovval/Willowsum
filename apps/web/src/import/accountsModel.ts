@@ -1,5 +1,6 @@
 import type { AccountItem } from "./api.ts";
 import type { AccountRow, FileAccountDecision } from "./accountsApi.ts";
+import { readingOf } from "./accountCurrencyApi.ts";
 
 /**
  * IMP-08@main-flows FR 6–8 (G14 part 1): the pure rules of the step «Рахунки» — which row is shown, what is chosen by
@@ -127,7 +128,22 @@ export function namedFromFile(
  * FR 7: the operations print a currency but the file names none for the account: it is not guessed from them
  * (owner, 2026-12-22), so «Створити рахунок» cannot be sent for such a row.
  */
-export const currencyUnknown = (r: AccountRow): boolean => !r.currency && rowCurrencies(r).length > 0;
+export const currencyUnknown = (r: AccountRow): boolean => {
+  const reading = readingOf(r);
+  return reading ? !reading.multiCurrency && !reading.currency : !r.currency && rowCurrencies(r).length > 0;
+};
+
+/** FR 7: the one currency of an account the server read as such; null — several, none, or the server does not say. */
+const onlyCurrency = (r: AccountRow): string | null => {
+  const reading = readingOf(r);
+  return reading && !reading.multiCurrency ? reading.currency : null;
+};
+
+/** The balances of an account in one currency are of that currency only (FR 8). */
+const balancesFor = (r: AccountRow, balances: Choice["balances"]): [string, string][] => {
+  const one = onlyCurrency(r);
+  return Object.entries(balances ?? {}).filter(([currency]) => one === null || currency === one);
+};
 
 /** A choice is complete when «Створити рахунок» can be made, «Це мій наявний» has its account, «Додати до іншого…» its row. */
 export const complete = (c: Choice | undefined, r: AccountRow): boolean =>
@@ -213,23 +229,30 @@ export function shownRows(
             }
           : (period ?? t.period);
     }
+    const one = onlyCurrency(r);
+    const chosen: Choice = c ?? { action: "create" };
+    const kept = balancesFor(r, chosen.balances);
+    const { balances: typed, ...rest } = chosen;
+    const choice: Choice = typed && kept.length > 0 ? { ...rest, balances: Object.fromEntries(kept) } : rest;
     out.push({
       row: r,
       id,
-      choice: c ?? { action: "create" },
+      choice,
       also: taken.map((t) => t.name ?? ""),
       rowCount,
       period,
-      currencies: withFallback(
-        [
-          ...new Set([
-            ...rowCurrencies(r),
-            ...taken.flatMap((t) => rowCurrencies(t)),
-            ...Object.keys(c?.balances ?? {}),
-          ]),
-        ],
-        (c ?? { action: "create" }).action === "create" ? fallback : null,
-      ),
+      currencies: one
+        ? [one]
+        : withFallback(
+            [
+              ...new Set([
+                ...rowCurrencies(r),
+                ...taken.flatMap((t) => rowCurrencies(t)),
+                ...Object.keys(choice.balances ?? {}),
+              ]),
+            ],
+            choice.action === "create" ? fallback : null,
+          ),
     });
   }
   return out;
@@ -277,7 +300,7 @@ export function decisionsOf(
       return { ...base, into: part.key ?? OWN };
     }
     if (c.action === "create") {
-      const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
+      const balances = balancesFor(r, c.balances).map(([currency, amount]) => ({ currency, amount }));
       // IMP-08@main-flows FR 7: a file that names no currency (sheets, columns) makes its account in the space's currency.
       const currency = r.currency ?? (rowCurrencies(r).length === 0 ? fallback : null);
       return {
