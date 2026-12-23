@@ -194,7 +194,7 @@ function Body() {
     setBusy(true);
     setAcceptError(null);
     // FR 12: the ticked flag is sent also while the count is loading or after it failed — the server makes its own plan;
-    // only a count of 0 leaves nothing to ask for.
+    // only a count of 0 leaves nothing to ask for (with `apply` it would record a run of 0 transactions).
     const withRun = apply && !(counting.kind === "ready" && counting.data.count === 0);
     const o = await acceptSelected(
       api,
