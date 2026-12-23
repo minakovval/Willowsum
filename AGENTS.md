@@ -126,12 +126,12 @@ The lead writes to the owner in chat only about a merge, a decision needed, a pr
 
 **Scripts over agents**: mechanical, repeatable work with one unambiguous result is a script in `tools/` with tests;
 after agents repeat the same mechanical action three times, the lead proposes a script.
-Until the first server launch: no new rules, reports or audits, except the short daily accounting.
+Until the first server launch: no new rules, reports or audits, except the daily cost accounting, which stays detailed.
 
 Work that does not fit one session is split by acceptance criteria into PRs, each green on its own; the PR body lists
 the criteria left.
 
-**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану») and up to
+**Parallel branches:** until the first server launch 2–3 threads work at once (owner, 2026-12-23). Up to 5 working branches per release (the release of the wave in the PR's «Рядок плану») and up to
 15 in the repository; a working branch is any `claude/<task>` (the lead's, project threads `claude/project-thread-<task>`,
 a thread's extra branches); `automerge.mjs` counts them in total and per release,
 each in its own worktree with its own PR and test database (`pnpm db:test`; integration tests as
