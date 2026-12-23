@@ -836,6 +836,7 @@ export function checkedDetected(
     ...(bank !== null ? { bank, bankInDirectory: institutions.some((i) => i.name === bank) } : {}),
     ...(d.currency !== undefined ? { currency: d.currency } : {}),
     ...(d.mask !== undefined ? { mask: d.mask } : {}),
+    ...(d.numbers !== undefined ? { numbers: d.numbers } : {}),
   };
 }
 

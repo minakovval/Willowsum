@@ -45,6 +45,8 @@ interface Candidate {
   readonly bank: string | null;
   readonly currency: string | null;
   readonly mask: string | null;
+  /** Every number the file prints, as one text; null — it prints none (or its checks are older than the field). */
+  readonly numbers: string | null;
   readonly start: string | null;
   readonly end: string | null;
   readonly opening: string | null;
@@ -78,6 +80,7 @@ function candidateOf(f: FileReview): Candidate {
     bank: checks.detected?.bank ?? null,
     currency: checks.currency,
     mask: checks.detected?.mask ?? null,
+    numbers: checks.detected?.mask ?? checks.detected?.numbers?.join("|") ?? null,
     start: dated ? bounds.start : null,
     end: dated ? bounds.end : null,
     opening: known ? bounds.opening : null,
@@ -142,10 +145,11 @@ function judge(files: Candidate[]): JoinGroup {
   const gaps: { from: string; to: string }[] = [];
   if (sorted.some((f) => f.bank === null)) reasons.add("bank-unknown");
   if (sorted.some((f) => f.currency === null)) reasons.add("currency-unknown");
-  // `joinFiles` never puts these together; the person may (`judgeFiles`).
+  // `joinFiles` never puts two banks, currencies or single numbers together; the person may (`judgeFiles`). Files which
+  // print several numbers, or a card in full, get here too.
   if (differ(sorted, (f) => f.bank)) reasons.add("bank-mismatch");
   if (differ(sorted, (f) => f.currency)) reasons.add("currency-mismatch");
-  if (differ(sorted, (f) => f.mask)) reasons.add("number-mismatch");
+  if (differ(sorted, (f) => f.numbers)) reasons.add("number-mismatch");
   if (sorted.some((f) => !f.start || !f.end)) reasons.add("period-unknown");
   // The file covering the latest day so far: the one the next file has to follow.
   let last = sorted[0]!;

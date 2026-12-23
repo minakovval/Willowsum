@@ -1558,11 +1558,19 @@ function presentCard(
   };
 }
 
-/** The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). */
-function checksWithout(checks: FileReview["checks"]): unknown {
-  return Object.fromEntries(
-    Object.entries(checks).filter(([key]) => key !== "detected" && key !== "userColumns" && key !== "card"),
-  );
+/**
+ * The checks without `detected` and `userColumns`: each is its own field (`detected`, `historyFile`). The border-day
+ * figures of `bounds` (IMP-08@main-flows FR 21) are the server's own: the schema is loose and would send them.
+ */
+export function checksWithout(checks: FileReview["checks"]): unknown {
+  const without = (of: object, keys: readonly string[]) =>
+    Object.fromEntries(Object.entries(of).filter(([key]) => !keys.includes(key)));
+  return {
+    ...without(checks, ["detected", "userColumns", "card"]),
+    ...(checks.bounds
+      ? { bounds: without(checks.bounds, ["beforeLastDay", "firstDayAmounts", "lastDayAmounts"]) }
+      : {}),
+  };
 }
 
 function presentParse(

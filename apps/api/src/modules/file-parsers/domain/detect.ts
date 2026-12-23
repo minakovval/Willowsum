@@ -1,4 +1,4 @@
-import { detectedMask } from "./account.ts";
+import { detectedMask, detectedNumbers } from "./account.ts";
 
 /**
  * What a statement says about its own account (IMP-08@PoC FR 2, «Створити рахунок»; plan row 230): the bank, the
@@ -18,6 +18,8 @@ export interface DetectedAccount {
   readonly currency?: string;
   /** «…» and the last 4 characters of the card or IBAN (`maskLast4`); never more. */
   readonly mask?: string;
+  /** IMP-08@main-flows FR 21: the numbers printed when `mask` is not told (`detectedNumbers`); never sent to the client. */
+  readonly numbers?: readonly string[];
   /**
    * How the file's facts fit the space's accounts (import-sessions' `accountFor`, row 230b): `picked` — one account,
    * `several` — the person picks among them, `none` — no account fits («Створити рахунок»). Set by the import step
@@ -159,10 +161,12 @@ export function detectAccount(
   const bank = listed ?? printedBank(preamble);
   const one = [...new Set(currencies)];
   const mask = detectedMask(preamble);
+  const numbers = mask === null ? detectedNumbers(preamble) : [];
   return {
     ...(bank !== null ? { bank, bankInDirectory: listed !== null } : {}),
     ...(one.length === 1 ? { currency: one[0]! } : {}),
     ...(mask !== null ? { mask } : {}),
+    ...(numbers.length > 0 ? { numbers } : {}),
   };
 }
 

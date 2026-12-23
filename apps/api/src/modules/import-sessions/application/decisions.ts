@@ -237,6 +237,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
               ? { currency: checks.detected.currency }
               : {}),
             ...(checks.detected.mask !== undefined ? { mask: masked(checks.detected.mask) } : {}),
+            ...numbersOf(checks.detected.numbers, masked),
             ...(checks.detected.accountMatch !== undefined &&
             (ACCOUNT_MATCHES as readonly string[]).includes(checks.detected.accountMatch)
               ? { accountMatch: checks.detected.accountMatch }
@@ -254,6 +255,19 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // FLW-10 AC1, IMP-08 FR 4, AC27: the card's facts, each checked again.
     ...cardOf(card),
   };
+}
+
+/** IMP-08@main-flows FR 21: the worker's numbers of the file, masked again and at most 8; anything else — none. */
+function numbersOf(
+  given: unknown,
+  masked: (value: string) => string,
+): { readonly numbers: readonly string[] } | Record<string, never> {
+  if (!Array.isArray(given)) return {};
+  const numbers = given
+    .filter((n): n is string => typeof n === "string")
+    .slice(0, 8)
+    .map(masked);
+  return numbers.length > 0 ? { numbers } : {};
 }
 
 const CARD_DELIMITERS: readonly string[] = [",", ";", "\t", "|"];
