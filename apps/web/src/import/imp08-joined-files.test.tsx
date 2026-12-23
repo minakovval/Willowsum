@@ -217,6 +217,7 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
       ),
     ).toBeTruthy();
     expect(table().getByText("Рахунок з 3 файлів")).toBeTruthy();
+    expect(table().getByText(/^Мостобанк · Залишок із виписки, на/)).toBeTruthy();
     expect(screen.queryByText(/synthetic-export/)).toBeNull();
     expect(screen.getByText(/Рахунків у файлах: 1\./)).toBeTruthy();
     expect(screen.getByText("Буде створено рахунків: 1")).toBeTruthy();
@@ -246,6 +247,8 @@ describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on
     const named = server({ group: "proven", suggestedName: "Мостобанк ··0000 UAH" });
     await open(named);
     expect(table().getByText("Мостобанк ··0000 UAH")).toBeTruthy();
+    // The bank is in the name already: the line under it starts with the balance.
+    expect(table().getByText(/^Залишок із виписки, на/)).toBeTruthy();
     fireEvent.click(table().getByRole("button", { name: "Показати файли" }));
     expect(
       table().getByText(/synthetic-export-1\.csv · 2\sсіч\.\s2017\sр\. – 30\sгруд\.\s2019\sр\./),

@@ -229,13 +229,16 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       joined
         ? ""
         : `${t(SOURCE[r.source])}${!currency && s.currencies.length > 0 ? ` · ${s.currencies.join(", ")}` : ""}`,
-      fact?.bank ?? "",
+      // A joined row's name usually says the bank already.
+      joined && fact?.bank && name.includes(fact.bank) ? "" : (fact?.bank ?? ""),
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
       // FR 8: where the offered balance comes from, while it is the one in the field.
       creating &&
       r.suggestedBalance &&
       s.choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
-        ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
+        ? t(joined ? "importAccounts.joined.balance" : "importAccounts.balance.fromFile", {
+            date: formatDate(locale, r.suggestedBalance.date),
+          })
         : "",
       s.also.length > 0 ? t("importAccounts.also", { names: s.also.join(", ") }) : "",
     ]
@@ -252,13 +255,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           <span className="imp-acc-name">
             <strong>{name}</strong>
             {joined ? <JoinedSummary shown={s} /> : null}
-            {sourceLine ? <span className="imp-note">{sourceLine}</span> : null}
+            {sourceLine && !joined ? <span className="imp-note">{sourceLine}</span> : null}
             {currency ? <CurrencyLine name={name} fact={currency} onChange={() => setEditing(id)} /> : null}
             {joined ? (
               <JoinedNote
                 name={name}
                 row={r}
                 files={step.files}
+                source={sourceLine}
                 split={
                   block === null
                     ? {
@@ -512,18 +516,6 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         />
       ) : null}
 
-      <Table
-        caption={t("importAccounts.table")}
-        columns={[
-          { key: "account", label: t("importAccounts.col.account"), width: "36%" },
-          { key: "count", label: t("importAccounts.col.count"), width: "28%" },
-          { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
-        ]}
-        rows={tableRows}
-        state={tableRows.length === 0 ? "empty" : "ready"}
-        empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
-      />
-
       {step.split ? (
         <p className="imp-note" role="status">
           {t("importAccounts.split.done", {
@@ -540,6 +532,19 @@ export function AccountsStep({ batchId }: { batchId: string }) {
           />
         </p>
       ) : null}
+
+      <Table
+        caption={t("importAccounts.table")}
+        columns={[
+          { key: "account", label: t("importAccounts.col.account"), width: "36%" },
+          { key: "count", label: t("importAccounts.col.count"), width: "28%" },
+          { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
+        ]}
+        rows={tableRows}
+        state={tableRows.length === 0 ? "empty" : "ready"}
+        empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
+      />
+
       {step.undo ? (
         <p className="imp-note" role="status">
           {t("importAccounts.undo.text", { name: step.undo.name, target: step.undo.target })}{" "}

@@ -4147,6 +4147,7 @@ export const uk = {
   "importAccounts.joined.name.few": "Рахунок з {count} файлів",
   "importAccounts.joined.name.many": "Рахунок з {count} файлів",
   "importAccounts.joined.name.other": "Рахунок з {count} файлів",
+  "importAccounts.joined.balance": "Залишок із виписки, на {date}",
   "importAccounts.joined.proven":
     "Залишок наприкінці кожного файлу дорівнює залишку на початку наступного, тож це один рахунок за різні періоди.",
   "importAccounts.joined.byYou": "Об’єднано вами. Без підтвердження не об’єднували: {reasons}.",

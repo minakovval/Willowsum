@@ -4171,6 +4171,7 @@ export const en: Messages = {
   "importAccounts.joined.name.few": "Account from {count} files",
   "importAccounts.joined.name.many": "Account from {count} files",
   "importAccounts.joined.name.other": "Account from {count} files",
+  "importAccounts.joined.balance": "Balance from the statement, as of {date}",
   "importAccounts.joined.proven":
     "Each file ends with the balance the next one starts with, so this is one account over different periods.",
   "importAccounts.joined.byYou": "Joined by you. We did not join them without asking: {reasons}.",

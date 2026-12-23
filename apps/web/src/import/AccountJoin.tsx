@@ -58,11 +58,14 @@ export function JoinedNote({
   name,
   row,
   files: info,
+  source,
   split,
 }: {
   name: string;
   row: AccountRow;
   files: ReadonlyMap<string, FileInfo>;
+  /** Where the row's other facts come from (the offered balance, the card). */
+  source: string;
   /** «Розділити»; null — no account can be made now. */
   split: { readonly id: string; readonly busy: boolean; onSplit(): void } | null;
 }) {
@@ -92,32 +95,35 @@ export function JoinedNote({
           {t("importAccounts.joined.moreGaps", { count: rest.length })}
         </Disclosure>
       ) : null}
-      {known.length > 0 ? (
-        <Disclosure
-          panel={
-            <ul className="imp-acc-files imp-note">
-              {known.map((f) => (
-                <li key={f.id}>
-                  {f.period ? `${f.name} · ${day(f.period.from)} – ${day(f.period.to)}` : f.name}
-                </li>
-              ))}
-            </ul>
-          }
-        >
-          {t("importAccounts.joined.showFiles")}
-        </Disclosure>
-      ) : null}
-      {split ? (
-        <Button
-          size="sm"
-          variant="quiet"
-          label={t("importAccounts.joined.split")}
-          ariaLabel={t("importAccounts.joined.split.label", { name })}
-          loading={split.busy}
-          data-focus={`split-${split.id}`}
-          onClick={split.onSplit}
-        />
-      ) : null}
+      {source ? <span className="imp-note">{source}</span> : null}
+      <span className="imp-acc-actions">
+        {known.length > 0 ? (
+          <Disclosure
+            panel={
+              <ul className="imp-acc-files imp-note">
+                {known.map((f) => (
+                  <li key={f.id}>
+                    {f.period ? `${f.name} · ${day(f.period.from)} – ${day(f.period.to)}` : f.name}
+                  </li>
+                ))}
+              </ul>
+            }
+          >
+            {t("importAccounts.joined.showFiles")}
+          </Disclosure>
+        ) : null}
+        {split ? (
+          <Button
+            size="sm"
+            variant="quiet"
+            label={t("importAccounts.joined.split")}
+            ariaLabel={t("importAccounts.joined.split.label", { name })}
+            loading={split.busy}
+            data-focus={`split-${split.id}`}
+            onClick={split.onSplit}
+          />
+        ) : null}
+      </span>
     </span>
   );
 }
