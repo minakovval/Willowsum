@@ -47,7 +47,6 @@
     "css-layout | apps/web/src/debts/debts.css | .debts-swatch--base { border-block-start: 2px dashed var(--ws-ink-muted) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-banner { border: 1px solid var(--ws-warning-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-drop { border: 2px dashed var(--ws-border-control) }": 1,
-    "css-layout | apps/web/src/import/import.css | .imp-footer { border-block-start: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-group, .imp-dups { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-list { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/import/import.css | .imp-orig { border: 1px solid var(--ws-line) }": 1,
