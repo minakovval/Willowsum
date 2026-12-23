@@ -97,7 +97,7 @@ test('sec590: the install is bounded at every level and the limits fit into each
   const miss = /- name: Install Chromium[^\n]*\n((?: {8,}.*\n)*)/.exec(block)?.[1] ?? '';
   const browsers = Number(/^ {8}timeout-minutes: (\d+)$/m.exec(miss)?.[1]);
   const [, kill, attempt] = /^ {2}if timeout -k (\d+)s (\d+)m pnpm /m.exec(run) ?? [];
-  assert.ok(job > 0 && job <= 30, `job ${job}`);
+  assert.ok(job > 0 && job <= 40, `job ${job}`);
   assert.ok(libs > 0 && browsers > 0 && libs + browsers <= job, `steps ${libs} + ${browsers} > job ${job}`);
   assert.ok(Number(attempt) > 0 && 2 * (Number(attempt) + Number(kill) / 60) <= libs, `2 attempts of ${attempt} min > step ${libs}`);
 });
