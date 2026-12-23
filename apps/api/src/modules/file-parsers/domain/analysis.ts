@@ -3,6 +3,7 @@ import * as debited from "./debited.ts";
 import { detectDateParts, type DateParts } from "./date-parts.ts";
 import { normalizeHeaderCell, preambleRows, repeatsHeader } from "./format.ts";
 import { chainShare, exclusivePair, PAIR_LIMITS } from "./pairs.ts";
+import * as zeros from "./zero-amount.ts";
 import { zeroDecimalSource, type ZeroDecimalSource } from "./zero-decimal.ts";
 import {
   columnDateTest,
@@ -511,7 +512,15 @@ const PAIR_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
  * власник не схвалював; IMP-02): the cashback is not a part of the operation's amount (FR 4 lists no cashback, and the
  * bank posts it to the account as an operation of its own), so «Сума кешбеку» is ignored for the amount, not a note.
  */
-const IGNORE_WORDS: readonly string[] = ["сума кешбеку", "кешбек", "кешбеку", "cashback"];
+const IGNORE_WORDS: readonly string[] = [
+  "сума кешбеку",
+  "кешбек",
+  "кешбеку",
+  "cashback",
+  // #2327: a card's points are no balance and no rate.
+  "reward points",
+  "reward point header",
+];
 
 /** Words of a header that names a code (MCC, «код»): such a column of four-digit integers is never an amount (#694). */
 const CODE_WORDS: readonly string[] = ["mcc", "код", "codigo"];
@@ -851,6 +860,63 @@ function fullerAmount(
   assigned.set(a, "ignore");
   assigned.set(best, "amount");
   taken.set("amount", best);
+}
+
+/**
+ * #2327: the chosen amount is nearly always zero and one column named as an amount holds the sums (`zeros`): that one is
+ * the amount, the zeros are ignored.
+ */
+function notZeros(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+  read: (cell: string) => string | null,
+): void {
+  const a = taken.get("amount");
+  if (a === undefined) return;
+  const named = [
+    ...HEADER_WORDS.amount,
+    ...(MORE_HEADER_WORDS.amount ?? []),
+    ...HEADER_WORDS["original-amount"],
+  ];
+  const candidates = facts.flatMap((f, j) => {
+    if (j === a || f.part || f.kind.kind !== "number" || !f.header || notAmountHeader(f.header)) return [];
+    const own = headerMatch(f.header, named)?.score ?? 0;
+    const other = Math.max(0, ...NOT_AMOUNT_ROLES.map((r) => roleHeaderWord(f.header!, r)?.score ?? 0));
+    return own > other ? [j] : [];
+  });
+  const best = zeros.insteadOfZeros(facts, a, candidates, read);
+  if (best === null) return;
+  const before = assigned.get(best);
+  if (before && taken.get(before) === best) taken.delete(before);
+  // As in `notConverted`: the header word that named a column stays with the role.
+  const [from, own] = [scored[a]!.get("amount")!, scored[best]!.get("amount")];
+  const word = own?.word ?? from.word;
+  scored[best]!.set("amount", { score: Math.max(from.score, own?.score ?? 0), ...(word ? { word } : {}) });
+  assigned.set(a, "ignore");
+  assigned.set(best, "amount");
+  taken.set("amount", best);
+}
+
+/**
+ * #2327: a column of zeros with no balance's word is no balance beside a column of sums: a chain over it would call a
+ * file «перевірено» or «розбіжність» with nothing to go by.
+ */
+function noZeroBalance(
+  facts: readonly ColumnFacts[],
+  scored: readonly Map<Role, { score: number; word?: string }>[],
+  assigned: Map<number, Role>,
+  taken: Map<Role, number>,
+  read: (cell: string) => string | null,
+): void {
+  const balance = taken.get("balance");
+  if (balance === undefined || scored[balance]!.get("balance")?.word) return;
+  if (!zeros.allZero(facts[balance]!, read)) return;
+  const sums = (["amount", "debit", "credit"] as const).flatMap((role) => taken.get(role) ?? []);
+  if (!sums.some((j) => zeros.anySum(facts[j]!, read))) return;
+  assigned.set(balance, "ignore");
+  taken.delete("balance");
 }
 
 /** Headers that say an amount is the one posted to the card or the account. */
@@ -1247,9 +1313,11 @@ function decideColumns(
   const cardBeside = !history && cardAndOperation(facts, scored, assigned, taken);
   if (!cardBeside) {
     fullerAmount(facts, scored, assigned, taken);
+    if (!history) notZeros(facts, scored, assigned, taken, (c) => readCell("amount", c));
     currencyOfRows(facts, scored, assigned, taken);
     if (!history) notConverted(facts, scored, assigned, taken, readCell);
   }
+  if (!history) noZeroBalance(facts, scored, assigned, taken, (c) => readCell("amount", c));
   const posted = postedCurrency(facts, assigned, taken);
   // The card's amount header names its currency: that is why the other currency column is the operation's.
   const inHeader = posted ?? (cardBeside ? headerNamed(facts, taken) : null);
