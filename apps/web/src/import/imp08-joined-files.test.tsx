@@ -1,0 +1,451 @@
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { CATALOGUES } from "@willowsum/i18n";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fakeApi, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { importPath } from "../routing/routes.ts";
+import { resetNavigationSession } from "../routing/session.ts";
+
+/**
+ * IMP-08@main-flows FR 21 (IMP-08@import FR 22): the step «Рахунки» shows files of one account as one row, says why and
+ * lets the person split or join. Synthetic bank, names and figures only; the fake server groups files as the real one
+ * does: a file with its own decision is in no group, «into another file» makes one row.
+ */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const at = `#${importPath(BATCH, "accounts")}`;
+const fid = (i: number) => `00000000-0000-4000-8000-0000000000${(0x10 + i).toString(16)}`;
+const ACC = "00000000-0000-4000-8000-000000000a01";
+
+interface Spec {
+  readonly from: string;
+  readonly to: string;
+  readonly closing?: string;
+}
+const FILES: readonly Spec[] = [
+  { from: "2017-01-02", to: "2019-12-30", closing: "100.00" },
+  { from: "2020-01-02", to: "2022-12-30", closing: "200.00" },
+  { from: "2023-01-02", to: "2026-03-30", closing: "300.00" },
+];
+type Status = "proven" | "offered";
+interface Setup {
+  readonly files?: readonly Spec[];
+  /** «proven» — one row without asking; «offered» — separate rows with an offer. */
+  readonly group?: Status;
+  readonly reasons?: readonly string[];
+  readonly gaps?: readonly { from: string; to: string }[];
+  readonly currency?: string | null;
+  readonly name?: string | null;
+  readonly suggestedName?: string | null;
+  readonly may?: boolean;
+  readonly accounts?: readonly unknown[];
+  readonly bank?: string | null;
+}
+
+type Decision = {
+  kind: string;
+  fileId: string;
+  action?: string;
+  intoFile?: string;
+  name?: string;
+  accountId?: string;
+  balances?: { currency: string; amount: string }[];
+};
+
+function server(setup: Setup = {}) {
+  const files = setup.files ?? FILES;
+  const currency = setup.currency === undefined ? "UAH" : setup.currency;
+  const bank = setup.bank === undefined ? "Мостобанк" : setup.bank;
+  const own = new Map<string, Decision>();
+  const ids = files.map((_, i) => fid(i));
+
+  const base = (i: number) => {
+    const f = files[i]!;
+    const d = own.get(ids[i]!);
+    return {
+      parts: [{ fileId: ids[i]!, key: null }],
+      name: d?.action === "create" ? (d.name ?? null) : (setup.name ?? null),
+      source: "statement",
+      currency,
+      currencies: currency ? [currency] : [],
+      period: { from: f.from, to: f.to },
+      rowCount: null,
+      decision: d?.action ?? null,
+      accountId: d?.action === "existing" ? (d.accountId ?? null) : null,
+      into: null,
+      awaitsConfirmation: false,
+      balances: d?.balances ?? [],
+      suggestedBalance:
+        f.closing && currency ? { amount: f.closing, currency, source: "statement", date: f.to } : null,
+      mergedRows: 0,
+      mergedFrom: [],
+      reissuedOf: [],
+      addCurrencies: [],
+      balanceMissing: false,
+      previousAccountId: null,
+      joined: null as unknown,
+      offer: null as unknown,
+      suggestedName: setup.suggestedName === undefined ? null : setup.suggestedName,
+    };
+  };
+  const combine = (list: number[], status: Status) => {
+    const head = base(list[0]!);
+    const all = list.map(base);
+    const latest = all.reduce((a, b) => (b.period.to > a.period.to ? b : a));
+    return {
+      ...head,
+      parts: all.flatMap((r) => r.parts),
+      period: {
+        from: all.reduce((a, b) => (b.period.from < a ? b.period.from : a), head.period.from),
+        to: latest.period.to,
+      },
+      suggestedBalance: latest.suggestedBalance,
+      joined: { status, reasons: setup.reasons ?? [], gaps: setup.gaps ?? [] },
+    };
+  };
+  const rows = () => {
+    const out: unknown[] = [];
+    const into = new Map<string, number[]>();
+    ids.forEach((id, i) => {
+      const target = own.get(id)?.intoFile;
+      if (target) into.set(target, [...(into.get(target) ?? [ids.indexOf(target)]), i]);
+    });
+    const free = ids.map((_, i) => i).filter((i) => !own.has(ids[i]!));
+    const group = setup.group && free.length > 1 ? free : [];
+    const byAccount = new Map<string, number[]>();
+    ids.forEach((id, i) => {
+      const d = own.get(id);
+      if (d?.action === "existing") byAccount.set(d.accountId!, [...(byAccount.get(d.accountId!) ?? []), i]);
+    });
+    ids.forEach((id, i) => {
+      const d = own.get(id);
+      if (d?.intoFile) return;
+      const together = into.get(id);
+      if (together) return out.push(combine(together, setup.group === "offered" ? "offered" : "proven"));
+      if (d?.action === "existing") {
+        const list = byAccount.get(d.accountId!)!;
+        if (list[0] !== i) return;
+        return out.push({ ...combine(list, "proven"), joined: null });
+      }
+      if (group.includes(i) && setup.group === "proven") {
+        if (group[0] !== i) return;
+        return out.push(combine(group, "proven"));
+      }
+      out.push({
+        ...base(i),
+        offer: group.includes(i)
+          ? { fileIds: group.map((g) => ids[g]!), reasons: setup.reasons ?? [] }
+          : null,
+      });
+    });
+    return out;
+  };
+
+  const routes: Record<string, (c: Call) => Reply | Promise<Reply>> = {
+    [`GET /v1/import/batches/${BATCH}`]: () => ({
+      status: 200,
+      body: {
+        id: BATCH,
+        name: null,
+        state: "needs-review",
+        version: 3,
+        createdAt: "2026-11-02T10:00:00Z",
+        lastActionAt: "2026-11-02T10:00:00Z",
+        applying: false,
+        rollbackUntil: null,
+        files: { accepted: files.length, rejected: 0 },
+        fileList: ids.map((id, i) => ({ id, fileName: `synthetic-export-${i + 1}.csv` })),
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: rows() } }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
+      status: 200,
+      body: {
+        progress: { pending: 0 },
+        files: ids.map((id, i) => ({
+          fileId: id,
+          detected: bank ? { bank, currency: currency ?? undefined } : {},
+          checks: { currency, bounds: { start: files[i]!.from, end: files[i]!.to } },
+        })),
+      },
+    }),
+    [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+      for (const d of (c.body as { decisions: Decision[] }).decisions)
+        if (d.kind === "file-account") own.set(d.fileId, d);
+      return { status: 200, body: { version: 4 } };
+    },
+    "GET /v1/accounts": (): Reply => ({
+      status: 200,
+      body: { items: setup.accounts ?? [], nextCursor: null },
+    }),
+    "GET /v1/me/permissions": () => ({
+      status: 200,
+      body: { permissions: setup.may === false ? [] : ["accounts.create"] },
+    }),
+  };
+  return { ...fakeApi(routes), routes, ids, own };
+}
+
+const posted = (calls: Call[]) =>
+  calls
+    .filter((c) => c.method === "POST" && c.path.endsWith("/decisions"))
+    .map((c) => (c.body as { decisions: Decision[] }).decisions);
+const table = () => within(screen.getByRole("table"));
+const rowCount = () => table().getAllByRole("row").length - 1;
+const open = async (s: ReturnType<typeof server>) => {
+  const view = renderAt(at, s.client);
+  await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+  return view;
+};
+const nextButton = () => screen.getByRole("button", { name: "Далі: перевірка" });
+
+beforeEach(() => {
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+});
+afterEach(cleanup);
+
+describe("IMP-08@main-flows FR 21 (IMP-08@import FR 22): files of one account on «Рахунки»", () => {
+  it("IMP-08@main-flows AC51: a proven group is one row with its files, years and reason, never a file name, and one account", async () => {
+    const s = server({ group: "proven" });
+    await open(s);
+    expect(rowCount()).toBe(1);
+    expect(table().getByText(/Один рахунок · 3 файли · 2017–2026/)).toBeTruthy();
+    expect(
+      table().getByText(
+        "Залишок наприкінці кожного файлу дорівнює залишку на початку наступного, тож це один рахунок за різні періоди.",
+      ),
+    ).toBeTruthy();
+    expect(table().getByText("Рахунок з 3 файлів")).toBeTruthy();
+    expect(screen.queryByText(/synthetic-export/)).toBeNull();
+    expect(screen.getByText(/Рахунків у файлах: 1\./)).toBeTruthy();
+    expect(screen.getByText("Буде створено рахунків: 1")).toBeTruthy();
+    await waitFor(() =>
+      expect(posted(s.calls)[0]).toEqual([
+        {
+          kind: "file-account",
+          fileId: s.ids[0],
+          account: "own",
+          action: "create",
+          name: "Рахунок з 3 файлів",
+          currency: "UAH",
+          balances: [{ currency: "UAH", amount: "300.00" }],
+        },
+        ...[s.ids[1], s.ids[2]].map((fileId) => ({
+          kind: "file-account",
+          fileId,
+          account: "own",
+          action: "merge",
+          intoFile: s.ids[0],
+        })),
+      ]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 21: the row takes the file's name, then the suggested one, and lists its files with periods", async () => {
+    const named = server({ group: "proven", suggestedName: "Мостобанк ··0000 UAH" });
+    await open(named);
+    expect(table().getByText("Мостобанк ··0000 UAH")).toBeTruthy();
+    fireEvent.click(table().getByRole("button", { name: "Показати файли" }));
+    expect(
+      table().getByText(/synthetic-export-1\.csv · 2\sсіч\.\s2017\sр\. – 30\sгруд\.\s2019\sр\./),
+    ).toBeTruthy();
+    expect(table().getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("IMP-08@main-flows AC56: days no file covers are named; more than two keep the rest behind «ще N»", async () => {
+    const gaps = [1, 2, 3, 4].map((m) => ({ from: `2021-0${m}-01`, to: `2021-0${m}-05` }));
+    await open(server({ group: "proven", gaps }));
+    const MONTH = ["січ.", "лют.", "бер.", "квіт."];
+    const line = (m: number) =>
+      `Немає операцій за 1 ${MONTH[m - 1]} 2021 р. – 5 ${MONTH[m - 1]} 2021 р.: жоден файл не покриває ці дні.`;
+    expect(table().getByText(line(1))).toBeTruthy();
+    expect(table().getByText(line(2))).toBeTruthy();
+    expect(table().queryByText(line(3))).toBeNull();
+    fireEvent.click(table().getByRole("button", { name: "ще 2" }));
+    expect(table().getByText(line(4))).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC55: «Розділити» gives every file its own «Створити рахунок», «Об’єднати назад» joins them again", async () => {
+    const s = server({ group: "proven" });
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    fireEvent.click(table().getByRole("button", { name: /^Розділити Рахунок з\s3/ }));
+    await waitFor(() => expect(rowCount()).toBe(3));
+    expect(screen.getByText("Буде створено рахунків: 3")).toBeTruthy();
+    const own = s.ids.map((id) => s.own.get(id)!);
+    expect(own.map((d) => d.action)).toEqual(["create", "create", "create"]);
+    expect(own.map((d) => d.intoFile)).toEqual([undefined, undefined, undefined]);
+    // Each file's own closing balance is offered for its account.
+    await waitFor(() =>
+      expect(s.ids.map((id) => s.own.get(id)!.balances?.[0]?.amount)).toEqual(["100.00", "200.00", "300.00"]),
+    );
+    expect(screen.getByText("Розділено на окремі рядки: 3 файли.")).toBeTruthy();
+    const back = screen.getByRole("button", { name: "Об’єднати назад" });
+    await waitFor(() => expect(document.activeElement).toBe(back));
+    fireEvent.click(back);
+    await waitFor(() => expect(rowCount()).toBe(1));
+    expect(s.own.get(s.ids[0]!)!.balances).toEqual([{ currency: "UAH", amount: "300.00" }]);
+    expect(s.own.get(s.ids[2]!)!.intoFile).toBe(s.ids[0]);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(table().getByRole("button", { name: /^Розділити/ })),
+    );
+  });
+
+  it("IMP-08@main-flows FR 21: a refused «Розділити» keeps the one row and says the save failed", async () => {
+    const s = server({ group: "proven" });
+    let refuse = false;
+    const post = s.routes[`POST /v1/import/batches/${BATCH}/decisions`]!;
+    s.routes[`POST /v1/import/batches/${BATCH}/decisions`] = (c) =>
+      refuse ? { status: 500, body: {} } : post(c);
+    await open(s);
+    await waitFor(() => expect(posted(s.calls)).toHaveLength(1));
+    refuse = true;
+    fireEvent.click(table().getByRole("button", { name: /^Розділити/ }));
+    expect(await screen.findByText(/не вдалося зберегти рішення/)).toBeTruthy();
+    expect(rowCount()).toBe(1);
+  });
+
+  it.each([
+    ["AC53", "balance-mismatch", /залишок наприкінці одного файлу не дорівнює залишку на початку наступного/],
+    ["AC54", "overlap", /періоди файлів перекриваються/],
+  ])(
+    "IMP-08@main-flows %s: rows stay separate and one line offers to join them, naming the reason (%s)",
+    async (_ac, reason, text) => {
+      const s = server({ group: "offered", reasons: [reason] });
+      await open(s);
+      expect(rowCount()).toBe(3);
+      expect(table().getAllByText(/Схоже, це один рахунок: ще 2 файли, як цей/)).toHaveLength(1);
+      expect(table().getByText(text)).toBeTruthy();
+      expect(table().getAllByRole("button", { name: "Об’єднати" })).toHaveLength(1);
+      // Never joined silently, and the offer is not spent by a default saved behind the person's back.
+      expect(posted(s.calls)).toHaveLength(0);
+    },
+  );
+
+  it("IMP-08@main-flows FR 21: «Об’єднати» makes one row the person joined, not claiming the balances agree", async () => {
+    const s = server({ group: "offered", reasons: ["balance-mismatch"] });
+    await open(s);
+    fireEvent.click(table().getByRole("button", { name: "Об’єднати" }));
+    await waitFor(() => expect(rowCount()).toBe(1));
+    expect(table().getByText(/Об’єднано вами\. Без підтвердження/)).toBeTruthy();
+    expect(table().queryByText(/тож це один рахунок/)).toBeNull();
+    expect(screen.getByText("Буде створено рахунків: 1")).toBeTruthy();
+    expect(s.own.get(s.ids[0]!)!.action).toBe("create");
+    expect(s.own.get(s.ids[0]!)!.name).toBe("Рахунок з 3 файлів");
+    expect(s.own.get(s.ids[1]!)!.intoFile).toBe(s.ids[0]);
+    // The latest file's closing balance is offered for the account.
+    await waitFor(() =>
+      expect(s.own.get(s.ids[0]!)!.balances).toEqual([{ currency: "UAH", amount: "300.00" }]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 21: an offer left alone saves every file's own decision on «Далі»", async () => {
+    const s = server({ group: "offered", reasons: ["zero-balance"] });
+    await open(s);
+    expect(posted(s.calls)).toHaveLength(0);
+    fireEvent.click(nextButton());
+    await waitFor(() => expect(s.own.size).toBe(3));
+    expect([...s.own.values()].every((d) => d.action === "create" && !d.intoFile)).toBe(true);
+    await waitFor(() => expect(window.location.hash).not.toBe(at));
+  });
+
+  it("IMP-08@main-flows FR 21: after a reload «Це мій наявний» → «Створити рахунок» still makes one account", async () => {
+    const account = {
+      id: ACC,
+      kind: "current",
+      group: "cash",
+      name: "Наявний",
+      number: null,
+      status: "active",
+      currencies: [{ currency: "UAH" }],
+    };
+    const s = server({ group: "proven", accounts: [account] });
+    for (const id of s.ids)
+      s.own.set(id, { kind: "file-account", fileId: id, action: "existing", accountId: ACC });
+    await open(s);
+    expect(rowCount()).toBe(1);
+    fireEvent.change(table().getByRole("combobox", { name: /^Що зробити з рахунком/ }), {
+      target: { value: "create" },
+    });
+    await waitFor(() => expect(s.own.get(s.ids[0]!)!.action).toBe("create"));
+    expect(s.ids.slice(1).map((id) => s.own.get(id)!.intoFile)).toEqual([s.ids[0], s.ids[0]]);
+    expect(screen.queryByText(/synthetic-export/)).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 7, FR 21: the currency chosen for a joined row is saved for every file of it", async () => {
+    const s = server({ group: "proven", currency: null });
+    const seen: unknown[] = [];
+    s.routes[`POST /v1/import/batches/${BATCH}/decisions`] = (c) => {
+      seen.push(...(c.body as { decisions: unknown[] }).decisions);
+      return { status: 200, body: { version: 4 } };
+    };
+    s.routes[`POST /v1/import/batches/${BATCH}/account-currency/preview`] = () => ({
+      status: 200,
+      body: {
+        previous: { currency: null, multiCurrency: false, currencyBasis: "unknown" },
+        next: { currency: "UAH", multiCurrency: false, currencyBasis: "chosen" },
+        rowsChanged: 1,
+        rowsToAsk: 0,
+        examples: [],
+        balanceCheck: "unknown",
+      },
+    });
+    const rowsOf = s.routes[`GET /v1/import/batches/${BATCH}/accounts`]!;
+    s.routes[`GET /v1/import/batches/${BATCH}/accounts`] = async (c) => {
+      const reply = (await rowsOf(c)) as { status: number; body: unknown };
+      const body = reply.body as { accounts: Record<string, unknown>[] };
+      return {
+        ...reply,
+        body: {
+          accounts: body.accounts.map((r) => ({ ...r, currencyBasis: "unknown", multiCurrency: false })),
+        },
+      };
+    };
+    await open(s);
+    fireEvent.click(table().getByRole("button", { name: /^Вказати валюту рахунку/ }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("radio", { name: /В одній валюті/ }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Валюта рахунку/ }));
+    fireEvent.change(document.querySelector('dialog input[role="combobox"]')!, { target: { value: "UAH" } });
+    fireEvent.click(screen.getByRole("option", { name: /\bUAH\b/ }));
+    await dialog.findByText(/Зміниться транзакцій/);
+    fireEvent.click(dialog.getByRole("button", { name: "Перечитати файл з цим вибором" }));
+    await waitFor(() =>
+      expect(seen.filter((d) => (d as Decision).kind === "account-currency")).toEqual(
+        s.ids.map((fileId) => expect.objectContaining({ fileId, currency: "UAH" })),
+      ),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8, FR 21: a member who cannot create accounts gets no «Розділити» and no «Об’єднати»", async () => {
+    await open(server({ group: "offered", reasons: ["overlap"], may: false }));
+    expect(table().queryByRole("button", { name: "Об’єднати" })).toBeNull();
+    cleanup();
+    resetAuthState();
+    resetNavigationSession();
+    await open(server({ group: "proven", may: false }));
+    expect(table().queryByRole("button", { name: /^Розділити/ })).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 21: every reason code has its uk and en words", () => {
+    const codes = [
+      "bank-unknown",
+      "bank-mismatch",
+      "currency-unknown",
+      "currency-mismatch",
+      "number-mismatch",
+      "period-unknown",
+      "overlap",
+      "balance-unknown",
+      "balance-mismatch",
+      "zero-balance",
+    ];
+    for (const locale of ["uk", "en"] as const)
+      for (const code of codes)
+        expect(
+          CATALOGUES[locale][`importAccounts.reason.${code}` as never],
+          `${locale} ${code}`,
+        ).toBeTruthy();
+  });
+});
