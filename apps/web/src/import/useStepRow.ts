@@ -75,7 +75,7 @@ export function stepperState(
         ? "current"
         : i > at || r.notNeeded
           ? "unavailable"
-          : unfinished === null || unfinished.has(r.id)
+          : unfinished === null || r.skipped || unfinished.has(r.id)
             ? "available"
             : "done";
     return { label: r.label, state, ...note };

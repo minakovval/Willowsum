@@ -3,11 +3,11 @@ import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthApiProvider } from "../auth/api.ts";
-import { resetAuthState } from "../auth/testing.tsx";
+import { problem, resetAuthState } from "../auth/testing.tsx";
 import { ImportWizardPage } from "../pages/ImportWizardPage.tsx";
 import { resetNavigationSession } from "../routing/session.ts";
 import type { ImportStep } from "../routing/routes.ts";
-import { BATCH, wizardApi, type Model } from "./imp08-refusals.testing.ts";
+import { BATCH, F1, wizardApi, type Model } from "./imp08-refusals.testing.ts";
 
 /**
  * CMP-14@main-flows «Крок, якого може не бути», IMP-08@main-flows FR 1 (owner acceptance of main-flows): every screen of
@@ -72,6 +72,14 @@ describe("CMP-14@main-flows: the same five steps on every screen", () => {
     cleanup();
     show("result", { accountId: null, categories: true });
     await waitFor(() => expect(state(1)).toBe("done"));
+  });
+
+  it("CMP-14@main-flows: «Категорії» whose list cannot be read is neither done nor «не потрібен»", async () => {
+    const path = `GET /v1/import/batches/${BATCH}/files/${F1}/categories`;
+    show("review", { accountId: null, over: { [path]: () => problem(500, "INTERNAL") } });
+    await waitFor(() => expect(state(1)).toBe("done"));
+    expect(state(2)).toBe("available");
+    expect(screen.queryByText("не потрібен")).toBeNull();
   });
 
   it("CMP-14@main-flows: with no file read no step is marked done", async () => {

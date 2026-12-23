@@ -37,7 +37,10 @@ function Steps({ batchId, origin }: { batchId: string; origin: RulesOrigin }) {
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];
-        if (r && i < row.findIndex((x) => x.id === origin)) window.location.assign(stepHref(batchId, r.id));
+        // As on «Файли»: a later «Категорії» marked «!» (IMP-08@main-flows AC 26) opens from the row too.
+        const marked = r?.id === "categories" && steps[i]?.state === "error";
+        if (r && (marked || i < row.findIndex((x) => x.id === origin)))
+          window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Banner, Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
-import type { IconName } from "@willowsum/ui";
+import type { IconName, StepperStep } from "@willowsum/ui";
 import { importPath, transactionPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
@@ -44,6 +44,13 @@ const DEFINITIVE = new Set([
 ]);
 
 /**
+ * CMP-14@main-flows «Поведінка»: after the apply the earlier steps are shown passed and are not pressed. The server has
+ * written the batch, so this does not wait for the row's own reads: a readiness asked during the apply answers 409.
+ */
+const passed = (s: StepperStep): StepperStep =>
+  s.state === "current" || s.notNeeded ? s : { label: s.label, state: "done", locked: true };
+
+/**
  * IMP-08@PoC c) (wave 2, row 138): S-174 «Результат» — canvas PocMoneyImport3 and its «Тексти» board PocMoneyImport3Texts.
  * Opening `/import/<batch>/result` (where «Застосувати» of the review leads) applies the reviewed batch and shows the outcome:
  * the counts of created, replaced and skipped rows, what is left to do after it — the pairs of transfers («Пари · N»), the
@@ -59,8 +66,7 @@ export function ResultStep({ batchId }: { batchId: string }) {
   const head = (
     <Stepper
       size="page"
-      // CMP-14@main-flows «Поведінка»: after the apply the steps are shown passed and are not pressed.
-      steps={view.kind === "done" ? steps.map((s) => ({ ...s, locked: true })) : steps}
+      steps={view.kind === "done" ? steps.map(passed) : steps}
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];
