@@ -1627,6 +1627,10 @@ export const uk = {
     "середні витрати — {average} / міс. за {months} міс., без одноразових",
   "planning.goals.new.cushion.approx":
     "середні витрати — приблизно {average} / міс. за {months} міс., без одноразових: частину сум перераховано за найближчим курсом або без курсу",
+  "planning.goals.new.cushion.older":
+    "середні витрати — {average} / міс. за {months}, без одноразових. Дані закінчуються {month} {year}",
+  "planning.goals.new.cushion.older.approx":
+    "середні витрати — приблизно {average} / міс. за {months}, без одноразових: частину сум перераховано за найближчим курсом або без курсу. Дані закінчуються {month} {year}",
   "planning.goals.new.cushion.none": "Ще немає витрат за повні місяці — введіть цільову суму",
   "planning.goals.new.date": "Дата",
   "planning.goals.new.date.hint": "без дати покажемо лише прогрес і темп",
