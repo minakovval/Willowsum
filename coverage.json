@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-23T12:23:11.383Z",
-  "sha": "a457822364b56bf19f201f82e550d94a899b08b5",
+  "generatedAt": "2026-12-23T12:33:18.465Z",
+  "sha": "3d401991936a2063ba774484b572925f7709aff8",
   "releases": [
     {
       "release": "PoC",
@@ -1802,11 +1802,11 @@
     "CHT-02:ebfc9267a8b4cd34",
     "CHT-02:ef1491f75abe658c",
     "CHT-02:fff2287f11630d6c",
-    "CICD-01:636b6c2ec4b322a4",
-    "CICD-01:8318ac89e09c400e",
+    "CICD-01:081d02876ead4495",
+    "CICD-01:743f3a67fc5d7ee8",
     "CICD-01:8f0db5b65e7cdeab",
-    "CICD-01:b321a1430ad844d1",
     "CICD-01:dc26c3494e342185",
+    "CICD-01:ef67af8542c02b09",
     "CICD-02:1de54c6dbd96bd99",
     "CICD-02:3e14d563409746fc",
     "CICD-02:5c544b3758d145e5",
