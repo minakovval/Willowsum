@@ -92,6 +92,18 @@ export type DecisionInput =
       readonly addCurrencies?: readonly string[];
     }
   /**
+   * IMP-08@main-flows FR 7: the currency of one account of a file as the person says it — in one currency (`currency`)
+   * or in several (`currency` null). Its own decision, apart from the account's; it changes only how the draft is read
+   * (`account-currency.ts`).
+   */
+  | {
+      readonly kind: "account-currency";
+      readonly fileId: string;
+      readonly account: string;
+      readonly currency: string | null;
+      readonly multiCurrency: boolean;
+    }
+  /**
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
    * file in the wide format became. Until it is stored, no decision on those columns counts and their rows wait.
    */
@@ -203,6 +215,8 @@ export function slotOf(d: DecisionInput): string {
       return `balance:${scope}`;
     case "file-account":
       return `file-account:${scope}:${d.account}`;
+    case "account-currency":
+      return `account-currency:${scope}:${d.account}`;
     case "file-accounts-confirm":
       return `file-accounts-confirm:${scope}`;
     case "file-category":
@@ -278,6 +292,8 @@ export type DecisionIssue =
   /** IMP-08@main-flows FR 8: «Створити рахунок» has no name (a file's own account) or no currency to be made in. */
   | "ACCOUNT_NAME_REQUIRED"
   | "ACCOUNT_CURRENCY_REQUIRED"
+  /** IMP-08@main-flows FR 7, AC49: the existing account has another currency (or several): its own wins. */
+  | "ACCOUNT_CURRENCY_MISMATCH"
   /** IMP-08@main-flows FR 8: a balance with an unknown currency, a repeated one, more decimals than the currency has, or not a number. */
   | "ACCOUNT_BALANCE_INVALID"
   /** IMP-02@main-flows FR 3 (G14 part 2): a currency to add that is not a known code, not one the file has, repeated beyond use, or too many. */
@@ -313,6 +329,8 @@ export function checkDecision(
   index: number,
   tails?: ReadonlyMap<string, AccountIbanTails>,
   ownBound: ReadonlySet<string> = new Set(),
+  /** The accounts («file:key») the person said are in several currencies. */
+  several: ReadonlySet<string> = new Set(),
 ): StoredDecision {
   const file = d.fileId === null ? null : files.get(d.fileId);
   if (d.fileId !== null && !file) throw new DecisionRefused("UNKNOWN_FILE", index);
@@ -383,7 +401,12 @@ export function checkDecision(
         // person's or the file's, so the apply needs nothing else.
         const made = name || listed?.name || "";
         if (made === "") return refuse("ACCOUNT_NAME_REQUIRED");
-        const currency = d.currency ?? listed?.currency ?? file!.checks.currency ?? null;
+        // FR 7: an account in several currencies names none; the apply takes the wallets from its rows.
+        const currency =
+          d.currency ??
+          listed?.currency ??
+          file!.checks.currency ??
+          (several.has(`${d.fileId}:${d.account}`) ? (fileCurrencies(file!)[0] ?? null) : null);
         if (currency === null) return refuse("ACCOUNT_CURRENCY_REQUIRED");
         return {
           kind: d.kind,
@@ -428,6 +451,21 @@ export function checkDecision(
           ? { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, into: d.into, ...named }
           : refuse();
       return { kind: d.kind, fileId: d.fileId, account: d.account, action: "skip" };
+    }
+    case "account-currency": {
+      const found = file!.checks.accounts;
+      const listed = found ? found.accounts.some((a) => a.key === d.account) : d.account === OWN_ACCOUNT;
+      if (!listed) return refuse();
+      if (d.multiCurrency)
+        return { kind: d.kind, fileId: d.fileId, account: d.account, currency: null, multiCurrency: true };
+      if (d.currency === null || !isCurrencyCode(d.currency)) return refuse("ACCOUNT_CURRENCY_REQUIRED");
+      return {
+        kind: d.kind,
+        fileId: d.fileId,
+        account: d.account,
+        currency: d.currency,
+        multiCurrency: false,
+      };
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();

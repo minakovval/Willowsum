@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import type { StatementAnalysis, StatementEvent } from "../../file-parsers/index.ts";
+import {
+  currencyReadingOf,
+  eventsInAccountCurrency,
+  existingAccountOf,
+  reviewUnderChoice,
+} from "./account-currency.ts";
+import type { Decided, DecisionInput, FileReview } from "./review.ts";
+import type { SealedParse } from "./parse.ts";
+
+/** IMP-08@main-flows FR 7: the pure rule every reader of a file takes its rows through. Invented rows. */
+const event = (over: Record<string, unknown> = {}): StatementEvent =>
+  ({
+    row: 2,
+    date: "2026-03-17",
+    currency: "EUR",
+    legs: [{ amount: "-210.00", currency: "EUR" }],
+    fee: null,
+    original: null,
+    flags: [],
+    account: null,
+    ...over,
+  }) as unknown as StatementEvent;
+
+const analysis = (headers: Record<string, string>) =>
+  ({
+    columns: Object.entries(headers).map(([role, header]) => ({ header, role: { chosen: { value: role } } })),
+  }) as unknown as StatementAnalysis;
+const PLAIN = analysis({ amount: "Сума", currency: "Валюта" });
+
+const review = (over: Partial<FileReview> = {}) =>
+  ({ batchFileId: "f", accountId: null, accountCurrency: null, checks: {}, ...over }) as FileReview;
+
+const decided = (decision: DecisionInput): Decided => ({
+  slot:
+    decision.kind === "account-currency" || decision.kind === "file-account"
+      ? `${decision.kind}:${decision.fileId}:${decision.account}`
+      : decision.kind,
+  fileId: "f",
+  decision: decision as Decided["decision"],
+  decidedBy: "u",
+  decidedAt: new Date(0),
+});
+const choice = (currency: string | null, multiCurrency = false, account = "own") =>
+  decided({ kind: "account-currency", fileId: "f", account, currency, multiCurrency });
+
+const read = (events: StatementEvent[], decisions: Decided[], table = PLAIN) =>
+  eventsInAccountCurrency(events, review(), decisions, table).map((e) => [
+    e.currency,
+    e.legs[0]!.currency,
+    e.legs[0]!.amount,
+  ]);
+const asked = [null, null, "-210.00"];
+const inUah = ["UAH", "UAH", "-210.00"];
+
+describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
+  it("IMP-08@main-flows AC47: a row with no amount in the chosen currency is asked, never relabelled", () => {
+    expect(read([event()], [choice("UAH")])).toEqual([asked]);
+  });
+
+  it("IMP-08@main-flows AC47: an amount column headed with the chosen code is in it; headed with another it is not", () => {
+    const uah = analysis({ amount: "Сума (UAH)", currency: "Валюта" });
+    expect(read([event()], [choice("UAH")], uah)).toEqual([inUah]);
+    expect(read([event({ currency: null })], [choice("EUR")], uah)).toEqual([asked]);
+  });
+
+  it("IMP-08@main-flows AC47: beside the operation's currency column the amounts are the account's, whatever codes the rows name", () => {
+    const card = analysis({ amount: "Сума", currency: "Валюта операції" });
+    const usd = event({ currency: "USD", legs: [{ amount: "-210.00", currency: "USD" }] });
+    expect(read([event(), usd], [choice("UAH")], card)).toEqual([inUah, inUah]);
+  });
+
+  it("IMP-08@main-flows AC47: the debited amount beside the purchase is taken only when the account was read in one currency", () => {
+    const bought = event({ original: { amount: "-5.00", currency: "USD" } });
+    expect(read([bought], [choice("UAH")])).toEqual([inUah]);
+    const other = event({ currency: "GBP", legs: [{ amount: "-210.00", currency: "GBP" }] });
+    expect(read([bought, other], [choice("UAH")])).toEqual([asked, asked]);
+  });
+
+  it("IMP-08@main-flows AC47: «у кількох валютах» keeps each row's own and never lends one", () => {
+    expect(read([event(), event({ currency: null })], [choice(null, true)])).toEqual([
+      ["EUR", "EUR", "-210.00"],
+      asked,
+    ]);
+  });
+
+  it("IMP-08@main-flows AC49: rows of an existing account are left as read", () => {
+    const taken = decided({
+      kind: "file-account",
+      fileId: "f",
+      account: "own",
+      action: "existing",
+      accountId: "AB",
+    });
+    expect(read([event()], [taken, choice("UAH")])).toEqual([["EUR", "EUR", "-210.00"]]);
+    expect(existingAccountOf([taken.decision], review(), "own")).toBe("ab");
+    expect(existingAccountOf([], review({ accountId: "CD" }), "own")).toBe("cd");
+    expect(reviewUnderChoice(review({ accountId: "cd", accountCurrency: "EUR" }), [choice("UAH")])).toEqual(
+      review({ accountId: "cd", accountCurrency: "EUR" }),
+    );
+  });
+
+  it("IMP-08@main-flows AC47: an account added to another follows the other's choice", () => {
+    const merged = decided({
+      kind: "file-account",
+      fileId: "f",
+      account: "a1",
+      action: "merge",
+      into: "a0",
+    });
+    expect(read([event({ account: "a1", currency: null })], [merged, choice("EUR", false, "a0")])).toEqual([
+      ["EUR", "EUR", "-210.00"],
+    ]);
+  });
+
+  it("IMP-08@main-flows AC44: the ground of the reading — chosen, account, header, derived from equal amounts, unknown, none", () => {
+    const sealed = (events: StatementEvent[], table: StatementAnalysis, derived?: string[]) =>
+      ({
+        analysis: table,
+        events: { events, ...(derived ? { derivedCurrencies: derived } : {}) },
+      }) as unknown as SealedParse;
+    const own = sealed([event()], analysis({ amount: "Сума (EUR)" }));
+    expect(currencyReadingOf(own, "own", { currency: "UAH", multiCurrency: false }, null)).toMatchObject({
+      currency: "UAH",
+      currencyBasis: "chosen",
+    });
+    expect(currencyReadingOf(own, "own", null, ["UAH", "EUR"])).toMatchObject({
+      currency: null,
+      multiCurrency: true,
+      currencyBasis: "account",
+    });
+    expect(currencyReadingOf(own, "own", null, null)).toMatchObject({
+      currencyBasis: "header",
+      currencyBasisColumn: "Сума (EUR)",
+    });
+    expect(currencyReadingOf(sealed([event()], PLAIN, [""]), "own", null, null)).toMatchObject({
+      currencyBasis: "equal-amounts",
+    });
+    const silent = [event({ currency: null })];
+    expect(currencyReadingOf(sealed(silent, PLAIN), "own", null, null)).toMatchObject({
+      currency: null,
+      currencyBasis: "unknown",
+    });
+    expect(currencyReadingOf(sealed(silent, analysis({ amount: "Сума" })), "own", null, null)).toBeNull();
+  });
+});

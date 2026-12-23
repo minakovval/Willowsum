@@ -375,6 +375,14 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.
 
+Валюта рахунку, обрана людиною (IMP-08@main-flows FR 7, AC43–AC50): рішення `account-currency` (`fileId`, `account` — ключ рахунку
+файлу або `own`, `currency` — код чи `null`, `multiCurrency`; слот `account-currency:<файл>:<ключ>`). Власна валюта наявного рахунку
+головніша: інший вибір — `ACCOUNT_CURRENCY_MISMATCH`, нічого не записано. Рішення не переписує рядки й не читає файл повторно: одна
+чиста функція `eventsInAccountCurrency` (`application/account-currency.ts`) застосовує вибір під час читання для перегляду,
+застосування, файлу помилок, відновлення й порівняння повторного розбору. Суму не вгадують: коли з файлу не видно, що вона в обраній
+валюті, рядок стає питанням. `POST /v1/import/batches/{batchId}/account-currency/preview` показує наслідки (до 3 прикладів) і нічого
+не зберігає; рядки `GET …/accounts` несуть `multiCurrency`, `currencyBasis`, `currencyBasisColumn`.
+
 Категорії, створені в партії, і картка, перевидана під новим номером (IMP-08@main-flows FR 7, FR 9, FR 10; IMP-16@main-flows FR 3; G3 частина 3):
 рішення `file-category` (`create` — «Створити категорію» з `name` (типово значення), `groupId` наявної групи простору **або** `newGroup {name, type}`; `skip`;
 слот — ключ мітки `categoryKey`: sha256 згорнутої мітки, 32 hex; `CATEGORY_INVALID`). Значення не звіряється зі списком категорій файлу (його немає в перевірках; G6/G15).
@@ -549,7 +557,8 @@ yourChange?, fingerprint, sheet}]` (номер рядка — рядок фай�
 (маршрути на PostgreSQL), `test/imp01-import-batch-lifecycle.it.test.ts` (скасування, видалення, щоденне прибирання),
 `src/platform/http/upload.test.ts` (читання multipart), `application/imp05-readiness.test.ts` (рішення й готовність), `application/sec636-readiness.test.ts`,
 `test/sec636-decisions.it.test.ts` (рецензія безпеки #636),
-`test/imp05-batch-decisions.it.test.ts` (перевірки, розрив історії, рішення й готовність на PostgreSQL),
+`test/imp05-batch-decisions.it.test.ts`, `test/imp08-account-currency.it.test.ts`,
+`application/imp08-account-currency.test.ts` (перевірки, розрив історії, рішення й готовність на PostgreSQL),
 `test/imp04-dedup-plan.it.test.ts` (той самий файл, збережений результат застосування, два запити одночасно),
 `application/imp01-parse-step.test.ts`, `test/imp01-parse-step.it.test.ts` (крок розбору на PostgreSQL з воркером черги), `test/sec639-parse-step.it.test.ts`,
 `adapters/http/sec639-mask.test.ts`, `application/imp08-review-rows.test.ts`, `test/imp08-review-api.it.test.ts` (рядки перевірки, огляд файлу, перегляд дублів), `test/imp08-original-api.it.test.ts` (оригінал для панелі: сторінки, номери рядків, маска, інший простір, учасник з областю), `application/imp01-apply.test.ts`, `test/imp01-apply.it.test.ts` (крок застосування:

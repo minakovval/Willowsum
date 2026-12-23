@@ -57,6 +57,7 @@ import {
   type CreatedCategoriesTx,
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
@@ -720,6 +721,8 @@ interface Checked {
   readonly balances: readonly BalanceToSet[];
   /** IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies «+ додати ще валюту» adds to each existing account. */
   readonly addCurrencies: Readonly<Record<string, readonly string[]>>;
+  /** The batch's decisions: the rows are read in their accounts' currencies under them. */
+  readonly decisions: readonly Decided[];
 }
 
 /**
@@ -831,6 +834,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     categoryChoices: fileCategoryChoices(reviews, decisions),
     balances: balancesToSet(reviews, decisions),
     addCurrencies: currenciesToAdd(reviews, decisions),
+    decisions,
   };
 }
 
@@ -1070,8 +1074,14 @@ export async function applyBatch(
     const engineOrder = sealed.analysis.dates?.chosen.value.order ?? null;
     if (file.plan.dateOrder !== null && file.plan.dateOrder !== engineOrder)
       throw new ApplyUnsupported("date-order");
+    const events = eventsInAccountCurrency(
+      sealed.events.events,
+      file.review,
+      checked.decisions,
+      sealed.analysis,
+    );
     const merged = await withDescriptionMerchants(
-      fileRows(sealed.events.events, file.plan, file.review),
+      fileRows(events, file.plan, reviewUnderChoice(file.review, checked.decisions)),
       sealed.analysis,
       ports,
     );
@@ -1086,7 +1096,7 @@ export async function applyBatch(
       ports,
       fileId,
       merged,
-      sealed.events.events,
+      events,
       checked.categories,
       checked.categoryChoices,
     );
@@ -1653,10 +1663,12 @@ export function withRowCurrencies(
     for (const r of p.rows) set.add(r.amount.currency);
     seen.set(p.file.review.accountId, set);
   }
-  return creates.map((c) => ({
-    ...c,
-    otherCurrencies: [...(seen.get(c.accountId) ?? [])].filter((x) => x !== c.currency).sort(),
-  }));
+  return creates.map((c) => {
+    const found = [...(seen.get(c.accountId) ?? [])].sort();
+    // IMP-08@main-flows FR 7: an account in several currencies is made in one its rows really have.
+    const currency = c.several && found.length > 0 && !found.includes(c.currency) ? found[0]! : c.currency;
+    return { ...c, currency, otherCurrencies: found.filter((x) => x !== currency) };
+  });
 }
 
 /** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */

@@ -854,6 +854,10 @@ const OPERATION_CURRENCY_WORDS: readonly string[] = [
   "foreign currency type",
   "foreign currency",
 ];
+
+/** The header of a currency column that names the operation's currency, never the one the amount column is in. */
+export const namesOperationCurrency = (header: string): boolean =>
+  headerMatch(header, [...HEADER_WORDS["original-currency"], ...OPERATION_CURRENCY_WORDS]) !== null;
 const FOREIGN_WORDS: readonly string[] = [
   ...HEADER_WORDS["original-amount"],
   "amount foreign currency",

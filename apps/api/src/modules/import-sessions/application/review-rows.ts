@@ -1,3 +1,4 @@
+import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { Decimal, type Money } from "@willowsum/domain-kernel";
 import { wideSourceRow } from "../../file-parsers/index.ts";
 import type { RowOutcome, SheetComparison, SheetRowGroup } from "../../duplicate-matching/index.ts";
@@ -351,11 +352,18 @@ export async function openFile(
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   return {
     state: batch.state,
-    review,
+    review: reviewUnderChoice(review, decisions),
     decisions,
     plan,
     parse,
-    sealed,
+    // IMP-08@main-flows FR 7: every reader of the file takes its rows in their accounts' currencies.
+    sealed: {
+      ...sealed,
+      events: {
+        ...sealed.events,
+        events: eventsInAccountCurrency(sealed.events.events, review, decisions, sealed.analysis),
+      },
+    },
     madeIn: currenciesMade(reviews, decisions),
   };
 }
