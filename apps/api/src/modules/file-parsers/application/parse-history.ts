@@ -14,6 +14,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  repeatsHeader,
   shownColumns,
   sourceDate,
   statementView,
@@ -114,7 +115,11 @@ export function parseHistory(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
   );
-  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1);
+  // A header repeated below holds no values of a column (`repeatsHeader`), here as in the statement's analysis.
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1).filter(
+    (i) => header === null || !repeatsHeader(rows[i]!, header),
+  );
 
   // FR 27: every source of the date; the user's (a source, or a column given the role «дата»), else the engine's.
   const order = corrections.dateOrder ?? analysis.dates?.chosen.value.order ?? inferDateOrder(rows, data);

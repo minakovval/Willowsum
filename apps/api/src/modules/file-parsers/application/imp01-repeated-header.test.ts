@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseHistory } from "./parse-history.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /** IMP-01@PoC FR 5 (part of #2293): a header printed again inside the table holds no values of a column. Invented rows. */
@@ -118,5 +119,53 @@ describe("IMP-01@PoC FR 5: a repeated header is no value of a column (#2293)", (
     const header = "Date;Description;Amount";
     const out = read(header, "20261113;SAMPLE BAR;-3.00", header, "20261114;SAMPLE SHOP;-10.00");
     expect(out.events.events.map((e) => e.date)).toEqual(["2026-11-13", null, "2026-11-14"]);
+  });
+
+  it("IMP-01@PoC FR 5: accounts in columns stay accounts under a header printed twice", () => {
+    const header = "Date;Description;Cash;Bank";
+    const rows = [
+      "13.11.2026;SAMPLE BAR;-3.00;",
+      "14.11.2026;SAMPLE SHOP;;-10.00",
+      "15.11.2026;SAMPLE CAFE;-5.50;",
+      "16.11.2026;SAMPLE PAY;;20.00",
+    ];
+    const told = (out: ReturnType<typeof read>) =>
+      out.events.events.map((e) => [e.date, e.legs, e.account, e.flags]);
+    const twice = read(header, rows[0]!, rows[1]!, header, rows[2]!, rows[3]!);
+    expect(twice.checks.accounts?.accounts.map((a) => a.name)).toEqual(["Cash", "Bank"]);
+    expect(told(twice)).toEqual(told(read(header, ...rows)));
+  });
+
+  it.each([
+    [
+      "another currency",
+      ["Date;Description;Amount (EUR)", "13.11.2026;SAMPLE BAR;-3.00"],
+      ["Date;Description;Amount (USD)", "14.11.2026;SAMPLE SHOP;-10.00"],
+    ],
+    [
+      "debit and credit swapped",
+      ["Date;Description;Debit;Credit", "13.11.2026;SAMPLE BAR;3.00;", "13.11.2026;SAMPLE PAY;;8.00"],
+      ["Date;Description;Credit;Debit", "14.11.2026;SAMPLE PAY;10.00;", "14.11.2026;SAMPLE CAFE;;5.50"],
+    ],
+  ])(
+    "IMP-01@PoC FR 5: a header with another title is no repeated one, its rows are not read silently: %s",
+    (_, first, second) => {
+      const out = read(...first, ...second);
+      const below = out.events.events.filter((e) => e.row > first.length + 1);
+      expect(below.length).toBe(second.length - 1);
+      for (const e of below) {
+        expect(e.legs).toEqual([]);
+        expect(e.flags).toContain("amount-unreadable");
+      }
+    },
+  );
+
+  it("IMP-01@PoC FR 5: a history file offers its date and amount columns under a header printed twice", () => {
+    const header = "Date;Description;Amount;Category";
+    const out = parseHistory(
+      new TextEncoder().encode([header, "20261113;SAMPLE BAR;-3.00;Food", header, header].join("\n") + "\n"),
+    );
+    expect(out.dateSource?.chosen).toEqual([1]);
+    expect(out.amountColumn?.chosen).toBe(3);
   });
 });

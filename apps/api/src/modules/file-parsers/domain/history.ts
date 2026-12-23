@@ -12,6 +12,7 @@ import {
   type StatementAnalysis,
 } from "./analysis.ts";
 import type { EventFlag, StatementEvents } from "./events.ts";
+import { repeatsHeader } from "./format.ts";
 import type { Encoding } from "./encoding.ts";
 import type { Delimiter } from "./table.ts";
 import { dateCell, dateFormatLabel, type DateOrder, type DecimalSeparator } from "./values.ts";
@@ -298,9 +299,10 @@ export function analyzeHistoryColumns(
   typeKinds = true,
 ): HistoryColumn[] {
   const from = headerRow === null ? firstRow : headerRow + 1;
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
   const sample = rows
     .slice(from)
-    .filter((r) => filled(r) >= 2)
+    .filter((r) => filled(r) >= 2 && (header === null || !repeatsHeader(r, header)))
     .slice(0, ANALYSIS_LIMITS.sampleRows);
   const scored = analysis.columns.map((c) => {
     const cells = sample.map((r) => r[c.column - 1] ?? "");

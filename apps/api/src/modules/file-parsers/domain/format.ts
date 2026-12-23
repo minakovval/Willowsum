@@ -71,22 +71,22 @@ const titleOf = (cell: string): string =>
     .toLowerCase();
 
 /**
- * A row under the header that only repeats its titles (the header of a second table): no date or number, and at least two
- * cells, half of the filled ones or more, say the title of their own column. It stays a row of the table, read as no
- * operation, but its words are no values of a column: every fact about what a column holds is told without it
- * (IMP-01@PoC FR 5).
+ * A row under the header that only repeats its titles: no date or number, at least two filled cells, and every filled
+ * cell says the title of its own column. One other title («Amount (USD)» under «Amount (EUR)», «Credit» under «Debit»)
+ * makes it another table's header: the rows below it are not the first header's, so it is not taken here. A repeated
+ * header stays a row of the table, read as no operation, but its words are no values of a column: every fact about what
+ * a column holds is told without it (IMP-01@PoC FR 5).
  */
 export function repeatsHeader(row: readonly string[], header: readonly string[]): boolean {
-  let words = 0;
   let same = 0;
   for (let c = 0; c < row.length; c++) {
     const cell = row[c]!.trim();
     if (cell === "") continue;
     if (dateCell(cell) !== null || numberCell(cell) !== null) return false;
-    words += 1;
-    if (titleOf(cell) === titleOf(header[c] ?? "")) same += 1;
+    if (titleOf(cell) !== titleOf(header[c] ?? "")) return false;
+    same += 1;
   }
-  return same >= 2 && same * 2 >= words;
+  return same >= 2;
 }
 
 /** The table's header row at or after `from` (0-based), or null: a wide row of words, no values and no «key:». */
