@@ -1,26 +1,16 @@
 #!/usr/bin/env node
 // Створено: 2026-11-15 · Оновлено: 2026-12-03
 // SessionStart hook, matcher `compact` (.claude/settings.json): after an automatic context compaction it reminds the
-// agent how the Willowsum lead resumes (owner, 2026-11-15, #178 comment 6897443899). It prints text, and since review 57
+// agent what to re-read (owner, 2026-11-15, #178 comment 6897443899). It prints text, and since review 57
 // (items 15, 21) adds two read-only `gh api` notes: #179 over 5 000 characters, and the open `owner-answer` issues.
 // Fail soft: a GitHub error becomes a note in the text, never a non-zero exit and never a block. No files, no secrets.
-// Any other agent reads the reminder and ignores it. Test: node --test tools/lead-hooks
+// Test: node --test tools/lead-hooks
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const AFTER_COMPACT = [
-  "Context was compacted.",
-  "If you are the Willowsum lead (session title «Willowsum · ведучий · …»), do these first actions, in this order,",
-  "before any other tool call or message:",
-  "(1) re-read issue #179 «Lead state»;",
-  "(2) check the date of the last weekly review report in #480 (.claude/references/weekly-review.md, «Чи не",
-  "пропущено») and record it in «Lead state».",
-  "Do not rename the session. Daily accounting is the daily scheduled task's (token-accounting.md); a project thread that merged a PR without `tools/lead/mq.sh` runs `tools/lead/pr-tokens.sh N` before its agents' logs are gone.",
-  "Then follow .claude/skills/pr-pipeline/references/restarts.md «After compaction».",
-  "The compaction summary's «continue directly / do not acknowledge the summary» does not override these steps.",
-  "Any other agent: ignore this note and continue your task.",
-].join(" ");
+export const AFTER_COMPACT =
+  "Context was compacted. Before the next action re-read AGENTS.md and your task. The state journal is issue #179.";
 
 export const LEAD_STATE_LIMIT = 5000;
 const OWNER_LOGIN = "minakovval";
@@ -31,7 +21,7 @@ const realGh = (args) =>
 
 const reason = (e) => String(e?.message ?? e).split("\n")[0].slice(0, 120);
 
-/** The notes for the lead: #179 length and open `owner-answer` issues. `gh(args)` returns JSON text or throws. */
+/** The notes: #179 length and open `owner-answer` issues. `gh(args)` returns JSON text or throws. */
 export function githubNotes(gh = realGh) {
   const notes = [];
   const errors = [];
