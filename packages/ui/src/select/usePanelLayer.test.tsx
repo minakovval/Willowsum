@@ -52,6 +52,8 @@ const inDialog = () => {
   );
   return openList();
 };
+/** A computed place of the layer (from the rectangles above), not a design size. */
+const px = (n: number) => `${n}px`;
 const room = (panel: HTMLElement) => panel.style.getPropertyValue("--ws-panel-room");
 
 describe("CMP-03@poc: the open list inside a dialog", () => {
@@ -59,39 +61,39 @@ describe("CMP-03@poc: the open list inside a dialog", () => {
     const panel = inDialog();
     expect(panel.hasAttribute("data-layer")).toBe(true);
     expect([panel.style.left, panel.style.top, panel.style.bottom, panel.style.width]).toEqual([
-      "100px",
-      "240px",
+      px(100),
+      px(240),
       "auto",
-      "400px",
+      px(400),
     ]);
-    expect(room(panel)).toBe("480px");
+    expect(room(panel)).toBe(px(480));
   });
 
   it("goes above the field when there is not enough room below and more above", () => {
     field.top = 500;
     const panel = inDialog();
-    expect([panel.style.top, panel.style.bottom]).toEqual(["auto", "220px"]);
-    expect(room(panel)).toBe("500px");
+    expect([panel.style.top, panel.style.bottom]).toEqual(["auto", px(220)]);
+    expect(room(panel)).toBe(px(500));
   });
 
   it("stays below with a limited height when the room above is smaller still", () => {
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(400);
     field.top = 150;
     const panel = inDialog();
-    expect(panel.style.top).toBe("190px");
-    expect(room(panel)).toBe("210px");
+    expect(panel.style.top).toBe(px(190));
+    expect(room(panel)).toBe(px(210));
   });
 
   it("is placed again on a scroll of the dialog body and on a resize of the window, not on a scroll of the list", () => {
     const panel = inDialog();
     field.top = 180;
     fireEvent.scroll(screen.getByRole("listbox"));
-    expect(panel.style.top).toBe("240px");
+    expect(panel.style.top).toBe(px(240));
     fireEvent.scroll(document.querySelector("dialog")!);
-    expect(panel.style.top).toBe("220px");
+    expect(panel.style.top).toBe(px(220));
     field.top = 500;
     fireEvent(window, new Event("resize"));
-    expect([panel.style.top, panel.style.bottom]).toEqual(["auto", "220px"]);
+    expect([panel.style.top, panel.style.bottom]).toEqual(["auto", px(220)]);
   });
 
   it("takes the focus into the search field without scrolling", () => {
@@ -122,9 +124,9 @@ describe("CMP-03@poc: the open list inside a dialog", () => {
     act(() => screen.getByRole("button").click());
     const panel = screen.getByRole("listbox");
     expect([panel.style.left, panel.style.top, panel.style.minWidth, panel.style.width]).toEqual([
-      "100px",
-      "240px",
-      "400px",
+      px(100),
+      px(240),
+      px(400),
       "",
     ]);
   });
@@ -144,6 +146,6 @@ describe("CMP-03@poc: the open list inside a dialog", () => {
     act(() => screen.getByRole("button", { name: /^Валюта/ }).click());
     const panel = screen.getByRole("listbox");
     expect(panel.hasAttribute("data-layer")).toBe(true);
-    expect([panel.style.left, panel.style.top, panel.style.width]).toEqual(["260px", "240px", ""]);
+    expect([panel.style.left, panel.style.top, panel.style.width]).toEqual([px(260), px(240), ""]);
   });
 });
