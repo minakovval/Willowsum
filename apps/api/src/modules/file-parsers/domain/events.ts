@@ -181,8 +181,9 @@ export interface StatementEvent {
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
   /**
-   * The row's currency cell is empty, its amount is not the card column's and nothing else names its currency: the
-   * apply never gives it the account's one. Absent — it is not so.
+   * The row's currency cell is empty, its amount is not the card column's and nothing else names its currency — or the
+   * amount's header and the row's currency contradict each other (`currency-ambiguous`): the apply never gives it the
+   * account's one. Absent — it is not so.
    */
   readonly currencyAbsent?: true;
   /** The currency is not settled, and this is the one code the file names for the account: never another one's. */
@@ -693,9 +694,10 @@ export function readEvents(
     const currencyNamed = currency === null && named?.length === 1 ? named[0]! : null;
     const currencyAbsent =
       currency === null &&
-      ((currencyColumn > 0 &&
-        recognizeCurrency(cell, hints) === null &&
-        !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
+      (contradicts ||
+        (currencyColumn > 0 &&
+          recognizeCurrency(cell, hints) === null &&
+          !isCardAmountHeader((headerCells[column(used) - 1] ?? "").trim())) ||
         (named?.length ?? 0) > 1);
     if (currency !== null && account && !account.multiCurrency && !account.currencies.includes(currency))
       flags.add("currency-not-in-account");
