@@ -150,7 +150,10 @@ function Loaded({
   const live = useLivePreview(batchId, fileId, recipe);
   const reading = live.reading;
   const detected = useMemo(
-    () => new Map((reading?.columns ?? []).map((c) => [c.column, { role: c.role, part: c.part }])),
+    () =>
+      new Map(
+        (reading?.columns ?? []).map((c) => [c.column, { role: c.role, part: c.part, header: c.header }]),
+      ),
     [reading],
   );
   const edit = useCallback((r: Recipe) => {
