@@ -14,6 +14,8 @@ export interface StepperStep {
   state: StepState;
   /** `new` on an `error` step: new subjects appeared after a return to an earlier step; the name says «є нове» (CMP-14@main-flows). */
   reason?: "new" | undefined;
+  /** The step has nothing to choose for these data: it stays in the row and says so, visibly and in its name. */
+  notNeeded?: boolean | undefined;
   /** A passed step after which the action is done (a bank connected, an import applied): shown passed, not pressable. */
   locked?: boolean | undefined;
 }
@@ -51,7 +53,11 @@ export function Stepper({ steps, label, onSelect, size = "dialog" }: StepperProp
       {steps.map((step, i) => {
         const number = formatNumber(locale, String(i + 1));
         const name = t(
-          step.state === "error" && step.reason === "new" ? "stepper.step.new" : NAME[step.state],
+          step.state === "error" && step.reason === "new"
+            ? "stepper.step.new"
+            : step.notNeeded && step.state !== "current"
+              ? "stepper.step.notNeeded"
+              : NAME[step.state],
           {
             number,
             step: step.label,
@@ -64,6 +70,7 @@ export function Stepper({ steps, label, onSelect, size = "dialog" }: StepperProp
             <StepMarker state={markerState} number={number} size={size} className="ws-stepper-mark" />
             <span className="ws-stepper-label" aria-hidden="true">
               {step.label}
+              {step.notNeeded ? <span className="ws-stepper-note">{t("stepper.note.notNeeded")}</span> : null}
             </span>
             <span className="ws-visually-hidden">{name}</span>
           </>

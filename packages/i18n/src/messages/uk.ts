@@ -415,6 +415,8 @@ export const uk = {
   "stepper.form": "Кроки форми",
   "stepper.step": "Крок {number}: {step}",
   "stepper.step.current": "Крок {number}: {step} — поточний",
+  "stepper.step.notNeeded": "Крок {number}: {step} — не потрібен",
+  "stepper.note.notNeeded": "не потрібен",
   "stepper.step.done": "Крок {number}: {step} — заповнено",
   "stepper.step.unavailable": "Крок {number}: {step} — ще недоступний",
   "stepper.step.error": "Крок {number}: {step} — є помилка",
