@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
 import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred } from './ci-paths.mjs';
+import { commitShas, isLightPr, readyStands } from './light.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
@@ -26,7 +27,7 @@ export const GATE_EXCEPTION_PRS = Object.freeze([1857]);
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
 /** Weekly review 57, proposal 6 (owner Q1 «б»): these categories need an Opus security review; `pipeline` and the rest do not. */
-export const MODEL_CHECKED_CATEGORIES = ['money', 'permissions', 'encryption', 'schema', 'unlisted'];
+export const MODEL_CHECKED_CATEGORIES = ['money', 'import', 'permissions', 'encryption', 'schema', 'unlisted'];
 /** Only PRs created at or after this moment are checked (the merge day of this change); older ones are exempt. */
 export const MODEL_CHECK_CUTOFF = '2026-12-10T00:00:00Z';
 
@@ -206,12 +207,14 @@ export function latestVerdict(reviews, kind) {
   return given.at(-1) ?? null;
 }
 
-export function verdictLine(reviews, kind, head) {
+/** `commits`: the PR's commit SHAs for a light PR (`earlierCommits`), else null: Ready must name the head. */
+export function verdictLine(reviews, kind, head, commits = null) {
   const name = kind === 'security' ? 'Security verdict' : 'Verdict';
   const v = latestVerdict(reviews, kind);
   if (!v) return { ok: false, text: `${name}: none on the PR` };
   if (v.verdict !== 'Ready') return { ok: false, text: `${name}: latest is «${v.verdict}» (review ${v.id} on ${short(v.commit)})` };
-  if (v.commit !== head) return { ok: false, text: `${name}: latest Ready is on ${short(v.commit)}, head is ${short(head)}` };
+  if (!readyStands(v.commit, head, commits)) return { ok: false, text: `${name}: latest Ready is on ${short(v.commit)}, head is ${short(head)}` };
+  if (v.commit !== head) return { ok: true, text: `${name}: Ready on ${short(v.commit)}, an earlier commit of this light PR (head ${short(head)}, review ${v.id})` };
   return { ok: true, text: `${name}: Ready on ${short(head)} (review ${v.id})` };
 }
 
@@ -410,6 +413,22 @@ export async function prContext(gh, n) {
   return { pr, head, labels, prFileObjs, sensitive, owner, reviews };
 }
 
+/**
+ * The PR's commit SHAs, read only when the latest «Verdict: Ready» is not on the head and the PR is light (lib/light.mjs);
+ * null otherwise, and when the list cannot be read whole (fail closed: Ready must name the head).
+ */
+export async function earlierCommits(gh, n, { pr, head, labels, prFileObjs, reviews }) {
+  const v = latestVerdict(reviews, 'review');
+  if (!v || v.verdict !== 'Ready' || v.commit === head) return null;
+  const truncated = prFileObjs.length >= 3000 || prFileObjs.length < (pr.changed_files ?? 0);
+  if (!isLightPr({ labels, files: prFileObjs, truncated })) return null;
+  try {
+    return commitShas(await paged(gh, `repos/{owner}/{repo}/pulls/${n}/commits?per_page=100`), pr.commits);
+  } catch {
+    return null;
+  }
+}
+
 /** The `owner-decision` label's condition: the PR body has a «Рішення власника (YYYY-MM-DD): …» line. */
 export function ownerDecisionLine(pr) {
   const has = hasOwnerDecisionLine(pr.body);
@@ -459,7 +478,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
 
   const ci = await ciOn(gh, head, ciOptions);
   add(ci.ok, ci.text);
-  const v = verdictLine(reviews, 'review', head);
+  const v = verdictLine(reviews, 'review', head, await earlierCommits(gh, n, { pr, head, labels, prFileObjs, reviews }));
   add(v.ok, v.text);
   if (sensitive) {
     const s = verdictLine(reviews, 'security', head);
@@ -507,7 +526,8 @@ export const SENSITIVE_SYNC_BODY_LINE = (neu) => `Синхронізацію п�
  * says why (→ a confirmation round by a reviewer agent). Returns `{ posted, lines }`.
  */
 export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/main', fetch = true, foundationMd, ci: ciOptions = {} } = {}) {
-  const { head, sensitive, reviews, pr } = await prContext(gh, n);
+  const context = await prContext(gh, n);
+  const { head, sensitive, reviews, pr } = context;
   const say = (text) => ({ posted: 0, lines: [`sync-confirm: ${text}`] });
   const rv = latestVerdict(reviews, 'review');
   const sv = sensitive ? latestVerdict(reviews, 'security') : null;
@@ -516,6 +536,7 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   if (sensitive && sv.commit !== rv.commit) return say(`the two verdicts name different heads (${short(rv.commit)}, ${short(sv.commit)}); nothing posted`);
   const old = rv.commit;
   if (old === head) return say(`verdicts already on the head ${short(head)}; nothing posted`);
+  if (!sensitive && readyStands(old, head, await earlierCommits(gh, n, context))) return say(`light PR: «Verdict: Ready» on ${short(old)} counts on head ${short(head)}, no confirmation needed; nothing posted`);
   if (fetch) {
     git(['fetch', '-q', 'origin', 'main']);
     git(['fetch', '-q', 'origin', `pull/${n}/head`]);

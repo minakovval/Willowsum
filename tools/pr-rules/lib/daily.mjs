@@ -4,6 +4,7 @@
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
 import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, withoutDraftSkips } from './ci-paths.mjs';
+import { isLightPr, readyStands } from './light.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
 export const SEVERITY = {
@@ -167,7 +168,7 @@ function checkReview(pr, kind, findings, owner) {
       subject,
       message: `злито, коли останній вердикт був «${last.verdict}» (рецензія ${last.review.id} на ${short(last.commit)})`,
     });
-  } else if (last.commit !== pr.head_sha) {
+  } else if (!readyStands(last.commit, pr.head_sha, kind === 'review' && isLightPr({ labels: pr.labels, files: pr.files, truncated: pr.filesTruncated, baseMap: pr.baseMap }) ? pr.commits : null)) {
     findings.push({
       severity: at(pr.merged_at) >= at(READY_ON_MERGED_COMMIT_FROM) ? 'violation' : 'stale',
       rule,

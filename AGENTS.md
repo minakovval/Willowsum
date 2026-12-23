@@ -1,6 +1,6 @@
 # Rules for AI agents working in this repository
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-21
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-23
 
 The single rule set for every agent and human changing this repository; rarely needed parts are in
 `.claude/references/`, each linked with «read when …». A task that conflicts with these rules: stop and ask the owner.
@@ -68,9 +68,10 @@ the date only). Create modules only with the scaffold generator. Modules talk on
 events: never import another module's internals or touch its schema. Shared code without business rules lives only in
 `packages/domain-kernel`.
 
-## Process: one requirement = one session = one branch = one PR
+## Process: one task = one session = one branch = one PR
 
-1. A task names one requirement ID (or a small group in one module). No ID → do not start.
+1. A task names one requirement ID (or a small group). No ID → do not start. Several small fixes may share one PR: all
+   light (step 5) or all of one full category; the title carries the main ID, the body lists all.
 2. Load only the target release view (`--show <ID@release>`), what its «Зв'язки» names, the `00-general.md` sections it
    relies on, the module card and that module's code. Wide searches: a read-only subagent if your agent type can start
    one, otherwise narrow greps.
@@ -81,15 +82,19 @@ events: never import another module's internals or touch its schema. Shared code
    default attribution; CI checks it. A pushed bad commit is cleared by a later valid commit whose body has
    `Trailer-Fix: <sha>` (no force-push).
 5. Review in a **different** session: `review-pr`; PRs labelled `sensitive` (set by CI from paths: auth, permissions,
-   encryption, money, schema, pipeline, infrastructure) also `security-review`. Every review names the full head SHA
+   encryption, money, import, schema, pipeline, infrastructure) also `security-review`. Every review names the full head SHA
    and ends with its own line `Verdict: Ready` / `Verdict: Changes requested` (security: `Security verdict: …`).
    Which reviews a PR gets: [merge rules](.claude/references/merge-rules.md), «Review tiers».
+   - **Light PR** (neither `sensitive` nor `owner-decision`; in doubt full; until the first server launch): one
+     `review-pr`, no confirmation after fixes or a sync. «Changes requested» only for a real blocker, then one short
+     confirmation; else `Verdict: Ready` with findings the author fixes before the merge
+     ([merge rules](.claude/references/merge-rules.md), «Light PR»).
    - Exception to «different session»: reviewer patches (`review-pr` §7).
    - Only a security bypass, data loss or leak, or a violation of the claimed requirement (FR/AC or shared rule)
      blocks. A follow-up (the lead opens the issue) only for money, data, security or a broken requirement item
      ([`bug`, `tech-debt`](docs/process/defects-and-debt.md)); a smaller item is fixed in the same fix round or not
-     recorded. A non-blocking item never starts a round or a commit before the merge, except reviewer patches.
-   - A re-review checks only the fixes and its own previous findings. At most two rounds; then the reviewer supplies a
+     recorded. A non-blocking item never starts a round, nor a commit before the merge except reviewer patches and light PRs.
+   - A re-review checks only fixes and its previous findings. At most two rounds; then the reviewer supplies a
      ready fix with a test and confirms it on the final head. A third «Changes requested» round closes the PR and the
      work is redone in smaller parts (the only exception: label `gate-exception` on #1857).
    - Mutation testing only for critical modules (data isolation, money, authentication, encryption); on a `sensitive`
@@ -104,8 +109,9 @@ events: never import another module's internals or touch its schema. Shared code
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed, heavy tests deferred on a draft do not;
    [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
-7. The lead merges (squash) only with green CI and both verdicts Ready **on the exact head SHA**; any later commit needs
-   a re-review, except a sync the merge checklist lets the lead confirm. PRs that change requirements, AGENTS.md or
+7. The lead merges (squash) only with green CI and every required verdict Ready **on the exact head SHA**; any later
+   commit needs a re-review, except on a light PR (a Ready on an earlier commit of the PR counts) and a sync the merge
+   checklist lets the lead confirm. PRs that change requirements, AGENTS.md or
    skills (label `owner-decision`) need a body line `Рішення власника (YYYY-MM-DD): …` and the decision log. Only what
    acts on the cloud or production automatically on merge or push (a workflow with a non-manual trigger that applies,
    deploys, releases, publishes an image or takes cloud trust; code under `infra/start/**`, which `infra.yml` plans
@@ -120,16 +126,17 @@ The lead writes to the owner in chat only about a merge, a decision needed, a pr
 
 **Scripts over agents**: mechanical, repeatable work with one unambiguous result is a script in `tools/` with tests;
 after agents repeat the same mechanical action three times, the lead proposes a script.
+Until the first server launch: no new rules, reports or audits, except the short daily accounting.
 
 Work that does not fit one session is split by acceptance criteria into PRs, each green on its own; the PR body lists
 the criteria left.
 
-**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану»; the temporary cap of 3 was lifted by the owner on 2026-12-21, [log](docs/decisions/log/2026-12-22-owner-branch-cap-lifted.md)) and up to
+**Parallel branches:** up to 5 working branches per release (the release of the wave in the PR's «Рядок плану») and up to
 15 in the repository; a working branch is any `claude/<task>` (the lead's, project threads `claude/project-thread-<task>`,
 a thread's extra branches); `automerge.mjs` counts them in total and per release,
 each in its own worktree with its own PR and test database (`pnpm db:test`; integration tests as
 `pnpm db:test run -- pnpm test:integration`). A branch is deleted after its PR is merged. Agents at once: the limit of
-the wave plan, per thread; no repository-wide agent counter (owner, 2026-12-20); slots and ports: `pr-pipeline` §3.
+the wave plan, per thread; no repository-wide agent counter; slots and ports: `pr-pipeline` §3.
 **Worktree cleanup**: a reviewer first restores every mutant and probe it applied, then removes its worktree
 (`git worktree remove <path>`, never `--force`); an author or fix agent removes its worktree after its final push unless
 the brief says keep it. A worktree with uncommitted changes is not removed: report it.

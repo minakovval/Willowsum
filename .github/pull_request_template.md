@@ -72,7 +72,7 @@
 
 ## Sensitive areas touched
 
-- [ ] Auth / permissions / encryption / money / database schema / pipeline / infrastructure → needs security review
+- [ ] Auth / permissions / encryption / money / import / database schema / pipeline / infrastructure → needs security review
 
 ## Open questions for the product owner
 

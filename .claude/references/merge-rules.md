@@ -1,12 +1,12 @@
 # Merge conditions and owner approval (AGENTS.md step 7, full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-19
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-23
 
 Read when you merge a PR, write an «Owner decision» section, a PR acts on the cloud or production, or you decide
 which reviews a PR gets («Review tiers» below).
 
-7. The lead merges the PR (squash) only when CI is green on the latest commit and both verdicts are Ready
-   on the exact head: the review session gave «Ready» (plus the security review for sensitive areas) **on the
+7. The lead merges the PR (squash) only when CI is green on the latest commit and every required verdict is Ready
+   on the exact head (exception: «Light PR» below): the review session gave «Ready» (plus the security review for sensitive areas) **on the
    commit being merged**: before merging, compare the SHA each review names with the PR head; any later
    commit, even a small fix, needs a re-review of that fix. PRs that change requirements, AGENTS.md or
    skills (label `owner-decision`) are merged only when the PR body records the owner's decision they implement (and the decision
@@ -43,8 +43,8 @@ which reviews a PR gets («Review tiers» below).
    and only non-blocking findings remain, the lead merges; a follow-up is recorded only for money, data or security, or a
    broken requirement item (a PR or issue, not the same PR); a smaller item is fixed in the same fix round or not
    recorded. «Changes requested» itself is limited to three grounds (`review-pr` §3); every
-   other finding is «Ready» plus a follow-up or a reviewer patch. A non-blocking finding never starts a commit before the merge, except the reviewer patches
-   (`review-pr` §7): the lead merges it when the reviewer's verdict names that new head, CI is green on it and no
+   other finding is «Ready» plus a follow-up or a reviewer patch. A non-blocking finding never starts a commit before the merge, except a light PR's findings and the reviewer
+   patches (`review-pr` §7): the lead merges it when the reviewer's verdict names that new head, CI is green on it and no
    new review round is needed. Exception, tier Фундамент only («Review tiers» below): a non-blocking item the reviewer marks as
    cheap and safe to fold in may still be added before merge, at the lead's choice (it then needs a re-review of
    that commit, as above). The exception is dropped for the tiers Функціональність, Локальні інструменти and Документи; every such commit
@@ -56,7 +56,22 @@ which reviews a PR gets («Review tiers» below).
    mechanical and brought no foundation file,
    both in the [merge checklist](../skills/pr-pipeline/references/merge-checklist.md), «The lead confirms a sync
    itself». When a sync is needed at all: the same checklist, «Sync only when needed». Any other later commit still
-   needs a re-review.
+   needs a re-review, except on a light PR.
+
+## Light PR
+
+Owner, 2026-12-23, until the first server launch
+([log](../../docs/decisions/log/2026-12-23-owner-light-process.md)). Light: neither `sensitive` nor `owner-decision`,
+by labels and by the files at the head; in doubt — full. The full process stays for `sensitive` and `owner-decision`.
+
+- One `review-pr`, no security review, no confirmation after fixes or a sync: the latest `Verdict: Ready` also counts
+  on an earlier commit that is still one of the PR's commits (rewritten history or an unreadable list → refused).
+- «Changes requested» only for a real blocker (wrong result, data loss, security hole, broken requirement); it blocks
+  until a newer Ready, one short confirmation. Otherwise `Verdict: Ready` with findings, which the author fixes before
+  the merge.
+- A reviewer who sees that a light PR in fact touches money, import, sign-in or data says so: the lead labels it
+  `sensitive` and it goes the full way.
+- e2e on a PR: by the changed paths (`jobsToRun` in `ci-paths.mjs`); the rest is caught by «e2e on main».
 
 ## Review tiers
 
@@ -74,7 +89,7 @@ security rounds with mutation testing on a developer-only script).
 The lead picks the tier from the diff and names it in the reviewer's brief; a PR in two tiers takes the stricter
 one; in doubt — Фундамент. Requirement text, AGENTS.md and skills keep their own
 review (`change-requirement` §8; `owner-decision` above). The owner's approval for cloud or production, the hard
-rules and «Ready on the exact head» do not depend on the tier. UI texts: a text change that touches `uk.ts`/`en.ts` is Функціональність, never Документи, since those files
+rules do not depend on the tier; «Ready on the exact head» does not apply to a light PR. UI texts: a text change that touches `uk.ts`/`en.ts` is Функціональність, never Документи, since those files
 are code (they fail `isDocsOnly`); only a snapshot-only change of `design/canvas/` is Документи.
 
 ### Foundation files
