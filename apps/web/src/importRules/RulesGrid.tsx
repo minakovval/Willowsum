@@ -10,6 +10,9 @@ import type { Grid, Loaded } from "./useRulesData.ts";
 const off = (disabled: boolean, disabledReason: string) =>
   disabled ? { disabled: true as const, disabledReason } : {};
 
+/** The longest column name that is never cut (the CSS cuts at 14em). */
+const WHOLE_NAME = 16;
+
 export const roleKey = (role: string): MessageKey => `importRules.role.${role}` as MessageKey;
 
 /**
@@ -27,7 +30,10 @@ export function RulesGrid(props: {
   /** The columns whose rule the server refused, for the field highlight (FR 10). */
   invalid: ReadonlySet<number>;
   /** IMP-06@main-flows FR 1: the role the reading gives each column (1-based); shown where the person chose none. */
-  detected: ReadonlyMap<number, { role: string; part: "day" | "month" | "year" | null }>;
+  detected: ReadonlyMap<
+    number,
+    { role: string; part: "day" | "month" | "year" | null; header?: string | null }
+  >;
   onSelect: (row: number | null) => void;
   onRole: (column: number, role: string) => void;
   onSheet: (sheet: string) => void;
@@ -150,13 +156,35 @@ export function RulesGrid(props: {
           <table className="imp-orig-grid imr-grid">
             <thead>
               <tr>
+                <th scope="col" className="imp-orig-corner" />
+                {cols.map((c) => {
+                  // The file's own name of the column, from the same reading as «Як система прочитала колонки».
+                  const name = props.detected.get(c)?.header;
+                  return (
+                    <th key={c} scope="col" data-ignored={roleAt(c) === "ignore" || undefined}>
+                      <span className="imr-col-letter">{columnName(c - 1)}</span>
+                      {name ? (
+                        // A name that may be cut is a tab stop: on focus it is shown whole.
+                        <span
+                          className="imr-col-name"
+                          title={name}
+                          tabIndex={name.length > WHOLE_NAME ? 0 : undefined}
+                        >
+                          {name}
+                        </span>
+                      ) : null}
+                    </th>
+                  );
+                })}
+              </tr>
+              <tr>
                 <th scope="col" className="imp-orig-corner">
                   <span className="ws-visually-hidden">{t("importRules.grid.role")}</span>
                 </th>
                 {cols.map((c) => {
                   const role = roleAt(c);
                   return (
-                    <th key={c} scope="col" data-ignored={role === "ignore" || undefined}>
+                    <td key={c} className="imr-role-cell" data-ignored={role === "ignore" || undefined}>
                       <select
                         className="auth-input imr-role"
                         aria-label={t("importRules.role.label", { column: columnName(c - 1) })}
@@ -174,17 +202,9 @@ export function RulesGrid(props: {
                         ) : null}
                         {roleOptions}
                       </select>
-                    </th>
+                    </td>
                   );
                 })}
-              </tr>
-              <tr>
-                <th scope="col" className="imp-orig-corner" />
-                {cols.map((c) => (
-                  <th key={c} scope="col" data-ignored={roleAt(c) === "ignore" || undefined}>
-                    {columnName(c - 1)}
-                  </th>
-                ))}
               </tr>
             </thead>
             <tbody>

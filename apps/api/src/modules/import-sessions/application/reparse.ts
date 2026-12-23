@@ -580,7 +580,11 @@ export async function previewReparseRows(
         state: sides.get(e.row)?.state ?? "ok",
       })),
       more: inWindow.length > window.rows,
-      columns: readingColumns(next.parsed.analysis, (h) => (h === null ? null : shownText(h))),
+      columns: readingColumns(
+        next.parsed.analysis,
+        (h) => (h === null ? null : shownText(h)),
+        next.parsed.userCells,
+      ),
       unread: unreadOf(next.parsed),
     };
   });
