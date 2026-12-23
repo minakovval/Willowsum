@@ -451,6 +451,8 @@ describe("IMP-08@poc — the address of the step", () => {
     // Nothing was created or parsed again on the way in.
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
+    // CMP-14@main-flows «Кроки · стани»: the row of a wizard page is in the page size.
+    expect(steps.getAttribute("data-size")).toBe("page");
     expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Перевірка");
   });
 });
@@ -950,15 +952,17 @@ describe("IMP-08@poc FR 16 — states of the step", () => {
     expect(isDisabled(applyButton())).toBe(false);
   });
 
-  it("IMP-08@poc AC12, IMP-08@poc FR 12: the wizard has three steps and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
+  it("IMP-08@poc AC12, IMP-08@poc FR 12: the wizard has the steps of the main flow (IMP-08@main-flows FR 1) and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
     const { client } = api(new Server([row(1), row(2)]));
     renderAt(at(), client);
     expect(await screen.findByText("Питань немає")).toBeTruthy();
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
     const items = Array.from(steps.querySelectorAll("li"));
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(5);
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining("Файли"),
+      expect.stringContaining("Рахунки"),
+      expect.stringContaining("Категорії"),
       expect.stringContaining("Перевірка"),
       expect.stringContaining("Готово"),
     ]);
@@ -1267,15 +1271,15 @@ describe("IMP-08@poc FR 16 — a request that fails or never answers is an error
     const server = new Server([ambiguous(1), ambiguous(2)]);
     let reads = 0;
     const { client, calls } = api(server, {
-      // The first read opens the step; the one after the answer never answers.
+      // The first two reads open the step (its questions and its row of steps); the one after the answer never answers.
       over: {
-        [`GET /v1/import/batches/${BATCH}/readiness`]: () => (reads++ === 0 ? server.readiness() : never()),
+        [`GET /v1/import/batches/${BATCH}/readiness`]: () => (reads++ < 2 ? server.readiness() : never()),
       },
     });
     renderAt(at(), client);
     fireEvent.click((await screen.findAllByRole("button", { name: (n) => plain(n) === "Це 1 234" }))[0]!);
     await waitFor(() => expect(decisionsOf(calls)).toHaveLength(1));
-    await waitFor(() => expect(reads).toBe(2));
+    await waitFor(() => expect(reads).toBe(3));
     await waitFor(() => expect(screen.queryAllByText("Зберігаємо відповідь…")).toHaveLength(0));
   });
 
@@ -1423,4 +1427,24 @@ describe("IMP-15@main-flows FR 7 — the file's row of the wide format (#1622)",
     );
     await waitFor(() => expect(numbers()).toEqual(["11"]));
   }, 30_000);
+});
+
+describe("DS-14@accounts FR 12 — the step's buttons stand in the pinned action bar", () => {
+  const bar = () => screen.getByRole("group", { name: "Дії майстра" });
+
+  it.each([
+    ["ready", () => new Server([row(1)]), false],
+    ["blocked", longServer, true],
+  ] as const)(
+    "DS-14@accounts AC10, SCR-02 «Майстер»: %s — «Назад» and «Застосувати» are in the pinned bar",
+    async (_, server, blocked) => {
+      const { client } = api(server());
+      renderAt(at(), client);
+      await screen.findByRole("heading", { name: "Як ми прочитали" });
+      await waitFor(() => expect(isDisabled(applyButton())).toBe(blocked));
+      expect(bar().parentElement!.classList.contains("ws-action-bar")).toBe(true);
+      expect(bar().contains(applyButton())).toBe(true);
+      expect(bar().contains(screen.getByRole("link", { name: "Назад" }))).toBe(true);
+    },
+  );
 });

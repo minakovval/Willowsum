@@ -11,13 +11,15 @@
  * - the sheet itself: one account per sheet, except sheets of years or months with the same columns (one table) and
  *   sheets without transactions (skipped with a reason, FR 8).
  */
-import { namesSide } from "./analysis.ts";
+import { isDateHeader, namesSide } from "./analysis.ts";
 import { headerCurrency, isCurrencyCell } from "./currency.ts";
-import { findHeaderRow, normalizeHeaderCell } from "./format.ts";
+import { findHeaderRow, normalizeHeaderCell, repeatsHeader } from "./format.ts";
 import { ACCOUNT_HEADER_WORDS } from "./pairs.ts";
 import { TABLE_LIMITS } from "./table.ts";
 import {
+  columnDateTest,
   dateCell,
+  isShortNamedDate,
   numberCell,
   readDate,
   readNumber,
@@ -84,7 +86,8 @@ export function inferHints(rows: Rows, from: number): ReadHints {
   for (const row of rows.slice(from, from + MULTI_ACCOUNT_LIMITS.sampleRows)) {
     for (const cell of row) {
       const d = dateCell(cell);
-      if (d) {
+      // «5 May 10» may be text: a named two-digit year tells nothing of the order anyway.
+      if (d && !isShortNamedDate(d)) {
         const [a, b] = d.parts;
         if (a.length === 4) ymd++;
         else if (Number(a) > 12) dmy++;
@@ -101,9 +104,25 @@ export function inferHints(rows: Rows, from: number): ReadHints {
   return { dateOrder, decimal: dot > comma ? "." : "," };
 }
 
-function isoOf(cell: string, hints: ReadHints): string | null {
+/** `short`: also read a month name with a two-digit year — only in a column of dates (`shortDateColumns`). */
+function isoOf(cell: string, hints: ReadHints, short = false): string | null {
   const d = dateCell(cell);
-  return d ? readDate(d, hints.dateOrder) : null;
+  return d && (short || !isShortNamedDate(d)) ? readDate(d, hints.dateOrder) : null;
+}
+
+/** The columns (from 0) that are dates by their header, or by their cells in the rows with a number (`columnDateTest`). */
+function shortDateColumns(rows: Rows, header: readonly string[] = []): ReadonlySet<number> {
+  const operations = rows
+    .slice(0, MULTI_ACCOUNT_LIMITS.sampleRows)
+    .filter((r) => r.some((c) => numberCell(c.trim()) !== null));
+  const width = Math.min(TABLE_LIMITS.maxColumns, Math.max(0, ...operations.map((r) => r.length)));
+  const out = new Set<number>();
+  for (let c = 0; c < width; c++) {
+    const cells = operations.map((r) => cellAt(r, c));
+    const isDate = columnDateTest(cells, { dateHeader: isDateHeader(cellAt(header, c)) });
+    if (cells.every((t) => dateCell(t) === null || isDate(t))) out.add(c);
+  }
+  return out;
 }
 
 /** The decimal text of an amount cell (FR 6 «value normalization»): «-1 234,50» → «-1234.50»; null — not a number. */
@@ -126,7 +145,7 @@ function periodOf(
   let from: string | null = null;
   let to: string | null = null;
   for (const i of indexes) {
-    const iso = isoOf(cellAt(rows[i] ?? [], dateColumn), hints);
+    const iso = isoOf(cellAt(rows[i] ?? [], dateColumn), hints, true);
     if (iso === null) continue;
     if (from === null || iso < from) from = iso;
     if (to === null || iso > to) to = iso;
@@ -137,10 +156,14 @@ function periodOf(
 /** The column most of whose data cells are dates, or null (at least half of the non-empty cells). */
 export function dateColumnOf(rows: Rows, headerRow: number | null, hints: ReadHints): number | null {
   const start = headerRow === null ? 0 : headerRow + 1;
-  const data = rows.slice(start, start + MULTI_ACCOUNT_LIMITS.sampleRows);
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const data = rows
+    .slice(start, start + MULTI_ACCOUNT_LIMITS.sampleRows)
+    .filter((r) => header === null || !repeatsHeader(r, header));
   const width = Math.min(TABLE_LIMITS.maxColumns, Math.max(0, ...data.map((r) => r.length)));
   let best: number | null = null;
   let bestShare = 0;
+  const short = shortDateColumns(data, header ?? []);
   for (let c = 0; c < width; c++) {
     let dates = 0;
     let filled = 0;
@@ -148,7 +171,7 @@ export function dateColumnOf(rows: Rows, headerRow: number | null, hints: ReadHi
       const t = cellAt(r, c);
       if (t === "") continue;
       filled++;
-      if (isoOf(t, hints) !== null) dates++;
+      if (isoOf(t, hints, short.has(c)) !== null) dates++;
     }
     const share = filled === 0 ? 0 : dates / filled;
     if (filled >= 2 && share >= 0.5 && share > bestShare) [best, bestShare] = [c, share];
@@ -176,8 +199,11 @@ export function findAccountColumn(
 ): AccountColumn | null {
   if (headerRow === null) return null;
   const header = rows[headerRow] ?? [];
-  const data = rows.slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows);
+  const data = rows
+    .slice(headerRow + 1, headerRow + 1 + MULTI_ACCOUNT_LIMITS.sampleRows)
+    .filter((r) => !repeatsHeader(r, header));
   let best: AccountColumn | null = null;
+  const short = shortDateColumns(data, header);
   for (let c = 0; c < Math.min(header.length, TABLE_LIMITS.maxColumns); c++) {
     const h = cellAt(header, c);
     const words = normalizeHeaderCell(h).split(" ");
@@ -189,7 +215,7 @@ export function findAccountColumn(
       const t = cellAt(r, c);
       if (t === "") continue;
       filled++;
-      if (isoOf(t, hints) === null && numberCell(t) === null) textual++;
+      if (isoOf(t, hints, short.has(c)) === null && numberCell(t) === null) textual++;
       keys.set(accountKey(t), (keys.get(accountKey(t)) ?? 0) + 1);
     }
     if (filled < 2 || textual * 10 < filled * 9) continue;
@@ -217,7 +243,7 @@ export function splitByAccountColumn(
   const unassigned: number[] = [];
   for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i]!;
-    if (row.every((c) => c.trim() === "")) continue;
+    if (row.every((c) => c.trim() === "") || repeatsHeader(row, rows[headerRow]!)) continue;
     const t = cellAt(row, column);
     if (t === "") {
       unassigned.push(i);
@@ -346,7 +372,9 @@ export function detectWide(rows: Rows, headerRow: number | null, hints: ReadHint
   const dateColumn = dateColumnOf(rows, headerRow, hints);
   if (dateColumn === null) return null;
   const header = rows[headerRow] ?? [];
-  const data = rows.slice(headerRow + 1);
+  const data = rows
+    .map((r, i) => ({ r, i }))
+    .filter(({ r, i }) => i > headerRow && !repeatsHeader(r, header));
   const slices: AccountSlice[] = [];
   for (let c = 0; c < Math.min(header.length, TABLE_LIMITS.maxColumns); c++) {
     const name = cellAt(header, c);
@@ -360,13 +388,13 @@ export function detectWide(rows: Rows, headerRow: number | null, hints: ReadHint
     const withValue: number[] = [];
     let filled = 0;
     let numbers = 0;
-    data.forEach((r, n) => {
+    data.forEach(({ r, i }) => {
       const t = cellAt(r, c);
       if (t === "") return;
       filled++;
       if (normalizeAmount(t, hints) !== null) {
         numbers++;
-        withValue.push(headerRow + 1 + n);
+        withValue.push(i);
       }
     });
     if (filled === 0 || numbers * 10 < filled * 9) continue; // a column of text is not an account
@@ -421,7 +449,7 @@ export function wideEntries(
     if (amount === null) continue;
     out.push({
       row: i,
-      date: dateColumn === null ? null : isoOf(cellAt(rows[i] ?? [], dateColumn), hints),
+      date: dateColumn === null ? null : isoOf(cellAt(rows[i] ?? [], dateColumn), hints, true),
       amount,
     });
   }
@@ -468,13 +496,15 @@ const headerSignature = (rows: Rows): string | null => {
 
 /** Whether the sheet holds at least one transaction: a row with a date and a number (FR 8). */
 export function hasTransactions(rows: Rows, hints: ReadHints): boolean {
+  const head = findHeaderRow(rows, 0);
+  const short = shortDateColumns(rows, head === null ? [] : rows[head]);
   for (const row of rows.slice(0, TABLE_LIMITS.maxLines)) {
     let date = false;
     let number = false;
-    for (const c of row) {
+    for (const [i, c] of row.entries()) {
       const t = c.trim();
       if (t === "") continue;
-      if (isoOf(t, hints) !== null) date = true;
+      if (isoOf(t, hints, short.has(i)) !== null) date = true;
       else if (numberCell(t) !== null) number = true;
     }
     if (date && number) return true;

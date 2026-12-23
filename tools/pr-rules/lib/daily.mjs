@@ -4,6 +4,7 @@
 import { browserTableFindings } from './browser-tables.mjs';
 import { reminderFindings } from './process-changes.mjs';
 import { HEAVY_DEFERRED_JOB, apiIntegrationNeeded, heavyState, jobsToRun, withoutDraftSkips } from './ci-paths.mjs';
+import { isLightPr, readyStands } from './light.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
 export const SEVERITY = {
@@ -141,7 +142,12 @@ const at = (iso) => Date.parse(iso);
 
 /** Latest verdict of one kind given before the merge: `{ verdict, commit, review }` or null. */
 function latestVerdict(reviews, kind, mergedAt, owner) {
-  const given = reviews
+  return verdicts(reviews, kind, mergedAt, owner).at(-1) ?? null;
+}
+
+/** The verdicts of one kind given before the merge, oldest first. */
+function verdicts(reviews, kind, mergedAt, owner) {
+  return reviews
     // Reviews are written from the owner's account (ADR-0008); a review from any other account is not a verdict.
     .filter((r) => !owner || r.user === owner)
     // A dismissed review no longer stands; a pending one was never submitted.
@@ -150,7 +156,6 @@ function latestVerdict(reviews, kind, mergedAt, owner) {
     .map((r) => ({ verdict: verdictOf(r.body, kind), commit: r.commit_id, review: r }))
     .filter((v) => v.verdict)
     .sort((a, b) => at(a.review.submitted_at) - at(b.review.submitted_at));
-  return given.at(-1) ?? null;
 }
 
 function checkReview(pr, kind, findings, owner) {
@@ -167,7 +172,7 @@ function checkReview(pr, kind, findings, owner) {
       subject,
       message: `злито, коли останній вердикт був «${last.verdict}» (рецензія ${last.review.id} на ${short(last.commit)})`,
     });
-  } else if (last.commit !== pr.head_sha) {
+  } else if (!readyStands(last.commit, pr.head_sha, kind === 'review' && isLightPr({ labels: pr.labels, files: pr.files, truncated: pr.filesTruncated, baseMap: pr.baseMap }) ? pr.commits : null, verdicts(pr.reviews ?? [], kind, pr.merged_at, owner).filter((v) => v.verdict !== 'Ready').map((v) => v.commit))) {
     findings.push({
       severity: at(pr.merged_at) >= at(READY_ON_MERGED_COMMIT_FROM) ? 'violation' : 'stale',
       rule,

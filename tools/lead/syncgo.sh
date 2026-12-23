@@ -13,5 +13,6 @@ for i in $(seq 1 40); do S=$(gh api "$P" --jq .head.sha); [ "$S" != "$O" ] && br
 [ "$S" = "$O" ] && { echo "NO NEW HEAD $N"; exit 1; }
 echo "$N $O -> $S sec=$SEC"
 # The confirmation is merge-ready --sync-confirm (merge checklist, «The lead confirms a sync itself»), run by ml.sh with SC=1
-# after CI on the new head; it posts nothing when a condition fails, and merge-ready then stays NOT READY.
+# after CI on the new head; it posts nothing when a condition fails, and merge-ready then stays NOT READY. A light PR
+# needs no confirmation (lib/light.mjs): nothing is posted and merge-ready is READY.
 SC=1 bash "$LEAD_DIR/go2.sh" "$N" "$S"

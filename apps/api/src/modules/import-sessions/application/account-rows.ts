@@ -233,7 +233,13 @@ export function accountRows(
             : null,
         rowCount: null,
         decision: decided?.action ?? null,
-        accountId: decided?.action === "existing" ? (decided.accountId ?? null) : f.accountId,
+        // A skipped file goes to no account, also a bound one: it never joins the row of another file (FR 2).
+        accountId:
+          decided?.action === "existing"
+            ? (decided.accountId ?? null)
+            : decided?.action === "skip"
+              ? null
+              : f.accountId,
         into: null,
         awaitsConfirmation: false,
         balances: decided?.balances ?? [],

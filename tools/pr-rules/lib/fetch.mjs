@@ -2,6 +2,7 @@
 // write the alert issue (the only write). Everything is shaped into the plain input `evaluate` takes, so a
 // run can be saved (`--save-input`) and replayed as a test fixture.
 import { ensureLabel } from './github.mjs';
+import { commitShas } from './light.mjs';
 import { REQUIRED_WORKFLOWS, jobNames } from './workflows.mjs';
 
 /** The map of sensitive paths; a PR that edits it is also judged by the version before it. */
@@ -196,6 +197,11 @@ async function mergedPull(gh, p) {
     gh.get(`/{repo}/commits/${p.merge_commit_sha}`),
   ]);
   const parent = mergeCommit.parents?.[0]?.sha;
+  // The PR's own commits, read only when a verdict names another commit than the head: a light PR's Ready may stand on an
+  // earlier one (lib/light.mjs). An incomplete list is null (the check then wants the exact head).
+  const commits = reviews.some((r) => r.commit_id !== p.head.sha && /verdict/i.test(r.body ?? ''))
+    ? commitShas(await gh.paginate(`/{repo}/pulls/${n}/commits?per_page=100`), full.commits)
+    : null;
   // Required jobs: the PR workflows of main just before the merge (a PR cannot exempt itself).
   const requiredJobs = [];
   for (const wf of REQUIRED_WORKFLOWS) {
@@ -217,6 +223,7 @@ async function mergedPull(gh, p) {
     merged_at: p.merged_at,
     base_ref: p.base.ref,
     head_sha: p.head.sha,
+    commits,
     head_date: headCommit.commit?.committer?.date,
     merge_commit_sha: p.merge_commit_sha,
     labels: p.labels.map((l) => l.name),

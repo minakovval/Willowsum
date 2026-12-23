@@ -17,6 +17,8 @@ export interface ConfirmedExtraSide {
 
 export interface ConfirmedExtraPair {
   readonly pairKind: "refund" | "hold";
+  /** IMP-03@PoC FR 29: the system joined the pair (hold pairs never are). */
+  readonly joinedBySystem: boolean;
   /** What «Роз'єднати» takes: the refund's id (`DELETE /v1/refund-pairs/{id}`) or the hold's (`/v1/hold-pairs/{id}`). */
   readonly id: string;
   /** The purchase or the hold. */
@@ -39,37 +41,45 @@ export async function listConfirmedRefundAndHoldPairs(
   if (deps.refunds) {
     const { pairs, count: n } = await tx.refunds.confirmed(householdId, limit);
     count += n;
-    const sides = await deps.refunds.sides.refundSides(
-      householdId,
-      pairs.flatMap((p) => [p.purchaseId, p.refundId]),
+    const sides = byId(
+      await deps.refunds.sides.refundSides(
+        householdId,
+        pairs.flatMap((p) => [p.purchaseId, p.refundId]),
+      ),
     );
     for (const p of pairs) {
-      const out = sides.find((s) => s.transactionId === p.purchaseId);
-      const into = sides.find((s) => s.transactionId === p.refundId);
-      if (out && into) items.push(extra("refund", p.refundId, out, into));
+      const out = sides.get(p.purchaseId);
+      const into = sides.get(p.refundId);
+      if (out && into) items.push(extra("refund", p.refundId, out, into, p.joinedBySystem));
     }
   }
   if (deps.holds) {
     const { pairs, count: n } = await tx.holds.confirmed(householdId, limit);
     count += n;
-    const sides = await deps.holds.sides.holdSides(
-      householdId,
-      pairs.flatMap((p) => [p.holdId, p.chargeId]),
+    const sides = byId(
+      await deps.holds.sides.holdSides(
+        householdId,
+        pairs.flatMap((p) => [p.holdId, p.chargeId]),
+      ),
     );
     for (const p of pairs) {
-      const out = sides.find((s) => s.transactionId === p.holdId);
-      const into = sides.find((s) => s.transactionId === p.chargeId);
+      const out = sides.get(p.holdId);
+      const into = sides.get(p.chargeId);
       if (out && into) items.push(extra("hold", p.holdId, out, into));
     }
   }
   return { items, count };
 }
 
+const byId = <S extends { readonly transactionId: string }>(sides: readonly S[]): ReadonlyMap<string, S> =>
+  new Map(sides.map((s) => [s.transactionId, s]));
+
 function extra(
   pairKind: "refund" | "hold",
   id: string,
   outflow: ConfirmedExtraSide,
   inflow: ConfirmedExtraSide,
+  joinedBySystem = false,
 ): ConfirmedExtraPair {
   const side = (s: ConfirmedExtraSide): ConfirmedExtraSide => ({
     transactionId: s.transactionId,
@@ -81,6 +91,7 @@ function extra(
   });
   return {
     pairKind,
+    joinedBySystem,
     id,
     outflow: side(outflow),
     inflow: side(inflow),

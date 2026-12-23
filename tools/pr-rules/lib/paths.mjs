@@ -37,6 +37,7 @@ const MONEY_MODULES = [
   'accounts', 'transactions', 'ledger', 'fx-rates', 'net-worth', 'valuation', 'auto-valuation', 'holdings',
   'cost-basis', 'broker-events', 'crypto', 'liabilities', 'budget', 'cashflow', 'goals', 'debt-payoff',
   'billing', 'recurring', 'transfer-matching', 'duplicate-matching', 'usage-limits',
+  'bulk-actions', // changes many operations (owner, 2026-12-23)
 ];
 
 /**
@@ -81,9 +82,12 @@ export const SENSITIVE_PATHS = {
     'packages/domain-kernel/**',
     ...MONEY_MODULES.map((m) => `apps/api/src/modules/${m}/**`),
   ],
+  // Import (owner, 2026-12-23): the full process, as money.
+  import: ['import-sessions', 'import-recipes', 'file-parsers'].map((m) => `apps/api/src/modules/${m}/**`),
   schema: [
     '**/migrations/**',
     'apps/api/src/platform/db/**',
+    'apps/api/src/modules/data-erasure/**', // irreversible deletion of data across tables (owner, 2026-12-23)
     'apps/api/src/platform/queue/**', // job queue and outbox tables, claim and retry (ARC-04; owner, 2026-11-16)
     'apps/api/src/platform/events/**', // module events: catalogue, outbox contract (ARC-04; owner, 2026-11-16, item 5а)
     'apps/api/src/modules/*/adapters/queue/**', // queue adapters of the modules (owner, 2026-11-16, item 5а)

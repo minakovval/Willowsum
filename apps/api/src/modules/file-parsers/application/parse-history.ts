@@ -14,6 +14,7 @@ import {
   operationKind,
   operationTypes,
   readEvents,
+  repeatsHeader,
   shownColumns,
   sourceDate,
   statementView,
@@ -35,7 +36,8 @@ import {
   type TableAnalysis,
   type TransferValue,
 } from "../domain/index.ts";
-import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
+import { readStatementFile } from "./parse-statement.ts";
+import type { FileReading, ReadOptions } from "./read-file.ts";
 
 /**
  * A history file read (BUD-21@PoC FR 3–5): the reading of the file, the table, every column's role — the statement's
@@ -99,7 +101,7 @@ export function parseHistory(
     rows: raw,
     headerRow,
     ...reading
-  } = readDelimitedFile(bytes, {
+  } = readStatementFile(bytes, {
     ...options,
     ...(corrections.encoding ? { encoding: corrections.encoding } : {}),
     ...(corrections.delimiter ? { delimiter: corrections.delimiter } : {}),
@@ -108,12 +110,16 @@ export function parseHistory(
   const firstRow = options.skipRows ?? 0;
   // FR 29: an empty marker («—», «N/A», «TBD») is an empty cell in every column.
   const rows = blankEmptyMarks(raw, headerRow === null ? firstRow : headerRow + 1);
-  const analysis = analyzeTable(rows, headerRow, firstRow);
+  const analysis = analyzeTable(rows, headerRow, firstRow, { history: true });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
   );
-  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1);
+  // A header repeated below holds no values of a column (`repeatsHeader`), here as in the statement's analysis.
+  const header = headerRow === null ? null : (rows[headerRow] ?? []);
+  const data = dataRowIndexes(rows, headerRow === null ? firstRow : headerRow + 1).filter(
+    (i) => header === null || !repeatsHeader(rows[i]!, header),
+  );
 
   // FR 27: every source of the date; the user's (a source, or a column given the role «дата»), else the engine's.
   const order = corrections.dateOrder ?? analysis.dates?.chosen.value.order ?? inferDateOrder(rows, data);

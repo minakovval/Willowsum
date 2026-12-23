@@ -30,6 +30,7 @@ test('CICD-01 FR 4: every sensitive category of the requirement has paths', () =
     'permissions',
     'encryption',
     'money',
+    'import',
     'schema',
     'pipeline',
     'infrastructure',

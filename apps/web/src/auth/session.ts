@@ -179,7 +179,9 @@ export function useSessionKeeper(): void {
     const refresh = () => {
       lastSent = Date.now();
       noteChecked();
-      void outcome(api.POST("/v1/session/refresh")).then(settle);
+      // `keepalive`: the server rotates the token on receipt, so the answer with the new cookie must reach the browser
+      // even when the page is reloaded or closed meanwhile (NFR-01 FR 12); else the old token later reads as copied.
+      void outcome(api.POST("/v1/session/refresh", { keepalive: true })).then(settle);
     };
     const onAction = () => {
       if (!live || !signedIn) return;

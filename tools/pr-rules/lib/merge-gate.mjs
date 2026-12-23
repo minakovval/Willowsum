@@ -1,9 +1,10 @@
-// Створено: 2026-12-12 · Оновлено: 2026-12-12
+// Створено: 2026-12-12 · Оновлено: 2026-12-23
+// A light PR's Ready may stand on an earlier commit of the PR (owner, 2026-12-23; lib/light.mjs).
 // PRC-02, automation 5 (owner, 2026-12-12: «роби всі автоматизації»): the merge conditions of merge-ready that need
 // no write access, as one GitHub check (`merge-gate`), so that a manual «Merge» click on an unready PR is red.
 // Reuses merge-ready's functions; CI of the other checks, mergeable_state and sync are NOT part of it (the gate
 // would wait on itself; the lead's merge-ready and automerge still run them). REST only, read-only token.
-import { latestVerdict, modelLine, ownerDecisionLine, prContext, roundsCheck, sensitiveCategories, sizeCheck, verdictLine } from './merge-ready.mjs';
+import { earlierCommits, latestVerdict, modelLine, ownerDecisionLine, prContext, roundsCheck, sensitiveCategories, sizeCheck, verdictLine } from './merge-ready.mjs';
 
 const short = (s) => (s ?? '').slice(0, 7);
 
@@ -20,7 +21,7 @@ export async function evaluateGate(n, { gh, eventHead } = {}) {
 
   add(true, `head ${head}${sensitive ? ' (sensitive)' : ''}`);
   if (eventHead && eventHead !== head) add(false, `stale run: the event names ${short(eventHead)}, the PR head is ${short(head)} (the run for the new head decides)`);
-  const v = verdictLine(reviews, 'review', head);
+  const v = verdictLine(reviews, 'review', head, await earlierCommits(gh, n, { pr, head, labels, prFileObjs, reviews }));
   add(v.ok, v.text);
   if (sensitive) {
     const s = verdictLine(reviews, 'security', head);

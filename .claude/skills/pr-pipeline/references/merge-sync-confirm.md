@@ -1,9 +1,10 @@
 # The lead confirms a sync itself (detail)
 
-**Створено:** 2026-12-10 · **Оновлено:** 2026-12-17
+**Створено:** 2026-12-10 · **Оновлено:** 2026-12-23
 
 Read when you confirm a sync yourself. The rule: [merge checklist](merge-checklist.md), «The lead confirms a sync
-itself».
+itself». A light PR needs no confirmation ([merge rules](../../../references/merge-rules.md), «Light PR»);
+`--sync-confirm` posts nothing for it.
 
 `old` = the reviewed head, `new` = the head after the sync, both fetched. `node tools/pr-rules/merge-ready.mjs
 --sync-check <old> <new>` prints `unchanged` or `changed`; with `--sensitive` it also prints `ok` or the failed
@@ -12,7 +13,7 @@ output, `Verdict: Ready` on its own last line. It applies only to (any other out
 confirmation round by an agent):
 - **a docs-only PR**: every file passes `isDocsOnly` (`tools/pr-rules/lib/ci-paths.mjs`), no `sensitive` label, and
   `main`'s changes do not touch its files;
-- **a code PR without `sensitive`** whose diff against its merge-base is byte-identical before and after the sync
+- **a code PR without `sensitive`** but with `owner-decision`, whose diff against its merge-base is byte-identical before and after the sync
   (`unchanged`), CI green on `new`;
 - **a `sensitive` PR** when all hold: every merge since the reviewed head is mechanical (`git merge-tree` = the
   commit's tree) and nothing else was committed, the patch-id of the PR's diff against `main` is unchanged, no file
