@@ -98,7 +98,7 @@ row (waves 1–3: `poc-wave-N.md`), and `Вид роботи: робота` (or 
 a **new** file `docs/decisions/log/YYYY-MM-DD-<slug>.md`: an owner decision as the lead reports it, a small detail as a «Рішення ведучого» line (format:
 `pr-pipeline` §2).
 
-**Self-check before review** (once): run the `review-pr` checklist (§2, §3) on `git diff origin/main...HEAD` as a hostile
+**Self-check before the push** (once; on a light PR nobody else reads the code): run the `review-pr` checklist (§2, §3) on `git diff origin/main...HEAD` as a hostile
 reviewer (missing criteria, floats, hard-coded limits, scope leaks, personal data in logs) and the local secret-shaped
 literal check. Fix what it finds; list it under «Self-check» in the body.
 

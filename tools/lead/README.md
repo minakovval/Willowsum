@@ -3,7 +3,7 @@
 **Створено:** 2026-12-19 · **Оновлено:** 2026-12-20
 
 Bash and Node helpers that merge PRs for whoever coordinates the pipeline (the lead, then the project's coordinator;
-[roles](../../.claude/skills/pr-pipeline/references/project-roles.md)). They sit behind
+[`pr-pipeline`](../../.claude/skills/pr-pipeline/SKILL.md)). They sit behind
 [`pr-pipeline`](../../.claude/skills/pr-pipeline/SKILL.md) §1 step 6 and the [merge checklist](../../.claude/skills/pr-pipeline/references/merge-checklist.md);
 the rules are those of `tools/pr-rules/merge-ready.mjs`, the scripts only wait, re-run, confirm a sync and merge.
 Requires `gh` (REST only) and `node`.

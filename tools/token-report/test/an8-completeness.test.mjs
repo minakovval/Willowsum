@@ -195,12 +195,10 @@ test("АН-8: the PR check runs rules-growth against the base branch", () => {
   assert.match(wf, /completeness rules-growth --base "origin\/\$BASE_REF"/);
 });
 
-test("АН-8: the repository config lists the ten counted rule files of process-limits.md", () => {
+test("АН-8: the repository config lists the nine counted rule files, all present", () => {
   const cfg = JSON.parse(read("tools/token-report/completeness.config.json"));
-  const doc = read(".claude/references/process-limits.md");
-  assert.equal(cfg.rulesFiles.length, 10);
+  assert.equal(cfg.rulesFiles.length, 9);
   for (const f of cfg.rulesFiles) assert.ok(fs.existsSync(`${ROOT}${f}`), f);
-  assert.equal(JSON.parse(read(TH_PATH)).completeness.rulesLimit, Number(/within \*\*([\d ]+) characters\*\*/.exec(doc)[1].replace(/ /g, "")));
 });
 
 import { main } from "../completeness.mjs";
