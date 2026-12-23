@@ -169,6 +169,8 @@ export async function listRefundProposals(
   deps: RefundDeps,
   tx: RefundTx,
   householdId: string,
+  /** The most candidate pairs to look at; a total looks at them all (IMP-03 FR 34). */
+  max: number = REFUND_CANDIDATES_MAX,
 ): Promise<{
   readonly proposals: readonly RefundProposal[];
   /** Every scored candidate, the proposals among them: what makes a proposal ambiguous (FR 30). */
@@ -179,19 +181,19 @@ export async function listRefundProposals(
 }> {
   const found = await deps.sides.refundCandidates(householdId, {
     windowDays: REFUND_WINDOW_DAYS,
-    limit: REFUND_CANDIDATES_MAX + 1,
+    limit: max + 1,
   });
   const paired = await tx.pairedIds(householdId);
   const dismissed = await tx.dismissed(householdId);
   const scored = found
-    .slice(0, REFUND_CANDIDATES_MAX)
+    .slice(0, max)
     .filter((c) => !paired.has(c.outflow.transactionId) && !paired.has(c.inflow.transactionId))
     .filter((c) => !dismissed.has(pairKey(c.outflow.transactionId, c.inflow.transactionId)))
     .flatMap((c) => scoredRefund(c) ?? []);
   return {
     proposals: chooseRefunds(scored),
     candidates: scored,
-    more: found.length > REFUND_CANDIDATES_MAX,
+    more: found.length > max,
     paired,
   };
 }

@@ -8,6 +8,7 @@ import {
   type Evidence,
 } from "./scoring.ts";
 import { type TransferSide } from "./matching.ts";
+import { rivalsOf } from "./rivals.ts";
 
 /**
  * IMP-03@PoC FR 5, FR 10, AC8 (the refund part; holds are a later part): a «повернення» — a credit that gives back a
@@ -133,6 +134,7 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
     taken.add(p.inflow.transactionId);
     chosen.add(p);
   }
+  const rivals = rivalsOf(ranked, (c) => [c.outflow.transactionId, c.inflow.transactionId]);
   return candidates
     .filter((p) => chosen.has(p))
     .map((p) => ({
@@ -142,7 +144,7 @@ export function chooseRefunds(candidates: readonly Scored[]): RefundProposal[] {
       kind: "refund" as const,
       shortfall: p.outflow.amount.plus(p.inflow.amount).negated(),
       confidence: confidenceOf(p.score),
-      ambiguousWith: ranked
+      ambiguousWith: rivals(p)
         .filter((q) => q !== p && Math.abs(p.score - q.score) <= AMBIGUITY_POINTS)
         .flatMap((q) =>
           q.outflow.transactionId === p.outflow.transactionId

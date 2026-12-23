@@ -304,6 +304,8 @@ function serverOver(databases: RealModulesDatabase["databases"]) {
             settlement: createHoldSettlement(databases.for("transactions"), { accounts, ledger, audit }),
           },
           obvious: serverObvious,
+          totals: (amounts) =>
+            createFxReporting({ db: databases.for("fx-rates"), now: () => NOW }).total(amounts),
         }),
         categories: createCategoriesServices({
           audit,
@@ -566,6 +568,39 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     await add(r.space, r.savings, "-80.00", "2026-10-04", OWN);
     expect(await search(r.space)).toMatchObject({ joined: 0 });
     expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 34: the pairs the system joined in «Загальна сума»", () => {
+  const sumOf = async (space: Space, part: "proposals" | "confirmed") => {
+    const res = await call(space, "GET", `/v1/pair-totals?part=${part}`);
+    expect(res.statusCode, res.body).toBe(200);
+    const [sum] = res.json().directions as { amount: { amount: string } | null; count: number }[];
+    return [Number(sum!.amount?.amount ?? 0), sum!.count];
+  };
+  const both = async (space: Space) => ({
+    proposals: await sumOf(space, "proposals"),
+    confirmed: await sumOf(space, "confirmed"),
+  });
+
+  it("IMP-03@poc FR 34 FR 28 FR 29: a joined pair counts in «Підтверджені», not in «Пропозиції»; «Роз'єднати» moves it back", async () => {
+    const t = await ownTransfer(1);
+    await add(t.space, t.current, "-80.00", "2026-09-01");
+    const refund = await add(t.space, t.current, "80.00", "2026-09-20");
+    // Equal amounts with no transfer words: stays a proposal.
+    await add(t.space, t.current, "-100.00", "2026-08-10", "Оренда Тест");
+    await add(t.space, t.savings, "100.00", "2026-08-11", "Внесок Тест");
+    expect(await both(t.space)).toEqual({ proposals: [680, 3], confirmed: [0, 0] });
+
+    expect(await search(t.space)).toMatchObject({ joined: 2, count: 1 });
+    expect(await both(t.space)).toEqual({ proposals: [100, 1], confirmed: [580, 2] });
+
+    const transfer = await call(t.space, "DELETE", `/v1/transactions/${t.out}/transfer`);
+    expect(transfer.statusCode, transfer.body).toBeLessThan(300);
+    expect(await both(t.space)).toEqual({ proposals: [600, 2], confirmed: [80, 1] });
+    const unpaired = await call(t.space, "DELETE", `/v1/refund-pairs/${refund}`);
+    expect(unpaired.statusCode, unpaired.body).toBeLessThan(300);
+    expect(await both(t.space)).toEqual({ proposals: [680, 3], confirmed: [0, 0] });
   });
 });
 
