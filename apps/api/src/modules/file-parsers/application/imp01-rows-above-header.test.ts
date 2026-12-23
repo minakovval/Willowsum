@@ -490,6 +490,41 @@ describe("IMP-01@PoC FR 5: rows above the chosen header are read or shown as unr
     expect(out.checks.accounts?.accounts.map((a) => a.name)).toEqual(["Main", "Spare"]);
   });
 
+  it("IMP-01@PoC FR 5: a repeated header is no currency of the card — an empty card amount is not the operation's", () => {
+    const header = "Date;Description;Card amount;Card currency;Operation amount;Operation currency";
+    const out = parseStatement(
+      new TextEncoder().encode(
+        [
+          `${header};Made via:`,
+          "13.11.2026;SAMPLE BAR;-3.00;EUR;-3.00;EUR;App",
+          header,
+          "14.11.2026;SAMPLE SHOP;-5.50;EUR;-5.50;EUR",
+          "15.11.2026;SAMPLE CAFE;;;-7.00;USD",
+          "16.11.2026;SAMPLE PAY;20.00;EUR;20.00;EUR",
+        ].join("\n") + "\n",
+      ),
+      {},
+      { account: { currencies: ["USD"], multiCurrency: false } },
+    );
+    expect(out.analysis.table.headerRow).toBe(1);
+    const row = out.events.events.find((e) => e.row === 5)!;
+    expect([row.legs, row.currency, row.currencyOfOperation]).toEqual([[], "EUR", undefined]);
+    expect(row.flags).toContain("amount-unreadable");
+  });
+
+  it("IMP-01@PoC FR 5: a repeated header is no second currency of the column — an empty cell takes the column's one", () => {
+    const header = "Date;Description;Amount;Currency";
+    const out = read(
+      `${header};Made via:`,
+      "13.11.2026;SAMPLE BAR;-3.00;EUR;App",
+      header,
+      "14.11.2026;SAMPLE SHOP;-10.00;EUR",
+      "15.11.2026;SAMPLE CAFE;-5.50;",
+    );
+    const row = out.events.events.find((e) => e.row === 5)!;
+    expect([row.legs, row.currencyAbsent]).toEqual([[{ amount: "-5.50", currency: "EUR" }], undefined]);
+  });
+
   it("IMP-01@PoC FR 5: compact dates are read under a header printed twice", () => {
     const header = "Date;Description;Amount";
     const out = read(header, "20261113;SAMPLE BAR;-3.00", header, "20261114;SAMPLE SHOP;-10.00");

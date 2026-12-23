@@ -454,7 +454,7 @@ export function readEvents(
   const columnCodes = new Set<string>();
   let columnOther = false;
   if (currencyColumn > 0)
-    for (const { r } of data) {
+    for (const { r } of valued) {
       const rec = recognizeCurrency(r[currencyColumn - 1] ?? "", hints);
       if (rec?.status === "code") columnCodes.add(rec.code);
       else if (rec) columnOther = true;
@@ -497,7 +497,8 @@ export function readEvents(
           .find((m) => m !== null) ?? null);
   const currencies = cardPair
     ? accountCurrencies(
-        data.map(({ r, i }) => {
+        // A header repeated below prints no currency: its title is no mark of the card currency column.
+        valued.map(({ r, i }) => {
           const card = amountOf(at(r, "amount"));
           const operation = amountOf(at(r, "original-amount"));
           const codeOf = (rec: ReturnType<typeof recognizeCurrency>): string | null =>
