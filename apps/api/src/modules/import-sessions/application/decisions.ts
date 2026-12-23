@@ -480,6 +480,25 @@ const intoFileOf = (d: StoredDecision | undefined): string | undefined =>
   d?.kind === "file-account" ? d.intoFile : undefined;
 
 /**
+ * IMP-08@main-flows FR 21: the files put into another file are asked again. Only `intoFile` goes: the files' other
+ * decisions and the batch's own stay (`dropDecisions` takes the batch's own with the file's).
+ */
+export async function dropIntoFile(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  fileIds: readonly string[],
+): Promise<void> {
+  if (fileIds.length === 0) return;
+  const now = await tx.decisions(batchId);
+  for (const fileId of fileIds) {
+    await tx.dropDecisions(batchId, fileId);
+    for (const d of now)
+      if ((d.fileId === fileId || d.fileId === null) && intoFileOf(d.decision) === undefined)
+        await tx.upsertDecision(batchId, d);
+  }
+}
+
+/**
  * IMP-08@main-flows FR 21: «into another file» is one step — the target is not itself put into a file and nothing is put
  * into this one. A target that is the space's own account is refused too: each file then says «Це мій наявний» itself, so
  * the rules of that account (a card or a loan read again, the currency, the IBAN) hold for every one of them.
@@ -530,7 +549,8 @@ export function ownCurrencies(
 ): FileReview[] {
   const out: FileReview[] = [];
   for (const { decision: d } of decided) {
-    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT) continue;
+    // Put into another file (FR 21): `mergedCurrencies` gives its currency.
+    if (d.kind !== "file-account" || d.account !== OWN_ACCOUNT || d.intoFile !== undefined) continue;
     const review = files.get(d.fileId);
     if (!review || (review.accountId !== null && !ownBound.has(review.batchFileId))) continue;
     const currency =

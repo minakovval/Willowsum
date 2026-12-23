@@ -378,6 +378,8 @@ export function checkDecision(
         const target = files.get(d.intoFile.toLowerCase());
         if (!target) throw new DecisionRefused("UNKNOWN_FILE", index);
         if (target === file || target.checks.accounts) return refuse();
+        // A target bound to a space account makes none («create» on it is never applied); bound by its own decision, it may.
+        if (target.accountId !== null && !ownBound.has(target.batchFileId)) return refuse();
         const intoFile = target.batchFileId;
         return { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, intoFile };
       }

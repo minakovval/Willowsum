@@ -25,7 +25,7 @@
 Що змінено цим рішенням:
 
 - `tools/daily-summary` — розділ «Правила: що потребує дії» в денному підсумку (#1669), `actions: read` у
-  `.github/workflows/daily-summary.yml`, опис — [daily summary](../../ops/daily-summary.md);
+  `.github/workflows/daily-summary.yml`, опис — `docs/ops/daily-summary.md` (прибрано 2026-12-23);
 - [token economy](../../../.claude/skills/pr-pipeline/references/token-economy.md) — автор за замовчуванням Sonnet
   (пробу 20 PR закрито), підтвердження на Sonnet, частина безпеки на Opus;
 - [project roles](../../../.claude/skills/pr-pipeline/references/project-roles.md) — щоденне завдання на Sonnet і

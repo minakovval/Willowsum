@@ -21,6 +21,7 @@ import {
   type IdentityRow,
 } from "../domain/index.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { judgeFiles } from "./account-join.ts";
 import { lentCurrency, movementOf, type RowIssue, type RowIssueDetail } from "./apply.ts";
 import { matchAccounts, type AccountMatch } from "./reparse-accounts.ts";
 import {
@@ -31,7 +32,7 @@ import {
   type Handed,
 } from "./batches.ts";
 import { withAccountBalances } from "./account-balances.ts";
-import { maskedChecks, recordChecks } from "./decisions.ts";
+import { dropIntoFile, maskedChecks, recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import {
   checkedDetected,
   finishBatch,
@@ -614,12 +615,17 @@ const boundByDecision = (accountId: string | null, fileId: string, decisions: re
   );
 
 /** The file's own choice of an account still holds in the new reading, by the very rule it is carried with. */
-function keepsOwn(review: FileReview, checks: StatementChecks, decisions: readonly Decided[]): boolean {
+function keepsOwn(
+  reviews: readonly FileReview[],
+  review: FileReview,
+  checks: StatementChecks,
+  decisions: readonly Decided[],
+): boolean {
   if (!matchAccounts(review.checks, checks).own) return false;
   const slot = `file-account:${review.batchFileId}:${OWN_ACCOUNT}`;
   const own = decisions.filter((d) => d.slot === slot);
   const after: FileReview = { ...review, checks: maskedChecks(checks) };
-  return carryDecisions(own, review, new Map(), new Map([[review.batchFileId, after]])).lost.length === 0;
+  return carryDecisions(own, review, new Map(), filesWith(reviews, after)).lost.length === 0;
 }
 
 /** The new reading with its checks and account: none for a file bound by its own decision that the reading does not keep. */
@@ -628,12 +634,13 @@ async function readFor(
   cur: Current,
   choice: ReparseRecipe,
   review: FileReview,
+  reviews: readonly FileReview[],
   decisions: readonly Decided[],
 ) {
   const { accountId, batchFileId } = cur.parse;
   const next = await readAgain(ctx, cur, choice);
   const checks = await checksOf(ctx, next.parsed);
-  if (!boundByDecision(accountId, batchFileId, decisions) || keepsOwn(review, checks, decisions))
+  if (!boundByDecision(accountId, batchFileId, decisions) || keepsOwn(reviews, review, checks, decisions))
     return { ...next, checks, accountId };
   const free = await readAgain(ctx, { ...cur, parse: { ...cur.parse, accountId: null } }, choice);
   return { ...free, checks: await checksOf(ctx, free.parsed), accountId: null };
@@ -641,11 +648,13 @@ async function readFor(
 
 /** The account and its currency stay as recorded: a file of no account keeps the currency only of a choice still kept. */
 const keepsCurrency = (
+  reviews: readonly FileReview[],
   review: FileReview,
   accountId: string | null,
   checks: StatementChecks,
   decisions: readonly Decided[],
-): boolean => accountId === review.accountId && (accountId !== null || keepsOwn(review, checks, decisions));
+): boolean =>
+  accountId === review.accountId && (accountId !== null || keepsOwn(reviews, review, checks, decisions));
 
 const filesWith = (reviews: readonly FileReview[], review: FileReview) =>
   new Map(
@@ -674,11 +683,11 @@ async function previewGated(
   });
   const review = before.reviews.find((r) => r.batchFileId === batchFileId);
   if (!review) throw new BatchStateErrorFor("processing");
-  const next = await readFor(ctx, before.cur, choice, review, before.decisions);
+  const next = await readFor(ctx, before.cur, choice, review, before.reviews, before.decisions);
   const afterReview: FileReview = {
     ...review,
     accountId: next.accountId,
-    accountCurrency: keepsCurrency(review, next.accountId, next.checks, before.decisions)
+    accountCurrency: keepsCurrency(before.reviews, review, next.accountId, next.checks, before.decisions)
       ? review.accountCurrency
       : null,
     checks: maskedChecks(next.checks),
@@ -810,6 +819,28 @@ export interface ReparseConfirmation {
 }
 
 /**
+ * IMP-08@main-flows FR 21: files one row held as proven, and the new reading does not prove any more, are not kept
+ * together silently — each file put into the other is asked again. Files the person joined from an offer stay.
+ */
+async function splitDisproved(
+  tx: Pick<ReviewBatchesTx, "decisions" | "dropDecisions" | "upsertDecision">,
+  batchId: string,
+  reviews: readonly FileReview[],
+  after: FileReview,
+  decisions: readonly Decided[],
+): Promise<void> {
+  const target = (d: Decided) => (d.decision.kind === "file-account" ? d.decision.intoFile : undefined);
+  const own = decisions.find((d) => d.fileId === after.batchFileId && target(d) !== undefined);
+  const headId = (own && target(own)) ?? after.batchFileId;
+  const joined = decisions.filter((d) => target(d) === headId).map((d) => d.fileId!);
+  if (joined.length === 0) return;
+  const status = (all: readonly FileReview[]) =>
+    judgeFiles(all.filter((r) => r.batchFileId === headId || joined.includes(r.batchFileId))).status;
+  if (status(reviews) !== "proven" || status([...filesWith(reviews, after).values()]) === "proven") return;
+  await dropIntoFile(tx, batchId, joined);
+}
+
+/**
  * FR 8–12, AC4–AC6: the re-parse written — the new reading sealed in the file's place, its checks recorded, the
  * decisions carried, the batch back to «розібрано» or «потребує перегляду»; one audit entry with ids, versions and
  * counts. A file parsed again meanwhile (another parse id) is a state conflict: preview again. The template's use is
@@ -835,13 +866,14 @@ async function applyGated(
   choice: ReparseRecipe,
   confirmation: ReparseConfirmation,
 ): Promise<Handed<ReparsePreview & { readonly state: BatchState }>> {
-  const { cur, read, made } = await ctx.run(async (tx) => ({
+  const { cur, all, made } = await ctx.run(async (tx) => ({
     cur: await current(tx, ctx.open, batchId, batchFileId),
-    read: (await tx.reviews(batchId)).find((r) => r.batchFileId === batchFileId),
+    all: await tx.reviews(batchId),
     made: await tx.decisions(batchId),
   }));
+  const read = all.find((r) => r.batchFileId === batchFileId);
   if (!read) throw new BatchStateErrorFor("processing");
-  const next = await readFor(ctx, cur, choice, read, made);
+  const next = await readFor(ctx, cur, choice, read, all, made);
   if (next.recipeFormat === "changed" && !confirmation.formatChangeReviewed)
     throw new ReparseNotConfirmed("formatChangeReviewed");
   const checks = next.checks;
@@ -892,7 +924,7 @@ async function applyGated(
     await tx.updateBatch(batchId, move(batch.state, "processing"), at);
     const account = next.account;
     // A choice that is not kept: `recordChecks` must not keep it, nor take the file's currency from it.
-    if (!keepsCurrency(review, next.accountId, checks, decisions))
+    if (!keepsCurrency(reviews, review, next.accountId, checks, decisions))
       await tx.dropDecisions(batchId, batchFileId);
     const recorded = await recordChecks(ctx.deps, tx, {
       actorId,
@@ -912,6 +944,7 @@ async function applyGated(
     // What the preview said is what stays: `recordChecks` keeps the own-account choice on a rule of its own (IMP-08).
     await tx.dropDecisions(batchId, batchFileId);
     for (const d of diff.carried) await tx.upsertDecision(batchId, d);
+    await splitDisproved(tx, batchId, reviews, recorded.result, decisions);
     const finished = await finishBatch(ctx.deps, tx, batchId, actorId);
     const moved = await tx.findBatch(batchId);
     const changeId = ctx.deps.newId();

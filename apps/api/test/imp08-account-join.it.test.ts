@@ -23,6 +23,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportParsePorts,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -238,6 +239,13 @@ beforeAll(async () => {
             recipes: createImportRecipesReader(db.databases.for("import-recipes")),
             accounts: directory,
             keys,
+            reparse: createImportParsePorts({
+              files,
+              keys,
+              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+              accounts: directory,
+              parser: isolatedStatementParser(),
+            }),
           },
           apply: {
             accounts: createFileAccountCreation(db.databases.for("accounts"), accounts),
@@ -331,6 +339,27 @@ async function parsed(space: Space, parts: readonly Buffer[]) {
   expect(started.statusCode, started.body).toBe(200);
   await work(space.householdId);
   return batch;
+}
+
+/** The two files of the re-read and removal tests: proven as one, with the balances meeting at 79.90. */
+const FIRST = statement(["10.01.2026;-10.10;EUR;89.90;Ринок", "20.01.2026;-10.00;EUR;79.90;Аптека"]);
+const SECOND = statement(["05.02.2026;-1.00;EUR;78.90;Хліб", "06.02.2026;-1.00;EUR;77.90;Сир"]);
+
+function reread(space: Space, batchId: string, fileId: string, ignored: string) {
+  const recipe = { schemaVersion: 1, file: { delimiter: ";" }, filters: { ignoreRows: [ignored] } };
+  return call(space, "POST", `/v1/import/batches/${batchId}/files/${fileId}/reparse`, {
+    recipe,
+    confirmed: true,
+  });
+}
+
+/** The account currency recorded for each file, in the order given. */
+async function currenciesOf(fileIds: readonly string[]) {
+  const { rows } = await db.owner.query<{ batch_file_id: string; account_currency: string | null }>(
+    `SELECT batch_file_id, account_currency FROM import_sessions.file_checks WHERE batch_file_id = ANY($1)`,
+    [fileIds],
+  );
+  return fileIds.map((id) => rows.find((r) => r.batch_file_id === id)?.account_currency);
 }
 
 async function uploaded(space: Space) {
@@ -494,5 +523,91 @@ describe("IMP-08@main-flows FR 21: files of one account over different periods",
     const done = await apply(space, mine.batchId);
     expect(done.statusCode, done.body).toBe(409);
     expect(await written(space.householdId)).toEqual([]);
+  });
+
+  it.each([
+    ["the file put into it", 1, "Хліб"],
+    ["the target", 0, "Аптека"],
+  ])(
+    "IMP-08@main-flows FR 21: files joined as proven are not kept together silently once a re-read of %s breaks the balances",
+    async (_, which, ignored) => {
+      const space = await newSpace();
+      const { batchId, fileIds } = await parsed(space, [FIRST, SECOND]);
+      const [head, next] = fileIds as [string, string];
+      expect(await rowsOfStep(space, batchId)).toMatchObject([{ joined: { status: "proven" } }]);
+      const saved = await decide(space, batchId, [create(head, "Один"), into(next, head)]);
+      expect(saved.statusCode, saved.body).toBe(200);
+      const again = await reread(space, batchId, fileIds[which]!, ignored);
+      expect(again.statusCode, again.body).toBe(200);
+      expect((await rowsOfStep(space, batchId)).map((r) => [r.parts.length, r.decision])).toEqual([
+        [1, "create"],
+        [1, null],
+      ]);
+      expect((await apply(space, batchId)).statusCode).toBe(409);
+      expect(await written(space.householdId)).toEqual([]);
+    },
+  );
+
+  it("IMP-08@main-flows FR 21: files the person joined from an offer stay joined after a re-read", async () => {
+    const space = await newSpace();
+    const apart = statement(["05.02.2026;-1.00;EUR;50.00;Хліб", "06.02.2026;-1.00;EUR;49.00;Сир"]);
+    const { batchId, fileIds } = await parsed(space, [FIRST, apart]);
+    const [head, next] = fileIds as [string, string];
+    expect((await rowsOfStep(space, batchId)).map((r) => r.joined)).toEqual([null, null]);
+    const saved = await decide(space, batchId, [create(head, "Один"), into(next, head)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const again = await reread(space, batchId, next, "Хліб");
+    expect(again.statusCode, again.body).toBe(200);
+    expect((await rowsOfStep(space, batchId)).map((r) => [r.parts.length, r.decision])).toEqual([
+      [2, "create"],
+    ]);
+  });
+
+  it("IMP-08@main-flows FR 21: the batch's own decisions stay when a re-read takes the joined files apart", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsed(space, [FIRST, SECOND]);
+    const [head, next] = fileIds as [string, string];
+    const saved = await decide(space, batchId, [
+      create(head, "Один"),
+      into(next, head),
+      { kind: "group", fileId: null, group: "review", action: "accept" },
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const again = await reread(space, batchId, next, "Хліб");
+    expect(again.statusCode, again.body).toBe(200);
+    const { rows } = await db.owner.query<{ slot: string }>(
+      `SELECT slot FROM import_sessions.decisions WHERE batch_id = $1 AND batch_file_id IS NULL`,
+      [batchId],
+    );
+    expect(rows).toHaveLength(1);
+    expect((await rowsOfStep(space, batchId)).map((r) => r.decision)).toEqual(["create", null]);
+  });
+
+  it("IMP-08@main-flows FR 21: the joined file keeps its currency when the same decisions are saved twice and when it is read again", async () => {
+    const space = await newSpace();
+    const { batchId, fileIds } = await parsed(space, [FIRST, SECOND]);
+    const [head, next] = fileIds as [string, string];
+    const decisions = [create(head, "Один"), into(next, head)];
+    for (let i = 0; i < 2; i++) {
+      const saved = await decide(space, batchId, decisions);
+      expect(saved.statusCode, saved.body).toBe(200);
+      expect(await currenciesOf(fileIds)).toEqual(["EUR", "EUR"]);
+    }
+    const again = await reread(space, batchId, next, "Нема такого");
+    expect(again.statusCode, again.body).toBe(200);
+    expect(await currenciesOf(fileIds)).toEqual(["EUR", "EUR"]);
+  });
+
+  it("IMP-08@main-flows FR 21: removing the target file proposes the remaining files again", async () => {
+    const space = await newSpace();
+    const { batchId, jan, feb, mar } = await uploaded(space);
+    const saved = await decide(space, batchId, [create(jan, "Один"), into(feb, jan), into(mar, jan)]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    const removed = await call(space, "DELETE", `/v1/import/batches/${batchId}/files/${jan}`);
+    expect(removed.statusCode, removed.body).toBe(200);
+    const rows = await rowsOfStep(space, batchId);
+    expect(rows.map((r) => [r.parts.map((p) => p.fileId), r.decision, r.joined?.status])).toEqual([
+      [[feb, mar], null, "proven"],
+    ]);
   });
 });
