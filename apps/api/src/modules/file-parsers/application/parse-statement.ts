@@ -66,6 +66,11 @@ export interface StatementParse {
   readonly checks: StatementChecks;
   /** IMP-06 FR 5, FR 6: what the recipe's rules did — the format fingerprint match, the groups that changed something, the warnings and the rows left out; null without a recipe. */
   readonly recipe: RecipeReport | null;
+  /**
+   * IMP-09@main-flows FR 2: the column whose cells are read into each of the person's own fields (`category`,
+   * `transferMark`, …) — the recipe's roles and the engine's own finds; empty when there is none.
+   */
+  readonly userCells: readonly { readonly column: number; readonly role: string }[];
 }
 
 /** The recipe's account value, opened in the worker (wave 2 row 41 part 3). Never leaves the worker. */
@@ -191,13 +196,19 @@ export function parseStatement(
       // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
       isTradeJournal(headerRow === null ? [] : (rows[headerRow] ?? [])),
   );
+  // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events —
+  // but not a column the recipe gives a role: the person's choice, «ignore» included, wins over the engine's find.
+  const chosen = new Set(rules?.columns?.map((c) => c.column));
+  const withCells = withUserCells(
+    options2,
+    statement.userColumns === "ignore" ? [] : userColumns.filter((c) => !chosen.has(c.column)),
+  );
   const extracted = readEvents(
     rows,
     headerRow,
     firstRow,
     analysis,
-    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
-    withUserCells(options2, statement.userColumns === "ignore" ? [] : userColumns),
+    withCells,
     new Set([...labelled, ...exclude, ...zero]),
     multi.byRow,
   );
@@ -291,6 +302,10 @@ export function parseStatement(
     analysis,
     events: marked,
     account,
+    // Per role the first column is the one read; a table with one amount column per account reads none of them.
+    userCells: (multi.wide !== null ? [] : (withCells.userCells ?? [])).filter(
+      (c, i, all) => all.findIndex((x) => x.role === c.role) === i,
+    ),
     checks: {
       ...checks,
       detected,
