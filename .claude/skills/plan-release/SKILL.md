@@ -1,6 +1,6 @@
 ---
 name: plan-release
-description: Plan or re-plan Willowsum releases (релізи; formerly «етапи») and prepare the next release — count the uncovered requirement items per release in story points, order releases by dependencies, design, legal and external prerequisites, run the stepwise release preparation (script → agents → script, one table per step), collect the owner's functional questions in the register, and write `docs/plans/releases.md`, the release card and, after the PoC closes, the release's `change-requirement --move` batch. Use when the owner asks to (re)plan releases, when a release closes and the next one needs preparation, or when the remaining scope changes by more than one wave.
+description: Plan or re-plan Willowsum releases (релізи) and prepare the next one. Use when the owner asks to (re)plan releases, a release closes, or the remaining scope changes by more than one wave.
 ---
 
 # Plan and prepare releases (lead)

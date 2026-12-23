@@ -1,32 +1,9 @@
 // Створено: 2026-12-12
-// Pure logic of tools/housekeeping (PRC-02, owner decision 2026-12-12): the weekly-review reminder and stale-branch
+// Pure logic of tools/housekeeping (PRC-02, owner decision 2026-12-12): stale-branch
 // selection. No I/O here; index.mjs reads GitHub and calls these. Fail closed: anything unclear is kept / fails.
 
-export const REPORT_RE = /^(# Об.єднане рев.ю|\*\*Сесія рев.ю)/;
 export const DAY = 864e5;
-export const MAX_REPORT_AGE_DAYS = 8; // 7 days + 1 day grace (weekly-review.md «Чи не пропущено»)
 export const MIN_BRANCH_AGE_DAYS = 3; // a fresh branch with no commits yet is not stale
-
-// Latest report comment date (ISO string) or null. Comments are matched like the `gh api --jq` line in weekly-review.md.
-export function lastReportAt(comments) {
-  const dates = (Array.isArray(comments) ? comments : [])
-    .filter((c) => typeof c?.body === 'string' && REPORT_RE.test(c.body) && c.created_at)
-    .map((c) => c.created_at)
-    .sort();
-  return dates.length ? dates[dates.length - 1] : null;
-}
-
-// { ok, ageDays, message }; no report or an unparsable date fails (fail closed).
-export function reminderStatus(lastIso, nowMs, maxDays = MAX_REPORT_AGE_DAYS) {
-  const t = lastIso ? Date.parse(lastIso) : NaN;
-  if (!Number.isFinite(t)) return { ok: false, ageDays: null, message: 'No weekly review report found in #480.' };
-  const ageDays = (nowMs - t) / DAY;
-  const days = Math.floor(ageDays);
-  if (ageDays > maxDays) {
-    return { ok: false, ageDays, message: `Last weekly review report in #480 is ${days} days old (limit ${maxDays}): the scheduled task did not run.` };
-  }
-  return { ok: true, ageDays, message: `Last weekly review report in #480 is ${days} days old (limit ${maxDays}).` };
-}
 
 // Branch names that are never touched, whatever the API says.
 export function isProtectedName(name, defaultBranch) {

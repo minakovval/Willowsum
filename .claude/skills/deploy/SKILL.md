@@ -1,6 +1,6 @@
 ---
 name: deploy
-description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, owner approval, production web build, DNS, post-deploy check, rollback. The server exists (manual) but the app is not deployed; steps beyond what the repo states are marked to verify. Use when a task is to apply infrastructure, deploy to production or prepare the deploy pipeline.
+description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, owner approval, web build, DNS, check, rollback. Use when a task is to apply infrastructure, deploy to production or prepare the deploy pipeline.
 ---
 
 # Deploy to Oracle Cloud (OCI)
