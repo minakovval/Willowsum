@@ -164,7 +164,10 @@ function neededWidth(rows: readonly (readonly string[])[], from: number): number
   return Math.max(2, Math.ceil(usual * 0.6));
 }
 
-/** The header without «:» below a header with one, where the search of `findHeaderRow` ends (0-based); null — none. */
+/**
+ * The header without «:» below a header with one, where the search of `findHeaderRow` ends (0-based); null — none, or
+ * the row found has fewer than two titles of the header (`sameKind` asks for them): a note of the only table.
+ */
 function secondHeaderRow(
   rows: readonly (readonly string[])[],
   from: number,
@@ -172,9 +175,11 @@ function secondHeaderRow(
 ): number | null {
   if (headerRow === null || !filled(rows[headerRow] ?? []).some((c) => c.endsWith(":"))) return null;
   const needed = neededWidth(rows, from);
+  const titles = new Set(filled(rows[headerRow]!).map(titleOf));
   for (let i = headerRow + 1; i < Math.min(rows.length, from + HEADER_SEARCH_ROWS); i++) {
     const cells = filled(rows[i]!);
-    if (wordy(cells, needed) && !cells.some((c) => c.endsWith(":"))) return i;
+    if (wordy(cells, needed) && !cells.some((c) => c.endsWith(":")))
+      return new Set(cells.map(titleOf).filter((t) => titles.has(t))).size >= 2 ? i : null;
   }
   return null;
 }
@@ -199,19 +204,37 @@ export function preambleFigures(
 /**
  * The lines that tell about the file, not its operations: the rows above the header and, when a header with «:» stands
  * above a second one, the lines between the two that are no dated rows. They hold the account, the bank and the
- * currency of the second table: without them a foreign account is not noticed and «1,500» in JPY reads as 1.500.
+ * currency of the second table: without them a foreign account is not noticed. A line of `figures` (`preambleFigures`)
+ * is no operation, so it is one of them with a date too.
  */
 export function preambleRows(
   rows: readonly (readonly string[])[],
   from: number,
   headerRow: number | null,
+  figures: ReadonlySet<number> = new Set(),
 ): readonly (readonly string[])[] {
   if (headerRow === null) return [];
   const above = rows.slice(from, headerRow);
   const second = secondHeaderRow(rows, from, headerRow);
   if (second === null) return above;
   const needed = neededWidth(rows, from);
-  return [...above, ...rows.slice(headerRow + 1, second).filter((row) => !isDated(filled(row), needed))];
+  const between = rows
+    .slice(headerRow + 1, second)
+    .filter((row, i) => figures.has(headerRow + 1 + i) || !isDated(filled(row), needed));
+  return [...above, ...between];
+}
+
+/**
+ * Every row above the second header, the first table's own included; null — no second header. The currency codes among
+ * them tell whether «1,500» of the second table is a whole number (`zeroDecimalSource`), whichever header is chosen.
+ */
+export function rowsAboveSecondHeader(
+  rows: readonly (readonly string[])[],
+  from: number,
+  headerRow: number | null,
+): readonly (readonly string[])[] | null {
+  const second = secondHeaderRow(rows, from, headerRow);
+  return second === null ? null : rows.slice(from, second);
 }
 
 const datedRows = (

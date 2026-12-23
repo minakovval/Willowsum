@@ -5,6 +5,8 @@ import {
   analyzeHistoryColumns,
   analyzeTable,
   preambleFigures,
+  preambleRows,
+  rowsAboveSecondHeader,
   blankEmptyMarks,
   dataRowIndexes,
   dateSources,
@@ -123,7 +125,13 @@ export function parseHistory(
     firstRow,
     headerRow,
   );
-  const analysis = analyzeTable(rows, headerRow, firstRow, { history: true });
+  // The lines about the file, told from its own rows: the figure lines blanked above still name a currency.
+  const upper = given0 ? null : rowsAboveSecondHeader(raw, firstRow, headerRow);
+  const preamble = preambleRows(raw, firstRow, headerRow, above);
+  const analysis = analyzeTable(rows, headerRow, firstRow, {
+    history: true,
+    ...(upper ? { preamble: upper } : {}),
+  });
   const given = withColumnRoles(
     analyzeHistoryColumns(rows, headerRow, firstRow, analysis),
     corrections.columns,
@@ -222,25 +230,31 @@ export function parseHistory(
   const statement = statementView(analysis, columns, corrections);
   const view = { ...statement, currency: historyCurrency(statement, amount) };
   const fileCode = view.currency.mode === "file" ? view.currency.code : null;
-  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view)).map((r) => {
-    const cells = rows[r.row - 1] ?? [];
-    let next = r;
-    // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).
-    if (source) {
-      const date = sourceDate(cells, source, order);
-      const flags = r.flags.filter((f) => f !== "date-unreadable");
-      next = { ...next, date, flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags };
-    }
-    // FR 28: a currency only from the amount column's header gives way to a matched account's.
-    if (
-      fileCode !== null &&
-      r.currency === fileCode &&
-      amount !== null &&
-      amountMark(cells[amount.column - 1] ?? "") === null
-    )
-      next = { ...next, currencyFromHeader: true };
-    return next;
-  });
+  const read = historyRows(rows, columns, readEvents(rows, headerRow, firstRow, view, { preamble })).map(
+    (r) => {
+      const cells = rows[r.row - 1] ?? [];
+      let next = r;
+      // FR 27: the date from the chosen source, as its rows were counted (a source of parts has no date column).
+      if (source) {
+        const date = sourceDate(cells, source, order);
+        const flags = r.flags.filter((f) => f !== "date-unreadable");
+        next = {
+          ...next,
+          date,
+          flags: date === null ? [...flags, "date-unreadable" as const].sort() : flags,
+        };
+      }
+      // FR 28: a currency only from the amount column's header gives way to a matched account's.
+      if (
+        fileCode !== null &&
+        r.currency === fileCode &&
+        amount !== null &&
+        amountMark(cells[amount.column - 1] ?? "") === null
+      )
+        next = { ...next, currencyFromHeader: true };
+      return next;
+    },
+  );
   // FR 31: where no amount has a sign, an expense is read negative and an income positive.
   const types = operationTypes(read, columns);
   const directed =

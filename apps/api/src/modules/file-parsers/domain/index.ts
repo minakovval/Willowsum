@@ -14,6 +14,7 @@ export {
   normalizeHeaderCell,
   preambleFigures,
   preambleRows,
+  rowsAboveSecondHeader,
   repeatsHeader,
   signatureSimilarity,
   signatureText,

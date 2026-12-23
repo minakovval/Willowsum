@@ -211,6 +211,8 @@ export interface StatementOptions {
   readonly currencySymbols?: Readonly<Record<string, string>>;
   /** The country of the account's IBAN, when the caller knows it; else the IBAN in the file's preamble. */
   readonly country?: string;
+  /** The lines that tell about the file, when the caller has them; default `preambleRows` of the table. */
+  readonly preamble?: readonly (readonly string[])[];
   /**
    * IMP-08@PoC FR 2 (row 230): the directory of banks the statement's own bank is looked up in (accounts' NBU
    * directory); none — no bank is detected.
@@ -381,7 +383,7 @@ export function readEvents(
   const outWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.out) : OUT_VALUES;
   const inWords: ReadonlySet<string> = options.signValues ? new Set(options.signValues.in) : IN_VALUES;
   const from = headerRow === null ? firstRow : headerRow + 1;
-  const preamble = preambleRows(rows, firstRow, headerRow);
+  const preamble = options.preamble ?? preambleRows(rows, firstRow, headerRow);
   const fileCountry = ibanCountry(preamble);
   const country = options.country
     ? { code: options.country.toUpperCase(), from: "options" as const }

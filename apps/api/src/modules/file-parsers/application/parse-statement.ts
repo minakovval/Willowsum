@@ -2,6 +2,7 @@ import {
   analyzeTable,
   preambleFigures,
   preambleRows,
+  rowsAboveSecondHeader,
   checkControls,
   detectAccount,
   feesTaken,
@@ -145,15 +146,24 @@ export function parseStatement(
   const above =
     options.headerRow === undefined ? preambleFigures(fileRows, firstRow, headerRow) : new Set<number>();
   const operations = above.size === 0 ? rows : rows.map((r, i) => (above.has(i) ? [] : r));
+  // The lines about the file keep the figure lines: «Opening balance: 100,000 JPY» or an IBAN there still counts.
+  const preamble = preambleRows(rows, firstRow, headerRow, above);
+  const upper = options.headerRow === undefined ? rowsAboveSecondHeader(rows, firstRow, headerRow) : null;
   // IMP-05 FR 1: the statement's own figures («Вхідний залишок», «Разом») are found first and left out of the table's
   // analysis and of the events; their values are then read under the table's number format.
   const labelled = new Set([
     ...above,
-    ...readFigures(rows, headerRow, firstRow, analyzeTable(operations, headerRow, firstRow, context), above)
-      .exclude,
+    ...readFigures(
+      rows,
+      headerRow,
+      firstRow,
+      analyzeTable(operations, headerRow, firstRow, upper ? { ...context, preamble: upper } : context),
+      above,
+    ).exclude,
   ]);
   const table = labelled.size === 0 ? rows : rows.map((r, i) => (labelled.has(i) ? [] : r));
-  const engine = analyzeTable(table, headerRow, firstRow, context);
+  const told = upper?.map((r, i) => (labelled.has(firstRow + i) && !above.has(firstRow + i) ? [] : r));
+  const engine = analyzeTable(table, headerRow, firstRow, told ? { ...context, preamble: told } : context);
   // BUD-21 FR 2, IMP-08 FR 17 (row 243): the columns of the user's own analysis, recognised as a history file's are;
   // for a file imported as a statement they are not read (each is «ignore» for the figures, the events and the checks).
   const userColumns = userAnalysisColumns(table, headerRow, firstRow, engine);
@@ -170,7 +180,7 @@ export function parseStatement(
   // repeated labels are no part of the description.
   const own = withLabelColumns(named, table, headerRow);
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
-  const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
+  const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules, preamble) : null;
   const read0 = ruled?.analysis ?? own;
   const options2: StatementOptions = ruled
     ? {
@@ -220,7 +230,7 @@ export function parseStatement(
     headerRow,
     firstRow,
     analysis,
-    withCells,
+    { ...withCells, preamble },
     new Set([...labelled, ...exclude, ...zero]),
     multi.byRow,
   );
@@ -284,7 +294,6 @@ export function parseStatement(
               : e,
           ),
         };
-  const preamble = preambleRows(rows, firstRow, headerRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const sheets = sheetNotes(bytes);
   const checks = reviewStatement({
