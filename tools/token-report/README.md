@@ -592,7 +592,7 @@ GET, жодного `-X`/`-f`) і працює локально в контей�
 - **Що перевіряється** (перевірка `check` у звіті): `author-record` — кожен PR, злитий після старту, має запис `pr` з токенами ролі `a` більше 0 (виняток —
   заголовки з `exemptTitles`: щоденний облік, plan-status, release plan, canvas board generators, ui-base); `lead-day` і `owner-session` — запис за кожен день від старту; `register-header` —
   число в «Відкритих: N» = числу рядків реєстру зі статусом «відкрите…»; `price-age` — дата `checked` (немає — `version`) `prices.json` не старша за
-  `priceMaxAgeDays`; `rules-volume` — знаки десяти файлів правил (`rulesFiles`, як у `process-limits.md`) не понад `rulesLimit`; `process-share` — частка
+  `priceMaxAgeDays`; `rules-volume` — знаки дев'яти файлів правил (`rulesFiles`) не понад `rulesLimit`; `process-share` — частка
   групи `processGroup` у вартості PR за останні `shareWindowDays` днів не понад `processShareMax`, **без** PR мікрорелізів (заголовок за `microReleaseTitle`:
   «PRC-02: A… / D…»); їхня частка рахується окремим рядком звіту й не обмежується (Q-079). Частка групи PR — за `dirLines` (немає — `dir`), вартість — за `prices.json`.
 - **Запізнення.** День чи PR перевіряється, коли йому не менше `lagDays` днів: облік дня зливається наступного дня (Q-078). День без сесій власника можна

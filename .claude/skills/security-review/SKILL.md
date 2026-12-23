@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: Security review of a Willowsum pull request labelled `sensitive` (auth, permissions, encryption, money, import, schema, pipeline, infrastructure) — checks the requirement's security properties with tests, mutation testing for critical modules, and posts one review ending in «Security verdict». Use when asked for a security review of a PR. Must run in a different session from the one that wrote the code.
+description: Security review of a Willowsum pull request labelled `sensitive`, ending in «Security verdict». Use when asked for a security review of a PR. Must run in a different session from the one that wrote the code.
 ---
 
 # Security review of a sensitive PR
@@ -22,9 +22,8 @@ properties the requirement claims really hold. This review is separate from `rev
 - **Light confirmation**: a PR `sensitive` only because test titles or comments changed in sensitive paths (no logic) is
   confirmed by a diff check, not a full review — [light confirmation](references/light-confirmation.md) (read when it
   applies).
-- **By tier** ([merge rules](../../references/merge-rules.md), «Review tiers»; the brief names it): Фундамент — in full,
-  mutation testing for critical modules; Функціональність — only when CI set `sensitive` because the PR touches the
-  foundation, then in full for those files; Локальні інструменти — **one** round, no mutation testing, findings that do
+- **Depth** ([merge rules](../../references/merge-rules.md), «Review tiers»): in full, mutation testing for critical
+  modules. A PR `sensitive` only because of a development tool: **one** round, no mutation testing, findings that do
   not concern production are non-blocking; round 2 only for a production-relevant blocker.
 - **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; money, import, permissions, encryption and
   schema need Opus, and with its limit exhausted the PR waits.

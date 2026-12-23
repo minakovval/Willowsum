@@ -1,6 +1,6 @@
 ---
 name: sync-branch
-description: Bring a Willowsum working branch up to date with origin/main by merging — conflicts resolved by understanding both sides, generated files regenerated, auto-merged hunks checked, checks run, merge commit message, reviewer confirmation. Use when a PR branch is behind main or conflicts with it.
+description: Bring a Willowsum working branch up to date with origin/main by merging, conflicts resolved by understanding both sides. Use when a PR branch is behind main or conflicts with it.
 ---
 
 # Sync a branch with main
