@@ -1,3 +1,4 @@
+import { balanceCurrency } from "./account-currency.ts";
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { FileChecks } from "./account-balances.ts";
 import { reissuedOf } from "./decisions.ts";
@@ -138,7 +139,10 @@ export function accountRows(
         balances: decided?.balances ?? [],
         addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
         suggestedBalance:
-          f.checks.bounds.end && f.checks.bounds.closing !== null && f.checks.currency
+          f.checks.bounds.end &&
+          f.checks.bounds.closing !== null &&
+          f.checks.currency &&
+          balanceCurrency(f, decisions) !== null
             ? {
                 amount: f.checks.bounds.closing,
                 currency: f.checks.bounds.currency ?? f.checks.currency,

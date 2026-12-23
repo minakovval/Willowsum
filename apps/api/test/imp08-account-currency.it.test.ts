@@ -19,6 +19,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportParsePorts,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -213,6 +214,13 @@ beforeAll(async () => {
             recipes: createImportRecipesReader(db.databases.for("import-recipes")),
             accounts: directory,
             keys,
+            reparse: createImportParsePorts({
+              files,
+              keys,
+              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+              accounts: directory,
+              parser: isolatedStatementParser(),
+            }),
           },
           apply: {
             transactions: createImportedTransactions(db.databases.for("transactions"), {
@@ -320,6 +328,90 @@ describe("IMP-08@main-flows FR 7: the currency of an account as the person chose
     expect(row.currency).toBeNull();
     expect(row).not.toHaveProperty("currencyBasis");
     expect(row).not.toHaveProperty("multiCurrency");
+  });
+
+  it("IMP-08@main-flows AC45: every operation is in EUR and nothing names the account's currency — it is unknown until the person says it", async () => {
+    const up = await uploaded([
+      "Дата;Опис;Сума в валюті картки;Сума в валюті операції;Валюта операції",
+      "17.03.2026;Kawa Test;-2236.80;-48.00;EUR",
+      "18.03.2026;Pub Test;-466.00;-10.00;EUR",
+    ]);
+    expect(await accountRow(up)).toMatchObject({
+      currency: null,
+      multiCurrency: false,
+      currencyBasis: "unknown",
+    });
+    expect((await decide(up, [createOwn(up.fileId)])).statusCode).toBe(422);
+    const res = await decide(up, [choose(up.fileId, "UAH"), createOwn(up.fileId, "UAH")]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await accountRow(up)).toMatchObject({ currency: "UAH", currencyBasis: "chosen" });
+  });
+
+  it.each([
+    [
+      "the purchase is the one in the chosen currency",
+      [
+        "Дата;Опис;Сума;Валюта;Сума в валюті операції;Валюта операції",
+        "17.03.2026;Kawa Test;-48.00;EUR;-2236.80;UAH",
+      ],
+    ],
+    [
+      "the amount is the operation's by its header",
+      ["Дата;Опис;Сума операції;Валюта операції", "17.03.2026;Kawa Test;-48.00;EUR"],
+    ],
+    [
+      "the debited amount stands in a column nobody read",
+      ["Дата;Опис;Сума;Валюта операції;Сума списання", "17.03.2026;Kawa Test;-48.00;EUR;-2236.80"],
+    ],
+  ])("IMP-08@main-flows AC47: %s — a question, never 48 UAH", async (_, lines) => {
+    const up = await uploaded(lines);
+    expect((await preview(up, { currency: "UAH" })).json()).toMatchObject({ rowsToAsk: 1 });
+    const res = await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await reviewRows(up))[0]).toMatchObject({ state: "error", flags: ["currency-missing"] });
+    expect((await apply(up.space, up.batchId)).statusCode).toBe(422);
+    expect(await transactionsOf(up.space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows AC47: the comparison of another reading shows a row in the chosen currency, as the apply writes it", async () => {
+    const up = await uploaded([...CARD_EUR, "19.03.2026;Cashback Test;5.00;EUR"]);
+    await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")]);
+    const res = await call(
+      up.space,
+      "POST",
+      `/v1/import/batches/${up.batchId}/files/${up.fileId}/reparse/preview`,
+      {
+        recipe: {
+          schemaVersion: 1,
+          file: { delimiter: ";" },
+          columns: [],
+          filters: { ignoreRows: ["Cashback"] },
+        },
+      },
+    );
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({
+      removed: 1,
+      changes: [{ change: "removed", before: { amount: "5.00", currency: "UAH" } }],
+    });
+  });
+
+  it("IMP-08@main-flows AC47: a balance read in another currency than the chosen one is neither offered nor recorded", async () => {
+    const up = await uploaded([
+      `${CARD_HEADER};Залишок`,
+      "17.03.2026;Kawa Test;-210.00;EUR;1000.00",
+      "18.03.2026;Pub Test;-320.00;EUR;680.00",
+    ]);
+    expect((await accountRow(up)).suggestedBalance).toMatchObject({ amount: "680.00", currency: "EUR" });
+    await decide(up, [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")]);
+    expect((await accountRow(up)).suggestedBalance).toBeNull();
+    const res = await apply(up.space, up.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const steps = await db.owner.query(
+      "SELECT currency, closing FROM import_sessions.statement_steps WHERE household_id = $1",
+      [up.space.householdId],
+    );
+    expect(steps.rows).toEqual([]);
   });
 
   it("IMP-08@main-flows AC46: the preview says what changes — counts, examples before and after, the balance — and stores nothing", async () => {
@@ -441,6 +533,44 @@ describe("IMP-08@main-flows FR 7: the currency of an account as the person chose
     const taken = await decide(up, [pickExisting(up.fileId, account), choose(up.fileId, null, true)]);
     expect(taken.statusCode, taken.body).toBe(200);
     expect(await accountRow(up)).toMatchObject({ multiCurrency: true, currencyBasis: "account" });
+  });
+
+  it("IMP-08@main-flows AC49: «Створити рахунок» on a file bound to an account does not lift that account's currency", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const lines = PLAIN.map((l) => l.replace("EUR", "USD"));
+    const batch = await parsedBatch(space, account, text(lines), false);
+    const up: Up = { space, batchId: batch.batchId, fileId: batch.fileIds[0]! };
+    for (const decisions of [
+      [choose(up.fileId, "UAH")],
+      [createOwn(up.fileId, "UAH"), choose(up.fileId, "UAH")],
+      [choose(up.fileId, "UAH"), createOwn(up.fileId, "UAH")],
+      [createOwn(up.fileId, "UAH")],
+    ]) {
+      const res = await decide(up, decisions);
+      expect(res.statusCode, res.body).toBe(422);
+    }
+    expect(await storedDecisions(up)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows AC47: «-5.00 EUR» bought for «-210.00 UAH» is asked under the choice UAH and never written as -5 UAH", async () => {
+    const up = await uploaded([
+      "Дата;Опис;Сума;Валюта;Original amount;Original currency",
+      "17.03.2026;Kawa Test;-5.00;EUR;-210.00;UAH",
+      "18.03.2026;Pub Test;-7.50;EUR;-315.00;UAH",
+    ]);
+    const shown = await preview(up, { currency: "UAH" });
+    expect(shown.statusCode, shown.body).toBe(200);
+    expect(shown.json()).toMatchObject({ rowsToAsk: 2 });
+    const saved = await decide(up, [
+      createOwn(up.fileId, "UAH"),
+      choose(up.fileId, "UAH"),
+      unchecked(up.fileId),
+    ]);
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect((await reviewRows(up)).map((r) => r.state)).toEqual(["error", "error"]);
+    await apply(up.space, up.batchId);
+    expect(await transactionsOf(up.space.householdId)).toEqual([]);
   });
 
   it("IMP-08@main-flows AC46, AC47: a foreign batch, a foreign file and an unknown account key are refused, nothing stored", async () => {

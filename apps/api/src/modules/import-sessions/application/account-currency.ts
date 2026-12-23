@@ -1,6 +1,9 @@
+import { Decimal } from "@willowsum/domain-kernel";
 import {
   headerCurrency,
+  namesOperationAmount,
   namesOperationCurrency,
+  namesRowAmount,
   type StatementAnalysis,
   type StatementEvent,
   type StatementEvents,
@@ -98,6 +101,18 @@ export function reviewUnderChoice<R extends FileReview>(review: R, decisions: re
     : { ...review, accountCurrency: choice.currency };
 }
 
+/**
+ * The currency of the file's printed balance under the choice: null — the balance was read in another currency than the
+ * chosen one, so no figure is offered or recorded in either.
+ */
+export function balanceCurrency(review: FileReview, decisions: readonly Decided[]): string | null {
+  const under = reviewUnderChoice(review, decisions);
+  const { bounds, currency } = review.checks;
+  const read = bounds.currency ?? currency ?? under.accountCurrency;
+  const single = under !== review && under.accountCurrency !== null;
+  return single && read !== under.accountCurrency ? null : read;
+}
+
 const without = (e: StatementEvent, ...keys: readonly string[]): StatementEvent =>
   Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))) as unknown as StatementEvent;
 
@@ -127,21 +142,45 @@ const columnOf = (analysis: StatementAnalysis, role: string) =>
 
 /**
  * What the table itself says the amount column is in: the code its header names («Сума (UAH)»); else, with a currency
- * column that is by its header the operation's («Валюта операції»), not that column's. `{}` — it says neither.
+ * column that is by its header the operation's («Валюта операції»), not that column's — unless the amount is the
+ * operation's too («Сума операції») or the table has another amount nobody read («Сума списання»). `{}` — neither.
  */
 function amountColumnOf(analysis: StatementAnalysis): { readonly code?: string; readonly apart?: true } {
   const amount = columnOf(analysis, "amount")?.header;
   const code = amount ? headerCurrency(amount) : null;
   if (code !== null) return { code };
   const currency = columnOf(analysis, "currency")?.header;
-  return currency && namesOperationCurrency(currency) ? { apart: true } : {};
+  if (!currency || !namesOperationCurrency(currency) || (amount && namesOperationAmount(amount))) return {};
+  const unread = analysis.columns.some(
+    (c) =>
+      (c.role.chosen.value === "ignore" ||
+        // Beside an amount column a debit or a credit one is not read.
+        (amount && ["debit", "credit"].includes(c.role.chosen.value))) &&
+      c.header !== null &&
+      namesRowAmount(c.header),
+  );
+  return unread ? {} : { apart: true };
+}
+
+/**
+ * The row's amount, printed beside the purchase's (`original`), can be the one debited in `code`. The same size is the
+ * purchase itself: in `code` only when the purchase is. Another size is not in the purchase's currency, and a currency
+ * read apart from the purchase's is the amount's own: a choice never replaces it.
+ */
+function debitedIn(e: StatementEvent, code: string): boolean {
+  const amount = e.legs[0]?.amount;
+  if (e.original === null || amount === undefined) return false;
+  const bought = e.original.currency;
+  if (bought === null && e.currency === null) return true;
+  if (new Decimal(amount).abs().equals(new Decimal(e.original.amount).abs())) return bought === code;
+  return bought !== code && (e.currency === null || bought === null || bought === e.currency);
 }
 
 /**
  * One row under «в одній валюті» `code`. A row keeps the amount it has in that currency; the amount column the table
  * itself puts in `code` (or apart from the operation's currency column) is taken as `code`; where the row prints the
  * account's amount beside the purchase's (`original`) and the account was read in one currency only, that amount is the
- * one debited; a file that names no currency for the row takes `code`. Any other row has no amount in the account's
+ * one debited unless the file says otherwise (`debitedIn`); a file that names no currency for the row takes `code`. Any other row has no amount in the account's
  * currency: it becomes a question, never a guess.
  */
 function inSingle(
@@ -153,9 +192,11 @@ function inSingle(
   if (e.flags.includes("currency-unknown") || e.flags.includes("currency-ambiguous")) return e;
   if (e.currencyOfOperation) return e.currency === code ? inCurrency(e, code) : asQuestion(e);
   if (e.currency === code) return inCurrency(e, code);
+  // The row prints another amount in `code` beside its own: its own is not in `code`.
+  if (e.currency !== null && e.original?.currency === code && !debitedIn(e, code)) return asQuestion(e);
   if (e.legs.length > 0 && (column.code === code || column.apart)) return inCurrency(e, code);
   if (column.code !== undefined) return asQuestion(e);
-  if (e.original !== null && e.legs.length > 0 && oneReading) return inCurrency(e, code);
+  if (oneReading && debitedIn(e, code)) return inCurrency(e, code);
   const silent =
     e.currency === null && e.original === null && !e.currencyAbsent && (e.currencyNamed ?? code) === code;
   return silent ? inCurrency(e, code) : asQuestion(e);

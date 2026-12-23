@@ -340,7 +340,7 @@ function sidesOf(r: Reading, madeIn?: ReadonlyMap<string, string>): Map<number, 
   );
   const names = new Map(r.review.checks.accounts?.accounts.map((a) => [a.key, a.name]));
   return new Map(
-    r.events.map((e) => [
+    events.map((e) => [
       e.row,
       {
         row: e.row,
@@ -395,11 +395,12 @@ const same = (a: ReparseRowSide, b: ReparseRowSide): boolean =>
 function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
   const sides = sidesOf(r, madeIn);
   const goesTo = new Map<number, string | null | undefined>();
+  const review = reviewUnderChoice(r.review, r.decisions);
   const plan = readiness([r.review], r.decisions).files[0]!;
   const listed = r.review.checks.accounts?.accounts;
   const flipped = new Set(plan.flipped);
   const readings = new Map(plan.readings.map((x) => [x.row, x.value]));
-  for (const e of r.events) {
+  for (const e of eventsInAccountCurrency(r.events, r.review, r.decisions, r.analysis)) {
     const side = sides.get(e.row)!;
     const to = plan.accounts
       ? e.account === undefined
@@ -421,7 +422,7 @@ function appliedSides(r: Reading, madeIn: ReadonlyMap<string, string>) {
     sides.set(e.row, {
       ...side,
       amount,
-      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent ?? r.review.accountCurrency),
+      currency: leg?.currency ?? e.currency ?? lentCurrency(e, lent ?? review.accountCurrency),
       state: to === null || e.bankStatus === "failed" ? "excluded" : side.state,
     });
   }

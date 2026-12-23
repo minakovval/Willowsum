@@ -396,6 +396,10 @@ export function checkDecision(
       // G14 part 2: only «Це мій наявний» takes currencies to add.
       if (d.action !== "existing" && d.addCurrencies !== undefined && d.addCurrencies.length > 0)
         return refuse("ADD_CURRENCY_INVALID");
+      // IMP-08@main-flows FR 7, AC49: a bound file's rows go to its account whatever is decided here (`accountParts`), so
+      // «Створити рахунок» is never stored for it — it would lift the refusal of a currency that is not the account's.
+      if (d.action === "create" && !found && file!.accountId !== null && !ownBound.has(d.fileId))
+        return refuse();
       if (d.action === "create") {
         // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
         // person's or the file's, so the apply needs nothing else.

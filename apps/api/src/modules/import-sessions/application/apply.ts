@@ -57,7 +57,7 @@ import {
   type CreatedCategoriesTx,
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
-import { eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
+import { balanceCurrency, eventsInAccountCurrency, reviewUnderChoice } from "./account-currency.ts";
 import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
 import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
@@ -1429,7 +1429,10 @@ export async function applyBatch(
   // C: the counts, once; the audit entry (IMP-04 FR 10).
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
-  const statements = statementBalances(prepared.map((p) => p.file));
+  const statements = statementBalances(
+    prepared.map((p) => p.file),
+    checked.decisions,
+  );
   const finished = await finish(
     deps,
     ports.run,
@@ -1681,13 +1684,16 @@ export function withoutBalance(
 }
 
 /** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
-export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
+export function statementBalances(
+  files: readonly ReadyFile[],
+  decisions: readonly Decided[] = [],
+): StatementBalance[] {
   const out: StatementBalance[] = [];
   for (const { review, plan } of files) {
     // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them (per account: a later part, it needs a step for each account — migration 0023).
     if (plan.accounts) continue;
     const { bounds } = review.checks;
-    const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
+    const currency = balanceCurrency(review, decisions);
     if (!bounds.end || bounds.closing === null || !currency) continue;
     out.push({
       batchFileId: review.batchFileId,

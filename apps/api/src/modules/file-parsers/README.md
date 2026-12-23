@@ -169,7 +169,7 @@ BUD-01@poc (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   чи питати майстру (категорія, підкатегорія чи позначка переказу). `StatementOptions.userColumns: "ignore"` —
   «імпортувати як виписку»: ці колонки мають роль «ігнорувати» і не читаються.
 - `historyGap(previous, next)` → `HistoryGap`; `readingFits(value, currency)`; `CHECK_KINDS`, `SIGN_BASES`,
-  `FLAG_SEVERITY`; `headerCurrency`, `namesOperationCurrency` (валюта з назви колонки, IMP-08@main-flows FR 7); типи `ControlCheck`, `StatementBounds`, `BatchFlag`, `Clarification`, `SignReview` та інші з `index.ts`.
+  `FLAG_SEVERITY`; `headerCurrency`, `namesOperationCurrency`, `namesOperationAmount`, `namesRowAmount` (валюта й сума з назви колонки, IMP-08@main-flows FR 7); типи `ControlCheck`, `StatementBounds`, `BatchFlag`, `Clarification`, `SignReview` та інші з `index.ts`.
   `ReadOptions` — файлові правила рецепта (рядки з 0); `StatementOptions` — рахунок (`currencies`, `multiCurrency`,
   `kind` з `ACCOUNT_KINDS` для ознак картки), символи валют рецепта, країна IBAN; `EVENT_LIMITS`. Результат містить клітинки файлу: не логувати й не аудитувати; `READ_LIMITS`, `TABLE_LIMITS`, `ANALYSIS_LIMITS`, `ROLES`,
   `DATE_ORDERS`.

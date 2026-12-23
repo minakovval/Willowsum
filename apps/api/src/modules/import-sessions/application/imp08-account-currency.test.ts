@@ -72,10 +72,32 @@ describe("IMP-08@main-flows FR 7: rows read in the account's currency", () => {
   });
 
   it("IMP-08@main-flows AC47: the debited amount beside the purchase is taken only when the account was read in one currency", () => {
-    const bought = event({ original: { amount: "-5.00", currency: "USD" } });
+    const bought = event({ original: { amount: "-5.00", currency: "EUR" } });
     expect(read([bought], [choice("UAH")])).toEqual([inUah]);
     const other = event({ currency: "GBP", legs: [{ amount: "-210.00", currency: "GBP" }] });
     expect(read([bought, other], [choice("UAH")])).toEqual([asked, asked]);
+  });
+
+  it("IMP-08@main-flows AC47: an amount the file itself puts in another currency than the purchase is asked, never relabelled", () => {
+    const with_ = (amount: string, currency: string | null) => event({ original: { amount, currency } });
+    // «-210.00 EUR» beside a purchase in the chosen currency, or in a third one: the amount is in EUR.
+    expect(read([with_("-9000.00", "UAH")], [choice("UAH")])).toEqual([asked]);
+    expect(read([with_("-230.00", "USD")], [choice("UAH")])).toEqual([asked]);
+    // The amount equals the purchase in EUR: it is that purchase, not a debit in UAH.
+    expect(read([with_("-210.00", "EUR")], [choice("UAH")])).toEqual([asked]);
+    expect(read([with_("210.00", null)], [choice("UAH")])).toEqual([asked]);
+    // It equals the purchase in the chosen currency; or the purchase's own currency is the one that was read.
+    expect(read([with_("-210.00", "UAH")], [choice("UAH")])).toEqual([inUah]);
+    expect(read([with_("-5.00", "EUR")], [choice("UAH")])).toEqual([inUah]);
+    // A file that names no currency for the amount takes the choice, unless the purchase in it is another amount.
+    const silent = (amount: string, currency: string) =>
+      event({
+        currency: null,
+        legs: [{ amount: "-210.00", currency: null }],
+        original: { amount, currency },
+      });
+    expect(read([silent("-5.00", "USD")], [choice("UAH")])).toEqual([inUah]);
+    expect(read([silent("-5.00", "UAH")], [choice("UAH")])).toEqual([asked]);
   });
 
   it("IMP-08@main-flows AC47: «у кількох валютах» keeps each row's own and never lends one", () => {
