@@ -111,6 +111,33 @@ describe("IMP-02@PoC FR 4: a column that is zero is not the amount", () => {
     ]);
     expect(roles(p).slice(2)).toEqual(["amount", "original-amount", "original-currency"]);
   });
+
+  it.each([
+    ["Amount,Currency,Original Amount,Original Currency", "original-amount"],
+    ["Amount,Currency,Transaction Amount,Transaction Currency", "balance"],
+  ])("IMP-02@PoC FR 4: a sum in the operation's currency is not the account's — «%s»", (header, other) => {
+    const p = parse(table(header, (i) => `${i === 0 ? "-9.00" : "0.00"},EUR,-${i + 1}0.00,USD`));
+    expect(roles(p).slice(2)).toEqual(["amount", "currency", other, "original-currency"]);
+    expect(p.events.events.map((e) => [e.legs[0]?.amount, e.legs[0]?.currency])).toEqual([
+      ["-9.00", "EUR"],
+      ["0.00", "EUR"],
+      ["0.00", "EUR"],
+    ]);
+  });
+
+  it("IMP-02@PoC FR 5: the sum with the fee does not replace the amount beside a charged fee", () => {
+    const cells = ["-5.00,1.00,-6.00", "0.00,2.00,-2.00", "0.00,3.00,-3.00"];
+    const p = parse(table("Amount,Fee,Total Amount", (i) => cells[i]!));
+    expect(roles(p).slice(2, 4)).toEqual(["amount", "fee"]);
+    expect(amounts(p)).toEqual(["-5.00", "0.00", "0.00"]);
+  });
+
+  it.each([
+    ["Intl.Amount,Amount(in Rs),Fee", (_: number, s: string) => `0,${s},1.00`],
+    ["Intl.Amount,Transaction Currency,Amount(in Rs)", (_: number, s: string) => `0,INR,${s}`],
+  ])("IMP-02@PoC FR 4: a fee or the operation's currency does not keep the zeros — «%s»", (header, cells) => {
+    expect(amounts(parse(table(header, cells)))).toEqual(SUMS);
+  });
 });
 
 describe("BUD-21@PoC FR 28: a history file keeps its reading", () => {

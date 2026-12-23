@@ -512,15 +512,15 @@ const PAIR_WORDS: Readonly<Record<"debit" | "credit", readonly string[]>> = {
  * власник не схвалював; IMP-02): the cashback is not a part of the operation's amount (FR 4 lists no cashback, and the
  * bank posts it to the account as an operation of its own), so «Сума кешбеку» is ignored for the amount, not a note.
  */
-const IGNORE_WORDS: readonly string[] = [
-  "сума кешбеку",
-  "кешбек",
-  "кешбеку",
-  "cashback",
-  // #2327: a card's points are no balance and no rate.
-  "reward points",
-  "reward point header",
-];
+const IGNORE_WORDS: readonly string[] = ["сума кешбеку", "кешбек", "кешбеку", "cashback"];
+
+/** #2327: a card's points are no balance and no rate; «Amount (incl. reward points)» is still the amount. */
+const POINTS_WORDS: readonly string[] = ["reward points", "reward point header"];
+const ignoredWord = (header: string): { score: number; word: string } | null =>
+  headerMatch(header, IGNORE_WORDS) ??
+  ((["amount", "debit", "credit"] as const).every((r) => roleHeaderWord(header, r) === null)
+    ? headerMatch(header, POINTS_WORDS)
+    : null);
 
 /** Words of a header that names a code (MCC, «код»): such a column of four-digit integers is never an amount (#694). */
 const CODE_WORDS: readonly string[] = ["mcc", "код", "codigo"];
@@ -614,7 +614,7 @@ export const isDateHeader = (header: string): boolean =>
 /** BUD-21@PoC FR 28: a header that names a cashback or a code (MCC): never an amount. */
 export function notAmountHeader(header: string): boolean {
   const words = normalizeHeaderCell(header).split(" ");
-  return headerMatch(header, IGNORE_WORDS) !== null || CODE_WORDS.some((w) => words.includes(w));
+  return ignoredWord(header) !== null || CODE_WORDS.some((w) => words.includes(w));
 }
 
 /** IMP-06@main-flows FR 1: whether a header names a side of a debit and credit pair, by any word of either list. */
@@ -742,7 +742,7 @@ function roleScores(
       EXPECTS[role].includes(facts.kind.kind) ||
       ((role === "currency" || role === "original-currency") && facts.codeLike);
     if (role === "ignore") {
-      const ignored = facts.header ? headerMatch(facts.header, IGNORE_WORDS) : null;
+      const ignored = facts.header ? ignoredWord(facts.header) : null;
       if (ignored) scores.set(role, { score: ignored.score + 0.3, word: ignored.word });
       else if (code) scores.set(role, { score: 0.9, word: code });
       else scores.set(role, { score: facts.kind.kind === "empty" ? 0.9 : 0.05 });
@@ -862,6 +862,52 @@ function fullerAmount(
   taken.set("amount", best);
 }
 
+/** «Rs» and «₹» as a header prints them: no mark of the dictionary, and several currencies share the first. */
+const RUPEES: Readonly<Record<string, readonly string[]>> = {
+  rs: ["INR", "PKR", "LKR", "NPR", "MUR"],
+  "₹": ["INR"],
+};
+
+/** The currencies a word of a header may name; none — it names no currency. */
+function currenciesOf(word: string): readonly string[] {
+  const key = word.toLowerCase().replace(/\.$/, "");
+  if (Object.hasOwn(RUPEES, key)) return RUPEES[key]!;
+  const c = recognizeCurrency(word);
+  return c?.status === "code" ? [c.code] : c?.status === "ambiguous" ? c.candidates : [];
+}
+
+/**
+ * #2327: an amount's name with nothing more than a currency («Amount(in Rs)») and the currencies it names; null — another
+ * sum («Original Amount», «Tax Amount», «Total Amount», «Amount Available»).
+ */
+function onlyAmount(header: string): { readonly named: readonly string[] } | null {
+  const words = header.split(/[\s()[\],/]+/).filter(Boolean);
+  const rest = normalizeHeaderCell(
+    words.filter((w) => w.toLowerCase() !== "in" && currenciesOf(w).length === 0).join(" "),
+  );
+  if (!HEADER_WORDS.amount.some((p) => normalizeHeaderCell(p) === rest)) return null;
+  return { named: words.flatMap(currenciesOf) };
+}
+
+/**
+ * #2327: the sums would be written in another currency than their header names: the replaced header names a currency of
+ * its own, or a currency column of the table is not in this one's.
+ */
+function otherCurrency(
+  facts: readonly ColumnFacts[],
+  assigned: ReadonlyMap<number, Role>,
+  from: string | null,
+  named: readonly string[],
+): boolean {
+  const replaced = from ? headerCurrency(from) : null;
+  if (replaced !== null && !named.includes(replaced)) return true;
+  return facts.some((f, i) => {
+    if (f.part || !(f.kind.kind === "currency" || f.codeLike)) return false;
+    if (named.length === 0) return assigned.get(i) !== "currency";
+    return f.cells.some((c) => c.trim() !== "" && !named.includes(currencyOf(c) ?? ""));
+  });
+}
+
 /**
  * #2327: the chosen amount is nearly always zero and one column named as an amount holds the sums (`zeros`): that one is
  * the amount, the zeros are ignored.
@@ -887,13 +933,17 @@ function notZeros(
     return own > other ? [j] : [];
   });
   const best = zeros.insteadOfZeros(facts, a, candidates, read);
-  if (best === null) return;
+  const own = best === null ? null : onlyAmount(facts[best]!.header!);
+  if (best === null || own === null || otherCurrency(facts, assigned, facts[a]!.header, own.named)) return;
+  // A sum that holds the fee would have it counted twice.
+  const fee = taken.get("fee");
+  if (fee !== undefined && zeros.holdsFee(facts[a]!, facts[best]!, facts[fee]!, read)) return;
   const before = assigned.get(best);
   if (before && taken.get(before) === best) taken.delete(before);
   // As in `notConverted`: the header word that named a column stays with the role.
-  const [from, own] = [scored[a]!.get("amount")!, scored[best]!.get("amount")];
-  const word = own?.word ?? from.word;
-  scored[best]!.set("amount", { score: Math.max(from.score, own?.score ?? 0), ...(word ? { word } : {}) });
+  const [from, held] = [scored[a]!.get("amount")!, scored[best]!.get("amount")];
+  const word = held?.word ?? from.word;
+  scored[best]!.set("amount", { score: Math.max(from.score, held?.score ?? 0), ...(word ? { word } : {}) });
   assigned.set(a, "ignore");
   assigned.set(best, "amount");
   taken.set("amount", best);
