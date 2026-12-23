@@ -736,6 +736,11 @@ export const TRANSFER_PAIRS = {
   count: 1,
 };
 export const ONE_SIDED = { items: [], count: 0 };
+// The total of «Пропозиції» (the part the page opens on): the one invented proposal above.
+export const PAIR_TOTALS = {
+  currency: "EUR",
+  directions: [{ direction: "all", amount: { amount: "120.00", currency: "EUR" }, approximate: false, withoutRateCount: 0, count: 1 }],
+};
 export const DUPLICATE_PROPOSALS = { items: [], count: 0, more: false };
 
 // ── Rules, import, recurring proposals and the other small lists ──────────────────────────────────────────────────────

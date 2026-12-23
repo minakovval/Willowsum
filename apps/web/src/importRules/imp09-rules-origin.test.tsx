@@ -100,11 +100,40 @@ beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetNavigationSession();
+  window.localStorage.clear();
   POLLING.ms = 5;
 });
 afterEach(cleanup);
 
 describe.each(["files", "review"] as const)("IMP-09@poc FR 1: rules opened from «%s»", (from) => {
+  it("CMP-14@main-flows «Кроки · стани»: the row over the rules is in the page size", async () => {
+    open(rulesHash(from));
+    await screen.findByRole("button", { name: "Скасувати" });
+    expect(screen.getByRole("list", { name: "Кроки імпорту" }).getAttribute("data-size")).toBe("page");
+  });
+
+  it("CMP-14@main-flows «Крок, якого може не бути»: the row shows the step the rules were opened from as the current one", async () => {
+    open(rulesHash(from));
+    await screen.findByRole("button", { name: "Скасувати" });
+    const current = screen
+      .getByRole("list", { name: "Кроки імпорту" })
+      .querySelector('[aria-current="step"]');
+    expect(current?.textContent).toContain(from === "files" ? "Файли" : "Перевірка");
+  });
+
+  it("IMP-08@main-flows AC26: «Категорії» marked «!» opens from the row over the rules", async () => {
+    window.localStorage.setItem(
+      `ws.import.row.${BATCH}`,
+      JSON.stringify({ ids: ["files", "accounts", "review", "result"], fresh: true }),
+    );
+    const api = wizardApi({ ...several, categories: true, over: editor });
+    renderAt(rulesHash(from), api.client);
+    // The row is mounted again when the file is read: press it after that.
+    await screen.findByRole("button", { name: "Скасувати" });
+    fireEvent.click(await screen.findByRole("button", { name: /Категорії — є нове/ }));
+    await waitFor(() => expect(window.location.hash).toBe(`#${importPath(BATCH, "categories")}`));
+  });
+
   it("IMP-08@main-flows FR 6: cancel returns there", async () => {
     open(rulesHash(from));
     fireEvent.click(await screen.findByRole("button", { name: "Скасувати" }));
