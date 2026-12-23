@@ -592,6 +592,51 @@ describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/rules"));
   });
 
+  /** Five ticked rules; the count of «Розібрати й минулі…» answers as `matches` says. */
+  const accept5 = async (matches: Handler) => {
+    const a = fake({
+      ...serve(Array.from({ length: 5 }, (_, i) => suggestion(i + 1))),
+      [MATCHES]: matches,
+      [ACCEPT]: { status: 201, body: accepted(5) },
+    });
+    open(a);
+    await ready();
+    await findRow("Мерчант 1");
+    return a;
+  };
+  const acceptBody = async (a: Fake) => {
+    fireEvent.click(acceptButton());
+    await screen.findByText(/Прийнято правил: 5\./);
+    return a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)[0]!.body as { apply?: boolean };
+  };
+
+  it("BUD-21@main-flows FR 12, AC15: accepted while the transactions are still being counted, the ticked flag sends `apply`", async () => {
+    const a = await accept5(() => new Promise<Reply>(() => {}));
+    await screen.findByText("Рахуємо наявні транзакції, що підходять…");
+    expect(await acceptBody(a)).toMatchObject({ apply: true });
+  });
+
+  it("BUD-21@main-flows FR 12, AC15: accepted after the count failed, the ticked flag sends `apply`", async () => {
+    const a = await accept5({ status: 500, body: {} });
+    await screen.findByText(/Не вдалося порахувати наявні транзакції/);
+    expect(await acceptBody(a)).toMatchObject({ apply: true });
+  });
+
+  it("BUD-21@main-flows FR 12: counted and no transaction without a category matches — no `apply`, the server has nothing to change", async () => {
+    const a = await accept5({
+      status: 200,
+      body: { count: 0, withoutCategory: 113, transfers: 0, truncated: false },
+    });
+    await screen.findByText(/які підійшли б під позначені правила, немає/);
+    expect((await acceptBody(a)).apply).toBeUndefined();
+  });
+
+  it("BUD-21@main-flows FR 12, AC16: the flag unticked while counting — no `apply`", async () => {
+    const a = await accept5(() => new Promise<Reply>(() => {}));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Розібрати й минулі транзакції без категорії" }));
+    expect((await acceptBody(a)).apply).toBeUndefined();
+  });
+
   it("BUD-21@main-flows FR 10, AC17: «Пропустити правила» unticks the confident rules and opens the unsure step, where the flag «Розібрати й минулі транзакції без категорії» is on (AC17); one unsure rule ticked plus the confident ones are accepted together (AC11)", async () => {
     const a = fake({
       ...serve([
