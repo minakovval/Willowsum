@@ -7,6 +7,7 @@ import type {
   ObviousPairs,
   OneSidedDeps,
   RefundDeps,
+  ReportingTotals,
 } from "../../application/index.ts";
 
 /** The proposals' ports with FR 24's counterparts of one transaction and the halves of «Поєднати вручну» (PoC v2). */
@@ -60,6 +61,8 @@ export interface TransferMatchingServices {
   readonly obvious: ObviousPairs | null;
   /** IMP-03 FR 35: null when not wired — the sides carry only the pair lists' own texts and no category. */
   readonly sideFacts: SideFacts | null;
+  /** IMP-03 FR 34: the reporting-currency sum of fx-rates; null when not wired — the total's route answers 500. */
+  readonly totals: ReportingTotals | null;
 }
 
 /**
@@ -73,9 +76,10 @@ export function createTransferMatchingServices(
     readonly holds?: HoldDeps;
     readonly obvious?: ObviousPairs;
     readonly sideFacts?: SideFacts;
+    readonly totals?: ReportingTotals;
   },
 ): TransferMatchingServices {
-  const { oneSided, refunds, holds, obvious, sideFacts, ...rest } = deps;
+  const { oneSided, refunds, holds, obvious, sideFacts, totals, ...rest } = deps;
   return {
     [BRAND]: true,
     deps: rest,
@@ -84,6 +88,7 @@ export function createTransferMatchingServices(
     holds: holds ?? null,
     obvious: obvious ?? null,
     sideFacts: sideFacts ?? null,
+    totals: totals ?? null,
   };
 }
 

@@ -371,11 +371,27 @@ export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | 
   return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
+/** What a row moves on its account: the chosen reading, the flipped sign and a fee not in the amount. Throws on a text that is no number. */
+export function movementOf(
+  e: StatementEvent,
+  read: string,
+  flipped: boolean,
+  chosen: string | undefined,
+): Decimal {
+  const engine = new Decimal(read);
+  // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
+  let amount = chosen === undefined ? engine : new Decimal(chosen).abs().times(engine.isNegative() ? -1 : 1);
+  if (flipped) amount = amount.negated();
+  // The account's movement: the amount with its fee in it (monobank), or the amount less the fee.
+  if (e.fee && e.feeIncluded === false) amount = amount.minus(new Decimal(e.fee.amount).abs());
+  return amount;
+}
+
 /**
  * The account's currency for a row whose own is not settled (IMP-02@main-flows FR 1); null — it must be asked: the parse
  * said so, or the one code the file names for the account is another one.
  */
-function lentCurrency(
+export function lentCurrency(
   e: Pick<StatementEvent, "currencyAbsent" | "currencyNamed">,
   accountCurrency: string | null,
 ): string | null {
@@ -484,13 +500,7 @@ export function fileRows(
     }
     let amount: Decimal;
     try {
-      const read = new Decimal(leg.amount);
-      // IMP-05 FR 7: the chosen reading's value with the sign the engine read for the row.
-      const chosen = readings.get(e.row);
-      amount = chosen === undefined ? read : new Decimal(chosen).abs().times(read.isNegative() ? -1 : 1);
-      if (flipped.has(e.row)) amount = amount.negated();
-      // The account's movement: the amount with its fee in it (monobank), or the amount less the fee.
-      if (feeCharged !== null && e.feeIncluded === false) amount = amount.minus(feeCharged);
+      amount = movementOf(e, leg.amount, flipped.has(e.row), readings.get(e.row));
     } catch {
       issues.push({ row: e.row, issue: "unreadable" });
       continue;
