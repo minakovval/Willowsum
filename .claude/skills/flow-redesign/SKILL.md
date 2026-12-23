@@ -1,6 +1,6 @@
 ---
 name: flow-redesign
-description: Analyse one Willowsum user flow end to end and redesign it with the owner — e2e walk of the current product, problems with IDs, the requirements that govern the flow, principles and hypotheses checked by independent reviewers, a prototype on the canvas, the owner's review through artifact comments, a «rule gaps» board, then a requirements draft with an impact analysis of existing requirements and a hand-over to the lead. Use when the owner asks to analyse, rethink or redo a flow («переробити флоу», «ідеальний флоу», «як має бути»), not to build a screen from an approved board (`screen-from-canvas`) or to edit requirement text (`change-requirement`).
+description: Analyse one Willowsum user flow end to end and redesign it with the owner on the canvas. Use when the owner asks to analyse, rethink or redo a flow («переробити флоу», «ідеальний флоу», «як має бути»), not to build an approved screen (`screen-from-canvas`) or edit requirement text (`change-requirement`).
 ---
 
 # Redesign a flow

@@ -8,14 +8,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { hasOwnerDecisionLine, hasExceptionDecisionLine } from './decision-lines.mjs';
-import { STOP_LINE, prose, verdictOf } from './daily.mjs';
+import { STOP_LINE, prose, unreadVerdict, verdictOf } from './daily.mjs';
 import { HEAVY_DEFERRED_JOB, heavyState, heavyStillDeferred } from './ci-paths.mjs';
-import { commitShas, isLightPr, readyStands } from './light.mjs';
+import { isLightPr } from './light.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
 
 /**
- * AGENTS.md step 5 (process review 56, proposal 13; weekly review 57, proposal 14): added plus deleted lines above
+ * AGENTS.md step 1 (process review 56, proposal 13; weekly review 57, proposal 14): added plus deleted lines above
  * this need the label below, and the label counts only when the repo owner put it (issue events).
  */
 export const SIZE_LIMIT = 800;
@@ -202,9 +202,6 @@ export function latestVerdict(reviews, kind) {
   return verdicts(reviews, kind).at(-1) ?? null;
 }
 
-/** The commits of every «Changes requested» (or «Not ready») review of `kind`. */
-const changesOn = (reviews, kind) => verdicts(reviews, kind).filter((v) => v.verdict !== 'Ready').map((v) => v.commit);
-
 /** The reviews with a verdict line of `kind`, oldest first. */
 function verdicts(reviews, kind) {
   return reviews
@@ -214,15 +211,21 @@ function verdicts(reviews, kind) {
     .sort((a, b) => a.at - b.at || a.id - b.id);
 }
 
-/** `commits`: the PR's commit SHAs for a light PR (`earlierCommits`), else null: Ready must name the head. */
-export function verdictLine(reviews, kind, head, commits = null) {
+/** `light` (`lightContext`): no verdict is needed and a Ready on any commit counts; «Changes requested» still blocks. */
+export function verdictLine(reviews, kind, head, light = false) {
   const name = kind === 'security' ? 'Security verdict' : 'Verdict';
   const v = latestVerdict(reviews, kind);
-  if (!v) return { ok: false, text: `${name}: none on the PR` };
+  if (!v) return light ? { ok: true, text: 'light PR: no review needed' } : { ok: false, text: `${name}: none on the PR` };
   if (v.verdict !== 'Ready') return { ok: false, text: `${name}: latest is «${v.verdict}» (review ${v.id} on ${short(v.commit)})` };
-  if (!readyStands(v.commit, head, commits, changesOn(reviews, kind))) return { ok: false, text: `${name}: latest Ready is on ${short(v.commit)}, head is ${short(head)}` };
-  if (v.commit !== head) return { ok: true, text: `${name}: Ready on ${short(v.commit)}, an earlier commit of this light PR (head ${short(head)}, review ${v.id})` };
-  return { ok: true, text: `${name}: Ready on ${short(head)} (review ${v.id})` };
+  if (v.commit === head) return { ok: true, text: `${name}: Ready on ${short(head)} (review ${v.id})` };
+  if (light) return { ok: true, text: `${name}: Ready on ${short(v.commit)}, counts for this light PR (head ${short(head)}, review ${v.id})` };
+  return { ok: false, text: `${name}: latest Ready is on ${short(v.commit)}, head is ${short(head)}` };
+}
+
+/** A PR that needs no security review is still blocked by a latest security verdict that is not Ready. */
+export function securityBlock(reviews) {
+  const v = latestVerdict(reviews, 'security');
+  return v && v.verdict !== 'Ready' ? `Security verdict: latest is «${v.verdict}» (review ${v.id} on ${short(v.commit)})` : null;
 }
 
 /**
@@ -299,12 +302,12 @@ export function needsSizeException(files) {
 }
 
 /**
- * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR files list and labels. The label is required only
+ * The size limit of AGENTS.md step 1: `{ ok, text }` from the PR files list and labels. The label is required only
  * for more than one module and more than `SIZE_LIMIT` lines (added plus deleted, without tests and the generated
  * contract). The label is no exception by itself: `exception` = `{ owner, actor, viaApp, body }` (the label's last actor,
  * whether it was put via a GitHub app, and the PR body) or `{ error }` (events unread). Counts when the actor is the
  * owner and either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions
- * `size-exception` (AGENTS.md step 5). An unreadable or truncated list fails closed unless both `size-exception` and `gate-exception` count (`gateException`, same shape).
+ * `size-exception` (AGENTS.md step 1). An unreadable or truncated list fails closed unless both `size-exception` and `gate-exception` count (`gateException`, same shape).
  */
 export function sizeLine(files, labels, exception = {}, gateException = {}) {
   const s = sizeOfFiles(files);
@@ -318,7 +321,7 @@ export function sizeLine(files, labels, exception = {}, gateException = {}) {
   const head = `size: ${s.n} lines (+${s.a} −${s.d}) in ${s.modules.size} module(s), tests and generated contract not counted`;
   if (s.n <= SIZE_LIMIT) return { ok: true, text: `${head}, limit ${SIZE_LIMIT}` };
   if (s.modules.size <= 1) return { ok: true, text: `${head}, over ${SIZE_LIMIT} but one module` };
-  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 5 limit of ${SIZE_LIMIT} in more than one module without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
+  if (!labels.includes(SIZE_EXCEPTION_LABEL)) return { ok: false, text: `${head} over the AGENTS.md step 1 limit of ${SIZE_LIMIT} in more than one module without the label ${SIZE_EXCEPTION_LABEL} (split the PR or ask the owner)` };
   const t = labelTrust(SIZE_EXCEPTION_LABEL, exception);
   return { ok: t.ok, text: `${head} over ${SIZE_LIMIT}${t.ok ? ',' : ':'} ${t.text}` };
 }
@@ -416,24 +419,21 @@ export async function prContext(gh, n) {
   // Reviews are written from the owner's account (ADR-0008, as lib/daily.mjs): a review from any other account is no
   // verdict and does not move the «since the last review» window. No known owner → no verdict (fail closed).
   const owner = pr.base?.repo?.owner?.login;
-  const reviews = (await paged(gh, `repos/{owner}/{repo}/pulls/${n}/reviews?per_page=100`)).filter((r) => owner && r.user?.login === owner);
+  // An unreadable list must never read as «no verdict» (a light PR would pass): anything but pages of reviews throws.
+  const pages = await json(gh, [`repos/{owner}/{repo}/pulls/${n}/reviews?per_page=100`, '--paginate', '--slurp']);
+  if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray)) throw new Error(`PR #${n}: the reviews list is unreadable`);
+  const reviews = pages.flat().filter((r) => owner && r.user?.login === owner);
   return { pr, head, labels, prFileObjs, sensitive, owner, reviews };
 }
 
 /**
- * The PR's commit SHAs, read only when the latest «Verdict: Ready» is not on the head and the PR is light (lib/light.mjs);
- * null otherwise, and when the list cannot be read whole (fail closed: Ready must name the head).
+ * Whether the PR is light (lib/light.mjs). Not light when the files list is short of the PR's own `changed_files` or
+ * that count is missing, when no repo owner is known (then no review can be read as a verdict), or when a review holds a
+ * verdict that cannot be read (`unreadVerdict`).
  */
-export async function earlierCommits(gh, n, { pr, head, labels, prFileObjs, reviews }) {
-  const v = latestVerdict(reviews, 'review');
-  if (!v || v.verdict !== 'Ready' || v.commit === head) return null;
-  const truncated = prFileObjs.length >= 3000 || prFileObjs.length < (pr.changed_files ?? 0);
-  if (!isLightPr({ labels, files: prFileObjs, truncated })) return null;
-  try {
-    return commitShas(await paged(gh, `repos/{owner}/{repo}/pulls/${n}/commits?per_page=100`), pr.commits);
-  } catch {
-    return null;
-  }
+export function lightContext({ pr, labels, prFileObjs, owner, reviews }) {
+  const truncated = !Number.isInteger(pr.changed_files) || prFileObjs.length >= 3000 || prFileObjs.length < pr.changed_files;
+  return Boolean(owner) && !unreadVerdict(reviews) && isLightPr({ labels, files: prFileObjs, truncated });
 }
 
 /** The `owner-decision` label's condition: the PR body has a «Рішення власника (YYYY-MM-DD): …» line. */
@@ -485,11 +485,14 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
 
   const ci = await ciOn(gh, head, ciOptions);
   add(ci.ok, ci.text);
-  const v = verdictLine(reviews, 'review', head, await earlierCommits(gh, n, { pr, head, labels, prFileObjs, reviews }));
+  const v = verdictLine(reviews, 'review', head, lightContext({ pr, labels, prFileObjs, owner, reviews }));
   add(v.ok, v.text);
   if (sensitive) {
     const s = verdictLine(reviews, 'security', head);
     add(s.ok, s.text);
+  } else {
+    const s = securityBlock(reviews);
+    if (s) add(false, s);
   }
   if (labels.includes('owner-decision')) {
     const od = ownerDecisionLine(pr);
@@ -538,12 +541,18 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   const say = (text) => ({ posted: 0, lines: [`sync-confirm: ${text}`] });
   const rv = latestVerdict(reviews, 'review');
   const sv = sensitive ? latestVerdict(reviews, 'security') : null;
+  if (lightContext(context)) {
+    const s = sensitive ? null : securityBlock(reviews);
+    if (s) return say(`light PR: ${s}, a newer «Security verdict: Ready» is needed; nothing posted`);
+    const v = verdictLine(reviews, 'review', head, true);
+    return say(`${v.ok ? 'light PR: no review needed' : `light PR: ${v.text}, a newer «Verdict: Ready» is needed`}; nothing posted`);
+  }
+  if (!sensitive && securityBlock(reviews)) return say(`${securityBlock(reviews)}; nothing posted`);
   if (!rv || rv.verdict !== 'Ready') return say('no latest «Verdict: Ready» to carry over; nothing posted');
   if (sensitive && (!sv || sv.verdict !== 'Ready')) return say('sensitive PR without a latest «Security verdict: Ready»; nothing posted');
   if (sensitive && sv.commit !== rv.commit) return say(`the two verdicts name different heads (${short(rv.commit)}, ${short(sv.commit)}); nothing posted`);
   const old = rv.commit;
   if (old === head) return say(`verdicts already on the head ${short(head)}; nothing posted`);
-  if (!sensitive && readyStands(old, head, await earlierCommits(gh, n, context), changesOn(reviews, 'review'))) return say(`light PR: «Verdict: Ready» on ${short(old)} counts on head ${short(head)}, no confirmation needed; nothing posted`);
   if (fetch) {
     git(['fetch', '-q', 'origin', 'main']);
     git(['fetch', '-q', 'origin', `pull/${n}/head`]);
