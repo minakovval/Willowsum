@@ -150,6 +150,12 @@ BUD-01 дає оцінку 75) і лічильник `cardPaymentTransfers` кр
 - Маршрут `GET /v1/transfer-pairs` (`listConfirmedTransfers`, IMP-03 п. 18, 20, 21; ті самі права): `items` —
   підтверджені пари (`id` переказу, `outflow`, `inflow` з текстами, `date`, `kind`, `fee` або `currencyDifference`, `rate`,
   `feeCategoryId` — null: «Комісії банку»), новіші спочатку, до 200; `count`.
+- Маршрут `GET /v1/pair-totals?part=proposals|one-sided|confirmed` (`getPairSummary`, IMP-03 п. 34; ті самі права, що в
+  списків) → `{ currency, directions: [{ direction, amount, approximate, withoutRateCount, count }] }`: одна сума `all`, на
+  «Односторонні» — `out` і `in`. Рахує всі відкриті елементи частини (понад 500 кандидатів і 200 рядків списків).
+  Коли елементів більше, ніж бере одне читання (`TOTAL_MAX`), `amount` — null, а не часткова сума. Що бере
+  пара і сам підсумок — `application/pair-totals.ts` (`countedOfProposal`, `countedOfConfirmed`, `sumOfOperations`, його
+  ж бере сума вибраних пар); переведення у валюту звітності — `FxReporting.total` модуля fx-rates (порт `totals`).
 - Маршрут `POST /v1/transfer-proposals/search` (`searchTransferPairs`, IMP-03 п. 23; дозвіл `household.data.write`:
   переглядач, радник і учасник з областю — 403): позначає односторонні перекази (`flagOneSidedTransfers`; увесь простір сторінками по `SINGLES_PAGE` = 2 000 за keyset, одна сторінка в пам'яті) і рахує
   відкриті пропозиції всіх видів заново — ті самі, що й у `GET /v1/transfer-proposals` → `{ count, more, flagged, joined? }`
