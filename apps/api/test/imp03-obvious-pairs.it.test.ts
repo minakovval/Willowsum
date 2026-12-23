@@ -1316,3 +1316,122 @@ describe("IMP-03@poc FR 12, FR 28: one debit is never in a transfer and a refund
     expect(outcome!.confirm).toBe(201);
   });
 });
+
+describe("IMP-03@poc FR 26: a third candidate at the edge of its window", () => {
+  const pending = async (space: Space, accountId: string, date: string) => {
+    const res = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date,
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+  };
+
+  it.each([
+    ["three days before the credit", "2026-10-08"],
+    ["three days after the credit", "2026-10-14"],
+  ])("IMP-03@poc AC34 FR 26: a second debit %s, added after the search", async (_when, date) => {
+    const t = await ownTransfer(1);
+    const third = await account(t.space);
+    const late = lateSearch(async () => void (await add(t.space, third, "-500.00", date, OWN)));
+    expect(await late.join(t.space.householdId, null)).toBe(0);
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC34 FR 26: a purchase 120 days before the refund, added after the search", async () => {
+    const r = await refundPair(3);
+    const late = lateSearch(async () => void (await add(r.space, r.current, "-80.00", "2026-06-06")));
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc AC34 FR 26: a hold ten days before the purchase, added after the search", async () => {
+    const r = await refundPair(3);
+    const late = lateSearch(() => pending(r.space, r.current, "2026-09-21"));
+    expect(await late.join(r.space.householdId, null)).toBe(0);
+    expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 10, FR 11: a refund's action next to «Підтвердити» of a hold never waits for good", () => {
+  const pause = () => new Promise((r) => setTimeout(r, 400));
+  async function newHold(space: Space, accountId: string): Promise<string> {
+    const res = await call(space, "POST", "/v1/transactions", {
+      accountId,
+      amount: { amount: "-80.00", currency: "EUR" },
+      date: "2026-10-10",
+      counterparty: "Крамниця Тест",
+      status: "pending",
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    return res.json().id as string;
+  }
+  /** The answers' statuses in the order sent; "blocked" when they do not come. */
+  async function settled(answers: readonly ReturnType<typeof call>[]) {
+    const all = Promise.all(answers).then((r) => r.map((a) => a.statusCode));
+    const outcome = await Promise.race([
+      all,
+      new Promise<string>((r) => setTimeout(() => r("blocked"), 9_000)),
+    ]);
+    if (outcome === "blocked") {
+      // Nothing else ends the wait: let the server close.
+      await db.owner.query(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+          WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock'`,
+      );
+      await all;
+    }
+    return outcome;
+  }
+
+  it("IMP-03@poc FR 11, FR 12: a refused «Не пара» that names the hold does not block the hold's confirmation", async () => {
+    const s = await setup();
+    const hold = await newHold(s.space, s.current);
+    const charge = await add(s.space, s.current, "-80.00", "2026-10-11");
+    const answers: ReturnType<typeof call>[] = [];
+    const send = (url: string, body: unknown) => {
+      const sent = call(s.space, "POST", url, body);
+      void sent.then(() => undefined);
+      answers.push(sent);
+    };
+    // Both wait for the hold's row, «Не пара» first; the confirmation has the pairing lock by then.
+    await db.databases.for("transactions").inHousehold(s.space.householdId, async (q) => {
+      await q.query(`SELECT 1 FROM transactions WHERE id = $1 FOR UPDATE`, [hold]);
+      send("/v1/refund-pairs/dismiss", { purchaseId: hold, refundId: charge });
+      await pause();
+      send("/v1/hold-pairs", { holdId: hold, chargeId: charge });
+      await pause();
+    });
+    expect(await settled(answers)).toEqual([400, 201]);
+  }, 30_000);
+
+  it("IMP-03@poc FR 12: «Підтвердити» of a refund of a hold posted meanwhile gives up instead of blocking the hold's", async () => {
+    const s = await setup();
+    const hold = await newHold(s.space, s.current);
+    const charge = await add(s.space, s.current, "-80.00", "2026-10-11");
+    const refund = await add(s.space, s.current, "80.00", "2026-10-12");
+    const answers: ReturnType<typeof call>[] = [];
+    const send = (url: string, body: unknown) => {
+      const sent = call(s.space, "POST", url, body);
+      void sent.then(() => undefined);
+      answers.push(sent);
+    };
+    // The hold's confirmation has read it as pending and is first for the pairing lock; the refund's has the row.
+    await db.databases.for("transfer-matching").inHousehold(s.space.householdId, async (q) => {
+      await q.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0))`,
+        [s.space.householdId],
+      );
+      send("/v1/hold-pairs", { holdId: hold, chargeId: charge });
+      await pause();
+      await db.owner.query(`UPDATE transactions.transactions SET status = 'posted' WHERE id = $1`, [hold]);
+      send("/v1/refund-pairs", { purchaseId: hold, refundId: refund });
+      await pause();
+    });
+    // The refund's wait is bounded: it is refused, and the hold's action answers that the hold is posted now.
+    expect(await settled(answers)).toEqual([400, 500]);
+    expect(await confirmed(s.space)).toEqual([]);
+  }, 30_000);
+});

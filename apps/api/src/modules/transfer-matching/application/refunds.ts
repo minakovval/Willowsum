@@ -336,13 +336,15 @@ export async function dismissRefund(
   const outflow = sides.find((s) => s.transactionId === pair.purchaseId);
   const inflow = sides.find((s) => s.transactionId === pair.refundId);
   if (!outflow || !inflow) return { kind: "not-found" };
+  // Before the pairing lock: a hold's confirmation and its undoing hold that lock and wait for the hold's row, which this
+  // request has locked (`holdingSides`). A hold is not free, so it is refused here and nobody waits for the other.
+  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
+  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
   // Waits for a system join of the space in flight, so «Не пара» never lands next to the pair it rejects.
   await tx.lock(householdId);
   const paired = await tx.pairedIds(householdId);
   if (paired.has(pair.purchaseId) || paired.has(pair.refundId))
     return { kind: "invalid", issue: "already_paired" };
-  if (!outflow.free || !inflow.free) return { kind: "invalid", issue: "not_free" };
-  if (!isRefundPair({ outflow, inflow })) return { kind: "invalid", issue: "not_a_refund_pair" };
   if (!(await tx.dismiss(householdId, pair.purchaseId, pair.refundId))) return { kind: "ok", ...pair };
   await deps.audit.record(householdId, {
     actor: { kind: "user", id: caller.accountId },
