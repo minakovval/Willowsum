@@ -1627,6 +1627,10 @@ export const uk = {
     "середні витрати — {average} / міс. за {months} міс., без одноразових",
   "planning.goals.new.cushion.approx":
     "середні витрати — приблизно {average} / міс. за {months} міс., без одноразових: частину сум перераховано за найближчим курсом або без курсу",
+  "planning.goals.new.cushion.older":
+    "середні витрати — {average} / міс. за {months}, без одноразових. Дані закінчуються {month} {year}",
+  "planning.goals.new.cushion.older.approx":
+    "середні витрати — приблизно {average} / міс. за {months}, без одноразових: частину сум перераховано за найближчим курсом або без курсу. Дані закінчуються {month} {year}",
   "planning.goals.new.cushion.none": "Ще немає витрат за повні місяці — введіть цільову суму",
   "planning.goals.new.date": "Дата",
   "planning.goals.new.date.hint": "без дати покажемо лише прогрес і темп",
@@ -4839,7 +4843,6 @@ export const uk = {
   "importResult.newPairs.decide": "Вирішити пари",
   "importResult.toReview": "Назад до перевірки",
   "importResult.toFiles": "До файлів",
-  "importResult.notReady": "Партію ще не можна застосувати: дайте відповіді на питання на кроці перевірки.",
   "importResult.tooLarge":
     "У партії забагато транзакцій для одного застосування. Розділіть файли на кілька імпортів.",
   "importResult.unsupported": "Цю партію поки не можна застосувати: їй потрібен крок, якого ще немає.",
@@ -5769,6 +5772,23 @@ export const uk = {
     "Решту — {rows} — прочитано без сумнівів. У кожному питанні вже обрано варіант системи: можна застосувати й так.",
   "importQ.none.title": "Питань немає",
   "importQ.none.text": "Усі {rows} прочитано без сумнівів. Можна застосовувати.",
+  "importQ.none.read": "Усі {rows} прочитано без сумнівів.",
+  "importQ.noFiles.title": "Жоден файл ще не прочитано",
+  "importQ.noFiles.text":
+    "Перевіряти ще нічого. Додайте файл або виправте той, що не прочитався, на кроці «Файли».",
+  "importQ.noFiles.action": "Відкрити «Файли»",
+  "importBlocked.accounts.title": "Рахунки не визначено",
+  "importBlocked.accounts.text":
+    "Визначте, куди записати кожен рахунок файлу: без цього застосувати не можна.",
+  "importBlocked.accounts.action": "Визначити рахунки",
+  "importBlocked.accounts.result": "Імпорт не застосовано. Визначте, куди записати кожен рахунок файлу.",
+  "importBlocked.account.result":
+    "Імпорт не застосовано. Рахунок у файлі не збігається з обраним: дайте відповідь на кроці «Перевірка».",
+  "importBlocked.totals.result":
+    "Імпорт не застосовано. Оберіть на кроці «Перевірка», що зробити із залишком.",
+  "importBlocked.rows.result": "Імпорт не застосовано. Дайте відповіді на кроці «Перевірка».",
+  "importBlocked.unknown.title": "Імпорт ще не застосовано",
+  "importBlocked.unknown.text": "Поверніться на крок «Перевірка» й застосуйте ще раз.",
   "importQ.system": "Вибір системи",
   "importQ.openFile": "Відкрити файл",
   "importQ.history.keep": "Записати так",

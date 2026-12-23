@@ -43311,7 +43311,7 @@
     "/v1/goals/emergency-average": {
       "get": {
         "operationId": "getGoalEmergencyAverage",
-        "summary": "«Подушка безпеки»: the space's average monthly expenses over the last 6 full months, without transfers (FR 10, AC 3)",
+        "summary": "«Подушка безпеки»: the space's average monthly expenses over the latest 6 full months with data, without transfers (FR 10, AC 3)",
         "tags": [
           "goals"
         ],
@@ -43379,6 +43379,9 @@
                     "to": {
                       "type": "string"
                     },
+                    "outdated": {
+                      "type": "boolean"
+                    },
                     "approximate": {
                       "type": "boolean"
                     },
@@ -43394,6 +43397,7 @@
                     "months",
                     "from",
                     "to",
+                    "outdated",
                     "approximate",
                     "unavailableCount"
                   ],

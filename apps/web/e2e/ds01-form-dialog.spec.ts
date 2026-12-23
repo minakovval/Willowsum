@@ -165,6 +165,35 @@ test("DS-01@poc AC26: at 1280 × 720 «Нова ціль» is at most 624 px hig
   await page.screenshot({ path: process.env["WS_SHOT2"] ?? "test-results/ds01-new-goal-step2-1280x720.png" });
 });
 
+for (const [from, to, hint] of [
+  ["2025-07-01", "2025-12-31", "за липень–грудень 2025"],
+  ["2025-09-01", "2026-02-28", "за вересень 2025 – лютий 2026"],
+] as const)
+  test(`DS-01@poc AC26, BUD-05@poc AC16: at 1280 × 720 «Подушка безпеки» of an old history with approximate rates (${hint}) fits 624 px without scrolling`, async ({
+    page,
+  }) => {
+    await page.route("**/v1/goals/emergency-average**", (route) =>
+      route.fulfill(
+        json({
+          currency: "EUR",
+          average: eur("123456.78"),
+          months: 6,
+          from,
+          to,
+          outdated: true,
+          approximate: true,
+          unavailableCount: 0,
+        }),
+      ),
+    );
+    const dialog = await openNewGoal(page);
+    await dialog.getByLabel(/^Шаблон/).selectOption("emergency");
+    await expect(dialog.getByText(/^середні витрати — приблизно/)).toContainText(hint);
+    const m = await measure(page);
+    expect(m.height).toBeLessThanOrEqual(720 - 2 * 48);
+    expect(m.bodyOverflow).toBeLessThanOrEqual(0);
+  });
+
 test("DS-01 b): the page under an open «Нова ціль» does not scroll on the wheel over the scrim; the dialog is 560 px wide and within 624 px", async ({
   page,
 }) => {

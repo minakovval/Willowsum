@@ -1519,7 +1519,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** «Подушка безпеки»: the space's average monthly expenses over the last 6 full months, without transfers (FR 10, AC 3) */
+        /** «Подушка безпеки»: the space's average monthly expenses over the latest 6 full months with data, without transfers (FR 10, AC 3) */
         get: operations["getGoalEmergencyAverage"];
         put?: never;
         post?: never;
@@ -20990,6 +20990,7 @@ export interface operations {
                         currency: string;
                         from: string;
                         months: number;
+                        outdated: boolean;
                         to: string;
                         unavailableCount: number;
                     };
