@@ -12,16 +12,18 @@ import { dismissedKeys, insertDismissal } from "./dismissal-store.ts";
  * up (55P03): nothing is written, the request answers 500 (try again) and the holder goes on.
  */
 export async function lockPairing(q: HouseholdQueryRunner, householdId: string): Promise<void> {
-  const key = `hashtextextended('transfer-matching.pairs:' || $1::text, 0)`;
-  const { rows } = await q.query<{ taken: boolean }>(`SELECT pg_try_advisory_xact_lock(${key}) AS taken`, [
-    householdId,
-  ]);
+  const { rows } = await q.query<{ taken: boolean }>(
+    `SELECT pg_try_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0)) AS taken`,
+    [householdId],
+  );
   if (rows[0]?.taken === true) return;
   const { rows: setting } = await q.query<{ before: string }>(
     `SELECT current_setting('lock_timeout') AS before`,
   );
   await q.query(`SELECT set_config('lock_timeout', $1, true)`, [PAIRING_LOCK_WAIT]);
-  await q.query(`SELECT pg_advisory_xact_lock(${key})`, [householdId]);
+  await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transfer-matching.pairs:' || $1::text, 0))`, [
+    householdId,
+  ]);
   await q.query(`SELECT set_config('lock_timeout', $1, true)`, [setting[0]!.before]);
 }
 
