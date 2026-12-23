@@ -18,7 +18,11 @@ import {
   createAccountsServices,
 } from "../src/modules/accounts/index.ts";
 import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
-import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
+import {
+  createCategorizationServices,
+  createRefundCategories,
+  createTransactionCategories,
+} from "../src/modules/categorization/index.ts";
 import {
   createHoldSettlement,
   createOneSidedFlagging,
@@ -296,6 +300,12 @@ beforeAll(async () => {
           candidates,
           rates,
           paired: lookup.pairedIds,
+          // As main.ts wires it: what says which operation a side is (IMP-03 FR 35).
+          sideFacts: {
+            texts: (householdId, ids) => candidates.pairingTexts(householdId, ids),
+            categories: (householdId, ids) =>
+              createTransactionCategories(db.databases.for("categorization")).categoriesOf(householdId, ids),
+          },
           oneSided,
           refunds,
           holds: {
@@ -513,6 +523,121 @@ describe("IMP-03@poc FR 25, FR 28: the obvious refund", () => {
     await add(r.space, r.savings, "-80.00", "2026-10-04", OWN);
     expect(await search(r.space)).toMatchObject({ joined: 0 });
     expect(await confirmed(r.space)).toEqual([]);
+  });
+});
+
+describe("IMP-03@poc FR 31: one refund that several purchases fit is one proposal with their list", () => {
+  interface Listed extends Proposal {
+    purchases?: {
+      transactionId: string;
+      date: string;
+      counterparty: string | null;
+      confidence: string;
+      evidence: { code: string }[];
+    }[];
+  }
+  async function twoPurchases(first = "-80.00", second = "-80.00") {
+    const s = await setup();
+    const early = await add(s.space, s.current, first, "2026-10-03");
+    const late = await add(s.space, s.current, second, "2026-10-10");
+    const refund = await add(s.space, s.current, "80.00", "2026-10-12");
+    return { ...s, early, late, refund };
+  }
+  const listed = async (space: Space) => (await proposals(space)) as Listed[];
+
+  it("IMP-03@poc FR 28: the search counts every open proposal, a refund's too, as «Пари · N» does", async () => {
+    const t = await twoPurchases();
+    await add(t.space, t.current, "-500.00", "2026-10-10", "Payment one");
+    await add(t.space, t.savings, "500.00", "2026-10-11", "Credit one");
+    const counted = await search(t.space);
+    const list = (await call(t.space, "GET", "/v1/transfer-proposals")).json() as { count: number };
+    expect(list.count).toBe(2);
+    expect(counted.count).toBe(2);
+  });
+
+  it("IMP-03@poc FR 31: a purchase that two cards offer leaves the other once one is confirmed with it", async () => {
+    const t = await twoPurchases();
+    const third = await add(t.space, t.current, "-80.00", "2026-10-11");
+    const second = await add(t.space, t.current, "80.00", "2026-10-13");
+    const offered = (card: Listed) =>
+      (card.purchases ?? [{ transactionId: card.outflow.transactionId }]).map((p) => p.transactionId);
+    const cards = await listed(t.space);
+    expect(cards).toHaveLength(2);
+    const [one, other] = cards as [Listed, Listed];
+    const shared = offered(one).find((id) => offered(other).includes(id))!;
+    expect([t.early, t.late, third]).toContain(shared);
+    expect([t.refund, second]).toContain(one.inflow.transactionId);
+    const res = await call(t.space, "POST", "/v1/refund-pairs", {
+      purchaseId: shared,
+      refundId: one.inflow.transactionId,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const left = await listed(t.space);
+    expect(left.map((card) => card.inflow.transactionId)).toEqual([other.inflow.transactionId]);
+    expect(offered(left[0]!)).not.toContain(shared);
+  });
+
+  it("IMP-03@poc AC35 FR 31: one card with both purchases, by date; the chosen one is paired and the other is not proposed", async () => {
+    const t = await twoPurchases();
+    expect(await search(t.space)).toMatchObject({ joined: 0 });
+    const [card, ...rest] = await listed(t.space);
+    expect(rest).toEqual([]);
+    expect(card!.confidence).toBe("medium");
+    expect(card!.purchases!.map((p) => p.transactionId)).toEqual([t.early, t.late]);
+    expect(card!.purchases![0]).toMatchObject({ counterparty: "Крамниця Тест", confidence: "medium" });
+    const chosen = card!.outflow.transactionId === t.late ? t.early : t.late;
+    const res = await call(t.space, "POST", "/v1/refund-pairs", { purchaseId: chosen, refundId: t.refund });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(await confirmed(t.space)).toMatchObject([{ outflow: { transactionId: chosen } }]);
+    expect(await listed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 31, FR 12: two refunds that the same two purchases fit — each card lists both, whichever the other card took", async () => {
+    const t = await twoPurchases();
+    const second = await add(t.space, t.current, "80.00", "2026-10-13");
+    const cards = await listed(t.space);
+    expect(cards.map((card) => card.inflow.transactionId).sort()).toEqual([t.refund, second].sort());
+    for (const card of cards) expect(card.purchases?.map((p) => p.transactionId)).toEqual([t.early, t.late]);
+    // The purchase the other card took is confirmed here; the other refund keeps the one left, with nothing to choose.
+    const [one, other] = cards as [Listed, Listed];
+    const res = await call(t.space, "POST", "/v1/refund-pairs", {
+      purchaseId: other.outflow.transactionId,
+      refundId: one.inflow.transactionId,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const left = await listed(t.space);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({
+      inflow: { transactionId: other.inflow.transactionId },
+      outflow: { transactionId: one.outflow.transactionId },
+    });
+    expect(left[0]!.purchases).toBeUndefined();
+  });
+
+  it("IMP-03@poc AC34 FR 31: a dearer purchase is in the list too, with its own evidence", async () => {
+    const t = await twoPurchases("-80.00", "-120.00");
+    const [card] = await listed(t.space);
+    expect(card!.purchases!.map((p) => p.transactionId)).toEqual([t.early, t.late]);
+    expect(card!.purchases![1]!.evidence.map((e) => e.code)).toContain("partial-refund");
+  });
+
+  it("IMP-03@poc AC60 FR 31: «Не пара» for every purchase of the list — the refund is not proposed or joined again", async () => {
+    const t = await twoPurchases();
+    for (const purchaseId of [t.early, t.late]) {
+      const res = await call(t.space, "POST", "/v1/refund-pairs/dismiss", { purchaseId, refundId: t.refund });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+    expect(await search(t.space)).toMatchObject({ joined: 0 });
+    expect(await listed(t.space)).toEqual([]);
+    expect(await confirmed(t.space)).toEqual([]);
+  });
+
+  it("IMP-03@poc FR 31: one fitting purchase has no list, and with the flag off there is none either", async () => {
+    const one = await refundPair(31);
+    expect((await listed(one.space))[0]!.purchases).toBeUndefined();
+    flagOn = false;
+    const two = await twoPurchases();
+    expect((await listed(two.space))[0]!.purchases).toBeUndefined();
   });
 });
 
