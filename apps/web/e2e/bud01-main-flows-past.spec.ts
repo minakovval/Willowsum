@@ -43,6 +43,19 @@ test("BUD-01@main-flows FR 3 e2e: «Змінити й у N уже розібра
     const past = dialog.getByRole("checkbox", { name: /^Змінити й у 3\s+уже розібраних/ });
     await expect(past).toBeVisible();
     await expect(past).toBeDisabled();
+    // What the three are: their categories now and, on request, the list with «було → стане».
+    const summary = dialog.getByRole("list", { name: "Зараз у них такі категорії:" });
+    await expect(summary).toContainText(/Без категорії · 3/);
+    await p.setViewportSize({ width: 1280, height: 500 });
+    const show = dialog.getByRole("button", { name: "Показати ці транзакції" });
+    await show.click();
+    const rows = dialog.getByRole("region", { name: "Вже розібрані транзакції" }).getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first().locator("ins")).toContainText("Продукти");
+    await expect(dialog.getByRole("button", { name: "Зберегти" })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: "Скасувати" })).toBeInViewport({ ratio: 1 });
+    await show.click();
+    await p.setViewportSize({ width: 1280, height: 900 });
     await dialog.getByRole("checkbox", { name: /^Запам’ятати: / }).check();
     await past.check();
     await p.mouse.move(1200, 20);

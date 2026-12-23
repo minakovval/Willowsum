@@ -1308,3 +1308,119 @@ describe("BUD-01@main-flows FR 3 (review of #1905): the N of «Змінити й
     expect(await apply(space, rule.id)).toMatchObject({ status: "completed", changed: 5 });
   });
 });
+
+describe("BUD-01@main-flows FR 3: what the N already sorted transactions of «Змінити категорію» are", () => {
+  interface Shown {
+    count: number;
+    applicable: number;
+    applicableCategories?: { categoryId: string | null; count: number }[];
+    items: {
+      transactionId: string;
+      categoryId?: string | null;
+      bankDescription?: string | null;
+    }[];
+    truncated: boolean;
+  }
+  const conditions = [merchantIs("Zelena Lavka")];
+  const matches = async (space: Space, otherThan?: string, principal: Principal = {}) =>
+    call(
+      space,
+      "POST",
+      `/v1/category-rules/matches${otherThan ? `?otherThan=${otherThan}` : ""}`,
+      { conditions },
+      principal,
+    );
+  const shown = async (space: Space, otherThan?: string) => {
+    const res = await matches(space, otherThan);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json() as Shown;
+  };
+  /** `n` purchases on consecutive days back from 2026-10-15, newest first. */
+  async function daily(space: Space, account: string, n: number) {
+    const ids: string[] = [];
+    for (let i = 0; i < n; i++)
+      ids.push(
+        await purchase(
+          space,
+          account,
+          "Zelena Lavka",
+          "-12.30",
+          new Date(Date.UTC(2026, 9, 15 - i)).toISOString().slice(0, 10),
+        ),
+      );
+    return ids;
+  }
+  const sourced = (space: Space, ids: string[], categoryId: string, source: string) =>
+    db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       SELECT $1, t, $3, $4 FROM unnest($2::uuid[]) AS t
+       ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = EXCLUDED.category_id, source = EXCLUDED.source`,
+      [space.householdId, ids, categoryId, source],
+    );
+  const total = (s: Shown) => s.applicableCategories!.reduce((sum, c) => sum + c.count, 0);
+
+  it("BUD-01@main-flows FR 3: the breakdown by the current category covers every applicable match, «Без категорії» included, «вручну» and «з файлу» excluded; `otherThan` leaves this transaction out and lists only applicable ones", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const tech = await customCategory(space, "Техніка");
+    const ids = await daily(space, account, 10);
+    await sourced(space, ids.slice(0, 2), tech, "file");
+    await sourced(space, ids.slice(2, 3), tech, "manual");
+    await sourced(space, ids.slice(3, 7), home, "dictionary");
+    await sourced(space, ids.slice(7, 8), tech, "bank");
+
+    // Without `otherThan` the answer stays «Показати»: every match, no breakdown and no categories.
+    const all = await shown(space);
+    expect(all).toMatchObject({ count: 10, applicable: 7 });
+    expect(all.applicableCategories).toBeUndefined();
+    expect(all.items.map((i) => i.transactionId)).toEqual(ids);
+    expect(all.items[0]).not.toHaveProperty("categoryId");
+
+    const self = ids[3]!;
+    const others = await shown(space, self);
+    expect(others).toMatchObject({ count: 10, applicable: 7 });
+    expect(total(others)).toBe(6);
+    expect(others.applicableCategories).toEqual([
+      { categoryId: home, count: 3 },
+      { categoryId: null, count: 2 },
+      { categoryId: tech, count: 1 },
+    ]);
+    expect(others.items.map((i) => i.transactionId)).toEqual(ids.slice(4));
+    expect(others.items.map((i) => i.categoryId)).toEqual([home, home, home, tech, null, null]);
+    expect(others.items[0]!.bankDescription).toBeNull();
+
+    // A transaction the run skips is in neither, so leaving it out changes nothing.
+    const whole = await shown(space, ids[0]);
+    expect(total(whole)).toBe(7);
+    expect(whole.items.map((i) => i.transactionId)).toEqual(ids.slice(3));
+  });
+
+  it("BUD-01@main-flows FR 3: more than 100 matches — the breakdown counts them all, the list has the newest 100 applicable even when the newest 100 matches are protected", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await customCategory(space, "Побут");
+    const ids = await daily(space, account, 205);
+    await sourced(space, ids.slice(0, 100), home, "file");
+
+    const others = await shown(space, ids[204]);
+    expect(others).toMatchObject({ count: 205, applicable: 105 });
+    expect(others.applicableCategories).toEqual([{ categoryId: null, count: 104 }]);
+    expect(others.items.map((i) => i.transactionId)).toEqual(ids.slice(100, 200));
+    expect((await shown(space)).items.map((i) => i.transactionId)).toEqual(ids.slice(0, 100));
+  });
+
+  it("BUD-01@main-flows FR 3 «Права доступу»: a scoped member gets neither counts nor list; another space's transactions are absent", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const mine = await daily(space, await createAccount(space), 2);
+    const theirs = await daily(other, await createAccount(other), 3);
+
+    expect((await matches(space, mine[0], SCOPED)).statusCode).toBe(404);
+
+    const result = await shown(space, theirs[0]);
+    expect(result).toMatchObject({ count: 2, applicable: 2 });
+    expect(result.applicableCategories).toEqual([{ categoryId: null, count: 2 }]);
+    expect(result.items.map((i) => i.transactionId)).toEqual(mine);
+  });
+});

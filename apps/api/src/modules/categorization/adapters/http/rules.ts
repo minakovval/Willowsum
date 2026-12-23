@@ -9,12 +9,14 @@ import {
   deleteRule,
   hasFileCategories,
   listRules,
+  MATCHES_LISTED,
   matchingTransactions,
   moveRule,
   updateRule,
   type AuditHandOff,
   type ListedRule,
   type RuleFields,
+  type RuleInputRow,
   type StoredRule,
 } from "../../application/index.ts";
 import {
@@ -474,6 +476,15 @@ export const matchCategoryRuleRoute = defineRoute({
   access: { permission: "household.data.read", feature: FEATURE },
   bodyLimitBytes: RULE_BODY_LIMIT,
   request: {
+    query: z
+      .object({
+        /**
+         * BUD-01@main-flows FR 3: «Змінити категорію» of this transaction — the answer adds `applicableCategories`,
+         * its `items` are only the applicable matches other than it, each with `categoryId` and `bankDescription`.
+         */
+        otherThan: z.uuid().optional(),
+      })
+      .strict(),
     body: z.object({ ...matcherFields, accountIds: matcherFields.accountIds.default([]) }).strict(),
   },
   response: {
@@ -487,6 +498,13 @@ export const matchCategoryRuleRoute = defineRoute({
        * (the same `isProtectedSource` the run skips by).
        */
       applicable: z.number().int(),
+      /**
+       * BUD-01@main-flows FR 3, with `otherThan` only: the current category of every applicable match but that one
+       * (not only of the listed ones), null — «Без категорії»; the largest first.
+       */
+      applicableCategories: z
+        .array(z.object({ categoryId: z.uuid().nullable(), count: z.number().int() }))
+        .optional(),
       /** The sum of their signed amounts per currency (no conversion). */
       totals: z.array(moneySchema.extend({ amount: z.string() })),
       /** The newest of them (at most 100): the list «Показати» opens. */
@@ -497,13 +515,17 @@ export const matchCategoryRuleRoute = defineRoute({
           date: z.string(),
           amount: moneySchema.extend({ amount: z.string() }),
           counterparty: z.string().nullable(),
+          /** With `otherThan` only: the statement's text besides the counterparty; null — none. */
+          bankDescription: z.string().nullable().optional(),
+          /** With `otherThan` only: the current category, null — «Без категорії». */
+          categoryId: z.uuid().nullable().optional(),
         }),
       ),
       /** The space has more transactions than are matched at once: only the newest were looked at. */
       truncated: z.boolean(),
     }),
   },
-  handler: async ({ body }, ctx) => {
+  handler: async ({ query, body }, ctx) => {
     refuseScoped(ctx);
     const services = categorizationServices(ctx);
     const { deps } = rulesDeps(ctx);
@@ -516,18 +538,37 @@ export const matchCategoryRuleRoute = defineRoute({
     const householdId = ctx.principal.householdId;
     const current = await ctx.inHousehold((q) => categorizationTx(q).read(householdId, matches.ids));
     const kept = [...current.values()].filter((c) => isProtectedSource(c.source)).length;
-    return {
+    const answer = {
       count: matches.count,
       applicable: matches.count - kept,
       totals: matches.totals.map(moneyOut),
-      items: matches.items.map((r) => ({
-        transactionId: r.id,
-        accountId: r.accountId,
-        date: r.date,
-        amount: { amount: r.amount, currency: r.currency },
-        counterparty: r.counterparty,
-      })),
       truncated: matches.truncated,
+    };
+    const item = (r: RuleInputRow) => ({
+      transactionId: r.id,
+      accountId: r.accountId,
+      date: r.date,
+      amount: { amount: r.amount, currency: r.currency },
+      counterparty: r.counterparty,
+    });
+    if (query.otherThan === undefined) return { ...answer, items: matches.items.map(item) };
+    // What a run would change (`applyItem` skips by the same `isProtectedSource`); a match is already eligible.
+    const applicable = matches.rows.filter(
+      (r) => r.id !== query.otherThan && !isProtectedSource(current.get(r.id)?.source ?? "none"),
+    );
+    const categoryOf = (r: RuleInputRow) => current.get(r.id)?.categoryId ?? null;
+    const byCategory = new Map<string | null, number>();
+    for (const r of applicable) byCategory.set(categoryOf(r), (byCategory.get(categoryOf(r)) ?? 0) + 1);
+    return {
+      ...answer,
+      applicableCategories: [...byCategory]
+        .map(([categoryId, count]) => ({ categoryId, count }))
+        .sort((a, b) => b.count - a.count),
+      items: applicable.slice(0, MATCHES_LISTED).map((r) => ({
+        ...item(r),
+        bankDescription: r.bankDescription ?? null,
+        categoryId: categoryOf(r),
+      })),
     };
   },
 });
