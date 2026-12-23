@@ -44,9 +44,15 @@ export function finishBlocked(steps: readonly { hasNew: boolean }[]): boolean {
   return steps.some((step) => step.hasNew);
 }
 
-/** The row of the wizard page, built once after the first step: a step that cannot occur for these data is not in it. */
-export function buildStepRow<T extends { exists: boolean }>(candidates: readonly T[]): T[] {
-  return candidates.filter((candidate) => candidate.exists);
+/**
+ * The row of the wizard page: every step, always the same (CMP-14@main-flows «Крок, якого може не бути»). A step that
+ * has nothing to choose for these data stays in the row, marked `skipped`: it says it is not needed, and «Далі» and
+ * «Назад» go past it.
+ */
+export function buildStepRow<T extends { exists: boolean }>(
+  candidates: readonly T[],
+): (T & { skipped: boolean })[] {
+  return candidates.map((candidate) => ({ ...candidate, skipped: !candidate.exists }));
 }
 
 export interface StepRowDiff {

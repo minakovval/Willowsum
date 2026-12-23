@@ -32,6 +32,8 @@ const PARTS = new Set(["day", "month", "year"]);
 export function readingColumns(
   analysis: StatementAnalysis,
   shown: (header: string | null) => string | null,
+  /** The columns whose cells are read into the person's own fields (`StatementParse.userCells`): they are not ignored. */
+  read: readonly { readonly column: number; readonly role: string }[] = [],
 ): ReadingColumn[] {
   return analysis.columns
     .filter((c) => c.column > 0)
@@ -40,7 +42,7 @@ export function readingColumns(
       return {
         column: c.column,
         header: shown(c.header),
-        role: c.role.chosen.value,
+        role: read.find((r) => r.column === c.column)?.role ?? c.role.chosen.value,
         part: word !== undefined && PARTS.has(word) ? (word as "day" | "month" | "year") : null,
       };
     });

@@ -10,7 +10,8 @@
 }
 
 /* IMP-01 defect #1636: the row of steps keeps a gap under the page title (the title's box ended where the chips began). */
-.imp > .ws-stepper {
+.imp > .ws-stepper,
+.imr > .ws-stepper {
   margin-block-start: var(--ws-space-3);
 }
 

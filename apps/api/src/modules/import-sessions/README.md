@@ -50,7 +50,8 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 - `importSessionsResealPart(db)` → `ResealPart` (NFR-01@poc п. 3; `platform/modules/reseal.ts`): запечатані розбори файлів (`file_parses.rows_sealed`, призначення `parse:…`; до 8 за транзакцію) простору, запечатані заново новим ключем даних під час заміни ключів (`scripts/kms-rotate-data-keys.ts`); змінюється лише запечатане значення, повтор нічого не запечатує двічі.
 - `importSessionsModule` — маршрути `/v1/import/batches` (створити, список, одна партія), `/v1/import/batches/{batchId}/files`
   (multipart, до 50 файлів; файл, для якого немає місця, — у `refused` без рядка), `POST /v1/import/batches/{batchId}/cancel` («Скасувати»), `DELETE /v1/import/batches/{batchId}`
-  («Видалити» з оригіналами; застосовану — 409, її спершу відкочують; відкочену можна видалити), `/v1/import/batches/{batchId}/files/{fileId}/link` (підписане посилання),
+  («Видалити» з оригіналами; застосовану — 409, її спершу відкочують; відкочену можна видалити), 
+  `DELETE /v1/import/batches/{batchId}/files/{fileId}` («Прибрати файл», IMP-01@main-flows FR 10: один файл незастосованої партії з оригіналом; решта файлів не змінюється, рішення всієї партії скасовуються лише після прочитаного файлу; 404 — чужа чи невідома партія або файл, 409 — партію розбирають, застосовано чи закрито), `/v1/import/batches/{batchId}/files/{fileId}/link` (підписане посилання),
   `/v1/import/originals/{token}` (відкрити оригінал як завантаження). Права: `household.data.read` / `write`; учасник з
   областю доступу партій не бачить (404). Партія чи файл іншого простору — 404.
 - `createImportSessionsServices({ files, audit, clock, newId })` → `ImportSessionsServices` (src/api.ts, main.ts).
@@ -72,6 +73,10 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 - `createImportSessionsCleanup({ db, files, audit, households, now, newId })` — щоденна задача `import-sessions.cleanup`
   (src/wiring.ts, лише з `files`): незастосовані партії через 30 днів (`UNAPPLIED_RETENTION_DAYS`) від останньої дії — з
   оригіналами; дописує видалення, що зупинилося на півдорозі. Записи аудиту — від системи.
+- «Пропустити» на власному рахунку файлу (`file-account`, `own`, `skip`; `ownSkipped`, #2376): файл нічого не питає і не
+  затримує застосування, жоден його рядок не пишеться — також коли він уже прив’язаний до рахунку; категорії з нього не
+  створюються; для цього рахунку він не є ні раніше імпортованим файлом, ні попередньою випискою. Нове рішення в тому
+  самому слоті повертає файл із його питаннями.
 - `POST /v1/import/batches/{batchId}/decisions` (до 200 рішень, усі або жодного; рішення в тому самому слоті замінює
   попереднє; лише в станах «розібрано» і «потребує перегляду», інакше 409; 422 `READING_TOO_PRECISE` /
   `IMPORT_DECISION_INVALID` з індексом рішення; відповідь — рішення цього запиту), `GET …/decisions` (сторінка за слотом,
@@ -241,7 +246,8 @@ preview? })` — `preview.candidates` (`createImportCandidates` модуля tra
   0 — застосування їх ще не записує), `transferProposals` (`count` пропозицій «Пари · N» зі стороною цієї партії, `more` —
   читання обмежене `CANDIDATES_MAX`), `uncategorized` (показані транзакції партії, не розділені й не сторона переказу, без
   категорії — черга «До розбору»), `pairingFailed` (IMP-03 п. 16, AC12: парування після застосування не вдалося —
-  крок пропонує «Шукати пари знову»). Кожне число — від модуля-власника через його публічний інтерфейс (`application/result.ts`,
+  крок пропонує «Шукати пари знову»), `joinedPairs` (IMP-03 п. 17: скільки пар поєднала система під час пошуку після
+  цієї партії; без «Очевидної пари» поля немає). Кожне число — від модуля-власника через його публічний інтерфейс (`application/result.ts`,
   `followUpOf`; сторінки по `RESULT_PAGE` = 1 000). `rollback` (#674) — для партії «відкочено» лічильники її відкату
   (`mode`, `counts` — `rolledBack`, `kept`, `transfers`, `restored`; `kept` — id залишених, не більше
   `ROLLBACK_KEPT_LISTED` = 200; `rolledBackAt`; ті самі, що у відповіді «Відкотити», з `rollbackOf`) і `reversalsPending`
@@ -519,7 +525,7 @@ yourChange?, fingerprint, sheet}]` (номер рядка — рядок фай�
 
 ## Тести
 
-`application/imp16-cancel-cleanup.test.ts`, `test/imp16-cancel-import.it.test.ts` (скасування: рахунки, категорії, залишки, IMP-16@main-flows).
+`test/imp01-remove-file.it.test.ts` (прибирання одного файлу, IMP-01@main-flows FR 10), `application/imp16-cancel-cleanup.test.ts`, `test/imp16-cancel-import.it.test.ts` (скасування: рахунки, категорії, залишки, IMP-16@main-flows).
 
 `domain/imp07-row-identity.test.ts`, `application/imp07-reparse.test.ts`, `test/imp07-reparse.it.test.ts` (повторний
 розбір, IMP-07@poc FR 8–12).

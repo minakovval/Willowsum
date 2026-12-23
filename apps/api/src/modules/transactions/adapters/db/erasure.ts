@@ -17,6 +17,8 @@ export async function eraseHouseholdTransactions(
     await q.query(`DELETE FROM doubtful_pairs WHERE household_id = $1`, [householdId]);
     // IMP-03 FR 12: the space's «Не пара» pairs.
     await q.query(`DELETE FROM transfer_dismissals WHERE household_id = $1`, [householdId]);
+    // IMP-03 FR 26: the pairs a person took apart.
+    await q.query(`DELETE FROM transfer_unpairs WHERE household_id = $1`, [householdId]);
     // IMP-01 FR 11: the write records of the space's import batches (counts only).
     await q.query(`DELETE FROM import_writes WHERE household_id = $1`, [householdId]);
     await q.query(`DELETE FROM import_voids WHERE household_id = $1`, [householdId]);

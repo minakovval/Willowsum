@@ -328,7 +328,9 @@ FIN-03@poc (issue #438 — серверна частина S-048, крок 2): �
 - `createRefundCategories(db, categories)` → `RefundCategories` (IMP-03@poc п. 10, AC8, частина «повернення»; для transfer-matching):
   `carry` — повернення бере категорію покупки (витратну), якщо мало категорію доходу або жодної, і повертає, що було (`before`,
   версія запису); `restore` — «Роз'єднати» повертає попередню категорію, якщо запис не змінено після пари. Кожна дія пише запис і
-  передачу в аудит (`categorization.hand-off`) у своїй транзакції categorization.
+  передачу в аудит (`categorization.hand-off`) у своїй транзакції categorization. `manualAmong` — які з транзакцій мають
+  категорію, поставлену людиною чи з файлу; `carry` від системи (`accountId` null, IMP-03 п. 27) під блокуванням обох
+  записів повертає `"manual"` і нічого не змінює, якщо така є; аудит тоді від імені системи.
 
 Питання про невпевнене правило під рядком «До розбору» (BUD-21@main-flows п. 13, п. 14; прапорці `transactions.review` і
 `categorization.rules`; читання — `household.data.read`, відповідь — `household.data.write`; учасник з областю — 404 на
