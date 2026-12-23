@@ -56,9 +56,9 @@ const openPrs = openRaw.map((p) => ({ n: p.number, title: p.title, draft: p.draf
 // ---- stuck PRs: waiting for the owner, red CI, or no movement for 2 days ----
 const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.head.sha}/check-runs?per_page=100`).check_runs, now);
 // D2 (Д-11): the state of `main`: the newest run of each check on the head of main; a failed read is «unknown», never green.
-// Д-10: decision cards in project threads that wait for the owner, from the daily task's block in #1669 (count and age only).
+// Д-10: decision cards in project threads that wait for the owner, from the block in the body of #179 (count and age only).
 const chat = (() => {
-  try { return L.chatWaits(gh(`repos/{owner}/{repo}/issues/1669/comments?per_page=100&since=${new Date(+now - 3 * DAY).toISOString()}`), now); } catch { return null; }
+  try { return L.chatWaits(gh('repos/{owner}/{repo}/issues/179').body, now); } catch { return null; }
 })();
 const mainState = (() => {
   try { return L.mainState(gh('repos/{owner}/{repo}/commits/main/check-runs?per_page=100').check_runs); } catch { return null; }
